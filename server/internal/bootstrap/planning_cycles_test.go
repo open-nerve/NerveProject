@@ -86,6 +86,7 @@ func datesBody(name, start, end string) string {
 // the lowest), with its status on Shanghai's day. Dates sharing a day with
 // another cycle, archived ones too, are refused; a deleted cycle's are free.
 func TestCreateCycleThroughTheApp(t *testing.T) {
+	t.Parallel()
 	const offset = 48 * time.Hour
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Clock.Offset = offset })
 	w.turnCyclesOn(t, w.web)
@@ -148,6 +149,7 @@ func TestCreateCycleThroughTheApp(t *testing.T) {
 // the workspace's who sees only his own work items in it (403); then an
 // archived project (409), before cycles turned off (409).
 func TestCreateCycleRefusals(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	nowhere := uuid.NewV7()
 	reversed := datesBody("A", "2026-11-20", "2026-11-10")
@@ -243,6 +245,7 @@ func createsCycle(name string, body func(t *testing.T, w issueWorld) string) rac
 // the lock and is refused, and neither deadlocks (no 40P01, which would
 // answer 500).
 func TestCreateCycleInterleaving(t *testing.T) {
+	t.Parallel()
 	day := func(days int) func(*testing.T, issueWorld) string {
 		return func(t *testing.T, w issueWorld) string {
 			now := time.Now()

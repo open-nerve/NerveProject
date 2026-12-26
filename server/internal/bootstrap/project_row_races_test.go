@@ -160,6 +160,7 @@ func private(t *testing.T, w memberWorld) memberWorld {
 // and every other row as it was, no state or label created among them. Web
 // is private: bob or dave, his membership ended, does not see it.
 func TestAWriteOnARowUnderAProjectFindsWhatChangedMeanwhile(t *testing.T) {
+	t.Parallel()
 	type change struct {
 		name, holds, sql string // holds: the table of the row the other transaction locks first, acme's or Web's; sql: %s the table
 		table            string // the table sql changes; empty for the write's row's
@@ -272,6 +273,7 @@ func TestAWriteOnARowUnderAProjectFindsWhatChangedMeanwhile(t *testing.T) {
 // only its write's UPDATE locks; nothing before the decision and the clock
 // does, not the read of it under the locks either.
 func TestEachLockOfAWriteOnARowUnderAProjectIsItsStrength(t *testing.T) {
+	t.Parallel()
 	for _, m := range rowWrites {
 		if m.creates {
 			// A creation has no row of its own to wait on: the order and the

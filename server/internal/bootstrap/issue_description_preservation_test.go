@@ -12,6 +12,7 @@ import (
 )
 
 func TestExistingIssueWritesPreserveDescription(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	ctx := pgtest.Soon(t)
 	neighbor := w.newWorkItem(t)

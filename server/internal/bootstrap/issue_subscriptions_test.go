@@ -128,6 +128,7 @@ func (w issueWorld) roundTrip(t *testing.T, name string, id uuid.UUID, between f
 // archived, and one of an archived project, are subscribed to and
 // unsubscribed from as any other (R3).
 func TestSubscribingAndUnsubscribingThroughTheAPI(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	fix := w.newWorkItemIn(t, w.web, `{"name":"Fix"}`)
 	listed := func(want ...uuid.UUID) {
@@ -192,6 +193,7 @@ func TestSubscribingAndUnsubscribingThroughTheAPI(t *testing.T) {
 // removed from Ops, a private project, on its Plan; and walt, who left Ops,
 // on Plan.
 func TestWhoMayNotReadAWorkItemIsRefusedItsSubscription(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	fix := w.newWorkItemIn(t, w.web, `{"name":"Fix"}`)
 	w.makeMember(t, "walt", w.web, shared.RoleGuest)
@@ -238,6 +240,7 @@ func subscribes(name, verb string) racingWrite {
 // are deleted. The deletion reads its moment before it waits for the row,
 // so it is not bound by the subscription's commit.
 func TestSubscribingAndDeletingTheWorkItemSerialize(t *testing.T) {
+	t.Parallel()
 	inBothOrdersAt(t, "issues", aWorkItem, "subscribed", subscribes("bob", "subscribe"), "deleted", deletesIssue("alice", nil),
 		func(t *testing.T, w issueWorld, subscribedFirst bool, subscribed, deleted exchange) {
 			w.answered(t, deleted, http.StatusNoContent)
@@ -266,6 +269,7 @@ func TestSubscribingAndDeletingTheWorkItemSerialize(t *testing.T) {
 // writes no row; demoted to Web's guest, who sees only his own, his
 // unsubscription leaves his row of Fix as it was.
 func TestAnAccessEndedWhileASubscriptionWaitsIsRefused(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name, verb, method, body string
 		status                   int
@@ -315,6 +319,7 @@ func TestAnAccessEndedWhileASubscriptionWaitsIsRefused(t *testing.T) {
 // yet; his subscription is answered 204; the job completes, and his row is
 // deleted at Web's deletion's moment, by alice.
 func TestALateSubscriptionIsDeletedWithItsProject(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	fix := w.newWorkItemIn(t, w.web, `{"name":"Fix"}`)
 	probe, g := requestTx(w.pool), newGate()
@@ -352,6 +357,7 @@ func TestALateSubscriptionIsDeletedWithItsProject(t *testing.T) {
 // no row of Fix, and alice's is as it was. Once the row is let go, each is
 // answered 204.
 func TestASubscriptionWaitingPastTheLockTimeoutIsBusy(t *testing.T) {
+	alone(t, limitsAreShort)
 	w := newIssueWorldWith(t, func(cfg *config.Config) { cfg.Database.LockTimeout = time.Second })
 	fix := w.newWorkItemIn(t, w.web, `{"name":"Fix"}`)
 	hers := w.subscriptionRows(t, fix, "alice")

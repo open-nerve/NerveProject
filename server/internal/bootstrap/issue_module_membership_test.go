@@ -81,6 +81,7 @@ func modulesBody(ids ...uuid.UUID) string {
 // nothing; alice empties it, Core and the archived Shelved left; empty
 // again changes nothing.
 func TestWorkItemsJoinAndLeaveModules(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnModulesOn(t, w.web)
 	auth, billing, core := w.newModule(t, `{"name":"Auth"}`), w.newModule(t, `{"name":"Billing"}`), w.newModule(t, `{"name":"Core"}`)
@@ -144,6 +145,7 @@ func TestWorkItemsJoinAndLeaveModules(t *testing.T) {
 // joined, then Auth left, which issue.updated's changes are, in that order.
 // Each write is on a business clock of its own, a minute apart.
 func TestTheCycleAndTheModulesChangeInOneWrite(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	w.turnModulesOn(t, w.web)
@@ -198,6 +200,7 @@ func TestTheCycleAndTheModulesChangeInOneWrite(t *testing.T) {
 // work item, while planning's writes are forbidden to him; alice's work
 // item is hidden from him: issue.not_found, as for any field.
 func TestOwnOnlyCallersChangeTheModulesOfTheirOwnWorkItems(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnModulesOn(t, w.web)
 	auth := w.newModule(t, `{"name":"Auth"}`)

@@ -10,6 +10,7 @@ import (
 )
 
 func TestProfileImagesReadsDoNotWrite(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	data := assetTestPNG(t)
 	avatar := uploadedAssetHTTP(t, w, "alice", "USER_AVATAR", `{"kind":"user"}`, "avatar.png", "image/png", data).Asset.ID

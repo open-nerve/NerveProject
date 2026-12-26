@@ -35,6 +35,7 @@ import (
 // through the app's publisher in the composition tests, which maps its publication since T8, T12's covering the 23
 // external types.
 func TestWebhookRulesCoverEveryFieldOfTheExportedProducers(t *testing.T) {
+	t.Parallel()
 	statuses := []issuedomain.IntakeStatus{issuedomain.IntakePending, issuedomain.IntakeSnoozed, issuedomain.IntakeAccepted,
 		issuedomain.IntakeDeclined, issuedomain.IntakeDuplicate}
 	triages := map[string][]shared.Change{}

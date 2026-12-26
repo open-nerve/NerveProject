@@ -38,6 +38,7 @@ func checkSearchIDs(t *testing.T, rows []domain.Issue, want ...uuid.UUID) {
 // The entire chain must be traversed even when its middle is invisible;
 // role widening, a one-level traversal or a one-direction edge leaks rows.
 func TestSearchIssueScopeAndExclusions(t *testing.T) {
+	t.Parallel()
 	t.Run("hierarchy", func(t *testing.T) {
 		w := newIssueWorld(t)
 		w.makeMember(t, "walt", w.web, shared.RoleMember)
@@ -221,6 +222,7 @@ func searchSourceScope(t *testing.T) {
 // Dropping issue_id without for, or decoding away a bad pair, broadens
 // searches or changes their public errors.
 func TestSearchHTTPContract(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	source := w.newWorkItemIn(t, w.web, `{"name":"Source"}`)
 	searchHTTPIDs(t, w, "alice", "q="+url.QueryEscape(strings.Repeat("界", 100)))

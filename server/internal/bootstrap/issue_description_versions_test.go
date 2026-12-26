@@ -47,6 +47,7 @@ func versionIDs(rows []answeredVersion) []uuid.UUID {
 }
 
 func TestDescriptionVersionsPages(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItemIn(t, w.web, `{"name":"Versions","description_html":"<p>First</p>"}`)
 	other := w.newWorkItemIn(t, w.web, `{"name":"Neighbor"}`)
@@ -138,6 +139,7 @@ func TestDescriptionVersionsPages(t *testing.T) {
 }
 
 func TestDescriptionVersionsVisibility(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	own := w.newWorkItemIn(t, w.web, `{"name":"Own"}`)
@@ -214,6 +216,7 @@ func (versionReadOnly) WithinTx(context.Context, func(context.Context) error) er
 }
 
 func TestDescriptionVersionsReadSnapshot(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItem(t)
 	v := savedVersion(t, w, id)
@@ -283,6 +286,7 @@ func seedVersionPage(t *testing.T, w issueWorld, item uuid.UUID, first domain.De
 // A real trim between API pages can remove the cursor's remaining rows. Keep
 // this interference counterexample separate from the stable 1/50/100 contract.
 func TestDescriptionVersionsPagesRetentionInterference(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItemIn(t, w.web, `{"name":"Retention between pages"}`)
 	holder, err := lockVersionPage(pgtest.Soon(t), w.pool, w.web)

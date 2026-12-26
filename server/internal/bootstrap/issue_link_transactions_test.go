@@ -23,6 +23,7 @@ import (
 )
 
 func TestIssueLinkWritesLockAndRecheck(t *testing.T) {
+	t.Parallel()
 	t.Run("project first", func(t *testing.T) {
 		w := newIssueWorld(t)
 		for _, iw := range issueWrites {
@@ -177,6 +178,7 @@ func assertLinkProjectLock(t *testing.T, w issueWorld, holder *requestProbe) {
 }
 
 func TestIssueLinkWriteRollback(t *testing.T) {
+	t.Parallel()
 	for _, operation := range []string{"createIssueLink", "updateIssueLink", "deleteIssueLink"} {
 		t.Run(operation, func(t *testing.T) {
 			w := newIssueWorld(t)

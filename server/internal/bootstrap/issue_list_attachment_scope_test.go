@@ -11,6 +11,7 @@ import (
 )
 
 func TestListAttachmentCountVisibilityAndRelations(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	counts := map[uuid.UUID]int64{}
@@ -74,6 +75,7 @@ func TestListAttachmentCountVisibilityAndRelations(t *testing.T) {
 }
 
 func TestListAttachmentCountPreferences(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	path := "/api/v0/me/projects/" + w.web.String() + "/preferences"
 	for _, order := range []string{"attachment_count", "-attachment_count"} {

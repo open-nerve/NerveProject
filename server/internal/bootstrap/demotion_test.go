@@ -198,6 +198,7 @@ func sendHoldingTheMemberships(t *testing.T, contract *apitest.Contract, pool *p
 // acme's project, by alice at the time of his workspace role's change, and
 // still beta's member and the admin of its project.
 func TestDemotingToGuestDemotesInTheWorkspacesProjects(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	dbURL := pgtest.NewDatabase(t)
 	base := startApp(t, testConfig(t, dbURL, false), migrations.FS())
@@ -262,6 +263,7 @@ func TestDemotingToGuestDemotesInTheWorkspacesProjects(t *testing.T) {
 // there, both his memberships by himself at the time of the restoring, and
 // the invitation is consumed.
 func TestAcceptingAsAGuestAgainDemotesInTheWorkspacesProjects(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	dbURL := pgtest.NewDatabase(t)
 	base := startApp(t, testConfig(t, dbURL, false), migrations.FS())

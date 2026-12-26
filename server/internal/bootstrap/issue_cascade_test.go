@@ -22,6 +22,7 @@ import (
 // each answer project.state_in_use: the work items are checked before the
 // default and the group (M4 design 3.5).
 func TestDeletingAStateAWorkItemIsInIsRefused(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	web := "/api/v0/projects/" + w.web.String()
 	var review, fix struct {
@@ -65,6 +66,7 @@ func TestDeletingAStateAWorkItemIsInIsRefused(t *testing.T) {
 // archived work item's too: deleting a label is a write on the project,
 // not on a work item. Feature's row is kept.
 func TestDeletingALabelTakesItOffTheWorkItems(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	web := "/api/v0/projects/" + w.web.String()
 	var ui, feature struct {

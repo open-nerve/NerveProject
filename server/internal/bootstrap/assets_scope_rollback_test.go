@@ -7,6 +7,7 @@ import (
 )
 
 func TestAssetScopeDeletionRollback(t *testing.T) {
+	t.Parallel()
 	for _, scope := range []string{"issue", "comment", "draft", "project", "workspace"} {
 		t.Run(scope, func(t *testing.T) {
 			w := newIssueWorld(t)

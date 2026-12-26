@@ -24,6 +24,7 @@ import (
 // in access's rule: here the two cannot part. Some accounts list no label,
 // some both unarchived projects'.
 func TestListingWorkspaceLabelsListsEachProjects(t *testing.T) {
+	t.Parallel()
 	d := prepareMatrix(t)
 	contract := apitest.Load(t)
 	base := startApp(t, d.config(t, pgtest.NewDatabaseFrom(t, d.url), nil), migrations.FS())
@@ -59,6 +60,7 @@ func TestListingWorkspaceLabelsListsEachProjects(t *testing.T) {
 // beta's; Web has a deleted label, Dropped, which alice created and
 // deleted, and which neither list holds.
 func TestWorkspaceLabelsKeepToTheirWorkspace(t *testing.T) {
+	t.Parallel()
 	w := newMemberWorld(t)
 	var dropped uuid.UUID
 	for _, l := range []struct {

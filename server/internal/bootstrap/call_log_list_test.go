@@ -40,6 +40,7 @@ func listedBefore(a, b listedCall) bool {
 // is none answers 400, limit=0 422 validation_failed, an api_token_id that
 // is no uuid 400. Every answer is checked against the contract.
 func TestListApiCallsReadsOnlyTheCallersOwn(t *testing.T) {
+	t.Parallel()
 	dbURL := pgtest.NewDatabase(t)
 	base, pool := startApp(t, testConfig(t, dbURL, false), migrations.FS()), openPool(t, dbURL)
 	contract := apitest.Load(t)

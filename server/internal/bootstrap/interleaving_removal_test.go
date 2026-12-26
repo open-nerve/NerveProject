@@ -65,6 +65,7 @@ func (r growthRace) opsWritten(t *testing.T) time.Time {
 // creation waits for acme's row, then decides once he is no member: 404
 // workspace.not_found, and there is no Ops.
 func TestARemovalAndTheRemovedMembersProjectSerialize(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	for _, creationFirst := range []bool{true, false} {
 		t.Run(fmt.Sprintf("creation first %v", creationFirst), func(t *testing.T) {
@@ -176,6 +177,7 @@ func (r adminRace) waitsAtAWrite(t *testing.T) bool {
 // that decided without its lock would wait for acme's row at its write of
 // it, which WaitForLockWaitOn counts too.
 func TestARemovalAndTheRemovedAdminsDeletionSerialize(t *testing.T) {
+	t.Parallel()
 	for _, deletionFirst := range []bool{true, false} {
 		t.Run(fmt.Sprintf("deletion first %v", deletionFirst), func(t *testing.T) {
 			r := newAdminRace(t)

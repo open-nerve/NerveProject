@@ -109,6 +109,7 @@ func projectOf(c caller) string {
 // columns are the workspace level's and those of every table a row may
 // name (matrixTables), so that a new table's are checked once it is listed.
 func TestEveryColumnCallsAsARegisteredAccount(t *testing.T) {
+	t.Parallel()
 	var used []caller
 	for _, c := range slices.Concat(workspaceColumns, slices.Concat(matrixTables...)) {
 		if !slices.Contains(matrixAccounts, accountOf(c)) {
@@ -147,6 +148,7 @@ func TestEveryColumnCallsAsARegisteredAccount(t *testing.T) {
 // here, and so does one listed at both: either would leave its rows'
 // writes classed by accident.
 func TestEachMatrixTableIsOfOneLevel(t *testing.T) {
+	t.Parallel()
 	for _, table := range matrixTables {
 		same := func(other []caller) bool { return slices.Equal(other, table) }
 		if project, workspace := slices.ContainsFunc(projectTables, same), slices.ContainsFunc(workspaceLevelTables, same); project == workspace {
@@ -174,6 +176,7 @@ func noProjectTable(op, param string, columns ...caller) []string {
 // seeded under it (a membership, a state), and a parameter listed as not a
 // target leaves the path's others checked.
 func TestMatrixViolationsCatchesEachColumnGap(t *testing.T) {
+	t.Parallel()
 	s := newSeeded().in(t)
 	getProject := apitest.Operation{ID: "getProject", Tags: []string{"project"}, Method: http.MethodGet, Path: "/api/v0/projects/{project_id}"}
 	cells := map[caller]cell{}

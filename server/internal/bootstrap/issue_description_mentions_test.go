@@ -13,6 +13,7 @@ import (
 // not though it was stored with a block's id, which cleaning removes now,
 // and mentions an account that is no member since.
 func TestAnUnchangedDescriptionSaveWritesNothing(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	html := `<p data-id="block">Same</p>` + mentionHTML(w.ids["bob"])
 	id := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Unchanged","description_html":%q}`, html))
@@ -36,6 +37,7 @@ func TestAnUnchangedDescriptionSaveWritesNothing(t *testing.T) {
 }
 
 func TestIssueDescriptionMembershipUsesVisibility(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	w.send(t, "alice", http.MethodPatch, "/api/v0/projects/"+w.web.String(), `{"guest_view_all_features":true}`, 200)

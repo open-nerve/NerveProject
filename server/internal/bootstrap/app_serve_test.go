@@ -15,6 +15,7 @@ import (
 // every 200 ms, so that a drain that yields (JobSnooze(0)) is fetched again about 0.2 s after rather than at River's
 // 1 s poll (the T2 probe: a chain idled about 1.15 s a slice); the other two queues keep River's poll.
 func TestTheJobsConfigPollsTheWebhookQueueAlone(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.DiscardHandler)
 	got := jobsConfig(config.JobsConfig{DefaultWorkers: 11, PeriodicWorkers: 3, WebhookWorkers: 7, ShutdownTimeout: 9 * time.Second}, logger)
 	want := jobs.Config{ShutdownTimeout: 9 * time.Second, Logger: logger, Queues: map[string]int{"default": 11, "periodic": 3, "webhook": 7},

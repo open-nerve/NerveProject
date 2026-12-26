@@ -19,6 +19,7 @@ import (
 // TestPurgeCatalogCoversTablesAndIncomingKeys's and
 // TestPurgeDeletedRunsWithRuntimeRole's (spec §2.7).
 func TestAWebhookIsPurgedSixtyDaysAfterItsDeletion(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	owner, workspace := uuid.NewV7(), uuid.NewV7()
 	for _, seed := range []struct {

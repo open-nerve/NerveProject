@@ -14,6 +14,7 @@ import (
 // The writes on a project's files and on its work items consume the same
 // gate; the read of a file's content does not enter it.
 func TestAssetSharedGateInterleaving(t *testing.T) {
+	t.Parallel()
 	for _, assetFirst := range []bool{true, false} {
 		t.Run(fmt.Sprintf("asset first=%t", assetFirst), func(t *testing.T) {
 			url := pgtest.NewDatabase(t)

@@ -33,6 +33,7 @@ func holdingSigned(t *testing.T, w issueWorld, f signedFiles, who, lock string) 
 // transaction holds every row it signs by, FOR UPDATE, the strongest lock
 // there is, it answers what it shows, signed.
 func TestTheSignedReadsWaitForNoWrite(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	f := newSignedFiles(t, w, "alice")
 	waitForFanouts(t, w.pool)
@@ -56,6 +57,7 @@ func TestTheSignedReadsWaitForNoWrite(t *testing.T) {
 // what bob asks meanwhile, a read of a work item and a write to another
 // project; then the pool has every connection back, the rows still held.
 func TestTheSignedReadsLeaveThePoolToTheOthers(t *testing.T) {
+	t.Parallel()
 	// A run of the trim, one in two seconds in the other observed worlds, would
 	// wait for Web's row with a connection of the pool.
 	w := newPoolWorld(t, func(cfg *config.Config) { cfg.Issue.TrimVersionsInterval = time.Hour })

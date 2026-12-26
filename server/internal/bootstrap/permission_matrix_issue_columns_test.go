@@ -107,6 +107,7 @@ func issueTable(project, own map[caller]cell) map[caller]cell {
 // would ask the guest rule's other case under its name, and its 404 could
 // pass for his own.
 func TestMatrixViolationsCatchesAnotherCasesWorkItem(t *testing.T) {
+	t.Parallel()
 	s := newSeeded().in(t)
 	getIssue := apitest.Operation{ID: "getIssue", Tags: []string{"issue"}, Method: http.MethodGet, Path: "/api/v0/issues/{issue_id}"}
 	row := matrixRow{op: getIssue.ID, columns: issueColumns, request: toWorkItem(http.MethodGet, "", ""),
@@ -135,6 +136,7 @@ func TestMatrixViolationsCatchesAnotherCasesWorkItem(t *testing.T) {
 // under its name; a workspace-level row's admin, member and guest would
 // ask no project's column (X are the project level's too).
 func TestMatrixViolationsCatchesAnotherCasesIdentifier(t *testing.T) {
+	t.Parallel()
 	s := newSeeded().in(t)
 	byID := apitest.Operation{ID: "getIssueByIdentifier", Tags: []string{"issue"}, Method: http.MethodGet,
 		Path: "/api/v0/workspaces/{slug}/issues/{identifier}"}

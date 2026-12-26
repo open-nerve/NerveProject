@@ -19,6 +19,7 @@ import (
 )
 
 func TestDeletionInterleaving24(t *testing.T) {
+	t.Parallel()
 	t.Run("all-skipped_then_mixed_then_all-skipped", testDeletionCandidateProgress)
 	for _, reverse := range []bool{false, true} {
 		for _, liveFirst := range []bool{false, true} {
@@ -233,6 +234,7 @@ func testDeletionCandidateProgress(t *testing.T) {
 }
 
 func TestDeletionInterleaving25(t *testing.T) {
+	t.Parallel()
 	for _, oldFirst := range []bool{false, true} {
 		t.Run(fmt.Sprintf("OldCompletesFirst=%t", oldFirst), func(t *testing.T) {
 			// Old's worker stays at its barrier while the workspace's jobs are

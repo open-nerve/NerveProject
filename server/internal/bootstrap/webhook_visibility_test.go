@@ -82,6 +82,7 @@ func goneAs(t *testing.T, e sentEvent, want map[string]uuid.UUID) {
 //
 // Every row ends; his receiver is sent his work item's four, each logged, his, and nothing of the others.
 func TestWebhookDeliversOnlyWhatItsOwnerReads(t *testing.T) {
+	t.Parallel()
 	w := oneWorkerWorld(t)
 	w.adminGuest(t)
 	hers := w.newWorkItemIn(t, w.web, `{"name":"Hers"}`)
@@ -154,6 +155,7 @@ func TestWebhookDeliversOnlyWhatItsOwnerReads(t *testing.T) {
 //   - In Ops, a work item changed and then deleted, and its comment changed and then deleted, before their attempts,
 //     are delivered gone: {id, project_id}, a comment's with issue_id; a cycle of Ops changed is delivered whole.
 func TestWebhookAProjectsDeletionEndsItsQueuedEvents(t *testing.T) {
+	t.Parallel()
 	w := oneWorkerWorld(t)
 	w.turnCyclesOn(t, w.web)
 	w.turnModulesOn(t, w.web)

@@ -95,6 +95,7 @@ const day = 24 * time.Hour
 // ahead of the real one, so a bound taken on the real clock would keep the
 // 31-day row, and one at now would take the 29-day one.
 func TestExpireLogsKeepTheRetentionOnTheBusinessClock(t *testing.T) {
+	t.Parallel()
 	w := newLogWorld(t)
 	hook := w.hook(t)
 	kept := []uuid.UUID{w.log(t, hook, 29*day), w.log(t, hook, 30*day), w.log(t, hook, time.Hour)}
@@ -133,6 +134,7 @@ func stepping(step time.Duration) func() time.Time {
 // ending it; a budget one batch uses up, on the runtime clock, stops a run
 // after its first batch, and each next run deletes on from there.
 func TestExpireLogsDeleteInBatchesWithinTheBudget(t *testing.T) {
+	t.Parallel()
 	w := newLogWorld(t)
 	hook := w.hook(t)
 	young := w.log(t, hook, day)
@@ -165,6 +167,7 @@ func TestExpireLogsDeleteInBatchesWithinTheBudget(t *testing.T) {
 // webhook's (M8 design 4.3, M8 P2c spec §2.7, re-106 m17): webhook_logs is
 // not one of the purge's tables, its rows go with their webhook.
 func TestExpireLogsLeaveACleanedUpWebhooksLogsToTheCascade(t *testing.T) {
+	t.Parallel()
 	w := newLogWorld(t)
 	gone, live := w.hook(t), w.hook(t)
 	w.log(t, gone, 62*day)
@@ -188,6 +191,7 @@ func TestExpireLogsLeaveACleanedUpWebhooksLogsToTheCascade(t *testing.T) {
 // cleanup.expire_logs_interval, each tried once (M8 P3b spec §2.2); River
 // ends a run at the budget and 5 s more (re-106 m18 ①).
 func TestExpireLogsJob(t *testing.T) {
+	t.Parallel()
 	uc := newExpireLogs(nil, stoppedClock{}, time.Now, 1000, 2*time.Minute)
 	job := expireLogsJob(uc, 3*time.Hour)
 	spec := job.Periodic

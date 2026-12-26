@@ -78,6 +78,7 @@ func memberRelations(t *testing.T, w issueWorld) []uuid.UUID {
 	return ids
 }
 func TestMemberIssueRelationTarget(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	ids := memberRelations(t, w)
 	memberListIDs(t, w, "walt", "bob", "assigned", "", ids[0])
@@ -117,6 +118,7 @@ func TestMemberIssueRelationTarget(t *testing.T) {
 	}
 }
 func TestMemberIssueVisibility(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	ids := memberRelations(t, w)
 	// Another visible project joins the caller scope; filtering cannot grant an unseen project.
@@ -168,6 +170,7 @@ func TestMemberIssueVisibility(t *testing.T) {
 	memberListIDs(t, w, "walt", "bob", "subscribed", "")
 }
 func TestListMemberIssuesTargetStates(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	ids := memberRelations(t, w)
 	path := memberIssuesPath(w, "bob") + "?relation=created"

@@ -12,6 +12,7 @@ import (
 )
 
 func TestRawStoragePreservesLegalWorkspacePages(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	base := startApp(t, testConfig(t, pgtest.NewDatabase(t), false), migrations.FS())
 	token := registerAccount(t, contract, base, "storage-owner@example.com").AccessToken
@@ -35,6 +36,7 @@ func TestRawStoragePreservesLegalWorkspacePages(t *testing.T) {
 }
 
 func TestRawStorageLeavesBuildAssetsAndOldURLs(t *testing.T) {
+	t.Parallel()
 	base := startApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
 	for _, tc := range []struct {
 		path   string

@@ -44,6 +44,7 @@ func intakeIn(t *testing.T, raw string) *answeredIntake {
 // accepted, and so do then bob's read, read by its identifier, change into
 // Done, archiving and unarchiving of it.
 func TestEachDetailAnswerCarriesItsIntakeRow(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	var fix struct {
 		ID         uuid.UUID `json:"id"`

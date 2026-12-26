@@ -98,6 +98,7 @@ func issueEventCount(t *testing.T, w issueWorld) int {
 	return n
 }
 func TestIssueCreatedEventComposition(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	parent := w.newWorkItem(t)
 	var label struct {
@@ -170,6 +171,7 @@ func TestIssueCreatedEventComposition(t *testing.T) {
 }
 
 func TestIssueUpdatedEventComposition(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItemIn(t, w.web, `{"name":"Initial","description_html":"<p>Old</p>"}`)
 	at := time.Date(2044, 5, 6, 7, 8, 9, 123456000, time.UTC)
@@ -280,6 +282,7 @@ func TestIssueUpdatedEventComposition(t *testing.T) {
 // after his subscription row was deleted (as P1a's unsubscribe deletes it),
 // is not subscribed again; wanda is.
 func TestIssueEventDescriptionMentions(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	w.makeMember(t, "wanda", w.web, shared.RoleAdmin)
@@ -343,6 +346,7 @@ func TestIssueEventDescriptionMentions(t *testing.T) {
 // its own-only guest, get mention rows of the write; only wanda, who sees
 // the item, a subscription; bob, unsubscribed, none again.
 func TestADescriptionSaveSubscribesTheVisibleNewlyMentioned(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	mentioned := mentionHTML(w.ids["bob"], w.ids["walt"], w.ids["wanda"])
 	id := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Mentions","description_html":%q}`, "<p>Before</p>"+mentioned))
@@ -377,6 +381,7 @@ func TestADescriptionSaveSubscribesTheVisibleNewlyMentioned(t *testing.T) {
 }
 
 func TestIssueUpdatedEventHiddenOldParent(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	hidden := w.newWorkItem(t)

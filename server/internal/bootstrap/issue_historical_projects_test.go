@@ -15,6 +15,7 @@ import (
 // Conversion preserves every field, argument and context, and never turns a
 // directory failure into an empty successful result.
 func TestHistoricalProjectsConversion(t *testing.T) {
+	t.Parallel()
 	workspaceID, actorID := uuid.NewV7(), uuid.NewV7()
 	first, second := uuid.NewV7(), uuid.NewV7()
 	f := &fakeIssueProjects{historical: []project.HistoricalIssueProject{
@@ -43,6 +44,7 @@ func TestHistoricalProjectsConversion(t *testing.T) {
 // The real provider and converter keep a workspace admin's project guest scope,
 // while the same actor's project member scope remains unrestricted.
 func TestHistoricalProjectsComposition(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.makeMember(t, "wanda", w.web, shared.RoleAdmin)
 	other := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Other", "OTHER")

@@ -32,6 +32,7 @@ func (w issueWorld) listedRelations(t *testing.T, name string, id uuid.UUID) []s
 // Ordinary scope excludes ended/deleted memberships and archived/deleted
 // projects, while the explicitly authorized archived source keeps its scope.
 func TestRelationListUsesVisibleProjects(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")
 	w.makeMember(t, "walt", ops, shared.RoleGuest)
@@ -84,6 +85,7 @@ func TestRelationListUsesVisibleProjects(t *testing.T) {
 // One connection is occupied by the independent RO/RR transaction. Any source,
 // authorization, directory, relation, count or parent read escaping ctx times out.
 func TestRelationListReadSnapshot(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	source := w.newWorkItemBy(t, "walt", w.web, `{"name":"Source"}`)
@@ -130,6 +132,7 @@ type relationList struct {
 // puts under her Up: he lists the relation as alice does, compared whole,
 // but with Other under none, since Up is hidden from him.
 func TestARelationListShowsWhatTheCallerSees(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")
 	w.makeMember(t, "bob", ops, shared.RoleMember)

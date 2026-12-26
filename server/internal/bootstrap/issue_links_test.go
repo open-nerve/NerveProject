@@ -58,6 +58,7 @@ func longAPILinkURL() string {
 	return string(out)
 }
 func TestCreateIssueLinkAPI(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id, other := w.newWorkItem(t), w.newWorkItem(t)
 	long := longAPILinkURL()
@@ -95,6 +96,7 @@ func TestCreateIssueLinkAPI(t *testing.T) {
 	}
 }
 func TestListIssueLinksAPI(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id, other := w.newWorkItem(t), w.newWorkItem(t)
 	a := createLink(t, w, "bob", id, "http://169.254.169.254/a")
@@ -127,6 +129,7 @@ func TestListIssueLinksAPI(t *testing.T) {
 	}
 }
 func TestListIssueLinksGuestVisibility(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	other := w.newWorkItem(t)
 	w.makeMember(t, "walt", w.web, shared.RoleMember)
@@ -151,6 +154,7 @@ func TestListIssueLinksGuestVisibility(t *testing.T) {
 	w.send(t, "walt", http.MethodPost, linksOf(other), `{"url":"http://169.254.169.254/no"}`, 403)
 }
 func TestCreateIssueLinkEventComposition(t *testing.T) {
+	t.Parallel()
 	for n, title := range []*string{nil, eventValue("  Named  ")} {
 		t.Run([]string{"null title", "title value"}[n], func(t *testing.T) {
 			w := newIssueWorld(t)
@@ -191,6 +195,7 @@ func TestCreateIssueLinkEventComposition(t *testing.T) {
 }
 
 func TestCreateIssueLinkPublicationRollback(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItem(t)
 	beforeIssue := issueRow(t, w, id)

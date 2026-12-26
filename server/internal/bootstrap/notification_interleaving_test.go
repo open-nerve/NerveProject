@@ -68,6 +68,7 @@ func (w issueWorld) deleting(t *testing.T, path string) func(t *testing.T) {
 // notifications, that one too, at the project's deletion, in its first attempt: its snoozes consumed none. No
 // notification of Ops is left live.
 func TestAFanoutAndTheDeletionOfItsWorkItemOrProject(t *testing.T) {
+	t.Parallel()
 	w := newHeldFanoutWorld(t, func(*config.Config) {})
 	bob := w.ids["bob"]
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")

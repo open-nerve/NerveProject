@@ -125,6 +125,7 @@ func (w issueWorld) relationRows(t *testing.T, item uuid.UUID, at time.Time) []s
 // Far's blocked_by, a row of Ops, and is a row of Far's activity,
 // blocked_by, and one of Mid's, blocking.
 func TestWorkItemsAreRelatedAcrossProjects(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")
 	w.makeMember(t, "bob", ops, shared.RoleMember)
@@ -197,6 +198,7 @@ func TestWorkItemsAreRelatedAcrossProjects(t *testing.T) {
 // refused, 422, nothing written. An archived work item, and one of an
 // archived project, relate to none (409).
 func TestWhatAWorkItemMayNotBeRelatedTo(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	near := w.newWorkItemIn(t, w.web, `{"name":"Near"}`)
 	up := w.newWorkItemIn(t, w.web, `{"name":"Up"}`)
@@ -259,6 +261,7 @@ func TestWhatAWorkItemMayNotBeRelatedTo(t *testing.T) {
 // comes first; alice lists Hers and Mine, with its two. Up, alice's, walt
 // finds not to relate: the very 404 of a work item not there.
 func TestTheGuestRuleHoldsForRelations(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	up := w.newWorkItemIn(t, w.web, `{"name":"Up"}`)

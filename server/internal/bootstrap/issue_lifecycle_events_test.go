@@ -68,6 +68,7 @@ func lifecycleRows(t *testing.T, w issueWorld, id uuid.UUID) map[string]string {
 }
 
 func TestIssueDeletionEvents(t *testing.T) {
+	t.Parallel()
 	for _, guest := range []bool{false, true} {
 		for _, reject := range []bool{false, true} {
 			t.Run(fmt.Sprintf("guest=%t/final subscriber fails=%t", guest, reject), func(t *testing.T) {
@@ -156,6 +157,7 @@ func TestIssueDeletionEvents(t *testing.T) {
 }
 
 func TestIssueArchivalEvents(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.doneWorkItem(t)
 	at := time.Date(2044, 5, 6, 7, 8, 9, 123456000, time.UTC)
@@ -217,6 +219,7 @@ func TestIssueArchivalEvents(t *testing.T) {
 }
 
 func TestIssueDeletionEventsCascade(t *testing.T) {
+	t.Parallel()
 	// One real module owns both the positive-control request and the Runner's
 	// background writes. Without an attached observer, a zero count proves nothing.
 	for _, wholeWorkspace := range []bool{false, true} {

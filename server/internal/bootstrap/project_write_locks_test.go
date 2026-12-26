@@ -157,6 +157,7 @@ func writesOnAProject(ops []apitest.Operation, rows []matrixRow) []string {
 // path names the project and its rows a project table's columns, nor an
 // asset's write, also when its row names a project table's columns.
 func TestWritesOnAProjectAreEachShape(t *testing.T) {
+	t.Parallel()
 	ops := []apitest.Operation{
 		{ID: "createIssue", Tags: []string{"issue"}, Method: http.MethodPost, Path: "/api/v0/projects/{project_id}/issues"},
 		{ID: "createCycle", Tags: []string{"planning"}, Method: http.MethodPost, Path: "/api/v0/projects/{project_id}/cycles"},
@@ -268,6 +269,7 @@ func lockOn(t *testing.T, pool *pgxpool.Pool, from string, args ...any) string {
 // first that fails ends the test, as a write left waiting could hold what
 // the next one's probes look at.
 func TestEachWriteOnAProjectSharesItsWorkspaceFirst(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	ops := make([]string, len(projectWrites))
 	for i, w := range projectWrites {

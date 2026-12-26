@@ -20,6 +20,7 @@ import (
 // deleting nothing or reusing a historical completed job cannot satisfy these
 // observations.
 func TestPurgeScale(t *testing.T) {
+	alone(t, timesItself)
 	if os.Getenv("NERVE_PURGE_SCALE") != "1" {
 		t.Skip("NERVE_PURGE_SCALE=1 required: default skip is not scale validation")
 	}

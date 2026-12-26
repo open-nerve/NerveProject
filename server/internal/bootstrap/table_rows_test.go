@@ -70,6 +70,7 @@ func writtenInTheBackground(table string) bool {
 // in the two base64 alphabets, so the tag in standard base64 is found by
 // that form alone, not by the token's own 22 characters.
 func TestTheRowChecksSeeEveryTable(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	exec := func(sql string, args ...any) {
 		t.Helper()
@@ -122,6 +123,7 @@ func TestTheRowChecksSeeEveryTable(t *testing.T) {
 // about a second after the request. api_tokens, which a prefix public.api_
 // would leave out too, and every other table are compared.
 func TestTheBackgroundTablesAreRiversAndTheCallLog(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	var rivers []string
 	if err := pool.QueryRow(pgtest.Soon(t), `SELECT coalesce(array_agg(format('%I.%I', schemaname, tablename) ORDER BY tablename), '{}')

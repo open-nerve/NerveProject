@@ -64,6 +64,7 @@ func joinedAnew(t *testing.T, pool *pgxpool.Pool, project, user uuid.UUID, role 
 // his role his workspace role, at 65535; his new membership and his display
 // settings there are stored, by him within the request.
 func TestAnArchivedProjectIsJoinedAsAnyOther(t *testing.T) {
+	t.Parallel()
 	contract, base, pool, alice, aliceID, web, _ := twoProjects(t)
 	bob := registerAccount(t, contract, base, "bob@example.com").AccessToken
 	bobID := accountID(t, contract, base, bob)
@@ -105,6 +106,7 @@ func TestAnArchivedProjectIsJoinedAsAnyOther(t *testing.T) {
 // asks for, below the ended one and above it. His workspace role is
 // changed through the API before the last row.
 func TestARestoredMembershipGivesNoMoreThanItHad(t *testing.T) {
+	t.Parallel()
 	contract, base, pool, alice, aliceID, web, ops := twoProjects(t)
 	bob := registerAccount(t, contract, base, "bob@example.com").AccessToken
 	bobID := accountID(t, contract, base, bob)
@@ -221,6 +223,7 @@ func TestARestoredMembershipGivesNoMoreThanItHad(t *testing.T) {
 // alice's adding him and his joining answer 500 and change no membership
 // and no display settings. Once commits are allowed again, he joins.
 func TestAGrowthRefusedAtItsCommitLeavesNoRow(t *testing.T) {
+	t.Parallel()
 	contract, base, pool, alice, aliceID, web, _ := twoProjects(t)
 	bob := registerAccount(t, contract, base, "bob@example.com").AccessToken
 	bobID := accountID(t, contract, base, bob)

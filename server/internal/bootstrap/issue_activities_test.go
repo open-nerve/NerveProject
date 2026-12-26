@@ -48,6 +48,7 @@ func activityPage(t *testing.T, w issueWorld, actor, path string) answeredActivi
 }
 
 func TestActivityReferencesGuest(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	target := w.newWorkItemBy(t, "walt", w.web, `{"name":"Own target"}`)
@@ -96,6 +97,7 @@ func TestActivityReferencesGuest(t *testing.T) {
 // row for anyone else. bob's second save, right after his first, moves his
 // row to its time.
 func TestActivityOfADescriptionLeavesItsTextOut(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.makeMember(t, "walt", w.web, shared.RoleGuest)
 	w.send(t, "alice", http.MethodPatch, "/api/v0/projects/"+w.web.String(), `{"guest_view_all_features":true}`, 200)
@@ -126,6 +128,7 @@ func TestActivityOfADescriptionLeavesItsTextOut(t *testing.T) {
 }
 
 func TestActivityReferencesProjectDeletion(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	target := w.newWorkItemIn(t, w.web, `{"name":"Target"}`)
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")

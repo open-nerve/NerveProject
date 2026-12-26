@@ -34,6 +34,7 @@ import (
 // as last written by him, and checked so: a write that kept its row's
 // writer would pass for alice's otherwise, she having made it.
 func TestTheWritesOnAProjectStampTheirRequest(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	dbURL := pgtest.NewDatabase(t)
 	base := startApp(t, testConfig(t, dbURL, false), migrations.FS())
@@ -300,6 +301,7 @@ func inWorkspaceOf(t *testing.T, pool *pgxpool.Pool, project, user, by uuid.UUID
 // as default assignee: 422 naming the field not_allowed, and the project
 // as it was. erin, its member, is taken as both.
 func TestTheLeadAndTheDefaultAssigneeAreActiveMembersWhoAreNoGuests(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	dbURL := pgtest.NewDatabase(t)
 	base := startApp(t, testConfig(t, dbURL, false), migrations.FS())
@@ -360,6 +362,7 @@ func TestTheLeadAndTheDefaultAssigneeAreActiveMembersWhoAreNoGuests(t *testing.T
 // is 422 naming his second place duplicate, alone, and bob has neither a
 // membership of Web nor display settings in it.
 func TestAnAddThatNamesAnAccountTwiceWritesNothing(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	dbURL := pgtest.NewDatabase(t)
 	base := startApp(t, testConfig(t, dbURL, false), migrations.FS())

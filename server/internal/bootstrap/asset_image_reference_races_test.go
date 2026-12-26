@@ -22,6 +22,7 @@ func (f imageCandidateFunc) PurgeAssetCandidates(ctx context.Context, at time.Ti
 }
 
 func TestImageReferencePurgeKeepsChangedReference(t *testing.T) {
+	t.Parallel()
 	w := newImageReferenceWorld(t)
 	rows := assetpg.New(w.pool)
 	next := w.images[0]
@@ -57,6 +58,7 @@ func TestImageReferencePurgeKeepsChangedReference(t *testing.T) {
 }
 
 func TestImageReferencePurgeZeroDeleteAdvances(t *testing.T) {
+	t.Parallel()
 	w := newImageReferenceWorld(t)
 	rows := assetpg.New(w.pool)
 	first := true
@@ -89,6 +91,7 @@ func TestImageReferencePurgeZeroDeleteAdvances(t *testing.T) {
 }
 
 func TestImageReferencePurgeLockOrder(t *testing.T) {
+	t.Parallel()
 	for _, target := range []string{"users", "workspaces", "projects", "file_assets"} {
 		t.Run(target, func(t *testing.T) {
 			w := newImageReferenceWorld(t)

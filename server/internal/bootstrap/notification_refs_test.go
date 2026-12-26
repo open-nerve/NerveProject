@@ -69,6 +69,7 @@ func (f *fakeNotificationIdentifiers) NotificationIdentifiers(_ context.Context,
 // identifier, but one whose project has none, deleted since. No refs read
 // no identifiers; a failure of either read is its error, and no answer.
 func TestNotificationIssueRefsReadOnceEach(t *testing.T) {
+	t.Parallel()
 	gail, web, ops, gone := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	a, b, c, d := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	grants := []notification.Grant{{ProjectID: web, OwnOnly: true}, {ProjectID: ops}, {ProjectID: gone}}
@@ -127,6 +128,7 @@ func TestNotificationIssueRefsReadOnceEach(t *testing.T) {
 // her deleted one, nor Secret's, nor Site's, which is beta's, nor an id of
 // no work item.
 func TestNotificationIssueRefsNameWhatTheReaderSees(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	ctx := context.Background()
 	gail, alice := uuid.NewV7(), uuid.NewV7()

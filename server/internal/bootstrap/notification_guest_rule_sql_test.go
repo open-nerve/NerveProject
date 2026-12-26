@@ -44,6 +44,7 @@ var errRolledBack = errors.New("rolled back")
 // is against the predicate, not a copy of its table: a rule that changed
 // would hold the SQL to the change.
 func TestNotificationGuestRuleSQLIsHiddenFrom(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	ctx := context.Background()
 	gail, alice, acme := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()

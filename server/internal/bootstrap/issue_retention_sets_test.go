@@ -27,6 +27,7 @@ func retentionPurge(w issueWorld, at time.Time) *purgeDeleted {
 // chain makes the 59-day tombstones ineligible for any parent cascade. Real
 // periodic jobs remain enabled; both requested orders converge to the same IDs.
 func TestTrimAndPurgeUseDisjointVersionSets(t *testing.T) {
+	t.Parallel()
 	for _, archival := range []string{"live", "manual", "auto"} {
 		for _, first := range []string{"trim", "purge"} {
 			t.Run(archival+"/"+first+"_first", func(t *testing.T) {

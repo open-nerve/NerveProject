@@ -30,6 +30,7 @@ import (
 // of his. The member's list refuses both groups, and a project's
 // preferences keep either, subgrouped by the other.
 func TestIssueListPlanningGroups(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.makeMember(t, "walt", w.web, shared.RoleMember)
 	f := listGroupFixture{w: w, groups: map[string]listGroupWant{}, keys: map[uuid.UUID]json.RawMessage{}, rows: map[uuid.UUID]listRowWant{}}

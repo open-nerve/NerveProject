@@ -18,6 +18,7 @@ import (
 )
 
 func TestAssetParentEventRollsBackAfterSynchronousMark(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItem(t)
 	a := assetRowForHost(t, w, assetdomain.ScopeIssue, id, id)
@@ -62,6 +63,7 @@ func TestAssetParentEventRollsBackAfterSynchronousMark(t *testing.T) {
 }
 
 func TestAssetParentJobsUseOriginalTransaction(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	client, err := jobs.NewInserter(w.pool)
 	if err != nil {

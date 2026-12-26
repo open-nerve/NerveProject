@@ -58,6 +58,7 @@ type visitRaceWorld struct {
 // takes the app's four connections from the next cell's writes. Each group
 // is a subtest, and each cell one of it.
 func TestRecentVisitWritesInterleave(t *testing.T) {
+	t.Parallel()
 	dbURL := pgtest.NewDatabase(t)
 	w := visitRaceWorld{issueWorld: newIssueWorldOnRequests(t, dbURL, openPool(t, dbURL), func(*config.Config) {}, &requestQueries{})}
 	w.makeMember(t, "walt", w.web, shared.RoleMember)

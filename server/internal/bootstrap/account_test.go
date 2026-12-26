@@ -40,6 +40,7 @@ func call(t *testing.T, contract *apitest.Contract, method, url, token, body str
 // session, the token keeps working, and only the new password signs in (M2
 // design 3.5, story A7).
 func TestChangingThePasswordWithAPersonalAccessToken(t *testing.T) {
+	t.Parallel()
 	base, pool := sessionApp(t)
 	contract := apitest.Load(t)
 	session := registerAccount(t, contract, base, "change@example.com")
@@ -67,6 +68,7 @@ func TestChangingThePasswordWithAPersonalAccessToken(t *testing.T) {
 // token stays but authenticates no more; the right password answers
 // identity.account_deactivated (M2 design 3.5, story A12).
 func TestDeactivatingWithAPersonalAccessToken(t *testing.T) {
+	t.Parallel()
 	base, pool := sessionApp(t)
 	contract := apitest.Load(t)
 	token := createPAT(t, contract, base, registerAccount(t, contract, base, "leaving@example.com").AccessToken).Token
@@ -101,6 +103,7 @@ func TestDeactivatingWithAPersonalAccessToken(t *testing.T) {
 }
 
 func TestTheAccountAndItsPreferencesWithAPersonalAccessToken(t *testing.T) {
+	t.Parallel()
 	contract, base, token := accountApp(t, "account@example.com")
 
 	meStatus, me := call(t, contract, http.MethodPatch, base+"/api/v0/me", token, `{"first_name":"Ann","user_timezone":"Asia/Shanghai"}`)

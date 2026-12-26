@@ -16,6 +16,7 @@ import (
 // A hidden avatar must take precedence over an unuploaded cover in either UUID
 // order. The reply is identical to a missing avatar, including problem headers.
 func TestImageAuthHiddenPriority(t *testing.T) {
+	t.Parallel()
 	for _, hiddenFirst := range []bool{true, false} {
 		t.Run(fmt.Sprintf("hidden first=%t", hiddenFirst), func(t *testing.T) {
 			w := newIssueWorld(t)
@@ -72,6 +73,7 @@ func checkImageRefusalsEqual(t *testing.T, w issueWorld, who, path, firstBody, s
 // the reads that sign its images and files do not enter it. Cancellation must
 // release both the active SQL and its gate slot.
 func TestImageAuthSharedGateAndCancel(t *testing.T) {
+	t.Parallel()
 	w := newObservedIssueWorldWith(t, func(c *config.Config) {
 		c.Issue.WriteGate = config.WriteGateConfig{PerProject: 1, MaxQueue: 0, MaxWait: time.Second}
 	})

@@ -33,6 +33,7 @@ func inProgress(t *testing.T, w issueWorld) string {
 // issue.archived, and it stays in Done. Only the write that went through
 // is in the activity: bob's move, or the archiving.
 func TestArchivingAWorkItemAndMovingItSerialize(t *testing.T) {
+	t.Parallel()
 	inBothOrders(t, func(t *testing.T, w issueWorld) { w.doneWorkItem(t) }, "archived", archivesIssue("alice"), "moved",
 		changesIssue("bob", inProgress), func(t *testing.T, w issueWorld, archivedFirst bool, archived, moved exchange) {
 			state, said, archivals := "In Progress", []string{"state: Done → In Progress"}, 0

@@ -48,6 +48,7 @@ func (f *fakeIdentityAccounts) ShareAccountByEmail(_ context.Context, email stri
 // the account asked for, its state converted, found and the error as they
 // came.
 func TestWorkspaceAccountsConvertsIdentitysAnswer(t *testing.T) {
+	t.Parallel()
 	alice := identityapp.AccountState{ID: uuid.NewV7(), Email: "alice@corp.com", Active: true}
 	bob := identityapp.AccountState{ID: uuid.NewV7(), Email: "bob@corp.com", Active: false}
 	fake := &fakeIdentityAccounts{states: []identityapp.AccountState{alice, bob}}
@@ -101,6 +102,7 @@ func TestWorkspaceAccountsConvertsIdentitysAnswer(t *testing.T) {
 // over each profile, every field converted, in identity's order; an error
 // as it came, without profiles.
 func TestWorkspaceProfilesConvertsIdentitysAnswer(t *testing.T) {
+	t.Parallel()
 	alice := identityapp.PublicProfile{ID: uuid.NewV7(), Email: "alice@corp.com", FirstName: "Alice", LastName: "Liddell", DisplayName: "al"}
 	bob := identityapp.PublicProfile{ID: uuid.NewV7(), Email: "bob@corp.com", DisplayName: "bob"}
 	fake := &fakeIdentityProfiles{profiles: []identityapp.PublicProfile{alice, bob}}
@@ -158,6 +160,7 @@ func (f *fakeWorkspaceDirectory) ShareWorkspaceByID(_ context.Context, id uuid.U
 // through the same lock or without one, by slug or by id: the workspace
 // converted, found and the error as they came.
 func TestProjectWorkspacesConvertsWorkspacesAnswer(t *testing.T) {
+	t.Parallel()
 	acme := workspace.DirectoryEntry{ID: uuid.NewV7(), Timezone: "Asia/Shanghai"}
 	ids := map[string]uuid.UUID{"acme": acme.ID, "gone": uuid.NewV7()}
 	fake := &fakeWorkspaceDirectory{workspaces: map[string]workspace.DirectoryEntry{"acme": acme},
@@ -207,6 +210,7 @@ func (f *fakeProjectAccess) ProjectFacts(_ context.Context, projectID, userID uu
 // accessProjects hands access project's answer to the same question: the
 // facts converted, found and the error as they came.
 func TestAccessProjectsConvertsProjectsAnswer(t *testing.T) {
+	t.Parallel()
 	web, acme, alice := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	fake := &fakeProjectAccess{facts: map[uuid.UUID]project.AccessFacts{web: {WorkspaceID: acme, Public: true, Member: true, Role: 5,
 		GuestViewAll: true}}}
@@ -311,6 +315,7 @@ func (f *assetProjectFake) AssetProject(ctx context.Context, id uuid.UUID) (proj
 // project, converted, every field: its archive and its intake toggle,
 // neither dropped (M7 P2c spec 2.4), found and the error as they came.
 func TestIssueProjectsConvertsProjectsAnswers(t *testing.T) {
+	t.Parallel()
 	web, acme, ann, bug, ui := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	backlog := project.IssueState{ID: uuid.NewV7(), Name: "Backlog", Group: "backlog", Default: true}
 	done := project.IssueState{ID: uuid.NewV7(), Name: "Done", Group: "completed"}
@@ -399,6 +404,7 @@ func TestIssueProjectsConvertsProjectsAnswers(t *testing.T) {
 // each account's display name, by account; an error as it came, without
 // names.
 func TestIssueProfilesConvertsIdentitysAnswer(t *testing.T) {
+	t.Parallel()
 	alice := identityapp.PublicProfile{ID: uuid.NewV7(), Email: "alice@corp.com", FirstName: "Alice", DisplayName: "al"}
 	bob := identityapp.PublicProfile{ID: uuid.NewV7(), Email: "bob@corp.com", DisplayName: "bob"}
 	fake := &fakeIdentityProfiles{profiles: []identityapp.PublicProfile{alice, bob}}
@@ -424,6 +430,7 @@ func (f *fakeIssueProjects) IssueMentionMembers(ctx context.Context, id uuid.UUI
 	return f.mentionMembers, f.err
 }
 func TestIssueMentionMembersConversion(t *testing.T) {
+	t.Parallel()
 	projectID, memberID := uuid.NewV7(), uuid.NewV7()
 	f := &fakeIssueProjects{mentionMembers: []project.IssueMemberVisibility{{ID: memberID, Role: shared.RoleGuest, OwnOnly: true}}}
 	p := issueProjects{projects: f}
@@ -455,6 +462,7 @@ func (f *fakeIssueProjects) ShareIssueProjects(ctx context.Context, ids []uuid.U
 // Wrong directory selection or altered ids
 // would change the requests and results seen by these consumer ports.
 func TestIssueDraftDirectoryPorts(t *testing.T) {
+	t.Parallel()
 	wid, pid := uuid.NewV7(), uuid.NewV7()
 	f := &fakeIssueProjects{web: pid, locked: project.IssueProject{WorkspaceID: wid}}
 	p := issueProjects{projects: f}
@@ -506,6 +514,7 @@ func (f *fakeIssueProjects) DeletedIssueProjects(ctx context.Context, ids []uuid
 // Deletion ownership needs exact times and the original error, not a synthetic
 // zero timestamp or an empty-success conversion at the module boundary.
 func TestIssueProjectsDeletedAt(t *testing.T) {
+	t.Parallel()
 	id := uuid.NewV7()
 	at := time.Date(2026, 10, 28, 1, 2, 3, 123456000, time.FixedZone("offset", 3600))
 	f := &fakeIssueProjects{deleted: map[uuid.UUID]time.Time{id: at}}

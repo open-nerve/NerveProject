@@ -41,6 +41,7 @@ func (s *checkedListSnapshot) WithinTx(ctx context.Context, fn func(context.Cont
 	})
 }
 func TestIssueListReadSnapshot(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	parent := w.newWorkItem(t)
@@ -86,6 +87,7 @@ func TestIssueListReadSnapshot(t *testing.T) {
 // The personal chain includes real workspace authorization, target membership,
 // ordinary project directory, SQL, parent pruning and empty-cursor totals.
 func TestMemberIssueReadSnapshot(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	ids := memberRelations(t, w)
 	own := w.newWorkItemBy(t, "walt", w.web, `{"name":"Own","assignee_ids":`+idArray(w.ids["bob"])+`,"parent_id":"`+ids[0].String()+`"}`)

@@ -195,6 +195,7 @@ func (k foreignKey) rows(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) string 
 // for projects, on the one under projects only through the other: the
 // deletions' checks would see neither's rows.
 func TestKeysRefuseATableWithoutItsParent(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	for _, sql := range []string{
 		"CREATE TABLE widgets (id uuid PRIMARY KEY, project_id uuid NOT NULL REFERENCES projects, deleted_at timestamptz)",
@@ -225,6 +226,7 @@ func (k foreignKey) scope() string {
 }
 
 func TestKeysRefuseUnknownIssueDescendants(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	for _, stmt := range []string{
 		"CREATE TABLE issue_widgets(id uuid PRIMARY KEY,issue_id uuid NOT NULL REFERENCES issues)",
@@ -241,6 +243,7 @@ func TestKeysRefuseUnknownIssueDescendants(t *testing.T) {
 	}
 }
 func TestKeysRequireExactCommentReactionEndpoints(t *testing.T) {
+	t.Parallel()
 	for _, stmt := range []string{
 		"ALTER TABLE issue_comments ADD UNIQUE(actor_id); ALTER TABLE comment_reactions DROP CONSTRAINT comment_reactions_comment_id_fkey; ALTER TABLE comment_reactions ADD FOREIGN KEY(comment_id) REFERENCES issue_comments(actor_id)",
 		"ALTER TABLE issues ADD UNIQUE(created_by_id); ALTER TABLE issue_comments DROP CONSTRAINT issue_comments_issue_id_fkey; ALTER TABLE issue_comments ADD FOREIGN KEY(issue_id) REFERENCES issues(created_by_id)",
@@ -266,6 +269,7 @@ func TestKeysRequireExactCommentReactionEndpoints(t *testing.T) {
 // another path to the workspace fails; the schema as it is passes, with no
 // key of either.
 func TestKeysRequireExactWebhookLogEndpoints(t *testing.T) {
+	t.Parallel()
 	for _, table := range []string{"webhook_logs", "webhook_deliveries"} {
 		t.Run(table, func(t *testing.T) {
 			fkey := table + "_webhook_id_fkey"

@@ -12,6 +12,7 @@ import (
 )
 
 func TestAssetDuplicateRechecksSourceAndTarget(t *testing.T) {
+	t.Parallel()
 	for _, deletedSide := range []string{"source", "target"} {
 		t.Run(deletedSide, func(t *testing.T) {
 			var armed atomic.Bool
@@ -61,6 +62,7 @@ func TestAssetDuplicateRechecksSourceAndTarget(t *testing.T) {
 }
 
 func TestAssetDuplicateInputAndPendingSource(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	source := prepareAssetHTTP(t, w, "bob", "USER_AVATAR", `{"kind":"user"}`, "source.png", "image/png", 3)
 	path := duplicateAssetPath(source.Asset.ID)

@@ -8,6 +8,7 @@ import (
 )
 
 func TestAttachmentEventsKeepPublicationTransactionAndLocks(t *testing.T) {
+	t.Parallel()
 	w := newObservedIssueWorld(t)
 	item := w.newWorkItem(t)
 	p := prepareAssetHTTP(t, w, "bob", "ISSUE_ATTACHMENT", attachmentScope("issue", item), "atomic.txt", "text/plain", 3)

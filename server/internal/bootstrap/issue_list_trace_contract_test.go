@@ -15,6 +15,7 @@ import (
 
 // A shallow copy, float conversion or loss of typed nil would corrupt replay.
 func TestIssueListTraceArguments(t *testing.T) {
+	t.Parallel()
 	id := uuid.NewV7()
 	n, s, day := int64(math.MaxInt64), "cursor", time.Date(2026, 10, 12, 0, 0, 0, 0, time.UTC)
 	input := []any{nil, id, &id, &n, &s, int32(51), true, "text", []uuid.UUID{id}, []bool{true}, []string{"A"},
@@ -42,6 +43,7 @@ func TestIssueListTraceArguments(t *testing.T) {
 
 // TraceEnd must follow consumption, and outer request tags must reach every SQL.
 func TestIssueListTraceBoundary(t *testing.T) {
+	alone(t, changesRoles)
 	roles := newSplitRoles(t)
 	trace := &listTrace{}
 	pool := listTracePool(t, roles.serverURL, trace)

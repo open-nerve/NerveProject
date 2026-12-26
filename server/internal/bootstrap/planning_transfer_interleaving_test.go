@@ -208,6 +208,7 @@ func (trail itemTrail) left(cycle, by, at string) itemTrail {
 // and the job, waiting, found nothing to freeze. Either way the transfer
 // moved a and b, by bob at its moment, and left d.
 func TestTheFreezeJobAndATransferSerialize(t *testing.T) {
+	t.Parallel()
 	transferRaces(t, "job", (*transferRace).freezes, "transfer", (*transferRace).transfers,
 		func(t *testing.T, r *transferRace, jobFirst bool, _, transfer exchange) {
 			r.transferred(t, transfer, 2)
@@ -230,6 +231,7 @@ func TestTheFreezeJobAndATransferSerialize(t *testing.T) {
 // first, a and b move to Next, Sprint frozen as alice read it before, and
 // the completion, waiting, completes a in Next.
 func TestATransferAndACompletionOfItsWorkItemSerialize(t *testing.T) {
+	t.Parallel()
 	transferRaces(t, "transfer", (*transferRace).transfers, "completion", (*transferRace).completesA,
 		func(t *testing.T, r *transferRace, transferFirst bool, transfer, completion exchange) {
 			r.w.answered(t, completion, http.StatusOK)
@@ -256,6 +258,7 @@ func TestATransferAndACompletionOfItsWorkItemSerialize(t *testing.T) {
 // without a; transferred first, a and b move to Next, Sprint frozen as
 // alice read it before, and the move, waiting, moves a on from Next.
 func TestATransferAndAMoveOfItsWorkItemSerialize(t *testing.T) {
+	t.Parallel()
 	transferRaces(t, "transfer", (*transferRace).transfers, "move", (*transferRace).movesA,
 		func(t *testing.T, r *transferRace, transferFirst bool, transfer, move exchange) {
 			r.w.answered(t, move, http.StatusOK)
@@ -281,6 +284,7 @@ func TestATransferAndAMoveOfItsWorkItemSerialize(t *testing.T) {
 // read it before, and the deletion, waiting, takes them out of Next, one
 // row of activity each, by alice at its moment.
 func TestATransferAndTheDeletionOfItsTargetSerialize(t *testing.T) {
+	t.Parallel()
 	transferRaces(t, "transfer", (*transferRace).transfers, "deletion", (*transferRace).deletesNext,
 		func(t *testing.T, r *transferRace, transferFirst bool, transfer, deletion exchange) {
 			r.w.answered(t, deletion, http.StatusNoContent)
@@ -305,6 +309,7 @@ func TestATransferAndTheDeletionOfItsTargetSerialize(t *testing.T) {
 // a in Todo, as alice read Sprint before; the completion first, a done, as
 // alice reads Sprint after both.
 func TestTheFreezeJobAndACompletionSerialize(t *testing.T) {
+	t.Parallel()
 	transferRaces(t, "job", (*transferRace).freezes, "completion", (*transferRace).completesA,
 		func(t *testing.T, r *transferRace, jobFirst bool, _, completion exchange) {
 			r.w.answered(t, completion, http.StatusOK)

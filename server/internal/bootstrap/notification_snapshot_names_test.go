@@ -19,6 +19,7 @@ import (
 // triage state is read too, and Docs' identifier once it is archived; Web's In Progress asked of Ops is none, Ops
 // asked of another workspace is none, and so is Gone once it is deleted.
 func TestTheSnapshotNamesItsOwnProjectAndState(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	bob := w.ids["bob"]
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")

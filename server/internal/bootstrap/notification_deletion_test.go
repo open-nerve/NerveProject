@@ -27,6 +27,7 @@ import (
 // deletion, and registers their workers, with no periodic schedule; leaving
 // the workers out fails the registration.
 func TestNewAppNotificationJobCatalog(t *testing.T) {
+	t.Parallel()
 	kinds := []string{"notification.fanout", "notification.delete_rows"}
 	if got := notification.EnqueuedKinds(); !slices.Equal(got, kinds) {
 		t.Fatalf("enqueued kinds=%v; want %v", got, kinds)
@@ -84,6 +85,7 @@ func unstampedNotifications(t *testing.T, pool *pgxpool.Pool, items ...uuid.UUID
 // Child, deletes both's at the work items' deleted_at by alice, and leaves
 // Sibling's, of the same project; then Sibling's own deletion deletes its.
 func TestDeletingAWorkItemDeletesItsNotificationsInItsTransaction(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	parent, child := w.newWorkItemIn(t, w.web, `{"name":"Parent"}`), w.newWorkItemIn(t, w.web, `{"name":"Child"}`)
 	sibling := w.newWorkItemIn(t, w.web, `{"name":"Sibling"}`)
@@ -159,6 +161,7 @@ func TestDeletingAWorkItemDeletesItsNotificationsInItsTransaction(t *testing.T) 
 // deferring it as it is inserted (setDeletionControl), so no lock is held
 // and nothing times out meanwhile.
 func TestAProjectDeletionDeletesItsNotificationsOnceItsWorkItemsAre(t *testing.T) {
+	t.Parallel()
 	f := newDeletionLifecycle(t, func(*config.Config) {}, time.Now, nil)
 	w := f.w
 	item := w.newWorkItemIn(t, w.web, `{"name":"Held"}`)

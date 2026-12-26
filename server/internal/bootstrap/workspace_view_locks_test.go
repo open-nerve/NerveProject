@@ -36,6 +36,7 @@ import (
 // first that fails ends the test, as a write left waiting could hold what
 // the next one's probes look at.
 func TestEachWriteOnAWorkspaceViewSharesItsWorkspaceFirst(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	dbURL := pgtest.NewDatabase(t)
 	requests := &requestQueries{}

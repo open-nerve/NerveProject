@@ -94,6 +94,7 @@ func (r assetPurgeTree) attach(t *testing.T, pool *pgxpool.Pool, user uuid.UUID,
 }
 
 func TestAssetProtectedParentsProgressAndConverge(t *testing.T) {
+	t.Parallel()
 	for _, table := range []string{"issue_comments", "draft_issues", "issues", "states", "projects", "workspaces", "issue_self_cascade"} {
 		for _, batch := range []int{1, 3} {
 			t.Run(fmt.Sprintf("%s/batch%d", table, batch), func(t *testing.T) {

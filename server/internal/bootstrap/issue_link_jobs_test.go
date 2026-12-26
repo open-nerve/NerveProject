@@ -24,6 +24,7 @@ import (
 )
 
 func TestIssueLinkSubscriberRegistration(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	client, err := jobs.NewInserter(pool)
 	if err != nil {
@@ -94,6 +95,7 @@ func (f linkJobPublisher) Publish(ctx context.Context, e shared.Event) error { r
 // Running production workers and an independent connection observe the real
 // business transaction: publication cannot expose a job before its link.
 func TestLinkJobCommitRollback(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	observer, err := pgx.Connect(pgtest.Soon(t), w.pool.Config().ConnString())
 	if err != nil {

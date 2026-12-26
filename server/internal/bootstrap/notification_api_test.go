@@ -56,6 +56,7 @@ type unreadCounts struct {
 // server_busy, Retry-After 1, changing nothing (busyTx); once the row is
 // let go, the same change archives it.
 func TestTheNotificationAPIThroughTheApp(t *testing.T) {
+	alone(t, limitsAreShort)
 	w := newIssueWorldWith(t, func(cfg *config.Config) { cfg.Database.LockTimeout = time.Second })
 	fix := w.newWorkItem(t)
 	waitForFanouts(t, w.pool)

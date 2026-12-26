@@ -120,6 +120,7 @@ func (w issueWorld) wholeChange(t *testing.T, name, id, body string) (int, strin
 // microsecond after it, and once the clock is at that moment the snooze
 // is over: the notification is listed, and counted unread, again.
 func TestChangingANotificationThroughTheApp(t *testing.T) {
+	t.Parallel()
 	var cfg config.Config
 	w := newIssueWorldWith(t, func(c *config.Config) { cfg = *c })
 	alice, bob := w.ids["alice"], w.ids["bob"]

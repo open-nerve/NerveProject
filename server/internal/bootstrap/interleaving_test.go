@@ -171,6 +171,7 @@ func run(fn func() error) <-chan error {
 
 // A consumed result remains observable by failure cleanup after held returns.
 func TestInterleavingCompletionRemainsObservable(t *testing.T) {
+	alone(t, limitsAreShort)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	sentinel := errors.New("first request ended before gate")
@@ -264,6 +265,7 @@ func serializeWaiting(t *testing.T, ctx context.Context, g *gate, first, second 
 // refused: the API's 401, the command's workspace.account_deactivated. No
 // workspace.
 func TestDeactivationFirstRefusesTheWorkspace(t *testing.T) {
+	t.Parallel()
 	for _, c := range creatings {
 		t.Run(c.name, func(t *testing.T) {
 			r := newRace(t)
@@ -299,6 +301,7 @@ func TestDeactivationFirstRefusesTheWorkspace(t *testing.T) {
 // whose only member, and so admin, it is (3.7 rule 2 allows it). Both
 // succeed.
 func TestCreationFirstHoldsOffTheDeactivation(t *testing.T) {
+	t.Parallel()
 	for _, c := range creatings {
 		t.Run(c.name, func(t *testing.T) {
 			r := newRace(t)

@@ -49,6 +49,7 @@ func (s *imageStorageCalls) SweepTemporary(ctx context.Context, at time.Time, li
 }
 
 func TestImageAuthNoStorageIOOrAuditWrites(t *testing.T) {
+	t.Parallel()
 	var storage *imageStorageCalls
 	w, _ := newAssetCompleteWorld(t, func(c *assetComponents) {
 		storage = &imageStorageCalls{assetStore: c.store}

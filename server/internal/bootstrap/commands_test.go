@@ -26,6 +26,7 @@ func runCommand(t *testing.T, dbURL string, cmd migrationCommand) string {
 }
 
 func TestMigrateCommandsOutput(t *testing.T) {
+	t.Parallel()
 	db := pgtest.NewEmptyDatabase(t)
 
 	status := runCommand(t, db, migrateStatus)
@@ -60,6 +61,7 @@ func TestMigrateCommandsOutput(t *testing.T) {
 }
 
 func TestMigrateUpReportsMigrationsAppliedBeforeAFailure(t *testing.T) {
+	t.Parallel()
 	files := fstest.MapFS{
 		"00001_probe_create_widgets.sql": sampleMigrations["00001_probe_create_widgets.sql"],
 		"00002_probe_broken.sql":         {Data: []byte("-- +goose Up\nCREATE TABLE broken (;\n")},
@@ -81,6 +83,7 @@ func TestMigrateUpReportsMigrationsAppliedBeforeAFailure(t *testing.T) {
 // status lists the migrations this nerve knows, and says that the database is
 // past them.
 func TestMigrateOnANewerDatabase(t *testing.T) {
+	t.Parallel()
 	cfg := testConfig(t, newerDatabase(t), false)
 	for name, command := range map[string]migrationCommand{"up": migrateUp, "down": migrateDown} {
 		var out bytes.Buffer
@@ -99,6 +102,7 @@ func TestMigrateOnANewerDatabase(t *testing.T) {
 // nerve users and nerve workspaces do nothing on a database that a newer nerve
 // has migrated: they would write this nerve's idea of tables that have changed.
 func TestAdministratorCommandsRefuseANewerDatabase(t *testing.T) {
+	t.Parallel()
 	db := pgtest.NewDatabase(t)
 	pool := openPool(t, db)
 	if _, err := pool.Exec(pgtest.Soon(t), "INSERT INTO goose_db_version (version_id, is_applied) SELECT max(version_id) + 1, true FROM goose_db_version"); err != nil {
@@ -125,6 +129,7 @@ func TestAdministratorCommandsRefuseANewerDatabase(t *testing.T) {
 }
 
 func TestMigrateCommandsWithoutMigrations(t *testing.T) {
+	t.Parallel()
 	cfg := testConfig(t, pgtest.NewDatabase(t), false)
 	tests := []struct {
 		name string
@@ -150,6 +155,7 @@ func TestMigrateCommandsWithoutMigrations(t *testing.T) {
 }
 
 func TestMigrateCommandReportsBadURL(t *testing.T) {
+	t.Parallel()
 	err := MigrateStatus(context.Background(), testConfig(t, "postgres://nerve:secret@localhost:notaport/nerve", false), &bytes.Buffer{})
 	if err == nil || strings.Contains(err.Error(), "secret") {
 		t.Errorf("MigrateStatus() = %v, want a database.url error without the password", err)
@@ -159,6 +165,7 @@ func TestMigrateCommandReportsBadURL(t *testing.T) {
 // Once the logger exists, a fatal error of serve is also a structured log
 // record (M0-P2 handoff 8).
 func TestServeLogsAFatalError(t *testing.T) {
+	t.Parallel()
 	cfg := testConfig(t, unreachableDB, false)
 	cfg.Log = config.LogConfig{Level: "error", Format: "json"}
 	cfg.Auth.JWT.PrivateKeyFile = filepath.Join(t.TempDir(), "missing.pem")

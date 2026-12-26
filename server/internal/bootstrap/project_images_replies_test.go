@@ -12,6 +12,7 @@ import (
 // Every response carrying Project must carry the same usable cover capability;
 // signing after commit would also make the rollback cases below retain writes.
 func TestProjectImageReplies(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	data := assetTestPNG(t)
 	image := uploadedAssetHTTP(t, w, "alice", "PROJECT_COVER", assetScopeBody("new_project", w.acme), "all.png", "image/png", data).Asset.ID
@@ -78,6 +79,7 @@ CREATE TRIGGER project_image_asset AFTER INSERT OR UPDATE OR DELETE ON file_asse
 }
 
 func TestProjectImageRepliesSigningRollback(t *testing.T) {
+	t.Parallel()
 	var signing *profileSigningFault
 	w, _ := newAssetCompleteWorld(t, func(c *assetComponents) { signing = &profileSigningFault{assetStore: c.store}; c.store = signing })
 	data := assetTestPNG(t)

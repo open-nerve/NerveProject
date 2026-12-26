@@ -24,6 +24,7 @@ import (
 // Provide(nil...), as in TestPlanningEventDirectory, the inserter and the enqueueing zero values: building the
 // subscribers touches no database, and the master switch off leaves the subscriber registered.
 func TestTheAppsEventSubscribers(t *testing.T) {
+	t.Parallel()
 	type row struct {
 		name, takes string
 		types       []string

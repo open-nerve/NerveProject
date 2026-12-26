@@ -20,6 +20,7 @@ import (
 func linkPath(id uuid.UUID) string { return "/api/v0/issue-links/" + id.String() }
 
 func TestUpdateIssueLinkAPI(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id, other := w.newWorkItem(t), w.newWorkItem(t)
 	a := createLink(t, w, "bob", id, "http://169.254.169.254/a")
@@ -81,6 +82,7 @@ func TestUpdateIssueLinkAPI(t *testing.T) {
 }
 
 func TestUpdateIssueLinkEventsAndDeleteIssueLink(t *testing.T) {
+	t.Parallel()
 	var business clock.Offset
 	w := newIssueWorldWith(t, func(cfg *config.Config) { business = newClock(*cfg) })
 	id := w.newWorkItem(t)
@@ -157,6 +159,7 @@ func TestUpdateIssueLinkEventsAndDeleteIssueLink(t *testing.T) {
 }
 
 func TestUpdateIssueLinkPublicationRollback(t *testing.T) {
+	t.Parallel()
 	for _, method := range []string{http.MethodPatch, http.MethodDelete} {
 		t.Run(method, func(t *testing.T) {
 			w := newIssueWorld(t)

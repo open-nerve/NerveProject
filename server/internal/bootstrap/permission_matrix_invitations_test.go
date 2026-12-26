@@ -183,6 +183,7 @@ func wholeAnswerOf(res *http.Response, body []byte) wholeAnswer {
 // invitation has (M3 design 8.2): nothing tells a wrong token from a
 // missing invitation.
 func TestTheInvitationLinkAnswersEveryCallerAlike(t *testing.T) {
+	t.Parallel()
 	d := prepareMatrix(t)
 	contract := apitest.Load(t)
 	base := startApp(t, d.config(t, pgtest.NewDatabaseFrom(t, d.url), nil), migrations.FS())

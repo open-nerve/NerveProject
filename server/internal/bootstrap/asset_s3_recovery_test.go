@@ -17,6 +17,7 @@ import (
 )
 
 func TestAssetS3Recovery(t *testing.T) {
+	t.Parallel()
 	service := s3test.New(t)
 	t.Run("final DB commit failure retains sealed candidate", func(t *testing.T) { s3FinalCommitRecovery(t, service.NewBucket(t)) })
 	for _, change := range []string{"member revoke", "issue delete"} {

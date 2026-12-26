@@ -8,6 +8,7 @@ import (
 // A broken escape must not silently remove a filter or reset a cursor. These
 // requests go over HTTP through the real binder, authentication and list use cases.
 func TestIssueListRejectsMalformedQueryEncoding(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	high := w.newWorkItemIn(t, w.web, `{"name":"High","priority":"high","start_date":"2026-10-12"}`)
 	w.newWorkItemIn(t, w.web, `{"name":"Low","priority":"low","start_date":"2026-10-20"}`)

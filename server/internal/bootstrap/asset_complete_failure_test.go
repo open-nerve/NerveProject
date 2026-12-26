@@ -20,6 +20,7 @@ func (f assetOpenFunc) Open(ctx context.Context, key domain.ObjectKey, etag stri
 }
 
 func TestAssetSealFailureRecovery(t *testing.T) {
+	t.Parallel()
 	t.Run("sealed object survives final commit rollback and retry", func(t *testing.T) {
 		w, store := newAssetCompleteWorld(t, func(*assetComponents) {})
 		item := w.newWorkItem(t)

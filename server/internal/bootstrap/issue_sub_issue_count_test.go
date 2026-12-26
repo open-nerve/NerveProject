@@ -34,6 +34,7 @@ func subItems(t *testing.T, answer string) int {
 // Mine, his though alice changed it last, and alice, who sees them all, 2.
 // A new work item has none.
 func TestEachAnswerCountsTheSubItemsTheCallerSees(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	var created struct {

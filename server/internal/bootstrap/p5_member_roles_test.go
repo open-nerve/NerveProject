@@ -9,6 +9,7 @@ import (
 )
 
 func TestIssueListPermissionsMemberRoles(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.makeMember(t, "walt", w.web, shared.RoleMember)
 	w.newWorkItemBy(t, "bob", w.web, `{"name":"Existing target"}`)

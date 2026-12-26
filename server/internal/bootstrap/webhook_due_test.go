@@ -27,6 +27,7 @@ func wakeOf(t *testing.T, w issueWorld, hook uuid.UUID) (wake *time.Time, chaine
 // the first row's hour. The row and the wake_at brought to the test's now, the relink starts the chain again, and the
 // row is delivered, its second attempt.
 func TestWebhookARetryWaitsWithoutHoldingTheDueOnes(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(c *config.Config) {
 		c.Webhook.RetryDelays, c.Webhook.RelinkInterval = []time.Duration{time.Hour}, time.Second
 	})
@@ -73,6 +74,7 @@ func TestWebhookARetryWaitsWithoutHoldingTheDueOnes(t *testing.T) {
 // test delivery is the chain's next request after the one in flight, and her second, asked while the first is still
 // pending, answers the first's delivery id: one test delivery is sent, of that id.
 func TestWebhookPingGoesFirstAndOnce(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	asked := make(chan struct{})
@@ -113,6 +115,7 @@ func TestWebhookPingGoesFirstAndOnce(t *testing.T) {
 // a failure that yields would have it wait for a refetch nine times. The yields are the snoozes River counts on the
 // chain's one job, not the time between requests, which a busy machine stretches past a refetch's.
 func TestWebhookAFastReceiverKeepsItsPaceThroughSomeFailures(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Webhook.RetryDelays = []time.Duration{time.Hour} })
 	item := w.newWorkItem(t)
 	r := newReceiver(t, func(_ received, before int) (int, []byte) {
@@ -153,6 +156,7 @@ const refetchLimit = 600 * time.Millisecond
 // within refetchLimit of the answer before it: River fetches the webhook queue every 200 ms. At River's 1 s poll, a
 // chain fetched at a poll and holding its worker 1.1 s, past the next, would wait the poll after: 0.9 s or more.
 func TestWebhookAYieldedChainWaitsOnlyTheWebhookQueuesPoll(t *testing.T) {
+	alone(t, timesItself)
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	var mu sync.Mutex

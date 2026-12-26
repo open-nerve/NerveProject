@@ -21,6 +21,7 @@ func (w issueWorld) newComment(t *testing.T, by string, id uuid.UUID) answeredCo
 }
 
 func TestCommentPermissions(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 
 	id := w.newWorkItem(t)
@@ -69,6 +70,7 @@ func TestCommentPermissions(t *testing.T) {
 }
 
 func TestCommentPermissionsRefuseBeforeExternalProjectLock(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(cfg *config.Config) { cfg.Database.LockTimeout = 3 * time.Second })
 	id := w.newWorkItem(t)
 	c := w.newComment(t, "alice", id)
@@ -90,6 +92,7 @@ func TestCommentPermissionsRefuseBeforeExternalProjectLock(t *testing.T) {
 }
 
 func TestCommentPermissionsEditSubscriptionsAndDeletionAudit(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.makeMember(t, "walt", w.web, 15)
 	id := w.newWorkItem(t)
@@ -148,6 +151,7 @@ func TestCommentPermissionsEditSubscriptionsAndDeletionAudit(t *testing.T) {
 }
 
 func TestCommentPermissionsArchiveBeforeUnchangedHTML(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.doneWorkItem(t)
 	c := w.newComment(t, "bob", id)

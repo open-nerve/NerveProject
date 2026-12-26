@@ -33,6 +33,7 @@ type loggedAttempt struct {
 // before it counted and none judged; no request is sent after it, every pending row ends, and alice turning the
 // webhook on again clears its failures and their moment.
 func TestWebhookFailingForTheWindowTurnsItOffWhileBusy(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(c *config.Config) {
 		c.Webhook.DisableAfter, c.Webhook.RetryDelays, c.Webhook.RelinkInterval = 3*time.Second, slices.Repeat([]time.Duration{time.Second}, 5),
 			time.Second

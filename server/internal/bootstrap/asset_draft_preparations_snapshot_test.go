@@ -76,6 +76,7 @@ func workspaceMemberHTTP(t *testing.T, w issueWorld, who string) uuid.UUID {
 }
 
 func TestDraftAssetPreparationsSnapshot(t *testing.T) {
+	t.Parallel()
 	for _, change := range []string{"draft deleted", "workspace deleted", "project deleted", "moved", "published", "guest", "left", "deactivated", "logged out"} {
 		t.Run(change, func(t *testing.T) {
 			trace := &attachmentSnapshotTrace{gate: newGate(), pauseSQL: "ListDraftPreparations"}
@@ -152,6 +153,7 @@ func TestDraftAssetPreparationsSnapshot(t *testing.T) {
 }
 
 func TestDraftAssetPreparationsCancelReleasesSnapshot(t *testing.T) {
+	t.Parallel()
 	trace := &attachmentSnapshotTrace{gate: newGate(), pauseSQL: "ListDraftPreparations"}
 	w := attachmentSnapshotWorld(t, trace)
 	d := createDraftHTTP(t, w, "bob", `{"payload":{}}`)
@@ -187,6 +189,7 @@ func TestDraftAssetPreparationsCancelReleasesSnapshot(t *testing.T) {
 }
 
 func TestDraftAssetPreparationsOtherWorkspaceUnaffected(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	acme := createDraftHTTP(t, w, "bob", `{"payload":{}}`)
 	prepareAssetHTTP(t, w, "bob", "DRAFT_ISSUE_ATTACHMENT", attachmentScope("draft", acme.ID), "acme.txt", "text/plain", 1)

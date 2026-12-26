@@ -26,6 +26,7 @@ func contentAssetState(t *testing.T, w issueWorld) map[string]string {
 }
 
 func TestIssueContentAssetsRollback(t *testing.T) {
+	t.Parallel()
 	for _, stage := range []string{"body", "version", "asset", "commit", "subscriber"} {
 		t.Run(stage, func(t *testing.T) {
 			w := newIssueWorld(t)
@@ -101,6 +102,7 @@ func TestIssueContentAssetsRollback(t *testing.T) {
 }
 
 func TestIssueContentAssetsCreateSequenceRollback(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItem(t)
 	img := uploadedAssetHTTP(t, w, "bob", "ISSUE_DESCRIPTION", attachmentScope("issue", id), "wrong-host.png", "image/png", assetTestPNG(t))
@@ -133,6 +135,7 @@ func TestIssueContentAssetsCreateSequenceRollback(t *testing.T) {
 }
 
 func TestIssueContentAssetsUnchangedLegacyReference(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItem(t)
 	img := uploadedAssetHTTP(t, w, "bob", "ISSUE_DESCRIPTION", attachmentScope("issue", id), "legacy.png", "image/png", assetTestPNG(t))

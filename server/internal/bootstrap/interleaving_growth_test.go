@@ -227,6 +227,7 @@ func (m demotedHolding) UpdateMemberRole(ctx context.Context, id uuid.UUID, role
 // membership). His membership of Web, once there, was last written no
 // earlier than it was made.
 func TestADemotionAndTheProjectSidesGrowthSerialize(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	for _, add := range []bool{false, true} {
 		for _, ended := range []bool{false, true} {
@@ -332,6 +333,7 @@ func (d gatedDemoter) DemoteMemberships(ctx context.Context, projectIDs []uuid.U
 // acme and, after locking it, Web; the deletion waits for acme's row, then
 // deletes his membership, a guest's by then.
 func TestADemotionAndAProjectsDeletionSerialize(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	for _, deletionFirst := range []bool{true, false} {
 		t.Run(fmt.Sprintf("deletion first %v", deletionFirst), func(t *testing.T) {

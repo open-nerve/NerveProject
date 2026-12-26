@@ -110,6 +110,7 @@ func (w issueWorld) hookTo(t *testing.T, slug, kinds string, r *receiver) hookAn
 // answered verifies here by HMAC-SHA256 over "<t>.<body>". It is logged once, hers, with the request's headers and
 // body and the receiver's 200 and body, and its row and its chain end.
 func TestWebhookDeliveryPostsAWritesEventSignedAndLogsIt(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	r := newReceiver(t, answers(http.StatusOK, "thanks"))
@@ -167,6 +168,7 @@ func TestWebhookDeliveryPostsAWritesEventSignedAndLogsIt(t *testing.T) {
 // attempt logged too, and its webhook's failures grow with each attempt, cleared by no success (M8 P2d spec §2.3,
 // re-107 I8 ①).
 func TestWebhookDeliveryLogsWhatTheReceiverAnswers(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Webhook.RelinkInterval = time.Second })
 	item := w.newWorkItem(t)
 	nul, odd := newReceiver(t, answers(http.StatusOK, "ok\x00\xff")), newReceiver(t, answers(999, "odd\x00"))
@@ -259,6 +261,7 @@ func (a *okPoster) Post(context.Context, string, map[string]string, []byte) webh
 // recheck's transaction still held the connection when the render began its own, the render would have waited for it
 // until the deadline.
 func TestWebhookDeliveryRendersInOneSnapshotAfterTheRecheck(t *testing.T) {
+	t.Parallel()
 	dbURL := pgtest.NewDatabase(t)
 	beside := openPool(t, dbURL)
 	cfg, err := pgxpool.ParseConfig(dbURL)
@@ -338,6 +341,7 @@ func awaitLockWait(t *testing.T, pool *pgxpool.Pool) {
 // snapshot had it, though the API reads Ship without it by then; a render in a transaction of its own statements, as
 // the writes' READ COMMITTED one, would read it without.
 func TestWebhookDeliveryRendersInTheAppsReadOnlySnapshot(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	waitForStartupRuns(t, w.pool)
 	item := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Ship","label_ids":[%q]}`, w.bug))

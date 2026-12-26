@@ -32,6 +32,7 @@ import (
 // and an open one. A second run on 1 May archives the work items kept by
 // targets that have closed since, and keeps those of Draft and No target.
 func TestAutoArchiveKeepsTheWorkOfOpenCyclesAndModules(t *testing.T) {
+	t.Parallel()
 	// The app's business clock stands on 1 February 2044, before every day
 	// here: the work items join each cycle, and its own start-time runs
 	// neither freeze a cycle nor archive a work item; only the job's clock moves.

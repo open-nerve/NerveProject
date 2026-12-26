@@ -39,6 +39,13 @@ const image = "postgres:18.6"
 
 const templateDB = "nerve_template"
 
+// atOnce is how many databases tests may be creating and dropping at once,
+// as many as bootstrap's tests run beside one another (its parallelTests).
+// maxConnections is the server's limit, over PostgreSQL's own 100, which those
+// tests' apps and pools could reach together: bootstrap's
+// TestTheServerHasAConnectionForEachParallelTest holds it to what they open.
+const atOnce, maxConnections = 8, 300
+
 // shared is the one container of this test binary, started on first use.
 // A package-level singleton is inherent to "one container per test binary";
 // pgtest is test-only code.
@@ -87,7 +94,10 @@ func newDatabase(t testing.TB, template string) string {
 		t.Fatalf("pgtest: %v", err)
 	}
 	name := fmt.Sprintf("test_%d", c.counter.Add(1))
-	create := "CREATE DATABASE " + pgx.Identifier{name}.Sanitize() + " TEMPLATE " + pgx.Identifier{template}.Sanitize()
+	// The default strategy writes the whole copy to the WAL as well, which
+	// takes twice as long once several are made at once. FILE_COPY's price, a
+	// checkpoint before and after, is low on a server that never syncs.
+	create := "CREATE DATABASE " + pgx.Identifier{name}.Sanitize() + " TEMPLATE " + pgx.Identifier{template}.Sanitize() + " STRATEGY FILE_COPY"
 	if _, err := c.admin.Exec(context.Background(), create); err != nil {
 		t.Fatalf("pgtest: create database: %v", err)
 	}
@@ -116,6 +126,7 @@ func startClusterWith(options ...testcontainers.ContainerCustomizer) (_ *cluster
 	options = append([]testcontainers.ContainerCustomizer{
 		tcpostgres.WithDatabase("postgres"),
 		tcpostgres.BasicWaitStrategies(),
+		testcontainers.WithCmdArgs("-c", "max_connections="+strconv.Itoa(maxConnections)),
 	}, options...)
 	container, err := startPublished(func(port int) (*tcpostgres.PostgresContainer, error) {
 		return tcpostgres.Run(ctx, image, append([]testcontainers.ContainerCustomizer{publishedOn(port)}, options...)...)
@@ -149,7 +160,7 @@ func startClusterWith(options ...testcontainers.ContainerCustomizer) (_ *cluster
 	if err != nil {
 		return nil, fmt.Errorf("container address: %w", err)
 	}
-	admin, err = postgres.NewPool(ctx, config.DatabaseConfig{URL: raw, MaxConns: 4})
+	admin, err = postgres.NewPool(ctx, config.DatabaseConfig{URL: raw, MaxConns: atOnce})
 	if err != nil {
 		return nil, err
 	}

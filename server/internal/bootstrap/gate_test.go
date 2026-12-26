@@ -34,6 +34,7 @@ import (
 // holds the other's place, entered first: a write on the other is
 // server_busy at its deadline.
 func TestTheWriteGateAnswersItsRefusalsAsServerBusy(t *testing.T) {
+	alone(t, limitsAreShort)
 	project := uuid.NewV7()
 	waiting := func(limit time.Duration, cancelled bool) func() (context.Context, context.CancelFunc) {
 		return func() (context.Context, context.CancelFunc) {
@@ -99,12 +100,12 @@ func TestTheWriteGateAnswersItsRefusalsAsServerBusy(t *testing.T) {
 	across, done := uuid.NewV7(), make(chan struct{})
 	go func() { defer close(done); _, _ = g.Enter(writing, across, project) }()
 	t.Cleanup(func() { stop(); <-done; first() })
-	for begun := time.Now(); ; {
+	for deadline := time.Now().Add(5 * time.Second); ; {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 		left, err := g.Enter(ctx, across)
 		if cancel(); isBusy(err) {
 			break
-		} else if left(); time.Since(begun) > 5*time.Second {
+		} else if left(); time.Now().After(deadline) {
 			t.Fatal("a write on the other project entered for 5s while one on it and this one waited for this one; want it busy")
 		}
 	}
@@ -127,6 +128,7 @@ func busyFor(cause error) func(err error) bool {
 // 55P03), however wrapped, is server_busy, and says which wait it was; one
 // that ended otherwise ends as it did.
 func TestABusyTransactionIsServerBusy(t *testing.T) {
+	t.Parallel()
 	deadlock := &pgconn.PgError{Code: "40P01"}
 	waited := fmt.Errorf("lock the project: %w", &pgconn.PgError{Severity: "ERROR", Message: "canceling statement due to lock timeout", Code: "55P03"})
 	for _, tt := range []struct {
@@ -153,6 +155,7 @@ func TestABusyTransactionIsServerBusy(t *testing.T) {
 // for a lock in it is the outer one's to tell: a request's as server_busy,
 // once, and a job's as PostgreSQL's error alone.
 func TestABusyTransactionInsideAnotherIsTheOuterOnes(t *testing.T) {
+	alone(t, limitsAreShort)
 	pool := openPool(t, pgtest.NewEmptyDatabase(t))
 	if _, err := pool.Exec(pgtest.Soon(t), "CREATE TABLE held (id int); INSERT INTO held VALUES (1)"); err != nil {
 		t.Fatal(err)
@@ -205,6 +208,7 @@ func (e endingIn) WithinTx(ctx context.Context, fn func(ctx context.Context) err
 // alice's change is refused at the lock timeout, well before the
 // request's. Once the row is free, a change and a creation go through.
 func TestAProjectTooBusyForAWriteAnswersServerBusy(t *testing.T) {
+	alone(t, timesItself)
 	w := newObservedIssueWorldWith(t, func(cfg *config.Config) {
 		cfg.Issue = config.IssueConfig{AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 1, MaxWait: time.Second, MaxQueue: 1}}
 		cfg.Database.LockTimeout = 3 * time.Second
@@ -306,6 +310,7 @@ func TestAProjectTooBusyForAWriteAnswersServerBusy(t *testing.T) {
 // unsubscribeIssue (subscriptionWrites; M7 P1a spec 2.4), take no place
 // in it, which TestEachIssueWriteLocksItsProjectFirst observes.
 func TestEachWriteOnAWorkItemOfAProjectTooBusyAnswersServerBusy(t *testing.T) {
+	alone(t, timesItself)
 	w := newObservedIssueWorldWith(t, func(cfg *config.Config) {
 		cfg.Issue = config.IssueConfig{AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 1, MaxWait: time.Minute}}
 		cfg.Database.LockTimeout = 3 * time.Second
@@ -452,6 +457,7 @@ func TestEachWriteOnAWorkItemOfAProjectTooBusyAnswersServerBusy(t *testing.T) {
 // about a second before her own request's deadline, could leave the gate.
 // Once the row is free, a change and a creation go through.
 func TestAWriteWhoseRequestEndsWhileItWaitsAtTheGateIsServerBusy(t *testing.T) {
+	alone(t, timesItself)
 	w := newObservedIssueWorldWith(t, func(cfg *config.Config) {
 		cfg.Server.RequestTimeout, cfg.Database.LockTimeout = 3*time.Second, 2*time.Second
 		cfg.Issue = config.IssueConfig{AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 1, MaxWait: 10 * time.Second, MaxQueue: 1}}

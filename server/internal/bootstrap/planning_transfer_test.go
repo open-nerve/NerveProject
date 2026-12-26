@@ -84,6 +84,7 @@ func (trail itemTrail) movedBetween(from, to, by, at string) itemTrail {
 // left: 0, nothing written. d put back in Todo, alice's transfer moves it
 // alone; Sprint's freeze stays the first.
 func TestTransferCycleIssuesThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w, now := newNoonWorld(t)
 	// The app's run at start finds nothing to freeze, and none runs again.
 	waitForStartupRuns(t, w.pool)
@@ -176,6 +177,7 @@ func TestTransferCycleIssuesThroughTheApp(t *testing.T) {
 // while it ran, is frozen by the job at noon; bob's transfer to Next moves a
 // and leaves the freeze as the job wrote it.
 func TestTransferKeepsTheJobsFreeze(t *testing.T) {
+	t.Parallel()
 	w, now := newNoonWorld(t)
 	waitForStartupRuns(t, w.pool)
 	w.turnCyclesOn(t, w.web)

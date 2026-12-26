@@ -44,6 +44,7 @@ func (p serializationPause) WithinTx(ctx context.Context, fn func(context.Contex
 // second request still waits before its project lock. Its eventual 404 and zero
 // writes alone cannot distinguish this from a real lock-under-recheck story.
 func TestIssueSerializationIgnoresTrimWaiter(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.send(t, "alice", http.MethodPatch, "/api/v0/projects/"+w.web.String(), `{"network":0}`, http.StatusOK)
 	aWorkItem(t, w)

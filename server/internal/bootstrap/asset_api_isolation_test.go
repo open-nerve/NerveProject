@@ -34,6 +34,7 @@ func (trace assetAPIDeadlineTrace) TraceQueryStart(ctx context.Context, _ *pgx.C
 func (assetAPIDeadlineTrace) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
 func TestStorageDoesNotWidenJSONAPI(t *testing.T) {
+	t.Parallel()
 	cfg := defaultAssetConfig(t, pgtest.NewDatabase(t))
 	if cfg.Server.MaxBodyBytes != 1<<20 || cfg.Server.RequestTimeout != 15*time.Second || cfg.Server.ReadTimeout != 30*time.Second {
 		t.Fatalf("default JSON/network budgets changed: %+v", cfg.Server)

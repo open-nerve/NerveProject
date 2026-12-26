@@ -67,6 +67,7 @@ const pastAPage = 51
 // operation's handler, use case or query to shared.PageSize, which a
 // class-wide cell could not tell apart.
 func TestListsWithoutALimitAnswerAPageOfFifty(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	paths := w.seedPagesPastFifty(t)
 	for _, row := range limitDefaultCases {

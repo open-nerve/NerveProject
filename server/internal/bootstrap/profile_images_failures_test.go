@@ -25,6 +25,7 @@ func profileImageSnapshot(t *testing.T, w issueWorld) string {
 }
 
 func TestProfileImagesRejectInvalidPreparations(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	data := assetTestPNG(t)
 	makeImage := func(actor, purpose string) uuid.UUID {
@@ -81,6 +82,7 @@ func (s *profileSigningFault) SignRead(ctx context.Context, grant domain.ReadGra
 }
 
 func TestProfileImagesRollback(t *testing.T) {
+	t.Parallel()
 	for _, stage := range []string{"owner", "second asset", "signer", "commit"} {
 		t.Run(stage, func(t *testing.T) {
 			var signing *profileSigningFault

@@ -28,6 +28,7 @@ import (
 // between them. Once Ops' row is free, her change there goes through, and
 // so does her relation.
 func TestAWriteAcrossProjectsWaitsMaxWaitInAll(t *testing.T) {
+	alone(t, timesItself)
 	const maxWait, freed = 2 * time.Second, 1500 * time.Millisecond
 	w := newObservedIssueWorldWith(t, func(cfg *config.Config) {
 		cfg.Issue = config.IssueConfig{AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 1, MaxWait: maxWait, MaxQueue: 1}}
@@ -83,6 +84,7 @@ func TestAWriteAcrossProjectsWaitsMaxWaitInAll(t *testing.T) {
 // Ops' gate: her change of the work item of Web then goes through. Once
 // Ops' row is free, her change of Far goes through.
 func TestAWriteAcrossProjectsGivesBackEachPlaceItTook(t *testing.T) {
+	alone(t, timesItself)
 	w := newObservedIssueWorldWith(t, func(cfg *config.Config) {
 		cfg.Issue = config.IssueConfig{AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 1, MaxWait: time.Minute}}
 		cfg.Database.LockTimeout = 3 * time.Second

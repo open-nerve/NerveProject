@@ -70,6 +70,7 @@ func (w issueWorld) refusedShape(t *testing.T, name, method, path, body, want st
 // 422; the 422 before the description's images; the images before an
 // ended cycle.
 func TestJoiningACycleIsRefusedInOrder(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	now := time.Now()

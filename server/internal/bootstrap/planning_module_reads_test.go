@@ -38,6 +38,7 @@ func (w issueWorld) getModule(t *testing.T, name string, id uuid.UUID) moduleAns
 // archived, for its guest and for a caller who sees only his own work items there; a non-member who sees Web is
 // refused, one who does not see it, or a deleted project, is not found.
 func TestReadModulesThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnModulesOn(t, w.web)
 	alice, bob := w.ids["alice"], w.ids["bob"]

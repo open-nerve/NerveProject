@@ -19,6 +19,7 @@ import (
 // The same restricted login serves CRUD, inserts request jobs and runs the
 // crawler's metadata UPDATE. The owner only supplies fixtures and observes.
 func TestIssueLinkRuntimeJob(t *testing.T) {
+	alone(t, changesRoles)
 	roles := newSplitRoles(t)
 	t.Run("unlisted relation stays private after grants rerun", func(t *testing.T) {
 		assertRuntimeUnlistedTable(t, roles)

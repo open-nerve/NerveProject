@@ -38,6 +38,7 @@ func silentAndOff(t *testing.T, w issueWorld, name string, hook uuid.UUID, r *re
 // row of their logs, each off for owner_not_admin; it is delivered to alice's, rendered as she reads Web, and logged
 // hers.
 func TestWebhookAnOwnerNoLongerAnAdminTurnsItOff(t *testing.T) {
+	t.Parallel()
 	w := oneWorkerWorld(t)
 	item := w.newWorkItem(t)
 	inWorkspaceOf(t, w.pool, w.web, w.ids["olga"], w.ids["alice"], shared.RoleAdmin)
@@ -91,6 +92,7 @@ func TestWebhookAnOwnerNoLongerAnAdminTurnsItOff(t *testing.T) {
 // made by the app signing with testKeyPEM, which then stops; the app restarts on the same database signing with
 // another key, and alice signs in again.
 func TestWebhookANewSigningKeyTurnsItOffUntilANewSecret(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	start := func(keyPEM string) (string, func()) {
 		t.Helper()

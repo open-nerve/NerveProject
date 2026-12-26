@@ -18,6 +18,7 @@ import (
 // modules, before an archived module; a change of nothing, a creation in
 // none and a change of another field are not refused.
 func TestJoiningModulesIsRefusedInOrder(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	w.turnModulesOn(t, w.web)

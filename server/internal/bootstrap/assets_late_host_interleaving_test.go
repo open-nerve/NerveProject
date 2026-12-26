@@ -16,6 +16,7 @@ import (
 )
 
 func TestAssetLateHostInterleaving(t *testing.T) {
+	t.Parallel()
 	for _, change := range []string{"issue delete", "issue archive", "comment delete", "comment issue archive", "project delete", "project archive", "workspace delete", "draft delete", "draft publish", "draft ascending", "draft descending", "copy target draft move", "copy source revoke", "intake decline", "intake off", "intake accept"} {
 		t.Run(change, func(t *testing.T) {
 			var armed atomic.Bool

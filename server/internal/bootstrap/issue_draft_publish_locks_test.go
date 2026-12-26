@@ -58,6 +58,7 @@ func (row draftWriteLock) checkPublishLocks(t *testing.T, w issueWorld) {
 // Publication must read the post-wait payload. PATCH already holds P(S) and
 // is paused at D(U); publish prechecks Old, waits at P(N), then creates New.
 func TestDraftPublishUsesPayloadAfterPatchWait(t *testing.T) {
+	t.Parallel()
 	w := newObservedIssueWorld(t)
 	d := createDraftHTTP(t, w, "alice", `{"project_id":"`+w.web.String()+`","payload":{"name":"Old"}}`)
 	held := holding(t, w.pool, "SELECT 1 FROM draft_issues WHERE id=$1 FOR UPDATE", d.ID)

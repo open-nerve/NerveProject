@@ -97,6 +97,7 @@ func writtenState(t *testing.T, pool *pgxpool.Pool) map[string]string {
 // A fan-out enqueued in a transaction of its own (the jobs inserter's Insert in place of InsertTx) fails at both
 // faults: counted elsewhere, and at the commit left behind.
 func TestARolledBackWriteLeavesNoFanoutAndNoNotification(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	alice, bob := w.ids["alice"], w.ids["bob"]
 	var bobName string

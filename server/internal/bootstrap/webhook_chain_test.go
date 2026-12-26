@@ -99,6 +99,7 @@ func jobState(t *testing.T, pool *pgxpool.Pool, id int64) string {
 // Once quiet, the webhook has no pending row and no chain, and each write was logged once. The last of the 19 to pass
 // the project's write gate waits there for the others, however long they take (patientRequests).
 func TestWebhookChainIsOneDrainPerWebhook(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, patientRequests)
 	item := w.newWorkItem(t)
 	held := make(chan struct{})
@@ -190,6 +191,7 @@ func TestWebhookChainIsOneDrainPerWebhook(t *testing.T) {
 // when a chain ends is River's poll's to say, which no seed fixes (re-107 m13 ③); the fence's three directions (T5)
 // and the subscriber's order (T8) are the deterministic guards.
 func TestWebhookChainLeavesNoRowBehind(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(c *config.Config) {
 		c.Webhook.RetryDelays, c.Webhook.RelinkInterval = []time.Duration{time.Second}, time.Second
 	})
@@ -273,6 +275,7 @@ func TestWebhookChainLeavesNoRowBehind(t *testing.T) {
 //   - ③ meanwhile a webhook.drain of A, the token taken over, is enqueued: it completes, the receiver holding one
 //     request still. Released, the row is delivered, sent once, and the chain ends.
 func TestWebhookAStuckChainIsReclaimed(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Webhook.RelinkInterval = time.Second })
 	item := w.newWorkItem(t)
 	r, release := heldReceiver(t)
@@ -325,6 +328,7 @@ func TestWebhookAStuckChainIsReclaimed(t *testing.T) {
 // delivered, and when it is, the poison row has already ended: gone from the table, with no log row, logged once as
 // an ERROR; not put off to be tried again.
 func TestWebhookAPoisonRowLetsTheChainMoveOn(t *testing.T) {
+	t.Parallel()
 	dbURL := pgtest.NewDatabase(t)
 	var logs lockedBuffer
 	a := buildAppLogging(t, testConfig(t, dbURL, false), migrations.FS(), slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelError})))

@@ -36,6 +36,7 @@ func wantHierarchySnapshots(t *testing.T, w issueWorld, before map[uuid.UUID]map
 }
 
 func TestHierarchyEventsComposition(t *testing.T) {
+	t.Parallel()
 	for _, reject := range []bool{false, true} {
 		t.Run(fmt.Sprint("final subscriber fails=", reject), func(t *testing.T) {
 			w := newIssueWorld(t)
@@ -111,6 +112,7 @@ func TestHierarchyEventsComposition(t *testing.T) {
 }
 
 func TestRelationEventsComposition(t *testing.T) {
+	t.Parallel()
 	for _, earlierTargets := range []bool{false, true} {
 		for _, blocking := range []bool{false, true} {
 			for _, reject := range []bool{false, true} {

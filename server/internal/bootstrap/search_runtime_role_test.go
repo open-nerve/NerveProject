@@ -14,6 +14,7 @@ import (
 // Removing the extension migration, owner CREATE or runtime DML/EXECUTE
 // must prevent the deployed roles from using search and drafts.
 func TestSearchTrigramRuntimeRole(t *testing.T) {
+	alone(t, changesRoles)
 	roles := newSplitRoles(t) // Up runs on the owner connection, never the admin.
 	ctx := pgtest.Soon(t)
 	var superuser, create bool

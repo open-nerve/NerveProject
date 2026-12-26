@@ -16,6 +16,7 @@ import (
 // unauthorized guest rows, per-cell recounting and unbounded SQL round trips.
 // Fresh DB, no ANALYZE. This is cold planner statistics, not an OS-cache claim.
 func TestAttachmentCapacity(t *testing.T) {
+	alone(t, timesItself)
 	for _, n := range []int{1000, 1001, 10000} {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
 			f := newAttachmentCapacity(t)

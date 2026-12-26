@@ -56,6 +56,7 @@ func checkAttachmentProjection(t *testing.T, raw string, want map[uuid.UUID]int6
 }
 
 func TestIssueAttachmentProjection(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	raw := w.send(t, "bob", "POST", "/api/v0/projects/"+w.web.String()+"/issues", fmt.Sprintf(`{"name":"Projection root","assignee_ids":[%q,%q]}`, w.ids["alice"], w.ids["bob"]), 201)
 	var root struct {

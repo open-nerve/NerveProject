@@ -168,6 +168,7 @@ func arrivedWithin(t *testing.T, r *receiver, limit time.Duration, write func())
 // timeout, and its row waits to be tried again: the one cell that waits for it. The world relinks every second
 // (webhook.relink_interval), as one whose deliveries are retried.
 func TestWebhookABlackHoleHoldsOneWorkerAlone(t *testing.T) {
+	alone(t, timesItself)
 	dbURL := pgtest.NewDatabase(t)
 	cfg := testConfig(t, dbURL, false)
 	cfg.Webhook.RelinkInterval = time.Second

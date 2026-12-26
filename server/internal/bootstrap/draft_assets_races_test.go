@@ -13,6 +13,7 @@ import (
 )
 
 func TestDraftAssetsLockBeforeMomentAndWrites(t *testing.T) {
+	t.Parallel()
 	for _, publish := range []bool{false, true} {
 		t.Run(fmt.Sprint("publish=", publish), func(t *testing.T) {
 			w := newIssueWorld(t)
@@ -56,6 +57,7 @@ func TestDraftAssetsLockBeforeMomentAndWrites(t *testing.T) {
 }
 
 func TestDraftAssetPublishTwiceWithFiles(t *testing.T) {
+	t.Parallel()
 	w := newObservedIssueWorld(t)
 	d := createDraftHTTP(t, w, "alice", fmt.Sprintf(`{"project_id":%q,"payload":{"name":"Only once"}}`, w.web))
 	file := draftAsset(t, w, d.ID, false)
@@ -90,6 +92,7 @@ func TestDraftAssetPublishTwiceWithFiles(t *testing.T) {
 // cannot attach itself again after the draft is consumed, and recovery retains
 // both immutable objects until the normal cleanup protocol removes the loser.
 func TestDraftAssetPublishWithLateCandidate(t *testing.T) {
+	t.Parallel()
 	attempts := make(chan *assetSealAttempt, 2)
 	w, store := newAssetCompleteWorld(t, func(c *assetComponents) { c.sealing.Sealer = controlledAssetSeal(c.store, attempts) })
 	d := createDraftHTTP(t, w, "alice", fmt.Sprintf(`{"project_id":%q,"payload":{"name":"Winner"}}`, w.web))
@@ -136,6 +139,7 @@ func TestDraftAssetPublishWithLateCandidate(t *testing.T) {
 }
 
 func TestDraftAssetsMoveWhole1001(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	d := createDraftHTTP(t, w, "alice", `{"payload":{}}`)
 	image := draftAsset(t, w, d.ID, true)
@@ -158,6 +162,7 @@ func TestDraftAssetsMoveWhole1001(t *testing.T) {
 }
 
 func TestDraftAssetRaces(t *testing.T) {
+	t.Parallel()
 	for _, publishFirst := range []bool{false, true} {
 		t.Run(fmt.Sprintf("publish versus delete publish first=%t", publishFirst), func(t *testing.T) {
 			w := newObservedIssueWorld(t)

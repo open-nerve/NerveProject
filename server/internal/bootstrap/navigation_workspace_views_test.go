@@ -54,6 +54,7 @@ func newWorkspaceViewsWorld(t *testing.T) workspaceViewsWorld {
 // (newWorkspaceViewsWorld), and H13's round trip of a saved view's words to
 // the lists, a workspace view's and a project view's.
 func TestWorkspaceViewsThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newWorkspaceViewsWorld(t)
 	acme := workspaceViewsPath("acme")
 	var bobs, alices viewHTTP

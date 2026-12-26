@@ -38,6 +38,7 @@ func countsAre(t *testing.T, what string, read reader, want ...answeredCount) {
 // snooze's time, the same; at its time, alice and bob count it among
 // Web's, and walt, whose it is not, does not.
 func TestCountingTheIntakesThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.makeMember(t, "walt", w.web, shared.RoleGuest)
 	project := func(name, identifier string) uuid.UUID {

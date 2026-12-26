@@ -38,6 +38,7 @@ func invitationToken(t testing.TB, id uuid.UUID) string {
 // purpose the composition root asks identity for is pinned here, not only
 // the constant: another purpose would void every link made before it.
 func TestTheInvitationMACIsTheDesigns(t *testing.T) {
+	t.Parallel()
 	id := uuid.MustParse("0199a2b4-0000-7000-8000-000000000001")
 	if got := invitationToken(t, id); got != "nrv_inv_kvqyKBh-bANMT6JAIYzolA" {
 		t.Errorf("the token of %s = %s, want nrv_inv_kvqyKBh-bANMT6JAIYzolA", id, got)

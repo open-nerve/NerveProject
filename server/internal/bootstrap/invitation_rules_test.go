@@ -142,6 +142,7 @@ func (w adminsWorld) leave(t *testing.T, name string) (int, string) {
 // his membership of Web an admin's: acme is not left without an admin, and
 // no guest administers a project.
 func TestAnInvitationNeverChangesAnActiveMembership(t *testing.T) {
+	t.Parallel()
 	w := newAdminsWorld(t)
 	w.joins(t, "bob", w.web)
 	if status, body := w.leave(t, "alice"); status != http.StatusNoContent {
@@ -191,6 +192,7 @@ func TestAnInvitationNeverChangesAnActiveMembership(t *testing.T) {
 // not come back, and the invitation was deleted at the ending's moment,
 // his membership's updated_at.
 func TestAnEndedMembershipLeavesNoInvitation(t *testing.T) {
+	t.Parallel()
 	for _, e := range []struct {
 		name string
 		end  func(w adminsWorld, t *testing.T) (int, string)

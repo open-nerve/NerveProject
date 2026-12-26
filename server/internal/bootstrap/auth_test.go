@@ -46,6 +46,7 @@ func writeFile(t *testing.T, content string) string {
 // access token is signed with the key of auth.jwt.private_key_file, and the
 // refresh token tagged with that key's refresh-token MAC.
 func TestRegisterThenGetMe(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	cfg := testConfig(t, pgtest.NewDatabase(t), false)
 	cfg.Auth.JWT.PrivateKeyFile = writeFile(t, testKeyPEM)
@@ -79,6 +80,7 @@ func TestRegisterThenGetMe(t *testing.T) {
 // account until it is revoked (M2 design 3.4, 3.5). It can make another
 // token, which the credential lock checks it for, and revoke itself.
 func TestAPersonalAccessTokenAuthenticates(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	base := startApp(t, testConfig(t, pgtest.NewDatabase(t), false), migrations.FS())
 	access := registerAccount(t, contract, base, "pat@example.com").AccessToken
@@ -105,6 +107,7 @@ func TestAPersonalAccessTokenAuthenticates(t *testing.T) {
 // last_used_at is best effort (M2 design 3.6): when the database refuses to
 // write it, the token still authenticates.
 func TestAPersonalAccessTokenAuthenticatesWhenLastUsedIsNotWritten(t *testing.T) {
+	t.Parallel()
 	base, pool := sessionApp(t)
 	contract := apitest.Load(t)
 	token := createPAT(t, contract, base, registerAccount(t, contract, base, "touch@example.com").AccessToken)
@@ -131,6 +134,7 @@ func TestAPersonalAccessTokenAuthenticatesWhenLastUsedIsNotWritten(t *testing.T)
 // and precision the caller sent, both say it in UTC to the microsecond, as
 // the database stores it (M2 design 3.13).
 func TestATokenExpiryReadsBackAsCreated(t *testing.T) {
+	t.Parallel()
 	contract, base, token := accountApp(t, "expiry@example.com")
 	// A year after the app's business clock (testConfig's), so always ahead:
 	// sent at +02:00 with seven digits, answered in UTC with six.
@@ -232,6 +236,7 @@ func refreshTaggedBy(t *testing.T, token, keyPEM string) bool {
 // A bad auth.jwt.private_key_file stops the app. The error names the key,
 // never the file's path or content (M0-P2 handoff 4).
 func TestBadSigningKeyFileStopsTheApp(t *testing.T) {
+	t.Parallel()
 	const secret = "top-secret-content"
 	missing := filepath.Join(t.TempDir(), "secret-dir", "missing.pem")
 	tests := []struct {
@@ -256,6 +261,7 @@ func TestBadSigningKeyFileStopsTheApp(t *testing.T) {
 
 // Without auth.jwt.private_key_file the key is ephemeral, and the app says so.
 func TestEphemeralSigningKeyIsAWarning(t *testing.T) {
+	t.Parallel()
 	var logs bytes.Buffer
 	a, err := newApp(context.Background(), testConfig(t, unreachableDB, false),
 		slog.New(slog.NewTextHandler(&logs, nil)), fstest.MapFS{}, testWebUI)
@@ -272,6 +278,7 @@ func TestEphemeralSigningKeyIsAWarning(t *testing.T) {
 // Outside prod, listening beyond loopback is warned about once at startup
 // (M2 design 6.1).
 func TestWarnIfExposed(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		env, addr string
 		warn      bool

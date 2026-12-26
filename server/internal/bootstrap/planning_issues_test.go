@@ -30,6 +30,7 @@ func (f *fakePlanningTransfer) TransferCycleIssues(ctx context.Context, t issue.
 // planning's transaction: every field of it, the project's and the workspace's ids, both cycles' ids and names, the
 // states in their order, the account and the moment; issue's count as it came; the error as it came.
 func TestPlanningTransferConvertsTheTransfer(t *testing.T) {
+	t.Parallel()
 	type key struct{}
 	ctx := context.WithValue(context.Background(), key{}, "planning's transaction")
 	web, acme, sprint, next, todo, doing, bob := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()

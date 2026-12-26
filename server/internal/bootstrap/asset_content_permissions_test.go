@@ -72,6 +72,7 @@ func contentPermissionCall(t *testing.T, w issueWorld, who, method, path, body s
 }
 
 func TestContentAssetPermissions(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, actor, creator string
 		guest, all           bool

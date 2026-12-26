@@ -122,6 +122,7 @@ func requestBurstBlocked(t *testing.T, pool *pgxpool.Pool, probes []*requestProb
 // The live HTTP request uses the app's JWT authentication, shared pool, gate
 // and workers. Its identity must not be supplied by another row waiter.
 func TestFullAppRequestProbe(t *testing.T) {
+	t.Parallel()
 	w := newObservedIssueWorld(t)
 	item := w.newWorkItem(t)
 	held := holding(t, w.pool, "SELECT 1 FROM projects WHERE id=$1 FOR UPDATE", w.web)
@@ -159,6 +160,7 @@ func observedTrim(t *testing.T, pool *pgxpool.Pool, release func()) (*requestPro
 }
 
 func TestRequestPoolPreservesProductionConfiguration(t *testing.T) {
+	t.Parallel()
 	cfg := config.DatabaseConfig{URL: pgtest.NewDatabase(t), MaxConns: 10}
 	r := &requestQueries{}
 	pool, err := r.pool(t.Context(), cfg)

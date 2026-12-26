@@ -76,6 +76,7 @@ func underParent(name string, parent uuid.UUID) string {
 // Top, and Low, from under archived Mid, under Up, with one row of his,
 // from WEB-4 to WEB-2, its ids Mid's and Up's.
 func TestAWorkItemIsPutUnderAnother(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	top := w.newWorkItemIn(t, w.web, `{"name":"Top"}`)
 	up := w.newWorkItemIn(t, w.web, `{"name":"Up"}`)
@@ -147,6 +148,7 @@ func TestAWorkItemIsPutUnderAnother(t *testing.T) {
 // and stored under it. Under his own work item walt makes one and moves
 // one, and bob puts his own work item under Up.
 func TestTheGuestRuleHoldsForAParent(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	up := w.newWorkItemIn(t, w.web, `{"name":"Up"}`)
@@ -196,6 +198,7 @@ func TestTheGuestRuleHoldsForAParent(t *testing.T) {
 // under his own Mine, he is answered under Mine;
 // bob, Web's member, who sees every work item, His under Up.
 func TestAHiddenParentIsNotInTheAnswer(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	up := w.newWorkItemIn(t, w.web, `{"name":"Up"}`)
@@ -248,6 +251,7 @@ func TestAHiddenParentIsNotInTheAnswer(t *testing.T) {
 // changed last as before. Under Mine, his own, he moves it: stored under
 // Mine, its row his, from Up as stored, WEB-1, to WEB-3.
 func TestAHiddenParentCountsAsNoneInAChange(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	up := w.newWorkItemIn(t, w.web, `{"name":"Up"}`)

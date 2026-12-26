@@ -91,6 +91,7 @@ func (f deletionWindowFixture) requests(t *testing.T, workspace bool) []deletion
 // A missing visibility check must fail while rows still exist, and a worker's
 // changes cannot alter any caller-visible byte after the deletion commits.
 func TestIssueDeletionWindowAnswersAreStable(t *testing.T) {
+	t.Parallel()
 	for _, workspace := range []bool{false, true} {
 		t.Run(map[bool]string{false: "project", true: "workspace"}[workspace], func(t *testing.T) {
 			f := newDeletionWindowFixture(t)

@@ -87,6 +87,7 @@ func (s collaborationFaultStore) InsertActivities(ctx context.Context, rows []is
 }
 
 func TestCollaborationRollsBackPortFailures(t *testing.T) {
+	t.Parallel()
 	for _, operation := range []struct {
 		name  string
 		ports []string

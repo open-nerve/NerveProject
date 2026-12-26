@@ -24,6 +24,7 @@ import (
 // review, observation 6), whatever tags the lines hold. Every answer follows
 // the contract.
 func TestServesTheAPIDocumentPublicly(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	base := startApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
 	want := apidoc.OpenAPI()

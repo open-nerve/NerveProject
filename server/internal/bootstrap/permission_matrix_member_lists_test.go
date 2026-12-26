@@ -17,6 +17,7 @@ func memberTargetSeed(t *testing.T) seeded {
 	return s
 }
 func TestMemberIssueMatrixAccountTargets(t *testing.T) {
+	t.Parallel()
 	s := memberTargetSeed(t)
 	path := func(slug string, id uuid.UUID) string {
 		return "/api/v0/workspaces/" + slug + "/members/" + id.String() + "/issues"

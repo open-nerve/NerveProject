@@ -9,6 +9,7 @@ import (
 // Even distinct project names cannot consume the same new_project preparation
 // twice. The loser must leave no project, membership, preference or default state.
 func TestProjectCoverCreateRace(t *testing.T) {
+	t.Parallel()
 	for _, firstName := range []string{"Alpha", "Beta"} {
 		t.Run(firstName, func(t *testing.T) {
 			w := newObservedIssueWorld(t)

@@ -53,6 +53,7 @@ func cyclePreferencesChange(t *testing.T, pool *pgxpool.Pool, tx shared.TxManage
 // once it ends. While a change holds its lock, its clock read under it, Web's row is held FOR SHARE, no more and no
 // less. bob's row then has both changes.
 func TestAPagePreferencesChangeSharesItsProject(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	sprint := w.newCycle(t, "alice", `{"name":"Sprint"}`)

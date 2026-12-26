@@ -74,6 +74,7 @@ func (f *assetFactSpy) LockAssetDrafts(context.Context, []uuid.UUID) ([]uuid.UUI
 }
 
 func TestAssetParentDeletionReader(t *testing.T) {
+	t.Parallel()
 	first, last := uuid.NewV7(), uuid.NewV7()
 	host := func(id uuid.UUID) assetapp.Host {
 		return assetapp.Host{WorkspaceID: id, ProjectID: id, IssueID: id, CommentID: id, DraftID: id}

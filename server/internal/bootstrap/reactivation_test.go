@@ -131,6 +131,7 @@ func memberStates(t *testing.T, pool *pgxpool.Pool) string {
 // still, every other row as it was, and the line says what is next; run
 // again, it says so after the membership is reported active.
 func TestWorkspacesReactivateMember(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	pool := endedMembers(t, url)
 	if got, want := memberStates(t, pool), strings.Join([]string{"alice@corp.com acme 20 true", "bob@corp.com Ops 20 false",
@@ -204,6 +205,7 @@ func TestWorkspacesReactivateMember(t *testing.T) {
 // nothing written. That every statement runs in the one transaction is
 // TestTheReactivationRunsOnItsTransactionsConnection.
 func TestWorkspacesReactivateMemberErrors(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	pool := endedMembers(t, url)
 	if _, _, err := runWorkspaces(t, url, CreateWorkspace("kept", "kept", "alice@corp.com")); err != nil {

@@ -27,6 +27,7 @@ func (w issueWorld) moduleStamps(t *testing.T, id uuid.UUID) (archived *time.Tim
 // its status, it is back, and unarchived again, nothing is written. Not seen, not allowed, turned off or archived,
 // the project's refusals come first.
 func TestArchiveModuleThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnModulesOn(t, w.web)
 	auth := w.createModule(t, "alice", `{"name":"Auth","status":"in-progress"}`, http.StatusCreated).ID
@@ -121,6 +122,7 @@ func (w issueWorld) moduleRowStamps(t *testing.T, table string, id uuid.UUID) []
 // his own work items there and a non-member who sees Web are forbidden; one who does not see it, not found; modules
 // turned off and an archived project refuse it.
 func TestDeleteModuleThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnModulesOn(t, w.web)
 	alice, bob := w.ids["alice"], w.ids["bob"]

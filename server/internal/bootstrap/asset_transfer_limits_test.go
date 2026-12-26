@@ -90,6 +90,7 @@ func (w shippedTransfers) upload(t *testing.T, ip string, body io.Reader, size i
 // The images of one page come at once, from one address: under the shipped
 // limits none of them is turned away.
 func TestAPageOfImagesLoadsUnderTheDefaultLimits(t *testing.T) {
+	t.Parallel()
 	w := startShippedTransfers(t)
 	page := make([]*http.Request, 40)
 	for n := range page {
@@ -114,6 +115,7 @@ func TestAPageOfImagesLoadsUnderTheDefaultLimits(t *testing.T) {
 // use it up. GET and HEAD, sent in turn, share the reads'. The log names the
 // bucket that ran empty: by that name an operator knows which rate to raise.
 func TestTheDefaultUploadAndReadRatesAreApart(t *testing.T) {
+	t.Parallel()
 	w := startShippedTransfers(t)
 	image := w.image(t, "image")
 	for _, tt := range []struct {
@@ -164,6 +166,7 @@ func TestTheDefaultUploadAndReadRatesAreApart(t *testing.T) {
 // Their client asks before it sends the first (Expect: 100-continue), so that
 // once the server takes it, the upload has its slot.
 func TestTheDefaultUploadSlotsRefuseOneMoreAtOnce(t *testing.T) {
+	alone(t, timesItself)
 	const share, greedy, other, third = 8, "2001:db8::%x", "198.51.100.2", "198.51.100.3"
 	w := startShippedTransfers(t)
 	image := w.image(t, "image")
@@ -222,6 +225,7 @@ func TestTheDefaultUploadSlotsRefuseOneMoreAtOnce(t *testing.T) {
 // downloads stay in flight because their client takes the header and leaves the
 // body, which is more than the sockets' buffers hold.
 func TestTheDefaultReadSlotsMakeOneMoreWait(t *testing.T) {
+	t.Parallel()
 	const share, greedy, other, third = 32, "198.51.100.1", "198.51.100.2", "198.51.100.3"
 	w := startShippedTransfers(t)
 	image, large := w.image(t, "image"), w.image(t, strings.Repeat("a", 5<<20))

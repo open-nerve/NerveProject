@@ -67,6 +67,7 @@ func drainsOf(t *testing.T, w issueWorld, workspace uuid.UUID) int {
 // auto-archive, each within otherWorkspaceLimit, what a full workspace leaves the others; acme's black holes hold four
 // requests still, and River holds one webhook.drain of each of acme's five chains, not one a delivery.
 func TestWebhookABacklogDelaysOnlyItsOwnWebhook(t *testing.T) {
+	alone(t, timesItself)
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	ops, there, r := w.betaHook(t)
@@ -179,6 +180,7 @@ func (s *slowReceiver) inFlight(prefixes ...string) (all int, of []int) {
 // otherWorkspaceLimit, which two workspaces' three slow chains each would deny it, filling the five workers, without
 // the instance's cap.
 func TestWebhookSlowChainsAcrossWorkspacesLeaveAWorker(t *testing.T) {
+	alone(t, timesItself)
 	w := newIssueWorld(t)
 	_, there, r := w.betaHook(t)
 	w.send(t, "alice", http.MethodPost, "/api/v0/workspaces", `{"name":"Gamma","slug":"gamma"}`, http.StatusCreated)
@@ -228,6 +230,7 @@ func TestWebhookSlowChainsAcrossWorkspacesLeaveAWorker(t *testing.T) {
 // process's start, does the webhook's chain start: its webhook is turned off for its backlog, every pending row ends,
 // and no request is sent.
 func TestWebhookBacklogFallingBehindTurnsItOff(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Webhook.DisableAfter = 3 * time.Second })
 	up := time.Now()
 	item := w.newWorkItem(t)

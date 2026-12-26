@@ -96,6 +96,7 @@ func noteOn(t *testing.T, rows []map[string]any, issue uuid.UUID, field, verb st
 // write can, points bob's relation to Near at Away, of beta, and turns
 // Fix's creation into a change of its cycle from Shelf to Top.
 func TestNotificationsNameTheOtherEndsTheReaderReads(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	alice, bob := w.ids["alice"], w.ids["bob"]
 	w.makeMember(t, "walt", w.web, shared.RoleMember)
@@ -243,6 +244,7 @@ func relationTypesIn(t *testing.T, file string) []string {
 // RelationType, so that a new one is among them without a change here;
 // the four the module exports show the reading finds them.
 func TestEveryRelationTypeIsAWorkItemField(t *testing.T) {
+	t.Parallel()
 	files, err := filepath.Glob("../modules/issue/domain/*.go")
 	if err != nil {
 		t.Fatal(err)

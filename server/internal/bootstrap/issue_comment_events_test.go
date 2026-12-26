@@ -26,6 +26,7 @@ func wantCollaborationEnvelope(t *testing.T, w issueWorld, e shared.Event, kind,
 }
 
 func TestCommentEventsComposition(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItem(t)
 	at := time.Date(2044, 5, 6, 7, 8, 9, 123456000, time.UTC)
@@ -108,6 +109,7 @@ func TestCommentEventsComposition(t *testing.T) {
 // still mentioned after his subscription row was deleted (as P1a's
 // unsubscribe deletes it), is not subscribed again; wanda is.
 func TestCommentEventMentions(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	w.makeMember(t, "wanda", w.web, shared.RoleAdmin)
@@ -152,6 +154,7 @@ func TestCommentEventMentions(t *testing.T) {
 }
 
 func TestCommentEventsPublicationRollback(t *testing.T) {
+	t.Parallel()
 	for _, operation := range []string{"create comment", "update comment", "delete comment", "add issue reaction", "remove issue reaction", "add comment reaction", "remove comment reaction"} {
 		t.Run(operation, func(t *testing.T) {
 			w := newIssueWorld(t)
@@ -209,6 +212,7 @@ func TestCommentEventsPublicationRollback(t *testing.T) {
 }
 
 func TestReactionEventsComposition(t *testing.T) {
+	t.Parallel()
 	for _, commentTarget := range []bool{false, true} {
 		t.Run(fmt.Sprint("comment=", commentTarget), func(t *testing.T) {
 			w := newIssueWorld(t)

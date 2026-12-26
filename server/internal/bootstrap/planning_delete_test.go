@@ -19,6 +19,7 @@ import (
 // there and a non-member who sees Web are forbidden; one who does not see it, not found; an archived project and
 // cycles turned off refuse it.
 func TestDeleteCycleThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	now := time.Now()

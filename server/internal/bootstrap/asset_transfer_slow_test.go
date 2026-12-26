@@ -17,6 +17,7 @@ import (
 // This is deliberately a real-duration test: a scaled-down timeout cannot prove
 // that the shipped 30s socket deadline is replaced for this request alone.
 func TestRawStorageDefaultSlowUpload(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("uploads for 32 seconds of real time")
 	}

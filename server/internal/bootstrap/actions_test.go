@@ -81,6 +81,7 @@ func moduleViolations(dirs, listed, actionless []string) []string {
 // moduleActions or is on actionlessModules, and each name on either list is
 // a module: a module added without its line fails here.
 func TestEveryModuleDeclaresItsActionsOrHasNone(t *testing.T) {
+	t.Parallel()
 	entries, err := os.ReadDir(filepath.Join("..", "modules"))
 	if err != nil {
 		t.Fatal(err)
@@ -101,6 +102,7 @@ func TestEveryModuleDeclaresItsActionsOrHasNone(t *testing.T) {
 
 // Each check of moduleViolations fails on its counterexample.
 func TestModuleViolationsCatchesEachGap(t *testing.T) {
+	t.Parallel()
 	dirs, listed, actionless := []string{"access", "identity", "workspace"}, []string{"workspace"}, []string{"access", "identity"}
 	if got := moduleViolations(dirs, listed, actionless); len(got) != 0 {
 		t.Fatalf("a matching layout: %q, want none", got)
@@ -154,6 +156,7 @@ func actionViolations(modules map[string][]shared.Action, rules []shared.Action)
 // The union of the modules' Actions() is exactly the rule table's keys, and
 // no action is declared twice (M3 design 3.4, 9.1).
 func TestEveryActionHasARuleAndEveryRuleAnAction(t *testing.T) {
+	t.Parallel()
 	if len(access.RuleKeys()) == 0 {
 		t.Fatal("the rule table has no row")
 	}
@@ -164,6 +167,7 @@ func TestEveryActionHasARuleAndEveryRuleAnAction(t *testing.T) {
 
 // Each check of actionViolations fails on its counterexample.
 func TestActionViolationsCatchesEachMismatch(t *testing.T) {
+	t.Parallel()
 	const read, update, create = shared.Action("workspace.read"), shared.Action("workspace.update"), shared.Action("project.create")
 	if got := actionViolations(map[string][]shared.Action{"workspace": {read}, "project": {create}}, []shared.Action{create, read}); len(got) != 0 {
 		t.Fatalf("a matching layout: %q, want none", got)

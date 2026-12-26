@@ -45,6 +45,7 @@ func packageTests(t *testing.T, dir string) map[string]bool {
 // of a directory with one file built and one a build constraint excludes,
 // only the first's test.
 func TestPackageTestsSkipsFilesTheBuildExcludes(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	for name, src := range map[string]string{
 		"built_test.go":    "package p\n\nimport \"testing\"\n\nfunc TestBuilt(t *testing.T) {}\n",
@@ -86,6 +87,7 @@ func testsOf(f *ast.File) map[string]bool {
 
 // testsOf finds a test and none of what only looks like one.
 func TestTestsOfFindsOnlyTheTestsGoTestRuns(t *testing.T) {
+	t.Parallel()
 	f, err := parser.ParseFile(token.NewFileSet(), "", `package p
 func TestRuns(t *testing.T) {}
 func (s suite) TestMethod(t *testing.T) {}

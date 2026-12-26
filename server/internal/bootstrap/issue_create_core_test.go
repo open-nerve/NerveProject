@@ -15,6 +15,7 @@ import (
 // Missing cleaning, defaults, mentions, versions, activity or event breaks this
 // real module composition, rather than a call log that omits those writes.
 func TestCreateCoreKeepsEffects(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE projects SET default_assignee_id=$2 WHERE id=$1", w.web, w.ids["bob"]); err != nil {

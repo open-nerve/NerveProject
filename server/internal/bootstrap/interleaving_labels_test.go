@@ -227,6 +227,7 @@ func sameLabelOutcome(err, want error) bool {
 // sort order of its own: a new label's place is read under the project's
 // lock (M3 design 4.10). Ops's are as they were.
 func TestLabelWritesOnOneProjectSerialize(t *testing.T) {
+	t.Parallel()
 	ofTheProject := parentRefused("must be a label of the project")
 	withoutParent := parentRefused("must be a label without a parent: labels have two levels")
 	childless := parentRefused("must be null: the label has labels under it, and labels have two levels")

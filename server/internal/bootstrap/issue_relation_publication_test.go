@@ -99,6 +99,7 @@ func relationFanouts(t *testing.T, pool *pgxpool.Pool, relations []answeredRelat
 // T1, T2 and T3, at the position of requested_on. Before them, a probe's failure fails the request: 500, From related to
 // none.
 func TestRelatingThreeWorkItemsPublishesThemAtOnce(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	alice, bob := w.ids["alice"], w.ids["bob"]
 	from := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"From","assignee_ids":[%q]}`, bob))

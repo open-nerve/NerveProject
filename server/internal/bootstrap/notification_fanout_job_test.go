@@ -89,6 +89,7 @@ func notifiedOf(t *testing.T, pool *pgxpool.Pool, item uuid.UUID) []notified {
 // description alone, and her description mentioning herself alone; her change of its name enqueues one, which sends
 // bob, its assignee, the change.
 func TestTheAppSendsAWritesNotificationsThroughItsFanoutJob(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	alice, bob := w.ids["alice"], w.ids["bob"]
 	item := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Fix","assignee_ids":[%q]}`, bob))
@@ -126,6 +127,7 @@ func TestTheAppSendsAWritesNotificationsThroughItsFanoutJob(t *testing.T) {
 // position, so the two assignees' as the creation numbers them; the values of the description and of the comment's
 // HTML are left out and river_job keeps no HTML; on the default queue with five attempts.
 func TestTheFanoutJobKeepsTheEventsPositionsWithoutItsHTML(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	alice, bob, walt := w.ids["alice"], w.ids["bob"], w.ids["walt"]
 	w.makeMember(t, "walt", w.web, shared.RoleMember)

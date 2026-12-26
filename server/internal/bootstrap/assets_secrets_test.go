@@ -12,6 +12,7 @@ import (
 // Exercise actual files: ignoring conflicts, trimming internal whitespace or
 // accepting a truncated oversized read would silently select wrong credentials.
 func TestS3CredentialSources(t *testing.T) {
+	t.Parallel()
 	base := config.S3FilesConfig{AccessKeyID: "access-value", SecretAccessKey: "secret-value"}
 	t.Run("explicit values", func(t *testing.T) {
 		c := base

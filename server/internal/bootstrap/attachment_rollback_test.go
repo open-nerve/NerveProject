@@ -23,6 +23,7 @@ func attachmentIssueStamp(t *testing.T, w issueWorld, item uuid.UUID) (time.Time
 // Omitting synchronous event delivery, joining a fresh transaction, or
 // swallowing subscriber/COMMIT errors would leave one side of this write.
 func TestAttachmentEventsRollback(t *testing.T) {
+	t.Parallel()
 	for _, operation := range []string{"complete", "duplicate", "delete"} {
 		for _, fault := range []string{"subscriber", "commit"} {
 			t.Run(operation+"/"+fault, func(t *testing.T) {
@@ -102,6 +103,7 @@ func TestAttachmentEventsRollback(t *testing.T) {
 }
 
 func TestAttachmentEventsParentDeletion(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	p := uploadedAssetHTTP(t, w, "bob", "ISSUE_ATTACHMENT", attachmentScope("issue", item), "x.txt", "text/plain", []byte("abc"))

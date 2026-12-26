@@ -15,6 +15,7 @@ import (
 )
 
 func TestPurgeCursorRecordOutputFailureIsNotCompletion(t *testing.T) {
+	t.Parallel()
 	lost := errors.New("database fault")
 	for _, fail := range []bool{false, true} {
 		calls := 0
@@ -39,6 +40,7 @@ func TestPurgeCursorRecordOutputFailureIsNotCompletion(t *testing.T) {
 // interval, a day in production, so a run that fails is tried again, five
 // times in all.
 func TestThePurgesTimeoutAndSchedule(t *testing.T) {
+	t.Parallel()
 	uc := newPurgeDeleted(nil, clockAt(time.Now()), time.Now, 60*24*time.Hour, 1, 2*time.Minute)
 	if got := (&purgeWorker{uc: uc}).Timeout(&river.Job[purgeArgs]{}); got != 2*time.Minute+5*time.Second {
 		t.Fatalf("timeout %s; want the budget and 5s", got)
@@ -50,6 +52,7 @@ func TestThePurgesTimeoutAndSchedule(t *testing.T) {
 }
 
 func TestPurgeCursorBadOutputDoesNotCallOwner(t *testing.T) {
+	t.Parallel()
 	uc := newPurgeDeleted([]purgeModule{{"issue", purgeFunc(func(context.Context, time.Time, int, purge.Cursor) (purge.Progress, error) {
 		t.Fatal("owner called for bad output")
 		return purge.Progress{}, nil

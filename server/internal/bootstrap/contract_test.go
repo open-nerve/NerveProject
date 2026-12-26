@@ -24,6 +24,7 @@ import (
 // 1. The union of the modules' public operations is the contract's
 // security: [] operations.
 func TestPublicOperationsAreTheContractsPublicOperations(t *testing.T) {
+	t.Parallel()
 	a := buildApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
 	assertPublicOperations(t, a)
 }
@@ -45,6 +46,7 @@ func assertPublicOperations(t *testing.T, a *app) {
 // 2. The routes registered under /api/v0 are the contract's operations: a
 // route the contract does not describe fails here.
 func TestAPIRoutesAreTheContractsOperations(t *testing.T) {
+	t.Parallel()
 	a := buildApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
 	assertAPIRoutes(t, a)
 }
@@ -74,6 +76,7 @@ func assertAPIRoutes(t *testing.T, a *app) {
 
 // 3. Every operation that is not public answers 401 without a token.
 func TestOperationsThatNeedATokenAnswer401WithoutOne(t *testing.T) {
+	t.Parallel()
 	base := startApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
 	assertOperationsRequireToken(t, base)
 }
@@ -106,6 +109,7 @@ func assertOperationsRequireToken(t *testing.T, base string) {
 // before its structure is checked. Operations that need a token get a valid
 // one, so the body check, not the authentication, answers.
 func TestBodiesThatBreakTheStructureAnswer400(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	base := startApp(t, testConfig(t, pgtest.NewDatabase(t), false), migrations.FS())
 	token := registerAccount(t, contract, base, "body-cases@example.com").AccessToken
@@ -152,6 +156,7 @@ func TestBodiesThatBreakTheStructureAnswer400(t *testing.T) {
 // the name, got an answer of about 100 MB. 32 KiB holds 16 paths of 256
 // bytes that the encoding writes 6 bytes each, with their messages.
 func TestTheAnswerToABrokenBodyStaysSmall(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	base := startApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
 
@@ -207,6 +212,7 @@ func TestTheAnswerToABrokenBodyStaysSmall(t *testing.T) {
 // the domain names: it lists the first 500. A megabyte of them got 32 MB
 // before. 128 KiB is about twice what 500 of the longest take.
 func TestTheAnswerToManyWrongValuesStaysSmall(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	preferences := "/api/v0/me/projects/" + w.web.String() + "/preferences"
 	megabyte := `["x"` + strings.Repeat(`,"x"`, 249_999) + `]`
@@ -255,6 +261,7 @@ func TestTheAnswerToManyWrongValuesStaysSmall(t *testing.T) {
 // are 422. Each names its parameter, before authentication (3.6): no token
 // is sent.
 func TestParametersThatBreakTheContractAreRefused(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	base := startApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
 	statuses := map[string]int{"bad_request": http.StatusBadRequest, "validation_failed": http.StatusUnprocessableEntity}
@@ -286,6 +293,7 @@ func TestParametersThatBreakTheContractAreRefused(t *testing.T) {
 // more than once: the request gets past its parameters, so an operation
 // that needs a token asks for it.
 func TestEveryDeclaredParameterIsTaken(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	base := startApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
 
@@ -313,6 +321,7 @@ func TestEveryDeclaredParameterIsTaken(t *testing.T) {
 // its own Problem response (spec P2 3 item 13), so a module that leaves one
 // out fails here.
 func TestEveryProblemResponseDeclaresItsHeaders(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 
 	for _, op := range contract.Operations() {

@@ -31,6 +31,7 @@ type visitsFollowWorld struct {
 // the cascade of nerve's own, with none, is the unit tests'
 // (TestForgettingADeletedWorkItemsVisits, TestAWorkItemsDeletionForgetsEveryonesVisitsOfIt).
 func TestRecentVisitsFollowDeletedWorkItems(t *testing.T) {
+	t.Parallel()
 	w := visitsFollowWorld{issueWorld: newIssueWorld(t)}
 	w.intakeOn(t)
 	w.parent = w.newWorkItemBy(t, "bob", w.web, `{"name":"Parent"}`)

@@ -14,6 +14,7 @@ import (
 // Every request publisher stays silent for hidden resources. Check the complete
 // response against a nonexistent target, including the child-resource routes.
 func TestIssueEventRefusalsAreUnobservable(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id, other := w.newWorkItem(t), w.newWorkItem(t)
 	comment := w.newComment(t, "alice", id)

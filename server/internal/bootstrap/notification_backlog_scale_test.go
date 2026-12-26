@@ -67,6 +67,7 @@ type backlogProgress struct {
 // the drain above both three times its idle one and 50 ms, or the comment's
 // notification sent behind the backlog, is reported as an error.
 func TestRequestsWhileAFanoutBacklogDrains(t *testing.T) {
+	alone(t, timesItself)
 	dir := measuredScale(t)
 	t.Log("fan-out backlog evidence:", dir)
 	db := pgtest.NewDatabase(t)

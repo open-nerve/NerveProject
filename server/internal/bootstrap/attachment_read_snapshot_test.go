@@ -61,6 +61,7 @@ func (p *attachmentSnapshotTrace) TraceQueryStart(ctx context.Context, c *pgx.Co
 func (*attachmentSnapshotTrace) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
 func TestAttachmentListsUseOneSnapshot(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"issue", "comment", "draft"} {
 		t.Run(kind, func(t *testing.T) {
 			trace := &attachmentSnapshotTrace{gate: newGate()}

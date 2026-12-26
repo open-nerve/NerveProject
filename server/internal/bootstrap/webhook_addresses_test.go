@@ -27,6 +27,7 @@ import (
 // resolver, and webhook_ports_test.go's, the use cases' and the HTTP
 // adapter's, each its part.
 func TestAWebhooksAddressIsCheckedWhenItIsCreatedAndChanged(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	kept := w.newHook(t, "alice", "acme", `{"url":"http://127.0.0.1:9/h"}`)
 	for _, url := range []string{
@@ -61,6 +62,7 @@ func TestAWebhooksAddressIsCheckedWhenItIsCreatedAndChanged(t *testing.T) {
 // A value that is no prefix, given to newWebhookOutbound directly, is an
 // error naming the key.
 func TestWebhookAllowCIDRsAreTheWebhookInstancesOwn(t *testing.T) {
+	t.Parallel()
 	t.Run("10.77.0.0/16", func(t *testing.T) {
 		allow := func(c *config.Config) { c.Webhook.AllowCIDRs = []string{"10.77.0.0/16"} }
 		w := newIssueWorldWith(t, allow)

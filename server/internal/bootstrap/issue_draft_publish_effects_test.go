@@ -18,6 +18,7 @@ import (
 // Losing any creation side effect or giving draft deletion a second clock
 // fails through stored rows and the real dispatcher/River transaction bridge.
 func TestDraftPublishKeepsCreationEffects(t *testing.T) {
+	t.Parallel()
 	var business clock.Offset
 	w := newIssueWorldWith(t, func(cfg *config.Config) { business = newClock(*cfg) })
 	w.adminGuest(t)
@@ -77,6 +78,7 @@ func TestDraftPublishKeepsCreationEffects(t *testing.T) {
 // The permission decision precedes archived/payload checks. Admin plus project
 // guest follows create's elevated grant while retaining OwnOnly for parents.
 func TestDraftPublishRefusalOrder(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	noProject := createDraftHTTP(t, w, "alice", `{"payload":{}}`)
 	if raw := draftRequest(t, w, "alice", "POST", publishPath(noProject.ID), "", 422); oneError(t, []byte(raw)) != "project_id required" {

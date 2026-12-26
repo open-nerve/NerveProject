@@ -21,6 +21,7 @@ import (
 // through SQL, as no operation deletes them alone: the first change of
 // each inserts a row of his own, two in one project.
 func TestEachMemberHasHisOwnDisplaySettings(t *testing.T) {
+	t.Parallel()
 	contract, base, pool, alice, aliceID, web, ops := twoProjects(t)
 	bob := registerAccount(t, contract, base, "bob@example.com").AccessToken
 	bobID := accountID(t, contract, base, bob)

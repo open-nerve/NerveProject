@@ -105,6 +105,7 @@ func checkListEnvelope(t *testing.T, answer string, grouped, lanes bool) issueLi
 	return page
 }
 func TestIssueListEnvelope(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	path := "/api/v0/projects/" + w.web.String() + "/issues"
 	for _, query := range []string{"", "?group_by=label_id", "?group_by=label_id&sub_group_by=assignee_id"} {
@@ -163,6 +164,7 @@ func TestIssueListEnvelope(t *testing.T) {
 	}
 }
 func TestIssueListQueryBoundary(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	path := "/api/v0/projects/" + w.web.String() + "/issues"
 	check := func(path, token string, want int, field, code string) {
@@ -187,6 +189,7 @@ func TestIssueListQueryBoundary(t *testing.T) {
 	check(path, "", 401, "", "")
 }
 func TestIssueListPermissions(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	parent := w.newWorkItem(t)

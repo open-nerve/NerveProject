@@ -23,6 +23,7 @@ func viewerMoment(viewer uuid.UUID) int64 {
 // an invitation's link shows, each link's at a moment of its own. None is
 // answered with less than five minutes left, or more than sixty-five.
 func TestTheURLsAViewerIsShownExpireTogether(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	f := newSignedFiles(t, w, "bob")
 	type operation struct {

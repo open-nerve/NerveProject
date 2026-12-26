@@ -44,6 +44,7 @@ func (noCleanupParents) Deletions(context.Context, []assetapp.Host) (map[assetap
 // and cutoff; the one attempt the job has ends, its sweep complete, with the
 // failure it went on past.
 func TestAssetSweepRestarts(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	rows := assetpg.New(pool)
 	now := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
