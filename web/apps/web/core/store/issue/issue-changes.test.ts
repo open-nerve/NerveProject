@@ -359,7 +359,8 @@ it.each(["whole", "part", "get", "verify"] as const)(
     ]);
     deleting.call.answer(noContent());
     await deleting.promise;
-    for (const id of ["parent", "child", "grand"]) expect(root.issues.held(id)).toBeNull();
+    expect(root.issues.held("parent")).toBeNull();
+    for (const id of ["parent", "child", "grand"]) expect(root.issues.getIssueById(id)).toBeUndefined();
     const afterDelete = tab.nerve.calls.length;
     pending.forEach((read) => read.call.answer(json(200, kind === "get" ? unknown : issuePageOf([unknown]))));
     if (kind === "verify") tab.nerve.to("/api/v0/issues/Y")[0]!.answer(json(200, unknown));

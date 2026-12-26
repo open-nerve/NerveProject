@@ -23,7 +23,7 @@ export function SettingsContentWrapper(props: Props) {
     <div className="@container flex size-full grow flex-col overflow-hidden">
       {header && (
         <div className="w-full shrink-0">
-          <AppHeader header={header} />
+          <AppHeader header={header} hasSidebar={false} />
         </div>
       )}
       <ScrollArea scrollType="hover" orientation="vertical" size="sm" className="size-full grow overflow-y-scroll">

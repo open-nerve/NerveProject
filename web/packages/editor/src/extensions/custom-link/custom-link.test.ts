@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Editor } from "@tiptap/core";
 import { afterEach, expect, it, vi } from "vitest";
-import { createEditor, destroyEditors, pasteText, typeText } from "../../editor-test-fixture";
+import { bare, createEditor, destroyEditors, pasteText, typeText } from "../../editor-test-fixture";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -170,3 +170,27 @@ it.each(["a", "code"])(
     expect(click(editor, editor.view.dom.querySelector(on)!)).toEqual([]);
   }
 );
+
+// What Word, Excel and Google Docs say of a link, as ProseMirror passes it on: with the rules of their style sheets in
+// the elements.
+it.each([
+  {
+    from: "Word",
+    html: '<p>See <a href="https://x.test/a" style="text-decoration: underline">the <b>site</b></a>, <u>marked</u></p>',
+    left: '<p>See <a href="https://x.test/a">the <strong>site</strong></a>, <u>marked</u></p>',
+  },
+  {
+    from: "Excel",
+    html: '<table><tbody><tr><td style="text-decoration: underline"><a href="https://x.test/a">site</a></td><td style="text-decoration: underline">plain</td></tr></tbody></table>',
+    left: '<table><tbody><tr><td><p><a href="https://x.test/a">site</a></p></td><td><p><u>plain</u></p></td></tr></tbody></table>',
+  },
+  {
+    from: "Google Docs",
+    html: '<p><a href="https://x.test/a" style="text-decoration: none"><span style="text-decoration: underline">site</span></a></p>',
+    left: '<p><a href="https://x.test/a"><span>site</span></a></p>',
+  },
+])("has a pasted link underlined once, as the editor does it itself: $from", async ({ html, left }) => {
+  const editor = await createEditor({ content: "<p></p>" });
+  pasteText(editor, html, "text/html");
+  expect(bare(editor.getHTML()).replace(/ (?:style|colspan|rowspan|colwidth)="[^"]*"/g, "")).toBe(left);
+});

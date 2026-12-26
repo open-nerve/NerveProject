@@ -4,17 +4,14 @@
  * See the LICENSE file for details.
  */
 
-import { ReactRenderer } from "@tiptap/react";
 import type { Editor } from "@tiptap/react";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // helpers
-import { updateFloatingUIFloaterPosition } from "@/helpers/floating-ui";
-import type { CommandListInstance } from "@/helpers/tippy";
-import { DROPDOWN_NAVIGATION_KEYS } from "@/helpers/tippy";
+import { suggestionDropdown } from "@/helpers/suggestion-dropdown";
 // local imports
 import { EmojisListDropdown } from "./components/emojis-list";
-import type { EmojisListDropdownProps, EmojiItem } from "./components/emojis-list";
+import type { EmojiItem } from "./components/emojis-list";
 import type { ExtendedEmojiStorage, EmojiOptions } from "./emoji";
 
 const DEFAULT_EMOJIS = ["+1", "-1", "smile", "orange_heart", "eyes"];
@@ -44,69 +41,12 @@ export const emojiSuggestion: EmojiOptions["suggestion"] = {
 
   allowSpaces: false,
 
-  render: () => {
-    let component: ReactRenderer<CommandListInstance, EmojisListDropdownProps> | null = null;
-    let cleanup: (() => void) | undefined;
-    let editorRef: Editor | null = null;
-
-    const handleClose = (editor?: Editor) => {
-      component?.destroy();
-      component = null;
-      const currentEditor = editor ?? editorRef;
-      currentEditor?.commands.removeActiveDropbarExtension(CORE_EXTENSIONS.EMOJI);
-      const emojiStorage = currentEditor?.storage.emoji as ExtendedEmojiStorage | undefined;
-      if (emojiStorage) emojiStorage.forceOpen = false;
-      cleanup?.();
-      cleanup = undefined;
-    };
-
-    return {
-      onStart: (props) => {
-        editorRef = props.editor;
-        const emojiStorage = props.editor.storage.emoji as ExtendedEmojiStorage;
-        const forceOpen = emojiStorage.forceOpen || false;
-        component = new ReactRenderer<CommandListInstance, EmojisListDropdownProps>(EmojisListDropdown, {
-          props: {
-            ...props,
-            onClose: () => handleClose(props.editor),
-            forceOpen,
-          } satisfies EmojisListDropdownProps,
-          editor: props.editor,
-          className: "fixed z-[100]",
-        });
-        if (!props.clientRect) return;
-        props.editor.commands.addActiveDropbarExtension(CORE_EXTENSIONS.EMOJI);
-        const element = component.element as HTMLElement;
-        cleanup = updateFloatingUIFloaterPosition(props.editor, element).cleanup;
-      },
-
-      onUpdate: (props) => {
-        if (!component || !component.element) return;
-        const emojiStorage = props.editor.storage.emoji as ExtendedEmojiStorage;
-        const forceOpen = emojiStorage.forceOpen || false;
-        component.updateProps({ ...props, forceOpen });
-        if (!props.clientRect) return;
-        cleanup?.();
-        cleanup = updateFloatingUIFloaterPosition(props.editor, component.element as HTMLElement).cleanup;
-      },
-      onKeyDown: ({ event }) => {
-        if ([...DROPDOWN_NAVIGATION_KEYS, "Escape"].includes(event.key)) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-
-        if (event.key === "Escape") {
-          handleClose();
-          return true;
-        }
-
-        return component?.ref?.onKeyDown({ event }) ?? false;
-      },
-
-      onExit: ({ editor }) => {
-        component?.element.remove();
-        handleClose(editor);
-      },
-    };
-  },
+  render: suggestionDropdown({
+    extension: CORE_EXTENSIONS.EMOJI,
+    List: EmojisListDropdown,
+    getProps: (editor) => ({ forceOpen: (editor.storage.emoji as ExtendedEmojiStorage).forceOpen }),
+    onClose: (editor) => {
+      (editor.storage.emoji as ExtendedEmojiStorage).forceOpen = false;
+    },
+  }),
 };

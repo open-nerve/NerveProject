@@ -8,21 +8,42 @@ import { isComposing } from "@nerve/utils";
 import type { IPowerKCommandRegistry } from "./registry";
 import type { TPowerKCommandConfig, TPowerKContext } from "./types";
 
+/** The punctuation keys by their code, each by the character it types without Shift on a US keyboard. */
+const PUNCTUATION: Record<string, string> = {
+  Backquote: "`",
+  Minus: "-",
+  Equal: "=",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Backslash: "\\",
+  Semicolon: ";",
+  Quote: "'",
+  Comma: ",",
+  Period: ".",
+  Slash: "/",
+};
+
+/** A punctuation mark, a digit or a symbol: neither a letter nor a space, nor a key that types nothing ("Backspace"). */
+const MARK = /^[^\p{L}\s]$/u;
+
 /**
- * Formats a keyboard event into a modifier shortcut string
- * e.g., "cmd+k", "cmd+shift+,", "cmd+delete"
+ * The modifier shortcuts a key press may be, e.g. "cmd+b", "cmd+shift+,", "cmd+backspace": it is the first of them that
+ * a command has. A key is named by what it types on the user's keyboard, not by where a US one has it: the key of a US
+ * "/" types "-" on a German keyboard, whose Ctrl+- is the browser's zoom. Shift, though, makes another character of a
+ * punctuation key or a digit: with it, such a key is named by its code first ("<" is "shift+,"), then by the character
+ * it typed, with Shift, or without it, held only to type that character ("/" is Shift+7 on a German keyboard).
  */
-function formatModifierShortcut(e: KeyboardEvent): string {
-  const parts: string[] = [];
+function modifierShortcutsOf(e: KeyboardEvent): string[] {
+  const held: string[] = [];
+  if (e.ctrlKey || e.metaKey) held.push("cmd");
+  if (e.altKey) held.push("alt");
+  const withHeld = (...keys: string[]) => [...held, ...keys].join("+");
 
-  if (e.ctrlKey || e.metaKey) parts.push("cmd");
-  if (e.altKey) parts.push("alt");
-  if (e.shiftKey) parts.push("shift");
-
-  const key = e.key.toLowerCase();
-  parts.push(key === " " ? "space" : key);
-
-  return parts.join("+");
+  const key = e.key === " " ? "space" : e.key.toLowerCase();
+  if (!e.shiftKey) return [withHeld(key)];
+  if (!MARK.test(e.key)) return [withHeld("shift", key)];
+  const unshifted = PUNCTUATION[e.code] ?? /^Digit(\d)$/.exec(e.code)?.[1];
+  return [...(unshifted ? [withHeld("shift", unshifted)] : []), withHeld("shift", key), withHeld(key)];
 }
 
 /**
@@ -39,6 +60,14 @@ function isTypingInInput(target: EventTarget | null): boolean {
   if (element.getAttribute?.("contenteditable") === "true") return true;
 
   return false;
+}
+
+/**
+ * Whether the event's target is in an open dialog, menu or list. Escape, which closes that one, and the keys that type a
+ * character are its own (a menu goes to the item so named): the page behind it takes none of them.
+ */
+export function isInOverlay(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[role="dialog"], [role="menu"], [role="listbox"]') !== null;
 }
 
 /**
@@ -81,6 +110,11 @@ export class ShortcutHandler {
       return;
     }
 
+    // Single keys, sequences and letters with Shift are typed, so an open dialog, menu or list keeps them
+    if (!e.metaKey && !e.ctrlKey && !e.altKey && isInOverlay(e.target)) {
+      return;
+    }
+
     // Handle modifier shortcuts (Cmd+Delete, Cmd+Shift+,, etc.)
     if (hasModifier) {
       this.handleModifierShortcut(e);
@@ -95,8 +129,10 @@ export class ShortcutHandler {
    * Handle modifier shortcuts (Cmd+X, Cmd+Shift+X, etc.)
    */
   private handleModifierShortcut(e: KeyboardEvent): void {
-    const shortcut = formatModifierShortcut(e);
-    const command = this.registry.findByModifierShortcut(this.getContext(), shortcut);
+    const ctx = this.getContext();
+    const command = modifierShortcutsOf(e)
+      .map((shortcut) => this.registry.findByModifierShortcut(ctx, shortcut))
+      .find((found) => found !== undefined);
 
     if (command && this.canExecuteCommand(command)) {
       e.preventDefault();
@@ -108,6 +144,12 @@ export class ShortcutHandler {
    * Handle single key shortcuts or build sequences (c, gm, op, etc.)
    */
   private handleKeyOrSequence(e: KeyboardEvent, key: string): void {
+    // A key named by a word types no character (Escape, Tab, an arrow): it is in no sequence, and ends the one begun
+    if (key.length > 1) {
+      this.resetSequence();
+      return;
+    }
+
     // Add key to sequence
     this.sequence += key;
 

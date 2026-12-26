@@ -66,6 +66,19 @@ function emptyGroup(): Group {
   return { total: 0, rows: [], nextCursor: null, boundary: null, cursorBoundary: null, stale: false };
 }
 
+/** Whether the group's own total or a cell's of it says so: a cell read alone brings its total, not its group's. */
+export function holdsIssues({ total, subgroups }: Group): boolean {
+  return total > 0 || [...(subgroups?.values() ?? [])].some(holdsIssues);
+}
+
+/**
+ * The keys of the groups that hold work items. A list keeps every group it has had (mergePages), empty once its last
+ * work item has left it or nerve's answer leaves it out.
+ */
+export function nonEmptyGroups(groups: ReadonlyMap<string, Group> | undefined): string[] {
+  return [...(groups ?? [])].flatMap(([key, group]) => (holdsIssues(group) ? [key] : []));
+}
+
 function checkedTotal(total: number): number {
   if (!Number.isSafeInteger(total) || total < 0) throw new Error("Unsafe page count");
   return total;

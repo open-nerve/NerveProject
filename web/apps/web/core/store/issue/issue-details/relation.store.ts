@@ -25,13 +25,13 @@ const merged = (held: RelationRow[] | undefined, incoming: RelationRow[]) => [
 export class IssueRelationStore {
   private readonly resources: IssueResources<RelationRow[]>;
   constructor(readonly rootIssueDetailStore: IIssueDetail) {
-    this.resources = new IssueResources(this.root);
+    this.resources = new IssueResources(this.root, { bringsIssues: true });
   }
   private get root() {
     return this.rootIssueDetailStore.rootIssueStore;
   }
   getRelationRows = (id: string) =>
-    this.resources.get(id)?.value?.filter((row) => this.root.issues.held(row.targetId) !== null);
+    this.resources.get(id)?.value?.filter((row) => !this.root.issues.isGone(row.targetId));
   getRelationsByIssueId = computedFn((id: string): Record<IssueRelationType, string[]> | undefined => {
     const rows = this.getRelationRows(id);
     if (!rows) return undefined;
@@ -47,17 +47,12 @@ export class IssueRelationStore {
     const resource = this.resources.entry(ws, project, id);
     if (!(await resource.retryConfirmationRead())) await this.fetchRelations(ws, project, id);
   };
-  private current(scope: IssueWriteScope, token: IssueReadToken, projects: string[]) {
-    if (!this.root.isReadCurrent(token, [scope.projectID, ...projects], scope.workspaceID))
-      throw new SessionChangedError();
-    this.root.assertProjectReadable(scope.workspaceSlug, scope.projectID);
-  }
-  private async prove(items: IssueRelation[], scope: IssueWriteScope, token: IssueReadToken, isCurrent: () => boolean) {
+  /** The items' projects, those this tab does not know yet read; assertCurrent refuses once the answer is outdated. */
+  private async prove(items: IssueRelation[], scope: IssueWriteScope, assertCurrent: (projects: string[]) => void) {
     const projects = [...new Set(items.map((item) => item.issue.project_id))];
     const check = () => {
-      this.current(scope, token, projects);
-      if (!isCurrent() || items.some((item) => item.issue.workspace_id !== scope.workspaceID))
-        throw new SessionChangedError();
+      assertCurrent([scope.projectID, ...projects]);
+      if (items.some((item) => item.issue.workspace_id !== scope.workspaceID)) throw new SessionChangedError();
     };
     check();
     for (const project of projects) {
@@ -87,11 +82,13 @@ export class IssueRelationStore {
     const scope = this.root.scope(ws, project);
     const answer = await resource.fetch(
       async (read) => {
+        const assertCurrent = (involved: string[]) => {
+          if (!read.isCurrent(involved)) throw new SessionChangedError();
+        };
         const result = await this.root.detailApi.listRelations(id);
-        const projects = await this.prove(result.data, scope, read.token, () => read.isCurrent());
+        const projects = await this.prove(result.data, scope, assertCurrent);
         await this.directories(projects, scope);
-        this.current(scope, read.token, projects);
-        if (!read.isCurrent()) throw new SessionChangedError();
+        assertCurrent([project, ...projects]);
         this.root.acceptListIssues(
           result.data.map((item) => item.issue),
           read.token
@@ -108,11 +105,11 @@ export class IssueRelationStore {
     return answer;
   };
   private async refreshEndpoints(ids: string[], scope: IssueWriteScope, token: IssueReadToken, projects: string[]) {
-    this.current(scope, token, projects);
+    this.root.assertPermitted(token, scope, projects);
     const results = await Promise.allSettled(
       [...new Set(ids)].map((id) => this.root.issues.refreshAuthoritative(id, { afterWrite: true }))
     );
-    this.current(scope, token, projects);
+    this.root.assertPermitted(token, scope, projects);
     const failed = results.find((result) => result.status === "rejected");
     if (failed?.status === "rejected") throw failed.reason;
     await Promise.all(
@@ -130,18 +127,14 @@ export class IssueRelationStore {
         const scope = this.root.scope(ws, project);
         const token = this.root.captureRead();
         const answer = await this.root.detailApi.createRelations(id, { relation_type: type, issue_ids: ids });
-        this.current(
-          scope,
-          token,
-          answer.data.map((row) => row.issue.project_id)
-        );
+        const projects = [...new Set(answer.data.map((row) => row.issue.project_id))];
+        this.root.assertPermitted(token, scope, projects);
         let first = true;
         let confirmed = false;
-        const projects = [...new Set(answer.data.map((row) => row.issue.project_id))];
         await resource.refreshAfterConfirmation(async () => {
           if (first) {
             first = false;
-            await this.prove(answer.data, scope, token, () => this.root.active);
+            await this.prove(answer.data, scope, (involved) => this.root.assertPermitted(token, scope, involved));
             this.root.acceptListIssues(
               answer.data.map((row) => row.issue),
               token
@@ -184,7 +177,7 @@ export class IssueRelationStore {
         const projects = targetProject ? [project, targetProject] : [project];
         for (const involved of projects) this.root.assertProjectReadable(ws, involved);
         await this.root.detailApi.deleteRelation(row.relationId);
-        this.current(scope, token, projects);
+        this.root.assertPermitted(token, scope, projects);
         const remove = (held: RelationRow[]) => held.filter((entry) => entry.relationId !== row.relationId);
         resource.confirm(remove, token);
         this.resources.get(target)?.confirm(remove, token);

@@ -11,6 +11,7 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/user/user-permissions", () => ({
   useUserPermissions: () => ({ canWriteCycles: () => true, canWriteModules: () => true }),
 }));
+vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 // Unrelated asynchronous fields are not involved in the dialog's initial focus contract.
 vi.mock("@/components/dropdowns/project/dropdown", () => ({
   ProjectDropdown: () => <button type="button">Project</button>,
@@ -18,7 +19,6 @@ vi.mock("@/components/dropdowns/project/dropdown", () => ({
 vi.mock("@/components/dropdowns/member/dropdown", () => ({
   MemberDropdown: () => <button type="button">Member</button>,
 }));
-vi.mock("@/components/dropdowns/date-range", () => ({ DateRangeDropdown: () => <button type="button">Dates</button> }));
 vi.mock("@/components/modules/select/status", () => ({
   ModuleStatusSelect: () => <button type="button">Status</button>,
 }));

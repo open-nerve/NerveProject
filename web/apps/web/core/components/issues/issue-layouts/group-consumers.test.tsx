@@ -114,8 +114,9 @@ const more = (group?: string, subgroup?: string) => {
 };
 const create = (project: string | null | undefined, body: IssueCreate) =>
   project ? tab.app.issue.projectIssues.createIssue("ws", project, body) : Promise.resolve(undefined);
+const t = (key: string) => key;
 const columns = (groupBy: TIssueGroupByOptions) =>
-  getGroupByColumns({ groupBy, includeNone: true, isWorkspaceLevel: false, workspaceSlug: "ws", projectId: "A" })!;
+  getGroupByColumns({ t, groupBy, includeNone: true, isWorkspaceLevel: false, workspaceSlug: "ws", projectId: "A" })!;
 
 it("hidden kanban columns render without React key warnings", async () => {
   const original = console.error;

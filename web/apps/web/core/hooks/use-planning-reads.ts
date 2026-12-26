@@ -23,7 +23,7 @@ type PlanningReads = {
  * it, or for a project of another workspace than the address's) reads it while it is not archived; its list of the
  * domain, while the domain is turned on as well (planningOn). The address's workspace and project are the route's.
  * The wrapper of the project's pages decides alone that the caller is its member (nerve's read of it,
- * use-project-fetch.ts); the pages under it, and those beside it (the archives, the command palette), ask this.
+ * use-project-fetch.ts); the pages under it, and what is beside it (the command palette), ask this.
  */
 export function usePlanningReads(
   workspaceSlug: string | undefined,

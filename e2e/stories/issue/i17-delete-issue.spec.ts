@@ -1,6 +1,7 @@
 import { furnishIssueFiles } from "../../fixtures/storage";
 import { furnishAcceptedIntake, furnishPlanningRows } from "../../fixtures/furnish";
 import { c12Evidence } from "../../fixtures/c12-evidence";
+import { toast } from "../../fixtures/cycle-pages";
 import {
   addProjectMembers,
   amidAnotherWorkspace,
@@ -10,6 +11,7 @@ import {
   inviteAndAccept,
   projectMemberWrites,
   projectMembershipOf,
+  readProjectPreferences,
   slugFor,
 } from "../../fixtures/api";
 import { collaborationRows } from "../../fixtures/assert/issue-collaboration";
@@ -28,9 +30,15 @@ import {
 import { completedLinkCrawl, createIssueLink } from "../../fixtures/links";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
-import { issueListProject, expectListPageQuiet } from "../../fixtures/issue-list-page";
+import {
+  issueListProject,
+  expectListPageQuiet,
+  openIssueList,
+  saveListPreferences,
+} from "../../fixtures/issue-list-page";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
-import { sentHeld } from "../../fixtures/settings-pages";
+import { dragOnto } from "../../fixtures/project-pages";
+import { answerTo, sentHeld, transitionsEnded } from "../../fixtures/settings-pages";
 
 /** Include complete asset rows in the old-branch, live-neighbour and author comparisons. */
 async function deletionRows(db: import("../../fixtures/db").Database, ids: string[]) {
@@ -137,6 +145,7 @@ test("I17 (page): the confirmation names the whole subtree including archived de
     expect((await held.release()).status()).toBe(204);
   }
   await expect(dialog).toHaveCount(0);
+  await expect(toast(page, "Work item deleted successfully")).toBeVisible();
   await expect(page).toHaveURL(seed.path);
   await expect(page.getByText(neighbor.name, { exact: true })).toBeVisible();
   await c12Evidence(page, "B13", "delete-confirmed-list");
@@ -158,6 +167,53 @@ test("I17 (page): the confirmation names the whole subtree including archived de
       table.table
     ).toBe(true);
   }
+  await expectListPageQuiet(page, watch);
+});
+
+test("I17 (page): while a card is dragged on a board with swimlanes, its work item's peek open, the place to drop it to delete that shows whole, clear of the top bar and the columns' headings, and takes it at its very top; what is then confirmed deletes the work item alone. While none is dragged the place is in no press's way", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const state_id = seed.states.Backlog!;
+  const dropped = await createIssue(api, seed.member.token, seed.project.id, { name: "Dropped", state_id });
+  const kept = await createIssue(api, seed.member.token, seed.project.id, { name: "Kept", state_id });
+  const { display_filters } = await readProjectPreferences(api, seed.member.token, seed.project.id);
+  await saveListPreferences(api, seed, {
+    display_filters: { ...display_filters, layout: "kanban", group_by: "state_id", sub_group_by: "priority" },
+  });
+  const { watch } = await openIssueList(page, seed);
+  const card = page.locator(`[id^="issue_${dropped.id}_"]`);
+  const place = page.getByText("Drop here to delete the work item.", { exact: true });
+  /** How deep the place lies at each of its corners: 0 on top, -1 where a pointer does not find it at all. */
+  const depths = () =>
+    place.evaluate((element) => {
+      const { left, right, top, bottom } = element.getBoundingClientRect();
+      const corners = [left + 4, right - 4].flatMap((x) => [top + 4, bottom - 4].map((y) => [x, y] as const));
+      return corners.map(([x, y]) => document.elementsFromPoint(x, y).indexOf(element));
+    });
+  expect(await depths()).toEqual([-1, -1, -1, -1]);
+  await card.click();
+  await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue("Dropped");
+  await dragOnto(page, card, card, place, { x: 100, y: 3 }, async () => {
+    await transitionsEnded(place);
+    await expect(place).toHaveCSS("opacity", "1");
+    await c12Evidence(page, "B02", "drag-to-delete");
+    expect(await depths()).toEqual([0, 0, 0, 0]);
+    const above = page.getByPlaceholder("Search commands...", { exact: true });
+    const below = page.locator(".sticky").getByText("Todo", { exact: true });
+    const [search, shown, heading] = await Promise.all([above, place, below].map((box) => box.boundingBox()));
+    expect(shown!.y).toBeGreaterThan(search!.y + search!.height);
+    expect(shown!.y + shown!.height).toBeLessThan(heading!.y);
+  });
+  const dialog = page.getByRole("dialog", { name: "Delete Work item", exact: true });
+  await expect(dialog).toContainText(`Delete WEB-${dropped.sequence_id}`);
+  const deleted = await answerTo(page, "DELETE", `/api/v0/issues/${dropped.id}`, () =>
+    dialog.getByRole("button", { name: "Delete", exact: true }).click()
+  );
+  expect(deleted.status()).toBe(204);
+  await expect(card).toHaveCount(0);
+  await expect(page.locator(`[id^="issue_${kept.id}_"]`)).toBeVisible();
   await expectListPageQuiet(page, watch);
 });
 

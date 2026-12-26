@@ -45,6 +45,8 @@ P6 在设计 §12 分两段：P6a 项目视图、P6b 工作区视图（`D:308`�
 
 ### 2.2 入口规则与控件矩阵（R4、R14）
 
+> 2026-12-26 起，本文的 `viewsCreatableBy` 换成 `C/store/user/permissions.store.ts` 的 `canCreateView(workspaceSlug, projectId)`：同样的条件，另加项目没有归档。原来归档项目的命令面板还给“新建视图”，建成了却没有页面显示它。
+
 - **`viewEntryOn(project, role)`**：新 `C/lib/views-entry.ts`，照 `intakeEntryOn`（`C/lib/intake-entry.ts:18-24`）：`project !== undefined && project.issue_views_view && role ∈ {ADMIN, MEMBER, GUEST}`，不看归档（已归档项目的页面由外壳挡住，`use-project-fetch.ts:83-92` 的 `archived`）。同文件 `viewsCreatableBy(project, role)` = `viewEntryOn` 且 `role ∈ {ADMIN, MEMBER}`。角色一律 `getProjectRoleByWorkspaceSlugAndProjectId(slug, projectId)`（路由参数；工作区管理员即项目管理员，`C/store/user/permissions.store.ts:68-75`）。
 - **读者**：侧栏（`C/components/workspace/sidebar/project-navigation.tsx:103-111`）、页签栏（`C/components/navigation/use-navigation-items.ts:73-82`）、“打开视图”“转到视图”两条命令（`C/components/power-k/config/navigation/project-commands.ts:180-181`、`:192-193`）读 `viewEntryOn`；`create_view`（`C/components/power-k/config/creation/command.ts:110-111`）、列表页的 “Add view” 与空态的“新建”、四个页面的“另存”读 `viewsCreatableBy`。命令的单测表两行（`commands.test.tsx:120`、`:138`，工作区、管理员、访客、关着、已归档 `[F, T, T, F, T]`）不变，另加角色的格：成员 T、访客 T、没有角色 F；`create_view` 访客 F。关闭 M6-M7-07 的视图一半。
 - **控件矩阵**（“—”＝不给；每个控件都不给会被 nerve 拒的人）：

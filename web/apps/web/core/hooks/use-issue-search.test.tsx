@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { issueOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { deletedIssue, issueOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { projectOf, stateOf, loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import type { IssueSearchQuery } from "@/services/issue/issue-search.service";
@@ -99,6 +99,25 @@ it.each(["scope", "permission", "workspace permission", "closed", "retired"])(
     expect(result.error).toBeUndefined();
   }
 );
+it("keeps what it found when a work item is deleted elsewhere", async () => {
+  await render();
+  await answer("first");
+  await act(async () => deletedIssue(tab, "other"));
+  expect(result).toMatchObject({ ids: ["first"], loading: false });
+  expect(result.proof).toBeDefined();
+  expect(searches()).toHaveLength(1);
+});
+it("searches again when a work item is deleted meanwhile, for what went with it", async () => {
+  await render();
+  await act(async () => deletedIssue(tab, "other"));
+  await answer("gone", 0);
+  expect(result).toMatchObject({ ids: [], loading: true });
+  expect(searches()).toHaveLength(2);
+  expect(searches()[1]!.query).toEqual(searches()[0]!.query);
+  await answer("stays");
+  expect(result).toMatchObject({ ids: ["stays"], loading: false });
+  expect(tab.app.issue.issues.held("gone")).toBeUndefined();
+});
 it.each([
   ["B", "id-ws"],
   ["A", "elsewhere"],

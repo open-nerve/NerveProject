@@ -7,6 +7,7 @@ import { useTranslation } from "@nerve/i18n";
 import { useLeaveConfirmation, type Leaving } from "@/components/common/leave-guard";
 import { IssueDetailInputContext, useIssueDetailInput } from "@/hooks/use-issue-detail-input";
 import { IssueDetailInputState } from "./detail-input-state";
+import { useLateRefusal } from "./use-late-refusal";
 import { IssueDetailModals } from "@/store/issue/issue-details/modals";
 
 let nextHost = 0;
@@ -41,9 +42,15 @@ export const IssueDetailHost = observer(function IssueDetailHost({
     (!present && !root.verification.isUncertain(issueId));
   const workspaceID = workspace?.id ?? "";
   const scope = JSON.stringify([workspaceSlug, workspaceID, projectId, issueId, identity, unavailable]);
+  const refusedLate = useLateRefusal(root, projectId, issueId);
   const owner = useMemo(
-    () => ({ root, scope, key: nextHost++, inputs: new IssueDetailInputState(root, workspaceID, projectId, issueId) }),
-    [root, scope, workspaceID, projectId, issueId]
+    () => ({
+      root,
+      scope,
+      key: nextHost++,
+      inputs: new IssueDetailInputState(root, workspaceID, projectId, issueId, refusedLate),
+    }),
+    [root, scope, workspaceID, projectId, issueId, refusedLate]
   );
   // Dialogs are drawn in the body that a canonical re-read withdraws, and their forms end with it. Their switches
   // end there too, so the body shown again opens none of them; only the input kept above outlives the withdrawal.

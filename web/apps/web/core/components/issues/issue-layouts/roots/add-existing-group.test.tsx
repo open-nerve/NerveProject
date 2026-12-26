@@ -219,7 +219,7 @@ it.each(["list", "kanban"] as const)(
       groups: [group(alpha.id, [alpha.id]), group(gamma.id, [gamma.id]), group("none", [])],
     });
     await until(() => groupShown("Gamma, common.archived"), "the archived module's group, by its name");
-    expect(entries()).toEqual(["issue.add.existing: Alpha", "issue.add.existing: None"]);
+    expect(entries()).toEqual(["issue.add.existing: Alpha", "issue.add.existing: common.none"]);
   }
 );
 

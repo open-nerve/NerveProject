@@ -18,14 +18,16 @@ import type {
 export type TIssuePriorities = "urgent" | "high" | "medium" | "low" | "none";
 
 /**
- * nerve's problem code refusing a work item's joining a group's cycle or module (P7b spec 2.4, R4): an ended cycle, an
- * archived cycle or module, and either of a project that has the domain turned off.
+ * Why nerve refuses a work item's joining a group: by its problem code, an ended cycle, an archived cycle or module, and
+ * either of a project that has the domain turned off (P7b spec 2.4, R4); unassignable, a person who is no member of the
+ * project or is its guest, whom nerve refuses as a field of the change that is not valid, by no code of its own.
  */
 export type GroupJoinRefusal =
   | "planning.cycle_completed"
   | "planning.archived"
   | "planning.cycles_disabled"
-  | "planning.modules_disabled";
+  | "planning.modules_disabled"
+  | "unassignable";
 
 export interface IGroupByColumn {
   id: string;
@@ -35,8 +37,8 @@ export interface IGroupByColumn {
   /** The group of an archived cycle or module: its header says so after its name (P7b R4). */
   archived?: boolean;
   /**
-   * Why nerve refuses a work item's joining the group, by its problem code (P7b R4): the one field a drop on it, its
-   * new work items and its "add existing" all read.
+   * Why nerve refuses a work item's joining the group (P7b R4): the one field a drop on it, its new work items and its
+   * "add existing" all read.
    */
   refusal?: GroupJoinRefusal;
 }

@@ -104,7 +104,7 @@ P7b、P7c 在 P7a 合入之后各写自己的 spec、plan 与预检，各自的 
 
 - **表单**：`draftPayloadFields`（`issue-modal/draft-form.ts:9-21`）加 `cycle_id`、`module_ids`；存下的值可以是已结束、已归档的，照 §2.3 显示。
 - **一条规则：迭代为空就省掉，模块的空集合照发**（re-72 F6，主控裁定）：`draftPayload`（`core/services/issue/draft-input.ts:20-40`）不改。去掉迭代是一个带 `cycle_id: null`（或 `""`）的修改，键随之从存下的 payload 里去掉（修改里有的键以 `Object.hasOwn` 盖过 `before`）；`module_ids: []` 照留、照发：契约允许空集合，`[]` 正是清空草稿的模块的写法，省掉这个键反而留下 `before` 的集合。新草稿没有迭代时没有 `cycle_id`（不发 `null`、`""`，plane-contract R10），可以带 `module_ids: []`。本段以测试钉住这两点。
-- **换项目清空**：草稿的表单换项目时（`form.tsx:157-163` 只在非草稿时重置）清空两者，照上一条保存（`cycle_id: null` 去掉键，`module_ids: []` 清空集合），免得发布时以 422 `cycle_id`、`module_ids[i]` 被拒（plane-contract R11）。
+- **换项目清空**：草稿的表单换项目时（`form.tsx:157-163` 只在非草稿时重置）清空两者，照上一条保存（`cycle_id: null` 去掉键，`module_ids: []` 清空集合），免得发布时以 422 `cycle_id`、`module_ids[i]` 被拒（plane-contract R11）。2026-12-25 起状态、父项、标签、负责人一起清空，换回打开时的项目恢复成打开时的值，细则见 [frontend-changes](../../frontend-changes.md) 3.8。
 - **行**：`workspace-draft/draft-issue-properties.tsx`（165 行）加两个下拉框（草稿有项目、项目的开关打开时）；迭代经已有的 `change({ cycle_id })`（`:45-53`），模块的增减经草稿 store 的队列在轮到时以所持的草稿算（`workspace-draft/issue.store.ts:137-154` 的 `input(held)`，行已是 `(held) => draftInput(…, held.payload)`，`draft-issue-block.tsx:184-185`）。草稿的整个 payload 被替换（`api/modules/issue.yaml:1615-1621`），其余键照所持的保留。
 - **发布**：被拒（迭代已结束、已归档、已删除，开关关闭）时草稿留着；在草稿的弹窗里发布时，拒绝照 §2.6 落到字段（现在只提示，`base.tsx:321-342`、`form.tsx:205-223`）；草稿列表的行上发布照旧提示。
 

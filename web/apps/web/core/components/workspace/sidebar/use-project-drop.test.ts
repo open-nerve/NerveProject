@@ -19,7 +19,7 @@ const web = projectOf("WEB", "id-acme");
 const docs = projectOf("DOCS", "id-acme");
 const store = vi.hoisted(() => ({
   updateProjectSortOrder: vi.fn(
-    (_project: Project, _droppedOnId: string | undefined, _atEnd: boolean): Promise<unknown> => Promise.resolve()
+    (_project: Project, _droppedOnId: string, _at: "before" | "after"): Promise<unknown> => Promise.resolve()
   ),
 }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "acme" }) }));
@@ -40,24 +40,24 @@ beforeEach(() => {
 });
 
 describe("useProjectDrop", () => {
-  it.each([false, true])("moves the project dropped, before the one it was dropped on or at the end (%s)", (atEnd) => {
-    useProjectDrop()(docs.id, web.id, atEnd);
-    expect(store.updateProjectSortOrder.mock.calls).toEqual([[docs, web.id, atEnd]]);
+  it.each(["before", "after"] as const)("moves the project dropped right %s the one it was dropped on", (at) => {
+    useProjectDrop()(docs.id, web.id, at);
+    expect(store.updateProjectSortOrder.mock.calls).toEqual([[docs, web.id, at]]);
   });
 
   it("moves nothing for a project dropped on itself or on nothing", () => {
     const drop = useProjectDrop();
-    drop(web.id, web.id, false);
-    drop(web.id, undefined, true);
-    drop(undefined, web.id, false);
+    drop(web.id, web.id, "before");
+    drop(web.id, undefined, "after");
+    drop(undefined, web.id, "before");
     expect(store.updateProjectSortOrder).not.toHaveBeenCalled();
   });
 
   it("says why a move failed: nerve's reason, or none for one the store did not send", async () => {
     store.updateProjectSortOrder.mockImplementationOnce(() => Promise.reject(refusal(404, "project.not_found")));
     store.updateProjectSortOrder.mockImplementationOnce(() => Promise.reject(new Error("Project not found")));
-    useProjectDrop()(docs.id, web.id, false);
-    useProjectDrop()(web.id, docs.id, false);
+    useProjectDrop()(docs.id, web.id, "before");
+    useProjectDrop()(web.id, docs.id, "before");
     await pageSettled();
     expect(toasts).toEqual([
       { type: "error", title: "toast.error", message: "errors.project_not_found" },
@@ -68,7 +68,7 @@ describe("useProjectDrop", () => {
   it.each(lateSettlings)("says nothing when a move $settles after another tab moved this one", async ({ settle }) => {
     const move = heldChange<undefined>();
     store.updateProjectSortOrder.mockReturnValueOnce(move.sent);
-    useProjectDrop()(docs.id, web.id, false);
+    useProjectDrop()(docs.id, web.id, "before");
     switchAccount();
     settle(move);
     await pageSettled();

@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, expect, it } from "vitest";
-import { bare, createEditor, destroyEditors } from "../editor-test-fixture";
+import { bare, createEditor, destroyEditors, typeKey } from "../editor-test-fixture";
 import { openEmojiPicker, setLinkEditor, toggleCodeBlock } from "./editor-commands";
 
 afterEach(() => {
@@ -48,7 +48,7 @@ it.each([
   expect(bare(editor.getHTML())).toBe(inCode);
   toggleCodeBlock(editor);
   expect(bare(editor.getHTML())).toBe(content);
-  editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "`", bubbles: true, cancelable: true }));
+  typeKey(editor, "`");
   expect(bare(editor.getHTML()), "by its key").toBe(inCode);
 });
 

@@ -6,10 +6,12 @@ import { bearer, emailFor, password } from "../../fixtures/auth";
 import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
 import type { Database } from "../../fixtures/db";
+import { recordApi } from "../../fixtures/cycle-pages";
 import { modalDialog, sentWithin } from "../../fixtures/dialogs";
 import { moveWithinApp, registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { invitationFormRow } from "../../fixtures/workspace-pages";
+import { settled } from "../../fixtures/workspace-view-pages";
 
 // K18, correctness and safety (M8 design 2 K18; M8 P5 spec §2.14 item 1): accounts. One rule of e-mail addresses for
 // the pages and nerve (§2.6, M3-08): an address is printable ASCII, an internationalised domain comes in its xn-- form
@@ -169,6 +171,7 @@ test("K18 (page): A signs out at Beta and B, no member of it, signs in on that p
   await createWorkspace(api, b.access_token, { name: "Own", slug: own });
   await signedInPage(a);
   const watch = await watchPage(page);
+  const requests = recordApi(page);
   // The addresses the tab commits, each its path and query, in order.
   const addresses: string[] = [];
   page.on("framenavigated", (frame) => {
@@ -177,9 +180,11 @@ test("K18 (page): A signs out at Beta and B, no member of it, signs in on that p
     addresses.push(pathname + search);
   });
 
-  // A, at Beta, signs out by the workspace switcher's menu: the sign-in page, Beta its next_path (M2 design 3.18).
+  // A, at Beta, signs out by the workspace switcher's menu: the sign-in page, Beta its next_path (M2 design 3.18). The
+  // page's reads are answered first, here and for B below: nerve refuses one whose session has ended meanwhile.
   await page.goto(`/${beta}`);
   await page.getByRole("button", { name: "Open workspace switcher", exact: true }).click();
+  await settled(page, requests);
   await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
   await expect.soft(page, "A signed out at Beta: next_path Beta").toHaveURL(signInPath(`/${beta}`));
   // B signs in there: B's own workspace; what the tab committed since, read as B lands, holds no address of Beta.
@@ -196,6 +201,7 @@ test("K18 (page): A signs out at Beta and B, no member of it, signs in on that p
 
   // B opens Beta, within the app (a load would cancel the reads of B's page still out): Workspace not found; B signs out
   // there: the sign-in page keeps Beta as next_path.
+  await settled(page, requests);
   await moveWithinApp(page, `/${beta}`);
   await expect.soft(page.getByText("Workspace not found").first(), "B at Beta: Workspace not found").toBeVisible();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();

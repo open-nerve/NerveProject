@@ -59,11 +59,11 @@ type Props = {
  * A module's form (P6a spec 2.7): for a new one, the project among those whose modules the caller may write
  * (canWriteModules, as nerve decides: an admin's or a member's role, not one nerve shows only his own work items, and
  * its modules turned on; R7), then its name (required, 255 characters at most; it has the focus as the dialog opens),
- * its description, its two days (either may be left out, R13), its status (the backlog for a new one), its lead and its
- * members, among the members of its project who are not its guests (MemberDropdown, by the project; R6), which another
- * project chosen clears. Every control is in the natural Tab order. A field its rules refuse, or one nerve refuses,
- * shows its message under it and takes the focus (useRefusedFocus); nothing of what the form holds is reset by a
- * refusal.
+ * its description, its two days (either may be left out, R13; the button beside them clears both), its status (the
+ * backlog for a new one), its lead and its members, among the members of its project who are not its guests
+ * (MemberDropdown, by the project; R6), which another project chosen clears. Every control is in the natural Tab order.
+ * A field its rules refuse, or one nerve refuses, shows its message under it and takes the focus (useRefusedFocus);
+ * nothing of what the form holds is reset by a refusal.
  */
 export function ModuleForm(props: Props) {
   const { workspaceSlug, projectId, module, editing, busy, onSubmit, onCancel } = props;
@@ -204,9 +204,10 @@ export function ModuleForm(props: Props) {
                         className="h-7"
                         value={{ from: getDate(start), to: getDate(target) }}
                         onSelect={(range) => {
-                          onStart(renderFormattedPayloadDate(range?.from) ?? null);
-                          onTarget(renderFormattedPayloadDate(range?.to) ?? null);
+                          onStart(renderFormattedPayloadDate(range.from) ?? null);
+                          onTarget(renderFormattedPayloadDate(range.to) ?? null);
                         }}
+                        isClearable
                         placeholder={{ from: t("start_date"), to: t("end_date") }}
                         hideIcon={{ to: true }}
                         invalid={datesMessage !== undefined}

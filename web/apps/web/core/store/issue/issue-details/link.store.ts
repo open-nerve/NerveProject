@@ -2,7 +2,6 @@
 import type { IssueLink, IssueLinkCreate, IssueLinkPatch } from "@nerve/api-client";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { dropped, upserted } from "@/lib/reconciled";
-import type { IssueReadToken, IssueWriteScope } from "../root.store";
 import type { IIssueDetail } from "./root.store";
 import { IssueResources } from "./resources";
 
@@ -24,10 +23,6 @@ export class IssueLinkStore {
     const resource = this.resources.entry(ws, project, id);
     if (!(await resource.retryConfirmationRead())) await this.fetchLinks(ws, project, id);
   };
-  private current(scope: IssueWriteScope, token: IssueReadToken) {
-    if (!this.root.isReadCurrent(token, [scope.projectID], scope.workspaceID)) throw new SessionChangedError();
-    this.root.assertProjectReadable(scope.workspaceSlug, scope.projectID);
-  }
   private validate(answer: IssueLink[], issueId: string, linkId?: string) {
     if (answer.some((link) => link.issue_id !== issueId || (linkId !== undefined && link.id !== linkId)))
       throw new SessionChangedError();
@@ -57,15 +52,15 @@ export class IssueLinkStore {
         const scope = this.root.scope(ws, project);
         const token = this.root.captureRead();
         const answer = await request();
-        this.current(scope, token);
+        this.root.assertPermitted(token, scope);
         if (answer) {
           this.validate([answer], id);
           resource.receive([answer], token, (held) => upserted(answer)(held ?? []));
         } else if (removed) resource.confirm(dropped(removed), token);
         await resource.refreshAfterConfirmation(async () => {
-          this.current(scope, token);
+          this.root.assertPermitted(token, scope);
           await this.root.issues.refreshAuthoritative(id, { afterWrite: true });
-          this.current(scope, token);
+          this.root.assertPermitted(token, scope);
           await this.rootIssueDetailStore.refreshAfterChange(ws, project, id);
         }, token);
         return answer;

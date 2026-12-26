@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import { ProjectsOutline } from "@makeplane/propel/icons";
@@ -13,14 +13,13 @@ import type { ICustomSearchSelectOption } from "@nerve/types";
 import { CustomSearchSelect } from "@nerve/ui";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
+import { useProjectPreferences } from "@/hooks/store/use-project-preferences";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useNavigate } from "react-router";
 // local imports
 import { SwitcherLabel } from "../common/switcher-label";
 import { ProjectHeaderButton } from "./project-header-button";
-import { getTabUrl } from "./tab-navigation-utils";
-import { useTabPreferences } from "./use-tab-preferences";
-import { useNavigationItems } from "./use-navigation-items";
+import { openingUrlOf } from "./use-navigation-items";
 
 type TProjectHeaderProps = {
   workspaceSlug: string;
@@ -34,31 +33,11 @@ export const ProjectHeader = observer(function ProjectHeader(props: TProjectHead
   const { t } = useTranslation();
   // store hooks
   const { joinedProjectIds, getProjectById } = useProject();
-  const { allowPermissions } = useUserPermissions();
+  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { getNavigation } = useProjectPreferences();
 
   // Get current project details
   const currentProjectDetails = getProjectById(projectId);
-
-  // Get available navigation items for this project
-  const navigationItems = useNavigationItems({
-    workspaceSlug: workspaceSlug,
-    projectId,
-    project: currentProjectDetails,
-    allowPermissions,
-  });
-
-  // Get preferences from hook
-  const { navigation } = useTabPreferences(projectId);
-
-  // Memoize available tab keys
-  const availableTabKeys = useMemo(() => navigationItems.map((item) => item.key), [navigationItems]);
-
-  // Memoize validated default tab key
-  const validatedDefaultTabKey = useMemo(
-    () =>
-      availableTabKeys.includes(navigation.default_tab) ? navigation.default_tab : availableTabKeys[0] || "work_items",
-    [availableTabKeys, navigation.default_tab]
-  );
 
   // Memoize switcher options to prevent recalculation on every render
   const switcherOptions = useMemo<ICustomSearchSelectOption[]>(
@@ -85,15 +64,12 @@ export const ProjectHeader = observer(function ProjectHeader(props: TProjectHead
     [joinedProjectIds, getProjectById]
   );
 
-  // Memoize onChange handler
-  const handleProjectChange = useCallback(
-    (value: string) => {
-      if (value !== currentProjectDetails?.id) {
-        navigate(getTabUrl(workspaceSlug, value, validatedDefaultTabKey));
-      }
-    },
-    [currentProjectDetails?.id, navigate, workspaceSlug, validatedDefaultTabKey]
-  );
+  const handleProjectChange = (value: string) => {
+    const project = getProjectById(value);
+    if (!project || value === projectId) return;
+    const role = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, value);
+    navigate(openingUrlOf(workspaceSlug, project, role, getNavigation(value)));
+  };
 
   // Early return if no project details
   if (!currentProjectDetails) return null;

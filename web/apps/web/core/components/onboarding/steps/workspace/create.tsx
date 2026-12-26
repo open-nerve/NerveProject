@@ -43,7 +43,7 @@ export const WorkspaceCreateStep = observer(function WorkspaceCreateStep({ onCre
   const {
     form: {
       control,
-      formState: { errors, isSubmitting, isValid },
+      formState: { errors, isSubmitting },
     },
     formRef,
     rules,
@@ -51,7 +51,6 @@ export const WorkspaceCreateStep = observer(function WorkspaceCreateStep({ onCre
     submit,
   } = useCreationForm((workspace, values) => onCreated(workspace, values.organization_size === "Just myself"));
 
-  const isButtonDisabled = !isValid || isSubmitting;
   // the organization size's label and message, which name and describe its group of buttons
   const organizationSizeLabelId = useId();
   const organizationSizeErrorId = useId();
@@ -132,7 +131,7 @@ export const WorkspaceCreateStep = observer(function WorkspaceCreateStep({ onCre
             control={control}
             name="slug"
             rules={rules.slug}
-            render={({ field: { value, ref, onChange } }) => (
+            render={({ field: { value, ref, onChange, onBlur } }) => (
               <Field name="slug" invalid={Boolean(errors.slug)}>
                 <div
                   className={cn(
@@ -152,6 +151,7 @@ export const WorkspaceCreateStep = observer(function WorkspaceCreateStep({ onCre
                     type="text"
                     value={value}
                     onChange={(e) => onChange(slugFrom(e.target.value))}
+                    onBlur={onBlur}
                     placeholder={t("workspace_creation.form.url.placeholder")}
                     render={
                       <input
@@ -228,7 +228,7 @@ export const WorkspaceCreateStep = observer(function WorkspaceCreateStep({ onCre
           </Field>
         </div>
       </div>
-      <Button variant="primary" type="submit" size="xl" className="w-full" disabled={isButtonDisabled}>
+      <Button variant="primary" type="submit" size="xl" className="w-full" disabled={isSubmitting}>
         {isSubmitting ? <Spinner height="20px" width="20px" /> : t("workspace_creation.button.default")}
       </Button>
     </form>

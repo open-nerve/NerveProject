@@ -96,6 +96,11 @@
       "leave": {
         "title": "Discard unsaved changes?",
         "content": "This work item has changes that are not saved. Once you leave, they cannot be recovered."
+      },
+      "not_saved": {
+        "title": "The title of {name} was not saved",
+        "description": "The description of {name} was not saved",
+        "comment": "A comment on {name} was not saved"
       }
     },
     "comment": {
@@ -633,7 +638,6 @@
     },
     "filter_dates": {
       "incomplete": "Choose both dates to apply the range",
-      "reversed": "The end date must be on or after the start date",
       "out_of_bounds": "Choose dates within the allowed range",
       "choose": "Choose dates"
     }
@@ -653,7 +657,6 @@
     }
   },
   "entity": {
-    "drop_here_to_move": "Drop here to move the {entity}",
     "delete": {
       "label": "Delete {entity}",
       "success": "{entity} deleted successfully",
@@ -809,5 +812,10 @@
     "random": "Random cover",
     "remove": "Remove cover",
     "upload": "Upload image"
+  },
+  "page_not_found": {
+    "title": "Page not found",
+    "description": "Sorry, the page you are looking for cannot be found. It may have been removed, had its name changed, or is temporarily unavailable.",
+    "go_home": "Go to Home"
   }
 }

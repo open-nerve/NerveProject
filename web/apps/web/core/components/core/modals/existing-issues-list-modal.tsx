@@ -118,8 +118,8 @@ const ExistingIssuesSelection = observer(function ExistingIssuesSelection({
       !!issue &&
       issue.workspace_id === workspaceID &&
       (!query.project_id || issue.project_id === query.project_id) &&
-      root.isReadCurrent(choice.proof, projectIDs, workspaceID) &&
-      root.isReadCurrent(choice.proof, [issue.project_id], workspaceID) &&
+      root.isPermitted(choice.proof, projectIDs, workspaceID) &&
+      root.isPermitted(choice.proof, [issue.project_id], workspaceID) &&
       !hidden(issue)
     );
   };

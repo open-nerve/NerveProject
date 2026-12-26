@@ -9,6 +9,7 @@ import { observer } from "mobx-react";
 import { usePopper } from "react-popper";
 import { Popover, Transition } from "@headlessui/react";
 import { ChevronLeftOutline, ChevronRightOutline } from "@makeplane/propel/icons";
+import { useTranslation } from "@nerve/i18n";
 // constants
 import { getDate } from "@nerve/utils";
 import { MONTHS_LIST } from "@nerve/constants";
@@ -21,6 +22,7 @@ interface Props {
 export const CalendarMonthsDropdown = observer(function CalendarMonthsDropdown(props: Props) {
   const { calendarLayout } = props;
 
+  const { t } = useTranslation();
   const issueCalendarView = useCalendarView();
 
   const [referenceElement, setReferenceElement] = useState<HTMLButtonElement | null>(null);
@@ -43,14 +45,14 @@ export const CalendarMonthsDropdown = observer(function CalendarMonthsDropdown(p
   const getWeekLayoutHeader = (): string => {
     const allDaysOfActiveWeek = issueCalendarView.allDaysOfActiveWeek;
 
-    if (!allDaysOfActiveWeek) return "Week view";
+    if (!allDaysOfActiveWeek) return t("issue.calendar.week_view");
 
     const daysList = Object.keys(allDaysOfActiveWeek);
 
     const firstDay = getDate(daysList[0]);
     const lastDay = getDate(daysList[daysList.length - 1]);
 
-    if (!firstDay || !lastDay) return "Week view";
+    if (!firstDay || !lastDay) return t("issue.calendar.week_view");
 
     if (firstDay.getMonth() === lastDay.getMonth() && firstDay.getFullYear() === lastDay.getFullYear())
       return `${MONTHS_LIST[firstDay.getMonth() + 1].title} ${firstDay.getFullYear()}`;
@@ -105,6 +107,7 @@ export const CalendarMonthsDropdown = observer(function CalendarMonthsDropdown(p
               <button
                 type="button"
                 className="grid place-items-center"
+                aria-label={t("issue.calendar.previous_year")}
                 onClick={() => {
                   const previousYear = new Date(activeMonthDate.getFullYear() - 1, activeMonthDate.getMonth(), 1);
                   handleDateChange(previousYear);
@@ -116,6 +119,7 @@ export const CalendarMonthsDropdown = observer(function CalendarMonthsDropdown(p
               <button
                 type="button"
                 className="grid place-items-center"
+                aria-label={t("issue.calendar.next_year")}
                 onClick={() => {
                   const nextYear = new Date(activeMonthDate.getFullYear() + 1, activeMonthDate.getMonth(), 1);
                   handleDateChange(nextYear);

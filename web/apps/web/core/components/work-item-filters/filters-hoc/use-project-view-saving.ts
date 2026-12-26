@@ -10,11 +10,9 @@ import type { TSaveViewOptions } from "@nerve/constants";
 import type { IIssueFilters, TWorkItemFilterExpression } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
 // hooks
-import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
 import { toProjectFilters } from "@/lib/issue-filters";
-import { viewsCreatableBy } from "@/lib/views-entry";
 // store
 import type { IPagePreferencesFilter } from "@/store/issue/helpers/page-preferences-filter.store";
 import type { ViewContent } from "@/store/views/view-content";
@@ -44,21 +42,17 @@ type Page = TProjectViewSavingProps & {
 
 /**
  * Save view and Update view of a project's list page (P6a spec 2.7, R7–R9, R21, R30; M7/P6b spec 2.9). Save view, to
- * whom nerve lets make a view (viewsCreatableBy), opens the view's dialog, its name empty, with what the new view
+ * whom nerve lets make a view (canCreateView), opens the view's dialog, its name empty, with what the new view
  * keeps: the page's conditions, its own term, and the display its preferences confirmed, in nerve's words (R8). Update
  * view, of a project's view's page, is the views' pages' own (useViewUpdate), to the view's owner while he makes the
  * project's views.
  */
 export function useProjectViewSaving(page: Page) {
   const { workspaceSlug, projectId, entityId, shown, enableSaveView, enableUpdateView, preferences, viewTerms } = page;
-  const { getProjectById } = useProject();
-  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { canCreateView } = useUserPermissions();
   const [saveAs, setSaveAs] = useState<ViewContent | null>(null);
-  // derived values: the route's project and the caller's role in it, never the router store's
-  const writes = viewsCreatableBy(
-    getProjectById(projectId),
-    getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId)
-  );
+  // derived values: of the route's project, never the router store's
+  const writes = canCreateView(workspaceSlug, projectId);
   const canSave = !!enableSaveView && writes;
   const updateViewOptions = useViewUpdate({
     storeType: EIssuesStoreType.PROJECT_VIEW,

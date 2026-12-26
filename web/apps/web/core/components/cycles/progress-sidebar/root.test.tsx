@@ -22,7 +22,10 @@ const held = vi.hoisted(() => ({
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 // the caller writes the project's cycles (its member)
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => ({ canWriteCycles: () => true }) }));
+vi.mock("@/hooks/store/user", () => ({
+  useUserPermissions: () => ({ canWriteCycles: () => true }),
+  useUserProfile: () => ({ data: { start_of_the_week: 1 } }),
+}));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => ({ id: "id-acme" }) }));
 vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({
@@ -46,7 +49,6 @@ vi.mock("@/components/core/sidebar/burndown-chart", () => ({
     return <figure data-burndown={props.burndown.scope} />;
   },
 }));
-vi.mock("@/components/dropdowns/date-range", () => ({ DateRangeDropdown: () => null }));
 
 const web = projectOf("WEB", "id-acme");
 const ann = userOf("Ann");

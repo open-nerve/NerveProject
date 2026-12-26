@@ -22,6 +22,7 @@ import { WithDisplayPropertiesHOC } from "@/components/issues/issue-layouts/prop
 // hooks
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
+import { useUserPermissions } from "@/hooks/store/user";
 import useIssuePeekOverviewRedirection from "@/hooks/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // components
@@ -83,6 +84,7 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
   const { toggleDeleteIssueModal } = useIssueDetailModals();
   const { toggleCreateIssueModal } = useIssueDetailModals();
   const project = useProject();
+  const { canDeleteIssue } = useUserPermissions();
   const { handleRedirection } = useIssuePeekOverviewRedirection();
   const { isMobile } = usePlatformOS();
   const issue = getIssueById(issueId);
@@ -254,7 +256,7 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
                   </CustomMenu.MenuItem>
                 )}
 
-                {canEdit && (
+                {canEdit && canDeleteIssue(workspaceSlug, issue) && (
                   <CustomMenu.MenuItem
                     onClick={() => {
                       handleIssueCrudState("delete", parentIssueId, issue);

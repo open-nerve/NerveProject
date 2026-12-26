@@ -24,7 +24,6 @@ vi.mock("@/lib/store-context", async () => ({
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 800] }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 // Keep the real content owners, breadcrumb, sibling menu, stores and native request path; unrelated editors are leaves.
 vi.mock("@/components/editor/rich-text/description-input", () => ({ DescriptionInput: () => null }));
@@ -33,7 +32,6 @@ vi.mock("./issue-detail/description-versions", () => ({ IssueDescriptionVersions
 vi.mock("./issue-detail/issue-activity", () => ({ IssueActivity: () => null }));
 vi.mock("./issue-detail/reactions", () => ({ IssueReaction: () => null }));
 vi.mock("./issue-detail-widgets", () => ({ IssueDetailWidgets: () => null }));
-vi.mock("./peek-overview/properties", () => ({ PeekOverviewProperties: () => null }));
 
 type Kind = "detail" | "peek";
 type Mode = "editable" | "archived" | "guest";
@@ -51,7 +49,7 @@ function Content({ kind, mode }: { kind: Kind; mode: Mode }) {
     isArchived: mode === "archived",
   };
   return kind === "detail" ? (
-    <IssueMainContent {...context} isEditable={mode !== "guest"} />
+    <IssueMainContent {...context} isEditable={mode !== "guest"} showProperties={false} />
   ) : (
     <PeekOverviewIssueDetails
       {...context}

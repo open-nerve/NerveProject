@@ -57,7 +57,7 @@
 
 P10b 已交付 `IssueRootStore.captureRead/isReadCurrent`、`PermissionReads`、`issues.acceptRead`、`verification.refresh`、per-id 写队列和列表确认协调。P11 **沿用已批准的方案 A**：权限事实仍只有 root 的一处观察，详情资源不得另订阅一套角色或复制项目/工作项实体。
 
-新局部 resource 容器基于现有 Reconciled，每份值带 root 的读取令牌与 workspace/project scope；root 在权限改变、成功删除和退役时使相关读取失效。读取值时再次核令牌，失效值立即不可见；当前代的普通读取失败保留原值并公开错误，不能等下次成功 GET 才遮住失权值。未知后代删除沿 P10b 项目读取代际处理。注册有 dispose；root.retire 幂等释放；引用者不得通过裸 map 读绕开判定。
+新局部 resource 容器基于现有 Reconciled，每份值带 root 的读取令牌与 workspace/project scope；root 在权限改变和退役时使相关读取失效（2026-12-25 起别的工作项被删不再使它们失效：在外时撞上删除的读换令牌重发，见 [frontend-changes](../../frontend-changes.md) 3.8）。读取值时再次核令牌，失效值立即不可见；当前代的普通读取失败保留原值并公开错误，不能等下次成功 GET 才遮住失权值。未知后代删除沿 P10b 项目读取代际处理。注册有 dispose；root.retire 幂等释放；引用者不得通过裸 map 读绕开判定。
 
 `fetch(read)`、`confirm(change)`、`invalidate()` 复用 Reconciled 的最新轮次与确认重放；collection 的历史 GET 晚到不能撤销确认的新增/编辑/删除。跨项目关联资源保存涉及项目的权限证明（包括实际内嵌项目），失效只处理受影响范围。权限降级再恢复也不能使旧响应或 SWR 缓存复活；SessionSWR key 除 loginId、业务参数，还带 root 的 permission identity。
 

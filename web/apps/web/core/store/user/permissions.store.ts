@@ -6,13 +6,14 @@
 
 import { computedFn } from "mobx-utils";
 // nerve imports
-import type { WorkspaceRole } from "@nerve/api-client";
+import type { Issue, WorkspaceRole } from "@nerve/api-client";
 import type { TUserPermissions, TUserPermissionsLevel } from "@nerve/constants";
 import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import type { EUserProjectRoles } from "@nerve/types";
 import { EUserWorkspaceRoles } from "@nerve/types";
 // lib
 import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
+import { viewEntryOn } from "@/lib/views-entry";
 // store
 import type { RootStore } from "@/store/root.store";
 
@@ -36,6 +37,9 @@ export interface IUserPermissionStore {
   canDeleteCycle: (workspaceSlug: string, projectId: string | undefined, createdByCaller: boolean) => boolean;
   canWriteModules: (workspaceSlug: string, projectId: string | undefined) => boolean;
   canDeleteModule: (workspaceSlug: string, projectId: string | undefined, createdByCaller: boolean) => boolean;
+  canCreateView: (workspaceSlug: string, projectId: string | undefined) => boolean;
+  canWriteIssue: (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id">) => boolean;
+  canDeleteIssue: (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id" | "created_by_id">) => boolean;
 }
 
 /**
@@ -139,7 +143,7 @@ export class UserPermissionStore implements IUserPermissionStore {
    * archive or restore one, transfer its work items), as nerve's cycle.write decides (access/domain/decide.go, M6
    * design 3.7): his role in the project is an admin's or a member's (an admin's for the workspace's admin), and nerve
    * takes a write of the project's cycles from him at all (planningWritesRefused: not while it shows him only his own
-   * work items there, nor while the project's cycles are turned off; planning/app/lock.go)
+   * work items there, nor once the project is archived, nor while its cycles are turned off; planning/app/lock.go)
    * @param { string } workspaceSlug
    * @param { string } projectId
    * @returns { boolean }
@@ -185,6 +189,65 @@ export class UserPermissionStore implements IUserPermissionStore {
   canDeleteModule = (workspaceSlug: string, projectId: string | undefined, createdByCaller: boolean): boolean =>
     this.canDeletePlanning(workspaceSlug, projectId, createdByCaller, "modules");
 
+  /**
+   * @description Whether the caller may make a view of the project of the workspace named (P6a spec 2.2, R4), as
+   * nerve's view.create decides (rules.go): the ways into its views are his (viewEntryOn) and his role in it is an
+   * admin's or a member's. None once it is archived: nerve would take the view, which no page of the project then shows
+   * @param { string } workspaceSlug
+   * @param { string } projectId
+   * @returns { boolean }
+   */
+  canCreateView = (workspaceSlug: string, projectId: string | undefined): boolean => {
+    const project = this.store.projectRoot.project.getProjectById(projectId);
+    const role = this.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
+    return viewEntryOn(project, role) && role !== EUserPermissions.GUEST && !project?.archived_at;
+  };
+
+  /**
+   * @description Whether the caller may write the work item, of a project of the workspace named: edit it, take it out
+   * of its cycle or a module, copy it within its project, archive it or restore it, which nerve decides alike
+   * (issue.update, issue.create, issue.archive: rules.go): the project's admins and members may, and the workspace's
+   * admin who is of the project; none may once the project is archived. Whether it is one to archive or to restore, its
+   * state (ARCHIVABLE_STATE_GROUPS) and its own archived_at say, not the caller's role
+   * @param { string } workspaceSlug
+   * @param { Issue } issue
+   * @returns { boolean }
+   */
+  canWriteIssue = (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id">): boolean => {
+    const role = this.writingRole(workspaceSlug, issue);
+    return role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
+  };
+
+  /**
+   * @description Whether the caller may delete the work item, of a project of the workspace named, as nerve's
+   * issue.delete decides (decide.go): the project's admins may, and the workspace's admin who is of the project, and
+   * who created it while their role in the project is a member's or above (AllowCreator); none may once the project is
+   * archived (delete_core.go), a work item archived itself is deleted as any other
+   * @param { string } workspaceSlug
+   * @param { Issue } issue
+   * @returns { boolean }
+   */
+  canDeleteIssue = (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id" | "created_by_id">): boolean => {
+    const role = this.writingRole(workspaceSlug, issue);
+    return (
+      role === EUserPermissions.ADMIN ||
+      (role === EUserPermissions.MEMBER && issue.created_by_id === this.store.user.data?.id)
+    );
+  };
+
+  /**
+   * The caller's role in the work item's project, of the workspace named, by which nerve decides a write of the work
+   * item; none once the project is archived, for nerve then refuses every one (409 project.archived), whatever the role.
+   */
+  private writingRole(
+    workspaceSlug: string | undefined,
+    { project_id }: Pick<Issue, "project_id">
+  ): EUserPermissions | undefined {
+    if (workspaceSlug === undefined || this.store.projectRoot.project.getProjectById(project_id)?.archived_at)
+      return undefined;
+    return this.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, project_id);
+  }
+
   /** Whether the caller may write the project's cycles or modules (canWriteCycles, canWriteModules). */
   private canWritePlanning(workspaceSlug: string, projectId: string | undefined, domain: PlanningDomain): boolean {
     const role = this.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
@@ -212,13 +275,13 @@ export class UserPermissionStore implements IUserPermissionStore {
    * Whether nerve refuses the caller every write of the project's cycles or modules (domain), whatever his role, as
    * planning/app/lock.go decides each (decideOn): it shows him only his own work items there (its grant's OwnOnly,
    * decide.go: by his role in the project alone, a guest's, though the workspace's admin, of a project not showing its
-   * guests every work item), 403; or the domain is turned off in the project (planningOn: cycle_view, module_view;
-   * turnedOff, planning.cycles_disabled, planning.modules_disabled), 409. A project the caller is not given has no
-   * cycles nor modules he writes either.
+   * guests every work item), 403; or the project is archived (project.archived), 409; or the domain is turned off in it
+   * (planningOn: cycle_view, module_view; turnedOff, planning.cycles_disabled, planning.modules_disabled), 409. A
+   * project the caller is not given has no cycles nor modules he writes either.
    */
   private planningWritesRefused(projectId: string | undefined, domain: PlanningDomain): boolean {
     const project = this.store.projectRoot.project.getProjectById(projectId);
-    if (!project || !planningOn(project, domain)) return true;
+    if (!project || project.archived_at || !planningOn(project, domain)) return true;
     return project.member_role === EUserPermissions.GUEST && !project.guest_view_all_features;
   }
 }

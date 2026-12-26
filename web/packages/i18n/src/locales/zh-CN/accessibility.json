@@ -6,6 +6,7 @@
     "add_reaction": "添加表情回应",
     "toasts": "消息提示",
     "app_sidebar": {
+      "close": "收起侧边栏",
       "toggle": "切换侧边栏"
     },
     "project_icon": "项目图标",
@@ -24,8 +25,7 @@
     },
     "sidebar": {
       "main": "主侧边栏",
-      "resize": "调整侧边栏宽度",
-      "peek": "侧边栏预览"
+      "resize": "调整侧边栏宽度"
     },
     "auth_forms": {
       "clear_email": "清除邮箱",

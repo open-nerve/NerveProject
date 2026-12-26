@@ -79,8 +79,8 @@ const (
 	// thousand left open would be a thousand elements in each paragraph after
 	// them: a body of ordinary length could crash the browser that opens it.
 	// With a limit, the browser makes at most a constant times as many
-	// elements as the body has tags. The editor opens six at once at most: a,
-	// code, em, s, strong and u.
+	// elements as the body has tags. The editor opens eight at once at most: a,
+	// code, em, s, strong and u, and two of small and tt in all.
 	maxFormatting = 8
 	// maxAlike is how many of them may have one name. Of four alike, HTML's
 	// parser forgets the first, which is not followed here.

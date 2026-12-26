@@ -71,9 +71,12 @@ func TestLogValueMasksDatabaseURL(t *testing.T) {
 		"config.files.transfer_grace=16s",
 		"config.files.transfer_idle_timeout=21s",
 		"config.files.max_transfer_duration=10m0s",
-		"config.files.max_concurrent_transfers=9",
-		"config.files.transfer_rate.per_minute=61",
-		"config.files.transfer_rate.burst=21",
+		"config.files.max_concurrent_uploads=9",
+		"config.files.upload_rate.per_minute=61",
+		"config.files.upload_rate.burst=21",
+		"config.files.max_concurrent_reads=63",
+		"config.files.read_rate.per_minute=1201",
+		"config.files.read_rate.burst=201",
 		"config.log.format=json",
 	} {
 		if !strings.Contains(out, want) {

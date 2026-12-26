@@ -134,7 +134,7 @@ type PageAnswer = PagedGroups & { read: PageReadMeta };
 
 重放只用PageAnswer原响应：有行比版本；没行而范围覆盖新位置是之前，覆盖旧位置是之后；否则不知道。之后只摆放，之前依原应答+beforeSnapshot计数，不知道只对旧新关系不明的组stale。续页只判断它回答的组。第2种缺行推断返回verifyIds，store每id至多本轮追加一次 `getIssue`；核实中刚补回的id带“待核实”元数据，不能作为可靠可见值。核实成功与拒绝的收敛见§2.6四路表，不能只把错误交回却把推测行和计数永久当真。
 
-删除无after.updated_at：原响应含该id则是删除之前，移行并减该响应所证计数；完整或覆盖beforeKey且缺id则之后不重复减；否则stale。本会话成功delete的id墓碑防晚到read/list复活；拒绝、SessionChanged、普通404都不能创建墓碑；archive/unarchive可逆且不用墓碑。树删除只给缓存中已知后代墓碑；未知后代不猜id/精确减数。成功204先推进该项目read epoch并使受影响列表的在外读取失效，再写已知墓碑及stale，随后才可发新epoch的刷新（§2.6）。因此未显示列表的旧whole/part、详情get和回查也不能把此前未知后代写回。其它独立项目列表不清。
+删除无after.updated_at：原响应含该id则是删除之前，移行并减该响应所证计数；完整或覆盖beforeKey且缺id则之后不重复减；否则stale。本会话成功delete的id墓碑防晚到read/list复活；拒绝、SessionChanged、普通404都不能创建墓碑；archive/unarchive可逆且不用墓碑。树删除只给答了 204 的那一个 id 墓碑，已知后代隐藏、由删除之后发出的读决定还在不在（2026-12-25 起；原来已知后代也有墓碑）；未知后代不猜id/精确减数。成功204先推进该项目read epoch并使受影响列表的在外读取失效，再写已知墓碑及stale，随后才可发新epoch的刷新（§2.6）。因此未显示列表的旧whole/part、详情get和回查也不能把此前未知后代写回。其它独立项目列表不清。
 
 Drop在目标格总显示，落点越界扩boundary，后页按id去重、按全序并入；不清已加载页/滚动。stale来自unknown-before、本地不可判断mention/subscriber/subscribed筛选、重放无法证明、读到第三方membership变化，以及已确认树删除导致旧读失效/缺行回查未证实这两种前述“无法证明”的具体情形。正常可见组立即、未显示组下次显示重取第一页；范围不可判断的整列表fetch；回查拒绝后的有界再验证按§2.6，不因stale形成同步自动循环。
 
@@ -178,7 +178,7 @@ T12必须区分一般并发读取与写成功后的取证：某个权威GET在�
 
 **R32 / T12：旧链接成功发布的局部修复。** `createLink` 在原 `runInAction` 内一次发布包含已有 IDs 和新 ID 的数组，避免未加载列表时对 `(links[id] ??= [])` 赋值前的普通数组追加而丢失可观察 ID。未加载与已加载列表、连续创建顺序、业务响应/linkMap 和拒绝不追加均有直接行为回归；不改资源 API 或提前迁移 P11 详情协议。
 
-两个详情入口在辅助资源（含 parent）await 返回后、标识写入和任何后续请求之前，必须再核本次读取的 owner/active/项目删除水位；子项读取在父项权威回读 await 后、发布子项 ID/分布或返回旧应答前，也必须再核原请求令牌。权威回读 fulfilled 但返回 undefined 可能表示旧流程已失效，不能据此略过令牌检查；失效读取按既有 SessionChanged 结束。
+两个详情入口在辅助资源（含 parent）await 返回后、标识写入和任何后续请求之前，必须再核本次读取的 owner/active（2026-12-25 起不再核项目删除水位）；子项读取在父项权威回读 await 后、发布子项 ID/分布或返回旧应答前，也必须再核原请求令牌。权威回读 fulfilled 但返回 undefined 可能表示旧流程已失效，不能据此略过令牌检查；失效读取按既有 SessionChanged 结束。
 
 #### 缺行回查的四路状态转移（B-L6）
 
@@ -191,7 +191,7 @@ T12必须区分一般并发读取与写成功后的取证：某个权威GET在�
 | 当前token且高于本id freshnessFloor的成功IssueDetail | 经版本规则接收；同after可确认本次推断，较新成员关系变化标对应组stale | 清本id核实状态；受影响范围至多安排一轮新token刷新，不回溯重复同一个get；序号不足的成功答按旧读丢弃 |
 | 404 | 落定时提升本id freshnessFloor；对象不可确认为可见、访问器不供旧值；推测行不当活值、相关组/list保持stale；无永久墓碑 | 同一round最多一次受控可见范围刷新；空页可让组计数/rows收敛，但对象仍待以后有效权威读再恢复，不从“空页”推永久删除 |
 | 其它拒绝（含403/500） | 落定时提升本id freshnessFloor，保留error与待重验状态，相关组/list仍stale，不确认推测行/计数 | 错误交回调用方；本round不自动再get或循环刷新，下一次显式重试/重新挂载开启新round，使用新token |
-| SessionChanged / 令牌已因删除失效 | 丢弃此旧流程，不写新一代cache/错误/核实元数据，不清新一代stale | 当前session的正常挂载决定后续；旧round不安排请求 |
+| SessionChanged / 令牌已因删除失效（2026-12-25 起，只因删除失效的有三种会再发：持有的工作项的核验、还什么都没显示的列表的首页、过期的组的首页） | 丢弃此旧流程，不写新一代cache/错误/核实元数据，不清新一代stale | 当前session的正常挂载决定后续；旧round不安排请求 |
 
 核实协调器只保存 id/round/状态/error/freshnessFloor 与在外请求、去重/预算，不保存第二份实体。绑定通过既有 useIssueListRefresh 登记可见范围；核实在外时 hook 不重复刷新，隐藏绑定保留 stale 到显示时，重新挂载可显式进入新核实轮次。成功核实后的列表刷新失败只保留该列表错误，不反向否定已经取得的权威实体。旧详情入口返回 canonical Detail 或 undefined，不再把被版本守卫拒绝的旧描述作为函数结果交给复制弹窗。
 

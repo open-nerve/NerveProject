@@ -1,6 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useParams } from "react-router";
-import { EUserPermissions } from "@nerve/constants";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
 
@@ -20,16 +19,13 @@ export function useWorkItemCommandContext() {
     if (!held || held.workspace_id !== workspace.id || held.project_id !== projectId) return undefined;
     const project = root.rootStore.projectRoot.project.getProjectById(held.project_id);
     if (!project || project.workspace_id !== workspace.id) return undefined;
-    const user = root.rootStore.user;
-    const role = user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, project.id);
-    const member = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
+    const { permission } = root.rootStore.user;
     return {
       issue: held,
       project,
       workspaceSlug,
-      canEdit: member && !held.archived_at && !project.archived_at,
-      canDelete:
-        member && !project.archived_at && (held.created_by_id === user.data?.id || role === EUserPermissions.ADMIN),
+      canEdit: !held.archived_at && permission.canWriteIssue(workspaceSlug, held),
+      canDelete: permission.canDeleteIssue(workspaceSlug, held),
     };
   };
   return { root, read, capture };

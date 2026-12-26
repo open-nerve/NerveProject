@@ -15,7 +15,6 @@ import { CycleModuleListLayoutLoader } from "@/components/ui/loader/cycle-module
 // hooks
 import { useCycleFilters } from "@/hooks/store/use-cycle-filters";
 import { useCycles } from "@/hooks/store/use-cycles";
-import { usePlanningReads } from "@/hooks/use-planning-reads";
 // lib
 import { useSessionSWR } from "@/lib/use-session-swr";
 // local imports
@@ -28,10 +27,10 @@ type Props = {
 };
 
 /**
- * A project's archive of cycles (P5a spec 2.2, 2.5, R11): it reads the project's archived cycles, a member's read of a
- * project not archived alone (as the project's own, use-project-fetch.ts), and the read a cycle's page makes of an
- * archived cycle's archive too, which the two share. It waits for nerve's first answer, says why nerve could not give
- * it, with a retry, or that the project has none yet; else the filters applied and the cycles.
+ * A project's archive of cycles (P5a spec 2.2, 2.5, R11): it reads the project's archived cycles, and the read a
+ * cycle's page makes of an archived cycle's archive too, which the two share; that the caller is a member of the
+ * project, which is not archived, its wrapper has decided (ProjectAuthWrapper). It waits for nerve's first answer, says
+ * why nerve could not give it, with a retry, or that the project has none yet; else the filters applied and the cycles.
  */
 export const ArchivedCycleLayoutRoot = observer(function ArchivedCycleLayoutRoot(props: Props) {
   const { workspaceSlug, projectId } = props;
@@ -40,14 +39,8 @@ export const ArchivedCycleLayoutRoot = observer(function ArchivedCycleLayoutRoot
   // store hooks
   const { getArchivedCycleIds, fetchArchivedCycles } = useCycles();
   const { getFilters } = useCycleFilters();
-  // a member's read, of a project not archived: nerve's read of the project decided both (ProjectAuthWrapper)
-  const { readable } = usePlanningReads(workspaceSlug, projectId, "cycles");
-  const archive = useSessionSWR(readable ? ["PROJECT_ARCHIVED_CYCLES", projectId] : null, (id) =>
-    fetchArchivedCycles(id)
-  );
+  const archive = useSessionSWR(["PROJECT_ARCHIVED_CYCLES", projectId], (id) => fetchArchivedCycles(id));
   const archivedCycleIds = getArchivedCycleIds(projectId);
-
-  if (!readable) return null;
 
   if (archive.error !== undefined) return <ReadFailure error={archive.error} onRetry={() => void archive.mutate()} />;
 

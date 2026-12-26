@@ -8,7 +8,7 @@ import type { IssueDetail } from "@nerve/api-client";
 
 // nerve imports
 
-export const DEFAULT_WORK_ITEM_FORM_VALUES: Partial<IssueDetail> = {
+export const DEFAULT_WORK_ITEM_FORM_VALUES = {
   project_id: "",
   name: "",
   description_html: "",
@@ -21,4 +21,4 @@ export const DEFAULT_WORK_ITEM_FORM_VALUES: Partial<IssueDetail> = {
   target_date: null,
   cycle_id: null,
   module_ids: [],
-};
+} satisfies Partial<IssueDetail>;

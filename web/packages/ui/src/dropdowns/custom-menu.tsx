@@ -74,11 +74,12 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
   const buttonTabIndex = tabIndex ?? customButtonTabIndex;
 
   return (
-    <Menu
-      as="div"
+    // A click on the menu's button or items is the menu's alone, not the row's or the link's around it. The element that
+    // stops it is outside Headless UI's Menu: Headless UI skips a handler of an element it renders once the click's
+    // default is prevented, and its button prevents it as a finger, a pen or a screen reader opens the menu.
+    <div
       className={cn("relative w-min text-left", className)}
       role="presentation"
-      // a click on the menu's button or items is the menu's alone, not the row's or the link's around it
       onClick={(e) => {
         e.stopPropagation();
         e.preventDefault();
@@ -91,109 +92,111 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
       }}
       data-main-menu="true"
     >
-      {({ open, close }) => {
-        let menuItems = (
-          <Menu.Items
-            ref={setPopperElement}
-            style={styles.popper}
-            {...attributes.popper}
-            onKeyDownCapture={(event) => {
-              if (isComposing(event.nativeEvent)) {
-                event.preventDefault();
-                event.stopPropagation();
-              }
-            }}
-            modal={!insideModal}
-            data-prevent-outside-click={!!portalElement}
-            className={cn(
-              "fixed z-30 translate-y-0",
-              menuItemsClassName
-            )} /** translate-y-0 is a hack to create new stacking context. Required for safari  */
-            // an item closes the menu as it is chosen; with closeOnSelect, a click on anything else in it does too
-            onClick={closeOnSelect ? () => close() : undefined}
-          >
-            <div
+      <Menu>
+        {({ open, close }) => {
+          let menuItems = (
+            <Menu.Items
+              ref={setPopperElement}
+              style={styles.popper}
+              {...attributes.popper}
+              onKeyDownCapture={(event) => {
+                if (isComposing(event.nativeEvent)) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                }
+              }}
+              modal={!insideModal}
+              data-prevent-outside-click={!!portalElement}
               className={cn(
-                "shadow-md my-1 min-w-[12rem] overflow-y-scroll rounded-md border border-strong-1 bg-surface-1 px-2 py-2.5 text-11 whitespace-nowrap ring-1 ring-strong-1/15 outline-none focus:outline-none",
-                {
-                  "max-h-60": maxHeight === "lg",
-                  "max-h-48": maxHeight === "md",
-                  "max-h-36": maxHeight === "rg",
-                  "max-h-28": maxHeight === "sm",
-                },
-                optionsClassName
-              )}
+                "fixed z-30 translate-y-0",
+                menuItemsClassName
+              )} /** translate-y-0 is a hack to create new stacking context. Required for safari  */
+              // an item closes the menu as it is chosen; with closeOnSelect, a click on anything else in it does too
+              onClick={closeOnSelect ? () => close() : undefined}
             >
-              {children}
-            </div>
-          </Menu.Items>
-        );
-
-        if (portalElement) {
-          menuItems = ReactDOM.createPortal(menuItems, portalElement);
-        }
-
-        return (
-          <>
-            <OpenChange open={open} onOpen={menuButtonOnClick} onClose={onMenuClose} />
-            {customButton ? (
-              <Menu.Button as={React.Fragment} disabled={disabled}>
-                <button
-                  ref={setReferenceElement}
-                  type="button"
-                  className={customButtonClassName}
-                  tabIndex={buttonTabIndex}
-                  disabled={disabled}
-                  aria-label={ariaLabel}
-                >
-                  {customButton}
-                </button>
-              </Menu.Button>
-            ) : (
-              <>
-                {ellipsis || verticalEllipsis ? (
-                  <Menu.Button as={React.Fragment} disabled={disabled}>
-                    <button
-                      ref={setReferenceElement}
-                      type="button"
-                      disabled={disabled}
-                      className={`relative grid place-items-center rounded-sm p-1 text-secondary hover:text-primary ${
-                        disabled ? "cursor-not-allowed" : "cursor-pointer hover:bg-layer-transparent-hover"
-                      } ${buttonClassName}`}
-                      tabIndex={buttonTabIndex}
-                      aria-label={ariaLabel}
-                    >
-                      <MoreHorizontalOutline className={`h-3.5 w-3.5 ${verticalEllipsis ? "rotate-90" : ""}`} />
-                    </button>
-                  </Menu.Button>
-                ) : (
-                  <Menu.Button as={React.Fragment} disabled={disabled}>
-                    <button
-                      ref={setReferenceElement}
-                      type="button"
-                      className={`flex items-center justify-between gap-1 rounded-md px-2.5 py-1 text-11 whitespace-nowrap duration-300 ${
-                        open ? "text-primary" : "text-secondary"
-                      } ${noBorder ? "" : "shadow-sm border border-strong focus:outline-none"} ${
-                        disabled
-                          ? "cursor-not-allowed text-secondary"
-                          : "cursor-pointer hover:bg-layer-transparent-hover"
-                      } ${buttonClassName}`}
-                      tabIndex={buttonTabIndex}
-                      disabled={disabled}
-                      aria-label={ariaLabel}
-                    >
-                      {label}
-                      {!noChevron && <ChevronDownOutline className="h-3.5 w-3.5" />}
-                    </button>
-                  </Menu.Button>
+              <div
+                className={cn(
+                  "shadow-md my-1 min-w-[12rem] overflow-y-scroll rounded-md border border-strong-1 bg-surface-1 px-2 py-2.5 text-11 whitespace-nowrap ring-1 ring-strong-1/15 outline-none focus:outline-none",
+                  {
+                    "max-h-60": maxHeight === "lg",
+                    "max-h-48": maxHeight === "md",
+                    "max-h-36": maxHeight === "rg",
+                    "max-h-28": maxHeight === "sm",
+                  },
+                  optionsClassName
                 )}
-              </>
-            )}
-            {menuItems}
-          </>
-        );
-      }}
-    </Menu>
+              >
+                {children}
+              </div>
+            </Menu.Items>
+          );
+
+          if (portalElement) {
+            menuItems = ReactDOM.createPortal(menuItems, portalElement);
+          }
+
+          return (
+            <>
+              <OpenChange open={open} onOpen={menuButtonOnClick} onClose={onMenuClose} />
+              {customButton ? (
+                <Menu.Button as={React.Fragment} disabled={disabled}>
+                  <button
+                    ref={setReferenceElement}
+                    type="button"
+                    className={customButtonClassName}
+                    tabIndex={buttonTabIndex}
+                    disabled={disabled}
+                    aria-label={ariaLabel}
+                  >
+                    {customButton}
+                  </button>
+                </Menu.Button>
+              ) : (
+                <>
+                  {ellipsis || verticalEllipsis ? (
+                    <Menu.Button as={React.Fragment} disabled={disabled}>
+                      <button
+                        ref={setReferenceElement}
+                        type="button"
+                        disabled={disabled}
+                        className={`relative grid place-items-center rounded-sm p-1 text-secondary hover:text-primary ${
+                          disabled ? "cursor-not-allowed" : "cursor-pointer hover:bg-layer-transparent-hover"
+                        } ${buttonClassName}`}
+                        tabIndex={buttonTabIndex}
+                        aria-label={ariaLabel}
+                      >
+                        <MoreHorizontalOutline className={`h-3.5 w-3.5 ${verticalEllipsis ? "rotate-90" : ""}`} />
+                      </button>
+                    </Menu.Button>
+                  ) : (
+                    <Menu.Button as={React.Fragment} disabled={disabled}>
+                      <button
+                        ref={setReferenceElement}
+                        type="button"
+                        className={`flex items-center justify-between gap-1 rounded-md px-2.5 py-1 text-11 whitespace-nowrap duration-300 ${
+                          open ? "text-primary" : "text-secondary"
+                        } ${noBorder ? "" : "shadow-sm border border-strong focus:outline-none"} ${
+                          disabled
+                            ? "cursor-not-allowed text-secondary"
+                            : "cursor-pointer hover:bg-layer-transparent-hover"
+                        } ${buttonClassName}`}
+                        tabIndex={buttonTabIndex}
+                        disabled={disabled}
+                        aria-label={ariaLabel}
+                      >
+                        {label}
+                        {!noChevron && <ChevronDownOutline className="h-3.5 w-3.5" />}
+                      </button>
+                    </Menu.Button>
+                  )}
+                </>
+              )}
+              {menuItems}
+            </>
+          );
+        }}
+      </Menu>
+    </div>
   );
 }
 

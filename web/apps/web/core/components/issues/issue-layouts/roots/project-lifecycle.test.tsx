@@ -2,8 +2,10 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, StrictMode, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
+import { runInAction } from "mobx";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { Issue } from "@nerve/api-client";
 import type { RootStore } from "@/store/root.store";
 import { issueOf, issueDetailOf } from "@/store/issue/fake-issues";
 import { preferencesOf, stateOf, loadProjects } from "@/store/project/fake-projects";
@@ -254,7 +256,7 @@ it.each(["list", "spreadsheet"] as const)(
     expect(document.querySelector("#issue-parent button.grid")?.getAttribute("aria-expanded")).toBe("false");
   }
 );
-it.each([true, false])("late drag deletion after host unmount has no feedback (success=%s)", async (success) => {
+it.each([true, false])("late drag deletion after host unmount says only its success (success=%s)", async (success) => {
   await mount("kanban");
   await requestDelete();
   await act(async () => confirmDelete().click());
@@ -263,7 +265,7 @@ it.each([true, false])("late drag deletion after host unmount has no feedback (s
   await act(async () =>
     deletes()[0]!.answer(success ? new Response(null, { status: 204 }) : problem(403, "forbidden"))
   );
-  expect(toasts).toEqual([]);
+  expect(toasts.map((toast) => toast.type)).toEqual(success ? ["success"] : []);
 });
 
 it.each([5, 15] as const)(
@@ -375,4 +377,62 @@ it.each([5, 15] as const)("R11 swimlane headers respect project role %s creation
   else expect(create?.disabled).toBe(false);
   expect(dialog()).toBeNull();
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
+});
+
+// A cell read alone brings its own total, not its column's: z came into the column so, and once the others have left it
+// the column's total says it is empty.
+it("with the empty groups hidden, reads anew the cells of a column which they alone say holds a work item", async () => {
+  await mount("kanban", false, {}, true, "priority");
+  const display = tab.app.issue.projectIssuesFilter.getIssueFilters("A")!.displayFilters!;
+  runInAction(() => Object.assign(display, { show_empty_groups: false }));
+  const issue = (id: string, fields: Partial<Issue>) => ({ ...issueOf(id), state_id: "state", ...fields });
+  const cells = [
+    { key: "high", total: 1, data: [issue("x", { priority: "high" })], next_cursor: null },
+    { key: "low", total: 1, data: [issue("y", { priority: "low" })], next_cursor: null },
+  ];
+  const totals = [
+    { key: "high", total: 1 },
+    { key: "low", total: 1 },
+  ];
+  await act(async () =>
+    lists()[0]!.answer(
+      json(200, { total: 2, groups: [{ key: "state", total: 2, subgroups: cells }], subgroup_totals: totals })
+    )
+  );
+  const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
+  /** The page changes the work item, and nerve confirms it on the day of October. */
+  const change = async (id: string, fields: Partial<Pick<Issue, "priority" | "state_id">>, day: number) => {
+    const at = patches().length;
+    await act(async () => {
+      void tab.app.issue.projectIssues.updateIssue("ws", "A", id, fields);
+      await until(() => patches().length > at, "the change");
+      const updated_at = `2026-10-${day}T00:00:00Z`;
+      patches()[at]!.answer(json(200, { ...issueDetailOf(id), state_id: "state", ...fields, updated_at }));
+    });
+  };
+  /** The page reads z as it is on the day of October, changed elsewhere. */
+  const read = (fields: Partial<Issue>, day: number) =>
+    act(async () => {
+      const { issue: issues } = tab.app;
+      const z = issue("z", { ...fields, updated_at: `2026-10-${day}T00:00:00Z` });
+      issues.issues.acceptRead(z, issues.captureRead());
+      await vi.advanceTimersByTimeAsync(50);
+    });
+  const asked = () => lists().map(({ query }) => [query.group_key, query.sub_group_key]);
+
+  await change("y", { priority: "high" }, 29);
+  await read({ priority: "low", archived_at: "2026-10-29T00:00:00Z" }, 29);
+  await read({ priority: "low" }, 30);
+  expect(asked().slice(1)).toEqual([["state", "low"]]);
+  const z = issue("z", { priority: "low", updated_at: "2026-10-30T00:00:00Z" });
+  await act(async () => lists()[1]!.answer(json(200, { total: 1, data: [z], next_cursor: null })));
+  await change("x", { priority: "high", state_id: "done" }, 30);
+  await change("y", { priority: "high", state_id: "done" }, 30);
+  expect(document.querySelector("#issue-z")).not.toBeNull();
+
+  await read({ priority: "high" }, 31);
+  expect(asked().slice(2)).toEqual([
+    ["state", "high"],
+    ["state", "low"],
+  ]);
 });

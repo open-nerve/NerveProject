@@ -44,7 +44,7 @@ export const ProjectNavigation = observer(function ProjectNavigation(props: TPro
   const { workItem: workItemIdentifierFromRoute } = useParams();
   // store hooks
   const { t } = useTranslation();
-  const { isExtendedProjectSidebarOpened, toggleExtendedProjectSidebar, toggleSidebar } = useAppTheme();
+  const { closeNarrowSidebar, isExtendedProjectSidebarOpened, toggleExtendedProjectSidebar } = useAppTheme();
   const { getProjectById } = useProject();
   const { allowPermissions, getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   const { pendingCount } = useIntake();
@@ -60,9 +60,7 @@ export const ProjectNavigation = observer(function ProjectNavigation(props: TPro
   const role = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
   // handlers
   const handleProjectClick = () => {
-    if (window.innerWidth < 768) {
-      toggleSidebar();
-    }
+    closeNarrowSidebar();
     // close the extended sidebar if it is open
     if (isExtendedProjectSidebarOpened) {
       toggleExtendedProjectSidebar(false);

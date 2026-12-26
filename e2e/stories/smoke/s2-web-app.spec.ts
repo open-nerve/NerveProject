@@ -144,7 +144,9 @@ const archivedIssuesVisit: [path: string, requests: string[]] = [
     ...APP,
     ...WORKSPACE,
     ...FAVORITES,
-    // core.ts mounts archives outside ProjectLayout; its display filters are local, not project preferences.
+    ...PROJECT,
+    ...PROJECT_MEMBER,
+    // Its display filters are the browser's, not the project's preferences; an archive records no visit.
     "GET /api/v0/projects/{project}/issues?order_by=sort_order&sub_issue=true&limit=100&archived=true",
   ],
 ];

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
 import { heldChange } from "@/lib/auth/fake-tab";
+import { deletedIssue } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
 import { attachmentOf, contentAssetOf, contentAssetTab } from "./fake-assets";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
@@ -186,6 +187,26 @@ it("publishes the successful issue attachment receipt before authoritative pendi
   expect(work.error).toBeUndefined();
   expect(tab.app.issue.issues.getIssueDetailById(tab.issue.id)?.attachment_count).toBe(71);
   expect(tab.nerve.calls.filter((call) => call.method !== "GET")).toHaveLength(0);
+});
+it("an upload confirmed as another work item is deleted still reads the activity again", async () => {
+  const tab = await fixture("issue");
+  const core = `/api/v0/issues/${tab.issue.id}`;
+  await answered(
+    tab.nerve,
+    () => tab.app.issue.issueDetail.fetchActivities("ws", "A", tab.issue.id),
+    ["GET", `${core}/activities`],
+    { data: [], next_cursor: null },
+    "activity"
+  );
+  const work = track(tab.resource.afterUpload(contentAssetOf("a", tab.view.host, "attachment")));
+  await until(() => tab.nerve.to(core).length === 1 || work.settled, "the work item read again");
+  await deletedIssue(tab, "other");
+  tab.nerve.respond = (call) =>
+    call.answer(json(200, call.path === core ? tab.issue : { data: [], next_cursor: null }));
+  tab.nerve.to(core)[0]!.answer(json(200, tab.issue));
+  await until(() => work.settled, "the upload's follow-up");
+  expect(work.error).toBeUndefined();
+  expect(tab.nerve.to(`${core}/activities`)).toHaveLength(2);
 });
 it.each(["comment", "draft"] as const)("%s confirmation only rereads its own attachments", async (kind) => {
   const tab = await fixture(kind);

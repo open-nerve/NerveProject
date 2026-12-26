@@ -160,7 +160,8 @@ export class IssueVerification {
     minimumSerial?: number
   ): Promise<IssueDetail | undefined> {
     const held = this.root.issues.held(id);
-    if (held && !this.root.canSeeIssue(held)) return Promise.resolve(undefined);
+    // A deleted item has nothing left to verify: no read would settle a record of it.
+    if (held === null || (held && !this.root.canSeeIssue(held))) return Promise.resolve(undefined);
     const identity = this.identity(id);
     // A completed resource write needs evidence sent after that write, even without list consumers.
     if (minimumSerial !== undefined)
@@ -214,7 +215,8 @@ export class IssueVerification {
   ): Promise<IssueDetail | undefined> {
     this.root.assertActive();
     const { identity } = request;
-    const ownsRequest = () => this.inFlight.get(id) === request;
+    // The item's own deletion ends its verification too.
+    const ownsRequest = () => this.inFlight.get(id) === request && this.root.issues.held(id) !== null;
     if (!ownsRequest()) return undefined;
     if (this.identity(id) !== identity) return undefined;
     const held = this.root.issues.held(id);
@@ -234,7 +236,7 @@ export class IssueVerification {
     request.token = token;
     const lists = () => [...(this.affected.get(id) ?? [])];
     for (const list of lists()) list.markVerificationStale(id);
-    const current = () => ownsRequest() && this.root.isReadCurrent(token, projects, held?.workspace_id);
+    const current = () => ownsRequest() && this.root.isPermitted(token, projects, held?.workspace_id);
     let answer: IssueDetail;
     try {
       answer = await this.root.api.get(id);
@@ -257,7 +259,10 @@ export class IssueVerification {
       }
       throw error;
     }
-    if (!ownsRequest() || !this.root.isReadCurrent(token, [answer.project_id], answer.workspace_id)) return undefined;
+    if (!ownsRequest() || !this.root.isPermitted(token, [answer.project_id], answer.workspace_id)) return undefined;
+    // Another item's deletion meanwhile, which may have taken this one along, only voids the copy the answer brings.
+    if (this.root.deletedSince(token.serial, [answer.project_id], answer.workspace_id))
+      return this.root.issues.held(id) ? this.read(id, round, retryStaleDetail, request) : undefined;
     this.root.issues.acceptRead(answer, token);
     const uncertain = this.records.get(id);
     if (uncertain) {

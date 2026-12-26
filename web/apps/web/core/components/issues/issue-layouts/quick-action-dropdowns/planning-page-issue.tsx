@@ -1,7 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import type { EIssuesStoreType } from "@nerve/types";
 import { isPlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -21,7 +20,7 @@ function planningPageOf(storeType: EIssuesStoreType) {
  * A row's quick actions on a cycle's or a module's page (P5b spec 2.6, R6; P6b spec 2.2, 2.7, R5, R7; re-66 L4): the
  * project page's, whose edit and copy dialogs are the page's (a copy joins its cycle or module while it takes work
  * items), and the removal of the work item from the page's cycle or module, by the label of its domain. That is offered
- * to whoever may change the work item in its project, while the row is not read-only and the page's cycle or module
+ * to whoever may write the work item (canWriteIssue), while the row is not read-only and the page's cycle or module
  * takes work items (its domain's list state). It goes through the page's list as its domain sends it
  * (handleRemoveFromView), one at a time for the work item, and the layout's command host says once nerve has confirmed
  * it (the row then off the list), as the domain words it, or why nerve refused it. The page's store type, which its
@@ -33,18 +32,10 @@ export const PlanningPageIssueQuickActions = observer(function PlanningPageIssue
   const { workspaceSlug } = useParams();
   // hooks
   const { storeType, useListState, remove } = planningPageOf(useIssueStoreType());
-  const { allowPermissions } = useUserPermissions();
+  const { canWriteIssue } = useUserPermissions();
   const { joinable } = useListState();
   const requestRemoval = useRemovalFromViewRequest();
-  const removable =
-    !readOnly &&
-    joinable &&
-    allowPermissions(
-      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      issue.project_id
-    );
+  const removable = !readOnly && joinable && canWriteIssue(workspaceSlug, issue);
   // the layout says what came of it; a refusal is no failure of the menu's
   const removeFromView =
     removable && handleRemoveFromView && requestRemoval

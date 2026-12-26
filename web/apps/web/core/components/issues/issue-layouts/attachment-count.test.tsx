@@ -31,11 +31,7 @@ vi.mock("react-router", async (original) => ({
   useParams: () => ({ workspaceSlug: "ws", projectId: "A", userId: "actor", profileViewId: "assigned" }),
 }));
 vi.mock("@/hooks/store/user", () => ({
-  useUserPermissions: () => ({
-    getProjectRoleByWorkspaceSlugAndProjectId: () => 15,
-    getWorkspaceRoleByWorkspaceSlug: () => 15,
-    allowPermissions: () => true,
-  }),
+  useUserPermissions: () => bound.app!.user.permission,
   useUser: () => ({ data: { id: "actor" } }),
   useUserProfile: () => ({ data: { start_of_the_week: 0 } }),
 }));

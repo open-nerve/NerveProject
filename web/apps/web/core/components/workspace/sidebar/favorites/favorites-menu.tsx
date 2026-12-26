@@ -38,8 +38,8 @@ type Props = {
 
 /**
  * The sidebar's favorites (M7/P7 spec 2.3, R5–R8, R28): one toggle, named Favorites, that says whether the section is
- * open, which the browser keeps for every copy of the sidebar (IS_FAVORITE_MENU_OPEN, @nerve/hooks' useLocalStorage),
- * closed at first; a new folder, offered where the pointer or the focus is in the section once a list is held, which
+ * open, which the browser keeps (IS_FAVORITE_MENU_OPEN, @nerve/hooks' useLocalStorage), closed at first;
+ * a new folder, offered where the pointer or the focus is in the section once a list is held, which
  * opens the section with the folder's line first, and takes the focus back as the line closes by Escape or by nerve's
  * answer (FavoriteFolderForm's onClose). Open, it lists the tree of the list nerve answered last, in its
  * order, each favorite of a target a row, each folder a toggle of what it holds; while no list is held, why the read

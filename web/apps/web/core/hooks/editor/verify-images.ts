@@ -14,6 +14,14 @@ export function contentImageIDs(html: string): { ids: string[]; incomplete: bool
   }
   return { ids: [...ids], incomplete };
 }
+/** The nodes of its images that have no file yet. */
+export function imagesWithoutFile(html: string): string[] {
+  if (typeof DOMParser === "undefined") return [];
+  const document = new DOMParser().parseFromString(html, "text/html");
+  return [...document.querySelectorAll("image-component")].flatMap((node) =>
+    node.getAttribute("src") ? [] : [node.id]
+  );
+}
 /** The description without its images: another host's identities never become references of a new host. */
 export function withoutContentImages(html: string): string {
   return rewriteImages(html, (node) => node.remove());

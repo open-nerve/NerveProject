@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ComponentProps } from "react";
+import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { ModuleListItem as ModuleRow } from "@nerve/api-client";
-import { renderFormattedPayloadDate } from "@nerve/utils";
-import type { DateRangeDropdown } from "@/components/dropdowns/date-range";
+import { datesButton } from "@/components/dropdowns/fake-calendar";
 import { userOf } from "@/store/member/fake-users";
 import { moduleRowOf } from "@/store/planning/fake-modules";
 import { ModuleFilterStore } from "@/store/planning/module_filter.store";
@@ -22,14 +21,12 @@ import { useModuleDisplay } from "./use-module-display";
 // completed of its work items not cancelled (progressPercent), with a tick once all are done and a "!" for a module
 // completed short of that; its preview, its days (calendar days), its status, its lead, its star (M7/P7 spec 2.5), its
 // quick actions. A card: the same progress, as a count and a bar. Nothing matching, it says which to clear. The modules
-// are a stand-in store's, the filters a session's real store; the days' picker, the avatars, the star, the quick
-// actions and the preview's sidebar stand-ins.
+// are a stand-in store's, the filters a session's real store; the avatars, the star, the quick actions and the preview's
+// sidebar stand-ins.
 
 const held = vi.hoisted(() => ({
   modules: undefined as unknown as ReturnType<typeof import("./fake-module-lists").listedModules>,
   filters: undefined as unknown as import("@/store/planning/module_filter.store").ModuleFilterStore,
-  /** The days' pickers shown, each by its button, with the props it was given. */
-  pickers: new Map<Element, unknown>(),
   setLayout: undefined as ((layout: "list" | "board") => void) | undefined,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
@@ -37,7 +34,10 @@ vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/use-module-filters", () => ({ useModuleFilters: () => held.filters }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => ({ canWriteModules: () => true }) }));
+vi.mock("@/hooks/store/user", () => ({
+  useUserPermissions: () => ({ canWriteModules: () => true }),
+  useUserProfile: () => ({ data: { start_of_the_week: 1 } }),
+}));
 vi.mock("@/hooks/use-planning-reads", () => ({ usePlanningReads: () => ({ readable: true, listed: true }) }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => ({ id: "id-acme" }) }));
 vi.mock("@/hooks/store/use-member", () => ({
@@ -46,17 +46,6 @@ vi.mock("@/hooks/store/use-member", () => ({
 vi.mock("@/components/assets/profile-image", () => ({
   ProfileAvatar: (props: { alt?: string; source: { memberID: string } }) => (
     <i data-avatar={props.source.memberID} title={props.alt} />
-  ),
-}));
-vi.mock("@/components/dropdowns/date-range", () => ({
-  DateRangeDropdown: (props: ComponentProps<typeof DateRangeDropdown>) => (
-    <button
-      type="button"
-      aria-label="days"
-      ref={(button) => {
-        if (button) held.pickers.set(button, props);
-      }}
-    />
   ),
 }));
 vi.mock("@/components/favorites/favorite-star", () => ({
@@ -122,7 +111,6 @@ beforeEach(async () => {
     }
   );
   localStorage.clear();
-  held.pickers.clear();
   held.modules = listedModules();
   held.modules.show("modules", web.id, rows);
   held.modules.show("modules", ops.id, [moduleRowOf(moduleOf(ops, "Ops"))]);
@@ -171,11 +159,7 @@ const buttonsOf = (name: string) =>
   [...(itemNamed(name)?.querySelectorAll("button") ?? [])].map(
     (one) => one.getAttribute("aria-label") ?? one.textContent
   );
-const daysOf = (name: string) => {
-  const picker = itemNamed(name)?.querySelector('button[aria-label="days"]');
-  const props = (picker && held.pickers.get(picker)) as ComponentProps<typeof DateRangeDropdown> | undefined;
-  return `${renderFormattedPayloadDate(props?.value.from) ?? "-"} → ${renderFormattedPayloadDate(props?.value.to) ?? "-"}`;
-};
+const daysOf = (name: string) => datesButton(undefined, itemNamed(name)!).textContent;
 
 it("lists the project's modules, each linked to its page", () => {
   expect(named()).toEqual(["Auth", "Cache", "Docs", "Search"]);
@@ -209,7 +193,7 @@ it("shows a module's lead by the avatar, one who has left by the former member's
 it("gives a row its preview, its days, its status, its star and its quick actions", () => {
   expect(buttonsOf("Auth")).toEqual([
     "project_module.more_details",
-    "days",
+    "project_cycles.date_range",
     "project_modules.status.in_progress",
     "star of m-WEB-Auth",
     "options of m-WEB-Auth",
@@ -219,8 +203,8 @@ it("gives a row its preview, its days, its status, its star and its quick action
 it("shows a module's days as days of its project's calendar, not shifted by the browser's zone", () => {
   // the browser is in Los Angeles, where 2026-11-23 read as a time in UTC is the 22nd
   expect(new Date(2026, 10, 23).getTimezoneOffset()).toBe(480);
-  expect(daysOf("Auth")).toBe("2026-11-23 → 2026-11-29");
-  expect(daysOf("Docs")).toBe("- → -");
+  expect(daysOf("Auth")).toBe("Nov 23 - 29, 2026");
+  expect(daysOf("Docs")).toBe("start_dateend_date");
 });
 
 it("previews a module by its 'more details', and closes the preview by it again", async () => {
@@ -258,12 +242,12 @@ it("shows each card's progress as a count and a bar, the completed of those not 
   expect(buttonsOf("Auth")).toEqual([
     "project_modules.status.in_progress",
     "project_module.more_details",
-    "days",
+    "project_cycles.date_range",
     "star of m-WEB-Auth",
     "options of m-WEB-Auth",
   ]);
   expect(itemNamed("Auth")?.querySelector("[data-avatar]")?.getAttribute("title")).toBe("Ann");
-  expect(daysOf("Auth")).toBe("2026-11-23 → 2026-11-29");
+  expect(daysOf("Auth")).toBe("Nov 23, 2026Nov 29, 2026");
 });
 
 it("filters the project's modules by its own filters: another project's and its archive's are their own", async () => {

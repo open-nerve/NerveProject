@@ -7,6 +7,7 @@
 import { observer } from "mobx-react";
 import { ArchiveOutline, CyclesOutline, ModuleOutline, WorkItemsOutline } from "@makeplane/propel/icons";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
+import { useTranslation } from "@nerve/i18n";
 import { EIssuesStoreType } from "@nerve/types";
 // ui
 import { Breadcrumbs, Header } from "@nerve/ui";
@@ -28,26 +29,27 @@ type TProps = {
 
 const PROJECT_ARCHIVES_BREADCRUMB_LIST: {
   [key: string]: {
-    label: string;
+    i18n_label: string;
     icon: React.FC<React.SVGAttributes<SVGElement>>;
   };
 } = {
   issues: {
-    label: "Work items",
+    i18n_label: "work_items",
     icon: WorkItemsOutline,
   },
   cycles: {
-    label: "Cycles",
+    i18n_label: "cycles",
     icon: CyclesOutline,
   },
   modules: {
-    label: "Modules",
+    i18n_label: "modules",
     icon: ModuleOutline,
   },
 };
 
 export const ProjectArchivesHeader = observer(function ProjectArchivesHeader(props: TProps) {
   const { activeTab, workspaceSlug, projectId } = props;
+  const { t } = useTranslation();
   // router
   const navigate = useNavigate();
   // store hooks
@@ -73,7 +75,7 @@ export const ProjectArchivesHeader = observer(function ProjectArchivesHeader(pro
               component={
                 <BreadcrumbLink
                   href={`/${workspaceSlug}/projects/${projectId}/archives/issues`}
-                  label="Archives"
+                  label={t("archives")}
                   icon={<ArchiveOutline className="h-4 w-4 text-tertiary" />}
                 />
               }
@@ -82,7 +84,7 @@ export const ProjectArchivesHeader = observer(function ProjectArchivesHeader(pro
               <Breadcrumbs.Item
                 component={
                   <BreadcrumbLink
-                    label={activeTabBreadcrumbDetail.label}
+                    label={t(activeTabBreadcrumbDetail.i18n_label)}
                     icon={<activeTabBreadcrumbDetail.icon className="h-4 w-4 text-tertiary" />}
                   />
                 }
@@ -91,7 +93,7 @@ export const ProjectArchivesHeader = observer(function ProjectArchivesHeader(pro
           </Breadcrumbs>
           {activeTab === "issues" && issueCount && issueCount > 0 ? (
             <Tooltip
-              label={`There are ${issueCount} ${issueCount > 1 ? "work items" : "work item"} in project's archived`}
+              label={t("issue.archive.project_count", { count: issueCount })}
               layout="stacked"
               side="bottom"
               disabled={isMobile}

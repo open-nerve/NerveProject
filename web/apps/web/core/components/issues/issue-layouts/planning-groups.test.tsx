@@ -3,7 +3,8 @@
 // The hosts of a grouping by cycle or module (P7b spec 2.4, 2.12): the list, the board and the board's lanes name the
 // answer's groups through usePlanningNames, an archived one by its name and caption once its project's archive is
 // read, one read a project whoever asks, none while the domain is off; a lane of an archived module is not lost, and a
-// work item in two modules shows once in each.
+// work item in two modules shows once in each. A group left without work items, its cycle or module archived or deleted,
+// is no longer the answer's: it goes, and no name is read for it.
 import { act } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -233,7 +234,7 @@ it("keeps an archived cycle's group and an archived module's lane, by name and c
     await vi.advanceTimersByTimeAsync(20);
   });
   const lanes = [...host.querySelectorAll("button[aria-expanded]")].map((button) => button.textContent);
-  expect(lanes).toEqual(["Alpha0", "Gamma, common.archived1", "None0"]);
+  expect(lanes).toEqual(["Alpha0", "Gamma, common.archived1", "common.none0"]);
   expect(host.textContent).toContain("Sprint0");
   expect(host.textContent).toContain("Old, common.archived1");
 });
@@ -265,3 +266,52 @@ it("shows a work item in two modules once in each module's group", async () => {
   expect(rows(beta.id)).toEqual(["x"]);
   expect(tab.nerve.calls).toEqual([]);
 });
+
+it.each(["list", "board", "lanes"] as const)(
+  "draws no group in the %s for an archived or a deleted value whose last work item left it, and reads no name for it",
+  async (layout) => {
+    const sprint = cycleOf(tab.project, "Sprint", { status: "current" });
+    const alpha = moduleOf(tab.project, "Alpha");
+    await loadCycles(tab.nerve, tab.app.planning.cycles, [rowOf(sprint)], tab.project);
+    await loadModules(tab.nerve, tab.app.planning.modules, [moduleRowOf(alpha)], tab.project);
+    /** nerve's list, x in the cycle and the module of these ids, "none" for none. */
+    const answer = (cycle: string, item: string) => {
+      const data = [
+        listIssue("x", 10, { cycle_id: cycle === "none" ? null : cycle, module_ids: item === "none" ? [] : [item] }),
+      ];
+      const cells = [{ key: item, total: 1, data, next_cursor: null }];
+      return layout === "lanes"
+        ? list(
+            { group_by: "cycle_id", sub_group_by: "module_id" },
+            {
+              total: 1,
+              groups: [{ key: cycle, total: 1, subgroups: cells }],
+              subgroup_totals: [{ key: item, total: 1 }],
+            }
+          )
+        : list({ group_by: "cycle_id" }, { total: 1, groups: [{ key: cycle, total: 1, data, next_cursor: null }] });
+    };
+    await answer("c-gone", "m-gone");
+    await answer("none", "none");
+    const groups = tab.app.issue.projectIssues.groups!;
+    await show(
+      layout === "list" ? (
+        <List {...listProps} groups={groups} group_by="cycle" />
+      ) : layout === "board" ? (
+        <KanBan {...boardProps} groups={groups} group_by="cycle" sub_group_by={null} />
+      ) : (
+        <KanBanSwimLanes
+          {...boardProps}
+          groups={groups}
+          group_by="cycle"
+          sub_group_by="module"
+          enableQuickIssueCreate={false}
+        />
+      )
+    );
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect(host.textContent).not.toContain("—");
+    expect(host.textContent).toContain("Sprint0");
+    expect(tab.nerve.calls).toEqual([]);
+  }
+);

@@ -30,14 +30,10 @@ export const useWorkItemCommentOperations = (
     if (!workspaceSlug || !projectId || !issueId || !capture()()) throw new SessionChangedError();
     return { ws: workspaceSlug, project: projectId, id: issueId };
   };
-  const follow = async (change: () => Promise<unknown>, success?: string) => {
+  const follow = async (change: () => Promise<unknown>) => {
     const current = capture();
     if (!current()) return;
     await followInSession(change, {
-      done: () => {
-        if (current() && success)
-          setToast({ type: TOAST_TYPE.SUCCESS, title: t("common.success"), message: t(success) });
-      },
       failed: (error) => {
         if (current() && !(error instanceof SessionChangedError)) refusal(error);
       },
@@ -71,8 +67,16 @@ export const useWorkItemCommentOperations = (
     removeComment: (commentId) =>
       follow(async () => {
         const { ws, project, id } = scope();
-        await detail.removeComment(ws, project, id, commentId);
-      }, "issue.comments.remove.success"),
+        // Said as nerve has deleted it, whatever is shown by then: the deletion takes off the comment that asked for it,
+        // and the page read again after it may be left, or read once more, before that settles.
+        await detail.removeComment(ws, project, id, commentId, () =>
+          setToast({
+            type: TOAST_TYPE.SUCCESS,
+            title: t("common.success"),
+            message: t("issue.comments.remove.success"),
+          })
+        );
+      }),
     addCommentReaction: (commentId, reaction) =>
       follow(async () => {
         const { ws, project, id } = scope();

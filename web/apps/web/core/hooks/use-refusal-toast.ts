@@ -21,27 +21,29 @@ export function useRefusalMessage(): (error: unknown) => string {
 }
 
 /**
- * Says in a toast why a change failed, useRefusalMessage's, under the title of titleKey. Every setToast that says such
- * a failure is this one (the keyword rule refusal-toast). A page that shows some refusals under its fields decides that
- * itself, and calls this for the others.
+ * Says in a toast why a change failed, useRefusalMessage's, under the title of titleKey, which takes the values given.
+ * Every setToast that says such a failure is this one (the keyword rule refusal-toast). A page that shows some refusals
+ * under its fields decides that itself, and calls this for the others.
  */
-export function useRefusalToast(titleKey = "toast.error"): (error: unknown) => void {
+export function useRefusalToast(titleKey = "toast.error"): (error: unknown, values?: Record<string, unknown>) => void {
   const { t } = useTranslation();
   const refusalMessage = useRefusalMessage();
-  return (error) => {
-    setToast({ type: TOAST_TYPE.ERROR, title: t(titleKey), message: refusalMessage(error) });
+  return (error, values) => {
+    setToast({ type: TOAST_TYPE.ERROR, title: t(titleKey, values), message: refusalMessage(error) });
   };
 }
 
 /**
  * Says in a warning toast why nerve refuses a work item's joining a group, a drop the page therefore does not send
- * (P7b spec 2.7, R4): the message of nerve's problem code, the sentence of nerve's refusal (problemMessageKey).
+ * (P7b spec 2.7, R4): the message of nerve's problem code, the sentence of nerve's refusal (problemMessageKey); for a
+ * person, whom nerve's refusal does not name, whom work items can be assigned to.
  */
 export function useJoinRefusalWarning(): (refusal: GroupJoinRefusal) => void {
   const { t } = useTranslation();
   return useCallback(
     (refusal) => {
-      setToast({ type: TOAST_TYPE.WARNING, title: t("common.warning"), message: t(problemMessageKey(refusal)) });
+      const message = refusal === "unassignable" ? "issue.unassignable" : problemMessageKey(refusal);
+      setToast({ type: TOAST_TYPE.WARNING, title: t("common.warning"), message: t(message) });
     },
     [t]
   );

@@ -111,7 +111,7 @@ test("H10 (page): alice, Web's admin, goes from its work items to its intake by 
     .poll(() => page.locator('[id^="issue-"]').evaluateAll((rows) => rows.map((row) => row.id)))
     .toEqual([crash, slow, fix].map((issue) => `issue-${issue.id}`));
   await expect(
-    page.locator(`#issue-${crash.id}`).getByRole("button", { name: "Priority: high", exact: true })
+    page.locator(`#issue-${crash.id}`).getByRole("button", { name: "Priority: High", exact: true })
   ).toBeVisible();
   expect(await page.evaluate(() => (window as Window & { h10?: string }).h10)).toBe("loaded once");
 

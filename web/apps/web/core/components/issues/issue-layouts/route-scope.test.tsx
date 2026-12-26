@@ -117,12 +117,13 @@ afterEach(async () => {
   tab.app.dispose();
   vi.useRealTimers();
 });
+const t = (key: string) => key;
 const columns = (
   groupBy: TIssueGroupByOptions,
   projectId: string | undefined = "B",
   workspaceSlug = "ws",
   workspace = false
-) => getGroupByColumns({ groupBy, includeNone: true, isWorkspaceLevel: workspace, workspaceSlug, projectId });
+) => getGroupByColumns({ t, groupBy, includeNone: true, isWorkspaceLevel: workspace, workspaceSlug, projectId });
 const render = () =>
   act(async () =>
     renderer.render(
@@ -138,7 +139,7 @@ const render = () =>
 it("rendersTheNewRouteBeforeRouterStoreEffect: every project directory comes from B while the store stays A", () => {
   expect(tab.app.router.projectId).toBe("A");
   expect(columns("state")?.map((column) => column.name)).toEqual(["B state"]);
-  expect(columns("labels")?.map((column) => column.name)).toEqual(["B label", "None"]);
+  expect(columns("labels")?.map((column) => column.name)).toEqual(["B label", "common.none"]);
   expect(columns("assignees")?.map((column) => column.id)).toEqual(["u-B", "none"]);
   expect(columns("created_by")?.map((column) => column.id)).toEqual(["u-B"]);
   expect(tab.nerve.calls).toHaveLength(0);
@@ -165,6 +166,7 @@ it("missing project scope never falls back to the router's A", async () => {
   bound.route.projectId = undefined;
   expect(
     getGroupByColumns({
+      t,
       groupBy: "state",
       includeNone: true,
       isWorkspaceLevel: false,

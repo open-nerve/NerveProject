@@ -7,7 +7,7 @@
 import type { Issue } from "@nerve/api-client";
 
 import type { State } from "@nerve/api-client";
-import { orderBy, isEmpty, indexOf, groupBy, set } from "lodash-es";
+import { orderBy, isEmpty, indexOf, mapValues, set } from "lodash-es";
 import { EIssueFilterType, FILTER_TO_ISSUE_MAP, ISSUE_PRIORITIES } from "@nerve/constants";
 import type {
   IIssueDisplayFilterOptions,
@@ -154,28 +154,19 @@ export const getGroupedWorkItemIds = (
 
   // State groups belong to the directory, never to the work item entity.
   const groupKey = issueFieldForGroup(groupByKey);
-  const groupedWorkItems = groupBy(workItems, (item) => {
+  const groups: Record<string, Issue[]> = {};
+  for (const item of workItems) {
     const value =
       groupByKey === "state_detail.group"
         ? item.state_id
           ? stateMap?.[item.state_id]?.group
           : undefined
         : item[groupKey];
-    if (Array.isArray(value)) {
-      if (value.length === 0) return "none";
-      // Sort & join to build deterministic set-like key
-      return value.toSorted().join(",");
-    }
-    return value ?? "none";
-  });
-
-  // Convert to Record type
-  const groupedWorkItemsRecord: Record<string, string[]> = {};
-  Object.entries(groupedWorkItems).forEach(([key, items]) => {
-    groupedWorkItemsRecord[key] = getOrderedWorkItems(items, orderByKey);
-  });
-
-  return groupedWorkItemsRecord;
+    // As nerve groups its lists: a work item of several values is in the group of each.
+    const keys = [value ?? []].flat();
+    for (const key of keys.length > 0 ? keys : ["none"]) (groups[key] ??= []).push(item);
+  }
+  return mapValues(groups, (items) => getOrderedWorkItems(items, orderByKey));
 };
 
 /**

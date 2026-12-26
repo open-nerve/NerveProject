@@ -46,8 +46,6 @@ export class ScopeLifetime implements DetailRegistration {
   }
 
   invalidate(): void {
-    // Ordinary issue deletion also notifies project resources. It does not retire a project's image permission.
-    if (this.scope.projectID && this.current) return;
     this.dispose();
   }
 

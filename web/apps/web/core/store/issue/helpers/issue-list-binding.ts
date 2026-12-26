@@ -111,6 +111,7 @@ export class IssueListBinding {
       projectIDs,
       this.scope.scope === "member"
     );
+    const sent = this.root.readSerial;
     const round = this.root.verification.begin();
     const heldGroup = part ? this.group(part.group, part.subgroup) : undefined;
     const request =
@@ -135,7 +136,15 @@ export class IssueListBinding {
         : this.reconciled.value === undefined || this.permissionStale
           ? await this.reconciled.fetch(() => this.read(request))
           : await this.refreshWhole(request);
-      if (value === undefined) return undefined;
+      if (value === undefined) {
+        // Voided by a deletion alone, a first page is sent again while it is still wanted, as nobody asks twice for a
+        // stale part, nor for a list that shows nothing yet.
+        const wanted = part ? first && this.group(part.group, part.subgroup)?.stale : this.value === undefined;
+        const newest = this.root.active && this.loading.get(key) === loading;
+        return wanted && newest && this.root.deletedSince(sent, projectIDs, this.scope.workspaceID)
+          ? this.fetch(part, first, retry, refreshing)
+          : undefined;
+      }
       if (!refreshing) await this.root.verification.drain(this, round);
       if (
         !this.root.active ||

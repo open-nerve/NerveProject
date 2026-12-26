@@ -157,11 +157,12 @@ export class IssueWriteConfirmation {
       const change: ConfirmedIssueChange = { id: after?.id ?? id!, beforeSnapshot: before, after };
       if (!after) {
         root.invalidateProjectReads(scope.projectID, scope.workspaceID);
+        // The lists count them out at once; whether nerve deleted them too, the reads that follow say.
         for (const child of root.issues.knownDescendants(change.id)) {
           const deletion = { id: child.id, beforeSnapshot: { kind: "known" as const, issue: child }, after: null };
           for (const list of root.registeredLists)
             if (list.covers(scope)) list.acceptConfirmed(deletion, pending.sources.get(list) ?? new Set());
-          root.issues.confirmChange(deletion);
+          root.issues.withdraw(child.id);
         }
       }
       for (const list of root.registeredLists)

@@ -38,8 +38,8 @@ test("W3, H18 (page): the admin changes the name, size and time zone, which hold
   await page.locator("#name").fill("");
   await page.getByRole("button", { name: "Update workspace" }).click();
   await expect(page.locator("#name")).toBeFocused();
-  await expect(page.locator("#name")).toHaveAccessibleDescription("Workspace name is required");
-  await page.locator("#name").fill("Acme Corp");
+  await expect(page.locator("#name")).toHaveAccessibleDescription("This field is required");
+  await page.locator("#name").fill("Acme, Inc.");
   await page.getByRole("button", { name: "Select organization size" }).click();
   await page.getByRole("option", { name: "11-50" }).click();
   // The time zone by the keyboard alone (M3 design 7.7): the button then names the zone picked, and keeps the focus.
@@ -51,7 +51,7 @@ test("W3, H18 (page): the admin changes the name, size and time zone, which hold
   );
   expect([updated.answer.status(), updated.body]).toEqual([
     200,
-    { name: "Acme Corp", organization_size: "11-50", timezone: "Asia/Shanghai" },
+    { name: "Acme, Inc.", organization_size: "11-50", timezone: "Asia/Shanghai" },
   ]);
   await expect(page.getByText("Workspace updated successfully")).toBeVisible();
   expect(
@@ -60,9 +60,9 @@ test("W3, H18 (page): the admin changes the name, size and time zone, which hold
          FROM workspaces w JOIN users u ON u.email = $2 WHERE w.slug = $1`,
       [slug, adminEmail]
     )
-  ).toEqual([{ name: "Acme Corp", organization_size: "11-50", timezone: "Asia/Shanghai", by_the_admin: true }]);
+  ).toEqual([{ name: "Acme, Inc.", organization_size: "11-50", timezone: "Asia/Shanghai", by_the_admin: true }]);
   await page.reload();
-  await expect(page.locator("#name")).toHaveValue("Acme Corp");
+  await expect(page.locator("#name")).toHaveValue("Acme, Inc.");
   await expect(page.getByRole("button", { name: "11-50" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Beijing" })).toBeVisible();
 
@@ -70,7 +70,7 @@ test("W3, H18 (page): the admin changes the name, size and time zone, which hold
   const theMember = await anotherBrowser(browser, baseURL ?? "", member);
   const memberWatch = await watchPage(theMember.page);
   await theMember.page.goto(`/${slug}/settings`);
-  await expect(theMember.page.locator("#name")).toHaveValue("Acme Corp");
+  await expect(theMember.page.locator("#name")).toHaveValue("Acme, Inc.");
   await expect(theMember.page.locator("#name")).toBeDisabled();
   await expect(theMember.page.getByRole("button", { name: "Update workspace" })).toHaveCount(0);
   await expect(theMember.page.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
@@ -92,7 +92,7 @@ test("W3, H18 (page): the admin changes the name, size and time zone, which hold
   await changeRole(api, member.access_token, slug, adminId, 20);
 
   // The admin deletes it; the root lands him on his other workspace, and the page says so.
-  expect((await deleteFromGeneralPage(page, slug, "Acme Corp")).status()).toBe(204);
+  expect((await deleteFromGeneralPage(page, slug, "Acme, Inc.")).status()).toBe(204);
   await expect(page).toHaveURL(`/${other}`);
   await expect(page.getByText("Workspace deleted.")).toBeVisible();
   await expectWorkspaceDeleted(db, slug, adminEmail, ["workspace_member_invites"]);

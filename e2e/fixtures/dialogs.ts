@@ -228,25 +228,34 @@ export async function composeWithEnter(page: Page, text: string): Promise<void> 
 }
 
 /**
- * Composes text at the caret, which is at the end of what field holds, through Chromium's own input method
- * (composeWithEnter): its spelling letter by letter, each shown before the next as when a person types them, then text in
- * its place, as picked from the input method's list.
+ * Spells at the caret, which is at the end of what field holds, an editor or a text field, through Chromium's own input
+ * method (composeWithEnter): letter by letter, each shown before the next as when a person types them. The composition
+ * stays open until the function resolved with ends it, with text in the spelling's place, as picked from the input
+ * method's list.
  */
-export async function composeSpelled(field: Locator, spelling: string, text: string): Promise<void> {
-  const before = await field.textContent();
+export async function spellIn(field: Locator, spelling: string): Promise<(text: string) => Promise<void>> {
+  const isTextField = await field.evaluate((element) => element instanceof HTMLTextAreaElement);
+  const before = await (isTextField ? field.inputValue() : field.textContent());
+  const expectShown = (shown: string) =>
+    isTextField ? expect(field).toHaveValue(shown) : expect(field).toHaveText(shown);
   const devtools = await field.page().context().newCDPSession(field.page());
-  try {
-    await Array.from(spelling, (_letter, at) => spelling.slice(0, at + 1)).reduce(async (previous, letters) => {
-      await previous;
-      const caret = { selectionStart: letters.length, selectionEnd: letters.length };
-      await devtools.send("Input.imeSetComposition", { text: letters, ...caret });
-      await expect(field).toHaveText(`${before}${letters}`);
-    }, Promise.resolve());
+  await Array.from(spelling, (_letter, at) => spelling.slice(0, at + 1)).reduce(async (previous, letters) => {
+    await previous;
+    const caret = { selectionStart: letters.length, selectionEnd: letters.length };
+    await devtools.send("Input.imeSetComposition", { text: letters, ...caret });
+    await expectShown(`${before}${letters}`);
+  }, Promise.resolve());
+  return async (text) => {
     await devtools.send("Input.insertText", { text });
-    await expect(field).toHaveText(`${before}${text}`);
-  } finally {
+    await expectShown(`${before}${text}`);
     await devtools.detach();
-  }
+  };
+}
+
+/** Spells text and picks it at once (spellIn). */
+export async function composeSpelled(field: Locator, spelling: string, text: string): Promise<void> {
+  const pick = await spellIn(field, spelling);
+  await pick(text);
 }
 
 /** An Escape that ends a composition on field (composingKey). */

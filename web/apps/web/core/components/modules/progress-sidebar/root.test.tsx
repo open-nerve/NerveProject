@@ -26,7 +26,10 @@ const held = vi.hoisted(() => ({
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 // the caller writes the project's modules (its member)
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => ({ canWriteModules: () => true }) }));
+vi.mock("@/hooks/store/user", () => ({
+  useUserPermissions: () => ({ canWriteModules: () => true }),
+  useUserProfile: () => ({ data: { start_of_the_week: 1 } }),
+}));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => ({ id: "id-acme" }) }));
 vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({
@@ -50,7 +53,6 @@ vi.mock("@/components/core/sidebar/burndown-chart", () => ({
     return <figure data-burndown={props.burndown.scope} />;
   },
 }));
-vi.mock("@/components/dropdowns/date-range", () => ({ DateRangeDropdown: () => null }));
 vi.mock("@/components/dropdowns/member/dropdown", () => ({
   MemberDropdown: (props: Picker) => {
     held.pickers[props.multiple ? "members" : "lead"] = props;

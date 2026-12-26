@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"reflect"
@@ -13,6 +14,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/localprotocol"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
+	"github.com/open-nerve/NerveProject/server/internal/platform/gate"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 )
 
@@ -46,8 +48,10 @@ type Deps struct {
 }
 
 type Transfer struct {
-	deps  Deps
-	slots chan struct{}
+	deps Deps
+	// The slots bound how many transfers run at once, each kind apart: a page of
+	// images never keeps an upload out, nor uploads the images.
+	uploads, reads *gate.Keyed[struct{}]
 }
 
 func NewTransfer(deps Deps) (*Transfer, error) {
@@ -65,17 +69,29 @@ func NewTransfer(deps Deps) (*Transfer, error) {
 	if deps.RuntimeNow == nil || deps.Files.SizeLimit < 1 || deps.Files.SizeLimit > domain.MaxObjectSize {
 		return nil, errors.New("invalid asset transfer configuration")
 	}
-	if _, err := deps.Files.TransferBudget(deps.Files.SizeLimit); err != nil || deps.Files.TransferIdleTimeout <= 0 || deps.Files.TransferIdleTimeout > time.Minute || deps.Files.MaxConcurrentTransfers < 1 || deps.Files.MaxConcurrentTransfers > 256 {
+	if _, err := deps.Files.TransferBudget(deps.Files.SizeLimit); err != nil || deps.Files.TransferIdleTimeout <= 0 || deps.Files.TransferIdleTimeout > time.Minute {
 		return nil, errors.New("invalid asset transfer budget configuration")
 	}
-	return &Transfer{deps: deps, slots: make(chan struct{}, deps.Files.MaxConcurrentTransfers)}, nil
+	uploads, reads := deps.Files.MaxConcurrentUploads, deps.Files.MaxConcurrentReads
+	if min(uploads, reads) < 1 || max(uploads, reads) > 256 {
+		return nil, errors.New("invalid asset transfer slots configuration")
+	}
+	return &Transfer{
+		deps: deps,
+		// No queue: one upload too many is refused at once.
+		uploads: gate.New[struct{}](gate.Limits{PerKey: uploads}),
+		// The queue needs no bound of its own: files.read_rate bounds what a client sends.
+		reads: gate.New[struct{}](gate.Limits{PerKey: reads, MaxQueue: math.MaxInt, MaxWait: readSlotWait}),
+	}, nil
 }
 
-func (t *Transfer) Register(router *httpserver.Router, middleware func(http.Handler) http.Handler) {
-	RegisterStorageNamespace(router, middleware)
-	router.Handle("PUT "+localprotocol.ObjectPrefix+"{key}", middleware(http.HandlerFunc(t.upload)))
-	router.Handle("GET "+localprotocol.ObjectPrefix+"{key}", middleware(http.HandlerFunc(t.read)))
-	router.Handle("HEAD "+localprotocol.ObjectPrefix+"{key}", middleware(http.HandlerFunc(t.read)))
+// Register mounts the raw routes, the PUT behind upload and the rest, which
+// only look for an object, behind read.
+func (t *Transfer) Register(router *httpserver.Router, upload, read func(http.Handler) http.Handler) {
+	RegisterStorageNamespace(router, read)
+	router.Handle("PUT "+localprotocol.ObjectPrefix+"{key}", upload(http.HandlerFunc(t.upload)))
+	router.Handle("GET "+localprotocol.ObjectPrefix+"{key}", read(http.HandlerFunc(t.read)))
+	router.Handle("HEAD "+localprotocol.ObjectPrefix+"{key}", read(http.HandlerFunc(t.read)))
 }
 
 func transferProblem(w http.ResponseWriter, status int, code string) {

@@ -39,9 +39,6 @@ vi.mock("@/components/browse/workItem-detail", () => ({ WorkItemDetailRoot: () =
 vi.mock("@/layouts/auth-layout/project-wrapper", () => ({
   ProjectAuthWrapper: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/hooks/store/use-app-theme", () => ({
-  useAppTheme: () => ({ toggleIssueDetailSidebar: () => {}, issueDetailSidebarCollapsed: false }),
-}));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let root: Root;
@@ -114,7 +111,7 @@ it("a previous ID entry cannot navigate after its host has moved", async () => {
   expect(ui.navigate).toHaveBeenCalledWith(`/ws/browse/${tab.project.identifier}-2`, { replace: true });
 });
 
-it("the archive header uses session core data and immediately hides an invalidated permission scope", async () => {
+it("the archive header names its work item by the session's core data", async () => {
   await mount(<ProjectArchivedIssueDetailsHeader workspaceSlug="ws" projectId="A" archivedIssueId="one" />);
   await firstRequest();
   expect(tab.nerve.calls[0]?.path).toBe("/api/v0/issues/one");
@@ -122,11 +119,6 @@ it("the archive header uses session core data and immediately hides an invalidat
   await act(async () =>
     until(() => container.textContent?.includes(`${tab.project.identifier}-42`) === true, "archive identity")
   );
-  await act(async () => loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, []));
-  expect(container.textContent).not.toContain(`${tab.project.identifier}-42`);
-  await act(async () => loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]));
-  await act(async () => until(() => tab.nerve.to("/api/v0/issues/one").length === 2, "fresh restored permission"));
-  expect(container.textContent).not.toContain(`${tab.project.identifier}-42`);
 });
 
 const pageInputs = { loaderData: undefined, actionData: undefined, matches: [] };

@@ -87,8 +87,7 @@ export const IssueDetailQuickActions = observer(function IssueDetailQuickActions
       ? `/${workspaceSlug}/projects/${projectId}/archives/issues`
       : `/${workspaceSlug}/projects/${projectId}/issues`;
     await deleteIssue(workspaceSlug, projectId, issueId);
-    if (!current()) throw new SessionChangedError();
-    navigate(redirectionPath);
+    if (current()) navigate(redirectionPath);
   };
 
   const handleArchiveIssue = () => archiveIssue(workspaceSlug, projectId, issueId);

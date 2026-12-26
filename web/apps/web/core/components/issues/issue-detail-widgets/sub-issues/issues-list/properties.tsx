@@ -7,7 +7,6 @@
 import type { Issue, IssueDetail } from "@nerve/api-client";
 
 // nerve imports
-import type { SyntheticEvent } from "react";
 import { useMemo } from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
@@ -40,11 +39,6 @@ type Props = {
   ) => Promise<void>;
   displayProperties?: IIssueDisplayProperties;
   issue: Issue;
-};
-
-const handleEventPropagation = (e: SyntheticEvent<HTMLDivElement>) => {
-  e.stopPropagation();
-  e.preventDefault();
 };
 
 export const SubIssuesListItemProperties = observer(function SubIssuesListItemProperties(props: Props) {
@@ -129,23 +123,22 @@ export const SubIssuesListItemProperties = observer(function SubIssuesListItemPr
         displayPropertyKey={["start_date", "due_date"]}
         shouldRenderProperty={() => isDateRangeEnabled}
       >
-        <div
-          className="h-5"
-          role="group"
-          onFocus={handleEventPropagation}
-          onClick={handleEventPropagation}
-          onKeyDown={handleEventPropagation}
-        >
+        <div className="h-5">
           <DateRangeDropdown
             value={{
               from: getDate(issue.start_date) || undefined,
               to: getDate(issue.target_date) || undefined,
             }}
             placement="top-end"
-            onSelect={(range) => {
+            onSelect={({ from, to }) => {
+              // a day picked alone waits for the other
+              if (!from !== !to) return;
+              const start_date = renderFormattedPayloadDate(from) ?? null;
+              const target_date = renderFormattedPayloadDate(to) ?? null;
+              if (start_date === issue.start_date && target_date === issue.target_date) return;
               void updateSubIssue(workspaceSlug, issue.project_id, parentIssueId, issueId, {
-                start_date: range?.from ? renderFormattedPayloadDate(range.from) : null,
-                target_date: range?.to ? renderFormattedPayloadDate(range.to) : null,
+                start_date,
+                target_date,
               }).catch(() => undefined);
             }}
             hideIcon={{
@@ -157,7 +150,7 @@ export const SubIssuesListItemProperties = observer(function SubIssuesListItemPr
             buttonClassName={shouldHighlight ? "text-danger-primary" : ""}
             disabled={!canEdit}
             showTooltip
-            customTooltipHeading="Date Range"
+            customTooltipHeading={t("issue.date_range")}
             renderPlaceholder={false}
             renderInPortal
           />

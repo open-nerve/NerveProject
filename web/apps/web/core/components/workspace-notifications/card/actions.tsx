@@ -36,7 +36,8 @@ type Props = {
  * a notification both archived and snoozed; nerve lists one made so elsewhere in the archived view, M8 P5 spec §2.7),
  * whose custom time opens the dialog the card holds open (snooze-modal.tsx) while it is open. Each is a button named by
  * its row, its work item's reference and name, in the Tab order after the main button; they show as the card is
- * hovered or holds the focus, never hidden from the keyboard until then. Each sends its change through the store
+ * hovered or holds the focus, never hidden from the keyboard until then, but the pointer's press goes to the main button
+ * they lie over; on a screen that nothing hovers they always show. Each sends its change through the store
  * (update: one change at a time, nerve's answer written into every list held), all of them out of use meanwhile; says
  * it once nerve has made it, or why not (useNotificationRefusal), never both. What follows nerve's answer is done only
  * in the session the change was sent in (followInSession).
@@ -70,7 +71,7 @@ export const NotificationActions = observer(function NotificationActions({ notif
   };
 
   return (
-    <div className="absolute top-3 right-4 flex items-center gap-1 rounded-md bg-surface-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+    <div className="pointer-events-none absolute top-3 right-4 flex items-center gap-1 rounded-md bg-surface-1 opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
       <Tooltip label={unread ? t("notification.options.mark_read") : t("notification.options.mark_unread")}>
         <IconButton
           size="sm"

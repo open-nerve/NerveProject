@@ -35,7 +35,6 @@ export const calculateTotalFilters = <T>(filters: T): number =>
 export const satisfiesDateFilter = (date: Date, filter: string): boolean => {
   const [value, operator, from] = filter.split(";");
 
-  const dateValue = getDate(value);
   const differenceInDays = differenceInCalendarDays(date, new Date());
 
   if (operator === "custom" && from === "custom") {
@@ -45,9 +44,12 @@ export const satisfiesDateFilter = (date: Date, filter: string): boolean => {
     if (value === "last_30_days") return differenceInDays >= -30;
   }
 
-  if (!from && dateValue) {
-    if (operator === "after") return date >= dateValue;
-    if (operator === "before") return date <= dateValue;
+  const customDay = from ? undefined : getDate(value);
+  if (customDay) {
+    // By the calendar day, itself included: date may be any moment of it.
+    const daysAfterIt = differenceInCalendarDays(date, customDay);
+    if (operator === "after") return daysAfterIt >= 0;
+    if (operator === "before") return daysAfterIt <= 0;
   }
 
   if (from === "fromnow") {

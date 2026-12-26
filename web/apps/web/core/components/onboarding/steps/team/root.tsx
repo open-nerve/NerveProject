@@ -57,14 +57,7 @@ export const InviteTeamStep = observer(function InviteTeamStep(props: Props) {
 
   if (sent) return <InvitationLinks invitations={sent} onDone={end} ending={ending} />;
   return (
-    <form
-      ref={formRef}
-      className="flex flex-col gap-10"
-      onSubmit={onFormSubmit}
-      onKeyDown={(e) => {
-        if (e.code === "Enter") e.preventDefault();
-      }}
-    >
+    <form ref={formRef} className="flex flex-col gap-10" onSubmit={onFormSubmit}>
       <CommonOnboardingHeader title={t("onboarding.invite.title")} description={t("onboarding.invite.description")} />
       <div className="w-full text-13">
         <InvitationFields fields={fields} control={control} formState={formState} remove={remove} />

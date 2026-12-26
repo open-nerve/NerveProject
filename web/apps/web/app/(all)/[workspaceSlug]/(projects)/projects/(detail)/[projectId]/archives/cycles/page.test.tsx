@@ -17,18 +17,18 @@ import type { IUserPermissionStore } from "@/store/user/permissions.store";
 import Layout from "./layout";
 import Page from "./page";
 
-// A project's archive of cycles (P5a spec 2.5, R11): nerve's archived cycles of the project, latest archived first,
-// read for its member while the project is not archived; a wait for them, why nerve could not read them with a retry
-// (never a wait that does not end), or that there are none yet. Searched and filtered by their days (no status: each
-// has ended), each row opens the cycle's preview. The caller's role is the permission store's own; the cycles a
-// stand-in store's, the filters a session's; the archives' header, the avatars and the preview's sidebar stand-ins.
+// A project's archive of cycles (P5a spec 2.5, R11): nerve's archived cycles of the project, latest archived first; a
+// wait for them, why nerve could not read them with a retry (never a wait that does not end), or that there are none
+// yet. Searched and filtered by their days (no status: each has ended), each row opens the cycle's preview. Whose the
+// project is, the archives' layout decides (layout.test.tsx). The caller's role is the permission store's own; the
+// cycles a stand-in store's, the filters a session's; the archives' header, the avatars and the preview's sidebar
+// stand-ins.
 
 const held = vi.hoisted(() => ({
   cycles: undefined as unknown as ReturnType<typeof listedCycles>,
   filters: undefined as unknown as CycleFilterStore,
   permissions: undefined as IUserPermissionStore | undefined,
   projects: undefined as ProjectStore | undefined,
-  project: {} as Partial<Project>,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
@@ -41,10 +41,7 @@ vi.mock("@/hooks/store/user", () => ({
 vi.mock("@/hooks/store/use-project", () => ({
   useProject: () => ({
     loader: "loaded",
-    getProjectById: (id: string): Project | undefined => {
-      const project = held.projects?.getProjectById(id);
-      return project && { ...project, ...held.project };
-    },
+    getProjectById: (id: string): Project | undefined => held.projects?.getProjectById(id),
   }),
 }));
 vi.mock("@/hooks/store/use-member", () => ({
@@ -88,7 +85,7 @@ beforeEach(() => {
   );
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   signedIn();
-  Object.assign(held, { project: {}, filters: new CycleFilterStore() });
+  held.filters = new CycleFilterStore();
   held.cycles = listedCycles();
   host = document.createElement("div");
   document.body.append(host);
@@ -114,10 +111,10 @@ const links = () =>
   }));
 const names = () => links().map(({ name }) => name);
 
-/** The caller of a role in acme and in web, at web's archive of cycles, web being as project says. */
-async function opened(caller: Caller, project: Partial<Project> = {}) {
+/** The caller of a role in acme and in web, at web's archive of cycles. */
+async function opened(caller: Caller) {
   const { permissions, projects, acme, web } = await callerInWeb(caller.workspaceRole, caller.projectRole);
-  Object.assign(held, { permissions, projects, project });
+  Object.assign(held, { permissions, projects });
   await act(async () =>
     root.render(
       <SWRConfig value={{ provider: () => new Map() }}>
@@ -153,14 +150,6 @@ it("reads the project's archived cycles for any of its members, its guest too, a
   const { web } = await opened(its.guest);
   expect(held.cycles.asked()).toEqual([`archive of ${web.id}`]);
   expect(host.querySelector('[role="status"]')).not.toBeNull();
-});
-
-it.each([
-  { who: "the workspace's admin who is not its member", caller: its.outsider, archived: false },
-  { who: "its member while it is archived", caller: its.member, archived: true },
-])("reads nothing of the archive for $who", async ({ caller, archived }) => {
-  await opened(caller, archived ? { archived_at: "2026-11-01T09:00:00Z" } : {});
-  expect(held.cycles.asked()).toEqual([]);
 });
 
 it("says why nerve could not read them, waiting no more, and reads them again on retry", async () => {

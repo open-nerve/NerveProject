@@ -7,12 +7,11 @@
 import type { Issue } from "@nerve/api-client";
 
 import { useState } from "react";
-import { pick } from "lodash-es";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { MoreHorizontalOutline } from "@makeplane/propel/icons";
 // nerve imports
-import { ARCHIVABLE_STATE_GROUPS, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { ARCHIVABLE_STATE_GROUPS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 
 import { EIssuesStoreType } from "@nerve/types";
@@ -21,11 +20,12 @@ import { cn } from "@nerve/utils";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
-import { useUser, useUserPermissions } from "@/hooks/store/user";
+import { useUserPermissions } from "@/hooks/store/user";
 // helper
 import { ArchiveIssueModal } from "../../archive-issue-modal";
 import { DeleteIssueModal } from "../../delete-issue-modal";
 import { CreateUpdateIssueModal } from "../../issue-modal/modal";
+import { copyOf } from "../command-host";
 import type { IQuickActionProps } from "../list/list-view-types";
 import type { MenuItemFactoryProps } from "./helper";
 import { useWorkItemDetailMenuItems } from "./helper";
@@ -65,48 +65,18 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
   const [deleteIssueModal, setDeleteIssueModal] = useState(false);
   const [archiveIssueModal, setArchiveIssueModal] = useState(false);
   // store hooks
-  const { allowPermissions } = useUserPermissions();
-  const { data: currentUser } = useUser();
+  const { canDeleteIssue, canWriteIssue } = useUserPermissions();
   const { getStateById } = useProjectState();
   const { getProjectIdentifierById } = useProject();
   // derived values
   const stateDetails = getStateById(issue.state_id);
   const projectIdentifier = getProjectIdentifierById(issue?.project_id);
   // auth
-  const isProjectMember = allowPermissions(
-    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-    EUserPermissionsLevel.PROJECT,
-    workspaceSlug,
-    issue.project_id
-  );
-  const isEditingAllowed = isProjectMember && !readOnly && !issue.archived_at;
+  const isEditingAllowed = !readOnly && !issue.archived_at && canWriteIssue(workspaceSlug, issue);
   const isArchivingAllowed = !!handleArchive && isEditingAllowed;
   const isInArchivableGroup = !!stateDetails && ARCHIVABLE_STATE_GROUPS.includes(stateDetails.group);
-  const isRestoringAllowed = !!handleRestore && !!issue.archived_at && isProjectMember;
-  const isDeletingAllowed =
-    isProjectMember &&
-    (!!issue.archived_at || !readOnly) &&
-    (issue.created_by_id === currentUser?.id ||
-      allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, issue.project_id));
-
-  const duplicateIssuePayload = pick(
-    {
-      ...issue,
-      name: `${issue.name} (copy)`,
-    },
-    [
-      "name",
-      "project_id",
-      "state_id",
-      "description_html",
-      "parent_id",
-      "priority",
-      "assignee_ids",
-      "label_ids",
-      "start_date",
-      "target_date",
-    ]
-  );
+  const isRestoringAllowed = !!handleRestore && !!issue.archived_at && canWriteIssue(workspaceSlug, issue);
+  const isDeletingAllowed = (!!issue.archived_at || !readOnly) && canDeleteIssue(workspaceSlug, issue);
 
   const customEditAction = () => {
     setCreateUpdateIssueModal(true);
@@ -217,7 +187,7 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
           setIssueToEdit(undefined);
           if (toggleEditIssueModal) toggleEditIssueModal(false);
         }}
-        data={issueToEdit ?? duplicateIssuePayload}
+        data={issueToEdit ?? copyOf(issue)}
         sourceIssueId={issueToEdit ? undefined : issue.id}
         storeType={EIssuesStoreType.PROJECT}
         fetchIssueDetails={false}

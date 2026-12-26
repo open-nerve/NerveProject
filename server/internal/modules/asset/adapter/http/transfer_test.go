@@ -30,8 +30,11 @@ type transferWorld struct {
 }
 
 func transferTestFiles() config.FilesConfig {
-	return config.FilesConfig{SizeLimit: 5242880, MinTransferBytesPerSecond: 131072, TransferGrace: 15 * time.Second, TransferIdleTimeout: 30 * time.Second, MaxTransferDuration: 15 * time.Minute, MaxConcurrentTransfers: 16}
+	return config.FilesConfig{SizeLimit: 5242880, MinTransferBytesPerSecond: 131072, TransferGrace: 15 * time.Second, TransferIdleTimeout: 30 * time.Second, MaxTransferDuration: 15 * time.Minute, MaxConcurrentUploads: 16, MaxConcurrentReads: 64}
 }
+
+// unlimited stands in for the platform's middleware, whose own tests cover it.
+func unlimited(h http.Handler) http.Handler { return h }
 
 func newTransferWorld(t *testing.T, configure ...func(*Deps)) *transferWorld {
 	t.Helper()
@@ -59,7 +62,7 @@ func newTransferWorld(t *testing.T, configure ...func(*Deps)) *transferWorld {
 		t.Fatal(err)
 	}
 	router := httpserver.NewRouter(logger)
-	h.Register(router, func(h http.Handler) http.Handler { return h })
+	h.Register(router, unlimited, unlimited)
 	router.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "SPA") })
 	w.server = httptest.NewServer(router)
 	t.Cleanup(w.server.Close)
@@ -146,6 +149,7 @@ func TestTransferRequiresDependencies(t *testing.T) {
 	for _, change := range []func(*Deps){
 		func(d *Deps) { d.UploadVerifier = nil }, func(d *Deps) { d.ReadVerifier = nil }, func(d *Deps) { d.Uploader = nil }, func(d *Deps) { d.Reader = nil }, func(d *Deps) { d.Errors = nil }, func(d *Deps) { d.RuntimeNow = nil },
 		func(d *Deps) { d.Reader = typedNil }, func(d *Deps) { d.Files.SizeLimit = 0 }, func(d *Deps) { d.Files.SizeLimit = 104857601 },
+		func(d *Deps) { d.Files.MaxConcurrentUploads = 0 }, func(d *Deps) { d.Files.MaxConcurrentUploads = 257 }, func(d *Deps) { d.Files.MaxConcurrentReads = 0 }, func(d *Deps) { d.Files.MaxConcurrentReads = 257 },
 	} {
 		d := valid
 		change(&d)

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, useState, type ComponentProps } from "react";
+import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, ProjectRole } from "@nerve/api-client";
-import type { DateRangeDropdown } from "@/components/dropdowns/date-range";
+import { calendarDay, clearButton, datesButton, pickDays } from "@/components/dropdowns/fake-calendar";
 import { heldChange, signedIn, switchAccount, type HeldChange } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -14,10 +14,9 @@ import type { IUserPermissionStore } from "@/store/user/permissions.store";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 import { CycleCreateUpdateModal } from "./modal";
 
-// The cycle's dialog as a person uses it (P5a spec 2.6): its real dialog and form, the cycles of a stand-in store whose
-// changes nerve settles when the test says (fake-tab.ts), the caller's permissions the store's own
-// (fake-permissions.ts), and two stand-in pickers: the project's, which keeps what it may list, and the dates', which
-// keeps its props so that the test picks a range as its calendar would.
+// The cycle's dialog as a person uses it (P5a spec 2.6): its real dialog and form, its dates' real calendar, the cycles
+// of a stand-in store whose changes nerve settles when the test says (fake-tab.ts), the caller's permissions the
+// store's own (fake-permissions.ts), and a stand-in for the project's picker, which keeps what it may list.
 type Picker = {
   value: string | null;
   onChange: (projectId: string) => void;
@@ -28,7 +27,6 @@ const ui = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   project: undefined as Picker | undefined,
-  dates: undefined as ComponentProps<typeof DateRangeDropdown> | undefined,
   permissions: undefined as IUserPermissionStore | undefined,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
@@ -44,18 +42,7 @@ vi.mock("@/components/dropdowns/project/dropdown", () => ({
     return <button type="button">{props.value}</button>;
   },
 }));
-vi.mock("@/components/dropdowns/date-range", () => ({
-  DateRangeDropdown: (props: ComponentProps<typeof DateRangeDropdown>) => {
-    ui.dates = props;
-    // the button the dropdown renders, with what it passes on to it
-    const passed = { "aria-invalid": props.invalid, "aria-describedby": props.describedBy, tabIndex: props.tabIndex };
-    return (
-      <button type="button" {...passed}>
-        dates
-      </button>
-    );
-  },
-}));
+vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 
 const sprint: Cycle = {
   id: "c1",
@@ -101,7 +88,6 @@ beforeEach(async () => {
   close.mockReset();
   ui.cycles = new Map([[sprint.id, sprint]]);
   ui.project = undefined;
-  ui.dates = undefined;
   sent = heldChange<Cycle>();
   ui.create.mockReset().mockImplementation(() => sent.sent);
   ui.update.mockReset().mockImplementation(() => sent.sent);
@@ -161,7 +147,8 @@ async function fill(name: string, value: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-const pick = (from?: Date, to?: Date) => act(async () => ui.dates!.onSelect!({ from, to }));
+/** Presses days of November 2026, one after the other, in the calendar of the dates. */
+const pick = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
 async function submit() {
   await act(async () =>
     dialog()!
@@ -213,12 +200,12 @@ it("creates a dated cycle in a project the caller writes: its two calendar days 
   await open();
   expect(ui.project?.value).toBe("A");
   expect(["A", "B", "G", "S"].map((id) => ui.project?.renderCondition?.(id))).toEqual([true, true, false, true]);
-  // the calendar starts at the browser's today
-  expect(ui.dates?.minDate?.toDateString()).toBe(new Date(2026, 10, 11).toDateString());
   await act(async () => ui.project!.onChange("B"));
   await fill("name", "Sprint 2");
   await fill("description", "Ship the release");
-  await pick(new Date(2026, 10, 16), new Date(2026, 10, 22));
+  await pick(16, 22);
+  // the calendar offers the days from the browser's today on
+  expect(["2026-11-10", "2026-11-11"].map((day) => calendarDay(day).disabled)).toEqual([true, false]);
   await submit();
   expect(ui.create.mock.calls).toStrictEqual([
     ["B", { name: "Sprint 2", description: "Ship the release", start_date: "2026-11-16", end_date: "2026-11-22" }],
@@ -228,12 +215,12 @@ it("creates a dated cycle in a project the caller writes: its two calendar days 
 it.each([
   ["its name", async () => fill("name", "Sprint 9"), { name: "Sprint 9" }],
   ["its description", async () => fill("description", ""), { description: "" }],
+  ["its end, sent with its start", async () => pick(16, 29), { start_date: "2026-11-16", end_date: "2026-11-29" }],
   [
-    "its end, sent with its start",
-    async () => pick(new Date(2026, 10, 16), new Date(2026, 10, 29)),
-    { start_date: "2026-11-16", end_date: "2026-11-29" },
+    "its dates, cleared together",
+    async () => act(async () => clearButton()!.click()),
+    { start_date: null, end_date: null },
   ],
-  ["its dates, cleared together", async () => pick(undefined, undefined), { start_date: null, end_date: null }],
 ])("changes %s alone: the fields changed are all it sends", async (_, change, body) => {
   await open("c1");
   const title = document.getElementById(dialog()!.getAttribute("aria-labelledby") ?? "");
@@ -252,6 +239,27 @@ it.each([
   ]);
 });
 
+it("ends a cycle in progress on the one day picked, its start gone by and kept", async () => {
+  ui.cycles = new Map([
+    [sprint.id, { ...sprint, status: "current", start_date: "2026-11-09", end_date: "2026-11-15" }],
+  ]);
+  await open("c1");
+  await pick(20);
+  await submit();
+  expect(ui.update.mock.calls).toStrictEqual([["c1", { start_date: "2026-11-09", end_date: "2026-11-20" }]]);
+});
+
+it("keeps a day picked alone as its calendar closes, which nerve then asks the other of", async () => {
+  await open();
+  await fill("name", "Sprint 1");
+  await pick(16);
+  await act(async () => datesButton().click());
+  await settle();
+  expect(datesButton().textContent).toBe("Nov 16, 2026project_cycles.end_date");
+  await submit();
+  expect(ui.create.mock.calls).toStrictEqual([["A", { name: "Sprint 1", start_date: "2026-11-16" }]]);
+});
+
 it.each([
   ["overlapping another cycle", refusal(409, "planning.cycle_dates_overlap"), "errors.planning_cycle_dates_overlap"],
   ["of a project whose cycles are off", refusal(409, "planning.cycles_disabled"), "errors.planning_cycles_disabled"],
@@ -261,13 +269,13 @@ it.each([
 ])("keeps the dialog and what it holds when nerve refuses a cycle %s, saying why in a toast", async (_, error, why) => {
   await open();
   await fill("name", "Sprint 3");
-  await pick(new Date(2026, 10, 16), new Date(2026, 10, 22));
+  await pick(16, 22);
   await submit();
   await refuse(error);
   expect(close).not.toHaveBeenCalled();
   expect(dialog()).not.toBeNull();
   expect(field("name").value).toBe("Sprint 3");
-  expect(ui.dates?.value.from?.toDateString()).toBe(new Date(2026, 10, 16).toDateString());
+  expect(datesButton().textContent).toBe("Nov 16, 2026Nov 22, 2026");
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: why }]);
   // sent again, made: it closes then, and only then says so
   sent = heldChange<Cycle>();
@@ -280,15 +288,15 @@ it.each([
 
 it.each([
   ["name", "too_long", () => field("name")],
-  ["end_date", "required", () => button("dates")],
-  ["start_date", "not_allowed", () => button("dates")],
+  ["end_date", "required", () => datesButton()],
+  ["start_date", "not_allowed", () => datesButton()],
 ])(
   "says nerve's refusal of the %s under its field, which takes the focus, invalid and described",
   async (name, code, control) => {
     await open();
     await fill("name", "Sprint 4");
     // the focus elsewhere than on the field nerve will refuse
-    await act(async () => (name === "name" ? button("dates") : field("name")).focus());
+    await act(async () => (name === "name" ? datesButton() : field("name")).focus());
     await submit();
     await refuse(refusal(422, "validation_failed", [{ field: name, code: code as "required" }]));
     expect(close).not.toHaveBeenCalled();
@@ -303,7 +311,7 @@ it.each([
 
 it("refuses a name left empty before sending anything, the name invalid and focused", async () => {
   await open();
-  await act(async () => button("dates").focus());
+  await act(async () => datesButton().focus());
   await submit();
   expect(ui.create).not.toHaveBeenCalled();
   expect(field("name").getAttribute("aria-invalid")).toBe("true");

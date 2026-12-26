@@ -36,7 +36,7 @@ export const CreateWorkspaceForm = observer(function CreateWorkspaceForm(props: 
   const {
     form: {
       control,
-      formState: { errors, isSubmitting, isValid },
+      formState: { errors, isSubmitting },
     },
     formRef,
     rules,
@@ -94,7 +94,7 @@ export const CreateWorkspaceForm = observer(function CreateWorkspaceForm(props: 
             control={control}
             name="slug"
             rules={rules.slug}
-            render={({ field: { onChange, value, ref } }) => (
+            render={({ field: { onChange, onBlur, value, ref } }) => (
               <Field name="workspaceUrl" invalid={Boolean(errors.slug)}>
                 <InputGroup size="2xl">
                   <span className="text-12 whitespace-nowrap text-secondary">{window && window.location.host}/</span>
@@ -104,6 +104,7 @@ export const CreateWorkspaceForm = observer(function CreateWorkspaceForm(props: 
                     type="text"
                     value={value}
                     onChange={(e) => onChange(slugFrom(e.target.value))}
+                    onBlur={onBlur}
                     ref={ref}
                     placeholder={t("workspace_creation.form.url.placeholder")}
                   />
@@ -162,7 +163,7 @@ export const CreateWorkspaceForm = observer(function CreateWorkspaceForm(props: 
         </div>
       </div>
       <div className="flex items-center gap-4">
-        <Button variant="primary" type="submit" size="xl" disabled={!isValid} loading={isSubmitting}>
+        <Button variant="primary" type="submit" size="xl" loading={isSubmitting}>
           {isSubmitting ? t("workspace_creation.button.loading") : t("workspace_creation.button.default")}
         </Button>
         <Button variant="secondary" type="button" size="xl" onClick={() => navigate(-1)}>

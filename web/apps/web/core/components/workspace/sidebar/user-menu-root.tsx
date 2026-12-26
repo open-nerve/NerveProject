@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
 import { LogOutOutline, SettingsOutline } from "@makeplane/propel/icons";
 // nerve imports
@@ -15,7 +15,6 @@ import { CustomMenu } from "@nerve/ui";
 import { ProfileImage } from "@/components/assets/profile-image";
 import { AppSidebarItem } from "@/components/sidebar/sidebar-item";
 // hooks
-import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useUser } from "@/hooks/store/user";
 import { useSignOut } from "@/hooks/use-sign-out";
@@ -24,7 +23,6 @@ export const UserMenuRoot = observer(function UserMenuRoot() {
   // states
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   // store hooks
-  const { toggleAnySidebarDropdown } = useAppTheme();
   const { data: currentUser } = useUser();
   const signOut = useSignOut();
   const { toggleProfileSettingsModal } = useCommandPalette();
@@ -32,12 +30,6 @@ export const UserMenuRoot = observer(function UserMenuRoot() {
   const { t } = useTranslation();
 
   const handleSignOut = () => void signOut();
-
-  // Toggle sidebar dropdown state when menu is open
-  useEffect(() => {
-    if (isUserMenuOpen) toggleAnySidebarDropdown(true);
-    else toggleAnySidebarDropdown(false);
-  }, [isUserMenuOpen, toggleAnySidebarDropdown]);
 
   return (
     <CustomMenu

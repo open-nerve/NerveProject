@@ -16,30 +16,13 @@ import type {
 
 export type TIssuePriorities = "urgent" | "high" | "medium" | "low" | "none";
 
-export const ISSUE_PRIORITIES: {
-  key: TIssuePriorities;
-  title: string;
-}[] = [
-  {
-    key: "urgent",
-    title: "Urgent",
-  },
-  {
-    key: "high",
-    title: "High",
-  },
-  {
-    key: "medium",
-    title: "Medium",
-  },
-  {
-    key: "low",
-    title: "Low",
-  },
-  {
-    key: "none",
-    title: "None",
-  },
+/** The priorities, highest first, each named by the text of its own key. */
+export const ISSUE_PRIORITIES: { key: TIssuePriorities }[] = [
+  { key: "urgent" },
+  { key: "high" },
+  { key: "medium" },
+  { key: "low" },
+  { key: "none" },
 ];
 
 /** The groupings a work item is dragged between, its drop sending the target group's value (P7b spec 2.7). */

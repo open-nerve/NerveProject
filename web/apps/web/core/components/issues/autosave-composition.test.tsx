@@ -1,0 +1,247 @@
+// @vitest-environment jsdom
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+// The title and the description while an input method spells in them ("ni hao", to become "你好"): the spelling is not
+// saved for ten seconds after its last letter, which is long enough to find the characters, but what it ends in is, a
+// debounce after that; and whatever ends the body meanwhile saves what is seen in it, the spelling too. The page, the details, the fields and the stores are real
+// (fake-leaving.tsx); the browser's composition events are dispatched around the text that it puts in the field.
+import { act, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RootStore } from "@/store/root.store";
+import { at, closeTab, closings, leavingTab, open, peeked, question, reloadAsks, settled, ways } from "./fake-leaving";
+import type { LeavingTab } from "./fake-leaving";
+vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
+vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
+vi.mock("@/lib/store-context", async () => ({
+  StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
+}));
+vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
+vi.mock("@/lib/wrappers/authentication-wrapper", () => ({
+  AuthenticationWrapper: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock("@/layouts/auth-layout/workspace-wrapper", () => ({
+  WorkspaceAuthWrapper: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock("@/components/workspace/content-wrapper", () => ({
+  WorkspaceContentWrapper: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock("@/components/common/modal/global", () => ({ GlobalModals: () => null }));
+vi.mock("@/components/editor/rich-text", () => import("@/components/editor/rich-text/editor-implementation"));
+vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
+vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
+vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
+vi.mock("@/components/issues/issue-detail/description-versions", () => ({ IssueDescriptionVersions: () => null }));
+vi.mock("@/components/issues/issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
+vi.mock("@/components/issues/issue-detail/issue-activity", () => ({ IssueActivity: () => null }));
+vi.mock("@/components/issues/issue-detail/reactions", () => ({ IssueReaction: () => null }));
+vi.mock("@/components/issues/issue-detail/sidebar", () => ({ IssueDetailsSidebar: () => null }));
+vi.mock("@/components/issues/issue-detail-widgets", () => ({ IssueDetailWidgets: () => null }));
+vi.mock("@/components/issues/peek-overview/properties", () => ({ PeekOverviewProperties: () => null }));
+vi.mock("@/components/inbox/content/issue-properties", () => ({ InboxIssueContentProperties: () => null }));
+vi.mock("@/components/inbox/content/widgets", () => ({ IntakeWidgets: () => null }));
+
+let tab: LeavingTab;
+beforeEach(async () => {
+  vi.useFakeTimers();
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  tab = await leavingTab();
+});
+afterEach(async () => {
+  await closeTab();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+const KINDS = ["title", "description"] as const;
+type Kind = (typeof KINDS)[number];
+const HOSTS = ["detail", "peek", "intake"] as const;
+const everywhere = HOSTS.flatMap((host) => KINDS.map((kind) => [host, kind] as const));
+/** Each field, what writes at its caret and what it shows. */
+const fields = {
+  title: {
+    element: () => tab.titleField(),
+    write: (text: string) => tab.typeTitle(tab.titleField()!.value + text),
+    erase: (count: number) => tab.typeTitle(tab.titleField()!.value.slice(0, -count)),
+    shown: () => tab.titleField()!.value,
+  },
+  description: {
+    element: () => tab.editor(),
+    write: (text: string) => tab.typeBody(text),
+    erase: (count: number) => tab.eraseBody(count),
+    shown: () => tab.editor()!.textContent,
+  },
+};
+const compose = (kind: Kind, event: "compositionstart" | "compositionend") =>
+  act(async () => void fields[kind].element()!.dispatchEvent(new CompositionEvent(event, { bubbles: true })));
+const SPELT = "ni hao";
+/** An input method starts in the field and spells, which its user then thinks about. */
+async function spell(kind: Kind) {
+  await compose(kind, "compositionstart");
+  await fields[kind].write("ni");
+  await fields[kind].write(" hao");
+  expect(fields[kind].shown()).toContain(SPELT);
+}
+const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+/** Every save of a title or a description so far, by what it saved. */
+const saved = () =>
+  tab.patches().map(({ body }) => {
+    const { name, description_html } = body as { name?: string; description_html?: string };
+    return name ?? description_html;
+  });
+/** Whether the header says Saving. */
+const saving = () => [...document.querySelectorAll("span")].some((span) => span.textContent === "saving");
+
+// The browsers do not agree on which comes first, the end of the composition or the text it ends in.
+describe.each(["the text", "the end"] as const)("a composition whose browser tells of %s first", (first) => {
+  it.each(everywhere)(
+    "%s, %s: is not saved as it is spelled, but what it ends in is, a debounce later",
+    async (host, kind) => {
+      const { write, erase, shown } = fields[kind];
+      await open(host);
+      await spell(kind);
+      await pass(9900);
+      expect(saved(), "saved while the user thinks").toEqual([]);
+      expect([saving(), reloadAsks()], "it is known to be unsaved").toEqual([true, true]);
+      if (first === "the end") await compose(kind, "compositionend");
+      await erase(SPELT.length);
+      await write("你好");
+      if (first === "the text") await compose(kind, "compositionend");
+      await pass(1400);
+      expect(saved(), "the debounce counts from the end").toEqual([]);
+      await pass(100);
+      await settled();
+      expect(saved()).toEqual([expect.stringContaining("你好")]);
+      expect(saved()[0]).not.toContain(SPELT);
+      expect([shown()?.includes("你好"), saving(), reloadAsks()]).toEqual([true, false, false]);
+    }
+  );
+});
+
+// Some keyboards compose whatever is typed until the word ends (Android's), so a composition may be the text itself; and
+// a browser may tell of no end.
+it.each(
+  everywhere.flatMap(([host, kind]) => [[host, kind, "picked", "你好"] as const, [host, kind, "given up", ""] as const])
+)(
+  "%s, %s: spelled for longer than ten seconds, is saved once as it is seen, then again as it is %s",
+  async (host, kind, _how, picked) => {
+    const { write, erase } = fields[kind];
+    await open(host);
+    await write("Mine ");
+    await compose(kind, "compositionstart");
+    await write("ni");
+    await pass(9900);
+    // each letter starts the ten seconds anew
+    await write(" hao");
+    await pass(9900);
+    expect(saved(), "saved while the user thinks").toEqual([]);
+    await pass(100);
+    await settled();
+    expect(saved()).toEqual([expect.stringContaining(`Mine ${SPELT}`)]);
+    expect([saving(), reloadAsks()], "it is known to be saved").toEqual([false, false]);
+    await pass(30_000);
+    expect(saved(), "saved once").toHaveLength(1);
+
+    await erase(SPELT.length);
+    if (picked) await write(picked);
+    await compose(kind, "compositionend");
+    await pass(1400);
+    expect(saved(), "the debounce counts from the end").toHaveLength(1);
+    await pass(100);
+    await settled();
+    expect(saved()).toHaveLength(2);
+    expect(saved()[1]).toContain(`Mine${picked && ` ${picked}`}`);
+    expect(saved()[1]).not.toContain(SPELT);
+    expect([saving(), reloadAsks()]).toEqual([false, false]);
+  }
+);
+
+it.each(KINDS)("%s: given up, the spelling is never saved, but what was typed before it is", async (kind) => {
+  const { write, erase } = fields[kind];
+  await open("detail");
+  await write("Mine ");
+  await pass(1000);
+  await spell(kind);
+  await pass(9000);
+  await erase(SPELT.length);
+  await compose(kind, "compositionend");
+  await pass(1400);
+  expect(saved()).toEqual([]);
+  await pass(100);
+  await settled();
+  expect(saved()).toEqual([expect.stringContaining("Mine")]);
+  expect(saved()[0]).not.toContain(SPELT);
+
+  // with nothing typed before it, nothing is left to save
+  await spell(kind);
+  await erase(SPELT.length);
+  await compose(kind, "compositionend");
+  expect([saving(), reloadAsks()]).toEqual([false, false]);
+  await pass(3000);
+  expect(saved()).toHaveLength(1);
+});
+
+it.each(KINDS)("%s: ended as it was spelled, as by the Enter that keeps the letters, it is saved so", async (kind) => {
+  await open("detail");
+  await spell(kind);
+  await pass(5000);
+  await compose(kind, "compositionend");
+  await pass(1400);
+  expect(saved(), "the debounce counts from the end").toEqual([]);
+  await pass(100);
+  expect(saved()).toEqual([expect.stringContaining(SPELT)]);
+});
+
+describe("what is seen is saved at once, spelled halfway though it be, and nothing is asked", () => {
+  it.each(everywhere.flatMap(([host, kind]) => ways.map(([how, leave, to]) => [host, kind, how, leave, to] as const)))(
+    "as the user leaves the page of the %s, spelling in its %s, by %s",
+    async (host, kind, _how, leave, to) => {
+      await open(host);
+      await spell(kind);
+      await pass(5000);
+      await leave();
+      expect([question(), at()]).toEqual([undefined, to]);
+      expect(saved()).toEqual([expect.stringContaining(SPELT)]);
+    }
+  );
+
+  it.each(
+    KINDS.flatMap((kind) =>
+      (["a press outside", "the close button"] as const).map((how) => [kind, how, closings[how]] as const)
+    )
+  )("as the peek closes, its %s spelled in, by %s", async (kind, _how, close) => {
+    await open("peek");
+    await spell(kind);
+    await close();
+    expect([question(), peeked()]).toEqual([undefined, false]);
+    expect(saved()).toEqual([expect.stringContaining(SPELT)]);
+  });
+
+  it.each(KINDS)("as the peek turns to another work item, its %s spelled in", async (kind) => {
+    await open("peek");
+    await spell(kind);
+    await tab.click("another");
+    await settled();
+    expect(tab.app.issue.issueDetail.peekIssue?.issueId).toBe("another");
+    expect(saved()).toEqual([expect.stringContaining(SPELT)]);
+  });
+});
+
+// The field goes with its composition, of whose end the browser then tells nothing.
+it.each(KINDS)("%s: spelled in as the work item was archived, it is saved once that is restored", async (kind) => {
+  await open("detail");
+  await spell(kind);
+  const archived = (archived_at: string | null, updated_at: string) =>
+    act(async () =>
+      tab.app.issue.issues.acceptRead({ ...tab.canonical(), archived_at, updated_at }, tab.app.issue.captureRead())
+    );
+  await archived("2026-12-20T00:00:00Z", "2026-12-20T00:00:00Z");
+  expect(fields[kind].element(), "read-only").toBeNull();
+  await pass(5000);
+  expect(saved()).toEqual([]);
+  await archived(null, "2026-12-20T00:01:00Z");
+  expect(saving()).toBe(true);
+  await pass(10_000);
+  await settled();
+  expect(saved()).toEqual([expect.stringContaining(SPELT)]);
+});

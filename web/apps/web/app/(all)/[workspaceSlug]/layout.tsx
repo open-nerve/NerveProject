@@ -19,12 +19,12 @@ export default function WorkspaceLayout({ params }: Route.ComponentProps) {
         {/* keyed by the route's workspace (v0 design 7.7, state keyed by id): a switch to another workspace, by a Back
             or Forward too, mounts its header, sidebar, dialogs and page afresh, so no dialog or state opened in one
             workspace carries into the other */}
-        <WorkspaceContentWrapper key={params.workspaceSlug}>
-          <LeaveGuardProvider>
+        <LeaveGuardProvider key={params.workspaceSlug}>
+          <WorkspaceContentWrapper>
             <GlobalModals />
             <Outlet />
-          </LeaveGuardProvider>
-        </WorkspaceContentWrapper>
+          </WorkspaceContentWrapper>
+        </LeaveGuardProvider>
       </WorkspaceAuthWrapper>
     </AuthenticationWrapper>
   );

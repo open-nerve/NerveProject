@@ -213,9 +213,14 @@ files:
   transfer_grace: 15s
   transfer_idle_timeout: 30s
   max_transfer_duration: 15m
-  # 无等待队列，满额 503；独立于 JSON API 的按 IP 速率桶
-  max_concurrent_transfers: 16
-  transfer_rate: {per_minute: 60, burst: 20}
+  # 本地存储的上传与读取各有自己的并发上限（1–256）和按客户端 IP 的限流，互不占用，也都独立于 JSON API 的限流。
+  # 上传：满额立即 503
+  max_concurrent_uploads: 16
+  upload_rate: {per_minute: 60, burst: 20}
+  # 读取（显示图片、下载）：一页的图片是一起来的，所以宽得多；满额先等，5 秒还等不到才 503。
+  # 同一个出口 IP 后面的人共用一份 read_rate，人多、图片多而出现 429 时调大它
+  max_concurrent_reads: 64
+  read_rate: {per_minute: 1200, burst: 200}
 
 log:
   level: info    # debug | info | warn | error

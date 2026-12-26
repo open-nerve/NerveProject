@@ -9,7 +9,7 @@ import { useTranslation } from "@nerve/i18n";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
-import { ARCHIVABLE_STATE_GROUPS, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { ARCHIVABLE_STATE_GROUPS } from "@nerve/constants";
 
 import { EIssuesStoreType } from "@nerve/types";
 import { ContextMenu, CustomMenu } from "@nerve/ui";
@@ -62,23 +62,17 @@ export const WorkItemQuickActions = observer(function WorkItemQuickActions(
   const requestArchive = useArchiveRequest();
   const requestDialog = useWorkItemDialogRequest();
   // store hooks
-  const { allowPermissions } = useUserPermissions();
+  const { canDeleteIssue, canWriteIssue } = useUserPermissions();
   const { getStateById } = useProjectState();
   const { getProjectIdentifierById } = useProject();
   // derived values
   const stateDetails = getStateById(issue.state_id);
   const projectIdentifier = getProjectIdentifierById(issue?.project_id);
   // auth
-  const isEditingAllowed =
-    allowPermissions(
-      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      issue.project_id ?? undefined
-    ) && !readOnly;
-  const isArchivingAllowed = handleArchive && isEditingAllowed;
+  const isEditingAllowed = !readOnly && canWriteIssue(workspaceSlug, issue);
+  const isArchivingAllowed = !!handleArchive && isEditingAllowed;
   const isInArchivableGroup = !!stateDetails && ARCHIVABLE_STATE_GROUPS.includes(stateDetails?.group);
-  const isDeletingAllowed = isEditingAllowed;
+  const isDeletingAllowed = !readOnly && canDeleteIssue(workspaceSlug, issue);
 
   // Menu items and modals using helper
   const menuItemProps: MenuItemFactoryProps = {

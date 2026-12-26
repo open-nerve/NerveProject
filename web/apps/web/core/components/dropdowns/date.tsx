@@ -72,6 +72,7 @@ export const DateDropdown = observer(function DateDropdown(props: Props) {
   // This is the Popover's sole controlled state. It also serves selection and public defaultOpen.
   const [isOpen, setIsOpen] = useState(defaultOpen && !disabled);
   const returnFocus = useRef(true);
+  const trigger = useRef<HTMLButtonElement>(null);
   const { data } = useUserProfile();
   const startOfWeek = data?.start_of_the_week;
   useEffect(() => {
@@ -89,6 +90,7 @@ export const DateDropdown = observer(function DateDropdown(props: Props) {
 
   const button = (
     <Popover.Button
+      ref={trigger}
       type="button"
       className={cn(
         // the keyboard's ring inside its edge, as the range's (date-range.tsx) and the selects' beside it in a row
@@ -178,8 +180,12 @@ export const DateDropdown = observer(function DateDropdown(props: Props) {
           aria-label={`${t("common.clear_date")}: ${placeholder}`}
           className={cn("rounded-sm p-0.5 text-placeholder hover:text-primary", clearIconClassName)}
           onClick={(event) => {
+            // in a row's link, a press here is the date's alone: it neither opens the row nor follows the link
+            event.preventDefault();
             event.stopPropagation();
             onChange(null);
+            // this button goes once the date does, and would take the keyboard's focus with it
+            trigger.current?.focus();
           }}
         >
           <CloseOutline className="h-2.5 w-2.5" />

@@ -13,11 +13,8 @@ import { EmptyStateDetailed } from "@nerve/propel/empty-state";
 import { ListLayout } from "@/components/core/list";
 // hooks
 import { useFavorites } from "@/hooks/store/use-favorites";
-import { useProject } from "@/hooks/store/use-project";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUserPermissions } from "@/hooks/store/user";
-// lib
-import { viewsCreatableBy } from "@/lib/views-entry";
 // local imports
 import { useViewsPage } from "./actions-host";
 import { useViewsPageState } from "./page-state";
@@ -34,7 +31,7 @@ type Props = {
 /**
  * The views of the project of projectId, at its page's address (its route's params, M3 handoff §4), as nerve lists them
  * (P6a spec 2.3, R4): none, how to make the first, by the page's dialog of a new view (ViewActionsHost), which only
- * those who may create a view may (viewsCreatableBy); else the views the page's search and filters keep, and, while
+ * those who may create a view may (canCreateView); else the views the page's search and filters keep, and, while
  * its favorites filter is on, the caller's favorites alone in the workspace of the page's address (M7/P7 spec 2.6), in
  * the order chosen (useViewsPageState, viewsShown), or, keeping none, that none matches.
  */
@@ -44,16 +41,12 @@ export const ProjectViewsList = observer(function ProjectViewsList(props: Props)
   const { t } = useTranslation();
   // store hooks
   const { openCreate } = useViewsPage();
-  const { getProjectById } = useProject();
-  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { canCreateView } = useUserPermissions();
   const { getWorkspaceBySlug } = useWorkspace();
   const { favoriteOf } = useFavorites();
   const { choices } = useViewsPageState();
   // derived values
-  const creatable = viewsCreatableBy(
-    getProjectById(projectId),
-    getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId)
-  );
+  const creatable = canCreateView(workspaceSlug, projectId);
 
   if (views.length === 0)
     return (
