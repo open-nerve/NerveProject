@@ -11,6 +11,7 @@ docs/
     v0-design.md                   版本总体设计 + 各里程碑（M）进度表
     plane-diff.md                  与 Plane 的差异清单（表结构 / 接口 / 行为）
     frontend-changes.md            前端改动清单（相对 Plane 前端）
+    1224-final-reviews/            发布前的深度审查（2026-12-24）：报告、切片记录、各批修复的记录
     M<n>-<slug>/                   里程碑目录，例如 M0-foundation
       M<n>-design.md               里程碑设计总文档（开始该 M 时创建）
       specs/                       各 Phase 的设计说明

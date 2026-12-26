@@ -220,6 +220,6 @@
 | [fixes/batch-4.md](fixes/batch-4.md) | 批四：接口定型 |
 | [fixes/batch-5.md](fixes/batch-5.md) | 批五：部署与后台任务 |
 | [fixes/batch-6.md](fixes/batch-6.md) | 批六：不闪动、不跳回顶部、不越用越卡，与推送之前的安全复审 |
-| [fixes/batch-7.md](fixes/batch-7.md) | 批七的候选：还留着的事，与要负责人先定的三件 |
+| [fixes/batch-7.md](fixes/batch-7.md) | 批七的候选：还留着的事，与要负责人先定的四件 |
 
 每份记录各写：修了什么、过程中另外发现并修掉的、审查的结论、替负责人定了的、登记不修的。
