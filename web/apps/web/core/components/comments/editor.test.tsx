@@ -61,7 +61,7 @@ beforeEach(async () => {
   localStorage.clear();
   editorDOM();
   tab = await fixture();
-  // Stored as a program writes it, without the block ids the editor adds.
+  // Stored as a program writes it, in other words than the editor's.
   comments = [{ ...tab.comment, comment_html: "<p>Stored</p>" }];
   issues = [tab.issue];
   core = (call) =>
@@ -158,7 +158,7 @@ async function edit() {
     (entry) => entry.textContent === "common.actions.edit"
   )!;
   await act(async () => item.click());
-  await waitForPickerDOM(() => !!editing()?.querySelector("[data-id]"), "the edit form, its block ids given");
+  await waitForPickerDOM(() => !!editing(), "the edit form");
 }
 /** Its author writes the comment in another tab, and this page reads the comments again. */
 async function writtenElsewhere(comment_html: string) {

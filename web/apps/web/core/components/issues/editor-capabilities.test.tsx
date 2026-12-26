@@ -91,7 +91,8 @@ function Host({ kind }: { kind: HostKind }) {
       editorRef={editorRef}
       workspaceSlug="ws"
       projectId={kind === "draft" ? null : "A"}
-      handleDescriptionHTMLDataChange={noop}
+      onLoad={noop}
+      onEdit={noop}
     />
   );
 }

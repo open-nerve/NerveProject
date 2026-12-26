@@ -19,13 +19,14 @@ import (
 	"golang.org/x/net/idna"
 )
 
-// longHost is a host name of n bytes as given, 1024 or 1025: 508 ü, two
-// bytes each, and ".example", for 1025 with an "a" in front, which leaves
-// it 517 code points. IDNA takes both, so net/http converts either one
-// and goes on to dial it.
+// longHost is a host name of n bytes as given, 1024 or 1025: four labels of
+// 127 ü, two bytes each, and "test", for 1025 with an "a" in front, which
+// leaves it 517 code points. IDNA takes both, as it does any label of at
+// most 256 code points, so net/http converts either one and goes on to dial
+// it.
 func longHost(t *testing.T, n int) string {
 	t.Helper()
-	host := strings.Repeat("ü", 508) + ".example"
+	host := strings.Repeat(strings.Repeat("ü", 127)+".", 4) + "test"
 	if n == 1025 {
 		host = "a" + host
 	}

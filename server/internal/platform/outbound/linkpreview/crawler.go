@@ -60,12 +60,7 @@ func (c *Crawler) Crawl(parent context.Context, rawURL string) Metadata {
 		failed := "failed"
 		return Metadata{"error": &failed, "url": &rawURL}
 	}
-	title, href, err := pageMetadata(page.Body, page.ContentType)
-	if err != nil {
-		c.diagnose(ctx, "page", "non_html", nil)
-		failed := "failed"
-		return Metadata{"error": &failed, "url": &rawURL}
-	}
+	title, href := pageMetadata(page.Body, page.ContentType)
 	result := Metadata{"title": title, "favicon": nil, "url": &rawURL, "favicon_url": nil}
 	base, err := url.Parse(page.FinalURL)
 	if err != nil {

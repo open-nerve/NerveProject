@@ -8,6 +8,7 @@ import { useEditor as useTiptapEditor } from "@tiptap/react";
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef } from "react";
 // extensions
 import { CoreEditorExtensions } from "@/extensions";
+import { getDocumentHTML } from "@/extensions/stored-html";
 // helpers
 import { getEditorRefHelpers } from "@/helpers/editor-ref";
 // props
@@ -82,10 +83,8 @@ export const useEditor = (props: TEditorHookProps) => {
       onTransaction: () => {
         onTransaction?.();
       },
-      onUpdate: ({ editor: updatedEditor, transaction }) => {
-        // Check if this update is only due to migration update
-        const isMigrationUpdate = transaction?.getMeta("uniqueIdOnlyChange") === true;
-        onChange?.(updatedEditor.getJSON(), updatedEditor.getHTML(), { isMigrationUpdate });
+      onUpdate: ({ editor: updatedEditor }) => {
+        onChange?.(updatedEditor.getJSON(), getDocumentHTML(updatedEditor));
       },
       onDestroy: () => handleEditorReady?.(false),
       onFocus: onEditorFocus,

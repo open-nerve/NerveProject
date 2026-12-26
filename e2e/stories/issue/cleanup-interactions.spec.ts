@@ -32,14 +32,10 @@ test("C12 (cleanup): continue writing is in the native Tab order, keeps a visibl
     description_html: "<table><tbody><tr><td><p>Last cell</p></td></tr></tbody></table>",
   });
   const path = `/api/v0/issues/${issue.id}`;
-  const migrated = page.waitForResponse(
-    (response) => response.request().method() === "PATCH" && new URL(response.url()).pathname === path
-  );
   const watch = await openIssueDetail(page, seed, issue);
   const container = page.locator(`[id="editor-container-${issue.id}"]`);
   const editor = container.locator('[contenteditable="true"]');
   await expect(editor).toContainText("Last cell");
-  expect((await migrated).status()).toBe(200);
   const button = container.getByRole("button", { name: "Continue writing", exact: true });
   const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
   await button.focus();
@@ -65,6 +61,7 @@ test("C12 (cleanup): continue writing is in the native Tab order, keeps a visibl
   expect(await db.query("SELECT description_stripped FROM issues WHERE id=$1", [issue.id])).toEqual([
     { description_stripped: "Last cell After table" },
   ]);
+  expect(watch.apiRequests.filter((request) => request === `PATCH ${path}`)).toHaveLength(1);
   await expectListPageQuiet(page, watch);
 });
 
@@ -153,11 +150,7 @@ for (const kind of ["row", "column"] as const) {
         "<table><tbody><tr><td><p>First</p></td><td><p>Second</p></td></tr><tr><td><p>Third</p></td><td><p>Fourth</p></td></tr></tbody></table>",
     });
     const path = `/api/v0/issues/${issue.id}`;
-    const migrated = page.waitForResponse(
-      (response) => response.request().method() === "PATCH" && new URL(response.url()).pathname === path
-    );
     const watch = await openIssueDetail(page, seed, issue);
-    expect((await migrated).status()).toBe(200);
     const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
     await expect(editor.getByText("First", { exact: true })).toBeVisible();
     // Enter keyboard modality from the title; the initial selection is already in the first table.
@@ -216,6 +209,7 @@ for (const kind of ["row", "column"] as const) {
         [issue.id]
       )
     ).toEqual([{ rows: kind === "row" ? 3 : 2, cells: 6 }]);
+    expect(watch.apiRequests.filter((request) => request === `PATCH ${path}`)).toHaveLength(1);
     const detailPath = new URL(page.url()).pathname;
     await moveWithinApp(page, seed.path);
     await expect(page.locator(`#issue-${issue.id}`)).toBeVisible();

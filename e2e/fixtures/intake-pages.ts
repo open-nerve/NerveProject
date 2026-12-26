@@ -333,25 +333,3 @@ export async function wrote(
   const answer = await answerTo(page, method, path, async () => void (await act()));
   return [writes[at]?.body, answer.status()];
 }
-
-/**
- * Checks the save, after act, by which the editable description of the work item issue gives its blocks their ids (M4's
- * migration, I2): the intake's change while the work item is in it (R3), of the description alone, its text text, and
- * of no activity, as writes (writesSeen's) saw it leave; confirmed. The editor sends it 1.5 s after it shows the
- * description, or after a version restored it: until then the description is unsaved, and a write that reads the work
- * item again meanwhile (a comment's) withdraws the editor, which then holds the save back for its user, so a story
- * waits for it before anything else.
- */
-export async function expectBlocksIdentified(
-  page: Page,
-  writes: readonly ApiWrite[],
-  issue: Issue,
-  text: string,
-  act: () => Promise<unknown>
-) {
-  const html = new RegExp(`^<p class="editor-paragraph-block" data-id="[^"]+">${text}</p>$`);
-  expect(await wrote(page, writes, "PATCH", intakeEditPath(issue), act)).toEqual([
-    { description_html: expect.stringMatching(html), skip_activity: true },
-    200,
-  ]);
-}

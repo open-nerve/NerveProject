@@ -33,8 +33,7 @@ func TestUpdateIntakeIssueRefusalOrder(t *testing.T) {
 		w.project.locked.Archived, w.project.locked.IntakeView = true, false
 	}
 	plain := func(w *intakeEditWorld) { shut(w); delete(w.intake.facts, w.id) }
-	skip := true
-	bad := domain.IntakeIssueUpdate{Name: name("Mend"), SkipActivity: &skip}
+	bad := domain.IntakeIssueUpdate{Name: name(" ")}
 	_, invalid := domain.CheckIntakeIssueUpdate(bad)
 	for _, tt := range []struct {
 		name   string

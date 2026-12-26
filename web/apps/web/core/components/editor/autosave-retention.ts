@@ -12,8 +12,6 @@ export type AutosaveSnapshot<T> = {
   revision: number;
   attempted: number;
   dirty: boolean;
-  /** Only the editor made the value: the next body goes on saving it, but does not offer it to the user as his. */
-  transient: boolean;
   failure?: { error: unknown };
   /** None once nerve holds the value. */
   waitsFor?: AutosaveWait;

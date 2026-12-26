@@ -7,7 +7,7 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn, isComposing } from "@nerve/utils";
 import { EditorLabelsContext } from "@/components/editor-labels";
-import { ensurePixelString, getImageBlockId } from "../utils";
+import { ensurePixelString } from "../utils";
 import type { TCustomImageSize } from "../types";
 import type { CustomImageNodeViewProps } from "./node-view";
 import { ImageToolbarRoot } from "./toolbar";
@@ -89,7 +89,6 @@ export function CustomImageBlock({
   };
   return (
     <div
-      id={node.attrs.id ? getImageBlockId(node.attrs.id) : undefined}
       className={cn("w-fit max-w-full", {
         "ml-[50%] -translate-x-1/2": alignment === "center",
         "ml-[100%] -translate-x-full": alignment === "right",

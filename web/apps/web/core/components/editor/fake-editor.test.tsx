@@ -28,7 +28,6 @@ type Editor = {
   shown: () => string;
   /** What the user types at the end of the content. */
   type: (words: string) => Promise<void>;
-  blockIds: () => Promise<void>;
 };
 type RealField = HTMLElement & {
   editor: {
@@ -49,7 +48,6 @@ const real = (component: unknown): Editor => {
         const { commands, state } = field().editor;
         commands.insertContentAt(state.doc.content.size - 1, { type: "text", text: words });
       }),
-    blockIds: tick,
   };
 };
 const fake = (component: unknown): Editor => {
@@ -64,7 +62,6 @@ const fake = (component: unknown): Editor => {
         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field(), html);
         field().dispatchEvent(new Event("input", { bubbles: true }));
       }),
-    blockIds: () => standIn.giveBlockIds(field()),
   };
 };
 const EDITORS = [
@@ -75,7 +72,7 @@ const EDITORS = [
 ] as const;
 
 const FILE = "33333333-3333-4333-8333-333333333333";
-const body = (text: string) => `<p data-id="one">${text}</p>`;
+const body = (text: string) => `<p>${text}</p>`;
 const imagesOf = (signal: AbortSignal) =>
   ({
     signal,
@@ -109,7 +106,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type, blockIds }) => {
+describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
   function Host(props: Partial<EditorProps>) {
     const render = ++renders;
     useLayoutEffect(() => {
@@ -123,9 +120,7 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type, blockIds })
         workspaceId="id-ws"
         editable
         initialValue={body("One")}
-        onChange={(_json, html, options) =>
-          told.push(`change ${render}: ${textOf(html)}${options?.isMigrationUpdate ? " (migration)" : ""}`)
-        }
+        onChange={(_json, html) => told.push(`change ${render}: ${textOf(html)}`)}
         onEnterKeyPress={(...args) => told.push(`enter ${render}: ${args.length} arguments`)}
         {...props}
       />
@@ -213,33 +208,33 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type, blockIds })
   });
   it("is ready to be discarded unless an image of its content lacks its file", async () => {
     const ready = () => ref.current!.isEditorReadyToDiscard();
-    await render({ initialValue: `${body("One")}<image-component data-id="two"></image-component>` });
+    await render({ initialValue: `${body("One")}<image-component id="two"></image-component>` });
     expect(ready()).toBe(false);
     await act(async () =>
-      ref.current!.setEditorValue(`${body("One")}<image-component data-id="two" src="${FILE}"></image-component>`)
+      ref.current!.setEditorValue(`${body("One")}<image-component id="two" src="${FILE}"></image-component>`)
     );
     expect(ready()).toBe(true);
-    await act(async () =>
-      ref.current!.setEditorValue('<image-component data-id="two" src="elsewhere"></image-component>')
-    );
+    await act(async () => ref.current!.setEditorValue('<image-component id="two" src="elsewhere"></image-component>'));
     expect(ready()).toBe(false);
     await act(async () => ref.current!.clearEditor());
     expect(ready()).toBe(true);
   });
-  it("gives blocks without an id one, once, and tells of that as a migration", async () => {
-    await render({ initialValue: "<p>One</p>" });
-    await blockIds();
-    await blockIds();
-    expect(told).toEqual([`change ${renders}: One (migration)`]);
+  it("tells the HTML it was given, to the letter, once its content is that again", async () => {
+    // a paragraph as an API client writes it: the editor would give it a class
+    const onChange: EditorProps["onChange"] = (_json, html) => told.push(html);
+    await render({ onChange });
     await type(" more");
-    expect(told.at(-1)).toBe(`change ${renders}: One more`);
-  });
-  it("gives no ids while it is read-only, nor where every block has one", async () => {
-    await render();
-    await blockIds();
-    await render({ initialValue: "<p>One</p>", editable: false });
-    await blockIds();
-    expect(told).toEqual([]);
+    await undo();
+    expect(told.at(-1)).toBe(body("One"));
+    await act(async () => ref.current!.setEditorValue(body("Set")));
+    await type(" more");
+    await undo();
+    expect(told.at(-1)).toBe(body("Set"));
+    await act(async () => ref.current!.clearEditor());
+    await type("more");
+    await undo();
+    expect(told.at(-1)).toBe(body(""));
+    expect(told).toHaveLength(6);
   });
   it(`calls ${kind === "lite" ? "the last render's callback for Enter alone" : "nothing for Enter"}`, async () => {
     await render();
@@ -306,7 +301,7 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type, blockIds })
     expect([field().getAttribute("role"), field().getAttribute("aria-invalid")]).toEqual(["textbox", "true"]);
   });
   it("gives its content as Markdown", async () => {
-    await render({ initialValue: '<h1 data-id="one">Title</h1><p data-id="two"><strong>bold</strong></p>' });
+    await render({ initialValue: "<h1>Title</h1><p><strong>bold</strong></p>" });
     expect(ref.current!.getMarkDown().trim()).toBe("# Title\n\n**bold**");
   });
 });

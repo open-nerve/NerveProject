@@ -5,7 +5,6 @@
 
 import type { Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { NodeSelection } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 // local imports
 import { getSlashCommandFilteredSections } from "@/extensions/slash-commands/command-items-list";
@@ -22,7 +21,7 @@ import type { EditorRefApi } from "@/types";
 // editable again" is two editors here as well.
 
 import { fakeEditorImages, SOURCE_IMAGE } from "./fake-editor-images";
-import { ADA, createEditor, destroyEditors, getEditorMetaData, pasteText, typeText } from "./editor-test-fixture";
+import { ADA, bare, createEditor, destroyEditors, getEditorMetaData, pasteText, typeText } from "./editor-test-fixture";
 
 afterEach(() => {
   destroyEditors();
@@ -39,16 +38,7 @@ const press = (editor: Editor, key: string, modifiers: Omit<KeyboardEventInit, "
 
 const parse = (html: string) => new DOMParser().parseFromString(html, "text/html").body;
 
-// the block nodes of a document and the id each carries
-const blockIds = (editor: Editor) => {
-  const blocks: { type: string; id: unknown }[] = [];
-  editor.state.doc.descendants((node: ProseMirrorNode) => {
-    if (node.isBlock) blocks.push({ type: node.type.name, id: node.attrs.id });
-  });
-  return blocks;
-};
-
-const LEGACY_DESCRIPTION = "<p>Steps</p><ul><li><p>open the page</p></li></ul>";
+const DESCRIPTION = "<p>Steps</p><ul><li><p>open the page</p></li></ul>";
 
 describe("a rich-text editor built like the kept ones", () => {
   it("the slash default background action clears background and retains text color", async () => {
@@ -94,6 +84,52 @@ describe("a rich-text editor built like the kept ones", () => {
     expect(refOf(editor).getMarkDown()).toBe("# Release\n\nShip **today** and run `make`\n");
   });
 
+  it.each([
+    { where: "an empty document", content: "<p></p>", text: "z" },
+    { where: "a text with an emoji", content: "<p>Live 🚀</p>", text: "Live 🚀z" },
+  ])("leaves the paragraph of $where in place when a character is typed into it", async ({ content, text }) => {
+    const editor = await createEditor({ content });
+    const paragraph = editor.view.dom.querySelector("p")!;
+    editor.commands.focus("end");
+    typeText(editor, "z");
+    // An input method composes in this text. Drawn anew, it would end the composition and keep the "z" as typed.
+    expect(editor.view.dom.querySelector("p")).toBe(paragraph);
+    expect(Array.from(paragraph.childNodes, (node) => node.textContent)).toEqual([text]);
+  });
+
+  it("makes an emoji of a short name that is typed, but not in code", async () => {
+    const editor = await createEditor({ content: "<p>go </p><p><code>go </code></p>" });
+    for (const end of [9, 4]) {
+      editor.commands.setTextSelection(end);
+      typeText(editor, ":rocket:");
+    }
+    expect(bare(editor.getHTML())).toBe(
+      '<p>go <span data-name="rocket" data-type="emoji">🚀</span></p><p><code>go :rocket:</code></p>'
+    );
+  });
+
+  it.each([
+    {
+      what: "the cell that a table lacks",
+      content: "<table><tbody><tr><td><p>A</p></td><td><p>B</p></td></tr><tr><td><p>C</p></td></tr></tbody></table>",
+      text: "中",
+    },
+    { what: "a link to an address", content: "<p></p>", text: "https://x.test " },
+  ])("adds nothing to what an input method is composing, not $what", async ({ content, text }) => {
+    const editor = await createEditor({ content });
+    editor.commands.focus("end");
+    const { view } = editor;
+    const compose = () => {
+      const tr = view.state.tr.insertText(text);
+      view.dispatch(tr);
+      return view.state.doc.eq(tr.doc);
+    };
+    view.dom.dispatchEvent(new CompositionEvent("compositionstart"));
+    expect(compose()).toBe(true);
+    view.dom.dispatchEvent(new CompositionEvent("compositionend"));
+    expect(compose()).toBe(false);
+  });
+
   it("undoes and redoes typing with the keyboard", async () => {
     const editor = await createEditor({ content: "<p>Draft</p>" });
     editor.commands.focus("end");
@@ -115,7 +151,7 @@ describe("a rich-text editor built like the kept ones", () => {
   });
 
   it("shows a description read-only, and edits it once it is editable again", async () => {
-    const readOnly = await createEditor({ editable: false, content: LEGACY_DESCRIPTION });
+    const readOnly = await createEditor({ editable: false, content: DESCRIPTION });
     readOnly.commands.focus("end");
     const shown = readOnly.getJSON();
 
@@ -123,8 +159,6 @@ describe("a rich-text editor built like the kept ones", () => {
     expect(press(readOnly, "Enter")).toBe(false);
     expect(press(readOnly, "Backspace")).toBe(false);
     expect(readOnly.getJSON()).toEqual(shown);
-    // read-only leaves the saved description as it is: no ids are added to it either
-    expect(blockIds(readOnly).every(({ id }) => id === null)).toBe(true);
     const saved = readOnly.getHTML();
     // the editable prop flips: useEditor destroys this editor and creates a new one
     readOnly.destroy();
@@ -239,63 +273,6 @@ describe("a rich-text editor built like the kept ones", () => {
     expect(images[0].attrs.id).not.toBe("image-1");
   });
 
-  it("gives every block node an id, keeps it through a save and gives new blocks new ones", async () => {
-    const editor = await createEditor({ content: LEGACY_DESCRIPTION });
-
-    const initial = blockIds(editor);
-    expect(initial.map(({ type }) => type)).toEqual(["paragraph", "bulletList", "listItem", "paragraph"]);
-    expect(initial.every(({ id }) => typeof id === "string")).toBe(true);
-    expect(new Set(initial.map(({ id }) => id)).size).toBe(initial.length);
-
-    editor.commands.focus("end");
-    press(editor, "Enter");
-    press(editor, "Enter");
-    typeText(editor, "Expected");
-    const after = blockIds(editor);
-    const added = after.filter(({ id }) => !initial.some((block) => block.id === id));
-    expect(added.map(({ type }) => type)).toEqual(["paragraph"]);
-    expect(added[0].id).toEqual(expect.any(String));
-
-    const saved = editor.getHTML();
-    expect(parse(saved).querySelectorAll("[data-id]")).toHaveLength(after.length);
-    const reopened = await createEditor({ content: saved });
-    expect(blockIds(reopened)).toEqual(after);
-  });
-
-  it("keeps a block's id through an internal drag, even after another handler took a paste", async () => {
-    const port = fakeEditorImages();
-    const editor = await createEditor({ content: "<p>First</p><p>Second</p><p>Third</p>", images: port.images });
-    const view = editor.view;
-    // The image handler takes this paste whole, so ProseMirror never transforms a pasted slice for it.
-    const paste = new Event("paste", { bubbles: true, cancelable: true });
-    Object.defineProperty(paste, "clipboardData", {
-      value: { files: [new File(["png"], "a.png", { type: "image/png" })], items: [], getData: () => "" },
-    });
-    view.dom.dispatchEvent(paste);
-    expect(paste.defaultPrevented).toBe(true);
-    let first = -1;
-    view.state.doc.descendants((node, pos) => {
-      if (node.type.name === "paragraph" && node.textContent === "First") first = pos;
-    });
-    const id = view.state.doc.nodeAt(first)!.attrs.id as string;
-    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, first)));
-    view.dom.dispatchEvent(new Event("dragstart", { bubbles: true }));
-    view.dragging = { slice: view.state.selection.content(), move: true };
-    vi.spyOn(view, "posAtCoords").mockReturnValue({ pos: view.state.doc.content.size, inside: -1 });
-    const drop = new Event("drop", { bubbles: true, cancelable: true });
-    Object.defineProperties(drop, {
-      dataTransfer: { value: { files: [], getData: () => "", effectAllowed: "copyMove" } },
-      clientX: { value: 10 },
-      clientY: { value: 10 },
-      ctrlKey: { value: false },
-      altKey: { value: false },
-    });
-    view.dom.dispatchEvent(drop);
-    const last = view.state.doc.lastChild!;
-    expect(last.textContent).toBe("First");
-    expect(last.attrs.id).toBe(id);
-  });
-
   it("restores persisted emoji names and accepts their aliases without image or canvas support", async () => {
     const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
     const editor = await createEditor({
@@ -361,21 +338,15 @@ describe("a rich-text editor built like the kept ones", () => {
   });
 
   it("creates editors one after another in one process: editable, read-only, editable", async () => {
-    const first = await createEditor({ content: LEGACY_DESCRIPTION });
-    expect(blockIds(first).every(({ id }) => typeof id === "string")).toBe(true);
-
-    const readOnly = await createEditor({ editable: false, content: LEGACY_DESCRIPTION });
-    expect(blockIds(readOnly).every(({ id }) => id === null)).toBe(true);
-
-    const third = await createEditor({ content: LEGACY_DESCRIPTION });
-    expect(blockIds(third).every(({ id }) => typeof id === "string")).toBe(true);
-    const initialBlocks = blockIds(third).length;
+    const first = await createEditor({ content: DESCRIPTION });
+    const readOnly = await createEditor({ editable: false, content: DESCRIPTION });
+    const third = await createEditor({ content: DESCRIPTION });
+    expect(press(readOnly, "Enter")).toBe(false);
     third.commands.focus("end");
     press(third, "Enter");
     press(third, "Enter");
     typeText(third, "Notes");
-    expect(blockIds(third).length).toBeGreaterThan(initialBlocks);
-    expect(blockIds(third).every(({ id }) => typeof id === "string")).toBe(true);
+    expect(third.getText()).toContain("Notes");
 
     // the editors share nothing: typing and undo in one leave the other alone
     first.commands.focus("end");

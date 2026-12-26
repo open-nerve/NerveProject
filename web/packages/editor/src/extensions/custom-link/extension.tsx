@@ -49,12 +49,7 @@ declare module "@tiptap/core" {
       /**
        * Set a link mark
        */
-      setLink: (attributes: {
-        href: string;
-        target?: string | null;
-        rel?: string | null;
-        class?: string | null;
-      }) => ReturnType;
+      setLink: (attributes: { href: string }) => ReturnType;
       /**
        * Unset a link mark
        */
@@ -96,18 +91,10 @@ export const CustomLinkExtension = Mark.create<LinkOptions, CustomLinkStorage>({
     };
   },
 
+  // Its class, rel and target are those of the options, whatever the link that is read says.
   addAttributes() {
     return {
       href: stringAttribute("href"),
-      target: {
-        default: this.options.HTMLAttributes.target,
-      },
-      rel: {
-        default: this.options.HTMLAttributes.rel,
-      },
-      class: {
-        default: this.options.HTMLAttributes.class,
-      },
     };
   },
 

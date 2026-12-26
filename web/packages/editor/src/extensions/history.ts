@@ -6,7 +6,8 @@ import { CORE_EDITOR_META } from "@/constants/meta";
 
 // The history plugin, whose undo and redo end at a transaction that puts another document in place of the old one: the
 // steps before it would bring the old document back, or, left out of the history, land anywhere in the new one. What
-// other plugins append to such a transaction, such as block ids, is part of the new document and no step either.
+// other plugins append to such a transaction, such as one list for two side by side, is part of the new document and no
+// step either.
 const endingAtReplacedDocument = ({ spec }: Plugin): Plugin => {
   const history = spec.state!;
   return new Plugin({

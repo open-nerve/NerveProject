@@ -1,10 +1,40 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { keymap } from "@tiptap/pm/keymap";
 import type { MarkType, Node } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
+import type { CodemarkState } from "prosemirror-codemark";
 
 /** The right arrow and Delete, which on a Mac are Ctrl+F and Ctrl+D too. */
 const goesForward = ({ key, ctrlKey }: KeyboardEvent) =>
   key === "ArrowRight" || key === "Delete" || (ctrlKey && (key === "f" || key === "d"));
+
+/**
+ * What the browser takes out with one press of Backspace: an emoji with all that it is joined from, a character with its
+ * variation selector, and otherwise one code point, such as an accent without its letter.
+ */
+const lastCharacter = (text: string) => {
+  const { segment } = new Intl.Segmenter().segment(text).containing(text.length - 1)!;
+  return /[\p{ExtPict}\p{RI}\p{VS}\u20E3]/u.test(segment) ? segment : [...segment].at(-1)!;
+};
+
+/**
+ * Backspace where prosemirror-codemark deletes by itself, at the end of code and right before it. It always takes one
+ * UTF-16 unit, which would leave a part of a longer character. This goes before its plugin and takes the character, as
+ * ProseMirror does when the browser deletes one: what is typed next has the marks that it had.
+ */
+export const codeBackspace = (codemark: Plugin<CodemarkState>) =>
+  keymap({
+    Backspace: (state, dispatch) => {
+      const { $from } = state.selection;
+      const text = $from.nodeBefore?.text;
+      if (!text || codemark.getState(state)?.side !== -1) return false;
+      const { length } = lastCharacter(text);
+      if (length === 1) return false;
+      const $start = state.doc.resolve($from.pos - length);
+      dispatch?.(state.tr.delete($start.pos, $from.pos).ensureMarks($start.marksAcross($from)!));
+      return true;
+    },
+  });
 
 /**
  * The caret at the ends of inline code, where prosemirror-codemark draws one of its own that shows whether it is in the

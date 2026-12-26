@@ -45,8 +45,8 @@ const asNerveStores = ({ name, description_html, ...change }: IssueUpdate): Issu
 });
 export async function bodyImagesTab() {
   const tab = await pickerDOM(await contentAssetTab());
-  let issue: IssueDetail = { ...tab.issue, description_html: '<p data-id="base">Original body</p>' };
-  let comments: IssueComment[] = [{ ...tab.comment, comment_html: '<p data-id="comment-base">Original comment</p>' }];
+  let issue: IssueDetail = { ...tab.issue, description_html: "<p>Original body</p>" };
+  let comments: IssueComment[] = [{ ...tab.comment, comment_html: "<p>Original comment</p>" }];
   tab.nerve.respond = undefined;
   await tab.readIssue(issue);
   await tab.readComments(comments);
@@ -266,6 +266,7 @@ export async function bodyImagesTab() {
     toIntake,
     replaceBody,
     typeBody,
+    eraseBody,
     bodyCaret,
     placeBodyCaret,
     titleField,
@@ -320,7 +321,7 @@ const removeImage = async (assetID: string) => {
   const { node, pos } = imageNode(assetID);
   await act(async () => view.view.dispatch(view.state.tr.delete(pos, pos + node.nodeSize)));
 };
-/** The user's edit that leaves the body exactly html (block identities given), as typing it would. */
+/** The user's edit that leaves the body exactly html (given as the editor writes it), as typing it would. */
 const replaceBody = async (html: string) => {
   await act(async () => void mounted()!.commands.setContent(html, true));
 };
@@ -328,6 +329,12 @@ const replaceBody = async (html: string) => {
 const typeBody = async (text: string) => {
   const view = mounted()!;
   await act(async () => view.view.dispatch(view.state.tr.insertText(text)));
+};
+/** The user deletes the last characters before the caret. */
+const eraseBody = async (count: number) => {
+  const view = mounted()!;
+  const { from } = view.state.selection;
+  await act(async () => view.view.dispatch(view.state.tr.delete(from - count, from)));
 };
 const bodyCaret = () => mounted()!.state.selection.from;
 const placeBodyCaret = (at: number) => act(async () => void mounted()!.commands.setTextSelection(at));

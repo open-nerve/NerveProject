@@ -9,7 +9,6 @@ import { loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { giveBlockIds } from "@/components/editor/fake-editor";
 import type { DescriptionVersionsRoot } from "@/components/core/description-versions";
 import { StoreContext } from "@/lib/store-context";
 import type { RootStore } from "@/store/root.store";
@@ -116,18 +115,6 @@ const answer = (index: number, html: string) =>
       })
     )
   );
-it.each(["debounce", "unmount"] as const)("sends a migration as boolean skip_activity through %s", async (timing) => {
-  const description = host.querySelectorAll("textarea")[1]!;
-  await giveBlockIds(description);
-  const migratedDescription = description.value;
-  expect(migratedDescription).toContain("data-id=");
-  if (timing === "unmount") await leave();
-  else await act(async () => vi.advanceTimersByTimeAsync(1500));
-  await act(async () => until(() => writes().length === 1, "migration PATCH"));
-  expect(writes()[0]!.body).toEqual({ description_html: migratedDescription, skip_activity: true });
-  await answer(0, migratedDescription);
-  expect(toasts).toEqual([]);
-});
 for (const index of [0, 1]) {
   it(`flushes the last unattempted ${index === 0 ? "title" : "description"} through the real command when the entire host leaves`, async () => {
     await edit(index, "last edit");

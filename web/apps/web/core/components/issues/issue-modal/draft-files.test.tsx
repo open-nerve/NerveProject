@@ -205,7 +205,7 @@ it("moving a draft A→B→A retires each content lifetime before the request an
   const draft = await tab.seed(
     {
       project_id: tab.project.id,
-      payload: { name: "Draft", description_html: `<p data-id="base">Body</p>${image(stored)}` },
+      payload: { name: "Draft", description_html: `<p>Body</p>${image(stored)}` },
     },
     [stored]
   );
@@ -240,7 +240,7 @@ it("a lost prepare answer is found and explicitly discarded before the saved dra
   const draft = await tab.seed(
     {
       project_id: tab.project.id,
-      payload: { name: "Draft", description_html: `<p data-id="base">Body</p>${image(stored)}` },
+      payload: { name: "Draft", description_html: `<p>Body</p>${image(stored)}` },
     },
     [stored]
   );

@@ -2,12 +2,11 @@
 import { act, useRef, useState, type ComponentProps, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import type React from "react";
-import { useFormContext, useWatch } from "react-hook-form";
+import { useFormContext } from "react-hook-form";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, vi, type Mock } from "vitest";
 import type { Draft } from "@nerve/api-client";
 import type { EditorRefApi } from "@nerve/editor";
-import { giveBlockIds } from "@/components/editor/fake-editor";
 import type { ModalCore, ModalTitle } from "@nerve/ui";
 import { EIssuesStoreType } from "@nerve/types";
 import { issueDetailOf, issueStoreTab, draftOf, requestedIssue } from "@/store/issue/fake-issues";
@@ -55,15 +54,10 @@ vi.mock("./components/default-properties", async () => {
   return {
     IssueDefaultProperties: (props: ComponentProps<typeof IssueDateFields>) => {
       const Extra = formUI.extra;
-      const {
-        control,
-        formState: { isDirty },
-      } = useFormContext<IssueFormValues>();
-      const html = useWatch({ control, name: "description_html" });
+      const { isDirty } = useFormContext<IssueFormValues>().formState;
       return (
         <>
           <output data-form-dirty>{String(isDirty)}</output>
-          <output data-form-html>{html}</output>
           <IssueDateFields {...props} />
           {Extra && <Extra />}
         </>
@@ -111,12 +105,9 @@ export const writes = () => tab.nerve.calls.filter((call) => call.method !== "GE
 const button = (name: string) =>
   [...host.querySelectorAll("button")].find((node) => node.textContent?.trim() === name)!;
 export const dirty = () => host.querySelector("[data-form-dirty]")?.textContent;
-export const html = () => host.querySelector("[data-form-html]")?.textContent;
 export const submit = () =>
   act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
 export const click = (name: string) => act(async () => button(name).click());
-/** The description's editor gives its blocks their ids. */
-export const migrate = () => giveBlockIds(host.querySelector('textarea[aria-label="description"]')!);
 export function useFormFixture({ realDialogs = false }: { realDialogs?: boolean } = {}) {
   beforeEach(async () => {
     formUI.realDialogs = realDialogs;

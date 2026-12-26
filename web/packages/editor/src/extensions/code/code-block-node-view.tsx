@@ -14,9 +14,6 @@ import { useEffect, useRef, useState } from "react";
 import { Tooltip } from "@nerve/propel/tooltip";
 // nerve utils
 import { cn } from "@nerve/utils";
-// types
-import type { TCodeBlockAttributes } from "./types";
-import { ECodeBlockAttributeNames } from "./types";
 
 // we just have ts support for now
 const lowlight = createLowlight(common);
@@ -31,8 +28,6 @@ export function CodeBlockComponent({ node }: Props) {
   // The copied mark's reset, ended with the code block so it never sets state on an unmounted view.
   const copiedReset = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(copiedReset.current), []);
-  // derived values
-  const attrs = node.attrs as TCodeBlockAttributes;
 
   const copyToClipboard = async (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
     try {
@@ -48,7 +43,7 @@ export function CodeBlockComponent({ node }: Props) {
   };
 
   return (
-    <NodeViewWrapper key={attrs[ECodeBlockAttributeNames.ID]} className="code-block group/code relative">
+    <NodeViewWrapper className="code-block group/code relative">
       <Tooltip tooltipContent="Copy code">
         <button
           type="button"

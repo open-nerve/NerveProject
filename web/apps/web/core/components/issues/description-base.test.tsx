@@ -3,7 +3,7 @@
 // Another writer's name or description, read or answered while the detail is drawn and nothing in it is unsaved, takes
 // the place of what it shows, so that what is typed next is an edit of it: the real details, stores and editor.
 import { act } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueUpdate } from "@nerve/api-client";
 import { EUserPermissions } from "@nerve/constants";
 import type { RootStore } from "@/store/root.store";
@@ -71,6 +71,8 @@ afterEach(async () => {
 });
 
 const text = () => document.body.textContent ?? "";
+/** Whether the page holds input that is not saved: the browser asks before it lets go of the page. */
+const unsaved = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
 /** A change of the priority, whose answer is the whole work item, with what another writer made of it since. */
 const priorityAnsweredWith = async (theirs: IssueUpdate) => {
   const accept = tab.control.patch;
@@ -79,8 +81,58 @@ const priorityAnsweredWith = async (theirs: IssueUpdate) => {
   tab.control.patch = accept;
 };
 const imageID = "33333333-3333-4333-8333-333333333333";
-const theirBody = `<p class="editor-paragraph-block" data-id="theirs">Don't touch</p>`;
+const theirBody = `<p class="editor-paragraph-block">Don't touch</p>`;
 
+describe.each([
+  {
+    as: "as an API client writes it",
+    stored:
+      '<p>Original body</p>\n<ul>\n<li><input type="checkbox" checked> Done</li>\n</ul>\n' +
+      `<image-component src="${imageID}"></image-component><div data-block-type="callout-component"><p>Note</p></div>`,
+  },
+  {
+    as: "with an id on every block",
+    stored:
+      '<p class="editor-paragraph-block" data-id="a">Original body</p>' +
+      `<image-component data-id="b" src="${imageID}" id="b" width="35%" height="auto" alignment="left" status="uploaded">` +
+      "</image-component>",
+  },
+])("a description stored $as", ({ stored }) => {
+  it.each(["detail", "peek", "intake"] as const)(
+    "%s: is saved once the user changes it, not when he reads it or takes back what he typed",
+    async (kind) => {
+      tab.assets.set(imageID, { ...contentAssetOf(imageID, tab.hosts.issue, "description"), is_bound: true });
+      tab.control.rewrites = false;
+      if (kind === "intake") await tab.toIntake();
+      await tab.setBody(stored);
+      await tab.render(kind);
+      await waitForPickerDOM(() => !!document.querySelector("img.image-component"), "the image");
+      const saves = () => tab.patches().map((call) => (call.body as IssueUpdate).description_html);
+
+      await act(async () => tab.editor()!.focus());
+      await tab.placeBodyCaret(5);
+      await act(async () => tab.editor()!.blur());
+      await tab.debounce();
+      expect([saves(), unsaved()], "only read").toEqual([[], false]);
+
+      await tab.typeBody("x");
+      expect(unsaved(), "typed").toBe(true);
+      await tab.eraseBody(1);
+      expect(unsaved(), "and deleted").toBe(false);
+      await tab.debounce();
+      expect(saves()).toEqual([]);
+
+      await tab.typeBody("x");
+      await tab.debounce();
+      expect(saves()).toEqual([expect.stringContaining('<p class="editor-paragraph-block">Origxinal body</p>')]);
+      expect(saves()[0]).not.toContain("data-id");
+      await tab.eraseBody(1);
+      await tab.debounce();
+      expect(tab.canonical().description_html, "deleted once it was saved").toBe(stored);
+      expect([saves().length, unsaved()]).toEqual([2, false]);
+    }
+  );
+});
 it.each(["detail", "peek", "intake"] as const)(
   "%s: another's description, brought by the answer to another field, is shown, and typing goes on from it",
   async (kind) => {
@@ -135,7 +187,7 @@ it("a description saved elsewhere on the page, as by the edit dialog, is shown i
   expect([tab.titleField()!.value, tab.editor()!.textContent]).toEqual(["Renamed", "Don't touch"]);
 });
 it("another's description is offered while an image of the stored one lacks its file, and shown once chosen", async () => {
-  await tab.setBody('<p data-id="base">Original body</p><image-component data-id="image"></image-component>');
+  await tab.setBody("<p>Original body</p><image-component></image-component>");
   await tab.render();
   await priorityAnsweredWith({ description_html: theirBody });
   expect(text()).toContain("content_files.input.busy");
@@ -147,7 +199,7 @@ it("another's description is offered while an image of the stored one lacks its 
 });
 it.each([
   ["", ""],
-  [", an image of the stored one lacking its file", '<image-component data-id="image"></image-component>'],
+  [", an image of the stored one lacking its file", "<image-component></image-component>"],
 ])("another's description read while the detail is read-only is shown%s", async (_lacking, image) => {
   const { respond } = tab.nerve;
   tab.nerve.respond = undefined;
@@ -186,25 +238,14 @@ it.each(["detail", "peek", "intake"] as const)(
     expect(tab.patches()).toHaveLength(0);
   }
 );
-it("another's description takes the place of the block identities the editor has given the stored one", async () => {
-  await tab.setBody("<p>Original body</p>");
-  await tab.render();
-  await waitForPickerDOM(() => text().includes("saving"), "their save waiting in the debounce");
-  await priorityAnsweredWith({ description_html: theirBody });
-  expect(tab.editor()!.textContent).toBe("Don't touch");
-  expect(text()).not.toContain("content_files.input");
-  await tab.debounce();
-  expect(tab.patches(), "the old one is not saved over it").toHaveLength(1);
-  expect(text()).not.toContain("saving");
-});
 it("another's description with an image takes the place of what was typed and saved here", async () => {
   const errors = vi.spyOn(console, "error");
   tab.assets.set(imageID, { ...contentAssetOf(imageID, tab.hosts.issue, "description"), is_bound: true });
   await tab.render();
-  await tab.replaceBody('<p class="editor-paragraph-block" data-id="race">It\'s mine</p>');
+  await tab.replaceBody('<p class="editor-paragraph-block">It\'s mine</p>');
   await tab.debounce();
   await priorityAnsweredWith({
-    description_html: `${theirBody}<image-component data-id="image" src="${imageID}"></image-component>`,
+    description_html: `${theirBody}<image-component src="${imageID}"></image-component>`,
   });
   await waitForPickerDOM(() => !!document.querySelector("img.image-component"), "their image");
   expect(tab.editor()!.textContent).toContain("Don't touch");
@@ -217,8 +258,7 @@ it.each(["pasted into the description", "picked for an image the stored descript
   "another's description does not end the upload of an image %s, nor replace it: the user chooses",
   async (how) => {
     const picked = how.startsWith("picked");
-    if (picked)
-      await tab.setBody('<p data-id="base">Original body</p><image-component data-id="image"></image-component>');
+    if (picked) await tab.setBody("<p>Original body</p><image-component></image-component>");
     await tab.render();
     if (picked) {
       await waitForPickerDOM(() => !!tab.editor()!.querySelector('input[type="file"]'), "the image's file field");

@@ -354,6 +354,7 @@ README“部署”一节由规则清单改为安装、升级、备份与恢复�
 - **Actions 与工具的固定**（M0 对抗评审 K1，`docs/v0/M0-foundation/reviews/M0-codex-adversarial-review.md:403`，re-101 I13）：`release.yml` 与 `ci.yml` 的每个 Action 按提交 SHA 固定，行尾注释写版本（P7a：连同 `release-build.yml`，关键词 `pinned-actions` 与五条 `workflow-*` 守住，两个发布工作流的结构由 `tools/workflows.mjs` 守，P7a 整分支审查 I2）；golangci-lint 的程序按锁定的版本与校验和取（与 §15 C4 的缓存一起，不再 `curl` 接 `sh`，原 `Makefile:72`；P1b 已做，今 `Makefile` 的 `tools` 目标 `:92-125`、版本 `:10-12`）；`distroless` 与 Postgres 按摘要固定。README 的“维护”一小节写怎样更新这三样（查新版本、核校验和或摘要、改 SHA 与注释、跑一次分支 CI 与发布预演；P7a 另写第三方的登记，共四样）。Docker Hub 的限流（K29，`:431`）由主控处理：CI 里出现时以 Docker Hub 登录或改用镜像副本（§15 B6）。
 - 发布说明 `docs/release-notes/v0.1.0.md`：支持的部署（一个进程、PostgreSQL 18、linux 的两种架构）、已知限制（M5-M8-06 的前两条、§3.8 看不到的请求、§3.5 的代理、§3.3 的次序、停用期间不补投与至少一次、密钥更换对 Webhook 的后果、S3 只实测 SeaweedFS）、升级与备份的入口。
 - **打 `v0.1.0`、建 GitHub 发布、推镜像只在负责人当时放行之后**（收尾的最后一步，§12），并且发布作业还要负责人在 Environment 上再批准一次。**提交的次序**（re-101 I11 ④，§9.4 的完成标记不走在 §13 前面）：① 第一次 noff：§13 除最后一格之外的勾选、v0 之后的清单、十份交接的关闭 → main CI 绿；② 第二次 noff：总体 §9.4 写“M8 已完成，待发布 `v0.1.0`”、§14 的状态 → main CI 绿，这就是被打标签的提交；③ 负责人放行 → 在②上推 `v0.1.0` → 发布作业经批准运行 → 拉取发布物冒烟；④ 第三个只改文档的提交：发布的证据（地址、摘要、冒烟）、§13 的最后一格、总体 §9.4 改为“已发布 `v0.1.0`”。
+- **依赖的更新与漏洞**（2026-12-25 起）：三处提醒。开一版之前跑 `make audit`（两个 Go 模块、npm 的生产依赖与 pnpm 自己）；Dependabot 每月开更新的 PR（`.github/dependabot.yml`）；仓库设置里打开它的漏洞提醒。私下报告漏洞的路在 `SECURITY.md`。
 
 ### 8.8 运行与观察
 

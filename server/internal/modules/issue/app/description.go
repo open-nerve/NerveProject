@@ -35,18 +35,18 @@ func descriptionTargets(ctx context.Context, members ProjectMembers, i domain.Is
 	return ascending(mentions), ascending(subscribers), nil
 }
 
-// prepareDescription reads, under the project's lock, the relations a
-// description write c of the work item i changes: the members it mentions
-// against the mention rows i has, and, of those it newly mentions
-// (mentions.Added), the ones who can see i subscribed (M7 P1a spec R7).
-// Someone still mentioned, who may have unsubscribed since, is not
-// subscribed again by a later save.
-func prepareDescription(ctx context.Context, store MentionStore, members ProjectMembers, i domain.Issue, c *domain.DescriptionChange) (descriptionRelations, error) {
+// prepareDescription reads, under the project's lock, the relations that
+// the new description of the work item i changes, none when it is nil: the
+// members it mentions against the mention rows i has, and, of those it
+// newly mentions (mentions.Added), the ones who can see i subscribed (M7
+// P1a spec R7). Someone still mentioned, who may have unsubscribed since,
+// is not subscribed again by a later save.
+func prepareDescription(ctx context.Context, store MentionStore, members ProjectMembers, i domain.Issue, description *domain.RichText) (descriptionRelations, error) {
 	var r descriptionRelations
-	if c == nil || !c.Write {
+	if description == nil {
 		return r, nil
 	}
-	targets, subscribers, err := descriptionTargets(ctx, members, i, c.Content.Identity.MentionIDs)
+	targets, subscribers, err := descriptionTargets(ctx, members, i, description.MentionIDs)
 	if err != nil {
 		return r, err
 	}

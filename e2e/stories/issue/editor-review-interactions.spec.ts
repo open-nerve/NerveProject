@@ -3,7 +3,7 @@ import { addProjectMembers, inviteAndAccept } from "../../fixtures/api";
 import { named, newAccount } from "../../fixtures/auth";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
-import { openIssueDetail } from "../../fixtures/issue-detail-page";
+import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
 import { createIssue, issueArchived, updateIssue } from "../../fixtures/issues";
 import { answerTo, transitionsEnded } from "../../fixtures/settings-pages";
@@ -32,11 +32,7 @@ test("C12 (review): keyboard and pointer block actions target their own block, r
     description_html: "<p>First block</p><p>Second block</p>",
   });
   const path = `/api/v0/issues/${issue.id}`;
-  const migration = page.waitForResponse(
-    (response) => response.request().method() === "PATCH" && new URL(response.url()).pathname === path
-  );
   const watch = await openIssueDetail(page, seed, issue);
-  expect((await migration).status()).toBe(200);
   const container = page.locator(`[id="editor-container-${issue.id}"]`);
   const editor = container.locator('[contenteditable="true"]');
   const handle = container.getByRole("button", { name: "Block actions", exact: true });
@@ -82,6 +78,7 @@ test("C12 (review): keyboard and pointer block actions target their own block, r
   expect(await db.query("SELECT description_stripped FROM issues WHERE id=$1", [issue.id])).toEqual([
     { description_stripped: "First block First block Second block Second block" },
   ]);
+  expect(watch.apiRequests.filter((request) => request === `PATCH ${path}`)).toHaveLength(2);
   await c12Evidence(page, "B14", "review-pointer-duplicates-first-block");
   expect((await issueArchived(api, seed.member.token, issue.id)).status).toBe(200);
   await page.reload();
@@ -206,13 +203,8 @@ test("C12 (review): history Markdown copies literal punctuation and nested tasks
   });
   await updateIssue(api, other.token, issue.id, { description_html: "<p>Current revision</p>" });
   const path = `/api/v0/issues/${issue.id}`;
-  // The editor first saves block identities for the revision written without them. Its debounced save must have
-  // answered before the paste, or the PATCH awaited below could be that save instead of the paste's.
-  const migrated = page.waitForResponse(
-    (response) => response.request().method() === "PATCH" && new URL(response.url()).pathname === path
-  );
   const watch = await openIssueDetail(page, seed, issue);
-  expect((await migrated).status()).toBe(200);
+  await descriptionEditorMounted(page, issue);
   const calls = await page.evaluateHandle(() => {
     const copied: string[] = [];
     Object.defineProperty(navigator, "clipboard", {

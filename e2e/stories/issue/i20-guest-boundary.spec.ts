@@ -85,7 +85,7 @@ for (const workspaceAdmin of [false, true]) {
     await addProjectMembers(api, seed.member.token, seed.project.id, [{ member_id: guest.id, role: 15 }]);
     const own = await createIssue(api, guest.token, seed.project.id, {
       name: "Guest-owned detail",
-      description_html: '<p class="editor-paragraph-block" data-id="own-description">Own description</p>',
+      description_html: "<p>Own description</p>",
     });
     const other = await createIssue(api, seed.member.token, seed.project.id, { name: "Hidden member detail" });
     const adminComment = await createIssueComment(api, seed.member.token, own.id, "<p>Admin on a visible issue</p>");

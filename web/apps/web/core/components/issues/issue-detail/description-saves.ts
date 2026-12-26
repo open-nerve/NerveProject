@@ -17,10 +17,8 @@ export function descriptionSaves(
 ): Saves {
   const submitBy =
     (send: TIssueOperations["update"]): Saves["onSubmit"] =>
-    async ({ description_html }, isMigrationUpdate) => {
-      const change = { description_html, ...(isMigrationUpdate ? { skip_activity: true } : {}) };
-      return (await send(workspaceSlug, projectId, issueId, change)).description_html;
-    };
+    async (change) =>
+      (await send(workspaceSlug, projectId, issueId, change)).description_html;
   return {
     onSubmit: submitBy(update),
     prepareSubmit: prepareUpdate && (() => submitBy(prepareUpdate())),

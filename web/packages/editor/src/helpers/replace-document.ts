@@ -15,7 +15,7 @@ export const replaceDocument = (editor: Editor, html: string, emitUpdate: boolea
     .setContent(html, emitUpdate)
     .command(({ tr }) => {
       const $caret = tr.doc.resolve(Math.min(head, tr.doc.content.size));
-      tr.setSelection(TextSelection.between($caret, $caret)).setMeta(CORE_EDITOR_META.REPLACES_DOCUMENT, true);
+      tr.setSelection(TextSelection.between($caret, $caret)).setMeta(CORE_EDITOR_META.REPLACES_DOCUMENT, { html });
       return true;
     })
     .run();

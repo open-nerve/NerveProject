@@ -379,7 +379,7 @@ it("keeps a copy's draft whose cycle nerve refuses to publish, the project's cyc
     data: {
       name: "Copy",
       project_id: tab.project.id,
-      description_html: `<p data-id="a">First</p><image-component src="${s1}"></image-component>`,
+      description_html: `<p>First</p><image-component src="${s1}"></image-component>`,
       cycle_id: now.id,
       module_ids: [core.id],
     },

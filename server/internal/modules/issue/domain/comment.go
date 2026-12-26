@@ -2,7 +2,6 @@ package domain
 
 import (
 	"time"
-	"unicode/utf8"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -38,12 +37,9 @@ func CheckNewComment(in NewComment) error {
 	return invalid(checkIDs("attachment_ids", in.AttachmentIDs, 100)...)
 }
 
-// CheckCommentHTML bounds the input before sanitization or any read.
+// CheckCommentHTML checks the input before sanitization or any read.
 func CheckCommentHTML(html string) error {
-	if utf8.RuneCountInString(html) > 500000 {
-		return shared.Invalid(shared.FieldError{Field: "comment_html", Code: shared.FieldTooLong, Message: "must be at most 500000 characters"})
-	}
-	return nil
+	return invalid(checkRichText("comment_html", html))
 }
 
 // RequiredComment reports content with no text, mention or image after cleaning.

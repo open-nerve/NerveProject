@@ -8,7 +8,6 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RootStore } from "@/store/root.store";
 import { bodyImagesTab } from "./fake-body-images";
-import { contentAssetOf } from "@/store/asset/fake-assets";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { json, type Call } from "@/lib/auth/fake-nerve";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
@@ -76,16 +75,6 @@ const leaveConfirmed = () => {
   window.dispatchEvent(leaving);
   return leaving.defaultPrevented;
 };
-const imageID = "33333333-3333-4333-8333-333333333333";
-/** A stored body whose image has no block identity yet: the editor gives it one as it builds its view. */
-async function storedImageWithoutIdentity(kind: "intake" | "detail") {
-  if (kind === "intake") await tab.toIntake();
-  tab.assets.set(imageID, { ...contentAssetOf(imageID, tab.hosts.issue, "description"), is_bound: true });
-  await tab.setBody(`<p data-id="base">Original body</p><image-component src="${imageID}"></image-component>`);
-  await tab.render(kind);
-  await waitForPickerDOM(() => !!document.querySelector("img.image-component"), "stored image");
-  await waitForPickerDOM(saving, "the migration waiting in the debounce");
-}
 /** A comment on the work item, whose write reads the work item again (afterWrite); that read is held. */
 async function commentWithItsReadHeld() {
   let read: Call | undefined;
@@ -100,41 +89,18 @@ async function commentWithItsReadHeld() {
       read!.answer(json(200, tab.canonical()));
       await sent;
     });
-    await waitForPickerDOM(() => !!document.querySelector("img.image-component"), "the body drawn again");
+    await waitForPickerDOM(() => !!tab.editor(), "the body drawn again");
   };
 }
 
 it.each(["intake", "detail"] as const)(
-  "%s: the editor's own block-identity migration is not kept as input when a comment's read withdraws the body",
+  "%s: what the user typed just before a comment's read withdraws the body is kept, and offered back once it is drawn again",
   async (kind) => {
-    await storedImageWithoutIdentity(kind);
-    const release = await commentWithItsReadHeld();
-    expect(tab.editor(), "the body is withdrawn while the work item is read again").toBeNull();
-    expect
-      .soft(leaveConfirmed(), "the header's status is not left at Saving while the read is out: leaving is not held up")
-      .toBe(false);
-    await release();
-    expect
-      .soft(text(), "the body drawn again offers no preserved input")
-      .not.toContain("content_files.input.preserved");
-    await tab.debounce();
-    expect
-      .soft(
-        tab.patches().map((call) => call.body),
-        "the body drawn again saves it once, as a migration"
-      )
-      .toEqual([{ description_html: expect.stringContaining(`src="${imageID}"`), skip_activity: true }]);
-    expect.soft(saving(), "the header does not stay at Saving").toBe(false);
-    expect.soft(leaveConfirmed(), "afterwards leaving is not held up").toBe(false);
-  }
-);
-
-it.each(["intake", "detail"] as const)(
-  "%s: what the user typed in that window is still kept and offered back once the body is drawn again",
-  async (kind) => {
-    await storedImageWithoutIdentity(kind);
+    if (kind === "intake") await tab.toIntake();
+    await tab.render(kind);
     await tab.paste("<p>Typed</p>");
     const release = await commentWithItsReadHeld();
+    expect(tab.editor(), "the body is withdrawn while the work item is read again").toBeNull();
     await release();
     expect(text()).toContain("content_files.input.preserved");
     expect(tab.editor()!.textContent).toContain("Typed");
@@ -173,8 +139,8 @@ const field = {
     sent: (call: Call) => (call.body as { description_html: string }).description_html,
     shown: () => tab.editor()!.textContent,
     stored: () => tab.canonical().description_html,
-    first: '<p class="editor-paragraph-block" data-id="race">first</p>',
-    second: '<p class="editor-paragraph-block" data-id="race">second</p>',
+    first: '<p class="editor-paragraph-block">first</p>',
+    second: '<p class="editor-paragraph-block">second</p>',
   },
 };
 // The first answer is drawn while both writes are out, so the base it makes waits for theirs, as any base does then
@@ -245,7 +211,7 @@ async function emptied(host: "detail" | "peek" | "intake", kind: "title" | "desc
   if (host === "intake") await tab.toIntake();
   await tab.render(host);
   if (kind === "title") await tab.typeTitle("");
-  else await tab.replaceBody('<p class="editor-paragraph-block" data-id="race"></p>');
+  else await tab.replaceBody('<p class="editor-paragraph-block"></p>');
   return typing[kind];
 }
 const fields = (["detail", "peek", "intake"] as const).flatMap((host) =>
@@ -300,7 +266,7 @@ it.each(["title", "description"] as const)(
   "%s: another's change that comes after the write's echo is still a conflict with what is typed since",
   async (kind) => {
     const { type, shown, start } = typing[kind];
-    const theirs = kind === "title" ? { name: "Theirs" } : { description_html: '<p data-id="race">Theirs</p>' };
+    const theirs = kind === "title" ? { name: "Theirs" } : { description_html: "<p>Theirs</p>" };
     tab.control.rewrites = true;
     await tab.render("detail");
     await type(start);
@@ -377,7 +343,7 @@ it.each(["intake", "detail"] as const)(
       comment_html: "<p>On</p>",
     });
     await waitForPickerDOM(() => post !== undefined, "the comment at nerve");
-    await tab.replaceBody(`<p class="editor-paragraph-block" data-id="race">${wrote}</p>`);
+    await tab.replaceBody(`<p class="editor-paragraph-block">${wrote}</p>`);
     await tab.debounce();
     expect(tab.patches(), "the description waits behind the comment").toHaveLength(0);
     const core = heldCore();
@@ -397,7 +363,7 @@ it.each(["intake", "detail"] as const)(
     if (kind === "intake") await tab.toIntake();
     await tab.render(kind);
     const answer = heldWrites();
-    await tab.replaceBody(`<p class="editor-paragraph-block" data-id="race">${wrote}</p>`);
+    await tab.replaceBody(`<p class="editor-paragraph-block">${wrote}</p>`);
     await tab.debounce();
     const core = heldCore();
     let read!: Promise<unknown>;

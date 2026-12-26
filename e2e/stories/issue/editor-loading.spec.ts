@@ -135,14 +135,6 @@ for (const entry of ["number", "id"] as const) {
     const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
     await expect(editor).toHaveText("Ready");
     expect(loaded()).toEqual(chunks);
-    await expect
-      .poll(
-        async () =>
-          (
-            await db.query<{ description_html: string }>("SELECT description_html FROM issues WHERE id=$1", [issue.id])
-          )[0]?.description_html
-      )
-      .toContain("data-id=");
     expect(
       (
         await answerTo(page, "PATCH", `/api/v0/issues/${issue.id}`, async () => {
@@ -154,6 +146,7 @@ for (const entry of ["number", "id"] as const) {
     ).toBe(200);
     await expect(editor).toHaveText("Ready after loading");
     await c12Evidence(page, "B10", `${entry}-entry-lazy-editor-saved`);
+    expect(watch.apiRequests.filter((request) => request === `PATCH /api/v0/issues/${issue.id}`)).toHaveLength(1);
     expect(await db.query("SELECT description_stripped FROM issues WHERE id=$1", [issue.id])).toEqual([
       { description_stripped: "Ready after loading" },
     ]);

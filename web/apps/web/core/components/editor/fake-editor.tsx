@@ -11,8 +11,9 @@
  * - The ref is null until the editor is built. A moment later, unless it has been built again by then, it takes the
  *   focus if autofocus asks for it, and handleEditorReady is told.
  * - onChange, onEnterKeyPress and handleEditorReady are the last render's.
- * - onChange is for what the user enters, takes back and puts back again. setEditorValue and clearEditor call it only
- *   when asked to, leave the focus alone and end what can be taken back.
+ * - onChange is for what the user enters, takes back and puts back again, never for a body that is only opened. Once the
+ *   content is again what it was given, as it was built or set last, onChange says it to the letter.
+ * - setEditorValue and clearEditor call onChange only when asked to, leave the focus alone and end what can be taken back.
  * - isEditorReadyToDiscard is false while an image of the content has no file.
  * - Enter in lite calls onEnterKeyPress, without an argument, unless it is pressed with another key or ends a
  *   composition; in rich it is a new line, and nothing is called.
@@ -21,12 +22,10 @@
  * What it does not do:
  * - Read the HTML: any text is content, and is kept to the letter. No schema, caret, menus, commands or uploads, nor
  *   lite's toolbar with its submit button. The other methods of the ref are missing, so that using one fails.
- * - Give the blocks their ids by itself, as the real editor does a moment after it is built from a body without them:
- *   that would add a change to every test. A test that is about it calls giveBlockIds.
  * - Take back at once what was typed in one go: it takes back one change at a time.
  * - Load lazily (lazy-editors.test.tsx).
  */
-import { act, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import type { EditorRefApi } from "@nerve/editor";
 import { convertHTMLToMarkdown, isComposing } from "@nerve/utils";
 import { contentImageIDs } from "@/hooks/editor/verify-images";
@@ -49,19 +48,6 @@ type Api = Pick<
   | "undo"
 >;
 
-const migrations = new WeakMap<Element, () => void>();
-/** The ids that the real editor gives, as it is built, to the blocks of the content that lack one. */
-export const giveBlockIds = (field: Element) => act(async () => migrations.get(field)!());
-
-/** "block-1" and on, in the order of the document. */
-const withBlockIds = (html: string) => {
-  let count = html.match(/\sdata-id=/g)?.length ?? 0;
-  return html.replace(
-    /<(p|h[1-6]|ul|ol|li|blockquote|pre)(?=[\s>])(?![^>]*\sdata-id=)/g,
-    (tag) => `${tag} data-id="block-${++count}"`
-  );
-};
-
 function Field({ kind, ...props }: Props & { kind: "lite" | "rich" }) {
   const { ref, id, editable = true, images, editorProps, autofocus } = props;
   const latest = useRef(props);
@@ -73,34 +59,24 @@ function Field({ kind, ...props }: Props & { kind: "lite" | "rich" }) {
   const [, redraw] = useState(0);
   const [built, setBuilt] = useState(0);
 
-  const show = (next: Content, options?: { isMigrationUpdate: boolean }) => {
+  const show = (next: Content, tells = true) => {
     content.current = next;
     redraw((count) => count + 1);
-    if (options) latest.current.onChange?.({}, next.html, options);
+    if (tells) latest.current.onChange?.({}, next.html);
   };
   const enter = (html: string) => {
     const { html: before, past } = content.current;
-    if (latest.current.editable !== false && html !== before)
-      show({ html, past: [...past, before], future: [] }, { isMigrationUpdate: false });
+    if (latest.current.editable !== false && html !== before) show({ html, past: [...past, before], future: [] });
   };
   const undo = () => {
     const { html, past, future } = content.current;
-    if (past.length)
-      show({ html: past.at(-1)!, past: past.slice(0, -1), future: [html, ...future] }, { isMigrationUpdate: false });
+    if (past.length) show({ html: past.at(-1)!, past: past.slice(0, -1), future: [html, ...future] });
   };
   const redo = () => {
     const { html, past, future } = content.current;
-    if (future.length)
-      show({ html: future[0]!, past: [...past, html], future: future.slice(1) }, { isMigrationUpdate: false });
+    if (future.length) show({ html: future[0]!, past: [...past, html], future: future.slice(1) });
   };
-  const replace = (html: string, emitUpdate = false) =>
-    show({ html, past: [], future: [] }, emitUpdate ? { isMigrationUpdate: false } : undefined);
-  const migrate = () => {
-    const { html, ...history } = content.current;
-    const next = withBlockIds(html);
-    if (latest.current.editable !== false && next !== html)
-      show({ html: next, ...history }, { isMigrationUpdate: true });
-  };
+  const replace = (html: string, emitUpdate = false) => show({ html, past: [], future: [] }, emitUpdate);
 
   useEffect(() => {
     content.current = { html: latest.current.initialValue, past: [], future: [] };
@@ -130,7 +106,6 @@ function Field({ kind, ...props }: Props & { kind: "lite" | "rich" }) {
   );
   useEffect(() => {
     if (built === 0) return;
-    migrations.set(field.current!, migrate);
     const ready = setTimeout(() => {
       if (autofocus) field.current?.focus();
       latest.current.handleEditorReady?.(true);

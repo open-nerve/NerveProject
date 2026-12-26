@@ -196,7 +196,7 @@ export async function draftFilesTab() {
   const seed = async (row: Partial<Draft> = {}, images: string[] = []) => {
     const draft: Draft = {
       ...tab.draft,
-      payload: { name: "Draft", description_html: '<p data-id="base">Draft body</p>' },
+      payload: { name: "Draft", description_html: "<p>Draft body</p>" },
       ...row,
     };
     for (const image of images)

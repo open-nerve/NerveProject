@@ -36,7 +36,6 @@ export const ISSUE_FORM_FIELDS = [
 export type IssueFormField = (typeof ISSUE_FORM_FIELDS)[number];
 
 export type IssueDescriptionLoadState = "loading" | "ready" | "error";
-export type IssueDescriptionChangeSource = "load" | "migration" | "edit";
 /** What the form says of a submission beside its values, for its command; never part of a draft's payload. */
 export type IssueFormSubmitOptions = {
   closeAfterSave?: boolean;

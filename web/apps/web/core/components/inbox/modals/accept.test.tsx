@@ -5,7 +5,6 @@ import { useFormContext } from "react-hook-form";
 import { describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueIntake } from "@nerve/api-client";
 import type { EmptyStateCompact, EmptyStateDetailed } from "@nerve/propel/empty-state";
-import { giveBlockIds } from "@/components/editor/fake-editor";
 import type { IssueFormValues } from "@/components/issues/issue-modal/types";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -187,21 +186,17 @@ describe("the accept modal (R12, re-94 I2)", () => {
     expect(document.activeElement).toBe(rowOf("i-y"));
   });
 
-  it.each([false, true])(
-    "sends the triage alone once nothing changed but the block ids its editor may add (%s), then moves the selection",
-    async (migrated) => {
-      await accepting();
-      if (migrated) await giveBlockIds(modal()!.querySelector("textarea")!);
-      await submit();
-      expect((await callTo("POST", TRIAGE)).body).toEqual({ status: "accepted" });
-      await acceptedAs(detailOf("x", { intake: accepted, state_id: "s-todo" }));
-      expect(modal()).toBeUndefined();
-      expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-y", type: "REPLACE" });
-      expect(document.activeElement).toBe(rowOf("i-y"));
-      expect(toasts.map(({ type, message }) => [type, message])).toEqual([["success", "issue_updated_successfully"]]);
-      expect(page.tab.nerve.calls.filter((call) => call.method !== "GET").map((call) => call.path)).toEqual([TRIAGE]);
-    }
-  );
+  it("sends the triage alone when nothing changed, then moves the selection", async () => {
+    await accepting();
+    await submit();
+    expect((await callTo("POST", TRIAGE)).body).toEqual({ status: "accepted" });
+    await acceptedAs(detailOf("x", { intake: accepted, state_id: "s-todo" }));
+    expect(modal()).toBeUndefined();
+    expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-y", type: "REPLACE" });
+    expect(document.activeElement).toBe(rowOf("i-y"));
+    expect(toasts.map(({ type, message }) => [type, message])).toEqual([["success", "issue_updated_successfully"]]);
+    expect(page.tab.nerve.calls.filter((call) => call.method !== "GET").map((call) => call.path)).toEqual([TRIAGE]);
+  });
 
   it("sends no update once the triage is refused, which is said; the modal open, the selection kept", async () => {
     await accepting();

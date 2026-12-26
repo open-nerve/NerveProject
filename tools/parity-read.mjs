@@ -45,6 +45,11 @@ const SKIPS = [
     call: 'test.skip(browserName === "webkit"',
     why: "H8 (page) holds the editor's chunk; in WebKit a page.route then makes it fetch its preloads again and warn ~3 s later, so its console cannot stay quiet; the close rule with the editor built is the next test's, in WebKit too",
   },
+  {
+    file: "e2e/stories/issue/i2-description.spec.ts",
+    call: 'test.skip(browserName !== "chromium"',
+    why: "I2 (page) composes the first character of a description through an input method, which Playwright drives in Chromium alone (the DevTools protocol's); I2's other page tests run in every browser",
+  },
 ];
 const FIXTURES = "e2e/fixtures";
 const ASSERT = /^e2e\/fixtures\/assert\/([\w-]+)$/;

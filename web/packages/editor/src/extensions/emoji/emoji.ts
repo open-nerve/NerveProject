@@ -4,25 +4,15 @@
  * See the LICENSE file for details.
  */
 
-import {
-  combineTransactionSteps,
-  escapeForRegEx,
-  findChildrenInRange,
-  getChangedRanges,
-  InputRule,
-  mergeAttributes,
-  Node,
-  nodeInputRule,
-  PasteRule,
-} from "@tiptap/core";
+import { escapeForRegEx, InputRule, mergeAttributes, Node, nodeInputRule, PasteRule } from "@tiptap/core";
 import type { EmojiItem } from "./data";
-import { emojis, emojiToShortcode, shortcodeToEmoji } from "./data";
+import { emojis, shortcodeToEmoji } from "./data";
 import { Fragment } from "@tiptap/pm/model";
-import type { Transaction } from "@tiptap/pm/state";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { SuggestionOptions } from "@tiptap/suggestion";
 import { Suggestion } from "@tiptap/suggestion";
-import emojiRegex from "emoji-regex";
+// extensions
+import { isInCode } from "@/extensions/code-inline/in-code";
 // helpers
 import { customFindSuggestionMatch } from "@/helpers/find-suggestion-match";
 
@@ -245,10 +235,10 @@ export const Emoji = Node.create<EmojiOptions, ExtendedEmojiStorage>({
     return [
       new PasteRule({
         find: pasteRegex,
-        handler: ({ range, match, chain }) => {
+        handler: ({ state: { doc }, range, match, chain }) => {
           const name = match[1];
 
-          if (!shortcodeToEmoji(name, this.options.emojis)) {
+          if (!shortcodeToEmoji(name, this.options.emojis) || isInCode(doc, range.from, range.to)) {
             return;
           }
 
@@ -260,6 +250,8 @@ export const Emoji = Node.create<EmojiOptions, ExtendedEmojiStorage>({
                 attrs: {
                   name,
                 },
+                // it stays in the link that the name is in, or all the text of
+                marks: doc.nodeAt(range.from)!.marks.map((mark) => mark.toJSON()),
               },
               {
                 updateSelection: false,
@@ -307,77 +299,6 @@ export const Emoji = Node.create<EmojiOptions, ExtendedEmojiStorage>({
 
             return true;
           },
-        },
-
-        // replace text emojis with emoji node on any change
-        appendTransaction: (transactions, oldState, newState) => {
-          const docChanges =
-            transactions.some((transaction) => transaction.docChanged) && !oldState.doc.eq(newState.doc);
-
-          if (!docChanges) {
-            return;
-          }
-
-          const { tr } = newState;
-          const transform = combineTransactionSteps(oldState.doc, transactions as Transaction[]);
-          const changes = getChangedRanges(transform);
-
-          changes.forEach(({ newRange }) => {
-            // We don’t want to add emoji inline nodes within code blocks.
-            // Because this would split the code block.
-
-            // This only works if the range of changes is within a code node.
-            // For all other cases (e.g. the whole document is set/pasted and the parent of the range is `doc`)
-            // it doesn't and we have to double check later.
-            if (newState.doc.resolve(newRange.from).parent.type.spec.code) {
-              return;
-            }
-
-            const textNodes = findChildrenInRange(newState.doc, newRange, (node) => node.type.isText);
-
-            textNodes.forEach(({ node, pos }) => {
-              if (!node.text) {
-                return;
-              }
-
-              const matches = [...node.text.matchAll(emojiRegex())];
-
-              matches.forEach((match) => {
-                if (match.index === undefined) {
-                  return;
-                }
-
-                const emoji = match[0];
-                const name = emojiToShortcode(emoji, this.options.emojis);
-
-                if (!name) {
-                  return;
-                }
-
-                const from = tr.mapping.map(pos + match.index);
-
-                // Double check parent node is not a code block.
-                if (newState.doc.resolve(from).parent.type.spec.code) {
-                  return;
-                }
-
-                const to = from + emoji.length;
-                const emojiNode = this.type.create({
-                  name,
-                });
-
-                tr.replaceRangeWith(from, to, emojiNode);
-
-                tr.setStoredMarks(newState.doc.resolve(from).marks());
-              });
-            });
-          });
-
-          if (!tr.steps.length) {
-            return;
-          }
-
-          return tr;
         },
       }),
     ];

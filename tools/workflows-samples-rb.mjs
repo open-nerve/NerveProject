@@ -4,17 +4,23 @@
 // as tools/notices-world.mjs's do for tools/notices-samples.mjs: importing them back from there would be a cycle.
 // RL and RB are here too, with "export ", for tools/workflows-samples-guards.mjs and -runtime.mjs (fix round E): the
 // runtime jobs' samples moved to the latter, spread right after RB_SAMPLES.
+import fs from "node:fs";
+import path from "node:path";
+
 export const WF = ".github/workflows";
 export const RB = `${WF}/release-build.yml`;
 export const RL = `${WF}/release.yml`;
-export const CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1";
+const read = (file) => fs.readFileSync(path.resolve(import.meta.dirname, "..", file), "utf8");
+// release.yml's actions/checkout as it is pinned, read from it and not copied: the tool does not judge an action's
+// commit and version, so a change to them must leave the samples as they are.
+export const CHECKOUT = /actions\/checkout@.*/.exec(read(RL))[0];
 // check's name line: runtime has the same if (M8 P7c spec §2.12), so check's anchors start at its name
 const CHECK_JOB = "    name: check (${{ matrix.arch }})\n";
 const RB_MATRIX =
-  "        include:\n          - arch: amd64\n            runner: ubuntu-24.04\n          - arch: arm64\n";
+  "        include:\n          - arch: amd64\n            runner: ubuntu-24.04\n          - arch: arm64\n            runner: ubuntu-24.04-arm\n";
 
 export const after = (file, anchor, added) => [file, anchor, anchor + added];
-export const one = (name, [file, old, text], want) => ({ name, edits: [[file, old, text]], want: `${file}: ${want}` });
+export const one = (name, edit, want) => ({ name, edits: [edit], want: `${edit[0]}: ${want}` });
 
 export const RB_SAMPLES = [
   // the drafter's 31
@@ -87,11 +93,7 @@ export const RB_SAMPLES = [
   ),
   one(
     "fix2 28 (t13-mut-persist): RB's check checkout keeps its credentials",
-    [
-      RB,
-      `      - uses: ${CHECKOUT}\n        with:\n          persist-credentials: false\n      # 版本先经`,
-      `      - uses: ${CHECKOUT}\n      # 版本先经`,
-    ],
+    [RB, "        with:\n          persist-credentials: false\n", "", "check"],
     "job check: a checkout without persist-credentials: false"
   ),
   one(
@@ -108,11 +110,7 @@ export const RB_SAMPLES = [
   ),
   one(
     "wb D7: RB's check matrix from an input",
-    [
-      RB,
-      `      matrix:\n${RB_MATRIX}            runner: ubuntu-24.04-arm\n    runs-on: \${{ matrix.runner }}\n    # 起草`,
-      "      matrix:\n        include: ${{ fromJSON(inputs.matrix) }}\n    runs-on: ${{ matrix.runner }}\n    # 起草",
-    ],
+    [RB, RB_MATRIX, "        include: ${{ fromJSON(inputs.matrix) }}\n", "check"],
     "job check's strategy must be literal"
   ),
 

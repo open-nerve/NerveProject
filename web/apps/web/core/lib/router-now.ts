@@ -18,7 +18,7 @@ import {
 // writes a push or a replace into the window as it completes it; it starts a POP from the popstate it listens to,
 // before any of the page's effects run), and it sees what neither the window nor the page's drawing does, a navigation
 // still pending (a link to a route whose loader or module is not in yet), whose place the page's replace would take.
-// The one reader of react-router's UNSAFE_DataRouterContext (8.3.0, pinned in the workspace's catalog: a new version
+// The one reader of react-router's UNSAFE_DataRouterContext (8.5.3, pinned in the workspace's catalog: a new version
 // is checked here first): the app's HydratedRouter draws the same RouterProvider through the bare "react-router".
 // Outside a data router the hooks throw, as useNavigation does. The router's location has its basename in its
 // pathname, useLocation()'s has not (react-router's stripBasename): the app's basename is "/", the two the same; a

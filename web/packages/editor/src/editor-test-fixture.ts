@@ -26,8 +26,8 @@ export function destroyEditors() {
   for (const editor of openEditors.splice(0)) editor.destroy();
 }
 
-/** HTML without what the editor adds to the bare HTML it opens: classes, block ids, how a link opens. */
-export const bare = (html: string) => html.replace(/ (?:class|data-id|data-tight|spellcheck|target|rel)="[^"]*"/g, "");
+/** HTML without what the editor adds to the bare HTML it opens: classes, how a link opens. */
+export const bare = (html: string) => html.replace(/ (?:class|data-tight|spellcheck|target|rel)="[^"]*"/g, "");
 
 /**
  * Typed text, delivered as ProseMirror's DOM observer delivers it: each character goes to the handleTextInput props (the
@@ -88,7 +88,7 @@ export const createEditor = async ({
     content,
   });
   openEditors.push(editor);
-  // the editor finishes setting up (initial ids, focus) in its "create" event, one task later
+  // the editor finishes setting up in its "create" event, one task later
   await new Promise((resolve) => editor.on("create", resolve));
   return editor;
 };

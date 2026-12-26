@@ -86,7 +86,6 @@ it.each(["detail", "peek"] as const)("%s saves only confirmed UUIDs and does not
   await tab.debounce();
   expect(tab.patches()).toHaveLength(1);
   expect(tab.patches()[0]!.body).toMatchObject({ description_html: expect.stringContaining(`src="${id}"`) });
-  expect(tab.patches()[0]!.body).not.toHaveProperty("skip_activity");
   expect(JSON.stringify(tab.patches()[0]!.body)).not.toContain("grant=");
   const first = document.querySelector("img.image-component")!.getAttribute("src");
   await act(async () => vi.advanceTimersByTimeAsync(60_100));
@@ -140,8 +139,7 @@ it("a concurrent canonical body requires an explicit choice and does not silentl
   const id = await uploadImage();
   tab.control.patch = (call) => call.answer(problem(422, "validation_failed"));
   await tab.debounce();
-  tab.control.core = (call) =>
-    call.answer(json(200, { ...tab.canonical(), description_html: '<p data-id="other">Another tab</p>' }));
+  tab.control.core = (call) => call.answer(json(200, { ...tab.canonical(), description_html: "<p>Another tab</p>" }));
   await act(async () => {
     await tab.app.issue.issues.refreshAuthoritative(tab.issue.id);
   });
@@ -396,9 +394,7 @@ it.each(["detail", "peek"] as const)(
     expect(tab.titleField()).toBeNull();
     await act(async () => pending!.answer(problem(503, "server_busy")));
     tab.control.core = (call) =>
-      call.answer(
-        json(200, { ...tab.canonical(), attachment_count: 1, description_html: '<p data-id="other">Another tab</p>' })
-      );
+      call.answer(json(200, { ...tab.canonical(), attachment_count: 1, description_html: "<p>Another tab</p>" }));
     await tab.click("common.retry");
     await waitForPickerDOM(() => !!tab.editor(), "fresh owner");
     expect(tab.titleField()!.value).toBe("Unsaved local title");
@@ -436,7 +432,7 @@ it.each(["detail", "peek"] as const)(
   }
 );
 
-it("replacing a saved image saves the new identity as an ordinary versioned edit without deleting the old asset", async () => {
+it("replacing a saved image saves the new identity without deleting the old asset", async () => {
   await tab.render();
   const first = await uploadImage();
   await tab.debounce();
@@ -457,11 +453,10 @@ it("replacing a saved image saves the new identity as an ordinary versioned edit
   const body = tab.patches()[1]!.body as { description_html: string };
   expect(body.description_html).toContain(`src="${second}"`);
   expect(body.description_html).not.toContain(first);
-  expect(body).not.toHaveProperty("skip_activity");
   expect(tab.nerve.calls.some((call) => call.method === "DELETE")).toBe(false);
 });
 
-it("reordering two saved images saves the new order as an ordinary versioned edit without copying either", async () => {
+it("reordering two saved images saves the new order without copying either", async () => {
   await tab.render();
   await tab.paste(undefined, [imageFile(), imageFile()]);
   await waitForPickerDOM(() => tab.puts.length === 2, "two image PUTs");
@@ -479,25 +474,19 @@ it("reordering two saved images saves the new order as an ordinary versioned edi
   expect(tab.patches()).toHaveLength(2);
   const reordered = tab.patches()[1]!.body as { description_html: string };
   expect(reordered.description_html.indexOf(lower!)).toBeLessThan(reordered.description_html.indexOf(upper!));
-  expect(reordered).not.toHaveProperty("skip_activity");
   expect(tab.nerve.calls.some((call) => call.path.endsWith("/duplicate"))).toBe(false);
 });
 
-it("a stored image without its block identity gains one in a single migration write", async () => {
+it("a stored image without an id or a size is drawn in its own size, which saves nothing", async () => {
   const id = "33333333-3333-4333-8333-333333333333";
   tab.assets.set(id, { ...contentAssetOf(id, tab.hosts.issue, "description"), is_bound: true });
-  await tab.setBody(`<p data-id="base">Original body</p><image-component src="${id}"></image-component>`);
+  await tab.setBody(`<p>Original body</p><image-component src="${id}"></image-component>`);
   await tab.render();
   await waitForPickerDOM(() => !!document.querySelector("img.image-component"), "stored image");
+  const image = document.querySelector("img.image-component")!;
+  Object.defineProperties(image, { naturalWidth: { value: 200 }, naturalHeight: { value: 100 } });
+  await act(async () => image.dispatchEvent(new Event("load")));
+  expect(getComputedStyle(image).aspectRatio).toBe("2 / 1");
   await tab.debounce();
-  expect(tab.patches()).toHaveLength(1);
-  expect(tab.patches()[0]!.body).toEqual({
-    description_html: expect.stringContaining(`src="${id}"`),
-    skip_activity: true,
-  });
-  const saved = (tab.patches()[0]!.body as { description_html: string }).description_html;
-  const image = new DOMParser().parseFromString(saved, "text/html").querySelector("image-component");
-  expect(image?.getAttribute("id") ?? image?.getAttribute("data-id")).toMatch(/^[0-9a-f-]{36}$/);
-  await tab.debounce();
-  expect(tab.patches()).toHaveLength(1);
+  expect(tab.patches()).toHaveLength(0);
 });

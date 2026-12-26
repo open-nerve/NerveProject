@@ -107,10 +107,9 @@ func TestIssueUpdatedEventMentions(t *testing.T) {
 
 // A save that mentions only those mentioned before subscribes no one again
 // (R7) and its event has no mention; neither has a patch without a
-// description, though the stored one mentions someone with no mention row;
-// a save written but unchanged (skip_activity) publishes nothing (spec 2.2).
+// description, though the stored one mentions someone with no mention row.
 func TestIssueUpdatedEventWithoutNewMentions(t *testing.T) {
-	for _, tc := range []string{"same mentions", "no description", "written unchanged"} {
+	for _, tc := range []string{"same mentions", "no description"} {
 		t.Run(tc, func(t *testing.T) {
 			_, w, id := newUpdate()
 			w.issues.issue.DescriptionHTML = "<p>Old</p>" + mentioning(bob)
@@ -119,12 +118,9 @@ func TestIssueUpdatedEventWithoutNewMentions(t *testing.T) {
 			p := &recordedEvents{t: t}
 			old := w.issues.issue.DescriptionHTML
 			patch := domain.IssuePatch{DescriptionHTML: evptr("<p>New</p>" + mentioning(bob, bob))}
-			switch tc {
-			case "no description":
+			if tc == "no description" {
 				w.issues.mentions = nil
 				patch = domain.IssuePatch{Name: evptr("Mend")}
-			case "written unchanged":
-				patch = domain.IssuePatch{DescriptionHTML: evptr(`<p data-id="block">Old</p>` + mentioning(bob)), SkipActivity: evptr(true)}
 			}
 			if _, err := mentionUpdate(w, p).Execute(as(alice), id, patch); err != nil {
 				t.Fatal(err)
@@ -136,10 +132,6 @@ func TestIssueUpdatedEventWithoutNewMentions(t *testing.T) {
 				wantIssueEvent(t, p, "issue.updated", id, []shared.Change{{Field: "description", Old: &old, New: &clean}})
 			case "no description":
 				wantIssueEvent(t, p, "issue.updated", id, []shared.Change{{Field: "name", Old: evptr("Fix"), New: evptr("Mend")}})
-			case "written unchanged":
-				if len(p.rows) != 0 || w.issues.descriptionWrites != 1 {
-					t.Fatalf("events=%+v description writes=%d", p.rows, w.issues.descriptionWrites)
-				}
 			}
 			if calls := subscribed(w); !reflect.DeepEqual(calls, want) {
 				t.Fatalf("subscriptions=%q want %q", calls, want)

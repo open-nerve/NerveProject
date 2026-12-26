@@ -170,7 +170,6 @@ it("saveToDraftsFromCreateKeepsFormOnRefusal: empty title bypasses publish valid
       module_ids: [],
     },
   });
-  expect(writes()[0]!.body).not.toHaveProperty("skip_activity");
   expect(writes()[0]!.body).not.toHaveProperty("is_draft");
   await escape(dialogs()[0]);
   expect(close).not.toHaveBeenCalled();

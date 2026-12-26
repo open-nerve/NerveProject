@@ -32,6 +32,7 @@ import {
 // types
 import type { IEditorProps } from "@/types";
 // local imports
+import { CompositionExtension } from "./composition";
 import { CustomImageExtension } from "./custom-image/extension";
 import { EmojiExtension } from "./emoji/extension";
 import { LineBreakExtension } from "./line-breaks";
@@ -40,7 +41,6 @@ import { CustomPlaceholderExtension } from "./placeholder";
 import { CustomStarterKitExtension } from "./starter-kit";
 import { StoredHTMLExtension } from "./stored-html";
 import { CustomTaskItemExtension, CustomTaskListExtension } from "./task-list";
-import { UniqueID } from "./unique-id/extension";
 
 type TArguments = Pick<
   IEditorProps,
@@ -97,13 +97,12 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     }),
     CustomCodeBlockExtension,
     CustomCodeInlineExtension,
-    StoredHTMLExtension,
+    StoredHTMLExtension(),
     LineBreakExtension,
+    CompositionExtension,
     MarkdownPasteExtension.configure({
       // in pasted plain text, <T> or <project-id> is text; as a tag the schema would drop it
       html: false,
-      transformCopiedText: false,
-      transformPastedText: true,
       breaks: true,
     }),
     Table,
@@ -121,7 +120,6 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
       getEditorMetaData,
       isTouchDevice,
     }),
-    UniqueID,
   ];
 
   if (!disabledExtensions.includes("image")) {

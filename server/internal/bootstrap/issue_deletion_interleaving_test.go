@@ -374,7 +374,7 @@ func furnishDeletionIssue(t *testing.T, w issueWorld, projectID, issueID uuid.UU
 	}
 	decodeAnswer(t, w.send(t, "alice", "POST", "/api/v0/projects/"+projectID.String()+"/labels", `{"name":"Audit coverage"}`, 201), &label)
 	w.send(t, "alice", "PATCH", "/api/v0/issues/"+issueID.String(), fmt.Sprintf(`{"assignee_ids":["%s"],"label_ids":["%s"]}`, w.ids["alice"], label.ID), 200)
-	patchDescription(t, w, "alice", issueID, mentionHTML(w.ids["alice"]), false)
+	patchDescription(t, w, "alice", issueID, mentionHTML(w.ids["alice"]))
 	seedIssueLinks(t, w.pool, issueID, w.ids["alice"])
 	w.send(t, "alice", "POST", reactionsOf(issueID), `{"reaction":"128077"}`, 201)
 	comment := w.newComment(t, "alice", issueID)

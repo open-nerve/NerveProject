@@ -157,6 +157,37 @@ it("still pastes Markdown as formatting around text in angle brackets", async ()
   expect(dom.querySelector('[data-type="emoji"]')).not.toBeNull();
 });
 
+const EMOJI = '<span data-name="rocket" data-type="emoji">🚀</span>';
+const LINK = '<a href="https://x.test/a">';
+it.each([
+  { from: "Markdown", text: "run `echo 🚀 a:b:c` now", html: "<p>run <code>echo 🚀 a:b:c</code> now</p>" },
+  {
+    from: "Markdown",
+    text: "a 🚀\n\n```\nx = '🚀'\n:b:\n```",
+    html: "<p>a 🚀</p><pre><code>x = '🚀'\n:b:</code></pre>",
+  },
+  { from: "Markdown", text: "[🚀](https://x.test/a) **⚠️ 🐕**", html: `<p>${LINK}🚀</a> <strong>⚠️ 🐕</strong></p>` },
+  { from: "Markdown", text: "[:rocket: a](https://x.test/a) :rocket:", html: `<p>${LINK}${EMOJI} a</a> ${EMOJI}</p>` },
+  ...[
+    "<p>run <code>echo 🚀 a:b:c</code> now</p><pre><code>x = '🚀'\n:b:</code></pre>",
+    `<p>${LINK}🚀</a> <strong>⚠️ 🐕</strong></p>`,
+  ].map((html) => ({ from: "HTML", text: html, html })),
+])("pastes emojis where they are in code, links and bold text, from $from: $text", async ({ from, text, html }) => {
+  const editor = await createEditor();
+  pasteText(editor, text, from === "HTML" ? "text/html" : "text/plain");
+  expect(bare(editor.getHTML())).toBe(html);
+});
+
+it.each([
+  { into: "a code block", content: "<pre><code>ab</code></pre>", html: "<pre><code>a🚀 :rocket:b</code></pre>" },
+  { into: "inline code", content: "<p><code>ab</code></p>", html: "<p><code>a🚀 :rocket:b</code></p>" },
+])("leaves what is pasted into $into as it is, emojis too", async ({ content, html }) => {
+  const editor = await createEditor({ content });
+  editor.commands.setTextSelection(2);
+  pasteText(editor, "🚀 :rocket:");
+  expect(bare(editor.getHTML())).toBe(html);
+});
+
 it.each([
   { text: "- a\n- [x] b\n- c", lists: ["UL a", "UL taskList b", "UL c"] },
   { text: "1. [x] a\n2. [ ] b", lists: ["UL taskList a b"] },

@@ -56,4 +56,3 @@ export const IMAGE_ALIGNMENT_OPTIONS: {
     icon: AlignRightOutline,
   },
 ];
-export const getImageBlockId = (id: string) => `editor-image-block-${id}`;

@@ -53,12 +53,7 @@ type Props = {
    * @description Submit handler, the actual function which will be called when the form is submitted; it answers the
    * description as nerve stored it, in the form initialValue has it
    */
-  onSubmit: (
-    value: {
-      description_html: string;
-    },
-    isMigrationUpdate?: boolean
-  ) => Promise<string>;
+  onSubmit: (value: { description_html: string }) => Promise<string>;
   /**
    * @description Placeholder, if not provided, the placeholder will be the default placeholder
    */
@@ -128,13 +123,11 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
   } = useConfirmedAutosave({
     initial: initialValue ?? "",
     same: sameDescription,
-    // Transient is the editor's own migration: the block identities it gives a stored body as it builds its view.
-    // Anything typed after them is no migration (M8 P5 spec §2.12).
-    save: (description_html, isMigrationUpdate) => onSubmit({ description_html }, isMigrationUpdate),
+    save: (description_html) => onSubmit({ description_html }),
     prepareSave: prepareSubmit
       ? () => {
           const submit = prepareSubmit();
-          return (description_html, isMigrationUpdate) => submit({ description_html }, isMigrationUpdate);
+          return (description_html) => submit({ description_html });
         }
       : undefined,
     status: setIsSubmitting,
@@ -212,9 +205,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
           workspaceId={workspaceDetails.id}
           projectId={projectId}
           dragDropEnabled
-          onChange={(_document, description_html, options) => {
-            change(description_html, !!options?.isMigrationUpdate);
-          }}
+          onChange={(_document, description_html) => change(description_html)}
           placeholder={placeholder ?? ((isFocused, value) => t(getDescriptionPlaceholderI18n(isFocused, value)))}
           containerClassName={containerClassName}
         />
