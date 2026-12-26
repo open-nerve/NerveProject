@@ -104,15 +104,19 @@ export function EmojiRoot(props: EmojiRootProps) {
           data-slot="emoji-picker-list"
           className={cn("pb-2 select-none")}
           components={{
-            CategoryHeader: ({ category, ...rest }) => (
-              <div
-                data-slot="emoji-picker-list-category-header"
-                className="bg-surface-1 px-3 pb-1.5 text-11 font-medium text-tertiary"
-                {...rest}
-              >
-                {t(EMOJI_GROUPS[category.label] ?? category.label)}
-              </div>
-            ),
+            CategoryHeader: ({ category, ...rest }) => {
+              // frimousse also draws one that is not of the data, hidden, to measure it
+              const key = EMOJI_GROUPS[category.label];
+              return (
+                <div
+                  data-slot="emoji-picker-list-category-header"
+                  className="bg-surface-1 px-3 pb-1.5 text-11 font-medium text-tertiary"
+                  {...rest}
+                >
+                  {key ? t(key) : category.label}
+                </div>
+              );
+            },
             Row: ({ children, ...rest }) => (
               <div data-slot="emoji-picker-list-row" className="scroll-my-1.5 px-1.5" {...rest}>
                 {children}
