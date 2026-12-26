@@ -115,11 +115,16 @@ const mount = async (initialValue: string) => {
 describe("an open editor whose page changes its language", () => {
   it("says it in what React does not draw, and back", async () => {
     await mount(`<h2></h2>${TABLE}${TASKS}`);
+    const drawn = () => [...host.querySelectorAll('input[type="checkbox"], .ProseMirror li')];
+    const before = drawn();
+    expect(before).toHaveLength(4);
     expect(outsideReact()).toEqual({ placeholder: "Heading 2", ...ENGLISH });
     await speak("zh-CN");
     expect(outsideReact()).toEqual({ placeholder: "二级标题", ...CHINESE });
     await speak("en");
     expect(outsideReact()).toEqual({ placeholder: "Heading 2", ...ENGLISH });
+    // renamed where they are: the tasks are not drawn again
+    expect(drawn().map((element, at) => element === before[at])).toEqual([true, true, true, true]);
   });
 
   it("opens in it, too", async () => {

@@ -224,12 +224,7 @@ test("S7 (page): one whose language is Chinese reads in it the menu of a selecti
   // A code block, a task and a callout with the pickers of its colour and its icon.
   await editor.getByText("代码块", { exact: true }).hover();
   await editor.getByRole("button", { name: "复制代码", exact: true }).hover();
-  await expect(
-    page
-      .getByRole("tooltip")
-      .or(page.getByText("复制代码", { exact: true }))
-      .first()
-  ).toBeVisible();
+  await expect(page.getByRole("tooltip")).toHaveText("复制代码");
   await expect(editor.getByRole("checkbox", { name: "待办：买菜", exact: true })).toBeVisible();
   const callout = editor.locator(".editor-callout-component");
   await callout.hover();
