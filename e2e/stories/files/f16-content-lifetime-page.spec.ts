@@ -15,7 +15,13 @@ import { assetRows } from "../../fixtures/assert/storage";
 import { createIssueComment } from "../../fixtures/comments";
 import { bearer, password } from "../../fixtures/auth";
 import { submitSignIn } from "../../fixtures/auth-pages";
-import { chooseAttachment, contentFilesPage, textFile, type ContentFile } from "../../fixtures/content-files-page";
+import {
+  attachmentsRead,
+  chooseAttachment,
+  contentFilesPage,
+  textFile,
+  type ContentFile,
+} from "../../fixtures/content-files-page";
 import { recordToasts, toast } from "../../fixtures/cycle-pages";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
@@ -140,8 +146,11 @@ async function holdNextRead(page: Page, issueID: string) {
   return { reached: reached.promise, answer: ending.resolve };
 }
 
-/** The work item's attachment widget, expanded once the description above it shows (M5-06i). */
-const openFiles = (c: Controls) => expandBelowDescription(c.document, c.trigger);
+/** The work item's attachment widget, expanded once the description above it shows (M5-06i), its files read. */
+async function openFiles(c: Controls) {
+  await expandBelowDescription(c.document, c.trigger);
+  await attachmentsRead(c.widget);
+}
 
 /**
  * A confirmed upload of file into the work item's own attachment widget: a toast says so, and the widget lists the file

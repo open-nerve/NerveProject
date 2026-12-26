@@ -2,7 +2,14 @@
 import type { Locator, Page, Request } from "@playwright/test";
 
 import { assetRows, imageHTML } from "../../fixtures/assert/storage";
-import { chooseAttachment, contentFilesPage, dropFiles, pngFile, textFile } from "../../fixtures/content-files-page";
+import {
+  attachmentsRead,
+  chooseAttachment,
+  contentFilesPage,
+  dropFiles,
+  pngFile,
+  textFile,
+} from "../../fixtures/content-files-page";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
 import { test } from "../../fixtures/profile-image-wire";
@@ -27,6 +34,7 @@ async function openDraft(page: Page, baseURL: string, slug: string, draftID: str
   for (const index of Array.from({ length: images }, (_, i) => i))
     // eslint-disable-next-line no-await-in-loop -- Each image decodes before the form can be submitted.
     await expectDecoded(shown.nth(index));
+  await attachmentsRead(filesOf(modal));
   return modal;
 }
 const filesOf = (modal: Locator) => modal.getByRole("region", { name: "Attachments", exact: true });

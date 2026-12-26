@@ -10,6 +10,7 @@ import { accountId, bearer, emailFor, newAccount } from "../../fixtures/auth";
 import { createCommentReaction, createIssueComment, createIssueReaction } from "../../fixtures/comments";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { deferred } from "../../fixtures/deferred";
+import { recordApi } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
 import {
@@ -21,6 +22,7 @@ import {
 import { createIssue } from "../../fixtures/issues";
 import { answerTo, holdAnswer, moveWithinApp, registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
+import { settled } from "../../fixtures/workspace-view-pages";
 
 test.describe("New York date boundaries", () => {
   test.use({ timezoneId: "America/New_York" });
@@ -325,6 +327,7 @@ test("C12 (review): a full catalog revokes a private hot project's visibility be
   await addProjectMembers(api, seed.member.token, seed.project.id, [{ member_id: member.id, role: 15 }]);
   const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Private hot facts" });
   await page.clock.install();
+  const recorded = recordApi(page);
   const { watch } = await openIssueList(page, { ...seed, member });
   const trigger = page.locator(`#issue-${issue.id}`);
   await expect(trigger).toBeVisible();
@@ -332,6 +335,8 @@ test("C12 (review): a full catalog revokes a private hot project's visibility be
   const release = await holdAnswer(page, "GET", `/api/v0/issues/${issue.id}`, 1, request.resolve);
   await trigger.click();
   await request.promise;
+  // Whatever else is read of the project is answered while the reader is still in it: all but the one held.
+  await settled(page, recorded, 1);
   expect(
     await projectMemberWrites(api, seed.project.id).remove(
       seed.member.token,

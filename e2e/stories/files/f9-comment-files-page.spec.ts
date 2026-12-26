@@ -112,15 +112,16 @@ pageFileStory(
     await write("Third comment whose answer is lost");
     await choose(page, composer, third);
     const thirdID = await files.transfer(2, "COMMENT_ATTACHMENT", scope, third);
+    let lost = false;
     await page.route(
       (url) => url.pathname === path,
       async (route) => {
-        if (route.request().method() !== "POST") return route.fallback();
+        if (route.request().method() !== "POST" || lost) return route.fallback();
+        lost = true;
         sent.push(route.request().postDataJSON());
         await route.fetch();
         await route.abort("failed");
-      },
-      { times: 1 }
+      }
     );
     await submit.click();
     const unknown = page.getByRole("status").filter({ hasText: "The comment may have been saved." });

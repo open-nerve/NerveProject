@@ -36,6 +36,16 @@ export async function chooseAttachment(page: Page, region: Locator, file: Conten
   await region.getByRole("button", { name: "Upload file", exact: true }).click();
 }
 
+/**
+ * Waits until the attachments of region, a widget's, have been read: a file it confirms has them read again, and that
+ * read takes the place of one still out, which the page gives up.
+ */
+export async function attachmentsRead(region: Locator) {
+  await expect(
+    region.getByText("No attachments.", { exact: true }).or(region.getByRole("listitem")).first()
+  ).toBeVisible();
+}
+
 type Carried = { name: string; type: string; base64: string };
 const carried = (files: readonly ContentFile[]): Carried[] =>
   files.map(({ name, type, bytes }) => ({ name, type, base64: bytes.toString("base64") }));
@@ -220,7 +230,7 @@ export async function contentFilesPage(world: PageFileStoryWorld, info: TestInfo
   };
   const downloaded = (control: Locator, file: ContentFile) => downloadedExactly(page, control, file);
   /**
-   * Opens the page of the work item issue with its attachments' widget open below its description, and gives the
+   * Opens the page of the work item issue with its attachments' widget open and read below its description, and gives the
    * widget and preparation(), which waits for the page's next preparation of a file (POST /api/v0/assets) and gives
    * nerve's answer to it (M8 P6 whole-branch review M11).
    */
@@ -229,6 +239,7 @@ export async function contentFilesPage(world: PageFileStoryWorld, info: TestInfo
     const widget = trigger.locator("xpath=../following-sibling::*[1]");
     await page.goto(`${baseURL}/${files.workspace.slug}/browse/${files.project.identifier}-${issue.sequence_id}`);
     await expandBelowDescription(page.locator(`[id="editor-container-${issue.id}"] .ProseMirror`), trigger);
+    await attachmentsRead(widget);
     const preparation = () =>
       page.waitForResponse(
         (response) => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v0/assets"

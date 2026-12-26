@@ -8,6 +8,7 @@ import {
   cycleSection,
   cyclesPath,
   dayFromToday,
+  recordApi,
   tabKey,
   tabStops,
   toast,
@@ -31,6 +32,7 @@ import {
 } from "../../fixtures/planning-list-pages";
 import { answerTo, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
+import { settled } from "../../fixtures/workspace-view-pages";
 
 // G19, a cycle's page's work items (M6 P5b spec 2.1, 2.7, 2.8, 2.10; M4 handoff M6-02; v0 design 7.7), as mem and
 // Web's guests use them in a browser: a list read belongs to its session and its page, so nerve's late answer never
@@ -134,6 +136,7 @@ test("G19 (page): Now's page reads its list again and nerve's answer is held; th
   const page = await signedInPage(w.mem.tokens);
   await page.clock.install();
   const watch = await watchPage(page);
+  const recorded = recordApi(page);
   await page.goto(w.path(now.id));
   await expect.poll(() => shownItems(page)).toEqual(["Build", "Plan"]);
 
@@ -146,6 +149,8 @@ test("G19 (page): Now's page reads its list again and nerve's answer is held; th
   await expect(page).toHaveURL(w.path(now.id));
   await expect(headerCount(page, "Now")).toHaveText("2");
   const membership = await projectMembershipOf(api, w.token, w.web.id, w.mem.id);
+  // Whatever else is read of Web is answered while mem is still in it: all but the one held.
+  await settled(page, recorded, 1);
   expect(await projectMemberWrites(api, w.web.id).remove(w.token, membership), "mem removed from Web").toEqual({
     status: 204,
   });

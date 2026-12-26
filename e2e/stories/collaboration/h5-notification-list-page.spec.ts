@@ -94,7 +94,7 @@ test("H5 (page): bob's notifications page lists a hundred, then the rest by Load
   await expect(cards).toHaveCount(100);
   await expect(more).toBeVisible();
   const first = "tab=all&archived=false&snoozed=false&limit=100";
-  expect(opened()).toEqual({
+  await expect.poll(opened).toEqual({
     pending: 0,
     requests: [
       ...APP,
@@ -199,9 +199,9 @@ test("H5 (page): bob's notifications page lists a hundred, then the rest by Load
 
   // The default view's first hundred, every one archived by its card (pressed in the page, all at once): none shown,
   // "Load more" still, which reads the rest. The store sends the hundred changes one at a time, each followed by a
-  // read of the counts: a while in Firefox and WebKit.
-  await toggleIn(page, "Display", "Show archived");
-  await expect(cards).toHaveCount(100);
+  // read of the counts: a while in Firefox and WebKit. The view shows the hundred it held while it is read again: that is
+  // answered first, as it would bring in the rest for each archived before it.
+  await asked(() => toggleIn(page, "Display", "Show archived"), 100, [listRead(slug, first)]);
   const archives = page.getByRole("button", { name: `Archive WEB-${many.sequence_id} Many`, exact: true });
   await archives.evaluateAll((buttons) => buttons.forEach((button) => (button as HTMLButtonElement).click()));
   await expect(cards).toHaveCount(0, { timeout: 30_000 });

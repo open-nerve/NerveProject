@@ -35,6 +35,7 @@ import {
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { expectPopupBesideButton, holdAnswer, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
+import { settled } from "../../fixtures/workspace-view-pages";
 
 // H20's page version for the intake page's keys and names (M7 design 2, H20; P5a spec 2.6–2.8, 2.12, R5, R14, R35;
 // M3 closeout 48): the tabs say their total and which is chosen, the arrow keys choosing; the filters are a named
@@ -213,6 +214,7 @@ test("H20 (page): alice accepts, declines and deletes from Web's intake page by 
 
   const page = await signedInPage(alice.tokens);
   const watch = await watchPage(page);
+  const recorded = recordApi(page);
   await page.goto(intakePath(slug, web.id));
   await expect.poll(() => shownRows(page)).toEqual([spam, crash, slow, dark].map(rowName));
   await expect(page).toHaveURL(selecting(spam));
@@ -250,9 +252,11 @@ test("H20 (page): alice accepts, declines and deletes from Web's intake page by 
   await expectLanded(intakeRow(page, slow));
   await expect(page).toHaveURL(selecting(slow));
 
-  // Slow deleted by Tab and Enter, nerve's answer held: locked; then the selection cleared, the focus on the list,
-  // which selects Dark, and the modal gone (checked after the focus, which lands once the deletion is settled).
+  // Slow, all that the page reads of it answered, deleted by Tab and Enter, nerve's answer held: locked; then the
+  // selection cleared, the focus on the list, which selects Dark, and the modal gone (checked after the focus, which
+  // lands once the deletion is settled).
   await expectHeaderOf(page, slow);
+  await settled(page, recorded);
   await options.focus();
   await chooseByKeyboard(page, options, "Delete");
   const deleting = page.getByRole("dialog", { name: "Delete work item", exact: true });

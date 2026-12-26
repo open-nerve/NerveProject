@@ -12,10 +12,12 @@ import {
 import { accountId, emailFor, password } from "../../fixtures/auth";
 import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
+import { recordApi } from "../../fixtures/cycle-pages";
 import { createIssue } from "../../fixtures/issues";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { answerTo, moveWithinApp, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
+import { settled } from "../../fixtures/workspace-view-pages";
 
 test("I22 (page): a real creation is committed before another tab signs out and signs a different account in; the old reply cannot toast, navigate, project its hidden row or close the new account's form", async ({
   api,
@@ -44,9 +46,11 @@ test("I22 (page): a real creation is committed before another tab signs out and 
   await createWorkspace(api, next.token, { name: "Beta", slug: beta });
   const ops = await createProject(api, next.token, beta, { name: "Ops", identifier: "OPS" });
   const nextItem = await createIssue(api, next.token, ops.id, { name: "Next account's own project" });
+  const recorded = recordApi(page);
   const { watch } = await openIssueList(page, seed);
   const second = await context.newPage();
   const secondWatch = await watchPage(second);
+  const secondRecorded = recordApi(second);
   await second.goto(seed.path);
   await expect(second.getByRole("button", { name: "Open workspace switcher", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add work item", exact: true }).click();
@@ -74,6 +78,9 @@ test("I22 (page): a real creation is committed before another tab signs out and 
       .toEqual([{ created_by_id: seed.member.id, updated_by_id: seed.member.id }]);
     await expect(form.getByRole("button", { name: "Saving", exact: true })).toBeDisabled();
     await second.getByRole("button", { name: "Open workspace switcher", exact: true }).click();
+    // nerve refuses a read whose session has ended: both tabs' are answered first, but for the creation held.
+    await settled(page, recorded, 1);
+    await settled(second, secondRecorded);
     expect(
       (
         await answerTo(second, "POST", "/api/v0/auth/logout", () =>
