@@ -80,7 +80,7 @@ func startObservedApp(t *testing.T, cfg config.Config, r *requestQueries) string
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.close)
+	closeAtEnd(t, a)
 	return runBuiltApp(t, a)
 }
 func newObservedIssueWorld(t *testing.T) issueWorld {

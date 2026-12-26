@@ -74,7 +74,7 @@ func TestAssetReadUsesOneSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.close)
+	closeAtEnd(t, a)
 	w := prepareIssueWorld(t, issueWorld{base: runBuiltApp(t, a), pool: pool, contract: apitest.Load(t), tokens: map[string]string{}, ids: map[string]uuid.UUID{}})
 	item := w.newWorkItem(t)
 	row := assetRowForHost(t, w, domain.ScopeIssue, item, item)

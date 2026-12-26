@@ -96,7 +96,7 @@ func assetLifetimeFollowsApp(t *testing.T, configure func(*config.Config)) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				t.Cleanup(a.close)
+				closeAtEnd(t, a)
 				var stop func()
 				base, stop = runBuiltAppWithStop(t, a)
 				// The app answers /healthz while River still starts in the

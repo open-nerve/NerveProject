@@ -54,7 +54,7 @@ func TestStorageDoesNotWidenJSONAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.close)
+	closeAtEnd(t, a)
 	base := runBuiltApp(t, a)
 	contract := apitest.Load(t)
 	for _, tc := range []struct {

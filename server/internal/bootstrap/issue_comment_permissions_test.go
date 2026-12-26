@@ -70,7 +70,7 @@ func TestCommentPermissions(t *testing.T) {
 }
 
 func TestCommentPermissionsRefuseBeforeExternalProjectLock(t *testing.T) {
-	t.Parallel()
+	alone(t, limitsAreShort)
 	w := newIssueWorldWith(t, func(cfg *config.Config) { cfg.Database.LockTimeout = 3 * time.Second })
 	id := w.newWorkItem(t)
 	c := w.newComment(t, "alice", id)

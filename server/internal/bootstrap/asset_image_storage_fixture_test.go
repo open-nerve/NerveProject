@@ -42,7 +42,7 @@ func startImageAPIWorld(t *testing.T, cfg config.Config, factories appFactories)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.close)
+	closeAtEnd(t, a)
 	base, stop := runBuiltAppWithStop(t, a)
 	w := issueWorld{base: base, pool: openPool(t, cfg.Database.URL), contract: apitest.Load(t), tokens: map[string]string{}, ids: map[string]uuid.UUID{}}
 	w.tokens["alice"] = registerAccount(t, w.contract, base, "alice@example.com").AccessToken

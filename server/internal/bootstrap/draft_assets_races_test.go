@@ -139,7 +139,7 @@ func TestDraftAssetPublishWithLateCandidate(t *testing.T) {
 }
 
 func TestDraftAssetsMoveWhole1001(t *testing.T) {
-	t.Parallel()
+	alone(t, takesMuchOfItsLimit)
 	w := newIssueWorld(t)
 	d := createDraftHTTP(t, w, "alice", `{"payload":{}}`)
 	image := draftAsset(t, w, d.ID, true)

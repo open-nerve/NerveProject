@@ -22,8 +22,19 @@ import (
 // it. Its whole time is added to its shard's, so this is the exception.
 //
 // archtest's TestBootstrapTestsSayHowTheyRun fails on a test that says
-// neither, and on a parallel one that reaches what it knows to need alone.
-// What it cannot see, and what has failed parallel tests:
+// neither, and on a parallel one that holds a measured time under a limit,
+// gives a request or a wait a second or less, or changes the server's roles
+// or settings. It does not look for the rest, which needs alone as much:
+//   - a request that by itself takes much of its limit;
+//   - a limit of a second or less it does not know as one: of time.After, of
+//     a deadline, in a variable;
+//   - what the process has once: its environment, the default logger, its
+//     count of goroutines, a port of a fixed number;
+//   - what the server has once, read whole: pg_stat_activity or pg_locks with
+//     no filter by database or backend, the count of connections.
+//
+// Nor does it see what has failed parallel tests and asks for care, not for
+// alone:
 //   - The periodic jobs that run once as the app starts do so one to three
 //     seconds later, in the middle of a test or after it, as the machine has
 //     it: a test whose rows such a run would change or wait for waits for
@@ -62,9 +73,12 @@ const (
 	// It holds how long something took under a limit, or measures it: the load
 	// of other tests would count too.
 	timesItself whyAlone = "it times what it tests"
-	// It gives a request, a wait for a lock or a context a second or less, and
-	// must see what it bounds before that is over.
+	// It gives a request or a wait a second or less, and must see what that
+	// bounds before it is over.
 	limitsAreShort whyAlone = "it must see what a short limit soon ends"
+	// One request of it does so much that a slow machine takes a good part of
+	// the request timeout for it; with others beside it, all of it.
+	takesMuchOfItsLimit whyAlone = "a request of it takes much of the request timeout"
 	// It creates roles, which every database of the server shares.
 	changesRoles whyAlone = "it changes the roles of the whole server"
 )

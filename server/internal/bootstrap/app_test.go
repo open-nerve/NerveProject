@@ -144,15 +144,19 @@ func buildAppLogging(t *testing.T, cfg config.Config, migrations fs.FS, logger *
 	if err != nil {
 		t.Fatalf("newApp() error = %v", err)
 	}
-	// go test keeps a parallel test, its cleanups with it, until its parent
-	// has ended: the cleanup lets go of the app it has closed, 2 MiB of each
-	// of thousands (TestPermissionMatrix).
-	closing := a
-	t.Cleanup(func() {
-		closing.close()
-		closing = nil
-	})
+	closeAtEnd(t, a)
 	return a
+}
+
+// closeAtEnd closes a when the test ends, and lets go of it: go test keeps a
+// parallel test, its cleanups with it, until its parent has ended, and an app
+// is 2 MiB, of which TestPermissionMatrix alone has thousands.
+func closeAtEnd(t *testing.T, a *app) {
+	t.Helper()
+	t.Cleanup(func() {
+		a.close()
+		a = nil
+	})
 }
 
 // startApp runs the app, serving testWebUI, until the test ends and returns
