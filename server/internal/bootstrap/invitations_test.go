@@ -179,18 +179,18 @@ func TestAnActiveMemberAcceptingAnInvitationKeepsHisMembership(t *testing.T) {
 	}
 	decodeAnswer(t, body, &answer)
 	var memberships, role int
-	var active, accepted, deleted bool
+	var active, accepted bool
 	if err := pool.QueryRow(context.Background(), `SELECT
 		(SELECT count(*) FROM workspace_members WHERE workspace_id = $1 AND member_id = m.member_id AND deleted_at IS NULL),
-		m.role, m.is_active, i.accepted, i.deleted_at IS NOT NULL
+		m.role, m.is_active, coalesce(i.deleted_at = i.responded_at, false)
 		FROM workspace_members m, workspace_member_invites i WHERE m.id = $2 AND i.id = $3`, acme, bobs, stale).
-		Scan(&memberships, &role, &active, &accepted, &deleted); err != nil {
+		Scan(&memberships, &role, &active, &accepted); err != nil {
 		t.Fatal(err)
 	}
-	if answer.Slug != "acme" || answer.Role != 15 || memberships != 1 || role != 15 || !active || !accepted || !deleted {
-		t.Errorf("bob's acceptance answers %+v; he has %d memberships of acme, his own of role %d, active %v; the invitation accepted %v, "+
-			"deleted %v; want acme as role 15, his one membership unchanged, the invitation accepted and deleted",
-			answer, memberships, role, active, accepted, deleted)
+	if answer.Slug != "acme" || answer.Role != 15 || memberships != 1 || role != 15 || !active || !accepted {
+		t.Errorf("bob's acceptance answers %+v; he has %d memberships of acme, his own of role %d, active %v; the invitation accepted, "+
+			"deleted as it was answered, %v; want acme as role 15, his one membership unchanged, the invitation accepted",
+			answer, memberships, role, active, accepted)
 	}
 }
 

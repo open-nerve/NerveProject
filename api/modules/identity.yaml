@@ -86,7 +86,7 @@ paths:
         the current signing key also ends the session, since someone else
         holds a copy of it.
       security: []
-      x-problem-codes: [identity.refresh_token_invalid]
+      x-problem-codes: [identity.refresh_token_invalid, server_busy]
       requestBody:
         required: true
         content:
@@ -153,7 +153,7 @@ paths:
         cannot change here: the server's administrator changes it with
         `nerve users set-email`, which signs every session out.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, asset.not_found, asset.not_uploaded, asset.bound, asset.scope_changed]
+      x-problem-codes: [validation_failed, asset.not_found, asset.not_uploaded, asset.bound, asset.scope_changed, server_busy]
       requestBody:
         required: true
         content:
@@ -194,7 +194,7 @@ paths:
         new link from a workspace's admin; its project memberships come back
         as it joins or is added again.
       security: [{bearer: []}]
-      x-problem-codes: [workspace.sole_admin, project.sole_admin]
+      x-problem-codes: [workspace.sole_admin, project.sole_admin, server_busy]
       responses:
         '204':
           description: Deactivated.
@@ -303,7 +303,7 @@ paths:
         create tokens itself. Any credential may create one; no password is
         asked for.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed]
+      x-problem-codes: [validation_failed, server_busy]
       requestBody:
         required: true
         content:
@@ -356,7 +356,8 @@ components:
         Retry-After:
           description: >-
             Whole seconds to wait before trying again, rounded up; sent with
-            rate_limited and server_busy.
+            rate_limited, server_busy, asset.busy and
+            asset.storage_unavailable.
           schema:
             type: integer
             minimum: 1
@@ -382,7 +383,7 @@ components:
         email:
           description: >-
             The sign-in address; stored trimmed and in lower case. ASCII only;
-            an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+            an internationalised domain in its xn-- form.
           type: string
           format: email
         password:
@@ -413,8 +414,7 @@ components:
         email:
           description: >-
             The sign-in address, in any case, with or without surrounding blanks.
-            ASCII only; an internationalised domain in its xn-- form (M2 design
-            4.2, M8 §14).
+            ASCII only; an internationalised domain in its xn-- form.
           type: string
           format: email
         password:
@@ -468,7 +468,7 @@ components:
           type: string
           format: uuid
         email:
-          description: ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+          description: ASCII only; an internationalised domain in its xn-- form.
           type: string
           format: email
         first_name:
@@ -487,13 +487,21 @@ components:
           type: [string, 'null']
           format: uuid
         avatar_url:
-          description: Short-lived authorized image URL, or null if no live bound image exists.
+          description: >-
+            Where to read the account's avatar until avatar_url_expires_at, with
+            a GET and without the bearer token: a URL, or a path on this
+            instance, as /static/local/…, to put after the instance's own
+            address. Null when there is no avatar.
           type: [string, 'null']
         avatar_url_expires_at:
           type: [string, 'null']
           format: date-time
         cover_image_url:
-          description: Short-lived authorized image URL, or null if no live bound image exists.
+          description: >-
+            Where to read the account's cover image until
+            cover_image_url_expires_at, with a GET and without the bearer token:
+            a URL, or a path on this instance, as /static/local/…, to put after
+            the instance's own address. Null when there is no cover image.
           type: [string, 'null']
         cover_image_url_expires_at:
           type: [string, 'null']
@@ -515,11 +523,17 @@ components:
       additionalProperties: false
       properties:
         avatar_asset_id:
-          description: Omit to keep; null to remove; a completed own USER_AVATAR preparation to replace.
+          description: >-
+            An image the caller prepared as USER_AVATAR and confirmed
+            (createAsset, completeAsset), by its id; null for none. Left out, it
+            stays.
           type: [string, 'null']
           format: uuid
         cover_image_asset_id:
-          description: Omit to keep; null to remove; a completed own USER_COVER preparation to replace.
+          description: >-
+            An image the caller prepared as USER_COVER and confirmed
+            (createAsset, completeAsset), by its id; null for none. Left out, it
+            stays.
           type: [string, 'null']
           format: uuid
         first_name:
@@ -621,7 +635,7 @@ components:
         only in ApiTokenCreated.
       type: object
       additionalProperties: false
-      required: [id, label, description, expired_at, last_used, created_at]
+      required: [id, label, description, expires_at, last_used_at, created_at]
       properties:
         id:
           type: string
@@ -630,11 +644,11 @@ components:
           type: string
         description:
           type: string
-        expired_at:
+        expires_at:
           description: When the token stops working; null when it never does.
           type: [string, 'null']
           format: date-time
-        last_used:
+        last_used_at:
           description: When the token last authenticated a request, to the minute; null when it never has.
           type: [string, 'null']
           format: date-time
@@ -650,7 +664,7 @@ components:
           type: string
         description:
           type: string
-        expired_at:
+        expires_at:
           description: A time in the future; absent or null for a token that never expires.
           type: [string, 'null']
           format: date-time
@@ -660,7 +674,7 @@ components:
         itself, which is shown this once and cannot be read again.
       type: object
       additionalProperties: false
-      required: [id, label, description, expired_at, last_used, created_at, token]
+      required: [id, label, description, expires_at, last_used_at, created_at, token]
       properties:
         id:
           type: string
@@ -669,11 +683,11 @@ components:
           type: string
         description:
           type: string
-        expired_at:
+        expires_at:
           description: When the token stops working; null when it never does.
           type: [string, 'null']
           format: date-time
-        last_used:
+        last_used_at:
           description: Null; the token has not been used yet.
           type: [string, 'null']
           format: date-time

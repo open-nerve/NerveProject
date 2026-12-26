@@ -113,7 +113,7 @@ type APICallPage struct {
 	NextCursor nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor"`
 }
 
-// Problem RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it.
+// Problem What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence.
 type Problem = externalRef0.Problem
 
 // ListAPICallsParams defines parameters for ListAPICalls.
@@ -124,7 +124,7 @@ type ListAPICallsParams struct {
 	// Cursor The next_cursor of the page before; absent for the first page. A cursor that does not decode, has an unknown version or a payload of another shape than this list's, or is not spelled as the server writes it is 400 bad_request on cursor.
 	Cursor *externalRef0.Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// APITokenID Lists only the calls made with the personal access token of this id (ApiToken.id), a revoked one's too; a token of another account gives an empty page. A value that is not a UUID is 400 bad_request on api_token_id.
+	// APITokenID Lists only the calls made with the personal access token of this id (ApiToken.id), a revoked one's too; a token of another account gives an empty page.
 	APITokenID *uuid.UUID `form:"api_token_id,omitempty" json:"api_token_id,omitempty"`
 }
 

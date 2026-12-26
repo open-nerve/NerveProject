@@ -57,7 +57,7 @@ function saved(filters: Record<string, string[]>, order = "-created_at") {
  * CustomSearchSelect): Enter on its button opens its list, its search focused; to typed, ArrowDown makes its option the
  * active one, and Enter opens it, once the reads out (the workspace's own views, read as the list opens) are answered.
  */
-async function switchByKeyboard(page: Page, recorded: () => { pending: number }, from: string, to: string) {
+async function switchByKeyboard(page: Page, recorded: ReturnType<typeof recordApi>, from: string, to: string) {
   await switcher(page, from).focus();
   await page.keyboard.press("Enter");
   const search = page.getByRole("combobox");

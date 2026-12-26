@@ -87,6 +87,24 @@ func inventoryWire(t *testing.T) {
 			}
 		})
 	}
+	// An object that is not nerve's is named, for whoever has to take it away:
+	// by its key after the prefix, which is configuration and stays out of the
+	// log; in quotes, and cut short. A folder made in the S3 console is an
+	// object of its name and a slash, the prefix's own one too.
+	for _, tc := range []struct{ name, key, want string }{
+		{"folder", "test/backup/", `invalid S3 inventory entry "backup/" under the prefix`},
+		{"the prefix's own folder", "test/", `invalid S3 inventory entry "" under the prefix`},
+		{"inside an object", a + "/data", fmt.Sprintf("invalid S3 inventory entry %q under the prefix", strings.TrimPrefix(a, "test/")+"/data")},
+		{"long name", "test/" + strings.Repeat("x", 1000), `invalid S3 inventory entry "` + strings.Repeat("x", 100) + `" under the prefix`},
+		{"another prefix", "neighbor/backup/", "invalid S3 inventory page or cursor"},
+	} {
+		t.Run("names "+tc.name, func(t *testing.T) {
+			s := wireInventoryStore(t, inventoryDocument(inventoryEntry(tc.key), "<IsTruncated>false</IsTruncated>"), nil)
+			if page, err := s.List(t.Context(), "", 1); err == nil || err.Error() != tc.want || len(page.Objects) != 0 {
+				t.Fatalf("page=%+v error=%v; want %s", page, err, tc.want)
+			}
+		})
+	}
 	for _, tc := range []struct {
 		limit int
 		token string

@@ -40,7 +40,6 @@ type TIssueDefaultPropertiesProps = {
   planningLoading: boolean;
   /** Each of its project's lists nerve refused: its field says so, with a retry. */
   planningRefusals?: ComponentProps<typeof IssuePlanningFields>["refusals"];
-  handleFormChange: () => void;
   setSelectedParentIssue: (issue: Issue) => void;
 };
 
@@ -55,7 +54,6 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
     isDraft,
     planningLoading,
     planningRefusals,
-    handleFormChange,
     setSelectedParentIssue,
   } = props;
   // states
@@ -78,10 +76,7 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
           <div className="h-7">
             <StateDropdown
               value={value}
-              onChange={(stateId) => {
-                onChange(stateId);
-                handleFormChange();
-              }}
+              onChange={onChange}
               projectId={projectId ?? undefined}
               buttonVariant="border-with-text"
             />
@@ -93,14 +88,7 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
         name="priority"
         render={({ field: { value, onChange } }) => (
           <div className="h-7">
-            <PriorityDropdown
-              value={value}
-              onChange={(priority) => {
-                onChange(priority);
-                handleFormChange();
-              }}
-              buttonVariant="border-with-text"
-            />
+            <PriorityDropdown value={value} onChange={onChange} buttonVariant="border-with-text" />
           </div>
         )}
       />
@@ -112,10 +100,7 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
             <MemberDropdown
               projectId={projectId ?? undefined}
               value={value}
-              onChange={(assigneeIds) => {
-                onChange(assigneeIds);
-                handleFormChange();
-              }}
+              onChange={onChange}
               buttonVariant={value?.length > 0 ? "transparent-without-text" : "border-with-text"}
               buttonClassName={value?.length > 0 ? "hover:bg-transparent" : ""}
               placeholder={t("assignees")}
@@ -132,24 +117,20 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
             <IssueLabelSelect
               issueName={issueName}
               value={value}
-              onChange={(labelIds) => {
-                onChange(labelIds);
-                handleFormChange();
-              }}
+              onChange={onChange}
               projectId={projectId ?? undefined}
               createLabelEnabled={!!canCreateLabel}
             />
           </div>
         )}
       />
-      <IssueDateFields control={control} isDraft={isDraft} handleFormChange={handleFormChange} />
+      <IssueDateFields control={control} isDraft={isDraft} />
       <IssuePlanningFields
         control={control}
         workspaceSlug={workspaceSlug}
         projectId={projectId}
         loading={planningLoading}
         refusals={planningRefusals}
-        handleFormChange={handleFormChange}
       />
       <div className="h-7">
         {parentId ? (
@@ -177,13 +158,7 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
                 control={control}
                 name="parent_id"
                 render={({ field: { onChange } }) => (
-                  <CustomMenu.MenuItem
-                    className="!p-1"
-                    onClick={() => {
-                      onChange(null);
-                      handleFormChange();
-                    }}
-                  >
+                  <CustomMenu.MenuItem className="!p-1" onClick={() => onChange(null)}>
                     {t("remove_parent_issue")}
                   </CustomMenu.MenuItem>
                 )}
@@ -210,7 +185,6 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
             handleClose={() => setParentIssueListModalOpen(false)}
             onChange={(issue) => {
               onChange(issue.id);
-              handleFormChange();
               setSelectedParentIssue(issue);
             }}
             projectId={projectId ?? undefined}

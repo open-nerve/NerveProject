@@ -21,11 +21,10 @@ type TIssueProjectSelectProps = {
   control: Control<IssueFormValues>;
   disabled?: boolean;
   isDraft?: boolean;
-  handleFormChange: () => void;
 };
 
 export const IssueProjectSelect = observer(function IssueProjectSelect(props: TIssueProjectSelectProps) {
-  const { control, disabled = false, isDraft = false, handleFormChange } = props;
+  const { control, disabled = false, isDraft = false } = props;
   // store hooks
   const { t } = useTranslation();
   const errorId = useId();
@@ -44,10 +43,7 @@ export const IssueProjectSelect = observer(function IssueProjectSelect(props: TI
           <div className="flex h-7 items-center gap-1">
             <ProjectDropdown
               value={value}
-              onChange={(projectId) => {
-                onChange(projectId);
-                handleFormChange();
-              }}
+              onChange={onChange}
               multiple={false}
               buttonVariant="border-with-text"
               renderCondition={(projectId) => allowedProjectIds.includes(projectId)}
@@ -56,14 +52,7 @@ export const IssueProjectSelect = observer(function IssueProjectSelect(props: TI
               disabled={disabled}
             />
             {isDraft && value && (
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => {
-                  onChange(null);
-                  handleFormChange();
-                }}
-              >
+              <button type="button" disabled={disabled} onClick={() => onChange(null)}>
                 {t("workspace_draft_issues.clear_project")}
               </button>
             )}

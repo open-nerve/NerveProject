@@ -12,18 +12,17 @@ func collaborationMatrixRows() []matrixRow {
 	list := toWorkItem(http.MethodGet, "/comments", "")
 	create := toWorkItem(http.MethodPost, "/comments", `{"comment_html":"<p>New comment</p>"}`)
 	rows := []matrixRow{
-		{op: "getIssueAttachments", columns: issueColumns, request: toWorkItem(http.MethodGet, "/attachments", ""), cells: onAWorkItem(cellOK, cellOK, cellOK, cellOK)},
-		{op: "getIssueAttachments", variant: "archived", columns: archivedColumns, request: toWorkItem(http.MethodGet, "/attachments", ""), cells: issueRows.ofArchived(cellOK, cellForbidden)},
-		{op: "getCommentAttachments", columns: issueColumns, request: func(c caller, s seeded) (string, string, string) {
+		{op: "listIssueAttachments", columns: issueColumns, request: toWorkItem(http.MethodGet, "/attachments", ""), cells: onAWorkItem(cellOK, cellOK, cellOK, cellOK)},
+		{op: "listIssueAttachments", variant: "archived", columns: archivedColumns, request: toWorkItem(http.MethodGet, "/attachments", ""), cells: issueRows.ofArchived(cellOK, cellForbidden)},
+		{op: "listCommentAttachments", columns: issueColumns, request: func(c caller, s seeded) (string, string, string) {
 			return http.MethodGet, commentPath(s.comment(projectOf(c), issueOf(c))) + "/attachments", ""
 		}, cells: commentCells(onAWorkItem(cellOK, cellOK, cellOK, cellOK))},
-		{op: "getCommentAttachments", variant: "archived", columns: archivedColumns, request: func(c caller, s seeded) (string, string, string) {
+		{op: "listCommentAttachments", variant: "archived", columns: archivedColumns, request: func(c caller, s seeded) (string, string, string) {
 			return http.MethodGet, commentPath(s.comment(projectOf(c), issueOf(c))) + "/attachments", ""
 		}, cells: commentCells(issueRows.ofArchived(cellOK, cellForbidden))},
 
 		{op: "createIssue", variant: "description", write: true, columns: issueColumns, request: toProject(http.MethodPost, "/issues", `{"name":"Description","description_html":"<p>Rich</p>"}`), cells: onTheIssues(cellCreated, cellCreated, cellForbidden)},
 		{op: "updateIssue", variant: "description", write: true, columns: issueColumns, request: toWorkItem(http.MethodPatch, "", `{"description_html":"<p>Rich</p>"}`), cells: onAWorkItem(cellOK, cellOK, cellOK, cellForbidden)},
-		{op: "updateIssue", variant: "skip description", write: true, columns: issueColumns, request: toWorkItem(http.MethodPatch, "", `{"description_html":"<p></p>","skip_activity":true}`), cells: onAWorkItem(cellOK, cellOK, cellOK, cellForbidden)},
 		{op: "updateIssue", variant: "description archived project", write: true, columns: archivedColumns, request: toWorkItem(http.MethodPatch, "", `{"description_html":"<p>Rich</p>"}`), cells: issueRows.ofArchived(cellProjectArchived, cellForbidden)},
 		{op: "updateIssue", variant: "description archived issue", write: true, columns: issueColumns, prepare: inDone(true), request: toWorkItem(http.MethodPatch, "", `{"description_html":"<p>Rich</p>"}`), cells: onAWorkItem(cellIssueArchived, cellIssueArchived, cellIssueArchived, cellForbidden)},
 		{op: "listIssueComments", columns: issueColumns, request: list, cells: onAWorkItem(cellOK, cellOK, cellOK, cellOK), check: func(t *testing.T, _ caller, _ seeded, answer string) {

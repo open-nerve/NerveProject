@@ -26,6 +26,59 @@ export function destroyEditors() {
   for (const editor of openEditors.splice(0)) editor.destroy();
 }
 
+/** HTML without what the editor adds to the bare HTML it opens: classes, how a link opens. */
+export const bare = (html: string) => html.replace(/ (?:class|data-tight|spellcheck|target|rel)="[^"]*"/g, "");
+
+/**
+ * Typed text, delivered as ProseMirror's DOM observer delivers it: each character goes to the handleTextInput props (the
+ * input rules) and is inserted at the selection when none of them takes it.
+ */
+export const typeText = (editor: Editor, text: string) => {
+  for (const character of text) {
+    const { view } = editor;
+    const { from, to } = view.state.selection;
+    const insert = () => view.state.tr.insertText(character, from, to);
+    if (!view.someProp("handleTextInput", (handle) => handle(view, from, to, character, insert))) {
+      view.dispatch(insert());
+    }
+  }
+};
+
+/** A key that writes a character: the keydown goes to the handleKeyDown props, and what none of them takes is typed. */
+export const typeKey = (editor: Editor, key: string) => {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+  if (editor.view.dom.dispatchEvent(event)) typeText(editor, key);
+};
+
+/** Takes the bars out of the text: the caret goes where the only one was, or a selection between the two. */
+export const selectBars = (editor: Editor) => {
+  const { doc, tr } = editor.state;
+  const at: number[] = [];
+  doc.descendants((node, pos) => {
+    for (const { index } of node.text?.matchAll(/\|/g) ?? []) at.push(pos + index - at.length);
+  });
+  for (const pos of at) tr.delete(pos, pos + 1);
+  editor.view.dispatch(tr.setMeta("addToHistory", false));
+  editor.commands.setTextSelection({ from: at[0]!, to: at.at(-1)! });
+};
+
+/** The rows of the tables, by the text of their cells: a header has a #, an empty cell is _, and a missing one is not there. */
+export const tableRows = (editor: Editor) => {
+  const { body } = new DOMParser().parseFromString(editor.getHTML(), "text/html");
+  return [...body.querySelectorAll("tr")].map((row) =>
+    [...row.children].map((cell) => (cell.localName === "th" ? "#" : "") + (cell.textContent || "_")).join(" ")
+  );
+};
+
+/** A paste, or a copy's clipboard put back, whose data is one text of the given type. */
+export const pasteText = (editor: Editor, text: string, type = "text/plain") => {
+  const event = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "clipboardData", {
+    value: { files: [], getData: (asked: string) => (asked === type ? text : "") },
+  });
+  editor.view.dom.dispatchEvent(event);
+};
+
 export const createEditor = async ({
   editable = true,
   content = "",
@@ -45,7 +98,6 @@ export const createEditor = async ({
     element,
     editable,
     enablePasteRules: [CORE_EXTENSIONS.CUSTOM_LINK, CORE_EXTENSIONS.EMOJI],
-    parseOptions: { preserveWhitespace: true },
     editorProps: CoreEditorProps({ editorClassName: "consumer-editor", attributes }),
     extensions: [
       ...CoreEditorExtensions({
@@ -62,7 +114,7 @@ export const createEditor = async ({
     content,
   });
   openEditors.push(editor);
-  // the editor finishes setting up (initial ids, focus) in its "create" event, one task later
+  // the editor finishes setting up in its "create" event, one task later
   await new Promise((resolve) => editor.on("create", resolve));
   return editor;
 };

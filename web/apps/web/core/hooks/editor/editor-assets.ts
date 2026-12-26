@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { reaction } from "mobx";
+import { observable, reaction, runInAction } from "mobx";
 import type { Asset } from "@nerve/api-client";
 import type { EditorImages, ImageOperation, ImageTransferPhase } from "@nerve/editor";
 import { SessionChangedError } from "@/lib/auth/token-manager";
@@ -9,13 +9,21 @@ import type { ContentView } from "@/store/asset/content-view";
 import type { UploadSession } from "@/store/asset/upload-session";
 import { ImageQueue } from "./image-queue";
 import { ImageRead, isContentImage } from "./image-read";
+import { imagesWithoutFile } from "./verify-images";
 type NodeTransfer = { controller?: AbortController; upload?: UploadSession; pending?: Promise<string> };
+/** What an editor is given, and what tells its host whether a file of the HTML it holds is on its way. */
+export type ContentImages = EditorImages & { awaits: (html: string) => boolean };
 /** One mounted editor owns its operations; RootAssetStore continues to own protocol and authorization. */
 export class EditorAssets {
-  readonly images: EditorImages;
+  readonly images: ContentImages;
   private readonly lifetime = new AbortController();
   private readonly queue = new ImageQueue();
   private readonly nodes = new Map<string, NodeTransfer>();
+  /**
+   * The nodes whose file is on its way, or has come: the editor puts it in a moment later, when the HTML tells. Not one
+   * whose transfer failed or was cancelled.
+   */
+  private readonly coming = observable.set<string>();
   private readonly reads = new Set<ImageRead>();
   constructor(
     private readonly root: RootStore,
@@ -33,6 +41,7 @@ export class EditorAssets {
         return read;
       },
       download: (id, signal) => this.download(id, signal),
+      awaits: (html) => this.coming.size > 0 && imagesWithoutFile(html).some((id) => this.coming.has(id)),
       ...(view.canWrite("description") && Number.isSafeInteger(maxBytes) && maxBytes! > 0
         ? {
             write: {
@@ -125,6 +134,7 @@ export class EditorAssets {
   ): Promise<string> {
     const controller = new AbortController();
     node.controller = controller;
+    runInAction(() => this.coming.add(id));
     const abort = () => {
       if (this.nodes.get(id) === node) this.cancel(id);
       else controller.abort();
@@ -160,7 +170,10 @@ export class EditorAssets {
         return value;
       })
       .catch((error: unknown) => {
-        if (!node.upload && this.nodes.get(id) === node) this.nodes.delete(id);
+        if (this.nodes.get(id) === node) {
+          runInAction(() => this.coming.delete(id));
+          if (!node.upload) this.nodes.delete(id);
+        }
         throw error instanceof SessionChangedError ? error : new Error(this.message(error));
       })
       .finally(() => {
@@ -175,6 +188,7 @@ export class EditorAssets {
     const node = this.nodes.get(id);
     if (!node) return;
     this.nodes.delete(id);
+    runInAction(() => this.coming.delete(id));
     node.controller?.abort();
     node.upload?.dispose();
   }

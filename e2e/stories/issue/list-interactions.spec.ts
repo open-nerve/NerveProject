@@ -90,7 +90,7 @@ test("C3: list dates use one keyboard state, adjacent controls close each other,
   await expect(dueCalendar).toHaveCount(0);
   await expect(due).toBeFocused();
   await searchPanel(page, row.getByRole("button", { name: "State: Todo", exact: true }), "Done");
-  await searchPanel(page, row.getByRole("button", { name: "Priority: none", exact: true }), "High");
+  await searchPanel(page, row.getByRole("button", { name: "Priority: None", exact: true }), "High");
   await searchPanel(page, row.getByRole("button", { name: "Labels: Control row", exact: true }), "Visible label");
   await searchPanel(
     page,
@@ -152,7 +152,7 @@ test("C3: a current row property refusal is announced once without an unhandled 
   const { watch } = await openIssueList(page, seed);
   const priority = page
     .locator(`[id^="issue_${seed.row.id}_"]`)
-    .getByRole("button", { name: "Priority: none", exact: true });
+    .getByRole("button", { name: "Priority: None", exact: true });
   const path = `/api/v0/issues/${seed.row.id}`;
   await page.route(`**${path}`, async (route) => {
     if (route.request().method() !== "PATCH") return route.fallback();
@@ -207,14 +207,16 @@ test("C3: create form project and label panels keep the outer modal isolated and
   await expectListPageQuiet(page, watch);
 });
 
-test("C3: closing a loading peek returns keyboard focus to its still-connected trigger and a late read stays closed", async ({
+test("C3: closing a loading peek returns keyboard focus to its trigger; its late read opens nothing and does not read the list again", async ({
   api,
   page,
 }, info) => {
   const seed = await controlsProject(api, info);
-  const { watch } = await openIssueList(page, seed);
+  const { watch, queries } = await openIssueList(page, seed);
   const trigger = page.locator(`#issue-${seed.row.id}`);
   const peek = page.locator("#full-screen-portal");
+  await expect(trigger).toBeVisible();
+  const lists = queries.length;
   const held = await sentHeld(page, "GET", `/api/v0/issues/${seed.row.id}`, () => trigger.click());
   try {
     const close = peek.getByRole("button", { name: "Close the peek view", exact: true });
@@ -225,17 +227,20 @@ test("C3: closing a loading peek returns keyboard focus to its still-connected t
     await expect(close).toHaveCount(0);
     await expect(trigger).toBeFocused();
   } finally {
-    const refreshed = page.waitForResponse(
-      (response) => new URL(response.url()).pathname === `/api/v0/projects/${seed.project.id}/issues`
+    // The last of the peek's reads, which the held one starts: the work item's children.
+    const children = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === `/api/v0/issues/${seed.row.id}/sub-issues`
     );
     await held.release();
-    expect(await (await refreshed).finished()).toBeNull();
+    expect(await (await children).finished()).toBeNull();
   }
   await expect(peek.getByRole("button", { name: "Toggle peek view layout", exact: true })).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(queries).toHaveLength(lists);
   await expectListPageQuiet(page, watch);
 });
 
-test("C3: peek layout selects its current mode, anchors the list and leaves a retired row alone; detail labels keep one popup", async ({
+test("C3: peek layout selects its current mode, anchors the list and gives its row the focus back; detail labels keep one popup", async ({
   api,
   page,
 }, info) => {
@@ -273,10 +278,9 @@ test("C3: peek layout selects its current mode, anchors the list and leaves a re
   await close.focus();
   await page.keyboard.press("Enter");
   await expect(mode).toHaveCount(0);
-  // Sub-issue reconciliation revalidates the parent and remounts the list; that old trigger no longer owns focus.
-  expect(await originalTrigger!.evaluate((element) => element.isConnected)).toBe(false);
-  await expect(trigger).not.toBeFocused();
-  await expect(page.locator("body")).toBeFocused();
+  // The list was not drawn anew behind the peek: the row that opened it is still there, and has the focus back.
+  expect(await originalTrigger!.evaluate((element) => element.isConnected)).toBe(true);
+  await expect(trigger).toBeFocused();
   await expectListPageQuiet(page, watch);
 });
 

@@ -272,8 +272,8 @@ export function headerCount(page: Page, name: string): Locator {
 
 /**
  * Waits for the reads a row's edit or copy dialog makes of the work item of id once act opens it: the dialog's own read
- * of the work item, the check of it its sub-issues' read starts (M4 P12 D22), and the read of the list's first page
- * again that check makes, each answered.
+ * of the work item, then the one of its sub-work items, each answered. The two agree on how many it has, so that
+ * neither the work item nor the list of the page is read again.
  */
 export async function dialogReads(page: Page, id: string, projectId: string, act: () => Promise<void>): Promise<void> {
   const reads: string[] = [];
@@ -288,9 +288,7 @@ export async function dialogReads(page: Page, id: string, projectId: string, act
   try {
     await act();
     // from the dialog's read on: a read of the list the page made before it is not the dialog's
-    await expect
-      .poll(() => reads.slice(reads.indexOf("work item")))
-      .toEqual(["work item", "sub-issues", "work item", "list"]);
+    await expect.poll(() => reads.slice(reads.indexOf("work item"))).toEqual(["work item", "sub-issues"]);
   } finally {
     page.off("response", record);
   }
@@ -325,8 +323,8 @@ export function tableOrder(page: Page): Promise<string[]> {
 
 /** Deletes the attachment of id through the API, as the caller of token, who may change its work item. */
 export async function deleteAttachment(api: Api, token: string, id: string): Promise<void> {
-  const { error, response } = await api.DELETE("/api/v0/assets/{id}", {
-    params: { path: { id } },
+  const { error, response } = await api.DELETE("/api/v0/assets/{asset_id}", {
+    params: { path: { asset_id: id } },
     headers: bearer(token),
   });
   expect(response.status, `delete the attachment ${id}: ${JSON.stringify(error)}`).toBe(204);

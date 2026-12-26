@@ -6,15 +6,9 @@
  */
 
 import { pick } from "lodash-es";
-import { ISSUE_FORM_FIELDS } from "./types";
-import type {
-  IssueFormData,
-  IssueFormValues,
-  IssueDescriptionLoadState,
-  IssueDescriptionChangeSource,
-  IssueFormSubmitOptions,
-} from "./types";
-import React, { useState, useRef, useEffect } from "react";
+import { ISSUE_FORM_FIELDS, PROJECT_FIELDS, fieldsLeft } from "./types";
+import type { IssueFormData, IssueFormValues, IssueDescriptionLoadState, IssueFormSubmitOptions } from "./types";
+import React, { useState, useRef, useEffect, useImperativeHandle } from "react";
 import { observer } from "mobx-react";
 import { FormProvider, useForm } from "react-hook-form";
 // editor
@@ -43,6 +37,13 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { DraftFiles, type DraftContent } from "./draft-files";
 import { useFormSubmission } from "./form-submission";
 import { IssueFormFooter } from "./form-footer";
+import { useOwnOfProject } from "./use-own-of-project";
+
+/** What the modal asks of its form as it closes, answered from what the form holds at that moment. */
+export type IssueFormHandle = {
+  /** The form as a draft would keep it; undefined while the user changed nothing, or has neither title nor description. */
+  unsaved: () => IssueFormData | undefined;
+};
 
 export interface IssueFormProps {
   data?: IssueFormData;
@@ -53,9 +54,9 @@ export interface IssueFormProps {
   onRetryDescription?: () => void;
   issueTitleRef: React.MutableRefObject<HTMLInputElement | null>;
   editorRef: React.RefObject<EditorRefApi | null>;
+  handleRef?: React.Ref<IssueFormHandle>;
   isCreateMoreToggleEnabled: boolean;
   onCreateMoreToggleChange: (value: boolean) => void;
-  onChange?: (formData: Partial<IssueFormValues> | null) => void;
   onClose: () => void;
   onSubmit: (
     values: Partial<IssueFormValues>,
@@ -96,7 +97,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     onRetryDescription,
     issueTitleRef,
     editorRef,
-    onChange,
+    handleRef,
     onClose,
     onSubmit,
     isPending = false,
@@ -122,10 +123,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
 
   // states: the form's attempts beside its submit (saved to drafts, a draft published), for a refused field's focus
   const [draftSubmitCount, setDraftSubmitCount] = useState(0);
-
-  // refs
-  const submitBtnRef = useRef<HTMLButtonElement | null>(null);
-  const descriptionMigration = useRef(false);
 
   // store hooks
   const { selectedParentIssue, setSelectedParentIssue } = useIssueModal();
@@ -155,14 +152,13 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     register,
   } = methods;
   const formRef = useRefusedFocus<HTMLFormElement>(formState.submitCount + draftSubmitCount);
-  const { isMoving, submissionData, handleFormSubmit, handleMoveToProjects } = useFormSubmission({
+  const { isMoving, leftProject, submissionData, handleFormSubmit, handleMoveToProjects } = useFormSubmission({
     methods,
     data,
     hasDraftSeed,
     isDraft,
     descriptionLoadState,
     editorRef,
-    descriptionMigration,
     isCreateMoreToggleEnabled,
     onSubmit,
     onPublish,
@@ -173,23 +169,30 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   // The lists of the project the form opened with, while it holds that project (the fields' and the save's).
   const planningPending = planningLoading && projectId === defaultProjectId;
 
-  // On a change of its project a new work item's form starts over but for a few fields; a draft's leaves its cycle and
-  // modules, which are its project's, as an edit, which its save sends (P7a spec 2.8, R6: no cycle, no modules). Back
-  // at the project it opened with, they are the draft's own again, as stored: no edit, which its save leaves (re-73 M2).
+  // On a change of its project a new work item's form starts over but for a few fields, still edited against what it
+  // opened with; a draft's empties those that name something of the project it leaves (fieldsLeft), as edits, which its
+  // save sends (P7a spec 2.8, R6): kept, they would have nerve refuse to publish it, and the new project's lists do not
+  // show them to be taken out. Back where it was opened, in its project or in none, they are again what it was opened
+  // with: no edits, which its save leaves as they are stored (re-73 M2), unless the form has sent them before
+  // (useFormSubmission).
+  const previousProject = useRef(projectId);
   useEffect(() => {
-    if (isDraft) {
-      if (getFieldState("project_id").isDirty) {
-        setValue("cycle_id", null, { shouldDirty: true });
-        setValue("module_ids", [], { shouldDirty: true });
-      } else {
-        resetField("cycle_id");
-        resetField("module_ids");
-      }
+    const previous = previousProject.current;
+    previousProject.current = projectId;
+    if (isDraft && leftProject()) {
+      for (const field of fieldsLeft(previous))
+        setValue(field, DEFAULT_WORK_ITEM_FORM_VALUES[field], { shouldDirty: true });
+    } else if (isDraft) {
+      for (const field of PROJECT_FIELDS) resetField(field, { defaultValue: data?.[field] });
     } else if (isDirty)
-      reset(getUpdateFormDataForReset(projectId ?? undefined, { ...getValues(), project_id: projectId ?? undefined }));
+      reset(getUpdateFormDataForReset(projectId ?? undefined, { ...getValues(), project_id: projectId ?? undefined }), {
+        keepDefaultValues: true,
+      });
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
+
+  const ownPending = useOwnOfProject(isDraft && leftProject() ? (projectId ?? undefined) : undefined, methods);
 
   // Each time the lists of the project the form opened with settle (answered, or refused: a retry may answer later),
   // the modal's start of its cycle and modules (data) is what was given that is an option, beside the page's (P7a spec
@@ -209,30 +212,21 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planningLoading, refused]);
 
-  const condition =
-    (watch("name") && watch("name") !== "") || (watch("description_html") && watch("description_html") !== "<p></p>");
+  useImperativeHandle(handleRef, () => ({
+    unsaved: () => {
+      // Read from the form's control, not from what it last drew.
+      const edited = ISSUE_FORM_FIELDS.some((field) => getFieldState(field).isDirty);
+      const values = getValues();
+      const written = !!values.name || (!!values.description_html && values.description_html !== "<p></p>");
+      return edited && written ? submissionData(values) : undefined;
+    },
+  }));
 
-  const handleFormChange = () => {
-    if (!onChange) return;
-
-    if (isDirty && condition) onChange(submissionData(watch()));
-    else onChange(null);
+  const loadDescription = (html: string) => {
+    // A loaded description becomes the field's baseline, preserving all other dirty fields, unless the user edited it.
+    if (!getFieldState("description_html").isDirty) resetField("description_html", { defaultValue: html });
   };
-
-  const handleDescriptionChange = (html: string, source: IssueDescriptionChangeSource = "load") => {
-    const edited = getFieldState("description_html").isDirty;
-    if (source === "edit") {
-      descriptionMigration.current = false;
-      setValue("description_html", html, { shouldDirty: true });
-    } else if (!edited) {
-      // An initial load or a pure ID migration becomes the field's baseline, preserving all other dirty fields.
-      resetField("description_html", { defaultValue: html });
-      descriptionMigration.current = source === "migration";
-    } else if (source === "migration") {
-      setValue("description_html", html, { shouldDirty: true });
-    }
-    handleFormChange();
-  };
+  const editDescription = (html: string) => setValue("description_html", html, { shouldDirty: true });
 
   const parentId = watch("parent_id");
   const parent = parentId ? getIssueById(parentId) : undefined;
@@ -240,15 +234,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     if (selectedParentIssue === (parent ?? null)) return;
     setSelectedParentIssue(parent ?? null);
   }, [parent, selectedParentIssue, setSelectedParentIssue]);
-
-  // executing this useEffect when isDirty changes
-  useEffect(() => {
-    if (!onChange) return;
-
-    if (isDirty && condition) onChange(submissionData(watch()));
-    else onChange(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDirty]);
 
   return (
     <FormProvider {...methods}>
@@ -267,7 +252,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                     control={control}
                     disabled={(!isDraft && !!data?.id) || !!sourceIssueId || isProjectSelectionDisabled}
                     isDraft={isDraft}
-                    handleFormChange={handleFormChange}
                   />
                 </div>
               </div>
@@ -276,7 +260,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                   <IssueParentTag
                     control={control}
                     selectedParentIssue={selectedParentIssue}
-                    handleFormChange={handleFormChange}
                     setSelectedParentIssue={setSelectedParentIssue}
                   />
                 </div>
@@ -287,7 +270,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                   issueTitleRef={issueTitleRef}
                   isDraft={isDraft}
                   formState={formState}
-                  handleFormChange={handleFormChange}
                 />
               </div>
             </div>
@@ -307,10 +289,10 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                     descriptionHtmlData={data?.description_html}
                     editorRef={editorRef}
                     images={content?.images}
-                    submitBtnRef={submitBtnRef}
                     workspaceSlug={workspaceSlug}
                     projectId={projectId}
-                    handleDescriptionHTMLDataChange={handleDescriptionChange}
+                    onLoad={loadDescription}
+                    onEdit={editDescription}
                   />
                 )}
               </div>
@@ -341,7 +323,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                   isDraft={isDraft}
                   planningLoading={planningPending}
                   planningRefusals={projectId === defaultProjectId ? planningRefusals : undefined}
-                  handleFormChange={handleFormChange}
                   setSelectedParentIssue={setSelectedParentIssue}
                 />
               </div>
@@ -350,7 +331,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                 isDraft={isDraft}
                 canSaveDraft={canSaveDraft}
                 descriptionLoadState={descriptionLoadState}
-                planningLoading={planningPending}
+                listsLoading={planningPending || ownPending}
                 isCreateMoreToggleEnabled={isCreateMoreToggleEnabled}
                 onCreateMoreToggleChange={onCreateMoreToggleChange}
                 isSubmitting={isSubmitting}
@@ -358,7 +339,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                 isMoving={isMoving}
                 moveToIssue={moveToIssue}
                 primaryButtonText={primaryButtonText}
-                submitBtnRef={submitBtnRef}
                 onClose={onClose}
                 onSaveDraft={async () => {
                   clearErrors();

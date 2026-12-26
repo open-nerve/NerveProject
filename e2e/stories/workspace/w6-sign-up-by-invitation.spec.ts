@@ -4,9 +4,11 @@ import { expectInvitations, expectMembership, lastWorkspaceOf } from "../../fixt
 import { bearer, emailFor, password, registeredPAT, type RegisterInvitation } from "../../fixtures/auth";
 import { fillSignUp, formAlert, submitSignIn, submitSignUp } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
+import { recordApi } from "../../fixtures/cycle-pages";
 import { registerOnboarded, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { invitationLinkOf } from "../../fixtures/workspace-pages";
+import { settled } from "../../fixtures/workspace-view-pages";
 
 // W6, sign up by an invitation while sign-up is off (M3 design 2, 3.8, 7.4; decision 1).
 
@@ -145,6 +147,7 @@ test("W6 (page): with sign-up off, the sign-up page says so; the invitee opens h
   const context = await browser.newContext({ baseURL: closed.baseURL });
   const page = await context.newPage();
   const watch = await watchPage(page);
+  const recorded = recordApi(page);
 
   // Without a link, M2's sign-up page: nerve says sign-up is closed.
   await page.goto("/sign-up");
@@ -155,8 +158,9 @@ test("W6 (page): with sign-up off, the sign-up page says so; the invitee opens h
   await page.goto(invitationLinkOf(toCarol));
   await page.getByRole("link", { name: "Sign up to accept" }).click();
   await expect(page).toHaveURL(authPathOf("/sign-up", toCarol));
-  // the heading: "Join", the workspace's logo (its initial while it has no image), its name
+  // the heading: "Join", the workspace's logo (its initial while it has no image), its name; read again there
   await expect(page.getByText(/^Join\s+A\s+Acme$/)).toBeVisible();
+  await settled(page, recorded);
   // Sign-up closed, the page still leads to the sign-in page of her link, for one who has an account.
   const signIn = page.getByRole("link", { name: "Sign in", exact: true });
   await expect(signIn).toBeVisible();
@@ -170,8 +174,11 @@ test("W6 (page): with sign-up off, the sign-up page says so; the invitee opens h
     { email: carolEmail, password, invitation: { id: toCarol.id, token: toCarol.token } },
   ]);
 
-  // Back at the link she accepts; her onboarding is the profile step alone, and she lands in Acme.
+  // Back at the link, read again, which its acceptance ends, she accepts; her onboarding is the profile step alone, and
+  // she lands in Acme.
   await expect(page).toHaveURL(invitationLinkOf(toCarol));
+  await expect(page.getByRole("button", { name: "Accept" })).toBeVisible();
+  await settled(page, recorded);
   await page.getByRole("button", { name: "Accept" }).click();
   await expect(page).toHaveURL("/onboarding");
   await page.getByLabel("Name", { exact: true }).fill("Carol");

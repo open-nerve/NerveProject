@@ -9,7 +9,7 @@ import { useTranslation } from "@nerve/i18n";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
-import { ARCHIVABLE_STATE_GROUPS, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { ARCHIVABLE_STATE_GROUPS } from "@nerve/constants";
 
 import { EIssuesStoreType } from "@nerve/types";
 import { ContextMenu, CustomMenu } from "@nerve/ui";
@@ -29,8 +29,8 @@ import { useProjectIssueMenuItems } from "./helper";
  * A row's quick actions on a page of its project's work items, as the project's page has them; the page names its
  * store type, which the edit and copy dialogs open with (a cycle's or a module's page's copy then joins its cycle or
  * module, re-66 L4, P6b spec 2.7), and may add the removal of the work item from its cycle or module
- * (planning-page-issue.tsx). The layout's command host holds the dialogs, as it does the confirmations: the check of
- * the work item a dialog's read starts takes the row off the page meanwhile.
+ * (planning-page-issue.tsx). The layout's command host holds the dialogs, as it does the confirmations: the row may
+ * leave the page with what the read of the work item, which a dialog starts, says of it.
  */
 export const WorkItemQuickActions = observer(function WorkItemQuickActions(
   props: IQuickActionProps & {
@@ -62,23 +62,17 @@ export const WorkItemQuickActions = observer(function WorkItemQuickActions(
   const requestArchive = useArchiveRequest();
   const requestDialog = useWorkItemDialogRequest();
   // store hooks
-  const { allowPermissions } = useUserPermissions();
+  const { canDeleteIssue, canWriteIssue } = useUserPermissions();
   const { getStateById } = useProjectState();
   const { getProjectIdentifierById } = useProject();
   // derived values
   const stateDetails = getStateById(issue.state_id);
   const projectIdentifier = getProjectIdentifierById(issue?.project_id);
   // auth
-  const isEditingAllowed =
-    allowPermissions(
-      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      issue.project_id ?? undefined
-    ) && !readOnly;
-  const isArchivingAllowed = handleArchive && isEditingAllowed;
+  const isEditingAllowed = !readOnly && canWriteIssue(workspaceSlug, issue);
+  const isArchivingAllowed = !!handleArchive && isEditingAllowed;
   const isInArchivableGroup = !!stateDetails && ARCHIVABLE_STATE_GROUPS.includes(stateDetails?.group);
-  const isDeletingAllowed = isEditingAllowed;
+  const isDeletingAllowed = !readOnly && canDeleteIssue(workspaceSlug, issue);
 
   // Menu items and modals using helper
   const menuItemProps: MenuItemFactoryProps = {

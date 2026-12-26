@@ -49,8 +49,8 @@ type Props = {
  * Close before the rest, P5b R17), and the actions the action model offers: accepting and declining, copying its link
  * and opening it (at the action model's openLink, R30) as buttons, the others in a menu; accepting is the status's
  * primary action (data-intake-primary, R35). Each control gives the action model itself, where the focus goes back
- * once the action ends; the triages and the menu wait while one is out (busy). Drawn only while the work item is held,
- * so that a triage's read again withdraws it (R34).
+ * once the action ends; the triages and the menu wait while one is out (busy), the read again after it too (R34). Drawn
+ * only while the work item is held.
  */
 export const IntakeHeader = observer(function IntakeHeader(props: Props) {
   const { projectId, issueId, actions, isSubmitting, selection } = props;

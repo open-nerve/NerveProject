@@ -293,14 +293,18 @@ type Workspace = app.Workspace
 // Deps are what bootstrap gives the module (M3 design 6.6, step 4).
 type Deps struct {
 	Caller        app.CallerLock
+	CallerCheck   app.CallerCheck
 	ImageGate     app.ImageGate
 	ImageBindings app.ImageBindings
 	Images        app.ImageReader
 	Events        shared.EventPublisher
 	Pool          *pgxpool.Pool
 	Tx            shared.TxManager
-	Clock         app.Clock
-	Authorizer    shared.Authorizer
+	// ReadTx supplies the read-only snapshot transactions, each its own, of
+	// the reads that sign images.
+	ReadTx     shared.TxManager
+	Clock      app.Clock
+	Authorizer shared.Authorizer
 	// Workspaces is workspace's WorkspaceDirectory, converted
 	// (bootstrap/ports.go).
 	Workspaces app.WorkspaceDirectory
@@ -326,14 +330,13 @@ type Module struct {
 func New(d Deps) *Module {
 	store := postgresadapter.New(d.Pool)
 	locks := app.NewLocks(store, d.Workspaces, d.Members, d.Authorizer)
-	imageLocks := app.NewImageReadLocks(d.Caller, d.Workspaces, store, d.Clock)
 	webhookRenderer := httpadapter.NewWebhookRenderer(app.NewWebhookRender(app.WebhookRenderDeps{Rows: store, Projects: store, Auth: d.Authorizer}))
 	return &Module{assets: app.NewAssetAccess(store, d.Authorizer), cascade: NewCascade(CascadeDeps{Pool: d.Pool}), webhookRenderer: webhookRenderer, uc: httpadapter.UseCases{
 		CreateProject: app.NewCreateProject(app.CreateProjectDeps{
 			Workspaces: d.Workspaces, Members: d.Members, Projects: store, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller, Bindings: d.ImageBindings, Images: d.Images, Events: d.Events,
 		}),
-		ListProjects:        app.NewListProjects(app.ListProjectsDeps{Workspaces: d.Workspaces, Projects: store, Auth: d.Authorizer, Locks: imageLocks, Gate: d.ImageGate, Images: d.Images, Tx: d.Tx}),
-		GetProject:          app.NewGetProject(app.GetProjectDeps{Projects: store, Auth: d.Authorizer, Locks: imageLocks, Gate: d.ImageGate, Images: d.Images, Tx: d.Tx}),
+		ListProjects:        app.NewListProjects(app.ListProjectsDeps{Workspaces: d.Workspaces, Projects: store, Auth: d.Authorizer, Caller: d.CallerCheck, Images: d.Images, ReadTx: d.ReadTx, Clock: d.Clock}),
+		GetProject:          app.NewGetProject(app.GetProjectDeps{Projects: store, Auth: d.Authorizer, Caller: d.CallerCheck, Images: d.Images, ReadTx: d.ReadTx, Clock: d.Clock}),
 		CheckIdentifier:     app.NewCheckProjectIdentifier(d.Workspaces, store, d.Authorizer),
 		UpdateProject:       app.NewUpdateProject(app.UpdateProjectDeps{Projects: store, Locks: locks, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller, Gate: d.ImageGate, Bindings: d.ImageBindings, Images: d.Images, Events: d.Events}),
 		ArchiveProject:      app.NewArchiveProject(app.ArchiveProjectDeps{Projects: store, Locks: locks, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller, Images: d.Images, Events: d.Events}),

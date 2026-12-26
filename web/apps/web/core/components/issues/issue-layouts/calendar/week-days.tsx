@@ -6,7 +6,7 @@ import type { Group } from "@/lib/paged-groups";
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
+import type { Issue } from "@nerve/api-client";
 
 import { observer } from "mobx-react";
 // nerve imports
@@ -21,8 +21,7 @@ import { CalendarDayTile } from "./day-tile";
 type Props = {
   calendarLayout: TCalendarLayouts;
   showWeekends: boolean;
-  issues: Record<string, Issue | IssueDetail> | undefined;
-  groups: Map<string, Group>;
+  groups: ReadonlyMap<string, Group>;
   week: ICalendarWeek | undefined;
   quickActions: TRenderQuickActions;
   loadMoreIssues: (dateString: string) => void;
@@ -47,7 +46,6 @@ export const CalendarWeekDays = observer(function CalendarWeekDays(props: Props)
   const {
     calendarLayout,
     showWeekends,
-    issues,
     groups,
     handleDragAndDrop,
     week,
@@ -95,7 +93,6 @@ export const CalendarWeekDays = observer(function CalendarWeekDays(props: Props)
             calendarLayout={calendarLayout}
             key={renderFormattedPayloadDate(date.date)}
             date={date}
-            issues={issues}
             groups={groups}
             loadMoreIssues={loadMoreIssues}
             getPaginationData={getPaginationData}

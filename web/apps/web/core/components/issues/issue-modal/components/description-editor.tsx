@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { IssueFormValues, IssueDescriptionChangeSource } from "../types";
+import type { IssueFormValues } from "../types";
 import React, { useEffect } from "react";
 import { observer } from "mobx-react";
 import type { Control } from "react-hook-form";
@@ -25,31 +25,22 @@ type TIssueDescriptionEditorProps = {
   editorRef: React.MutableRefObject<EditorRefApi | null>;
   /** Only a stored draft's content lifetime grants images; other forms keep stored images inert. */
   images?: EditorImages;
-  submitBtnRef: React.MutableRefObject<HTMLButtonElement | null>;
   workspaceSlug: string;
   projectId: string | null;
-  handleDescriptionHTMLDataChange: (descriptionHtmlData: string, source?: IssueDescriptionChangeSource) => void;
+  /** The description to edit is there, or another one has taken its place. */
+  onLoad: (html: string) => void;
+  onEdit: (html: string) => void;
 };
 
 export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(props: TIssueDescriptionEditorProps) {
-  const {
-    control,
-    isDraft,
-    descriptionHtmlData,
-    editorRef,
-    images,
-    submitBtnRef,
-    workspaceSlug,
-    projectId,
-    handleDescriptionHTMLDataChange,
-  } = props;
+  const { control, isDraft, descriptionHtmlData, editorRef, images, workspaceSlug, projectId, onLoad, onEdit } = props;
   // i18n
   const { t } = useTranslation();
   // store hooks
   const { getWorkspaceBySlug } = useWorkspace();
   const workspaceId = getWorkspaceBySlug(workspaceSlug)?.id ?? "";
   useEffect(() => {
-    if (descriptionHtmlData !== undefined) handleDescriptionHTMLDataChange(descriptionHtmlData);
+    if (descriptionHtmlData !== undefined) onLoad(descriptionHtmlData);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [descriptionHtmlData]);
 
@@ -75,22 +66,20 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
         <Controller
           name="description_html"
           control={control}
-          render={({ field: { value } }) => (
+          render={({ field: { value }, fieldState: { isDirty } }) => (
             <RichTextEditor
               editable
               images={images}
               id="issue-modal-editor"
-              initialValue={value ?? ""}
-              value={descriptionHtmlData}
+              // Read each time the editor is built, as a draft's is again once its images' lifetime is another. The
+              // form has the loaded description only after the first build, and then holds what the user made of it.
+              initialValue={(isDirty ? value : descriptionHtmlData) ?? ""}
               workspaceSlug={workspaceSlug}
               workspaceId={workspaceId}
               projectId={projectId ?? undefined}
-              onChange={(_description, description_html, options) => {
-                handleDescriptionHTMLDataChange(description_html, options?.isMigrationUpdate ? "migration" : "edit");
-              }}
-              onEnterKeyPress={() => submitBtnRef?.current?.click()}
+              onChange={(_description, description_html) => onEdit(description_html)}
               ref={editorRef}
-              placeholder={(isFocused, description) => t(getDescriptionPlaceholderI18n(isFocused, description))}
+              placeholder={(isFocused, isEmpty) => t(getDescriptionPlaceholderI18n(isFocused, isEmpty))}
               containerClassName="pt-3 min-h-[120px]"
             />
           )}

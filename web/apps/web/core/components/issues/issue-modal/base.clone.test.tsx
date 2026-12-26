@@ -9,6 +9,7 @@ import { EIssuesStoreType } from "@nerve/types";
 import { ApiError } from "@/lib/api-error";
 import { toasts } from "@/lib/fake-toast";
 import { issueOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { StoreContext } from "@/lib/store-context";
 import type { IssueDescriptionEditor } from "./components/description-editor";
 import { CreateUpdateIssueModalBase } from "./base";
@@ -77,14 +78,14 @@ vi.mock("@/components/dropdowns/project/dropdown", () => ({
 vi.mock("./components/description-editor", () => ({
   IssueDescriptionEditor: (props: React.ComponentProps<typeof IssueDescriptionEditor>) => {
     useFormContext().register("description_html");
-    const { descriptionHtmlData, handleDescriptionHTMLDataChange } = props;
-    const updateHtml = useRef(handleDescriptionHTMLDataChange);
-    updateHtml.current = handleDescriptionHTMLDataChange;
+    const { descriptionHtmlData, onLoad } = props;
+    const load = useRef(onLoad);
+    load.current = onLoad;
     useEffect(() => {
-      if (descriptionHtmlData !== undefined) updateHtml.current(descriptionHtmlData);
+      if (descriptionHtmlData !== undefined) load.current(descriptionHtmlData);
     }, [descriptionHtmlData]);
     useEffect(() => {
-      Object.assign(props.editorRef, { current: { isEditorReadyToDiscard: () => true, clearEditor: () => {} } });
+      Object.assign(props.editorRef, { current: { isEditorReadyToDiscard: () => true, setEditorValue: () => {} } });
     }, [props.editorRef]);
     return <div data-html={props.descriptionHtmlData} />;
   },
@@ -104,6 +105,9 @@ let container: HTMLElement;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
+  // the two projects the select below offers
+  const projectB = projectOf("B", tab.workspace.id, { id: "B" });
+  await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project, projectB]);
   vi.useRealTimers();
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal("ResizeObserver", NoResize);
@@ -177,6 +181,26 @@ it("a create opened before the allowed projects arrive appears once they do, on 
   expect(container.querySelector<HTMLSelectElement>("select")!.value).toBe("A");
 });
 
+it.each([
+  { may: ["B", "C"], opens: "B", because: "A, the page's, is not one of them" },
+  { may: ["B", "A"], opens: "A", because: "it is the page's" },
+])("a create of one who may create in $may opens on $opens, and creates there: $because", async ({ may, opens }) => {
+  runInAction(() => (modal.allowed = may));
+  await act(async () =>
+    root.render(withStore(<CreateUpdateIssueModalBase isOpen onClose={() => {}} withDraftIssueWrapper={false} />))
+  );
+  expect(container.querySelector<HTMLSelectElement>("select")!.value).toBe(opens);
+  await act(async () => {
+    const input = container.querySelector<HTMLInputElement>('input[name="name"]')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "new");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () =>
+    container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+  );
+  expect(boundary.create.mock.calls.map(([project]) => project)).toEqual([opens]);
+});
+
 it.each(["create", "update"] as const)(
   "%s refuses by the native problem code and preserves the real form",
   async (kind) => {
@@ -189,12 +213,17 @@ it.each(["create", "update"] as const)(
       })
     );
     const onClose = vi.fn();
-    const data = { name: "keep my text", project_id: "A", ...(kind === "update" ? { id: "existing" } : {}) };
+    const data = { name: "before", project_id: "A", ...(kind === "update" ? { id: "existing" } : {}) };
     await act(async () =>
       root.render(
         withStore(<CreateUpdateIssueModalBase data={data} isOpen onClose={onClose} withDraftIssueWrapper={false} />)
       )
     );
+    await act(async () => {
+      const input = container.querySelector<HTMLInputElement>('input[name="name"]')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "keep my text");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     await act(async () =>
       container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
     );

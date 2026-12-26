@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"fmt"
 	"net/http"
 	"sync"
 	"testing"
@@ -108,55 +107,40 @@ func TestWebhookPingGoesFirstAndOnce(t *testing.T) {
 }
 
 // A fast receiver keeps its pace through some failures (M8 design 3.3, M8 P2d spec §2.9, R3, re-108 I2): in a world that
-// tries a delivery again an hour after it failed, alice's webhook of acme has a backlog of 100, its receiver
-// answering each request in 20 ms, every fifth delivery 500. A fast failure does not yield the slice: the row is put
-// off and the chain goes on to the next, so the 100 first attempts are made within fastPaceLimit, and the chain
-// pauses, a refetch of 100 ms or more before the next request, after at most one failure a slice it lasted, there
-// being one pause a slice, at its end (a failure yielding would pause after each, about 0.3 s, 19 of them). It logs
-// the pauses, the webhook queue's refetches after the slices (R3 ②).
+// tries a delivery again an hour after it failed, alice's webhook of acme has a backlog of 20, its receiver answering
+// each request in 20 ms, every other delivery 500. A fast failure does not yield the slice: the row is put off and the
+// chain goes on to the next, so by the 20th first attempt the chain has yielded at most once a slice it lasted, where
+// a failure that yields would have it wait for a refetch nine times. The yields are the snoozes River counts on the
+// chain's one job, not the time between requests, which a busy machine stretches past a refetch's.
 func TestWebhookAFastReceiverKeepsItsPaceThroughSomeFailures(t *testing.T) {
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Webhook.RetryDelays = []time.Duration{time.Hour} })
 	item := w.newWorkItem(t)
 	r := newReceiver(t, func(_ received, before int) (int, []byte) {
 		time.Sleep(20 * time.Millisecond)
-		if before%5 == 4 {
+		if before%2 == 1 {
 			return http.StatusInternalServerError, nil
 		}
 		return http.StatusOK, nil
 	})
 	hook := w.hookTo(t, "acme", `"issue":true`, r)
 	began := time.Now()
-	seedPending(t, w.pool, hook.ID, item, w.ids["alice"], 100)
-	got := r.await(t, 100)
-	took := got[99].At.Sub(began)
-	var pauses []string
-	afterFailures := 0
-	for n := 1; n < 100; n++ {
-		if gap := got[n].At.Sub(got[n-1].At); gap >= pause {
-			pauses = append(pauses, fmt.Sprintf("%s after request %d", gap.Round(time.Millisecond), n-1))
-			if (n-1)%5 == 4 {
-				afterFailures++
-			}
-		}
+	chain := seedPending(t, w.pool, hook.ID, item, w.ids["alice"], 20)
+	took := r.await(t, 20)[19].At.Sub(began)
+	var yields int
+	if err := w.pool.QueryRow(pgtest.Soon(t), `SELECT coalesce((metadata->>'snoozes')::int, 0) FROM river_job
+			WHERE kind = 'webhook.drain' AND args->>'chain_id' = $1`, chain.ChainID.String()).Scan(&yields); err != nil {
+		t.Fatal(err)
 	}
-	spanned := int((took + drainSlice - 1) / drainSlice)
-	t.Logf("100 first attempts in %s; pauses %v, %d after a failure", took, pauses, afterFailures)
-	if took > fastPaceLimit || afterFailures > spanned {
-		t.Errorf("the 100 first attempts took %s, the chain paused after %d of the failures; want within %s, after at most %d, the "+
-			"slices it spanned: a failure not yielding the slice", took, afterFailures, fastPaceLimit, spanned)
+	slices := int((took + drainSlice - 1) / drainSlice)
+	t.Logf("20 first attempts, every other one failed, in %s, %d slices; the chain yielded %d times", took, slices, yields)
+	if yields > slices {
+		t.Errorf("the chain yielded %d times in the %s its 20 first attempts took; want at most %d, once a slice: a fast failure "+
+			"does not yield it", yields, took, slices)
 	}
 }
 
-// fastPaceLimit is how soon a fast receiver's backlog of 100 is first tried, every fifth answered 500 (M8 P2d spec
-// §2.9: 10 s, against about 20 s were each failure to yield for River's 1 s poll).
-const fastPaceLimit = 10 * time.Second
-
-// pause is a gap between a chain's two requests long enough to be a refetch, which a step of a fast receiver's row,
-// tens of milliseconds, is not; drainSlice is the module's slice (M8 P2d spec R3).
-const (
-	pause      = 100 * time.Millisecond
-	drainSlice = 2 * time.Second
-)
+// drainSlice is the module's slice (M8 P2d spec R3).
+const drainSlice = 2 * time.Second
 
 // refetchLimit is how long a chain that yielded waits to be fetched again (M8 P2d spec R3; the controller's ruling on
 // T2's probe, T6's 200 ms poll of the webhook queue): the snooze written back, the poll, the fetch and the step's

@@ -8,16 +8,16 @@ SHELL := /bin/bash
 
 DEV_COMPOSE := docker compose -f deploy/compose.dev.yaml
 # golangci-lint 的版本只写在这里；它的发布档案的校验和在 GOLANGCI_LINT_SUMS，换版本时照发布的 checksums.txt 一起换
-GOLANGCI_LINT_VERSION := 2.13.2
+GOLANGCI_LINT_VERSION := 2.14.0
 GOLANGCI_LINT_SUMS := tools/golangci-lint.sha256
-# go test 的期限覆盖整个包；bootstrap 包数百个组合测试的累计运行需独立于单个请求/锁等待期限，持续集成把它分路运行（test-shard）。
+# go test 的期限覆盖整个包；bootstrap 包数百个组合测试的累计运行需独立于单个请求/锁等待期限，所以分路运行（test、test-shard）。
 GO_TEST_TIMEOUT ?= 20m
 BIN_DIR := $(CURDIR)/bin
 GOLANGCI_LINT := $(BIN_DIR)/golangci-lint
 
 # 代码生成（见 docs/v0/M0-foundation/specs/P3-api-contract.md）
 OAPI_CODEGEN := go tool -modfile=tools/go.mod oapi-codegen
-# 请求体结构表的生成器在工具模块里（M2 设计 3.11）；go -C 切到 server/tools，所以参数都用绝对路径
+# 请求体结构表与查询参数表的生成器在工具模块里（M2 设计 3.11）；go -C 切到 server/tools，所以参数都用绝对路径
 BODYSHAPEGEN := go -C server/tools run ./bodyshapegen
 # sqlc 一律不用 cgo 运行：它改用编译成 wasm 的 libpg_query，不需要 C 编译器（M2 设计 3.14，M0-P1 交接 1）
 SQLC := CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc
@@ -26,7 +26,7 @@ SQLC := CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc
 REDOCLY := REDOCLY_TELEMETRY=off REDOCLY_SUPPRESS_UPDATE_NOTICE=true pnpm exec redocly
 # 每个模块一个描述文件 api/modules/<模块>.yaml，生成到该模块的 adapter/http/gen
 API_MODULES := $(basename $(notdir $(wildcard api/modules/*.yaml)))
-GEN_GO_OUT := server/internal/platform/httpserver/apigen server/internal/modules/*/adapter/http/gen server/internal/modules/*/adapter/postgres/gen
+GEN_GO_OUT := server/internal/platform/httpserver/apigen server/internal/modules/*/adapter/http/gen server/internal/modules/*/adapter/postgres/gen api/problem-codes.json
 GEN_WEB_OUT := api/dist web/packages/api-client/src/schema.gen.ts server/internal/platform/apidoc/openapi.json
 # 生成物必须已提交且没有差异；$(1) 是生成物的路径
 check-committed = test -z "$$(git status --porcelain -- $(1))" || { git status --short -- $(1); git --no-pager diff -- $(1); echo "生成物与接口描述不一致：执行 make gen，并提交生成的文件"; exit 1; }
@@ -128,25 +128,27 @@ tools: ## 安装锁定版本的 golangci-lint 到 ./bin（发布的档案核过�
 	echo "golangci-lint $(GOLANGCI_LINT_VERSION)：解出 $(BIN_DIR)/golangci-lint"
 
 .PHONY: gen
-gen: gen-go gen-web ## 重新生成全部代码：Go 接口层、api/dist、TS 客户端
+gen: gen-go gen-web ## 重新生成全部代码：Go 接口层、错误码的状态、api/dist、对外的接口文档、TS 客户端
 
+# 最后一步从源码导出每个错误码的状态，gen-web 写对外的接口文档时读它；平时由同一个测试核两边相等
 .PHONY: gen-go
-gen-go: ## 由 api/ 生成 Go 接口层和请求体结构表，由 server/sqlc.yaml 生成查询代码（只需要 Go）
+gen-go: ## 由 api/ 生成 Go 接口层、请求体结构表和查询参数表，由 server/sqlc.yaml 生成查询代码，由源码导出 api/problem-codes.json（只需要 Go）
 	rm -f server/internal/platform/httpserver/apigen/*.gen.go server/internal/modules/*/adapter/http/gen/*.gen.go server/internal/modules/*/adapter/postgres/gen/*.go
 	cd server && $(OAPI_CODEGEN) -config internal/platform/httpserver/apigen/oapi-codegen.yaml ../api/common.yaml
 	@set -e; for m in $(API_MODULES); do \
 		gen=$(CURDIR)/server/internal/modules/$$m/adapter/http/gen; \
 		echo "cd server && $(OAPI_CODEGEN) -config internal/modules/$$m/adapter/http/gen/oapi-codegen.yaml ../api/modules/$$m.yaml"; \
 		(cd server && $(OAPI_CODEGEN) -config internal/modules/$$m/adapter/http/gen/oapi-codegen.yaml ../api/modules/$$m.yaml); \
-		echo "$(BODYSHAPEGEN) -config $$gen/oapi-codegen.yaml -out $$gen/bodyshape.gen.go $(CURDIR)/api/modules/$$m.yaml"; \
-		$(BODYSHAPEGEN) -config $$gen/oapi-codegen.yaml -out $$gen/bodyshape.gen.go $(CURDIR)/api/modules/$$m.yaml; \
+		echo "$(BODYSHAPEGEN) -config $$gen/oapi-codegen.yaml -bodies $$gen/bodyshape.gen.go -params $$gen/paramshape.gen.go $(CURDIR)/api/modules/$$m.yaml"; \
+		$(BODYSHAPEGEN) -config $$gen/oapi-codegen.yaml -bodies $$gen/bodyshape.gen.go -params $$gen/paramshape.gen.go $(CURDIR)/api/modules/$$m.yaml; \
 	done
 	cd server && $(SQLC) generate
+	cd server && go test ./internal/archtest -count=1 -run '^TestProblemCodesFileIsTheSources$$' -update-problem-codes
 
 .PHONY: gen-web
-gen-web: ## 打包 api/dist/openapi.yaml，把它转成 JSON 的 server/internal/platform/apidoc/openapi.json，生成 TS 客户端的类型（需要 Node）
+gen-web: ## 打包 api/dist/openapi.yaml，从它写出对外的接口文档 server/internal/platform/apidoc/openapi.json，生成 TS 客户端的类型（需要 Node）
 	$(REDOCLY) bundle --config api/redocly.yaml
-	$(REDOCLY) bundle api/dist/openapi.yaml -o server/internal/platform/apidoc/openapi.json --config api/redocly.yaml
+	node tools/public-api.mjs
 	pnpm --filter @nerve/api-client gen
 
 .PHONY: gen-check
@@ -157,7 +159,7 @@ gen-check-go: gen-go ## 重新生成 Go 接口层并检查（持续集成 server
 	@$(call check-committed,$(GEN_GO_OUT))
 
 .PHONY: gen-check-web
-gen-check-web: gen-web ## 重新生成 api/dist 和 TS 类型，lint api/dist，并检查（持续集成 web 任务）
+gen-check-web: gen-web ## 重新生成 api/dist、对外的接口文档和 TS 类型，lint api/dist，并检查（持续集成 web 任务）
 	$(MAKE) lint-api
 	@$(call check-committed,$(GEN_WEB_OUT))
 
@@ -181,11 +183,12 @@ lint-go: tools ## 运行 golangci-lint（server 和它的工具模块）
 # 与 Dockerfile，propel 的对应源码的核（tools/propel-source.mjs，M8 P7c spec §2.9）先判它的样本、再核
 # third_party/makeplane-propel-0.3.0 与锁定的 npm 包一致，都不属于任何工作区包，所以不经过 turbo
 .PHONY: lint-web
-lint-web: ## 关键词守卫；读到的翻译键都有定义；故事编号两版或有登记的理由；发布闸的样本；工作流的结构与它的样本；部署文档对配置、compose 的一致；propel 的对应源码与 npm 包一致；前端类型检查、oxlint（警告数等于上限）、格式检查、中英文翻译键一致（需要 Node）
+lint-web: ## 关键词守卫；读到的翻译键都有定义；故事编号两版或有登记的理由；发布闸的样本；make audit 查 pnpm 的样本；工作流的结构与它的样本；部署文档对配置、compose 的一致；propel 的对应源码与 npm 包一致；前端类型检查、oxlint（警告数等于上限）、格式检查、中英文翻译键一致（需要 Node）
 	node tools/keywords.mjs
 	node tools/i18n-keys.mjs
 	node tools/parity.mjs
 	node tools/release-gate.mjs --self-check
+	node tools/audit-pnpm.mjs --self-check
 	node tools/workflows.mjs
 	node tools/workflows.mjs --self-check
 	node tools/deploy-docs.mjs --self-check
@@ -201,17 +204,32 @@ knip: ## 检查未使用的文件、导出和依赖（需要 Node；门禁）
 	pnpm --filter web exec react-router typegen
 	pnpm exec knip --treat-config-hints-as-errors
 
-# go test 的缓存不跟踪 server/ 之外的文件，契约测试读取的 api/dist/openapi.yaml 改了也会重放旧结果，所以不用缓存。
-# server/tools 是嵌套的独立模块，server 的 ./... 不进入它，另跑一次（M2 设计 3.11）
-.PHONY: test
-test: ## 运行 Go 测试（server 和它的工具模块，不用测试缓存）
-	cd server && go test -count=1 -timeout=$(GO_TEST_TIMEOUT) ./...
-	go -C server/tools test -count=1 -timeout=$(GO_TEST_TIMEOUT) ./...
+# 已知的漏洞（什么时候跑、报了怎么办见 README“维护”）。govulncheck 的版本在 server/tools/go.mod。server 照发布的 linux 构建查，
+# DIST_ARCHS 每种架构一遍（编进的文件不全一样），免得只查到本机的构建；govulncheck 自己要在本机跑：go run 按本机建它，-exec 再给它
+# linux 的环境。server/tools 里的工具不发布，照本机查；./... 不含它们，另以 tool 这个模式带上。pnpm 自己不在锁文件里，另查；
+# NODE_USE_ENV_PROXY 让它也认 HTTPS_PROXY，别的几样本来就认。各样都跑完才定成败：先报的一样不挡住后面的。
+.PHONY: audit
+audit: ## 查已知的漏洞：两个 Go 模块（govulncheck）、npm 的生产依赖（pnpm audit）与 pnpm 自己，有一样报了就失败（需要 Go、Node 和网络）
+	@failed=0; for scan in \
+		$(foreach arch,$(DIST_ARCHS),"go -C server run -modfile=tools/go.mod -exec 'env CGO_ENABLED=0 GOOS=linux GOARCH=$(arch)' golang.org/x/vuln/cmd/govulncheck ./...") \
+		"go -C server/tools tool govulncheck ./... tool" \
+		"pnpm audit --prod" \
+		"NODE_USE_ENV_PROXY=1 node tools/audit-pnpm.mjs"; do \
+		echo "$$scan"; eval "$$scan" || failed=1; \
+	done; exit $$failed
 
-# 持续集成的 server 任务按矩阵分路，每路运行其中一份；各路合起来与 make test 相同（分法见脚本开头）
+# 三路合起来是 server 和它的工具模块的全部测试（分法见脚本开头）；不分路时 bootstrap 一个包就会超过 GO_TEST_TIMEOUT
+TEST_SHARDS := test-shard-0 test-shard-1 test-shard-2
+
+.PHONY: test $(TEST_SHARDS)
+test: $(TEST_SHARDS) ## 运行 Go 测试，三路依次跑；make -j3 test 同时跑（需要 Docker）
+$(TEST_SHARDS): test-shard-%:
+	bash tools/go-test-shard.sh $* $(words $(TEST_SHARDS)) "$(GO_TEST_TIMEOUT)"
+
+# 持续集成的 server 任务按矩阵分路，每个作业运行其中一路；-v 让日志里有每个测试的起止
 .PHONY: test-shard
 test-shard: ## 运行第 SHARD 路（共 SHARDS 路，从 0 起）的 Go 测试（持续集成 server 任务）
-	bash tools/go-test-shard.sh "$(SHARD)" "$(SHARDS)" "$(GO_TEST_TIMEOUT)"
+	bash tools/go-test-shard.sh "$(SHARD)" "$(SHARDS)" "$(GO_TEST_TIMEOUT)" -v
 
 .PHONY: test-web
 test-web: ## 运行全部前端单元测试（各包 test 脚本，经 turbo；需要 Node；本机用，持续集成见 test-web-shard）

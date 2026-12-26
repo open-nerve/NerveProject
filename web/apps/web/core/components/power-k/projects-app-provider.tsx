@@ -21,10 +21,15 @@ import { GlobalShortcutsProvider } from "./global-shortcuts";
 import { ProjectsAppPowerKCommandsList } from "./ui/modal/commands-list";
 import { ProjectsAppPowerKModalWrapper } from "./ui/modal/wrapper";
 
+type Props = {
+  /** Whether the page has the app's sidebar, which a command, and its shortcut, opens and closes. */
+  hasSidebar?: boolean;
+};
+
 /**
  * Projects App PowerK provider
  */
-export const ProjectsAppPowerKProvider = observer(function ProjectsAppPowerKProvider() {
+export const ProjectsAppPowerKProvider = observer(function ProjectsAppPowerKProvider({ hasSidebar = false }: Props) {
   // router
   const navigate = useNavigate();
   const params = useParams();
@@ -51,7 +56,7 @@ export const ProjectsAppPowerKProvider = observer(function ProjectsAppPowerKProv
   const workItemId = workItemIdentifier ? getIssueIdByIdentifier(workItemIdentifier) : undefined;
   const workItemDetails = workItemId ? getIssueById(workItemId) : undefined;
   const projectId = routerProjectId ?? workItemDetails?.project_id ?? undefined;
-  const commands = useProjectsAppPowerKCommands();
+  const commands = useProjectsAppPowerKCommands(hasSidebar);
   // Build command context from props and store
   const context: TPowerKContext = useMemo(
     () => ({

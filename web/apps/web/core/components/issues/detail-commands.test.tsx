@@ -27,7 +27,6 @@ vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   useIssueDetailModals: () => ({ toggleParentIssueModal: closed }),
 }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ issueDetailSidebarCollapsed: false }) }));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: tab.app.issue.projectIssues }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => undefined }));
 vi.mock("./issue-detail/main-content", () => ({ IssueMainContent: (props: ProbeProps) => <Probe {...props} /> }));
@@ -148,7 +147,7 @@ for (const kind of ["detail", "peek"] as const) {
     expect(tab.app.issue.issues.getIssueById("x")?.name).toBe("changed");
     expect(tab.nerve.to("/api/v0/issues/x/activities")).toHaveLength(kind === "peek" ? 1 : 0);
   });
-  it(`${kind} does not toast or resolve an old caller successfully after unmount`, async () => {
+  it(`${kind} names the work item of an old caller's refusal after unmount, and does not resolve it successfully`, async () => {
     await mount(kind);
     const result = track(operations.get("x")!.update("ws", "A", "x", { name: "changed" }));
     await act(async () => until(() => tab.nerve.calls.length === 1, "old PATCH"));
@@ -156,7 +155,9 @@ for (const kind of ["detail", "peek"] as const) {
     await act(async () => tab.nerve.calls[0]!.answer(problem(403, "forbidden")));
     await act(async () => until(() => result.settled, "old refusal"));
     expect(result.error).toBeDefined();
-    expect(toasts).toEqual([]);
+    expect(toasts).toEqual([
+      { type: "error", title: "content_files.input.not_saved.change", message: "errors.forbidden" },
+    ]);
   });
 }
 it("detail fetch leaves a native refusal available to its consumer", async () => {

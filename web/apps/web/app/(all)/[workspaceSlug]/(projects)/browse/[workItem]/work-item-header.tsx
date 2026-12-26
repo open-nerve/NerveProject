@@ -6,6 +6,7 @@
 
 import React from "react";
 import { observer } from "mobx-react";
+import { useTranslation } from "@nerve/i18n";
 // nerve ui
 import { WorkItemsOutline } from "@makeplane/propel/icons";
 import { Breadcrumbs, Header } from "@nerve/ui";
@@ -27,6 +28,7 @@ type TProps = {
 };
 
 export const WorkItemDetailsHeader = observer(function WorkItemDetailsHeader(props: TProps) {
+  const { t } = useTranslation();
   // router
   const navigate = useNavigate();
   const { workspaceSlug, issueId, projectId } = props;
@@ -48,7 +50,7 @@ export const WorkItemDetailsHeader = observer(function WorkItemDetailsHeader(pro
           <Breadcrumbs.Item
             component={
               <BreadcrumbLink
-                label="Work Items"
+                label={t("work_items")}
                 href={`/${workspaceSlug}/projects/${projectId}/issues`}
                 icon={<WorkItemsOutline className="h-4 w-4 text-tertiary" />}
               />

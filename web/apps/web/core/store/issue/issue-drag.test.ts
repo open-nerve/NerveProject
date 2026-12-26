@@ -354,18 +354,63 @@ it.each(["mention", "subscriber", "subscribed"] as const)(
     expect(body).toEqual({ sort_order: -64535 });
   }
 );
-it.each(["stale", "version", "absent-row", "permission"] as const)(
+/** What goes on beside a list that shows the card dropped beside, and takes none of it off the list. */
+const meanwhile: Record<string, (binding: IssueListBinding) => unknown> = {
+  "another work item is read again": () => tab.app.issue.issues.refreshAuthoritative("y"),
+  "the card is read again": () => tab.app.issue.issues.refreshAuthoritative("neighbor"),
+  "the list is still to be read again": () => tab.app.issue.markScopeListsStale(tab.app.issue.scope("ws", "A")),
+  "someone else has changed the card since": () =>
+    tab.app.issue.acceptListIssues(
+      [{ ...issueOf("neighbor"), name: "Changed", updated_at: "2026-10-29T00:00:00Z" }],
+      tab.app.issue.captureRead()
+    ),
+  "a read of the list has failed": async (binding) => {
+    const read = await requestedIssue(tab.nerve, () => binding.fetchFirst(), ["GET", "/api/v0/projects/A/issues"]);
+    const failure = expect(read.promise).rejects.toMatchObject({ status: 503 });
+    read.call.answer(problem(503, "server_busy"));
+    await failure;
+  },
+};
+it.each(Object.keys(meanwhile))(
+  "a drop beside a card of a list of mentions keeps its position while %s: the list last read says that it is there",
+  async (event) => {
+    const { binding, facade } = await relationshipList("mention");
+    const other = meanwhile[event]!(binding);
+    if (event.includes("failed")) await other;
+    else await vi.advanceTimersByTimeAsync(10);
+    const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
+    const move = track(facade.dropIssue("ws", "A", "x", () => ({}), { group: "none", beforeId: "neighbor" }));
+    await until(() => patches().length === 1 || move.settled, "the drop's change");
+    expect(move.error).toBeUndefined();
+    expect(patches()[0]!.body).toEqual({ sort_order: -64535 });
+  }
+);
+it("a card nerve could not read again fails no drop between two others of its group", async () => {
+  const root = tab.app.issue;
+  const binding = await loadBinding(10, ["a", "b", "refused"]);
+  runInAction(() => {
+    root.projectIssues.currentList = binding;
+  });
+  const read = await requestedIssue(
+    tab.nerve,
+    () => root.issues.refreshAuthoritative("refused").catch(() => undefined),
+    ["GET", "/api/v0/issues/refused"]
+  );
+  read.call.answer(problem(503, "server_busy"));
+  await read.promise;
+  const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
+  const move = track(
+    root.projectIssues.dropIssue("ws", "A", "x", () => ({}), { group: "", afterId: "a", beforeId: "b" })
+  );
+  await until(() => patches().length === 1 || move.settled, "the drop's change");
+  expect(move.error).toBeUndefined();
+  const [a, b] = ["a", "b"].map((id) => root.issues.getIssueById(id)!.sort_order);
+  expect(patches()[0]!.body).toEqual({ sort_order: (a! + b!) / 2 });
+});
+it.each(["absent-row", "permission"] as const)(
   "fix1 insufficient %s row evidence refuses instead of treating destination as empty",
   async (kind) => {
     const { binding, facade } = await relationshipList("mention", kind !== "absent-row");
-    const root = tab.app.issue;
-    if (kind === "stale") binding.markMembershipStale(issueOf("neighbor"), issueOf("neighbor"));
-    if (kind === "version")
-      root.acceptListIssues(
-        [{ ...issueOf("neighbor"), updated_at: "2026-10-28T00:00:00.000000001Z" }],
-        root.captureRead()
-      );
-    if (kind === "version") expect(binding.group("none")!.stale).toBe(false);
     if (kind === "permission") binding.invalidatePermission();
     const at = tab.nerve.calls.length;
     const move = track(facade.dropIssue("ws", "A", "x", () => ({}), { group: "none", beforeId: "neighbor" }));

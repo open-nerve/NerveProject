@@ -51,6 +51,10 @@ const poolCloseTimeout = 5 * time.Second
 // call log's 5 s of the 41 s a shutdown takes at worst (README's shutdown).
 const callLogStopTimeout = 5 * time.Second
 
+// versionCheckTimeout is how long the start waits to read the database's
+// version (refuseNewerDatabase).
+const versionCheckTimeout = 5 * time.Second
+
 // app is a fully wired nerve server.
 type app struct {
 	cfg        config.Config
@@ -106,7 +110,7 @@ type wiring struct {
 	assets        assetComponents
 	limiter       *ratelimit.Limiter
 	businessClock clock.Offset
-	tx            *postgres.TxManager
+	tx            transactions
 	// The webhook module's sealer of its secrets and its own instance of the
 	// outbound client, which the link preview never gets (M8 P2b spec §2.10).
 	webhookSealer   identity.Sealer
@@ -137,8 +141,6 @@ type wiring struct {
 
 	// share: what more than one module takes.
 	projectWrites writeGate
-	issueTx       shared.TxManager
-	readTx        *postgres.TxManager
 	previews      linkPreviews
 
 	// modules: the modules, in the order modules builds them.
@@ -223,7 +225,7 @@ func newAppWithFactories(ctx context.Context, cfg config.Config, logger *slog.Lo
 	// clock from filling or draining the buckets.
 	limiter := ratelimit.New(time.Now)
 	businessClock := newClock(cfg)
-	tx := postgres.NewTxManager(pool, cfg.Database.CommitTimeout)
+	tx := newTransactions(pool, cfg.Database)
 
 	// The modules in two steps (M3 design 6.6): first the adapters each
 	// offers the others, built from the pool alone; then the modules, each
@@ -246,10 +248,11 @@ func newAppWithFactories(ctx context.Context, cfg config.Config, logger *slog.Lo
 	return a, nil
 }
 
-// run applies pending migrations when database.auto_migrate is on, then
-// runs the call log's writer and the jobs and serves HTTP on server.addr
-// until ctx is done. It stops in the order of M2 design 3.15 with the call
-// log's step (M8 P3a spec R6), one after the other: HTTP first (see
+// run applies pending migrations when database.auto_migrate is on, and
+// refuses a database that a newer nerve has migrated whether it is or not.
+// Then it runs the call log's writer and the jobs and serves HTTP on
+// server.addr until ctx is done. It stops in the order of M2 design 3.15 with
+// the call log's step (M8 P3a spec R6), one after the other: HTTP first (see
 // httpserver.Server.Serve), so no request is left to enqueue work or log a
 // call; then the call log's writer, which writes what its buffer holds
 // within callLogStopTimeout and only counts what it could not as dropped;
@@ -269,12 +272,29 @@ func (a *app) run(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+	} else if err := a.refuseNewerDatabase(ctx); err != nil {
+		return err
 	}
 	a.callLog.Start(a.callFlushEvery)
 	a.jobs.Start(ctx)
 	served := httpserver.NewServer(a.cfg.Server, a.router, a.logger).ListenAndServe(ctx)
 	a.stopCallLog(ctx)
 	return errors.Join(served, a.jobs.Stop(ctx))
+}
+
+// refuseNewerDatabase fails if a newer nerve has migrated the database. One
+// whose version cannot be read in versionCheckTimeout passes, with a warning
+// that it went unchecked: nerve serves without its database, and /readyz says
+// so until it is there.
+func (a *app) refuseNewerDatabase(ctx context.Context) error {
+	check, cancel := context.WithTimeout(ctx, versionCheckTimeout)
+	defer cancel()
+	err := a.migrator.CheckNotNewer(check)
+	if err == nil || errors.Is(err, postgres.ErrDatabaseNewer) {
+		return err
+	}
+	a.logger.WarnContext(ctx, "database version not checked", slog.Any("error", err))
+	return nil
 }
 
 // stopCallLog stops the call log's writer, its last writes bounded by

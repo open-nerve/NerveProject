@@ -87,7 +87,7 @@ func TestBuiltInProfiles(t *testing.T) {
 					MaxBodyBytes:      1 << 20,
 					TrustedProxies:    []netip.Prefix{}, // none: the client is the connection's peer
 				},
-				Database: config.DatabaseConfig{URL: tt.url, MaxConns: 10, AutoMigrate: tt.autoMigrate, CommitTimeout: 2 * time.Second},
+				Database: config.DatabaseConfig{URL: tt.url, MaxConns: 10, AutoMigrate: tt.autoMigrate, CommitTimeout: 2 * time.Second, LockTimeout: 5 * time.Second},
 				Auth: config.AuthConfig{
 					SignupEnabled:          tt.signup,
 					AccessTokenTTL:         15 * time.Minute,
@@ -107,7 +107,7 @@ func TestBuiltInProfiles(t *testing.T) {
 				Outbound:  config.OutboundConfig{AllowCIDRs: tt.allowCIDRs},
 				Webhook:   config.WebhookConfig{AllowCIDRs: tt.webhook, DeliveryEnabled: true, RetryDelays: tt.delays, DisableAfter: tt.disable, RelinkInterval: tt.relink, LogRetention: 720 * time.Hour, MaxPerWorkspace: tt.hooks},
 				Audit:     config.AuditConfig{Retention: 720 * time.Hour},
-				Jobs:      config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 2, WebhookWorkers: 5, ShutdownTimeout: 10 * time.Second},
+				Jobs:      config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 4, WebhookWorkers: 5, ShutdownTimeout: 10 * time.Second},
 				Workspace: config.WorkspaceConfig{CreationEnabled: true},
 				Instance:  config.InstanceConfig{SourceURL: "https://github.com/open-nerve/NerveProject/tree/{commit}"},
 				Cleanup: config.CleanupConfig{
@@ -123,7 +123,6 @@ func TestBuiltInProfiles(t *testing.T) {
 					DeleteBatch:          1000,
 					DeleteBudget:         45 * time.Second,
 					WriteGate:            config.WriteGateConfig{PerProject: 2, MaxWait: 2 * time.Second, MaxQueue: 64},
-					WriteLockTimeout:     5 * time.Second,
 					AutoArchiveInterval:  map[string]time.Duration{"test": 2 * time.Second, "dev": 24 * time.Hour, "prod": 24 * time.Hour}[tt.env],
 				},
 				Planning: config.PlanningConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second,
@@ -135,7 +134,8 @@ func TestBuiltInProfiles(t *testing.T) {
 					SizeLimit: 5 << 20, Driver: "local", Local: config.LocalFilesConfig{Root: "./data/files"}, S3: config.S3FilesConfig{PathStyle: true},
 					MinTransferBytesPerSecond: 128 << 10, TransferGrace: 15 * time.Second,
 					TransferIdleTimeout: 30 * time.Second, MaxTransferDuration: 15 * time.Minute,
-					MaxConcurrentTransfers: 16, TransferRate: config.BucketConfig{PerMinute: 60, Burst: 20},
+					MaxConcurrentUploads: 16, UploadRate: config.BucketConfig{PerMinute: 60, Burst: 20},
+					MaxConcurrentReads: 64, ReadRate: config.BucketConfig{PerMinute: 1200, Burst: 200},
 				},
 				Log: config.LogConfig{Level: tt.level, Format: tt.format},
 			}

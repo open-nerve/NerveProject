@@ -29,6 +29,10 @@ database:
   auto_migrate: true
   # COMMIT、ROLLBACK 自己的期限：它们不随请求期限取消
   commit_timeout: 2s
+  # 每个接口请求的事务等每一把锁的上限（lock_timeout）；到期 503 server_busy，带 Retry-After。加上 issue.write_gate.max_wait
+  # 必须短于 server.request_timeout。与接口争同一批行的后台任务用同一个上限，到期算这一次任务失败；投递 Webhook、清理文件的任务和
+  # 命令行（nerve users、nerve workspaces）没有这个上限
+  lock_timeout: 5s
 
 auth:
   # 是否开放注册。基础配置（也就是 prod）关闭；config.dev.yaml、config.test.yaml 覆盖为 true。
@@ -115,9 +119,11 @@ audit:
 
 # 后台任务（River）
 jobs:
-  # Concurrent jobs per queue; periodic housekeeping has its own capacity.
+  # 每个队列同时运行的任务数。周期任务有自己的队列，4 个位置：逐个项目地走、一回最多 15 分钟的有三种（自动归档、描述版本的
+  # 保留、迭代的冻结），启动时一起跑，之后每 24 小时又同时到点；还要留一个给 Webhook 每 10 秒一次的补链，等着重试的投递才
+  # 不会晚到。它们同时至多占用 4 个数据库连接（database.max_conns 默认 10）
   default_workers: 10
-  periodic_workers: 2
+  periodic_workers: 4
   # Webhook 投递自己的队列（webhook）的 worker 数，慢的接收端只占这个队列；同一个工作区同时在途的投递至多比它少 1 个（至少 1 个）
   webhook_workers: 5
   # 停机时，HTTP 服务停下之后等正在运行的任务结束的时长；到期后取消它们
@@ -159,8 +165,6 @@ issue:
     per_project: 2
     max_wait: 2s
     max_queue: 64
-  # 这些写的事务等每一把锁的上限（lock_timeout）；到期 503 server_busy。加上 write_gate.max_wait 必须短于 server.request_timeout
-  write_lock_timeout: 5s
 
 # 迭代与模块的维护（M6 P1、P2 spec 2.4，P3b spec 2.5）：已删除项目的迭代、模块、模块成员、模块链接与两页的个人偏好按批软删，每批一个事务，
 # 每次运行至多 delete_budget 后由 River 稍后续跑；
@@ -213,9 +217,15 @@ files:
   transfer_grace: 15s
   transfer_idle_timeout: 30s
   max_transfer_duration: 15m
-  # 无等待队列，满额 503；独立于 JSON API 的按 IP 速率桶
-  max_concurrent_transfers: 16
-  transfer_rate: {per_minute: 60, burst: 20}
+  # 本地存储的上传与读取各有自己的并发上限（1–256）和按客户端 IP 的限流，互不占用，也都独立于 JSON API 的限流。
+  # 一个客户端（认法同限流）至多占每种名额的一半，至少 1 个；占满了自己的，与下面说的满额同样处理
+  # 上传：满额立即 503
+  max_concurrent_uploads: 16
+  upload_rate: {per_minute: 60, burst: 20}
+  # 读取（显示图片、下载）：一页的图片是一起来的，所以宽得多；满额先等，5 秒还等不到才 503。
+  # 同一个出口 IP 后面的人共用一份 read_rate，人多、图片多而出现 429 时调大它
+  max_concurrent_reads: 64
+  read_rate: {per_minute: 1200, burst: 200}
 
 log:
   level: info    # debug | info | warn | error

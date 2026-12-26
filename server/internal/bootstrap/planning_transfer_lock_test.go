@@ -11,8 +11,8 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 )
 
-// A transfer that waits for Web's row past its lock timeout, as every write
-// of the work-item side, is answered 503 server_busy, Retry-After: 1
+// A transfer that waits for Web's row past its lock timeout, as every
+// request's write, is answered 503 server_busy, Retry-After: 1
 // (busyTx; M6 P4 spec 2.3, A6), and writes nothing: Sprint is not frozen,
 // a, b and d are as they were. Once the row is free, the same transfer
 // moves a and b. The freeze job's lock timeout keeps PostgreSQL's error,
@@ -23,8 +23,8 @@ func TestATransferPastItsLockTimeoutIsBusy(t *testing.T) {
 	r := newTransferRace(t)
 	w := r.w
 	holder := holding(t, w.pool, "SELECT 1 FROM projects WHERE id = $1 FOR UPDATE", w.web)
-	cfg := config.Config{Database: config.DatabaseConfig{CommitTimeout: 2 * time.Second}, Issue: config.IssueConfig{WriteLockTimeout: 300 * time.Millisecond}}
-	probe := &requestProbe{TxManager: busyTx{tx: newIssueJobTx(w.pool, cfg)}}
+	timeouts := config.DatabaseConfig{CommitTimeout: 2 * time.Second, LockTimeout: 300 * time.Millisecond}
+	probe := &requestProbe{TxManager: newTransactions(w.pool, timeouts).requests}
 	route := newPlanningRouteWith(t, w.pool, probe, r.clock, nil)
 	var e exchange
 	collect := requestBackground(t, w.sending(&e, route, "bob", http.MethodPost, transferPath(r.sprint), transferBody(r.next)),

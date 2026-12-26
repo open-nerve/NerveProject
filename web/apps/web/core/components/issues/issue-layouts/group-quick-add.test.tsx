@@ -113,7 +113,7 @@ async function list(query: Record<string, string>, page: IssueListPage) {
   await answered(
     tab.nerve,
     () =>
-      tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      tab.app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 10,
         query: { order_by: "sort_order", ...query },
       }),
@@ -129,7 +129,6 @@ const group = (key: string, id = `in-${key}`) => ({ key, total: 1, data: [listIs
 const create = (project: string | null | undefined, body: IssueCreate) =>
   project ? tab.app.issue.projectIssues.createIssue("ws", project, body) : Promise.resolve(undefined);
 const common = {
-  issuesMap: {},
   orderBy: "sort_order" as const,
   updateIssue: undefined,
   quickActions: () => null,
@@ -262,14 +261,14 @@ it.each((["list", "board"] as const).flatMap((layout) => [true, false].map((on) 
     await list({ group_by: "cycle_id" }, { total: 4, groups: keys.map((key) => group(key)) });
     await show(layout, "cycle");
     const joins = on ? ["+", "quick add"] : [];
-    expect(offered()).toEqual(["Sprint", ...joins, "Ended", "Old, common.archived", "None", "+", "quick add"]);
+    expect(offered()).toEqual(["Sprint", ...joins, "Ended", "Old, common.archived", "common.none", "+", "quick add"]);
     await act(async () => view.render(null));
     await list(
       { group_by: "module_id" },
       { total: 3, groups: [ids.alpha.id, ids.gamma.id, "none"].map((key) => group(key)) }
     );
     await show(layout, "module");
-    expect(offered()).toEqual(["Alpha", ...joins, "Gamma, common.archived", "None", "+", "quick add"]);
+    expect(offered()).toEqual(["Alpha", ...joins, "Gamma, common.archived", "common.none", "+", "quick add"]);
   }
 );
 
@@ -306,7 +305,7 @@ it("offers a quick add in no cell of a board's lane or column nerve refuses", as
   const pluses = [...host.querySelectorAll('button[aria-label^="create_work_item: "]')].map((button) =>
     button.getAttribute("aria-label")
   );
-  expect(pluses).toEqual(["create_work_item: Sprint", "create_work_item: None"]);
+  expect(pluses).toEqual(["create_work_item: Sprint", "create_work_item: common.none"]);
   const cells = [...host.querySelectorAll('[id*="__"]')].filter((node) =>
     [...node.querySelectorAll("button")].some((button) => button.textContent === "issue.new")
   );

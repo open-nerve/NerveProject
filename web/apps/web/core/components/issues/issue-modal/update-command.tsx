@@ -17,12 +17,12 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 import { sessionGuard } from "@/lib/in-session";
 import { draftInput } from "@/services/issue/draft-input";
 import type { DraftContent } from "./draft-files";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // hooks
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 import type { IssueActions } from "@/hooks/use-issues-actions";
 // local imports
 import { CreateIssueToastActionItems } from "../create-issue-toast-action-items";
+import { useRefusedChange } from "../use-late-refusal";
 
 type UpdateCommandInput = {
   workspaceSlug: string | undefined;
@@ -48,7 +48,7 @@ export function useUpdateCommand({
   showActionItemsOnUpdate,
 }: UpdateCommandInput) {
   const { t } = useTranslation();
-  const refuse = useRefusalToast();
+  const refusedChange = useRefusedChange();
   const draftIssues = useWorkspaceDraftIssues();
 
   return async (payload: IssueFormData, options?: IssueFormSubmitOptions): Promise<Draft | undefined> => {
@@ -56,6 +56,7 @@ export function useUpdateCommand({
     const session = sessionGuard();
     const current = formScope();
     const inSession = () => session() && current();
+    const refused = refusedChange(data.id, current, options?.onRefused);
     try {
       let response: Draft | undefined;
       if (isDraft) {
@@ -80,10 +81,9 @@ export function useUpdateCommand({
           ),
           modules: options?.modules,
         };
-        const migration =
-          options?.isDescriptionMigration &&
-          Object.entries(change).every(([field, value]) => value === undefined || field === "description_html");
-        await updateIssue(payload.project_id!, data.id, { ...change, ...(migration ? { skip_activity: true } : {}) });
+        // A form that changed nothing has nothing to send: an acceptance is then its triage alone.
+        if (Object.values(change).some((value) => value !== undefined))
+          await updateIssue(payload.project_id!, data.id, change);
       }
       if (!inSession()) throw new SessionChangedError();
       setToast({
@@ -97,7 +97,7 @@ export function useUpdateCommand({
       });
       return response;
     } catch (error) {
-      if (inSession()) (options?.onRefused ?? refuse)(error);
+      refused(error);
       throw error;
     }
   };

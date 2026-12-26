@@ -30,13 +30,14 @@ export function createClient(options?: ClientOptions) {
 }
 
 // The lists whose query arrays are CSV alternatives: the lists of work items (a project's, a member's, a
-// workspace's) mix them with repeated date conditions; a project's intake list has CSV ones alone. OpenAPI types do
-// not configure openapi-fetch's runtime serialization.
+// workspace's) mix them with repeated date conditions; a project's intake list and the notifications have CSV ones
+// alone. OpenAPI types do not configure openapi-fetch's runtime serialization.
 const csvListPaths = new Set([
   "/api/v0/projects/{project_id}/issues",
   "/api/v0/workspaces/{slug}/members/{user_id}/issues",
   "/api/v0/workspaces/{slug}/issues",
   "/api/v0/projects/{project_id}/intake-issues",
+  "/api/v0/workspaces/{slug}/notifications",
 ]);
 
 function listQueryOptions<Init extends { querySerializer?: unknown }>(path: string, init: Init): Init {
@@ -60,6 +61,7 @@ function listQueryString(query: Record<string, unknown>): string {
     "module_id",
     "project_id",
     "status",
+    "type",
   ]);
   const normal = createQuerySerializer();
   const csv = createQuerySerializer({ array: { style: "form", explode: false } });

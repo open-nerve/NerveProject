@@ -4,6 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TProjectFilters } from "@nerve/types";
 import { projectTab } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 
@@ -33,5 +34,29 @@ describe("ProjectFilterStore", () => {
     await loadWorkspaces(nerve, workspaceRoot, [workspaceOf("acme", { id: "id-acme-2" }), beta]);
     expect(filters.currentWorkspaceDisplayFilters).toEqual({ order_by: "created_at" });
     expect(filters.currentWorkspaceFilters).toEqual({});
+  });
+
+  const [TODAY, YESTERDAY] = ["today;custom;custom", "yesterday;custom;custom"];
+  const RANGE = ["2026-11-01;after", "2026-11-30;before"];
+  it.each<{ picked: string; key: keyof TProjectFilters; held?: string[]; value: string | string[]; next: string[] }>([
+    { picked: "a first access", key: "access", value: "0", next: ["0"] },
+    { picked: "another access", key: "access", held: ["0"], value: "2", next: ["0", "2"] },
+    { picked: "an access held", key: "access", held: ["0", "2"], value: "0", next: ["2"] },
+    { picked: "another lead", key: "lead", held: ["u-ann"], value: "u-bob", next: ["u-ann", "u-bob"] },
+    { picked: "a member held", key: "members", held: ["u-ann", "u-bob"], value: "u-ann", next: ["u-bob"] },
+    { picked: "a first preset", key: "created_at", value: TODAY, next: [TODAY] },
+    { picked: "another preset", key: "created_at", held: [TODAY], value: YESTERDAY, next: [YESTERDAY] },
+    { picked: "the preset held", key: "created_at", held: [TODAY], value: TODAY, next: [] },
+    { picked: "days of the caller's, a preset held", key: "created_at", held: [TODAY], value: RANGE, next: RANGE },
+    { picked: "a preset, days of the caller's held", key: "created_at", held: RANGE, value: TODAY, next: [TODAY] },
+    { picked: "the days held", key: "created_at", held: RANGE, value: RANGE, next: [] },
+  ])("toggles $picked: $next, and leaves the list held as it was", async ({ key, held, value, next }) => {
+    const { projectRoot } = await projectTab({ workspace: acme }, { workspace: beta });
+    const filters = projectRoot.projectFilter;
+    filters.updateFilters("acme", { [key]: held && [...held] });
+    const before = filters.currentWorkspaceFilters?.[key];
+    filters.toggleFilter("acme", key, value);
+    expect(filters.currentWorkspaceFilters).toEqual({ [key]: next });
+    expect(before).toEqual(held);
   });
 });

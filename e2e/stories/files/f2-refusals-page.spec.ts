@@ -4,6 +4,7 @@
 import { expectIssueAssets } from "../../fixtures/assert/storage";
 import { expectQuietConsole, requestsElsewhere } from "../../fixtures/browser";
 import { chooseAttachment, contentFilesPage, textFile } from "../../fixtures/content-files-page";
+import { toast } from "../../fixtures/cycle-pages";
 import { test } from "../../fixtures/profile-image-wire";
 import { expect } from "../../fixtures/test";
 
@@ -32,7 +33,7 @@ test("F2 (page): an attachment over this server's size limit, chosen on the work
   await expectIssueAssets(db, issue.id, []);
 
   await chooseAttachment(page, widget, within);
-  await expect.soft(page.getByRole("status").filter({ hasText: "File uploaded." })).toBeVisible();
+  await expect.soft(toast(page, "File uploaded.")).toBeVisible();
   await expectIssueAssets(db, issue.id, [{ name: within.name, size: within.bytes.length, uploaded: true }]);
   await files.finish();
   expect(requestsElsewhere(page, files.watch)).toEqual([]);

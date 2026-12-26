@@ -110,6 +110,35 @@ func TestGenerateRejectsWhatItCannotCheck(t *testing.T) {
 	}
 }
 
+// A node of anyOf [X, null] is X's with null added. X may be a schema the node
+// is itself in, whose own node is not filled yet: there is nothing to copy, and
+// the generation fails rather than give a table that takes any value there. A
+// schema that refers to itself otherwise is numbered as any other.
+func TestGenerateRejectsANullableSchemaThatContainsItself(t *testing.T) {
+	const recursive = "testdata/recursive.yaml"
+	want := "POST /api/v0/folders: parent: anyOf [X, {type: 'null'}] is not supported inside X itself"
+	if _, err := generate(recursive, thingsConf); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("generate() = %v, want an error containing %q", err, want)
+	}
+
+	src, err := os.ReadFile(recursive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, _, found := bytes.Cut(src, []byte("        parent:\n"))
+	if !found {
+		t.Fatalf("%s has no property parent at its end", recursive)
+	}
+	spec := filepath.Join(t.TempDir(), "m.yaml")
+	if err := os.WriteFile(spec, before, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	table, err := generate(spec, thingsConf)
+	if err != nil || !bytes.Contains(table, []byte(`/* 1 */ {Types: bodyshape.Array, Extra: bodyshape.Open, Items: 0}`)) {
+		t.Errorf("generate() without the nullable property = %v, want its array's items to be the schema itself:\n%s", err, table)
+	}
+}
+
 // oapi-codegen reads contentMediaType and contentEncoding only when format is
 // absent, and maps no contentEncoding but base64: these stay strings.
 func TestGenerateAcceptsTheStringsItCanCheck(t *testing.T) {

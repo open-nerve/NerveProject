@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect } from "react";
 import { observer } from "mobx-react";
 import { useTheme } from "next-themes";
 import { DetailResourceError } from "@/components/issues/issue-detail-widgets/resource-error";
@@ -19,7 +18,6 @@ import emptyIssueLight from "@/app/assets/empty-state/search/issues-light.webp?u
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHead } from "@/components/core/page-title";
 // hooks
-import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useNavigate, useOutletContext } from "react-router";
@@ -43,7 +41,6 @@ export const IssueDetailsPage = observer(function IssueDetailsPage({ params }: P
     issue: { getIssueById },
   } = useIssueDetail();
   const { getProjectById } = useProject();
-  const { toggleIssueDetailSidebar, issueDetailSidebarCollapsed } = useAppTheme();
 
   const { data, error, mutate, pending } = useOutletContext<IssueRouteRead>();
 
@@ -53,23 +50,9 @@ export const IssueDetailsPage = observer(function IssueDetailsPage({ params }: P
   const issue = getIssueById(issueId || "") || undefined;
   const project = (issue?.project_id && getProjectById(issue?.project_id)) || undefined;
   // Nothing interactive mounts before the visit's own lookup has answered (the layout's pending). Once it has, the
-  // detail host stays mounted while a write withdraws the canonical item for a re-read: the host shows that state and
-  // keeps the input it preserves, which replacing it here would destroy.
+  // detail host stays mounted, though the work item is withdrawn when it could not be read again: the host shows that
+  // state and keeps the input it preserves, which replacing it here would destroy.
   const pageTitle = project && issue ? `${project?.identifier}-${issue?.sequence_id} ${issue?.name}` : undefined;
-
-  useEffect(() => {
-    const handleToggleIssueDetailSidebar = () => {
-      if (window && window.innerWidth < 768) {
-        toggleIssueDetailSidebar(true);
-      }
-      if (window && issueDetailSidebarCollapsed && window.innerWidth >= 768) {
-        toggleIssueDetailSidebar(false);
-      }
-    };
-    window.addEventListener("resize", handleToggleIssueDetailSidebar);
-    handleToggleIssueDetailSidebar();
-    return () => window.removeEventListener("resize", handleToggleIssueDetailSidebar);
-  }, [issueDetailSidebarCollapsed, toggleIssueDetailSidebar]);
 
   if ((error || data === undefined) && !pending) {
     return (

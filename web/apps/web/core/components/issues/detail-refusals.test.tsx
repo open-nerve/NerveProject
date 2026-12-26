@@ -63,6 +63,7 @@ const choices = [
     path: "labels",
     view: () => (
       <DetailLabels
+        changing={new Set()}
         workspaceSlug="ws"
         projectId="A"
         issueId="x"

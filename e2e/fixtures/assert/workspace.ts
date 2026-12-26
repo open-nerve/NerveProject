@@ -125,7 +125,7 @@ export async function expectPreferences(
   return rows[0]?.id ?? null;
 }
 
-/** An invitation as a story expects it in the database. */
+/** An invitation as a story expects it in the database. An accepted one is deleted at the moment of the answer. */
 export interface InvitationRow {
   email: string;
   role: number;
@@ -136,7 +136,6 @@ export interface InvitationRow {
 
 /** The columns of workspace_member_invites (M3 design 4.4): no token among them, the server keeps none (3.8). */
 const invitationColumns = [
-  "accepted",
   "created_at",
   "created_by_id",
   "deleted_at",
@@ -153,7 +152,7 @@ const invitationColumns = [
  * W4, W5, W6: the invitations of the workspace of slug, deleted ones too, are want, in any order of their addresses
  * (of two to one address, the older first). The table
  * holds no token: its rows have the columns of the design, and none holds any of tokens. Every one was made by
- * the account of inviterEmail; an acceptance deletes the invitation at the moment of the answer.
+ * the account of inviterEmail.
  */
 export async function expectInvitations(
   db: Database,
@@ -162,43 +161,33 @@ export async function expectInvitations(
   want: InvitationRow[],
   tokens: string[] = []
 ): Promise<void> {
-  const rows = await db.query<
-    Record<string, unknown> & { email: string; accepted: boolean; responded_at: Date | null; deleted_at: Date | null }
-  >(
-    `SELECT i.* FROM workspace_member_invites i JOIN workspaces w ON w.id = i.workspace_id
+  // The database compares the two moments: a Date holds milliseconds, a timestamptz microseconds.
+  const read = await db.query<{ row: Record<string, unknown>; shown: InvitationRow }>(
+    `SELECT to_jsonb(i) AS row, jsonb_build_object('email', i.email, 'role', i.role,
+            'accepted', coalesce(i.deleted_at = i.responded_at, false),
+            'responded', i.responded_at IS NOT NULL, 'deleted', i.deleted_at IS NOT NULL) AS shown
+       FROM workspace_member_invites i JOIN workspaces w ON w.id = i.workspace_id
       WHERE w.slug = $1 ORDER BY i.email COLLATE "C", i.created_at`,
     [slug]
   );
+  const rows = read.map(({ row }) => row);
   for (const row of rows) {
     expect(Object.keys(row).toSorted(), "the columns of workspace_member_invites").toEqual(invitationColumns);
     const values = new Set(Object.values(row).map(String));
     expect(
       tokens.filter((token) => values.has(token)),
-      `the invitation of ${row.email} holds no token`
+      `the invitation of ${String(row["email"])} holds no token`
     ).toEqual([]);
   }
   expect(
-    rows.map((r) => ({
-      email: r.email,
-      role: r.role,
-      accepted: r.accepted,
-      responded: r.responded_at !== null,
-      deleted: r.deleted_at !== null,
-    })),
+    read.map(({ shown }) => shown),
     `the invitations of ${slug}`
   ).toEqual(want.toSorted((a, b) => (a.email < b.email ? -1 : a.email > b.email ? 1 : 0)));
   const [inviter] = await db.query<{ id: string }>("SELECT id FROM users WHERE email = $1", [inviterEmail]);
   expect(
-    rows.map((r) => r.created_by_id),
+    rows.map((row) => row["created_by_id"]),
     `the invitations of ${slug}, made by ${inviterEmail}`
   ).toEqual(rows.map(() => inviter?.id));
-  // The database compares the moments: a Date holds milliseconds, a timestamptz microseconds.
-  const answeredApart = await db.query<{ email: string }>(
-    `SELECT i.email FROM workspace_member_invites i JOIN workspaces w ON w.id = i.workspace_id
-      WHERE w.slug = $1 AND i.accepted AND i.deleted_at IS DISTINCT FROM i.responded_at`,
-    [slug]
-  );
-  expect(answeredApart, `the accepted invitations of ${slug}, deleted when answered`).toEqual([]);
 }
 
 /**

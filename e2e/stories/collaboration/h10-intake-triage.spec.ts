@@ -6,7 +6,7 @@ import {
   inviteAndAccept,
   slugFor,
 } from "../../fixtures/api";
-import { expectIssueCollection, expectIssuePage } from "../../fixtures/assert/issue";
+import { expectIssueList, expectIssuePage } from "../../fixtures/assert/issue";
 import { login, newAccount } from "../../fixtures/auth";
 import { createIssueComment } from "../../fixtures/comments";
 import { intakeIssueTriaged, submitIntakeIssue, triageIntakeIssue, type IntakeTriage } from "../../fixtures/intake";
@@ -123,7 +123,7 @@ test("H10 (API): Web's admin snoozes a work item of its intake, ends the snooze 
   const listed = await listIssues(api, alice.token, web.id, { order_by: "created_at" });
   expectIssuePage(listed, [fix.id, dark.id]);
   expect(listed.data?.[1]?.state_id, "Dark mode's state in Web's list").toBe(backlog);
-  expectIssueCollection(await searchIssues(api, alice.token, slug, { project_id: web.id }), [dark.id, fix.id]);
+  expectIssueList(await searchIssues(api, alice.token, slug, { project_id: web.id }), [dark.id, fix.id]);
   expect(
     await intakeIssueTriaged(api, session.token, dark.id, { status: "accepted" }),
     `Dark mode accepted again, with ${session.what}`

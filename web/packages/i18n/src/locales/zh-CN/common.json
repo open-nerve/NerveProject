@@ -87,11 +87,22 @@
     "input": {
       "conflict": "保留输入期间，已保存内容发生了变化，请选择要保留的内容。",
       "preserved": "未保存的输入已保留，可在确认后保存。",
+      "busy": "已保存内容发生了变化，但这里还有未完成的图片。完成图片后可选择保留哪一份，或直接使用最新已保存内容。",
       "keep": "保存我的修改",
       "save": "保存保留的输入",
       "latest": "使用最新已保存内容",
       "read_only": "未保存的输入仍被保留，但此工作项现在只允许读取。",
-      "keep_editing": "继续编辑我的内容"
+      "keep_editing": "继续编辑我的内容",
+      "leave": {
+        "title": "放弃未保存的修改？",
+        "content": "有修改尚未保存，离开之后无法恢复。"
+      },
+      "not_saved": {
+        "title": "{name} 的标题没有保存",
+        "description": "{name} 的描述没有保存",
+        "comment": "{name} 的评论没有保存",
+        "change": "{name} 的修改没有保存"
+      }
     },
     "comment": {
       "files": "这条评论的附件",
@@ -628,7 +639,6 @@
     },
     "filter_dates": {
       "incomplete": "请选择起止日期后应用范围",
-      "reversed": "结束日期不能早于开始日期",
       "out_of_bounds": "请选择允许范围内的日期",
       "choose": "选择日期"
     }
@@ -648,7 +658,6 @@
     }
   },
   "entity": {
-    "drop_here_to_move": "拖放到此处以移动{entity}",
     "delete": {
       "label": "删除{entity}",
       "success": "{entity}删除成功",
@@ -804,5 +813,10 @@
     "random": "随机封面",
     "remove": "移除封面",
     "upload": "上传图片"
+  },
+  "page_not_found": {
+    "title": "找不到页面",
+    "description": "找不到您要的页面：它可能已被删除、改名，或暂时无法访问。",
+    "go_home": "回到首页"
   }
 }

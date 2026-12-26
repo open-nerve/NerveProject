@@ -3,47 +3,67 @@
 # - 签名密钥（Ed25519 私钥，PKCS#8 PEM）：openssl genpkey -algorithm ed25519 -out nerve-jwt.pem
 #   镜像以 nonroot（uid 65532）运行，挂进去的文件保留主机上的属主与权限：挂入之前
 #   chown 65532:65532 nerve-jwt.pem，并保持 chmod 600（不然 nerve 读不了，拒绝启动）。
-# - 数据库口令 NERVE_DB_PASSWORD（写在同目录的 .env 或环境里，不写进本文件）：它拼进下面的连接地址，
-#   只用字母与数字，免得 @、/、: 要转义，例如 openssl rand -hex 24 的输出。
-# - 镜像：NERVE_IMAGE，默认下面的版本。PostgreSQL 按摘要固定（标签只给人看）；怎样更新见 README“维护”。
+# - 数据库口令 NERVE_DB_PASSWORD（写在同目录的 .env 或环境里，不写进本文件）：它拼进下面的连接地址与建角色的语句，
+#   只用字母与数字，免得 @、/、: 与引号要转义，例如 openssl rand -hex 24 的输出。
+# - 镜像：NERVE_IMAGE，默认下面的版本，每开一版改一次。PostgreSQL 按摘要固定（标签只给人看）；怎样更新见 README“维护”。
 name: nerve
+
+# 三个服务共用：每个容器的日志至多留 5 个 10 MB 的文件，满了删最旧的（README“日志”）。Docker 默认的 json-file 不限大小，
+# 而 nerve 每个请求记一行，一直跑下去会占满磁盘。
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
 
 # migrate 与 nerve 共用的一段。nerve 的配置以 NERVE_<节>__<键> 的环境变量加在这里的 environment：
 # 服务里另写 environment 会整个替换这一段（YAML 的 << 只合并一层）。
 x-nerve: &nerve
   image: ${NERVE_IMAGE:-ghcr.io/open-nerve/nerve:0.1.0}
+  logging: *logging
   environment:
     # 镜像里已设 NERVE_ENV=prod 与 NERVE_FILES__LOCAL__ROOT=/var/lib/nerve/files；库只在 compose 的内部网络上
     NERVE_DATABASE__URL: postgres://nerve:${NERVE_DB_PASSWORD:?set NERVE_DB_PASSWORD, letters and digits only}@db:5432/nerve?sslmode=disable
     NERVE_AUTH__JWT__PRIVATE_KEY_FILE: /run/secrets/nerve-signing-key
-    # 前面有反向代理时，把代理的地址（nerve 看到的连接对端）写进可信代理（CIDR，逗号分隔；README“反向代理”），
-    # 不然按 IP 的限流把所有人算作代理一个：
-    # NERVE_SERVER__TRUSTED_PROXIES: <代理的 CIDR>
+    # 前面有反向代理时，去掉下一行与文件末尾 networks 一段的注释，不然按 IP 的限流把所有人算作代理一个（README“反向代理”）。
+    # 它是 nerve 看到的连接对端：代理在这台主机上连 127.0.0.1，nerve 看到的却是 compose 网络的网关，即网段的第一个地址
+    # NERVE_SERVER__TRUSTED_PROXIES: 10.231.0.1/32
   secrets:
     # 只读挂到 /run/secrets/nerve-signing-key
     - nerve-signing-key
 
 services:
   db:
-    image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
     environment:
-      POSTGRES_USER: nerve
-      POSTGRES_DB: nerve
-      POSTGRES_PASSWORD: ${NERVE_DB_PASSWORD:?set NERVE_DB_PASSWORD, letters and digits only}
+      # 超级用户是镜像默认的 postgres，nerve 不用它：口令是初始化时随机取的，没有人知道，从网络上登录不了。
+      # 要用它时 docker compose exec db psql -U postgres（在容器里经套接字连，不问口令）
+      POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
       POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C.UTF-8
+    configs:
+      # 镜像只在第一次初始化（卷还是空的）时执行它。中途失败或被打断过也算初始化过：要重来，先 docker compose down -v
+      # （README“安装（示例 compose）”第 4 步）
+      - source: nerve-database
+        target: /docker-entrypoint-initdb.d/nerve.sql
     volumes:
       # PostgreSQL 18 的镜像把数据放在 /var/lib/postgresql/18/docker：卷挂在 /var/lib/postgresql，
       # 挂在旧的 data 子目录上数据不进卷
       - db-data:/var/lib/postgresql
     healthcheck:
-      # 走 TCP：初始化时的临时服务只听 unix 套接字，不会被当成就绪
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "nerve", "-d", "nerve"]
+      # 真的以 nerve 进 nerve 库查一句：初始化失败或被打断过的库照样接受连接，却没有这个角色与库，不能算健康。
+      # 先以 postgres 看库在不在：以没有的角色直接去连，每探一次日志里就多一条 FATAL。
+      # 走 TCP：初始化时的临时服务只听 unix 套接字，不会被当成就绪。不带口令：靠的是镜像缺省的“容器内 127.0.0.1 免口令”
+      test:
+        - CMD-SHELL
+        - psql -h 127.0.0.1 -U postgres -Atc "SELECT datname FROM pg_database" | grep -qx nerve
+          && psql -h 127.0.0.1 -U nerve -d nerve -Atc "SELECT 1"
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 60s
       start_interval: 2s
     restart: unless-stopped
+    logging: *logging
     # 不对外开端口：只有同一网络里的 migrate 与 nerve 连它
 
   # prod 不自动迁移：每次 up 先跑一次 migrate up（已是最新时什么也不做），成功之后 nerve 才起
@@ -80,6 +100,22 @@ secrets:
   nerve-signing-key:
     file: ./nerve-jwt.pem
 
+configs:
+  # migrate 与 nerve 连库的角色：库 nerve 的所有者，不是超级用户。迁移要装的扩展 pg_trgm，所有者就能装
+  nerve-database:
+    content: |
+      CREATE ROLE nerve LOGIN PASSWORD '${NERVE_DB_PASSWORD:?set NERVE_DB_PASSWORD, letters and digits only}';
+      CREATE DATABASE nerve OWNER nerve;
+
 volumes:
   db-data:
   files:
+
+# 前面有反向代理时，去掉这一段的注释，把 compose 网络的网段定住：不定的话网段由 Docker 分，down 之后再 up，网关可能就换了。
+# 网段挑一段这台机器没在用的，换掉它时上面的 NERVE_SERVER__TRUSTED_PROXIES 一起改。已经起着的要先 docker compose down 再 up。
+# Docker 说 all predefined address pools have been fully subnetted（默认的网段分完了）时，也是这样定一段
+# networks:
+#   default:
+#     ipam:
+#       config:
+#         - subnet: 10.231.0.0/24

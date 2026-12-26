@@ -5,11 +5,9 @@
  */
 
 import type { Extensions } from "@tiptap/core";
-import { TaskItem } from "@tiptap/extension-task-item";
-import { TaskList } from "@tiptap/extension-task-list";
+import type { RefObject } from "react";
 import { TextStyle } from "@tiptap/extension-text-style";
 import { Underline } from "@tiptap/extension-underline";
-import { Markdown } from "tiptap-markdown";
 // extensions
 import {
   CustomCalloutExtension,
@@ -34,11 +32,18 @@ import {
 // types
 import type { IEditorProps } from "@/types";
 // local imports
+import { AttributeTypesExtension } from "./attribute-types";
+import { CompositionExtension } from "./composition";
 import { CustomImageExtension } from "./custom-image/extension";
 import { EmojiExtension } from "./emoji/extension";
+import { InlineTagExtension } from "./inline-tag";
+import { LeaveBlockExtension } from "./leave-block";
+import { LineBreakExtension } from "./line-breaks";
+import { MarkdownPasteExtension } from "./markdown-paste";
 import { CustomPlaceholderExtension } from "./placeholder";
 import { CustomStarterKitExtension } from "./starter-kit";
-import { UniqueID } from "./unique-id/extension";
+import { StoredHTMLExtension } from "./stored-html";
+import { CustomTaskItemExtension, CustomTaskListExtension } from "./task-list";
 
 type TArguments = Pick<
   IEditorProps,
@@ -47,12 +52,12 @@ type TArguments = Pick<
   | "getEditorMetaData"
   | "isTouchDevice"
   | "mentionHandler"
-  | "placeholder"
   | "showPlaceholderOnEmpty"
   | "tabIndex"
 > & {
   enableHistory: boolean;
   editable: boolean;
+  placeholder?: RefObject<IEditorProps["placeholder"]>;
 };
 
 export const CoreEditorExtensions = (args: TArguments): Extensions => {
@@ -82,12 +87,12 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     CustomTypographyExtension,
     Underline,
     TextStyle,
-    TaskList.configure({
+    CustomTaskListExtension.configure({
       HTMLAttributes: {
         class: "not-prose pl-2 space-y-2",
       },
     }),
-    TaskItem.configure({
+    CustomTaskItemExtension.configure({
       HTMLAttributes: {
         class: "relative",
       },
@@ -95,10 +100,13 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     }),
     CustomCodeBlockExtension,
     CustomCodeInlineExtension,
-    Markdown.configure({
-      html: true,
-      transformCopiedText: false,
-      transformPastedText: true,
+    StoredHTMLExtension(),
+    AttributeTypesExtension,
+    LineBreakExtension,
+    CompositionExtension,
+    MarkdownPasteExtension.configure({
+      // in pasted plain text, <T> or <project-id> is text; as a tag the schema would drop it
+      html: false,
       breaks: true,
     }),
     Table,
@@ -108,15 +116,17 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     CustomMentionExtension(mentionHandler),
     CustomPlaceholderExtension({ placeholder, showPlaceholderOnEmpty }),
     CustomColorExtension,
+    InlineTagExtension,
     CustomTextAlignExtension,
     CustomCalloutExtension,
+    // behind the tables: before the plugin of prosemirror-tables, which has the caret go no further than to their last cell
+    LeaveBlockExtension,
     UtilityExtension({
       disabledExtensions,
       images,
       getEditorMetaData,
       isTouchDevice,
     }),
-    UniqueID,
   ];
 
   if (!disabledExtensions.includes("image")) {

@@ -1,5 +1,4 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { TLoader } from "@nerve/types";
 import type { IssueListOptions } from "@/lib/issue-filters";
 import type { IssueListBinding } from "../helpers/issue-list-binding";
 import { PagePreferencesIssues } from "../helpers/page-preferences-issues.store";
@@ -25,10 +24,12 @@ export class ProjectViewIssues extends PagePreferencesIssues<ProjectViewIssuesFi
   isPreferenceQueryCurrent(projectID: string, viewID: string): boolean {
     return !!this.pageList(projectID) && this.isPreferenceSelected(viewID);
   }
-  fetchIssues = (slug: string, projectID: string, viewID: string, _loader: TLoader, options: IssueListOptions) =>
-    this.fetchPage(slug, projectID, viewID, options);
+  selectIssues = (slug: string, projectID: string, viewID: string, options: IssueListOptions) =>
+    this.selectPage(slug, projectID, viewID, options);
+  fetchIssues = (slug: string, projectID: string, viewID: string, options: IssueListOptions) =>
+    this.selectIssues(slug, projectID, viewID, options).fetchFirst();
   fetchNextIssues = (slug: string, projectID: string, group?: string, subgroup?: string) =>
     this.pageList(projectID, slug)?.fetchNext(group, subgroup) ?? Promise.resolve(undefined);
-  fetchIssuesWithExistingPagination = (slug: string, projectID: string, viewID: string, loader: TLoader = "mutation") =>
-    this.options ? this.fetchIssues(slug, projectID, viewID, loader, this.options) : Promise.resolve(undefined);
+  fetchIssuesWithExistingPagination = (slug: string, projectID: string, viewID: string) =>
+    this.options ? this.fetchIssues(slug, projectID, viewID, this.options) : Promise.resolve(undefined);
 }

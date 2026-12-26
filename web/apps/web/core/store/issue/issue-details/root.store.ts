@@ -6,7 +6,7 @@
 
 import type {
   IssueLinkCreate,
-  IssueLinkPatch,
+  IssueLinkUpdate,
   IssueComment,
   IssueCommentCreate,
   IssueCommentUpdate,
@@ -62,7 +62,7 @@ export interface IIssueDetail
   getIsIssuePeeked: (issueId: string) => boolean;
   // actions
   setPeekIssue: (peekIssue: TPeekIssue | undefined) => void;
-  setLastWidgetAction: (action: TWorkItemWidgets) => void;
+  openWidget: (widget: TWorkItemWidgets) => void;
   toggleOpenWidget: (state: TWorkItemWidgets) => void;
   // store
   rootIssueStore: IIssueRootStore;
@@ -103,7 +103,7 @@ export class IssueDetail implements IIssueDetail {
       // computed
       // action
       setPeekIssue: action,
-      setLastWidgetAction: action,
+      openWidget: action,
       toggleOpenWidget: action,
     });
 
@@ -126,8 +126,9 @@ export class IssueDetail implements IIssueDetail {
 
   // actions
   setPeekIssue = (peekIssue: TPeekIssue | undefined) => (this.peekIssue = peekIssue);
-  setLastWidgetAction = (widget: TWorkItemWidgets) => {
-    this.openWidgets = [widget];
+  /** Opens the section that something was added to: the others stay as the user has them. */
+  openWidget = (widget: TWorkItemWidgets) => {
+    if (!this.openWidgets.includes(widget)) this.toggleOpenWidget(widget);
   };
   toggleOpenWidget = (state: TWorkItemWidgets) => {
     if (this.openWidgets && this.openWidgets.includes(state))
@@ -170,7 +171,7 @@ export class IssueDetail implements IIssueDetail {
     projectId: string,
     issueId: string,
     linkId: string,
-    data: IssueLinkPatch
+    data: IssueLinkUpdate
   ) => this.link.updateLink(workspaceSlug, projectId, issueId, linkId, data);
   removeLink = async (workspaceSlug: string, projectId: string, issueId: string, linkId: string) =>
     this.link.removeLink(workspaceSlug, projectId, issueId, linkId);
@@ -232,8 +233,13 @@ export class IssueDetail implements IIssueDetail {
     data: IssueCommentUpdate,
     onConfirmed?: (answer: IssueComment) => void
   ) => this.comment.updateComment(workspaceSlug, projectId, issueId, commentId, data, onConfirmed);
-  removeComment = async (workspaceSlug: string, projectId: string, issueId: string, commentId: string) =>
-    this.comment.removeComment(workspaceSlug, projectId, issueId, commentId);
+  removeComment = async (
+    workspaceSlug: string,
+    projectId: string,
+    issueId: string,
+    commentId: string,
+    onConfirmed?: () => void
+  ) => this.comment.removeComment(workspaceSlug, projectId, issueId, commentId, onConfirmed);
 
   // comment reactions are owned by their comments, never a second fetched collection.
   createCommentReaction = async (

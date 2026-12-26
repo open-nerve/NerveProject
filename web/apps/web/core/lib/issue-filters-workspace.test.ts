@@ -79,7 +79,7 @@ it.each([
   ["the spreadsheet", { layout: "spreadsheet", group_by: "project" }],
 ])("asks for a flat workspace list whatever %s's display groups by", (_name, display) => {
   const query = workspaceListQuery(eleven, { ...display, order_by: "-assignees__first_name", sub_issue: false });
-  expect(query).toEqual({ ...eleven, order_by: "-assignee_name", sub_issue: "false" });
+  expect(query).toEqual({ ...eleven, order_by: "-assignee_name", sub_issue: false });
   expect(Object.keys(query)[0]).toBe("project_id");
   expect(query).not.toHaveProperty("group_by");
   expect(query).not.toHaveProperty("sub_group_by");
@@ -87,5 +87,5 @@ it.each([
 
 it("asks for none of a cycle or a module, nor a value nerve would refuse, whatever it is given", () => {
   const given = { priority: ["broken"], cycle_id: [A], module_id: [B], project_id: ["none"] } as never;
-  expect(workspaceListQuery(given)).toEqual({ order_by: "-created_at", sub_issue: "true" });
+  expect(workspaceListQuery(given)).toEqual({ order_by: "-created_at", sub_issue: true });
 });

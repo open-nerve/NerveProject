@@ -47,6 +47,13 @@ type ImageURL struct {
 	URL       string
 	ExpiresAt time.Time
 }
+
+// ImageReader signs the images bound to the owners referred to, those of them
+// that may be read, for viewer, by whose id their URLs expire
+// (contentExpiry): the account they are shown to, or, where there is none, the
+// invitation whose link shows them. It reads their rows in the transaction of
+// ctx, without a lock: in a read's snapshot, as its other facts are; in a
+// write's, with what the write has bound.
 type ImageReader interface {
-	ReadBoundImages(context.Context, []ImageReference) (map[uuid.UUID]ImageURL, error)
+	ReadBoundImages(ctx context.Context, viewer uuid.UUID, references []ImageReference) (map[uuid.UUID]ImageURL, error)
 }

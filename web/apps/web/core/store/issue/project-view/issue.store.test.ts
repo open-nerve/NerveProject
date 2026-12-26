@@ -43,11 +43,7 @@ it("lists the project under the view's draft, in a list of its own beside the pr
   read.call.answer(json(200, view));
   await read.promise;
 
-  const first = await requestedIssue(
-    nerve,
-    () => issues.fetchIssues("ws", "A", view.id, "init-loader", { limit: 20 }),
-    LIST
-  );
+  const first = await requestedIssue(nerve, () => issues.fetchIssues("ws", "A", view.id, { limit: 20 }), LIST);
   expect(first.call.query).toMatchObject({ priority: "urgent", order_by: "-created_at", limit: "20" });
   first.call.answer(json(200, issuePageOf([issueOf("x")])));
   await first.promise;
@@ -68,7 +64,7 @@ it("lists the project under the view's draft, in a list of its own beside the pr
   // the project page's list is its own, under its own preferences, and leaves the view page's as it is
   const project = await requestedIssue(
     nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 20 }),
+    () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 20 }),
     LIST
   );
   expect(project.call.query.priority).toBeUndefined();

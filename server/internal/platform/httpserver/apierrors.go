@@ -14,9 +14,11 @@ import (
 )
 
 // ProblemError is an error the platform maps to a problem+json response
-// (M2 design 3.11). Error() becomes the problem's detail. The platform does
-// not import internal/shared: shared.Error satisfies this by structure, and so
-// can any other error type, e.g. bodyshape's.
+// (M2 design 3.11). Error() becomes the problem's detail, but for a 500's,
+// which has none; what the ProblemError is wrapped in or with goes to the log
+// alone (Write). The platform does not import internal/shared: shared.Error
+// satisfies this by structure, and so can any other error type, e.g.
+// bodyshape's.
 //
 // Two methods are optional:
 //
@@ -65,8 +67,9 @@ func NewAPIErrors(logger *slog.Logger) APIErrors {
 	return APIErrors{logger: logger}
 }
 
-// BadRequest answers a request whose path, query or header parameters the
-// generated code could not bind: 400 bad_request, with the parameter in
+// BadRequest answers a request that the generated code could not bind: a
+// path parameter that is not of its type, a required query parameter left
+// out, or a header sent twice. It is 400 bad_request, with the parameter in
 // errors (M2 design 3.11). The binding errors' messages name Go functions and
 // types, so the detail is generic and err is logged at debug level only.
 func (e APIErrors) BadRequest(w http.ResponseWriter, r *http.Request, err error) {
@@ -143,7 +146,9 @@ func (e APIErrors) BodyError(w http.ResponseWriter, r *http.Request, err error) 
 //
 //   - a ProblemError: its status, code, detail, fields and Retry-After; a
 //     401 also carries WWW-Authenticate: Bearer (RFC 9110 15.5.2), unless a
-//     challenge was already set;
+//     challenge was already set; a 5xx is logged at warn level with the whole
+//     of err, for the problem says only what the client can do about it, and
+//     nothing else says why;
 //   - *http.MaxBytesError: 413 payload_too_large;
 //   - context.Canceled while the request's context is cancelled: the client
 //     went away; logged at debug level, no 500;
@@ -169,6 +174,9 @@ func (e APIErrors) Write(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.As(err, &pe):
 		p, retry := problemOf(pe)
+		if p.Status >= http.StatusInternalServerError {
+			e.logger.LogAttrs(r.Context(), slog.LevelWarn, "API request not served", append(attrs, slog.String("code", p.Code))...)
+		}
 		if retry > 0 {
 			w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
 		}
@@ -196,15 +204,29 @@ func (e APIErrors) Write(w http.ResponseWriter, r *http.Request, err error) {
 	}
 }
 
+// maxErrors bounds the errors of a problem, as the contract says (maxItems
+// of Problem.errors, api/common.yaml). A domain names each wrong value of a
+// request, and a body of 1 MiB holds 250,000 of them: without the bound the
+// answer is some 30 times the request. Where a request's values are bounded
+// themselves, none is left out: the most there can be are some 300, for the
+// 100 assignees, 100 labels and 100 modules of a new work item.
+const maxErrors = 500
+
 // problemOf builds the problem for pe and returns its retry delay.
 func problemOf(pe ProblemError) (Problem, time.Duration) {
 	status := pe.ProblemStatus()
-	p := Problem{Status: status, Code: pe.ProblemCode(), Title: http.StatusText(status), Detail: pe.Error()}
+	p := Problem{Status: status, Code: pe.ProblemCode(), Title: http.StatusText(status)}
+	if status != http.StatusInternalServerError { // no fault of the client's, nor anything it can act on
+		p.Detail = pe.Error()
+	}
 	if pf, ok := pe.(problemFields); ok {
 		for _, fe := range pf.ProblemFields() {
 			var f problemField
 			if errors.As(fe, &f) {
 				p.Errors = append(p.Errors, FieldError{Field: f.ProblemField(), Code: f.ProblemCode(), Message: f.Error()})
+			}
+			if len(p.Errors) == maxErrors {
+				break
 			}
 		}
 	}

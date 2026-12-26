@@ -115,7 +115,7 @@ type PageAnswer = PagedGroups & { read: PageReadMeta };
 
 ### 2.5 T4：确认与重放
 
-`Before = {kind:"known"; issue:Issue} | {kind:"absent"} | {kind:"unknown"}`；`ConfirmedIssueChange={id,beforeSnapshot:Before,after:IssueDetail|Issue|null,drop?:{group,subgroup?,beforeId?,afterId?}}`。每个操作进入实际发送的队列轮次后、发请求之前，从canonical深拷贝冻结beforeSnapshot到该操作pending记录（数组也复制），新建为absent，从未见为unknown。不得在用户排队时过早取、也不得在确认时从已被read更新的canonical重取。pending同时保留这期间观察到的成员关系/排序版本证据；确认从同一操作取冻结before。与after同版本且相关字段相同的read可识别为本次写，不推翻before；若观察到更晚版本，或早于after但晚于before且改变相关字段的其它版本，冻结before不足以证明本次实际旧属，改为unknown并使受影响旧/新组stale，不能猜计数。只保留作此判定所需版本与字段，不建立第二个可写实体缓存。after=null专门表示**已确认删除**。纯函数 `confirmGroups(value, change, context, heldSources?: ReadonlySet<number>): GroupChangeResult`、`replayGroups(value, change, answer, context): GroupChangeResult` 产出 `{value, verifyIds:string[]}`，context包含query、comparison/catalog和pendingIDs，不在纯模型里请求。`ListContext` 的 member scope 同时要求 `workspaceSlug` 与 `workspaceID`；成员判断先比较 `Issue.workspace_id`，同一 user 的其它工作区不改该列表的行、计数或 stale。T5 从已有 Workspace 生成目录取得 ID 来创建绑定 scope，ID 未知时不创建可请求 scope，不新增 HTTP 协议。 同一纯模型提供 `mergePages(value: PagedGroups, answer: PageAnswer, context: ListContext): PagedGroups`，按原回答的计数/行写集合合并，T5 的 fetchPart 直接复用；它不改变 raw PageAnswer。`confirmGroups`/`mergePages` 由 `paged-groups.ts` 导出，`replayGroups` 由 `paged-groups.replay.ts` 直接导出，T5 分别导入复用；成员/组键纯判断在 `issue-membership.ts`，该文件对模型仅 type-only 引用，主模型不反向转发 replay，避免运行时循环。
+`Before = {kind:"known"; issue:Issue} | {kind:"absent"} | {kind:"unknown"}`；`ConfirmedIssueChange={id,beforeSnapshot:Before,after:IssueDetail|Issue|null,drop?:{group,subgroup?,beforeId?,afterId?}}`。每个操作进入实际发送的队列轮次后、发请求之前，从canonical深拷贝冻结beforeSnapshot到该操作pending记录（数组也复制），新建为absent，从未见为unknown。不得在用户排队时过早取、也不得在确认时从已被read更新的canonical重取。pending同时保留这期间观察到的成员关系/排序版本证据；确认从同一操作取冻结before。与after同版本且相关字段相同的read可识别为本次写，不推翻before；若观察到更晚版本，或早于after但晚于before且改变相关字段的其它版本，冻结before不足以证明本次实际旧属，改为unknown并使受影响旧/新组stale，不能猜计数。只保留作此判定所需版本与字段，不建立第二个可写实体缓存。after=null专门表示**已确认删除**。纯函数 `confirmGroups(value, change, context, heldSources?: ReadonlySet<number>): GroupChangeResult`、`replayGroups(value, change, answer, context): GroupChangeResult` 产出 `{value, verifyIds:string[]}`，context包含query、comparison/catalog和pendingIDs（`pendingIDs` 2026-12-25 起已删，没有人读它），不在纯模型里请求。`ListContext` 的 member scope 同时要求 `workspaceSlug` 与 `workspaceID`；成员判断先比较 `Issue.workspace_id`，同一 user 的其它工作区不改该列表的行、计数或 stale。T5 从已有 Workspace 生成目录取得 ID 来创建绑定 scope，ID 未知时不创建可请求 scope，不新增 HTTP 协议。 同一纯模型提供 `mergePages(value: PagedGroups, answer: PageAnswer, context: ListContext): PagedGroups`，按原回答的计数/行写集合合并，T5 的 fetchPart 直接复用；它不改变 raw PageAnswer。`confirmGroups`/`mergePages` 由 `paged-groups.ts` 导出，`replayGroups` 由 `paged-groups.replay.ts` 直接导出，T5 分别导入复用；成员/组键纯判断在 `issue-membership.ts`，该文件对模型仅 type-only 引用，主模型不反向转发 replay，避免运行时循环。
 
 | 旧属 | 新属 | total | rows |
 |---|---|---|---|
@@ -128,13 +128,13 @@ type PageAnswer = PagedGroups & { read: PageReadMeta };
 
 **计数自己的证据（T4 fix1/R12）：** 可选 `counterEvidence` 属于合并后的纯模型，decoder 的 raw PageAnswer 不写该字段。首次 confirm 或 partial merge 在改 rows 前，按稳定 JSON 数组 CounterRef key 为每个计数保存自己的 Row/完整缺席证据；包括新格带出的缺省零父组/泳道。已有来源沿用，不能用后续 merged.rows 反推旧共享计数。仅 resetCounters 的来源替换为本次原 Row/range 并清空该计数的确认事实；其它计数的来源与确认事实不动。whole 重取整体替换并清除此增量元数据。
 
-直接确认将计数与行摆放分开：计数先读自身最新确认事实；来源在本操作 heldSources 中的计数按自己的旧 Row/完整缺席或冻结 Before 补差；其余计数使用与 raw replay 共用的 before/after/unknown 判断。来源 ID 随原回答保存在 PageReadMeta，按需进入 CounterEvidence；whole 清旧证据后由新原回答惰性建立来源，partial 只替换 resetCounters。范围不覆盖且没有行时，即使 Before 已知也不猜该服务器 total 是否已包含写，只标受影响部分 stale。确知补差或确知已经包含结果后，每计数每 id 只保存最新 `{updatedAt|null, member}` 一条事实，不保留历史链；unknown 不记录已应用。删除的 null 是计数已处理删除的证据，不构造第二份 Issue 或 canonical 墓碑。行摆放继续读当前 rows/window。缺行推断的 verifyIds 在同次结果内去重。replay 只同步此次拥有的计数事实和行；全部操作不改输入 value 或 raw Answer。`paged-groups.evidence.ts` 集中这些纯判定，仅 type-only 引用模型，主模型和 replay 单向消费它。
+直接确认将计数与行摆放分开：计数先读自身最新确认事实；来源在本操作 heldSources 中的计数按自己的旧 Row/完整缺席或冻结 Before 补差（2026-12-25 起，续页的来源另记前面几页的行 `RowEvidence.earlier`：行在那里的按冻结 Before 判断，两处都没有才算完整缺席；同一次读取的证据只有一份，各计数引用；replay 也先看计数自己最新的确认事实）；其余计数使用与 raw replay 共用的 before/after/unknown 判断。来源 ID 随原回答保存在 PageReadMeta，按需进入 CounterEvidence；whole 清旧证据后由新原回答惰性建立来源，partial 只替换 resetCounters。范围不覆盖且没有行时，即使 Before 已知也不猜该服务器 total 是否已包含写，只标受影响部分 stale。确知补差或确知已经包含结果后，每计数每 id 只保存最新 `{updatedAt|null, member}` 一条事实，不保留历史链；unknown 不记录已应用（2026-12-25 起记一条 `member` 为空的未知事实，此后同一工作项的改动对这个计数都不补差，直到新的原回答；移动前后在这个计数里都一样的除外）。删除的 null 是计数已处理删除的证据，不构造第二份 Issue 或 canonical 墓碑。行摆放继续读当前 rows/window。缺行推断的 verifyIds 在同次结果内去重。replay 只同步此次拥有的计数事实和行；全部操作不改输入 value 或 raw Answer。`paged-groups.evidence.ts` 集中这些纯判定，仅 type-only 引用模型，主模型和 replay 单向消费它。
 
 **部分回答的写集合：** `resetCounters` 列出本次响应被merge重置的计数，`rowParts` 列出本次回答的组/格。whole回答拥有outer、其group/cell及返回的subgroupTotals（未返回空组按0）；单组flat回答只拥有该group.total，单格flat回答只拥有该cell.total，其flat total绝非outer。merge与replay都只改这些回答部分：replay只为被重置的计数补确认差量，未回答的group、outer、subgroupTotals和rows保持当前值；已有确认早已改过它们。不同part同时在外时各自重放只改各自集合，不再次更动共享计数。whole可按完整原应答覆盖范围重放。
 
 重放只用PageAnswer原响应：有行比版本；没行而范围覆盖新位置是之前，覆盖旧位置是之后；否则不知道。之后只摆放，之前依原应答+beforeSnapshot计数，不知道只对旧新关系不明的组stale。续页只判断它回答的组。第2种缺行推断返回verifyIds，store每id至多本轮追加一次 `getIssue`；核实中刚补回的id带“待核实”元数据，不能作为可靠可见值。核实成功与拒绝的收敛见§2.6四路表，不能只把错误交回却把推测行和计数永久当真。
 
-删除无after.updated_at：原响应含该id则是删除之前，移行并减该响应所证计数；完整或覆盖beforeKey且缺id则之后不重复减；否则stale。本会话成功delete的id墓碑防晚到read/list复活；拒绝、SessionChanged、普通404都不能创建墓碑；archive/unarchive可逆且不用墓碑。树删除只给缓存中已知后代墓碑；未知后代不猜id/精确减数。成功204先推进该项目read epoch并使受影响列表的在外读取失效，再写已知墓碑及stale，随后才可发新epoch的刷新（§2.6）。因此未显示列表的旧whole/part、详情get和回查也不能把此前未知后代写回。其它独立项目列表不清。
+删除无after.updated_at：原响应含该id则是删除之前，移行并减该响应所证计数；完整或覆盖beforeKey且缺id则之后不重复减；否则stale。本会话成功delete的id墓碑防晚到read/list复活；拒绝、SessionChanged、普通404都不能创建墓碑；archive/unarchive可逆且不用墓碑。树删除只给答了 204 的那一个 id 墓碑，已知后代隐藏、由删除之后发出的读决定还在不在（2026-12-25 起；原来已知后代也有墓碑）；未知后代不猜id/精确减数。成功204先推进该项目read epoch并使受影响列表的在外读取失效，再写已知墓碑及stale，随后才可发新epoch的刷新（§2.6）。因此未显示列表的旧whole/part、详情get和回查也不能把此前未知后代写回。其它独立项目列表不清。
 
 Drop在目标格总显示，落点越界扩boundary，后页按id去重、按全序并入；不清已加载页/滚动。stale来自unknown-before、本地不可判断mention/subscriber/subscribed筛选、重放无法证明、读到第三方membership变化，以及已确认树删除导致旧读失效/缺行回查未证实这两种前述“无法证明”的具体情形。正常可见组立即、未显示组下次显示重取第一页；范围不可判断的整列表fetch；回查拒绝后的有界再验证按§2.6，不因stale形成同步自动循环。
 
@@ -144,9 +144,9 @@ Drop在目标格总显示，落点越界扩boundary，后页按id去重、按全
 
 R13 最小方案已在 T5 实施并通过独评：每个绑定列表为原回答分配可 structuredClone 的数字 sourceID，仅比较身份，不将其当 cursor、版本、请求序号或删除水位。每计数保留自身来源；实际发送前，从各列表当前 Reconciled.value 冻结已持有来源集合，绑定到本操作与不可变列表身份。确认时已有事实优先；来源在集合内才可使用发送前 Before 证据，否则只看该来源自己的 raw 三分支，未知不猜。不能用“已分配序号水位”代替实际 held 集合，因为 decode 到接受回答之间仍有微任务窗口。whole 替换旧来源和确认事实，partial 只替换自身计数来源；raw replay 不使用该许可。来源集合只存内部标识，不存第二份实体，不用全根可变 current-operation 槽隐式传递并发操作的证据；内部类型与 heldSources 参数已随 T5 实现同步。
 
-BaseIssuesStore 是当前选择和读取门面；`helpers/issue-list-binding.ts` 的 IssueListBinding 每实例持一个不可变 scope/query 与 `Reconciled<PagedGroups>`，注册在本代 IssueRootStore；project/archived/profile只决定scope/query。门面保留曾取过的绑定，切选择不修改旧实例，根操作按实例冻结 heldSources，全部已取副本继续确认；无第二状态层，root/model依赖用 type-only。对外保留当前调用者需要的getIssueIds/getGroupIssueCount/getPaginationData等读取入口，内部不保留Plane分页兼容模型。无子组仅以 optional `undefined` 表示，看板 count/cursor/loader/next 四个消费口使用同一参数；不再传字符串占位 `"null"`。共享未分组键为 `""`，None 列/泳道键为 `"none"`；列表/看板快建预填不将 None 标签或负责人键写入 ID 数组，合法 `priority:"none"` 仍保留；普通及递归子项识别同一空字符串未分组键。接口迁移时修改使用方编译，不把新响应转换回旧TIssuesResponse。
+BaseIssuesStore 是当前选择和读取门面；`helpers/issue-list-binding.ts` 的 IssueListBinding 每实例持一个不可变 scope/query 与 `Reconciled<PagedGroups>`，注册在本代 IssueRootStore；project/archived/profile只决定scope/query。门面保留曾取过的绑定（2026-12-25 起只留当前的与最近用过的两张，换出去的从根上注销、不再确认），切选择不修改旧实例，根操作按实例冻结 heldSources，全部已取副本继续确认；无第二状态层，root/model依赖用 type-only。对外保留当前调用者需要的getIssueIds/getGroupIssueCount/getPaginationData等读取入口，内部不保留Plane分页兼容模型。无子组仅以 optional `undefined` 表示，看板 count/cursor/loader/next 四个消费口使用同一参数；不再传字符串占位 `"null"`。共享未分组键为 `""`，None 列/泳道键为 `"none"`；列表/看板快建预填不将 None 标签或负责人键写入 ID 数组，合法 `priority:"none"` 仍保留；普通及递归子项识别同一空字符串未分组键。接口迁移时修改使用方编译，不把新响应转换回旧TIssuesResponse。
 
-`use-issue-list-refresh.tsx` 在四种现有布局按本次绑定实例和可见/展开的组或格调用 refreshStale(parts)（R16）；同一 stale 周期只尝试一次，尝试仅在实际启动读取时登记；绑定级错误可以暂缓其它 part，但不得消耗尚未发送部分的尝试，显式重试成功清错后须补发当前可见且从未尝试的 stale 部分。失败 part 不因 rerender 自动循环。拒绝保留 stale，经 followInSession/useRefusalToast 显示原因、局部按钮显式重试，rerender 不重试。绑定按 part 保留失败请求的原 cursor/lower/固定 query；retryFailed 重发该请求，首读无 value 时仍 fetchFirst；仅页面 fire-and-forget 边界消费拒绝，store promise 继续拒绝。未显示部分展开/挂载后才取；切绑定/卸载/退役停止旧 UI 跟进，不以根 currentList 反推可见性。已成功 issue 写的后续目录拒绝只使对应列表 markUnavailable/error/stale 并失效其在外页；canonical 仍接收完整成功应答，业务写 promise 成功，不引导重复提交。列表的下一次显式重取补齐目录后收敛，SessionChanged 仍丢弃整条旧流程。
+`use-issue-list-refresh.tsx` 在四种现有布局按本次绑定实例和可见/展开的组或格调用 refreshStale(parts)（R16）；同一 stale 周期只尝试一次（2026-12-25 起该读什么问 `due(visible)`，`retryFailed(visible)` 依次再问工作项、没读到的页、看得见的过时的组），尝试仅在实际启动读取时登记；绑定级错误可以暂缓其它 part，但不得消耗尚未发送部分的尝试，显式重试成功清错后须补发当前可见且从未尝试的 stale 部分。失败 part 不因 rerender 自动循环。拒绝保留 stale，经 followInSession/useRefusalToast 显示原因、局部按钮显式重试，rerender 不重试。绑定按 part 保留失败请求的原 cursor/lower/固定 query；retryFailed 重发该请求，首读无 value 时仍 fetchFirst；仅页面 fire-and-forget 边界消费拒绝，store promise 继续拒绝。未显示部分展开/挂载后才取；切绑定/卸载/退役停止旧 UI 跟进，不以根 currentList 反推可见性。已成功 issue 写的后续目录拒绝只使对应列表 markUnavailable/error/stale 并失效其在外页；canonical 仍接收完整成功应答，业务写 promise 成功，不引导重复提交。列表的下一次显式重取补齐目录后收敛，SessionChanged 仍丢弃整条旧流程。
 
 名称排序所需目录按绑定 query 和不可变 scope 准备（R14）：state_name/state_group 使用现有项目 state fetch/get；label_name 对本页每个项目用项目 label fetch/get，不请求不存在的 workspace label 端点；assignee_name 使用 workspace memberships 的公共 profile，保留 inactive 历史负责人。目录未到或缺任一非空引用时至多一轮权威重取，仍缺或拒绝则交回，不把未知名称当 NULL；多值名字全部补齐后才取最小。读须先核 active/scope、补目录、完整 decode/校验所有行，再交现有 canonical 完整应答入口。确认 before/after 的离屏成员/排序字段也按相同规则补目录；若发送前等待目录，body、Before 和 heldSources 仍在真正发 issue 写前重新冻结。
 
@@ -178,9 +178,11 @@ T12必须区分一般并发读取与写成功后的取证：某个权威GET在�
 
 **R32 / T12：旧链接成功发布的局部修复。** `createLink` 在原 `runInAction` 内一次发布包含已有 IDs 和新 ID 的数组，避免未加载列表时对 `(links[id] ??= [])` 赋值前的普通数组追加而丢失可观察 ID。未加载与已加载列表、连续创建顺序、业务响应/linkMap 和拒绝不追加均有直接行为回归；不改资源 API 或提前迁移 P11 详情协议。
 
-两个详情入口在辅助资源（含 parent）await 返回后、标识写入和任何后续请求之前，必须再核本次读取的 owner/active/项目删除水位；子项读取在父项权威回读 await 后、发布子项 ID/分布或返回旧应答前，也必须再核原请求令牌。权威回读 fulfilled 但返回 undefined 可能表示旧流程已失效，不能据此略过令牌检查；失效读取按既有 SessionChanged 结束。
+两个详情入口在辅助资源（含 parent）await 返回后、标识写入和任何后续请求之前，必须再核本次读取的 owner/active（2026-12-25 起不再核项目删除水位）；子项读取在父项权威回读 await 后、发布子项 ID/分布或返回旧应答前，也必须再核原请求令牌。权威回读 fulfilled 但返回 undefined 可能表示旧流程已失效，不能据此略过令牌检查；失效读取按既有 SessionChanged 结束。
 
 #### 缺行回查的四路状态转移（B-L6）
+
+> 2026-12-25 起，本节有四处改了：正在回读、此前没有失败的工作项照给，行也留着，上一次读没能核实的才不给；读回来之后，只有它在列表里的位置变了的列表才重读，读到用户翻到的地方，凭字段判断不了成员的读一次；答 404 时，列表还数着它的那几组重读一次；没有“每 scope 刷新预算 1”了：读完才按位置标，读到什么不再标自己那一部分，所以不成环，轮次只给同一个 id 去重。`markMembershipStale(before, after)` 换成 `observeRead`、`observeConfirmed`、`markStale`（答 404 的也经 `observeRead`），还要读什么问 `due(visible)`：读的途中又变了的，读完再读一次，失败的等重试。现状见 [frontend-changes 3.9](../../frontend-changes.md#39-发布前修复回读时留在原处2026-12-25)。
 
 **T6 首项 R17：** T5 在 fetch/replay 后发出真实核实 GET，direct-confirm 当时仅登记 verifyIds。T6 由 IssueRootStore 单独拥有 `issue-verification.ts`，将两条入口收口到下述完整 round，跨副本与并发 part 去重；已成功的业务写不能因后续核实拒绝而伪报写失败或重发。核实错误保留于不可确认状态并交给其读取/显式重试通道。真实 direct-confirm→GET、拒绝后显式新轮次及退役后无跟进已由 T6 独评和 fix1 限定复审确认关闭，证据见阶段 review §9；后续全副本矩阵仍按 T12 验收。
 
@@ -191,7 +193,7 @@ T12必须区分一般并发读取与写成功后的取证：某个权威GET在�
 | 当前token且高于本id freshnessFloor的成功IssueDetail | 经版本规则接收；同after可确认本次推断，较新成员关系变化标对应组stale | 清本id核实状态；受影响范围至多安排一轮新token刷新，不回溯重复同一个get；序号不足的成功答按旧读丢弃 |
 | 404 | 落定时提升本id freshnessFloor；对象不可确认为可见、访问器不供旧值；推测行不当活值、相关组/list保持stale；无永久墓碑 | 同一round最多一次受控可见范围刷新；空页可让组计数/rows收敛，但对象仍待以后有效权威读再恢复，不从“空页”推永久删除 |
 | 其它拒绝（含403/500） | 落定时提升本id freshnessFloor，保留error与待重验状态，相关组/list仍stale，不确认推测行/计数 | 错误交回调用方；本round不自动再get或循环刷新，下一次显式重试/重新挂载开启新round，使用新token |
-| SessionChanged / 令牌已因删除失效 | 丢弃此旧流程，不写新一代cache/错误/核实元数据，不清新一代stale | 当前session的正常挂载决定后续；旧round不安排请求 |
+| SessionChanged / 令牌已因删除失效（2026-12-25 起，只因删除失效的有三种会再发：持有的工作项的核验、还什么都没显示的列表的首页、过期的组的首页） | 丢弃此旧流程，不写新一代cache/错误/核实元数据，不清新一代stale | 当前session的正常挂载决定后续；旧round不安排请求 |
 
 核实协调器只保存 id/round/状态/error/freshnessFloor 与在外请求、去重/预算，不保存第二份实体。绑定通过既有 useIssueListRefresh 登记可见范围；核实在外时 hook 不重复刷新，隐藏绑定保留 stale 到显示时，重新挂载可显式进入新核实轮次。成功核实后的列表刷新失败只保留该列表错误，不反向否定已经取得的权威实体。旧详情入口返回 canonical Detail 或 undefined，不再把被版本守卫拒绝的旧描述作为函数结果交给复制弹窗。
 
@@ -239,7 +241,7 @@ IssueRootStore的原autorun副本改为rootStore/router/user目录计算属性�
 
 每工作项的修改共用根store一条oneAtATime队列；为避免共享邻接列两个不同ID拖动冲突，拖放使用该根store统一的拖放队列，再在对应工作项队列里执行（固定取得顺序，任何其它操作不反向持有两队列）。请求到发出时才从canonical读取邻接IDs现值计算sort_order，邻居已不存在则按当前有效落点/首尾65535间隔重算，不发送旧平均数。无邻居使用65535；首尾/中间算法与现有布局/服务端sort_order契约一致。
 
-拖放同时捕获来源列表的不可变绑定身份；排队期间切页面或筛选不改用门面的新currentList计算邻居。根向该来源绑定传递Drop落点和扩窗语义，向其它已取副本传递同一确认修改而不附带外来落点；其它副本按自身query、组与窗口正常收确认，不能仅凭相同组字符串在不同query制造组或扩窗。该归属只在根协调层保存，纯PagedGroups模型不依赖store，也不新增实体缓存。合法拖动组字段按生成IssueUpdate词汇构造，priority的none与标签/负责人空数组分别处理。
+拖放同时捕获来源列表的不可变绑定身份；排队期间切页面或筛选不改用门面的新currentList计算邻居。根向该来源绑定传递Drop落点和扩窗语义，向其它已取副本（2026-12-25 起是还留着的列表；来源列表换出去之后，落点仍按它手里的行算）传递同一确认修改而不附带外来落点；其它副本按自身query、组与窗口正常收确认，不能仅凭相同组字符串在不同query制造组或扩窗。该归属只在根协调层保存，纯PagedGroups模型不依赖store，也不新增实体缓存。合法拖动组字段按生成IssueUpdate词汇构造，priority的none与标签/负责人空数组分别处理。
 
 **R30 / T11 fix1：未知关系邻居的来源行证据。** mention/subscriber 筛选与 member subscribed 等关系不在 Issue 实体中，`issueMembership=unknown` 不等于邻居不属。只有捕获来源绑定的目标 group/cell 当前有效、非 stale 的服务端行，且其 updatedAt 与当前可见 canonical 的 updated_at 经既有纳秒比较相等、无绑定错误或核实中，才能证明该 unknown 邻居仍可用于排序。复用已有 Row 证据，不建立实体/关系缓存，不改变纯 membership 的 unknown 语义。明确不属、删除和权限不可见仍排除；候选存在但来源/版本/权限证据失效时拒绝本次拖放，等待有效重读后再操作，不静默假装空列。真正有效空列仍使用原 65535 默认值，不能将“无候选”与“未经证明的 unknown 候选”混同。
 

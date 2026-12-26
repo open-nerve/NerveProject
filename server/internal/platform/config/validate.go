@@ -74,6 +74,17 @@ func (c Config) validate() error {
 	if c.Database.CommitTimeout <= 0 {
 		fail("database.commit_timeout", "must be positive, got %s", c.Database.CommitTimeout)
 	}
+	switch maxWait := c.Issue.WriteGate.MaxWait; {
+	case c.Database.LockTimeout <= 0:
+		fail("database.lock_timeout", "must be positive, got %s", c.Database.LockTimeout)
+	case c.Server.RequestTimeout > 0 && (c.Database.LockTimeout >= c.Server.RequestTimeout || maxWait >= c.Server.RequestTimeout-c.Database.LockTimeout):
+		// A write on a work item may wait up to max_wait at the gate and
+		// then up to the lock timeout for a lock; one that waits both out
+		// must still answer 503 before its request's deadline cancels it.
+		// Compare the remaining budget instead of an overflowing sum.
+		fail("database.lock_timeout", "plus issue.write_gate.max_wait (%s) must be less than server.request_timeout (%s), got %s",
+			maxWait, c.Server.RequestTimeout, c.Database.LockTimeout)
+	}
 	if c.Env != EnvTest && c.Clock.Offset != 0 {
 		fail("clock.offset", "must be zero outside test, got %s", c.Clock.Offset)
 	}
@@ -99,7 +110,7 @@ func (c Config) validate() error {
 	}
 	c.RateLimit.validate(fail)
 	c.Cleanup.validate(fail)
-	c.Issue.validate(c.Server.RequestTimeout, fail)
+	c.Issue.validate(fail)
 	c.Planning.validate(fail)
 	c.Notification.validate(fail)
 	c.Navigation.validate(fail)
@@ -218,7 +229,7 @@ func (n NavigationConfig) validate(fail func(key, format string, args ...any)) {
 	}
 }
 
-func (i IssueConfig) validate(requestTimeout time.Duration, fail func(key, format string, args ...any)) {
+func (i IssueConfig) validate(fail func(key, format string, args ...any)) {
 	if i.TrimVersionsInterval < time.Second {
 		fail("issue.trim_versions_interval", "must be at least 1s, got %s", i.TrimVersionsInterval)
 	}
@@ -241,17 +252,6 @@ func (i IssueConfig) validate(requestTimeout time.Duration, fail func(key, forma
 	}
 	if g.MaxQueue < 0 {
 		fail("issue.write_gate.max_queue", "must not be negative, got %d", g.MaxQueue)
-	}
-	switch {
-	case i.WriteLockTimeout <= 0:
-		fail("issue.write_lock_timeout", "must be positive, got %s", i.WriteLockTimeout)
-	case requestTimeout > 0 && (i.WriteLockTimeout >= requestTimeout || g.MaxWait >= requestTimeout-i.WriteLockTimeout):
-		// A write may wait up to max_wait at the gate and then up to its
-		// lock timeout for a lock; one that waits both out must still
-		// answer 503 before its request's deadline cancels it.
-		// Compare the remaining budget instead of an overflowing sum.
-		fail("issue.write_lock_timeout", "plus issue.write_gate.max_wait (%s) must be less than server.request_timeout (%s), got %s",
-			g.MaxWait, requestTimeout, i.WriteLockTimeout)
 	}
 }
 

@@ -119,7 +119,7 @@ func actorOf(ctx context.Context) uuid.UUID {
 type listCall struct {
 	Caller uuid.UUID
 	Slug   string
-	Query  domain.ListQuery
+	Values domain.ListValues
 	Limit  *int
 	Cursor *string
 }
@@ -132,8 +132,8 @@ type fakeList struct {
 	err    error
 }
 
-func (f *fakeList) Execute(ctx context.Context, slug string, q domain.ListQuery, limit *int, cursor *string) (app.NotificationPage, error) {
-	f.calls = append(f.calls, listCall{Caller: actorOf(ctx), Slug: slug, Query: q, Limit: limit, Cursor: cursor})
+func (f *fakeList) Execute(ctx context.Context, slug string, v domain.ListValues, limit *int, cursor *string) (app.NotificationPage, error) {
+	f.calls = append(f.calls, listCall{Caller: actorOf(ctx), Slug: slug, Values: v, Limit: limit, Cursor: cursor})
 	return f.answer, f.err
 }
 

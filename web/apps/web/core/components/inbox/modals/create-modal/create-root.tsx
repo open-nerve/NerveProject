@@ -60,8 +60,8 @@ const nameLength = (name: string | undefined) => Array.from((name ?? "").trim())
 
 /**
  * Whether the form holds something the user would lose by closing it: a name (spaces alone are none), a description
- * with content (the editor writes an empty paragraph as it is built: isEmptyHtmlString), a priority, an assignee, a
- * label or a due date (R4, R25 (1)).
+ * with content (one without is still an empty paragraph: isEmptyHtmlString), a priority, an assignee, a label or a due
+ * date (R4, R25 (1)).
  */
 const isChanged = (data: Partial<IssueDetail>) =>
   (data.name ?? "").trim() !== "" ||
@@ -87,7 +87,6 @@ export const InboxIssueCreateRoot = observer(function InboxIssueCreateRoot(props
   const navigate = useNavigate();
   // refs
   const descriptionEditorRef = useRef<EditorRefApi>(null);
-  const submitBtnRef = useRef<HTMLButtonElement | null>(null);
   const mounted = useRef(false);
   // hooks
   const { submit } = useIntake();
@@ -217,7 +216,6 @@ export const InboxIssueCreateRoot = observer(function InboxIssueCreateRoot(props
                 handleData={handleFormData}
                 editorRef={descriptionEditorRef}
                 containerClassName="bg-layer-2 border-[0.5px] border-subtle-1 py-3 min-h-[150px]"
-                onEnterKeyPress={() => submitBtnRef?.current?.click()}
               />
               <InboxIssueProperties projectId={projectId} data={formData} handleData={handleFormData} />
             </div>
@@ -237,7 +235,7 @@ export const InboxIssueCreateRoot = observer(function InboxIssueCreateRoot(props
               <Button variant="secondary" size="lg" type="button" disabled={formSubmitting} onClick={requestClose}>
                 {t("discard")}
               </Button>
-              <Button variant="primary" ref={submitBtnRef} type="submit" loading={formSubmitting} size="lg">
+              <Button variant="primary" type="submit" loading={formSubmitting} size="lg">
                 {formSubmitting ? t("creating") : t("create_work_item")}
               </Button>
             </div>

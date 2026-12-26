@@ -106,8 +106,12 @@ type MAC interface { Tag([]byte) [16]byte; Verify([]byte, [16]byte) bool }
 | `files.transfer_grace` | 15s | 大于 0，至多 60s |
 | `files.transfer_idle_timeout` | 30s | 大于 0，至多 60s |
 | `files.max_transfer_duration` | 15m | 大于 0，至多 1h，须容纳配置最大文件的完整预算 |
-| `files.max_concurrent_transfers` | 16 | 1–256；无等待队列，满额 503 `server_busy` |
-| `files.transfer_rate` | 60/min，burst 20 | 复用 BucketConfig 及其合法性规则，独立于 JSON anonymous 桶 |
+| `files.max_concurrent_uploads` | 16 | 1–256；只管上传（PUT）。一个客户端（认法同 `upload_rate`）至多占一半，向下取整、至少 1 个（2026-12-26 起）。没有等待队列，自己的或全部的满了，立即 503 `server_busy` |
+| `files.upload_rate` | 60/min，burst 20 | 每个客户端 IP；只管上传。复用 BucketConfig 及其合法性规则，独立于 JSON anonymous 桶 |
+| `files.max_concurrent_reads` | 64 | 1–256；读取（GET、HEAD）。一个客户端至多占一半，向下取整、至少 1 个（2026-12-26 起）。满额时排队，先到先得：先等自己的那一半，再等全部的，等自己的时候不占全部的名额。两道合起来至多等 5 秒（常量）才 503 `server_busy`；请求断开就不再等 |
+| `files.read_rate` | 1200/min，burst 200 | 每个客户端 IP；读取与 `/static` 下认不出的路径。与 `ratelimit.authenticated` 相同 |
+
+后四行 2026-12-25 起取代 `files.max_concurrent_transfers`（16）与 `files.transfer_rate`（60、20）：上传与读取原来共用一个桶和名额，一页很多图片时会加载失败。写着旧键的配置拒绝启动。
 
 `size_limit` 在 1–104857600（100 MiB）之间；默认未变。单请求总预算 = grace + ceil(size/min_rate) 秒，默认 5 MiB 为 55 秒。读取从可信对象大小计算；降低新上传上限不使旧对象失读，读取预算最多取 max_transfer_duration。有效配置必须容纳最大新上传的完整预算。所有乘加/ceil 拒绝溢出，不被负数、float 或超大值绕过。
 

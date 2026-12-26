@@ -212,9 +212,13 @@ it("date range uses one calendar panel and keeps the confirmed display after rej
 
   expect(day("2026-10-18").disabled).toBe(true);
   await act(async () => day("2026-10-30").click());
-  expect(changed).toHaveBeenCalledTimes(1);
+  await act(async () => day("2026-10-28").click());
+  expect(changed.mock.calls).toEqual([
+    [{ from: new Date(2026, 9, 30), to: undefined }],
+    [{ from: new Date(2026, 9, 28), to: new Date(2026, 9, 30) }],
+  ]);
   expect(button.textContent).toBe(confirmedText);
-  await press(day("2026-10-30"), "Escape");
+  await press(day("2026-10-28"), "Escape");
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(document.activeElement).toBe(button);
   const clear = host.querySelector<HTMLButtonElement>(

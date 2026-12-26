@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-// Whom a cycle page's row offers the removal of its work item from the cycle (P5b spec 2.6, R6): whoever may change
-// the work item (a member of its project, not a guest), while the row is not read-only and the cycle takes work items
-// (its project's cycles on, the cycle neither ended nor archived). Each condition alone withholds it, whatever the
-// others say. The menu, the layout's command host and the stores are real; the dialog is not opened.
+// Whom a cycle page's row offers the removal of its work item from the cycle (P5b spec 2.6, R6): whoever may write the
+// work item (a member of its project, not a guest, while the project is not archived), while the row is not read-only
+// and the cycle takes work items (its project's cycles on, the cycle neither ended nor archived). Each condition alone
+// withholds it, whatever the others say. The menu, the layout's command host and the stores are real; the dialog is not
+// opened.
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle } from "@nerve/api-client";
@@ -77,6 +78,12 @@ it.each([
   {
     to: "a member, while the project's cycles are off",
     fields: { project: { cycle_view: false } },
+    readOnly: false,
+    removal: false,
+  },
+  {
+    to: "an admin, once the project is archived",
+    fields: { role: 20 as const, project: { archived_at: "2026-12-01T09:00:00Z" } },
     readOnly: false,
     removal: false,
   },

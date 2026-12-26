@@ -175,8 +175,7 @@ func TestListingTheRecentVisits(t *testing.T) {
 
 // The query's entity_type goes to the use case as given, unchecked: a kind
 // none of the two and an empty one among them, which the use case refuses
-// (422); left out, no kind. A parameter the list does not take is passed
-// over, as navigation's other collections do.
+// (422); left out, no kind.
 func TestTheRecentVisitsQueryGoesToTheListAsGiven(t *testing.T) {
 	kind := func(k domain.RecentVisitKind) *domain.RecentVisitKind { return &k }
 	for _, tt := range []struct {
@@ -188,7 +187,6 @@ func TestTheRecentVisitsQueryGoesToTheListAsGiven(t *testing.T) {
 		{"?entity_type=page", kind("page")},
 		{"?entity_type=", kind("")},
 		{"", nil},
-		{"?kind=issue", nil},
 	} {
 		f := &recentFakes{}
 		if res, body := do(t, newServer(t, f.useCases()), request(http.MethodGet, recentPath+tt.query, "")); res.StatusCode != http.StatusOK {
@@ -224,15 +222,15 @@ func TestTheRefusalsOfEachRecentVisitOperation(t *testing.T) {
 		refusals           []string
 	}{
 		{http.MethodPost, recordPath, `{"entity_type":"issue","entity_id":"0199a2b4-0000-7000-8000-0000000000b1"}`,
-			[]string{"invalid kind", "no issue", "no project", "failure"}},
+			[]string{"invalid kind", "no issue", "no project", "busy", "failure"}},
 		{http.MethodGet, recentPath, "", []string{"invalid kind", "no workspace", "failure"}},
 	} {
 		for _, name := range op.refusals {
 			tt := all[name]
 			f := &recentFakes{err: tt.err}
 			res, body := do(t, newServer(t, f.useCases()), request(op.method, op.path, op.body))
-			if res.StatusCode != tt.status || body != tt.want+"\n" {
-				t.Errorf("%s %s, %s: %d %s, want %d %s", op.method, op.path, name, res.StatusCode, body, tt.status, tt.want)
+			if !tt.answers(res, body) {
+				t.Errorf("%s %s, %s: %d %s, Retry-After %q; want %d %s", op.method, op.path, name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
 			}
 			if len(f.calls) != 1 {
 				t.Errorf("%s %s, %s: the use cases got %+v, want one call", op.method, op.path, name, f.calls)

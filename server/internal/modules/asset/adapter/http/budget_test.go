@@ -3,9 +3,7 @@ package httpadapter
 import (
 	"bufio"
 	"errors"
-	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -170,38 +168,7 @@ func TestLocalTransferDeadlines(t *testing.T) {
 		files.TransferIdleTimeout = 200 * time.Millisecond
 		w := newBudgetWorld(t, files, 5*time.Second, 5*time.Second)
 		data := strings.Repeat("a", 8<<20)
-		grant, _ := w.grant(t, int64(len(data)))
-		if err := w.store.Put(t.Context(), grant, strings.NewReader(data)); err != nil {
-			t.Fatal(err)
-		}
-		info, err := w.store.Inspect(t.Context(), grant.Key)
-		if err != nil {
-			t.Fatal(err)
-		}
-		sealed, err := w.store.Seal(t.Context(), grant.Key, transferKey(t, 'o'), info.ETag)
-		if err != nil {
-			t.Fatal(err)
-		}
-		signed, err := w.store.SignRead(t.Context(), domain.ReadGrant{Key: sealed.Key, Method: "GET", Name: "large.bin", ContentType: "application/octet-stream", ExpiresAt: time.Now().Add(time.Minute)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		connection, err := net.DialTimeout("tcp", w.address, time.Second)
-		if err != nil {
-			t.Fatal(err)
-		}
-		conn := connection.(*net.TCPConn)
-		defer func() { _ = conn.Close() }()
-		if err := conn.SetReadBuffer(64 << 10); err != nil {
-			t.Fatal(err)
-		}
-		if err := conn.SetDeadline(time.Now().Add(3 * time.Second)); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := fmt.Fprintf(conn, "GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n", signed.URL, w.address); err != nil {
-			t.Fatal(err)
-		}
-		response, err := http.ReadResponse(bufio.NewReader(conn), nil)
+		response, err := http.ReadResponse(bufio.NewReader(w.sendRead(t, w.publish(t, data))), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -233,43 +200,12 @@ func TestLocalTransferDeadlines(t *testing.T) {
 		if !errors.Is(err, io.ErrUnexpectedEOF) || len(partial) >= len(data) || string(partial) != data[:len(partial)] {
 			t.Fatalf("stalled response was not truncated: %d bytes, %v", len(partial), err)
 		}
-		w.nextUploadWorks(t)
+		w.nextReadWorks(t)
 	})
 	t.Run("active download is not canceled by an idle request side", func(t *testing.T) {
 		w := newBudgetWorld(t, budgetTestFiles(), 200*time.Millisecond, 200*time.Millisecond)
 		data := strings.Repeat("a", 8<<20)
-		grant, _ := w.grant(t, int64(len(data)))
-		if err := w.store.Put(t.Context(), grant, strings.NewReader(data)); err != nil {
-			t.Fatal(err)
-		}
-		info, err := w.store.Inspect(t.Context(), grant.Key)
-		if err != nil {
-			t.Fatal(err)
-		}
-		sealed, err := w.store.Seal(t.Context(), grant.Key, transferKey(t, 'o'), info.ETag)
-		if err != nil {
-			t.Fatal(err)
-		}
-		signed, err := w.store.SignRead(t.Context(), domain.ReadGrant{Key: sealed.Key, Method: "GET", Name: "paced.bin", ContentType: "application/octet-stream", ExpiresAt: time.Now().Add(time.Minute)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		connection, err := net.DialTimeout("tcp", w.address, time.Second)
-		if err != nil {
-			t.Fatal(err)
-		}
-		conn := connection.(*net.TCPConn)
-		defer func() { _ = conn.Close() }()
-		if err := conn.SetReadBuffer(64 << 10); err != nil {
-			t.Fatal(err)
-		}
-		if err := conn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := fmt.Fprintf(conn, "GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n", signed.URL, w.address); err != nil {
-			t.Fatal(err)
-		}
-		response, err := http.ReadResponse(bufio.NewReader(conn), nil)
+		response, err := http.ReadResponse(bufio.NewReader(w.sendRead(t, w.publish(t, data))), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -297,6 +233,6 @@ func TestLocalTransferDeadlines(t *testing.T) {
 		case <-time.After(time.Second):
 			t.Fatal("completed download retained its transfer slot")
 		}
-		w.nextUploadWorks(t)
+		w.nextReadWorks(t)
 	})
 }

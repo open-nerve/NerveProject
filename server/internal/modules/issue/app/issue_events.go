@@ -56,13 +56,18 @@ func createdChanges(row IssueRow, c checked, accounts []domain.Assignee) []share
 }
 
 // updatedChanges projects this write's changes, independent of persisted
-// activity/version coalescing. Sorting has no activity and is appended
-// after them, then the members its description newly mentions
-// (mentionChanges).
+// activity/version coalescing. The description's has both texts, which its
+// row of activity leaves out: an event is its subscribers' alone, and each
+// says what it passes on. Sorting has no activity and is appended after
+// them, then the members its description newly mentions (mentionChanges).
 func updatedChanges(activity domain.Update, sortOrder *domain.Changed[float64], mentioned []uuid.UUID) []shared.Change {
 	var changes []shared.Change
 	for _, a := range domain.UpdateActivity(activity) {
-		changes = append(changes, activityChange(a))
+		c := activityChange(a)
+		if a.OfDescription() {
+			c.Old, c.New = eventPtr(activity.Description.Old), eventPtr(activity.Description.New)
+		}
+		changes = append(changes, c)
 	}
 	if sortOrder != nil {
 		changes = append(changes, shared.Change{Field: "sort_order", Old: eventPtr(eventFloat(sortOrder.Old)), New: eventPtr(eventFloat(sortOrder.New))})

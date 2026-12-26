@@ -11,6 +11,12 @@ import (
 type AssetReader interface {
 	FindAsset(context.Context, uuid.UUID) (domain.Asset, error)
 }
+
+// AssetSetReader reads those of the assets that exist, in no order and
+// without a lock, as the transaction of ctx sees them.
+type AssetSetReader interface {
+	FindAssets(context.Context, []uuid.UUID) ([]domain.Asset, error)
+}
 type AssetCreator interface {
 	CreateAsset(context.Context, domain.Asset) (domain.Asset, error)
 }

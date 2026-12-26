@@ -47,20 +47,24 @@ test("F14 (page): the owner deletes, on the work item's page, another member's c
   await expect(card.getByRole("button", { name: `Download ${carried.name}`, exact: true })).toBeVisible();
   await files.quiet();
 
-  // The web's comment deletion asks nothing first: Delete, which the project's admin is offered on another's comment
-  // too, sends it.
+  // Delete, which the project's admin is offered on another's comment too, asks first, and says that the comment's files
+  // go with it; the dialog's own Delete sends it.
+  await card.getByRole("button", { name: /^Options for .+’s comment$/ }).click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete comment", exact: true });
+  await expect(dialog).toContainText("Its attachments will be deleted with it. This action cannot be undone.");
   const deleted = page.waitForResponse(
     (response) =>
       response.request().method() === "DELETE" &&
       new URL(response.url()).pathname === `/api/v0/issue-comments/${comment.id}`
   );
-  await card.getByRole("button", { name: /^Options for .+’s comment$/ }).click();
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
   expect((await deleted).status()).toBe(204);
+  await expect(dialog).toHaveCount(0);
   await expect(card).toHaveCount(0);
   await expectCommentFileStamp(db, commentAsset.id, other.id, owner.id);
-  const grant = await api.GET("/api/v0/assets/{id}/content", {
-    params: { path: { id: commentAsset.id } },
+  const grant = await api.GET("/api/v0/assets/{asset_id}/content", {
+    params: { path: { asset_id: commentAsset.id } },
     headers: bearer(owner.token),
   });
   expect

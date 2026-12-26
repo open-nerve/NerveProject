@@ -194,7 +194,7 @@ test.each([false, true])("archiveAndUnarchiveRespectTheListScope archived=%s", (
     const result = confirmGroups(
       value,
       { id: "x", beforeSnapshot: { kind: "known", issue: before }, after },
-      listContext({ archived: String(queryArchived) })
+      listContext({ archived: queryArchived })
     ).value;
     expect(result.total).toBe(belonged ? 4 : 6);
     expect(result.groups.get("")).toEqual({
@@ -328,7 +328,7 @@ test.each([
   [{ assignee_id: ["me"] }, { assignee_ids: ["actor"] }, true],
   [{ assignee_id: ["none"] }, { assignee_ids: [] }, true],
   [{ created_by_id: ["me"] }, { created_by_id: "actor" }, true],
-  [{ sub_issue: "false" }, { parent_id: "parent" }, false],
+  [{ sub_issue: false }, { parent_id: "parent" }, false],
   [
     { start_date: ["2026-10-01..", "..2026-10-31"], target_date: ["none"] },
     { start_date: "2026-10-10", target_date: null },

@@ -82,7 +82,7 @@ it("the real calendar selector filters dates, keeps none with typed search, and 
   expect(cards(destinationDate)).toEqual(["issue-two", "issue-one"]);
   expect(toasts).toEqual([expect.objectContaining({ message: "errors.validation_failed" })]);
 });
-it("closing a pending day selector and opening another day leaves the new selector alive after the old answer", async () => {
+it("what nerve refuses of a day's selector closed since is told of, and leaves the next day's selector as it is", async () => {
   await mount();
   await open();
   await act(async () => tab.searches()[0]!.answer(json(200, { data: [one] })));
@@ -95,7 +95,7 @@ it("closing a pending day selector and opening another day leaves the new select
   await act(async () => tab.searches()[1]!.answer(json(200, { data: [two] })));
   await act(async () => writes()[0]!.answer(problem(403, "forbidden")));
   expect(document.querySelector('[role="dialog"]')).not.toBeNull();
-  expect(toasts).toHaveLength(0);
+  expect(toasts).toEqual([{ type: "error", title: "issue.select.not_added", message: "errors.forbidden" }]);
   await act(async () => selectionButton("issue.select.select_all").click());
   await send();
   expect(writes()[1]!.body).toEqual({ target_date: "2027-01-02" });

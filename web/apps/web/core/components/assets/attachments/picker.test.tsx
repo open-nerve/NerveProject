@@ -4,6 +4,7 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
+import { withheld } from "@/lib/fake-screen-reader";
 import { contentAssetTab, imageFile } from "@/store/asset/fake-assets";
 import { pickerDOM } from "../fake-image-picker";
 import { AttachmentPicker } from "./picker";
@@ -44,6 +45,7 @@ it("accepts a native arbitrary file without preview, shows its original name and
   await act(async () => until(() => tab.puts.length === 1, "upload"));
   expect(tab.puts[0]!.file).toBe(file);
   expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe("content_files.phases.uploading");
+  expect(withheld(), "what says how far it is, and what cancels it").toEqual([]);
   await act(async () => tab.puts[0]!.answer(new Response(null, { status: 204 })));
   await act(async () => until(() => saved.mock.calls.length === 1, "one completion"));
   expect(tab.nerve.calls.map((call) => call.path)).toEqual(["/api/v0/assets", "/api/v0/assets/asset-1/complete"]);

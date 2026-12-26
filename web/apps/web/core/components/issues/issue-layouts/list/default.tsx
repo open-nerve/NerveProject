@@ -1,13 +1,13 @@
 import { getGroupByColumns, usePlanningGroupNames } from "../group-columns";
 import type { IssueCreate } from "@nerve/api-client";
-import type { Group } from "@/lib/paged-groups";
+import { nonEmptyGroups, type Group } from "@/lib/paged-groups";
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
+import type { Issue } from "@nerve/api-client";
 
 import { useEffect, useRef } from "react";
 import { useParams } from "react-router";
@@ -17,6 +17,7 @@ import { IdentifierWidthScope } from "./identifier-width";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element";
 import { observer } from "mobx-react";
+import { useTranslation } from "@nerve/i18n";
 // types
 import type {
   IIssueDisplayProperties,
@@ -36,8 +37,7 @@ import type { TRenderQuickActions } from "./list-view-types";
 
 export interface IList {
   viewId?: string;
-  groups: Map<string, Group>;
-  issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
+  groups: ReadonlyMap<string, Group>;
   group_by: TIssueGroupByOptions | null;
   orderBy: TIssueOrderByOptions | undefined;
   updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
@@ -57,7 +57,6 @@ export interface IList {
 export const List = observer(function List(props: IList) {
   const {
     groups,
-    issuesMap,
     group_by,
     orderBy,
     updateIssue,
@@ -74,6 +73,7 @@ export const List = observer(function List(props: IList) {
     collapsedGroups,
   } = props;
 
+  const { t } = useTranslation();
   const storeType = useIssueStoreType();
   const { loginId } = useSession();
   const { workspaceSlug, projectId, userId } = useParams();
@@ -84,12 +84,14 @@ export const List = observer(function List(props: IList) {
 
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  usePlanningGroupNames(workspaceSlug, projectId, group_by, groups?.keys());
+  const groupIds = nonEmptyGroups(groups);
+  usePlanningGroupNames(workspaceSlug, projectId, group_by, groupIds);
   const columns = getGroupByColumns({
+    t,
     groupBy: group_by,
     includeNone: true,
     isWorkspaceLevel: isWorkspaceLevel(storeType),
-    groupIds: groups?.keys(),
+    groupIds,
     workspaceSlug,
     projectId,
   });
@@ -123,7 +125,6 @@ export const List = observer(function List(props: IList) {
               <ListGroup
                 key={group.id}
                 groupIssueIds={groups?.get(group.id)?.rows.map((row) => row.id)}
-                issuesMap={issuesMap}
                 group_by={group_by}
                 group={group}
                 updateIssue={updateIssue}

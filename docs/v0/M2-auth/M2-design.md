@@ -89,7 +89,7 @@ M2 是第一个做真实业务的里程碑，也是前端第一次对接新接�
 | A8 | 修改资料 | 在 general 页改名、姓和显示名，在偏好页改时区；刷新页面后仍是新值 | `users` 对应列；`updated_at` 已更新 | PAT 调用 `PATCH /api/v0/me`；`{"first_name": null}` 是 400 `bad_request`（`code: invalid_format`），数据库不变 |
 | A9 | 修改偏好 | 主题、语言、每周第一天；刷新页面后仍生效；主题下拉框在按钮旁展开（中英文各一次，9.6） | `profiles` 对应列 | PAT 调用 `PATCH /api/v0/me/profile` |
 | A10 | 新手引导的资料步骤 | 新注册的用户第一次打开 `/onboarding`：没有失败的接口请求，没有发往 M3 旧接口的请求，没有未处理的 Promise 拒绝，控制台没有错误。填名字，进入下一步；创建或加入工作区的界面出现即可，M3 之前不提交 | `users.first_name`；`profiles.onboarding_step` 中 `profile_complete = true`，其余三项仍是 `false` | PAT 调用 `PATCH /api/v0/me`，以及只带一个键的 `PATCH /api/v0/me/profile {onboarding_step: {profile_complete: true}}`：其余三个键不变；未知的键（`{onboarding_step: {profile_completed: true}}`）是 400 |
-| A11 | PAT 的创建、使用和撤销 | 创建（名称、说明、有效期 1 周），令牌只显示一次；列表中出现，但没有令牌原文；撤销后从列表消失 | `token_hash` 等于令牌的 SHA-256，表中任何一列都不含令牌原文；`expired_at` 约为 7 天后。用这个 PAT 调用 `GET /api/v0/me` 成功，`last_used` 被写入。撤销后 `deleted_at` 已填，再用它得到 401。把另一个 PAT 的 `expired_at` 改到过去，也得到 401 | 用另一个 PAT 创建、列出（翻页）、撤销（`DELETE /api/v0/api-tokens/{token_id}`） |
+| A11 | PAT 的创建、使用和撤销 | 创建（名称、说明、有效期 1 周），令牌只显示一次；列表中出现，但没有令牌原文；撤销后从列表消失 | `token_hash` 等于令牌的 SHA-256，表中任何一列都不含令牌原文；`expires_at` 约为 7 天后。用这个 PAT 调用 `GET /api/v0/me` 成功，`last_used_at` 被写入。撤销后 `deleted_at` 已填，再用它得到 401。把另一个 PAT 的 `expires_at` 改到过去，也得到 401 | 用另一个 PAT 创建、列出（翻页）、撤销（`DELETE /api/v0/api-tokens/{token_id}`） |
 | A12 | 停用账户（决策点 3，已裁定为 A） | 在 general 页点"停用账户"，确认弹窗，回到登录页。再用原密码登录：页面显示"账户已停用" | `users.is_active = false`，`password` 不变；全部会话 `revoke_reason = 'deactivated'`；`profiles` 的 `onboarding_step` 四个键都是 `false`，`is_onboarded`、`is_tour_completed` 为 `false`，`last_workspace_id` 为空；`api_tokens` 不变（`deleted_at` 为空） | PAT 调用 `POST /api/v0/me/deactivate`：204，同一组断言；同一个 PAT 再调用 `GET /me` 得到 401；原密码登录 403 `identity.account_deactivated`。然后 `nerve users activate --email …`：输出里有重新可用的 PAT 数；这个 PAT 调用 `GET /me` 200，原密码登录 200。`nerve users deactivate --email …` 得到与自助停用相同的数据库结果 |
 | A13 | 管理员重置密码 | — | `nerve users reset-password --email …` 从标准输入读新密码：`users.password` 改变；全部会话 `revoke_reason = 'password_reset'`；全部 PAT 的 `deleted_at` 已填；输出一行，带撤销的会话数和 PAT 数 | 用接口核对：新密码能登录；旧会话的刷新令牌和旧 PAT 都得到 401 |
 | A14 | 过期会话被清理 | — | 把一行会话的 `expires_at` 改到过去，限时轮询，直到这一行被删除；未过期的会话仍在 | — |
@@ -247,7 +247,7 @@ M2 是第一个做真实业务的里程碑，也是前端第一次对接新接�
   - 这样退出、修改密码、停用在下一个请求就生效，不用等访问令牌过期。
   - 总体设计 4.2 本来就要求每个请求从数据库读取成员关系；多一次主键查询的代价可以接受。
   - PAT 同理：按 `token_hash` 查询，要求未删除、未过期、账户未停用。
-  - `last_used` 最多每分钟写一次（`UPDATE … WHERE last_used IS NULL OR last_used < $now - interval '1 minute'`）。Plane 每个请求都写一次（`plane/apps/api/plane/api/middleware/api_authentication.py:41-42`）；Agent 高频调用时，每次都写太重。登记为行为差异。
+  - `last_used_at` 最多每分钟写一次（`UPDATE … WHERE last_used_at IS NULL OR last_used_at < $now - interval '1 minute'`）。Plane 每个请求都写一次（`plane/apps/api/plane/api/middleware/api_authentication.py:41-42`）；Agent 高频调用时，每次都写太重。登记为行为差异。
 - **清理**：`expires_at` 已过的会话由 River 定时任务删除（3.15）。已撤销的行保留到它原本的过期时间，便于排查问题。
 
 **凭证的签发与变更：账户行锁**（Codex I-1，后续 M 凡是签发或变更凭证的写入都照做）
@@ -326,22 +326,22 @@ M2 是第一个做真实业务的里程碑，也是前端第一次对接新接�
   2. 注册在 `/api/v0` 下的路由模式，等于接口描述中的全部操作。
      - 接口描述之外的路由（例如 M5 本地存储的上传地址）会被发现：要么写进接口描述，要么不放在 `/api/v0` 下，并在那个 M 的设计中说明。
      - 为了拿到已注册的模式，`httpserver.NewMux` 改为返回 `*httpserver.Router`：它包着 `http.ServeMux`，在 `HandleFunc` 和 `Handle` 时都记下模式（`bootstrap` 用 `Handle("/", …)` 挂载 web 界面），只暴露这几个会记录的方法和 `ServeHTTP`。生成代码的 `BaseRouter` 只要求 `HandleFunc` 和 `ServeHTTP`（spike `server.gen.go:219-222`），`Router` 满足它。
-  3. 每个非公开操作，不带令牌时得到 401 problem。路径参数和必填的查询参数填合法的示例值（例如全零的 uuid）：参数在中间件之前绑定，填错会先得到 400。
+  3. 每个非公开操作，不带令牌时得到 401 problem。路径参数和必填的查询参数填合法的示例值（例如全零的 uuid）：参数在中间件之前核对与绑定，填错会先得到 400 或 422。
 - **限流中间件**也在 `httpserver`（3.10），通过同样由 `httpserver` 声明的 `Limiter` 接口使用 `platform/ratelimit`。平台包之间不互相导入（规则 7）。
 - **模块入口的演进**（M0-P3 交接 4）：
   - 平台交给模块的 HTTP 依赖合成一个值 `httpserver.API`：`Errors`（3.11 的映射），和方法 `Middlewares(bodies)`：按下面的顺序返回按路由的中间件，最里层是这个模块的请求体结构检查（3.11）。顺序只在平台里写一次，模块不需要知道。
   - 模块写成 `Register(router, api)`；`httpadapter.Register` 接收一个用例集合的结构体，不再逐个传指针。
 - **按路由的中间件和顺序**：请求元信息（客户端 IP 和限流用的 IP 键、UA）→ 请求期限 → 请求体上限 → 失败闸门和认证 → 限流 → 请求体结构 → （生成的代码）解码请求体 → handler。
   - oapi-codegen 的 `Middlewares` 列表中最后一个在最外层，所以 `API.Middlewares` 按相反的顺序返回，并有测试核对。
-  - 生成代码在这些中间件**之前**绑定路径参数和查询参数，在它们**之后**（strict handler 中）解码请求体（spike `server.gen.go:119-141`、`:477`）。所以参数格式错误的请求在认证和限流之前就得到 400。这类请求不碰数据库，不计入限流也没有代价。
+  - 生成代码在这些中间件**之前**绑定路径参数和查询参数，在它们**之后**（strict handler 中）解码请求体（spike `server.gen.go:119-141`、`:477`）。所以参数不对的请求在认证和限流之前就得到 400（路径参数）或 422（查询参数，2026-12-25 起在绑定之前按契约核对）。这类请求不碰数据库，不计入限流也没有代价。
   - 请求体的结构检查放在认证和限流之后：没有认证的请求不值得解析请求体。
   - **请求期限**：`server.request_timeout`（默认 15 秒）的 `context.WithTimeout`。handler 和用例里的数据库调用都带请求的 `context`，到期即取消。`server.write_timeout` 到期只让写出失败，不会取消请求的 `context`（M0-P2 交接 5），所以需要这一层。续期和退出在适配器里再缩短到 4 秒（3.5）。
   - **提交不受请求期限的取消**（控制者复核 R7，全局规则，在 `platform/postgres` 的 `TxManager`）：
     - 事务里的语句带请求的 `context`，期限到了就取消。`COMMIT` 和 `ROLLBACK` 都在 `context.WithoutCancel(ctx)` 下执行，另有自己的短期限 `database.commit_timeout`（默认 2 秒）。
-    - 这样请求期限约束的是语句：语句都已做完的事务，不会因为请求期限在提交时被取消，`TxManager` 的事务不会因此"已提交却答 500"。回滚也不被取消，失败的事务不会把连接留在不确定的状态。`ROLLBACK` 本身失败（例如连接断了）是基础设施的故障：`WithinTx` 返回的错误包住这次失败，只保留领域错误的文字、不保留它的身份，所以接口答 500 并记 ERROR 日志，而不是用领域错误的答复把故障盖住。
+    - 这样请求期限约束的是语句：语句都已做完的事务，不会因为请求期限在提交时被取消，`TxManager` 的事务不会因此"已提交却答 500"。回滚也不被取消，失败的事务不会把连接留在不确定的状态。`ROLLBACK` 本身失败（例如连接断了）是基础设施的故障：`WithinTx` 返回的错误包住这次失败，只保留领域错误的文字、不保留它的身份，所以接口答 500 并记 ERROR 日志，而不是用领域错误的答复把故障盖住。连接已经关了是另一种情形（2026-12-25 起）：没有东西要回滚，`WithinTx` 原样返回语句的错误。语句还在执行时它的 `context` 到期或被取消，pgx 自己关掉连接，调用者据此认出客户端离开（499、DEBUG）或预算用完，不当成故障；数据库在语句执行中断开，返回的是语句自己的错误，仍答 500。
     - `COMMIT` 已经发出、却在自己的期限内没有回应时，**结果未知**：数据库可能已经提交，也可能没有。接口答 500，记 ERROR 日志。这是数据库的故障，与请求期限无关；续期遇到它的后果见 3.5 的第 4 种情况。
-    - 这条规则只管 `TxManager` 的事务。不开事务的单条写入（6.4：偏好的 PATCH、退出、撤销 PAT、`last_used`；M5/P4后资料PATCH已纳入事务）在语句执行中被取消时，数据库可能已经提交而接口答 500。这无害：PATCH 重试写的是同样的值；退出和撤销 PAT 重试时，要的状态已经达到（204 或 404）；`last_used` 本来就是尽力而为。
-    - 测试：语句做完之后取消请求的 `context`，事务仍然提交；语句失败之后取消，回滚仍然完成，连接回到池里可以再用。
+    - 这条规则只管 `TxManager` 的事务。不开事务的单条写入（6.4：偏好的 PATCH、退出、撤销 PAT、`last_used_at`；M5/P4后资料PATCH已纳入事务）在语句执行中被取消时，数据库可能已经提交而接口答 500。这无害：PATCH 重试写的是同样的值；退出和撤销 PAT 重试时，要的状态已经达到（204 或 404）；`last_used_at` 本来就是尽力而为。
+    - 测试：语句做完之后取消请求的 `context`，事务仍然提交；语句失败之后取消，回滚仍然完成，连接回到池里可以再用；语句执行中到期与取消各一格，错误的身份保留，连接还给池。
 
 ### 3.7 签名密钥
 - **来源**：
@@ -535,7 +535,7 @@ M2 是第一个做真实业务的里程碑，也是前端第一次对接新接�
     - 接线：模块的 HTTP 适配器在 `Register` 中调用 `api.Middlewares(gen.BodyShapes)`，结构检查就是最里层的中间件（3.6）。没有全局的表，每个模块的表跟着自己的路由。
     - `make gen-go` 在 oapi-codegen 之后逐个模块运行生成器（`go -C tools run ./bodyshapegen …`）；输出在 `GEN_GO_OUT` 已包含的目录里，`gen-check` 覆盖它。
     - **工具模块进持续集成**（核验 F2）：`server/tools` 是嵌套的独立模块，`cd server && go test ./...` 和 `golangci-lint run ./...` 都不会进入它，生成器的测试就没人跑。P1 让 `make test` 另跑 `go -C tools test -count=1 ./...`，`make lint-go` 另在工具模块跑一遍 golangci-lint（同一份 `.golangci.yml`，其中的 `standard` 含 govet）。持续集成调用的就是这两个目标。
-    - **格式检查的第一个使用者在 P3**：M2 中请求体带格式字段的是 `createApiToken` 的 `expired_at`（`date-time`）和 `updateProfile` 的 `last_workspace_id`（`uuid`），都在 P3。P1 建好检查器并做单元测试，整程序测试中逐格式的情况从 P3 起有操作可测。
+    - **格式检查的第一个使用者在 P3**：M2 中请求体带格式字段的是 `createApiToken` 的 `expires_at`（`date-time`）和 `updateProfile` 的 `last_workspace_id`（`uuid`），都在 P3。P1 建好检查器并做单元测试，整程序测试中逐格式的情况从 P3 起有操作可测。
   - **第四个整程序测试**（`bootstrap`，P1；前三个见 3.6）：从接口描述中找出每个带请求体的操作，由它的 schema 造出一个合法的请求体，再逐项改坏，发给真实组合出来的程序（非公开操作带一个有效的令牌），断言 400 和对应的 `errors[].field`、`code`：
     1. 顶层多一个未知字段；
     2. 嵌套对象里多一个未知字段（有嵌套对象时）；
@@ -582,7 +582,7 @@ M2 是第一个做真实业务的里程碑，也是前端第一次对接新接�
   | `not_ready` | 503 | 已有，只用于 `/readyz` |
   | `server_busy` | 503 | 新增。密码哈希的名额等待超时（3.8） |
 - **`context.Canceled`**：客户端断开，不记 500，也不记 ERROR 日志，只在 DEBUG 记一行。
-- **查询参数**：类型不符在绑定时得到 400；取值超出范围是领域的规则，得到 422。例如 `limit` 为 `abc` 是 400，为 `0` 或 `101` 是 422 `validation_failed`（`errors[{field: limit, code: out_of_range}]`），`listApiTokens` 在 `x-problem-codes` 中声明 422（Codex M-1）。
+- **查询参数**：类型不符与取值超出范围都是 422 `validation_failed`（2026-12-25 起；原来类型不符是 400）：`limit` 为 `abc` 是 `invalid_format`，在绑定之前按契约核对；为 `0` 或 `101` 是 `out_of_range`，是领域的规则。`validation_failed` 与 `bad_request` 一样，写在全部操作都可能返回的那一组里（`api/openapi.yaml` 顶层，2026-12-25 起）。
 - **错误出口的测试**：参数绑定、请求体解码（含结构检查）、handler 返回错误三个出口都要测，并对 problem 调 `CheckResponse`（M0-P3 交接 2）。
   - P1 只有 `register`、`getMe`，没有路径参数和查询参数：P1 测请求体解码和 handler 两个出口。
   - 参数绑定的出口由 P3 第一批带参数的操作测：`listApiTokens` 的 `limit=abc`、`revokeApiToken` 的非法 uuid。M0-P3 交接在 P3 整体关闭。
@@ -709,6 +709,7 @@ M0-P4 交接要求在第一次建表时一次定下。这些约定改变了 Plan
   - 模块的 worker 是一个适配器（`identity/adapter/river`），只包一层用例。模块入口导出自己的 worker 和定时任务，由 `bootstrap` 汇总后交给 `platform/jobs`。
   - `platform/jobs` 在 M2 只创建服务用的客户端（配队列，调用 `Start`）。
   - 命令行用的"只投递"客户端（不配队列，不调用 `Start`，`river@v0.47.0/client.go:89-95`）推迟到 M4，随第一个投递任务的命令加入。M2 没有投递任务的命令（负责人 2026-09-26 批准，3.17、13.2）。
+- **平台对任务的约定**（2026-12-25 起，`platform/jobs`）：worker 必须有自己的期限，没有就拒绝启动；周期任务都在 `periodic` 队列、不与自己重叠、必须写次数，间隔一天的 5 次、更密的 1 次，失败之后下一个间隔照常再来；每次失败由平台记日志，还会再试的 WARN `job failed; trying again`，放弃的 ERROR `job failed; given up`；被强杀留下的任务 5 分钟后救回。
 - **第一个定时任务**：`identity.cleanup_expired_sessions`。
   - 用 `river.NewPeriodicJob(river.PeriodicInterval(auth.session_cleanup_interval), …, &river.PeriodicJobOpts{ID: …, RunOnStart: true})`。间隔默认 1 小时，test 配置为 2 秒。
   - 它删除 `expires_at` 早于用例时钟当前时刻的会话，每批最多 1000 行，行由 `SELECT … FOR UPDATE SKIP LOCKED` 取得：正被重置、续期锁住的会话跳过，下一轮再删，所以不会和 3.5 的加锁顺序形成死锁。
@@ -923,8 +924,8 @@ ELSE false END)
 | `token_hash` | `bytea NOT NULL UNIQUE`，`CHECK (octet_length(token_hash) = 32)` | 原来的 `token` 存明文（差异清单已登记）；CHECK 新加 |
 | `label` | `varchar(255) NOT NULL`，`CHECK (label <> '')` | 类型照搬；CHECK 新加。不传时由应用生成 32 位十六进制（Plane 的 `uuid4().hex`） |
 | `description` | `text NOT NULL DEFAULT ''` | 类型照搬；默认值新加 |
-| `expired_at` | `timestamptz`（可空，空表示永不过期） | 照搬。创建时必须晚于当前时间（Plane 不检查，属于缺陷） |
-| `last_used` | `timestamptz` | 照搬；写入频率见 3.5 |
+| `expires_at` | `timestamptz`（可空，空表示永不过期） | Plane 叫 `expired_at`，2026-12-25 改名（00064）：别处的到期时刻都叫 `expires_at`。创建时必须晚于当前时间（Plane 不检查，属于缺陷） |
+| `last_used_at` | `timestamptz` | Plane 叫 `last_used`，2026-12-25 改名（00064）：时刻都以 `_at` 结尾；写入频率见 3.5 |
 | `created_by_id`、`updated_by_id` | `uuid REFERENCES users ON DELETE SET NULL` | 类型照搬；`ON DELETE` 来自 `UserAuditModel` 的 `SET_NULL` |
 | `created_at`、`updated_at` | `timestamptz NOT NULL DEFAULT now()` | 类型照搬；由应用写入（3.13） |
 | `deleted_at` | `timestamptz` | 照搬（撤销就是软删除；管理员重置密码时一次软删除全部） |
@@ -981,7 +982,7 @@ Plane 的 `sessions`（`session_key`、`session_data`、`expire_date`、`device_
 | 停用账户 | 自助停用：撤销会话、重置新手引导、把密码改成随机值、发邮件；"唯一管理员"的检查从不拒绝；只有命令 `activate_user` 能恢复 | 自助停用（`POST /me/deactivate`）和管理员命令 `deactivate`、`activate`；撤销全部会话，重置新手引导，不改密码，PAT 不删除但停用期间认证失败；"唯一管理员"的检查由 M3 在同一个事务里实现（决策点 3） | P3a（两个命令在 P3b） |
 | 创建账户的命令 | 没有（第一个账户通过实例设置页创建） | `nerve users create`（决策点 2） | P3b |
 | PAT 的管理 | 只能用 Cookie 会话管理 PAT | 任何凭证都能管理，包括 PAT 本身（总体设计 0.2 原则 2） | P3a |
-| PAT 的 `last_used` | 每个请求都写 | 每分钟最多写一次 | P3a |
+| PAT 的 `last_used_at` | 每个请求都写 | 每分钟最多写一次 | P3a |
 | PAT 的名称和过期时间 | 不校验：名称过长时变成 500，过期时间可以是过去 | 名称 1–255 个字符；过期时间必须在未来 | P3a |
 | PAT 的编辑 | `PATCH` 可以改名称和说明，响应中带令牌原文 | 不提供（界面没有编辑入口）；令牌原文只在创建时返回一次 | P3a |
 | 时区 | 只接受 `pytz.common_timezones` | 接受任何 IANA 名称（`Local` 除外）；时区列表接口给的仍是同一份常用列表（5.3） | P3a |
@@ -1019,8 +1020,8 @@ users
 | `POST /api/v0/me/deactivate` | `deactivateMe` | bearer | — | 204 | 无。M3 加入"唯一管理员"时的错误码（13.2） |
 | `GET /api/v0/me/profile` | `getProfile` | bearer | — | 200 `Profile` | — |
 | `PATCH /api/v0/me/profile` | `updateProfile` | bearer | `ProfileUpdate` | 200 `Profile` | 422 `validation_failed` |
-| `GET /api/v0/me/api-tokens` | `listApiTokens` | bearer | 查询参数 `limit`、`cursor` | 200 `ApiTokenPage` | 422 `validation_failed`（`limit` 超出 1–100）；400 `bad_request`（游标不合法；`limit` 不是整数） |
-| `POST /api/v0/me/api-tokens` | `createApiToken` | bearer | `ApiTokenCreate {label?, description?, expired_at?}` | 201 `ApiTokenCreated` | 422 `validation_failed` |
+| `GET /api/v0/me/api-tokens` | `listApiTokens` | bearer | 查询参数 `limit`、`cursor` | 200 `ApiTokenPage` | 422 `validation_failed`（`limit` 超出 1–100、不是整数）；400 `bad_request`（游标不合法） |
+| `POST /api/v0/me/api-tokens` | `createApiToken` | bearer | `ApiTokenCreate {label?, description?, expires_at?}` | 201 `ApiTokenCreated` | 422 `validation_failed` |
 | `DELETE /api/v0/api-tokens/{token_id}` | `revokeApiToken` | bearer | — | 204 | 404 `identity.api_token_not_found` |
 | `GET /api/v0/instance` | `getInstance` | 公开 | — | 200 `InstanceInfo` | — |
 | `GET /api/v0/timezones` | `listTimezones` | 公开 | — | 200 `TimezoneList` | — |
@@ -1040,8 +1041,8 @@ users
 | `UserUpdate` | `first_name`、`last_name`、`display_name`、`user_timezone`，都可以省略，都不能为 `null`（传 `null` 是 400）。没有 `email`：邮箱只能由管理员用命令行修改（决策点 1、3.17） |
 | `Profile` | `theme`（五个值的枚举）、`language`（`en`、`zh-CN`）、`start_of_the_week`（`0`–`6` 的整数枚举）、`onboarding_step`（`OnboardingSteps`，四个布尔值都必填）、`is_onboarded`、`is_tour_completed`、`last_workspace_id`（`uuid` 或 `null`）、`updated_at`。不返回 `id` 和 `user`：资料通过 `/me/profile` 访问，这两个 id 没有用处（前端的替代见 7.5） |
 | `ProfileUpdate` | 上面除 `updated_at` 外的字段，都可以省略；`last_workspace_id` 可以传 `null` 清空，其余不能为 `null`。`onboarding_step` 是 `OnboardingStepsUpdate`：四个布尔值都可以省略，服务端把传入的键合并进现有的值（3.14）；未知的键是 400 |
-| `ApiToken` | `id`、`label`、`description`、`expired_at`（可为 `null`）、`last_used`（可为 `null`）、`created_at` |
-| `ApiTokenCreate` | `label`、`description`、`expired_at`，都可以省略；`expired_at` 是 `type: [string, 'null']` 的 `date-time`，省略或 `null` 表示永不过期 |
+| `ApiToken` | `id`、`label`、`description`、`expires_at`（可为 `null`）、`last_used_at`（可为 `null`）、`created_at` |
+| `ApiTokenCreate` | `label`、`description`、`expires_at`，都可以省略；`expires_at` 是 `type: [string, 'null']` 的 `date-time`，省略或 `null` 表示永不过期 |
 | `ApiTokenCreated` | `ApiToken` 的全部字段加上 `token`（令牌原文，只出现在这里）。单独写出所有字段，不用 `allOf`：几个都带 `additionalProperties: false` 的 schema 用 `allOf` 组合时会互相拒绝对方的字段 |
 | `ApiTokenPage` | `data: ApiToken[]`、`next_cursor`（`NextCursor`），按 `created_at` 倒序，同一时刻按 `id` 倒序 |
 | `InstanceInfo` | M0 的四个字段，加上 `signup_enabled`、`workspace_creation_enabled`、`file_size_limit`（5.3） |
@@ -1159,7 +1160,7 @@ modules/identity/
 ```
 请求 → 请求 ID → 异常恢复 → 访问日志 → 安全响应头          （固定链，httpserver.NewServer）
      → 路由匹配：Router 找到模式，填进 r.Pattern
-     → 生成的代码：绑定路径参数和查询参数（格式错误 → 400）
+     → 按契约核对查询参数（不对 → 422）→ 生成的代码：绑定路径参数和查询参数（路径参数格式错误 → 400）
      → 请求元信息（客户端 IP、UA）→ 请求期限 → 请求体上限        （按路由，3.6）
      → 失败闸门：预留本 IP 键的一个单位；已空 → 429，不调用认证器
      → 认证：公开操作直接放行；其他操作要求 JWT（验签，再做会话和账户的主键查询）或 PAT（按哈希查询），
@@ -1183,7 +1184,7 @@ modules/identity/
   - 管理员修改邮箱（锁）：改邮箱、撤销会话；
   - 恢复（锁）：`is_active`。
 - **M5/P4资料图片接入**：`GET/PATCH /me`在同一短事务先取自己的账户N锁并重验凭据；PATCH收齐旧新两图、有序资产锁后的同一时刻更新用户/绑定及旧件软删，响应图片URL在提交前CPU签发，错误整体回滚。GET不写业务记录；具体边界见[M5/P4绑定与读取](../M5-files/specs/P4-image-access.md)。
-- **单条语句的写入**不开事务：偏好的 PATCH、退出、撤销 PAT、`last_used`。它们在执行中被取消时可能已提交却答 500，这无害（3.6）。
+- **单条语句的写入**不开事务：偏好的 PATCH、退出、撤销 PAT、`last_used_at`。它们在执行中被取消时可能已提交却答 500，这无害（3.6）。
 
 ### 6.5 配置
 `server/configs/config.yaml` 新增（test、prod 的覆盖值写在注释中）：
@@ -1406,7 +1407,7 @@ files:
 **跟随类型修改的其他使用方**：
 - `is_workspace_creation_disabled`：4 个文件（5.3）。
 - `profile.theme.theme` → `profile.theme`：`store-wrapper.tsx:52-72`、`theme-switcher.tsx`、`power-k/config/preferences-commands.ts`。
-- PAT 列表项的"有效 / 已过期"：改为由 `expired_at` 计算（`web/apps/web/core/components/api-token/token-list-item.tsx`）。
+- PAT 列表项的"有效 / 已过期"：改为由 `expires_at` 计算（`web/apps/web/core/components/api-token/token-list-item.tsx`）。
 - 当前账户的头像、封面：显示代码不改；类型从 `string` 变为 `string | null`，现有写法（`?? ""`、先判断是否为空）已经兼容，类型检查会列出例外。
 
 ### 7.6 删除的 Plane 代码
@@ -1645,7 +1646,7 @@ files:
 | 对象 | 内容 |
 |---|---|
 | `identity/domain` | 邮箱规范化和格式；名字中的网址；显示名；时区；主题、语言、每周第一天；新手引导的部分对象（未知的键、值不是布尔值时拒绝）；密码规则（表格驱动：8、128 的边界，缺各类字符，非 ASCII 字符；主干的提取；名单命中和不命中的例子，包括 3.8 列出的那些和七个绕过第二稿的写法；主干等于邮箱前缀的主干；名单中每个条目都满足生成时的过滤条件）；刷新令牌 68 字节布局的编码和解码（往返；长度不对、前缀不对、base64 非法；字段的偏移）；续期的判定表（3.5 的每一行：当前代且哈希相符；当前代但哈希不符；旧代且标签成立；旧代但标签不成立；g 大于当前代；查不到、已撤销、已过期；标签的结果由调用方传入）；PAT 的格式、名称、过期时间；PAT 列表游标的载荷 |
-| `identity/app` | 每个用例用内存里的假端口测试：注册（关闭注册时先答 403、不查邮箱；邮箱已存在；三行在一个事务里）；登录（邮箱不存在时仍做一次假校验；事务里哈希已变：新哈希下密码仍成立（并发的重新哈希）时重做一次锁内那一步后成功，不成立时 401，重做时又变了也是 401；停用只在密码正确后报出；参数变化后重新哈希）；续期（轮换，`token_hash` 换成新密文的哈希；真实的旧令牌（标签成立）撤销；伪造的旧代（随机密文加随机标签）、过期访问令牌里的 `sid` 加 `g = 0` 都 401 且不撤销；当前代而哈希不符时不撤销；换了签名密钥之后，换钥之前的旧代令牌 401 且不撤销，当前一代照常续期；`expires_at` 不变；用固定时钟推到期限之后续期失败；条件更新没有命中时重读）；退出（只有当前一代有效的令牌才撤销，其余都是 204 且不变）；修改密码（撤销其他会话；用 PAT 修改时撤销全部；PAT 不变；凭证已被撤销时 401；哈希只因并发的重新哈希而变时重新校验一次后成功）；停用（撤销全部会话、重置新手引导、密码和 PAT 不变）；恢复；创建账户（不经过 `SignupPolicy`，不建会话）；重置密码（撤销全部会话和全部 PAT，返回数量）；修改邮箱（两个邮箱都规范化；新邮箱已被使用时 `identity.email_taken`；新旧相同时报错；撤销全部会话，PAT 不变）；PAT 的创建（凭证已被撤销时 401）、列出（`limit` 为 0、101 时 422）、撤销；认证（JWT 加会话检查；账户停用时 401；PAT 的过期和 `last_used` 的写入频率）；清理过期会话 |
+| `identity/app` | 每个用例用内存里的假端口测试：注册（关闭注册时先答 403、不查邮箱；邮箱已存在；三行在一个事务里）；登录（邮箱不存在时仍做一次假校验；事务里哈希已变：新哈希下密码仍成立（并发的重新哈希）时重做一次锁内那一步后成功，不成立时 401，重做时又变了也是 401；停用只在密码正确后报出；参数变化后重新哈希）；续期（轮换，`token_hash` 换成新密文的哈希；真实的旧令牌（标签成立）撤销；伪造的旧代（随机密文加随机标签）、过期访问令牌里的 `sid` 加 `g = 0` 都 401 且不撤销；当前代而哈希不符时不撤销；换了签名密钥之后，换钥之前的旧代令牌 401 且不撤销，当前一代照常续期；`expires_at` 不变；用固定时钟推到期限之后续期失败；条件更新没有命中时重读）；退出（只有当前一代有效的令牌才撤销，其余都是 204 且不变）；修改密码（撤销其他会话；用 PAT 修改时撤销全部；PAT 不变；凭证已被撤销时 401；哈希只因并发的重新哈希而变时重新校验一次后成功）；停用（撤销全部会话、重置新手引导、密码和 PAT 不变）；恢复；创建账户（不经过 `SignupPolicy`，不建会话）；重置密码（撤销全部会话和全部 PAT，返回数量）；修改邮箱（两个邮箱都规范化；新邮箱已被使用时 `identity.email_taken`；新旧相同时报错；撤销全部会话，PAT 不变）；PAT 的创建（凭证已被撤销时 401）、列出（`limit` 为 0、101 时 422）、撤销；认证（JWT 加会话检查；账户停用时 401；PAT 的过期和 `last_used_at` 的写入频率）；清理过期会话 |
 | 适配器 | 6.3 表中各端口的测试，包括 `signing` 的 MAC 标签（往返、改一个字节不成立、随机标签不成立、换密钥后不成立）；`authn` 把 `Actor` 放进 `context` 并返回限流键，令牌无效时返回 401 的错误，签名有效而只是过期的 JWT 返回的 401 错误实现 `ExpiredCredential()` 且为真，其他 401（签名不对、会话已撤销或已过期、PAT 不存在、账户停用）不实现或为假，数据库出错时返回别的错误；HTTP 适配器：登录、注册、修改密码的限流键和桶，续期和退出不经过适配器的桶（只受 `anonymous` 约束，3.10），续期和退出的 `context` 带 4 秒的期限 |
 | `platform` | 认证中间件（公开操作不看令牌；非公开操作没有令牌、令牌无效、令牌有效；闸门已空时 429 且计数的假认证器没有被调用；先预留：认证失败时单位留下，成功、签名有效而只是过期的 JWT（`ExpiredCredential()`）、认证器返回非 401 的错误（500）时退回；并发：额度 3、50 个并发的无效令牌，假认证器只被调用 3 次，其余 429）；`Router` 在 `HandleFunc` 和 `Handle` 时都记下模式；`bodyshape` 的校验器（spike 的 25 个请求：未知字段、`null`、必填、数组、可为空的对象、开放的 map、类型、一次收集多个问题；格式：`date-time`、`uuid` 各取 3.11 spike 的写法（含 JSON 转义和宽松的 uuid 写法），检查器的结论与把同一个值解码进生成的结构体一致，不合法时 `invalid_format`）和中间件（把请求体原样放回）；`bodyshapegen`（两次生成的输出相同；格式来自 `type-mapping`；遇到没有检查器的 Go 类型、映射之外的 `date`、`x-go-type` 或不支持的组合时失败；这些测试在工具模块，由 `make test` 运行）；限流（自己的令牌桶：突发、`AllowAll` 被拒时一个都不扣、`Reserve` 的退回只生效一次且不超过突发、清理闲置的键、`Retry-After`）；请求期限；可信代理下的客户端 IP，不可信的对端带 `X-Forwarded-For` 时只记一次 WARN；客户端 IP 键（IPv4；IPv4 映射的地址；同一个 /64 的两个 IPv6 地址同键、不同 /64 不同键；前缀长度可配）；413；`ProblemError` 的映射（字段错误、`RetryAfter`、不满足接口时 500），包括不带 Go 类型名的解码错误和 `context.Canceled`；`webui` 的 CSP 哈希；配置的新校验、`LogValue` 不含密钥文件的路径、prod 在没有覆盖时 `signup_enabled` 为假 |
 | `bootstrap` | 非 prod 且监听在非回环地址时记一次 WARN；`API.Middlewares` 的顺序 |
@@ -1960,11 +1961,11 @@ files:
   2. PAT：
      - 迁移 `00004`；
      - 创建（账户行锁下复核凭证）、分页列表（`shared` 的游标封套、`common.yaml` 的分页组件、PAT 列表的游标载荷、`limit` 的 422）、撤销（`DELETE /api-tokens/{token_id}`）；
-     - PAT 认证和 `last_used`。
+     - PAT 认证和 `last_used_at`。
   3. `instance` 的三个字段和 `listTimezones`；嵌入 `time/tzdata`。
   4. 账户行锁的交错测试 4、5（3.5、9.2）。第 6 个已在 P2（`TestTheCredentialLockBlocksLocksNotInserts`）。
   5. uuid 守卫的改写（3.12）：传递依赖测试只允许 `oapi-codegen/runtime` 模块导入 `github.com/google/uuid`；archtest 加上"生成文件不得引用 `openapi_types.UUID`"；与第一个带参数的操作同一次合并。
-  6. 请求体格式检查的第一批使用者（`createApiToken` 的 `expired_at`、`updateProfile` 的 `last_workspace_id`）和第四个整程序测试中逐格式、一次收集多种问题的情况（3.11）；参数绑定的整程序测试。
+  6. 请求体格式检查的第一批使用者（`createApiToken` 的 `expires_at`、`updateProfile` 的 `last_workspace_id`）和第四个整程序测试中逐格式、一次收集多种问题的情况（3.11）；参数绑定的整程序测试。
   7. 3.10 表中每个桶与配置的接线都有整程序测试（P2 评审移交）。
   8. 端到端：
      - A7–A11 的接口版本（都用 PAT）；

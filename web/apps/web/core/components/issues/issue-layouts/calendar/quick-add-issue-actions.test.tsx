@@ -83,7 +83,7 @@ it("awaits both confirmations, retains only the failed choice, and retries only 
   await act(async () => vi.advanceTimersByTimeAsync(300));
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
-it("closing the calendar selector ends followups while confirmed writes remain canonical", async () => {
+it("once the calendar selector is closed, what nerve confirms is held still, and what it refuses is told of", async () => {
   await open();
   await send();
   await act(async () => selectionButton("common.cancel").click());
@@ -91,6 +91,6 @@ it("closing the calendar selector ends followups while confirmed writes remain c
     writes()[0]!.answer(json(200, { ...issueDetailOf("first"), target_date: "2026-11-01" }));
     writes()[1]!.answer(problem(403, "forbidden"));
   });
-  expect(toasts).toHaveLength(0);
+  expect(toasts).toEqual([{ type: "error", title: "issue.select.not_added", message: "errors.forbidden" }]);
   expect(tab.app.issue.issues.getIssueById("first")?.target_date).toBe("2026-11-01");
 });

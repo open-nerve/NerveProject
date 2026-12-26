@@ -1,0 +1,50 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
+)
+
+// What the storage fails at is 503 asset.storage_unavailable to the client,
+// and with it, for the log, what the storage said. An object that is not
+// there or not the one expected, and content that is refused, are answers of
+// their own; a request that has ended ends as itself.
+func TestAPublicationSaysWhatTheStorageFailedAt(t *testing.T) {
+	broken := errors.New("S3 head object: backend HTTP status 500")
+	for _, tt := range []struct {
+		name string
+		err  error
+		want error
+	}{
+		{"a failing storage", broken, domain.AssetStorageUnavailable()},
+		{"a storage that takes too long", fmt.Errorf("S3 get object: %w", context.DeadlineExceeded), domain.AssetStorageUnavailable()},
+		{"no object", domain.ErrObjectNotFound, domain.ErrAssetObjectMissing},
+		{"another object", domain.ErrObjectChanged, domain.ErrAssetObjectChanged},
+		{"an object already there", domain.ErrObjectExists, domain.ErrAssetObjectChanged},
+		{"content refused", domain.ErrAssetContentInvalid, domain.ErrAssetContentInvalid},
+	} {
+		got := publicationError(t.Context(), tt.err)
+		if !errors.Is(got, tt.want) {
+			t.Errorf("%s: %v, want %v", tt.name, got, tt.want)
+		}
+		var answer *shared.Error
+		if errors.As(got, &answer) && answer.Kind == shared.KindUnavailable &&
+			(!errors.Is(got, tt.err) || !strings.Contains(got.Error(), tt.err.Error()) || strings.Contains(answer.Error(), tt.err.Error())) {
+			t.Errorf("%s: %q, answered as %q; want %q in the first alone", tt.name, got, answer, tt.err)
+		}
+	}
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	if got := publicationError(gone, broken); !errors.Is(got, context.Canceled) || errors.Is(got, domain.AssetStorageUnavailable()) {
+		t.Errorf("a request that has gone: %v, want context.Canceled", got)
+	}
+	if got := publicationError(t.Context(), nil); got != nil {
+		t.Errorf("no failure: %v", got)
+	}
+}

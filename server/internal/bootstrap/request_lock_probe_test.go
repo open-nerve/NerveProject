@@ -172,8 +172,8 @@ func TestRequestLockProbeWaitsForItsFixtureAfterUpstreamProject(t *testing.T) {
 	upstream := holding(t, w.pool, "SELECT id FROM projects WHERE id=$1 FOR NO KEY UPDATE", w.web)
 	downstream := lockedTables(t, w.pool, write.waits, write.mode)
 	upstreamPID := upstream.Conn().PgConn().PID()
-	cfg := config.Config{Server: config.ServerConfig{RequestTimeout: 5 * time.Second}, Database: config.DatabaseConfig{CommitTimeout: 2 * time.Second}, Issue: testIssueConfig}
-	probe := &requestProbe{TxManager: busyTx{tx: newIssueJobTx(w.pool, cfg)}}
+	cfg := config.Config{Server: config.ServerConfig{RequestTimeout: 5 * time.Second}, Database: testDatabaseConfig, Issue: testIssueConfig}
+	probe := &requestProbe{TxManager: newTransactions(w.pool, cfg.Database).requests}
 	var sawUpstream bool
 	var upstreamSample, downstreamSample requestLockSample
 	probe.onLockWait = func(sample requestLockSample) {

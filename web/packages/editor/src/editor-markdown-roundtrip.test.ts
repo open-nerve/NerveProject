@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { convertHTMLToMarkdown } from "@nerve/utils";
 import { getEditorRefHelpers } from "@/helpers/editor-ref";
 import { useEditor } from "@/hooks/use-editor";
-import { createEditor, destroyEditors, getEditorMetaData } from "./editor-test-fixture";
+import { bare, createEditor, destroyEditors, getEditorMetaData, pasteText } from "./editor-test-fixture";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -29,20 +29,26 @@ it.each([
   const original = await createEditor({ content: html });
   const markdown = getEditorRefHelpers({ editor: original, getEditorMetaData }).getMarkDown();
   const pasted = await createEditor();
-  const event = new Event("paste", { bubbles: true, cancelable: true });
-  Object.defineProperty(event, "clipboardData", {
-    value: { getData: (type: string) => (type === "text/plain" ? markdown : "") },
-  });
-  pasted.view.dom.dispatchEvent(event);
+  pasteText(pasted, markdown);
   // Markdown ends in a block newline; the inline paste parser preserves it as trailing whitespace.
   expect(pasted.getText().trimEnd()).toBe(original.getText());
   if (html.includes("<code>")) {
-    // The editor's code mark excludes other marks, so it is not nested under emphasis after parsing.
-    expect(pasted.view.dom.querySelector("code")?.textContent).toBe("keep()");
+    expect(pasted.view.dom.querySelector("em code")?.textContent).toBe("keep()");
     expect(pasted.view.dom.querySelector("strong")?.textContent).toBe("underlined bold");
   } else {
     expect(pasted.view.dom.querySelector("em")).toBeNull();
   }
+});
+
+it("copies code in a link, and in other marks, as Markdown that pastes back as it was", async () => {
+  const html =
+    '<p>see <a href="https://x.test/a"><code>foo()</code></a>, <a href="https://x.test/b">the <code>bar()</code> page</a>, ' +
+    "<s><code>old_api()</code></s>, <strong><code>make</code> it</strong></p>";
+  const original = await createEditor({ content: html });
+  const markdown = getEditorRefHelpers({ editor: original, getEditorMetaData }).getMarkDown();
+  const pasted = await createEditor();
+  pasteText(pasted, markdown.trimEnd());
+  expect(bare(pasted.getHTML())).toBe(html);
 });
 
 it("preserves nested code and bold text when exporting DOM marks", () => {
@@ -64,11 +70,7 @@ it("exports custom references as Markdown nodes without interpreting their label
     },
   });
   const pasted = await createEditor();
-  const event = new Event("paste", { bubbles: true, cancelable: true });
-  Object.defineProperty(event, "clipboardData", {
-    value: { getData: (type: string) => (type === "text/plain" ? markdown : "") },
-  });
-  pasted.view.dom.dispatchEvent(event);
+  pasteText(pasted, markdown);
   expect(pasted.view.dom.querySelector("a")?.textContent).toBe("@*Ada* [team]");
   expect(pasted.view.dom.querySelector("em")).toBeNull();
 });
@@ -80,11 +82,7 @@ it.each([false, true])("copies a task with checked=%s without adding an empty pa
   expect(original.view.dom.querySelectorAll("li p")).toHaveLength(1);
   const markdown = getEditorRefHelpers({ editor: original, getEditorMetaData }).getMarkDown();
   const pasted = await createEditor();
-  const event = new Event("paste", { bubbles: true, cancelable: true });
-  Object.defineProperty(event, "clipboardData", {
-    value: { getData: (type: string) => (type === "text/plain" ? markdown : "") },
-  });
-  pasted.view.dom.dispatchEvent(event);
+  pasteText(pasted, markdown);
   // The task parser retains the separator after its checkbox; it must not create a paragraph or visible marker.
   expect(pasted.getText().trim()).toBe("Keep task");
   expect(pasted.view.dom.querySelectorAll("li p")).toHaveLength(1);
@@ -96,7 +94,6 @@ it("the consumer hook parses pasted Markdown once and still accepts intentional 
   const mentionHandler = { getMentionedEntityDetails: () => undefined, renderComponent: () => null };
   function Host() {
     const editor = useEditor({
-      id: "markdown-paste",
       editable: true,
       disabledExtensions: ["image"],
       enableHistory: true,
@@ -114,13 +111,7 @@ it("the consumer hook parses pasted Markdown once and still accepts intentional 
     await act(async () => root.render(createElement(Host)));
     await vi.waitFor(() => expect(current.editor).not.toBeNull());
     const editor = current.editor!;
-    const paste = (text: string) => {
-      const event = new Event("paste", { bubbles: true, cancelable: true });
-      Object.defineProperty(event, "clipboardData", {
-        value: { getData: (type: string) => (type === "text/plain" ? text : "") },
-      });
-      editor.view.dom.dispatchEvent(event);
-    };
+    const paste = (text: string) => pasteText(editor, text);
     await act(async () => paste("\\*literal\\* \\*\\*bold\\*\\* \\~\\~strike\\~\\~ \\`code\\`"));
     expect(editor.getText()).toBe("*literal* **bold** ~~strike~~ `code`");
     expect(editor.view.dom.querySelector("em,strong,s,code")).toBeNull();
@@ -139,6 +130,77 @@ it("the consumer hook parses pasted Markdown once and still accepts intentional 
   }
 });
 
+it.each([
+  "List<Foo> xs = new ArrayList<>(); use <T> here",
+  "render <Button onClick={go}>Save</Button> in the page",
+  'curl https://host/<project-id> "<token>"',
+  "<div>first</div> <!-- note -->",
+])("pastes the angle brackets of plain text as text: %s", async (text) => {
+  const editor = await createEditor();
+  pasteText(editor, text);
+  expect(editor.getText()).toBe(text);
+});
+
+it("still pastes Markdown as formatting around text in angle brackets", async () => {
+  const editor = await createEditor();
+  pasteText(
+    editor,
+    "## Use <T>\n\n- **first** <a>\n- second\n\n```ts\nconst x: Map<K, V>;\n\nx.y();\n```\n\nSee https://example.com :smile:"
+  );
+  const dom = editor.view.dom;
+  expect(dom.querySelector("h2")?.textContent).toBe("Use <T>");
+  expect(Array.from(dom.querySelectorAll("li"), (item) => item.textContent)).toEqual(["first <a>", "second"]);
+  expect(dom.querySelector("li strong")?.textContent).toBe("first");
+  const code = editor.state.doc.children.find((node) => node.type.name === "codeBlock");
+  expect([code?.attrs.language, code?.textContent]).toEqual(["ts", "const x: Map<K, V>;\n\nx.y();"]);
+  expect(dom.querySelector("a")?.getAttribute("href")).toBe("https://example.com");
+  expect(dom.querySelector('[data-type="emoji"]')).not.toBeNull();
+});
+
+const EMOJI = '<span data-name="rocket" data-type="emoji">🚀</span>';
+const LINK = '<a href="https://x.test/a">';
+it.each([
+  { from: "Markdown", text: "run `echo 🚀 a:b:c` now", html: "<p>run <code>echo 🚀 a:b:c</code> now</p>" },
+  {
+    from: "Markdown",
+    text: "a 🚀\n\n```\nx = '🚀'\n:b:\n```",
+    html: "<p>a 🚀</p><pre><code>x = '🚀'\n:b:</code></pre>",
+  },
+  { from: "Markdown", text: "[🚀](https://x.test/a) **⚠️ 🐕**", html: `<p>${LINK}🚀</a> <strong>⚠️ 🐕</strong></p>` },
+  { from: "Markdown", text: "[:rocket: a](https://x.test/a) :rocket:", html: `<p>${LINK}${EMOJI} a</a> ${EMOJI}</p>` },
+  ...[
+    "<p>run <code>echo 🚀 a:b:c</code> now</p><pre><code>x = '🚀'\n:b:</code></pre>",
+    `<p>${LINK}🚀</a> <strong>⚠️ 🐕</strong></p>`,
+  ].map((html) => ({ from: "HTML", text: html, html })),
+])("pastes emojis where they are in code, links and bold text, from $from: $text", async ({ from, text, html }) => {
+  const editor = await createEditor();
+  pasteText(editor, text, from === "HTML" ? "text/html" : "text/plain");
+  expect(bare(editor.getHTML())).toBe(html);
+});
+
+it.each([
+  { into: "a code block", content: "<pre><code>ab</code></pre>", html: "<pre><code>a🚀 :rocket:b</code></pre>" },
+  { into: "inline code", content: "<p><code>ab</code></p>", html: "<p><code>a🚀 :rocket:b</code></p>" },
+])("leaves what is pasted into $into as it is, emojis too", async ({ content, html }) => {
+  const editor = await createEditor({ content });
+  editor.commands.setTextSelection(2);
+  pasteText(editor, "🚀 :rocket:");
+  expect(bare(editor.getHTML())).toBe(html);
+});
+
+it.each([
+  { text: "- a\n- [x] b\n- c", lists: ["UL a", "UL taskList b", "UL c"] },
+  { text: "1. [x] a\n2. [ ] b", lists: ["UL taskList a b"] },
+])("pastes the tasks and the plain items of $text as lists of their own, none empty", async ({ text, lists }) => {
+  const editor = await createEditor();
+  pasteText(editor, text);
+  expect(
+    Array.from(editor.view.dom.querySelectorAll<HTMLElement>("ul,ol"), ({ tagName, dataset, children }) =>
+      [tagName, dataset.type, ...Array.from(children, (item) => item.textContent?.trim())].filter(Boolean).join(" ")
+    )
+  ).toEqual(lists);
+});
+
 it("keeps separate paragraphs and nested tasks while exporting a task list", async () => {
   const original = await createEditor({
     content:
@@ -146,11 +208,7 @@ it("keeps separate paragraphs and nested tasks while exporting a task list", asy
   });
   const markdown = getEditorRefHelpers({ editor: original, getEditorMetaData }).getMarkDown();
   const pasted = await createEditor();
-  const event = new Event("paste", { bubbles: true, cancelable: true });
-  Object.defineProperty(event, "clipboardData", {
-    value: { getData: (type: string) => (type === "text/plain" ? markdown : "") },
-  });
-  pasted.view.dom.dispatchEvent(event);
+  pasteText(pasted, markdown);
   expect(Array.from(pasted.view.dom.querySelectorAll("p"), (node) => node.textContent?.trim())).toEqual([
     "Parent",
     "Second paragraph",

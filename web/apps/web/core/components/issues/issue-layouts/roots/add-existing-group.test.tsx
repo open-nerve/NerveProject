@@ -3,7 +3,7 @@
 // "Add existing" from a group's header (P7b spec 2.9, R5, R11, R20): on a cycle's or a module's page, beside the "+" of a
 // list group's or a board column's header, a second button named by the group asks the layout's command host for the
 // dialog; the work items chosen join the page, not the group (nothing of the group's value is sent). The host holds the
-// dialog while the list is checked, the headers gone. It is offered where the "+" is, while the page's cycle or module
+// dialog once the headers are gone too. It is offered where the "+" is, while the page's cycle or module
 // takes work items: not on the project's page, not to a guest, not on a read-only page, not on a column nerve refuses
 // (an archived module's), not once the project's cycles are off. The pages, headers, dialog, stores and HTTP are real.
 import { act, createElement, type ReactNode } from "react";
@@ -16,6 +16,7 @@ import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { selectionButton } from "@/components/core/modals/fake-issue-selection";
+import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { issueDetailOf, issueOf, listIssue } from "@/store/issue/fake-issues";
 import { rowOf } from "@/store/planning/fake-cycles";
 import { moduleRowOf } from "@/store/planning/fake-modules";
@@ -136,24 +137,23 @@ it.each(Object.keys(pages))(
   }
 );
 
-it("keeps the dialog a group's add existing opens while the list is checked, the groups' headers gone", async () => {
+it("keeps the dialog a group's add existing opens once someone else has emptied the list, the groups' headers gone", async () => {
   await shown("a cycle's list");
   await searched("Todo", [item("x", 2)]);
-  // the work item is checked against nerve (as its preview's read does): the list shows its loader meanwhile
-  void page.app.issue.issues.refreshAuthoritative("first").catch(() => undefined);
-  const checks = () => page.nerve.to("/api/v0/issues/first").filter((call) => call.method === "GET");
-  await until(() => checks().length === 1, "the check of the work item");
-  await act(async () => vi.advanceTimersByTimeAsync(20));
-  expect([rowShown(), entry("Todo")], "the rows and the groups' headers, while the list is checked").toEqual([
-    false,
-    null,
-  ]);
-  expect(options(), "the dialog, while the list is checked").toEqual(["A-2x"]);
+  // someone else has taken the cycle's one work item out of it, which the page learns as its preview reads it
   const [row] = (layouts.spreadsheet.page() as { data: IssueDetail[] }).data;
-  await act(async () => checks()[0]!.answer(json(200, { ...issueDetailOf("first"), ...row })));
-  await until(() => page.lists().length === 2, "the list's read again");
-  await act(async () => page.lists()[1]!.answer(json(200, page.listOf("list"))));
-  await until(rowShown, "the row again");
+  const taken = { ...issueDetailOf("first"), ...row, cycle_id: null, updated_at: "2026-12-31T11:00:00Z" };
+  const lists = new FakeIssueLists([taken]);
+  const normal = page.nerve.respond;
+  page.nerve.respond = (call) => {
+    if (call.method === "GET" && call.path === "/api/v0/projects/A/issues") lists.answer(call);
+    else if (call.path === "/api/v0/issues/first") call.answer(json(200, taken));
+    else normal?.(call);
+  };
+  void page.app.issue.issues.refreshAuthoritative("first");
+  await act(async () => until(() => !rowShown(), "the list without the work item"));
+  expect(entry("Todo"), "the group's header").toBeNull();
+  expect(options(), "the dialog, once the group is gone").toEqual(["A-2x"]);
   await addAll();
   await until(() => writes().length === 1, "the write");
   expect(writes()[0]!.body).toEqual({ cycle_id: C1 });
@@ -219,7 +219,7 @@ it.each(["list", "kanban"] as const)(
       groups: [group(alpha.id, [alpha.id]), group(gamma.id, [gamma.id]), group("none", [])],
     });
     await until(() => groupShown("Gamma, common.archived"), "the archived module's group, by its name");
-    expect(entries()).toEqual(["issue.add.existing: Alpha", "issue.add.existing: None"]);
+    expect(entries()).toEqual(["issue.add.existing: Alpha", "issue.add.existing: common.none"]);
   }
 );
 

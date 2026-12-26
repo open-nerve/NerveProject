@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import { EUserPermissions } from "@nerve/constants";
@@ -12,6 +12,7 @@ import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
 // components
 import { DescriptionInput, type DescriptionInputHandle } from "@/components/editor/rich-text/description-input";
+import { descriptionSaves } from "@/components/issues/issue-detail/description-saves";
 import { IssueDescriptionVersions } from "@/components/issues/issue-detail/description-versions";
 import { IssueActivity } from "@/components/issues/issue-detail/issue-activity";
 import { IssueReaction } from "@/components/issues/issue-detail/reactions";
@@ -23,7 +24,6 @@ import { useIssueImages } from "@/hooks/editor/use-issue-images";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useUser, useUserPermissions } from "@/hooks/store/user";
-import useReloadConfirmations from "@/hooks/use-reload-confirmation";
 // store
 import { intakeEditableBy } from "@/store/issue/intake/status";
 // local imports
@@ -34,7 +34,6 @@ type Props = {
   workspaceSlug: string;
   projectId: string;
   issueId: string;
-  isSubmitting: TNameDescriptionLoader;
   setTitleStatus: (value: TNameDescriptionLoader) => void;
   setDescriptionStatus: (value: TNameDescriptionLoader) => void;
 };
@@ -46,11 +45,12 @@ type Props = {
  * item's queue (useIssueOperations), which sends a work item in the intake to its intake (R3). Who changes it is the
  * intake's rule (intakeEditableBy), which its description's images (useIssueImages, the issue host) take uploads by
  * too (P5b spec 2.2), and its attachments (IntakeWidgets, with its links, which follow the contract's issue.update,
- * P5b spec 2.3). A guest who submitted it changes its name and description alone. While the work item is not held,
- * as a triage reads it again (R34), it says that it is loading, or why the read again failed with its retry.
+ * P5b spec 2.3). A guest who submitted it changes its name and description alone. It stays while a triage reads the
+ * work item again (R34); while the work item is not held, it says that it is loading, or why the read again failed with
+ * its retry.
  */
 export const IntakeDetail = observer(function IntakeDetail(props: Props) {
-  const { workspaceSlug, projectId, issueId, isSubmitting, setTitleStatus, setDescriptionStatus } = props;
+  const { workspaceSlug, projectId, issueId, setTitleStatus, setDescriptionStatus } = props;
   const { t } = useTranslation();
   const editorRef = useRef<EditorRefApi>(null);
   const descriptionInputRef = useRef<DescriptionInputHandle>(null);
@@ -60,14 +60,10 @@ export const IntakeDetail = observer(function IntakeDetail(props: Props) {
   const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   const issueOperations = useIssueOperations(workspaceSlug, projectId, issueId);
   const { images } = useIssueImages(workspaceSlug, projectId, issueId);
-  const { setShowAlert } = useReloadConfirmations(isSubmitting === "submitting" || isSubmitting === "failed");
-  useEffect(() => {
-    setShowAlert(isSubmitting === "submitting" || isSubmitting === "failed");
-  }, [isSubmitting, setShowAlert]);
 
   const issue = detail.getIssueDetailById(issueId);
   if (!issue) {
-    if (!root.verification.isUncertain(issueId) || root.verification.isMissing(issueId)) return null;
+    if (!root.verification.isUnsettled(issueId)) return null;
     const error = root.verification.getError(issueId);
     return error ? (
       <DetailResourceError
@@ -101,18 +97,7 @@ export const IntakeDetail = observer(function IntakeDetail(props: Props) {
         <DescriptionInput
           autosaveRef={descriptionInputRef}
           images={images}
-          prepareSubmit={
-            issueOperations.prepareUpdate
-              ? () => {
-                  const update = issueOperations.prepareUpdate!();
-                  return (value, isMigrationUpdate) =>
-                    update(workspaceSlug, projectId, issueId, {
-                      description_html: value.description_html,
-                      ...(isMigrationUpdate ? { skip_activity: true } : {}),
-                    });
-                }
-              : undefined
-          }
+          {...descriptionSaves(issueOperations, workspaceSlug, projectId, issueId)}
           issueSequenceId={issue.sequence_id}
           containerClassName="-ml-3 border-none"
           disabled={!editable}
@@ -120,12 +105,6 @@ export const IntakeDetail = observer(function IntakeDetail(props: Props) {
           entityId={issueId}
           initialValue={issue.description_html}
           key={issueId}
-          onSubmit={(value, isMigrationUpdate) =>
-            issueOperations.update(workspaceSlug, projectId, issueId, {
-              description_html: value.description_html,
-              ...(isMigrationUpdate ? { skip_activity: true } : {}),
-            })
-          }
           projectId={projectId}
           setIsSubmitting={setDescriptionStatus}
           workspaceSlug={workspaceSlug}

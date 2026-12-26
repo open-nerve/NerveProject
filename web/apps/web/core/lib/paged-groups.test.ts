@@ -10,7 +10,6 @@ const context: ListContext = {
   query: { order_by: "sort_order" },
   currentUserID: "actor",
   catalog: { states: new Map(), labels: new Map(), members: new Map(), cycles: new Map(), modules: new Map() },
-  pendingIDs: new Set(),
 };
 const first = (): PageReadMeta => ({
   sourceID: 1,
@@ -208,7 +207,6 @@ test("usesGeneratedMemberQueryAndDefaultOrder", () => {
     query: { relation: "assigned" },
     currentUserID: "actor",
     catalog: context.catalog,
-    pendingIDs: new Set(["a"]),
   };
   const answer = decodePage(issuePageOf([issueOf("a")]), first(), member);
   expect(answer.groups.get("")?.rows[0]?.key).toBe("2026-10-28T00:00:00Z");

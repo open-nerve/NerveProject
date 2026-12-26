@@ -84,8 +84,6 @@ export type EditorRefApi = {
   getCoordsFromPos: (pos?: number) => ReturnType<EditorView["coordsAtPos"]> | undefined;
   getCurrentCursorPosition: () => number | undefined;
   getMarkDown: () => string;
-  getSelectedText: () => string | null;
-  insertText: (contentHTML: string, insertOnNextLine?: boolean) => void;
   isAnyDropbarOpen: () => boolean;
   isEditorReadyToDiscard: () => boolean;
   isMenuItemActive: <T extends TEditorCommands>(props: TCommandWithPropsWithItemKey<T>) => boolean;
@@ -118,16 +116,18 @@ export type IEditorProps = {
   isTouchDevice?: boolean;
   mentionHandler: TMentionHandler;
   onEditorFocus?: () => void;
-  onChange?: (json: object, html: string, options?: { isMigrationUpdate?: boolean }) => void;
-  onEnterKeyPress?: (e?: any) => void;
+  /** The html of a document that is again the one that was opened is the HTML it was opened from, to the letter. */
+  onChange?: (json: object, html: string) => void;
   onTransaction?: () => void;
-  placeholder?: string | ((isFocused: boolean, value: string) => string);
+  placeholder?: string | ((isFocused: boolean, isEmpty: boolean) => string);
   showPlaceholderOnEmpty?: boolean;
   tabIndex?: number;
-  value?: string | null;
 };
 
-export type ILiteTextEditorProps = IEditorProps;
+export type ILiteTextEditorProps = IEditorProps & {
+  /** What Enter does in this editor, where Shift+Enter makes the new line. */
+  onEnterKeyPress?: (e?: any) => void;
+};
 
 export type IRichTextEditorProps = IEditorProps & {
   dragDropEnabled?: boolean;

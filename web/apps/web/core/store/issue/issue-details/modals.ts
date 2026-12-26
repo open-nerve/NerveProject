@@ -31,7 +31,7 @@ export class IssueDetailModals {
   isDeleteIssueModalOpen: string | null = null;
   isRelationModalOpen: TIssueRelationModal | null = null;
   isSubIssuesModalOpen: string | null = null;
-  constructor(private readonly widgetAction: (widget: TWorkItemWidgets) => void) {
+  constructor(private readonly open: (widget: TWorkItemWidgets) => void) {
     makeAutoObservable(this);
   }
   activate = () => {
@@ -96,7 +96,8 @@ export class IssueDetailModals {
   toggleRelationModal = (issueId: string | null, relationType: TIssueRelationTypes | null) => {
     if (this.active) this.isRelationModalOpen = issueId && relationType ? { issueId, relationType } : null;
   };
-  setLastWidgetAction = (widget: TWorkItemWidgets) => {
-    if (this.active) this.widgetAction(widget);
+  /** Opens the section that one of these dialogs has added to. */
+  openWidget = (widget: TWorkItemWidgets) => {
+    if (this.active) this.open(widget);
   };
 }

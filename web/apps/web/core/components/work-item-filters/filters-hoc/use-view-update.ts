@@ -41,7 +41,7 @@ type ViewPage = {
   viewId: string;
   /** Offers Update view: the page is a view's. */
   enabled: boolean;
-  /** Whether the caller writes the views of the view's container, by his role there (viewsCreatableBy, …). */
+  /** Whether the caller writes the views of the view's container, by his role there (canCreateView, …). */
   writes: boolean;
   /** The page's filters as it shows them (filters[id]: observable, as its draft's confirmed copy is not). */
   shown: IIssueFilters | undefined;

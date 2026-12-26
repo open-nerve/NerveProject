@@ -7,7 +7,6 @@ import { failedLoads, recordApi, toast } from "../../fixtures/cycle-pages";
 import { intakeIssueUpdated, submitIntakeIssue, triageIntakeIssue } from "../../fixtures/intake";
 import {
   commentField,
-  expectBlocksIdentified,
   expectHeaderOf,
   identifierOf,
   intakeDescription,
@@ -28,17 +27,17 @@ import {
 } from "../../fixtures/intake-pages";
 import { createIssue, type Issue } from "../../fixtures/issues";
 import { expect, test } from "../../fixtures/test";
+import { settled } from "../../fixtures/workspace-view-pages";
 
 // H11's page version, the text of a work item of a project's intake and who may change it (M7 design 2, 3.6; P5a
 // spec 2.4, 2.7, 2.9, 2.12, R3, R15, R16, R17, R20, R27): its admin changes its name, its description and its
 // properties, and restores a version of its description; a member who submitted it changes them too, and deletes it; a
 // guest who submitted it changes its name and its description alone, neither reads its description's versions nor
 // deletes it; a member who did not submit it, and anyone once it is triaged, reads it alone. While the work item is in
-// the intake, each change goes to the intake's (PATCH /api/v0/intake-issues/{id}), the save that gives the blocks of an
-// editable description their ids too; comments and reactions are the work item's own, anyone's who reads it. A
-// duplicate names the work item it duplicates; an archived project's intake shows the archived page. None of the
-// intake's work items is among the project's work items. Its images and attachments are P5b's; the API versions are
-// h9-intake-list.spec.ts's change and deletion and h11-intake-assets.spec.ts.
+// the intake, each change goes to the intake's (PATCH /api/v0/intake-issues/{id}); comments and reactions are the work
+// item's own, anyone's who reads it. A duplicate names the work item it duplicates; an archived project's intake shows
+// the archived page. None of the intake's work items is among the project's work items. Its images and attachments are
+// P5b's; the API versions are h9-intake-list.spec.ts's change and deletion and h11-intake-assets.spec.ts.
 
 /**
  * Checks that the intake page's detail shows the work item issue, named name, for reading alone: its name as text,
@@ -79,18 +78,17 @@ test("H11 (page): alice, Web's admin, changes the name, the description and the 
   const edited = await intakeIssueUpdated(api, alice.token, crash.id, { description_html: "<p>It crashes often</p>" });
   expect(edited.status, "alice's version").toBe(200);
 
-  // Web's work items, then its intake by the sidebar: the description, editable, gives its blocks their ids through the
-  // intake before anything else changes.
+  // Web's work items, then its intake by the sidebar.
   const page = await signedInPage(alice.tokens);
   const watch = await watchPage(page);
   const writes = await writesSeen(page, browserName);
   const reads = recordApi(page);
   await page.goto(`/${slug}/projects/${web.id}/issues`);
   await expect(page.locator(`#issue-${fix.id}`)).toBeVisible();
-  await expectBlocksIdentified(page, writes, crash, "It crashes often", () =>
-    intakeEntry(page, slug, web.id, 1).click()
-  );
+  await intakeEntry(page, slug, web.id, 1).click();
   await expect(page).toHaveURL(selecting(crash));
+  const description = intakeDescription(page, crash);
+  await expect(description).toHaveText("It crashes often");
 
   // Its name, its description and its priority: each a change of the intake's, carrying itself alone.
   const detail = intakeDetail(page);
@@ -101,7 +99,6 @@ test("H11 (page): alice, Web's admin, changes the name, the description and the 
     200,
   ]);
   await expect.poll(() => shownRows(page)).toEqual([`${identifierOf(crash)} Crash in Firefox`]);
-  const description = intakeDescription(page, crash);
   const described = await wrote(page, writes, "PATCH", edit, async () => {
     await description.click();
     await description.press("End");
@@ -114,7 +111,7 @@ test("H11 (page): alice, Web's admin, changes the name, the description and the 
   });
   expect(prioritized).toEqual([{ priority: "high" }, 200]);
 
-  // bob's version, restored by the intake's change as he wrote it; its blocks then given ids.
+  // bob's version, restored by the intake's change as he wrote it.
   await detail.getByRole("button", { name: /^Last edited by Alice/ }).click();
   await expect(page.getByRole("menuitem")).toHaveText([/Alice/, /Bob/]);
   await page.getByRole("menuitem", { name: /Bob/ }).click();
@@ -125,7 +122,6 @@ test("H11 (page): alice, Web's admin, changes the name, the description and the 
     { description_html: "<p>It crashes</p>" },
     200,
   ]);
-  await expectBlocksIdentified(page, writes, crash, "It crashes", async () => undefined);
   await expect(history).toHaveCount(0);
   await expect(description).toHaveText("It crashes");
 
@@ -143,13 +139,13 @@ test("H11 (page): alice, Web's admin, changes the name, the description and the 
   await expect(page.getByRole("menuitem")).toHaveText(["Snooze", "Mark as duplicate", "Delete"]);
   await page.keyboard.press("Escape");
   expect(writes.map(({ write }) => write)).toEqual([
-    ...Array<string>(6).fill(`PATCH ${edit}`),
+    ...Array<string>(4).fill(`PATCH ${edit}`),
     `POST /api/v0/issues/${crash.id}/comments`,
     `POST /api/v0/issues/${crash.id}/reactions`,
   ]);
   expect(await contentOf(db, crash.id)).toEqual({
     name: "Crash in Firefox",
-    description_html: expect.stringMatching(/>It crashes<\/p>$/),
+    description_html: "<p>It crashes</p>",
     priority: "high",
     written_by: alice.id,
     deleted: false,
@@ -166,6 +162,10 @@ test("H11 (page): alice, Web's admin, changes the name, the description and the 
   await expect
     .poll(() => page.locator('[id^="issue-"]').evaluateAll((rows) => rows.map((row) => row.id)))
     .toEqual([`issue-${fix.id}`]);
+  expect(
+    writes.filter(({ write }) => write === `PATCH ${edit}`),
+    "her four changes alone, the detail left"
+  ).toHaveLength(4);
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
@@ -187,16 +187,18 @@ test("H11 (page): bob, a member of Web, changes the name and the priority of the
     description_html: "<p>Too bright</p>",
   });
 
-  // From the closed tab to the open one: his own selected, its description, editable, giving its blocks their ids.
+  // From the closed tab to the open one: his own selected.
   const page = await signedInPage(bob.tokens);
   const watch = await watchPage(page);
+  const recorded = recordApi(page);
   const writes = await writesSeen(page, browserName);
   await page.goto(`${intakePath(slug, web.id)}?currentTab=closed`);
   await expect(page.getByText("No request closed yet", { exact: true })).toBeVisible();
   const open = page.getByRole("tab", { name: "Open", exact: true });
-  await expectBlocksIdentified(page, writes, dark, "Too bright", () => open.click());
+  await open.click();
   await expect.poll(() => shownRows(page)).toEqual([dark, idea].map(rowName));
   await expect(page).toHaveURL(selecting(dark));
+  await expect(intakeDescription(page, dark)).toHaveText("Too bright");
 
   // His own: its name and its priority his to change, through the intake; its deletion alone in its menu.
   const detail = intakeDetail(page);
@@ -234,9 +236,11 @@ test("H11 (page): bob, a member of Web, changes the name and the priority of the
   ]);
   await expect(detail.getByText("Blue is good", { exact: true })).toBeVisible();
 
-  // His own deleted, by the intake's deletion: gone from the list, the list focused, Gus's idea selected in its place.
+  // His own deleted, by the intake's deletion, all that the page reads of it answered before: gone from the list, the
+  // list focused, Gus's idea selected in its place.
   await intakeRow(page, { ...dark, name: "Dark mode, please" }).click();
   await expectHeaderOf(page, dark);
+  await settled(page, recorded);
   await detail.getByRole("button", { name: "Options", exact: true }).click();
   await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   const deleting = page.getByRole("dialog", { name: "Delete work item", exact: true });
@@ -249,13 +253,13 @@ test("H11 (page): bob, a member of Web, changes the name and the priority of the
   await expect(toast(page, "Work item deleted successfully")).toBeVisible();
   await expect.poll(() => shownRows(page)).toEqual([rowName(idea)]);
   expect(writes.map(({ write }) => write)).toEqual([
-    ...Array<string>(3).fill(`PATCH ${edit}`),
+    ...Array<string>(2).fill(`PATCH ${edit}`),
     `POST /api/v0/issues/${idea.id}/comments`,
     `DELETE ${edit}`,
   ]);
   expect(await contentOf(db, dark.id)).toEqual({
     name: "Dark mode, please",
-    description_html: expect.stringMatching(/>Too bright<\/p>$/),
+    description_html: "<p>Too bright</p>",
     priority: "low",
     written_by: bob.id,
     deleted: true,
@@ -283,16 +287,18 @@ test("H11 (page): gus, a guest of Web, changes the name and the description of t
     description_html: "<p>Make it blue</p>",
   });
 
-  // His own alone, from the closed tab to the open one: its description, editable, gives its blocks their ids.
+  // His own alone, from the closed tab to the open one.
   const page = await signedInPage(gus.tokens);
   const watch = await watchPage(page);
   const writes = await writesSeen(page, browserName);
   await page.goto(`${intakePath(slug, web.id)}?currentTab=closed`);
   await expect(page.getByText("No request closed yet", { exact: true })).toBeVisible();
   const open = page.getByRole("tab", { name: "Open", exact: true });
-  await expectBlocksIdentified(page, writes, idea, "Make it blue", () => open.click());
+  await open.click();
   await expect.poll(() => shownRows(page)).toEqual([rowName(idea)]);
   await expect(page).toHaveURL(selecting(idea));
+  const description = intakeDescription(page, idea);
+  await expect(description).toHaveText("Make it blue");
 
   // Its name, then its description: each change of the intake's carries itself alone.
   const detail = intakeDetail(page);
@@ -302,7 +308,6 @@ test("H11 (page): gus, a guest of Web, changes the name and the description of t
     { name: "Gus's blue idea" },
     200,
   ]);
-  const description = intakeDescription(page, idea);
   const described = await wrote(page, writes, "PATCH", edit, async () => {
     await description.click();
     await description.press("End");
@@ -319,7 +324,7 @@ test("H11 (page): gus, a guest of Web, changes the name and the description of t
   await expect(detail.getByRole("button", { name: "👍️ 1", exact: true })).toBeVisible();
   expect(watch.apiRequests.filter((request) => request.includes("description-versions"))).toEqual([]);
   expect(writes.map(({ write }) => write)).toEqual([
-    ...Array<string>(3).fill(`PATCH ${edit}`),
+    ...Array<string>(2).fill(`PATCH ${edit}`),
     `POST /api/v0/issues/${idea.id}/reactions`,
   ]);
   expect(await contentOf(db, idea.id)).toEqual({

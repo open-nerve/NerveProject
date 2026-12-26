@@ -1,11 +1,14 @@
+// @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectRole, WorkspaceRole } from "@nerve/api-client";
+import { PowerKCommandRegistry } from "@/components/power-k/core/registry";
+import { ShortcutHandler } from "@/components/power-k/core/shortcut-handler";
 import type { TPowerKContext } from "@/components/power-k/core/types";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
-import { loadProjects, projectOf } from "@/store/project/fake-projects";
+import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { usePowerKCreationCommandsRecord } from "./command";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "creation" } }, publicClient: {} }));
@@ -143,6 +146,44 @@ it.each([
     const context: TPowerKContext = { ...ctx("other"), params: { workspaceSlug: "other", projectId: project.id } };
     expect(commands.create_module.isVisible(context)).toBe(false);
     expect(commands.create_module.isEnabled(context)).toBe(false);
+  }
+);
+// nerve refuses a cycle and a module of an archived project (project.archived), its admin's too, and would take a view
+// that no page then shows: the palette, open at such a project's address, offers none, nor do their keys open a form
+it.each([null, "2026-10-31T00:00:00Z"])(
+  "offers a new cycle, module and view of a project, by their keys too, unless it is archived: %s",
+  async (archived_at) => {
+    const project = projectOf("A", tab.workspace.id, { id: "A", member_role: 20, issue_views_view: true, archived_at });
+    const list = archived_at ? loadArchivedProjects : loadProjects;
+    await list(tab.nerve, tab.app.projectRoot.project, tab.workspace, [project]);
+    expect(tab.app.projectRoot.project.getProjectById("A")?.archived_at).toBe(archived_at);
+    renderToStaticMarkup(<Consumer />);
+    const context: TPowerKContext = { ...ctx("ws"), params: { workspaceSlug: "ws", projectId: "A" } };
+    const made = ["create_cycle", "create_module", "create_view"] as const;
+    const offered = made.map((id) => [commands[id].isVisible(context), commands[id].isEnabled(context)]);
+    expect(offered).toEqual(made.map(() => (archived_at ? [false, false] : [true, true])));
+
+    const registry = new PowerKCommandRegistry();
+    registry.registerMultiple(Object.values(commands));
+    const shortcuts = new ShortcutHandler(
+      registry,
+      () => context,
+      () => {}
+    );
+    const { commandPalette } = tab.app;
+    const forms = () => [
+      commandPalette.isCreateCycleModalOpen,
+      commandPalette.isCreateModuleModalOpen,
+      commandPalette.isCreateViewModalOpen,
+    ];
+    expect(forms()).toEqual([false, false, false]);
+    for (const keys of ["nc", "nm", "nv"]) {
+      for (const key of keys) shortcuts.handleKeyDown(new KeyboardEvent("keydown", { key, cancelable: true }));
+      // a pause begins the keys anew
+      vi.advanceTimersByTime(1000);
+    }
+    expect(forms()).toEqual(made.map(() => archived_at === null));
+    shortcuts.destroy();
   }
 );
 it("an unknown route never opens a form using the router store's previous projects", () => {

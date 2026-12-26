@@ -6,7 +6,7 @@ import type { Group } from "@/lib/paged-groups";
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
+import type { Issue } from "@nerve/api-client";
 
 import type { MutableRefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -37,6 +37,7 @@ import {
 } from "@/components/issues/issue-layouts/group-drop";
 import { KanbanIssueBlockLoader } from "@/components/ui/loader/layouts/kanban-layout-loader";
 // hooks
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
 import { useJoinRefusalWarning } from "@/hooks/use-refusal-toast";
@@ -50,8 +51,7 @@ interface IKanbanGroup {
   column: IGroupByColumn;
   /** The column of the sub-grouping whose lane the board is in, of a board's lanes. */
   lane: IGroupByColumn | undefined;
-  issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
-  groups: Map<string, Group>;
+  groups: ReadonlyMap<string, Group>;
   displayProperties: IIssueDisplayProperties | undefined;
   sub_group_by: TIssueGroupByOptions | undefined;
   group_by: TIssueGroupByOptions | undefined;
@@ -77,7 +77,6 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
     group_by,
     orderBy,
     sub_group_by,
-    issuesMap,
     displayProperties,
     groups,
     isDragDisabled,
@@ -103,6 +102,9 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
   const warnRefusal = useJoinRefusalWarning();
 
   const { issues } = useIssuesStore();
+  const {
+    issue: { getIssueById },
+  } = useIssueDetail();
   const { getGroupIssueCount, getPaginationData, getIssueLoader } = issues;
   const failed = "currentList" in issues && !!issues.currentList?.error;
 
@@ -115,7 +117,7 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
     loadMoreIssues(groupId, sub_group_id);
   }, [loadMoreIssues, groupId, sub_group_id]);
 
-  const isPaginating = !!getIssueLoader(groupId, sub_group_id);
+  const isPaginating = getIssueLoader(groupId, sub_group_id) === "pagination";
 
   useIntersectionObserver(
     containerRef,
@@ -151,7 +153,13 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
 
           if (!source || !destination) return;
           // A drop into its column or its lane from another nerve refuses is not sent; the page says nerve's sentence.
-          const dropRefused = dropRefusal(source, destination, columnRefusal, laneRefusal);
+          const dropRefused = dropRefusal(
+            source,
+            destination,
+            getIssueById,
+            { groupBy: group_by, refusal: columnRefusal },
+            { groupBy: sub_group_by, refusal: laneRefusal }
+          );
           if (dropRefused) return warnRefusal(dropRefused);
 
           handleOnDrop(source, destination);
@@ -165,6 +173,9 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
     columnRef,
     groupId,
     sub_group_id,
+    group_by,
+    sub_group_by,
+    getIssueById,
     setIsDraggingOverColumn,
     orderBy,
     handleOnDrop,
@@ -227,7 +238,6 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
       <KanbanIssueBlocksList
         sub_group_id={sub_group_id}
         groupId={groupId}
-        issuesMap={issuesMap}
         issueIds={issueIds || []}
         displayProperties={displayProperties}
         updateIssue={updateIssue}

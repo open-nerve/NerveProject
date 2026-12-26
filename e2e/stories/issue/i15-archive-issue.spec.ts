@@ -131,9 +131,9 @@ test("I15 (API): a member's work item in a started state is not archived (409); 
   await expectIssueArchival(db, id, archived);
   expect(await issueArchived(api, ann.token, id)).toEqual(archiving);
   await expectIssueArchival(db, id, archived);
-  expectIssuePage(await listIssues(api, ann.token, web.id, { archived: "true" }), [id]);
+  expectIssuePage(await listIssues(api, ann.token, web.id, { archived: true }), [id]);
   expectIssuePage(await listIssues(api, ann.token, web.id), []);
-  expect(await issuesListed(api, gus.token, web.id, { archived: "true" })).toEqual({ status: 403, code: "forbidden" });
+  expect(await issuesListed(api, gus.token, web.id, { archived: true })).toEqual({ status: 403, code: "forbidden" });
 
   // While it is archived, she does not change it, and gus, who may not, does not restore it.
   expect(await issueUpdated(api, ann.token, id, { name: "Fix the sign-in" })).toEqual({
@@ -147,7 +147,7 @@ test("I15 (API): a member's work item in a started state is not archived (409); 
   expect(await issueUnarchived(api, ann.token, id)).toMatchObject({ status: 200, issue: { id, archived_at: null } });
   const restored = { archived: false, by: ann.email, activity: [...archived.activity, restoredRow] };
   await expectIssueArchival(db, id, restored);
-  expectIssuePage(await listIssues(api, ann.token, web.id, { archived: "true" }), []);
+  expectIssuePage(await listIssues(api, ann.token, web.id, { archived: true }), []);
   expectIssuePage(await listIssues(api, ann.token, web.id), [id]);
   expect(await issueUnarchived(api, ann.token, id)).toMatchObject({ status: 200, issue: { id, archived_at: null } });
   expect(await issueArchived(api, gus.token, id)).toEqual({ status: 403, code: "forbidden" });
@@ -207,7 +207,7 @@ test("I15 (API): a member's work item in a started state is not archived (409); 
   await expectIssueArchival(db, id, archivedAgain);
   const logout = await createIssue(api, ann.token, web.id, { name: "Fix the logout" });
   // The existing sequence is unchanged: four live contrast rows, and exactly one archived row.
-  expectIssuePage(await listIssues(api, ann.token, web.id, { archived: "true" }), [id]);
+  expectIssuePage(await listIssues(api, ann.token, web.id, { archived: true }), [id]);
   const active = await listIssues(api, ann.token, web.id);
   expect(active.total).toBe(4);
   expect(active.data?.map((row) => row.id).toSorted()).toEqual([part.id, spec.id, ship.id, logout.id].toSorted());
@@ -445,8 +445,8 @@ test("I15 (page): an admin deletes an archived item through its read-only detail
   await expect(page.getByRole("button", { name: "Add relation", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add link", exact: true })).toHaveCount(0);
   const path = `/api/v0/issues/${item.id}`;
-  // Header and detail each load the core; the child loader also verifies the parent before rendering.
-  // Their initial core requests may coalesce. A stable read-only interaction must not restart any of them.
+  // Header and detail each load the core, and their requests may coalesce. A stable read-only interaction must not
+  // restart any read.
   const parentReads = watch.apiRequests.filter((request) => request === `GET ${path}`).length;
   expect(await sentWithin(page, "PATCH", path, () => page.getByText(item.name, { exact: true }).dblclick())).toBe(
     false
@@ -489,7 +489,8 @@ test("I15 (page): a parent with children stays mounted in active detail and peek
   await expect(page.getByRole("menuitem", { name: "Relates to", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   expect(watch.apiRequests.filter((request) => request === childrenRead)).toHaveLength(1);
-  expect(watch.apiRequests.filter((request) => request === parentRead)).toHaveLength(2);
+  // One read of the parent: its children's agrees with its count of them, and asks nothing more of it.
+  expect(watch.apiRequests.filter((request) => request === parentRead)).toHaveLength(1);
   await peek.getByRole("button", { name: "Close the peek view", exact: true }).click();
   await page.goto(`/${seed.slug}/browse/WEB-${parent.sequence_id}`);
   await expect(page.getByText(child.name, { exact: true })).toBeVisible();
@@ -497,7 +498,8 @@ test("I15 (page): a parent with children stays mounted in active detail and peek
   await expect(page.getByRole("menuitem", { name: "Relates to", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   expect(watch.apiRequests.filter((request) => request === childrenRead)).toHaveLength(2);
-  expect(watch.apiRequests.filter((request) => request === parentRead)).toHaveLength(3);
+  // The browse page reads the parent by its identifier, not by its id.
+  expect(watch.apiRequests.filter((request) => request === parentRead)).toHaveLength(1);
   await expectListPageQuiet(page, watch);
 });
 

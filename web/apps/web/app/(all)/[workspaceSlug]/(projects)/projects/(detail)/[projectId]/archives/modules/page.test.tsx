@@ -21,14 +21,13 @@ import Layout from "./layout";
 import Page from "./page";
 
 // A project's archive of modules (P6a spec 2.4, 2.6, R3, R4, R12, R14): nerve's archived modules of the project, read
-// for any of its members while the project is not archived (usePlanningReads' readable: whether its modules are turned
-// on or not); a wait for them, why nerve could not read them with a retry (never a wait that does not end), or that
-// there are none yet. Searched and filtered by the archive's own search and filters (its lead and members, the members
-// of the address's workspace, and its days; no status), ordered as the project's list is (the browser's one order of
-// the project, useModuleDisplay); each row opens the module's preview, and its quick actions restore it. The caller's
-// role is the permission store's own; the modules a stand-in store's, the filters a session's, the members the member
-// store's own, whose router names another workspace; the archives' header, the avatars and the preview's sidebar
-// stand-ins.
+// whether its modules are turned on or not; a wait for them, why nerve could not read them with a retry (never a wait
+// that does not end), or that there are none yet. Searched and filtered by the archive's own search and filters (its
+// lead and members, the members of the address's workspace, and its days; no status), ordered as the project's list is
+// (the browser's one order of the project, useModuleDisplay); each row opens the module's preview, and its quick
+// actions restore it. Whose the project is, the archives' layout decides (layout.test.tsx). The caller's role is the
+// permission store's own; the modules a stand-in store's, the filters a session's, the members the member store's own,
+// whose router names another workspace; the archives' header, the avatars and the preview's sidebar stand-ins.
 
 const held = vi.hoisted(() => ({
   modules: undefined as unknown as ReturnType<typeof import("@/components/modules/fake-module-lists").listedModules>,
@@ -187,14 +186,6 @@ it("reads the project's archived modules for any of its members, its guest too, 
 it("reads them while the project's modules are turned off too: nerve reads them", async () => {
   const { web } = await opened(its.member, { module_view: false });
   expect(held.modules.asked()).toEqual([`archive of ${web.id}`]);
-});
-
-it.each([
-  { who: "the workspace's admin who is not its member", caller: its.outsider, archived: false },
-  { who: "its member while it is archived", caller: its.member, archived: true },
-])("reads nothing of the archive for $who", async ({ caller, archived }) => {
-  await opened(caller, archived ? { archived_at: "2026-11-01T09:00:00Z" } : {});
-  expect(held.modules.asked()).toEqual([]);
 });
 
 it("says why nerve could not read them, waiting no more, and reads them again on retry", async () => {

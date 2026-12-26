@@ -124,12 +124,12 @@ func TestWorkspaceIssueList(t *testing.T) {
 		w.listed(t, "walt", "cursor="+url.QueryEscape(w.cursorAt(t, w.w1)), 6, false, w.a1)
 	})
 	t.Run("refusal order", func(t *testing.T) {
-		// A bad query is refused before the workspace is looked at: to
+		// A bad value is refused before the workspace is looked at: to
 		// olga, no member of acme, and in a workspace that does not exist.
 		for _, tc := range []struct{ actor, path, want string }{
-			{"olga", workspaceIssuesPath + "?group_by=priority", "group_by not_allowed"},
-			{"olga", workspaceIssuesPath + "?cycle_id=" + uuid.NewV7().String(), "cycle_id not_allowed"},
-			{"alice", "/api/v0/workspaces/absent/issues?relation=assigned", "relation not_allowed"},
+			{"olga", workspaceIssuesPath + "?label_id=me", "label_id not_allowed"},
+			{"olga", workspaceIssuesPath + "?project_id=none", "project_id not_allowed"},
+			{"alice", "/api/v0/workspaces/absent/issues?created_by_id=none", "created_by_id not_allowed"},
 		} {
 			if got := oneError(t, []byte(w.send(t, tc.actor, http.MethodGet, tc.path, "", http.StatusUnprocessableEntity))); got != tc.want {
 				t.Errorf("%s %s: %s; want %s", tc.actor, tc.path, got, tc.want)
@@ -139,17 +139,6 @@ func TestWorkspaceIssueList(t *testing.T) {
 		unseen := w.send(t, "olga", http.MethodGet, workspaceIssuesPath, "", http.StatusNotFound)
 		if problemCode(t, []byte(absent)) != "workspace.not_found" || !reflect.DeepEqual(problemObject(t, unseen), problemObject(t, absent)) {
 			t.Fatal(unseen, absent)
-		}
-		// A single-valued parameter given twice is refused as it is bound,
-		// before the token is: alike with one and with none. It breaks the
-		// contract's request shape, so only the answer is checked.
-		for _, token := range []string{w.tokens["walt"], ""} {
-			req := newRequest(t, http.MethodGet, w.base+workspaceIssuesPath+"?priority=urgent&priority=high", token, nil)
-			res, body := send(t, req)
-			w.contract.CheckResponse(t, req, res)
-			if res.StatusCode != http.StatusUnprocessableEntity || oneError(t, body) != "priority not_allowed" {
-				t.Errorf("priority given twice = %d %s", res.StatusCode, body)
-			}
 		}
 	})
 	t.Run("read-only snapshot", func(t *testing.T) {

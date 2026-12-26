@@ -102,11 +102,11 @@ func array(v []string) *[]string {
 }
 
 // grouping is a grouping word, nil for null.
-func grouping(v nullable.Nullable[string]) *string {
+func grouping(v nullable.Nullable[apigen.IssueListGroupField]) *string {
 	if v.IsNull() {
 		return nil
 	}
-	s := v.MustGet()
+	s := string(v.MustGet())
 	return &s
 }
 
@@ -115,8 +115,8 @@ func displayFiltersIn(d *apigen.IssueListDisplayFilters) *shared.ListDisplayFilt
 	if d == nil {
 		return nil
 	}
-	return &shared.ListDisplayFilters{Layout: d.Layout, GroupBy: grouping(d.GroupBy), SubGroupBy: grouping(d.SubGroupBy), OrderBy: d.OrderBy,
-		SubIssue: d.SubIssue, ShowEmptyGroups: d.ShowEmptyGroups, Calendar: shared.ListCalendar{Layout: d.Calendar.Layout, ShowWeekends: d.Calendar.ShowWeekends}}
+	return &shared.ListDisplayFilters{Layout: string(d.Layout), GroupBy: grouping(d.GroupBy), SubGroupBy: grouping(d.SubGroupBy), OrderBy: string(d.OrderBy),
+		SubIssue: d.SubIssue, ShowEmptyGroups: d.ShowEmptyGroups, Calendar: shared.ListCalendar{Layout: string(d.Calendar.Layout), ShowWeekends: d.Calendar.ShowWeekends}}
 }
 
 // displayPropertiesIn is v as the use case takes it, nil when it is left
@@ -132,8 +132,10 @@ func displayPropertiesIn(v *apigen.IssueListDisplayProperties) *shared.ListDispl
 
 // displayFilters is d as the API shows it: null for no grouping.
 func displayFilters(d shared.ListDisplayFilters) apigen.IssueListDisplayFilters {
-	return apigen.IssueListDisplayFilters{Layout: d.Layout, GroupBy: orNull(d.GroupBy), SubGroupBy: orNull(d.SubGroupBy), OrderBy: d.OrderBy,
-		SubIssue: d.SubIssue, ShowEmptyGroups: d.ShowEmptyGroups, Calendar: apigen.IssueListCalendar{Layout: d.Calendar.Layout, ShowWeekends: d.Calendar.ShowWeekends}}
+	return apigen.IssueListDisplayFilters{Layout: apigen.IssueListDisplayFiltersLayout(d.Layout),
+		GroupBy: orNull((*apigen.IssueListGroupField)(d.GroupBy)), SubGroupBy: orNull((*apigen.IssueListGroupField)(d.SubGroupBy)), OrderBy: apigen.IssueListOrder(d.OrderBy),
+		SubIssue: d.SubIssue, ShowEmptyGroups: d.ShowEmptyGroups,
+		Calendar: apigen.IssueListCalendar{Layout: apigen.IssueListCalendarLayout(d.Calendar.Layout), ShowWeekends: d.Calendar.ShowWeekends}}
 }
 
 // displayProperties is v as the API shows it.

@@ -48,11 +48,11 @@ export const CalendarQuickAddIssueActions = observer(function CalendarQuickAddIs
     setIsOpen(true);
   };
   /**
-   * The day's existing work items (P7b spec 2.10, R6, R11): the layout's command host holds the dialog, which outlives
-   * the day while the list is checked, and adds those chosen by the page's actions: the project's page gives each the
-   * day alone (M4 I4); a cycle's or a module's page gives each the day and joins it to the page in one change, which
-   * nerve makes whole or refuses whole, its search hiding too those already in the page's cycle or module. Those of no
-   * day are searched for; those starting after the day are hidden.
+   * The day's existing work items (P7b spec 2.10, R6, R11): the layout's command host holds the dialog, as it does
+   * every group's, and adds those chosen by the page's actions: the project's page gives each the day alone (M4 I4); a
+   * cycle's or a module's page gives each the day and joins it to the page in one change, which nerve makes whole or
+   * refuses whole, its search hiding too those already in the page's cycle or module. Those of no day are searched for;
+   * those starting after the day are hidden.
    */
   const handleExistingIssue = () => {
     if (!requestAddExisting) throw new Error("Adding existing work items requires an IssueListCommandHost");

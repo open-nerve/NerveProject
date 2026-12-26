@@ -932,7 +932,7 @@
     {
       "id": "publish-anchor",
       "phase": "M1/P3",
-      "why": "项目和视图的 anchor 是公开发布页的地址标识，只作用于应用和类型包（M1 设计 7.4）。只搜属性的读取和声明（.anchor、anchor:）：编辑器里的 anchor（选区、链接）和 use-reload-confirmation 里的 HTML <a> 元素是保留代码",
+      "why": "项目和视图的 anchor 是公开发布页的地址标识，只作用于应用和类型包（M1 设计 7.4）。只搜属性的读取和声明（.anchor、anchor:）：编辑器里的 anchor（选区、链接）是保留代码",
       "files": {
         "source": "^web/(?:apps/web|packages/types)/.*\\.[cm]?[jt]sx?$",
         "flags": ""
@@ -948,8 +948,8 @@
           "  anchor?: string | null;"
         ],
         "miss": [
-          "      const anchorElement = eventTarget.closest(\"a\") as HTMLAnchorElement;",
-          "      // check if the event target is an anchor or a child of an anchor tag"
+          "  const open = (event: MouseEvent<HTMLAnchorElement>) => {",
+          "// Keep its anchor and give the existing scrollable content the space in the chosen clipping boundary."
         ],
         "files": {
           "hit": ["web/apps/web/core/components/issues/header.tsx", "web/packages/types/src/project/projects.ts"],
@@ -3941,6 +3941,44 @@
             "e2e/fixtures/browser.ts",
             "web/apps/web/helpers/project-covers.test.ts",
             "web/apps/web/scripts/build.mjs"
+          ]
+        }
+      }
+    },
+    {
+      "id": "editor-html",
+      "phase": "M8/P7",
+      "why": "把编辑器的文档写成 HTML 只有一处：web/packages/editor/src/helpers/write-html.ts 的 writeHTML，它造的元素归一个不属于任何页面的文档。TipTap 的 getHTML、getHTMLFromFragment、generateHTML，和不另给 document 的 DOMSerializer（ProseMirror），造的元素归页面：存下的描述、评论里可以有指向任何地址的 <img>，归页面的 <img> 一拿到地址，浏览器就去取，放没放进页面都一样（Safari 当场就取，来不及挪走）。选中的内容用 view.serializeForClipboard()，它的元素本来就不归页面。测试不算",
+      "files": {
+        "source": "^web/(?!packages/editor/src/helpers/write-html\\.ts$)(?!.*(?:\\.test\\.tsx?|/editor-test-fixture\\.ts)$).*\\.tsx?$",
+        "flags": ""
+      },
+      "content": {
+        "source": "\\b(?:getHTML(?:FromFragment)?|generateHTML|DOMSerializer)\\b",
+        "flags": ""
+      },
+      "samples": {
+        "hit": [
+          "      const editorHTML = editor.getHTML();",
+          "        onChange?.(updatedEditor.getJSON(), updatedEditor?.getHTML());",
+          "import { DOMSerializer } from \"@tiptap/pm/model\";",
+          "import { generateHTML, getHTMLFromFragment } from \"@tiptap/core\";"
+        ],
+        "miss": [
+          "      const editorHTML = writeHTML(editor.state.doc);",
+          "        onChange?.(updatedEditor.getJSON(), getDocumentHTML(updatedEditor));",
+          "            const clipboardHTML = view.serializeForClipboard(view.state.selection.content()).dom.innerHTML;"
+        ],
+        "files": {
+          "hit": [
+            "web/packages/editor/src/helpers/editor-ref.ts",
+            "web/apps/web/core/components/core/description-versions/modal.tsx"
+          ],
+          "miss": [
+            "web/packages/editor/src/helpers/write-html.ts",
+            "web/packages/editor/src/editor-stored-html.test.tsx",
+            "web/packages/editor/src/editor-test-fixture.ts",
+            "tools/keywords.json"
           ]
         }
       }

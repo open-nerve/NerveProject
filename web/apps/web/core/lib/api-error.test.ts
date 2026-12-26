@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { createClient } from "@nerve/api-client";
-import { ApiError, problemCode, unwrap } from "./api-error";
+import { ApiError, ForeseenRefusal, isRefusal, problemCode, unwrap } from "./api-error";
 import { authMiddleware } from "./auth/auth-middleware";
 import { SessionChangedError } from "./auth/token-manager";
 
@@ -24,6 +24,18 @@ describe("problemCode", () => {
       problemCode(new SessionChangedError()),
       problemCode(new TypeError("Failed to fetch")),
     ]).toEqual(["identity.email_taken", undefined, undefined, undefined]);
+  });
+});
+
+describe("isRefusal", () => {
+  it("is nerve's own no, told or foreseen; after any other failure it may have made the change", () => {
+    expect([
+      isRefusal(new ApiError(409, problem)),
+      isRefusal(new ForeseenRefusal("issue.archived")),
+      isRefusal(new ApiError(502, undefined)),
+      isRefusal(new SessionChangedError()),
+      isRefusal(new TypeError("Failed to fetch")),
+    ]).toEqual([true, true, false, false, false]);
   });
 });
 

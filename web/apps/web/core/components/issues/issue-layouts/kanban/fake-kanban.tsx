@@ -121,7 +121,6 @@ const Host = observer(function Host() {
     <>
       <IssueListRetry {...refresh} />
       <Component
-        issuesMap={tab.app.issue.issues.issuesMap}
         groups={issues.groups!}
         getGroupIssueCount={issues.getGroupIssueCount}
         displayProperties={{}}
@@ -149,7 +148,7 @@ export async function mount(rows: Issue[] = [a, b, c], actions?: TRenderQuickAct
   await answered(
     tab.nerve,
     () =>
-      tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      tab.app.issue.projectIssues.fetchIssues("ws", "A", {
         query: { order_by: "sort_order", group_by: "state_id" },
         limit: 3,
       }),

@@ -12,6 +12,7 @@ import { useTranslation } from "@nerve/i18n";
 import { calculateTimeAgo, cn, renderFormattedDate } from "@nerve/utils";
 // components
 import { ProfileAvatar } from "@/components/assets/profile-image";
+import { useLeave } from "@/components/common/leave-guard";
 // hooks
 import { useNotifications } from "@/hooks/store/use-notifications";
 import { useActorName } from "@/hooks/use-actor-name";
@@ -49,6 +50,7 @@ export const NotificationItem = observer(function NotificationItem({ notificatio
   const { t, language } = useTranslation();
   const workspace = useRouteWorkspace();
   const { selected, select } = useNotificationPageState();
+  const leave = useLeave();
   const { update } = useNotifications();
   const refused = useNotificationRefusal(notification.id);
   const actor = useActorName(notification.triggered_by_id);
@@ -60,11 +62,13 @@ export const NotificationItem = observer(function NotificationItem({ notificatio
   const unread = notification.read_at === null;
   const till = snoozedNow(notification, new Date()) ? notification.snoozed_till : null;
 
-  const open = () => {
+  const show = () => {
     select({ notificationId: id, issueId, projectId });
     if (!unread || !workspace) return;
     void followInSession(() => update(workspace, id, { read: true }), { failed: refused });
   };
+  // the preview goes from one notification to another; the one it shows stays
+  const open = () => (selected?.notificationId === id ? show() : leave({ kind: "preview" }, show));
 
   return (
     <div
@@ -93,7 +97,10 @@ export const NotificationItem = observer(function NotificationItem({ notificatio
           <Avatar size="lg" fallback={initial} />
         )}
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <NotificationSentence notification={notification} />
+          {/* room for the actions, which always show on a screen that nothing hovers (actions.tsx) */}
+          <span className="[@media(hover:none)]:pr-17">
+            <NotificationSentence notification={notification} />
+          </span>
           {excerpt !== null && (
             <span className="line-clamp-2 text-caption-sm-regular break-words text-secondary">{excerpt}</span>
           )}

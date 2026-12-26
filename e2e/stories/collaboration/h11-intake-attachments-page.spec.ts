@@ -3,7 +3,7 @@ import { changeProject } from "../../fixtures/api";
 import { uploadsNamed } from "../../fixtures/assert/intake";
 import { expectQuietConsole } from "../../fixtures/browser";
 import { chooseAttachment, downloadedExactly, textFile } from "../../fixtures/content-files-page";
-import { failedLoads } from "../../fixtures/cycle-pages";
+import { failedLoads, recordToasts, toast } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
 import { submitIntakeIssue } from "../../fixtures/intake";
@@ -23,7 +23,7 @@ import { expect } from "../../fixtures/test";
 // H11's page version, the attachments of a work item of a project's intake (M7 design 2, 3.6; P5b spec 2.3, 2.8, R9,
 // R12): while it is in the intake, its submitter adds them, a guest too, as its admins do (the intake's rule,
 // intakeEditableBy, which the detail gives the attachments and the content view's canWrite takes for it); each is
-// prepared, sent to the storage, local or S3, and confirmed, which the detail says (ConfirmedContentNotice), and
+// prepared, sent to the storage, local or S3, and confirmed, which a toast says, and
 // downloads as it was sent. A member who did not submit it lists them and downloads them, offered neither a picker nor
 // a deletion. A transfer the page began before the intake was turned off is refused at its confirmation
 // (issue.intake_disabled), which the picker says; the page does not read the work item again (spec 2.2, a known
@@ -35,7 +35,7 @@ import { expect } from "../../fixtures/test";
 // paging, drops and lost answers are M5's F8 (R12).
 
 pageFileStory(
-  "H11 (page): gus, a guest of Web, attaches a file to the work item he submitted to its intake: prepared for it, sent to the storage and confirmed, which its detail says (File uploaded.), and downloaded byte for byte; bob, a member who did not submit it, lists it and downloads it, offered no picker and no deletion; gus's next file, prepared before alice turns the intake off, is refused at its confirmation (issue.intake_disabled), which the picker says",
+  "H11 (page): gus, a guest of Web, attaches a file to the work item he submitted to its intake: prepared for it, sent to the storage and confirmed, which a toast says (File uploaded.), and downloaded byte for byte; bob, a member who did not submit it, lists it and downloads it, offered no picker and no deletion; gus's next file, prepared before alice turns the intake off, is refused at its confirmation (issue.intake_disabled), which the picker says",
   async (world, info) => {
     info.setTimeout(90_000);
     const { api, db } = world;
@@ -43,7 +43,7 @@ pageFileStory(
     const { alice, bob, gus, web, browserName } = intake;
     const login = await submitIntakeIssue(api, gus.token, web.id, { name: "Login breaks" });
 
-    // gus's own: his file prepared, sent and confirmed; the detail says so, and the file downloads as it was sent.
+    // gus's own: his file prepared, sent and confirmed; a toast says so, and the file downloads as it was sent.
     const own = await intake.signIn(gus);
     await intake.open(own, login);
     const detail = intakeDetail(own.page);
@@ -57,7 +57,7 @@ pageFileStory(
     const answer = await confirmed;
     expect(answer.status()).toBe(200);
     const logId = assetOf(answer);
-    await expect(detail.getByRole("status").filter({ hasText: "File uploaded." })).toBeVisible();
+    await expect(toast(own.page, "File uploaded.")).toBeVisible();
     await expect(files.count(1)).toBeVisible();
     expect(own.writes).toEqual([
       {
@@ -100,6 +100,7 @@ pageFileStory(
       prepared = true;
     });
     const trace = textFile("trace.txt", "at Login.submit (login.ts:12)");
+    const told = await recordToasts(own.page);
     await chooseAttachment(own.page, files.panel, trace);
     await expect(files.panel.getByText("Preparing upload…", { exact: true })).toBeVisible();
     await expect.poll(() => prepared).toBe(true);
@@ -115,7 +116,7 @@ pageFileStory(
       "Intake is turned off in this project. Turn it on to submit or triage work items."
     );
     await expect(files.count(1)).toBeVisible();
-    await expect(detail.getByRole("status").filter({ hasText: "File uploaded." })).toHaveCount(0);
+    expect(await told()).not.toContain("File uploaded.");
     expect(await uploadsNamed(db, login.id, trace.name)).toEqual([false]);
     expect(await issueAttachmentIds(api, alice.token, login.id)).toEqual([logId]);
     const traceId = assetOf(refusal);
@@ -168,6 +169,7 @@ pageFileStory(
     await expect.poll(listed).toEqual([steps.name]);
     await admin.settled();
     const uploads = await holdUploads(admin.page);
+    const told = await recordToasts(admin.page);
 
     // Stopped on its way: nothing confirmed, the list as it was.
     const stopped = textFile("stopped.txt", "bytes whose upload alice stops");
@@ -201,13 +203,13 @@ pageFileStory(
     await admin.settled();
     await expect(files.count(1)).toBeVisible();
     await expect.poll(listed).toEqual([trace.name]);
-    await expect(detail.getByRole("status").filter({ hasText: "File uploaded." })).toHaveCount(0);
+    expect(await told()).not.toContain("File uploaded.");
     expect(await uploadsNamed(db, signup.id, late.name)).toEqual([false]);
     expect(await issueAttachmentIds(api, alice.token, signup.id)).toEqual([stepped.id]);
     expect(await issueAttachmentIds(api, alice.token, login.id)).toEqual([traced.id]);
     expect(admin.writes.map(({ write }) => write)).toEqual(["POST /api/v0/assets", "POST /api/v0/assets"]);
 
-    // Deleted, confirmed: gone from the list and from nerve's reads, the detail says so; its object kept.
+    // Deleted, confirmed: gone from the list and from nerve's reads, a toast says so; its object kept.
     await files.panel.getByRole("button", { name: `Delete file ${trace.name}`, exact: true }).click();
     const dialog = modalDialog(admin.page);
     await expect(dialog).toContainText("Delete attachment");
@@ -215,7 +217,7 @@ pageFileStory(
     const deleted = await answerTo(admin.page, "DELETE", `/api/v0/assets/${traced.id}`, () => confirm.click());
     expect(deleted.status()).toBe(204);
     await expect(dialog).toHaveCount(0);
-    await expect(detail.getByRole("status").filter({ hasText: "File deleted." })).toBeVisible();
+    await expect(toast(admin.page, "File deleted.")).toBeVisible();
     await expect(files.count(0)).toBeVisible();
     await expect(files.panel.getByText("No attachments.", { exact: true })).toBeVisible();
     await intake.expectStored(traced.id, trace, { by: gus.id, reader: alice.token, deletedBy: alice.id });

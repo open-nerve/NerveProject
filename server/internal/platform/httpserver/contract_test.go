@@ -30,8 +30,8 @@ func TestPlatformProblemsMatchTheContract(t *testing.T) {
 		{"not ready", NewRouter(discard, notReady), "/readyz", http.StatusServiceUnavailable},
 		{"panic", middleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("boom") }), discard), "/api/v0/boom", http.StatusInternalServerError},
 		{"bad request", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			errs.BadRequest(w, r, &InvalidParamFormatError{ParamName: "limit", Err: errors.New("not a number")})
-		}), "/api/v0/things?limit=x", http.StatusBadRequest},
+			errs.BadRequest(w, r, &InvalidParamFormatError{ParamName: "thing_id", Err: errors.New("not a UUID")})
+		}), "/api/v0/things/x", http.StatusBadRequest},
 		{"internal error", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			errs.Write(w, r, errors.New("boom"))
 		}), "/api/v0/things", http.StatusInternalServerError},

@@ -103,15 +103,8 @@ export const SidebarProjectsList = observer(function SidebarProjectsList() {
     );
   }, [containerRef]);
 
-  const toggleListDisclosure = (isOpen: boolean) => {
-    setIsAllProjectsListOpen(isOpen);
-    localStorage.setItem("isAllProjectsListOpen", isOpen.toString());
-  };
   useEffect(() => {
-    if (matchPath({ path: "/:workspaceSlug/projects", end: false }, pathname)) {
-      setIsAllProjectsListOpen(true);
-      localStorage.setItem("isAllProjectsListOpen", "true");
-    }
+    if (matchPath({ path: "/:workspaceSlug/projects", end: false }, pathname)) setIsAllProjectsListOpen(true);
   }, [pathname]);
   return (
     <>
@@ -136,7 +129,7 @@ export const SidebarProjectsList = observer(function SidebarProjectsList() {
               <button
                 type="button"
                 className="flex w-full items-center gap-1 text-left text-13 font-semibold whitespace-nowrap text-placeholder"
-                onClick={() => toggleListDisclosure(!isAllProjectsListOpen)}
+                onClick={() => setIsAllProjectsListOpen(!isAllProjectsListOpen)}
                 aria-expanded={isAllProjectsListOpen}
               >
                 <span className="text-13 font-semibold">{t("projects")}</span>
@@ -160,7 +153,7 @@ export const SidebarProjectsList = observer(function SidebarProjectsList() {
                 stop nor read */}
                 <button
                   type="button"
-                  onClick={() => toggleListDisclosure(!isAllProjectsListOpen)}
+                  onClick={() => setIsAllProjectsListOpen(!isAllProjectsListOpen)}
                   className={cn(getIconButtonStyling("ghost", "sm"), "text-placeholder")}
                   tabIndex={-1}
                   aria-hidden="true"

@@ -150,7 +150,7 @@ export class ProfileIssuesFilter extends IssueFilterHelperStore implements IProf
       { rich_filters: filters }
     );
     // Local persistence is complete. A subsequent list refusal belongs to the binding.
-    await this.rootIssueStore.profileIssues.fetchIssuesWithExistingPagination(workspaceSlug, userId, "mutation");
+    await this.rootIssueStore.profileIssues.fetchIssuesWithExistingPagination(workspaceSlug, userId);
   };
 
   updateFilters: IProfileIssuesFilter["updateFilters"] = async (workspaceSlug, _projectId, type, filters, userId) => {
@@ -173,7 +173,7 @@ export class ProfileIssuesFilter extends IssueFilterHelperStore implements IProf
           display_filters: next,
         });
         if (this.getShouldReFetchIssues(patch))
-          await this.rootIssueStore.profileIssues.fetchIssuesWithExistingPagination(workspaceSlug, userId, "mutation");
+          await this.rootIssueStore.profileIssues.fetchIssuesWithExistingPagination(workspaceSlug, userId);
         break;
       }
       case EIssueFilterType.DISPLAY_PROPERTIES: {

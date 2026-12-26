@@ -11,7 +11,8 @@
   /* end text colors */
 }
 
-/* text background colors */
+/* text background colors. Those of the dark themes come last: on the root, both apply. */
+:root,
 [data-theme*="light"] {
   --editor-colors-gray-background: #d6d6d8;
   --editor-colors-peach-background: #ffd5d7;

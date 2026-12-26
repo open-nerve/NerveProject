@@ -2,6 +2,7 @@
 import { intersectTargetDates, projectListQuery, toProjectFilters, type IssueListOptions } from "@/lib/issue-filters";
 import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
 import { BaseIssuesStore } from "./base-issues.store";
+import type { IssueListBinding } from "./issue-list-binding";
 import type { IPagePreferencesFilter } from "./page-preferences-filter.store";
 
 /**
@@ -23,22 +24,22 @@ export class PagePreferencesIssues<TFilter extends IPagePreferencesFilter> exten
   }
 
   /**
-   * Reads the first page of the project's list under the page's preferences and the layout's options, with the page's
-   * own `terms` last so that no option replaces them. Pagination and layout options stay out of the preference check.
+   * Selects the project's list under the page's preferences and the layout's options, with the page's own `terms` last
+   * so that no option replaces them. Pagination and layout options stay out of the preference check.
    */
-  protected fetchPage(
+  protected selectPage(
     slug: string,
     projectID: string,
     preferencesID: string,
     options: IssueListOptions,
     terms: ProjectIssueQuery = {}
-  ) {
+  ): IssueListBinding {
     const scope = this.rootIssueStore.scope(slug, projectID);
     const preferenceQuery = this.preferenceQuery(preferencesID);
     const query = { ...preferenceQuery, limit: options.limit, ...options.query, ...terms };
     const intersection = intersectTargetDates(preferenceQuery.target_date, options.query?.target_date);
     query.target_date = intersection.target_date;
     this.selectedPreferenceQuery = JSON.stringify(preferenceQuery);
-    return this.select({ ...scope, scope: "project", query, empty: intersection.empty }, options).fetchFirst();
+    return this.select({ ...scope, scope: "project", query, empty: intersection.empty }, options);
   }
 }

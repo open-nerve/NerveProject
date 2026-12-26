@@ -24,7 +24,6 @@ vi.mock("@/lib/store-context", async () => ({
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 800] }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 // Keep the real content owners, breadcrumb, sibling menu, stores and native request path; unrelated editors are leaves.
 vi.mock("@/components/editor/rich-text/description-input", () => ({ DescriptionInput: () => null }));
@@ -33,7 +32,6 @@ vi.mock("./issue-detail/description-versions", () => ({ IssueDescriptionVersions
 vi.mock("./issue-detail/issue-activity", () => ({ IssueActivity: () => null }));
 vi.mock("./issue-detail/reactions", () => ({ IssueReaction: () => null }));
 vi.mock("./issue-detail-widgets", () => ({ IssueDetailWidgets: () => null }));
-vi.mock("./peek-overview/properties", () => ({ PeekOverviewProperties: () => null }));
 
 type Kind = "detail" | "peek";
 type Mode = "editable" | "archived" | "guest";
@@ -51,13 +49,12 @@ function Content({ kind, mode }: { kind: Kind; mode: Mode }) {
     isArchived: mode === "archived",
   };
   return kind === "detail" ? (
-    <IssueMainContent {...context} isEditable={mode !== "guest"} />
+    <IssueMainContent {...context} isEditable={mode !== "guest"} showProperties={false} />
   ) : (
     <PeekOverviewIssueDetails
       {...context}
       editorRef={editorRef}
       disabled={mode === "guest"}
-      isSubmitting="saved"
       setTitleStatus={noop}
       setDescriptionStatus={noop}
     />
@@ -155,12 +152,12 @@ for (const kind of ["detail", "peek"] as const) {
     expect(document.querySelector("a")?.textContent).toContain(parent.name);
     await act(async () => trigger.click());
     await act(async () => until(() => tab.nerve.to("/api/v0/issues/parent").length === 1, "parent verification"));
-    expect(tab.app.issue.issues.getIssueById("parent")).toBeUndefined();
-    // The still-visible child's relationship owns the shell, but uncertain parent data must not be displayed.
+    // The parent stays while it is read again. Once nerve does not give it, the still-visible child's relationship owns
+    // the shell, but the parent's data must not be displayed.
     expect(document.querySelector('button[aria-haspopup="menu"]')).toBe(trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     expect(document.querySelector('[role="menu"]')?.textContent).toContain("Loading");
-    expect(document.querySelector("a")).toBeNull();
+    expect(document.querySelector("a")?.textContent).toContain(parent.name);
     const reply = status === 200 ? json(200, parent) : problem(status, status === 404 ? "not_found" : "server_busy");
     await act(async () => tab.nerve.to("/api/v0/issues/parent")[0]!.answer(reply));
     await act(async () =>

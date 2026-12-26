@@ -5,10 +5,14 @@
  */
 
 import { Extension } from "@tiptap/core";
+import type { RefObject } from "react";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// types
+import type { ILiteTextEditorProps } from "@/types";
 
-export const EnterKeyExtension = (onEnterKeyPress?: () => void) =>
+/** The callback is read as Enter is pressed: the editor keeps this extension through every later render of its host. */
+export const EnterKeyExtension = (onEnterKeyPress: RefObject<ILiteTextEditorProps["onEnterKeyPress"]>) =>
   Extension.create({
     name: CORE_EXTENSIONS.ENTER_KEY,
 
@@ -18,7 +22,7 @@ export const EnterKeyExtension = (onEnterKeyPress?: () => void) =>
           const { activeDropbarExtensions } = this.editor.storage.utility;
 
           if (activeDropbarExtensions.length === 0) {
-            onEnterKeyPress?.();
+            onEnterKeyPress.current?.();
             return true;
           }
 

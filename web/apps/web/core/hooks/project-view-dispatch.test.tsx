@@ -84,8 +84,8 @@ const render = (children: ReactNode) =>
 
 /** A layout of the view page: it reads its list as the layouts do. */
 function ViewLayout() {
-  const { fetchIssues } = useIssuesActions(EIssuesStoreType.PROJECT_VIEW);
-  useIssueListMount(EIssuesStoreType.PROJECT_VIEW, tab.app.issue, fetchIssues, { limit: 20 });
+  const { selectIssues } = useIssuesActions(EIssuesStoreType.PROJECT_VIEW);
+  useIssueListMount(EIssuesStoreType.PROJECT_VIEW, tab.app.issue, selectIssues, { limit: 20 });
   return null;
 }
 
@@ -149,7 +149,7 @@ it("drops a row of a view's page's list through the view page's commands", async
   await onViewPage(view);
   const read = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.projectViewIssues.fetchIssues("ws", "A", view.id, "init-loader", { limit: 20 }),
+    () => tab.app.issue.projectViewIssues.fetchIssues("ws", "A", view.id, { limit: 20 }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   read.call.answer(json(200, issuePageOf([issueOf("x"), { ...issueOf("n"), sort_order: 2000 }])));

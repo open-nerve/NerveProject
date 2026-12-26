@@ -7,6 +7,7 @@ import { useSessionSWR } from "@/lib/use-session-swr";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
 import { useIssueImages } from "@/hooks/editor/use-issue-images";
+import { useRefusedChange } from "../use-late-refusal";
 
 type Props = {
   workspaceSlug: string;
@@ -21,6 +22,7 @@ export const IssueDescriptionVersions = observer(function IssueDescriptionVersio
   const { getUserDetails } = useMember();
   const { images } = useIssueImages(ws, project, id, true);
   const scope = useDetailScope(ws, project, id, true);
+  const refusedChange = useRefusedChange();
   const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(ws);
   const item = issue.getIssueDetailById(id);
   const canRead = !!item && versions.canRead(ws, project);
@@ -54,8 +56,13 @@ export const IssueDescriptionVersions = observer(function IssueDescriptionVersio
       handleRestore={async (html) => {
         const current = scope();
         if (!current()) throw new SessionChangedError();
+        // As long as the dialog is there, it shows why itself.
+        const refused = refusedChange(id, current, () => undefined);
         await restoreDescription(async () => {
-          const confirmed = await versions.restore(ws, project, id, html);
+          const confirmed = await versions.restore(ws, project, id, html).catch((reason: unknown) => {
+            refused(reason);
+            throw reason;
+          });
           if (!current()) throw new SessionChangedError();
           return confirmed;
         });

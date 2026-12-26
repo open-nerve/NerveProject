@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Asset } from "@nerve/api-client";
 import { problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
+import { withheld } from "@/lib/fake-screen-reader";
 import { imageFile } from "@/store/asset/fake-assets";
 import { ImagePicker } from "./image-picker";
 import { pickerTab } from "./fake-image-picker";
@@ -131,6 +132,7 @@ it("double submit sends one raw File chain and awaits one owner bind; cancellati
   expect(tab.puts[0]!.file).toBe(file);
   expect(document.querySelector('[aria-live="polite"]')?.textContent).toContain("image_upload.phases.uploading");
   expect(tab.button("image_upload.cancel_upload").disabled).toBe(false);
+  expect(withheld(), "what says how far it is, and what cancels it").toEqual([]);
   await act(async () => tab.puts[0]!.answer(new Response(null, { status: 204 })));
   await act(async () => until(() => submit.mock.calls.length === 1, "owner bind"));
   expect(submit.mock.calls[0]?.[0]).toMatchObject({ id: "asset-1", state: "uploaded" });

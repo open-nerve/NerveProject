@@ -5,7 +5,6 @@
 
 // nerve imports
 import type { IntakeTriage, IssueDetail, Project } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
 // store
 import { effectiveStatus } from "@/store/issue/intake/status";
 // local imports
@@ -64,13 +63,13 @@ export type IntakeActions = {
   take: (action: IntakeAction, opener?: HTMLElement | null) => void;
   /**
    * The modal's close: a cancel, the focus back on the control that opened it (on the primary action, else the
-   * detail, once a read again withdrew that control); for the accept modal once it accepted the work item, its
+   * detail, once a read again has taken that control away); for the accept modal once it accepted the work item, its
    * update's confirmed close or a cancel, the selection leaving it (R14).
    */
   close: () => void;
   /**
    * Accepts the work item, the accept modal's beforeFormSubmit, and nothing else: one this modal accepted, or one held
-   * out of the intake (another accepted it, R29), is not triaged again, one not held (a read again out) is; a refusal
+   * out of the intake (another accepted it, R29), is not triaged again, one not held (its read again failed) is; a refusal
    * is said and rejects, so that no update follows, a conflict closing the modal.
    */
   accept: () => Promise<void>;
@@ -90,19 +89,17 @@ export type IntakeActions = {
  * What the caller is offered on a work item of a project's intake (P5a spec 2.8, R11, R15, R20, R27; P5b R15, R25;
  * T11 m2), by the project as held: one whose project is archived or has its intake turned off (nerve refuses every
  * triage and deletion then, project.archived, issue.intake_disabled; a project not held is not known to have it on, as
- * intakeEditableBy takes it), or one triaged already, only its copy; else an admin (a workspace admin who is the
- * project's member too, as the permission store gives it) triages it, a snooze offering its end and another day
- * instead of a snooze, and deletes it; a member who submitted it deletes it; anyone else, a guest who submitted it
- * too, only copies it. Its opening, after its copy, once accepted (the browse page; on the intake page, else the
- * browse page sends it back there), and on every status embedded in the notifications page (kind, its selection's)
- * while the intake is on (the intake page selecting it; turned off, that page is its disabled page, P5a R19). A snooze
- * whose day has come is pending.
+ * intakeEditableBy takes it), or one triaged already, only its copy; else who triages it (may.triage) its triages, a
+ * snooze offering its end and another day instead of a snooze, and who deletes the work item (may.delete,
+ * canDeleteIssue) its deletion; anyone else only copies it. Its opening, after its copy, once accepted (the browse
+ * page; on the intake page, else the browse page sends it back there), and on every status embedded in the
+ * notifications page (kind, its selection's) while the intake is on (the intake page selecting it; turned off, that
+ * page is its disabled page, P5a R19). A snooze whose day has come is pending.
  */
 export function offeredOn(
   detail: IssueDetail | undefined,
   project: Project | undefined,
-  role: EUserPermissions | undefined,
-  me: string | undefined,
+  may: { triage: boolean; delete: boolean },
   kind: IntakeSelectionPort["kind"]
 ): IntakeAction[] {
   if (!detail) return [];
@@ -110,17 +107,7 @@ export function offeredOn(
   const on = !!project?.intake_view;
   const open = status === "accepted" || (kind === "embed" && on) ? (["open"] as const) : [];
   if (!on || project?.archived_at || (status !== "pending" && status !== "snoozed")) return ["copy", ...open];
-  if (role === EUserPermissions.ADMIN)
-    return [
-      "accept",
-      "decline",
-      ...(status === "snoozed" ? (["unsnooze", "resnooze"] as const) : (["snooze"] as const)),
-      "duplicate",
-      "copy",
-      ...open,
-      "delete",
-    ];
-  if (role === EUserPermissions.MEMBER && me !== undefined && detail.created_by_id === me)
-    return ["copy", ...open, "delete"];
-  return ["copy", ...open];
+  const snooze = status === "snoozed" ? (["unsnooze", "resnooze"] as const) : (["snooze"] as const);
+  const triage = may.triage ? (["accept", "decline", ...snooze, "duplicate"] as const) : [];
+  return [...triage, "copy", ...open, ...(may.delete ? (["delete"] as const) : [])];
 }

@@ -62,12 +62,12 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
   // store hooks
   const storeType = useIssueStoreType() as KanbanStoreType;
   const { allowPermissions } = useUserPermissions();
-  const { issueMap, issues } = useIssues(storeType);
+  const { issues } = useIssues(storeType);
   const {
     issue: { getIssueById },
   } = useIssueDetail();
   const {
-    fetchIssues,
+    selectIssues,
     fetchNextIssues,
     createIssue,
     updateIssue,
@@ -90,7 +90,7 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
   useIssueListMount(
     storeType,
     issues.rootIssueStore,
-    fetchIssues,
+    selectIssues,
     { limit: sub_group_by ? 10 : 30 },
     viewId,
     JSON.stringify([group_by, sub_group_by])
@@ -98,24 +98,22 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
 
   const fetchMoreIssues = useCallback(
     (groupId?: string, subgroupId?: string) => {
-      if (issues?.getIssueLoader(groupId, subgroupId) !== "pagination") {
-        void fetchNextIssues(groupId, subgroupId).catch(() => {});
-      }
+      void fetchNextIssues(groupId, subgroupId).catch(() => {});
     },
-    [fetchNextIssues, issues]
+    [fetchNextIssues]
   );
 
   const groups = issues?.groups;
   const collapsed = localFilters?.kanbanFilters ?? EMPTY_KANBAN_FILTERS;
   const staleRefresh = useIssueListRefresh(
     issues.currentList,
-    [...(groups ?? [])].flatMap(([group, data]) => {
-      if (collapsed.group_by.includes(group) || (!displayFilters?.show_empty_groups && !data.total)) return [];
-      return data.subgroups
-        ? [...data.subgroups.keys()]
-            .filter((subgroup) => !collapsed.sub_group_by.includes(subgroup))
-            .map((subgroup) => ({ group, subgroup }))
-        : [{ group }];
+    // What is collapsed is read again as it is opened; what is empty at once, as it may have no header to open it by.
+    [...(groups ?? [])].flatMap(([group, { total, subgroups }]) => {
+      // a board of lanes collapses its lanes, not its columns
+      if (!subgroups) return total && collapsed.group_by.includes(group) ? [] : [{ group }];
+      return [...subgroups]
+        .filter(([subgroup, cell]) => !cell.total || !collapsed.sub_group_by.includes(subgroup))
+        .map(([subgroup]) => ({ group, subgroup }));
     })
   );
 
@@ -168,7 +166,8 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
     [canEditPropertiesBasedOnProject, enableInlineEditing, isEditingAllowed, readOnly]
   );
 
-  // The loading/verification gate can mount or replace the actual container later.
+  // The container is drawn once the board has been read, and another one with the first read under another order or
+  // filter: a drag scrolls the one that is there.
   useEffect(() => {
     if (!scrollableContainer) return;
     return autoScrollForElements({ element: scrollableContainer });
@@ -234,7 +233,6 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
           <div className="relative h-full w-max min-w-full bg-surface-2">
             <div className="h-full w-max">
               <KanBanView
-                issuesMap={issueMap}
                 groups={groups ?? new Map()}
                 getGroupIssueCount={issues.getGroupIssueCount}
                 displayProperties={displayProperties}

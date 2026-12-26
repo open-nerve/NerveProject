@@ -13,16 +13,23 @@ import (
 )
 
 type imageRows struct {
-	rows              map[uuid.UUID]domain.Asset
-	locks             [][]uuid.UUID
-	writes            []uuid.UUID
-	lockErr, writeErr error
+	rows                       map[uuid.UUID]domain.Asset
+	locks, reads               [][]uuid.UUID // the ids of each LockAssets and of each FindAssets
+	writes                     []uuid.UUID
+	lockErr, readErr, writeErr error
 }
 
 func (f *imageRows) LockAssets(_ context.Context, ids []uuid.UUID) ([]domain.Asset, error) {
 	f.locks = append(f.locks, slices.Clone(ids))
-	if f.lockErr != nil {
-		return nil, f.lockErr
+	return f.found(ids, f.lockErr)
+}
+func (f *imageRows) FindAssets(_ context.Context, ids []uuid.UUID) ([]domain.Asset, error) {
+	f.reads = append(f.reads, slices.Clone(ids))
+	return f.found(ids, f.readErr)
+}
+func (f *imageRows) found(ids []uuid.UUID, err error) ([]domain.Asset, error) {
+	if err != nil {
+		return nil, err
 	}
 	var out []domain.Asset
 	for _, id := range ids {

@@ -116,7 +116,7 @@ func TestThePatchChecksAsCreateDoes(t *testing.T) {
 		create.Description = d
 		pairs = append(pairs, pair{create, ProjectPatch{Description: &d}})
 	}
-	for _, l := range []shared.LogoProps{{}, {InUse: ptr("other")}, {Emoji: &shared.LogoEmoji{URL: ptr("\x00")}}, {Icon: &shared.LogoIcon{Name: ptr("home")}}} {
+	for _, l := range []shared.LogoProps{{}, {InUse: ptr("other")}, {Emoji: &shared.LogoEmoji{Value: ptr("\x00")}}, {Icon: &shared.LogoIcon{Name: ptr("home")}}} {
 		create := valid
 		create.LogoProps = l
 		pairs = append(pairs, pair{create, ProjectPatch{LogoProps: &l}})

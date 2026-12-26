@@ -6,12 +6,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
+import type { Location } from "react-router";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { ContentWrapper } from "@nerve/ui";
 // components
-import { ConfirmedContentNotice, IssueDetailHost } from "@/components/issues/detail-host";
+import type { Leaving } from "@/components/common/leave-guard";
+import { endsWithPage, IssueDetailHost } from "@/components/issues/detail-host";
 import { useIssueOperations } from "@/components/issues/issue-detail/use-issue-operations";
 import { useIssueSaveStatus } from "@/components/issues/use-issue-save-status";
 import { ReadFailure } from "@/components/common/read-failure";
@@ -49,6 +51,13 @@ type TInboxContentRoot = {
    */
   selection: IntakeSelectionPort;
 };
+
+const selectedBy = ({ search }: Location) => new URLSearchParams(search).get("inboxIssueId");
+/** The intake page goes from one work item to another by its query, the notifications page by its preview. */
+const endsWith = (leaving: Leaving) =>
+  leaving.kind === "preview" ||
+  endsWithPage(leaving) ||
+  (leaving.kind === "page" && selectedBy(leaving.from) !== selectedBy(leaving.to));
 
 /** Refusals of a read that say the caller cannot read the work item. */
 const UNREADABLE = new Set([401, 403, 404]);
@@ -92,10 +101,10 @@ export const InboxContentRoot = observer(function InboxContentRoot(props: TInbox
  * intake, a triage's read again (R34) or a refused write's (spec 2.4), clears it too, unless the caller is deleting
  * it, whose clearing is the delete's. A work item it cannot show leaves the intake's lists as well (drop), so that the
  * page, which selects a list's first row once nothing is selected, selects another row rather than it again. The
- * header and the detail are drawn inside the detail host, which withdraws them while a triage reads the work item
- * again; the modals, outside it, stay. Embedded in the notifications page, its Close is drawn above its read in
- * flight or failed too, where no header is (T11 m1); not while a write's read again is out or failed, the work item
- * not held and the headers drawing nothing (left to M8).
+ * header and the detail are drawn inside the detail host, and stay while a triage reads the work item again; once such
+ * a read has failed, the host withdraws them, and the modals, outside it, stay. Embedded in the notifications page, its
+ * Close is drawn above its read in flight or failed too, where no header is (T11 m1); not once a write's read again
+ * has failed, the work item not held and the headers drawing nothing (left to M8).
  */
 const IntakeSelection = observer(function IntakeSelection(props: TInboxContentRoot & { identity: string }) {
   const { workspaceSlug, projectId, inboxIssueId: issueId, identity, selection } = props;
@@ -139,9 +148,8 @@ const IntakeSelection = observer(function IntakeSelection(props: TInboxContentRo
     settled &&
     error === undefined &&
     !leaving.current &&
-    (root.verification.isMissing(issueId) ||
-      (later instanceof ApiError && UNREADABLE.has(later.status)) ||
-      (!root.issues.getIssueById(issueId) && !root.verification.isUncertain(issueId)));
+    ((later instanceof ApiError && UNREADABLE.has(later.status)) ||
+      (!root.issues.getIssueById(issueId) && !root.verification.isUnsettled(issueId)));
   // whether the selection has said why it cannot show the work item, which it says once
   const said = useRef(false);
   useEffect(() => {
@@ -162,8 +170,7 @@ const IntakeSelection = observer(function IntakeSelection(props: TInboxContentRo
   return (
     <>
       {settled && error === undefined ? (
-        <IssueDetailHost workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId}>
-          <ConfirmedContentNotice />
+        <IssueDetailHost workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} endsWith={endsWith}>
           <div className="z-[11] min-h-[52px] flex-shrink-0">
             <IntakeHeader
               projectId={projectId}
@@ -179,7 +186,6 @@ const IntakeSelection = observer(function IntakeSelection(props: TInboxContentRo
               workspaceSlug={workspaceSlug}
               projectId={projectId}
               issueId={issueId}
-              isSubmitting={isSubmitting}
               setTitleStatus={setTitleStatus}
               setDescriptionStatus={setDescriptionStatus}
             />
@@ -203,8 +209,8 @@ const IntakeSelection = observer(function IntakeSelection(props: TInboxContentRo
 });
 
 /**
- * The modals of the selected work item's actions (P5a spec 2.8), outside the detail host, so that a triage's read
- * again does not withdraw them; each is given the work item as held when it opened.
+ * The modals of the selected work item's actions (P5a spec 2.8), outside the detail host, so that a read again that
+ * fails does not withdraw them; each is given the work item as held when it opened.
  */
 const IntakeModals = observer(function IntakeModals(props: {
   workspaceSlug: string;

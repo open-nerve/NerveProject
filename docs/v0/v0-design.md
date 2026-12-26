@@ -141,6 +141,8 @@ NerveProject/
 - **路径前缀**：`/api/v0`。**接口版本号与产品主版本号保持一致**：
   - v0 期间允许不兼容的修改，修改时同步更新 `openapi.yaml` 和前端。
   - 发布 v1 时，接口升级为 `/api/v1`，并从那时起承诺向后兼容。
+  - v0 期间的不兼容修改，那一版的发布说明逐条写明（2026-12-25 起，总说明对外也这样答应）。
+  - 接口会加属性、枚举值、错误码与 Webhook 事件类型而不改路径里的版本，调用方忽略不认识的；对外的那一份描述里，凡是回答或 Webhook 的负载里有的对象都不写成封闭的，请求与回答共用的也一样，只在请求里出现的才写成封闭（2026-12-26 起）；请求里不认识的属性一律拒绝，不看它的对象在描述里封不封闭，总说明也这样写明。
 - **字段命名**：JSON 字段用 snake_case，和数据库列名、前端类型保持一致。
 - **数据格式**：ID 一律用 UUID 字符串；时间用 RFC 3339 格式（UTC）；日期用 `YYYY-MM-DD`。
 - **HTTP 方法**：
@@ -174,12 +176,12 @@ GET   /api/v0/issues/{issue_id}/comments
 ### 3.3 筛选
 - 用普通查询参数：`?state_id=a,b&assignee_id=me&priority=urgent,high&target_date=2026-09-01..2026-09-30`。
 - 不同参数之间是 AND 关系；CSV 内是 OR；`me` 表示当前账户。工作项列表的 `label_id`、`assignee_id` 可用 `none` 表示没有值，`priority=none` 是优先级枚举；`none` 可与合格 UUID 并列。
-- 工作项的 `start_date`、`target_date` 接受单日、闭区间 `a..b`、`..b`、`a..` 和 `none`；日期参数可重复，全部条件 AND。`none` 不与其他日期条件并存；两个合法范围交集为空返回空列表。非法日期、反向区间、空 CSV 项、错误 UUID/词值、未知参数及重复非日期参数均 422 `validation_failed`，字段错误 `not_allowed`；具体页面允许的参数见 [M4/P5 spec §2.3](M4-issue-core/specs/P5-issue-list.md#23-查询语言与错误)。
+- 工作项的 `start_date`、`target_date` 接受单日、闭区间 `a..b`、`..b`、`a..` 和 `none`；日期参数可重复，全部条件 AND。`none` 不与其他日期条件并存；两个合法范围交集为空返回空列表。非法日期、反向区间、空 CSV 项、错误 UUID/词值均 422 `validation_failed`，字段错误 `not_allowed`；没有声明的参数、给了两次的参数同样，这一条是全部操作的规则（2026-12-25 起，由契约生成名单，`platform/httpserver` 一处核对）；值不合参数声明的类型（布尔只收 `true`、`false`，整数，UUID）答 422 `invalid_format`；400 只剩读不出来的：路径参数不合类型、带空字节或不是 UTF-8，缺了必给的参数，查询串或 `cursor` 解不开。同一个日期上的几条没有条数的上限，服务端合成一段再查；具体页面允许的参数见 [M4/P5 spec §2.3](M4-issue-core/specs/P5-issue-list.md#23-查询语言与错误)。
 - **归档**：列表默认不包含已归档的对象；传 `?archived=true` 只返回已归档的对象。
 - 依据：Plane 社区版前端的筛选器只会生成"多个条件全部满足"的组合，每个条件只有"等于 / 属于 / 范围"三种判断，上面的格式能完整表达。
 
 ### 3.4 分页与分组
-- **分页**：用游标。请求带 `?limit=50&cursor=...`，响应格式为 `{ "data": [...], "next_cursor": "..." }`，最后一页的 `next_cursor` 是 `null`。游标是不透明的字符串：封套（版本号加载荷，base64url 编码）由 `internal/shared` 定义，载荷由各个列表按自己的排序定义，例如 PAT 列表的载荷是这一页最后一行的 `(created_at, id)`（M2 设计 3.12）。解不开、版本不认识、载荷不合这个列表的格式、不是 `EncodeCursor` 原样写出的游标，都是 400 `bad_request`；游标不签名，改成另一个合格的位置照样可用，它只决定从哪里接着读。`limit` 超出 1–100 是 422 `validation_failed`。
+- **分页**：用游标。请求带 `?limit=50&cursor=...`，响应格式为 `{ "data": [...], "next_cursor": "..." }`，最后一页的 `next_cursor` 是 `null`。游标是不透明的字符串：封套（版本号加载荷，base64url 编码）由 `internal/shared` 定义，载荷由各个列表按自己的排序定义，例如 PAT 列表的载荷是这一页最后一行的 `(created_at, id)`（M2 设计 3.12）。解不开、版本不认识、载荷不合这个列表的格式、不是 `EncodeCursor` 原样写出的游标，都是 400 `bad_request`；游标不签名，改成另一个合格的位置照样可用，它只决定从哪里接着读。`limit` 超出 1–100、不是整数都是 422 `validation_failed`（`out_of_range`、`invalid_format`；后一种 2026-12-25 之前是 400）。
 - **集合型的列表不分页**：页面要整个集合、大小由管理员的操作决定的列表（工作区、成员、邀请、项目、项目成员、状态、标签）一次返回全部，响应仍是 `{ "data": [...] }` 封套，没有 `limit`、`cursor`、`next_cursor`；每个列表写明顺序，同值时按 `id`（M3 设计 3.12）。一个工作项的子工作项、关联、链接、表情同样是集合型：它们的大小由人对这一个工作项的操作决定，页面要整个集合（M4 设计 3.16）。以后要给其中一个分页，是接口的改动，调用方同时改。第一个是 M3/P1 的 `listWorkspaces`，工作项一侧的第一个是 M4/P3 的 `listSubIssues`。
 - **工作项列表**：`listIssues` 是 `GET /api/v0/projects/{project_id}/issues`，`listMemberIssues` 是 `GET /api/v0/workspaces/{slug}/members/{user_id}/issues?relation=assigned|created|subscribed`，M7/P3a 加了工作区跨项目列表 `listWorkspaceIssues`（`GET /api/v0/workspaces/{slug}/issues`，供工作区视图使用）。三者的 `IssueListPage` 响应使用已有 `Issue` 列表行，不含 `description_html`；`link_count` 随 P8 加入。`listWorkspaceIssues` 只答平面页（分组参数 422，M7 设计 §3.7）；三种形状为：
   ```text
@@ -206,13 +208,14 @@ GET   /api/v0/issues/{issue_id}/comments
 - 平台自己的错误码不带模块前缀：`bad_request`（400）、`unauthorized`（401）、`forbidden`（403，`access` 的拒绝：看得到而角色不允许，M3 设计 3.4）、`not_found`（404）、`payload_too_large`（413）、`validation_failed`（422）、`rate_limited`（429，带 `Retry-After`）、`internal_error`（500）、`not_ready`（503，只用于 `/readyz`）、`server_busy`（503，带 `Retry-After`）；模块的错误码带模块前缀，例如 `identity.email_taken`（M2 设计 3.11）。
 - **结构在接口边界，取值在领域**（M2 设计 3.11）：请求体不是合法 JSON、能有两种读法（同一个对象里同名的成员出现两次，名字按解码之后比较；字符串不是合法的 Unicode）、有未声明的字段、不可为空的字段传了 `null`、缺少必填字段、生成为 Go 类型的格式（`date-time`、`uuid`）写错，一律 400 `bad_request`，`errors` 一次列出全部问题（能有两种读法的请求体只列出这两种问题；每个问题只报一次，最多 16 个，路径最长 256 字节）；长度、其余格式、枚举、取值范围和跨字段的规则由领域层校验，一次返回 422 `validation_failed`。
 - `errors` 的每一项是 `{field, code, message}`：`field` 是 JSON 路径（超过 256 字节的截短，以 `…` 结尾），`code` 取自一个封闭的集合（`required`、`invalid_format`、`too_short`、`too_long`、`out_of_range`、`not_allowed`、`duplicate`、`weak_password`、`common_password`、`must_be_future`、`contains_url`），前端按 `code` 显示文案。
-- **错误码写进接口描述**：每个操作用扩展字段 `x-problem-codes` 列出它可能返回的码；所有操作都可能返回的平台码只写在 `api/openapi.yaml` 的顶层，声明了 `bearer` 的操作另外隐含 `unauthorized`。`apitest` 核对码的写法、测试中返回的码都已声明、每个声明的码都有测试返回过（M2 设计 3.11）。
+- **错误码写进接口描述**：每个操作用扩展字段 `x-problem-codes` 列出它可能返回的码；所有操作都可能返回的平台码只写在 `api/openapi.yaml` 的顶层，声明了 `bearer` 的操作另外隐含 `unauthorized`。`apitest` 核对码的写法、测试中返回的码都已声明、每个声明的码都有测试返回过（M2 设计 3.11）。码的状态与一句话说明由 `make gen-go` 从 Go 的错误定义导出到 `api/problem-codes.json`；对外的那一份由 `tools/public-api.mjs` 把每个操作的码与状态写进它的说明，总说明末尾另有全部码的目录（2026-12-25 起）。
 - 请求 ID 只出现在 `X-Request-Id` 响应头中，不放进响应体。
 
 ### 3.6 其他
 - **限流**：在进程内实现，按键的令牌桶，每个桶有速率和突发两个配置项（`ratelimit.<桶>.per_minute`、`burst`）。超出时 429 `rate_limited`，带 `Retry-After`（秒，向上取整）（M2 设计 3.10）：
   - 公开操作按客户端 IP 计数（`anonymous`，每分钟 600、突发 100），其余操作按凭证计数（`authenticated`，每分钟 1200、突发 200）；
   - 登录另按 IP（`login_ip`，30、10）和"IP + 邮箱"（`login_ip_email`，10、5）计数，两个桶全扣或全不扣；注册另按 IP 计数（`register_ip`，10、5）；修改密码按账户计数（`password_user`，5、5）；
+  - 本地存储的文件传输另按客户端 IP 计数，上传与读取各一个桶（`files.upload_rate`，60、20；`files.read_rate`，1200、200）；
   - **认证之前的失败闸门**：非公开操作带了令牌时，先预留本 IP 的一个单位（`auth_failure`，60、60），闸门已空就直接 429，不再验证令牌；认证失败时单位留下，成功、只是过期的访问令牌、内部错误时退回（M2 设计 3.6）；
   - 客户端 IP 取连接的对端，前面有反向代理时配置 `server.trusted_proxies`；IPv6 按前缀计数（`ratelimit.ipv6_prefix_len`，默认 64）。
 - **关联对象只返回 ID**：以后按需增加 `?expand=`。关联字段的名字带 `_id`（例如 `WorkspaceMember.workspace_id`）。
@@ -250,7 +253,7 @@ GET   /api/v0/issues/{issue_id}/comments
 
   工作项一侧的写从 M4/P1a 起落地（M4 设计 3.5，决策点 1 负责人裁定 B）。约定二对它们的延伸是**最先锁项目行，不锁工作区行**：不加锁地读出资源（按项目 id 的写读项目，按资源 id 的写读资源、得到工作项和项目，没有时答资源的 404），再做一次不加锁的预检，**凡是判定拒绝的都在这里答**（看不到答资源的 404，看得到而不能做答 403），不取行锁；放行的写开始事务，以 `FOR NO KEY UPDATE` 锁住项目行（带 `deleted_at IS NULL`），重读资源、在锁下再判定一次（等锁期间被移出、降级的人照样得到 404 或 403，锁下的判定是最终的），然后检查依赖的行、读时刻、写入。项目的 N 让同一个项目里的写一个接一个（取号、同一状态最大的 `sort_order`、动态按提交的顺序得到不减的时刻都靠它）；不锁工作区行，最频繁的写就不会像 M3 设计 17.4 的探针 B 那样让工作区一级的写一直等下去。删除工作区在锁住它的邀请之后、读时刻之前，按 `id` 升序以 `FOR NO KEY UPDATE` 锁住它的全部未删除项目（`ProjectCascade.LockWorkspaceProjects`），所以它的时刻不早于这些项目上已提交的每个写。B 的两个代价：一、授权与时刻的先后可以不一致：只改工作区角色（不降为访客）的写不锁项目，降为访客、结束成员关系的连带在锁项目之前读时刻，一个工作项的写可以在成员关系的变更读了时刻之后才写下更晚的时刻、按旧的角色生效；二、草稿的写、发布草稿（M4 的 P8）和 M3 的项目管理类的写仍先取工作区 S，M3 设计 17.4 的饥饿在这些较少的路径上仍在。
 
-  从 M4/P1b 起，工作项一侧的写在预检之后、开始事务（取连接）之前进入它的项目的**写闸门**（M4 设计 3.5，架构问题 11）：每个进程里一个项目至多 K 个写同时在数据库里（`issue.write_gate.per_project`，默认 2），多出的在进程里排队，不持连接、不持锁，排队至多 `issue.write_gate.max_queue` 个（默认 64），每个至多等 `issue.write_gate.max_wait`（默认 2 秒）；进入数据库的写，每一次等锁至多 `issue.write_lock_timeout`（默认 5 秒，事务开始时 `SET LOCAL lock_timeout`）。排满、等不到、在闸门上请求到期和等锁到期都答 503 `server_busy`，带 `Retry-After: 1`，只在组合根（`bootstrap/gate.go`）一处换成这个码。连接池的代价：等项目行的写持着池里的一个连接，没有闸门时一个热的项目能占满整个池（`database.max_conns`，默认 10），别的项目上无关的读写排在池的等待者后面（M4 设计的 SP1：200 个写排在一个项目上时，别的项目的读等约 875 ms）；有了闸门，一个项目上的工作项的写至多占 K 个连接（M4/P1b 的交错 20：同样的突发之下别的项目的读不到 50 毫秒，没有闸门时一秒以上）；闸门限的是每个项目的份额，同时热的项目达到池的大小除以 K（默认 5 个）时，等锁的写仍能占满池。代价是热的项目上超出的写得到 503、要由客户端按 `Retry-After` 重试。多个进程时每个进程各有 K 个，池的大小与 K、同时热的项目数由 M8 的部署说明定。M4/P3 起，跨项目的写（约定七）在预检之后按项目 `id` 升序进入涉及的每个项目的闸门，一次取齐、共用一个 `max_wait`，其中一个等不到就退回已进入的全部；等后一个闸门时只占着前面闸门的位置，不持连接、不持锁。闸门不是数据库的锁，不走闸门的写不等它，所以闸门与数据库的锁之间不会成环（M4 设计 3.5、11.11）。
+  从 M4/P1b 起，工作项一侧的写在预检之后、开始事务（取连接）之前进入它的项目的**写闸门**（M4 设计 3.5，架构问题 11）：每个进程里一个项目至多 K 个写同时在数据库里（`issue.write_gate.per_project`，默认 2），多出的在进程里排队，不持连接、不持锁，排队至多 `issue.write_gate.max_queue` 个（默认 64），每个至多等 `issue.write_gate.max_wait`（默认 2 秒）；每个接口请求的事务，每一次等锁至多 `database.lock_timeout`（默认 5 秒，事务开始时 `SET LOCAL lock_timeout`；2026-12-25 起管所有模块，原来只管工作项一侧的写）。排满、等不到、在闸门上请求到期和等锁到期都答 503 `server_busy`，带 `Retry-After: 1`，只在组合根换成这个码：闸门的在 `bootstrap/gate.go`，等锁的在 `bootstrap/transactions.go`。连接池的代价：等项目行的写持着池里的一个连接，没有闸门时一个热的项目能占满整个池（`database.max_conns`，默认 10），别的项目上无关的读写排在池的等待者后面（M4 设计的 SP1：200 个写排在一个项目上时，别的项目的读等约 875 ms）；有了闸门，一个项目上的工作项的写至多占 K 个连接（M4/P1b 的交错 20：同样的突发之下别的项目的读不到 50 毫秒，没有闸门时一秒以上）；闸门限的是每个项目的份额，同时热的项目达到池的大小除以 K（默认 5 个）时，等锁的写仍能占满池。代价是热的项目上超出的写得到 503、要由客户端按 `Retry-After` 重试。多个进程时每个进程各有 K 个，池的大小与 K、同时热的项目数由 M8 的部署说明定。M4/P3 起，跨项目的写（约定七）在预检之后按项目 `id` 升序进入涉及的每个项目的闸门，一次取齐、共用一个 `max_wait`，其中一个等不到就退回已进入的全部；等后一个闸门时只占着前面闸门的位置，不持连接、不持锁。闸门不是数据库的锁，不走闸门的写不等它，所以闸门与数据库的锁之间不会成环（M4 设计 3.5、11.11）。
 - **重复使用检测**：一旦发现某个已经换过新的刷新令牌又被使用，就作废这次登录派生出的所有令牌。只有交出的旧令牌确是这个会话签发过的（它的 MAC 标签成立）才作废；会话 id 和代数对、密文和标签是伪造的旧令牌得到 401，会话不受影响（M2 设计 3.5）。
 - **密码哈希**：用 argon2id。
 - **登录方式**：v0 只有邮箱加密码。是否开放注册由配置 `auth.signup_enabled` 控制：prod 默认关闭，dev、test 默认开放；关闭时，不带有效的邀请链接的注册先答"注册已关闭"，不查邮箱。prod 的第一个账户由服务器管理员用 `nerve users create` 创建（M2 设计决策点 2）。注册关闭时，带着有效的邀请链接、注册邮箱（规范化后）与邀请的邮箱相同的人仍可注册，按注册平常的规则回答（密码不合规 422、邮箱已注册 409，这两种不建账户）；邀请无效的各种情况（令牌不对、邀请不存在、已删除、已回应、邮箱不同）与不带邀请得到同一个"注册已关闭"。公开的邀请查看不显示被邀请的邮箱（M3 设计 3.8、决策点 1）。
@@ -322,7 +325,7 @@ GET   /api/v0/issues/{issue_id}/comments
 draft_issues(id, workspace_id, project_id NULL, payload jsonb,
              created_by_id, updated_by_id NULL, created_at, updated_at, deleted_at NULL)
 ```
-- **payload**：`IssueDraftPayload` 使用创建工作项的九个字段及类型，但全部可省略，出现时不可 null；不含 `project_id`、`sort_order`、`skip_activity`。`project_id` 单独存列且可空。创建要求 payload 是对象；PATCH 省略 payload 保留原值，提供则整体替换，`{}` 清空；省略 project 保留，null 清空。JSONB 等值修改不推进审计。
+- **payload**：`IssueDraftPayload` 使用创建工作项的九个字段及类型，但全部可省略，出现时不可 null；不含 `project_id`、`sort_order`。`project_id` 单独存列且可空。创建要求 payload 是对象；PATCH 省略 payload 保留原值，提供则整体替换，`{}` 清空；省略 project 保留，null 清空。JSONB 等值修改不推进审计。
 - **保存草稿**：检查封闭结构、UUID/date 类型及 `name`、`description_html`、`priority` 三个自由字符串的 NUL 可存性（422 `payload.<字段>/invalid_format`），不执行标题长度、优先级取值、引用有效性等创建语义，不清洗 HTML、不产生工作项事件或其他创建副作用。显式非空项目须为同工作区未删除、经 `project.read` 可见的项目，可归档；无效新参数422，旧关联项目已删除则草稿404。
 - **发布**：先 PATCH 保存，再 `POST /api/v0/drafts/{draft_id}/publish`；只能零字节请求体，任意非空正文含空白均400。发布读取锁下存储 payload，要求 `issue_draft.write` 和目标项目 `issue.create`，无项目422、等待后项目改变409 `issue.draft_changed`、归档项目409。经直接创建的同一结构检查与唯一创建核心；结构400按规范存储字节比较，业务422保持同路径。创建工作项及其全部副作用、软删草稿使用同一事务/actor/At，任一步失败全部回滚；成功201 `IssueDetail`，重复发布404。附件在同事务移交的实现仍归 M5。
 - **可见范围**：六操作统一工作区 `issue_draft.write`，管理员/成员只操作自己的草稿，别人404；工作区访客403。列表为 `(created_at DESC,id DESC)` 游标及独立 total，仅保留无项目或旧项目未删除的个人草稿，退出/归档项目不抹掉草稿。已交付与证据见 [P8 review](M4-issue-core/reviews/P8-drafts-search-review.md)。
@@ -419,7 +422,7 @@ modules/issue/
                      声明在 app/ports.go，由使用方定义（M2 设计 3.3）
   adapter/
     postgres/        仓储实现（基于 sqlc）；列表引擎这类复杂读取写成专门的查询
-    content/         HTML 清洗及内容标识提取，实现 app 声明的小接口；domain 保持纯规则
+    content/         HTML 清洗，顺带取出文字、提及与图片，实现 app 声明的小接口；domain 保持纯规则
     http/            handler：把 oapi-codegen 生成的请求类型转成用例的输入，再把结果转成响应
   module.go          模块入口：给别的模块提供只依赖连接池的适配器的模块有 Provide(pool)，返回这些适配器（6.3 第 4 条）；New(依赖)；(*Module).Register(router, api) 把模块生成的路由挂到 bootstrap 的根路由上，
                      api（httpserver.API）提供错误映射和按路由的中间件；PublicOperations() 列出不需要令牌的操作；
@@ -458,7 +461,7 @@ modules/issue/
 ### 6.4 请求处理流程
 ```
 请求 → 请求 ID → 异常恢复 → 访问日志 → 安全响应头              （固定链，httpserver.NewServer）
-     → 路由匹配 → 生成的代码绑定路径参数和查询参数（格式错误 → 400）
+     → 路由匹配 → 按契约核对参数（没有声明的、重复的、值不合类型的 → 422；解不开的 → 400）→ 生成的代码绑定路径参数和查询参数（路径参数不合类型、缺必给的 → 400）
      → 请求元信息（客户端 IP 和限流用的 IP 键、UA）→ 请求期限 → 请求体上限（按路由，httpserver.API）
      → 失败闸门（非公开操作带了令牌时，先预留本 IP 的一个单位，已空 → 429）
      → 认证（识别 JWT 或 PAT，得到 Actor；公开操作不看令牌）→ 限流（有凭证按凭证，没有按 IP）
@@ -469,7 +472,7 @@ modules/issue/
 ```
 - **请求 ID → 异常恢复 → 访问日志 → 安全响应头**这四个平台中间件固定在 `httpserver.NewServer` 内部，不可漏掉或调换。安全响应头（`X-Content-Type-Options: nosniff`、`Referrer-Policy: same-origin`、`X-Frame-Options: DENY`）加在每个响应上，包括 panic 之后的 500；`/api/` 下的响应另带 `Cache-Control: no-store`（M2/P3a），接口的回答带凭证、都是调用者自己的数据，不能被缓存（公开且不带凭证的接口文档 `GET /api/v0/openapi.json` 除外：`no-cache`，见 [M8 设计](M8-open-release/M8-design.md) §15 I）；CSP 只加在页面上，由 `webui` 在 M2/P4 加入（M2 设计 8.3）。
 - **按路由的中间件**由 `httpserver.API.Middlewares` 按上图的顺序交给每个模块的生成代码，只作用于 `/api/v0` 的操作，不作用于健康检查和前端页面（M2 设计 3.6）。认证默认拒绝：除了模块声明为公开的操作，没有有效令牌一律 401。限流的桶见 3.6；接口调用日志由 M8 挂在限流之后。
-- **参数先于这些中间件绑定**：生成的代码在它们之前绑定路径参数和查询参数，参数格式错误的请求在认证之前就得到 400；请求体在它们之后才解码，没有通过认证的请求不会被解析请求体。
+- **参数先于这些中间件核对与绑定**：先按契约核对参数，再由生成的代码绑定路径参数和查询参数，参数不对的请求在认证之前就得到 400 或 422；请求体在它们之后才解码，没有通过认证的请求不会被解析请求体。
 - **每个写操作对应一个事务。** 业务数据、操作动态、历史版本、投递给 River 的任务，要么一起成功，要么一起回滚。
 - **事务的传递**：`TxManager` 端口声明在 `internal/shared`（由使用方定义接口），`platform/postgres` 提供实现，`bootstrap` 负责接线；仓储从 `ctx` 中取出当前事务。用例代码不接触任何数据库类型。
 - **提交不受请求期限的取消**：事务里的语句带请求的 `context`，请求期限（`server.request_timeout`）到了就取消；`COMMIT` 和 `ROLLBACK` 在 `context.WithoutCancel` 下执行，有自己的期限 `database.commit_timeout`。语句都已做完的事务不会因为请求期限在提交时被取消，失败的事务也总能回滚（M2 设计 3.6）。
@@ -540,8 +543,8 @@ M4/P6 已以锁定的 River 0.47.0 落地只投递客户端、`default`/`periodi
 - **上传流程**：
   1. `POST /api/v0/assets`：检查权限、类型和大小，写入一条未完成的记录，返回 `{method, url, headers}`（预签名 PUT，文件大小和类型都写在签名里）。
   2. 前端按返回的信息直接上传文件。
-  3. `POST /api/v0/assets/{id}/complete`：服务端核实文件确实存在、大小相符，然后标记为已上传。
-- **读取**：返回短期有效的签名地址，过期时间按小时取整，以便浏览器缓存。
+  3. `POST /api/v0/assets/{asset_id}/complete`：服务端核实文件确实存在、大小相符，然后标记为已上传。
+- **读取**：返回短期有效的签名地址，同一个人在一段时间里拿到的过期时刻相同（各人错开），以便浏览器缓存。
 - 两种实现共用一套存储契约测试。
 
 ### 6.8 配置与环境
@@ -571,7 +574,7 @@ server/configs/
 - 详见 [M0/P2 spec](M0-foundation/specs/P2-server-platform.md) 2.3 节。
 
 ### 6.9 其他
-- **富文本安全**：描述和评论的 HTML 用 bluemonday 清洗，只放行 Plane 编辑器用到的标签；同时提取纯文本存入 `description_stripped`，供摘要/Webhook 使用，工作项搜索不搜该列。
+- **富文本安全**：描述和评论的 HTML 用 bluemonday 清洗，只放行 Plane 编辑器用到的标签；同时提取纯文本存入 `description_stripped`，供摘要/Webhook 使用，工作项搜索不搜该列。清洗顺着标签走一遍，不建树，用时与内存随长度线性；同时开着的元素与格式标签、一个链接重写的量、表格的行、列与缺的格子、编辑器用 React 画的节点的个数都有上限（2026-12-25 起，见 [M4 设计](M4-issue-core/M4-design.md) 3.7）；清洗两遍与一遍相同。带空字节的描述与评论答 422。
 - **搜索（M4/P8）**：`GET /api/v0/workspaces/{slug}/issue-search` 返回完整 `Issue` 的 `{data:[]}`，无分页、total 或 page。q 去首尾空白后至多100个 Unicode 字符，拒非法UTF-8/NUL；未知参数、重复标量422。非空词候选为“完整项目编号精确匹配 OR 纯ASCII数字编号 OR 标题不分大小写的字面包含”，`%/_/反斜线` 不成为通配符；按精确0/数字1/标题2分级，再 similarity、created_at、id 降序。完整编号复用共享Unicode项目标识折叠与原编号规则；纯数字允许前导零，0/溢出只失去数字分支，仍可匹配标题。空词按 updated_at、id 降序。
 - **搜索范围与选择器**：同一 ReadOnlySnapshot 内完成授权、有效项目成员目录、source、SQL、隐藏父与可见子数；排除已删/归档项目和工作项，逐项目 OwnOnly，全部过滤先于 limit（默认50，1–100）。显式项目不可见404；parent/sub_issue 限source项目，分别排自己/当前父/全部后代及自己/全部祖先且只根项；relation 排自己及双向所有类型活关联。递归穿过隐藏/删除/归档中间节点。start_date/target_date 单日/闭区间/none，重复非none为AND，none不可与同字段其他条件并用。详见 [P8 spec](M4-issue-core/specs/P8-drafts-search.md) §2.6。
 - **搜索索引与计数**：标题部分 GIN 依赖 pg_trgm，但计划由实际选择性与locale决定；P8的10万中英文实测八个标题场景顺扫，单项目login使用bitmap，不承诺三字符必走索引或固定延迟。所有 Issue/IssueDetail 的 required 非负 int64 `link_count` 只数活链接，不看作者或metadata；当前排序为保留原19码并新增 ±link_count 的21码，跨请求数量变化仍可影响游标位置。
@@ -644,7 +647,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - **一个实体有几份副本时显示 nerve 最后回答的那一份**：一个实体在 store 中有几份副本（自己的读取、所在的列表）时，显示 nerve 最后回答的那一份（`reconciled.ts` 的 `answeredAt`）；store 确认的修改写进持有它的每一份（nerve 不改已归档的项目，修改不写已归档的列表）。M3/P10 的项目是最先照做的（`getProjectById`，M3/P10 spec 第 3 节第 4 条）；之后的 M 有这样的副本时照做（例如 M4 的工作项，列表中的一份和自己的读取）。
 - **M4 工作项列表的共享协调**：P10b 在同一 `Reconciled` 实现增加部分取数与原回答重放；组保存行证据和独立续页边界，唯一 canonical 工作项按服务器版本接收，根协调器按会话排队并向已取列表分发确认结果。权限范围身份独立于 loginId、列表 owner、删除水位和核实 freshnessFloor；它不是第二份实体缓存。整分支原5 Important/3 Minor、修复期N1及限定新增N2均已修复并限定复审闭环；P10b最终2aaef85c已授权--no-ff合并main df5d3bbc，准确main CI40908365144三任务全绿并归档清理。详见 [P10b review](M4-issue-core/reviews/P10b-web-list-data-review.md)。
 - **页面按权限决定取数，不只决定显示**：页面只请求调用者有权读的资源；按权限隐藏的区域，它的取数同样按权限启用（没有权限时 `useSessionSWR` 的取数是 `null`）。例如工作区设置的成员页只在调用者是工作区的管理员时取邀请列表；项目包装层只在 nerve 对项目的回答说调用者是它的有效成员（`member_role` 不为 `null`）、项目属于地址的工作区之后才取项目的显示设置、标签、成员和状态（M3 设计 7.1，`use-project-fetch.ts`）；地址的工作区与工作区包装层一样，取自路由的参数、经调用者的工作区列表找到，不读随 effect 才更新的路由 store。
-- **M4详情资源与宿主**：P11沿用IssueRootStore唯一权限水位；附属资源保存原生DTO或ID及读取证明，核心事实仍由canonical提供，写入共用队列、服务端确认及旧读重放。SWR键包含会话与权限身份；关闭/换范围的弹窗只结束自己的UI状态。输入时捕获的合法保存可在普通卸载时完成末次未尝试提交，退役/权限ABA仍阻断HTTP，旧宿主不能跟进。版本恢复与本地autosave协调旧timer/revision，确认后才替换编辑器；草稿发布先保存再经root创建确认。P11已合并main ce3c39ab，准确main CI全绿、证据归档清理完成，见[P11 review§15](M4-issue-core/reviews/P11-web-detail-data-review.md#15-授权合并main-ci与归档清理2026-10-30)；本段不宣布M4总体完成。
+- **M4详情资源与宿主**：P11沿用IssueRootStore唯一权限水位；附属资源保存原生DTO或ID及读取证明，核心事实仍由canonical提供，写入共用队列、服务端确认及旧读重放。SWR键包含会话与权限身份；关闭/换范围的弹窗只结束自己的UI状态。输入时捕获的合法保存可在普通卸载时完成末次未尝试提交，退役/权限ABA仍阻断HTTP，旧宿主不能跟进。卸载时发不出去的输入（已被拒、挂起、不能保存）不悄悄丢：宿主保留的输入一处答“离开会不会丢”（`IssueDetailInputState.held`），工作区布局下的 `LeaveGuardProvider` 是唯一的 `useBlocker`，页面自己关掉或换掉详情时经 `useLeave`；会话结束、权限变化后宿主不再有输入，不拦。自动保存的底分三类：自己的写的回声（以 nerve 存下的值认）、别人的修改（没有未存的输入时直接采纳）、与用户未存的输入相遇的别人的修改（由用户选）。编辑器自己不改内容，只打开不产生保存（2026-12-25 起）。版本恢复与本地autosave协调旧timer/revision，确认后才替换编辑器；草稿发布先保存再经root创建确认。P11已合并main ce3c39ab，准确main CI全绿、证据归档清理完成，见[P11 review§15](M4-issue-core/reviews/P11-web-detail-data-review.md#15-授权合并main-ci与归档清理2026-10-30)；本段不宣布M4总体完成。
 - **一代退役时释放它的反应**：注册在跨代沿用的对象（`router` 等）上的 `reaction`、`autorun` 不会随旧的一代回收。这类反应由 `RootStore.dispose()` 释放，`store-context.tsx` 在换代时对退役的一代调用它。M3/P8a 起它释放的只有 `project_filter` 跟随 `router` 的反应；迭代、模块的筛选 store 分别在 M6/P5a、M6/P6a 改为按项目 id 存取、不跟随 `router`，于是没有要释放的反应（[P5a spec](M6-cycles-modules/specs/P5a-web-cycles.md) R4、[P6a spec](M6-cycles-modules/specs/P6a-web-modules.md) R4；模块的筛选也不再写 `localStorage`，退役的一代不再写它）；M4/P10b 的工作项路由副本 autorun 已改为读取 router 的计算属性，本身没有反应需要释放；权限读取观察器是另一项，只跟踪权限证据，由退役时幂等释放（M3 设计 7.1、13.2）；之后注册这类反应的 store 照做。只观察本代对象的反应不用释放。
 - **`SessionChangedError` 不是认证失败**：它表示请求属于标签页已经离开的会话：请求在发出之前被拦下；或者请求（或续期之后重发的副本）得到 401 时，标签页已经离开它的会话，于是不再续期、重发，也不结束标签页此刻的会话。它只出现在请求发出之前或一个 401 之后，所以操作确实没有做。调用方不退出、不跳转；后台加载忽略它，由新的一代重新取数；用户发起的操作被它截断时可以提示失败。
 - **页面级的状态跟随当前的会话**：界面语言由 `StoreWrapper`（`core/lib/wrappers/store-wrapper.tsx`）按当前一代的资料设置，store 不设。主题同样由 `StoreWrapper` 按会话设置，别处不设：没有会话时（本标签页或别的标签页退出、账户停用、续期被拒）是默认的"跟随系统"，每个会话第一次取到资料时按资料设置一次；之后由改它的组件在 nerve 应答成功之后设置，设置之前先核对标签页仍在发出修改时的会话（`core/lib/in-session.ts` 的 `sessionGuard()`：发出修改时取得核对，应答之后调用；M2/P5 spec 2.7 中 `theme-switcher.tsx` 自己的 `inSession()` 在 M3/P8a 移到这里）。store 不直接改全局状态；组件在一个 `await` 之后改页面级的状态时，都先核对会话没变：M3/P9 起经 `core/lib/in-session.ts` 的 `followInSession(change, { done?, failed })`，它在发出修改时取会话，修改兑现之后只在标签页仍在那个会话里时跟进，组件只给出跟进什么。这样旧一代迟到的应答就改不到新会话的页面（M2/P5 spec 第 3 节第 16 条）。

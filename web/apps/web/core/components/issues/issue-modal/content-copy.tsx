@@ -6,7 +6,7 @@ import type { Draft, DraftCreate, IssueDetail } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { joinUrlPath } from "@nerve/utils";
-import { ApiError } from "@/lib/api-error";
+import { isRefusal } from "@/lib/api-error";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { contentImageIDs, withContentImages, withoutContentImages } from "@/hooks/editor/verify-images";
@@ -100,7 +100,7 @@ export class ContentCopy {
     try {
       return await send();
     } catch (error) {
-      if (!(error instanceof ApiError && error.problem) && !(error instanceof SessionChangedError))
+      if (!isRefusal(error) && !(error instanceof SessionChangedError))
         runInAction(() => {
           this.unknown = step;
         });

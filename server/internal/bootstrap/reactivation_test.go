@@ -88,13 +88,13 @@ func endedMembers(t *testing.T, url string) *pgxpool.Pool {
 	if err := workspaces.DeclineInvitation(ctx, invitation, ids["bob"], now); err != nil {
 		t.Fatal(err)
 	}
-	// The invitation is declined, unaccepted and undeleted: were it pending
+	// The invitation is declined and undeleted: were it pending
 	// or deleted, a reactivation that deleted the member's declined
 	// invitations, which M3 design 3.11 leaves alone, would pass.
 	var declined bool
-	if err := pool.QueryRow(ctx, `SELECT responded_at IS NOT NULL AND NOT accepted AND deleted_at IS NULL FROM workspace_member_invites
+	if err := pool.QueryRow(ctx, `SELECT responded_at IS NOT NULL AND deleted_at IS NULL FROM workspace_member_invites
 		WHERE id = $1`, invitation).Scan(&declined); err != nil || !declined {
-		t.Fatalf("bob's invitation to acme: declined %v (%v); want it declined, unaccepted and undeleted", declined, err)
+		t.Fatalf("bob's invitation to acme: declined %v (%v); want it declined and undeleted", declined, err)
 	}
 	if err := workspaces.DeleteWorkspace(ctx, gone, ids["alice"], now); err != nil {
 		t.Fatal(err)

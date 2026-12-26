@@ -5,7 +5,9 @@ import { EditorContent } from "@tiptap/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { BlockMenu } from "@/components/menus/block-menu";
 import { getEditorRefHelpers } from "@/helpers/editor-ref";
+import type { EditorImages } from "@/types";
 import { createEditor, destroyEditors, getEditorMetaData } from "./editor-test-fixture";
+import { fakeEditorImages, nativeImage, TARGET_IMAGE } from "./fake-editor-images";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const roots: Root[] = [];
@@ -33,8 +35,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-async function mount(content: string) {
-  const editor = await createEditor({ content });
+async function mount(content: string, images?: EditorImages) {
+  const editor = await createEditor({ content, images });
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -66,6 +68,24 @@ it("opens only the clicked editor's block actions and duplicates only its select
   expect(first.editor.state.doc.child(1).textContent).toBe("First document");
   expect(second.editor.getText()).toBe("Second document");
 });
+
+it.each(["original", "copy"])(
+  "a file picked for the image in the %s of a duplicated quote is its alone",
+  async (which) => {
+    const { images, pending } = fakeEditorImages();
+    const { editor, handle } = await mount("<blockquote><image-component></image-component></blockquote>", images);
+    await act(async () => handle.click());
+    await act(async () => named("Duplicate")[0].click());
+    const [original, copy] = editor.view.dom.querySelectorAll<HTMLInputElement>('input[type="file"]');
+    const input = which === "copy" ? copy! : original!;
+    Object.defineProperty(input, "files", { value: [nativeImage()], configurable: true });
+    await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
+    expect(pending).toHaveLength(1);
+    await act(async () => pending[0]!.resolve(TARGET_IMAGE));
+    const sources = editor.state.doc.children.map((block) => block.firstChild!.attrs.src as unknown);
+    expect(sources).toEqual(which === "copy" ? [null, TARGET_IMAGE] : [TARGET_IMAGE, null]);
+  }
+);
 
 it("does not open block mutation controls for a read-only editor", async () => {
   const current = await mount("<p>Read only</p>");

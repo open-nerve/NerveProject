@@ -6,16 +6,13 @@
 // Stand-ins for what a module's dialog (modal.tsx, form.tsx) renders beside its own fields, for the tests of the dialog
 // and of its page's host (actions-host.tsx): a test file mocks each of these modules with this one, for instance
 // vi.mock("@/components/dropdowns/project/dropdown", () => import("@/components/modules/fake-module-dialog")):
-// - the project's picker (ProjectDropdown) and the dates' (DateRangeDropdown), each a button that keeps its props, so
-//   that the test picks as their lists would (their onChange, onSelect);
+// - the project's picker (ProjectDropdown), a button that keeps its props, so that the test picks as its list would (its
+//   onChange);
 // - under the real members' dropdown (dropdown/member/dropdown.tsx), which lists a project's members as the member
 //   store gives them: that store (useMember), its read (useDirectoryRead), and its list (MemberDropdownBase), a button
 //   named by its placeholder ("lead", "members") that keeps its props, the members it lists among them.
 // The member store holds the members of projects A and B, as their stores give them: A's ann and bob, and gus, its
 // guest; B's cat, and dan, its guest; the workspace's, all five.
-
-import type { ComponentProps } from "react";
-import type { DateRangeDropdown as RealDateRangeDropdown } from "@/components/dropdowns/date-range";
 
 /** The project's picker's props, as the form gives them. */
 type ProjectPicker = {
@@ -33,16 +30,15 @@ type MemberList = {
   describedBy?: string;
 };
 
-/** The props each picker was last given: the project's, the dates', and each members' list by its placeholder. */
+/** The props each picker was last given: the project's, and each members' list by its placeholder. */
 export const pickers: {
   project: ProjectPicker | undefined;
-  dates: ComponentProps<typeof RealDateRangeDropdown> | undefined;
   members: Record<string, MemberList>;
-} = { project: undefined, dates: undefined, members: {} };
+} = { project: undefined, members: {} };
 
 /** The pickers as a test starts: none rendered. */
 export function emptyPickers() {
-  Object.assign(pickers, { project: undefined, dates: undefined, members: {} });
+  Object.assign(pickers, { project: undefined, members: {} });
 }
 
 /** Each project's members, as its store gives them: by account id, whether a guest. */
@@ -67,15 +63,6 @@ const fieldOf = ({ invalid, describedBy }: { invalid?: boolean; describedBy?: st
 export function ProjectDropdown(props: ProjectPicker) {
   pickers.project = props;
   return <button type="button">{props.value}</button>;
-}
-
-export function DateRangeDropdown(props: ComponentProps<typeof RealDateRangeDropdown>) {
-  pickers.dates = props;
-  return (
-    <button type="button" {...fieldOf(props)}>
-      dates
-    </button>
-  );
 }
 
 export function MemberDropdownBase(props: MemberList) {

@@ -21,47 +21,33 @@ export const createBody = (input: IssueCreate): IssueCreate => ({
 });
 
 /**
- * The fields of an update the web sends; `skip_activity` goes only with `description_html` alone. `module_ids` is the
- * work item's whole new set, which only a change's request (changeBody) works out, from the set held when its turn
- * comes (P7a spec 2.2).
+ * The fields of an update the web sends. `module_ids` is the work item's whole new set, which only a change's request
+ * (changeBody) works out, from the set held when its turn comes (P7a spec 2.2).
  */
-export function updateBody(input: IssueUpdate): IssueUpdate {
-  const body: IssueUpdate = {
-    name: input.name,
-    description_html: input.description_html,
-    state_id: input.state_id,
-    priority: input.priority,
-    assignee_ids: input.assignee_ids,
-    label_ids: input.label_ids,
-    sort_order: input.sort_order,
-    start_date: input.start_date,
-    target_date: input.target_date,
-    parent_id: input.parent_id,
-    cycle_id: input.cycle_id,
-    module_ids: input.module_ids,
-    skip_activity: input.skip_activity,
-  };
-  if (
-    body.skip_activity !== undefined &&
-    (typeof body.skip_activity !== "boolean" ||
-      body.description_html === undefined ||
-      Object.entries(body).some(
-        ([key, value]) => value !== undefined && !["description_html", "skip_activity"].includes(key)
-      ))
-  )
-    throw new Error("skip_activity requires description_html alone");
-  return body;
-}
+export const updateBody = (input: IssueUpdate): IssueUpdate => ({
+  name: input.name,
+  description_html: input.description_html,
+  state_id: input.state_id,
+  priority: input.priority,
+  assignee_ids: input.assignee_ids,
+  label_ids: input.label_ids,
+  sort_order: input.sort_order,
+  start_date: input.start_date,
+  target_date: input.target_date,
+  parent_id: input.parent_id,
+  cycle_id: input.cycle_id,
+  module_ids: input.module_ids,
+});
 
 /**
- * The content change of a work item in its project's intake, from an update's request (updateBody, whose skip_activity
- * rule holds): the seven fields nerve takes of one (IntakeIssueUpdate, C9); any other field given fails it before it
- * is sent, refused as nerve refuses a change of a work item in triage (issue.in_triage), so said in its sentence.
+ * The content change of a work item in its project's intake, from an update's request (updateBody): the six fields nerve
+ * takes of one (IntakeIssueUpdate, C9); any other field given fails it before it is sent, refused as nerve refuses a
+ * change of a work item in triage (issue.in_triage), so said in its sentence.
  */
 export function intakeUpdateBody(body: IssueUpdate): IntakeIssueUpdate {
-  const { name, description_html, priority, assignee_ids, label_ids, target_date, skip_activity, ...other } = body;
+  const { name, description_html, priority, assignee_ids, label_ids, target_date, ...other } = body;
   if (Object.values(other).some((value) => value !== undefined)) throw new ForeseenRefusal("issue.in_triage");
-  return { name, description_html, priority, assignee_ids, label_ids, target_date, skip_activity };
+  return { name, description_html, priority, assignee_ids, label_ids, target_date };
 }
 
 /**
@@ -85,7 +71,6 @@ export const changeBody = (
   parent_id: change.parent_id,
   cycle_id: change.cycle_id,
   module_ids: change.modules ? modulesAfter(held.module_ids, change.modules) : undefined,
-  skip_activity: change.skip_activity,
 });
 
 /**

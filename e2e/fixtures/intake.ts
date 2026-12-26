@@ -14,7 +14,7 @@ export type IntakeTriage = components["schemas"]["IntakeTriage"];
 type IntakeIssueUpdate = components["schemas"]["IntakeIssueUpdate"];
 type IntakeIssuePage = components["schemas"]["IntakeIssuePage"];
 type IntakeIssueQuery = NonNullable<operations["listIntakeIssues"]["parameters"]["query"]>;
-type IntakeCounts = components["schemas"]["IntakeCounts"];
+type IntakeCountList = components["schemas"]["IntakeCountList"];
 
 /**
  * The answer of POST /api/v0/projects/{project_id}/intake-issues by the caller of token: its status, the work item, or
@@ -121,7 +121,7 @@ export async function intakeIssueDeleted(api: Api, token: string, issueId: strin
  * The pending work items of each intake of the workspace of slug that the caller of token counts, an admin, a member
  * or a guest of it: each project of his with its intake turned on, in id order.
  */
-export async function intakeCounts(api: Api, token: string, slug: string): Promise<IntakeCounts> {
+export async function intakeCounts(api: Api, token: string, slug: string): Promise<IntakeCountList> {
   const { data, error, response } = await api.GET("/api/v0/workspaces/{slug}/intake-counts", {
     params: { path: { slug } },
     headers: bearer(token),

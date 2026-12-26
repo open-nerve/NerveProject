@@ -4,7 +4,7 @@ import { act } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RootStore } from "@/store/root.store";
-import { issueOf } from "@/store/issue/fake-issues";
+import { deletedIssue, issueOf } from "@/store/issue/fake-issues";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import {
   issueSelectionTab,
@@ -102,6 +102,13 @@ it("checks the read proof when clicked before a permission ABA renders", async (
   });
   expect(submit).not.toHaveBeenCalled();
   expect(close).not.toHaveBeenCalled();
+});
+it("a candidate can still be chosen once another work item is deleted", async () => {
+  await opened();
+  await answer("Candidate");
+  await act(async () => deletedIssue(tab, "other"));
+  await clickSelection('[role="option"]');
+  expect(submit).toHaveBeenCalledExactlyOnceWith("Candidate");
 });
 it("names the dialog, shows a read refusal and retries only the read", async () => {
   await opened();

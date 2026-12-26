@@ -3,8 +3,7 @@
 import { act, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
-import { renderFormattedPayloadDate } from "@nerve/utils";
-import type { DateRangeDropdown } from "@/components/dropdowns/date-range";
+import { clearButton, datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
 import type { MemberDropdown } from "@/components/dropdowns/member/dropdown";
 import { lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
@@ -20,15 +19,14 @@ import { mount, page, renderSidebar, sidebarModules, unmount } from "./fake-side
 // shows nerve's value; refused, it says why and shows nerve's value still. A click of the members' list adds or removes
 // one member, whom the store adds to or removes from nerve's set in its turn; the days go as a pair, once both are
 // picked or both cleared, and not when they are the module's. The caller's role is the permission store's own, over
-// acme and its project web (fake-permissions.ts); the modules a stand-in store's; the status's select the real one;
-// the pickers of the days and the members stand-ins that keep their props, so that a test picks as their lists would.
+// acme and its project web (fake-permissions.ts); the modules a stand-in store's; the status's select and the days'
+// calendar the real ones; the members' pickers stand-ins that keep their props, so that a test picks as their lists
+// would.
 
 type Picker = ComponentProps<typeof MemberDropdown>;
 const held = vi.hoisted(() => ({
   modules: undefined as unknown as ReturnType<typeof sidebarModules>,
   permissions: undefined as IUserPermissionStore | undefined,
-  /** The props the days' picker was last given. */
-  dates: undefined as ComponentProps<typeof DateRangeDropdown> | undefined,
   /** The props each members' picker was last given: the lead's, the members'. */
   pickers: {} as Record<"lead" | "members", Picker | undefined>,
 }));
@@ -36,7 +34,10 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.permissions }));
+vi.mock("@/hooks/store/user", () => ({
+  useUserPermissions: () => held.permissions,
+  useUserProfile: () => ({ data: { start_of_the_week: 1 } }),
+}));
 vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({ project: { getProjectMemberDetails: () => null } }),
 }));
@@ -47,12 +48,6 @@ vi.mock("@/hooks/store/work-item-filters/use-work-item-filters", () => ({
 }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => null }));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
-vi.mock("@/components/dropdowns/date-range", () => ({
-  DateRangeDropdown: (props: ComponentProps<typeof DateRangeDropdown>) => {
-    held.dates = props;
-    return null;
-  },
-}));
 vi.mock("@/components/dropdowns/member/dropdown", () => ({
   MemberDropdown: (props: Picker) => {
     held.pickers[props.multiple ? "members" : "lead"] = props;
@@ -75,7 +70,6 @@ beforeEach(() => {
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   signedIn();
   toasts.length = 0;
-  held.dates = undefined;
   held.pickers = { lead: undefined, members: undefined };
   mount();
 });
@@ -145,23 +139,17 @@ async function pickStatus(label: string) {
   await act(async () => option?.click());
   await settle();
 }
-/** A day of November 2026, as the calendar gives it: the local midnight of the day. */
-const november = (day: number) => new Date(2026, 10, day);
-/** The person picks a range in the days' calendar (none: he unpicks the one day picked). */
-const pick = (from?: Date, to?: Date) =>
-  act(async () => held.dates?.onSelect?.(from === undefined && to === undefined ? undefined : { from, to }));
-/** The days the picker shows, as nerve writes them ("-" for none). */
-const shownDays = () => {
-  const { from, to } = held.dates?.value ?? {};
-  return `${renderFormattedPayloadDate(from) ?? "-"} → ${renderFormattedPayloadDate(to) ?? "-"}`;
-};
+/** The person presses days of November 2026, one after the other, in the calendar of the days. */
+const pick = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
+/** The days the module's say. */
+const shownDays = () => datesButton().textContent;
 /** The person picks in the members' picker of the lead or of the members, as its list would. */
 const choose = (picker: "lead" | "members", value: string | string[] | null) =>
   act(async () => (held.pickers[picker]?.onChange as ((picked: typeof value) => void) | undefined)?.(value));
 /** Whether each control lets the caller change the module: its status, its days, its lead, its members. */
 const enabled = () => ({
   status: statusSelect()?.disabled === false,
-  days: held.dates?.disabled === false,
+  days: takesDays(),
   lead: held.pickers.lead?.disabled === false,
   members: held.pickers.members?.disabled === false,
 });
@@ -238,46 +226,74 @@ it("adds or removes one member a click, whom the store adds to nerve's set or re
 
 it("changes its days once both are picked, as a pair: the days picked show while out, then nerve's", async () => {
   const auth = await shown(its.member);
-  expect(shownDays()).toBe("2026-11-16 → 2026-11-22");
-  await pick(november(16), november(25));
+  expect(shownDays()).toBe("Nov 16, 2026Nov 22, 2026");
+  await pick(16, 25);
   expect(held.modules.update).toHaveBeenCalledExactlyOnceWith(auth.id, {
     start_date: "2026-11-16",
     target_date: "2026-11-25",
   });
-  expect(shownDays()).toBe("2026-11-16 → 2026-11-25");
+  expect(shownDays()).toBe("Nov 16, 2026Nov 25, 2026");
   expect(enabled()).toEqual({ ...all(true), days: false });
   await settle();
-  expect(toasts).toEqual([]);
+  expect([document.activeElement, toasts]).toEqual([datesButton(), []]);
   await answer({ ...auth, target_date: "2026-11-25" });
   expect(toasts).toEqual([success]);
-  expect(shownDays()).toBe("2026-11-16 → 2026-11-25");
+  expect(shownDays()).toBe("Nov 16, 2026Nov 25, 2026");
   expect(enabled()).toEqual(all(true));
+  expect(document.activeElement).toBe(datesButton());
 });
 
-it("waits for the other day of a range: one day alone sends nothing (R13)", async () => {
+it("gives a module of no days both in one change, once the other is picked (R13)", async () => {
   const auth = await shown(its.member, { start_date: null, target_date: null });
-  await pick(november(16));
+  await pick(16);
   expect(held.modules.update).not.toHaveBeenCalled();
-  expect(shownDays()).toBe("2026-11-16 → -");
-  await pick(november(16), november(20));
+  expect(shownDays()).toBe("Nov 16, 2026end_date");
+  await pick(20);
   expect(held.modules.update).toHaveBeenCalledExactlyOnceWith(auth.id, {
     start_date: "2026-11-16",
     target_date: "2026-11-20",
   });
 });
 
-it("clears both its days as a pair", async () => {
+it.each([16, 19, 22, 25])("sends nothing for one day picked, the %i, and shows the module's once left", async (day) => {
+  await shown(its.member);
+  await pick(day);
+  expect(shownDays()).toBe(`Nov ${day}, 2026end_date`);
+  await act(async () => datesButton().click());
+  await settle();
+  expect(shownDays()).toBe("Nov 16, 2026Nov 22, 2026");
+  expect(held.modules.update).not.toHaveBeenCalled();
+});
+
+it.each([
+  { has: "a start", fields: { target_date: null }, picks: 20, days: ["2026-11-16", "2026-11-20"] },
+  { has: "a target day", fields: { start_date: null }, picks: 18, days: ["2026-11-18", "2026-11-22"] },
+])("completes the days of a module of $has alone, set in its dialog, with the day picked", async (one) => {
+  const auth = await shown(its.member, one.fields);
+  await pick(one.picks);
+  const [start_date, target_date] = one.days;
+  expect(held.modules.update).toHaveBeenCalledExactlyOnceWith(auth.id, { start_date, target_date });
+});
+
+it("clears both its days as a pair, by the button beside them, which a module of no days does not have", async () => {
   const auth = await shown(its.member);
-  await pick();
+  await act(async () => clearButton()?.click());
   expect(held.modules.update).toHaveBeenCalledExactlyOnceWith(auth.id, { start_date: null, target_date: null });
-  expect(shownDays()).toBe("- → -");
+  expect(shownDays()).toBe("start_dateend_date");
+  await answer({ ...auth, start_date: null, target_date: null });
+  expect([toasts, clearButton()]).toEqual([[success], null]);
+});
+
+it("offers one who may not change the module no button to clear its days", async () => {
+  await shown(its.guest);
+  expect([shownDays(), clearButton()]).toEqual(["Nov 16, 2026Nov 22, 2026", null]);
 });
 
 it("sends nothing for the days the module has", async () => {
   await shown(its.member);
-  await pick(november(16), november(22));
+  await pick(16, 22);
   expect(held.modules.update).not.toHaveBeenCalled();
-  expect(shownDays()).toBe("2026-11-16 → 2026-11-22");
+  expect(shownDays()).toBe("Nov 16, 2026Nov 22, 2026");
 });
 
 const controls = [
@@ -289,9 +305,9 @@ const controls = [
   },
   {
     control: "days",
-    change: () => pick(november(16), november(25)),
+    change: () => pick(16, 25),
     shows: shownDays,
-    nerve: "2026-11-16 → 2026-11-22",
+    nerve: "Nov 16, 2026Nov 22, 2026",
   },
   { control: "lead", change: () => choose("lead", bob), shows: () => held.pickers.lead?.value, nerve: ann },
   {

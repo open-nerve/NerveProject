@@ -22,7 +22,6 @@ package issue
 
 import (
 	"context"
-	"log/slog"
 	"time"
 	"uuid"
 
@@ -169,7 +168,6 @@ type Deps struct {
 	// LinkCrawler is the platform's link-preview crawler, adapted
 	// (bootstrap/link_previews.go).
 	LinkCrawler app.LinkCrawler
-	Logger      *slog.Logger
 	Events      shared.EventPublisher
 	// BatchEvents publishes the events of one write at once: each
 	// project's round of the automatic archival's (M7 P1b spec R12), a
@@ -180,7 +178,7 @@ type Deps struct {
 	BatchEvents shared.EventBatchPublisher
 	Pool        *pgxpool.Pool
 	// Tx are the transactions of the module's writes, each of which waits
-	// for a lock at most issue.write_lock_timeout (bootstrap/gate.go).
+	// for a lock at most database.lock_timeout (bootstrap/transactions.go).
 	Tx shared.TxManager
 	// JobTx retains PostgreSQL errors for River retries, with the same lock timeout.
 	JobTx                shared.TxManager
@@ -220,7 +218,6 @@ type Module struct {
 	assets               *app.AssetAccess
 	deleteRows           *app.DeleteRows
 	deleteBudget         time.Duration
-	logger               *slog.Logger
 	uc                   httpadapter.UseCases
 	trimVersions         *app.TrimVersions
 	trimVersionsInterval time.Duration
@@ -238,7 +235,7 @@ func New(d Deps) *Module {
 	locks := app.NewLocks(d.Projects, store, d.Authorizer, d.WriteGate, d.Tx, d.AttachmentCounter, d.Clock)
 	draftLocks := app.NewDraftLocks(locks, d.Workspaces, d.Projects, store)
 	assetAccess := app.NewAssetAccess(app.AssetAccessDeps{Locks: locks, Drafts: draftLocks, Comments: store, Projects: d.Projects})
-	attachments := app.GetAttachmentsDeps{Access: assetAccess, Rows: d.AttachmentReader, ReadTx: d.ReadTx}
+	attachments := app.ListAttachmentsDeps{Access: assetAccess, Rows: d.AttachmentReader, ReadTx: d.ReadTx}
 	sanitizer := content.NewSanitizer()
 	listing := app.NewListing(app.ListingDeps{Attachments: d.AttachmentCounter, AttachmentCatalog: d.AttachmentCatalog, Rows: store, States: d.Projects, Labels: d.Projects, Assignees: store, Profiles: d.Profiles, Issues: store, Planning: d.Planning})
 	archive := app.ArchiveIssueDeps{Events: d.Events, Locks: locks, Issues: store, States: d.Projects, Clock: d.Clock}
@@ -252,16 +249,16 @@ func New(d Deps) *Module {
 	})
 	removal := app.NewIssueRemoval(app.IssueRemovalDeps{Events: d.Events, Rows: store, Relations: app.NewRelationDeletions(store, d.Projects)})
 	return &Module{
-		assets: assetAccess, deleteRows: app.NewDeleteRows(app.DeleteRowsDeps{Rows: store, Relations: app.NewRelationDeletions(store, d.Projects), Remaining: store, Tx: d.JobTx, RuntimeNow: d.RuntimeNow, Batch: d.DeleteBatch, Budget: d.DeleteBudget}), deleteBudget: d.DeleteBudget, logger: d.Logger,
+		assets: assetAccess, deleteRows: app.NewDeleteRows(app.DeleteRowsDeps{Rows: store, Relations: app.NewRelationDeletions(store, d.Projects), Remaining: store, Tx: d.JobTx, RuntimeNow: d.RuntimeNow, Batch: d.DeleteBatch, Budget: d.DeleteBudget}), deleteBudget: d.DeleteBudget,
 		trimVersions: app.NewTrimVersions(app.TrimVersionsDeps{Projects: d.Projects, Gate: d.Projects, Rows: store, Tx: d.JobTx}), trimVersionsInterval: d.TrimVersionsInterval,
 		crawlLink: app.NewCrawlLink(app.CrawlLinkDeps{Crawler: d.LinkCrawler, Links: store}), autoArchive: app.NewAutoArchive(app.AutoArchiveDeps{Policies: d.ArchivePolicies, Projects: d.Projects, States: d.Projects, Planning: d.Planning, Issues: store, Tx: d.JobTx, Clock: d.Clock, Events: d.BatchEvents}), autoArchiveInterval: d.AutoArchiveInterval,
 		planningTransfer: app.NewCycleTransfers(store, d.BatchEvents),
 		webhookRenderer: httpadapter.NewWebhookRenderer(app.NewWebhookRender(app.WebhookRenderDeps{Rows: store, Issues: store, Comments: store,
 			Attachments: d.AttachmentCounter, Auth: d.Authorizer, Clock: d.Clock})),
 		uc: httpadapter.UseCases{
-			GetIssueAttachments:     app.NewGetAttachments("issue", attachments),
-			GetCommentAttachments:   app.NewGetAttachments("comment", attachments),
-			GetDraftAttachments:     app.NewGetAttachments("draft", attachments),
+			ListIssueAttachments:    app.NewListAttachments("issue", attachments),
+			ListCommentAttachments:  app.NewListAttachments("comment", attachments),
+			ListDraftAttachments:    app.NewListAttachments("draft", attachments),
 			SearchIssues:            app.NewSearchIssues(app.SearchIssuesDeps{ReadTx: d.ReadTx, Authorizer: d.Authorizer, Workspaces: d.Workspaces, Projects: d.Projects, Identifiers: d.Projects, Issues: store, Locks: locks, Rows: store}),
 			PublishDraft:            app.NewPublishDraft(app.PublishDraftDeps{Locks: draftLocks, Decoder: httpadapter.IssueCreatePayloadDecoder{}, Creation: creation, Drafts: store, Transfer: d.DraftAssetTransfer}),
 			ListDrafts:              app.NewListDrafts(app.ListDraftsDeps{ReadTx: d.ReadTx, Locks: draftLocks, Workspaces: d.Workspaces, Projects: d.Projects, Drafts: store}),

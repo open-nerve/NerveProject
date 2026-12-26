@@ -76,11 +76,14 @@ func (w *probeWorker) Work(ctx context.Context, job *river.Job[probeArgs]) error
 	return w.work(ctx, job)
 }
 
-// probeJob is a periodic job every interval, the first at once.
+func (*probeWorker) Timeout(*river.Job[probeArgs]) time.Duration { return time.Minute }
+
+// probeJob is a periodic job every interval, the first at once, each tried
+// once.
 func probeJob(interval time.Duration, work func(ctx context.Context, job *river.Job[probeArgs]) error) Job {
 	return Job{
 		Worker:   Register(&probeWorker{work: work}),
-		Periodic: &PeriodicSpec{Args: probeArgs{}, Interval: interval, ID: "jobs_test.probe", RunOnStart: true},
+		Periodic: &PeriodicSpec{Args: probeArgs{}, Interval: interval, ID: "jobs_test.probe", RunOnStart: true, MaxAttempts: 1},
 	}
 }
 
@@ -125,13 +128,12 @@ func stop(t *testing.T, r *Runner, ctx context.Context, limit time.Duration) err
 }
 
 // The periodic job runs at once, then every interval, until Stop; Stop
-// returns once the client has stopped, and nothing runs after it. River's
-// own lines go to the runner's logger. Each run is known by the time River
-// scheduled it for: River schedules the runs the interval apart, but each
-// works only after waits of its own, to be inserted and fetched (River
-// polls every second), so two runs may work less than the interval apart,
-// or at once and in either order: the runs worked before Stop returns,
-// sorted by that time, are each the interval after the one before.
+// returns once the client has stopped, and nothing runs after it. Each run
+// is known by the time River scheduled it for: River schedules the runs the
+// interval apart, but each works only after waits of its own, to be inserted
+// and fetched (River polls every second), so two runs may work less than the
+// interval apart, or at once and in either order: the runs worked before Stop
+// returns, sorted by that time, are each the interval after the one before.
 func TestRunnerWorksAPeriodicJobUntilStopped(t *testing.T) {
 	t.Parallel()
 	runs := make(chan time.Time, 100)
@@ -165,15 +167,12 @@ func TestRunnerWorksAPeriodicJobUntilStopped(t *testing.T) {
 	if !strings.Contains(out, `msg="jobs started"`) || !strings.Contains(out, `msg="jobs stopped"`) {
 		t.Errorf("logs lack the start and the stop:\n%s", out)
 	}
-	// River v0.47.0's start line; on a River upgrade, check its wording here.
-	if !strings.Contains(out, `msg="River client started"`) {
-		t.Errorf("logs lack River's own lines, want them in the runner's logger:\n%s", out)
-	}
 }
 
 // Stop lets a running job finish for jobs.shutdown_timeout, then cancels
 // its context and returns once it has returned. Two settings, so the value
-// reaches River whichever it is.
+// reaches River whichever it is. River warns of it, and the warning is in the
+// runner's log.
 func TestStopCancelsARunningJobAfterTheShutdownTimeout(t *testing.T) {
 	t.Parallel()
 	for _, timeout := range []time.Duration{time.Second, 3 * time.Second} {
@@ -210,6 +209,10 @@ func TestStopCancelsARunningJobAfterTheShutdownTimeout(t *testing.T) {
 			}
 			if waited := at.Sub(stopping); waited < timeout || waited >= timeout+cancelGrace {
 				t.Errorf("the job's context was cancelled %s after Stop began, want %s to %s", waited, timeout, timeout+cancelGrace)
+			}
+			// River v0.47.0's warning; on a River upgrade, check its wording here.
+			if want := "Soft stop timeout; cancelling remaining job contexts"; !strings.Contains(logs.String(), "level=WARN") || !strings.Contains(logs.String(), want) {
+				t.Errorf("logs lack River's warning %q:\n%s", want, logs.String())
 			}
 		})
 	}

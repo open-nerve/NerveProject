@@ -20,15 +20,18 @@ func TestDescriptionWriteIsAtomic(t *testing.T) {
 	}
 }
 
-func TestSkipDescriptionPreservesAudit(t *testing.T) {
-	update, w, _ := newUpdate()
-	html := "<p>New description</p>"
-	got, err := update.Execute(as(alice), w.issues.issue.ID, domain.IssuePatch{DescriptionHTML: &html})
+// A description is changed when its cleaned HTML is, by its formatting alone
+// too: the change is the caller's, with its activity and its version.
+func TestDescriptionFormattingAloneIsAChange(t *testing.T) {
+	update, w, id := newUpdate()
+	w.issues.issue.DescriptionHTML = "<p>Same</p>"
+	html := "<p><strong>Same</strong></p>"
+	got, err := update.Execute(as(alice), id, domain.IssuePatch{DescriptionHTML: &html})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.DescriptionHTML != html {
-		t.Fatalf("description patch was ignored: %q", got.DescriptionHTML)
+	if got.DescriptionHTML != html || w.issues.changed == nil || w.issues.changed.By != alice || len(w.issues.activities) != 1 || len(w.issues.versions) != 1 {
+		t.Fatalf("description %q, fields %+v, %d activities, %d versions; want the change recorded", got.DescriptionHTML, w.issues.changed, len(w.issues.activities), len(w.issues.versions))
 	}
 }
 
@@ -72,19 +75,6 @@ func TestDescriptionAbsentAndOrdinaryNoopAvoidMentionDirectory(t *testing.T) {
 				t.Fatal("no-op read description dependencies", w.log.calls)
 			}
 		}
-	}
-}
-
-func TestDescriptionMigrationWritesWithoutAudit(t *testing.T) {
-	update, w, id := newUpdate()
-	w.issues.issue.DescriptionHTML = "<p>Same</p>"
-	skip := true
-	got, err := update.Execute(as(alice), id, domain.IssuePatch{DescriptionHTML: name("<p><strong>Same</strong></p>"), SkipActivity: &skip})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.DescriptionHTML != "<p><strong>Same</strong></p>" || w.issues.changed != nil || len(w.issues.activities) != 0 || len(w.issues.versions) != 0 || w.issues.descriptionWrites != 1 {
-		t.Fatal("migration left audit", got, w.issues.changed, w.issues.versions)
 	}
 }
 

@@ -18,6 +18,11 @@ import type { IssueLabelCreation } from "@/components/labels/use-label-changes";
 export type TWorkItemLabelSelectBaseProps = {
   buttonClassName?: string;
   buttonContainerClassName?: string;
+  /**
+   * The labels whose change is on its way, from a caller that sends each label's alone: these wait, and no other.
+   * Without it a selection replaces the whole value, so that the picker takes the next once that is over.
+   */
+  changing?: ReadonlySet<string>;
   className?: string;
   optionsClassName?: string;
   issueName?: string;
@@ -33,7 +38,6 @@ export type TWorkItemLabelSelectBaseProps = {
   onDropdownOpen?: () => void;
   onClose?: () => void;
   onCreated?: (label: Label) => void;
-  onChangeError?: (error: unknown) => void;
   placement?: Placement;
   onCreateLabel?: IssueLabelCreation;
   tabIndex?: number;
@@ -56,6 +60,7 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
   const {
     buttonClassName,
     buttonContainerClassName,
+    changing,
     className,
     optionsClassName,
     issueName,
@@ -70,7 +75,6 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
     onDropdownOpen,
     onClose,
     onCreated,
-    onChangeError,
     placement,
     onCreateLabel,
     tabIndex,
@@ -123,14 +127,14 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
     setSubmitting(false);
   };
   const select = async (ids: string[]) => {
-    const current = begin();
+    const current = changing ? owner.current : begin();
     if (!current) return;
     try {
       await onChange([...new Set(ids)]);
-    } catch (error) {
-      if (owner.current === current) onChangeError?.(error);
+    } catch {
+      // The caller has said why.
     } finally {
-      finish(current);
+      if (!changing) finish(current);
     }
   };
   const create = async () => {
@@ -151,8 +155,8 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
           try {
             await onChange([...new Set([...value, label.id])]);
             if (owner.current === current) setQuery("");
-          } catch (error) {
-            if (owner.current === current) onChangeError?.(error);
+          } catch {
+            // The caller has said why. The new label is there to be picked, by the name still typed.
           }
         }
       );
@@ -160,19 +164,19 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
       finish(current);
     }
   };
-  // While a selection is out, begin() takes no other. Headless UI's options do not follow the Combobox's disabled, so
-  // each option is disabled too (aria-disabled): one that looked enabled took a click the picker then dropped.
+  // An option that takes no selection for now says so (aria-disabled): one that looked enabled took a click the picker
+  // then dropped. The search is not disabled with them: it has the focus, and keeps it.
   const option = (label: Label) => (
     <Combobox.Option
       key={label.id}
       as="li"
       value={label.id}
-      disabled={disabled || submitting}
-      className={({ active, disabled: busy }) =>
+      disabled={disabled || (changing ? changing.has(label.id) : submitting)}
+      className={({ active, disabled: unavailable }) =>
         cn(
           "flex cursor-pointer items-center justify-between gap-2 truncate rounded-sm px-1 py-1.5 text-secondary select-none",
           active && "bg-layer-1",
-          busy && "cursor-not-allowed opacity-60"
+          unavailable && "cursor-progress opacity-60"
         )
       }
     >
@@ -194,7 +198,8 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
           <Popover.Button
             type="button"
             ref={setReference}
-            disabled={disabled || submitting}
+            aria-busy={submitting}
+            disabled={disabled}
             tabIndex={tabIndex}
             aria-label={issueName ? `${t("common.labels")}: ${issueName}` : t("common.labels")}
             className={cn(
@@ -256,7 +261,7 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
             <Combobox
               multiple
               value={value}
-              disabled={disabled || submitting}
+              disabled={disabled}
               onChange={(ids: string[]) => {
                 void select(ids);
               }}
@@ -321,7 +326,7 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
                     ) : createLabelEnabled ? (
                       <button
                         type="button"
-                        disabled={disabled || submitting || !query.trim()}
+                        disabled={disabled || !query.trim()}
                         onClick={() => {
                           void create();
                         }}

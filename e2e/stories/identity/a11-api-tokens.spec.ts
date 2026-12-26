@@ -79,10 +79,10 @@ test("A11 (page): a token created on the page shows once, with the focus on it, 
   );
   expect(answer.status()).toBe(201);
   const created = (await answer.json()) as components["schemas"]["ApiTokenCreated"];
-  expect(created).toMatchObject({ label: "deploy", description: "ci, #1", last_used: null });
+  expect(created).toMatchObject({ label: "deploy", description: "ci, #1", last_used_at: null });
   const createdAt = Date.now();
-  expect(Math.abs(new Date(created.expired_at ?? "").getTime() - (createdAt + weekMs))).toBeLessThan(60_000);
-  await expectTokenStored(db, created.id, created.token, created.expired_at ?? "");
+  expect(Math.abs(new Date(created.expires_at ?? "").getTime() - (createdAt + weekMs))).toBeLessThan(60_000);
+  await expectTokenStored(db, created.id, created.token, created.expires_at ?? "");
 
   // The token shows this once, and the CSV downloaded has it: the header, and one record of four whole fields,
   // each comma of the description and of the date in its own.
@@ -345,13 +345,13 @@ test("A11 (API): a token creates, lists page by page and revokes another; a revo
   db,
 }, testInfo) => {
   const admin = await registeredPAT(api, emailFor(testInfo), { label: "admin" });
-  const expiredAt = new Date(Date.now() + weekMs).toISOString();
+  const expiresAt = new Date(Date.now() + weekMs).toISOString();
 
-  const created = await createPAT(api, admin.token, { label: "deploy", description: "ci", expired_at: expiredAt });
+  const created = await createPAT(api, admin.token, { label: "deploy", description: "ci", expires_at: expiresAt });
 
-  expect(created).toMatchObject({ label: "deploy", description: "ci", last_used: null });
+  expect(created).toMatchObject({ label: "deploy", description: "ci", last_used_at: null });
   expect(created.token).toMatch(/^nrv_pat_[A-Za-z0-9_-]{43}$/);
-  await expectTokenStored(db, created.id, created.token, expiredAt);
+  await expectTokenStored(db, created.id, created.token, expiresAt);
 
   // The list, a token a page, newest first, never shows a token itself.
   const list = async (cursor?: string): Promise<components["schemas"]["ApiToken"][]> => {
@@ -369,10 +369,10 @@ test("A11 (API): a token creates, lists page by page and revokes another; a revo
 
   // The token authenticates, and its use is recorded.
   expect((await api.GET("/api/v0/me", { headers: bearer(created.token) })).response.status).toBe(200);
-  const [used] = await db.query<{ last_used: Date | null }>("SELECT last_used FROM api_tokens WHERE id = $1", [
+  const [used] = await db.query<{ last_used_at: Date | null }>("SELECT last_used_at FROM api_tokens WHERE id = $1", [
     created.id,
   ]);
-  expect(used?.last_used).not.toBeNull();
+  expect(used?.last_used_at).not.toBeNull();
 
   // Revoked, it stops at once and leaves the list.
   const revoked = await api.DELETE("/api/v0/api-tokens/{token_id}", {
@@ -399,6 +399,6 @@ test("A11 (API): a token creates, lists page by page and revokes another; a revo
 
   // A token past its expiry fails too.
   const old = await createPAT(api, admin.token, { label: "old" });
-  await db.query("UPDATE api_tokens SET expired_at = now() - interval '1 minute' WHERE id = $1", [old.id]);
+  await db.query("UPDATE api_tokens SET expires_at = now() - interval '1 minute' WHERE id = $1", [old.id]);
   expect((await api.GET("/api/v0/me", { headers: bearer(old.token) })).response.status).toBe(401);
 });

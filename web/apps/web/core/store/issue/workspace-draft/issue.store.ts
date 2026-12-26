@@ -61,14 +61,13 @@ export class WorkspaceDraftIssues {
     if (resource.loading) return this.reads.get(resource.scope.workspaceID);
     return [...this.mutations.values()].some(
       (row) =>
-        row.workspaceID === resource.scope.workspaceID && this.issueStore.isReadCurrent(row.token, [], row.workspaceID)
+        row.workspaceID === resource.scope.workspaceID && this.issueStore.isPermitted(row.token, [], row.workspaceID)
     )
       ? "mutation"
       : undefined;
   };
   private assertCurrent(ws: string, resource: DetailResource<Drafts>, token: IssueReadToken) {
-    if (!this.canRead(ws) || !this.issueStore.isReadCurrent(token, [], resource.scope.workspaceID))
-      throw new SessionChangedError();
+    this.issueStore.assertPermitted(token, { workspaceSlug: ws, workspaceID: resource.scope.workspaceID });
   }
   private validate(rows: Draft[], resource: DetailResource<Drafts>, id?: string) {
     if (rows.some((row) => row.workspace_id !== resource.scope.workspaceID || (id !== undefined && row.id !== id)))
@@ -97,7 +96,7 @@ export class WorkspaceDraftIssues {
   private async command<T>(
     ws: string,
     id: string | undefined,
-    run: (resource: DetailResource<Drafts>, token: IssueReadToken) => Promise<T>
+    run: (resource: DetailResource<Drafts>, token: IssueReadToken, answered: () => void) => Promise<T>
   ): Promise<T> {
     const resource = this.entry(ws);
     const token = this.issueStore.captureRead(true);
@@ -107,16 +106,18 @@ export class WorkspaceDraftIssues {
       queue = oneAtATime();
       this.queues.set(key, queue);
     }
-    return queue(async () => {
-      this.assertCurrent(ws, resource, token);
-      const operation = Symbol("draft mutation");
-      runInAction(() => this.mutations.set(operation, { workspaceID: resource.scope.workspaceID, token }));
-      try {
-        return await run(resource, token);
-      } finally {
-        runInAction(() => this.mutations.delete(operation));
-      }
-    });
+    return this.issueStore.unanswered.count((answered) =>
+      queue(async () => {
+        this.assertCurrent(ws, resource, token);
+        const operation = Symbol("draft mutation");
+        runInAction(() => this.mutations.set(operation, { workspaceID: resource.scope.workspaceID, token }));
+        try {
+          return await run(resource, token, answered);
+        } finally {
+          runInAction(() => this.mutations.delete(operation));
+        }
+      })
+    );
   }
   private remember(resource: DetailResource<Drafts>, token: IssueReadToken, row: Draft) {
     resource.receive(empty(), token, (held) => ({ ...(held ?? empty()), data: merged(held?.data ?? [], [row]) }));
@@ -125,8 +126,8 @@ export class WorkspaceDraftIssues {
     if (resource.value?.listed) await resource.refreshAfterConfirmation(() => this.fetchIssues(ws), token);
   }
   createIssue = (ws: string, input: DraftCreate): Promise<Draft> =>
-    this.command(ws, undefined, async (resource, token) => {
-      const row = await this.issueStore.draftApi.create(ws, input);
+    this.command(ws, undefined, async (resource, token, answered) => {
+      const row = await this.issueStore.draftApi.create(ws, input).finally(answered);
       this.assertCurrent(ws, resource, token);
       this.validate([row], resource);
       this.remember(resource, token, row);
@@ -160,20 +161,20 @@ export class WorkspaceDraftIssues {
     }));
   }
   deleteIssue = (ws: string, id: string): Promise<void> =>
-    this.command(ws, id, async (resource, token) => {
+    this.command(ws, id, async (resource, token, answered) => {
       if (!this.getIssueById(id, ws)) throw new Error("Draft has not been read");
-      await this.issueStore.draftApi.delete(id);
+      await this.issueStore.draftApi.delete(id).finally(answered);
       this.assertCurrent(ws, resource, token);
       this.remove(resource, token, id);
       await this.refreshTotal(ws, resource, token);
     });
   moveIssue = (ws: string, id: string, input: DraftInput): Promise<IssueDetail> =>
-    this.command(ws, id, async (resource, token) => {
+    this.command(ws, id, async (resource, token, answered) => {
       await this.save(ws, id, input, resource, token);
       const scope = { workspaceSlug: ws, workspaceID: resource.scope.workspaceID };
       const issue = await this.issueStore.writes.confirmCreation(scope, async () => {
         this.assertCurrent(ws, resource, token);
-        const answer = await this.issueStore.draftApi.publish(id);
+        const answer = await this.issueStore.draftApi.publish(id).finally(answered);
         this.assertCurrent(ws, resource, token);
         if (answer.workspace_id !== resource.scope.workspaceID) throw new SessionChangedError();
         this.remove(resource, token, id);

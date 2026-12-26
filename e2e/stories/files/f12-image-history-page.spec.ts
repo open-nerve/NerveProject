@@ -13,10 +13,10 @@ import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
 
 const imageIDs = (html: string) => [...html.matchAll(/src="([0-9a-f-]{36})"/g)].map((match) => match[1]!);
-type Saved = { description_html?: string; skip_activity?: boolean };
+type Saved = { description_html?: string };
 
 pageFileStory(
-  "F12 (page): a stored image gains only its block identity once; replacing and reordering save ordinary versions by identity alone; the history shows a removed image read-only",
+  "F12 (page): a stored image without an id or a size is shown, which saves nothing; replacing and reordering save ordinary versions by identity alone; the history shows a removed image read-only",
   async (world, info) => {
     info.setTimeout(180_000);
     const { api, page, baseURL, db, uploadStatus } = world;
@@ -36,11 +36,9 @@ pageFileStory(
       "first.png",
       uploadStatus
     );
-    // Stored before block identities existed: an image without its id.
     await updateIssue(api, other.token, issue.id, {
-      description_html: `<p data-id="base">Original body</p>${imageHTML(first.id)}`,
+      description_html: `<p>Original body</p>${imageHTML(first.id)}`,
     });
-    expect(imageHTML(first.id)).not.toMatch(/\sid=/);
     const versions = async () => (await descriptionPage(api, owner.token, issue.id, undefined, 100)).data.length;
     const versionsBefore = await versions();
     const path = `/api/v0/issues/${issue.id}`;
@@ -58,17 +56,12 @@ pageFileStory(
         { timeout: 20_000 }
       );
 
-    // Opening it writes the block identity once, as a migration that records no activity.
-    const migrated = savedWhere((body) => body.skip_activity === true);
+    // Opening it saves nothing.
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
     const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
     await expectDecoded(editor.locator("img.image-component"));
-    expect((await migrated).status()).toBe(200);
-    const migration = (await migrated).request().postDataJSON() as Required<Saved>;
-    expect(imageIDs(migration.description_html)).toEqual([first.id]);
-    expect(migration.description_html).toMatch(/<image-component[^>]*\bid="[0-9a-f-]{36}"/);
     await page.waitForTimeout(3000);
-    expect(sent).toHaveLength(1);
+    expect(sent).toEqual([]);
     expect(await versions()).toBe(versionsBefore);
 
     // Replacing it: the old image leaves the body, the new one is saved by identity, and the old asset is kept.
@@ -76,13 +69,12 @@ pageFileStory(
     await page.keyboard.press("Delete");
     await expect(editor.locator("img.image-component")).toHaveCount(0);
     const replacement = pngFile("replacement.png", redPixel);
-    let saved = savedWhere((body) => imageIDs(body.description_html ?? "").length === 1 && !body.skip_activity);
+    let saved = savedWhere((patch) => imageIDs(patch.description_html ?? "").length === 1);
     expect(await dropFiles(editor.locator("p").last(), [replacement])).toBe(true);
     const replacementID = await files.transfer(0, "ISSUE_DESCRIPTION", { kind: "issue", id: issue.id }, replacement);
     await expectDecoded(editor.locator("img.image-component"));
     let body = (await saved).request().postDataJSON() as Saved;
     expect(imageIDs(body.description_html!)).toEqual([replacementID]);
-    expect(body).not.toHaveProperty("skip_activity");
     await files.persisted(replacementID, replacement);
     expect(await assetRows(db, [first.id])).toMatchObject([{ is_deleted: false, issue_id: issue.id }]);
     expect(files.calls("DELETE", /^\/api\/v0\/assets\//)).toHaveLength(0);
@@ -99,8 +91,7 @@ pageFileStory(
     const reversed = order.toReversed();
     saved = savedWhere((patch) => imageIDs(patch.description_html ?? "").join() === reversed.join());
     await moveLowerImageAbove(editor);
-    body = (await saved).request().postDataJSON() as Saved;
-    expect(body).not.toHaveProperty("skip_activity");
+    await saved;
     expect(files.calls("POST", /\/duplicate$/)).toHaveLength(0);
     const read = await issueRead(api, owner.token, issue.id);
     expect(imageIDs("issue" in read ? (read.issue.description_html ?? "") : "")).toEqual(reversed);

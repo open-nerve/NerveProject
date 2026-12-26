@@ -22,6 +22,10 @@ type ProfileImageReference struct {
 	AvatarAssetID, CoverImageAssetID *uuid.UUID
 }
 type ImageURL = domain.ImageURL
+
+// ImageReader signs the images of the accounts referred to, those that may be
+// read, for viewer, the account they are shown to: what one viewer is shown
+// expires together. It reads them in the transaction of ctx.
 type ImageReader interface {
-	ReadProfileImages(context.Context, []ProfileImageReference) (map[uuid.UUID]ImageURL, error)
+	ReadProfileImages(ctx context.Context, viewer uuid.UUID, refs []ProfileImageReference) (map[uuid.UUID]ImageURL, error)
 }

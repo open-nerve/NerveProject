@@ -7,6 +7,8 @@
 import { mergeAttributes, Node } from "@tiptap/core";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// extensions
+import { colorAttribute } from "@/extensions/color-attribute";
 
 type TableRowOptions = {
   HTMLAttributes: Record<string, unknown>;
@@ -23,12 +25,8 @@ export const TableRow = Node.create<TableRowOptions>({
 
   addAttributes() {
     return {
-      background: {
-        default: null,
-      },
-      textColor: {
-        default: null,
-      },
+      background: colorAttribute("background"),
+      textColor: colorAttribute("textcolor"),
     };
   },
 

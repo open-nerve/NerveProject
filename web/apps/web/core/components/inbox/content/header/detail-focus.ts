@@ -39,8 +39,8 @@ function focusFirst(elements: (HTMLElement | null)[]): void {
 /**
  * Where the focus lands in the selected work item's detail as an action on it ends with the selection staying (P5a
  * spec 2.8, R35; re-94 I4), never on the page's body: back on the control that took it (a cancel; a refusal of an
- * action no modal holds), once it is enabled again; else, that control gone with the header a triage's read again
- * withdrew (a duplicate marked, a conflict), on the new header's primary action, else on the detail's region. It lands
+ * action no modal holds), once it is enabled again; else, that control gone from the header as the status changed (a
+ * duplicate marked, a conflict), on the header's primary action now, else on the detail's region. It lands
  * a microtask after the commit that ends the action, the header redrawn and its controls enabled, and after Headless
  * UI gives the focus back to what had it as a dialog unmounts (a microtask after that unmount's effects).
  */

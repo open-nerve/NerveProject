@@ -128,6 +128,8 @@ func TestLocalInventoryRejectsBadInputsAndLayout(t *testing.T) {
 			}
 			if page, err := s.List(t.Context(), "", 2); err == nil || len(page.Objects) != 0 {
 				t.Fatalf("damaged layout returned success or data: %+v %v", page, err)
+			} else if want := `objects/o-00000000000000000000000000000001-*: invalid local object file "keep"`; tc == "unknown file" && err.Error() != want {
+				t.Fatalf("the unknown file: %v; want it and its object's asset named: %s", err, want)
 			}
 			if b, err := os.ReadFile(marker); err != nil || string(b) != "keep" {
 				t.Fatalf("external file changed: %q %v", b, err)

@@ -8,8 +8,8 @@ const (
 
 // PageSize returns the page size that limit asks for: DefaultPageSize when
 // it is nil. Outside 1–MaxPageSize it is 422 validation_failed on limit
-// (M2 design 3.11); a limit that is no integer never gets here, the
-// parameter binding answers 400.
+// (M2 design 3.11); a limit that is no integer never gets here, the HTTP
+// boundary answers 422 as well.
 func PageSize(limit *int) (int, error) {
 	switch {
 	case limit == nil:

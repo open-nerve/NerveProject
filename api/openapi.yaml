@@ -4,12 +4,119 @@ openapi: 3.1.0
 info:
   title: Nerve API
   version: v0
-  description: >-
+  # 对外的那一份由 tools/public-api.mjs 在这段话之后写出全部错误码的目录，在每个操作的说明之后写出它自己的错误码
+  description: |-
     The HTTP API of Nerve. The web app is one client of it; every account can
-    use every endpoint the same way. Every operation lists the problem codes
-    it can answer in x-problem-codes; the top-level x-problem-codes can come
-    from every operation, and an operation that needs a bearer token can also
-    answer unauthorized.
+    use every endpoint the same way. The texts name an operation by its
+    `operationId`, such as `createIssue`; the filter of the page `/api-docs`
+    finds it.
+
+    ## Requests
+
+    An operation takes only the query parameters it declares, each at most
+    once; only `start_date` and `target_date`, of the lists of work items and
+    of their search, can be given several times. A parameter the operation does
+    not declare, or one given twice, answers 422 `validation_failed` with
+    `not_allowed` on its name. A value that is not of the type its parameter
+    declares, a boolean (`true` or `false`), an integer or a UUID, answers the
+    same with `invalid_format`.
+
+    What cannot be read answers 400 `bad_request`: a path parameter that is not
+    of its type, or has a NUL character or bytes that are not UTF-8; a required
+    query parameter left out; a `cursor` that the list cannot read; and a
+    query that cannot be decoded, such as one with an unescaped semicolon. The
+    path and the query are checked before the token.
+
+    A request body is JSON of at most 1 MiB, unless the instance sets another
+    limit (`server.max_body_bytes`); a larger one answers 413
+    `payload_too_large`.
+
+    ## Errors
+
+    An error is answered as `application/problem+json` (RFC 9457). Branch on
+    its `code`: a code has one status and one meaning. `detail` is a sentence
+    for people, and `errors` names the fields of the request it refuses, at
+    most 500 of them. Each operation lists the codes it can answer in
+    `x-problem-codes`. The document that an instance serves, the one the page
+    `/api-docs` shows, also has them with their statuses at the end of the
+    operation's description, and every code with its meaning at the end of
+    this text.
+
+    An operation that lists `server_busy` answers it, 503, when it would wait
+    too long for its turn: send the same request again after the seconds
+    `Retry-After` gives.
+
+    Every answer carries `X-Request-Id`: the one the request came with, if it
+    is 1 to 128 letters, digits, `.`, `_`, `:` or `-`, or else a new one. The
+    instance's log has it: quote it when you report a problem.
+
+    ## Values
+
+    nerve comes from Plane and keeps some of its values as they are. A role is
+    a number: 5 is a guest, 15 a member and 20 an admin.
+    `ProjectNetwork` is a number too. Most words are in lower case with
+    underscores; those of `AssetPurpose` and `NavigationControlPreference` are
+    in capitals, some of `ModuleStatus` and `Theme` have a hyphen, and those of
+    `OrganizationSize` are the ones the web app shows. `sequence` puts the
+    lowest first among the states of a project, and the greatest first among
+    the caller's favorites.
+
+    ## Rich text
+
+    `description_html` and `comment_html` are HTML, not Markdown: in a text,
+    `<` is `&lt;`. This text has an image, a mention and a to-do list:
+
+    ```html
+    <image-component src="0199f2a4-7c1e-7d3a-9b52-4f6c8e1d2a90" width="480px"></image-component>
+    <p>Thanks, <mention-component entity_name="user_mention" entity_identifier="0199f2a4-7c1e-7d3a-9b52-4f6c8e1d2a91"></mention-component></p>
+    <ul data-type="taskList">
+      <li data-type="taskItem" data-checked="true"><p>Write the release notes</p></li>
+      <li data-type="taskItem" data-checked="false"><p>Tag the release</p></li>
+    </ul>
+    ```
+
+    `src` is the id of an uploaded image. Prepare it with `createAsset`: its
+    purpose is `ISSUE_DESCRIPTION` or `DRAFT_ISSUE_DESCRIPTION`, for a work
+    item or a draft that exists already, or `COMMENT_DESCRIPTION`. Send its
+    bytes, confirm them with `completeAsset`, then save the text.
+    `entity_identifier` is the account of a member of the project
+    (`ProjectMember.member_id`); anyone else is not told of the mention.
+
+    The HTML is cleaned before it is stored, a draft's only when it is
+    published. No error says what was taken out; the answer has what is stored:
+
+    - The elements of a text stay: paragraphs, headings, lists, quotes, code,
+      tables, links, images, `div`, `details` and those that format words, such
+      as `strong`. One of another kind, such as `button`, is taken out, but not
+      what is in it. `script`, `style`, `iframe` and `object` are taken out
+      with all that is in them.
+    - The attributes above stay, and so do `class`, `id`, `title`, `href`,
+      `alt`, `start`, `rowspan`, `colspan` up to 100 and a few that the web app
+      writes. A `style` keeps `text-align`, `color`, `background-color` and, in
+      a table, `width` and `min-width`.
+    - An address stays if it is relative or begins with `http:`, `https:`,
+      `mailto:` or `tel:`. The web app shows uploaded images only.
+    - Elements more than 300 deep in one another are taken out, but not their
+      text. A table whose rows are not all of one length goes on in a second
+      table after 5000 rows, or sooner if very many cells are missing.
+    - Of all images, mentions, code blocks (`pre`) and callouts (`div` with
+      `data-block-type="callout-component"`) together, the first 2000 stay. The
+      others are taken out, but not their text.
+    - Characters may be written another way, such as `&#39;` for `'`.
+
+    ## Compatibility
+
+    The version in the path is the major version of nerve. While it is v0, a
+    release can change the API in ways that break a program; its release notes
+    say what changed. From v1 on, under `/api/v1`, the API stays backward
+    compatible.
+
+    At any version, nerve adds properties, enum values, problem codes and
+    webhook event types without changing the version in the path. A program
+    must ignore those it does not know, in an answer and in a webhook delivery.
+    A request is the other way round: a property or a query parameter that the
+    operation does not declare is refused, even where the schema of the object
+    does not say `additionalProperties: false`.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -20,8 +127,42 @@ servers:
 # 文档对读者说的默认；每个操作照旧写自己的 security，webhooks: 的项一律写 []（apitest 的写作规则）
 security:
   - bearer: []
-# 所有操作都可能返回的平台错误码，只写在这里（M2 设计 3.11）
-x-problem-codes: [bad_request, payload_too_large, rate_limited, internal_error]
+# 所有操作都可能返回的平台错误码（M2 设计 3.11）。validation_failed 在这里是因为每个操作都拒绝它没有声明的、
+# 重复的查询参数；自己还检查取值的操作照样在自己的一份里列它，由它的 handler 测试返回一次
+x-problem-codes: [bad_request, validation_failed, payload_too_large, rate_limited, internal_error]
+# 错误码目录里的一句话取自 Go 的错误定义（api/problem-codes.json），那里没有现成一句的才写在这里：平台的码每次说的不同，
+# 签名地址的码不带 detail，计划模块的几个码有几种说法。tools/public-api.mjs 核它不多不少
+x-problem-code-notes:
+  bad_request: >-
+    The request cannot be read: a path parameter has the wrong form, a required
+    query parameter is missing, the query or a cursor cannot be decoded, or the
+    body is not JSON of the operation's shape.
+  unauthorized: There is no token, or it is invalid, expired or revoked.
+  forbidden: You may see this, but your role does not let you do it.
+  not_found: No operation has this path and method.
+  payload_too_large: The request body, or the file sent, is larger than the instance takes.
+  validation_failed: >-
+    A value is refused, or a query parameter is unknown or given twice;
+    `errors` names each.
+  rate_limited: Too many requests; try again after the seconds `Retry-After` gives.
+  internal_error: Something failed inside nerve; the instance's log has the cause.
+  server_busy: >-
+    The request would wait too long for its turn; send it again after the
+    seconds `Retry-After` gives.
+  asset.invalid_range: "`Range` is not one range of bytes inside the file."
+  asset.invalid_signature: The address is not one the instance signed for this method, or it has expired.
+  asset.invalid_upload: >-
+    The file sent does not have the size or the `Content-Type` that the
+    address was signed for.
+  asset.object_exists: A file was sent to this address before.
+  asset.object_not_found: No file was sent to this address, or it was removed.
+  asset.precondition_failed: The file is not the one that `If-Match` or `If-Unmodified-Since` asks for.
+  asset.transfer_timeout: The transfer took too long, or stood still for too long.
+  planning.archived: The cycle or module is archived.
+  planning.cycle_completed: The cycle is completed; it takes no work item, and only its order can change.
+  planning.cycle_not_completed: The cycle is not completed, so it cannot be archived nor its work items transferred.
+  planning.cycles_disabled: Cycles are turned off in this project.
+  planning.modules_disabled: Modules are turned off in this project.
 tags:
   - name: identity
     description: Accounts, sign-in and sessions.
@@ -34,7 +175,16 @@ tags:
   - name: issue
     description: Work items.
   - name: asset
-    description: Private file preparations and content capabilities.
+    description: |-
+      The files of nerve: attachments, the images in descriptions and
+      comments, and the images of accounts, workspaces and projects.
+
+      An upload has three steps. createAsset prepares the file and answers a
+      request; send the bytes with it, to the address it names; completeAsset
+      confirms them. An attachment of something that exists is then attached.
+      Any other file is used by saving what names it: a description or a
+      comment with the image, the attachment_ids of a new comment, or an
+      account, a workspace or a project with its new image.
   - name: planning
     description: Cycles and modules of a project.
   - name: notification
@@ -42,7 +192,20 @@ tags:
   - name: navigation
     description: Saved views of a project's or a workspace's work items, and the caller's own favorites in a workspace and his recent visits.
   - name: webhook
-    description: A workspace's webhooks, which post its events to the URLs its admins register.
+    description: |-
+      A workspace's webhooks, which post its events to the URLs its admins
+      register. What nerve posts comes after the operations, by event type.
+
+      A receiver must ignore the properties, enum values and event types it
+      does not know: nerve adds them without changing the version in the
+      path.
+
+      `data` is the resource as it is when the request is sent, not as it was
+      when the event happened. Once the resource is deleted, `data` has only
+      ids, whatever the event's type, `issue.updated` too: the resource's own
+      `id`, and the `project_id` and `issue_id` it was under. Tell the two
+      apart by a property only the whole resource has: `comment_html` for a
+      comment, `name` for all others.
   - name: audit
     description: The caller's own log of API calls.
 paths:
@@ -50,14 +213,14 @@ paths:
     $ref: 'modules/asset.yaml#/paths/~1api~1v0~1drafts~1{draft_id}~1asset-preparations'
   /api/v0/assets:
     $ref: 'modules/asset.yaml#/paths/~1api~1v0~1assets'
-  /api/v0/assets/{id}:
-    $ref: 'modules/asset.yaml#/paths/~1api~1v0~1assets~1{id}'
-  /api/v0/assets/{id}/complete:
-    $ref: 'modules/asset.yaml#/paths/~1api~1v0~1assets~1{id}~1complete'
-  /api/v0/assets/{id}/duplicate:
-    $ref: 'modules/asset.yaml#/paths/~1api~1v0~1assets~1{id}~1duplicate'
-  /api/v0/assets/{id}/content:
-    $ref: 'modules/asset.yaml#/paths/~1api~1v0~1assets~1{id}~1content'
+  /api/v0/assets/{asset_id}:
+    $ref: 'modules/asset.yaml#/paths/~1api~1v0~1assets~1{asset_id}'
+  /api/v0/assets/{asset_id}/complete:
+    $ref: 'modules/asset.yaml#/paths/~1api~1v0~1assets~1{asset_id}~1complete'
+  /api/v0/assets/{asset_id}/duplicate:
+    $ref: 'modules/asset.yaml#/paths/~1api~1v0~1assets~1{asset_id}~1duplicate'
+  /api/v0/assets/{asset_id}/content:
+    $ref: 'modules/asset.yaml#/paths/~1api~1v0~1assets~1{asset_id}~1content'
   /api/v0/auth/register:
     $ref: 'modules/identity.yaml#/paths/~1api~1v0~1auth~1register'
   /api/v0/auth/login:

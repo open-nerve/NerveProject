@@ -10,6 +10,7 @@ import { Command } from "cmdk";
 import { observer } from "mobx-react";
 // nerve imports
 import { ISSUE_PRIORITIES } from "@nerve/constants";
+import { useTranslation } from "@nerve/i18n";
 import { PriorityIcon } from "@nerve/propel/icons";
 import type { TIssuePriorities } from "@nerve/types";
 // local imports
@@ -22,6 +23,8 @@ type Props = {
 
 export const PowerKWorkItemPrioritiesMenu = observer(function PowerKWorkItemPrioritiesMenu(props: Props) {
   const { handleSelect, workItemDetails } = props;
+  // nerve hooks
+  const { t } = useTranslation();
 
   return (
     <Command.Group>
@@ -29,7 +32,7 @@ export const PowerKWorkItemPrioritiesMenu = observer(function PowerKWorkItemPrio
         <PowerKModalCommandItem
           key={priority.key}
           iconNode={<PriorityIcon priority={priority.key} />}
-          label={priority.title}
+          label={t(priority.key)}
           isSelected={priority.key === workItemDetails.priority}
           onSelect={() => handleSelect(priority.key)}
         />

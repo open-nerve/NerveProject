@@ -6,6 +6,7 @@ import {
   button,
   click,
   createModal,
+  description,
   dialogs,
   escape,
   nameField,
@@ -15,6 +16,7 @@ import {
   settled,
   submission,
   type,
+  unfinishedImage,
   useCreateModalFixture,
 } from "./fake-create-modal";
 import { act } from "react";
@@ -24,7 +26,6 @@ import { toasts } from "@/lib/fake-toast";
 
 useCreateModalFixture();
 
-const description = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="description"]')!;
 const createMore = () => document.querySelector<HTMLElement>('[role="switch"][aria-label="create_more"]')!;
 const focusName = () => act(async () => nameField().focus());
 /** The discard's confirmation, open over the form: the open dialog its title names. */
@@ -60,7 +61,7 @@ it("while the submission is out, neither Escape, the backdrop nor Discard closes
 });
 
 it("closes an empty form while the editor is not built yet (its ref null), by Escape and by Discard", async () => {
-  createModal.editor = "null";
+  createModal.editorLoaded = false;
   await openModal();
   await click("discard");
   expect(createModal.close).toHaveBeenCalledTimes(1);
@@ -73,7 +74,7 @@ it("closes an empty form while the editor is not built yet (its ref null), by Es
 });
 
 it("asks before it discards a name while the editor is not built yet", async () => {
-  createModal.editor = "null";
+  createModal.editorLoaded = false;
   await openModal();
   await type(nameField(), "Unsaved");
   await escape(nameField());
@@ -82,8 +83,8 @@ it("asks before it discards a name while the editor is not built yet", async () 
 });
 
 it("does not close while the editor built is not ready to discard: it says so", async () => {
-  createModal.editor = "unready";
   await openModal();
+  await type(description(), unfinishedImage);
   await escape(nameField());
   expect(dialogs()).toHaveLength(1);
   await click("discard");
@@ -112,14 +113,9 @@ it.each([
 });
 
 it.each([
-  ["a name of spaces only", () => type(nameField(), "   "), false],
-  [
-    "the empty paragraph the editor writes as it is built",
-    async () => expect(description().value).toBe("<p></p>"),
-    true,
-  ],
-])("closes without asking with %s", async (_what, change, emptyParagraph) => {
-  createModal.emptyParagraph = emptyParagraph;
+  ["a name of spaces only", () => type(nameField(), "   ")],
+  ["a description emptied again", () => type(description(), "<p>x</p>").then(() => type(description(), "<p></p>"))],
+])("closes without asking with %s", async (_what, change) => {
   await openModal();
   await change();
   await escape(nameField());

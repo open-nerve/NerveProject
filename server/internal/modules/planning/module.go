@@ -27,7 +27,6 @@ package planning
 
 import (
 	"context"
-	"log/slog"
 	"time"
 	"uuid"
 
@@ -145,8 +144,8 @@ func Provide(pool *pgxpool.Pool, projects app.FactsReader) Provided {
 type Deps struct {
 	Pool *pgxpool.Pool
 	// Tx are the transactions of the module's writes, each of which waits
-	// for a lock at most issue.write_lock_timeout and answers server_busy
-	// past it (bootstrap/gate.go).
+	// for a lock at most database.lock_timeout and answers server_busy past
+	// it (bootstrap/transactions.go).
 	Tx shared.TxManager
 	// ReadTx supplies the reads' read-only snapshot transactions, each its
 	// own: never one inside a write's.
@@ -184,9 +183,9 @@ type Deps struct {
 	// shares, adapted by bootstrap (R12).
 	LinkCrawler app.LinkCrawler
 	// JobTx runs the deletion job's and the freeze job's short
-	// transactions: each lock wait at most issue.write_lock_timeout, no
-	// write gate, and a lock failure kept as PostgreSQL's for River's
-	// retry (bootstrap/gate.go).
+	// transactions: each lock wait at most database.lock_timeout, no write
+	// gate, and a lock failure kept as PostgreSQL's, which fails the job's
+	// attempt (bootstrap/transactions.go).
 	JobTx shared.TxManager
 	// RuntimeNow is the monotonic clock of the deletion job's budget.
 	RuntimeNow   func() time.Time
@@ -195,7 +194,6 @@ type Deps struct {
 	// FreezeInterval is the freeze job's: it runs when the server starts,
 	// then every FreezeInterval (planning.freeze_interval).
 	FreezeInterval time.Duration
-	Logger         *slog.Logger
 }
 
 // Module is the planning module.
@@ -206,7 +204,6 @@ type Module struct {
 	deleteBudget    time.Duration
 	freezeCycles    *app.FreezeCycles
 	freezeInterval  time.Duration
-	logger          *slog.Logger
 	webhookRenderer httpadapter.WebhookRenderer
 }
 
@@ -255,7 +252,7 @@ func New(d Deps) *Module {
 		},
 		crawlLink:    app.NewCrawlLink(app.CrawlLinkDeps{Crawler: d.LinkCrawler, Links: store}),
 		deleteRows:   app.NewDeleteRows(app.DeleteRowsDeps{Rows: store, Tx: d.JobTx, RuntimeNow: d.RuntimeNow, Batch: d.DeleteBatch, Budget: d.DeleteBudget}),
-		deleteBudget: d.DeleteBudget, logger: d.Logger,
+		deleteBudget: d.DeleteBudget,
 		freezeCycles: app.NewFreezeCycles(app.FreezeCyclesDeps{Projects: d.Projects, Groups: d.Projects, Cycles: store, Stats: d.IssueStats,
 			Tx: d.JobTx, Clock: d.Clock}),
 		freezeInterval: d.FreezeInterval,

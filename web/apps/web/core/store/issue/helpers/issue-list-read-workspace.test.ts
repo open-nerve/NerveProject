@@ -48,7 +48,7 @@ it.each([
 ])("with the role %s reads a project's open list, its archive, a member's list, a workspace's: %j", (role, read) => {
   const scopes: IssueListScope[] = [
     { ...at, scope: "project", projectID: "A", query: {} },
-    { ...at, scope: "project", projectID: "A", query: { archived: "true" } },
+    { ...at, scope: "project", projectID: "A", query: { archived: true } },
     { ...at, scope: "member", userID: "actor", query: { relation: "assigned" } },
     { ...at, scope: "workspace", query: {} },
   ];
@@ -56,7 +56,7 @@ it.each([
 });
 
 it("reads nerve's workspace list with its query, flat, and a later page by its cursor alone", async () => {
-  const list = workspaceList({ assignee_id: ["me"], project_id: ["A", "B"], sub_issue: "true", limit: 2 });
+  const list = workspaceList({ assignee_id: ["me"], project_id: ["A", "B"], sub_issue: true, limit: 2 });
   const first = await requestedIssue(tab.nerve, () => list.fetchFirst(), LIST);
   expect(first.call.query).toEqual({
     assignee_id: "me",

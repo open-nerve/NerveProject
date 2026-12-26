@@ -13,16 +13,13 @@ paths:
         description: A work item's id (IssueDetail.id).
         schema: {type: string, format: uuid}
     get:
-      operationId: getIssueAttachments
+      operationId: listIssueAttachments
       tags: [issue]
-      summary: List ordinary issue attachments
+      summary: List a work item's attachments
       description: >-
-        Reads the visible host and its uploaded, bound, undeleted ordinary
-        attachments in one snapshot. Drafts are private to their owner.
-        UUID ascending pages include metadata only, without URLs or storage keys.
-        The host-specific v1 cursor is canonical unpadded base64url JSON.
-        Unknown or repeated parameters and malformed cursors answer 400;
-        integer limits outside 1..100 answer 422. The default limit is 50.
+        The files attached to the work item, for whoever may read it (getIssue):
+        by id, ascending, a page at a time. resolveAssetContent gives a file's
+        bytes. The images in its description are not among them.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.not_found, forbidden]
       parameters:
@@ -30,7 +27,7 @@ paths:
         - $ref: '../common.yaml#/components/parameters/Cursor'
       responses:
         '200':
-          description: A page of attachment metadata.
+          description: A page of the attachments.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AttachmentPage'}
@@ -44,16 +41,13 @@ paths:
         description: A comment's id (IssueComment.id).
         schema: {type: string, format: uuid}
     get:
-      operationId: getCommentAttachments
+      operationId: listCommentAttachments
       tags: [issue]
-      summary: List ordinary comment attachments
+      summary: List a comment's attachments
       description: >-
-        Reads the visible host and its uploaded, bound, undeleted ordinary
-        attachments in one snapshot. Drafts are private to their owner.
-        UUID ascending pages include metadata only, without URLs or storage keys.
-        The host-specific v1 cursor is canonical unpadded base64url JSON.
-        Unknown or repeated parameters and malformed cursors answer 400;
-        integer limits outside 1..100 answer 422. The default limit is 50.
+        The files attached to the comment, for whoever may read its work item
+        (getIssue): by id, ascending, a page at a time. resolveAssetContent
+        gives a file's bytes. The images in the comment are not among them.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.comment_not_found, forbidden]
       parameters:
@@ -61,7 +55,7 @@ paths:
         - $ref: '../common.yaml#/components/parameters/Cursor'
       responses:
         '200':
-          description: A page of attachment metadata.
+          description: A page of the attachments.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AttachmentPage'}
@@ -75,16 +69,13 @@ paths:
         description: The id of one of the caller's issue drafts (Draft.id).
         schema: {type: string, format: uuid}
     get:
-      operationId: getDraftAttachments
+      operationId: listDraftAttachments
       tags: [issue]
-      summary: List ordinary draft attachments
+      summary: List a draft's attachments
       description: >-
-        Reads the visible host and its uploaded, bound, undeleted ordinary
-        attachments in one snapshot. Drafts are private to their owner.
-        UUID ascending pages include metadata only, without URLs or storage keys.
-        The host-specific v1 cursor is canonical unpadded base64url JSON.
-        Unknown or repeated parameters and malformed cursors answer 400;
-        integer limits outside 1..100 answer 422. The default limit is 50.
+        The files attached to one of the caller's own drafts (getDraft): by id,
+        ascending, a page at a time. resolveAssetContent gives a file's bytes.
+        The images in its description are not among them.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.draft_not_found, forbidden]
       parameters:
@@ -92,7 +83,7 @@ paths:
         - $ref: '../common.yaml#/components/parameters/Cursor'
       responses:
         '200':
-          description: A page of attachment metadata.
+          description: A page of the attachments.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AttachmentPage'}
@@ -104,48 +95,61 @@ paths:
     get:
       operationId: searchIssues
       tags: [issue]
-      summary: Search visible work items
+      summary: Search a workspace's work items
       description: >-
-        Workspace admins, members and guests search only their active memberships
-        of undeleted, unarchived projects, retaining each project's OwnOnly scope.
-        Work items are undeleted, unarchived and not in their project's
-        intake (IssueDetail.intake). Unknown queries answer 422;
-        repeated scalars answer 422 invalid_format. Malformed query encoding and
-        noninteger limit answer 400. UUID, date and for values are validated as
-        domain values with 422. The trimmed q is at most 100 Unicode characters.
-        Empty q orders by updated_at then id descending. Nonempty q matches
-        identifiers, sequence numbers or literal title substrings, ordered by
-        match rank, similarity descending, created_at descending and id descending.
-        A source that is archived or in its project's intake answers
-        issue.not_found, as one the caller does not see. Source visibility is
-        checked before parent/sub_issue project conflicts.
-        Results are a bounded collection without pagination or totals.
+        For the workspace's admins, members and guests: the work items that
+        match q, in the projects the caller is a member of, archived ones aside;
+        a guest who sees only his own work items finds those alone. Archived
+        work items and those in their project's intake (IssueDetail.intake) are
+        not found. First comes the work item with the identifier q, then those
+        with the number q, then those whose name has q in it, the most similar
+        first; without q, the latest updated first. With `for` and issue_id,
+        only the work items that can be picked for that one. It answers at most
+        limit of them, and has no pages. An issue_id that is archived, in its
+        project's intake or that the caller does not see answers
+        issue.not_found.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, workspace.not_found, project.not_found, issue.not_found, forbidden]
+      x-problem-codes: [validation_failed, workspace.not_found, project.not_found, issue.not_found]
       parameters:
         - name: q
           in: query
           description: >-
-            The text to search for, trimmed, at most 100 Unicode characters: it
-            matches identifiers, sequence numbers and literal parts of titles.
-            Empty or left out, every visible work item matches, the latest
-            updated first.
+            What to search for, without the white space around it, at most 100
+            characters: an identifier as WEB-12, a number, or a part of a name.
           schema: {type: string}
         - name: project_id
           in: query
-          description: A project UUID intersecting the caller's visible project scope.
-          schema: {type: string}
+          description: >-
+            Only work items of this project; one the caller does not search
+            answers project.not_found.
+          schema: {type: string, format: uuid}
         - name: for
           in: query
-          description: parent, sub_issue or relation; requires issue_id when supplied.
-          schema: {type: string}
+          description: |-
+            What the work items are picked for, with the one issue_id names:
+
+            - `parent`: to put it under one of them; not itself, its parent now,
+              or one under it
+            - `sub_issue`: to put one of them under it; only those without a
+              parent, not itself or one it is under
+            - `relation`: to relate one of them to it; not itself, or one
+              related to it already
+
+            The first two find work items of its project alone, and refuse
+            another project_id (not_allowed). Any other word answers
+            not_allowed.
+          schema: {type: string, enum: [parent, sub_issue, relation]}
         - name: issue_id
           in: query
-          description: A visible, live source issue UUID; requires for when supplied.
-          schema: {type: string}
+          description: The work item that `for` is about; the two go together.
+          schema: {type: string, format: uuid}
         - name: start_date
           in: query
-          description: A day, a..b, ..b, a.. or none. Repeated conditions use AND; none must stand alone.
+          description: >-
+            Only work items that start then: a day as 2026-12-01; days as
+            2026-12-01..2026-12-31, either end left out for no bound; or none,
+            for those without a start date. Given several times, each must hold;
+            none is given alone.
           style: form
           explode: true
           schema:
@@ -153,7 +157,11 @@ paths:
             items: {type: string}
         - name: target_date
           in: query
-          description: A day, a..b, ..b, a.. or none. Repeated conditions use AND; none must stand alone.
+          description: >-
+            Only work items due then: a day as 2026-12-01; days as
+            2026-12-01..2026-12-31, either end left out for no bound; or none,
+            for those without a target date. Given several times, each must
+            hold; none is given alone.
           style: form
           explode: true
           schema:
@@ -162,10 +170,10 @@ paths:
         - $ref: '../common.yaml#/components/parameters/Limit'
       responses:
         '200':
-          description: Success
+          description: The work items found.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/IssueCollection'}
+              schema: {$ref: '#/components/schemas/IssueList'}
         default:
           $ref: '#/components/responses/Problem'
   /api/v0/workspaces/{slug}/drafts:
@@ -174,8 +182,11 @@ paths:
     get:
       operationId: listDrafts
       tags: [issue]
-      summary: List your personal issue drafts
-      description: Personal drafts only, including archived projects. Unknown or repeated scalar queries answer 422.
+      summary: List your drafts of work items
+      description: >-
+        The caller's own drafts in the workspace, the newest first, a page at a
+        time, those for an archived project too. For the workspace's admins and
+        members; a guest has no drafts (forbidden).
       security: [{bearer: []}]
       x-problem-codes: [workspace.not_found, forbidden, validation_failed]
       parameters:
@@ -183,7 +194,7 @@ paths:
         - $ref: '../common.yaml#/components/parameters/Cursor'
       responses:
         '200':
-          description: Success
+          description: A page of the caller's drafts.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DraftPage'}
@@ -192,8 +203,15 @@ paths:
     post:
       operationId: createDraft
       tags: [issue]
-      summary: Save an unfinished issue draft
-      description: Saves structure without create validation; workspace admins and members may save their own drafts.
+      summary: Save a draft of a work item
+      description: >-
+        Saves a work item that is not finished, for the caller alone. For the
+        workspace's admins and members. Only the form of the payload's values is
+        checked (IssueDraftPayload); publishDraft checks the rest. A project_id
+        is one of the workspace's that the caller sees (not_allowed). The
+        description of a new draft has no uploaded image: one is prepared for a
+        draft that exists (createAsset), then put in by updateDraft; one in it
+        answers asset.not_found.
       security: [{bearer: []}]
       x-problem-codes: [workspace.not_found, forbidden, validation_failed, server_busy, asset.not_found]
       requestBody:
@@ -203,7 +221,7 @@ paths:
             schema: {$ref: '#/components/schemas/DraftCreate'}
       responses:
         '201':
-          description: Success
+          description: The new draft.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Draft'}
@@ -215,17 +233,17 @@ paths:
     get:
       operationId: getDraft
       tags: [issue]
-      summary: Read your issue draft
+      summary: Read a draft of yours
       description: >-
-        Reads one of the caller's own drafts; workspace admins and members
-        have drafts, and a guest is forbidden. A draft that does not exist,
-        is deleted, is another account's or is in a workspace the caller no
-        longer sees answers issue.draft_not_found.
+        One of the caller's own drafts. For the workspace's admins and members;
+        a guest is forbidden. A draft that does not exist, is deleted, is
+        another account's or is in a workspace the caller no longer sees answers
+        issue.draft_not_found.
       security: [{bearer: []}]
       x-problem-codes: [issue.draft_not_found, forbidden]
       responses:
         '200':
-          description: Success
+          description: The draft.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Draft'}
@@ -234,13 +252,15 @@ paths:
     patch:
       operationId: updateDraft
       tags: [issue]
-      summary: Replace fields of your issue draft
+      summary: Change a draft of yours
       description: >-
-        Changes one of the caller's own drafts, those getDraft reads: an
-        omitted field keeps its value, a project_id of null clears the
-        project, and payload replaces the whole payload, whose structure
-        alone is checked, as createDraft saves it. A project changed while
-        the request waited answers issue.draft_changed: try again.
+        Changes one of the caller's own drafts (getDraft): a field left out
+        keeps its value, a project_id of null takes the draft out of its
+        project, and payload replaces the whole payload, checked as
+        createDraft's. An uploaded image in the description is one prepared for
+        this draft (asset.not_found) and confirmed (asset.not_uploaded). A draft
+        put in another project while the request waited answers
+        issue.draft_changed: try again.
       security: [{bearer: []}]
       x-problem-codes: [issue.draft_not_found, forbidden, validation_failed, issue.draft_changed, server_busy, asset.not_found, asset.not_uploaded]
       requestBody:
@@ -250,7 +270,7 @@ paths:
             schema: {$ref: '#/components/schemas/DraftUpdate'}
       responses:
         '200':
-          description: Success
+          description: The draft as changed.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Draft'}
@@ -259,16 +279,16 @@ paths:
     delete:
       operationId: deleteDraft
       tags: [issue]
-      summary: Delete your issue draft
+      summary: Delete a draft of yours
       description: >-
-        Deletes one of the caller's own drafts, those getDraft reads, and
-        the files prepared for it. A project changed while the request
-        waited answers issue.draft_changed: try again.
+        Deletes one of the caller's own drafts (getDraft) and its files. A draft
+        put in another project while the request waited answers
+        issue.draft_changed: try again.
       security: [{bearer: []}]
       x-problem-codes: [issue.draft_not_found, forbidden, issue.draft_changed, server_busy]
       responses:
         '204':
-          description: Success
+          description: The draft is deleted.
         default:
           $ref: '#/components/responses/Problem'
   /api/v0/drafts/{draft_id}/publish:
@@ -277,20 +297,23 @@ paths:
     post:
       operationId: publishDraft
       tags: [issue]
-      summary: Publish your stored issue draft
+      summary: Make a work item of a draft of yours
       description: >-
-        Accepts no request body. Creates from the locked stored payload and
-        soft-deletes the draft atomically. The payload is checked as
-        createIssue checks its body, its cycle and modules too, as they are
-        when it is published (planning.cycles_disabled,
-        planning.modules_disabled, planning.archived,
-        planning.cycle_completed); a refused publication leaves the draft as
-        it was, to be changed and published again.
+        Creates the work item one of the caller's own drafts (getDraft) holds,
+        and deletes the draft; its files become the work item's. It takes no
+        body. The draft needs a project (required on project_id), where the
+        caller may create work items, and its payload is checked as createIssue
+        checks a body, its cycle and modules too, as they are now
+        (planning.cycles_disabled, planning.modules_disabled, planning.archived,
+        planning.cycle_completed). Every file prepared for the draft
+        (listDraftAssetPreparations) is confirmed or deleted first
+        (asset.not_uploaded). A draft that is refused stays as it is, to be
+        changed and published again.
       security: [{bearer: []}]
       x-problem-codes: [issue.draft_not_found, project.not_found, forbidden, validation_failed, issue.draft_changed, project.archived, planning.cycles_disabled, planning.modules_disabled, planning.archived, planning.cycle_completed, server_busy, asset.not_found, asset.not_uploaded]
       responses:
         '201':
-          description: Success
+          description: The new work item.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/IssueDetail'}
@@ -302,36 +325,41 @@ paths:
       - name: user_id
         in: path
         required: true
-        description: The target account UUID, not a workspace membership row UUID.
+        description: The member's account id (MemberUser.id), not the id of his membership.
         schema: {type: string, format: uuid}
     get:
       operationId: listMemberIssues
       tags: [issue]
-      summary: List a workspace member's work item relationships
+      summary: List the work items of a workspace's member
       description: >-
-        Workspace admins and members may read; workspace guests are forbidden.
-        A target needs an undeleted workspace membership, active or ended.
-        Only projects the caller actively belongs to that are undeleted and
-        unarchived are included, applying the caller's OwnOnly restriction.
-        Deleted, archived and triage work items are excluded. project_id only
-        intersects this scope. Relationship filtering uses the path account,
-        never the caller's identity or the target's project permissions.
-        CSV alternatives use OR; different filters and repeated dates use AND.
-        Unknown parameters and repeated non-date parameters answer 422.
-        Binding precedes authentication: malformed paths or a missing relation
-        answer 400; repeated declared non-date queries answer 422 even without
-        a token. A group continuation retains filters and returns a flat page.
+        The work items a member of the workspace is assigned to, created or
+        subscribes to (relation), for the workspace's admins and members; a
+        guest is forbidden. They are those the caller sees: in the projects he
+        is himself a member of, archived ones aside, and as a guest who sees
+        only his own work items, those he created. Archived work items and those
+        in their project's intake are left out. One who left the workspace can
+        still be asked for; an account that never was its member answers
+        workspace.member_not_found. Values of one filter are alternatives, and
+        every filter given must hold. A value a filter does not take answers
+        validation_failed, not_allowed on the filter. With group_by the answer
+        has groups, each with its first page. To read on in one, send the same
+        query again with its key as group_key and its next_cursor as cursor: the
+        answer is then one flat page (IssueListPage).
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, workspace.not_found, workspace.member_not_found, forbidden]
       parameters:
         - name: relation
           in: query
           required: true
-          description: The target account's relationship; visibility always follows the caller.
+          description: >-
+            What the member has to do with the work items: they are assigned to
+            him, he created them, or he subscribes to them.
           schema: {type: string, enum: [assigned, created, subscribed]}
         - name: project_id
           in: query
-          description: UUID alternatives intersected with the caller's ordinary visible projects.
+          description: >-
+            Only work items of one of these projects, by id, separated by
+            commas; a project the caller does not list from adds none.
           style: form
           explode: false
           schema:
@@ -339,7 +367,9 @@ paths:
             items: {type: string}
         - name: state_group
           in: query
-          description: backlog, unstarted, started, completed or cancelled. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items in a state of one of these groups, separated by
+            commas: backlog, unstarted, started, completed, cancelled.
           style: form
           explode: false
           schema:
@@ -347,7 +377,9 @@ paths:
             items: {type: string}
         - name: priority
           in: query
-          description: urgent, high, medium, low or none. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items of one of these priorities, separated by commas:
+            urgent, high, medium, low, none.
           style: form
           explode: false
           schema:
@@ -355,7 +387,9 @@ paths:
             items: {type: string}
         - name: label_id
           in: query
-          description: UUID or none alternatives. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items with one of these labels, by id, separated by
+            commas; none for those without a label.
           style: form
           explode: false
           schema:
@@ -363,7 +397,11 @@ paths:
             items: {type: string}
         - name: start_date
           in: query
-          description: A day, a..b, ..b, a.. or none; repeated conditions use AND.
+          description: >-
+            Only work items that start then: a day as 2026-12-01; days as
+            2026-12-01..2026-12-31, either end left out for no bound; or none,
+            for those without a start date. Given several times, each must hold;
+            none is given alone.
           style: form
           explode: true
           schema:
@@ -371,7 +409,11 @@ paths:
             items: {type: string}
         - name: target_date
           in: query
-          description: A day, a..b, ..b, a.. or none; repeated conditions use AND.
+          description: >-
+            Only work items due then: a day as 2026-12-01; days as
+            2026-12-01..2026-12-31, either end left out for no bound; or none,
+            for those without a target date. Given several times, each must
+            hold; none is given alone.
           style: form
           explode: true
           schema:
@@ -379,31 +421,33 @@ paths:
             items: {type: string}
         - name: sub_issue
           in: query
-          description: Whether to include child work items. Only the strings true and false are allowed.
-          schema: {type: string, default: 'true'}
+          description: Whether work items under another one are listed too.
+          schema: {type: boolean, default: true}
         - name: group_by
           in: query
           description: >-
             Groups the work items by this field: the answer has groups
             (IssueListPage) instead of one flat page; left out, one flat page.
           schema:
-            $ref: '#/components/schemas/IssueListGroupField'
+            $ref: '../common.yaml#/components/schemas/IssueListGroupField'
         - name: order_by
           in: query
           description: >-
             The order of the work items (IssueListOrder); -created_at, the
             newest first, when left out.
           schema:
-            $ref: '#/components/schemas/IssueListOrder'
+            $ref: '../common.yaml#/components/schemas/IssueListOrder'
         - name: group_key
           in: query
-          description: The selected group key; checked against its grouping field.
+          description: >-
+            Only the group of group_by with this key (IssueListGroup.key), as
+            one flat page.
           schema: {type: string}
         - $ref: '../common.yaml#/components/parameters/Limit'
         - $ref: '../common.yaml#/components/parameters/Cursor'
       responses:
         '200':
-          description: A flat page or grouped pages. Group continuation returns a flat page.
+          description: One flat page; with group_by, groups.
           content:
             application/json:
               schema:
@@ -418,23 +462,23 @@ paths:
       tags: [issue]
       summary: List the work items of a workspace's projects
       description: >-
-        Workspace admins, members and guests may read. Only projects the caller
-        actively belongs to that are undeleted and unarchived are included,
-        applying the caller's OwnOnly restriction in each; a workspace admin
-        role or a public project adds no project the caller is not a member
-        of. Deleted, archived and triage work items are excluded. project_id
-        only intersects this scope. CSV alternatives use OR; different filters
-        and repeated dates use AND. Unknown parameters, among them cycle_id,
-        module_id, archived, relation and the grouping parameters, and repeated
-        non-date parameters answer 422. Binding precedes authentication:
-        malformed parameters answer 400; repeated declared non-date queries
-        answer 422 even without a token. The answer is always a flat page.
+        The work items of all the workspace's projects the caller is a member
+        of, archived ones aside, for the workspace's admins, members and guests;
+        in a project where he is a guest who sees only his own work items, those
+        he created. The workspace's admins see no more projects here than those,
+        and a public project is not added. Archived work items and those in
+        their project's intake are left out. Values of one filter are
+        alternatives, and every filter given must hold. A value a filter does
+        not take answers validation_failed, not_allowed on the filter. The
+        answer is always one flat page.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, workspace.not_found]
       parameters:
         - name: project_id
           in: query
-          description: UUID alternatives intersected with the caller's ordinary visible projects.
+          description: >-
+            Only work items of one of these projects, by id, separated by
+            commas; a project the caller does not list from adds none.
           style: form
           explode: false
           schema:
@@ -442,7 +486,8 @@ paths:
             items: {type: string}
         - name: state_id
           in: query
-          description: UUID alternatives. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items in one of these states, by id, separated by commas.
           style: form
           explode: false
           schema:
@@ -450,7 +495,9 @@ paths:
             items: {type: string}
         - name: state_group
           in: query
-          description: backlog, unstarted, started, completed or cancelled. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items in a state of one of these groups, separated by
+            commas: backlog, unstarted, started, completed, cancelled.
           style: form
           explode: false
           schema:
@@ -458,7 +505,9 @@ paths:
             items: {type: string}
         - name: priority
           in: query
-          description: urgent, high, medium, low or none. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items of one of these priorities, separated by commas:
+            urgent, high, medium, low, none.
           style: form
           explode: false
           schema:
@@ -466,7 +515,9 @@ paths:
             items: {type: string}
         - name: label_id
           in: query
-          description: UUID or none alternatives. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items with one of these labels, by id, separated by
+            commas; none for those without a label.
           style: form
           explode: false
           schema:
@@ -474,7 +525,9 @@ paths:
             items: {type: string}
         - name: assignee_id
           in: query
-          description: UUID, me or none alternatives. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items assigned to one of these accounts, by id, separated
+            by commas; me for the caller, none for those assigned to no one.
           style: form
           explode: false
           schema:
@@ -482,7 +535,9 @@ paths:
             items: {type: string}
         - name: created_by_id
           in: query
-          description: UUID or me alternatives. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items one of these accounts created, by id, separated by
+            commas; me for the caller.
           style: form
           explode: false
           schema:
@@ -490,7 +545,9 @@ paths:
             items: {type: string}
         - name: mention_id
           in: query
-          description: UUID or me alternatives. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items whose description mentions one of these accounts, by
+            id, separated by commas; me for the caller.
           style: form
           explode: false
           schema:
@@ -498,7 +555,9 @@ paths:
             items: {type: string}
         - name: subscriber_id
           in: query
-          description: UUID or me alternatives. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items one of these accounts subscribes to, by id,
+            separated by commas; me for the caller.
           style: form
           explode: false
           schema:
@@ -506,7 +565,11 @@ paths:
             items: {type: string}
         - name: start_date
           in: query
-          description: A day, a..b, ..b, a.. or none; repeated conditions use AND.
+          description: >-
+            Only work items that start then: a day as 2026-12-01; days as
+            2026-12-01..2026-12-31, either end left out for no bound; or none,
+            for those without a start date. Given several times, each must hold;
+            none is given alone.
           style: form
           explode: true
           schema:
@@ -514,7 +577,11 @@ paths:
             items: {type: string}
         - name: target_date
           in: query
-          description: A day, a..b, ..b, a.. or none; repeated conditions use AND.
+          description: >-
+            Only work items due then: a day as 2026-12-01; days as
+            2026-12-01..2026-12-31, either end left out for no bound; or none,
+            for those without a target date. Given several times, each must
+            hold; none is given alone.
           style: form
           explode: true
           schema:
@@ -522,22 +589,22 @@ paths:
             items: {type: string}
         - name: sub_issue
           in: query
-          description: Whether to include child work items. Only the strings true and false are allowed.
-          schema: {type: string, default: 'true'}
+          description: Whether work items under another one are listed too.
+          schema: {type: boolean, default: true}
         - name: order_by
           in: query
           description: >-
             The order of the work items (IssueListOrder); -created_at, the
             newest first, when left out.
           schema:
-            $ref: '#/components/schemas/IssueListOrder'
+            $ref: '../common.yaml#/components/schemas/IssueListOrder'
         - $ref: '../common.yaml#/components/parameters/Limit'
         - $ref: '../common.yaml#/components/parameters/Cursor'
       responses:
         '200':
           description: >-
-            Always a flat page with total, data and next_cursor; a cursor past
-            the end answers no data with the total.
+            One flat page, always with total, data and next_cursor. A cursor
+            past the end answers no data and the total.
           content:
             application/json:
               schema:
@@ -552,23 +619,27 @@ paths:
       tags: [issue]
       summary: List a project's work items
       description: >-
-        Active work items require issue.read; archived=true selects archived
-        work items and requires issue.archive. An archived project remains
-        readable. Only the explicit project's grant applies, including the
-        caller's OwnOnly restriction. Deleted and triage work items are excluded.
-        CSV alternatives use OR, different filters use AND; repeated date
-        conditions also use AND. Unknown parameters, invalid business values
-        and repeated non-date parameters are 422 not_allowed. Parameter binding
-        precedes authentication: malformed paths and non-integer limits are 400,
-        repeated non-date query parameters are 422 even without a token.
-        Group and cell continuation retains the original filters and returns
-        the flat envelope with the selected group or cell total.
+        The project's work items, for its admins, members and guests; a guest of
+        a project that does not show its guests every work item
+        (guest_view_all_features false) lists those he created. An archived
+        project's are listed as any other's. The archived work items are listed
+        with archived=true alone, for the project's admins and members
+        (forbidden to its guests); those in the project's intake, by
+        listIntakeIssues alone. Values of one filter are alternatives, and every
+        filter given must hold. A value a filter does not take answers
+        validation_failed, not_allowed on the filter. With group_by the answer
+        has groups, each with its first page; with sub_group_by too, each group
+        has lanes, each with its first page. To read on in one, send the same
+        query again with its key as group_key, a lane's as sub_group_key too,
+        and its next_cursor as cursor: the answer is then one flat page
+        (IssueListPage).
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, project.not_found, forbidden]
       parameters:
         - name: state_id
           in: query
-          description: UUID alternatives. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items in one of these states, by id, separated by commas.
           style: form
           explode: false
           schema:
@@ -576,7 +647,9 @@ paths:
             items: {type: string}
         - name: state_group
           in: query
-          description: backlog, unstarted, started, completed or cancelled. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items in a state of one of these groups, separated by
+            commas: backlog, unstarted, started, completed, cancelled.
           style: form
           explode: false
           schema:
@@ -584,7 +657,9 @@ paths:
             items: {type: string}
         - name: priority
           in: query
-          description: urgent, high, medium, low or none. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items of one of these priorities, separated by commas:
+            urgent, high, medium, low, none.
           style: form
           explode: false
           schema:
@@ -592,7 +667,9 @@ paths:
             items: {type: string}
         - name: label_id
           in: query
-          description: UUID or none alternatives. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items with one of these labels, by id, separated by
+            commas; none for those without a label.
           style: form
           explode: false
           schema:
@@ -600,7 +677,9 @@ paths:
             items: {type: string}
         - name: assignee_id
           in: query
-          description: UUID, me or none alternatives. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items assigned to one of these accounts, by id, separated
+            by commas; me for the caller, none for those assigned to no one.
           style: form
           explode: false
           schema:
@@ -608,7 +687,9 @@ paths:
             items: {type: string}
         - name: created_by_id
           in: query
-          description: UUID or me alternatives. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items one of these accounts created, by id, separated by
+            commas; me for the caller.
           style: form
           explode: false
           schema:
@@ -616,7 +697,9 @@ paths:
             items: {type: string}
         - name: mention_id
           in: query
-          description: UUID or me alternatives. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items whose description mentions one of these accounts, by
+            id, separated by commas; me for the caller.
           style: form
           explode: false
           schema:
@@ -624,7 +707,9 @@ paths:
             items: {type: string}
         - name: subscriber_id
           in: query
-          description: UUID or me alternatives. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items one of these accounts subscribes to, by id,
+            separated by commas; me for the caller.
           style: form
           explode: false
           schema:
@@ -633,9 +718,8 @@ paths:
         - name: cycle_id
           in: query
           description: >-
-            UUID or none alternatives. CSV; repeated parameters are not allowed.
-            A work item's undeleted cycle membership counts, an archived cycle's
-            too; none selects work items in no cycle.
+            Only work items in one of these cycles, by id, separated by commas,
+            an archived one too; none for those in no cycle.
           style: form
           explode: false
           schema:
@@ -644,9 +728,8 @@ paths:
         - name: module_id
           in: query
           description: >-
-            UUID or none alternatives. CSV; repeated parameters are not allowed.
-            A work item's undeleted module memberships count, an archived
-            module's too; none selects work items in no module.
+            Only work items in one of these modules, by id, separated by commas,
+            an archived one too; none for those in no module.
           style: form
           explode: false
           schema:
@@ -654,7 +737,11 @@ paths:
             items: {type: string}
         - name: start_date
           in: query
-          description: A day, a..b, ..b, a.. or none; repeated conditions use AND.
+          description: >-
+            Only work items that start then: a day as 2026-12-01; days as
+            2026-12-01..2026-12-31, either end left out for no bound; or none,
+            for those without a start date. Given several times, each must hold;
+            none is given alone.
           style: form
           explode: true
           schema:
@@ -662,7 +749,11 @@ paths:
             items: {type: string}
         - name: target_date
           in: query
-          description: A day, a..b, ..b, a.. or none; repeated conditions use AND.
+          description: >-
+            Only work items due then: a day as 2026-12-01; days as
+            2026-12-01..2026-12-31, either end left out for no bound; or none,
+            for those without a target date. Given several times, each must
+            hold; none is given alone.
           style: form
           explode: true
           schema:
@@ -670,19 +761,21 @@ paths:
             items: {type: string}
         - name: sub_issue
           in: query
-          description: Whether to include child work items. Only the strings true and false are allowed.
-          schema: {type: string, default: 'true'}
+          description: Whether work items under another one are listed too.
+          schema: {type: boolean, default: true}
         - name: archived
           in: query
-          description: Select only archived work items when true. Only the strings true and false are allowed.
-          schema: {type: string, default: 'false'}
+          description: >-
+            Lists the archived work items alone when true, and none of them when
+            false.
+          schema: {type: boolean, default: false}
         - name: group_by
           in: query
           description: >-
             Groups the work items by this field: the answer has groups
             (IssueListPage) instead of one flat page; left out, one flat page.
           schema:
-            $ref: '#/components/schemas/IssueListGroupField'
+            $ref: '../common.yaml#/components/schemas/IssueListGroupField'
         - name: sub_group_by
           in: query
           description: >-
@@ -690,27 +783,34 @@ paths:
             (IssueListPage's subgroup_totals); it needs group_by. Left out, no
             lanes.
           schema:
-            $ref: '#/components/schemas/IssueListGroupField'
+            $ref: '../common.yaml#/components/schemas/IssueListGroupField'
         - name: order_by
           in: query
           description: >-
             The order of the work items (IssueListOrder); -created_at, the
             newest first, when left out.
           schema:
-            $ref: '#/components/schemas/IssueListOrder'
+            $ref: '../common.yaml#/components/schemas/IssueListOrder'
         - name: group_key
           in: query
-          description: The selected group key; checked against its grouping field.
+          description: >-
+            Only the group of group_by with this key (IssueListGroup.key), as
+            one flat page; with sub_group_by, only its lane that sub_group_key
+            names.
           schema: {type: string}
         - name: sub_group_key
           in: query
-          description: The selected group key; checked against its grouping field.
+          description: >-
+            Only the lane of the group with this key (IssueListSubgroup.key);
+            given with group_key when sub_group_by is given, and only then.
           schema: {type: string}
         - $ref: '../common.yaml#/components/parameters/Limit'
         - $ref: '../common.yaml#/components/parameters/Cursor'
       responses:
         '200':
-          description: A flat page, grouped pages, or lanes. Absent branches are omitted.
+          description: >-
+            One flat page; with group_by, groups; with sub_group_by too, groups
+            of lanes.
           content:
             application/json:
               schema:
@@ -722,9 +822,6 @@ paths:
       tags: [issue]
       summary: Create a work item in a project
       description: >-
-        Canonical asset IDs in description images must belong to this final
-        work item. A new item has no existing asset scope, so references to
-        another item or draft answer asset.not_found and roll back its sequence.
         For the project's admins and members; not in an archived project
         (project.archived). The name, without the white space around it, has
         1–255 characters, without NUL, and is stored so; at most 100
@@ -756,7 +853,9 @@ paths:
         the project's default, the priority none, and the assignee the
         project's default assignee while he is still an active member of it
         who is not its guest, else no one, and the work item is in no cycle
-        and no module. The work item
+        and no module. The description of a new work item has no uploaded
+        image: one is prepared for a work item that exists (createAsset), then
+        put in by updateIssue; one in it answers asset.not_found. The work item
         takes the project's next number, never used again, also after a
         deletion; it comes after its state's work items,
         archived ones too: its sort order is their greatest plus 10000, or
@@ -793,11 +892,9 @@ paths:
       description: >-
         For the project's admins, members and guests, the project archived
         or not, its intake turned on or off. The query is checked first:
-        CSV alternatives use OR and different filters AND; each parameter is
-        given once. Unknown parameters, invalid business values and repeated
-        parameters are 422 not_allowed; malformed query encoding and a
-        noninteger limit are 400. Parameter binding precedes
-        authentication: repeated parameters are 422 even without a token.
+        values of one filter are alternatives, and every filter given must
+        hold; a value a filter does not take answers validation_failed,
+        not_allowed on the filter.
         Then a project that does not exist, is deleted, or that the caller
         does not see answers project.not_found; one he sees but whose intake
         he may not read, forbidden. The work items listed are the project's
@@ -814,18 +911,17 @@ paths:
         is the project list's (Issue), its sub-items counted and its parent
         shown as the caller sees them, with its intake row as the work
         item's detail shows it at the moment of the request
-        (IssueDetail.intake). The page is read at that one moment, in one
-        snapshot.
+        (IssueDetail.intake).
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, project.not_found, forbidden]
       parameters:
         - name: status
           in: query
           description: >-
-            pending, snoozed, accepted, declined or duplicate alternatives,
-            each the status at the moment of the request: pending takes a
-            snooze whose time has come, snoozed one whose time has not; left
-            out, every status. CSV; repeated parameters are not allowed.
+            Only work items of one of these statuses, separated by commas, as
+            they are at the moment of the request: pending, which takes a snooze
+            whose time has come; snoozed, one whose time has not; accepted,
+            declined, duplicate. Left out, every status.
           style: form
           explode: false
           schema:
@@ -833,7 +929,9 @@ paths:
             items: {type: string}
         - name: priority
           in: query
-          description: urgent, high, medium, low or none. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items of one of these priorities, separated by commas:
+            urgent, high, medium, low, none.
           style: form
           explode: false
           schema:
@@ -841,7 +939,9 @@ paths:
             items: {type: string}
         - name: label_id
           in: query
-          description: UUID or none alternatives. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items with one of these labels, by id, separated by
+            commas; none for those without a label.
           style: form
           explode: false
           schema:
@@ -849,7 +949,9 @@ paths:
             items: {type: string}
         - name: assignee_id
           in: query
-          description: UUID, me or none alternatives. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items assigned to one of these accounts, by id, separated
+            by commas; me for the caller, none for those assigned to no one.
           style: form
           explode: false
           schema:
@@ -857,7 +959,9 @@ paths:
             items: {type: string}
         - name: created_by_id
           in: query
-          description: UUID or me alternatives. CSV; repeated parameters are not allowed.
+          description: >-
+            Only work items one of these accounts created, by id, separated by
+            commas; me for the caller.
           style: form
           explode: false
           schema:
@@ -866,17 +970,16 @@ paths:
         - name: created_at
           in: query
           description: >-
-            A day, a..b, ..b or a.., not none, of the work item's creation:
-            from the first day's midnight UTC, in it, to the midnight after
-            the last, out of it. Repeated parameters are not allowed.
+            Only work items created then: a day as 2026-12-01, or days as
+            2026-12-01..2026-12-31, either end left out for no bound. The days
+            are UTC's, the last one whole.
           schema: {type: string}
         - name: updated_at
           in: query
           description: >-
-            A day, a..b, ..b or a.., not none, of the work item's last
-            change: from the first day's midnight UTC, in it, to the
-            midnight after the last, out of it. Repeated parameters are not
-            allowed.
+            Only work items last changed then: a day as 2026-12-01, or days as
+            2026-12-01..2026-12-31, either end left out for no bound. The days
+            are UTC's, the last one whole.
           schema: {type: string}
         - name: order_by
           in: query
@@ -1015,21 +1118,21 @@ paths:
       description: >-
         For the project's admins, and for the member or guest who submitted
         the work item, which he created (created_by_id): one of no known
-        creator has no submitter. A guest changes its name, its description
-        and skip_activity alone. The fields given change and the others
-        stay; a list given is the work item's new list, empty for none. The
-        values follow updateIssue's rules (validation_failed), checked
-        before the work item is looked at. A work item that does not exist,
+        creator has no submitter. A guest changes its name and its
+        description alone. The fields given change and the others stay; a
+        list given is the work item's new list, empty for none. The values
+        follow updateIssue's rules (validation_failed), checked before the
+        work item is looked at. A work item that does not exist,
         is deleted, whose project the caller does not see, or that he did
         not create as a guest who sees only his own (getIssue) answers
         issue.intake_not_found, whatever his role may do; one whose project
         he sees but whose intake he may not change, forbidden; then one
         without an intake row, never submitted, issue.intake_not_found
         again, the same answer; then, but for the project's admins, one the
-        caller did not submit, forbidden, and a guest's field but the name,
-        the description and skip_activity, forbidden, given even as it is;
-        each before the project is locked, and with the project locked the
-        role, the intake row and the submitter are decided again. Then an
+        caller did not submit, forbidden, and a guest's field but the name
+        and the description, forbidden, given even as it is; each before
+        the project is locked, and with the project locked the role, the
+        intake row and the submitter are decided again. Then an
         archived project refuses it (project.archived), then a project
         whose intake is turned off (issue.intake_disabled), as the project
         locked reads it; then a work item whose intake row is stored
@@ -1105,27 +1208,25 @@ paths:
       tags: [issue]
       summary: Count the pending work items of a workspace's intakes
       description: >-
-        For the workspace's admins, members and guests. A workspace that
-        does not exist, is deleted, or that the caller is no active member
-        of answers workspace.not_found; one in which his role may not count
-        them, forbidden. Each project of the workspace the caller is an
-        active member of that is undeleted, unarchived and has its intake
-        turned on is listed once, in id order, one without a pending work
-        item too, with its undeleted work items whose intake row is pending
-        at the moment of the request, a snooze whose time has come among
-        them; a guest of a project that does not show its guests every work
-        item (guest_view_all_features false) counts only those he created.
-        The projects and their numbers are read at that one moment, in one
-        snapshot.
+        For the workspace's admins, members and guests. A workspace that does
+        not exist, is deleted, or that the caller is no active member of answers
+        workspace.not_found. Each project of the workspace the caller is an
+        active member of that is undeleted, unarchived and has its intake turned
+        on is listed once, in id order, one without a pending work item too,
+        with its undeleted work items whose intake row is pending at the moment
+        of the request, a snooze whose time has come among them; a guest of a
+        project that does not show its guests every work item
+        (guest_view_all_features false) counts only those he created. The
+        projects and their numbers are read at that one moment.
       security: [{bearer: []}]
-      x-problem-codes: [workspace.not_found, forbidden]
+      x-problem-codes: [workspace.not_found]
       responses:
         '200':
           description: The number of pending work items of each project's intake.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IntakeCounts'
+                $ref: '#/components/schemas/IntakeCountList'
         default:
           $ref: '#/components/responses/Problem'
   /api/v0/issues/{issue_id}:
@@ -1160,64 +1261,59 @@ paths:
       tags: [issue]
       summary: Change a work item
       description: >-
-        Description image references are checked after host authorization and
-        archival rules. New references must be uploaded preparations of this
-        author, purpose and full host; other members may retain bound images of
-        this host. Invalid references answer asset.not_found, unfinished ones
-        asset.not_uploaded. Even an unchanged body validates its references;
-        binding a legitimate legacy preparation preserves the issue audit and
-        versions. Removing an image never unbinds its historical asset.
-        For the admins and members of its project. The fields given change
-        and the others stay; a list given is the work item's new list, empty
-        for none. The values follow createIssue's rules, but for the order of
-        the dates (validation_failed), checked before the work item is looked
-        at. A work item that does not exist, is deleted, whose project the
-        caller does not see, or that he did not create as a guest who sees
-        only his own (getIssue) answers issue.not_found, whatever his role
-        may do; one whose project he sees but whose work items he may not
-        change, forbidden; both are answered before the project is locked,
-        and with the project locked the role is decided again. A work item in
-        its project's intake (IssueDetail.intake, not accepted) cannot be
-        changed (issue.in_triage), answered after them, before the project is
-        locked and again with it locked. A work item of an archived project
-        cannot be changed (project.archived), nor then an archived work item
-        (issue.archived), even by a change that changes nothing. Then the state, when it changes, is one of the project's,
-        not its triage state; each account the work item is newly assigned to
-        is an active member of the project who is not its guest, while one it
-        keeps stays assigned whatever has become of him; each label added is
-        one of the project's; the start date the work item then has is not
-        after its target date, each as given or, not given, as it is: at
-        start_date when the start date alone is given, else at target_date;
-        the parent, when it changes to a work item, is one of the project's
-        that is not archived, that the caller sees and that is not in the
-        project's intake, and neither the work item nor one under it
-        (validation_failed, every problem at once). A
-        change that changes nothing writes nothing, and the work item is
-        answered as it is; giving the cycle it is in changes nothing. A
-        change of its cycle, its leaving one too, needs the project's cycles
-        turned on (planning.cycles_disabled), checked before the values; a
-        cycle it joins, the one it moves to, is not archived
-        (planning.archived), is an undeleted cycle of the project
+        For the admins and members of its project. The fields given change and
+        the others stay; a list given is the work item's new list, empty for
+        none. The values follow createIssue's rules, but for the order of the
+        dates (validation_failed), checked before the work item is looked at. A
+        work item that does not exist, is deleted, whose project the caller does
+        not see, or that he did not create as a guest who sees only his own
+        (getIssue) answers issue.not_found, whatever his role may do; one whose
+        project he sees but whose work items he may not change, forbidden; both
+        are answered before the project is locked, and with the project locked
+        the role is decided again. A work item in its project's intake
+        (IssueDetail.intake, not accepted) cannot be changed (issue.in_triage),
+        answered after them, before the project is locked and again with it
+        locked. A work item of an archived project cannot be changed
+        (project.archived), nor then an archived work item (issue.archived),
+        even by a change that changes nothing. Then the state, when it changes,
+        is one of the project's, not its triage state; each account the work
+        item is newly assigned to is an active member of the project who is not
+        its guest, while one it keeps stays assigned whatever has become of him;
+        each label added is one of the project's; the start date the work item
+        then has is not after its target date, each as given or, not given, as
+        it is: at start_date when the start date alone is given, else at
+        target_date; the parent, when it changes to a work item, is one of the
+        project's that is not archived, that the caller sees and that is not in
+        the project's intake, and neither the work item nor one under it
+        (validation_failed, every problem at once). An uploaded image that the
+        description never had is one the caller prepared for it and confirmed
+        (createAsset, completeAsset): any other answers asset.not_found, one not
+        confirmed asset.not_uploaded. A change that changes nothing writes
+        nothing, and the work item is answered as it is; giving the cycle it is
+        in changes nothing. A change of its cycle, its leaving one too, needs
+        the project's cycles turned on (planning.cycles_disabled), checked
+        before the values; a cycle it joins, the one it moves to, is not
+        archived (planning.archived), is an undeleted cycle of the project
         (validation_failed, cycle_id, with the other problems), and has not
-        ended on the day of the write in the project's time zone, refused
-        last, after the description's images (planning.cycle_completed); the
-        cycle it leaves is not checked, archived or ended too. A change of
-        its modules, a new set replacing the whole, at most 100, each named
-        once, its leaving one too, needs the project's modules turned on
-        (planning.modules_disabled), after its cycles; each module it joins
-        is not archived (planning.archived) and is an undeleted module of
-        the project (validation_failed, module_ids[i], at its place in
-        module_ids, with the other problems); the modules it keeps and
-        leaves are not checked, archived too, and giving the modules it is
-        in, in any order, changes nothing. Otherwise the work item is changed last by the
-        caller; moved into a state of the completed group, it is completed
-        at the change, and moved into another, not completed; the accounts
-        newly assigned subscribe to it; its activity says what changed: the
-        name, the parent, the priority, the state, the start and the target
-        dates, each label and each assignee added and removed, the cycle it
-        joins, moves to or leaves, and each module it joins and leaves. Every
-        row it writes is the caller's, at one moment. A project with too many writes on its work items at once
-        answers server_busy, with Retry-After: try again then.
+        ended on the day of the write in the project's time zone, refused last,
+        after the description's images (planning.cycle_completed); the cycle it
+        leaves is not checked, archived or ended too. A change of its modules, a
+        new set replacing the whole, at most 100, each named once, its leaving
+        one too, needs the project's modules turned on
+        (planning.modules_disabled), after its cycles; each module it joins is
+        not archived (planning.archived) and is an undeleted module of the
+        project (validation_failed, module_ids[i], at its place in module_ids,
+        with the other problems); the modules it keeps and leaves are not
+        checked, archived too, and giving the modules it is in, in any order,
+        changes nothing. Otherwise the work item is changed last by the caller;
+        moved into a state of the completed group, it is completed at the
+        change, and moved into another, not completed; the accounts newly
+        assigned subscribe to it; its activity says what changed: the name, the
+        parent, the priority, the state, the start and the target dates, each
+        label and each assignee added and removed, the cycle it joins, moves to
+        or leaves, and each module it joins and leaves. Every row it writes is
+        the caller's, at one moment. A project with too many writes on its work
+        items at once answers server_busy, with Retry-After: try again then.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.not_found, forbidden, issue.in_triage, project.archived, issue.archived, planning.cycles_disabled, planning.modules_disabled, planning.archived, planning.cycle_completed, server_busy, asset.not_found, asset.not_uploaded]
       requestBody:
@@ -1352,9 +1448,8 @@ paths:
         archived work item, or one of an archived project, is subscribed to
         as any other. The subscription is made by the caller at the moment
         of the request; the work item itself is not changed and has no
-        activity for it. A wait for the work item's row longer than the
-        lock timeout of the writes on work items answers server_busy, with
-        Retry-After: try again then.
+        activity for it. A wait for the work item's row that lasts too long
+        answers server_busy, with Retry-After: try again then.
       security: [{bearer: []}]
       x-problem-codes: [issue.not_found, forbidden, server_busy]
       responses:
@@ -1376,9 +1471,8 @@ paths:
         answered the same, and nothing is written. An archived work item,
         or one of an archived project, is unsubscribed from as any other;
         the work item itself is not changed and has no activity for it. A
-        wait for the work item's row longer than the lock timeout of the
-        writes on work items answers server_busy, with Retry-After: try
-        again then.
+        wait for the work item's row that lasts too long answers server_busy,
+        with Retry-After: try again then.
       security: [{bearer: []}]
       x-problem-codes: [issue.not_found, forbidden, server_busy]
       responses:
@@ -1409,7 +1503,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueCollection'
+                $ref: '#/components/schemas/IssueList'
         default:
           $ref: '#/components/responses/Problem'
     post:
@@ -1456,7 +1550,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueCollection'
+                $ref: '#/components/schemas/IssueList'
         default:
           $ref: '#/components/responses/Problem'
   /api/v0/issues/{issue_id}/relations:
@@ -1484,7 +1578,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueRelationCollection'
+                $ref: '#/components/schemas/IssueRelationList'
         default:
           $ref: '#/components/responses/Problem'
     post:
@@ -1538,7 +1632,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueRelationCollection'
+                $ref: '#/components/schemas/IssueRelationList'
         default:
           $ref: '#/components/responses/Problem'
   /api/v0/issue-relations/{relation_id}:
@@ -1618,30 +1712,34 @@ paths:
     get:
       operationId: listIssueReactions
       tags: [issue]
-      summary: List reactions on a visible work item
-      description: Uses issue.read, including guest visibility. Live reactions are ordered by (created_at,id) ascending in one independent read snapshot.
+      summary: List the reactions to a work item
+      description: >-
+        Every reaction to the work item, the oldest first, for whoever may read
+        it (getIssue).
       security: [{bearer: []}]
       x-problem-codes: [issue.not_found, forbidden]
       responses:
         '200':
-          description: Live reactions, including an empty data array.
+          description: The reactions; an empty list for none.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueReactionCollection'
+                $ref: '#/components/schemas/IssueReactionList'
         default:
           $ref: '#/components/responses/Problem'
     post:
       operationId: addIssueReaction
       tags: [issue]
-      summary: Add the caller's reaction
+      summary: React to a work item
       description: >-
-        Admins, members and guests may react to visible issues. Invalid decimal
-        codes answer validation_failed before reads. Visibility and role are checked
-        before the write gate and again under the project lock. Project archival
-        precedes issue archival, then an existing live reaction of this caller
-        answers issue.reaction_exists. Success updates the issue audit and adds
-        the reaction at one moment, without activity or subscription changes.
+        Adds the caller's reaction to the work item, for whoever may read it
+        (getIssue). The reaction's form is checked first (validation_failed). A
+        work item that does not exist, is deleted or that the caller does not
+        see answers issue.not_found. An archived project refuses it
+        (project.archived), and so does an archived work item (issue.archived).
+        A reaction the caller gave it already answers issue.reaction_exists. The
+        work item counts as changed by the caller; its activity and its
+        subscribers stay as they are.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.not_found, forbidden, project.archived, issue.archived, issue.reaction_exists, server_busy]
       requestBody:
@@ -1675,18 +1773,17 @@ paths:
     delete:
       operationId: removeIssueReaction
       tags: [issue]
-      summary: Remove the caller's reaction
+      summary: Take back a reaction to a work item
       description: >-
-        Uses addIssueReaction's role, visibility, validation and archive order.
-        Only the caller's own live reaction is removed; absence answers
-        issue.reaction_not_found, even when another actor has the same reaction.
-        Success updates the issue audit and soft-deletes the reaction at one
-        moment, without activity or subscription changes.
+        Removes the caller's own reaction, with addIssueReaction's checks in
+        their order. One the caller did not give answers
+        issue.reaction_not_found, even when another account did. The work item
+        counts as changed by the caller; its activity stays as it is.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.not_found, forbidden, project.archived, issue.archived, issue.reaction_not_found, server_busy]
       responses:
         '204':
-          description: The caller's reaction was removed.
+          description: The reaction is removed.
         default:
           $ref: '#/components/responses/Problem'
   /api/v0/issue-comments/{comment_id}/reactions:
@@ -1701,13 +1798,16 @@ paths:
     post:
       operationId: addCommentReaction
       tags: [issue]
-      summary: Add the caller's reaction
+      summary: React to a comment
       description: >-
-        Admins, members and guests may react to visible comments, regardless of comment author. Invalid decimal
-        codes answer validation_failed before reads. Visibility and role are checked
-        before the write gate and again under the project lock. Project archival
-        precedes issue archival, then an existing live reaction of this caller
-        answers issue.reaction_exists. Success adds only the reaction, preserving all issue and comment audit fields, activities and subscriptions.
+        Adds the caller's reaction to the comment, whoever wrote it, for whoever
+        may read its work item (getIssue). The reaction's form is checked first
+        (validation_failed). A comment that does not exist, is deleted or whose
+        work item the caller does not see answers issue.comment_not_found. An
+        archived project refuses it (project.archived), and so does an archived
+        work item (issue.archived). A reaction the caller gave it already
+        answers issue.reaction_exists. Neither the comment nor the work item
+        counts as changed.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.comment_not_found, forbidden, project.archived, issue.archived, issue.reaction_exists, server_busy]
       requestBody:
@@ -1747,17 +1847,17 @@ paths:
     delete:
       operationId: removeCommentReaction
       tags: [issue]
-      summary: Remove the caller's reaction
+      summary: Take back a reaction to a comment
       description: >-
-        Uses addCommentReaction's role, visibility, validation and archive order.
-        Only the caller's own live reaction is removed; absence answers
-        issue.reaction_not_found, even when another actor has the same reaction.
-        Success soft-deletes only the reaction, preserving all parent audit fields, activities and subscriptions.
+        Removes the caller's own reaction, with addCommentReaction's checks in
+        their order. One the caller did not give answers
+        issue.reaction_not_found, even when another account did. Neither the
+        comment nor the work item counts as changed.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.comment_not_found, forbidden, project.archived, issue.archived, issue.reaction_not_found, server_busy]
       responses:
         '204':
-          description: The caller's reaction was removed.
+          description: The reaction is removed.
         default:
           $ref: '#/components/responses/Problem'
   /api/v0/issues/{issue_id}/links:
@@ -1766,37 +1866,36 @@ paths:
     get:
       operationId: listIssueLinks
       tags: [issue]
-      summary: List links on a visible work item
+      summary: List a work item's links
       description: >-
-        Uses issue.read and its guest visibility rule in one read snapshot.
-        Links are in descending (created_at, id) order, without pagination.
+        Every link of the work item, the newest first, for whoever may read it
+        (getIssue).
       security: [{bearer: []}]
       x-problem-codes: [issue.not_found, forbidden]
       responses:
         '200':
-          description: Links, with an empty data array when none exist.
+          description: The links; an empty list for none.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueLinkCollection'
+                $ref: '#/components/schemas/IssueLinkList'
         default:
           $ref: '#/components/responses/Problem'
     post:
       operationId: createIssueLink
       tags: [issue]
-      summary: Create a link on a visible work item
+      summary: Add a link to a work item
       description: >-
-        Uses issue.update, with hidden work items answering issue.not_found
-        before forbidden. Domain validation precedes permission and the write
-        gate. Locks the project, repeats authorization, and refuses archived
-        projects before archived work items. URLs trim surrounding whitespace
-        and default to http; HTTP scheme recognition ignores case while stored
-        URL casing is preserved. At most 2048 Unicode characters after
-        normalization, without credentials, zones or control characters.
-        Duplicate live URLs on this issue answer issue.link_exists. Titles
-        retain whitespace and permit null or empty text, at most 255 characters.
-        All business, activity and event rows share one actor and moment.
-        Busy projects answer 503 server_busy with Retry-After.
+        For the admins and members of the work item's project. The URL loses the
+        white space around it, and gets http:// when it names no scheme. It is
+        an HTTP or HTTPS URL without credentials, zones or control characters,
+        of at most 2048 characters, and the title has at most 255
+        (validation_failed). A work item that does not exist, is deleted or that
+        the caller does not see answers issue.not_found. An archived project
+        refuses it (project.archived), and so does an archived work item
+        (issue.archived). A URL the work item has a link to already answers
+        issue.link_exists. The work item's activity says the link was added. Its
+        metadata is empty until nerve has read the page.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.not_found, forbidden, issue.link_exists, project.archived, issue.archived, server_busy]
       requestBody:
@@ -1807,7 +1906,7 @@ paths:
               $ref: '#/components/schemas/IssueLinkCreate'
       responses:
         '201':
-          description: The new link, with empty preview metadata.
+          description: The new link, without metadata yet.
           content:
             application/json:
               schema:
@@ -1826,16 +1925,18 @@ paths:
     patch:
       operationId: updateIssueLink
       tags: [issue]
-      summary: Update a link on a visible work item
+      summary: Change a link of a work item
       description: >-
-        Uses issue.update, including the parent work item's guest visibility.
-        Members may edit another member's link. Validates supplied fields before
-        permissions and the write gate; rereads the link under the project lock.
-        Archived projects precede archived work items, even for a no-op.
-        Omitted title stays unchanged, null clears it, and empty text is kept.
-        URL changes clear preview metadata; title-only changes preserve current
-        database metadata and emit an updated event without a URL activity.
-        Busy projects answer 503 server_busy with Retry-After.
+        For the admins and members of the work item's project, whoever added the
+        link. A field left out keeps its value; a title of null clears it. The
+        values are checked first, as createIssueLink's. A link that does not
+        exist, is deleted or whose work item the caller does not see answers
+        issue.link_not_found. An archived project refuses it (project.archived),
+        and so does an archived work item (issue.archived), even for a change of
+        nothing. Another link of the work item with the URL answers
+        issue.link_exists. A new URL clears the metadata until nerve has read
+        the page, and the work item's activity says so; a new title alone does
+        neither.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.link_not_found, forbidden, issue.link_exists, project.archived, issue.archived, server_busy]
       requestBody:
@@ -1843,10 +1944,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/IssueLinkPatch'
+              $ref: '#/components/schemas/IssueLinkUpdate'
       responses:
         '200':
-          description: The current link after the update, including current metadata.
+          description: The link as it is now.
           content:
             application/json:
               schema:
@@ -1856,18 +1957,18 @@ paths:
     delete:
       operationId: deleteIssueLink
       tags: [issue]
-      summary: Delete a link on a visible work item
+      summary: Remove a link of a work item
       description: >-
-        Uses issue.update and the parent work item's guest visibility, without an
-        author restriction. Rereads the live link under the project lock.
-        Refuses archived projects before archived work items. Soft deletion,
-        audit, activity and event share one actor and moment in one transaction.
-        Busy projects answer 503 server_busy with Retry-After.
+        For the admins and members of the work item's project, whoever added the
+        link. A link that does not exist, is deleted or whose work item the
+        caller does not see answers issue.link_not_found. An archived project
+        refuses it (project.archived), and so does an archived work item
+        (issue.archived). The work item's activity says the link was removed.
       security: [{bearer: []}]
       x-problem-codes: [issue.link_not_found, forbidden, project.archived, issue.archived, server_busy]
       responses:
         '204':
-          description: The link was deleted.
+          description: The link is removed.
         default:
           $ref: '#/components/responses/Problem'
   /api/v0/issues/{issue_id}/comments:
@@ -1876,13 +1977,10 @@ paths:
     get:
       operationId: listIssueComments
       tags: [issue]
-      summary: List comments on a visible work item
+      summary: List a work item's comments
       description: >-
-        Uses issue.read, including its guest visibility rule. Comments are in
-        ascending (created_at, id) order. The cursor is only an exclusive
-        position and never grants access to its source work item. Invalid
-        cursor (400 bad_request) is checked before limit (422 validation_failed).
-        The target, authorization and page are read in one snapshot.
+        The work item's comments, the oldest first, a page at a time, for
+        whoever may read it (getIssue).
       security: [{bearer: []}]
       x-problem-codes: [bad_request, validation_failed, issue.not_found, forbidden]
       parameters:
@@ -1890,7 +1988,7 @@ paths:
         - $ref: '../common.yaml#/components/parameters/Cursor'
       responses:
         '200':
-          description: Comments, with null next_cursor on the final page.
+          description: A page of the comments.
           content:
             application/json:
               schema:
@@ -1900,24 +1998,21 @@ paths:
     post:
       operationId: createIssueComment
       tags: [issue]
-      summary: Create a comment on a visible work item
+      summary: Comment on a work item
       description: >-
-        For the project's admins, members and guests who can read the work item.
-        Missing or hidden work items answer issue.not_found before forbidden.
-        The project is locked first and the decision repeated. An archived
-        project refuses with project.archived before an archived issue with
-        issue.archived. Sanitized content must contain text, a mention or image;
-        otherwise validation_failed on comment_html, required. At most 500000
-        Unicode characters before sanitization. The caller and active mentioned
-        members who can read it automatically subscribe. Existing subscriptions
-        keep their identity and timestamps. All new rows have one writer and
-        moment; this creates no activity or issue_mentions. Current HTML images
-        and attachment_ids must name completed new_comment preparations of this
-        caller and work item, with description and attachment purposes respectively.
-        The whole set is validated before writing; comment creation, binding and
-        its event commit together. Unlisted preparations remain private and unbound.
-        Attachments alone do not satisfy the nonempty-comment rule. Busy projects
-        answer 503 server_busy with Retry-After.
+        For whoever may read the work item (getIssue), the project's guests too.
+        The HTML has at most 500000 characters and is cleaned of what nerve does
+        not keep; what is left has text, a mention or an image (required on
+        comment_html), so files alone are no comment. A work item that does not
+        exist, is deleted or that the caller does not see answers
+        issue.not_found. An archived project refuses it (project.archived), and
+        so does an archived work item (issue.archived). The uploaded images in
+        the HTML and the files of attachment_ids are ones the caller prepared
+        for a new comment on this work item and confirmed (createAsset,
+        completeAsset): any other answers asset.not_found, one not confirmed
+        asset.not_uploaded, one used already asset.bound. The caller subscribes
+        to the work item, and so does everyone the comment mentions who can read
+        it. The work item's activity does not show comments.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.not_found, forbidden, project.archived, issue.archived, server_busy, asset.not_found, asset.not_uploaded, asset.bound]
       requestBody:
@@ -1947,23 +2042,20 @@ paths:
     patch:
       operationId: updateIssueComment
       tags: [issue]
-      summary: Edit a comment as its author
+      summary: Change a comment of yours
       description: >-
-        Uses issue_comment.write for project admins, members and guests, then
-        checks the comment author before the write gate and again under the
-        project lock. Missing or hidden comments and parent work items answer
-        issue.comment_not_found before issue.not_author. Only the comment author
-        can edit, even for project admins. Project archiving refuses before issue
-        archiving, and both refuse before unchanged sanitized HTML. Identical
-        sanitized HTML preserves comment audit and edited_at, but still validates
-        and binds any legacy unbound image references. Changed HTML sets
-        edited_at and updated_at together, updates the work item and subscribes
-        newly mentioned visible members without removing subscriptions. No
-        activity is created. Images must be completed descriptions of this same
-        comment; unbound preparations remain private to their applicant. Binding,
-        the comment write and its event share one transaction and moment.
-        This body only changes HTML; attachments use their independent endpoints.
-        Busy projects answer 503 with Retry-After.
+        For the comment's author alone; the project's admins may not either
+        (issue.not_author). The HTML is checked as createIssueComment's. A
+        comment that does not exist, is deleted or whose work item the caller
+        does not see answers issue.comment_not_found. An archived project
+        refuses it (project.archived), and so does an archived work item
+        (issue.archived), even for a change of nothing. An uploaded image the
+        comment never had is one the caller prepared for this comment
+        (asset.not_found) and confirmed (asset.not_uploaded). HTML that is the
+        same once cleaned changes nothing; otherwise edited_at is the moment of
+        the change, and everyone the comment mentions now and did not before,
+        who can read the work item, subscribes to it. Attachments are added by
+        completeAsset and removed by deleteAsset.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.comment_not_found, forbidden, issue.not_author, project.archived, issue.archived, server_busy, asset.not_found, asset.not_uploaded]
       requestBody:
@@ -1974,7 +2066,7 @@ paths:
               $ref: '#/components/schemas/IssueCommentUpdate'
       responses:
         '200':
-          description: The edited or unchanged comment.
+          description: The comment as it is now.
           content:
             application/json:
               schema:
@@ -1984,16 +2076,14 @@ paths:
     delete:
       operationId: deleteIssueComment
       tags: [issue]
-      summary: Delete a comment as its author or project administrator
+      summary: Delete a comment
       description: >-
-        Uses issue_comment.write then checks author or ProjectAdmin, before the
-        write gate and again under the project lock. Missing or hidden comments
-        and parent work items answer issue.comment_not_found before
-        issue.not_author. Project archiving refuses before issue archiving.
-        Soft-deletes the live comment and its live reactions, preserving earlier
-        deletion stamps. The parent work item audit uses the same writer and
-        moment; no activity is created. Busy projects answer
-        503 server_busy with Retry-After.
+        For the comment's author and the project's admins (issue.not_author for
+        anyone else who sees it). A comment that does not exist, is deleted or
+        whose work item the caller does not see answers issue.comment_not_found.
+        An archived project refuses it (project.archived), and so does an
+        archived work item (issue.archived). Its reactions and its files are
+        deleted with it.
       security: [{bearer: []}]
       x-problem-codes: [issue.comment_not_found, forbidden, issue.not_author, project.archived, issue.archived, server_busy]
       responses:
@@ -2007,19 +2097,12 @@ paths:
     get:
       operationId: listIssueActivities
       tags: [issue]
-      summary: List a work item's visible activity
+      summary: List what was changed on a work item
       description: >-
-        Uses issue.read,
-        after the work item guest visibility rule. Hidden or missing work items
-        answer issue.not_found before forbidden. Archived projects and work items
-        remain readable. Visibility and page reads share one independent read
-        snapshot. Activities are ordered by (created_at,id) ascending; a cursor
-        is only a position and cannot expand the target's rows. For parent and
-        relation fields, each nonnull identifier must name an existing issue in
-        an active historical membership, respecting that project's guest scope.
-        Soft deletion and archival of references and their projects do not hide
-        history. Hidden or physically missing references remove the entire row
-        before pagination. Only the eleven activity fields are returned.
+        The changes of the work item, the oldest first, a page at a time, for
+        whoever may read it (getIssue). A change of its parent or of a relation
+        that names a work item the caller may not see is left out; one that
+        names a work item deleted or archived since is not.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.not_found, forbidden]
       parameters:
@@ -2027,7 +2110,7 @@ paths:
         - $ref: '../common.yaml#/components/parameters/Cursor'
       responses:
         '200':
-          description: Visible activity, with null next_cursor on the last page.
+          description: A page of the changes.
           content:
             application/json:
               schema:
@@ -2040,14 +2123,15 @@ paths:
     get:
       operationId: listDescriptionVersions
       tags: [issue]
-      summary: List a work item's saved descriptions
+      summary: List the versions of a work item's description
       description: >-
-        Uses issue_description_version.read for project admins and members,
-        after the work item guest visibility rule. Hidden or missing work items
-        answer issue.not_found before forbidden. Archived projects and work items
-        remain readable. Visibility and page reads share one independent read
-        snapshot. Versions are ordered by (last_saved_at,id) descending; a cursor
-        is only a position and cannot expand the target's rows. No HTML is listed.
+        What the work item's description says and has said, its present text
+        first, a page at a time, without the HTML (getDescriptionVersion). For
+        the admins and members of its project; its guests are forbidden. A work
+        item that does not exist, is deleted or that the caller does not see
+        answers issue.not_found. A change by the account that made the last one,
+        within ten minutes of it, takes that version's place instead of adding
+        one. The latest twenty are kept.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.not_found, forbidden]
       parameters:
@@ -2055,7 +2139,7 @@ paths:
         - $ref: '../common.yaml#/components/parameters/Cursor'
       responses:
         '200':
-          description: Saved descriptions, with null next_cursor on the last page.
+          description: A page of the versions.
           content:
             application/json:
               schema:
@@ -2074,18 +2158,17 @@ paths:
     get:
       operationId: getDescriptionVersion
       tags: [issue]
-      summary: Read one saved description
+      summary: Read a version of a work item's description
       description: >-
-        Uses the same role and guest visibility rules as listDescriptionVersions.
-        Missing, deleted and hidden versions or parents answer the identical
-        issue.description_version_not_found problem before role refusal. Archived
-        resources remain readable. To restore the HTML, use the ordinary issue
-        PATCH, including its archive refusal and 600-second version merge policy.
+        One of the versions listDescriptionVersions lists, with its HTML, for
+        whom that is. One that does not exist, is deleted or whose work item the
+        caller does not see answers issue.description_version_not_found. To go
+        back to it, send its HTML to updateIssue.
       security: [{bearer: []}]
       x-problem-codes: [issue.description_version_not_found, forbidden]
       responses:
         '200':
-          description: The saved description including its HTML.
+          description: The version, with its HTML.
           content:
             application/json:
               schema:
@@ -2152,7 +2235,8 @@ components:
         Retry-After:
           description: >-
             Whole seconds to wait before trying again, rounded up; sent with
-            rate_limited and server_busy.
+            rate_limited, server_busy, asset.busy and
+            asset.storage_unavailable.
           schema:
             type: integer
             minimum: 1
@@ -2171,11 +2255,15 @@ components:
             $ref: '../common.yaml#/components/schemas/Problem'
   schemas:
     Attachment:
+      description: A file attached to a work item, a comment or a draft.
       type: object
       additionalProperties: false
       required: [id, name, content_type, size, created_at, created_by_id]
       properties:
-        id: {type: string, format: uuid}
+        id:
+          description: The file's id (Asset.id).
+          type: string
+          format: uuid
         name: {type: string}
         content_type: {type: string}
         size: {type: integer, format: int64, minimum: 0}
@@ -2191,14 +2279,22 @@ components:
           items: {$ref: '#/components/schemas/Attachment'}
         next_cursor: {type: [string, 'null']}
     IssueDraftPayload:
-      description: Unfinished issue input. Saving checks structure, not create semantics.
+      description: >-
+        What a draft holds of the work item it may become: createIssue's
+        fields, each optional. Saving checks the form of a value alone, that a
+        state_id is a UUID, say, or a priority one of the five; that the state
+        is one of the project's is checked when the draft is published.
       type: object
       additionalProperties: false
       properties:
         name: {type: string}
-        description_html: {type: string}
+        description_html:
+          description: >-
+            Rich text HTML, kept as it was sent; no NUL. Publishing the draft
+            cleans it, and takes at most 500000 characters.
+          type: string
         state_id: {type: string, format: uuid}
-        priority: {type: string}
+        priority: {$ref: '../common.yaml#/components/schemas/IssuePriority'}
         assignee_ids:
           type: array
           items: {type: string, format: uuid}
@@ -2220,7 +2316,9 @@ components:
         project_id: {type: [string, 'null'], format: uuid}
         payload: {$ref: '#/components/schemas/IssueDraftPayload'}
     DraftUpdate:
-      description: Omission keeps a value; project null clears it; payload replaces the complete object.
+      description: >-
+        A field left out keeps its value; a project_id of null clears it;
+        payload replaces the whole payload.
       type: object
       additionalProperties: false
       properties:
@@ -2256,7 +2354,7 @@ components:
         updated_by_id, created_at, updated_at]
       properties:
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         is_subscribed:
           description: >-
@@ -2346,12 +2444,12 @@ components:
             type: string
             format: uuid
         attachment_count:
-          description: Uploaded, bound, undeleted ordinary issue attachments, read in the same snapshot.
+          description: How many files are attached to it (listIssueAttachments).
           type: integer
           format: int64
           minimum: 0
         link_count:
-          description: The number of undeleted links, regardless of creator or metadata state.
+          description: How many links it has (listIssueLinks).
           type: integer
           format: int64
           minimum: 0
@@ -2388,7 +2486,7 @@ components:
         updated_by_id, created_at, updated_at]
       properties:
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         intake:
           description: >-
@@ -2468,12 +2566,12 @@ components:
             type: string
             format: uuid
         attachment_count:
-          description: Uploaded, bound, undeleted ordinary issue attachments, read in the same snapshot.
+          description: How many files are attached to it (listIssueAttachments).
           type: integer
           format: int64
           minimum: 0
         link_count:
-          description: The number of undeleted links, regardless of creator or metadata state.
+          description: How many links it has (listIssueLinks).
           type: integer
           format: int64
           minimum: 0
@@ -2531,7 +2629,7 @@ components:
       required: [name]
       properties:
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         name:
           description: 1–255 characters without the white space around it, which is not stored.
@@ -2663,12 +2761,12 @@ components:
             type: string
             format: uuid
         attachment_count:
-          description: Uploaded, bound, undeleted ordinary issue attachments, read in the same snapshot.
+          description: How many files are attached to it (listIssueAttachments).
           type: integer
           format: int64
           minimum: 0
         link_count:
-          description: The number of undeleted links, regardless of creator or metadata state.
+          description: How many links it has (listIssueLinks).
           type: integer
           format: int64
           minimum: 0
@@ -2712,15 +2810,12 @@ components:
         it names, a field left out keeping its value. Its state, its start
         date, its parent, its cycle and its modules stay as the submission
         left them, until a triage accepts it. A guest who submitted it gives
-        name, description_html and skip_activity alone.
+        name and description_html alone.
       type: object
       additionalProperties: false
       properties:
-        skip_activity:
-          description: Only with description_html alone; preserves audit when content identity is unchanged.
-          type: boolean
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         name:
           description: 1–255 characters without the white space around it, which is not stored.
@@ -2748,7 +2843,7 @@ components:
           description: The day it is due, as YYYY-MM-DD; null for none.
           type: [string, 'null']
           format: date
-    IntakeCounts:
+    IntakeCountList:
       description: >-
         The number of pending work items of each project's intake that the
         caller counts in a workspace, each project once, in id order.
@@ -2856,12 +2951,12 @@ components:
             type: string
             format: uuid
         attachment_count:
-          description: Uploaded, bound, undeleted ordinary issue attachments, read in the same snapshot.
+          description: How many files are attached to it (listIssueAttachments).
           type: integer
           format: int64
           minimum: 0
         link_count:
-          description: The number of undeleted links, regardless of creator or metadata state.
+          description: How many links it has (listIssueLinks).
           type: integer
           format: int64
           minimum: 0
@@ -2885,27 +2980,12 @@ components:
         updated_at:
           type: string
           format: date-time
-    IssueListOrder:
-      description: >-
-        Both lists take every order. cycle_name orders by the name of a work
-        item's cycle, module_name by the least of its modules' names, an
-        archived cycle's or module's too; one in none is last either way.
-      type: string
-      enum: [created_at, '-created_at', updated_at, '-updated_at', start_date, '-start_date', target_date, '-target_date', priority, '-priority', state_name, '-state_name', label_name, '-label_name', assignee_name, '-assignee_name', cycle_name, '-cycle_name', module_name, '-module_name', sub_issues_count, '-sub_issues_count', link_count, '-link_count', attachment_count, '-attachment_count', sort_order]
-    IssueListGroupField:
-      description: >-
-        Project lists exclude project_id; member lists use their narrower page
-        vocabulary. cycle_id and module_id group project lists only: a work
-        item is in the group of its undeleted cycle membership, and in the
-        group of each of its undeleted module memberships, an archived cycle's
-        or module's too; one without is in the none group.
-      type: string
-      enum: [state_id, state_group, priority, label_id, assignee_id, created_by_id, cycle_id, module_id, target_date, project_id]
     IssueListPage:
       description: >-
-        Flat pages and selected group/cell pages have total, data and next_cursor.
-        Grouped pages have total and groups. Lanes have total, groups and
-        subgroup_totals. Other branch fields are omitted. Arrays are never null.
+        Work items as the lists answer them. One flat page has total, data and
+        next_cursor. With group_by there are total and groups instead; with
+        sub_group_by too, also subgroup_totals, each lane's total over all the
+        groups. A property the answer does not have is left out.
       type: object
       additionalProperties: false
       required: [total]
@@ -2928,12 +3008,18 @@ components:
           items:
             $ref: '#/components/schemas/IssueListTotal'
     IssueListGroup:
-      description: A group page has data and next_cursor; a lane group has subgroups instead.
+      description: >-
+        The work items of one group. It has its first page, data and
+        next_cursor, or with sub_group_by its lanes, subgroups.
       type: object
       additionalProperties: false
       required: [key, total]
       properties:
-        key: {type: string}
+        key:
+          description: >-
+            What its work items have in common, as group_by asks: an id, a word
+            or a day; none for those without a value.
+          type: string
         total: {type: integer, format: int64}
         data:
           type: array
@@ -2946,11 +3032,14 @@ components:
           items:
             $ref: '#/components/schemas/IssueListSubgroup'
     IssueListSubgroup:
+      description: The work items of one lane of a group, its first page.
       type: object
       additionalProperties: false
       required: [key, total, data, next_cursor]
       properties:
-        key: {type: string}
+        key:
+          description: As a group's (IssueListGroup.key), for sub_group_by.
+          type: string
         total: {type: integer, format: int64}
         data:
           type: array
@@ -2959,13 +3048,16 @@ components:
         next_cursor:
           $ref: '../common.yaml#/components/schemas/NextCursor'
     IssueListTotal:
+      description: How many work items a lane has over all the groups.
       type: object
       additionalProperties: false
       required: [key, total]
       properties:
-        key: {type: string}
+        key:
+          description: The lane's key (IssueListSubgroup.key).
+          type: string
         total: {type: integer, format: int64}
-    IssueCollection:
+    IssueList:
       description: Work items, all of them, without pages.
       type: object
       additionalProperties: false
@@ -3011,7 +3103,7 @@ components:
         created_at:
           type: string
           format: date-time
-    IssueRelationCollection:
+    IssueRelationList:
       description: Relations of a work item, all of them, without pages.
       type: object
       additionalProperties: false
@@ -3042,7 +3134,7 @@ components:
       required: [name]
       properties:
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         name:
           description: 1–255 characters without the white space around it, which is not stored.
@@ -3104,13 +3196,10 @@ components:
       additionalProperties: false
       properties:
         sort_order:
-          description: Finite sort order; zero allowed, omitted keeps the stored value. Cannot accompany skip_activity.
+          description: Finite sort order; zero allowed, omitted keeps the stored value.
           type: number
-        skip_activity:
-          description: Only with description_html alone; preserves audit when content identity is unchanged.
-          type: boolean
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         name:
           description: 1–255 characters without the white space around it, which is not stored.
@@ -3186,6 +3275,9 @@ components:
       required: [reaction]
       properties:
         reaction:
+          description: >-
+            The emoji: its Unicode code points in decimal, joined by hyphens.
+            128077 is a thumbs up, 128077-127997 the same with a skin tone.
           type: string
           pattern: '^[0-9]{1,7}(-[0-9]{1,7}){0,15}$'
           maxLength: 128
@@ -3208,7 +3300,7 @@ components:
         created_at:
           type: string
           format: date-time
-    IssueReactionCollection:
+    IssueReactionList:
       type: object
       additionalProperties: false
       required: [data]
@@ -3224,17 +3316,19 @@ components:
       properties:
         url:
           type: string
-          description: HTTP URL, at most 2048 Unicode characters after normalization.
+          description: >-
+            An HTTP or HTTPS URL, at most 2048 characters (createIssueLink).
         title:
           type: [string, 'null']
           maxLength: 255
-    IssueLinkPatch:
+    IssueLinkUpdate:
       type: object
       additionalProperties: false
       properties:
         url:
           type: string
-          description: HTTP URL, at most 2048 Unicode characters after normalization.
+          description: >-
+            An HTTP or HTTPS URL, at most 2048 characters (createIssueLink).
         title:
           type: [string, 'null']
           maxLength: 255
@@ -3264,7 +3358,7 @@ components:
         updated_at:
           type: string
           format: date-time
-    IssueLinkCollection:
+    IssueLinkList:
       type: object
       additionalProperties: false
       required: [data]
@@ -3279,10 +3373,15 @@ components:
       required: [comment_html]
       properties:
         comment_html:
+          description: Rich text HTML, sanitized before it is stored; no NUL.
           type: string
           maxLength: 500000
         attachment_ids:
-          description: Completed ordinary new_comment preparations of this caller and work item; omission is an empty list. IDs use lowercase hyphenated UUID spelling; other spellings answer 400 before the use case.
+          description: >-
+            The files to attach, by id in lower case with hyphens, each once;
+            left out, none. Each is one the caller prepared for a new comment on
+            this work item (purpose COMMENT_ATTACHMENT, scope new_comment) and
+            confirmed.
           type: array
           maxItems: 100
           uniqueItems: true
@@ -3295,6 +3394,7 @@ components:
       required: [comment_html]
       properties:
         comment_html:
+          description: Rich text HTML, sanitized before it is stored; no NUL.
           type: string
           maxLength: 500000
     CommentReaction:
@@ -3371,12 +3471,34 @@ components:
           type: string
           format: uuid
         verb:
+          description: >-
+            What was done to the field. For intake it is the new status of the
+            work item's submission: pending, snoozed, accepted, declined or
+            duplicate.
           type: string
+          enum: [created, updated, deleted, pending, snoozed, accepted, declined, duplicate]
         field:
+          description: >-
+            What changed: `name`, `description`, `parent`, `priority`,
+            `state`, `start_date`, `target_date`, `labels`, `assignees`,
+            `cycles`, `modules`, `archived_at`, `link`, `attachment` or
+            `intake`; for a relation, its type as this work item reads it,
+            `relates_to`, `duplicate`, `blocked_by` or `blocking`. Null for the
+            work item's creation.
           type: [string, 'null']
         old_value:
+          description: >-
+            The field's value before the change; null or empty for none. A change of
+            the description carries no content, both of its values null: what
+            the description said is in the work item's description versions
+            (listDescriptionVersions), for those who may read them.
           type: [string, 'null']
         new_value:
+          description: >-
+            The field's value after the change; null or empty for none. For
+            archived_at it is manual_archive when someone archived the work item,
+            archive when nerve did (Project.archive_in), and restore when it was
+            unarchived. Null for a change of the description, as old_value says.
           type: [string, 'null']
         old_identifier:
           type: [string, 'null']

@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ComponentProps } from "react";
+import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
-import { renderFormattedPayloadDate } from "@nerve/utils";
-import type { DateRangeDropdown } from "@/components/dropdowns/date-range";
+import { clearButton, datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
 import { signedIn } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -22,36 +21,34 @@ import { ModuleListItem } from "./module-list-item";
 // caller changes there while he writes the project's modules (canWriteModules) and the module is not archived. Each
 // change is nerve's to make, as in the module's sidebar (useModuleChange): the control is busy while it is out, says so
 // once nerve has made it and shows nerve's value; refused, it says why and shows nerve's value still; the days go as a
-// pair. The caller's role is the permission store's own, over acme and its project web (fake-permissions.ts); the
-// modules a stand-in store's; the status's select the real one; the days' picker a stand-in that keeps its props.
+// pair, picked in the calendar: a row and a card do not clear them, the sidebar and the dialog do. The caller's role is
+// the permission store's own, over acme and its project web (fake-permissions.ts); the modules a stand-in store's; the
+// status's select and the days' calendar the real ones.
 
 const held = vi.hoisted(() => ({
   modules: undefined as unknown as ReturnType<typeof import("./fake-module-lists").listedModules>,
   permissions: undefined as IUserPermissionStore | undefined,
-  dates: undefined as ComponentProps<typeof DateRangeDropdown> | undefined,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.permissions }));
+vi.mock("@/hooks/store/user", () => ({
+  useUserPermissions: () => held.permissions,
+  useUserProfile: () => ({ data: { start_of_the_week: 1 } }),
+}));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => null }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
-vi.mock("@/components/dropdowns/date-range", () => ({
-  DateRangeDropdown: (props: ComponentProps<typeof DateRangeDropdown>) => {
-    held.dates = props;
-    return null;
-  },
-}));
 vi.mock("@/components/favorites/favorite-star", () => ({ FavoriteStar: () => null }));
 vi.mock("./quick-actions", () => ({ ModuleQuickActions: () => null }));
 vi.mock("./progress-sidebar", () => ({ ModuleDetailsSidebar: () => null }));
 vi.mock("@/hooks/use-planning-reads", () => ({ usePlanningReads: () => ({ readable: true, listed: true }) }));
 
+// how each says its days, of November 2026: a row as one range, a card one after the other
 const KINDS = [
-  { kind: "row", Item: ModuleListItem },
-  { kind: "card", Item: ModuleCardItem },
+  { kind: "row", Item: ModuleListItem, days: (from: number, to: number) => `Nov ${from} - ${to}, 2026` },
+  { kind: "card", Item: ModuleCardItem, days: (from: number, to: number) => `Nov ${from}, 2026Nov ${to}, 2026` },
 ] as const;
 const ARCHIVED = { status: "completed", archived_at: "2026-11-02T09:00:00Z" } as const;
 /** The module Auth's fields: in progress, from the 16th to the 22nd of November. */
@@ -72,7 +69,6 @@ beforeEach(() => {
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   signedIn();
   toasts.length = 0;
-  held.dates = undefined;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -140,13 +136,10 @@ async function pickStatus(label: string) {
   await act(async () => option?.click());
   await settle();
 }
-const november = (day: number) => new Date(2026, 10, day);
-const pick = (from?: Date, to?: Date) => act(async () => held.dates?.onSelect?.(from && { from, to }));
-const shownDays = () => {
-  const { from, to } = held.dates?.value ?? {};
-  return `${renderFormattedPayloadDate(from) ?? "-"} → ${renderFormattedPayloadDate(to) ?? "-"}`;
-};
-const enabled = () => ({ status: statusSelect()?.disabled === false, days: held.dates?.disabled === false });
+/** The person presses days of November 2026, one after the other, in the calendar of the days. */
+const pick = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
+const shownDays = () => datesButton().textContent;
+const enabled = () => ({ status: statusSelect()?.disabled === false, days: takesDays() });
 const both = (on: boolean) => ({ status: on, days: on });
 
 const callers = [
@@ -173,17 +166,11 @@ const changes = [
     control: "status",
     change: () => pickStatus("project_modules.status.paused"),
     shows: () => statusSelect()?.textContent,
-    nerve: "project_modules.status.in_progress",
   },
-  {
-    control: "days",
-    change: () => pick(november(17), november(25)),
-    shows: shownDays,
-    nerve: "2026-11-16 → 2026-11-22",
-  },
+  { control: "days", change: () => pick(17, 25), shows: shownDays },
 ];
 
-describe.each(KINDS)("in its $kind", ({ Item }) => {
+describe.each(KINDS)("in its $kind", ({ Item, days }) => {
   it.each(callers)("lets $who change a module$state: $editable", async ({ fields, project, editable, ...caller }) => {
     await shown(caller, Item, fields, project);
     expect(enabled()).toEqual(both(editable));
@@ -205,30 +192,54 @@ describe.each(KINDS)("in its $kind", ({ Item }) => {
 
   it("changes its days as a pair, once both are picked and nerve has", async () => {
     const auth = await shown(its.member, Item);
-    await pick(november(17));
+    await pick(17);
     expect(held.modules.update).not.toHaveBeenCalled();
-    await pick(november(17), november(25));
+    await pick(25);
     expect(held.modules.update).toHaveBeenCalledExactlyOnceWith(auth.id, {
       start_date: "2026-11-17",
       target_date: "2026-11-25",
     });
     expect(enabled()).toEqual({ status: true, days: false });
     await settle();
-    expect(toasts).toEqual([]);
+    expect([document.activeElement, toasts]).toEqual([datesButton(), []]);
     await answer({ ...auth, start_date: "2026-11-17", target_date: "2026-11-25" });
     expect(toasts).toEqual([success]);
-    expect(shownDays()).toBe("2026-11-17 → 2026-11-25");
+    expect(shownDays()).toBe(days(17, 25));
     expect(enabled()).toEqual(both(true));
+    expect(document.activeElement).toBe(datesButton());
+  });
+
+  it("gives a module of no days both in one change", async () => {
+    const auth = await shown(its.member, Item, { start_date: null, target_date: null });
+    await pick(16, 20);
+    expect(held.modules.update).toHaveBeenCalledExactlyOnceWith(auth.id, {
+      start_date: "2026-11-16",
+      target_date: "2026-11-20",
+    });
+  });
+
+  it("sends nothing for an end of its days pressed alone, and shows its days again once left; it clears none", async () => {
+    await shown(its.member, Item);
+    expect(shownDays()).toBe(days(16, 22));
+    await pick(22);
+    expect(shownDays()).not.toContain("16");
+    await act(async () => datesButton().click());
+    await settle();
+    expect(shownDays()).toBe(days(16, 22));
+    expect(held.modules.update).not.toHaveBeenCalled();
+    expect(clearButton()).toBeNull();
   });
 
   it.each(changes)(
     "says nerve's refusal of a change of its $control, never success, and shows nerve's",
-    async ({ change, shows, nerve }) => {
+    async ({ change, shows }) => {
       await shown(its.member, Item);
+      const nerves = shows();
       await change();
+      expect(held.modules.update).toHaveBeenCalledOnce();
       await refuse(refusal(409, "planning.archived"));
       expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.planning_archived" }]);
-      expect(shows()).toEqual(nerve);
+      expect(shows()).toEqual(nerves);
       expect(enabled()).toEqual(both(true));
     }
   );

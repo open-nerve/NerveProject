@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, forwardRef, useImperativeHandle, useState, type ComponentProps } from "react";
+import { act, type ComponentProps } from "react";
 import { useFormContext } from "react-hook-form";
 import { describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueIntake } from "@nerve/api-client";
 import type { EmptyStateCompact, EmptyStateDetailed } from "@nerve/propel/empty-state";
-import type { RichTextEditor } from "@/components/editor/rich-text";
 import type { IssueFormValues } from "@/components/issues/issue-modal/types";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -34,11 +33,12 @@ import {
 // modal, real, through its props alone. Its form starts at the work item as held when it opened, its state at the
 // project's default state; its submit first accepts the work item by a triage (beforeFormSubmit) and nothing else, a
 // refusal of it stopping the update; once accepted the modal says so, and the update of what the form changed follows
-// as M4's (PATCH /issues). The selection moves (a replace, to the row after) only once that update is confirmed and the
-// modal closed, or as the modal is cancelled once the work item is accepted; an update refused stays under its field,
-// the modal open, the selection kept, and its retry sends the update alone, as for a work item someone else accepted.
-// A conflict closes the modal, the selection kept (or cleared for a work item gone from the intake). The page is the
-// fixture's (fake-intake-page.tsx); the form's editor and its properties but a priority are stand-ins.
+// as M4's (PATCH /issues), none when it changed nothing. The selection moves (a replace, to the row after) only once
+// that update, if any, is confirmed and the modal closed, or as the modal is cancelled once the work item is accepted;
+// an update refused stays under its field, the modal open, the selection kept, and its retry sends the update alone, as
+// for a work item someone else accepted. A conflict closes the modal, the selection kept (or cleared for a work item
+// gone from the intake). The page is the fixture's (fake-intake-page.tsx); the form's editor and its properties but a
+// priority are stand-ins.
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
 vi.mock("@/lib/store-context", async () => ({
@@ -82,13 +82,7 @@ vi.mock("@/components/issues/issue-modal/components/parent-tag", () => ({ IssueP
 vi.mock("@/components/issues/issue-modal/components/default-properties", () => ({
   IssueDefaultProperties: () => <Properties />,
 }));
-vi.mock("@/components/editor/rich-text", () => ({
-  RichTextEditor: forwardRef((props: ComponentProps<typeof RichTextEditor>, ref) => {
-    const [value] = useState(props.initialValue);
-    useImperativeHandle(ref, () => ({ isEditorReadyToDiscard: () => true, clearEditor: () => {} }));
-    return <output data-description>{value}</output>;
-  }),
-}));
+vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
 
 /** The form's properties: the state it holds, and a priority the user may pick. */
 function Properties() {
@@ -145,15 +139,14 @@ async function acceptedAs(detail: IssueDetail) {
   await settled();
 }
 /**
- * A comment written on x, its creation answered: its read again of x in its turn (the n-th read of x) is out, x not
- * held meanwhile; gives what answers that read and the comments' read, then waits for the comment's write to end.
+ * A comment written on x, its creation answered: its read again of x in its turn (the n-th read of x) is out; gives
+ * what answers that read and the comments' read, then waits for the comment's write to end.
  */
 async function commenting(n = 1) {
   const app = page.tab.app.issue;
   const written = app.issueDetail.comment.createComment("acme", "p-web", "i-x", { comment_html: "<p>c</p>" });
   await answer(callTo("POST", COMMENTS), json(201, issueCommentOf("c-1", "i-x")));
   await callTo("GET", ISSUE, n);
-  expect(app.issues.getIssueDetailById("i-x")).toBeUndefined();
   return async (detail: IssueDetail) => {
     await answer(callTo("GET", ISSUE, n), json(200, detail));
     await answer(callTo("GET", COMMENTS), comments);
@@ -177,19 +170,31 @@ describe("the accept modal (R12, re-94 I2)", () => {
     await submit();
     expect((await callTo("POST", TRIAGE)).body).toEqual({ status: "accepted" });
     expect(callsTo("PATCH", ISSUE)).toEqual([]);
-    // the read again gives the work item renamed elsewhere: the form keeps what it opened with
-    await acceptedAs(detailOf("x", { name: "renamed", intake: accepted, state_id: "s-todo" }));
+    // the read again gives the work item renamed and described anew elsewhere: the form keeps what it opened with, and
+    // sends neither
+    const elsewhere = { name: "renamed", description_html: "<p>Its submitter's</p>", intake: accepted };
+    await acceptedAs(detailOf("x", { ...elsewhere, state_id: "s-todo" }));
     const update = await callTo("PATCH", ISSUE);
-    expect(update.body).toMatchObject({ priority: "urgent" });
-    expect(update.body).not.toHaveProperty("name");
-    expect(update.body).not.toHaveProperty("state_id");
+    expect(update.body).toEqual({ priority: "urgent" });
     expect(modal()).toBe(dialogNamed(ACCEPTED));
     expect(selected()).toBe("i-x");
-    await answer(update, json(200, detailOf("x", { name: "renamed", intake: accepted, priority: "urgent" })));
+    await answer(update, json(200, detailOf("x", { ...elsewhere, priority: "urgent" })));
     await settled();
     expect(modal()).toBeUndefined();
     expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-y", type: "REPLACE" });
     expect(document.activeElement).toBe(rowOf("i-y"));
+  });
+
+  it("sends the triage alone when nothing changed, then moves the selection", async () => {
+    await accepting();
+    await submit();
+    expect((await callTo("POST", TRIAGE)).body).toEqual({ status: "accepted" });
+    await acceptedAs(detailOf("x", { intake: accepted, state_id: "s-todo" }));
+    expect(modal()).toBeUndefined();
+    expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-y", type: "REPLACE" });
+    expect(document.activeElement).toBe(rowOf("i-y"));
+    expect(toasts.map(({ type, message }) => [type, message])).toEqual([["success", "issue_updated_successfully"]]);
+    expect(page.tab.nerve.calls.filter((call) => call.method !== "GET").map((call) => call.path)).toEqual([TRIAGE]);
   });
 
   it("sends no update once the triage is refused, which is said; the modal open, the selection kept", async () => {
@@ -252,13 +257,26 @@ describe("the accept modal (R12, re-94 I2)", () => {
     expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-y", type: "REPLACE" });
   });
 
-  it("accepts by a triage a work item not held as it is submitted, a comment's read again out (R29 is for one held)", async () => {
+  it("accepts by a triage a work item being read again after a comment as it is submitted, in its turn", async () => {
     await accepting();
     const commented = await commenting();
     await submit();
+    expect(callsTo("POST", TRIAGE)).toEqual([]);
     await commented(detailOf("x", { state_id: "s-triage" }));
     expect((await callTo("POST", TRIAGE)).body).toEqual({ status: "accepted" });
-    await acceptedAs(detailOf("x", { intake: accepted, state_id: "s-todo" }));
+  });
+
+  it("accepts by a triage a work item that could not be read again, so is not held (R29 is for one held as accepted)", async () => {
+    await accepting();
+    let again: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      again = page.tab.app.issue.issues.refreshAuthoritative("i-x").catch(() => undefined);
+    });
+    await answer(callTo("GET", ISSUE), problem(503, "server_busy"));
+    await act(async () => void (await again));
+    expect(page.tab.app.issue.issues.getIssueDetailById("i-x")).toBeUndefined();
+    await submit();
+    expect((await callTo("POST", TRIAGE)).body).toEqual({ status: "accepted" });
   });
 
   it("sends a retry's update alone, though a comment's read again is out as it is submitted: it accepted the work item", async () => {

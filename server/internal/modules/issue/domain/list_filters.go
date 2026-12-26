@@ -16,9 +16,9 @@ func (f *ListFilters) parse(field string, values []string, actorID uuid.UUID) er
 			conditions = append(conditions, condition)
 		}
 		if field == "start_date" {
-			f.Start = conditions
+			f.Start = everyDateFilter(conditions)
 		} else {
-			f.Target = conditions
+			f.Target = everyDateFilter(conditions)
 		}
 		return nil
 	}

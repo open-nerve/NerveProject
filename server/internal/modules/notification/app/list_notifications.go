@@ -34,19 +34,19 @@ func NewListNotifications(d ListNotificationsDeps) *ListNotifications {
 }
 
 // Execute checks the request's own values first, as listDrafts does,
-// whatever the workspace: the filter of q, then limit, then cursor, each a
+// whatever the workspace: the filter of v, then limit, then cursor, each a
 // 422 or the cursor's 400. Then, in one read snapshot (spec 2.3): the
 // inbox of the workspace slug names, for notification.read; the store's
 // rows the filter selects after the cursor's, one more than the page,
 // with the clock's moment the inbox read; the page trimmed to limit, whose
 // last row is the next cursor when a row was left over; and each answered
 // with its view, the work items the page names asked for once.
-func (u *ListNotifications) Execute(ctx context.Context, slug string, q domain.ListQuery, limit *int, cursor *string) (NotificationPage, error) {
+func (u *ListNotifications) Execute(ctx context.Context, slug string, v domain.ListValues, limit *int, cursor *string) (NotificationPage, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return NotificationPage{}, err
 	}
-	filter, err := domain.ParseListFilter(q)
+	filter, err := domain.NewListFilter(v)
 	if err != nil {
 		return NotificationPage{}, err
 	}

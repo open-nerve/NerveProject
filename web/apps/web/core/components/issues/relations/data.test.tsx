@@ -31,8 +31,7 @@ vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   useIssueDetail: () => binding.tab!.app.issue.issueDetail,
 }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => binding.tab!.app.projectRoot.project }));
-vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ issueDetailSidebarCollapsed: false }) }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => ({ allowPermissions: () => true }) }));
+vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => binding.tab!.app.user.permission }));
 vi.mock("react-router", () => ({ useNavigate: () => () => {} }));
 vi.mock("../issue-detail/main-content", () => ({ IssueMainContent: () => <div data-detail>Detail content</div> }));
 vi.mock("../issue-detail/sidebar", () => ({ IssueDetailsSidebar: () => null }));
@@ -419,7 +418,7 @@ it("a reopened child row has its own loader and an older read cannot release the
   await act(async () => chevron()!.click());
   expect(nerve.to(path)).toHaveLength(2);
   await act(async () => nerve.to(path)[0]!.answer(json(200, { data: [] })));
-  expect(chevron()).toBeNull();
+  expect([chevron()!.getAttribute("aria-busy"), chevron()!.getAttribute("aria-expanded")]).toEqual(["true", "false"]);
   await act(async () => nerve.to(path)[1]!.answer(json(200, { data: [] })));
   expect(chevron()?.getAttribute("aria-expanded")).toBe("true");
 });

@@ -63,7 +63,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const editorRef = useRef<EditorRefApi>(null);
   const submission = useRef<Promise<void> | undefined>(undefined);
   // states
-  const [changesMade, setChangesMade] = useState<IssueFormData | null>(null);
   const [createMore, setCreateMore] = useState(false);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
@@ -97,9 +96,15 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     true
   );
 
-  const { description, setDescription, descriptionLoadState, retryDescription, retireDescription } = useDescriptionRead(
-    { isOpen, workspaceSlug, projectId, data, sourceIssueId, fetchIssueDetails, isDraft }
-  );
+  const { description, descriptionLoadState, retryDescription, retireDescription } = useDescriptionRead({
+    isOpen,
+    workspaceSlug,
+    projectId,
+    data,
+    sourceIssueId,
+    fetchIssueDetails,
+    isDraft,
+  });
 
   useEffect(() => {
     // if modal is closed, reset active project to null
@@ -121,9 +126,10 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       return;
     }
 
-    // if data is not present, set active project to the first project in the allowedProjectIds array
-    if (allowedProjectIds && allowedProjectIds.length > 0 && !activeProjectId)
-      setActiveProjectId(projectId ?? allowedProjectIds?.[0]);
+    // if data is not present, set active project to the page's, when the caller may create in it, else to the first of
+    // those he may: a guest of the page's project may create in others
+    if (allowedProjectIds.length > 0 && !activeProjectId)
+      setActiveProjectId(projectId && allowedProjectIds.includes(projectId) ? projectId : allowedProjectIds[0]);
 
     // The allowed projects may arrive after the open (the workspace's project directory). A project is picked once,
     // so only their arrival matters and their count is the key; `data` and the array itself can be new every render.
@@ -165,7 +171,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       );
 
     setActiveProjectId(null);
-    setChangesMade(null);
     onClose();
   };
 
@@ -233,10 +238,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       // This is the confirmed command's close, not a user dismissal of a pending form.
       finishClose();
     } else issueTitleRef.current?.focus();
-    if (!data?.id) {
-      setDescription("<p></p>");
-      setChangesMade(null);
-    }
   };
   const withPending = (command: () => Promise<void>) => {
     if (submission.current) return submission.current;
@@ -256,8 +257,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     withPending(() => executeFormSubmit(payload, saveDraft, options));
   const handlePublish = (payload: IssueFormData, options?: Pick<IssueFormSubmitOptions, "onRefused">) =>
     withPending(() => executePublish(payload, options));
-
-  const handleFormChange = (formData: IssueFormData | null) => setChangesMade(formData);
 
   // don't open the modal outside a workspace or if there are no projects
   if (
@@ -306,8 +305,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       isOpen={isOpen}
       promptToSaveDraft={withDraftIssueWrapper && draftIssues.canRead(workspaceSlug)}
       isBusy={() => !!submission.current}
-      changesMade={changesMade}
-      onChange={handleFormChange}
     />
   );
 });

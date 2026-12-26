@@ -100,7 +100,7 @@ beforeEach(async () => {
   );
   await answered(
     tab.nerve,
-    () => tab.app.issue.moduleIssues.fetchIssues("ws", page(), "init-loader", { limit: 10 }),
+    () => tab.app.issue.moduleIssues.fetchIssues("ws", page(), { limit: 10 }),
     ["GET", "/api/v0/projects/A/issues"],
     issuePageOf([held]),
     "the module's list"
@@ -175,7 +175,7 @@ async function answer(call: { answer: (response: Response) => void }, response: 
 }
 
 it("lists, creates and keeps preferences for the route's module, never the router store's", async () => {
-  const list = await requestedIssue(tab.nerve, () => fixture.actions!.fetchIssues("init-loader", { limit: 1 }), [
+  const list = await requestedIssue(tab.nerve, () => fixture.actions!.selectIssues({ limit: 1 })!.fetchFirst(), [
     "GET",
     "/api/v0/projects/A/issues",
   ]);
@@ -344,7 +344,7 @@ it("takes a work item out of a cycle's page as a change to no cycle, then reads 
   const C1 = "019a0000-0000-7000-8000-0000000000c1";
   await answered(
     tab.nerve,
-    () => tab.app.issue.cycleIssues.fetchIssues("ws", page(C1), "init-loader", { limit: 10 }),
+    () => tab.app.issue.cycleIssues.fetchIssues("ws", page(C1), { limit: 10 }),
     ["GET", "/api/v0/projects/A/issues"],
     issuePageOf([{ ...issueOf("now"), cycle_id: C1 }]),
     "the cycle's list"

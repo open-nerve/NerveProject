@@ -6,6 +6,7 @@ import {
   answer,
   click,
   createModal,
+  description,
   dialogs,
   leavePage,
   nameField,
@@ -16,6 +17,7 @@ import {
   submissions,
   submit,
   type,
+  unfinishedImage,
   useCreateModalFixture,
 } from "./fake-create-modal";
 import { act } from "react";
@@ -30,11 +32,12 @@ const createMore = () => document.querySelector<HTMLElement>('[role="switch"][ar
 const created = detailOf("new", { project_id: "p-a", workspace_id: "id-ws" });
 const success = { type: "success", title: "toast.success", message: "issue_created_successfully" };
 
-it.each(["null", "unready"] as const)(
-  "sends nothing while the editor is not ready (its ref %s): it says so",
-  async (editor) => {
-    createModal.editor = editor;
+it.each(["not loaded yet", "with an image on its way"] as const)(
+  "sends nothing while the editor is not ready (%s): it says so",
+  async (why) => {
+    createModal.editorLoaded = why !== "not loaded yet";
     await openModal();
+    if (createModal.editorLoaded) await type(description(), unfinishedImage);
     await type(nameField(), "Waiting");
     await submit();
     expect(submissions()).toEqual([]);
@@ -61,11 +64,11 @@ it("with Create more on, a success empties the form and keeps it open", async ()
   await openModal();
   await act(async () => createMore().click());
   await type(nameField(), "First");
+  await type(description(), "<p>First's</p>");
   await submit();
   await answer(await submission(), json(201, created));
   expect(dialogs()).toHaveLength(1);
-  expect(nameField().value).toBe("");
-  expect(createModal.clear).toHaveBeenCalledTimes(1);
+  expect([nameField().value, description().value]).toEqual(["", "<p></p>"]);
   expect(createModal.close).not.toHaveBeenCalled();
   expect(createModal.navigate).not.toHaveBeenCalled();
   expect(toasts).toEqual([success]);

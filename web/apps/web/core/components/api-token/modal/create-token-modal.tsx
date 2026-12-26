@@ -77,8 +77,8 @@ export function CreateApiTokenModal(props: Props) {
     const csvData = {
       Title: data.label,
       Description: data.description,
-      Expiry: data.expired_at
-        ? (renderFormattedDate(data.expired_at) ?? "")
+      Expiry: data.expires_at
+        ? (renderFormattedDate(data.expires_at) ?? "")
         : t("workspace_settings.settings.api_tokens.never_expires"),
       "Secret key": data.token,
     };

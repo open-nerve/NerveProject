@@ -17,10 +17,8 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
-vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ issueDetailSidebarCollapsed: true }) }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
-vi.mock("@/hooks/use-reload-confirmation", () => ({ default: () => ({ setShowAlert: () => undefined }) }));
 vi.mock("@/components/issues/issue-detail/description-versions", () => ({ IssueDescriptionVersions: () => null }));
 vi.mock("@/components/issues/issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
 vi.mock("@/components/issues/issue-detail/issue-activity", () => ({ IssueActivity: () => null }));
@@ -71,6 +69,8 @@ afterEach(async () => {
   vi.useRealTimers();
   expect(leaks).toEqual([]);
 });
+/** The body withdrawn by a read again that failed, and drawn anew by the next, with the input kept. */
+const redrawn = async () => (await tab.withdraw())();
 async function uploadImage() {
   await tab.paste(undefined, [imageFile()]);
   await waitForPickerDOM(() => tab.puts.length === 1, "image PUT");
@@ -87,7 +87,6 @@ it.each(["detail", "peek"] as const)("%s saves only confirmed UUIDs and does not
   await tab.debounce();
   expect(tab.patches()).toHaveLength(1);
   expect(tab.patches()[0]!.body).toMatchObject({ description_html: expect.stringContaining(`src="${id}"`) });
-  expect(tab.patches()[0]!.body).not.toHaveProperty("skip_activity");
   expect(JSON.stringify(tab.patches()[0]!.body)).not.toContain("grant=");
   const first = document.querySelector("img.image-component")!.getAttribute("src");
   await act(async () => vi.advanceTimersByTimeAsync(60_100));
@@ -121,8 +120,9 @@ it.each(["detail", "peek"] as const)(
     await waitForPickerDOM(() => tab.puts.length === 2, "attachment PUT");
     await act(async () => tab.puts[1]!.answer(new Response(null, { status: 200 })));
     await waitForPickerDOM(() => !!pending, "owner pending");
-    expect(tab.editor()).toBeNull();
+    expect(tab.editor()!.innerHTML).toContain(id);
     await act(async () => pending!.answer(problem(503, "server_busy")));
+    expect(tab.editor(), "withdrawn").toBeNull();
     tab.control.core = (call) => call.answer(json(200, { ...tab.canonical(), attachment_count: 1 }));
     await tab.click("common.retry");
     await waitForPickerDOM(() => !!tab.editor(), "fresh body");
@@ -141,8 +141,7 @@ it("a concurrent canonical body requires an explicit choice and does not silentl
   const id = await uploadImage();
   tab.control.patch = (call) => call.answer(problem(422, "validation_failed"));
   await tab.debounce();
-  tab.control.core = (call) =>
-    call.answer(json(200, { ...tab.canonical(), description_html: '<p data-id="other">Another tab</p>' }));
+  tab.control.core = (call) => call.answer(json(200, { ...tab.canonical(), description_html: "<p>Another tab</p>" }));
   await act(async () => {
     await tab.app.issue.issues.refreshAuthoritative(tab.issue.id);
   });
@@ -227,10 +226,7 @@ it("a preserved comment must reauthorize its image before an explicit resend", a
   const posts = () => tab.nerve.calls.filter((call) => call.path.endsWith("/comments") && call.method === "POST");
   expect(posts()).toHaveLength(1);
   tab.control.asset = (call) => call.answer(problem(404, "asset.not_found"));
-  await act(async () => {
-    await tab.app.issue.issues.refreshAuthoritative(tab.issue.id);
-  });
-  await waitForPickerDOM(() => !!tab.editor(), "retained comment");
+  await redrawn();
   expect(tab.editor()!.innerHTML).not.toContain("grant=");
   await waitForPickerDOM(
     () => document.body.textContent?.includes("errors.asset_not_found") ?? false,
@@ -276,10 +272,7 @@ it("a text-only preserved description resumes autosave when editing continues", 
   await tab.paste("<p>Local text</p>");
   await tab.debounce();
   expect(tab.patches()).toHaveLength(1);
-  await act(async () => {
-    await tab.app.issue.issues.refreshAuthoritative(tab.issue.id);
-  });
-  await waitForPickerDOM(() => !!tab.editor(), "preserved text");
+  await redrawn();
   expect(document.body.textContent).toContain("content_files.input.preserved");
   tab.control.patch = accept;
   await tab.paste("<p>More text</p>");
@@ -294,10 +287,7 @@ it("editing preserved text cannot bypass the explicit image verification before 
   tab.control.patch = (call) => call.answer(problem(422, "validation_failed"));
   await tab.debounce();
   tab.control.asset = (call) => call.answer(problem(404, "asset.not_found"));
-  await act(async () => {
-    await tab.app.issue.issues.refreshAuthoritative(tab.issue.id);
-  });
-  await waitForPickerDOM(() => !!tab.editor(), "preserved description");
+  await redrawn();
   await tab.paste("<p>Revised retained text</p>");
   await tab.debounce();
   expect(tab.patches()).toHaveLength(1);
@@ -314,10 +304,7 @@ it("saving preserved input while an image uploads keeps the editor and the uploa
   const accept = tab.control.patch;
   tab.control.patch = (call) => call.answer(problem(422, "validation_failed"));
   await tab.debounce();
-  await act(async () => {
-    await tab.app.issue.issues.refreshAuthoritative(tab.issue.id);
-  });
-  await waitForPickerDOM(() => !!tab.editor(), "preserved description");
+  await redrawn();
   await tab.paste(undefined, [imageFile()]);
   await waitForPickerDOM(() => tab.puts.length === 2, "second image PUT");
   const field = tab.editor()!;
@@ -349,15 +336,12 @@ it("verifying preserved input blocks the same editor while it waits, and a refus
   tab.control.asset = (call) => {
     reads.push(call);
   };
-  await act(async () => {
-    await tab.app.issue.issues.refreshAuthoritative(tab.issue.id);
-  });
-  await waitForPickerDOM(() => !!tab.editor(), "preserved description");
+  await redrawn();
   const field = tab.editor()!;
   await tab.click("content_files.input.save");
   expect(reads.map((call) => call.path)).toContain(`/api/v0/assets/${id}`);
   expect(tab.editor()).toBe(field);
-  expect(field.closest("[inert]")?.getAttribute("aria-busy")).toBe("true");
+  expect(field.closest("[inert]")).not.toBeNull();
   await act(async () => {
     for (const call of reads.splice(0)) call.answer(problem(404, "asset.not_found"));
   });
@@ -389,17 +373,15 @@ it.each(["detail", "peek"] as const)(
     await tab.select([new File(["note"], "note.txt", { type: "text/plain" })]);
     await tab.click("content_files.upload");
     await waitForPickerDOM(() => tab.puts.length === 2, "attachment PUT");
-    // Typed after the attachment PUT starts, so its debounce cannot run before the owner disappears.
+    // Typed after the attachment PUT starts, so its debounce cannot run before the body is withdrawn.
     await tab.typeTitle("Unsaved local title");
     await act(async () => tab.puts[1]!.answer(new Response(null, { status: 200 })));
     await waitForPickerDOM(() => !!pending, "owner pending");
-    expect(tab.editor()).toBeNull();
-    expect(tab.titleField()).toBeNull();
+    expect([tab.titleField()!.value, tab.editor()!.innerHTML.includes(id)]).toEqual(["Unsaved local title", true]);
     await act(async () => pending!.answer(problem(503, "server_busy")));
+    expect([tab.titleField(), tab.editor()], "withdrawn").toEqual([null, null]);
     tab.control.core = (call) =>
-      call.answer(
-        json(200, { ...tab.canonical(), attachment_count: 1, description_html: '<p data-id="other">Another tab</p>' })
-      );
+      call.answer(json(200, { ...tab.canonical(), attachment_count: 1, description_html: "<p>Another tab</p>" }));
     await tab.click("common.retry");
     await waitForPickerDOM(() => !!tab.editor(), "fresh owner");
     expect(tab.titleField()!.value).toBe("Unsaved local title");
@@ -437,7 +419,7 @@ it.each(["detail", "peek"] as const)(
   }
 );
 
-it("replacing a saved image saves the new identity as an ordinary versioned edit without deleting the old asset", async () => {
+it("replacing a saved image saves the new identity without deleting the old asset", async () => {
   await tab.render();
   const first = await uploadImage();
   await tab.debounce();
@@ -458,11 +440,10 @@ it("replacing a saved image saves the new identity as an ordinary versioned edit
   const body = tab.patches()[1]!.body as { description_html: string };
   expect(body.description_html).toContain(`src="${second}"`);
   expect(body.description_html).not.toContain(first);
-  expect(body).not.toHaveProperty("skip_activity");
   expect(tab.nerve.calls.some((call) => call.method === "DELETE")).toBe(false);
 });
 
-it("reordering two saved images saves the new order as an ordinary versioned edit without copying either", async () => {
+it("reordering two saved images saves the new order without copying either", async () => {
   await tab.render();
   await tab.paste(undefined, [imageFile(), imageFile()]);
   await waitForPickerDOM(() => tab.puts.length === 2, "two image PUTs");
@@ -480,25 +461,19 @@ it("reordering two saved images saves the new order as an ordinary versioned edi
   expect(tab.patches()).toHaveLength(2);
   const reordered = tab.patches()[1]!.body as { description_html: string };
   expect(reordered.description_html.indexOf(lower!)).toBeLessThan(reordered.description_html.indexOf(upper!));
-  expect(reordered).not.toHaveProperty("skip_activity");
   expect(tab.nerve.calls.some((call) => call.path.endsWith("/duplicate"))).toBe(false);
 });
 
-it("a stored image without its block identity gains one in a single migration write", async () => {
+it("a stored image without an id or a size is drawn in its own size, which saves nothing", async () => {
   const id = "33333333-3333-4333-8333-333333333333";
   tab.assets.set(id, { ...contentAssetOf(id, tab.hosts.issue, "description"), is_bound: true });
-  await tab.setBody(`<p data-id="base">Original body</p><image-component src="${id}"></image-component>`);
+  await tab.setBody(`<p>Original body</p><image-component src="${id}"></image-component>`);
   await tab.render();
   await waitForPickerDOM(() => !!document.querySelector("img.image-component"), "stored image");
+  const image = document.querySelector("img.image-component")!;
+  Object.defineProperties(image, { naturalWidth: { value: 200 }, naturalHeight: { value: 100 } });
+  await act(async () => image.dispatchEvent(new Event("load")));
+  expect(getComputedStyle(image).aspectRatio).toBe("2 / 1");
   await tab.debounce();
-  expect(tab.patches()).toHaveLength(1);
-  expect(tab.patches()[0]!.body).toEqual({
-    description_html: expect.stringContaining(`src="${id}"`),
-    skip_activity: true,
-  });
-  const saved = (tab.patches()[0]!.body as { description_html: string }).description_html;
-  const image = new DOMParser().parseFromString(saved, "text/html").querySelector("image-component");
-  expect(image?.getAttribute("id") ?? image?.getAttribute("data-id")).toMatch(/^[0-9a-f-]{36}$/);
-  await tab.debounce();
-  expect(tab.patches()).toHaveLength(1);
+  expect(tab.patches()).toHaveLength(0);
 });

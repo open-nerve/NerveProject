@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -147,6 +148,18 @@ func TestTheRuntimeRoleServesWithTheGrantsFile(t *testing.T) {
 		if _, err := roles.server.Exec(ctx, "REINDEX INDEX CONCURRENTLY "+pgx.Identifier{index}.Sanitize()); err != nil {
 			t.Errorf("REINDEX INDEX CONCURRENTLY %s as %s: %v", index, roles.serverName, err)
 		}
+	}
+}
+
+// So do the administrator's commands, which read the same configuration as
+// nerve serve: they look at the database's version, and then write.
+func TestTheRuntimeRoleRunsTheAdministratorsCommands(t *testing.T) {
+	cfg := testConfig(t, newSplitRoles(t).serverURL, false)
+	if err := Users(t.Context(), cfg, io.Discard, io.Discard, CreateUser("ann@example.com", "Tr0ub4dor&3")); err != nil {
+		t.Fatalf("nerve users create = %v", err)
+	}
+	if err := Workspaces(t.Context(), cfg, io.Discard, io.Discard, CreateWorkspace("acme", "Acme", "ann@example.com")); err != nil {
+		t.Errorf("nerve workspaces create = %v", err)
 	}
 }
 

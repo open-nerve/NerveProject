@@ -6,7 +6,6 @@
 
 import { imageDocumentReady } from "@/extensions/custom-image/input";
 import type { Editor } from "@tiptap/core";
-import { DOMSerializer } from "@tiptap/pm/model";
 // nerve imports
 import { convertHTMLToMarkdown } from "@nerve/utils";
 // components
@@ -16,7 +15,9 @@ import { CORE_EXTENSIONS } from "@/constants/extension";
 // types
 import type { EditorRefApi, IEditorProps, TEditorCommands } from "@/types";
 // local imports
+import { replaceDocument } from "./replace-document";
 import { scrollToNodeViaDOMCoordinates } from "./scroll-to-node";
+import { writeHTML } from "./write-html";
 
 type TArgs = Pick<IEditorProps, "getEditorMetaData"> & {
   editor: Editor | null;
@@ -28,7 +29,7 @@ export const getEditorRefHelpers = (args: TArgs): EditorRefApi => {
   return {
     blur: () => editor?.commands.blur(),
     clearEditor: (emitUpdate = false) => {
-      editor?.commands.clearContent(emitUpdate);
+      if (editor) replaceDocument(editor, "<p></p>", emitUpdate);
     },
     createSelectionAtCursorPosition: () => {
       if (!editor) return;
@@ -64,7 +65,7 @@ export const getEditorRefHelpers = (args: TArgs): EditorRefApi => {
     },
     getMarkDown: () => {
       if (!editor) return "";
-      const editorHTML = editor.getHTML();
+      const editorHTML = writeHTML(editor.state.doc);
       const metaData = getEditorMetaData(editorHTML);
       // convert to markdown
       const markdown = convertHTMLToMarkdown({
@@ -79,12 +80,7 @@ export const getEditorRefHelpers = (args: TArgs): EditorRefApi => {
       return utilityStorage.activeDropbarExtensions.length > 0;
     },
     setEditorValue: (content, emitUpdate = false) => {
-      editor
-        ?.chain()
-        .setContent(content, emitUpdate, {
-          preserveWhitespace: true,
-        })
-        .run();
+      if (editor) replaceDocument(editor, content, emitUpdate);
     },
     executeMenuItemCommand: (props) => {
       const { itemKey } = props;
@@ -107,39 +103,6 @@ export const getEditorRefHelpers = (args: TArgs): EditorRefApi => {
       if (!editor) return;
       editor.commands.extendMarkRange(mark);
       return editor.getAttributes(attribute);
-    },
-    getSelectedText: () => {
-      if (!editor) return null;
-
-      const { state } = editor;
-      const { from, to, empty } = state.selection;
-
-      if (empty) return null;
-
-      const nodesArray: string[] = [];
-      state.doc.nodesBetween(from, to, (node, _pos, parent) => {
-        if (parent === state.doc && editor) {
-          const serializer = DOMSerializer.fromSchema(editor.schema);
-          const dom = serializer.serializeNode(node);
-          const tempDiv = document.createElement("div");
-          tempDiv.appendChild(dom);
-          nodesArray.push(tempDiv.innerHTML);
-        }
-      });
-      const selection = nodesArray.join("");
-      return selection;
-    },
-    insertText: (contentHTML, insertOnNextLine) => {
-      if (!editor) return;
-      const { from, to, empty } = editor.state.selection;
-      if (empty) return;
-      if (insertOnNextLine) {
-        // move cursor to the end of the selection and insert a new line
-        editor.chain().focus().setTextSelection(to).insertContent("<br />").insertContent(contentHTML).run();
-      } else {
-        // replace selected text with the content provided
-        editor.chain().focus().deleteRange({ from, to }).insertContent(contentHTML).run();
-      }
     },
     isEditorReadyToDiscard: () => !!editor && imageDocumentReady(editor),
     isMenuItemActive: (props) => {

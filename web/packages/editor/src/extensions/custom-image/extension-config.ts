@@ -6,8 +6,11 @@
 
 import { mergeAttributes } from "@tiptap/core";
 import { Image as BaseImageExtension } from "@tiptap/extension-image";
+import { v4 as uuid } from "uuid";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// extensions
+import { stringAttribute } from "@/extensions/string-attribute";
 // local imports
 import { ECustomImageAttributeNames } from "./types";
 import type {
@@ -50,6 +53,17 @@ export const CustomImageExtensionConfig: CustomImageExtensionType = BaseImageExt
         },
         {} as Record<ECustomImageAttributeNames, { default: TCustomImageAttributes[ECustomImageAttributeNames] }>
       ),
+      [ECustomImageAttributeNames.ID]: {
+        default: DEFAULT_CUSTOM_IMAGE_ATTRIBUTES[ECustomImageAttributeNames.ID],
+        // A file that the user picks goes to the image by its id. The editor gives one to each image it makes; an image
+        // that an API client stored without a file has to get it here.
+        parseHTML: (element: HTMLElement) =>
+          element.getAttribute(ECustomImageAttributeNames.ID) ||
+          (element.getAttribute(ECustomImageAttributeNames.SOURCE) ? null : uuid()),
+      },
+      [ECustomImageAttributeNames.SOURCE]: stringAttribute(ECustomImageAttributeNames.SOURCE),
+      alt: stringAttribute("alt"),
+      title: stringAttribute("title"),
     };
 
     return attributes;

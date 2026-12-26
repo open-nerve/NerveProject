@@ -1,35 +1,36 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ComponentProps } from "react";
+import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle } from "@nerve/api-client";
-import type { DateRangeDropdown } from "@/components/dropdowns/date-range";
+import { datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
 import { lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { cycleOf, projectOf } from "@/store/project/fake-projects";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
-import { renderFormattedPayloadDate } from "@nerve/utils";
 import { mount, page, renderSidebar, sidebarCycles, unmount } from "./fake-sidebar";
 
 // The head of a cycle's progress sidebar (P5a spec 2.5, R8, R12): its close button, its name and its status as nerve
 // gives it, and its days, which the caller changes there while he writes the project and the cycle has neither ended
 // nor been archived. A change of days is nerve's to make: the sidebar says so once nerve has made it, and shows nerve's
 // days; refused, it says why and shows nerve's days again. The caller's role is the permission store's own, over acme
-// and its project web as nerve lists them to him (fake-permissions.ts); the cycles are a stand-in store's.
+// and its project web as nerve lists them to him (fake-permissions.ts); the cycles are a stand-in store's, the dates'
+// control and its calendar the real ones.
 
 const held = vi.hoisted(() => ({
   cycles: undefined as unknown as ReturnType<typeof sidebarCycles>,
   permissions: undefined as IUserPermissionStore | undefined,
-  /** The props the dates' picker was last given. */
-  dates: undefined as ComponentProps<typeof DateRangeDropdown> | undefined,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.permissions }));
+vi.mock("@/hooks/store/user", () => ({
+  useUserPermissions: () => held.permissions,
+  useUserProfile: () => ({ data: { start_of_the_week: 1 } }),
+}));
 vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({ project: { getProjectMemberDetails: () => null } }),
 }));
@@ -40,20 +41,12 @@ vi.mock("@/hooks/store/work-item-filters/use-work-item-filters", () => ({
 }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => null }));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
-// the dates' picker keeps its props, so that a test reads the days it shows and picks a range as its calendar would
-vi.mock("@/components/dropdowns/date-range", () => ({
-  DateRangeDropdown: (props: ComponentProps<typeof DateRangeDropdown>) => {
-    held.dates = props;
-    return <button type="button" aria-label="dates" disabled={props.disabled} />;
-  },
-}));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 11, 12) });
   signedIn();
   toasts.length = 0;
-  held.dates = undefined;
   mount();
 });
 afterEach(async () => {
@@ -81,16 +74,10 @@ async function shown(caller: Caller, state: keyof typeof states) {
   return sprint;
 }
 const close = vi.fn();
-const datesEnabled = () => held.dates?.disabled !== true;
-/** A day of November 2026, as the calendar gives it: the local midnight of the day. */
-const november = (day: number) => new Date(2026, 10, day);
-/** The person picks a range in the calendar. */
-const pick = (from: Date | undefined, to?: Date) => act(async () => held.dates?.onSelect?.({ from, to }));
-/** The days the picker shows, as nerve writes them ("-" for none). */
-const shownDays = () => {
-  const { from, to } = held.dates?.value ?? {};
-  return `${renderFormattedPayloadDate(from) ?? "-"} → ${renderFormattedPayloadDate(to) ?? "-"}`;
-};
+/** The person presses days of November 2026, one after the other, in the calendar of the dates. */
+const pick = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
+/** The days the dates say. */
+const shownDays = () => datesButton().textContent;
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 const success = {
   type: "success",
@@ -122,56 +109,79 @@ it.each([
   { ...its.admin, state: "archived, in progress", editable: false },
 ] as const)("lets $who change the days of a cycle $state: $editable", async ({ state, editable, ...caller }) => {
   await shown(caller, state);
-  expect(datesEnabled()).toBe(editable);
+  expect(takesDays()).toBe(editable);
 });
 
 it("changes the days once nerve has: no success until it answers, then nerve's days", async () => {
   const sprint = await shown(its.member, "upcoming");
-  expect(shownDays()).toBe("2026-11-16 → 2026-11-22");
-  await pick(november(16), november(25));
+  expect(shownDays()).toBe("Nov 16 - 22, 2026");
+  await pick(16, 25);
   expect(held.cycles.update).toHaveBeenCalledExactlyOnceWith(sprint.id, {
     start_date: "2026-11-16",
     end_date: "2026-11-25",
   });
-  // out: the days picked show, no other may be picked, and nothing is said yet
-  expect(shownDays()).toBe("2026-11-16 → 2026-11-25");
-  expect(datesEnabled()).toBe(false);
+  // out: the days picked show, no other may be picked, their button keeps the focus, and nothing is said yet
+  expect(shownDays()).toBe("Nov 16 - 25, 2026");
+  expect(takesDays()).toBe(false);
   await settle();
-  expect(toasts).toEqual([]);
+  expect([document.activeElement, toasts]).toEqual([datesButton(), []]);
   await act(async () => held.cycles.sent[0]?.change.answer({ ...sprint, end_date: "2026-11-25" }));
   await settle();
   expect(toasts).toEqual([success]);
-  expect(shownDays()).toBe("2026-11-16 → 2026-11-25");
-  expect(datesEnabled()).toBe(true);
+  expect(shownDays()).toBe("Nov 16 - 25, 2026");
+  expect(takesDays()).toBe(true);
+  expect(document.activeElement).toBe(datesButton());
 });
 
 it("says nerve's refusal of the days, never success, and shows nerve's days again", async () => {
   await shown(its.member, "upcoming");
-  await pick(november(16), november(25));
+  await pick(16, 25);
   await act(async () => held.cycles.sent[0]?.change.refuse(refusal(409, "planning.cycle_dates_overlap")));
   await settle();
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.planning_cycle_dates_overlap" }]);
-  expect(shownDays()).toBe("2026-11-16 → 2026-11-22");
-  expect(datesEnabled()).toBe(true);
+  expect(shownDays()).toBe("Nov 16 - 22, 2026");
+  expect(takesDays()).toBe(true);
 });
 
-it("waits for the other day of a draft's range: nerve takes the days as a pair", async () => {
+it("gives a draft its days in one change, once both are picked: nerve takes the days as a pair", async () => {
   const draft = await shown(its.member, "draft");
-  await pick(november(16));
+  await pick(16);
   expect(held.cycles.update).not.toHaveBeenCalled();
-  expect(shownDays()).toBe("2026-11-16 → -");
-  await pick(november(16), november(20));
+  expect(shownDays()).toBe("Nov 16, 2026");
+  await pick(20);
   expect(held.cycles.update).toHaveBeenCalledExactlyOnceWith(draft.id, {
     start_date: "2026-11-16",
     end_date: "2026-11-20",
   });
 });
 
+it.each([16, 19, 22, 25])(
+  "sends nothing for one day picked, the %i, and shows the cycle's days once left",
+  async (day) => {
+    await shown(its.member, "upcoming");
+    await pick(day);
+    expect(shownDays()).toBe(`Nov ${day}, 2026`);
+    await act(async () => datesButton().click());
+    await settle();
+    expect(shownDays()).toBe("Nov 16 - 22, 2026");
+    expect(held.cycles.update).not.toHaveBeenCalled();
+  }
+);
+
+it.each([12, 13, 20])("ends a cycle in progress on the day picked, the %i, its start gone by and kept", async (day) => {
+  const sprint = await shown(its.member, "in progress");
+  await pick(day);
+  expect(held.cycles.update).toHaveBeenCalledExactlyOnceWith(sprint.id, {
+    start_date: "2026-11-09",
+    end_date: `2026-11-${day}`,
+  });
+});
+
 it("sends nothing for the days the cycle already has", async () => {
   await shown(its.member, "upcoming");
-  await pick(november(16), november(22));
+  await pick(16, 22);
   expect(held.cycles.update).not.toHaveBeenCalled();
-  expect(shownDays()).toBe("2026-11-16 → 2026-11-22");
+  expect(shownDays()).toBe("Nov 16 - 22, 2026");
 });
 
 const leavings = [
@@ -185,7 +195,7 @@ it.each(
   )
 )("says nothing of a change of days that $settles once $leaves", async ({ leave, settleChange }) => {
   await shown(its.member, "upcoming");
-  await pick(november(16), november(25));
+  await pick(16, 25);
   await leave();
   await act(async () => {
     const change = held.cycles.sent[0]?.change;

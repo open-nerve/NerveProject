@@ -11,6 +11,7 @@ import type { CyclePreferences, IssueListDisplayFilters } from "@nerve/api-clien
 import type { RootStore } from "@/store/root.store";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
+import { toasts } from "@/lib/fake-toast";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { listIssue } from "@/store/issue/fake-issues";
 import { preferencesOf } from "@/store/project/fake-projects";
@@ -80,6 +81,7 @@ beforeEach(async () => {
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
   bound.drops.clear();
   bound.drags.clear();
+  toasts.length = 0;
   vi.stubGlobal(
     "IntersectionObserver",
     class {
@@ -136,9 +138,23 @@ const layouts: Record<
   },
 };
 
-/** Shows the layout on the cycle's page with the page's display and one row. */
-async function show(layout: Layout, readOnly?: boolean) {
-  const { Root, display, page } = layouts[layout];
+/** Draws the layout on the cycle's page, or the layout shown again, read-only as the page then is. */
+function draw(layout: Layout, readOnly?: boolean) {
+  const { Root } = layouts[layout];
+  return tab.render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter>
+        <Root QuickActions={Recorded} readOnly={readOnly} />
+      </MemoryRouter>
+    </SWRConfig>
+  );
+}
+/** Shows the layout on the cycle's page with the page's display and one row, grouped as said if not as the layout is. */
+async function show(layout: Layout, readOnly?: boolean, group?: { by: "created_by_id"; key: string }) {
+  const display = { ...layouts[layout].display, ...(group && { group_by: group.by }) };
+  const page = group
+    ? { total: 1, groups: [{ key: group.key, total: 1, data: [first], next_cursor: null }] }
+    : layouts[layout].page;
   const { filters, display_filters, display_properties } = preferencesOf();
   const preferences: CyclePreferences = {
     filters,
@@ -152,13 +168,7 @@ async function show(layout: Layout, readOnly?: boolean) {
     preferences,
     "the cycle page's preferences"
   );
-  await tab.render(
-    <SWRConfig value={{ provider: () => new Map() }}>
-      <MemoryRouter>
-        <Root QuickActions={Recorded} readOnly={readOnly} />
-      </MemoryRouter>
-    </SWRConfig>
-  );
+  await draw(layout, readOnly);
   await until(() => lists().length === 1, "the page's list");
   await act(async () => lists()[0]!.answer(json(200, page)));
   expect(document.querySelectorAll('[id^="issue-first"]').length).toBeGreaterThan(0);
@@ -179,6 +189,9 @@ const priorities = () =>
     node.textContent?.startsWith("common.priority: ")
   );
 
+/** What a read-only layout offers. */
+const NOTHING = { quickAdd: false, groupCreate: false, inlineEdit: false, drag: false, quickActions: ["read-only"] };
+
 it.each(Object.keys(layouts) as Layout[])(
   "a read-only %s offers no quick add, group create, inline edit or drag, and its quick actions are read-only",
   async (layout) => {
@@ -186,13 +199,7 @@ it.each(Object.keys(layouts) as Layout[])(
     const { offers } = layouts[layout];
     if (offers.inlineEdit) expect(priorities().length, "the row's priority").toBeGreaterThan(0);
     if (offers.drag) expect(bound.drags.size, "the row's drag source").toBeGreaterThan(0);
-    expect(offered()).toEqual({
-      quickAdd: false,
-      groupCreate: false,
-      inlineEdit: false,
-      drag: false,
-      quickActions: ["read-only"],
-    });
+    expect(offered()).toEqual(NOTHING);
     expect(writes()).toEqual([]);
   }
 );
@@ -203,6 +210,18 @@ it.each(Object.keys(layouts) as Layout[])(
     await show(layout);
     expect(offered()).toEqual({ quickAdd: true, ...layouts[layout].offers, quickActions: ["writable"] });
     expect(priorities().every((node) => !node.disabled)).toBe(true);
+  }
+);
+
+it.each(Object.keys(layouts) as Layout[])(
+  "a %s left open as its cycle is archived, and taken out of the archive again, offers what it then may",
+  async (layout) => {
+    await show(layout);
+    const writable = offered();
+    await draw(layout, true);
+    expect(offered()).toEqual(NOTHING);
+    await draw(layout, false);
+    expect(offered()).toEqual(writable);
   }
 );
 
@@ -228,5 +247,33 @@ it.each([true, false])(
       path: "/api/v0/issues/first",
       body: { target_date: "2026-12-30" },
     });
+  }
+);
+
+it.each(
+  (["list", "kanban"] as const).flatMap((layout) => [
+    { layout, why: "the layout is read-only", readOnly: true, group: undefined, says: "not_allowed" },
+    {
+      layout,
+      why: "no work item is dragged between who created them",
+      readOnly: false,
+      group: { by: "created_by_id", key: "actor" } as const,
+      says: "grouping",
+    },
+  ])
+)(
+  "a row of the $layout taken by the pointer says why it does not move: $why",
+  async ({ layout, readOnly, group, says }) => {
+    await show(layout, readOnly, group);
+    expect(document.body.textContent, "where one is dropped").toContain("issue.drag.drop_to_move");
+
+    await act(async () =>
+      document.querySelector('[id^="issue-first"] *')!.dispatchEvent(new Event("dragstart", { bubbles: true }))
+    );
+
+    expect(toasts).toEqual([
+      { type: "warning", title: "issue.drag.refused.title", message: `issue.drag.refused.${says}` },
+    ]);
+    expect(writes()).toEqual([]);
   }
 );

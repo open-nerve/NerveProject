@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -70,13 +69,8 @@ func TestCreatingAWorkItemStampsItsRows(t *testing.T) {
 }
 
 // testIssueConfig is the work-item side's configuration of the tests'
-// apps: the write gate's defaults, and a lock timeout under testConfig's
-// request timeout. They are test-only values, which configuration loading
-// would refuse, max_wait and the lock timeout together not being under
-// the request timeout; the test worlds' configurations are never
-// validated.
-var testIssueConfig = config.IssueConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second, AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 2, MaxWait: 2 * time.Second, MaxQueue: 64},
-	WriteLockTimeout: 4 * time.Second}
+// apps: the write gate's defaults.
+var testIssueConfig = config.IssueConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second, AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 2, MaxWait: 2 * time.Second, MaxQueue: 64}}
 
 // newIssueRoute is the issue module (issue.New) on pool, with tx its
 // transactions, the write gate of testIssueConfig, the Authorizer on pool
@@ -100,7 +94,7 @@ func newIssueRouteWithPublisher(t *testing.T, pool *pgxpool.Pool, tx shared.TxMa
 
 func newIssueRouteWithGate(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events issueEvents, gate issueapp.WriteGate) moduleRoute {
 	t.Helper()
-	return newIssueRouteWithConfig(t, pool, tx, clock, events, gate, config.Config{Server: config.ServerConfig{RequestTimeout: 3 * time.Second}, Database: config.DatabaseConfig{CommitTimeout: 2 * time.Second}, Issue: testIssueConfig})
+	return newIssueRouteWithConfig(t, pool, tx, clock, events, gate, config.Config{Server: config.ServerConfig{RequestTimeout: 3 * time.Second}, Database: testDatabaseConfig, Issue: testIssueConfig})
 }
 
 func newIssueRouteWithConfig(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events issueEvents, gate issueapp.WriteGate, cfg config.Config) moduleRoute {
@@ -113,7 +107,7 @@ func newIssueRouteWithConfig(t *testing.T, pool *pgxpool.Pool, tx shared.TxManag
 func newIssueModuleWithConfig(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events issueEvents, gate issueapp.WriteGate, cfg config.Config) *issue.Module {
 	t.Helper()
 	planningPorts := planning.Provide(pool, planningProjects{projects: project.Provide(pool, nil).PlanningProjects})
-	return issue.New(issue.Deps{DraftAssetTransfer: issueDraftAssetTransfer{assets: asset.NewDraftAssetTransfer(asset.Provide(pool), clock, events)}, AttachmentReader: attachmentCounterOn(pool), AttachmentCounter: attachmentCounterOn(pool), AttachmentCatalog: attachmentCounterOn(pool), ContentBindings: issueContentBindings{bindings: asset.NewContentBindings(asset.Provide(pool), clock)}, DraftAssets: issueDraftAssets{assets: asset.Provide(pool).DraftAssets}, Events: events, BatchEvents: events, Pool: pool, Tx: tx, Logger: slog.New(slog.DiscardHandler), JobTx: newIssueJobTx(pool, cfg), ArchivePolicies: project.Provide(pool, nil).ArchivePolicies, AutoArchiveInterval: cfg.Issue.AutoArchiveInterval, TrimVersionsInterval: cfg.Issue.TrimVersionsInterval,
+	return issue.New(issue.Deps{DraftAssetTransfer: issueDraftAssetTransfer{assets: asset.NewDraftAssetTransfer(asset.Provide(pool), clock, events)}, AttachmentReader: attachmentCounterOn(pool), AttachmentCounter: attachmentCounterOn(pool), AttachmentCatalog: attachmentCounterOn(pool), ContentBindings: issueContentBindings{bindings: asset.NewContentBindings(asset.Provide(pool), clock)}, DraftAssets: issueDraftAssets{assets: asset.Provide(pool).DraftAssets}, Events: events, BatchEvents: events, Pool: pool, Tx: tx, JobTx: newTransactions(pool, cfg.Database).jobs, ArchivePolicies: project.Provide(pool, nil).ArchivePolicies, AutoArchiveInterval: cfg.Issue.AutoArchiveInterval, TrimVersionsInterval: cfg.Issue.TrimVersionsInterval,
 		DeleteBatch: cfg.Issue.DeleteBatch, DeleteBudget: cfg.Issue.DeleteBudget, RuntimeNow: time.Now,
 		ReadTx:    postgres.NewTxManager(pool, cfg.Database.CommitTimeout, postgres.ReadOnlySnapshot()),
 		WriteGate: gate, Clock: clock,

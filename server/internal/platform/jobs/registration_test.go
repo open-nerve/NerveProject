@@ -31,6 +31,20 @@ type otherWorker struct {
 
 func (*otherWorker) Work(context.Context, *river.Job[otherArgs]) error { return nil }
 
+func (*otherWorker) Timeout(*river.Job[otherArgs]) time.Duration { return 15 * time.Minute }
+
+// untimedWorker says nothing about how long a run may take.
+type untimedWorker struct {
+	river.WorkerDefaults[otherArgs]
+}
+
+func (*untimedWorker) Work(context.Context, *river.Job[otherArgs]) error { return nil }
+
+// endlessWorker asks River for no timeout at all, which it writes as -1.
+type endlessWorker struct{ untimedWorker }
+
+func (*endlessWorker) Timeout(*river.Job[otherArgs]) time.Duration { return -1 }
+
 func runnerConfig() Config {
 	return Config{Queues: map[string]int{river.QueueDefault: 10, "periodic": 2}, ShutdownTimeout: time.Second, Logger: slog.New(slog.DiscardHandler)}
 }
@@ -43,7 +57,7 @@ func TestJobRegistration(t *testing.T) {
 		return probeJob(time.Hour, func(context.Context, *river.Job[probeArgs]) error { return nil })
 	}
 	periodic := func(args river.JobArgs) *PeriodicSpec {
-		return &PeriodicSpec{Args: args, Interval: time.Second, ID: "schedule"}
+		return &PeriodicSpec{Args: args, Interval: time.Second, ID: "schedule", MaxAttempts: 1}
 	}
 	var nilWorker *probeWorker
 	var nilInterface river.Worker[probeArgs]
@@ -67,13 +81,17 @@ func TestJobRegistration(t *testing.T) {
 		{name: "typed nil worker", jobs: []Job{{Worker: Register(nilWorker)}}, want: "nil worker"},
 		{name: "empty descriptor", jobs: []Job{{Worker: &WorkerRegistration{}}}, want: "invalid worker registration"},
 		{name: "empty worker kind", jobs: []Job{{Worker: Register(&emptyWorker{})}}, want: "empty worker kind"},
+		{name: "worker without a timeout", jobs: []Job{{Worker: Register(&untimedWorker{})}}, want: "kind jobs_test.other has no timeout of its own"},
+		{name: "worker without end", jobs: []Job{{Worker: Register(&endlessWorker{})}}, want: "kind jobs_test.other has no timeout of its own"},
 		{name: "nil args", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: periodic(nil)}}, want: "nil periodic args"},
 		{name: "typed nil args", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: periodic(nilArgs)}}, want: "nil periodic args"},
 		{name: "empty args kind", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: periodic(emptyArgs{})}}, want: "empty periodic kind"},
-		{name: "empty periodic ID", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: &PeriodicSpec{Args: otherArgs{}, Interval: time.Second}}}, want: "empty periodic ID"},
-		{name: "subsecond interval", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: &PeriodicSpec{Args: otherArgs{}, Interval: time.Millisecond, ID: "short"}}}, want: "interval must be at least 1s"},
-		{name: "zero interval", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: &PeriodicSpec{Args: otherArgs{}, ID: "zero"}}}, want: "interval must be at least 1s"},
-		{name: "negative interval", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: &PeriodicSpec{Args: otherArgs{}, Interval: -time.Second, ID: "negative"}}}, want: "interval must be at least 1s"},
+		{name: "empty periodic ID", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: &PeriodicSpec{Args: otherArgs{}, Interval: time.Second, MaxAttempts: 1}}}, want: "empty periodic ID"},
+		{name: "subsecond interval", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: &PeriodicSpec{Args: otherArgs{}, Interval: time.Millisecond, ID: "short", MaxAttempts: 1}}}, want: "interval must be at least 1s"},
+		{name: "zero interval", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: &PeriodicSpec{Args: otherArgs{}, ID: "zero", MaxAttempts: 1}}}, want: "interval must be at least 1s"},
+		{name: "negative interval", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: &PeriodicSpec{Args: otherArgs{}, Interval: -time.Second, ID: "negative", MaxAttempts: 1}}}, want: "interval must be at least 1s"},
+		{name: "attempts not said", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: &PeriodicSpec{Args: otherArgs{}, Interval: time.Second, ID: "schedule"}}}, want: "periodic kind jobs_test.other does not say how many attempts a run has"},
+		{name: "negative attempts", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: &PeriodicSpec{Args: otherArgs{}, Interval: time.Second, ID: "schedule", MaxAttempts: -1}}}, want: "periodic kind jobs_test.other does not say how many attempts a run has"},
 	}
 	for _, key := range []string{"default", "periodic"} {
 		for _, n := range []int{0, -1} {
@@ -91,10 +109,7 @@ func TestJobRegistration(t *testing.T) {
 	// checked as the two others', and so is a worker or a schedule whose jobs
 	// would land in a queue the table does not give, where no worker would
 	// ever fetch them. A worker's queue is its args type's (queuedArgs names
-	// webhook); a schedule's options name its queue before that type does.
-	elsewhere := func(args river.JobArgs, queue string) *PeriodicSpec {
-		return &PeriodicSpec{Args: args, Interval: time.Second, ID: "elsewhere", InsertOpts: &river.InsertOpts{Queue: queue}}
-	}
+	// webhook); a schedule's is the periodic one, whatever its args type says.
 	withWebhook := func(c *Config) { c.Queues["webhook"] = 1 }
 	tests = append(tests,
 		registrationCase{name: "no queues", jobs: []Job{valid()}, change: func(c *Config) { c.Queues = nil }, want: "no queues"},
@@ -104,11 +119,8 @@ func TestJobRegistration(t *testing.T) {
 		registrationCase{name: "worker queue not given", jobs: []Job{{Worker: Register(&queuedWorker{})}}, kinds: []string{"jobs_test.queued"},
 			want: "kind jobs_test.queued works in queue webhook, which the config does not give"},
 		registrationCase{name: "worker queue given", jobs: []Job{{Worker: Register(&queuedWorker{})}}, kinds: []string{"jobs_test.queued"}, change: withWebhook},
-		registrationCase{name: "periodic queue not given", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: elsewhere(otherArgs{}, "webhook")}},
-			want: "periodic kind jobs_test.other works in queue webhook, which the config does not give"},
-		registrationCase{name: "periodic queue given", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: elsewhere(otherArgs{}, "webhook")}}, change: withWebhook},
-		registrationCase{name: "periodic options before the args type", jobs: []Job{{Worker: Register(&queuedWorker{}), Periodic: elsewhere(queuedArgs{}, "periodic")}},
-			change: func(c *Config) { c.Queues = map[string]int{river.QueueDefault: 1, "webhook": 1} }, want: "periodic kind jobs_test.queued works in queue periodic"},
+		registrationCase{name: "periodic queue not given", jobs: []Job{{Worker: Register(&queuedWorker{}), Periodic: periodic(queuedArgs{})}},
+			change: func(c *Config) { c.Queues = map[string]int{river.QueueDefault: 1, "webhook": 1} }, want: "periodic kind jobs_test.queued works in queue periodic, which the config does not give"},
 	)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

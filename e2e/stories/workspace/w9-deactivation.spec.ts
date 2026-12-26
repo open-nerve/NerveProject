@@ -121,7 +121,7 @@ test("W9 (API): a deactivation is refused while the account is the only admin of
            FROM project_members m JOIN projects p ON p.id = m.project_id JOIN users b ON b.id = m.updated_by_id WHERE m.member_id = $1
          UNION ALL SELECT 'invitation to ' || w.slug, i.deleted_at IS NULL, b.email, i.deleted_at
            FROM workspace_member_invites i JOIN workspaces w ON w.id = i.workspace_id JOIN users b ON b.id = i.updated_by_id
-          WHERE i.email = $2 AND NOT i.accepted)
+          WHERE i.email = $2 AND NOT coalesce(i.deleted_at = i.responded_at, false))
        SELECT place, active, by, (SELECT count(DISTINCT written) FROM r) AS moments FROM r ORDER BY place COLLATE "C"`,
       [account.id, bEmail]
     );
@@ -177,22 +177,22 @@ test("W9 (API): a deactivation is refused while the account is the only admin of
     workspaces: await db.query("SELECT * FROM workspace_members WHERE member_id <> $1 ORDER BY id", [account.id]),
     projects: await db.query("SELECT * FROM project_members WHERE member_id <> $1 ORDER BY id", [account.id]),
     invitations: await db.query(
-      "SELECT * FROM workspace_member_invites WHERE (email <> $1 OR accepted) AND id <> $2 ORDER BY id",
+      "SELECT * FROM workspace_member_invites WHERE (email <> $1 OR deleted_at = responded_at) AND id <> $2 ORDER BY id",
       [bEmail, toEpsilon.id]
     ),
   });
   expect(
     await db.query(
-      `SELECT i.email, w.slug, i.accepted, i.deleted_at IS NOT NULL AS deleted
+      `SELECT i.email, w.slug, i.deleted_at IS NOT NULL AS deleted
          FROM workspace_member_invites i JOIN workspaces w ON w.id = i.workspace_id
-        WHERE (i.email = $1 AND i.accepted) OR i.email = $2 ORDER BY i.id`,
+        WHERE (i.email = $1 AND i.deleted_at = i.responded_at) OR i.email = $2 ORDER BY i.id`,
       [bEmail, dEmail]
     ),
     "his accepted invitation and D's two, before"
   ).toEqual([
-    { email: bEmail, slug: beta, accepted: true, deleted: true },
-    { email: dEmail, slug: beta, accepted: false, deleted: false },
-    { email: dEmail, slug: gamma, accepted: false, deleted: false },
+    { email: bEmail, slug: beta, deleted: true },
+    { email: dEmail, slug: beta, deleted: false },
+    { email: dEmail, slug: gamma, deleted: false },
   ]);
   const othersBefore = await others();
   expect(await deactivate(), "deactivateMe").toEqual([204, undefined, undefined]);

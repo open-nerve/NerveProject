@@ -82,5 +82,5 @@ func TestListAttachmentCountPreferences(t *testing.T) {
 		samePreferencesJSON(t, w.send(t, "bob", "PATCH", path, `{"display_filters":`+display+`}`, 200), want)
 		samePreferencesJSON(t, w.send(t, "bob", "GET", path, "", 200), want)
 	}
-	w.send(t, "bob", "PATCH", path, `{"display_filters":`+strings.Replace(defaultDisplay, "-created_at", "future_attachment_count", 1)+`}`, 422)
+	draftRequest(t, w, "bob", "PATCH", path, `{"display_filters":`+strings.Replace(defaultDisplay, "-created_at", "future_attachment_count", 1)+`}`, 422)
 }

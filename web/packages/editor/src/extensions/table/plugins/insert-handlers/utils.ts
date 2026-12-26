@@ -5,11 +5,12 @@
  */
 
 import type { Editor } from "@tiptap/core";
-import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import type { Transaction } from "@tiptap/pm/state";
 import { addColumn, removeColumn, addRow, removeRow, TableMap } from "@tiptap/pm/tables";
 import type { TableRect } from "@tiptap/pm/tables";
 // local imports
 import { isCellEmpty } from "../../table/utilities/helpers";
+import { inWholeTable } from "../table-editing";
 
 const addSvg = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
 <path
@@ -20,7 +21,6 @@ const addSvg = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmln
 
 export type TableInfo = {
   tableElement: HTMLElement;
-  tableNode: ProseMirrorNode;
   tablePos: number;
   columnButtonElement?: HTMLElement;
   rowButtonElement?: HTMLElement;
@@ -225,195 +225,73 @@ export const createRowInsertButton = (editor: Editor, tableInfo: TableInfo): HTM
 
 export const findAllTables = (editor: Editor): TableInfo[] => {
   const tables: TableInfo[] = [];
-  const tableElements = editor.view.dom.querySelectorAll("table");
-
-  tableElements.forEach((tableElement) => {
-    // Find the table's ProseMirror position
-    let tablePos = -1;
-    let tableNode: ProseMirrorNode | null = null;
-
-    // Walk through the document to find matching table nodes
-    editor.state.doc.descendants((node, pos) => {
-      if (node.type.spec.tableRole === "table") {
-        const domAtPos = editor.view.domAtPos(pos + 1);
-        let domTable = domAtPos.node;
-
-        // Navigate to find the table element
-        while (domTable && domTable.parentNode && domTable.nodeType !== Node.ELEMENT_NODE) {
-          domTable = domTable.parentNode;
-        }
-
-        while (domTable && domTable.parentNode && (domTable as HTMLElement).tagName !== "TABLE") {
-          domTable = domTable.parentNode;
-        }
-
-        if (domTable === tableElement) {
-          tablePos = pos;
-          tableNode = node;
-          return false; // Stop iteration
-        }
-      }
-    });
-
-    if (tablePos !== -1 && tableNode) {
-      tables.push({
-        tableElement,
-        tableNode,
-        tablePos,
-      });
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.spec.tableRole === "table") {
+      const dom = editor.view.nodeDOM(pos);
+      const tableElement = dom instanceof HTMLElement ? dom.querySelector<HTMLElement>(":scope > table") : null;
+      if (tableElement) tables.push({ tableElement, tablePos: pos });
     }
+    return !node.isTextblock;
   });
-
   return tables;
 };
 
-const getCurrentTableInfo = (editor: Editor, tableInfo: TableInfo): TableInfo => {
-  // Refresh table info to get latest state
-  const tables = findAllTables(editor);
-  const updated = tables.find((t) => t.tableElement === tableInfo.tableElement);
-  return updated || tableInfo;
+/** Changes the table that a button is in. That may not be the one with the caret. */
+const changeTable = (
+  editor: Editor,
+  { tableElement }: TableInfo,
+  change: (tr: Transaction, rect: TableRect) => Transaction | undefined
+): boolean => {
+  const tablePos = findAllTables(editor).find((table) => table.tableElement === tableElement)?.tablePos;
+  if (tablePos === undefined) return false;
+  return inWholeTable((state, dispatch) => {
+    const table = state.doc.nodeAt(tablePos)!;
+    const map = TableMap.get(table);
+    const rect = { map, table, tableStart: tablePos + 1, top: 0, left: 0, bottom: map.height, right: map.width };
+    const tr = change(state.tr, rect);
+    if (tr) dispatch?.(tr);
+    return !!tr;
+  }, tablePos)(editor.state, editor.view.dispatch);
 };
 
 // Column functions
-const insertColumnAfterLast = (editor: Editor, tableInfo: TableInfo) => {
-  const currentTableInfo = getCurrentTableInfo(editor, tableInfo);
-  const { tableNode, tablePos } = currentTableInfo;
-  const tableMapData = TableMap.get(tableNode);
-  const lastColumnIndex = tableMapData.width;
+const insertColumnAfterLast = (editor: Editor, tableInfo: TableInfo) =>
+  changeTable(editor, tableInfo, (tr, rect) => addColumn(tr, rect, rect.right));
 
-  const tr = editor.state.tr;
-  const rect: TableRect = {
-    map: tableMapData,
-    tableStart: tablePos,
-    table: tableNode,
-    top: 0,
-    left: 0,
-    bottom: tableMapData.height - 1,
-    right: tableMapData.width - 1,
-  };
+const removeLastColumn = (editor: Editor, tableInfo: TableInfo): boolean =>
+  changeTable(editor, tableInfo, (tr, rect) => {
+    const last = rect.right - 1;
+    // Don't delete if only one column left, or if it has something in it
+    if (last < 1 || !isColumnEmpty(rect, last)) return undefined;
+    removeColumn(tr, rect, last);
+    return tr;
+  });
 
-  const newTr = addColumn(tr, rect, lastColumnIndex);
-  editor.view.dispatch(newTr);
-};
-
-const removeLastColumn = (editor: Editor, tableInfo: TableInfo): boolean => {
-  const currentTableInfo = getCurrentTableInfo(editor, tableInfo);
-  const { tableNode, tablePos } = currentTableInfo;
-  const tableMapData = TableMap.get(tableNode);
-
-  // Don't delete if only one column left
-  if (tableMapData.width <= 1) {
-    return false;
-  }
-
-  const lastColumnIndex = tableMapData.width - 1;
-
-  // Check if last column is empty
-  if (!isColumnEmpty(currentTableInfo, lastColumnIndex)) {
-    return false;
-  }
-
-  const tr = editor.state.tr;
-  const rect = {
-    map: tableMapData,
-    tableStart: tablePos,
-    table: tableNode,
-    top: 0,
-    left: 0,
-    bottom: tableMapData.height - 1,
-    right: tableMapData.width - 1,
-  };
-
-  removeColumn(tr, rect, lastColumnIndex);
-  editor.view.dispatch(tr);
-  return true;
-};
-
-const isColumnEmpty = (tableInfo: TableInfo, columnIndex: number): boolean => {
-  const { tableNode } = tableInfo;
-  const tableMapData = TableMap.get(tableNode);
-
+const isColumnEmpty = ({ map, table }: TableRect, column: number): boolean => {
   // Check each cell in the column
-  for (let row = 0; row < tableMapData.height; row++) {
-    const cellIndex = row * tableMapData.width + columnIndex;
-    const cellPos = tableMapData.map[cellIndex];
-    const cell = tableNode.nodeAt(cellPos);
-
-    if (!isCellEmpty(cell)) {
-      return false;
-    }
+  for (let row = 0; row < map.height; row++) {
+    if (!isCellEmpty(table.nodeAt(map.map[row * map.width + column]))) return false;
   }
   return true;
 };
 
 // Row functions
-const insertRowAfterLast = (editor: Editor, tableInfo: TableInfo) => {
-  const currentTableInfo = getCurrentTableInfo(editor, tableInfo);
-  const { tableNode, tablePos } = currentTableInfo;
-  const tableMapData = TableMap.get(tableNode);
-  const lastRowIndex = tableMapData.height;
+const insertRowAfterLast = (editor: Editor, tableInfo: TableInfo) =>
+  changeTable(editor, tableInfo, (tr, rect) => addRow(tr, rect, rect.bottom));
 
-  const tr = editor.state.tr;
-  const rect: TableRect = {
-    map: tableMapData,
-    tableStart: tablePos,
-    table: tableNode,
-    top: 0,
-    left: 0,
-    bottom: tableMapData.height - 1,
-    right: tableMapData.width - 1,
-  };
+const removeLastRow = (editor: Editor, tableInfo: TableInfo): boolean =>
+  changeTable(editor, tableInfo, (tr, rect) => {
+    const last = rect.bottom - 1;
+    // Don't delete if only one row left, or if it has something in it
+    if (last < 1 || !isRowEmpty(rect, last)) return undefined;
+    removeRow(tr, rect, last);
+    return tr;
+  });
 
-  const newTr = addRow(tr, rect, lastRowIndex);
-  editor.view.dispatch(newTr);
-};
-
-const removeLastRow = (editor: Editor, tableInfo: TableInfo): boolean => {
-  const currentTableInfo = getCurrentTableInfo(editor, tableInfo);
-  const { tableNode, tablePos } = currentTableInfo;
-  const tableMapData = TableMap.get(tableNode);
-
-  // Don't delete if only one row left
-  if (tableMapData.height <= 1) {
-    return false;
-  }
-
-  const lastRowIndex = tableMapData.height - 1;
-
-  // Check if last row is empty
-  if (!isRowEmpty(currentTableInfo, lastRowIndex)) {
-    return false;
-  }
-
-  const tr = editor.state.tr;
-  const rect = {
-    map: tableMapData,
-    tableStart: tablePos,
-    table: tableNode,
-    top: 0,
-    left: 0,
-    bottom: tableMapData.height - 1,
-    right: tableMapData.width - 1,
-  };
-
-  removeRow(tr, rect, lastRowIndex);
-  editor.view.dispatch(tr);
-  return true;
-};
-
-const isRowEmpty = (tableInfo: TableInfo, rowIndex: number): boolean => {
-  const { tableNode } = tableInfo;
-  const tableMapData = TableMap.get(tableNode);
-
+const isRowEmpty = ({ map, table }: TableRect, row: number): boolean => {
   // Check each cell in the row
-  for (let col = 0; col < tableMapData.width; col++) {
-    const cellIndex = rowIndex * tableMapData.width + col;
-    const cellPos = tableMapData.map[cellIndex];
-    const cell = tableNode.nodeAt(cellPos);
-
-    if (!isCellEmpty(cell)) {
-      return false;
-    }
+  for (let column = 0; column < map.width; column++) {
+    if (!isCellEmpty(table.nodeAt(map.map[row * map.width + column]))) return false;
   }
   return true;
 };

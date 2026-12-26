@@ -36,16 +36,16 @@ func TestTheRefusalsOfEachFavoriteOperation(t *testing.T) {
 		refusals           []string
 	}{
 		{http.MethodGet, favoritesPath, "", []string{"no workspace", "forbidden", "failure"}},
-		{http.MethodPost, favoritesPath, `{"entity_type":"folder","name":"Pinned"}`, []string{"not allowed", "no workspace", "forbidden", "name taken", "failure"}},
-		{http.MethodPatch, favoritePath, `{"name":"Pinned"}`, []string{"not allowed", "no favorite", "forbidden", "name taken", "failure"}},
-		{http.MethodDelete, favoritePath, "", []string{"no favorite", "forbidden", "failure"}},
+		{http.MethodPost, favoritesPath, `{"entity_type":"folder","name":"Pinned"}`, []string{"not allowed", "no workspace", "forbidden", "name taken", "busy", "failure"}},
+		{http.MethodPatch, favoritePath, `{"name":"Pinned"}`, []string{"not allowed", "no favorite", "forbidden", "name taken", "busy", "failure"}},
+		{http.MethodDelete, favoritePath, "", []string{"no favorite", "forbidden", "busy", "failure"}},
 	} {
 		for _, name := range op.refusals {
 			tt := all[name]
 			f := &favoriteFakes{err: tt.err}
 			res, body := do(t, newServer(t, f.useCases()), request(op.method, op.path, op.body))
-			if res.StatusCode != tt.status || body != tt.want+"\n" {
-				t.Errorf("%s %s, %s: %d %s, want %d %s", op.method, op.path, name, res.StatusCode, body, tt.status, tt.want)
+			if !tt.answers(res, body) {
+				t.Errorf("%s %s, %s: %d %s, Retry-After %q; want %d %s", op.method, op.path, name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
 			}
 			if len(f.calls) != 1 {
 				t.Errorf("%s %s, %s: the use cases got %+v, want one call", op.method, op.path, name, f.calls)

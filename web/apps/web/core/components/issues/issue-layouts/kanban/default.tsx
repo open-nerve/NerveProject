@@ -1,17 +1,18 @@
 import { useParams } from "react-router";
 import { getGroupByColumns, usePlanningGroupNames } from "../group-columns";
 import type { IssueCreate } from "@nerve/api-client";
-import type { Group } from "@/lib/paged-groups";
+import { nonEmptyGroups, type Group } from "@/lib/paged-groups";
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
+import type { Issue } from "@nerve/api-client";
 
 import type { MutableRefObject } from "react";
 import { observer } from "mobx-react";
+import { useTranslation } from "@nerve/i18n";
 import type {
   IGroupByColumn,
   IIssueDisplayProperties,
@@ -37,8 +38,7 @@ import { HeaderGroupByCard } from "./headers/group-by-card";
 import { KanbanGroup } from "./kanban-group";
 
 export interface IKanBan {
-  issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
-  groups: Map<string, Group>;
+  groups: ReadonlyMap<string, Group>;
   getGroupIssueCount: (
     groupId: string | undefined,
     subGroupId: string | undefined,
@@ -66,7 +66,6 @@ export interface IKanBan {
 
 export const KanBan = observer(function KanBan(props: IKanBan) {
   const {
-    issuesMap,
     groups,
     getGroupIssueCount,
     displayProperties,
@@ -88,7 +87,7 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
     orderBy,
     subGroupIndex = 0,
   } = props;
-  // i18n
+  const { t } = useTranslation();
   // store hooks
   const storeType = useIssueStoreType();
   const { workspaceSlug, projectId } = useParams();
@@ -96,12 +95,14 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
   // derived values
   const isDragDisabled = !issueKanBanView?.getCanUserDragDrop(group_by, sub_group_by);
 
-  usePlanningGroupNames(workspaceSlug, projectId, group_by, groups.keys());
+  const groupIds = nonEmptyGroups(groups);
+  usePlanningGroupNames(workspaceSlug, projectId, group_by, groupIds);
   const list = getGroupByColumns({
+    t,
     groupBy: group_by,
     includeNone: true,
     isWorkspaceLevel: isWorkspaceLevel(storeType),
-    groupIds: groups.keys(),
+    groupIds,
     workspaceSlug,
     projectId,
   });
@@ -111,6 +112,7 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
     sub_group_id === undefined
       ? undefined
       : getGroupByColumns({
+          t,
           groupBy: sub_group_by,
           includeNone: true,
           isWorkspaceLevel: isWorkspaceLevel(storeType),
@@ -121,29 +123,11 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
 
   if (!list) return null;
 
-  const visibilityGroupBy = (_list: IGroupByColumn): { showGroup: boolean; showIssues: boolean } => {
-    if (sub_group_by) {
-      const groupVisibility = {
-        showGroup: true,
-        showIssues: true,
-      };
-      if (!showEmptyGroup) {
-        groupVisibility.showGroup = (getGroupIssueCount(_list.id, undefined, false) ?? 0) > 0;
-      }
-      return groupVisibility;
-    } else {
-      const groupVisibility = {
-        showGroup: true,
-        showIssues: true,
-      };
-      if (!showEmptyGroup) {
-        if ((getGroupIssueCount(_list.id, undefined, false) ?? 0) > 0) groupVisibility.showGroup = true;
-        else groupVisibility.showGroup = false;
-      }
-      if (collapsedGroups?.group_by.includes(_list.id)) groupVisibility.showIssues = false;
-      return groupVisibility;
-    }
-  };
+  const visibilityGroupBy = (_list: IGroupByColumn): { showGroup: boolean; showIssues: boolean } => ({
+    showGroup: showEmptyGroup || groupIds.includes(_list.id),
+    // a board of lanes collapses its lanes, not its columns
+    showIssues: !!sub_group_by || !collapsedGroups?.group_by.includes(_list.id),
+  });
 
   const isGroupByCreatedBy = group_by === "created_by";
   const approximateCardHeight = getApproximateCardHeight(displayProperties);
@@ -214,7 +198,6 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
                   <KanbanGroup
                     column={subList}
                     lane={lane}
-                    issuesMap={issuesMap}
                     groups={groups}
                     displayProperties={displayProperties}
                     sub_group_by={sub_group_by}

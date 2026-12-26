@@ -9,6 +9,7 @@ import type { Editor, Range } from "@tiptap/core";
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // extensions
 import { replaceCodeWithText } from "@/extensions/code/utils/replace-code-block-with-text";
+import { textOf } from "@/extensions/code/utils/write-out";
 import type { InsertImageComponentProps } from "@/extensions/custom-image/types";
 // helpers
 import type { ExtendedEmojiStorage } from "@/extensions/emoji/emoji";
@@ -48,8 +49,8 @@ export const toggleCodeBlock = (editor: Editor, range?: Range) => {
     }
 
     const { from, to } = range || editor.state.selection;
-    const text = editor.state.doc.textBetween(from, to, "\n");
-    const isMultiline = text.includes("\n");
+    const { doc } = editor.state;
+    const isMultiline = doc.textBetween(from, to, "\n").includes("\n");
 
     // if the selection is not a range i.e. empty, then simply convert it into a codeBlock
     if (editor.state.selection.empty) {
@@ -57,7 +58,13 @@ export const toggleCodeBlock = (editor: Editor, range?: Range) => {
     } else if (isMultiline) {
       // if the selection is multiline, then also replace the text content with
       // a codeBlock
-      editor.chain().focus().deleteRange({ from, to }).insertContentAt(from, `\`\`\`\n${text}\n\`\`\``).run();
+      const text = doc.textBetween(from, to, "\n", textOf);
+      editor
+        .chain()
+        .focus()
+        .deleteRange({ from, to })
+        .insertContentAt(from, { type: CORE_EXTENSIONS.CODE_BLOCK, content: [{ type: "text", text }] })
+        .run();
     } else {
       // if the selection is single line, then simply convert it into inline
       // code
@@ -142,7 +149,7 @@ export const setLinkEditor = (editor: Editor, url: string, text?: string) => {
       .chain()
       .focus()
       .deleteRange({ from: selection.from, to: selection.to })
-      .insertContentAt(previousSelection.from, text)
+      .insertContentAt(previousSelection.from, { type: "text", text })
       .run();
     // Extracting the new selection start point.
     const previousFrom = previousSelection.from;

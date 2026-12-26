@@ -34,7 +34,6 @@ const cycles: TNavigationItem = {
   icon: () => null,
   access: [],
   shouldRender: true,
-  sortOrder: 2,
   i18n_key: "sidebar.cycles",
   key: "cycles",
 };

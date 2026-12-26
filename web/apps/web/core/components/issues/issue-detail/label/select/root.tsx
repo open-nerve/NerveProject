@@ -9,7 +9,6 @@ import type { TLabelOperations } from "../root";
 import { IssueLabelSelect } from "./label-select";
 
 type TIssueLabelSelectRoot = {
-  disabled?: boolean;
   workspaceSlug: string;
   projectId: string;
   issueId: string;
@@ -18,16 +17,18 @@ type TIssueLabelSelectRoot = {
 };
 
 export function IssueLabelSelectRoot(props: TIssueLabelSelectRoot) {
-  const { disabled, workspaceSlug, projectId, issueId, values, labelOperations } = props;
+  const { workspaceSlug, projectId, issueId, values, labelOperations } = props;
 
-  const handleLabel = async (_labelIds: string[]) => {
-    await labelOperations.updateIssue(workspaceSlug, projectId, issueId, { label_ids: _labelIds });
+  /** The picker gives all that would be chosen: what was pressed is what differs from those shown. */
+  const handleLabel = async (picked: string[]) => {
+    const pressed = [...picked.filter((id) => !values.includes(id)), ...values.filter((id) => !picked.includes(id))];
+    await Promise.all(pressed.map((id) => labelOperations.change(id, picked.includes(id))));
   };
 
   return (
     <IssueLabelSelect
       key={JSON.stringify([workspaceSlug, projectId, issueId])}
-      disabled={disabled}
+      changing={labelOperations.changing}
       workspaceSlug={workspaceSlug}
       projectId={projectId}
       issueId={issueId}

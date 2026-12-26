@@ -310,7 +310,7 @@ M8 是 v0 的最后一个 M（[总体设计 §9.2](../v0-design.md#92-各里程�
 ### 8.2 镜像与示例部署
 
 - **镜像**：多架构，基于 `distroless/static` 的 nonroot 版本并按摘要固定（P7a：`gcr.io/distroless/static-debian13:nonroot` 按索引摘要，当时 distroless 最新的 Debian 是 13；它自带 CA 证书与 tzdata，P7a 以 `t8-files` 核实；`outbound` 依赖系统根证书，发布调研 §1.3）。镜像里不编译：`make dist` 出两种架构的程序，`make image ARCH=<架构>` 以 `dist/` 为构建上下文（不是仓库根）、Dockerfile 只把对应的那个拷进去、没有 `RUN`，所以构建不从 Docker Hub 拉任何镜像、另一种架构也不需模拟；构建器自带的来源证明与 SBOM 关掉（`--provenance=false --sbom=false`，正式的来源证明在发布作业里）。以 `USER 65532:65532` 运行。`ENV NERVE_ENV=prod`（M2 交接 §3）、`NERVE_FILES__LOCAL__ROOT=/var/lib/nerve/files`（目录以 `COPY --chown` 预建、属 nonroot）；`EXPOSE 8080`；`ENTRYPOINT ["/nerve"]`、`CMD ["serve"]`；`HEALTHCHECK` 跑 `nerve healthcheck`：按生效的配置向本机的 `/readyz` 发一次请求，200 退出 0（distroless 没有 curl，发布调研 §2.4）。
-- **示例 compose**（`deploy/compose.yaml`）：`db`（PostgreSQL 18，按摘要固定——P7a 是 `postgres:18.7`，UTF-8 locale，PG18 的数据路径，`pg_isready` 健康检查，卷；口令取 `NERVE_DB_PASSWORD`、不写死，不对外开端口，`restart: unless-stopped`）→ `migrate`（同一镜像跑一次 `migrate up`，prod 不自动迁移；镜像的健康检查探的是 `serve`，对它关掉）→ `nerve`（等 `migrate` 成功结束；文件卷；签名密钥以 compose 的 `secrets:` 只读挂入，源是同目录的 `./nerve-jwt.pem`；端口默认只绑 `127.0.0.1`；`stop_grace_period` 不短于 45 秒，停机最坏约 41 秒——HTTP 20、调用日志 5、任务 10+1、连接池 5，M2 交接 §3、[P3a spec](specs/P3a-api-call-log.md) R6）。镜像以 nonroot（uid 65532）运行，而 README 让密钥文件 `chmod 600`（“运维”的“签名密钥”，今 `README.md:378-387`），挂进去会读不了：README 与 compose 的注释写明挂入前 `chown 65532:65532` 并保持 `600`（re-101 m15；compose 的注释 P7a 已写；README 的安装第 2 步是 P7b 的，今 `README.md:161-166`：先 `chmod 600`、再 `sudo chown 65532:65532`，反过来不是 root 的人 `chmod` 得 `Operation not permitted`，P7b 复核 re-122 重要 2）。镜像与 compose 里按摘要固定的基础镜像与 Postgres 怎样更新写进 README（§8.7 的固定与更新）。
+- **示例 compose**（`deploy/compose.yaml`）：`db`（PostgreSQL 18，按摘要固定——P7a 是 `postgres:18.7`，UTF-8 locale，PG18 的数据路径，卷；口令取 `NERVE_DB_PASSWORD`、不写死，不对外开端口，`restart: unless-stopped`；2026-12-25 起：超级用户是镜像默认的 `postgres`，口令随机、不留，角色与库 `nerve` 由内联的 `configs` 建；健康检查真的以 nerve 进 nerve 库查一句，不再是 `pg_isready`，初始化失败过的库因此不会冒充健康；三个服务的日志各至多 50 MB；默认镜像的标签由守卫 D4 与 Makefile 的 `VERSION ?=` 核对）→ `migrate`（同一镜像跑一次 `migrate up`，prod 不自动迁移；镜像的健康检查探的是 `serve`，对它关掉）→ `nerve`（等 `migrate` 成功结束；文件卷；签名密钥以 compose 的 `secrets:` 只读挂入，源是同目录的 `./nerve-jwt.pem`；端口默认只绑 `127.0.0.1`；`stop_grace_period` 不短于 45 秒，停机最坏约 41 秒——HTTP 20、调用日志 5、任务 10+1、连接池 5，M2 交接 §3、[P3a spec](specs/P3a-api-call-log.md) R6）。镜像以 nonroot（uid 65532）运行，而 README 让密钥文件 `chmod 600`（“运维”的“签名密钥”，今 `README.md:378-387`），挂进去会读不了：README 与 compose 的注释写明挂入前 `chown 65532:65532` 并保持 `600`（re-101 m15；compose 的注释 P7a 已写；README 的安装第 2 步是 P7b 的，今 `README.md:161-166`：先 `chmod 600`、再 `sudo chown 65532:65532`，反过来不是 root 的人 `chmod` 得 `Operation not permitted`，P7b 复核 re-122 重要 2）。镜像与 compose 里按摘要固定的基础镜像与 Postgres 怎样更新写进 README（§8.7 的固定与更新）。
 - **单文件部署**：README 给 linux 下的步骤与一个 systemd 单元的样例（起草人）。
 - **支持的 PostgreSQL**：只写 18（实测 18.6，P7a 的示例 compose 与冒烟按摘要用 18.7；起草人，发布调研 §8.1 第 8 条）。
 
@@ -320,7 +320,7 @@ README“部署”一节由规则清单改为安装、升级、备份与恢复�
 
 - **安装**：生成签名密钥 → compose 或单文件起库与迁移 → `nerve users create` 建第一个账户 → 登录、建工作区（F18 的路径，M5-M8-01）。写明：PostgreSQL 18、UTF-8 locale、`pg_trgm` 不需要超级用户、迁移与服务分用两个角色时的授权（M4-03、M2-3）；存储只宣称本地与已实测的 SeaweedFS 4.52（M5-M8-01）；反向代理负责 HTTPS 与压缩、`server.trusted_proxies`；Webhook 的出站与 `webhook.allow_cidrs`（按 §15 F）、网络层的出口约束（M4-02）；只支持一个 nerve 进程连一个库（§3.3 的在途上限以它为前提）；通知表不设保留期与它的增长估计（M7-M8-01.1，照 Plane 维持）；调用日志存每个账户写请求的 IP 与 UA 30 天与它的增长估计（§3.8）；dev、test 的签名密钥是临时的（§3.4）。
 - **配置参考**：`server/configs/config.yaml` 就是全部配置项与默认值的清单（总体设计 §6.8）；README 给环境变量的命名与核对“启动日志的生效配置”一法，写明 `cleanup.*` 与 `files.cleanup_budget` 的命名（不改名，M5-M8-02）。README 另有一张按节的键表（不抄默认值）；结构体、`config.yaml`、启动日志与这张表逐项相同由机械检查守（Go 的 `server/configs/reference_test.go` 与 `make lint-web` 的 `tools/deploy-docs.mjs`，P7b spec §2.3、§2.4）。
-- **升级**：先备份 → 停 → 换程序或镜像 → `migrate up` → 启动 → 刷新开着的网页（旧页面的脚本块已不在新程序里，M5-06f 留在 v0 之后）。不支持降级：goose 看不出库比程序新（发布调研 §2.1），降级靠恢复备份。
+- **升级**：先备份 → 停 → 换程序或镜像 → `migrate up` → 启动 → 刷新开着的网页（旧页面的脚本块已不在新程序里，M5-06f 留在 v0 之后）。不支持降级，回退靠恢复备份：goose 自己看不出库比程序新（发布调研 §2.1），nerve 比两边最高的迁移，库更高时 `serve`、`migrate up`、`migrate down`、`users`、`workspaces` 都拒绝、什么也不写，`migrate status` 多印一行，`/readyz` 不就绪，错误里写明怎么办；启动时没核成的记一条 WARN（2026-12-25 起）。
 
 ### 8.4 备份与恢复演练
 
@@ -354,6 +354,7 @@ README“部署”一节由规则清单改为安装、升级、备份与恢复�
 - **Actions 与工具的固定**（M0 对抗评审 K1，`docs/v0/M0-foundation/reviews/M0-codex-adversarial-review.md:403`，re-101 I13）：`release.yml` 与 `ci.yml` 的每个 Action 按提交 SHA 固定，行尾注释写版本（P7a：连同 `release-build.yml`，关键词 `pinned-actions` 与五条 `workflow-*` 守住，两个发布工作流的结构由 `tools/workflows.mjs` 守，P7a 整分支审查 I2）；golangci-lint 的程序按锁定的版本与校验和取（与 §15 C4 的缓存一起，不再 `curl` 接 `sh`，原 `Makefile:72`；P1b 已做，今 `Makefile` 的 `tools` 目标 `:92-125`、版本 `:10-12`）；`distroless` 与 Postgres 按摘要固定。README 的“维护”一小节写怎样更新这三样（查新版本、核校验和或摘要、改 SHA 与注释、跑一次分支 CI 与发布预演；P7a 另写第三方的登记，共四样）。Docker Hub 的限流（K29，`:431`）由主控处理：CI 里出现时以 Docker Hub 登录或改用镜像副本（§15 B6）。
 - 发布说明 `docs/release-notes/v0.1.0.md`：支持的部署（一个进程、PostgreSQL 18、linux 的两种架构）、已知限制（M5-M8-06 的前两条、§3.8 看不到的请求、§3.5 的代理、§3.3 的次序、停用期间不补投与至少一次、密钥更换对 Webhook 的后果、S3 只实测 SeaweedFS）、升级与备份的入口。
 - **打 `v0.1.0`、建 GitHub 发布、推镜像只在负责人当时放行之后**（收尾的最后一步，§12），并且发布作业还要负责人在 Environment 上再批准一次。**提交的次序**（re-101 I11 ④，§9.4 的完成标记不走在 §13 前面）：① 第一次 noff：§13 除最后一格之外的勾选、v0 之后的清单、十份交接的关闭 → main CI 绿；② 第二次 noff：总体 §9.4 写“M8 已完成，待发布 `v0.1.0`”、§14 的状态 → main CI 绿，这就是被打标签的提交；③ 负责人放行 → 在②上推 `v0.1.0` → 发布作业经批准运行 → 拉取发布物冒烟；④ 第三个只改文档的提交：发布的证据（地址、摘要、冒烟）、§13 的最后一格、总体 §9.4 改为“已发布 `v0.1.0`”。
+- **依赖的更新与漏洞**（2026-12-25 起）：三处提醒。开一版之前跑 `make audit`（两个 Go 模块、npm 的生产依赖与 pnpm 自己）；Dependabot 每月开更新的 PR（`.github/dependabot.yml`）；仓库设置里打开它的漏洞提醒。私下报告漏洞的路在 `SECURITY.md`。
 
 ### 8.8 运行与观察
 
@@ -670,7 +671,7 @@ README“部署”一节由规则清单改为安装、升级、备份与恢复�
 | M3-08 | P5 | 邮箱域名一种规则（§14） |
 | M3-09 | P5 | 退出不带 `next_path`，页面检查 |
 | M3-10 | v0 后 | 日期本地化的决定并实现（含日历 locale、“最近”的相对时间） |
-| M3-11、M3-12 | v0 后 | `not-found` 与 propel 的英文、命令面板三处文字经 `t()` |
+| M3-11、M3-12 | v0 后 | propel 的英文、命令面板三处文字经 `t()`（`not-found` 2026-12-25 已做） |
 | M3-13、M3-14 | v0 后 | `AlertModalCore`、`CustomSearchSelect` 的文字 prop 必传，面包屑下拉框往下传 |
 | M3-15 | v0 后 | 编辑器文字的翻译方式一次定并改名 |
 | M3-16、M3-17 | v0 后 | `Toast.Close` 可及；页头按钮套按钮与 4 条警告 |
@@ -752,7 +753,8 @@ README“部署”一节由规则清单改为安装、升级、备份与恢复�
 | M7-M8-10.1–.7 | v0 后 | B1–B5 与 100k 临时文件各照原条，或写明维持 |
 | M7-M8-11.2–.5 | P1b | web 作业照 §15 C5 拆成两个；每段记各步与映像、判别法、按映像分、e2e 增量估计 |
 | M7-M8-12.1–.6 | v0 后 | 被超过的读不停在加载、`SessionChangedError` 的格，各照原条 |
-| M7-M8-13.1–.8 | v0 后 | 列表挂载与读的去重、重选、会话结束关弹窗，各照原条 |
+| M7-M8-13.1、.3、.7 | 已做（2026-12-25，发布前修复） | 一次打开只读一次整表；离开又回来不留着别的页面的行 |
+| M7-M8-13.2、.4–.6、.8 | v0 后 | 列表挂载与读的去重、会话结束关弹窗，各照原条 |
 | M7-M8-14.1–.5 | v0 后 | 读失败与拒绝之后的入口，各照原条 |
 | M7-M8-15.1–.7 | v0 后 | 共用控件的可及名与焦点，各照原条 |
 | M7-M8-16.1–.7 | v0 后 | 视图默认值的一份来源与显示，各照原条 |

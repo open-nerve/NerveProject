@@ -13,6 +13,7 @@ sql:
       - migrations/sql/00004_identity_api_tokens.sql
       - migrations/sql/00030_identity_purge_indexes.sql
       - migrations/sql/00035_identity_users_avatar_asset.sql
+      - migrations/sql/00064_identity_api_tokens_moments.sql
     queries: internal/modules/identity/adapter/postgres/queries
     gen:
       go:
@@ -39,6 +40,7 @@ sql:
       - migrations/sql/00009_workspace_workspace_member_invites.sql
       - migrations/sql/00031_workspace_purge_indexes.sql
       - migrations/sql/00036_workspace_workspaces_logo_asset.sql
+      - migrations/sql/00061_workspace_workspace_member_invites_accepted.sql
     queries: internal/modules/workspace/adapter/postgres/queries
     gen:
       go:
@@ -69,6 +71,7 @@ sql:
       - migrations/sql/00037_project_projects_cover_image_asset.sql
       - migrations/sql/00038_project_project_user_properties_attachment_display.sql
       - migrations/sql/00045_project_project_user_properties_planning_display.sql
+      - migrations/sql/00062_project_projects_logo_props_emoji.sql
     queries: internal/modules/project/adapter/postgres/queries
     gen:
       go:
@@ -108,6 +111,7 @@ sql:
       - migrations/sql/00044_issue_module_issues.sql
       - migrations/sql/00050_issue_intake_issues.sql
       - migrations/sql/00051_issue_issue_activities_intake_verbs.sql
+      - migrations/sql/00060_issue_issue_activities_description_values.sql
     queries: internal/modules/issue/adapter/postgres/queries
     gen:
       go:
@@ -210,6 +214,7 @@ sql:
       - migrations/sql/00052_navigation_issue_views.sql
       - migrations/sql/00053_navigation_user_favorites.sql
       - migrations/sql/00054_navigation_user_recent_visits.sql
+      - migrations/sql/00063_navigation_issue_views_logo_props_emoji.sql
     queries: internal/modules/navigation/adapter/postgres/queries
     gen:
       go:

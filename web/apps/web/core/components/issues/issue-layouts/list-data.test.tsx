@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
+import type { IssueDetail, ProjectRole, WorkspaceRole } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { runInAction } from "mobx";
 import { createRoot } from "react-dom/client";
@@ -13,6 +14,8 @@ import { toasts } from "@/lib/fake-toast";
 import { until } from "@/lib/auth/fake-time";
 import { issueStoreTab, issuePageOf, issueDetailOf } from "@/store/issue/fake-issues";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
+import type { RootStore } from "@/store/root.store";
+import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { getSourceFromDropPayload, getDestinationFromDropPayload } from "./group-drop";
 import { ProjectLayoutRoot } from "./roots/project-layout-root";
 import { ArchivedIssueLayoutRoot } from "./roots/archived-issue-layout-root";
@@ -51,8 +54,7 @@ vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) =>
   },
 }));
 const fixture = vi.hoisted(() => ({
-  app: undefined as unknown,
-  role: 15 as number | undefined,
+  app: undefined as RootStore | undefined,
   params: { workspaceSlug: "ws", projectId: "A", userId: "actor", profileViewId: "assigned" },
 }));
 vi.mock("@/lib/store-context", async () => {
@@ -73,11 +75,7 @@ vi.mock("react-router", async (original) => ({
   useParams: () => fixture.params,
 }));
 vi.mock("@/hooks/store/user", () => ({
-  useUserPermissions: () => ({
-    getProjectRoleByWorkspaceSlugAndProjectId: () => fixture.role,
-    getWorkspaceRoleByWorkspaceSlug: () => fixture.role,
-    allowPermissions: () => true,
-  }),
+  useUserPermissions: () => fixture.app!.user.permission,
   useUser: () => ({ data: { id: "actor" } }),
   useUserProfile: () => ({ data: { start_of_the_week: 0 } }),
 }));
@@ -102,7 +100,6 @@ beforeEach(async () => {
   toasts.length = 0;
   tab = await issueStoreTab();
   fixture.app = tab.app;
-  fixture.role = 15;
   fixture.params.projectId = "A";
   runInAction(() => tab.app.router.setQuery({ workspaceSlug: "ws", projectId: "A", userId: "actor" }));
   container = document.createElement("div");
@@ -117,6 +114,13 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
+/** Gives the caller these roles in the workspace and in its project A (null: not of it), as nerve lists both. */
+async function callerIs(workspaceRole: WorkspaceRole, projectRole: ProjectRole | null) {
+  await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: workspaceRole }]);
+  const project = { ...tab.project, member_role: projectRole };
+  await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [project]);
+  tab.nerve.calls.length = 0;
+}
 function mount(child = <ProjectLayoutRoot />) {
   view.render(
     <StoreContext.Provider value={tab.app}>
@@ -145,6 +149,7 @@ it("mountedProjectListUsesGeneratedRequest waits for saved preferences and sends
 });
 
 it("the real project layout reports a last-row delete once after its row unmounts", async () => {
+  await callerIs(15, 20);
   // The observed menu and dialog are visible; jsdom does not provide layout geometry.
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(1, 1, 100, 30));
   await act(async () => mount());
@@ -217,7 +222,7 @@ it.each([
   ["archived", <ArchivedIssueLayoutRoot key="archived" />],
   ["profile", <ProfileIssuesPage key="profile" type="assigned" />],
 ] as const)("guest cannot mount %s list", async (_name, child) => {
-  fixture.role = 5;
+  await callerIs(5, 5);
   await act(async () => {
     mount(child);
     await vi.advanceTimersByTimeAsync(100);
@@ -225,7 +230,7 @@ it.each([
   expect(tab.nerve.calls).toEqual([]);
 });
 it("a non-member cannot mount a project list", async () => {
-  fixture.role = undefined;
+  await callerIs(5, null);
   await act(async () => {
     mount();
     await vi.advanceTimersByTimeAsync(100);
@@ -233,7 +238,7 @@ it("a non-member cannot mount a project list", async () => {
   expect(tab.nerve.calls).toEqual([]);
 });
 it("a guest project list leaves own-only enforcement to the server", async () => {
-  fixture.role = 5;
+  await callerIs(5, 5);
   await act(async () => mount());
   await until(() => tab.nerve.calls.length === 1, "guest preferences");
   await act(async () => {
@@ -601,14 +606,39 @@ it("a refused filter save keeps the current draft without refreshing or retrying
 
 const dataOf = (entry: DropRegistration) =>
   entry.getData!({ input: { clientX: 50, clientY: 90 }, element: entry.element } as never);
-it("actual middle list row exposes a bottom indicator and drops below through the shared root", async () => {
+/** The row of the work item that the user sees. */
+const rowOf = (id: string) => container.querySelector(`[id^="issue_${id}_"]`);
+/** Has the work item's row go, as a read of it fails, and come back, as the user presses Retry. */
+async function readBack(issue: IssueDetail) {
+  const reads = () => tab.nerve.to(`/api/v0/issues/${issue.id}`);
+  await act(async () => {
+    const read = tab.app.issue.issues.refreshAuthoritative(issue.id).catch(() => undefined);
+    await until(() => reads().length === 1, "the read of the work item");
+    reads()[0]!.answer(problem(500, "internal_error"));
+    await read;
+  });
+  expect(rowOf(issue.id)).toBeNull();
+  const retry = [...container.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!;
+  await act(async () => {
+    retry.click();
+    await until(() => reads().length === 2, "the read the user asks for");
+    reads()[1]!.answer(json(200, issue));
+    await vi.advanceTimersByTimeAsync(20);
+  });
+}
+it.each([
+  ["as first listed", () => Promise.resolve()],
+  ["back after a failed read of it", readBack],
+])("actual middle list row, %s, shows its bottom indicator and drops below through the root", async (_, meanwhile) => {
   const prefs = preferencesOf();
   prefs.display_filters.order_by = "sort_order";
   await mountWithPreferences(prefs);
   const rows = ["x", "a", "b", "c"].map((id, i) => Object.assign(issueDetailOf(id), { sort_order: (i + 1) * 1000 }));
   await act(async () => tab.nerve.calls[1]!.answer(json(200, issuePageOf(rows))));
+  await meanwhile(rows[2]!);
   const column = [...dnd.drops.values()].find((entry) => dataOf(entry).type === "COLUMN")!;
-  const row = [...dnd.drops.values()].find((entry) => dataOf(entry).id === "b")!;
+  const row = dnd.drops.get(rowOf("b")!)!;
+  expect(row, "the row takes a drop").toBeDefined();
   vi.spyOn(row.element, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 100));
   const drag = [...dnd.drags.values()].find((entry) => entry.getInitialData?.({} as never).id === "x")!;
   const target = { element: column.element, data: dataOf(column) };

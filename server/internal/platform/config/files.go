@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// FilesConfig bounds raw transfers separately from ordinary JSON requests.
-// SizeLimit is also reported by the instance API.
+// FilesConfig bounds raw transfers separately from ordinary JSON requests, and
+// uploads separately from reads. SizeLimit is also reported by the instance API.
 type FilesConfig struct {
 	UploadTTL                 time.Duration    `koanf:"upload_ttl"`
 	OperationTimeout          time.Duration    `koanf:"operation_timeout"`
@@ -23,8 +23,10 @@ type FilesConfig struct {
 	TransferGrace             time.Duration    `koanf:"transfer_grace"`
 	TransferIdleTimeout       time.Duration    `koanf:"transfer_idle_timeout"`
 	MaxTransferDuration       time.Duration    `koanf:"max_transfer_duration"`
-	MaxConcurrentTransfers    int              `koanf:"max_concurrent_transfers"`
-	TransferRate              BucketConfig     `koanf:"transfer_rate"`
+	MaxConcurrentUploads      int              `koanf:"max_concurrent_uploads"`
+	UploadRate                BucketConfig     `koanf:"upload_rate"`
+	MaxConcurrentReads        int              `koanf:"max_concurrent_reads"`
+	ReadRate                  BucketConfig     `koanf:"read_rate"`
 }
 
 type LocalFilesConfig struct {
@@ -110,10 +112,16 @@ func (c FilesConfig) validate(fail func(key, format string, args ...any)) {
 	if budget, err := fileTransferBudget(c.SizeLimit, c.MinTransferBytesPerSecond, c.TransferGrace); err == nil && c.MaxTransferDuration > 0 && budget > c.MaxTransferDuration {
 		fail("files.max_transfer_duration", "must cover the maximum file's transfer budget (%s), got %s", budget, c.MaxTransferDuration)
 	}
-	if c.MaxConcurrentTransfers < 1 || c.MaxConcurrentTransfers > 256 {
-		fail("files.max_concurrent_transfers", "must be from 1 to 256, got %d", c.MaxConcurrentTransfers)
+	for _, slots := range []struct {
+		key   string
+		value int
+	}{{"max_concurrent_uploads", c.MaxConcurrentUploads}, {"max_concurrent_reads", c.MaxConcurrentReads}} {
+		if slots.value < 1 || slots.value > 256 {
+			fail("files."+slots.key, "must be from 1 to 256, got %d", slots.value)
+		}
 	}
-	c.TransferRate.validate("files.transfer_rate", fail)
+	c.UploadRate.validate("files.upload_rate", fail)
+	c.ReadRate.validate("files.read_rate", fail)
 }
 
 func (c LocalFilesConfig) LogValue() slog.Value {
@@ -127,7 +135,8 @@ func (c FilesConfig) LogValue() slog.Value {
 		slog.Int64("size_limit", c.SizeLimit), slog.String("driver", c.Driver), slog.Any("local", c.Local), slog.Any("s3", c.S3),
 		slog.Int64("min_transfer_bytes_per_second", c.MinTransferBytesPerSecond),
 		slog.Duration("transfer_grace", c.TransferGrace), slog.Duration("transfer_idle_timeout", c.TransferIdleTimeout),
-		slog.Duration("max_transfer_duration", c.MaxTransferDuration), slog.Int("max_concurrent_transfers", c.MaxConcurrentTransfers),
-		slog.Any("transfer_rate", c.TransferRate),
+		slog.Duration("max_transfer_duration", c.MaxTransferDuration),
+		slog.Int("max_concurrent_uploads", c.MaxConcurrentUploads), slog.Any("upload_rate", c.UploadRate),
+		slog.Int("max_concurrent_reads", c.MaxConcurrentReads), slog.Any("read_rate", c.ReadRate),
 	)
 }

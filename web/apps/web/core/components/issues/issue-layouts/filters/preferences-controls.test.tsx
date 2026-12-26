@@ -79,7 +79,7 @@ beforeEach(async () => {
   await pref.promise;
   const list = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   list.call.answer(json(200, issuePageOf([issueOf("saved")])));
@@ -144,7 +144,7 @@ it("waits for confirmed property values and serializes two changes without losin
 it("keeps other fields, null grouping, false and nested calendar settings when independent controls save", async () => {
   await click("issue.layouts.title.spreadsheet");
   await act(async () => until(() => patches().length === 1, "layout patch"));
-  const display = { ...initial.display_filters, layout: "spreadsheet" };
+  const display = { ...initial.display_filters, layout: "spreadsheet" as const };
   expect(patches()[0].body).toEqual({ display_filters: display });
   expect(button("issue.layouts.title.list").getAttribute("aria-pressed")).toBe("true");
   expect(button("issue.layouts.title.spreadsheet").getAttribute("aria-pressed")).toBe("false");

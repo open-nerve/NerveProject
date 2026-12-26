@@ -99,7 +99,7 @@ func (u *UpdateProject) Execute(ctx context.Context, id uuid.UUID, p domain.Proj
 				return err
 			}
 		}
-		images, err := withProjectImages(ctx, u.d.Images, []domain.Project{updated})
+		images, err := withProjectImages(ctx, u.d.Images, actor.UserID, []domain.Project{updated})
 		if err != nil {
 			return err
 		}

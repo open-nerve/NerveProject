@@ -1,5 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Issue, IssueListGroupField } from "@nerve/api-client";
+import { issueSortKey } from "./issue-order";
 import type { Before, CounterRef, ListContext, PagePart } from "./paged-groups";
 
 export type Membership = boolean | undefined;
@@ -17,16 +18,21 @@ function dates(filter: string[] | undefined, value: string | null): boolean {
     })
   );
 }
+/** The fields of which a work item may have several: grouped by one of them, it is in as many groups as it has. */
+const SEVERAL = {
+  label_id: (issue: Issue) => issue.label_ids,
+  assignee_id: (issue: Issue) => issue.assignee_ids,
+  module_id: (issue: Issue) => issue.module_ids,
+};
+/** Whether a work item may be in several groups of a list grouped by the field. */
+export const mayBeInSeveral = (field: IssueListGroupField): field is keyof typeof SEVERAL => field in SEVERAL;
 function groupKeys(issue: Issue, field: IssueListGroupField | undefined, context: ListContext): string[] | undefined {
+  if (field === undefined) return [""];
+  if (mayBeInSeveral(field)) {
+    const keys = SEVERAL[field](issue);
+    return keys.length ? [...new Set(keys)] : ["none"];
+  }
   switch (field) {
-    case undefined:
-      return [""];
-    case "label_id":
-      return issue.label_ids.length ? [...new Set(issue.label_ids)] : ["none"];
-    case "assignee_id":
-      return issue.assignee_ids.length ? [...new Set(issue.assignee_ids)] : ["none"];
-    case "module_id":
-      return issue.module_ids.length ? [...new Set(issue.module_ids)] : ["none"];
     case "state_group": {
       const group = context.catalog.states.get(issue.state_id)?.group;
       return group ? [group] : undefined;
@@ -52,7 +58,7 @@ function ownTerms(
     alternatives(terms.created_by_id, issue.created_by_id ? [issue.created_by_id] : [], me)
   );
 }
-export function subgroupField(context: ListContext): IssueListGroupField | undefined {
+function subgroupField(context: ListContext): IssueListGroupField | undefined {
   return "sub_group_by" in context.query ? context.query.sub_group_by : undefined;
 }
 /** Unknown relationship tables stay unknown; a row never invents mention/subscriber data. */
@@ -68,8 +74,7 @@ export function issueMembership(
   let unknown = false;
   if (context.scope === "project") {
     const p = context.query;
-    if (issue.project_id !== context.projectID || (issue.archived_at !== null) !== (p.archived === "true"))
-      return false;
+    if (issue.project_id !== context.projectID || (issue.archived_at !== null) !== (p.archived === true)) return false;
     if (
       !ownTerms(issue, p, context.currentUserID) ||
       !alternatives(p.cycle_id, [issue.cycle_id ?? "none"], context.currentUserID) ||
@@ -101,7 +106,7 @@ export function issueMembership(
     !alternatives(q.label_id, issue.label_ids.length ? issue.label_ids : ["none"], context.currentUserID) ||
     !dates(q.start_date, issue.start_date) ||
     !dates(q.target_date, issue.target_date) ||
-    (q.sub_issue === "false" && issue.parent_id !== null)
+    (q.sub_issue === false && issue.parent_id !== null)
   )
     return false;
   if (q.state_group?.length) {
@@ -127,6 +132,32 @@ export function issueParts(issue: Issue | null | undefined, context: ListContext
   const subField = subgroupField(context);
   const subgroups = subField ? (groupKeys(issue, subField, context) ?? []) : undefined;
   return groups.flatMap((group) => (subgroups ? subgroups.map((subgroup) => ({ group, subgroup })) : [{ group }]));
+}
+
+/**
+ * Where a list has a work item, or may have: its groups or cells; null for one that its fields do not name here. One
+ * that nerve does not give (null) has no place.
+ */
+export function issuePlaces(issue: Issue | null, context: ListContext): (PagePart | null)[] {
+  const parts = issueParts(issue, context);
+  return parts.length || issueMembership(issue, context) === false ? parts : [null];
+}
+
+/** Whether the two are one place of a list: a group, a cell of one, or null for one that no fields name. */
+export const samePlace = (one: PagePart | null, other: PagePart | null): boolean =>
+  one?.group === other?.group && one?.subgroup === other?.subgroup;
+
+/**
+ * Where a list is to be read again once a work item that was as before, or not there (null), turns out to be as after:
+ * the places it has left, those it has come to, and those it has kept if it comes elsewhere in their order.
+ */
+export function movedPlaces(before: Issue | null, after: Issue | null, context: ListContext): (PagePart | null)[] {
+  const [was, is] = [issuePlaces(before, context), issuePlaces(after, context)];
+  const order = context.query.order_by ?? "-created_at";
+  const key = (issue: Issue | null) => issue && issueSortKey(issue, order, context.catalog);
+  const reordered = key(before) !== key(after);
+  const among = (places: (PagePart | null)[], place: PagePart | null) => places.some((one) => samePlace(one, place));
+  return was.filter((place) => !among(is, place)).concat(is.filter((place) => reordered || !among(was, place)));
 }
 
 /** Preserve the distinction between a create and an unavailable frozen snapshot. */

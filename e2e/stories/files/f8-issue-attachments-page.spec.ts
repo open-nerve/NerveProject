@@ -1,9 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { changeProjectPreferences, readProjectPreferences } from "../../fixtures/api";
 import { chooseAttachment, contentFilesPage, textFile as text } from "../../fixtures/content-files-page";
+import { dismissToasts, recordToasts, toast } from "../../fixtures/cycle-pages";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
+import { descriptionEditorMounted } from "../../fixtures/issue-detail-page";
 import { createIssue, issueRead } from "../../fixtures/issues";
 import { storedFile, type Asset } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
@@ -41,12 +43,13 @@ pageFileStory(
 
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
     await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
+    await descriptionEditorMounted(page, issue);
     const trigger = (count: number) => page.getByRole("button", { name: `Attachments ${count}`, exact: true });
     await trigger(49).focus();
     await page.keyboard.press("Enter");
     await expect(trigger(49)).toHaveAttribute("aria-expanded", "true");
-    // The comment composer has its own picker: every control below belongs to the widget's own panel, which a
-    // confirmed command's canonical re-read remounts.
+    // The comment composer has its own picker: every control below belongs to the widget's own panel, which stays
+    // where it is while a confirmed command's canonical re-read is out.
     const widget = page.getByRole("button", { name: /^Attachments \d+$/ }).locator("xpath=../following-sibling::*[1]");
     const downloads = widget.getByRole("button", { name: /^Download / });
     await expect(downloads).toHaveCount(49);
@@ -54,18 +57,21 @@ pageFileStory(
 
     // The native chooser: the selection moves focus to the one action, which the keyboard performs.
     const chosen = text("chosen.txt", "bytes chosen through the native file chooser");
+    const picker = widget.getByLabel("Choose or replace file", { exact: true });
+    // The panel is still opening: a click would scroll the picker into the part shown so far, and miss it as that grows.
+    await expect(picker).toBeInViewport({ ratio: 1 });
     const chooser = page.waitForEvent("filechooser");
-    await widget.getByLabel("Choose or replace file", { exact: true }).click();
+    await picker.click();
     await (await chooser).setFiles({ name: chosen.name, mimeType: chosen.type, buffer: chosen.bytes });
     await expect(widget.getByText("Ready to upload.", { exact: true })).toBeVisible();
     await expect(widget.getByRole("button", { name: "Upload file", exact: true })).toBeFocused();
     await page.keyboard.press("Enter");
     const chosenID = await files.transfer(0, "ISSUE_ATTACHMENT", scope, chosen);
-    // Confirmed: the host announces it, the re-read remounts the widget ready for the next file with the focus back on
-    // its input, and the count is the server's.
-    await expect(page.getByRole("status").filter({ hasText: "File uploaded." })).toBeVisible();
+    // Confirmed: a toast says so, the widget is ready for the next file, with the focus on its input, and the count is
+    // the server's.
+    await expect(toast(page, "File uploaded.")).toBeVisible();
     await expect(widget.getByText("Choose a file.", { exact: true })).toBeVisible();
-    await expect(widget.getByLabel("Choose or replace file", { exact: true })).toBeFocused();
+    await expect(picker).toBeFocused();
     await expect(trigger(50)).toBeVisible();
     await files.persisted(chosenID, chosen);
 
@@ -145,7 +151,8 @@ pageFileStory(
     await expect(modalDialog(page)).toHaveCount(0);
     await expect(widget.getByRole("button", { name: `Delete file ${removed.name}`, exact: true })).toHaveCount(0);
     await expect(trigger(50)).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "File deleted." })).toBeVisible();
+    await expect(toast(page, "File deleted.")).toBeVisible();
+    await dismissToasts(page);
     await expect(widget.getByRole("button", { name: "Reload files", exact: true })).toBeFocused();
     expect(files.calls("DELETE", `/api/v0/assets/${removed.id}`)).toHaveLength(1);
     expect(await db.query("SELECT is_deleted, deleted_by_id FROM file_assets WHERE id=$1", [removed.id])).toEqual([
@@ -163,6 +170,7 @@ pageFileStory(
       },
       { times: 1 }
     );
+    const told = await recordToasts(page);
     await widget.getByRole("button", { name: `Delete file ${unknown.name}`, exact: true }).click();
     await modalDialog(page).getByRole("button", { name: "Delete file", exact: true }).click();
     await expect(modalDialog(page).getByRole("alert")).toBeVisible();
@@ -188,9 +196,9 @@ pageFileStory(
         exact: true,
       })
     ).toHaveCount(0);
-    // Nothing was sent again, and no receipt stands for a deletion this page never saw confirmed.
+    // Nothing was sent again, and nothing says that a file is deleted whose deletion this page never saw confirmed.
     expect(files.calls("DELETE", `/api/v0/assets/${unknown.id}`)).toHaveLength(1);
-    await expect(page.getByRole("status").filter({ hasText: "File deleted." })).toHaveCount(0);
+    expect(await told()).not.toContain("File deleted.");
     expect(await issueRead(api, owner.token, issue.id)).toMatchObject({ issue: { attachment_count: 49 } });
 
     // The spreadsheet sorts by the server's count, both ways, and shows each total.

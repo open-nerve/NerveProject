@@ -36,14 +36,12 @@ export const ProjectArchivedIssueDetailsHeader = observer(function ProjectArchiv
   const root = detail.rootIssueStore;
   const workspaceID = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug)?.id;
   const identity = root.permissionReads.identity(workspaceID, [projectId]);
-  const readable =
-    root.rootStore.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId) !== undefined;
   const { error, mutate } = useSessionSWR(
-    readable ? ["archive-issue-header", workspaceSlug, projectId, archivedIssueId, identity] : null,
+    ["archive-issue-header", workspaceSlug, projectId, archivedIssueId, identity],
     (slug, project, id) => detail.issue.fetchIssueCore(slug, project, id),
     { dedupingInterval: 0 }
   );
-  const issueDetails = readable ? detail.issue.getIssueDetailById(archivedIssueId) : undefined;
+  const issueDetails = detail.issue.getIssueDetailById(archivedIssueId);
   const project = getProjectById(projectId);
 
   return (

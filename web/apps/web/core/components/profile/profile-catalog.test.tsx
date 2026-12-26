@@ -140,7 +140,7 @@ it.each(["list", "kanban"] as const)(
       [labelOf(tab.project, "Known", 1, { id: known }), labelOf(tab.project, "Unused", 2, { id: "unused" })]
     );
     await mount();
-    expect(groupNames().toSorted()).toEqual(["Known", "None", "Unused", "—"]);
+    expect(groupNames().toSorted()).toEqual(["Known", "Unused", "common.none", "—"]);
     expect(document.body.textContent).toContain(issueOf("labelled").name);
     expect(document.body.textContent).toContain(issueOf("orphan").name);
     expect(projectLabels()).toEqual([]);

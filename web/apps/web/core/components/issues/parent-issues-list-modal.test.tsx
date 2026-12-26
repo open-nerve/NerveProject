@@ -5,7 +5,7 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import type { RootStore } from "@/store/root.store";
 import { heldChange } from "@/lib/auth/fake-tab";
-import { issueOf } from "@/store/issue/fake-issues";
+import { deletedIssue, issueOf } from "@/store/issue/fake-issues";
 import { projectOf, loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import {
@@ -105,6 +105,13 @@ it("checks search proof at selection time, even before React renders a permissio
   });
   expect(change).not.toHaveBeenCalled();
   expect(close).not.toHaveBeenCalled();
+});
+it("a candidate can still be chosen once another work item is deleted", async () => {
+  await opened();
+  await answer();
+  await act(async () => deletedIssue(tab, "other"));
+  await choose();
+  expect(change).toHaveBeenCalledExactlyOnceWith(issueOf("Candidate"));
 });
 it("waits for a Promise consumer, excludes duplicate selection and pending Escape, and retains a refusal", async () => {
   await opened();

@@ -2,7 +2,6 @@ package domain
 
 import (
 	"slices"
-	"strings"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -49,23 +48,17 @@ func ListFilterAllowed(field string, scope ListScope) bool {
 	return false
 }
 
-// ListGroupAllowed reports whether group is available on scope. The
-// workspace's list has no group (M7 P3a spec 2.2, R2), so its group_key and
+// listGroups are the fields each page groups its list by. The workspace's
+// list has no group (M7 P3a spec 2.2, R2), so its group_key and
 // sub_group_key are refused as keys without a group.
+var listGroups = map[ListScope][]ListGroup{
+	ProjectList: {"state_id", "state_group", "priority", "label_id", "assignee_id", "created_by_id", "cycle_id", "module_id", "target_date"},
+	MemberList:  {"state_group", "priority", "label_id", "target_date", "project_id"},
+}
+
+// ListGroupAllowed reports whether group is available on scope.
 func ListGroupAllowed(group ListGroup, scope ListScope) bool {
-	switch scope {
-	case ProjectList:
-		switch group {
-		case "state_id", "state_group", "priority", "label_id", "assignee_id", "created_by_id", "cycle_id", "module_id", "target_date":
-			return true
-		}
-	case MemberList:
-		switch group {
-		case "state_group", "priority", "label_id", "target_date", "project_id":
-			return true
-		}
-	}
-	return false
+	return slices.Contains(listGroups[scope], group)
 }
 
 // ListSubGroupAllowed checks page capability only; the caller checks that
@@ -74,20 +67,17 @@ func ListSubGroupAllowed(group ListGroup, scope ListScope) bool {
 	return scope == ProjectList && ListGroupAllowed(group, scope)
 }
 
-// ListOrderAllowed accepts the implemented ordering words. Ascending
-// words have no prefix; sort_order has no descending form. Orders are the
-// same on every page: the cycles' and the modules' names order the
-// member's list too (M6 P3b spec R3).
-func ListOrderAllowed(value ListOrder) bool {
-	if value == "sort_order" {
-		return true
-	}
-	switch strings.TrimPrefix(string(value), "-") {
-	case "created_at", "updated_at", "start_date", "target_date", "priority", "state_name", "label_name", "assignee_name", "cycle_name", "module_name", "sub_issues_count", "link_count", "attachment_count":
-		return true
-	}
-	return false
-}
+// listOrders are the implemented ordering words. Ascending words have no
+// prefix; sort_order has no descending form. Orders are the same on every
+// page: the cycles' and the modules' names order the member's list too (M6
+// P3b spec R3).
+var listOrders = []ListOrder{"sort_order", "created_at", "-created_at", "updated_at", "-updated_at", "start_date", "-start_date",
+	"target_date", "-target_date", "priority", "-priority", "state_name", "-state_name", "label_name", "-label_name",
+	"assignee_name", "-assignee_name", "cycle_name", "-cycle_name", "module_name", "-module_name",
+	"sub_issues_count", "-sub_issues_count", "link_count", "-link_count", "attachment_count", "-attachment_count"}
+
+// ListOrderAllowed accepts the implemented ordering words.
+func ListOrderAllowed(value ListOrder) bool { return slices.Contains(listOrders, value) }
 
 // ListFilterValueAllowed checks one CSV atom or one whole date condition.
 // It neither splits CSV nor resolves me or looks up an object's existence.

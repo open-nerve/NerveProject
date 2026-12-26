@@ -3,6 +3,8 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -137,6 +139,50 @@ func TestMigratorUpStatusDown(t *testing.T) {
 	}
 }
 
+// A database that a newer program has migrated is no database with nothing to
+// apply, as goose would have it: checking it and migrating it up or down fail,
+// with the two versions and what to do about them, and nothing is applied or
+// rolled back, also when the older program has a migration the database lacks.
+func TestMigratorRefusesANewerDatabase(t *testing.T) {
+	ctx := context.Background()
+	pool := newPool(t, pgtest.NewEmptyDatabase(t))
+	newer := newMigrator(t, pool, fstest.MapFS{
+		"00001_probe_create_widgets.sql": sampleMigrations["00001_probe_create_widgets.sql"],
+		"00003_probe_add_size.sql":       {Data: []byte("-- +goose Up\nALTER TABLE widgets ADD COLUMN size int;\n")},
+	})
+	if _, err := newer.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for name, known := range map[string]fstest.MapFS{
+		"the first migration alone": {"00001_probe_create_widgets.sql": sampleMigrations["00001_probe_create_widgets.sql"]},
+		"one the database lacks":    sampleMigrations,
+	} {
+		older := newMigrator(t, pool, known)
+		ran, upErr := older.Up(ctx)
+		if len(ran) != 0 {
+			t.Errorf("%s: Up() applied %+v, want nothing", name, ran)
+		}
+		_, downErr := older.Down(ctx)
+		for what, err := range map[string]error{"CheckNotNewer": older.CheckNotNewer(ctx), "CheckUpToDate": older.CheckUpToDate(ctx), "Up": upErr, "Down": downErr} {
+			if !errors.Is(err, postgres.ErrDatabaseNewer) || errors.Is(err, postgres.ErrPendingMigrations) {
+				t.Errorf("%s: %s() = %v, want ErrDatabaseNewer", name, what, err)
+				continue
+			}
+			for _, part := range []string{"migration 3", fmt.Sprintf("up to %d", len(known)), "put the newer program back", "restore the backup taken before the upgrade"} {
+				if !strings.Contains(err.Error(), part) {
+					t.Errorf("%s: %s() = %q, want it to say %q", name, what, err, part)
+				}
+			}
+		}
+	}
+	if hasColumn(t, pool, "widgets", "color") {
+		t.Error("the older program changed the newer schema")
+	}
+	if err := newer.CheckUpToDate(ctx); err != nil {
+		t.Errorf("the newer program's own CheckUpToDate() = %v, want nil", err)
+	}
+}
+
 func TestMigratorReportsFailingMigration(t *testing.T) {
 	pool := newPool(t, pgtest.NewEmptyDatabase(t))
 	m := newMigrator(t, pool, fstest.MapFS{
@@ -175,14 +221,18 @@ func TestMigratorWithoutMigrationsIsNoOp(t *testing.T) {
 	if err := m.CheckUpToDate(ctx); err != nil {
 		t.Errorf("CheckUpToDate() = %v, want nil", err)
 	}
+	if err := m.CheckNotNewer(ctx); err != nil {
+		t.Errorf("CheckNotNewer() = %v, want nil", err)
+	}
 }
 
-func TestCheckUpToDateFailsWhenDatabaseIsUnreachable(t *testing.T) {
+func TestChecksFailWhenDatabaseIsUnreachable(t *testing.T) {
 	pool := newPool(t, "postgres://nobody@127.0.0.1:1/nowhere")
 	m := newMigrator(t, pool, sampleMigrations)
 
-	err := m.CheckUpToDate(context.Background())
-	if err == nil || errors.Is(err, postgres.ErrPendingMigrations) {
-		t.Errorf("CheckUpToDate() = %v, want a connection error", err)
+	for what, err := range map[string]error{"CheckUpToDate": m.CheckUpToDate(context.Background()), "CheckNotNewer": m.CheckNotNewer(context.Background())} {
+		if err == nil || errors.Is(err, postgres.ErrPendingMigrations) || errors.Is(err, postgres.ErrDatabaseNewer) {
+			t.Errorf("%s() = %v, want a connection error", what, err)
+		}
 	}
 }

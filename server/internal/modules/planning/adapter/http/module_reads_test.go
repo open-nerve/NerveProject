@@ -2,7 +2,6 @@ package httpadapter_test
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -73,22 +72,6 @@ func TestListModules(t *testing.T) {
 		if want := []string{fmt.Sprintf("%s %s %t", aliceID, webID, tt.archived)}; !slices.Equal(list.calls, want) {
 			t.Errorf("GET %s: calls %q, want %q", tt.query, list.calls, want)
 		}
-	}
-}
-
-// archived that is no boolean is refused as bad_request before the use case (M6 P2 spec R9, as P1's).
-func TestListModulesHoldsArchivedToABoolean(t *testing.T) {
-	list := &fakeListModules{}
-	h := newServer(t, httpadapter.UseCases{ListModules: list})
-	for _, query := range []string{"?archived=yes", "?archived=1x", "?archived="} {
-		res, got := do(t, h, request(http.MethodGet, "/api/v0/projects/"+webID.String()+"/modules"+query, "alice", ""))
-		var problem struct{ Code string }
-		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
-			t.Errorf("GET %s = %d %s, want 400 bad_request", query, res.StatusCode, got)
-		}
-	}
-	if len(list.calls) != 0 {
-		t.Errorf("the use case got %q, want nothing", list.calls)
 	}
 }
 

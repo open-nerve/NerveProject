@@ -261,7 +261,7 @@ test("P2 (page): the projects page shows a member the public project to join and
   // the project's work items by a click, is not another. Tab goes on to the next crumb.
   await pageContent(page).getByRole("button", { name: "Web", exact: true }).first().focus();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "Work Items", exact: true })).toBeFocused();
+  await expect(pageContent(page).getByRole("link", { name: "Work items", exact: true })).toBeFocused();
 
   // The refused join is the only expected failed request.
   await expect.poll(() => watch.apiRequests).toContain(`GET /api/v0/me/projects/${web.id}/preferences`);

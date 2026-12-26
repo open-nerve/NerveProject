@@ -21,6 +21,11 @@ export default defineConfig({
   test: {
     environment: "node",
     setupFiles: ["./vitest.setup.ts"],
+    // The first test of a file, or its hook, often loads the app's whole module graph (`await import`): on a busy machine
+    // that alone takes longer than vitest's 5 and 10 seconds, and fails the next test too. The limits end a test that
+    // hangs; they do not measure one.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
     // A fake clock installed without `now` starts at this fixed moment, not at the machine's date (M7-M8-07.7), so a
     // test's literal dates mean the same thing on every day the suite runs. A test's own `now` overrides it, and
     // installing again without one goes back to it (fake-timers.test.ts). A number: the config reaches the workers.

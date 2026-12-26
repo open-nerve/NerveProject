@@ -113,7 +113,6 @@ func (f *fakeCreate) Execute(ctx context.Context, slug string, in domain.NewProj
 }
 
 type fakeGet struct {
-	err      error
 	calls    []string // "caller id"
 	projects map[string]domain.Project
 }
@@ -121,9 +120,6 @@ type fakeGet struct {
 // Execute answers the project the caller's key names, project.not_found
 // for any other.
 func (f *fakeGet) Execute(ctx context.Context, id uuid.UUID) (domain.Project, error) {
-	if f.err != nil {
-		return domain.Project{}, f.err
-	}
 	key := caller(ctx) + " " + id.String()
 	f.calls = append(f.calls, key)
 	p, ok := f.projects[key]
@@ -184,7 +180,8 @@ func newServer(t *testing.T, f fakes) http.Handler {
 	t.Helper()
 	logger := slog.New(slog.DiscardHandler)
 	router := httpserver.NewRouter(logger)
-	limit := ratelimit.New(time.Now).Bucket("test", ratelimit.Rate{PerMinute: 600, Burst: 100})
+	// Room for a test that sends more than a hundred requests at once.
+	limit := ratelimit.New(time.Now).Bucket("test", ratelimit.Rate{PerMinute: 600, Burst: 1000})
 	api, err := httpserver.NewAPI(httpserver.APIConfig{
 		Logger:         logger,
 		Authenticator:  fakeAuth{},

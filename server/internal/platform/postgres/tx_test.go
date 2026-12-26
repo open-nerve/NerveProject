@@ -239,3 +239,72 @@ func TestWithinTxRollsBackAfterAFailedStatementAndCancel(t *testing.T) {
 		t.Errorf("notes = %d, want 0", n)
 	}
 }
+
+// A statement that is still running when its context ends, at the deadline
+// or cancelled, takes the connection with it (pgx closes it), and so the
+// transaction: there is nothing to roll back, and that is no fault. WithinTx
+// returns fn's error as it is, still the context's, by which its callers
+// tell a client that went away, or a budget that ran out, from a failure.
+// Nothing is written, and the pool, of one connection, opens another.
+func TestWithinTxKeepsTheErrorOfAStatementItsContextEnded(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		ended func(ctx context.Context) (context.Context, context.CancelFunc)
+		want  error
+	}{
+		{"at its deadline", func(ctx context.Context) (context.Context, context.CancelFunc) {
+			return context.WithTimeout(ctx, 500*time.Millisecond)
+		}, context.DeadlineExceeded},
+		{"cancelled", func(ctx context.Context) (context.Context, context.CancelFunc) {
+			ctx, cancel := context.WithCancel(ctx)
+			time.AfterFunc(500*time.Millisecond, cancel)
+			return ctx, cancel
+		}, context.Canceled},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			pool := newNotes(t, 1)
+			ctx, cancel := tt.ended(context.Background())
+			defer cancel()
+			var slept error
+
+			err := postgres.NewTxManager(pool, commitTimeout).WithinTx(ctx, func(ctx context.Context) error {
+				if err := insertNote(ctx, pool, 1); err != nil {
+					return err
+				}
+				_, slept = postgres.DB(ctx, pool).Exec(ctx, "SELECT pg_sleep(30)")
+				if tx, _ := postgres.Tx(ctx); !tx.Conn().IsClosed() {
+					t.Errorf("the statement ended in %v with its connection open; want it ended while it ran", slept)
+				}
+				return slept
+			})
+
+			if err == nil || err != slept || !errors.Is(err, tt.want) {
+				t.Errorf("WithinTx() = %v, want the statement's error as it is, %v", err, tt.want)
+			}
+			if n := countNotes(t, pool); n != 0 {
+				t.Errorf("notes = %d, want 0", n)
+			}
+		})
+	}
+}
+
+// A statement whose connection the server ends while it runs fails with the
+// server's own error, a fault: WithinTx returns it as it is, no failure of a
+// ROLLBACK that had nothing to roll back.
+func TestWithinTxKeepsTheErrorOfAStatementTheServerEnded(t *testing.T) {
+	pool := newNotes(t, 1)
+	var ended error
+
+	err := postgres.NewTxManager(pool, commitTimeout).WithinTx(context.Background(), func(ctx context.Context) error {
+		_, ended = postgres.DB(ctx, pool).Exec(ctx, "SELECT pg_terminate_backend(pg_backend_pid())")
+		return ended
+	})
+
+	var pgErr *pgconn.PgError
+	if err == nil || err != ended || !errors.As(err, &pgErr) || pgErr.Code != "57P01" {
+		t.Errorf("WithinTx() = %v, want the statement's own error, 57P01 admin_shutdown", err)
+	}
+	if n := countNotes(t, pool); n != 0 { // on another connection
+		t.Errorf("notes = %d, want 0", n)
+	}
+}

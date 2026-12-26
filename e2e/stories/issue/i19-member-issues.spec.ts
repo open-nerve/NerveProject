@@ -17,6 +17,8 @@ import { accountId, emailFor, named, newAccount, password } from "../../fixtures
 import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import type { Page, TestInfo } from "@playwright/test";
 import { watchPage } from "../../fixtures/browser";
+import { recordApi } from "../../fixtures/cycle-pages";
+import { settled } from "../../fixtures/workspace-view-pages";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
 import {
   expectListPageQuiet,
@@ -360,6 +362,7 @@ test("I19 (page): a created group keeps its relation and project restriction on 
   const path = memberPath(slug, b.id);
   const queries = profileReads(page, path);
   const url = `/${slug}/profile/${b.id}/created`;
+  const recorded = recordApi(page);
   const { watch } = await openIssueList(page, { ...seed, path: url });
   await expect(page.getByRole("link", { name: "Created", exact: true })).toHaveAttribute("aria-current", "page");
   await addCondition(page, "Projects");
@@ -415,8 +418,10 @@ test("I19 (page): a created group keeps its relation and project restriction on 
   await expect(page).toHaveURL(`/${slug}/profile/${b.id}/assigned`);
   await profileRows(page, [seed.assigned.id]);
   await expect(page.getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(2);
-  // Sign out and sign in through the real UI in the SAME context; local preferences remain in storage.
+  // Sign out and sign in through the real UI in the SAME context; local preferences remain in storage. The list shows
+  // what it held while it reads again, and nerve refuses a read whose session has ended meanwhile.
   await page.getByRole("button", { name: "Open workspace switcher", exact: true }).click();
+  await settled(page, recorded);
   await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Email", exact: true })).toBeVisible();
   await page.goto(signInPath(`/${slug}/profile/${b.id}/assigned`));

@@ -199,7 +199,7 @@ test("G15 (API): mem's display settings on Sprint's and Launch's pages are the d
     ]);
 
     // Web's guest, who sees only his own work items there: the defaults, then his own row beside mem's.
-    const kanban = { ...defaults.display_filters, layout: "kanban", group_by: "state_id" };
+    const kanban: IssueListDisplayFilters = { ...defaults.display_filters, layout: "kanban", group_by: "state_id" };
     expect(await page.read(guest.token), `${page.name}'s settings as the guest reads them`).toEqual(answered(defaults));
     expect(
       await page.change(guest.token, { display_filters: kanban }),

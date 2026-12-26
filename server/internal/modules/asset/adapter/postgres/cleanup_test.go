@@ -122,7 +122,7 @@ func TestAssetPurgePreservesObjects(t *testing.T) {
 		return fault
 	})
 	result, err := w.cleanup(faultingCleanupObjects{storage, failing}, nil, w.now).Execute(t.Context(), app.SweepCursor{})
-	if !errors.Is(err, fault) || result.Cursor.After != a.ID || result.Removed != 0 {
+	if err != nil || !result.Complete || result.Failed != 1 || result.Failure != fault.Error() || result.Removed != 0 {
 		t.Fatalf("failed object progress=%+v error=%v", result, err)
 	}
 	if _, err := storage.Inspect(t.Context(), record.Key); err != nil {

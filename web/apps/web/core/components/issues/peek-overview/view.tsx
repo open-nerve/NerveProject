@@ -13,7 +13,7 @@ import type { EditorRefApi } from "@nerve/editor";
 import { useIssueSaveStatus } from "@/components/issues/use-issue-save-status";
 import { cn } from "@nerve/utils";
 // hooks
-import { ConfirmedContentNotice } from "../detail-host";
+import { useLeave } from "@/components/common/leave-guard";
 import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import useKeypress from "@/hooks/use-keypress";
@@ -70,6 +70,7 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
   // store hooks
   const detail = useIssueDetail();
   const capture = useDetailScope(workspaceSlug, projectId, issueId);
+  const leave = useLeave();
   const selection = detail.peekIssue;
   const {
     setPeekIssue,
@@ -85,17 +86,22 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
   const missing = verification.isMissing(issueId);
   const ownerError =
     verification.getError(issueId) ??
-    (missing ? new ApiError(404, { status: 404, code: "not_found", title: "Not found" }) : undefined);
+    (missing ? new ApiError(404, { status: 404, code: "issue.not_found", title: "Not found" }) : undefined);
   const visibleError = ownerError ?? error;
-  const loading = isLoading || (!issue && verification.isUncertain(issueId) && !ownerError);
+  const loading = isLoading || (!issue && verification.isUnsettled(issueId) && !ownerError);
   const retryRead = ownerError ? () => detail.rootIssueStore.issues.refreshAuthoritative(issueId) : retry;
   // remove peek id
-  const closePeek = (returnFocus: boolean) => {
-    if (!capture()() || detail.peekIssue !== selection) return;
-    setPeekIssue(undefined);
-    if (embedIssue && embedRemoveCurrentNotification) embedRemoveCurrentNotification();
-    if (returnFocus && !embedIssue) restoreIssuePeekFocus(selection);
-  };
+  const closePeek = (returnFocus: boolean, key?: KeyboardEvent) =>
+    leave(
+      { kind: "peek" },
+      () => {
+        if (!capture()() || detail.peekIssue !== selection) return;
+        setPeekIssue(undefined);
+        if (embedIssue && embedRemoveCurrentNotification) embedRemoveCurrentNotification();
+        if (returnFocus && !embedIssue) restoreIssuePeekFocus(selection);
+      },
+      key
+    );
 
   const removeRoutePeekId = () => closePeek(true);
 
@@ -119,7 +125,7 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
     ["main-sidebar"]
   );
 
-  const handleKeyDown = () => {
+  const handleKeyDown = (key: KeyboardEvent) => {
     const editorImageFullScreenModalElement = document.querySelector(".editor-image-full-screen-modal");
     const dropdownElement = document.activeElement?.tagName === "INPUT";
     const isAnyDropbarOpen = editorRef.current?.isAnyDropbarOpen();
@@ -130,11 +136,11 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
       !isAnyDropbarOpen &&
       !editorImageFullScreenModalElement
     ) {
-      removeRoutePeekId();
+      closePeek(true, key);
     }
   };
 
-  useKeypress("Escape", (event) => !event.defaultPrevented && !embedIssue && handleKeyDown());
+  useKeypress("Escape", (event) => !event.defaultPrevented && !embedIssue && handleKeyDown(event));
 
   const handleRestore = async () => {
     if (!issueOperations.restore) return;
@@ -168,7 +174,6 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
               "0px 4px 8px 0px rgba(0, 0, 0, 0.12), 0px 6px 12px 0px rgba(16, 24, 40, 0.12), 0px 1px 16px 0px rgba(16, 24, 40, 0.12)",
           }}
         >
-          <ConfirmedContentNotice />
           {visibleError ? (
             <div className="relative h-screen w-full overflow-hidden">
               <IssuePeekOverviewError
@@ -213,7 +218,6 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
                       issueOperations={issueOperations}
                       disabled={disabled}
                       isArchived={archived}
-                      isSubmitting={isSubmitting}
                       setTitleStatus={setTitleStatus}
                       setDescriptionStatus={setDescriptionStatus}
                     />
@@ -254,7 +258,6 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
                           issueOperations={issueOperations}
                           disabled={disabled}
                           isArchived={archived}
-                          isSubmitting={isSubmitting}
                           setTitleStatus={setTitleStatus}
                           setDescriptionStatus={setDescriptionStatus}
                         />

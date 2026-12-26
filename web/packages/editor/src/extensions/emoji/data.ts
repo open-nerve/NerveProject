@@ -18,11 +18,9 @@ export type EmojiItem = {
 // Keep the persisted names and aliases of TipTap's Unicode dataset. Importing its extension just for
 // that data also constructs an unused Node and performs Canvas support detection. Use the same pinned
 // data as Nerve's emoji picker (M3 §7.7), without an extension, images or capability checks.
-const removeVariationSelector = (value: string) => value.replace("\uFE0E", "").replace("\uFE0F", "");
-
 export const emojis: EmojiItem[] = data.map((item) => ({
   name: [github[item.hexcode] ?? shortcodes[item.hexcode]].flat()[0],
-  emoji: removeVariationSelector(item.emoji),
+  emoji: item.emoji,
   shortcodes: [shortcodes[item.hexcode] ?? []].flat(),
   tags: item.tags ?? [],
   emoticons: [item.emoticon ?? []].flat(),
@@ -30,8 +28,4 @@ export const emojis: EmojiItem[] = data.map((item) => ({
 
 export function shortcodeToEmoji(shortcode: string, items: EmojiItem[]) {
   return items.find((item) => item.name === shortcode || item.shortcodes.includes(shortcode));
-}
-
-export function emojiToShortcode(emoji: string, items: EmojiItem[]) {
-  return items.find((item) => item.emoji === removeVariationSelector(emoji))?.shortcodes[0];
 }

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RootStore } from "@/store/root.store";
 import { StoreContext } from "@/lib/store-context";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
+import { withheld } from "@/lib/fake-screen-reader";
 import { attachmentOf, contentAssetOf, contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "../fake-image-picker";
 import { Attachments } from "./root";
@@ -14,6 +15,7 @@ vi.mock("@/lib/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof fixture>>;
 async function fixture() {
   const mountedTab = await pickerDOM(await contentAssetTab());
@@ -37,7 +39,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
-async function render() {
+async function render(next_cursor: string | null = null) {
   await act(async () =>
     tab.renderer.render(
       <StoreContext.Provider value={tab.app}>
@@ -46,7 +48,7 @@ async function render() {
     )
   );
   await act(async () => until(() => tab.nerve.to(tab.path).length === 1, "attachment read"));
-  tab.nerve.to(tab.path)[0]!.answer(json(200, { data: [attachmentOf("file-a")], next_cursor: null }));
+  tab.nerve.to(tab.path)[0]!.answer(json(200, { data: [attachmentOf("file-a")], next_cursor }));
   await waitForPickerDOM(() => document.body.textContent?.includes("file-a.txt") ?? false, "attachment rendered");
 }
 async function open() {
@@ -66,6 +68,121 @@ it("only reads the first page on mount, shows native metadata with neutral contr
   expect(document.querySelector("a[href]")).toBeNull();
   expect(document.querySelector("img")).toBeNull();
   expect(tab.nerve.calls).toHaveLength(1);
+});
+const says = () => document.body.textContent!.includes("content_files.reading");
+const names = () => [...document.querySelectorAll("li")].map((row) => /file-\w/.exec(row.textContent!)![0]);
+/** What the section says that a read failed by. */
+const failure = () => document.querySelector('[role="alert"]')?.textContent;
+it("says that it reads the files once the user asks for that, those it has and the focus staying where they are", async () => {
+  await render();
+  const [row, refresh] = [document.querySelector("li"), tab.button("content_files.refresh")];
+  const shown = () => [document.querySelector("li") === row, document.activeElement === refresh, refresh.disabled];
+  await act(async () => {
+    refresh.focus();
+    refresh.click();
+    refresh.click();
+  });
+  await act(async () => until(() => tab.nerve.to(tab.path).length === 2, "the files, read again"));
+  expect([...shown(), says()]).toEqual([true, true, false, true]);
+  await act(async () =>
+    tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [attachmentOf("file-a")], next_cursor: null }))
+  );
+  expect([...shown(), says()]).toEqual([true, true, false, false]);
+  expect(tab.nerve.calls).toHaveLength(2);
+});
+describe("what the user asks for while the files are read again after a change of them", () => {
+  const files = (ids: string[], next_cursor: string | null) => json(200, { data: ids.map(attachmentOf), next_cursor });
+  const reads = () => tab.nerve.to(tab.path);
+  const cursors = () => reads().map(({ query }) => query.cursor);
+  const answer = (at: number, reply: Response) => act(async () => reads()[at]!.answer(reply));
+  const sent = (count: number) => act(async () => until(() => reads().length === count, `read ${count}`));
+  /** The files are shown, with more of them to be read, and are being read again without the user having asked. */
+  async function readingAgain() {
+    await render("one");
+    await act(async () => void tab.resource.refreshConfirmed());
+    await sent(2);
+    expect([says(), names()]).toEqual([false, ["file-a"]]);
+  }
+  const press = (name: string) => act(async () => tab.button(`content_files.${name}`).click());
+
+  it("reads them again after that, once, and says that it reads until then", async () => {
+    await readingAgain();
+    await press("refresh");
+    await press("refresh");
+    expect([says(), reads().length]).toEqual([true, 2]);
+    await answer(1, files(["file-a", "file-b"], null));
+    await sent(3);
+    expect([says(), names()]).toEqual([true, ["file-a", "file-b"]]);
+    await answer(2, files(["file-c"], null));
+    expect([says(), names(), cursors()]).toEqual([false, ["file-c"], [undefined, undefined, undefined]]);
+  });
+
+  it("reads the next page after that, by the cursor nerve has given then", async () => {
+    await readingAgain();
+    await press("more");
+    await press("more");
+    expect([says(), reads().length]).toEqual([true, 2]);
+    await answer(1, files(["file-a"], "two"));
+    await sent(3);
+    expect([says(), names()]).toEqual([true, ["file-a"]]);
+    await answer(2, files(["file-b"], null));
+    expect([says(), names(), cursors()]).toEqual([false, ["file-a", "file-b"], [undefined, undefined, "two"]]);
+  });
+
+  it("does both after that, in the order they were asked for", async () => {
+    await readingAgain();
+    await press("refresh");
+    await press("more");
+    await answer(1, files(["file-a"], "two"));
+    await sent(3);
+    await answer(2, files(["file-b"], "three"));
+    await sent(4);
+    expect([says(), names()]).toEqual([true, ["file-b"]]);
+    await answer(3, files(["file-c"], null));
+    expect([says(), names(), cursors()]).toEqual([
+      false,
+      ["file-b", "file-c"],
+      [undefined, undefined, undefined, "three"],
+    ]);
+  });
+
+  it("does it though that failed, which it then says no more", async () => {
+    await readingAgain();
+    await press("refresh");
+    await answer(1, problem(503, "server_busy"));
+    await sent(3);
+    await answer(2, files(["file-c"], null));
+    expect([says(), names(), failure()]).toEqual([false, ["file-c"], undefined]);
+  });
+
+  it.each(["refresh", "more"])(
+    "says that what %s asked for has failed, and does it on the next press",
+    async (name) => {
+      await readingAgain();
+      await answer(1, files(["file-a"], "two"));
+      await press(name);
+      await sent(3);
+      await answer(2, problem(503, "server_busy"));
+      expect([says(), names(), failure()]).toEqual([false, ["file-a"], "errors.server_busy"]);
+      await press(name);
+      await sent(4);
+      expect([says(), failure()]).toEqual([true, undefined]);
+      await answer(3, files(["file-b"], null));
+      expect([says(), names().includes("file-b"), failure()]).toEqual([false, true, undefined]);
+    }
+  );
+});
+it("says nothing of it, and stays within reach, as the files are read again after a deletion", async () => {
+  await render();
+  await open();
+  await tab.click("content_files.confirm_delete");
+  await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 1, "delete"));
+  tab.nerve.to("/api/v0/assets/file-a")[0]!.answer(noContent());
+  await act(async () => until(() => tab.nerve.to(tab.path).length === 2, "the files, read again"));
+  expect([says(), tab.button("content_files.refresh").disabled]).toEqual([false, false]);
+  expect(withheld()).toEqual([]);
+  await act(async () => tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [], next_cursor: null })));
+  expect([says(), document.body.textContent!.includes("content_files.empty")]).toEqual([false, true]);
 });
 it("rejected deletion stays open with its row and a focused error; another explicit attempt can succeed", async () => {
   await render();
@@ -150,6 +267,24 @@ it("view retirement closes the dialog and old deletion cannot announce into the 
   await act(async () => vi.advanceTimersByTimeAsync(20));
   expect(document.activeElement).toBe(next);
   expect(tab.nerve.to(tab.path)).toHaveLength(1);
+});
+/** Whether the browser would ask before the tab is closed. */
+const asks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+it("has the browser ask before the tab is closed while a file is on its way, and not once nerve has it", async () => {
+  await render();
+  tab.nerve.respond = (call) => {
+    if (call.path.endsWith("/complete"))
+      call.answer(json(200, { ...tab.assets.get("asset-1"), state: "uploaded", is_bound: true }));
+    else if (call.path !== tab.path) tab.answer(call);
+  };
+  await tab.select();
+  expect(asks(), "for one that is only chosen").toBe(false);
+  await tab.click("content_files.upload");
+  await act(async () => until(() => tab.puts.length === 1, "the transfer"));
+  expect(asks()).toBe(true);
+  await act(async () => tab.puts[0]!.answer(new Response(null, { status: 204 })));
+  await act(async () => until(() => tab.nerve.to(tab.path).length === 2, "the files, read again"));
+  expect(asks()).toBe(false);
 });
 it("an ordinary attachment upload confirms once and a failed list refresh can only be reread", async () => {
   await render();

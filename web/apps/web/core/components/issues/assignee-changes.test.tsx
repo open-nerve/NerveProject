@@ -49,7 +49,6 @@ vi.mock("@/components/dropdowns/member/dropdown", () => ({
 vi.mock("@/components/dropdowns/state/dropdown", () => ({ StateDropdown: () => null }));
 vi.mock("@/components/dropdowns/priority", () => ({ PriorityDropdown: () => null }));
 vi.mock("@/components/dropdowns/date", () => ({ DateDropdown: () => null }));
-vi.mock("@/components/dropdowns/date-range", () => ({ DateRangeDropdown: () => null }));
 vi.mock("@/components/issues/parent-select-root", () => ({ IssueParentSelectRoot: () => null }));
 vi.mock("./issue-detail/label", () => ({ IssueLabel: () => null }));
 vi.mock("./issue-detail/planning-properties", () => ({ IssuePlanningProperties: () => null }));
@@ -89,7 +88,10 @@ const held = (): Issue => tab.app.issue.issues.getIssueById("x")!;
 /** The detail's operations, their update handing its change to handed. */
 const operations = (handed: Mock) => ({
   fetch: async () => {},
-  update: async (_ws: string, _project: string, _id: string, change: IssueChange) => void handed(change),
+  update: async (_ws: string, _project: string, id: string, change: IssueChange) => {
+    handed(change);
+    return issueDetailOf(id);
+  },
 });
 
 const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
@@ -174,7 +176,11 @@ const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
         workspaceSlug="ws"
         issueId="x"
         disabled={false}
-        issueOperations={{ ...operations(handed), copyLink: async () => {}, remove: async () => {} }}
+        issueOperations={{
+          copyLink: async () => {},
+          update: async (_ws, _project, _id, change) => void handed(change),
+          remove: async () => {},
+        }}
       />
     ),
   },

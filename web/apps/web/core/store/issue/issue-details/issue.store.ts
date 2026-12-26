@@ -4,15 +4,18 @@
  * See the LICENSE file for details.
  */
 import type { Issue, IssueDetail } from "@nerve/api-client";
+import { comparer } from "mobx";
 import { computedFn } from "mobx-utils";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { IssueChange } from "@nerve/types";
+import type { IssueReadToken } from "../root.store";
 import { DetailResource, type DetailRead } from "./resource";
 import type { IIssueDetail } from "./root.store";
 
 export interface IIssueStoreActions {
   fetchIssue: (workspaceSlug: string, projectId: string, issueId: string) => Promise<IssueDetail | undefined>;
-  updateIssue: (workspaceSlug: string, projectId: string, issueId: string, change: IssueChange) => Promise<void>;
+  /** Gives nerve's answer: the work item as it is stored now. */
+  updateIssue: (workspaceSlug: string, projectId: string, issueId: string, change: IssueChange) => Promise<IssueDetail>;
   removeIssue: (workspaceSlug: string, projectId: string, issueId: string) => Promise<void>;
   archiveIssue: (workspaceSlug: string, projectId: string, issueId: string) => Promise<void>;
   fetchIssueWithIdentifier: (workspaceSlug: string, identifier: string) => Promise<IssueDetail | undefined>;
@@ -31,17 +34,22 @@ export class IssueStore implements IIssueStore {
   private get root() {
     return this.rootIssueDetailStore.rootIssueStore;
   }
-  getIssueById = computedFn((id: string) => this.root.issues.getIssueById(id));
+  /**
+   * The work item, the same object as long as it says the same: a read that found nothing new is no news of it. The one
+   * the tab holds by then (root.issues.held) may be another object that says as much: do not compare the two by ===.
+   */
+  getIssueById = computedFn((id: string) => this.root.issues.getIssueById(id), { equals: comparer.structural });
   getIssueDetailById = computedFn((id: string) => this.root.issues.getIssueDetailById(id));
   getIssueIdByIdentifier = computedFn((identifier: string) => {
     const id = this.root.issues.getIssueIdByIdentifier(identifier);
     return id && this.root.issues.getIssueById(id) ? id : undefined;
   });
+  /** The work item's own read, which its deletion here does not end: opened again, nerve says that it is gone. */
   private resource(workspaceID: string, projectIDs: string[], key: string): DetailResource<string> {
     const identity = JSON.stringify([workspaceID, projectIDs, key]);
     let resource = this.reads.get(identity);
     if (!resource) {
-      resource = new DetailResource(this.root, { workspaceID, projectIDs });
+      resource = new DetailResource(this.root, { workspaceID, projectIDs, bringsIssues: true });
       this.reads.set(identity, resource);
     }
     return resource;
@@ -68,42 +76,40 @@ export class IssueStore implements IIssueStore {
     if (!id) throw new SessionChangedError();
     return this.root.issues.getIssueDetailById(id);
   };
-  private async loadIssueResources(workspaceSlug: string, issue: Issue, current: () => void): Promise<void> {
+  private async loadIssueResources(workspaceSlug: string, issue: Issue, token: IssueReadToken): Promise<void> {
     const detail = this.rootIssueDetailStore;
     const { id, project_id: projectId } = issue;
+    const scope = { workspaceSlug, projectID: projectId, workspaceID: issue.workspace_id };
+    const current = () => this.root.assertPermitted(token, scope);
     const run = (request: () => Promise<unknown>) => {
       current();
       return request();
     };
-    await Promise.all([
-      run(() => detail.fetchReactions(workspaceSlug, projectId, id)),
-      run(() => detail.fetchLinks(workspaceSlug, projectId, id)),
-      ...(issue.parent_id ? [run(() => this.fetchIssueCore(workspaceSlug, projectId, issue.parent_id!))] : []),
-    ]);
-    current();
-    await Promise.all([
-      run(() => detail.activity.fetchActivities(workspaceSlug, projectId, id)),
-      run(() => detail.comment.fetchComments(workspaceSlug, projectId, id)),
-      run(() => detail.subIssues.fetchSubIssues(workspaceSlug, projectId, id)),
-      run(() => detail.relation.fetchRelations(workspaceSlug, projectId, id)),
-      run(() => this.root.rootStore.state.fetchProjectStates(projectId)),
-    ]);
+    try {
+      await Promise.all([
+        run(() => detail.fetchReactions(workspaceSlug, projectId, id)),
+        run(() => detail.fetchLinks(workspaceSlug, projectId, id)),
+        ...(issue.parent_id ? [run(() => this.fetchIssueCore(workspaceSlug, projectId, issue.parent_id!))] : []),
+      ]);
+      current();
+      await Promise.all([
+        run(() => detail.activity.fetchActivities(workspaceSlug, projectId, id)),
+        run(() => detail.comment.fetchComments(workspaceSlug, projectId, id)),
+        run(() => detail.subIssues.fetchSubIssues(workspaceSlug, projectId, id)),
+        run(() => detail.relation.fetchRelations(workspaceSlug, projectId, id)),
+        run(() => this.root.rootStore.state.fetchProjectStates(projectId)),
+      ]);
+    } catch (error) {
+      current();
+      throw error;
+    }
     current();
   }
   fetchIssue = async (workspaceSlug: string, projectId: string, issueId: string) => {
     const token = this.root.captureRead();
     const issue = await this.fetchIssueCore(workspaceSlug, projectId, issueId);
     if (!issue) return undefined;
-    const current = () => {
-      if (!this.root.isReadCurrent(token, [projectId], issue.workspace_id)) throw new SessionChangedError();
-      this.root.assertProjectReadable(workspaceSlug, projectId);
-    };
-    try {
-      await this.loadIssueResources(workspaceSlug, issue, current);
-    } catch (error) {
-      current();
-      throw error;
-    }
+    await this.loadIssueResources(workspaceSlug, issue, token);
     return this.root.issues.getIssueDetailById(issueId);
   };
   fetchIssueWithIdentifier = async (workspaceSlug: string, identifier: string) => {
@@ -133,24 +139,16 @@ export class IssueStore implements IIssueStore {
     if (!id) throw new SessionChangedError();
     const issue = this.root.issues.getIssueDetailById(id);
     if (!issue) return undefined;
-    const current = () => {
-      if (!this.root.isReadCurrent(token, [issue.project_id], workspace.id)) throw new SessionChangedError();
-      this.root.assertProjectReadable(workspaceSlug, issue.project_id);
-    };
-    try {
-      await this.loadIssueResources(workspaceSlug, issue, current);
-    } catch (error) {
-      current();
-      throw error;
-    }
+    await this.loadIssueResources(workspaceSlug, issue, token);
     this.root.issues.addIssueIdentifier(identifier, id);
     return this.root.issues.getIssueDetailById(id);
   };
   updateIssue = async (workspaceSlug: string, projectId: string, issueId: string, change: IssueChange) => {
     const scope = this.root.scope(workspaceSlug, projectId);
     const token = this.root.captureRead();
-    await this.root.projectIssues.updateIssue(workspaceSlug, projectId, issueId, change);
-    if (!this.root.isReadCurrent(token, [projectId], scope.workspaceID)) throw new SessionChangedError();
+    const answer = await this.root.writes.changeIssue(issueId, change, scope);
+    this.root.assertPermitted(token, scope);
+    return answer;
   };
   removeIssue = (workspaceSlug: string, projectId: string, issueId: string) =>
     this.root.projectIssues.removeIssue(workspaceSlug, projectId, issueId);

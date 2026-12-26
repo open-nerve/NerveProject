@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueIntake } from "@nerve/api-client";
 import { until } from "@/lib/auth/fake-time";
 import { refusal } from "@/lib/fake-refusal";
+import { answerLeave, GuardedPage, heldInput, leaveQuestion, View } from "@/components/common/fake-held-input";
+import type { Leaving } from "@/components/common/leave-guard";
 import type { InboxContentRoot } from "@/components/inbox/content";
 import { useIssueOperations } from "@/components/issues/issue-detail/use-issue-operations";
 import { usePeekIssueRead } from "@/components/issues/peek-overview/use-peek-issue-read";
@@ -230,6 +232,8 @@ const press = (text: string) =>
 const typeInto = (name: string, text: string) =>
   Object.assign(host.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!, { value: text });
 
+const isPreview = (leaving: Leaving) => leaving.kind === "preview";
+
 describe("the preview's judgement, by its own read of the work item (R16)", () => {
   it("says it is loading while its read is out: neither a peek nor an embed", async () => {
     await open("n-pending");
@@ -397,4 +401,37 @@ describe("closing the preview, through the page's landing (R26; re-95 O7)", () =
     expect(pageState?.selected).toBeUndefined();
     expect(document.activeElement).toBe(cardOf(note));
   });
+});
+
+it("the embed's close asks before input held in the preview is lost (leave-guard.tsx); an action's end does not", async () => {
+  const input = heldInput();
+  await act(async () =>
+    root.render(
+      <SWRConfig value={{ provider: () => cache as never }}>
+        <GuardedPage at="/acme/notifications">
+          <NotificationPageStateProvider>
+            <List />
+            <NotificationsRoot />
+            <View input={input} endsWith={isPreview} />
+          </NotificationPageStateProvider>
+        </GuardedPage>
+      </SWRConfig>
+    )
+  );
+  await open("n-pending");
+  await answered("i-x", intakeOf("pending"));
+  await press("embed close");
+  await settled();
+  expect([leaveQuestion() === undefined, pageState?.selected?.notificationId]).toEqual([false, "n-pending"]);
+  await answerLeave("common.cancel");
+  expect(embed()).not.toBeNull();
+  await press("embed close");
+  await settled();
+  await answerLeave("discard");
+  expect([pageState?.selected, document.activeElement]).toEqual([undefined, cardOf("n-pending")]);
+  await open("n-pending");
+  await answered("i-x", intakeOf("pending"), 2);
+  await press("embed leave");
+  await settled();
+  expect([leaveQuestion(), pageState?.selected]).toEqual([undefined, undefined]);
 });

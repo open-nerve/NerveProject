@@ -59,7 +59,7 @@ export const SlashCommandsMenu = forwardRef(function SlashCommandsMenu(props: Sl
   // The editor's Suggestion plugin owns navigation; other fields must keep their native keys.
   useImperativeHandle(ref, () => ({
     onKeyDown: ({ event }: { event: KeyboardEvent }) => {
-      if (!DROPDOWN_NAVIGATION_KEYS.includes(event.key)) return false;
+      if (!DROPDOWN_NAVIGATION_KEYS.includes(event.key) || !sections.length) return false;
 
       if (event.key === "Enter") {
         selectItem(selectedIndex.section, selectedIndex.item);

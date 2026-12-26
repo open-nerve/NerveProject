@@ -5,7 +5,6 @@
  */
 
 import type { IssueDescriptionLoadState } from "./types";
-import type { MutableRefObject } from "react";
 // i18n
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
@@ -19,10 +18,12 @@ type IssueFormFooterProps = {
   canSaveDraft: boolean;
   descriptionLoadState: IssueDescriptionLoadState;
   /**
-   * Whether the lists of the project the form opened with are out: until they answer, what it holds of the cycle and
-   * the modules a caller gave is not yet what it may send (P7a spec 2.6; re-73 M1), and it saves nothing.
+   * Whether lists are out by which the form checks what it holds of its project: of the project it opened with, for the
+   * cycle and the modules a caller gave (P7a spec 2.6; re-73 M1); of one a draft was not opened in, for its assignees
+   * and labels (useOwnOfProject). Until they answer, that is not yet what it may send, and it neither saves nor
+   * publishes.
    */
-  planningLoading: boolean;
+  listsLoading: boolean;
   isCreateMoreToggleEnabled: boolean;
   onCreateMoreToggleChange: (value: boolean) => void;
   isSubmitting: boolean;
@@ -33,7 +34,6 @@ type IssueFormFooterProps = {
     default: string;
     loading: string;
   };
-  submitBtnRef: MutableRefObject<HTMLButtonElement | null>;
   onClose: () => void;
   onSaveDraft: () => Promise<void>;
   onMoveToProjects: () => Promise<void>;
@@ -47,7 +47,7 @@ export function IssueFormFooter(props: IssueFormFooterProps) {
     isDraft,
     canSaveDraft,
     descriptionLoadState,
-    planningLoading,
+    listsLoading,
     isCreateMoreToggleEnabled,
     onCreateMoreToggleChange,
     isSubmitting,
@@ -55,7 +55,6 @@ export function IssueFormFooter(props: IssueFormFooterProps) {
     isMoving,
     moveToIssue,
     primaryButtonText,
-    submitBtnRef,
     onClose,
     onSaveDraft,
     onMoveToProjects,
@@ -86,9 +85,8 @@ export function IssueFormFooter(props: IssueFormFooterProps) {
             variant={moveToIssue ? "secondary" : "primary"}
             size="lg"
             type="submit"
-            ref={submitBtnRef}
             loading={isSubmitting}
-            disabled={isSubmitting || isPending || isMoving || descriptionLoadState !== "ready" || planningLoading}
+            disabled={isSubmitting || isPending || isMoving || descriptionLoadState !== "ready" || listsLoading}
           >
             {isSubmitting ? primaryButtonText.loading : primaryButtonText.default}
           </Button>
@@ -112,7 +110,7 @@ export function IssueFormFooter(props: IssueFormFooterProps) {
             type="button"
             loading={isMoving}
             onClick={onMoveToProjects}
-            disabled={isMoving || isSubmitting || isPending || descriptionLoadState !== "ready"}
+            disabled={isMoving || isSubmitting || isPending || descriptionLoadState !== "ready" || listsLoading}
             size="lg"
           >
             {t("add_to_project")}

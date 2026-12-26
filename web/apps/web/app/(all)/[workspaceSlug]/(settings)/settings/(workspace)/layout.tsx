@@ -38,7 +38,7 @@ const WorkspaceSettingLayout = observer(function WorkspaceSettingLayout({ params
   return (
     <>
       <SettingsMobileNav
-        hamburgerContent={WorkspaceSettingsSidebarRoot}
+        hamburgerContent={(className) => <WorkspaceSettingsSidebarRoot className={className} />}
         activePath={getWorkspaceActivePath(pathname) || ""}
       />
       <div className="inset-y-0 flex h-full w-full flex-row">

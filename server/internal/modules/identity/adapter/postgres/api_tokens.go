@@ -15,7 +15,7 @@ import (
 // violation is a bug: an internal error (500).
 func (s *Store) CreateAPIToken(ctx context.Context, t app.NewAPIToken) error {
 	err := s.queries(ctx).CreateAPIToken(ctx, gen.CreateAPITokenParams{
-		ID: t.ID, UserID: t.UserID, TokenHash: t.TokenHash, Label: t.Label, Description: t.Description, ExpiredAt: t.ExpiredAt, Now: t.Now,
+		ID: t.ID, UserID: t.UserID, TokenHash: t.TokenHash, Label: t.Label, Description: t.Description, ExpiresAt: t.ExpiresAt, Now: t.Now,
 	})
 	if err != nil {
 		return fmt.Errorf("create API token: %w", err)
@@ -37,7 +37,7 @@ func (s *Store) ListAPITokens(ctx context.Context, userID uuid.UUID, after *doma
 	tokens := make([]domain.APIToken, len(rows))
 	for i, r := range rows {
 		tokens[i] = domain.APIToken{
-			ID: r.ID, Label: r.Label, Description: r.Description, ExpiredAt: r.ExpiredAt, LastUsed: r.LastUsed, CreatedAt: r.CreatedAt,
+			ID: r.ID, Label: r.Label, Description: r.Description, ExpiresAt: r.ExpiresAt, LastUsedAt: r.LastUsedAt, CreatedAt: r.CreatedAt,
 		}
 	}
 	return tokens, nil
@@ -81,7 +81,7 @@ func (s *Store) APITokenByHash(ctx context.Context, hash []byte) (app.APITokenCr
 		return app.APITokenCredential{}, notFound(err)
 	}
 	return app.APITokenCredential{
-		ID: r.ID, UserID: r.UserID, ExpiredAt: r.ExpiredAt, LastUsed: r.LastUsed, Revoked: r.DeletedAt != nil, UserActive: r.UserActive,
+		ID: r.ID, UserID: r.UserID, ExpiresAt: r.ExpiresAt, LastUsedAt: r.LastUsedAt, Revoked: r.DeletedAt != nil, UserActive: r.UserActive,
 	}, nil
 }
 
@@ -93,11 +93,11 @@ func (s *Store) APITokenByID(ctx context.Context, id uuid.UUID) (app.APITokenCre
 		return app.APITokenCredential{}, notFound(err)
 	}
 	return app.APITokenCredential{
-		ID: r.ID, UserID: r.UserID, ExpiredAt: r.ExpiredAt, LastUsed: r.LastUsed, Revoked: r.DeletedAt != nil, UserActive: r.UserActive,
+		ID: r.ID, UserID: r.UserID, ExpiresAt: r.ExpiresAt, LastUsedAt: r.LastUsedAt, Revoked: r.DeletedAt != nil, UserActive: r.UserActive,
 	}, nil
 }
 
-// TouchAPIToken sets token id's last_used to now when it is unset or older
+// TouchAPIToken sets token id's last_used_at to now when it is unset or older
 // than staleBefore.
 func (s *Store) TouchAPIToken(ctx context.Context, id uuid.UUID, now, staleBefore time.Time) error {
 	if err := s.queries(ctx).TouchAPIToken(ctx, gen.TouchAPITokenParams{Now: now, ID: id, StaleBefore: staleBefore}); err != nil {

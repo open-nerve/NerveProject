@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { tab, host, renderer, changed, choices, posts, open, enter } from "./fake-issue-properties";
+import { tab, host, renderer, changed, choices, namedButton, posts, open, enter } from "./fake-issue-properties";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
+import { issueDetailOf } from "@/store/issue/fake-issues";
 import { labelOf } from "@/store/project/fake-projects";
 import { json } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -147,7 +148,7 @@ it("searching a grouped child keeps its parent heading and selects that child wi
   expect(posts()).toHaveLength(0);
 });
 
-it("a current row label replacement refusal is visible once and leaves the confirmed selection unchanged", async () => {
+it("a refused label replacement of a row leaves the confirmed selection unchanged, and is the row's to tell", async () => {
   const existing = labelOf(tab.project, "Existing", 1);
   tab.nerve.respond = (call) => {
     if (call.method === "GET" && call.path.endsWith("/labels")) call.answer(json(200, { data: [existing] }));
@@ -162,7 +163,7 @@ it("a current row label replacement refusal is visible once and leaves the confi
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   });
   expect(changed).toHaveBeenCalledExactlyOnceWith([existing.id]);
-  expect(toasts).toHaveLength(1);
+  expect(toasts).toHaveLength(0);
   expect(document.querySelector('[role="option"]')?.getAttribute("aria-selected")).toBe("false");
 });
 
@@ -174,28 +175,101 @@ const press = (name: string) =>
       .find((option) => option.textContent === name)!
       .dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
   });
-it.each(choices)("$name shows its options disabled while a selection is out, then takes the next", async (choice) => {
-  const labels = [labelOf(tab.project, "First", 1), labelOf(tab.project, "Second", 2)];
-  const write = heldChange<void>();
-  changed.mockReturnValueOnce(write.sent);
+const unavailable = (controls: HTMLElement[]) => controls.map((control) => control.getAttribute("aria-disabled"));
+it.each(choices.slice(0, 2))(
+  "$name shows its options disabled while a selection is out, then takes the next",
+  async (choice) => {
+    const labels = [labelOf(tab.project, "First", 1), labelOf(tab.project, "Second", 2)];
+    const write = heldChange<void>();
+    changed.mockReturnValueOnce(write.sent);
+    tab.nerve.respond = (call) => {
+      if (call.method === "GET" && call.path.endsWith("/labels")) call.answer(json(200, { data: labels }));
+    };
+    await open(choice);
+    await press("First");
+    expect(changed).toHaveBeenCalledExactlyOnceWith([labels[0]!.id]);
+    // One write at a time: while it is out the picker takes no selection, and each option says so.
+    expect(unavailable(options())).toEqual(["true", "true"]);
+    // The search keeps the focus, for the next one, and neither it nor the button that opened the list turns grey.
+    const [search, trigger] = [document.querySelector("input")!, host.querySelector("button")!];
+    expect([search.disabled, document.activeElement === search, trigger.disabled]).toEqual([false, true, false]);
+    await press("Second");
+    expect(changed).toHaveBeenCalledTimes(1);
+    await act(async () => write.answer());
+    expect(unavailable(options())).toEqual([null, null]);
+    await press("Second");
+    expect(changed).toHaveBeenCalledTimes(2);
+    expect(changed).toHaveBeenLastCalledWith([labels[1]!.id]);
+  }
+);
+
+/** The labels the picker says a change of is on its way, by their names. */
+const waiting = () =>
+  options()
+    .filter((option) => option.getAttribute("aria-disabled") === "true")
+    .map((option) => option.textContent)
+    .toSorted();
+/** Draws the labels of a work item which has those named its, of the project's labels, names; gives the ids of these. */
+async function detailWith(names: string[], its: string[]) {
+  const labels = names.map((name, at) => labelOf(tab.project, name, at + 1));
   tab.nerve.respond = (call) => {
     if (call.method === "GET" && call.path.endsWith("/labels")) call.answer(json(200, { data: labels }));
   };
-  await open(choice);
+  await tab.app.label.fetchProjectLabels("A");
+  tab.nerve.calls.length = 0;
+  const label_ids = labels.filter(({ name }) => its.includes(name)).map(({ id }) => id);
+  tab.app.issue.issues.acceptRead({ ...issueDetailOf("x"), label_ids }, tab.app.issue.captureRead());
+  await act(async () => renderer.render(choices[2]!.view()));
+  return labels.map(({ id }) => id);
+}
+const openPicker = () =>
+  act(async () => {
+    host.querySelector<HTMLButtonElement>('button[aria-label^="common.labels"]')!.click();
+    await vi.advanceTimersByTimeAsync(20);
+  });
+it("detail takes the next while a label's change is out, each in its turn: only what waits says so, picked or taken off", async () => {
+  const [, second, third, kept] = await detailWith(["First", "Second", "Third", "Kept"], ["First", "Kept"]);
+  const writes = [heldChange<void>(), heldChange<void>(), heldChange<void>()];
+  for (const { sent } of writes) changed.mockReturnValueOnce(sent);
+  const chip = namedButton("First");
+  await act(async () => {
+    chip.focus();
+    chip.click();
+  });
+  expect([document.activeElement === chip, ...unavailable([chip, namedButton("Kept")])]).toEqual([true, "true", null]);
+  await openPicker();
+  expect([options().length, waiting()]).toEqual([4, ["First"]]);
   await press("First");
-  expect(changed).toHaveBeenCalledExactlyOnceWith([labels[0]!.id]);
-  // One write at a time: while it is out the picker takes no selection, and each option says so.
-  expect(options().map((option) => option.getAttribute("aria-disabled"))).toEqual(["true", "true"]);
+  await press("Third");
+  await press("Third");
   await press("Second");
-  expect(changed).toHaveBeenCalledTimes(1);
-  await act(async () => write.answer());
-  expect(options().map((option) => option.getAttribute("aria-disabled"))).toEqual([null, null]);
-  await press("Second");
-  expect(changed).toHaveBeenCalledTimes(2);
-  expect(changed).toHaveBeenLastCalledWith([labels[1]!.id]);
+  expect(waiting()).toEqual(["First", "Second", "Third"]);
+  expect(changed.mock.calls).toEqual([[[kept]]]);
+  const answer = async (at: number) => {
+    await act(async () => writes[at]!.answer());
+    return waiting();
+  };
+  expect(await answer(0)).toEqual(["Second", "Third"]);
+  expect(await answer(1)).toEqual(["Second"]);
+  expect(await answer(2)).toEqual([]);
+  expect(changed.mock.calls).toEqual([[[kept]], [[kept, third]], [[kept, third, second]]]);
+  expect(["Kept", "Third", "Second"].map((name) => !!namedButton(name))).toEqual([true, true, true]);
+});
+it("detail's picker takes off a label the work item has, and once that is refused, on the next press of it", async () => {
+  const [first] = await detailWith(["First", "Kept"], ["First", "Kept"]);
+  const write = heldChange<void>();
+  changed.mockReturnValueOnce(write.sent);
+  await openPicker();
+  await press("Kept");
+  expect([waiting(), changed.mock.calls]).toEqual([["Kept"], [[[first]]]]);
+  await act(async () => write.refuse(new Error("refused")));
+  expect([waiting(), toasts.length, !!namedButton("Kept")]).toEqual([[], 1, true]);
+  await press("Kept");
+  expect(changed.mock.calls).toEqual([[[first]], [[first]]]);
+  expect(["First", "Kept"].map((name) => !!namedButton(name))).toEqual([true, false]);
 });
 
-it("a refused row replacement after its popup closed cannot toast into the next opening", async () => {
+it("a row replacement refused after its popup closed leaves the next opening as it is", async () => {
   const existing = labelOf(tab.project, "Existing", 1);
   const write = heldChange<void>();
   changed.mockReturnValue(write.sent);
@@ -218,6 +292,6 @@ it("a refused row replacement after its popup closed cannot toast into the next 
     await vi.advanceTimersByTimeAsync(20);
   });
   await act(async () => write.refuse(new Error("late refusal")));
-  expect(toasts).toHaveLength(0);
   expect(document.querySelector('[role="listbox"]')).not.toBeNull();
+  expect(unavailable(options())).toEqual([null]);
 });

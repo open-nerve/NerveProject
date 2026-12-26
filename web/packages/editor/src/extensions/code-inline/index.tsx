@@ -4,9 +4,12 @@
  * See the LICENSE file for details.
  */
 
-import { Mark, markInputRule, markPasteRule, mergeAttributes } from "@tiptap/core";
+import { Mark, markPasteRule, mergeAttributes } from "@tiptap/core";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// local imports
+import { backtickOverSelection, backtickRules } from "./backticks";
+import { codeCaret } from "./code-caret";
 
 type InlineCodeOptions = {
   HTMLAttributes: Record<string, unknown>;
@@ -31,7 +34,6 @@ declare module "@tiptap/core" {
   }
 }
 
-const inputRegex = /(?:^|\s)((?:`)((?:[^`]+))(?:`))$/;
 const pasteRegex = /(?:^|\s)((?:`)((?:[^`]+))(?:`))/g;
 
 export const CustomCodeInlineExtension = Mark.create<InlineCodeOptions>({
@@ -46,8 +48,6 @@ export const CustomCodeInlineExtension = Mark.create<InlineCodeOptions>({
       },
     };
   },
-
-  excludes: "_",
 
   code: true,
 
@@ -85,12 +85,7 @@ export const CustomCodeInlineExtension = Mark.create<InlineCodeOptions>({
   },
 
   addInputRules() {
-    return [
-      markInputRule({
-        find: inputRegex,
-        type: this.type,
-      }),
-    ];
+    return backtickRules(this.editor, this.type);
   },
 
   addPasteRules() {
@@ -100,5 +95,9 @@ export const CustomCodeInlineExtension = Mark.create<InlineCodeOptions>({
         type: this.type,
       }),
     ];
+  },
+
+  addProseMirrorPlugins() {
+    return [codeCaret(), backtickOverSelection(this.type)];
   },
 });

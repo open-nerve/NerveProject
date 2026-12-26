@@ -355,7 +355,7 @@ it("an old work item's command cannot change the cycle of the one now at its add
   expect(patches()).toEqual([]);
 });
 
-it.each(["session", "archive"])("a queued cycle change is dropped when its %s changes before its turn", async (why) => {
+it("a queued cycle change goes on in its turn, though the user is on another work item by then", async () => {
   const { sprint, next } = cyclesOfA();
   listing([sprint, next]);
   await setup();
@@ -364,12 +364,14 @@ it.each(["session", "archive"])("a queued cycle change is dropped when its %s ch
   await pick("Sprint");
   await act(async () => until(() => patches().length === 1, "the first change"));
   await pick("Next");
-  if (why === "session") auth.state.loginId = "later-session";
-  const archived_at = why === "archive" ? "2026-10-30T01:00:00Z" : null;
-  const answer = { ...issue, cycle_id: sprint.id, archived_at, updated_at: "2026-10-30T01:00:00Z" };
+  await render(null, "A-2");
+  const answer = { ...issue, cycle_id: sprint.id, updated_at: "2026-10-30T01:00:00Z" };
   await act(async () => patches()[0]!.answer(json(200, answer)));
   await settle();
-  expect(patches()).toHaveLength(1);
+  expect(patches().map(({ path, body }) => [path, body])).toEqual([
+    ["/api/v0/issues/x", { cycle_id: sprint.id }],
+    ["/api/v0/issues/x", { cycle_id: next.id }],
+  ]);
   expect(toasts).toEqual([]);
 });
 

@@ -66,7 +66,7 @@ func (a *account) reset(passwords app.PasswordHashWriter) (app.ResetPasswordResu
 // createToken creates a token as actor.
 func (a *account) createToken(tokens app.APITokenCreator, actor shared.Actor) error {
 	_, err := app.NewCreateAPIToken(app.CreateAPITokenDeps{
-		Lock:   app.CredentialLock{Locker: a.store, Sessions: a.store, APITokens: a.store},
+		Lock:   app.CredentialLock{Locker: a.store, Check: app.CredentialCheck{Sessions: a.store, APITokens: a.store}},
 		Tokens: tokens, Tx: a.tx, Clock: clock.System{}, Logger: slog.New(slog.DiscardHandler),
 	}).Execute(shared.WithActor(context.Background(), actor), domain.APITokenSpec{})
 	return err

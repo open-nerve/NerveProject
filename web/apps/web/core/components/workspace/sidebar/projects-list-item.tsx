@@ -32,13 +32,13 @@ import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { CustomMenu, DropIndicator, DragHandle, ControlLink } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // components
-import { DEFAULT_TAB_KEY, getTabUrl } from "@/components/navigation/tab-navigation-utils";
-import { useTabPreferences } from "@/components/navigation/use-tab-preferences";
+import { openingUrlOf } from "@/components/navigation/use-navigation-items";
 import { LeaveProjectModal } from "@/components/project/leave-project-modal";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useProject } from "@/hooks/store/use-project";
+import { useProjectPreferences } from "@/hooks/store/use-project-preferences";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useProjectNavigationPreferences } from "@/hooks/use-navigation-preferences";
 import { usePlatformOS } from "@/hooks/use-platform-os";
@@ -46,7 +46,6 @@ import { usePlatformOS } from "@/hooks/use-platform-os";
 import { useDropHighlight } from "@/hooks/use-drop-highlight";
 import { HIGHLIGHT_CLASS } from "../../issues/issue-layouts/utils";
 import { ProjectNavigation } from "./project-navigation";
-import { useNavigationItems } from "@/components/navigation/use-navigation-items";
 
 type Props = {
   workspaceSlug: string;
@@ -55,7 +54,7 @@ type Props = {
   handleOnProjectDrop?: (
     sourceId: string | undefined,
     destinationId: string | undefined,
-    shouldDropAtEnd: boolean
+    at: "before" | "after"
   ) => void;
   projectListType: "JOINED" | "FAVORITES";
   isLastChild: boolean;
@@ -76,10 +75,11 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
   const { t } = useTranslation();
   const { getProjectById } = useProject();
   const { isMobile } = usePlatformOS();
-  const { allowPermissions } = useUserPermissions();
+  const { allowPermissions, getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { getNavigation } = useProjectPreferences();
   const { getIsProjectListOpen, toggleProjectListOpen } = useCommandPalette();
   const { preferences: projectPreferences } = useProjectNavigationPreferences();
-  const { isExtendedProjectSidebarOpened, toggleExtendedProjectSidebar, toggleAnySidebarDropdown } = useAppTheme();
+  const { closeNarrowSidebar, isExtendedProjectSidebarOpened, toggleExtendedProjectSidebar } = useAppTheme();
 
   // states
   const [leaveProjectModalOpen, setLeaveProjectModal] = useState(false);
@@ -96,22 +96,8 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
   const navigate = useNavigate();
   // derived values
   const project = getProjectById(projectId);
-
-  // Get available navigation items for this project
-  const navigationItems = useNavigationItems({
-    workspaceSlug,
-    projectId,
-    project,
-    allowPermissions,
-  });
-  const availableTabKeys = navigationItems.map((item) => item.key);
-
-  // Get preferences from hook
-  const { navigation } = useTabPreferences(projectId);
-  const defaultTabKey = navigation.default_tab;
-  // Validate that the default tab is available
-  const validatedDefaultTabKey = availableTabKeys.includes(defaultTabKey) ? defaultTabKey : DEFAULT_TAB_KEY;
-  const defaultTabUrl = project ? getTabUrl(workspaceSlug, project.id, validatedDefaultTabKey) : "";
+  const role = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
+  const openingUrl = project ? openingUrlOf(workspaceSlug, project, role, getNavigation(projectId)) : "";
 
   // toggle project list open
   const setIsProjectListOpen = useCallback(
@@ -209,7 +195,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
           const sourceId = source?.data?.id as string | undefined;
           const destinationId = self?.data?.id as string | undefined;
 
-          handleOnProjectDrop?.(sourceId, destinationId, currentInstruction === "DRAG_BELOW");
+          handleOnProjectDrop?.(sourceId, destinationId, currentInstruction === "DRAG_BELOW" ? "after" : "before");
 
           highlightIssueOnDrop(`sidebar-${sourceId}-${projectListType}`);
         },
@@ -217,11 +203,6 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
     );
     // oxlint-disable-next-line eslint-plugin-react-hooks/exhaustive-deps
   }, [projectId, isLastChild, projectListType, handleOnProjectDrop, highlightIssueOnDrop]);
-
-  useEffect(() => {
-    if (isMenuActive) toggleAnySidebarDropdown(true);
-    else toggleAnySidebarDropdown(false);
-  }, [isMenuActive, toggleAnySidebarDropdown]);
 
   useOutsideClickDetector(projectRef, () => projectRef?.current?.classList?.remove(HIGHLIGHT_CLASS));
 
@@ -255,11 +236,16 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
 
   const isAccordionMode = projectPreferences.navigationMode === "ACCORDION";
 
+  const goTo = (path: string) => {
+    navigate(path);
+    closeNarrowSidebar();
+  };
+
   const handleItemClick = () => {
     if (projectPreferences.navigationMode === "ACCORDION") {
       setIsProjectListOpen(!isProjectListOpen);
     } else {
-      navigate(defaultTabUrl);
+      goTo(openingUrl);
     }
     // close the extended sidebar if it is open
     if (isExtendedProjectSidebarOpened && !isAccordionMode) {
@@ -313,7 +299,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
             </Tooltip>
             <>
               <ControlLink
-                href={defaultTabUrl}
+                href={openingUrl}
                 className="flex flex-grow truncate"
                 onClick={handleItemClick}
                 // the row's one stop, named by the project: in the accordion it opens and closes the project's pages
@@ -350,9 +336,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
                   </CustomMenu.MenuItem>
                   {isAuthorized && (
                     <CustomMenu.MenuItem
-                      onClick={() => {
-                        navigate(`/${workspaceSlug}/projects/${project?.id}/archives/issues`);
-                      }}
+                      onClick={() => goTo(`/${workspaceSlug}/projects/${project?.id}/archives/issues`)}
                     >
                       <div className="flex cursor-pointer items-center justify-start gap-2">
                         <ArchiveOutline className="h-3.5 w-3.5 stroke-[1.5]" />
@@ -360,11 +344,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
                       </div>
                     </CustomMenu.MenuItem>
                   )}
-                  <CustomMenu.MenuItem
-                    onClick={() => {
-                      navigate(`/${workspaceSlug}/settings/projects/${project?.id}`);
-                    }}
-                  >
+                  <CustomMenu.MenuItem onClick={() => goTo(`/${workspaceSlug}/settings/projects/${project?.id}`)}>
                     <div className="flex cursor-pointer items-center justify-start gap-2">
                       <SettingsOutline className="h-3.5 w-3.5 stroke-[1.5]" />
                       <span>{t("settings")}</span>

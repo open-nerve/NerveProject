@@ -89,7 +89,7 @@
 | `updateView` | `PATCH /views/{view_id}` | `View` | `validation_failed`、`navigation.view_not_found`、`forbidden`、`navigation.views_disabled` |
 | `deleteView` | `DELETE /views/{view_id}` | 204 | `navigation.view_not_found`、`forbidden`、`navigation.views_disabled` |
 
-- 视图的写不进项目的写闸门，不声明 503 `server_busy`。
+- 视图的写不进项目的写闸门；等锁到期（`database.lock_timeout`）答 503 `server_busy`（2026-12-25 起，原来不声明它）。
 - `View`（DP-23）：`{id, workspace_id, project_id|null, name, description, logo_props, filters, display_filters, display_properties, owned_by_id, created_at, updated_at}`；不带 `is_favorite`（设计 §3.8）。
 - 列表集合型、不分页（设计 §3.7），`created_at` 倒序、同值按 `id`；`listProjectViews` 只列这个项目的，`listWorkspaceViews` 只列 `project_id IS NULL` 的，两条部分索引各对一条。
 - 一个 `View` schema，`filters` 为 13 键的并集，按视图种类 422（DP-10 (a)）；`LogoProps` 引 `../common.yaml`。

@@ -21,6 +21,7 @@ import { calculateTimeAgo, cn } from "@nerve/utils";
 // components
 import { RichTextEditor } from "@/components/editor/rich-text";
 // hooks
+import { useReadOnlyContent } from "@/hooks/editor/use-read-only-content";
 import { useMember } from "@/hooks/store/use-member";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { IconButton } from "@nerve/propel/icon-button";
@@ -97,6 +98,8 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
   };
   // refs
   const editorRef = useRef<EditorRefApi>(null);
+  // A version goes on taking its author's next saves for a while: its content changes, its id does not.
+  useReadOnlyContent(editorRef, activeVersionDescription);
   // store hooks
   const { getUserDetails } = useMember();
   const { getWorkspaceBySlug } = useWorkspace();

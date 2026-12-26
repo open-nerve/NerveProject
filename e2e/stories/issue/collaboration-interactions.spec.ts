@@ -81,7 +81,7 @@ test("C6: activity filters keep one choice, support Enter and Space, persist sor
   await expectListPageQuiet(page, watch);
 });
 
-test("C6: reaction picker has one named button, keyboard focus returns on Escape, and combined emoji data stays on this origin", async ({
+test("C6: reaction picker has one named button, keyboard focus returns on Escape, another emoji is taken while one is on its way, and combined emoji data stays on this origin", async ({
   api,
   page,
 }, info) => {
@@ -109,11 +109,18 @@ test("C6: reaction picker has one named button, keyboard focus returns on Escape
   const path = `/api/v0/issue-comments/${comment.id}/reactions`;
   const held = await sentHeld(page, "POST", path, () => choice.press("Enter"));
   expect(held.body).toEqual({ reaction: code });
-  await expect(header).toBeDisabled();
+  await expect(search).toHaveCount(0);
   await c12Evidence(page, "B16", "emoji-post-pending");
   await expect(row.getByRole("button", { name: /👩‍💻/ })).toHaveCount(0);
+  // The next emoji is taken meanwhile, and has its turn once nerve has answered this one.
+  await header.press("Enter");
+  await search.fill("thumbs up");
+  await page.getByRole("gridcell", { name: "Thumbs up", exact: true }).press("Enter");
+  await expect(search).toHaveCount(0);
   expect((await held.release()).status()).toBe(201);
   await expect(row.getByRole("button", { name: "👩‍💻 1", exact: true })).toBeVisible();
+  // As the picker gives it: with the variation selector that one made through the API is without.
+  await expect(row.getByRole("button", { name: "👍\uFE0F 1", exact: true })).toBeVisible();
   await expect(row.getByRole("button", { name, exact: true })).toHaveCount(2);
   const footer = row.getByRole("button", { name, exact: true }).last();
   await expect(footer).toBeEnabled();
@@ -132,7 +139,7 @@ test("C6: reaction picker has one named button, keyboard focus returns on Escape
   await expect(page.getByRole("button", { name: "👩‍💻 1", exact: true })).toHaveCount(2);
   await c12Evidence(page, "B16", "emoji-confirmed-comment-and-issue");
   expect(watch.requestUrls.some((url) => new URL(url).pathname === "/assets/emojibase/15.3.2/en/data.json")).toBe(true);
-  expect(watch.apiRequests.filter((request) => request === `POST ${path}`)).toHaveLength(1);
+  expect(watch.apiRequests.filter((request) => request === `POST ${path}`)).toHaveLength(2);
   expect(watch.apiRequests.filter((request) => request === `POST ${issuePath}`)).toHaveLength(1);
   await expectListPageQuiet(page, watch);
 });
@@ -185,7 +192,6 @@ test("C9: creation saves an empty-title real editor draft, retains field refusal
     project_id: seed.project.id,
     payload: { name: "", description_html: expect.stringContaining("Keep unfinished content") },
   });
-  expect(held.body).not.toHaveProperty("skip_activity");
   await page.keyboard.press("Escape");
   await expect(modalDialog(page)).toHaveCount(1);
   expect((await held.release()).status()).toBe(201);
@@ -331,22 +337,24 @@ test("C9: a draft editor stays retired across member to guest to member permissi
   await expectListPageQuiet(page, watch);
 });
 
-test("C9: real editor block-id migration in a copied draft is not an unsaved user edit", async ({
+test("C9: a copied draft that was only opened and clicked into holds no unsaved edit: Discard closes it at once", async ({
   api,
   page,
   db,
 }, info) => {
   const seed = await issueListProject(api, info);
-  const payload = { name: "Legacy draft", description_html: "<p>Before block IDs</p>" };
+  const payload = { name: "Written through the API", description_html: "<p>Only read</p>" };
   const draft = await createDraft(api, seed.member.token, seed.slug, { payload });
   const { watch } = await openIssueList(page, seed);
   await moveWithinApp(page, `/${seed.slug}/drafts`);
   await page.locator(`[id="issue-${draft.id}"] button[aria-haspopup="menu"]:visible`).last().click();
   await page.getByRole("menuitem", { name: "Make a copy", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Create a draft", exact: true });
-  await expect(form.locator('[contenteditable="true"] p[data-id]')).toHaveText("Before block IDs");
-  await expect(form.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Legacy draft (copy)");
-  await c12Evidence(page, "B18", "legacy-draft-id-migration");
+  const title = form.getByRole("textbox", { name: "Title", exact: true });
+  await expect(title).toHaveValue("Written through the API (copy)");
+  await form.locator('[contenteditable="true"]').getByText("Only read", { exact: true }).click();
+  await title.click();
+  await c12Evidence(page, "B18", "copied-draft-only-read");
   await form.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(modalDialog(page)).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: "Save this draft?", exact: true })).toHaveCount(0);

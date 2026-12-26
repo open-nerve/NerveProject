@@ -1,3 +1,5 @@
+import type { NotificationType } from "@nerve/api-client";
+
 import { addProjectMembers, createProject, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
 import { named, newAccount } from "../../fixtures/auth";
 import { createIssueComment } from "../../fixtures/comments";
@@ -159,15 +161,15 @@ test("H2–H4 (API): an admin's creation of a work item with an assignee, her ch
   expect(alicesMentions, "alice's mentions tab").toEqual([]);
 
   // type selects the all tab's senders, in the list's order; the mentions tab takes none.
+  const types: NotificationType[][] = [["assigned"], ["subscribed"], ["created"], ["created", "subscribed"]];
   await Promise.all(
-    ["assigned", "subscribed", "created", "created,subscribed"].map(async (type) => {
-      const senders = type.split(",");
+    types.map(async (type) => {
       expect(ids((await listNotifications(api, bob.token, slug, { type })).data), `bob's type=${type}`).toEqual(
-        ids(bobs.filter((n) => senders.includes(n.sender)))
+        ids(bobs.filter((n) => type.some((sender) => sender === n.sender)))
       );
     })
   );
-  expect(await notificationsListed(api, bob.token, slug, { tab: "mentions", type: "assigned" })).toEqual({
+  expect(await notificationsListed(api, bob.token, slug, { tab: "mentions", type: ["assigned"] })).toEqual({
     status: 422,
     code: "validation_failed",
     errors: [{ field: "type", code: "not_allowed" }],

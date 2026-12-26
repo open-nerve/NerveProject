@@ -45,6 +45,7 @@ import {
 } from "../../fixtures/mounts";
 import { moveWithinApp, registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
+import { settled } from "../../fixtures/workspace-view-pages";
 
 // G13's page version (M6 P6a spec 2.6, R5, R11, R12): a project's closed modules archived from its list, its archive of
 // modules, a module's preview there, and its restore, by its member in his browser; a module's deletion, by those nerve
@@ -74,8 +75,8 @@ test("G13 (page): Web's archive of modules, empty, says so at once, never a plac
   await expectModules(db, web.id, rows);
 
   // Web's archive of modules holds none: mem's page says so as soon as nerve has answered, never a placeholder that
-  // waits for good. It asks nerve's API alone, for what a workspace's page loads and the archive (S2's archived modules
-  // entry, M6 P6a T11): the archive is not one of the project's pages that read the project and its own resources.
+  // waits for good. It asks nerve's API alone, for what a page of the project loads and the archive (S2's archived
+  // modules entry, M6 P6a T11), and records no visit.
   const page = await signedInPage(mem.tokens);
   const watch = await watchPage(page);
   const recorded = recordApi(page);
@@ -83,9 +84,15 @@ test("G13 (page): Web's archive of modules, empty, says so at once, never a plac
   await page.goto(archive);
   await expect(page.getByText("No archived Modules yet", { exact: true })).toBeVisible();
   await expect(page.getByRole("main").last().locator(".animate-pulse")).toHaveCount(0);
-  const expected = [...APP, ...WORKSPACE, ...FAVORITES, `GET /api/v0/projects/{project}/modules?archived=true`].map(
-    (request) => valued(request, { [slug]: "{slug}", [web.id]: "{project}" })
-  );
+  const expected = [
+    ...APP,
+    ...WORKSPACE,
+    ...FAVORITES,
+    ...PROJECT,
+    ...PROJECT_MEMBER,
+    ...PROJECT_MODULES,
+    `GET /api/v0/projects/{project}/modules?archived=true`,
+  ].map((request) => valued(request, { [slug]: "{slug}", [web.id]: "{project}" }));
   await expect.poll(recorded).toEqual({ pending: 0, requests: expected.toSorted() });
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
 
@@ -216,6 +223,7 @@ test("G13 (page): Launch, mem's, offers him its deletion, and Beta, the admin's,
   // mem's menus: Launch, his, offers its deletion; Beta, the admin's, does not. Neither may be archived, planned.
   const page = await signedInPage(mem.tokens);
   const watch = await watchPage(page);
+  const recorded = recordApi(page);
   await page.goto(path);
   const listed = listedOn(page);
   await expect.poll(listed).toEqual([beta.id, launch.id]);
@@ -259,12 +267,14 @@ test("G13 (page): Launch, mem's, offers him its deletion, and Beta, the admin's,
   expect(await closedWithin(page)).toBe(true);
   await turnModules(api, token, web, true);
 
-  // On Launch's page, its header's menu deletes it: the deletion waits for nerve, Escape not closing its dialog nor
-  // Cancel enabled; once nerve has deleted it, the dialog closes, says so, and Web's list shows, without Launch.
+  // On Launch's page, all that it reads answered, its header's menu deletes it: the deletion waits for nerve, Escape not
+  // closing its dialog nor Cancel enabled; once nerve has deleted it, the dialog closes, says so, and Web's list shows,
+  // without Launch.
   await dismissToasts(page);
   await page.locator(`a[href="${modulePath(slug, web.id, launch.id)}"]`).click();
   await expect(page).toHaveURL(modulePath(slug, web.id, launch.id));
   await expect(page.getByRole("heading", { name: "Launch", exact: true })).toBeVisible();
+  await settled(page, recorded);
   await chooseFromMenu(page, "Launch", "Delete");
   await expect(dialog).toHaveAccessibleName("Delete module");
   const deletion = await sentHeld(page, "DELETE", launchPath, () => confirm.click());

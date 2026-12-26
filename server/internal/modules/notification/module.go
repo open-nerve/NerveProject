@@ -81,9 +81,9 @@ type Deps struct {
 	// the recipients (spec 2.7).
 	Readers app.Readers
 	// JobTx runs the jobs' transactions, the deletion's short ones and the
-	// fan-out's: each lock wait at most issue.write_lock_timeout, no write
+	// fan-out's: each lock wait at most database.lock_timeout, no write
 	// gate, and a lock failure kept as PostgreSQL's for River's retry
-	// (bootstrap/gate.go).
+	// (bootstrap/transactions.go).
 	JobTx shared.TxManager
 	// Workspaces is the workspace module's directory, converted: a
 	// workspace by its slug (P1c spec 2.2).
@@ -101,14 +101,11 @@ type Deps struct {
 	// ReadTx supplies the reads' read-only snapshot transactions, each its
 	// own: the list's, the unread counts' and mark-all-read's start.
 	ReadTx shared.TxManager
-	// Tx are the transactions of a change of a notification, which lock its
-	// row: each lock wait at most issue.write_lock_timeout, answered
-	// server_busy past it (bootstrap's busyTx, spec 2.7 step 4).
+	// Tx are the transactions of a change of a notification, which locks its
+	// row, and of mark-all-read's batches, which pass over a held one (SKIP
+	// LOCKED, R5): each lock wait at most database.lock_timeout, answered
+	// server_busy past it (bootstrap/transactions.go, spec 2.7 step 4).
 	Tx shared.TxManager
-	// MarkTx are mark-all-read's batches' transactions, read-write, with no
-	// lock wait of their own: a batch never waits for a notification's row
-	// (SKIP LOCKED, R5).
-	MarkTx shared.TxManager
 	// RuntimeNow is the monotonic clock of the deletion job's budget and of
 	// its wait for the project's work items.
 	RuntimeNow   func() time.Time
@@ -123,7 +120,6 @@ type Module struct {
 	fanout       *app.Fanout
 	deleteRows   *app.DeleteRows
 	deleteBudget time.Duration
-	logger       *slog.Logger
 }
 
 // New builds the module from d.
@@ -134,7 +130,7 @@ func New(d Deps) *Module {
 		uc: httpadapter.UseCases{
 			ListNotifications: app.NewListNotifications(app.ListNotificationsDeps{InboxDeps: inbox, ReadTx: d.ReadTx, Lists: store, Refs: d.IssueRefs}),
 			GetUnreadCount:    app.NewGetUnreadCount(app.GetUnreadCountDeps{InboxDeps: inbox, ReadTx: d.ReadTx, Lists: store}),
-			MarkAllRead:       app.NewMarkAllRead(app.MarkAllReadDeps{InboxDeps: inbox, ReadTx: d.ReadTx, Tx: d.MarkTx, Marks: store}),
+			MarkAllRead:       app.NewMarkAllRead(app.MarkAllReadDeps{InboxDeps: inbox, ReadTx: d.ReadTx, Tx: d.Tx, Marks: store}),
 			UpdateNotification: app.NewUpdateNotification(app.UpdateNotificationDeps{Authorizer: d.Authorizer, Readable: d.Readable, GuestRule: d.Issues,
 				Clock: d.Clock, Rows: store, Refs: d.IssueRefs, Tx: d.Tx}),
 		},
@@ -142,7 +138,7 @@ func New(d Deps) *Module {
 			GuestRule: d.Issues, Rows: store, Tx: d.JobTx, Logger: d.Logger}),
 		deleteRows: app.NewDeleteRows(app.DeleteRowsDeps{Issues: d.Issues, Rows: store, Tx: d.JobTx, RuntimeNow: d.RuntimeNow,
 			Batch: d.DeleteBatch, Budget: d.DeleteBudget}),
-		deleteBudget: d.DeleteBudget, logger: d.Logger,
+		deleteBudget: d.DeleteBudget,
 	}
 }
 

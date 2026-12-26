@@ -1,8 +1,10 @@
 package riveradapter
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"time"
 	"uuid"
 
@@ -33,6 +35,10 @@ type CleanupWorker struct {
 func NewCleanupWorker(uc CleanupUseCase, budget time.Duration) *CleanupWorker {
 	return &CleanupWorker{uc: uc, budget: budget}
 }
+
+// Work goes on with the sweep from where the job's last run left it. The
+// sweep goes on past what the storage fails at; the job fails for it at the
+// sweep's end, with everything else done.
 func (w *CleanupWorker) Work(ctx context.Context, job *river.Job[CleanupArgs]) error {
 	previous, present, err := decodeOutput(job.Metadata, "rows")
 	if err != nil {
@@ -43,6 +49,10 @@ func (w *CleanupWorker) Work(ctx context.Context, job *river.Job[CleanupArgs]) e
 	}
 	result, err := w.uc.Execute(ctx, previous.Cursor)
 	result.Failed += previous.Failed
+	result.Failure = cmp.Or(previous.Failure, result.Failure)
+	if err == nil && result.Complete && result.Failed > 0 {
+		err = fmt.Errorf("asset cleanup passed over %d failures, the first: %s", result.Failed, result.Failure)
+	}
 	return finishSweep(ctx, result, err, "rows")
 }
 func (w *CleanupWorker) Timeout(*river.Job[CleanupArgs]) time.Duration {

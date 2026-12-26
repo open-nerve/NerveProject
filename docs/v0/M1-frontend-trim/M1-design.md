@@ -129,7 +129,7 @@
 - **裁定**：文档页删完之后，P2 用一个"编辑器收敛"任务整理内核：
   - **删除**：`getDocument().binary`、`setProviderDocument`、`emitRealTimeUpdate`、`listenToRealTimeUpdate`、`provider` 参数；只给文档页用的标题、文档信息成员；编辑器包里的 AI 菜单和 AI 参数（它们只挂在协作文档编辑器上）。
   - **保留**：
-    - `UniqueID` 扩展：所有编辑器都安装它，非协作编辑器也用节点的 id 定位节点。它只去掉 `provider`。
+    - `UniqueID` 扩展：所有编辑器都安装它，非协作编辑器也用节点的 id 定位节点。它只去掉 `provider`。（2026-12-25 起删除：没有任何地方生成带块 id 的链接，补 id 却让打开就写库、打断输入法，见 [`frontend-changes.md`](../frontend-changes.md) 3.6。）
     - `copyMarkdownToClipboard`：描述历史在用。
     - 用户 @提及。
     - 图片节点。附件由工作项的附件区承担；编辑器里要不要支持附件（社区版的编辑器本来就没有附件节点），由 M5 决定（[M5 的交接](../M5-files/handoffs/M1-P3-trim-platform.md)）。
@@ -495,7 +495,7 @@ M1 不以新的后端为完成前提，但"页面停在启动错误页"不能证
   - 没有被引用的 `manifest.json`、`public/favicon/site.webmanifest`；
   - 13 个 `.prettierignore`：oxfmt 会读取它们，其中真正起作用的三条忽略规则改写进 `.oxfmtrc.json`（P1 spec 2.5）；
   - `web/apps/web/.gitignore`（只有 Sentry 的条目）。
-- **pnpm 工作区**：删掉提到没有迁入内容的注释；删掉已不作用于任何包的覆盖项。Express 系列的覆盖项仍然作用于 `@react-router/dev` 的可选对等依赖 `@react-router/serve`，保留。
+- **pnpm 工作区**：删掉提到没有迁入内容的注释；删掉已不作用于任何包的覆盖项。Express 系列的覆盖项仍然作用于 `@react-router/dev` 的可选对等依赖 `@react-router/serve`，保留。（2026-12-25 起不再成立：锁文件重新解析之后没有 `@react-router/serve` 了，没有包依赖它；五条覆盖项已删。）
 - **锁文件核对**（P1、P2、P3 每次删依赖之后都做，收尾再做一次）：
   - 比较删除前后 importers 和存活包的版本、完整性哈希、依赖边。只允许由删除直接引起的差异（对等依赖后缀、孤立的包），以及 pnpm 重新解析时向锁文件中已有版本的去重（不能出现新的包或新的版本），并逐条解释；
   - 同时检查 catalog、overrides、allowBuilds、minimumReleaseAgeExclude、peerDependencyRules 和 patches 中只作用于被删依赖的条目，它们也一并删除（pnpm 不会报告失效的条目）；

@@ -110,7 +110,7 @@ M4 是 v0 中最大的一个领域：工作项和它下面的一切（父子、�
 | 编号 | 故事 | 页面 | 数据库 | 异步 | 接口版本 | 断言的增长 | Phase（接口 / 页面） |
 |---|---|---|---|---|---|---|---|
 | I1 | 创建工作项 | 成员在项目的工作项页按 `c` 打开创建弹窗，填标题、描述（含一个 @提及）、状态、优先级、两位负责人、两个标签、起止日期，提交；新的工作项出现在列表里，提示里有编号 `PROJ-1`。标题为空、开始晚于截止：字段下方提示，焦点到第一个出错的字段（`useRefusedFocus`）；工作项的弹窗里打开"Save this draft?"再按 Escape，里层关上、外层留着（M3 交接第 7 节） | `issues` 新增一行：`sequence_id = 1`、`projects.last_issue_sequence = 1`，`state_id` 是选的状态，`sort_order` 按 3.7，`description_stripped` 是纯文本，`created_by_id`、`updated_by_id` 是当前账户；`issue_assignees` 两行、`issue_labels` 两行；`issue_activities` 一条 `field` 为空的创建行和两条负责人行（3.13），没有标签行；`issue_subscribers` 有创建者、两位负责人和被提及的成员；`issue_mentions` 一行；`issue_description_versions` 一行 | — | `POST /api/v0/projects/{project_id}/issues`，同一组断言；不带 `assignee_ids` 时项目的默认负责人被指派（他仍是项目中不是访客的有效成员时），他离开项目之后再建：没有负责人；负责人是项目访客 422（`assignee_ids[0]`，`not_allowed`）；访客 403；已归档的项目 409 `project.archived`（分诊状态 422 经接口造不出：M3 不许建分诊状态，这一格在 Go 的集成测试里，由仓储准备数据） | P1a：工作项的行、编号、默认状态和默认负责人、负责人、标签、关注（创建者、负责人）、创建和负责人的动态、接口的各种拒绝；P2：起止日期；P4：描述（清洗、`description_stripped`）、@提及的 `issue_mentions` 一行和被提及者的关注、描述版本一行；P14：页面 | P1a / P14 |
-| I2 | 在详情页改每个字段 | 打开 `/…/issues/{id}` 改标题、描述、状态、优先级、负责人（加一个、去一个）、标签（加一个、去一个）、起止日期；时间线依次出现对应的动态，连续两次改描述只有一条描述动态。打开一条描述没有块 id 的工作项，不做改动：没有新的动态（M1-P2 交接） | `issues` 各列、`updated_at`、`updated_by_id`；改到"已完成"组的状态时 `completed_at` 有值，改回时为空；`issue_activities` 每个改动一行（标签、负责人的增减各一行），连续两次改描述只有一行（3.13 第 4 条）；只补块 id 的保存没有新的动态、版本，`updated_at` 不变（3.7） | — | `PATCH /api/v0/issues/{issue_id}`，同一组断言；开始晚于截止 422（只传一个日期时与存着的另一个比较）；已归档的工作项 409 `issue.archived`；`skip_activity` 带别的字段 422 | P1b：标题、状态、优先级、负责人、标签的修改和它们的动态，`completed_at`，`updated_at`；P2：起止日期的修改和动态、合并之后的日期 422、已归档 409；P4：描述的修改、连续两次的合并、只补块 id 的保存不写动态和版本、不改 `updated_at`，只改链接地址或勾选框的保存照常记下，`skip_activity` 带别的字段 422；P14：页面 | P1b / P14 |
+| I2 | 在详情页改每个字段 | 打开 `/…/issues/{id}` 改标题、描述、状态、优先级、负责人（加一个、去一个）、标签（加一个、去一个）、起止日期；时间线依次出现对应的动态，连续两次改描述只有一条描述动态。打开一条描述经接口写入的工作项，不做改动：不发写请求，没有新的动态（M1-P2 交接） | `issues` 各列、`updated_at`、`updated_by_id`；改到"已完成"组的状态时 `completed_at` 有值，改回时为空；`issue_activities` 每个改动一行（标签、负责人的增减各一行），连续两次改描述只有一行（3.13 第 4 条）；只打开不改，没有新的动态、版本，`updated_at` 不变（3.7） | — | `PATCH /api/v0/issues/{issue_id}`，同一组断言；开始晚于截止 422（只传一个日期时与存着的另一个比较）；已归档的工作项 409 `issue.archived` | P1b：标题、状态、优先级、负责人、标签的修改和它们的动态，`completed_at`，`updated_at`；P2：起止日期的修改和动态、合并之后的日期 422、已归档 409；P4：描述的修改、连续两次的合并，只改链接地址或勾选框的保存照常记下；P14：页面 | P1b / P14 |
 | I3 | 列表与看板：分组、子分组 | 列表按状态分组，每组有计数，一组超过一页时"加载更多"；看板按优先级分组、按标签子分组（泳道），一个带两个标签的工作项出现在两条泳道里；切换布局后刷新仍是看板 | 数据库不变（读） | — | `GET /api/v0/projects/{project_id}/issues?group_by=state_id`、`group_by=priority&sub_group_by=label_id`：每组的 `total` 是不重复的工作项数，`label_ids` 是工作项完整的标签（不只是所在的组）；"加载更多"是同一个请求加 `group_key=<组的键>&cursor=<组的 next_cursor>`，翻完不重复、不遗漏，`total` 等于组的；带 `label_id=A&group_by=label_id` 时，另一个标签的组"加载更多"仍只有带 A 的；未知的 `order_by` 422 | P5：全部的接口断言；P12：页面 | P5 / P12 |
 | I4 | 表格排序与日历 | 表格按标签名、负责人名、子工作项数、截止日期升降排序，翻到第二页仍是同一个顺序；日历的月视图按截止日期显示，把一个工作项拖到另一天 | 拖动之后 `target_date` 和一条 `target_date` 动态 | — | 每种 `order_by` 两个方向各一个翻页测试（3.16 的游标）；`target_date=2026-10-01..2026-10-31&group_by=target_date` | P5：`link_count` 之外的每个排序码、日期的范围和 `none`；P8：`link_count` 的两个方向；P12：页面（含日历的"添加已有"：只列出没有截止日期的） | P5 / P12 |
 | I5 | 筛选与显示设置的保存 | 加筛选：状态组"进行中"、负责人"我"、标签"无"、截止日期两个范围；关显示属性"标签"；刷新之后筛选、显示方式、显示属性都还在；另一个成员打开同一个项目看到的是他自己的设置 | `project_user_properties` 中这位成员那一行的 `filters`、`display_filters`、`display_properties`（3.17）；另一位成员的行不变 | — | `PATCH /api/v0/me/projects/{project_id}/preferences` 带三个新字段；未知的分组键 422；`GET` 列表带同样的参数，结果相同 | P5：接口；P13：页面 | P5 / P13 |
@@ -264,7 +264,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
     - 测试：看不到项目的账户、看得到而不能写的账户发出的写不取行锁、不写；加关联指向一个看不到的项目时不锁它（交错 21 的关联的一例：自己的测试 `TestARelationLocksNoProjectItDoesNotReach`，与取锁形状的测试的 `createIssueRelations`、`deleteIssueRelation` 两行并列）。
   - **写闸门：一个热的项目不能耗尽连接池**（对抗性评审 I3，架构问题 11；A、B 两个方案都要）：每个工作项的写在等项目 N 时持着一个池里的连接。连接池是 10 个（`database.max_conns`），`authenticated` 的额度让一个凭证一次突发 200 个请求；SP1 量到 200 个写在同一个项目上排队时，别的项目上无关的读也要等约 875 ms（池的等待者先来先得，读排在被锁挡住的写后面）。
     - 做法：进程内按项目的信号量（`platform/gate`，带 `context` 的按键的信号量，约 100 行），`issue` 经它声明的端口 `WriteGate` 使用（`Enter(ctx, projectIDs) (release, error)`）；P1b 一次一个项目（`Enter(ctx, projectID) (leave, error)`），P3 加多个（P1b spec 第 3 节第 10 条）。每个工作项的写在**取连接之前**进入它的项目的闸门，每个项目在一个进程里至多 K 个写同时在数据库里（`issue.write_gate.per_project`，默认 2：一个持 N 在写，一个已在等 N，提交之后不必再等调度）；其余的在进程里等，不持连接。关联的写按项目 `id` 升序进入它到达的每个项目的闸门（加关联：工作项自己的和到达的对方的，至多 21 个；删除关联：两端的）。
-    - 等的上限：至多等 `issue.write_gate.max_wait`（默认 2 秒，与 `auth.password.max_wait` 同一种写法），一个项目的等待者至多 `issue.write_gate.max_queue` 个（默认 64），超过或请求的期限先到，就答 503 `server_busy`（`Retry-After: 1`，`shared.ServerBusy`，M2 已有）。另有一道兜底：工作项一侧的写的事务开始时 `SET LOCAL lock_timeout`（`issue.write_lock_timeout`，默认 5 秒），等锁超过它（SQLSTATE `55P03`）同样答 503 `server_busy`。这一句由平台发：`platform/postgres` 的 `TxManager` 加一个选项 `LockTimeout(d)`，`BEGIN` 之后发 `SET LOCAL`，模块的 SQL 里没有 `SET`（`TestModulesRunSQLOnlyThroughSQLC` 不许模块在 `gen` 之外发语句，聚焦复核 M6）；`55P03` 换成 503 只在 `bootstrap/gate.go` 一处，挨着闸门的 503（6.1）。没有选 sqlc 的 `SELECT set_config('lock_timeout', $1, true)`：那要每个写用例自己记得先调它，选项让给 `issue` 的写用例的 `TxManager` 一律带上。
+    - 等的上限：至多等 `issue.write_gate.max_wait`（默认 2 秒，与 `auth.password.max_wait` 同一种写法），一个项目的等待者至多 `issue.write_gate.max_queue` 个（默认 64），超过或请求的期限先到，就答 503 `server_busy`（`Retry-After: 1`，`shared.ServerBusy`，M2 已有）。另有一道兜底：每个接口请求的事务（2026-12-25 起不只是工作项一侧的写）开始时 `SET LOCAL lock_timeout`（`database.lock_timeout`，默认 5 秒），等锁超过它（SQLSTATE `55P03`）同样答 503 `server_busy`。这一句由平台发：`platform/postgres` 的 `TxManager` 加一个选项 `LockTimeout(d)`，`BEGIN` 之后发 `SET LOCAL`，模块的 SQL 里没有 `SET`（`TestModulesRunSQLOnlyThroughSQLC` 不许模块在 `gen` 之外发语句，聚焦复核 M6）；`55P03` 换成 503 只在 `bootstrap/gate.go` 一处，挨着闸门的 503（6.1）。没有选 sqlc 的 `SELECT set_config('lock_timeout', $1, true)`：那要每个写用例自己记得先调它，选项让给 `issue` 的写用例的 `TxManager` 一律带上。
     - 闸门不改变加锁的顺序：它不是数据库的锁，持着它的请求从不在持数据库的锁或连接时再等别的闸门（多个闸门在开始事务之前按 `id` 升序一次取齐），不走闸门的写（M3 的项目管理类的写、删除项目和工作区、后台的任务）不等闸门，所以闸门与数据库的锁之间不会成环。
     - 范围：v0 是单个进程（M2 设计 3.15），K 是每个进程的；多个进程时每个进程各 K 个；闸门限的是每个项目的份额（11.11），连接池的大小与 K、同时热的项目数一起由 M8 的部署交接写明（13.2）。闸门只管工作项一侧的写（含发布草稿）；草稿的保存持工作区 S、项目 S，不等 N，不进闸门。
     - 测试：交错 20 经真实的连接池跑：200 个写在同一个项目上，另一个项目上的读的耗时不超过一个上限（SP1 的回归）；闸门满时 503 带 `Retry-After`；`lock_timeout` 的兜底。
@@ -387,20 +387,25 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 - **标题**（`name`）：创建时必填；去掉首尾空白之后 1–255 个字符（Plane 的页面，`issue-modal/components/title-input.tsx:45-63`）；修改时带上就不能为空。数据库 `CHECK (name <> '')`。
 - **描述**（`description_html`）：
   - **随它的数据一起进入接口**（第 12 节约束 5）：描述、清洗、提及、描述的版本在 P4 一起到来（评论也要清洗）。P1a 建的 `issues` 已有 `description_html`、`description_stripped` 两列（取默认值），但 P1–P3 的 `IssueCreate`、`IssueUpdate`、`IssueDetail` 没有描述，`IssueDetail` 那时与 `Issue` 同形；P4 给三个结构加上它（5.2）。
-  - 用 bluemonday 清洗（负责人 2026-10-25 批准 P4/A1：实现集中在 `issue/adapter/content`，app 声明 `HTMLSanitizer` 小端口，domain 只保留纯值与规则，由 `issue/module.go` 组装；不放宽架构守卫）：放行表是 Plane 编辑器用到的标签和属性，照 Plane 的 nh3 放行表（`API/utils/content_validator.py:71-160`：nh3 的默认表，加 `mention-component`、`label`、`input`、`image-component`；按标签的属性表；网址只许 `http`、`https`、`mailto`、`tel`）。清洗不拒绝，只去掉（Plane 相同）。P4 的 S3 做往返测试（9.1）：编辑器每种节点产生的 HTML 经清洗不变；经接口写入的 HTML（列表、标题、嵌套的标记，没有块 id）经清洗、再经编辑器重新序列化，结果记进样例，下面的 `skip_activity` 用它们；另有只改了一个链接地址、只勾了一个勾选框的样例，它们必须算作修改。`image-component` 留在放行表里：M5 之前编辑器不产生它（3.1），M5 不必再改放行表。
+  - 用 bluemonday 清洗（负责人 2026-10-25 批准 P4/A1：实现集中在 `issue/adapter/content`，app 声明 `HTMLSanitizer` 小端口，domain 只保留纯值与规则，由 `issue/module.go` 组装；不放宽架构守卫）：放行表是 Plane 编辑器用到的标签和属性，照 Plane 的 nh3 放行表（`API/utils/content_validator.py:71-160`：nh3 的默认表，加 `mention-component`、`label`、`input`、`image-component`；按标签的属性表；网址只许 `http`、`https`、`mailto`、`tel`）。清洗不拒绝，只去掉（Plane 相同）。P4 的 S3 做往返测试（9.1）：编辑器每种节点产生的 HTML 经清洗不变；经接口写入的 HTML（列表、标题、嵌套的标记）经清洗、再经编辑器重新序列化，结果记进样例；另有只改了一个链接地址、只勾了一个勾选框的样例。`image-component` 留在放行表里：M5 之前编辑器不产生它（3.1），M5 不必再改放行表。放行表不含 `data-id`（2026-12-25 起）：没有人读它；以前存下的不动，下次改描述时去掉，原样发回不算修改。`style` 只认 `text-align`、`color`、`background-color`，以及表格、列与单元格上的 `width`、`min-width`；不合规则的那一条去掉，其余照留。
   - **保留属性的输出边界（P4预检局部加固）**：自定义 `image-component[src]`、callout 的 `data-emoji-url` 也须通过同一 URL 值检查；CSS 按实际编辑器属性和值收紧。S3 还把清洗后的 callout 送入真实 Markdown 导出，导出器对 URL/emoji 属性及 icon 文本按输出上下文转义，保留合法内容且不产生额外 HTML 属性或标签。不能只凭安全的 HTML 属性编码推断后续序列化仍安全。
-  - `description_stripped`：清洗后的纯文本（bluemonday 的 `StrictPolicy` 加空白的规整），描述为空时为空。M4 只写不读；读者是 M7 通知的摘要和 M8 的 Webhook 载荷（13.2）。总体设计 6.9"供搜索使用"改写（3.23）：搜索只匹配编号和标题（3.18）。
+  - **自闭合标签**（2026-12-24 起）：清洗的输出里，HTML 空元素之外的自闭合标签一律写成成对的，`<mention-component …/>` 写成 `<mention-component …></mention-component>`。HTML 忽略非空元素上的斜杠，留着它，浏览器会把后文读成它的孩子，编辑器随即丢掉。代价是 `<td/>x`、`<div/>x` 的 `x` 落在元素之外。
+  - `description_stripped`：清洗后的纯文本，描述为空时为空。顺着标签收文字（2026-12-25 起不再建树；标签位置写错的正文，文字按标签的先后排）：块级元素、`<br>`、`<hr>`、表格的各部分、列表项与图片（`img`、`image-component`，编辑器里是块）两侧各有一个分隔，行内元素没有，连续空白折叠成一个空格（`<p>a</p><p>b</p>` 与 `<p>a</p>\n<p>b</p>` 都是 `a b`，`<strong>a</strong>b` 是 `ab`）（2026-12-24 起；此前用 bluemonday 的 `StrictPolicy`，块与块会粘在一起）。M4 只写不读；读者是 M7 通知的摘要和 M8 的 Webhook 载荷（13.2）。总体设计 6.9"供搜索使用"改写（3.23）：搜索只匹配编号和标题（3.18）。
   - 长度：接口描述 `maxLength: 500000`（字符），请求体的上限 1 MiB 照旧（`server.max_body_bytes`，`server/configs/config.yaml`）；Plane 是 10 MB（`content_validator.py:16`）。登记差异。
+  - **写坏的正文的上限**（2026-12-25 起，描述与评论都是）：清洗顺着标签走一遍，不建树，用时与内存随长度线性。有几种写法会让浏览器或编辑器替读的人多做成千上万倍的事，所以各设一条上限，超过的只动标签与属性，文字一字不少：
+    - 同时开着的元素至多 300 个，照 HTML 解析器的规则来数（`nesting.go` 开头写明跟哪几条、不跟哪几条），一张表连同表体、行、格算四个；再来的开始标签连同结束标签去掉，放不下的表整张不开。浏览器每读一个标签都可能把开着的元素走一遍，编辑器也打不开上千层的正文。`<summary>` 里再套的 `<summary>` 也去掉。
+    - 加粗、链接这些关上时，里面还开着的块浏览器要连同内容往外搬：全篇合计至多搬 10 万个元素，再多的、和里面开着八个以上块的，结束标签去掉。
+    - 同时开着的格式标签（`a b code em i s small strike strong tt u`）至多 8 个、同名至多 3 个：HTML 会在后面每个块里把没闭合的重建一遍。
+    - 表格里、不在格子里的空白，会重新打开没关的格式标签时，前面写一个 `<wbr>`：Firefox 遇到这种空白不重新打开，不写的话，它开着的元素会比数的多。平常的正文里不会出现。
+    - 链接：开始标签的长度乘以它之后还穿过的块数，超过 64 KiB 就去掉它的地址（标签留着，编辑器把没有地址的当普通文字）：编辑器在每个块里重写一遍地址。写在一个段落里的不限长。文字色与底色的值超过 64 个字符的去掉，道理相同。
+    - 表格：一格至多跨 100 列、65534 行，一行至多 1000 列，一篇里的表格总共至多缺 10 万格，缺格或有合并单元格的表至多 5000 行；超过的断成两张。放不下的、会压住上面垂下来的格子的合并单元格，只占自己那一格。编辑器一打开就照最宽的一行铺满整张表，一改就补上每个空位。
+    - 编辑器用 React 画的节点（`img`、`image-component`、`pre`、`mention-component`、标注块 `div[data-block-type="callout-component"]`）合计至多 2000 个（2026-12-26 起），之后的去掉标签，留下里面的文字。每多画一个，编辑器都要把已有的过一遍：一万个图片打开要 8 秒，每点一下 11 秒。哪几种写在 `content/widgets.go` 一处，编辑器再有用 React 画的节点，也加在那里。
+    - 服务端管存下来的内容：不论谁写的，打开它的人不会因此卡死。动手改的那一刻由编辑器管：表格要自动修的地方超过 300 步或 1 万格就不修，留着原样（`extensions/table/plugins/table-editing.ts`）；还没存的内容，例如粘贴进来的，也只有这一道。
   - 没有 `description_json`、`description_binary`：Plane 的 `description_json` 没有读者（R1 第 1 节），Nerve 的编辑器还在发它（`core/components/editor/rich-text/description-input/root.tsx:157`），P11 删去；`description_binary` 是协同编辑的遗留，差异清单已登记删除。
   - 创建时不带描述：`<p></p>`（Plane 的默认值）。
-- **只补块 id 的保存（`skip_activity`）**（P4，与描述一起）：
-  - Nerve 的编辑器在可编辑的状态下打开一段没有块 id（`data-id`，`web/packages/editor/src/extensions/unique-id/extension.ts:63,78,85`）的描述时，会补上 id 并保存一次（`use-editor.ts:93` 的 `isMigrationUpdate`；只读的编辑器不补）。这不是用户的修改。在不分人和代理的 Nerve 里，这是常态而不是少数：经 PAT 建的工作项，描述都没有块 id，第一个打开它的成员就触发这次保存；编辑器重新序列化列表、标题、嵌套的标记时，HTML 与清洗之后存下的也不逐字相同。
-  - `IssueUpdate` 有一个布尔字段 `skip_activity`。它只能与 `description_html` 一起出现、不能带别的字段，否则 422（`skip_activity`，`not_allowed`）；显式 `false` 也受这个组合约束，但保存行为与普通修改相同，净化后的 HTML 相同时不写。
-  - **服务端的判断**（控制者的裁定，独立评审 I6 的选项 b，对抗性评审 I4 补全）：`skip_activity=true` 的保存总是写下新的描述；它的**内容标识**与存着的相同时，这次保存算"内容不变"：不写动态、不写版本、不发布事件、**不改 `updated_at`、`updated_by_id`**。内容标识是清洗之后的 HTML 的一个规范的投影（由 `issue/adapter/content` 解析生成，`issue/domain` 的纯值承载并比较）：纯文本（`description_stripped`）、按出现顺序的提及的 id、按出现顺序的 `a[href]`、按出现顺序的每个 `input` 的 `checked` 状态（M5 打开图片之后再加按顺序的 `image-component[src]`，写进 M5 的交接，13.2）。任何一项不同，就是一次普通的描述修改（动态、版本、事件、`updated_at` 都照常），所以这个字段不能用来隐藏文字、提及、链接的去处或勾选框的状态的改动。
-    - 为什么要后两项：放行表留着 `a` 的 `href` 和 `input` 的 `checked`（Plane `API/utils/content_validator.py:113,153`）。只比较纯文本和提及时，把描述里的链接从 `https://docs.example` 换成 `https://evil.example`、勾上或去掉一个任务的勾，纯文本和提及都不变：任何成员或 PAT（含被盗的）带上 `skip_activity` 就能改，不留动态、不留可还原的版本、不发事件（第二稿的写法，对抗性评审 I4）。
-  - **剩下的口子**：只改格式（加粗、列表的层次、标题的级别）而内容标识不变的保存，带上 `skip_activity` 就不留动态和版本。这是比较规范投影的代价，换来经接口建的工作项被打开时不产生一条算在打开者名下的修改；格式不改变描述说了什么、指向哪里、勾了什么。登记差异（4.17）、写进 8.2。
-  - Plane 只看客户端的标志，并照样改 `updated_at`（`API/app/views/issue/base.py:632,684-712`）。不改 `updated_at` 是因为打开一个旧工作项不应让它在"最近更新"的排序里前移，也不应推迟它的自动归档。登记差异。
-  - 创建弹窗也要读 `isMigrationUpdate`（M1 收尾交接）：问题出在弹窗**编辑**一个已有的工作项或打开一份草稿时（新建时描述是空的），打开没有块 id 的描述、不做改动，表单不应被标成已改；P14 修正，vitest 和 C4 都写这两种情形。
+- **描述变没变**（2026-12-25 起）：清洗后的 HTML 与存着的（同样清洗过再比）不同就写，记动态、版本与事件，改 `updated_at`、`updated_by_id`；相同就什么也不写。只改格式也算修改。
+  - 编辑器打开一段描述不改内容，也不产生保存，所以不需要“不算修改”的保存。P4 到 M8 有过一个布尔字段 `skip_activity`：编辑器那时给没有块 id 的描述补上 id 并保存一次，带着它、且**内容标识**（纯文本、提及、链接的地址、勾选框的状态、图片）不变的保存不留动态和版本。代价是只改格式可以不留痕迹，打开的那一刻还会盖掉别人刚写的描述，用拼音打的第一个字前会多一个字母。字段、内容标识与编辑器补 id 的一步一起去掉，再发 `skip_activity` 答 400。
+  - Plane 看客户端的标志跳过动态，并照样改 `updated_at`（`API/app/views/issue/base.py:632,684-712`）。登记差异。
 - **状态**（`state_id`）：这个项目未删除、不是分诊的状态，否则 422（`state_id`，`not_allowed`）。创建时不带：项目的默认状态（M3 保证每个项目恰有一个，差异清单二·按表 `states`）。Plane 相同（`API/app/serializers/issue.py:169-176`；默认值 `API/db/models/issue.py:228-238`）。
 - **优先级**（`priority`）：`urgent`、`high`、`medium`、`low`、`none`，默认 `none`。
 - **起止日期**（`start_date`、`target_date`）：`YYYY-MM-DD`（`format: date`）；可以为 `null`。两列在 P1a 随 `issues` 建出，接口在 P2 才有这两个字段，同一个 Phase 让 `bodyshape` 和它的生成器认这个格式（6.1；第 12 节约束 5：字段随它的数据和检查进入接口；不放在 P1a、P1b，是为了不与它们的加锁约定同一段评审，对抗性评审 M21）。开始不晚于截止，按**合并之后的值**检查：只传一个日期时与存着的另一个比较，否则 422（`target_date`，`not_allowed`；只传了 `start_date` 时指向 `start_date`）。Plane 只在两个都在请求里时检查（`API/app/serializers/issue.py:128-133`），页面两个选择器互相约束（`issue-detail/sidebar.tsx:74-78`）。相等允许。数据库另有 `CHECK (start_date <= target_date)`。登记差异。
@@ -410,7 +415,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 - **编号**（`sequence_id`）：`projects.last_issue_sequence` 在项目 N 之下加一（总体设计 5.3）。数据库 `UNIQUE (project_id, sequence_id)` 是全表唯一（不是部分唯一）：计数器从不回退，编号从不重用，软删除、物理清理之后也一样（Plane 的 `issue_sequences` 行在删除后保留，`API/db/models/issue.py:557-571`）。客户端不能写它（Plane 的序列化器允许写，R2 第 1 节，缺陷）。
 - **排序值**（`sort_order`，`double precision`）：创建时取这个项目、这个状态的未删除工作项（含已归档的）的最大值加 10000，没有时 65535（Plane `API/db/models/issue.py:158,206-210`；总体设计 5.5）。创建的请求体没有这个字段；修改可以写它（拖动，3.16）。
 - **完成时间**（`completed_at`）：创建时状态在"已完成"组为当前时刻；改状态时，新状态在"已完成"组为当前时刻（从一个完成状态改到另一个完成状态也重置，Plane 相同，`:240-255`），否则为空；"已取消"不设。客户端不能写它。
-- **`updated_at` 的含义**：工作项本身或挂在它下面的行的每一个写都改工作项的 `updated_at`、`updated_by_id`：改字段、负责人、标签、父工作项（被改的子工作项）、评论的增删改、链接的增删改、关联的增删（两边）、工作项的表情、归档和恢复。评论的表情不改（Plane 相同：评论的表情的动态 `issue_id` 为空，`API/bgtasks/issue_activities_task.py:1531-1537`）。只补块 id 的保存不改（上面）。自动归档写 `updated_by_id = NULL`（决策点 4）。
+- **`updated_at` 的含义**：工作项本身或挂在它下面的行的每一个写都改工作项的 `updated_at`、`updated_by_id`：改字段、负责人、标签、父工作项（被改的子工作项）、评论的增删改、链接的增删改、关联的增删（两边）、工作项的表情、归档和恢复。评论的表情不改（Plane 相同：评论的表情的动态 `issue_id` 为空，`API/bgtasks/issue_activities_task.py:1531-1537`）。自动归档写 `updated_by_id = NULL`（决策点 4）。
   - 为什么照 Plane 让评论、链接也改它：自动归档按 `updated_at` 判断"多久没有动静"（3.8）；有人还在评论的工作项不应被自动归档（Plane 的同一个效果，R2 第 0.7 节）。
 - **不能移动到别的项目**：`project_id` 只在路径里，请求体没有它（Plane 相同，`API/app/serializers/issue.py:100`）。
 - **按编号取**：`GET /workspaces/{slug}/issues/{identifier}`，`identifier` 是"项目标识-编号"，标识不分大小写。M3 的标识只有大写的 `A`–`Z`、数字和 `ÇŞĞİÖÜ`（M3 设计 3.19），`I` 与 `İ` 是两个字母；Go 的 `strings.ToUpper("iş")` 是 `"IŞ"` 而不是 `"İŞ"`，只转大写会让 `/browse/iş-12` 找不到 `İŞ-12`（对抗性评审 M12）。所以两边经同一个折叠比较（`issue/domain` 的 `foldIdentifier`）：`a`–`z` 转成 `A`–`Z`，`çşğöü` 转成 `ÇŞĞÖÜ`，`i`、`ı`、`I`、`İ` 都折成同一个字母。一个工作区里只有 `I`、`İ` 之别的两个或更多标识折叠之后相同时，逐字等于 `strings.ToUpper` 之后的那一个优先，否则 404。样例写在 `api/testdata/identifier-fold.json`（`issue-order.json` 的写法），Go 的测试读它；前端不折叠，把路由里的文字原样交给接口。搜索的编号匹配用同一个折叠（3.18）。格式不对、项目不存在、看不到、编号不存在，都是 404 `issue.not_found`（Plane 对格式不对答 400、对不是成员答 403，透露项目存在，`API/app/views/issue/base.py:1202-1230`；登记差异）。已归档的工作项照样返回（Plane 相同）。
@@ -462,7 +467,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 - **抓取**（第一个异步订阅者，3.19）：
   - 创建、改地址发布事件 `issue.link_created`、`issue.link_updated`（`changes` 里有 `url`）；订阅者 `crawl_on_link_change` 在同一个事务里投递 River 任务 `issue.crawl_link{link_id, url}`（`InsertTx`，3.20）。事务回滚，任务也不在。只改标题不重新抓取（Plane 相同，`API/app/views/issue/link.py:76-83`）。
   - 改地址时 `metadata` 重置为 `{}`：旧地址的标题不应显示在新地址旁边（Plane 保留到新的抓取覆盖它）。标题独改由SQL保留库内当前metadata，`UPDATE RETURNING`返回该值，不写回app旧快照。
-  - worker 经 `platform/outbound` 的客户端取页面（防 SSRF，8.1、11.8）：只发 `GET`；连接 2 秒、整体 5 秒的期限；至多 5 次跳转，每一跳重新检查；响应体至多读 1 MiB（Plane 不设上限，`work_item_link_task.py:128`，缺陷）。页面按BOM、HTTP charset、前1024字节内有效meta顺序解码为UTF-8；无有效声明且全文是合法UTF-8时保留UTF-8（含长ASCII前缀）。取第一个 `<title>`（实体只解码一次、去空白、至多255个Unicode字符）；1MiB是解压后、转码前字节限额。图标：页面里 `rel` 为 `icon`、`shortcut icon`、`apple-touch-icon`、`apple-touch-icon-precomposed` 的 `<link>`，按最终地址解析，没有时取 `/favicon.ico`；同样经出站客户端取，至多 64 KiB、类型是 `image/png`、`image/x-icon`、`image/vnd.microsoft.icon`、`image/gif`、`image/jpeg`、`image/webp` 之一，存为 `data:` 地址；否则 `favicon` 为 `null`，页面显示默认的链接图标。Plane 不限大小和类型，默认存一个内嵌的 SVG（`:205-245`）；Nerve 不存 SVG。
+  - worker 经 `platform/outbound` 的客户端取页面（防 SSRF，8.1、11.8）：只发 `GET`；连接 2 秒、整体 5 秒的期限；至多 5 次跳转，每一跳重新检查；响应体至多读 1 MiB（Plane 不设上限，`work_item_link_task.py:128`，缺陷）。网页顺着标签读，不建树，嵌套多深都能读（2026-12-25 起）。页面按BOM、HTTP charset、前1024字节内有效meta顺序解码为UTF-8；无有效声明且全文是合法UTF-8时保留UTF-8（含长ASCII前缀）。取第一个 `<title>`（实体只解码一次、去空白、至多255个Unicode字符）；1MiB是解压后、转码前字节限额。图标：页面里 `rel` 为 `icon`、`shortcut icon`、`apple-touch-icon`、`apple-touch-icon-precomposed` 的 `<link>`，按最终地址解析，没有时取 `/favicon.ico`；同样经出站客户端取，至多 64 KiB、类型是 `image/png`、`image/x-icon`、`image/vnd.microsoft.icon`、`image/gif`、`image/jpeg`、`image/webp` 之一，存为 `data:` 地址；否则 `favicon` 为 `null`，页面显示默认的链接图标。Plane 不限大小和类型，默认存一个内嵌的 SVG（`:205-245`）；Nerve 不存 SVG。
   - 写回：`{title, favicon, url, favicon_url}`；失败时 `{error, url}`，`error` 只有两个值：`blocked`（地址被出站客户端拒绝，6.8）、`failed`（其余的一切：超时、连不上、状态码、超过上限、不是 HTML）。第二稿分成六种，让抓取成了一个扫端口的回显（对抗性评审 M3）；页面只用"有没有标题"，不读 `error` 的细分，所以收粗到页面要的程度，失败的种类只写进 nerve 的日志。写回用 3.5 的带守卫的 `UPDATE`：链接已删除或地址已改时写 0 行。不写 `updated_at`、不写动态、不发布事件（抓取不是谁的修改）。
   - 网络上的失败不重试（写下 `error`，Plane 也不重试）；数据库的失败让任务返回错误，由 River 重试（至多 3 次）。
   - 页面沿用显示约定 `title || url`，后面灰色的 `metadata.title`，`metadata.favicon` 作图标（`links/link-item.tsx:46-47,58-75`），不变。CSP 的 `img-src 'self' data: blob:` 不变：图标是 `data:` 地址，页面不从外部取图。P7交付后端与I10 API故事，详情数据层/页面接线仍归P11/P14，不能将此显示约定视为已完成页面验收。
@@ -489,7 +494,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
   - 去掉负责人不取消他的关注（Plane 相同）。
   - 关注、取消关注的接口和 `is_subscribed` 在 M7（13.2）。
 - **提及**（`issue_mentions`）：
-  - 每次描述被写入（创建、改描述、还原；含内容不变但总是写入的 `skip_activity=true` 保存），从**保存之后**的描述里取出 `<mention-component entity_name="user_mention" entity_identifier="…">`，过滤为项目的有效成员（任何角色），与已有的行做集合同步：新的插入，不在的软删除。普通相同 HTML 的无改动请求（含 `skip_activity=false`）按 3.7 不写，也不因这次请求补关系。
+  - 每次描述被写入（创建、改描述、还原），从**保存之后**的描述里取出 `<mention-component entity_name="user_mention" entity_identifier="…">`，过滤为项目的有效成员（任何角色），与已有的行做集合同步：新的插入，不在的软删除。HTML 相同的请求按 3.7 不写，也不因这次请求补关系。
   - Plane 拿请求体与旧描述比较，一个不带描述的修改（改状态）会删掉全部提及行，之后不再补回（R2 第 8 节，缺陷）。登记差异。
   - 评论里的提及不存进 `issue_mentions`，只让被提及的、能读这个工作项的人关注（Plane 让被提及的人都关注）。
   - 被提及而读不到它的"只看自己"的访客：`issue_mentions` 照样有他一行（列表的 `mention_id` 筛选按调用者的可见性过滤，他自己看不到这个工作项），但不关注它；M7 发通知时另按那一刻的读权限再判定（3.4）。
@@ -505,7 +510,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
   | 1 | 创建 | — | `created` | — | — | — | — | 相同。`actor_id` 是创建者，`created_at` 是工作项的 `created_at`（`issue_activities_task.py:577-579`） |
   | 2 | 创建时的每个负责人 | `assignees` | `updated` | `""` | 显示名 | — | 账户 id | 只为实际指派的写（含默认负责人）；Plane 按请求里的 id 写，含被静默去掉的（`:375-408`，缺陷） |
   | 3 | 改标题 | `name` | `updated` | 旧标题 | 新标题 | — | — | 相同 |
-  | 4 | 改描述 | `description` | `updated` | 旧描述 | 新描述 | — | — | 合并：这个工作项最新的一行是调用者的描述行时不新写，改那一行的 `new_value`、`created_at`、`updated_at`，保留它的 `old_value`。Plane 只改 `created_at`，值是陈旧的（`:88-96`） |
+  | 4 | 改描述 | `description` | `updated` | — | — | — | — | 只记谁在什么时候改了，不带内容（2026-12-25 起，迁移 00060 清空已有的行）：动态人人能读，访客也在内，而以前的描述只给管理员和成员（描述版本）。合并：这个工作项最新的一行是调用者的描述行时不新写，只推那一行的 `created_at`、`updated_at`。Plane 只改 `created_at`，值是陈旧的（`:88-96`） |
   | 5 | 改父工作项（每个被改的子工作项） | `parent` | `updated` | 旧父的编号或 `""` | 新父的编号或 `""` | 旧父 id | 新父 id | 加子工作项时 `old_value` 是原来的父（Plane 写成子工作项自己，缺陷） |
   | 6 | 改优先级 | `priority` | `updated` | 旧值 | 新值 | — | — | 相同 |
   | 7 | 改状态 | `state` | `updated` | 旧状态名 | 新状态名 | 旧状态 id | 新状态 id | 相同（Nerve 的状态不为空，旧值总有） |
@@ -541,7 +546,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 
 ### 3.14 描述的历史（决策点 5 负责人裁定 A）
 - **只做描述的历史，不做工作项快照**（决策点 5，负责人裁定 A）：Plane CE 在运行时从不写 `issue_versions`（唯一的写入方 `issue_task` 没有调用者，`API/bgtasks/issue_version_sync.py:33-63`），页面也不读（`work_item_version.service.ts` 只有描述的历史）。总体设计 1.1"历史版本：工作项快照、描述修改历史"改为"描述修改历史（可查看、可还原）"，5.2 的表数 45 改为 44，6.6"同时写 `issue_versions`"删去（3.23）。
-- **写入**：创建时一行；每次描述的修改（只补块 id 而内容相同的保存除外）一行，内容是修改之后的描述。**合并**：这个工作项最新的版本（按 `last_saved_at`）属于同一个人、`last_saved_at` 在 600 秒之内时，原地改它（描述、纯文本、`last_saved_at`、`updated_at`、`updated_by_id`），这是一个滑动的窗口（Plane 相同，`API/bgtasks/issue_description_version_task.py:15-40,56-66`）。
+- **写入**：创建时一行；每次描述的修改一行，内容是修改之后的描述。**合并**：这个工作项最新的版本（按 `last_saved_at`）属于同一个人、`last_saved_at` 在 600 秒之内时，原地改它（描述、纯文本、`last_saved_at`、`updated_at`、`updated_by_id`），这是一个滑动的窗口（Plane 相同，`API/bgtasks/issue_description_version_task.py:15-40,56-66`）。
   - 写入在修改的同一个事务里（Plane 在 Celery 里）。
   - `owned_by_id`、`created_by_id` 是写这一版的人（Plane 的审计列抄工作项的，`API/db/models/issue.py:806-818`，与 `owned_by_id` 不一致）。
 - **保留（P9已实施，P4请求规则保留）**：`issue.trim_description_versions` 默认每天执行，逐未删除项目独立事务并持项目N；对未删除工作项的未删除版本按 `last_saved_at DESC,id DESC` 留最新20条，归档项目/工作项也参与。三层墓碑排除，软删版本归purge，不写审计/动态/事件；运行证据见 [P9 review](reviews/P9-purge-review.md)。这是保留与清理的集合边界，不是对迟到删除任务与父CASCADE绝不交叠的承诺（3.6）。
@@ -550,8 +555,8 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 
 ### 3.15 草稿（总体设计 5.4）
 - **表**：`draft_issues(id, workspace_id, project_id, payload, created_by_id, updated_by_id, created_at, updated_at, deleted_at)`（4.13）。Plane 是一张与工作项同形的表加四张关联表（R1 第 14 节），差异清单已登记"一张表 + payload"。
-- **`payload`** 使用创建工作项的九个字段和类型，但均可省略、出现时不可null（`IssueDraftPayload`，5.2；标题可为空串），不是要求完整 `IssueCreate`。`project_id` 单独存列且nullable，不在载荷里；不接受 `skip_activity/sort_order`。
-- **保存**（创建、修改）：`{project_id, payload}`。创建要求payload对象；PATCH省略保留、给出则整替换（`{}`清空），payload null400；project省略保留、null清空。JSONB等值是noop，不推进审计。载荷只检查封闭结构（`bodyshape`，未知字段400）及 `name`、`description_html`、`priority` 的NUL可存性（422 `payload.<字段>/invalid_format`），不清洗或丢弃字符；标题长度、优先级取值和状态/标签/负责人/父项引用等语义留发布检查，不产生issue事件或创建副作用。显式非空项目必须是同工作区、经 `project.read` 可见且未删除的项目（允许归档），否则422 `project_id/not_allowed`；旧关联项目已删除则草稿404。T2–T4真实API/DB验证，见[P8 review](reviews/P8-drafts-search-review.md)。
+- **`payload`** 使用创建工作项的九个字段和类型，但均可省略、出现时不可null（`IssueDraftPayload`，5.2；标题可为空串），不是要求完整 `IssueCreate`。`project_id` 单独存列且nullable，不在载荷里；不接受 `sort_order`。
+- **保存**（创建、修改）：`{project_id, payload}`。创建要求payload对象；PATCH省略保留、给出则整替换（`{}`清空），payload null400；project省略保留、null清空。JSONB等值是noop，不推进审计。载荷只检查封闭结构（`bodyshape`，未知字段400）及 `name`、`description_html`、`priority` 的NUL可存性（422 `payload.<字段>/invalid_format`），不清洗或丢弃字符；优先级须是五个词之一，不是就 422（2026-12-25 起，原来也留到发布时）；标题长度和状态/标签/负责人/父项引用等语义留发布检查，不产生issue事件或创建副作用。显式非空项目必须是同工作区、经 `project.read` 可见且未删除的项目（允许归档），否则422 `project_id/not_allowed`；旧关联项目已删除则草稿404。T2–T4真实API/DB验证，见[P8 review](reviews/P8-drafts-search-review.md)。
 - **只属于创建者**：列表、读、改、删、发布都只对自己的草稿；有效工作区管理员/成员访问别人的草稿为404 `issue.draft_not_found`，工作区访客对活的可达草稿先按工作区权限给403。Plane各路由装饰器与函数owner谓词不同，实际对照见差异清单P8附录，不从destroy本体推断全部权限行为。
 - **列表**：`GET /workspaces/{slug}/drafts`，自己的草稿，最新的在前（`created_at` 降序、`id` 降序），游标分页，带 `total`。草稿的每个读（列表、取、改、删、发布）只认 `project_id` 为空或属于这个工作区未删除的项目的草稿（项目的目录经 `DraftProjects.UndeletedIDs` 不加锁地读出）：项目已删除而删除的任务还没软删除它时，它与已删除的同样不存在（3.6）。
 - **发布**：`POST /drafts/{draft_id}/publish`，没有请求体，用存着的载荷：P8在该路由单独拒绝任何非零字节请求体（含空白/未知长度体，400），不改全局bodyshape。
@@ -659,7 +664,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 - **M3 的关键词守卫的例外**：`/user-properties/` 两处 `until: "M4"`（`tools/keywords.json:2526`）在 `phase` 改为 `M4/P1` 的那一刻就到期（`tools/keywords.mjs:3-6,195`：`until` 不晚于 `phase` 即到期，守卫失败）。所以 P1a 开始时把 `phase` 改为 `M4/P1` 的**同一个提交**里，把它的 `until` 改为 `M4/P11`（P1b 的 `phase` 照旧是 `M4/P1`：守卫只认 `M<n>/P<k>`，第 12 节）：P10b 删除这两个旧方法和例外（项目页的筛选 store 改接新接口的 Phase，M3 交接第 5 节），`until` 取删除它的 Phase 的下一个，P10b 进行中它仍有效（7.9）。
 
 ### 3.18 搜索与按编号取（总体设计 6.9）
-- **一个搜索接口**：`GET /workspaces/{slug}/issue-search` 只接受 `q/project_id/for/issue_id/start_date/target_date/limit`；响应完整 `Issue` 的 `{data:[]}`，无分页、total、page。q可省略，TrimSpace后至多100个Unicode字符，非法UTF-8/NUL为422 `q/invalid_format`；limit默认50、1–100（语法400、越界422）。未知键/重复标量422，畸形原始百分号400优先。`for`只接受parent/sub_issue/relation且需要source issue_id，仅给issue_id或空for422。完整契约与拒绝顺序见[P8 spec §2.6](specs/P8-drafts-search.md#26-搜索端口词汇与同快照-sql)。
+- **一个搜索接口**：`GET /workspaces/{slug}/issue-search` 只接受 `q/project_id/for/issue_id/start_date/target_date/limit`；响应完整 `Issue` 的 `{data:[]}`，无分页、total、page。q可省略，TrimSpace后至多100个Unicode字符，非法UTF-8/NUL为422 `q/invalid_format`；limit默认50、1–100（不是整数、越界都是422；前者2026-12-25之前是400）。未知键/重复标量422，畸形原始百分号400优先。`for`只接受parent/sub_issue/relation且需要source issue_id，仅给issue_id或空for422。完整契约与拒绝顺序见[P8 spec §2.6](specs/P8-drafts-search.md#26-搜索端口词汇与同快照-sql)。
   - **空词**：按 `updated_at DESC,id DESC` 给最近更新项，排除照旧；兼容选择器初开空词，页面接入仍留P14/P15。
   - **日期**：单日/含两端区间/none，复用列表词汇；重复非none条件AND，none不能与同字段另一条件并用，错误带首个none的下标路径。
 - **范围与快照**：工作区授权后，取调用者有效加入、未删除未归档项目目录，逐项目OwnOnly；workspace admin在project guest时也保留OwnOnly。排除已删/归档工作项。显式project不在目录404；source不在同工作区目录、OwnOnly隐藏/删除/归档均issue404，之后才判parent/sub项目冲突422。目录、标识、source、静态SQL、`Locks.seen`的隐藏父/可见子数在同一ReadOnlySnapshot，全部授权/日期/排除先于LIMIT。
@@ -689,7 +694,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
   | `project.deleted` | 删除项目（`deleteProject` 的事务里，M3 的连带之后） | 项目 | 空 |
   | `workspace.deleted` | 删除工作区（`deleteWorkspace` 的事务里，M3 的连带之后；它的项目不另发 `project.deleted`） | 工作区 | 这次锁住、删除的每个项目一项（`Field = project`，`OldID` 是项目的 id）；更早删除的项目不在其中 |
   | `issue.created` | 创建、快速添加、发布草稿 | 工作项 | 创建时的各字段（含负责人、标签）；M7/P1a 起另带描述新提及的 `mention`（[M7 P1a spec](../M7-collaboration/specs/P1a-subscriptions-events.md) §2.2） |
-  | `issue.updated` | 修改、加子工作项（每个被改的子工作项一个）、只补块 id 之外的描述修改 | 工作项 | 每个改了的字段一项，负责人、标签的增减各一项；M7/P1a 起另带描述新提及的 `mention`（同上） |
+  | `issue.updated` | 修改（含描述）、加子工作项（每个被改的子工作项一个） | 工作项 | 每个改了的字段一项，负责人、标签的增减各一项；M7/P1a 起另带描述新提及的 `mention`（同上） |
   | `issue.deleted` | 删除（子树里每个被删除的工作项一个，3.6） | 工作项 | 空 |
   | `issue.archived`、`issue.unarchived` | 手动归档、自动归档（`ActorID` 为空）、恢复 | 工作项 | `archived_at` |
   | `issue.comment_created`、`issue.comment_updated`、`issue.comment_deleted` | 评论的增改删 | 评论 | `comment_html`；M7/P1a 起另带这一次新提及的 `mention` 与所在工作项 `issue`（同上） |
@@ -697,7 +702,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
   | `issue.relation_added`、`issue.relation_removed` | 关联的增删（一个关联一个事件，不分正反） | 关联 | `relation_type`、按存储方向的 `issue` 与 `related_issue` 两端 id（P6 spec） |
   | `issue.reaction_added`、`issue.reaction_removed` | 工作项和评论的表情 | 表情 | `reaction`、它所在的工作项或评论 |
 
-  - 不发布：只补块 id 的保存、抓取写回的元数据、草稿的保存（草稿不是工作项）、版本的保留和清理；删除项目、工作区之后由任务删除的工作项（`project.deleted`、`workspace.deleted` 说出它们），删除标签摘下的 `issue_labels`（3.6，这份清单写进 M8 的交接）。
+  - 不发布：抓取写回的元数据、草稿的保存（草稿不是工作项）、版本的保留和清理；删除项目、工作区之后由任务删除的工作项（`project.deleted`、`workspace.deleted` 说出它们），删除标签摘下的 `issue_labels`（3.6，这份清单写进 M8 的交接）。
 - **M4 的两个订阅者**，都是 `issue` 模块的：
   - `crawl_on_link_change`：订阅 `issue.link_created` 和 `Changes` 里有 `url` 的 `issue.link_updated`，经端口 `LinkCrawls` 在同一个事务里投递 `issue.crawl_link`（3.11）。设计简报中的 `issue.link_url_changed` 不另设类型：一次修改一个事件，订阅者按 `Changes` 判断（"每次改动一个事件"的规则不例外）。
   - `delete_rows_on_deletion`（P9）：订阅 `project.deleted`、`workspace.deleted`，经端口在同一个事务里投递 `issue.delete_rows{scope, id, at, by}`（3.6）：`project.deleted` 投递一个 `{project, 项目}`；`workspace.deleted` 为 `Changes` 里的每个项目投递一个 `{project, 项目}`，另加一个 `{workspace_drafts, 工作区}`（没有项目的草稿）。`at`、`by` 取事件的 `OccurredAt`、`ActorID`，就是删除请求的时刻和删除者。第三稿按工作区投递一个任务，会写到更早删除的项目的行（聚焦复核 I1，3.6）。
@@ -709,7 +714,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 - **事务内投递经只投递的客户端**（S4，0.3；独立评审 M25）：`platform/jobs` 交出 `NewInserter(pool) (*Inserter, error)`：一个不配 `Workers`、不调用 `Start` 的 River 客户端（M2 交接第 1 节说的那一个），和它的 `InsertTx(ctx, tx pgx.Tx, args river.JobArgs, opts *river.InsertOpts) error`。只投递的客户端不检查种类是否登记（S4），所以它在全部模块之前由连接池建出，模块的投递端口拿到它时不需要任何 worker 已经登记，组合里没有"先建客户端、后登记"的环（第一稿要把 `jobs.New` 拆成两步，6.6）。工作的客户端（`jobs.New`，配队列、worker、定时任务，`Start`）照 M2 的写法在最后建出，不交给模块。
   - `platform/postgres` 交出 `Tx(ctx) (pgx.Tx, bool)`，读出 `TxManager` 放在上下文里的事务。`platform/jobs` 不导入 `platform/postgres`（`archtest/rules_test.go:43`：平台包之间不互相导入，`config` 除外；今天事务只能经 `postgres.DB(ctx, pool)` 取出，`platform/postgres/tx.go:26-31`）；`bootstrap` 把两者接成模块要的投递端口：不在事务里调用就是程序错误，返回错误。
   - **投递的种类都有 worker，启动时检查**：只投递的客户端什么种类都收，漏登记的种类会安静地留在 `river_job` 里没人做。每个模块经 `EnqueuedKinds()` 声明它可能投递的种类（M4：`issue.crawl_link`；P9 起加 `issue.delete_rows`），`bootstrap` 在建工作的客户端时核对每一个都有登记的 worker，缺了就构造失败（与"定时任务没有 worker 时失败"同一处，下面），有一个变异测试。
-- **队列与并发**：两个队列：`default`（事件触发的任务：抓取，P9 起删除工作项一侧的行）、`periodic`（定时任务）。配置 `jobs.default_workers`（默认 10）、`jobs.periodic_workers`（默认 2）；今天默认队列写死 `maxWorkers = 2`（`platform/jobs/jobs.go:38`）。抓取一次最多等 5 秒（3.11），10 个 worker 是每秒约 2 个链接的下限，足够一个团队；删除工作项一侧的任务每个项目一个，按键集分批（SP4：每 1000 行约 3 ms，一个目标规模的项目几秒），每次运行至多 45 秒的预算、用完就 snooze（3.6），期间只占一个 worker；删除一个五个项目的工作区是五个任务，可以分在五个 worker 上。不另设队列。River 默认的 1 分钟期限只有这个 worker 覆盖（3.6），抓取有它自己的 5 秒。
+- **队列与并发**：两个队列：`default`（事件触发的任务：抓取，P9 起删除工作项一侧的行）、`periodic`（定时任务）。配置 `jobs.default_workers`（默认 10）、`jobs.periodic_workers`（默认 2；2026-12-25 起 4：逐个项目地走、一回最多 15 分钟的有三种，会在同一拍开跑，还要留一个给 Webhook 的补链）；今天默认队列写死 `maxWorkers = 2`（`platform/jobs/jobs.go:38`）。抓取一次最多等 5 秒（3.11），10 个 worker 是每秒约 2 个链接的下限，足够一个团队；删除工作项一侧的任务每个项目一个，按键集分批（SP4：每 1000 行约 3 ms，一个目标规模的项目几秒），每次运行至多 45 秒的预算、用完就 snooze（3.6），期间只占一个 worker；删除一个五个项目的工作区是五个任务，可以分在五个 worker 上。不另设队列。River 默认的 1 分钟期限只有这个 worker 覆盖（3.6），抓取有它自己的 5 秒。
 - **构造时的检查**：定时任务的种类、模块声明会投递的种类没有对应的 worker 时，`jobs.New` 拒绝启动（River 要到运行时才报错，只投递的客户端根本不报）。
 - **测试的余量**（M3 交接第 1 节）：M3 收尾把 `platform/jobs` 的测试中时间的余量改成了期限，留下两处：`jobs_test.go:265`（`TestStartWithoutADatabase`）、`runner_test.go:136`（`TestStopEndsTheAttemptsToStart`）。P6 改 `platform/jobs` 时照样改成期限：分得开"立即返回"和"等过了重试的间隔"（`firstRetry`，1 秒）。
 - **命令行的只投递客户端**：只投递的客户端从 P6 起就有了（上面），但 M4 没有投递任务的命令，命令行的组合仍不需要它；M2 交接第 1 节原样转交 M5，附一句"客户端已在 `platform/jobs`，第一个投递任务的命令加入时交给命令行的组合"（13.2）。
@@ -774,11 +779,11 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
     | 否 | 否 | 不变 | — |
 
   - **用户的拖放留在放下的地方**：带 `drop` 的修改在目标组里总是把卡片插入到落点，落点在窗口之外时把这一组的 `boundary` 扩到这张卡片。放在一列的最后（`sort_order` 是最后一张加 65535，`issue-layouts/utils.tsx:479-514`）、放进日历上已满的一天（月视图一天只载入 4 张，`calendar/base-calendar-root.tsx:81-90`）都是这样；之后的页按服务端的游标接着取，按全序、按 id 去重并入，落在它前面的行排到它前面。卡片不会在确认之后消失、只剩计数变了（I6 的"卡片出现在 Done"）。
-  - `drop` 的来源列表绑定在入队前固定，排队期间路由或筛选变化不得改用新的 `currentList`。根协调器只向该来源绑定传递落点与额外扩窗；其它已取副本仍收到同一次确认，但按自身query、分组和窗口处理，不因同字符串组键接收外来落点、创建外来组或扩窗。归属只由根层元数据表达，纯分页模型不依赖store或第二缓存。
+  - `drop` 的来源列表绑定在入队前固定，排队期间路由或筛选变化不得改用新的 `currentList`。根协调器只向该来源绑定传递落点与额外扩窗；其它已取副本（2026-12-25 起是还留着的列表；来源列表换出去之后，落点仍按它手里的行算）仍收到同一次确认，但按自身query、分组和窗口处理，不因同字符串组键接收外来落点、创建外来组或扩窗。归属只由根层元数据表达，纯分页模型不依赖store或第二缓存。
   - 提及、关注等无法由实体判断的关系筛选不等于邻居不属。该候选必须有来源目标组/格的有效非stale服务端行，行版本与当前可见实体按纳秒相等，且无绑定错误/核实中，才可参与排序；无证据候选拒绝并等待有效重读，不伪装空列。明确不属/删除排除，真正空列仍用65535；只复用已有Row，不放宽纯成员判断的unknown语义（P10b/T11 R30）。
   - 最外层的 `total`、泳道的 `subgroupTotals` 在直接确认时同样按"修改前在不在、修改后在不在"加减；部分应答的重做只补这次被回答并重置的计数，未回答的共享总数不重复加减。
   - 看板上最常见的一步（I6、总体设计 8.2：把卡片拖进一个没有载入完的列）因此是确知的：不重取整个看板，已载入的页和滚动的位置都留着。
-- **删除的读代际**：deleteIssue 的成功应答是 204，after 为无，不能比较 after.updated_at；已知 id 使用本会话确认删除墓碑，未知子树不猜 id 和精确减数。成功确认先推进本项目读取水位并 invalidate 相关列表在外读，再标 stale/写已知墓碑，随后才允许新水位刷新；所有 list/详情/getIssue 回查在写 canonical、合页或清 stale 前核发出时的会话/项目令牌。多项目 profile 若覆盖失效项目则整页丢弃并保持 stale，不能裁行后复用旧 total；其它独立项目保持。拒绝、SessionChanged、普通404不创建墓碑或推进删除水位，并发再次删除会使中间刷新同样失效。
+- **删除的读代际**：deleteIssue 的成功应答是 204，after 为无，不能比较 after.updated_at；只有答了 204 的那一个 id 使用本会话确认删除墓碑，已知后代隐藏、由删除之后发出的读决定还在不在（2026-12-25 起），未知子树不猜 id 和精确减数。成功确认先推进本项目读取水位并 invalidate 相关列表在外读，再标 stale/写已知墓碑，随后才允许新水位刷新；所有 list/详情/getIssue 回查在写 canonical、合页或清 stale 前核发出时的会话/项目令牌。多项目 profile 若覆盖失效项目则整页丢弃并保持 stale，不能裁行后复用旧 total；其它独立项目保持。拒绝、SessionChanged、普通404不创建墓碑或推进删除水位，并发再次删除会使中间刷新同样失效。
 - **权限读取水位（P10B-S1 A）**：同一登录内，已观察到失权后恢复相同角色，旧读仍失效。`IssueRootStore` 唯一拥有按工作区及项目记录的权限水位和观察生命周期；观察其所属 `WorkspaceRootStore.workspaces`、`ProjectStore` 对已知/在外读取范围给出的有效角色变化，在目录权威结果被接受或确认的成员变化生效时记录，不在 computed getter 写入，也不以目录对象引用变化充当权限变化。新注册范围先建立当前权限基线；未知、未加载或非成员不得发受限读。普通重取给出相同有效权限不推进水位。若需 MobX 观察器，它只跟踪权限证据，不恢复 router/user/catalog 副本 autorun，且由 `retire()` 幂等释放。工作区失权覆盖其项目和成员列表；项目失权或收窄影响该项目及覆盖它的成员列表，非相关工作区/项目不动。访客项目读仍由服务器决定可见内容，不推导 own-only；归档及成员列表只允许 admin/member。
   - **M5/P6 PC1（负责人 2026-11-04 批准方案 A）**：P6 资料封面沿同一 IssueRootStore 失效入口。PermissionReads 的项目签名覆盖 ProjectStore 规范 getter 当前可见且工作区匹配的项目，包括 member_role=null、没有工作项角色的合法可见项目；只保存可比较元数据，不复制实体、目录或新增观察器。当前可见但无角色与目录缺席必须是不同事实，缺席接受时推进相应项目及覆盖范围水位；随后恢复不能让旧读重新有效，无变化目录和无关范围不推进。有效工作项角色仍由 UserPermissionStore 独立给出，非成员仍不得发受限工作项请求；签名存在不是授权证明。ProjectStore R06 的事实选择、服务器可见规则及架构守卫不变。联合回归在 P6 T2/T3/T12 证明，批准不代替验收；详见[PC1决策](../M5-files/reviews/P6-public-project-lifetime-decision.md)。
   - **M5/P6 PC2（负责人2026-11-04批准A）：** 工作区普通资料与logo更新在调用时捕获当前workspace UUID及权限有效期，排队后发送、异步成功/失败、规范缓存发布和旧读上的确认重放均不得越过原有效期。WorkspaceRootStore声明小的工作区写有效性接口，由RootStore接到既有IssueRootStore/PermissionReads；范围只含本工作区身份/成员权限及root生命期，不含无关项目变化，不增观察器/权限缓存，不依赖asset控件。已观察到权限变化后即使恢复同角色，旧结果仍过时。未知工作区不发写；过时的成功/失败返回undefined，普通有效范围内的拒绝仍原样抛出，调用页面不对undefined提示成功。已发送写可能服务端成功，不自动重发。有效范围的已确认写仍与旧读调和，但重放须尊重原始目录回答的工作区UUID/role：不能先覆掉新角色再等观察器发现变化。通用Reconciled、既有授权角色与服务端协议不变；移除/同slug新UUID、20→15/5→20、旧读/新写、排队/退休/迟到拒绝及无关范围联合回归。见[PC2决策](../M5-files/reviews/P6-workspace-write-lifetime-decision.md)。
@@ -1107,8 +1112,8 @@ issue_comments
 | 起止日期 | 两个都在请求里才检查 | 按合并之后的值检查；数据库另有 CHECK（3.7） | P2 |
 | 默认负责人 | 指派但不关注 | 指派并关注（3.7、3.12） | P1a |
 | 负责人的动态 | 按请求里的 id 写，含被去掉的 | 只为实际指派的写（3.13） | P1a |
-| 只补块 id 的保存 | 看客户端的标志，改 `updated_at` | 内容标识（纯文本、提及、链接的地址、勾选框的状态）不变时不写动态、版本，不改 `updated_at`；否则是普通的修改。剩下的口子：只改格式的保存带上标志就不留动态和版本（3.7） | P4 |
-| 描述的动态的合并 | 只改 `created_at`，值是陈旧的 | 保留旧的 `old_value`，改 `new_value`（3.13） | P4 |
+| 跳过动态的保存 | 看客户端的标志 `skip_activity`，照样改 `updated_at` | 没有这样的标志（2026-12-25 起）：清洗后的 HTML 变了就是修改，只改格式也算（3.7） | P4 |
+| 描述的动态的合并 | 只改 `created_at`，值是陈旧的 | 不存值，只推时间（3.13） | P4，2026-12-25 改 |
 | 自动关注 | 每个产生通知的动态的执行者；被提及的人都关注 | 创建者、负责人、评论者、被提及的成员中能读这个工作项的（"只看自己"的访客只在他是创建者时，3.12） | P1a（评论、提及 P4） |
 | 编号 | 序列化器允许写 `sequence_id` | 客户端不能写；`(project_id, sequence_id)` 全表唯一（3.7） | P1a |
 | 删除状态 | 有工作项时 400 | 409 `project.state_in_use`（3.6） | P1a |
@@ -1166,17 +1171,17 @@ issue_comments
 | `GET /api/v0/projects/{project_id}/issues` | `listIssues` | 查询：3.16 的筛选、`group_by`、`sub_group_by`、`group_key`、`sub_group_key`、`order_by`、`archived`、`limit`、`cursor` | 200 `IssueListPage` | 404 `project.not_found`；403 F（`archived=true` 的访客）；422 V |
 | `POST /api/v0/projects/{project_id}/issues` | `createIssue` | `IssueCreate {name, description_html?, state_id?, priority?, assignee_ids?, label_ids?, start_date?, target_date?, parent_id?}` | 201 `IssueDetail` | 404 `project.not_found`；403 F；422 V；409 `project.archived` |
 | `GET /api/v0/issues/{issue_id}` | `getIssue` | — | 200 `IssueDetail` | 404 `issue.not_found`；403 F |
-| `PATCH /api/v0/issues/{issue_id}` | `updateIssue` | `IssueUpdate {name?, description_html?, skip_activity?, state_id?, priority?, assignee_ids?, label_ids?, start_date?, target_date?, parent_id?, sort_order?}`（三个可空的用 `nullable.Nullable`） | 200 `IssueDetail` | 404；403 F；422 V；409 IA；409 PA |
+| `PATCH /api/v0/issues/{issue_id}` | `updateIssue` | `IssueUpdate {name?, description_html?, state_id?, priority?, assignee_ids?, label_ids?, start_date?, target_date?, parent_id?, sort_order?}`（三个可空的用 `nullable.Nullable`） | 200 `IssueDetail` | 404；403 F；422 V；409 IA；409 PA |
 | `DELETE /api/v0/issues/{issue_id}` | `deleteIssue` | — | 204 | 404；403 F；409 PA |
 | `GET /api/v0/workspaces/{slug}/issues/{identifier}` | `getIssueByIdentifier` | — | 200 `IssueDetail` | 404 `workspace.not_found`；404 `issue.not_found`；403 F |
 | `POST /api/v0/issues/{issue_id}/archive` | `archiveIssue` | — | 200 `IssueDetail` | 404；403 F；409 `issue.not_archivable`；409 PA |
 | `POST /api/v0/issues/{issue_id}/unarchive` | `unarchiveIssue` | — | 200 `IssueDetail` | 404；403 F；409 PA |
-| `GET /api/v0/issues/{issue_id}/sub-issues` | `listSubIssues` | — | 200 `IssueCollection` | 404；403 F |
-| `POST /api/v0/issues/{issue_id}/sub-issues` | `addSubIssues` | `SubIssuesAdd {sub_issue_ids}`（1–100） | 200 `IssueCollection` | 404；403 F；422 V（`sub_issue_ids[i]`）；409 IA；409 PA |
-| `GET /api/v0/issues/{issue_id}/relations` | `listIssueRelations` | — | 200 `IssueRelationCollection` | 404；403 F |
-| `POST /api/v0/issues/{issue_id}/relations` | `createIssueRelations` | `IssueRelationsCreate {relation_type, issue_ids}`（1–20） | 201 `IssueRelationCollection` | 404；403 F；422 V（`issue_ids[i]` 的 `not_allowed`、`duplicate`）；409 IA；409 PA |
+| `GET /api/v0/issues/{issue_id}/sub-issues` | `listSubIssues` | — | 200 `IssueList` | 404；403 F |
+| `POST /api/v0/issues/{issue_id}/sub-issues` | `addSubIssues` | `SubIssuesAdd {sub_issue_ids}`（1–100） | 200 `IssueList` | 404；403 F；422 V（`sub_issue_ids[i]`）；409 IA；409 PA |
+| `GET /api/v0/issues/{issue_id}/relations` | `listIssueRelations` | — | 200 `IssueRelationList` | 404；403 F |
+| `POST /api/v0/issues/{issue_id}/relations` | `createIssueRelations` | `IssueRelationsCreate {relation_type, issue_ids}`（1–20） | 201 `IssueRelationList` | 404；403 F；422 V（`issue_ids[i]` 的 `not_allowed`、`duplicate`）；409 IA；409 PA |
 | `DELETE /api/v0/issue-relations/{relation_id}` | `deleteIssueRelation` | — | 204 | 404 `issue.relation_not_found`；403 F；409 IA；409 PA |
-| `GET /api/v0/issues/{issue_id}/links` | `listIssueLinks` | — | 200 `IssueLinkCollection` | 404；403 F |
+| `GET /api/v0/issues/{issue_id}/links` | `listIssueLinks` | — | 200 `IssueLinkList` | 404；403 F |
 | `POST /api/v0/issues/{issue_id}/links` | `createIssueLink` | `IssueLinkCreate {url, title?}` | 201 `IssueLink` | 404；403 F；422 V；409 `issue.link_exists`；409 IA；409 PA |
 | `PATCH /api/v0/issue-links/{link_id}` | `updateIssueLink` | `IssueLinkUpdate {url?, title?}` | 200 `IssueLink` | 404 `issue.link_not_found`；403 F；422 V；409 `issue.link_exists`；409 IA；409 PA |
 | `DELETE /api/v0/issue-links/{link_id}` | `deleteIssueLink` | — | 204 | 404 `issue.link_not_found`；403 F；409 IA；409 PA |
@@ -1184,7 +1189,7 @@ issue_comments
 | `POST /api/v0/issues/{issue_id}/comments` | `createIssueComment` | `IssueCommentCreate {comment_html}` | 201 `IssueComment` | 404；403 F；422 V；409 IA；409 PA |
 | `PATCH /api/v0/issue-comments/{comment_id}` | `updateIssueComment` | `IssueCommentUpdate {comment_html}` | 200 `IssueComment` | 404 `issue.comment_not_found`；403 F；403 `issue.not_author`；422 V；409 IA；409 PA |
 | `DELETE /api/v0/issue-comments/{comment_id}` | `deleteIssueComment` | — | 204 | 404 `issue.comment_not_found`；403 F；403 `issue.not_author`；409 IA；409 PA |
-| `GET /api/v0/issues/{issue_id}/reactions` | `listIssueReactions` | — | 200 `IssueReactionCollection` | 404；403 F |
+| `GET /api/v0/issues/{issue_id}/reactions` | `listIssueReactions` | — | 200 `IssueReactionList` | 404；403 F |
 | `POST /api/v0/issues/{issue_id}/reactions` | `addIssueReaction` | `ReactionCreate {reaction}` | 201 `IssueReaction` | 404；403 F；422 V；409 `issue.reaction_exists`；409 IA；409 PA |
 | `DELETE /api/v0/issues/{issue_id}/reactions/{reaction}` | `removeIssueReaction` | — | 204 | 404；404 `issue.reaction_not_found`；403 F；409 IA；409 PA |
 | `POST /api/v0/issue-comments/{comment_id}/reactions` | `addCommentReaction` | `ReactionCreate {reaction}` | 201 `CommentReaction` | 404 `issue.comment_not_found`；403 F；422 V；409 `issue.reaction_exists`；409 IA；409 PA |
@@ -1199,7 +1204,7 @@ issue_comments
 | `DELETE /api/v0/drafts/{draft_id}` | `deleteDraft` | — | 204 | 404 `issue.draft_not_found`；403 F；409 `issue.draft_changed` |
 | `POST /api/v0/drafts/{draft_id}/publish` | `publishDraft` | — | 201 `IssueDetail` | 404 `issue.draft_not_found`；404 `project.not_found`；403 F；400（载荷的结构，与 `createIssue` 相同）；422 V；409 `issue.draft_changed`；409 `project.archived` |
 | `GET /api/v0/workspaces/{slug}/members/{user_id}/issues` | `listMemberIssues` | 查询：`relation`、3.16 的筛选（个人主页的那些）、`group_by`、`group_key`、`order_by`、`limit`、`cursor` | 200 `IssueListPage` | 404 `workspace.not_found`；404 `workspace.member_not_found`；403 F；422 V |
-| `GET /api/v0/workspaces/{slug}/issue-search` | `searchIssues` | 查询：`q`（可选）、`project_id`、`for`、`issue_id`、`start_date`、`target_date`、`limit` | 200 `IssueCollection` | 404 `workspace.not_found`；404 `project.not_found`；404 `issue.not_found`；422 V |
+| `GET /api/v0/workspaces/{slug}/issue-search` | `searchIssues` | 查询：`q`（可选）、`project_id`、`for`、`issue_id`、`start_date`、`target_date`、`limit` | 200 `IssueList` | 404 `workspace.not_found`；404 `project.not_found`；404 `issue.not_found`；422 V |
 
 **改动的 `project` 操作**：
 
@@ -1215,10 +1220,10 @@ issue_comments
 ### 5.2 结构
 - **关联字段只给 id，名字带 `_id`**（总体设计 3.2、3.6）：Plane 的 `state`、`parent`、`created_by`、`actor`、`owned_by` 改为 `state_id`、`parent_id`、`created_by_id`、`actor_id`、`owned_by_id`。
 - **`Issue`**（列表行）：`{id, workspace_id, project_id, sequence_id, name, state_id, priority, start_date, target_date, parent_id, sort_order, completed_at, archived_at, assignee_ids, label_ids, sub_issues_count, link_count, created_by_id, updated_by_id, created_at, updated_at}`。日期是 `format: date`，时间是 `date-time`。没有 Plane 的 `estimate_point`、`cycle_id`、`module_ids`、`attachment_count`、`is_draft`、`is_intake`、`is_subscribed`、`state__group`（3.2；状态组由页面从状态目录读）。字段随它的数据进入接口（第 12 节约束 5）：`start_date`、`target_date` 在 P2，`sub_issues_count` 在 P3，`link_count` 在 P8，其余在 P1a（随 `createIssue`）。
-- **`IssueDetail`** = `Issue` 加 `description_html`（取单个、创建、修改、归档、恢复、发布）。不用 `allOf`（生成器不支持，M2 设计 3.11），字段写两遍，`apitest` 的一个检查核对 `IssueDetail` 的字段是 `Issue` 的加一个。描述在 P4 才进入接口（3.7，第 12 节约束 5）：P1–P3 的 `IssueDetail` 与 `Issue` 同形，`IssueCreate`、`IssueUpdate` 没有 `description_html`、`skip_activity`；P4 加上它们和这个检查。
-- **`IssueCreate`**：`name`（必填，1–255）、`description_html`（≤ 500000）、`state_id`、`priority`、`assignee_ids`、`label_ids`（各 ≤ 100，`uniqueItems` 不用：重复由用例答 422 `duplicate`，路径带下标）、`start_date`、`target_date`、`parent_id`。**`IssueUpdate`**：同样的字段都可选，加 `skip_activity`（布尔）和 `sort_order`；`start_date`、`target_date`、`parent_id` 可清空。**`IssueDraftPayload`**：`IssueCreate` 的字段全部可选，`name` 可以为空串（3.15）。
+- **`IssueDetail`** = `Issue` 加 `description_html`（取单个、创建、修改、归档、恢复、发布）。不用 `allOf`（生成器不支持，M2 设计 3.11），字段写两遍，`apitest` 的一个检查核对 `IssueDetail` 的字段是 `Issue` 的加一个。描述在 P4 才进入接口（3.7，第 12 节约束 5）：P1–P3 的 `IssueDetail` 与 `Issue` 同形，`IssueCreate`、`IssueUpdate` 没有 `description_html`；P4 加上它和这个检查。
+- **`IssueCreate`**：`name`（必填，1–255）、`description_html`（≤ 500000）、`state_id`、`priority`、`assignee_ids`、`label_ids`（各 ≤ 100，`uniqueItems` 不用：重复由用例答 422 `duplicate`，路径带下标）、`start_date`、`target_date`、`parent_id`。**`IssueUpdate`**：同样的字段都可选，加 `sort_order`；`start_date`、`target_date`、`parent_id` 可清空。**`IssueDraftPayload`**：`IssueCreate` 的字段全部可选，`name` 可以为空串（3.15）。
 - **`IssueListPage`**：`{total, data?, next_cursor?, groups?, subgroup_totals?}`：不带 `group_by`、或带 `group_key`（一组的"加载更多"）时有 `data`、`next_cursor`，否则有 `groups`；子分组时另有 `subgroup_totals`（3.16）。不用 `oneOf`（同上），接口描述写明哪一种出现；前端按 `groups` 是否存在分支（7.2）。`IssueListGroup {key, total, data?, next_cursor?, subgroups?}`、`IssueListSubgroup {key, total, data, next_cursor}`、`IssueListTotal {key, total}`。
-- **`IssueCollection`**、`IssueRelationCollection`、`IssueLinkCollection`、`IssueReactionCollection`：`{data: [...]}`（集合型，3.16）。
+- **`IssueList`**、`IssueRelationList`、`IssueLinkList`、`IssueReactionList`：`{data: [...]}`（集合型，3.16）。
 - **`IssueRelation`**：`{id, relation_type, issue: Issue, created_at}`：`relation_type` 是 `relates_to`、`duplicate`、`blocked_by`、`blocking`，从路径里的工作项看；`issue` 是对方（3.10）。**`IssueRelationsCreate`**：`{relation_type, issue_ids}`。
 - **`IssueLink`**：`{id, issue_id, url, title, metadata, created_by_id, created_at, updated_at}`；**`IssueLinkMetadata`**：封闭的对象，字段 `title`、`favicon`、`url`、`favicon_url`、`error` 都可选、可为 `null`（`error` 是枚举 `blocked`、`failed`），`{}` 表示还没有抓取（3.11）。
 - **`IssueComment`**：`{id, issue_id, actor_id, comment_html, edited_at, created_at, updated_at, reactions: CommentReaction[]}`：内嵌它的表情（评论自己的子行；与 M3 的成员内嵌资料同一类例外，3.12）。
@@ -1280,14 +1285,14 @@ M4 不加新的桶：需要登录的操作按凭证计数（`authenticated`，`s
 | `platform/clock` | `Offset{Base, Offset}`（3.20） | 只有标准库 |
 | `platform/outbound` | 新：防 SSRF 的 HTTP 客户端（6.8） | 标准库 |
 | `platform/gate` | 新：带 `context` 的按键的信号量（`Keyed[K comparable]`：每个键至多 K 个持有者、等待者至多若干个、等待有上限），工作项的写闸门用它（3.5，架构问题 11，P1b） | 标准库 |
-| `platform/config` | `jobs.default_workers`、`jobs.periodic_workers`；`clock.offset`（只在 `env = test`）；`outbound.allow_cidrs`（只在 `env = test`）；`issue.auto_archive_interval`、`issue.trim_versions_interval`、`issue.delete_batch`、`issue.delete_budget`；`issue.write_gate.per_project`、`issue.write_gate.max_wait`、`issue.write_gate.max_queue`、`issue.write_lock_timeout`（3.5）；`cleanup.purge_after`、`cleanup.purge_interval`、`cleanup.purge_batch` | — |
+| `platform/config` | `jobs.default_workers`、`jobs.periodic_workers`；`clock.offset`（只在 `env = test`）；`outbound.allow_cidrs`（只在 `env = test`）；`issue.auto_archive_interval`、`issue.trim_versions_interval`、`issue.delete_batch`、`issue.delete_budget`；`issue.write_gate.per_project`、`issue.write_gate.max_wait`、`issue.write_gate.max_queue`、`database.lock_timeout`（3.5）；`cleanup.purge_after`、`cleanup.purge_interval`、`cleanup.purge_batch` | — |
 | `platform/httpserver/bodyshape` 与 `tools/bodyshapegen` | `FormatDate` 的检查器（`shared.Date` 的规格）；字段错误的路径按下标的数值排序；不限类型的节点检查数的范围；代价测试加上字符串的数组（M2 交接第 4 节，P2） | — |
 | `bootstrap` | 接线（6.6）；`events.go`（分发器，3.19）；`jobs.go`（投递端口的接合：`postgres.Tx` 加只投递的客户端的 `InsertTx`；建工作的客户端时核对各模块 `EnqueuedKinds()` 的种类都有 worker）；`gate.go`（`platform/gate` 接成 `issue` 的 `WriteGate`；给 `issue` 的写用例一个带 `LockTimeout` 的 `TxManager`，并把它的 `postgres.LockNotAvailable` 换成 `shared.ServerBusy`：闸门的 503 和锁的期限的 503 都在这一个文件里，3.5）；`purge.go`（一个清理任务，3.21）；`ports.go` 的转换；测试：操作名的完整性、权限矩阵、交错、取锁的形状、清理的目录 | 全部 |
 | `internal/archtest` | `issue` 在现有规则下检查；组合测试：命令行的组合不到达 `issue.New`、River 的 `InsertTx`（P1–P8 它为 `project.NewCascade` 拿 `issue.Provide` 交出的 `IssueCascade`，6.6） | — |
 | `deploy/runtime-grants.sql` | 13 张新表的读写（4.18） | — |
 | `server/configs/config.yaml`、`config.test.yaml` | 上面的配置项；测试配置的间隔都是 `2s` | — |
 
-- **新增依赖组（P4已落地）**：`github.com/microcosm-cc/bluemonday`（HTML 的清洗，总体设计 6.9 早已写明；P4/T1已加入bluemonday v1.0.27），连同它带来的 `golang.org/x/net`、`github.com/aymerick/douceur`、`github.com/gorilla/css`；P4/T1直接锁定x/net v0.60.0，间接douceur v0.2.0、gorilla/css v1.0.1，无其他新增依赖；`archtest/binary_test.go` 的禁用清单不受影响。HTML 的解析（取 `<title>`、图标、提及）用 `golang.org/x/net/html`。River、pgx 已有。
+- **新增依赖组（P4已落地）**：`github.com/microcosm-cc/bluemonday`（HTML 的清洗，总体设计 6.9 早已写明；P4/T1已加入bluemonday v1.0.27），连同它带来的 `golang.org/x/net`、`github.com/aymerick/douceur`、`github.com/gorilla/css`；P4/T1直接锁定x/net v0.60.0，间接douceur v0.2.0、gorilla/css v1.0.1，无其他新增依赖；`archtest/binary_test.go` 的禁用清单不受影响。清洗与链接预览（取文字、提及、`<title>`、图标）都只用 `golang.org/x/net/html` 的分词器，不建树（2026-12-25 起）。River、pgx 已有。
 
 ### 6.2 `issue` 模块的结构
 ```
@@ -1301,7 +1306,7 @@ modules/issue/
     reaction.go             表情的格式（3.12）
     activity.go             动态的行：由一次修改的前后两个值算出 3.13 的行（纯函数）；描述的合并的判断
     versions.go             描述版本的合并的判断（600 秒、同一个人，3.14）
-    rich_text.go            清洗结果和内容标识的纯值；只补块 id 的保存是否"内容不变"（纯文本、按顺序的提及、链接地址、勾选框状态）；提及的集合规则（3.7、3.12），不解析 HTML、不依赖第三方
+    rich_text.go            清洗结果的纯值（HTML、文字、提及、图片）；提及的集合规则（3.7、3.12），不解析 HTML、不依赖第三方
     identifier.go           按编号取和搜索的标识折叠（3.7）
     draft.go                草稿：载荷的项目、发布的检查（3.15）
     listvocab.go  list_date.go 列表/设置共用词汇与日期原子规则（3.17）
@@ -1329,7 +1334,7 @@ modules/issue/
     crawl_on_link_change.go 链接的订阅者；delete_rows_on_deletion.go 删除的订阅者（3.19）
     purge.go                本模块的 Purger（3.21）
   adapter/
-    content/                HTMLSanitizer 的实现；bluemonday 的唯一放行表、StrictPolicy 纯文本、x/net/html 解析与内容投影；描述和评论共用（3.7、3.12）
+    content/                HTMLSanitizer 的实现；bluemonday 的唯一放行表、非空元素的自闭合改成对、`</br>` 改成 `<br>`、没闭合的格式标签与表格、链接的上限、顺着标签取文字（块之间有分隔）、提及与图片；描述和评论共用（3.7、3.12）
     postgres/               仓储；queries/*.sql（按表、按用例分文件，列表引擎三个文件）；gen/（sqlc）；delete_rows.go：删除的任务每张表的一批（`queries/delete_rows.sql`，键集），清理的批同一种写法
     http/                   handler，按资源分文件；原query深拷贝后交domain/list_query.go解析，三形状typed映射；gen/
     river/                  任务的参数和 worker：crawl_link、delete_rows（default 队列）、auto_archive、trim_versions（periodic 队列）；LinkCrawls、RowDeletions 的实现（经投递端口）
@@ -1411,7 +1416,7 @@ modules/issue/
 请求 → …（M2 设计 6.4 的固定链、路由、参数绑定、认证、限流、请求体结构：未知字段、类型、日期的格式 → 400）
      → handler：RequireActor；IssueUpdate 转成用例的入参（nullable 区分"没传"和"清空"）
      → UpdateIssue.Execute(ctx, actor, issueID, in)：
-         0. 值的校验（事务之前，只看请求）：标题去空白后 1–255；skip_activity 只与描述同在；
+         0. 值的校验（事务之前，只看请求）：标题去空白后 1–255；
             label_ids 不重复（422 label_ids[i] duplicate）
          1. issues.Find(issueID)（事务之外，用完就还回连接）：未删除 → project_id、created_by_id；没有 → 404 issue.not_found
             预检（不加锁）：Authorizer.Authorize(…, "issue.update", …) 加访客规则：
@@ -1584,7 +1589,7 @@ M4 的页面上逐项照 M3 收尾的写法改，并由故事或浏览器核对�
 - **嵌套的弹窗**：工作项的弹窗里打开"Save this draft?"和选父工作项，在里层按 Escape，里层关上、外层留着（I1 的一步）。**描述编辑器的 Escape 监听**（`issue-modal/components/description-editor.tsx:90` 监听整个 `document`）改为只理会目标在它自己的弹窗里的 Escape，选父工作项的 Escape 不再关上或打开外层的东西；故事核对。
 - **复制只经 hook**：M2 交接的 6 处和 M3 交接的 10 个文件（有重叠）改经 `useCopyLink`、`useCopyText`，失败时经 `t()` 提示；`copy-hook` 的 10 个例外随之删除（7.9）。
 
-P12 T15 的实际浏览器补充：行/表格属性拒绝复用现有当前宿主的错误命令，标签由原选择器报告一次；成员按钮不在打开时替换节点，状态目录刷新保留选中文字及锚点宽度。日期及范围的外点/焦点离开只关闭，不抢回已去往相邻控件的焦点；内部选择/Escape仍归还触发器。右键菜单按实际调用的可聚焦控件归还，日历开始拖动即关闭悬停预览。完整peek读取触发既有父项核验时原行会卸载，遵循“只聚焦仍存的本宿主触发器”，不寻找全局同ID替代；加载中仍存原行的归还另有真实浏览器验证。三浏览器的具体覆盖与剩余归属见P12 review§22，不据共享控件通过关闭后续完整详情/创建或M6/M7页面验收。
+P12 T15 的实际浏览器补充：行/表格属性拒绝复用现有当前宿主的错误命令，标签由原选择器报告一次；成员按钮不在打开时替换节点，状态目录刷新保留选中文字及锚点宽度。日期及范围的外点/焦点离开只关闭，不抢回已去往相邻控件的焦点；内部选择/Escape仍归还触发器。右键菜单按实际调用的可聚焦控件归还，日历开始拖动即关闭悬停预览。完整peek读取触发既有父项核验时原行会卸载（2026-12-25 起不再卸载，焦点回到同一行；那一行真的走了才如下），遵循“只聚焦仍存的本宿主触发器”，不寻找全局同ID替代；加载中仍存原行的归还另有真实浏览器验证。三浏览器的具体覆盖与剩余归属见P12 review§22，不据共享控件通过关闭后续完整详情/创建或M6/M7页面验收。
 
 P13 T11 的页面补充：行归档弹窗由当前布局局部宿主承载，确认后最后一行消失也能完成一次反馈；路由 key 或既有权限身份改变即结束旧弹窗。详情子项初读复用既有详情加载器，组件不因挂载重复读同一资源，保留原 GET 重试与读取权限凭据。归档只读页隐藏新增部件入口，部件按钮内容不再嵌套 button。此处仅调整 issue 内部展示职责，不改变 root 确认、权限或后端协议。
 
@@ -1595,7 +1600,7 @@ P13 T14 的整审补充：同一布局宿主 IssueListCommandHost 同时承载�
 - **标注块的默认表情**（M2 交接第 8 节）：默认值的 `EMOJI_URL` 指向 `cdn.jsdelivr.net`（`editor/src/extensions/callout/utils.ts:19`），被 CSP 挡住。改为不带图片地址、只用 `EMOJI_UNICODE`（`128161`）以原生表情显示；标注块的显示在没有地址时用原生表情。表情回应的选择器（M3 改为本站的数据）在 P15 核对没有 CSP 违规。
 - **`worker-src`**：编辑器和它的扩展没有 `blob:` 的 worker（`git grep` 没有 `new Worker`；`URL.createObjectURL` 只在 `@nerve/utils` 的 CSV 下载），CSP 不加 `worker-src`。P14 的评审在打包之后的产物上复核一次，写进评审记录（M2 交接第 8 节）。
 - **Markdown 的节点序列化删除**（M1 收尾交接）：5 个扩展（标注块、`custom-color`、`custom-image`、`emoji`、`mentions`）的 `addStorage` 的 `markdown.serialize` 没有生产调用方（`getMarkdown()` 仅测试读取，`transformCopiedText` 为假），P14 删除死序列化并同步旧测试的 Markdown 输出预期；保留 HTML 清洗/往返、恶意输入、Markdown 粘贴与解析的安全回归。`git grep -n "markdown: {" -- web/packages/editor/src` 没有输出。
-- **只补块 id 的保存**：详情的描述照旧发 `skip_activity`（布尔值，不再是字符串 `"true"`）；工作项的弹窗在**编辑已有的工作项、打开草稿**时读 `isMigrationUpdate`，不把表单标成已改（新建时描述是空的，不涉及；M1 收尾交接，P14；vitest 和 C4 写这两种情形；I2 的一步）。
+- **只打开不保存**（2026-12-25 起，取代原来的“只补块 id 的保存”）：编辑器不改内容，打开、点进点出从不报改动；文档与打开时相同时交回的是存着的原文，所以打了又删、撤销都不算修改。详情的描述、编辑已有工作项的弹窗、打开的草稿都以此判断有没有改（I2 的一步、C4）。
 - **描述保存的"撤销再重做"**（M1-P2 交接）：原 `description-input/root.tsx` 在 1.5 秒保存延迟内先撤销再重做，会发出撤销后的内容。P11 已建立 confirmed autosave，P14 复用并核真实编辑器 undo→redo：待发保存总是最后一次内容，重做回到已确认内容时取消待发保存；既有单测和新增页面共同验收，不重复建设保存所有者。
 - **不再发 `description_json`**（3.7）。
 - **@提及**：候选来自项目成员（没有项目的草稿用工作区成员），不再请求 `entity-search`（3.12）。
@@ -1675,10 +1680,10 @@ M3 的校准：组内改动的行数估得准（估 9,550、实 9,879）；组�
 
 ### 8.2 富文本
 - 描述和评论的 HTML 在写入时用 bluemonday 清洗（3.7），放行表照 Plane 的 nh3 表（`content_validator.py:71-160`）；页面照旧经编辑器渲染。清洗不拒绝、只去掉，所以带脚本、事件属性、`javascript:` 地址的请求被存成去掉了它们的 HTML（P4 的测试逐类核对）。
-- **`skip_activity` 留下的口子**（3.7）：带这个标志的保存，内容标识（纯文本、按顺序的提及的 id、按顺序的链接地址、按顺序的勾选框状态）不变时不留动态和版本、不改 `updated_at`。所以只改格式（加粗、列表的层次、标题的级别、代码块的语言）的修改可以不留痕迹；文字、提及、链接的去处、勾选框的任何改动都照常记下（第二稿只比较纯文本和提及，改一个链接的去处、勾一个勾选框都能不留痕迹，对抗性评审 I4）。S3 的样例含只改链接地址、只改勾选框的两种，必须判为修改。内容仍经清洗，这一条不涉及注入，只涉及审计的完整；登记差异（4.17）。
+- **每一次描述的修改都留痕迹**（3.7，2026-12-25 起）：清洗后的 HTML 变了就记动态与版本，没有能跳过它的标志；原来 `skip_activity` 留下的口子（只改格式不留痕迹）随字段一起没有了。
 - 提及的 `entity_identifier` 只在同步 `issue_mentions` 时被读，读成 UUID（不是 UUID 的忽略）。
 - 链接的地址只许 `http`、`https`（3.11），页面上的链接不会是 `javascript:`。
-- 动态的 `old_value`、`new_value` 是存下的名字和地址，页面以文本显示（描述的那两列不显示，3.13）。
+- 动态的 `old_value`、`new_value` 是存下的名字和地址，页面以文本显示；描述的改动这两列是空的（3.13）。
 
 ### 8.3 枚举
 | 入口 | 回答 | 说明 |
@@ -1719,7 +1724,7 @@ M3 的校准：组内改动的行数估得准（估 9,550、实 9,879）；组�
 ### 8.8 README 的新增内容
 | Phase | 位置 | 内容 |
 |---|---|---|
-| P1b | 部署 | 工作项的写闸门和锁的期限：`issue.write_gate.per_project`（默认 2）、`issue.write_gate.max_wait`（2 秒）、`issue.write_gate.max_queue`（64）、`issue.write_lock_timeout`（5 秒）；超过时答 503 `server_busy`，客户端按 `Retry-After` 重试；闸门限的是每个项目的份额，同时热的项目达到池的大小除以 K 时等锁的写仍能占满池；连接池的大小与多进程部署时的 K、同时热的项目数由 M8 的部署说明定（11.11） |
+| P1b | 部署 | 工作项的写闸门和锁的期限：`issue.write_gate.per_project`（默认 2）、`issue.write_gate.max_wait`（2 秒）、`issue.write_gate.max_queue`（64）、`database.lock_timeout`（5 秒）；超过时答 503 `server_busy`，客户端按 `Retry-After` 重试；闸门限的是每个项目的份额，同时热的项目达到池的大小除以 K 时等锁的写仍能占满池；连接池的大小与多进程部署时的 K、同时热的项目数由 M8 的部署说明定（11.11） |
 | P6 | 部署 | 定时任务（自动归档）的间隔配置；任务队列的 worker 数（`jobs.default_workers`、`jobs.periodic_workers`） |
 | P7 | 安全 | 链接的抓取会从服务器发出请求：防护的规则、上限、公网地址上仍可探测端口（8.1）；公网地址不在本机网卡上的部署，在网络层挡住 nerve 访问自己的公网地址；要完全禁止时在网络层禁止 nerve 的出站（抓取得到 `failed`，不影响别的功能） |
 | P8 | 部署 | 迁移执行 `CREATE EXTENSION IF NOT EXISTS pg_trgm`：迁移的账户要有库的 `CREATE` 权限（库属主即可），不要超级用户（M0-P4 交接；完整的部署说明在 M8） |
@@ -1732,8 +1737,8 @@ M3 的校准：组内改动的行数估得准（估 9,550、实 9,879）；组�
 ## 9. 测试
 
 ### 9.1 后端单元测试
-- **`issue/domain`**（纯函数，表驱动）：字段规则（3.7：标题、日期按合并之后的值、负责人和标签的集合的差集、完成时间、排序值）；父子不成环（给出祖先链）；关联的类型、方向和反向；地址的规整；空评论；表情的格式；动态的行（3.13 的每一行一个用例，含描述的合并、关联的正反两行）；版本的合并（600 秒的边界，同一个人和换人）；提及的取出；只补块 id 的保存是否"内容不变"（内容标识的每一项：纯文本相同而格式不同算不变；文字不同、提及不同或换了顺序、只改链接的地址、只改勾选框的状态都算修改）；编号的折叠（`foldIdentifier`，读 `api/testdata/identifier-fold.json`：大小写、土耳其语的 i、ı、I、İ 四种折成一种，两个编号只差 I 与 İ 时精确匹配优先、否则 404）；列表的词汇（每个页面允许的集合，`IssueListSettings` 的每种 422）；列表的请求的解析（每个参数的每种取值、不合格的 422、重复的参数、`group_by` 与 `sub_group_by` 的组合、`group_key` 的写法和它要的参数）；游标的载荷（每个排序码的往返、排序码不符 400）；全序的比较读 `api/testdata/issue-order.json`（含基本平面以外的字符）。
-- **清洗**（S3，P4）：编辑器每种节点的 HTML（由 `@nerve/editor` 的测试导出一份样例）经清洗不变；经接口写入的 HTML（列表、标题、嵌套的标记，没有块 id）经清洗、再经编辑器重新序列化的结果也在样例里，`skip_activity` 的判断对它们答"内容不变"；只改一个链接的地址、只改一个勾选框的两份样例必须答"修改"（对抗性评审 I4）；带脚本、事件属性、`javascript:`、`data:` 的地址、不在放行表的标签的输入被去掉；`description_stripped` 的空白规整。
+- **`issue/domain`**（纯函数，表驱动）：字段规则（3.7：标题、日期按合并之后的值、负责人和标签的集合的差集、完成时间、排序值）；父子不成环（给出祖先链）；关联的类型、方向和反向；地址的规整；空评论；表情的格式；动态的行（3.13 的每一行一个用例，含描述的合并、关联的正反两行）；版本的合并（600 秒的边界，同一个人和换人）；提及的取出；编号的折叠（`foldIdentifier`，读 `api/testdata/identifier-fold.json`：大小写、土耳其语的 i、ı、I、İ 四种折成一种，两个编号只差 I 与 İ 时精确匹配优先、否则 404）；列表的词汇（每个页面允许的集合，`IssueListSettings` 的每种 422）；列表的请求的解析（每个参数的每种取值、不合格的 422、重复的参数、`group_by` 与 `sub_group_by` 的组合、`group_key` 的写法和它要的参数）；游标的载荷（每个排序码的往返、排序码不符 400）；全序的比较读 `api/testdata/issue-order.json`（含基本平面以外的字符）。
+- **清洗**（S3，P4）：编辑器每种节点的 HTML（由 `@nerve/editor` 的测试导出一份样例）经清洗不变；经接口写入的 HTML（列表、标题、嵌套的标记）经清洗、再经编辑器重新序列化的结果也在样例里；没闭合的格式标签、表格与链接的上限，以及“清洗两遍与一遍相同”，以随机正文核（2026-12-25 起）；带脚本、事件属性、`javascript:`、`data:` 的地址、不在放行表的标签的输入被去掉；`description_stripped` 的空白规整。
 - **`access/domain`**：判定表加 `AllowCreator`（创建者是成员、是访客、已离开、不是创建者）和 `OwnOnly`（访客、标志开关、不是访客、工作区管理员在项目里是访客）的每一种；`Grant.ProjectAdmin`（决策点 8）。
 - **`shared`**：`Date` 的解析和比较；`EventPublisher` 的值；`PageSize`（随移动）。
 - **分发器**（`bootstrap/events.go`）：按登记的顺序调用；一个订阅者出错时返回它、后面的不调用；构造时未声明的类型、重复的名字失败。
@@ -1786,7 +1791,7 @@ M3 的校准：组内改动的行数估得准（估 9,550、实 9,879）；组�
 ### 9.3 集成测试（`pgtest`）
 - **每个用例**：在真实的 Postgres 上核对它写的每一行（主表、负责人、标签、关注、提及、动态、版本、`updated_at`），时刻等于固定时钟（M2 交接第 3 节）；事件经假的发布者核对。经接口准备不了的格子在这里经仓储准备：分诊状态的 `state_id` 得到 422（`createState` 拒绝分诊，对抗性评审 M17）。
 - **交错**：3.5 的 26 种，照 M3 的写法（两个连接，用 `pg_locks` 等到对方阻塞再放行，确定性）；两种顺序都跑。取锁的形状（交错 21）照 M3 的 `TestEachWriteOnAProjectSharesItsWorkspaceFirst`（`bootstrap/project_write_locks_test.go:265`）改写：每个工作项的写等第一把锁时在工作区行上什么都不持，第一把锁是项目行的 N，之后不取与 `FOR NO KEY UPDATE` 冲突的工作区行的锁（外键的 `FOR KEY SHARE` 不算）；看不到项目的账户、看得到而不能写的账户的写不取行锁、不写，加关联指向一个看不到的项目时不锁它（预检，对抗性评审 M1；这一例是交错 21 的关联的一例，自己的测试 `TestARelationLocksNoProjectItDoesNotReach`，与取锁形状的测试的 `createIssueRelations`、`deleteIssueRelation` 两行并列）。M3 的那个测试改为只覆盖项目管理类的写。
-- **饥饿与连接池**（交错 20，S5、SP1 的回归，经真实的连接池和写闸门）：16 个连接首尾相连地写同一个工作区的几个项目的工作项，期间改工作区、改成员的角色在 1 秒之内完成；删除工作区等到的只是每个项目上正在进行和闸门放进来的写（每个项目至多 K 个）。另 200 个写同时打到一个项目，另一个项目上的读的耗时不超过一个上限（第二稿量到约 875 ms，上限在 P1b 的 spec 按实测定）；闸门满时 503 `server_busy` 带 `Retry-After`；把 `issue.write_lock_timeout` 设小，等 N 超过它的写得到 503 而不是一直等（11.11）。
+- **饥饿与连接池**（交错 20，S5、SP1 的回归，经真实的连接池和写闸门）：16 个连接首尾相连地写同一个工作区的几个项目的工作项，期间改工作区、改成员的角色在 1 秒之内完成；删除工作区等到的只是每个项目上正在进行和闸门放进来的写（每个项目至多 K 个）。另 200 个写同时打到一个项目，另一个项目上的读的耗时不超过一个上限（第二稿量到约 875 ms，上限在 P1b 的 spec 按实测定）；闸门满时 503 `server_busy` 带 `Retry-After`；把 `database.lock_timeout` 设小，等 N 超过它的写得到 503 而不是一直等（11.11）。
 - **连带**：删除工作项连带子树和每一张子表（同一时刻、同一个删除者，按外键的图从 `issues` 传递地找表，评论的表情一类也在内）；删除状态在用 409；删除标签软删除 `issue_labels`；连带失败时发起者的写一起回滚。
 - **删除项目、工作区**（决策点 7，负责人裁定 A，P9；P1–P8 是同步的过渡写法，测同样的终态）：请求的事务只做 M3 的连带并经事件为每个删除的项目投递一个 `issue.delete_rows`（删除工作区另加没有项目的草稿一个；更早删除的项目不在其中），回滚时不留任务；任务把 `issue` 的 13 张表（含跨项目的关联和没有项目的草稿）的行软删除，`deleted_at`、`updated_by_id` 是删除它的那次请求的时刻和删除者，跨项目的关联行属于先删除的那一端；任务重做无害（谓词 `deleted_at IS NULL`），重试从每张表第一个未删除的 `id` 开始；预算用完时返回 `JobSnooze(0)`，River 的尝试次数不增加（把预算设小，看任务分几次运行做完、`attempt` 不变）；任务做完之前与之后，3.6 列出的每个读（按编号取、搜索、列表、个人主页、别的项目的关联、引用它的动态、草稿、游标）回答相同，每个写（加关联、发布草稿、删除关联、删除另一端的工作项）的结果相同；交错 24、25；任务在清理之后才执行时（项目行已物理删除）什么也不做。
 - **规模的目标**（决策点 7）：P1b 在 2 万个工作项（每个 20 条动态）的项目和 5 个这样的项目的工作区上量删除的耗时（P1a 写下的同步的过渡写法，P1b 不改它），记进 P1b 的 spec。P9 是一条通过线：同样的工作区，每个任务在一次运行里做完（没有 snooze、没有重试），每个任务的耗时和期间同一工作区别的项目上的写的等待记进 P9 的 spec。
@@ -1818,7 +1823,7 @@ M3 的校准：组内改动的行数估得准（估 9,550、实 9,879）；组�
 - 筛选表达式翻译成 `ProjectIssueFilters` 保存值（每种条件），再按生成operation的query类型拼请求串。
 - 每个修改一张表（M3 的写法）：会话改变时不写、被拒绝时不写并交回、确认之后写进每一份列表和工作项的那一份。
 - 7.1 的各项：`autorun` 的替代、按需取数被拒绝、宿主卸载时关上开关和重设数据、`WorkItemLevelModals` 在 `projectId ?? workItemIdentifier` 改变时关上开关、`followInSession` 的跟进。
-- 描述保存的"撤销再重做"（M1-P2 交接）；工作项的弹窗编辑已有的工作项、打开草稿时读 `isMigrationUpdate`，不把表单标成已改（M1 收尾交接）。
+- 描述保存的"撤销再重做"（M1-P2 交接）；工作项的弹窗编辑已有的工作项、打开草稿，不做改动时不把表单标成已改（M1 收尾交接）。
 - 个人主页的路由段收窄（`TProfileViews`）。
 
 ### 9.6 端到端
@@ -1836,7 +1841,7 @@ M3 的校准：组内改动的行数估得准（估 9,550、实 9,879）；组�
 | C1 | 列表、看板（泳道）、日历、表格：分组、每组加载更多、拖动（同组排序、跨组、放在两张之间）、被拒绝时卡片回到原处、放在一列最后的卡片确认之后留在那里；日历的"添加已有"只列没有截止日期的（3.18）；Chromium、Firefox、WebKit 各一遍 | P12 |
 | C2 | 筛选的工具栏和显示设置：每种筛选、日期的两个范围、清空；刷新之后还在；`FiltersDropdown` 的名字和 Escape 之后的焦点；`CustomSearchSelect` 的 `defaultOpen` 和 4 个富筛选的调用方（M2 交接第 10 节） | P13 |
 | C3 | 7.5 的下拉框：`DateDropdown` 用键盘打开、只有一份状态；7 个下拉框的列表在按钮旁；在弹窗里打开时后面的页面隐藏；`CustomSelect` 的 3 个调用方（自动归档、日期筛选、浮层的页头）；成员下拉框的 8 个文件 | P12、P14 |
-| C4 | 工作项的弹窗：Tab 在里面转、Escape、点外面、焦点回到打开它的控件；嵌套的"Save this draft?"和选父工作项的 Escape；描述编辑器的 Escape 不再误关；弹窗里 portal 的日期、下拉框、表情能用；`ModalTitle` 的名字；在弹窗里编辑一个描述没有块 id 的工作项、打开一份这样的草稿，不做改动就关上，不问"是否保存"（`isMigrationUpdate`）；Firefox、WebKit 也看一遍焦点 | P14 |
+| C4 | 工作项的弹窗：Tab 在里面转、Escape、点外面、焦点回到打开它的控件；嵌套的"Save this draft?"和选父工作项的 Escape；描述编辑器的 Escape 不再误关；弹窗里 portal 的日期、下拉框、表情能用；`ModalTitle` 的名字；在弹窗里编辑一个描述经接口写入的工作项、打开一份这样的草稿，不做改动就关上，不问"是否保存"；Firefox、WebKit 也看一遍焦点 | P14 |
 | C5 | 详情：属性的每个下拉框、子工作项（添加已有、新建、移走）、关联（跨项目）、链接（元数据出现）；快捷操作菜单用键盘打开（P12/T11 已删零消费者子菜单）；层叠顺序（开着弹窗时页面上的元素不画在它之上）。表情、时间线、描述的历史在 C6（它们的页面在 P15，对抗性评审 M19） | P14 |
 | C6 | 评论：发、改（"已编辑"）、删、表情；每条评论的控件以作者为名（读屏）；只有作者有编辑，作者和项目管理员有删除（决策点 8）；空评论不能发；打开表情回应的选择器时 Network 面板没有 `cdn.jsdelivr.net`、控制台没有 CSP 违规（M2 交接第 8 节）。工作项的表情、时间线（排序、只看评论或动态）、描述的历史和还原 | P15 |
 | C7 | 命令面板：工作项的命令、搜索（编号、标题）、主题命令（失败时不改主题）；在中文界面下 | P15 |
@@ -2063,7 +2068,7 @@ M3 的校准：组内改动的行数估得准（估 9,550、实 9,879）；组�
 - **做法**：
   - 一个平台包 `platform/gate`（`Keyed[K comparable]`，带 `context` 的按键的信号量，约 100 行）；`issue` 在 `issue/app` 声明端口 `WriteGate.Enter(ctx, projectIDs) (release, error)`（P1b 一次一个项目（`Enter(ctx, projectID) (leave, error)`），P3 加多个（P1b spec 第 3 节第 10 条）），`bootstrap/gate.go` 用它实现。
   - 每个工作项一侧的写（含发布草稿）在预检之后、**取连接之前**进入它的项目的闸门：每个项目在一个进程里至多 K 个写在数据库里（`issue.write_gate.per_project`，默认 2），其余在进程里等，不持连接。跨项目的写（关联）按项目 `id` 升序一次取齐它到达的每个项目的闸门，任一个失败时放回已取的。
-  - 等的上限：`issue.write_gate.max_wait`（默认 2 秒）、每个项目的等待者 `issue.write_gate.max_queue`（默认 64）、请求的期限，先到的那个让请求得到 503 `server_busy`（`Retry-After: 1`，M2 已有的码）。兜底：工作项一侧的写的事务 `SET LOCAL lock_timeout`（`issue.write_lock_timeout`，默认 5 秒），由 `platform/postgres` 的 `TxManager` 的选项 `LockTimeout` 在 `BEGIN` 之后发，超过时（`55P03`）在 `bootstrap/gate.go` 换成同一个 503（6.1）。
+  - 等的上限：`issue.write_gate.max_wait`（默认 2 秒）、每个项目的等待者 `issue.write_gate.max_queue`（默认 64）、请求的期限，先到的那个让请求得到 503 `server_busy`（`Retry-After: 1`，M2 已有的码）。兜底：每个接口请求的事务 `SET LOCAL lock_timeout`（`database.lock_timeout`，默认 5 秒），由 `platform/postgres` 的 `TxManager` 的选项 `LockTimeout` 在 `BEGIN` 之后发，超过时（`55P03`）在 `bootstrap/transactions.go` 换成同一个 503（6.1）。
   - 闸门不是数据库的锁：持着它的请求不在持数据库的锁或连接时再等别的闸门，不走闸门的写（M3 的项目管理类的写、删除项目和工作区、后台的任务）不等它，所以它不改变 3.5 的取锁顺序、不与数据库的锁成环。
   - K 是每个进程的；多个进程时每个进程各 K 个。闸门限的是每个项目的份额，同时热的项目达到池的大小除以 K（默认 5 个）时，等锁的写仍能占满池；连接池的大小与 K、同时热的项目数由 M8 的部署交接写明（13.2）。
   - 测试：`platform/gate` 的单元测试（9.1）；交错 20 经真实的连接池跑，断言另一个项目上的读的耗时（9.3）。
@@ -2565,7 +2570,7 @@ M3 的校准：组内改动的行数估得准（估 9,550、实 9,879）；组�
 | [M5](../M5-files/handoffs/M4-closeout.md) | **M2 收尾交接第 1 节原样**（命令行的只投递 River 客户端；负责人："做好记录，以后别漏了"），注明 M3、M4 都没有投递任务的命令，并附一句：只投递的客户端已在 `platform/jobs`（`NewInserter`，M4/P6），第一个投递任务的命令加入时把它交给命令行的组合，并照 3.20 声明它会投递的种类。**附件**：`Issue.attachment_count` 和它的排序码、显示属性"附件"（3.2）；编辑器去掉 `disabledExtensions` 里的 `image`，图片的上传和显示经 M5 的文件接口（3.1、7.6）；工作项详情的附件区、评论的附件；草稿若带附件，发布时随之移到工作项；`file_assets` 指向工作项、评论、草稿的外键在 4.16 的图上延伸，`deleteIssue` 的连带和删除的语句随之延伸（第 12 节约束 8），60 天清理加上 M5 的清理者（3.21 的写法）。**内容标识**：打开图片之后，`skip_activity` 的内容标识加上按顺序的 `image-component[src]`（3.7，对抗性评审 I4），换一张图不能不留痕迹。**删除**：M5 的表加进 `furnishIssueRows`，M3、M4 的删除故事随之断言到它们；挂在项目、工作区下的行在删除项目、工作区时照 3.6 的写法由订阅 `project.deleted`、`workspace.deleted` 的任务软删除，写下请求的时刻和删除者（决策点 7）。**事件**：附件的增删是否另有事件，由 M5 照 3.19 的写法定 |
 | [M6](../M6-cycles-modules/handoffs/M4-closeout.md) | **自身页面验收（负责人 P10A-S1 选A）**：迭代、模块及各自归档目录的完整可用/整页零失败归M6接通时验收，接收P10a spec§2.4/T8的逐请求记录（含方法、URL/query、触发、状态、源码归属、证据和期限），替换旧领域接口并删除过渡记录，以真实有效实体核详情/统计/目录；保留组件未接通的代价不算M4完成了此验收。P10a实际拆除/保留及T8 r1六入口75条API、analytics/progress组件/service层证据见[P10a review §6](reviews/P10a-web-issue-types-review.md#6-移交事项)。无工作项列表与领域自身尚未接通是两项代价；归档feature tabs条件/真实挂载/404后持续loader不写成目录成功。T5 r1已删普通Base最后cycle/module写链，真实草稿DTO方法保留；M6按自身真实数据恢复，不复活旧nested/空壳。整审A-02已删旧列表无入口的distribution-update及两领域wrapper，真实analytics/progress加载与calculateCycleProgress七测保留，不交M6复活死算法。T8合法archive fixture触发既有catch非action写loader及嵌套button缺陷归M6有效实体/错误刷新验收，原始证据见review§7。**加回 P10a 删除的工作项列表**（7.2，对抗性评审 I7）：迭代、模块的列表 store 和筛选 store、两个布局根、迭代和模块的详情页与已归档的根上的列表部分、`EIssuesStoreType` 的 `CYCLE`、`MODULE` 和它们的分支、分组头的"添加已有"、日历的 `addIssuesToView`、迭代和模块的空状态、活动迭代和进度侧栏对列表 store 的调用、迭代的转移弹窗；照 Plane 的源码写在 `paged-groups.ts` 和新的列表接口上，不恢复 Plane 的列表引擎；`existing-issues-list-modal.tsx` 的迭代、模块调用方随之加回（弹窗本身 M4 已改接 `issue-search`、删去正的 `tabIndex`）。`Issue.cycle_id`、`module_ids` 和它们的写入（3.2）；列表的筛选、分组、排序加上迭代、模块（3.16 的词汇在 `issue/domain/listvocab.go`：加取值、加 SQL 的一支，`issue-order.json` 加行；`IssueListSettings` 随之认它们）；显示属性的"迭代""模块"；自动归档的条件加上迭代、模块的条件（3.8）；`cycle_issues`、`module_issues` 的外键、连带、清理者，加进 `furnishIssueRows`，删除项目、工作区时照 3.6 订阅两个删除的事件；`getTabIndex` 若 M6 还有调用方，最后一个删去的删除它和两份 `tab-indices.ts`（P16 的计数）；`dropdowns/date-range.tsx`、`dropdowns/project/base.tsx` 在迭代、模块的表单里核对 |
 | [M7](../M7-collaboration/handoffs/M4-closeout.md) | **收集箱**（M1-P3、M1-P5 交接以转交关闭，原文的细节一并写进）：来源的取值（`EInboxIssueSource` 的 `IN_APP`、`FORMS`、`EMAIL`；前端只创建 `IN_APP`；收集箱详情对 `FORMS` 显示"Intake Form user"的一支，`inbox/content/issue-root.tsx`；保留表单或邮件来源时改写项目功能设置里收集箱的说明）；由系统代为创建的工作项记在谁名下、怎样显示（照决策点 4 的结论；不要恢复按邮箱或名字猜测的写法；M1/P5 删掉了 `inbox-list-item.tsx`、`peek-overview/properties.tsx` 的两处）；自动归档的条件加上收集箱的状态（3.8）；工作项动态的动词 CHECK 为收集箱的状态放宽（4.11）；`select-duplicate.tsx` 的页面核对。**通知**：订阅、取消订阅的接口和 `is_subscribed`（3.12）；M4 的关注只由服务端写，关注者后来可能读不到这个工作项（降为"只看自己"的访客、标志关掉、被移出），所以通知在发出的那一刻按 `issue.read` 加访客规则重新判定（对抗性评审 M5）；通知由 3.19 的事件产生（删除时子树里每个工作项一个 `issue.deleted`）；动态的 `comment` 列是否进入接口（3.13）。**视图**：负责人 P10A-S1 选A，自身项目视图/工作区视图完整可用与整页零失败归M7接通时验收，接收P10a spec§2.4/T8的逐请求记录（方法、URL/query、触发、状态、源码归属、证据和期限），替换旧接口、删除过渡记录并核真实有效视图；不能沿用未来领域未接通的记录永久放行。加回 P10a 删除的项目视图、工作区视图的工作项列表（`EIssuesStoreType` 的 `PROJECT_VIEW`、`GLOBAL`，两个布局根，`workspace-views/[globalViewId]` 和项目视图详情页的列表部分，7.2），照 Plane 的源码写在新的引擎上；跨项目的列表（3.16 的引擎以项目为参数，加工作区的一支）；个人主页按标签分组时工作区一级的标签（3.16）。**其他**：services/inbox/inbox-issue.service.ts在P10a只准确化既有输入/响应：create描述输入Partial<IssueDetail>，updateIssue用显式旧请求输入承载Partial<IssueDetail>与可选string skip_activity；update的状态/查重/延后元数据继续所属DTO；响应嵌套Issue\|IssueDetail，普通列表无描述。T5已用旧类型完成请求flag隔离、absence rollback及完整响应accept，T6已机械换生成合同并以原exact三文件25测重验、r1独评Approved；准确输入/响应、T8实际视图请求及有效实体限制见[P10a review §6](reviews/P10a-web-issue-types-review.md#6-移交事项)；wire、旧地址与until M7不变，M7随自身接口删除该过渡与最后旧请求类型。M4接入强类型新接口时在接入阶段闭合所需boolean合同，不为等待P14保留string兼容层；P14既定页面性质验收不自动修改此M7旧路径。；命令面板的迭代、视图、收集箱结果；删除工作项时清掉最近访问（4.16）；`frame-src`；`projectMemberIds` 的最后一个读者改完时删除它；`getTabIndex` 同 M6 一行 |
-| [M8](../M8-open-release/handoffs/M4-closeout.md) | **Webhook** 订阅 3.19 的事件（工作项、评论、关联、链接，和 P9 的 `project.deleted`、`workspace.deleted`；事件名单是契约的一部分）；**不发布事件的连带**只剩删除标签摘下的 `issue_labels`（3.6），要由 M8 给标签加的事件覆盖；`platform/outbound` 给 Webhook 的投递复用（6.8，IANA 的两张登记表和本机的接口地址）。**部署**：`pg_trgm` 的部署要求（M0-P4 交接，原样）和库的 `LC_CTYPE`（pg_trgm 取三元组依赖它，中文的搜索，3.18）；`outbound.allow_cidrs` 只在测试环境（8.8）；清理和删除任务的配置（3.21、3.6）；连接的参数 `jit = off`、`plan_cache_mode = force_custom_plan` 由 nerve 自己设，部署只核对它们没有被覆盖（3.16）；连接池的大小与写闸门的 K、同时热的项目数（多个进程时每个进程各 K 个；同时热的项目达到池的大小除以 K 时等锁的写仍能占满池，11.11），以及一个工作项的写的等待：闸门上至多 `issue.write_gate.max_wait`（或到请求的期限），数据库里每一次等锁各至多 `issue.write_lock_timeout`，同时热的项目达到 ⌈池 / K⌉ 个时另有池里的等待，只以请求的期限为界；配置的规则（`max_wait` 加 `write_lock_timeout` 短于 `server.request_timeout`）只盖住闸门和一次等锁，等到请求的期限的写答 500（M4/P1b spec 第 5 节）；`nerve users set-email` 在持续写入的账户上要等外键的 `FOR KEY SHARE`（3.5，对抗性评审 M2）：给它加 `lock_timeout` 和重试的提示。**性能**：列表的 v0 目标是一个项目至多约 2 万个未删除的工作项（3.16 的实测，决策点 7），更大的项目、按 `-created_at` 的单列索引式查询、个人主页的跨项目列表（顺序扫描整个工作区）由 M8 按收尾的数字决定；搜索、删除的请求和任务（P1b、P9 的 spec）、清理的数字。**核对**：标注块的默认表情图在 M4 改为原生表情之后，M8 的 M1 收尾交接的那一项只剩核对；`CustomSearchSelect` 的三个文字和 `AlertModalCore` 的按钮文字在 M4–M7 的调用方都传了之后改为必传 |
+| [M8](../M8-open-release/handoffs/M4-closeout.md) | **Webhook** 订阅 3.19 的事件（工作项、评论、关联、链接，和 P9 的 `project.deleted`、`workspace.deleted`；事件名单是契约的一部分）；**不发布事件的连带**只剩删除标签摘下的 `issue_labels`（3.6），要由 M8 给标签加的事件覆盖；`platform/outbound` 给 Webhook 的投递复用（6.8，IANA 的两张登记表和本机的接口地址）。**部署**：`pg_trgm` 的部署要求（M0-P4 交接，原样）和库的 `LC_CTYPE`（pg_trgm 取三元组依赖它，中文的搜索，3.18）；`outbound.allow_cidrs` 只在测试环境（8.8）；清理和删除任务的配置（3.21、3.6）；连接的参数 `jit = off`、`plan_cache_mode = force_custom_plan` 由 nerve 自己设，部署只核对它们没有被覆盖（3.16）；连接池的大小与写闸门的 K、同时热的项目数（多个进程时每个进程各 K 个；同时热的项目达到池的大小除以 K 时等锁的写仍能占满池，11.11），以及一个工作项的写的等待：闸门上至多 `issue.write_gate.max_wait`（或到请求的期限），数据库里每一次等锁各至多 `database.lock_timeout`，同时热的项目达到 ⌈池 / K⌉ 个时另有池里的等待，只以请求的期限为界；配置的规则（`issue.write_gate.max_wait` 加 `database.lock_timeout` 短于 `server.request_timeout`）只盖住闸门和一次等锁，等到请求的期限的写答 500（M4/P1b spec 第 5 节）；`nerve users set-email` 在持续写入的账户上要等外键的 `FOR KEY SHARE`（3.5，对抗性评审 M2）：给它加 `lock_timeout` 和重试的提示。**性能**：列表的 v0 目标是一个项目至多约 2 万个未删除的工作项（3.16 的实测，决策点 7），更大的项目、按 `-created_at` 的单列索引式查询、个人主页的跨项目列表（顺序扫描整个工作区）由 M8 按收尾的数字决定；搜索、删除的请求和任务（P1b、P9 的 spec）、清理的数字。**核对**：标注块的默认表情图在 M4 改为原生表情之后，M8 的 M1 收尾交接的那一项只剩核对；`CustomSearchSelect` 的三个文字和 `AlertModalCore` 的按钮文字在 M4–M7 的调用方都传了之后改为必传 |
 
 ---
 
@@ -2626,7 +2631,7 @@ P7/P9历史子证据保持原范围；以上十八项现由最终收尾验收及
 | 删除一个大的项目、工作区（SP2：2 万个工作项的项目 8.6 秒，五个这样的项目的工作区 36.5 秒，请求的期限 15 秒） | 同步的连带在规模目标上删不掉一个工作区，期间工作区的每个项目的写都在等 | 决策点 7（负责人裁定 A）：工作项一侧的行由任务分批软删除，请求只做 M3 的几步；每个删除的项目一个任务，按 `id` 的键集（SP4：没有键集的语句是平方的，一个项目的 40 万行动态 53.9 秒，键集 1.8 秒），每次运行 45 秒的预算、用完就 snooze 而不算一次尝试；窗口里的读写经项目的门当作不存在（3.6，逐条测试）；任务失败时行留在窗口的样子，随项目的物理清理消失；P1b 在规模目标上量，P9 的通过线是每个任务一次运行做完 |
 | 工作项一侧的删除任务是第一个跨模块的异步效果（决策点 7 的 A） | 窗口里某个读写漏了项目的门，就会看到已删除的项目里的工作项；一条行写成了别的删除的时刻和删除者 | 3.6 逐条列出读写的路径和它经过的门；9.3 的窗口测试在任务之前、之后各问一次；矩阵的"项目已删除"一列在任务前后各跑一次；每个项目只由它自己的任务写，跨项目的关联行属于先删除的那一端（3.5），交错 24、25 断言每一行写下的是谁的删除；P1–P8 的过渡写法与任务用同一组语句和编排 |
 | 一个热的项目占满连接池（SP1：200 个写排在一个项目上时，别的项目的读等约 875 ms；A、B 相同） | 整个实例的请求变慢 | 写闸门（11.11）：每个项目每个进程至多 K 个写在数据库里，其余在进程里等，不持连接，等不到 503 `server_busy`；`lock_timeout` 兜底；交错 20 经真实的连接池断言别的项目的读的耗时。代价是热的项目上排得太久的写得到 503、要由客户端重试（决策点 1）；K 和池的大小在多进程时由 M8 定 |
-| `issue_activities` 的增长（每个改动一行，描述的动态存完整的 HTML，3.13） | 表和索引变大，列表的动态读得慢 | 动态按工作项分页读（`(issue_id, created_at, id)` 的索引）；仅最新动态仍是同作者description时合并，无600秒限制；描述版本才有600秒滑动窗口；Nerve 与 Plane 一样不清理活的动态；M8 的性能测量量它的大小 |
+| `issue_activities` 的增长（每个改动一行，描述的动态不存内容，3.13） | 表和索引变大，列表的动态读得慢 | 动态按工作项分页读（`(issue_id, created_at, id)` 的索引）；仅最新动态仍是同作者description时合并，无600秒限制；描述版本才有600秒滑动窗口；Nerve 与 Plane 一样不清理活的动态；M8 的性能测量量它的大小 |
 | 前端换型（`Issue` 取代 Plane 的类型）：131 个使用方，列表、详情、浮层、收集箱读同一份工作项 | 一个任务改不完；中途不能编译 | P10a"先收窄、后换型"：先删掉对 `Issue` 没有的字段的读取（`TIssue` 还在，每个任务能编译），最后一个任务只剩导入、改名和可空性的机械替换（7.2）；列表的形状在 P10b、详情的类型在 P11 随各自的 store 换掉 |
 | M6、M7 的工作项列表在 P10a 删除（7.2） | M6、M7 之前这些页面没有工作项列表，自身接口也未接通，真实名称/详情/统计/目录可能无法取得 | 负责人P10A-S1选A：保留领域装载，精确记录未接通请求和两项可见代价；M4拆除边界与M6/M7自身整页验收分开，后者接通时验证并删除过渡记录。不留兼容层；列表照Plane源码在新引擎加回，责任写进13.2 |
 | 收尾超出（M3 的收尾实际 16 个任务，另有多轮修复和浏览器核对之后的修复） | 合并推迟 | 浏览器核对分在各页面段（C1–C11），收尾只做 C12；收尾的任务数按 M3 的实际定为 14，修复轮按 M3 的写法另计 |
@@ -2635,7 +2640,6 @@ P7/P9历史子证据保持原范围；以上十八项现由最终收尾验收及
 | 只投递的客户端不检查种类（S4） | 漏登记的种类安静地留在 `river_job` 里没人做 | 模块声明会投递的种类，建工作的客户端时逐个核对，有变异测试（3.20、6.6） |
 | `pg_trgm` 与迁移角色、中文的查询（S2 的余下部分） | 迁移失败；两个字的中文查询走顺序扫描 | S2 已验证 sqlc、类型、授权（0.3）；P8 的第 6 个任务在镜像里建扩展，第 12 个任务量中文的耗时；`LC_CTYPE` 写进 M8 的交接 |
 | bluemonday 的放行表与编辑器的输出不一致（S3） | 保存之后格式丢失，或放过不该放的属性 | S3 的往返测试以 `@nerve/editor` 导出的样例为准，每个扩展一例，另有经接口写入的 HTML；放行表只在 `issue/adapter/content` 一处；新扩展加入时往返测试先失败 |
-| `skip_activity` 的内容标识不含格式（3.7） | 只改格式的保存带上标志就不留动态和版本 | 写明的口子，登记差异（4.17）和 8.2；文字、提及、链接的去处、勾选框的改动都照常记下，S3 的样例含只改链接地址、只改勾选框的两份；M5 打开图片时加上图片的地址（13.2） |
 | 拖动只在服务端确认之后移动卡片（3.22） | 慢网络下拖动显得迟钝 | 请求在路上时卡片停在放下的位置、显示更新中的遮罩，被拒绝时回到原处（3.22）；确认通常在一次往返之内；C1 在节流的网络下核对一次 |
 | 前端的列表（分组、每组分页）与服务端的总数走散（3.22） | 页面的数字与实际不符，卡片在两列里出现或消失 | 第三稿按对抗性评审 I2 重写：组存应答写下的行和它们的 `updatedAt`、固定的 `boundary`，重做只按应答自己的证据判断，那一份工作项按服务端的 `updated_at` 取；确知时加减，看不出时只把受影响的组标 `stale` 重取；九个反例各是 vitest 表的一行 |
 | 测试时间 | 矩阵、交错、列表的集成测试和 22 个故事的页面、接口两个版本；删除断言的轮询 | 矩阵并行、写的格子各用复制的库（M3 的做法）；端到端按故事并行；10 万个工作项、规模目标上的删除的测量只在单独的性能测试里跑，不进每次的持续集成 |

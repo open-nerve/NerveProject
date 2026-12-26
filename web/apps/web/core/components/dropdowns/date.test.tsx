@@ -3,10 +3,11 @@
 import { act, type ComponentProps, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ModalCore, ModalTitle } from "@nerve/ui";
+import { ControlLink, ModalCore, ModalTitle } from "@nerve/ui";
 import { CreateApiTokenForm } from "@/components/api-token/modal/form";
 import { DateDropdown } from "./date";
 import { DateRangeDropdown } from "./date-range";
+import { clearButton } from "./fake-calendar";
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -247,6 +248,65 @@ it("clearing is a named keyboard button that emits once without opening the cale
   expect(closed).not.toHaveBeenCalled();
 });
 
+function KeepsTheDay() {
+  const [value, setValue] = useState<Date | string | null>("2026-10-30");
+  return <DateDropdown buttonVariant="border-with-text" placeholder="Due date" value={value} onChange={setValue} />;
+}
+it.each(["Enter", " "])(
+  "the button that clears the date, pressed by %s, leaves the focus on the date's",
+  async (key) => {
+    await act(async () => root.render(<KeepsTheDay />));
+    const clear = host.querySelector<HTMLButtonElement>('button[aria-label="common.clear_date: Due date"]')!;
+    await act(async () => clear.focus());
+    await press(clear, key);
+    expect(clear.isConnected).toBe(false);
+    expect(document.activeElement).toBe(trigger());
+  }
+);
+
+// a row's link fills it, its dates in it: the browser follows it at a press none of the row's controls prevents
+it.each([
+  { what: "a date", keys: {} },
+  { what: "a date", keys: { metaKey: true } },
+  { what: "a range", keys: {} },
+  { what: "a range", keys: { metaKey: true } },
+])(
+  "the button that clears $what in a row's link does not follow the link, pressed with $keys",
+  async ({ what, keys }) => {
+    const followed = vi.fn();
+    await act(async () =>
+      root.render(
+        <ControlLink href="/work-item" onClick={followed}>
+          {what === "a range" ? (
+            <DateRangeDropdown
+              buttonVariant="border-with-text"
+              customTooltipHeading="Due date"
+              isClearable
+              value={{ from: new Date(2026, 9, 30), to: new Date(2026, 9, 31) }}
+              onSelect={changed}
+            />
+          ) : (
+            <DateDropdown
+              buttonVariant="border-with-text"
+              placeholder="Due date"
+              value="2026-10-30"
+              onChange={changed}
+            />
+          )}
+        </ControlLink>
+      )
+    );
+    let follows = true;
+    await act(async () => {
+      const click = new MouseEvent("click", { bubbles: true, cancelable: true, ...keys });
+      follows = clearButton("Due date")!.dispatchEvent(click);
+    });
+    expect(changed.mock.calls).toEqual([[what === "a range" ? { from: undefined, to: undefined } : null]]);
+    expect(follows).toBe(false);
+    expect(followed).not.toHaveBeenCalled();
+  }
+);
+
 it("the real API token form keeps tomorrow as its minimum and submits the custom day at the current local time", async () => {
   const submitted = vi.fn<ComponentProps<typeof CreateApiTokenForm>["onSubmit"]>(async () => undefined);
   await act(async () =>
@@ -294,7 +354,7 @@ it("the real API token form keeps tomorrow as its minimum and submits the custom
   expect(submitted.mock.calls[0]?.[0]).toEqual({
     label: "deploy",
     description: "",
-    expired_at: new Date(2026, 9, 31, 12).toISOString(),
+    expires_at: new Date(2026, 9, 31, 12).toISOString(),
   });
   expect(host.getAttribute("aria-hidden")).toBe("true");
 });

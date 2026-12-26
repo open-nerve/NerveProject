@@ -179,21 +179,34 @@ describe("InboxContentRoot, the detail region", () => {
     expect(modal("decline")).toBeNull();
   });
 
-  it("keeps the region and an open modal while a read again withdraws the header and the detail (R34)", async () => {
+  it("keeps the header, the detail and an open modal while the work item is read again (R34)", async () => {
     await shown();
     await click("wide decline");
+    const drawn = () => [region(), host.querySelector("[data-header]"), body(), modal("decline")];
+    const before = drawn();
+    expect(before).not.toContain(null);
     const again = tab.app.issue.issues.refreshAuthoritative("i-x");
     await act(async () => until(() => tab.nerve.to("/api/v0/issues/i-x").length === 1, "the read again"));
-    expect(body()).toBeNull();
-    expect(host.querySelector("[data-header]")).toBeNull();
-    expect(region()).not.toBeNull();
-    expect(modal("decline")).not.toBeNull();
+    expect(drawn()).toEqual(before);
     tab.nerve
       .to("/api/v0/issues/i-x")[0]!
       .answer(json(200, detailOf("x", { intake: { status: "declined", snoozed_till: null, duplicate_to_id: null } })));
     await act(async () => void (await again));
-    expect(body()?.dataset.body).toBe("i-x");
+    expect(drawn()).toEqual(before);
+  });
+
+  it("keeps the region and an open modal once a read again that failed withdraws the header and the detail (R34)", async () => {
+    await shown();
+    await click("wide decline");
+    const again = tab.app.issue.issues.refreshAuthoritative("i-x").catch(() => undefined);
+    await act(async () => until(() => tab.nerve.to("/api/v0/issues/i-x").length === 1, "the read again"));
+    tab.nerve.to("/api/v0/issues/i-x")[0]!.answer(problem(503, "service.unavailable"));
+    await act(async () => void (await again));
+    expect(host.querySelector("[data-header]")).toBeNull();
+    expect(body()).toBeNull();
+    expect(region()).not.toBeNull();
     expect(modal("decline")).not.toBeNull();
+    expect(selected()).toBe("i-x");
   });
 
   it("clears the selection (replace) and says why once a later read finds the work item gone", async () => {

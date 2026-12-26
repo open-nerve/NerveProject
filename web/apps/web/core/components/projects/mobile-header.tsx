@@ -4,13 +4,11 @@
  * See the LICENSE file for details.
  */
 
-import { useCallback } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { ChevronDownOutline, FilterOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
-import type { TProjectFilters } from "@nerve/types";
 import { calculateTotalFilters } from "@nerve/utils";
 // components
 import { FiltersDropdown } from "@/components/issues/issue-layouts/filters";
@@ -28,31 +26,13 @@ export const ProjectsListMobileHeader = observer(function ProjectsListMobileHead
   const {
     currentWorkspaceDisplayFilters: displayFilters,
     currentWorkspaceFilters: filters,
+    toggleFilter,
     updateDisplayFilters,
-    updateFilters,
   } = useProjectFilter();
 
   const {
     workspace: { workspaceMemberIds },
   } = useMember();
-
-  const handleFilters = useCallback(
-    (key: keyof TProjectFilters, value: string | string[]) => {
-      if (!workspaceSlug) return;
-      const newValues = filters?.[key] ?? [];
-      if (Array.isArray(value))
-        value.forEach((val) => {
-          if (!newValues.includes(val)) newValues.push(val);
-          else newValues.splice(newValues.indexOf(val), 1);
-        });
-      else {
-        if (filters?.[key]?.includes(value)) newValues.splice(newValues.indexOf(value), 1);
-        else newValues.push(value);
-      }
-      updateFilters(workspaceSlug, { [key]: newValues });
-    },
-    [filters, updateFilters, workspaceSlug]
-  );
 
   const isFiltersApplied = calculateTotalFilters(filters ?? {}) !== 0;
 
@@ -85,7 +65,10 @@ export const ProjectsListMobileHeader = observer(function ProjectsListMobileHead
           <ProjectFiltersSelection
             displayFilters={displayFilters ?? {}}
             filters={filters ?? {}}
-            handleFiltersUpdate={handleFilters}
+            handleFiltersUpdate={(key, value) => {
+              if (!workspaceSlug) return;
+              toggleFilter(workspaceSlug, key, value);
+            }}
             handleDisplayFiltersUpdate={(val) => {
               if (!workspaceSlug) return;
               updateDisplayFilters(workspaceSlug, val);

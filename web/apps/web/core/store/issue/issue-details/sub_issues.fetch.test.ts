@@ -59,6 +59,27 @@ it.each(["fetch", "create"])(
     expect(tab.nerve.calls.some((call) => /cycles|modules/.test(call.path))).toBe(false);
   }
 );
+it("asks nothing more of a parent that has as many children as were read", async () => {
+  directoriesAndParent();
+  tab.app.issue.issues.acceptRead({ ...parent, sub_issues_count: 1 }, tab.app.issue.captureRead());
+  const sent = await requestedIssue(tab.nerve, read, ["GET", "/api/v0/issues/parent/sub-issues"]);
+  sent.call.answer(json(200, { data: [child] }));
+  await sent.promise;
+  expect(store().subIssuesByIssueId(parent.id)).toEqual([child.id]);
+  expect(tab.nerve.to("/api/v0/issues/parent")).toEqual([]);
+});
+it("reads a parent that is not held, whatever the number of its children", async () => {
+  directoriesAndParent();
+  const sent = await requestedIssue(tab.nerve, () => store().fetchSubIssues("ws", "A", "elsewhere"), [
+    "GET",
+    "/api/v0/issues/elsewhere/sub-issues",
+  ]);
+  sent.call.answer(json(200, { data: [] }));
+  await until(() => tab.nerve.to("/api/v0/issues/elsewhere").length === 1, "the parent");
+  tab.nerve.to("/api/v0/issues/elsewhere")[0]!.answer(json(200, issueDetailOf("elsewhere")));
+  await sent.promise;
+  expect(tab.app.issue.issues.getIssueById("elsewhere")).toBeDefined();
+});
 it("keeps the last complete collection across an ordinary refusal", async () => {
   directoriesAndParent();
   const first = await requestedIssue(tab.nerve, read, ["GET", "/api/v0/issues/parent/sub-issues"]);
@@ -101,7 +122,7 @@ it("deletedParentDiscardsSubReadWaitingForAuthoritativeParent", async () => {
   await expect(reading.promise).rejects.toBeInstanceOf(SessionChangedError);
   expect(store().subIssuesByIssueId(parent.id)).toBeUndefined();
   expect(store().stateDistributionByIssueId(parent.id)).toBeUndefined();
-  expect(tab.app.issue.issues.held(child.id)).toBeNull();
+  expect(tab.app.issue.issues.getIssueById(child.id)).toBeUndefined();
 });
 it.each(["unknown", "revoked"])("rejects %s scope before GET", async (kind) => {
   if (kind === "revoked") await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, []);

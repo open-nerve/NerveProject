@@ -13,7 +13,8 @@ import { answer, cardOf, cards, changeState, listRead, noteOf, pageState, render
 import { press } from "../sidebar/fake-header-menus";
 
 // A card's actions (P4 spec 2.6, R16, R25): beside its one main button, each named by its row and reached by the
-// keyboard, shown as the card is hovered or holds the focus: mark read or unread; archive or unarchive, unless the
+// keyboard, shown as the card is hovered or holds the focus, until when they leave the pointer to the main button they
+// lie over, and always on a screen that nothing hovers: mark read or unread; archive or unarchive, unless the
 // snoozed are listed; the snooze menu, unless the archived are (viewOffers: the page never makes a notification both
 // archived and snoozed; nerve lists one made so elsewhere in the archived view, M8 P5 spec §2.7). Each sends its change
 // through the store, one at a time, out of use meanwhile; says it once nerve has made it, or why not, never both; for
@@ -116,12 +117,25 @@ describe("NotificationActions", () => {
     for (const button of actionsOf("WEB-1 One")) {
       expect(button.getAttribute("type")).toBe("button");
       expect(button.tabIndex).toBe(0);
-      // shown as the card is hovered and as it holds the focus, nothing hiding it until then (Tab reaches it)
+      // shown, and pressed by a pointer, as the card is hovered, as it holds the focus, and where nothing hovers;
+      // nothing hides it from the keyboard until then (Tab reaches it)
       const classes: string[] = [];
       for (let at: Element | null = button; at && at !== card; at = at.parentElement) classes.push(...at.classList);
       expect(classes).not.toContain("hidden");
-      expect(classes).toEqual(expect.arrayContaining(["group-hover:opacity-100", "group-focus-within:opacity-100"]));
+      expect(classes).toEqual(expect.arrayContaining(["opacity-0", "pointer-events-none"]));
+      for (const when of ["group-hover", "group-focus-within", "[@media(hover:none)]"])
+        expect(classes).toEqual(expect.arrayContaining([`${when}:opacity-100`, `${when}:pointer-events-auto`]));
     }
+  });
+
+  it("has the sentence leave them room where they always show, which they would cover the end of", async () => {
+    await listed([one]);
+    const main = cardOf(host, "WEB-1 One")!.querySelector("button")!;
+    const classes: string[] = [];
+    for (let at = main.querySelector(".line-clamp-2"); at && at !== main; at = at.parentElement)
+      classes.push(...at.classList);
+    // three small buttons with the gaps between them: 68 pixels
+    expect(classes).toContain("[@media(hover:none)]:pr-17");
   });
 
   it("offers no archive in the snoozed view, the snooze menu first ending the snooze (R25)", async () => {

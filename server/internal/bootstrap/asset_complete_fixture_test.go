@@ -25,6 +25,12 @@ func newAssetCompleteWorld(t *testing.T, alter func(*assetComponents)) (issueWor
 
 func newAssetCompleteWorldWith(t *testing.T, configure func(*config.Config), alter func(*assetComponents)) (issueWorld, *local.Store) {
 	t.Helper()
+	return newAssetCompleteWorldLogging(t, slog.New(slog.DiscardHandler), configure, alter)
+}
+
+// newAssetCompleteWorldLogging is newAssetCompleteWorldWith logging to logger.
+func newAssetCompleteWorldLogging(t *testing.T, logger *slog.Logger, configure func(*config.Config), alter func(*assetComponents)) (issueWorld, *local.Store) {
+	t.Helper()
 	dbURL := pgtest.NewDatabase(t)
 	cfg := testConfig(t, dbURL, false)
 	configure(&cfg)
@@ -38,7 +44,7 @@ func newAssetCompleteWorldWith(t *testing.T, configure func(*config.Config), alt
 		}
 		return components, err
 	}
-	a, err := newAppWithFactories(t.Context(), cfg, slog.New(slog.DiscardHandler), migrations.FS(), testWebUI, appFactories{pool: requests.pool, assets: factory})
+	a, err := newAppWithFactories(t.Context(), cfg, logger, migrations.FS(), testWebUI, appFactories{pool: requests.pool, assets: factory})
 	if err != nil {
 		t.Fatal(err)
 	}

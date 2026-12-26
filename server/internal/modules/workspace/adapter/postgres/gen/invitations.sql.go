@@ -14,7 +14,7 @@ import (
 
 const acceptInvitation = `-- name: AcceptInvitation :exec
 UPDATE workspace_member_invites
-SET accepted = true, responded_at = $1::timestamptz, deleted_at = $1::timestamptz, updated_at = $1,
+SET responded_at = $1::timestamptz, deleted_at = $1::timestamptz, updated_at = $1,
     updated_by_id = $2::uuid
 WHERE id = $3
 `
@@ -25,8 +25,8 @@ type AcceptInvitationParams struct {
 	ID         uuid.UUID
 }
 
-// acceptWorkspaceInvitation, under the workspace's FOR NO KEY UPDATE and the invitation's FOR UPDATE: accepted, and
-// deleted at the same moment (M3 design 3.8).
+// acceptWorkspaceInvitation, under the workspace's FOR NO KEY UPDATE and the invitation's FOR UPDATE: answered, and
+// deleted at the same moment, which is how an accepted row is told (M3 design 3.8).
 func (q *Queries) AcceptInvitation(ctx context.Context, arg AcceptInvitationParams) error {
 	_, err := q.db.Exec(ctx, acceptInvitation, arg.Now, arg.AcceptedBy, arg.ID)
 	return err
@@ -36,7 +36,7 @@ const createInvitation = `-- name: CreateInvitation :one
 INSERT INTO workspace_member_invites (id, workspace_id, email, role, created_by_id, updated_by_id, created_at, updated_at)
 VALUES ($1, $2, $3, $4,
         $5, $5, $6, $6)
-RETURNING id, workspace_id, email, role, accepted, responded_at, created_by_id, updated_by_id, created_at, updated_at, deleted_at
+RETURNING id, workspace_id, email, role, responded_at, created_by_id, updated_by_id, created_at, updated_at, deleted_at
 `
 
 type CreateInvitationParams struct {
@@ -66,7 +66,6 @@ func (q *Queries) CreateInvitation(ctx context.Context, arg CreateInvitationPara
 		&i.WorkspaceID,
 		&i.Email,
 		&i.Role,
-		&i.Accepted,
 		&i.RespondedAt,
 		&i.CreatedByID,
 		&i.UpdatedByID,
@@ -142,7 +141,7 @@ func (q *Queries) DeletePendingInvitations(ctx context.Context, arg DeletePendin
 }
 
 const invitationByID = `-- name: InvitationByID :one
-SELECT id, workspace_id, email, role, accepted, responded_at, created_by_id, updated_by_id, created_at, updated_at, deleted_at
+SELECT id, workspace_id, email, role, responded_at, created_by_id, updated_by_id, created_at, updated_at, deleted_at
 FROM workspace_member_invites
 WHERE id = $1 AND deleted_at IS NULL
 `
@@ -156,7 +155,6 @@ func (q *Queries) InvitationByID(ctx context.Context, id uuid.UUID) (WorkspaceMe
 		&i.WorkspaceID,
 		&i.Email,
 		&i.Role,
-		&i.Accepted,
 		&i.RespondedAt,
 		&i.CreatedByID,
 		&i.UpdatedByID,
@@ -171,7 +169,7 @@ const invitationPreview = `-- name: InvitationPreview :one
 SELECT i.workspace_id, w.logo_asset_id, i.id, i.role, i.responded_at, w.name AS workspace_name, w.slug AS workspace_slug
 FROM workspace_member_invites i
 JOIN workspaces w ON w.id = i.workspace_id
-WHERE i.id = $1 AND i.deleted_at IS NULL AND NOT i.accepted AND w.deleted_at IS NULL
+WHERE i.id = $1 AND i.deleted_at IS NULL AND w.deleted_at IS NULL
 `
 
 type InvitationPreviewRow struct {
@@ -201,7 +199,7 @@ func (q *Queries) InvitationPreview(ctx context.Context, id uuid.UUID) (Invitati
 }
 
 const listInvitations = `-- name: ListInvitations :many
-SELECT id, workspace_id, email, role, accepted, responded_at, created_by_id, updated_by_id, created_at, updated_at, deleted_at
+SELECT id, workspace_id, email, role, responded_at, created_by_id, updated_by_id, created_at, updated_at, deleted_at
 FROM workspace_member_invites
 WHERE workspace_id = $1 AND deleted_at IS NULL
 ORDER BY created_at DESC, id
@@ -223,7 +221,6 @@ func (q *Queries) ListInvitations(ctx context.Context, workspaceID uuid.UUID) ([
 			&i.WorkspaceID,
 			&i.Email,
 			&i.Role,
-			&i.Accepted,
 			&i.RespondedAt,
 			&i.CreatedByID,
 			&i.UpdatedByID,
@@ -242,7 +239,7 @@ func (q *Queries) ListInvitations(ctx context.Context, workspaceID uuid.UUID) ([
 }
 
 const lockInvitation = `-- name: LockInvitation :one
-SELECT id, workspace_id, email, role, accepted, responded_at, created_by_id, updated_by_id, created_at, updated_at, deleted_at
+SELECT id, workspace_id, email, role, responded_at, created_by_id, updated_by_id, created_at, updated_at, deleted_at
 FROM workspace_member_invites
 WHERE id = $1 AND deleted_at IS NULL
 FOR UPDATE
@@ -259,7 +256,6 @@ func (q *Queries) LockInvitation(ctx context.Context, id uuid.UUID) (WorkspaceMe
 		&i.WorkspaceID,
 		&i.Email,
 		&i.Role,
-		&i.Accepted,
 		&i.RespondedAt,
 		&i.CreatedByID,
 		&i.UpdatedByID,
@@ -306,45 +302,11 @@ func (q *Queries) LockWorkspaceInvitations(ctx context.Context, workspaceID uuid
 	return items, nil
 }
 
-const shareInvitationPreview = `-- name: ShareInvitationPreview :one
-SELECT i.workspace_id, w.logo_asset_id, i.id, i.role, i.responded_at, w.name AS workspace_name, w.slug AS workspace_slug
-FROM workspace_member_invites i
-JOIN workspaces w ON w.id = i.workspace_id
-WHERE i.id = $1 AND i.deleted_at IS NULL AND NOT i.accepted AND w.deleted_at IS NULL
-FOR SHARE OF i
-`
-
-type ShareInvitationPreviewRow struct {
-	WorkspaceID   uuid.UUID
-	LogoAssetID   *uuid.UUID
-	ID            uuid.UUID
-	Role          int16
-	RespondedAt   *time.Time
-	WorkspaceName string
-	WorkspaceSlug string
-}
-
-// The caller already holds the workspace share lock; only the invitation is locked here.
-func (q *Queries) ShareInvitationPreview(ctx context.Context, id uuid.UUID) (ShareInvitationPreviewRow, error) {
-	row := q.db.QueryRow(ctx, shareInvitationPreview, id)
-	var i ShareInvitationPreviewRow
-	err := row.Scan(
-		&i.WorkspaceID,
-		&i.LogoAssetID,
-		&i.ID,
-		&i.Role,
-		&i.RespondedAt,
-		&i.WorkspaceName,
-		&i.WorkspaceSlug,
-	)
-	return i, err
-}
-
 const updateInvitationRole = `-- name: UpdateInvitationRole :one
 UPDATE workspace_member_invites
 SET role = $1, updated_by_id = $2, updated_at = $3
 WHERE id = $4
-RETURNING id, workspace_id, email, role, accepted, responded_at, created_by_id, updated_by_id, created_at, updated_at, deleted_at
+RETURNING id, workspace_id, email, role, responded_at, created_by_id, updated_by_id, created_at, updated_at, deleted_at
 `
 
 type UpdateInvitationRoleParams struct {
@@ -368,7 +330,6 @@ func (q *Queries) UpdateInvitationRole(ctx context.Context, arg UpdateInvitation
 		&i.WorkspaceID,
 		&i.Email,
 		&i.Role,
-		&i.Accepted,
 		&i.RespondedAt,
 		&i.CreatedByID,
 		&i.UpdatedByID,

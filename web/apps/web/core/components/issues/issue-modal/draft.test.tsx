@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Draft } from "@nerve/api-client";
-import React, { act, forwardRef, useImperativeHandle } from "react";
+import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -10,7 +10,6 @@ import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { draftOf, issueDetailOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import { toasts } from "@/lib/fake-toast";
 import { EIssuesStoreType } from "@nerve/types";
-import type { RichTextEditor } from "@/components/editor/rich-text";
 import { StoreContext } from "@/lib/store-context";
 import type { RootStore } from "@/store/root.store";
 import { CreateUpdateIssueModalBase } from "./base";
@@ -76,18 +75,7 @@ vi.mock("@/components/dropdowns/project/dropdown", () => ({
     </select>
   ),
 }));
-vi.mock("@/components/editor/rich-text", () => ({
-  RichTextEditor: forwardRef((props: React.ComponentProps<typeof RichTextEditor>, ref) => {
-    useImperativeHandle(ref, () => ({ isEditorReadyToDiscard: () => true, clearEditor: () => {} }));
-    return (
-      <textarea
-        aria-label="description"
-        value={props.initialValue ?? ""}
-        onChange={(event) => props.onChange?.({}, event.target.value)}
-      />
-    );
-  }),
-}));
+vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ sidebarCollapsed: false }) }));
 vi.mock("../workspace-draft/draft-issue-properties", () => ({ DraftIssueProperties: () => null }));
 vi.mock("../workspace-draft/quick-action", () => ({
@@ -147,7 +135,7 @@ beforeEach(async () => {
     payload: {
       name: "before",
       description_html: "<p>Keep unresolved content</p>",
-      priority: "future-invalid-priority",
+      priority: "urgent",
       state_id: "missing-state",
       parent_id: "missing-parent",
       assignee_ids: ["missing-member"],
@@ -206,7 +194,7 @@ const submit = () =>
   act(async () =>
     container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
   );
-it("savesUnassignedDraftWithoutLosingUntouchedFields: empty name preserves unknown priority and all unresolved references", async () => {
+it("savesUnassignedDraftWithoutLosingUntouchedFields: empty name preserves the priority and all unresolved references", async () => {
   await render();
   expect(container.querySelector('[aria-label="description"]')).not.toBeNull();
   await input('input[name="name"]', "");

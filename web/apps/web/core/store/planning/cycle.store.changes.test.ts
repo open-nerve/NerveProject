@@ -23,6 +23,7 @@ import {
   rowOf,
 } from "@/store/planning/fake-cycles";
 import { cycleOf } from "@/store/project/fake-projects";
+import type { RootStore } from "@/store/root.store";
 
 // The changes of the cycles (M6 design 3.1–3.8; P5a spec 2.2, R9; v0 design 7.7), against a fake nerve that answers
 // each request when the test says. They go one at a time; a deletion or a transfer finds its cycle in its turn; nerve's
@@ -77,9 +78,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** The projects whose lists of work items the store has read again, in a stand-in for the store that holds them. */
+const refreshed: string[] = [];
+const workItems = {
+  scope: (slug: string, projectId: string) => `${slug}/${projectId}`,
+  markScopeListsStale: (scope: string) => void refreshed.push(scope),
+} as unknown as RootStore["issue"];
+
 /** A tab whose store holds web's two lists, and S2's own read and progress. */
 async function loadedCycles() {
-  const tab = await listTab(CycleStore);
+  refreshed.length = 0;
+  const tab = await listTab(CycleStore, { issue: workItems });
   await loadCycles(tab.nerve, tab.store, [ideasRow, currentRow, endedRow]);
   await loadArchivedCycles(tab.nerve, tab.store, [shelvedRow]);
   await loadCycle(tab.nerve, tab.store, current);
@@ -131,11 +140,12 @@ describe("CycleStore, the changes", () => {
 
   it("changes a cycle: nerve's answer, its status too, in its row, its read and its progress; the row keeps its counts (R9)", async () => {
     const { nerve, store } = await loadedCycles();
+    const k = nerve.calls.length;
     // a week later: nerve answers it upcoming
     const body = { start_date: "2026-11-16", end_date: "2026-11-22" };
     const moved: Cycle = { ...current, ...body, status: "upcoming", updated_at: LATER };
     const changing = await sent(nerve, () => store.update(current.id, body), ["PATCH", at(current)], json(200, moved));
-    expect(nerve.calls.at(-1)?.body).toEqual(body);
+    expect(nerve.calls[k]?.body).toEqual(body);
     expect(changing.value).toEqual(moved);
     expect(store.unarchived.get(web.id)).toEqual([ideasRow, { ...currentRow, ...moved }, endedRow]);
     expect(store.details.get(current.id)).toEqual(moved);
@@ -143,6 +153,38 @@ describe("CycleStore, the changes", () => {
     expect(store.getCycleRow(current.id)).toEqual({ ...currentRow, ...moved });
     expect(store.getCycleProgress(current.id)).toEqual({ ...currentProgress, status: "upcoming" });
     expect(store.getActiveCycleId(web.id)).toBeNull();
+  });
+
+  it("reads the progress of a cycle whose days change again: nerve reckons its burndown over them; a refusal leaves the change and what the store had", async () => {
+    const { nerve, store } = await loadedCycles();
+    const k = nerve.calls.length;
+    const longer: Cycle = { ...current, end_date: "2026-11-22", updated_at: LATER };
+    const extend = () => store.update(current.id, { end_date: "2026-11-22" });
+    await sent(nerve, extend, ["PATCH", at(current)], json(200, longer));
+    await until(() => nerve.calls.length === k + 2, "the progress");
+    expect(nerve.calls[k + 1]).toMatchObject({ method: "GET", path: progress(current) });
+    const burndown = { start_date: "2026-11-09", end_date: "2026-11-22", scope: 3, points: [] };
+    const now = progressOf(longer, { total_issues: 3, started_issues: 2, completed_issues: 1, burndown });
+    nerve.calls[k + 1]?.answer(json(200, now));
+    await until(() => store.getCycleProgress(current.id)?.live.burndown?.end_date === "2026-11-22", "the burndown");
+    expect(store.getCycleProgress(current.id)).toEqual(now);
+
+    // nerve cannot read it this time: the days are changed all the same, and what was read stays
+    const back: Cycle = { ...current, updated_at: LATEST };
+    const shorten = () => store.update(current.id, { start_date: "2026-11-09", end_date: "2026-11-15" });
+    const shortening = await sent(nerve, shorten, ["PATCH", at(current)], json(200, back));
+    await until(() => nerve.calls.length === k + 4, "the progress again");
+    nerve.calls[k + 3]?.answer(problem(503, "unavailable"));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(shortening).toEqual({ settled: true, value: back });
+    expect(store.getCycleById(current.id)).toEqual(back);
+    expect(store.getCycleProgress(current.id)).toEqual(now);
+
+    // a name moves no days
+    const rename = () => store.update(current.id, { name: "Sprint two" });
+    await sent(nerve, rename, ["PATCH", at(current)], json(200, { ...back, name: "Sprint two" }));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(nerve.calls).toHaveLength(k + 5);
   });
 
   it("writes a change into a copy of a list answered last, too: an archive fetched while it was archived elsewhere", async () => {
@@ -232,6 +274,8 @@ describe("CycleStore, the changes", () => {
     const moving = await sent(nerve, move, ["POST", transfer(ended)], json(200, moved));
     expect(nerve.calls[k]?.body).toEqual({ target_cycle_id: current.id });
     expect(moving.value).toEqual(moved);
+    // which work items moved, nerve does not say: the project's lists of them are read again
+    expect(refreshed).toEqual([`acme/${web.id}`]);
     // the web reckons no counts: until nerve answers the fetches, the store shows what it answered before
     expect(store.getCycleRow(ended.id)).toEqual(endedRow);
     expect(store.getCycleProgress(current.id)).toEqual(currentProgress);
@@ -380,6 +424,7 @@ describe("CycleStore, a change refused or cut", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(refused.error).toBeInstanceOf(ApiError);
     expect(held(store)).toEqual(before);
+    expect(refreshed).toEqual([]);
     expect(nerve.calls).toHaveLength(k + 1);
   });
 

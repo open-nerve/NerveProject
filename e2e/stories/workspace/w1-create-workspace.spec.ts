@@ -234,15 +234,13 @@ test("W1 (page): a newcomer's onboarding creates a workspace after the profile s
   ]);
 
   // The invitation step: sent with its row empty, the row's rule fails, and its address takes the focus, its message its
-  // description. Then it invites to the workspace, and shows the link of each invitation.
+  // description. Then Enter in the address invites to the workspace, and it shows the link of each invitation.
   const address = page.locator('[id="invitations.0.email"]');
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(address).toBeFocused();
   await expect(address).toHaveAccessibleDescription("We need an email address to invite them.");
   await address.fill(invitee);
-  const invited = await sentTo(page, "POST", `/api/v0/workspaces/${slug}/invitations`, () =>
-    page.getByRole("button", { name: "Continue", exact: true }).click()
-  );
+  const invited = await sentTo(page, "POST", `/api/v0/workspaces/${slug}/invitations`, () => address.press("Enter"));
   expect([invited.answer.status(), invited.body]).toEqual([201, { invitations: [{ email: invitee, role: 15 }] }]);
   await expect(page.getByText("Your invitations")).toBeVisible();
   await page.getByRole("button", { name: "Copy link" }).click();
@@ -290,7 +288,7 @@ test("W1 (page): a newcomer who puts off the invitations at their step lands in 
   // The invitation step, put off: the onboarding ends, and he lands in the workspace he created. "Later" stays busy
   // while nerve's answer to the end is on its way (sentHeld).
   const putOff = page.getByRole("button", { name: "I’ll do it later", exact: true });
-  const finished = await sentHeld(page, "PATCH", "/api/v0/me/profile", () => putOff.click());
+  const finished = await sentHeld(page, "PATCH", "/api/v0/me/profile", () => putOff.press("Enter"));
   expect(await enabledWithin(putOff)).toBe(false);
   expect([(await finished.release()).status(), finished.body]).toEqual([200, FINISHED]);
   await expect(page).toHaveURL(`/${slug}`);

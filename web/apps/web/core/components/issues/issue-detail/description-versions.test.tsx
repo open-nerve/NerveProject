@@ -6,6 +6,7 @@ import { SWRConfig, type Cache } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
+import { toasts } from "@/lib/fake-toast";
 import { descriptionVersionOf, issueDetailOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
 import type { DescriptionVersionsRoot } from "@/components/core/description-versions";
@@ -18,6 +19,8 @@ vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-
 vi.mock("@/lib/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
+vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
+vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("@/components/core/description-versions", () => ({
@@ -106,6 +109,22 @@ it.each([200, 403, 422])(
     expect(tab.nerve.calls.map((row) => row.method)).toEqual(["GET", "PATCH"]);
   }
 );
+it.each([
+  { name: "is its dialog's to tell while that is there", leave: false, said: [] },
+  {
+    name: "is told of by the work item's number once that is gone",
+    leave: true,
+    said: [{ type: "error", title: "content_files.input.not_saved.change A-1", message: "errors.server_busy" }],
+  },
+])("a refused restoration $name", async ({ leave, said }) => {
+  toasts.length = 0;
+  await loaded();
+  const sent = await requestedIssue(tab.nerve, () => view.handleRestore("selected"), ["PATCH", "/api/v0/issues/x"]);
+  if (leave) await act(async () => renderer.render(null));
+  await act(async () => sent.call.answer(problem(503, "server_busy")));
+  await expect(sent.promise).rejects.toMatchObject({ status: 503 });
+  expect(toasts).toEqual(said);
+});
 it("a read-only archived view still lists versions but disables restoration", async () => {
   await loaded(true);
   expect(view.entityInformation.isRestoreDisabled).toBe(true);

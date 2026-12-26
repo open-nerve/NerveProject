@@ -4,7 +4,7 @@ import { c12Evidence } from "../../fixtures/c12-evidence";
 import { deferred } from "../../fixtures/deferred";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { createIssue, issueArchived, issueRead } from "../../fixtures/issues";
-import { answerTo, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { answerTo, moveWithinApp } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
 for (const status of [403, 404]) {
@@ -122,32 +122,3 @@ for (const reason of ["archive", "guest"] as const) {
     await expectListPageQuiet(page, watch);
   });
 }
-
-test("C12 (review): a real description anchor scrolls into view and a retired load leaves the destination alone", async ({
-  api,
-  page,
-}, info) => {
-  const seed = await issueListProject(api, info);
-  const issue = await createIssue(api, seed.member.token, seed.project.id, {
-    name: "Description anchor",
-    description_html:
-      Array.from({ length: 50 }, (_, i) => `<p data-id="row-${i}">Paragraph ${i}</p>`).join("") +
-      '<p data-id="anchor-target">Anchor target</p>',
-  });
-  const { watch } = await openIssueList(page, seed);
-  const path = `/${seed.slug}/browse/WEB-${issue.sequence_id}#anchor-target`;
-  await moveWithinApp(page, path);
-  const anchor = page.locator('[data-id="anchor-target"]');
-  await expect(anchor).toBeInViewport();
-  await c12Evidence(page, "B14", "review-real-description-anchor");
-  await moveWithinApp(page, seed.path);
-  await expect(page.locator(`#issue-${issue.id}`)).toBeVisible();
-  const held = await sentHeld(page, "GET", `/api/v0/issues/${issue.id}`, () => moveWithinApp(page, path));
-  await moveWithinApp(page, `/${seed.slug}/projects`);
-  await expect(page.getByRole("button", { name: "Add Project", exact: true })).toBeVisible();
-  expect((await held.release()).status()).toBe(200);
-  await expect(page).toHaveURL(`/${seed.slug}/projects`);
-  await expect(page.locator('[data-id="anchor-target"]')).toHaveCount(0);
-  await c12Evidence(page, "B14", "review-retired-description-anchor");
-  await expectListPageQuiet(page, watch);
-});

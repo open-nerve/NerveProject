@@ -1,12 +1,12 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type {
   ApiClient,
-  IssueCollection,
+  IssueList,
   IssueLink,
-  IssueLinkCollection,
+  IssueLinkList,
   IssueLinkCreate,
-  IssueLinkPatch,
-  IssueRelationCollection,
+  IssueLinkUpdate,
+  IssueRelationList,
   IssueRelationsCreate,
   SubIssuesAdd,
 } from "@nerve/api-client";
@@ -16,25 +16,25 @@ import { unwrap } from "@/lib/api-error";
 export class IssueDetailService {
   constructor(private readonly api: ApiClient) {}
 
-  async listSubIssues(issueId: string): Promise<IssueCollection> {
+  async listSubIssues(issueId: string): Promise<IssueList> {
     return unwrap(
       await this.api.GET("/api/v0/issues/{issue_id}/sub-issues", { params: { path: { issue_id: issueId } } })
     );
   }
 
-  async addSubIssues(issueId: string, body: SubIssuesAdd): Promise<IssueCollection> {
+  async addSubIssues(issueId: string, body: SubIssuesAdd): Promise<IssueList> {
     return unwrap(
       await this.api.POST("/api/v0/issues/{issue_id}/sub-issues", { params: { path: { issue_id: issueId } }, body })
     );
   }
 
-  async listRelations(issueId: string): Promise<IssueRelationCollection> {
+  async listRelations(issueId: string): Promise<IssueRelationList> {
     return unwrap(
       await this.api.GET("/api/v0/issues/{issue_id}/relations", { params: { path: { issue_id: issueId } } })
     );
   }
 
-  async createRelations(issueId: string, body: IssueRelationsCreate): Promise<IssueRelationCollection> {
+  async createRelations(issueId: string, body: IssueRelationsCreate): Promise<IssueRelationList> {
     return unwrap(
       await this.api.POST("/api/v0/issues/{issue_id}/relations", { params: { path: { issue_id: issueId } }, body })
     );
@@ -46,7 +46,7 @@ export class IssueDetailService {
     );
   }
 
-  async listLinks(issueId: string): Promise<IssueLinkCollection> {
+  async listLinks(issueId: string): Promise<IssueLinkList> {
     return unwrap(await this.api.GET("/api/v0/issues/{issue_id}/links", { params: { path: { issue_id: issueId } } }));
   }
 
@@ -56,7 +56,7 @@ export class IssueDetailService {
     );
   }
 
-  async updateLink(linkId: string, body: IssueLinkPatch): Promise<IssueLink> {
+  async updateLink(linkId: string, body: IssueLinkUpdate): Promise<IssueLink> {
     return unwrap(
       await this.api.PATCH("/api/v0/issue-links/{link_id}", { params: { path: { link_id: linkId } }, body })
     );

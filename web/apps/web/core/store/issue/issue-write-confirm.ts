@@ -27,31 +27,36 @@ export type WritesRoot = Pick<
   | "issueDetail"
   | "permissionReads"
   | "registeredLists"
+  | "observeRead"
   | "assertActive"
   | "scope"
   | "invalidateProjectReads"
   | "intake"
   | "intakeApi"
   | "verification"
+  | "unanswered"
 >;
 
 /**
  * A change nerve answered, written into every held copy (P6b R1; P5a spec 2.4): the writes in flight, the reads that
  * arrive meanwhile, and the confirmation, by write(); a work item in an intake is written by the intake's route beside
  * it (issue-write-intake.ts). The writes' unit (issue-writes.ts) holds it, sends its writes one at a time per issue and
- * forwards its two public members; a type only of that unit's IssueDrop, as that unit imports this one to build it.
+ * forwards its observePendingRead; a type only of that unit's IssueDrop, as that unit imports this one to build it.
  */
 export class IssueWriteConfirmation {
   private readonly pending = new Map<string, PendingWrite>();
   constructor(private readonly root: WritesRoot) {}
-  get pendingIDs(): ReadonlySet<string> {
-    return new Set(this.pending.keys());
-  }
   /** Keeps a read that arrived while a write to its issue is out, for that write's confirmation; false if none is out. */
   observePendingRead(after: Issue): boolean {
     const pending = this.pending.get(after.id);
     pending?.observed.push({ version: after.updated_at, fields: membershipFields(after) });
     return pending !== undefined;
+  }
+  /** The write has failed: what reads told of its work item meanwhile, kept for its confirmation, goes to the lists. */
+  private refused(id: string, { before, observed }: PendingWrite): void {
+    this.pending.delete(id);
+    const held = this.root.issues.held(id);
+    if (observed.length && before.kind === "known" && held) this.root.observeRead(before.issue, held);
   }
   async write(
     id: string | undefined,
@@ -99,7 +104,10 @@ export class IssueWriteConfirmation {
     };
     if (id) this.pending.set(id, pending);
     try {
-      const after = await request(held);
+      const after = await request(held).catch((error: unknown) => {
+        if (id) this.refused(id, pending);
+        throw error;
+      });
       root.assertActive();
       if (after && after.workspace_id !== requestedScope.workspaceID) throw new SessionChangedError();
       if (!initialScope && !after) throw new Error("A creation must return its issue");
@@ -157,11 +165,12 @@ export class IssueWriteConfirmation {
       const change: ConfirmedIssueChange = { id: after?.id ?? id!, beforeSnapshot: before, after };
       if (!after) {
         root.invalidateProjectReads(scope.projectID, scope.workspaceID);
+        // The lists count them out at once; whether nerve deleted them too, the reads that follow say.
         for (const child of root.issues.knownDescendants(change.id)) {
           const deletion = { id: child.id, beforeSnapshot: { kind: "known" as const, issue: child }, after: null };
           for (const list of root.registeredLists)
             if (list.covers(scope)) list.acceptConfirmed(deletion, pending.sources.get(list) ?? new Set());
-          root.issues.confirmChange(deletion);
+          root.issues.withdraw(child.id);
         }
       }
       for (const list of root.registeredLists)

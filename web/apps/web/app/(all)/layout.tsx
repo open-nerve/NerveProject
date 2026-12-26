@@ -4,7 +4,11 @@
  * See the LICENSE file for details.
  */
 
+import { useContext } from "react";
 import { Outlet } from "react-router";
+import { LeaveGuardProvider } from "@/components/common/leave-guard";
+import { UnansweredChangesGuard } from "@/components/issues/unanswered-changes-guard";
+import { StoreContext } from "@/lib/store-context";
 import type { Route } from "./+types/layout";
 
 export const meta: Route.MetaFunction = () => [
@@ -12,6 +16,14 @@ export const meta: Route.MetaFunction = () => [
   { name: "viewport", content: "width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover" },
 ];
 
+/** The pages of a user signed in, and all that they can sign out by, under one guard of what nerve does not have yet. */
 export default function AppLayout() {
-  return <Outlet />;
+  // Each session has its own stores (store-context.tsx).
+  const session = useContext(StoreContext);
+  return (
+    <LeaveGuardProvider session={session}>
+      <UnansweredChangesGuard />
+      <Outlet />
+    </LeaveGuardProvider>
+  );
 }

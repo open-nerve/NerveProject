@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
+import type { Issue } from "@nerve/api-client";
 
 import type { MutableRefObject } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -17,6 +17,7 @@ import { useParams } from "react-router";
 // nerve helpers
 import { MoreHorizontalOutline } from "@makeplane/propel/icons";
 import { useOutsideClickDetector } from "@nerve/hooks";
+import { useTranslation } from "@nerve/i18n";
 // types
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
@@ -42,7 +43,6 @@ interface IssueBlockProps {
   issueId: string;
   groupId: string;
   subGroupId?: string;
-  issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
   displayProperties: IIssueDisplayProperties | undefined;
   draggableId: string;
   canDropOverIssue: boolean;
@@ -121,7 +121,6 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
     issueId,
     groupId,
     subGroupId,
-    issuesMap,
     displayProperties,
     canDropOverIssue,
     canDragIssuesInCurrentGrouping,
@@ -132,12 +131,16 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
     shouldRenderByDefault,
   } = props;
 
+  const { t } = useTranslation();
   const cardRef = useRef<HTMLAnchorElement | null>(null);
   // router
   const { workspaceSlug } = useParams();
   // hooks
   const { getProjectIdentifierById } = useProject();
-  const { getIsIssuePeeked } = useIssueDetail();
+  const {
+    getIsIssuePeeked,
+    issue: { getIssueById },
+  } = useIssueDetail();
   const { handleRedirection } = useIssuePeekOverviewRedirection();
   const { isMobile } = usePlatformOS();
 
@@ -145,7 +148,7 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
   const handleIssuePeekOverview = (issue: Issue, trigger: HTMLElement) =>
     handleRedirection(workspaceSlug, issue, isMobile, undefined, trigger);
 
-  const issue = issuesMap[issueId];
+  const issue = getIssueById(issueId);
 
   const { beginDrag } = useKanbanView();
 
@@ -187,7 +190,7 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
         onDragStart: () => {
           setIsCurrentBlockDragging(true);
           finishDrag?.();
-          finishDrag = beginDrag();
+          finishDrag = beginDrag(issueId);
         },
         onDrop: () => {
           finishDrag?.();
@@ -214,7 +217,7 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
       finishDrag?.();
       setIsCurrentBlockDragging(false);
     };
-  }, [issue?.id, isDragAllowed, canDropOverIssue, beginDrag]);
+  }, [issueId, issue?.id, isDragAllowed, canDropOverIssue, beginDrag]);
 
   if (!issue) return null;
 
@@ -230,10 +233,8 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
           else {
             setToast({
               type: TOAST_TYPE.WARNING,
-              title: "Cannot move work item",
-              message: !canEditIssueProperties
-                ? "You are not allowed to move this work item"
-                : "Drag and drop is disabled for the current grouping",
+              title: t("issue.drag.refused.title"),
+              message: !canEditIssueProperties ? t("issue.drag.refused.not_allowed") : t("issue.drag.refused.grouping"),
             });
           }
         }}

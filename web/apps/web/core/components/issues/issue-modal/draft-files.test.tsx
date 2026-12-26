@@ -4,6 +4,7 @@ import React, { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Draft } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { problem } from "@/lib/auth/fake-nerve";
 import type { RootStore } from "@/store/root.store";
 import { imageFile, watchLegacyFileTraffic } from "@/store/asset/fake-assets";
 import { toasts } from "@/lib/fake-toast";
@@ -59,6 +60,12 @@ beforeEach(async () => {
       observe() {}
       unobserve() {}
       disconnect() {}
+    }
+  );
+  vi.stubGlobal(
+    "ClipboardEvent",
+    class extends Event {
+      readonly clipboardData = null;
     }
   );
   const unlaidOut = document.createElement("div");
@@ -198,7 +205,7 @@ it("moving a draft A→B→A retires each content lifetime before the request an
   const draft = await tab.seed(
     {
       project_id: tab.project.id,
-      payload: { name: "Draft", description_html: `<p data-id="base">Body</p>${image(stored)}` },
+      payload: { name: "Draft", description_html: `<p>Body</p>${image(stored)}` },
     },
     [stored]
   );
@@ -233,7 +240,7 @@ it("a lost prepare answer is found and explicitly discarded before the saved dra
   const draft = await tab.seed(
     {
       project_id: tab.project.id,
-      payload: { name: "Draft", description_html: `<p data-id="base">Body</p>${image(stored)}` },
+      payload: { name: "Draft", description_html: `<p>Body</p>${image(stored)}` },
     },
     [stored]
   );
@@ -281,3 +288,32 @@ it("a lost prepare answer is found and explicitly discarded before the saved dra
   await act(async () => vi.advanceTimersByTimeAsync(2000));
   expect(tab.nerve.calls.slice(after).filter((call) => call.path.includes(draft.id))).toEqual([]);
 });
+
+it.each(["publish", "move"] as const)(
+  "what the user wrote stays in the editor that a refused %s builds again, and the next save sends it",
+  async (command) => {
+    const draft = await tab.seed({ project_id: command === "publish" ? tab.project.id : null });
+    await tab.openDraft(draft.id, command === "publish");
+    await tab.waitFor(() => !!tab.files() && !!editor(), "the draft's form");
+    const field = editor();
+    await paste("<p>Typed</p>");
+    const { publish, update } = tab.control;
+    tab.control.publish = tab.control.update = (call) => call.answer(problem(503, "server_busy"));
+    if (command === "publish") await tab.click("add_to_project");
+    else {
+      await tab.chooseProject(tab.project.id);
+      await tab.submit();
+    }
+    await tab.waitFor(() => toasts.length === 1, "the refusal");
+    await tab.waitFor(() => !!editor() && editor() !== field, "the editor of a fresh content lifetime");
+    expect(editor()!.textContent).toContain("Draft body");
+    expect(editor()!.textContent).toContain("Typed");
+    await paste("<p>More</p>");
+    Object.assign(tab.control, { publish, update });
+    tab.nerve.calls.length = 0;
+    await tab.submit();
+    await tab.waitFor(() => tab.calls("PATCH", `/api/v0/drafts/${draft.id}`).length === 1, "the save");
+    const { payload } = tab.calls("PATCH", `/api/v0/drafts/${draft.id}`)[0]!.body as Draft;
+    for (const text of ["Draft body", "Typed", "More"]) expect(payload.description_html).toContain(text);
+  }
+);

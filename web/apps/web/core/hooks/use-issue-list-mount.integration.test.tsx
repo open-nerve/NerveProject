@@ -36,13 +36,13 @@ afterEach(() => vi.useRealTimers());
 
 type Tab = Awaited<ReturnType<typeof issueStoreTab>>;
 function Layout({ tab, type }: { tab: Tab; type: EIssuesStoreType }) {
-  const fetchIssues: IssueActions["fetchIssues"] = (loader, options) =>
+  const selectIssues: IssueActions["selectIssues"] = (options) =>
     type === EIssuesStoreType.PROFILE
-      ? tab.app.issue.profileIssues.fetchIssues("ws", "actor", loader, options, "assigned")
+      ? tab.app.issue.profileIssues.selectIssues("ws", "actor", options, "assigned")
       : type === EIssuesStoreType.ARCHIVED
-        ? tab.app.issue.archivedIssues.fetchIssues("ws", "A", loader, options)
-        : tab.app.issue.projectIssues.fetchIssues("ws", "A", loader, options);
-  useIssueListMount(type, tab.app.issue, fetchIssues, { limit: 20 }, "assigned");
+        ? tab.app.issue.archivedIssues.selectIssues("ws", "A", options)
+        : tab.app.issue.projectIssues.selectIssues("ws", "A", options);
+  useIssueListMount(type, tab.app.issue, selectIssues, { limit: 20 }, "assigned");
   return null;
 }
 

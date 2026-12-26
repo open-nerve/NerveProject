@@ -8,11 +8,14 @@ import { mergeAttributes, Node } from "@tiptap/core";
 import { TableMap } from "@tiptap/pm/tables";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// extensions
+import { colorAttribute } from "@/extensions/color-attribute";
 // helpers
 import { findParentNodeOfType } from "@/helpers/common";
 // local imports
+import { cellBackgroundStyle } from "./cell-background";
+import { columnWidthsAttribute } from "./column-widths";
 import { TableCellSelectionOutlinePlugin } from "./plugins/selection-outline/plugin";
-import { DEFAULT_COLUMN_WIDTH } from "./table";
 import { isCellSelection } from "./table/utilities/helpers";
 
 type TableCellOptions = {
@@ -38,21 +41,9 @@ export const TableCell = Node.create<TableCellOptions>({
       rowspan: {
         default: 1,
       },
-      colwidth: {
-        default: [DEFAULT_COLUMN_WIDTH],
-        parseHTML: (element) => {
-          const colwidth = element.getAttribute("colwidth");
-          const value = colwidth ? [parseInt(colwidth, 10)] : null;
-
-          return value;
-        },
-      },
-      background: {
-        default: null,
-      },
-      textColor: {
-        default: null,
-      },
+      colwidth: columnWidthsAttribute,
+      background: colorAttribute("background"),
+      textColor: colorAttribute("textcolor"),
     };
   },
 
@@ -113,7 +104,7 @@ export const TableCell = Node.create<TableCellOptions>({
     return [
       "td",
       mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, {
-        style: `background-color: ${node.attrs.background}; color: ${node.attrs.textColor};`,
+        style: `${cellBackgroundStyle(node.attrs.background)} color: ${node.attrs.textColor};`,
       }),
       0,
     ];

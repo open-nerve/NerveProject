@@ -2,8 +2,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, StrictMode, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
+import { runInAction } from "mobx";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { Issue } from "@nerve/api-client";
+import { EIssueFilterType } from "@nerve/constants";
 import type { RootStore } from "@/store/root.store";
 import { issueOf, issueDetailOf } from "@/store/issue/fake-issues";
 import { preferencesOf, stateOf, loadProjects } from "@/store/project/fake-projects";
@@ -58,9 +61,9 @@ vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) =>
 }));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 const parent = { ...issueOf("parent"), state_id: "state", sub_issues_count: 1 };
-const list = (layout: "list" | "kanban" | "spreadsheet", grouped = false) => ({
+const list = (layout: "list" | "kanban" | "spreadsheet", grouped = false, row = parent) => ({
   total: 1,
-  groups: [{ key: layout === "kanban" || grouped ? "state" : "", total: 1, data: [parent], next_cursor: null }],
+  groups: [{ key: layout === "kanban" || grouped ? "state" : "", total: 1, data: [row], next_cursor: null }],
 });
 const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
 const deletes = () => tab.nerve.calls.filter((call) => call.method === "DELETE");
@@ -134,8 +137,8 @@ async function requestDelete(id = "parent") {
 const dialog = () => document.querySelector('[role="dialog"][aria-modal="true"]');
 const confirmDelete = () =>
   [...dialog()!.querySelectorAll("button")].find((button) => button.textContent === "delete")!;
-it("registers kanban auto-scroll when the actual container arrives and releases it on host end", async () => {
-  await mount("kanban", false);
+it("registers kanban auto-scroll when the actual container arrives, keeps both while a card is read again, follows it to the next one, and releases it on host end", async () => {
+  const preferences = await mount("kanban", false);
   expect(bound.scrolls.size).toBe(0);
   await act(async () => lists()[0]!.answer(json(200, list("kanban"))));
   const container = document.querySelector(".horizontal-scrollbar")!;
@@ -147,14 +150,27 @@ it("registers kanban auto-scroll when the actual container arrives and releases 
   await act(async () => {
     verified = tab.app.issue.issues.refreshAuthoritative("parent");
   });
-  expect(bound.scrolls.has(container)).toBe(false);
+  const shown = () => [document.querySelector(".horizontal-scrollbar") === container, bound.scrolls.has(container)];
+  expect(shown()).toEqual([true, true]);
   await act(async () => {
     tab.nerve.to("/api/v0/issues/parent")[0]!.answer(json(200, { ...issueDetailOf("parent"), sub_issues_count: 1 }));
     await verified;
   });
-  const replacement = document.querySelector(".horizontal-scrollbar")!;
-  expect(replacement).not.toBe(container);
-  expect(bound.scrolls.has(replacement)).toBe(true);
+  expect(shown()).toEqual([true, true]);
+  // The first read in another order draws the board anew, in another container.
+  tab.nerve.respond = (call) => {
+    if (call.path === "/api/v0/me/projects/A/preferences")
+      call.answer(json(200, { ...preferences, ...(call.body as object) }));
+  };
+  tab.nerve.calls.length = 0;
+  await act(async () => {
+    const { projectIssuesFilter, projectIssues } = tab.app.issue;
+    await projectIssuesFilter.updateFilters("ws", "A", EIssueFilterType.DISPLAY_FILTERS, { order_by: "-updated_at" });
+    void projectIssues.fetchIssuesWithExistingPagination("ws", "A");
+  });
+  expect([shown(), bound.scrolls.size]).toEqual([[false, false], 0]);
+  await act(async () => lists()[0]!.answer(json(200, list("kanban"))));
+  expect(bound.scrolls.has(document.querySelector(".horizontal-scrollbar")!)).toBe(true);
   await tab.render(null);
   expect(bound.scrolls.size).toBe(0);
 });
@@ -206,29 +222,39 @@ it("spreadsheet child refusal has an accessible expansion control and a read-onl
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
   await act(async () => children()[1]!.answer(problem(403, "forbidden")));
 });
-it.each(["list", "spreadsheet"] as const)(
-  "%s child expansion survives its required parent revalidation",
-  async (layout) => {
-    await mount(layout);
-    tab.nerve.respond = (call) => {
-      if (call.path.endsWith("/states"))
-        call.answer(json(200, { data: [stateOf(tab.project, "Todo", "unstarted", 1, { id: "state" })] }));
-      if (call.path === "/api/v0/issues/parent/sub-issues")
-        call.answer(json(200, { data: [{ ...issueOf("child"), state_id: "state", parent_id: "parent" }] }));
-      if (call.path === "/api/v0/issues/parent")
-        call.answer(json(200, { ...issueDetailOf("parent"), state_id: "state", sub_issues_count: 1 }));
-      if (call.path === "/api/v0/projects/A/issues") call.answer(json(200, list(layout)));
-    };
-    await act(async () => document.querySelector<HTMLButtonElement>("#issue-parent button.grid")!.click());
-    await act(async () =>
-      until(
-        () => tab.app.issue.issueDetail.subIssues.subIssuesByIssueId("parent")?.includes("child") ?? false,
-        "confirmed children"
-      )
-    );
-    expect(document.querySelector("#issue-child")).not.toBeNull();
-  }
-);
+it.each([
+  { layout: "list", children: ["child"], reads: "nothing more" },
+  { layout: "list", children: ["child", "another"], reads: "its parent, whose row says one" },
+  { layout: "spreadsheet", children: ["child"], reads: "nothing more" },
+  { layout: "spreadsheet", children: ["child", "another"], reads: "its parent, whose row says one" },
+] as const)("$layout: a row expanded to $children.length reads $reads, and stays where it is", async (expanded) => {
+  const { layout } = expanded;
+  const children: readonly string[] = expanded.children;
+  await mount(layout);
+  const row = document.querySelector("#issue-parent");
+  tab.nerve.respond = (call) => {
+    if (call.path.endsWith("/states"))
+      call.answer(json(200, { data: [stateOf(tab.project, "Todo", "unstarted", 1, { id: "state" })] }));
+    if (call.path === "/api/v0/issues/parent/sub-issues")
+      call.answer(
+        json(200, { data: children.map((id) => ({ ...issueOf(id), state_id: "state", parent_id: "parent" })) })
+      );
+    const now = { ...parent, sub_issues_count: children.length };
+    if (call.path === "/api/v0/issues/parent") call.answer(json(200, { ...issueDetailOf("parent"), ...now }));
+    if (call.path === "/api/v0/projects/A/issues") call.answer(json(200, list(layout, false, now)));
+  };
+  await act(async () => document.querySelector<HTMLButtonElement>("#issue-parent button.grid")!.click());
+  await act(async () =>
+    until(
+      () => tab.app.issue.issueDetail.subIssues.subIssuesByIssueId("parent")?.length === children.length,
+      "confirmed children"
+    )
+  );
+  expect(children.map((id) => document.querySelector(`#issue-${id}`) !== null)).toEqual(children.map(() => true));
+  expect(document.querySelector("#issue-parent")).toBe(row);
+  expect(tab.app.issue.issues.getIssueById("parent")?.sub_issues_count).toBe(children.length);
+  expect(tab.nerve.to("/api/v0/issues/parent")).toHaveLength(children.length === 1 ? 0 : 1);
+});
 
 it.each(["list", "spreadsheet"] as const)(
   "%s expanded intent ends across a permission loss and recovery",
@@ -254,7 +280,7 @@ it.each(["list", "spreadsheet"] as const)(
     expect(document.querySelector("#issue-parent button.grid")?.getAttribute("aria-expanded")).toBe("false");
   }
 );
-it.each([true, false])("late drag deletion after host unmount has no feedback (success=%s)", async (success) => {
+it.each([true, false])("late drag deletion after host unmount says how it went (success=%s)", async (success) => {
   await mount("kanban");
   await requestDelete();
   await act(async () => confirmDelete().click());
@@ -263,7 +289,9 @@ it.each([true, false])("late drag deletion after host unmount has no feedback (s
   await act(async () =>
     deletes()[0]!.answer(success ? new Response(null, { status: 204 }) : problem(403, "forbidden"))
   );
-  expect(toasts).toEqual([]);
+  expect(toasts.map(({ type, title }) => [type, title])).toEqual([
+    success ? ["success", "common.success"] : ["error", "content_files.input.not_saved.change"],
+  ]);
 });
 
 it.each([5, 15] as const)(
@@ -375,4 +403,62 @@ it.each([5, 15] as const)("R11 swimlane headers respect project role %s creation
   else expect(create?.disabled).toBe(false);
   expect(dialog()).toBeNull();
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
+});
+
+// A cell read alone brings its own total, not its column's: z came into the column so, and once the others have left it
+// the column's total says it is empty.
+it("with the empty groups hidden, reads anew the cells of a column which they alone say holds a work item", async () => {
+  await mount("kanban", false, {}, true, "priority");
+  const display = tab.app.issue.projectIssuesFilter.getIssueFilters("A")!.displayFilters!;
+  runInAction(() => Object.assign(display, { show_empty_groups: false }));
+  const issue = (id: string, fields: Partial<Issue>) => ({ ...issueOf(id), state_id: "state", ...fields });
+  const cells = [
+    { key: "high", total: 1, data: [issue("x", { priority: "high" })], next_cursor: null },
+    { key: "low", total: 1, data: [issue("y", { priority: "low" })], next_cursor: null },
+  ];
+  const totals = [
+    { key: "high", total: 1 },
+    { key: "low", total: 1 },
+  ];
+  await act(async () =>
+    lists()[0]!.answer(
+      json(200, { total: 2, groups: [{ key: "state", total: 2, subgroups: cells }], subgroup_totals: totals })
+    )
+  );
+  const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
+  /** The page changes the work item, and nerve confirms it on the day of October. */
+  const change = async (id: string, fields: Partial<Pick<Issue, "priority" | "state_id">>, day: number) => {
+    const at = patches().length;
+    await act(async () => {
+      void tab.app.issue.projectIssues.updateIssue("ws", "A", id, fields);
+      await until(() => patches().length > at, "the change");
+      const updated_at = `2026-10-${day}T00:00:00Z`;
+      patches()[at]!.answer(json(200, { ...issueDetailOf(id), state_id: "state", ...fields, updated_at }));
+    });
+  };
+  /** The page reads z as it is on the day of October, changed elsewhere. */
+  const read = (fields: Partial<Issue>, day: number) =>
+    act(async () => {
+      const { issue: issues } = tab.app;
+      const z = issue("z", { ...fields, updated_at: `2026-10-${day}T00:00:00Z` });
+      issues.issues.acceptRead(z, issues.captureRead());
+      await vi.advanceTimersByTimeAsync(50);
+    });
+  const asked = () => lists().map(({ query }) => [query.group_key, query.sub_group_key]);
+
+  await change("y", { priority: "high" }, 29);
+  await read({ priority: "low", archived_at: "2026-10-29T00:00:00Z" }, 29);
+  await read({ priority: "low" }, 30);
+  expect(asked().slice(1)).toEqual([["state", "low"]]);
+  const z = issue("z", { priority: "low", updated_at: "2026-10-30T00:00:00Z" });
+  await act(async () => lists()[1]!.answer(json(200, { total: 1, data: [z], next_cursor: null })));
+  await change("x", { priority: "high", state_id: "done" }, 30);
+  await change("y", { priority: "high", state_id: "done" }, 30);
+  expect(document.querySelector("#issue-z")).not.toBeNull();
+
+  await read({ priority: "high" }, 31);
+  expect(asked().slice(2)).toEqual([
+    ["state", "high"],
+    ["state", "low"],
+  ]);
 });

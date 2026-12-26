@@ -22,6 +22,7 @@ import { WithDisplayPropertiesHOC } from "@/components/issues/issue-layouts/prop
 // hooks
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
+import { useUserPermissions } from "@/hooks/store/user";
 import useIssuePeekOverviewRedirection from "@/hooks/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // components
@@ -74,7 +75,7 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
     },
   } = useIssueDetail();
   const {
-    subIssues: { subIssueHelpersByIssueId, setSubIssueHelpers, getError, retry },
+    subIssues: { subIssueHelpersByIssueId, setSubIssueHelpers, subIssuesByIssueId, getError, retry },
   } = useIssueDetail();
   const { fetchSubIssues } = useSubIssueOperations(workspaceSlug, projectId, issueId);
   const capture = useDetailScope(workspaceSlug, projectId, issueId);
@@ -83,6 +84,7 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
   const { toggleDeleteIssueModal } = useIssueDetailModals();
   const { toggleCreateIssueModal } = useIssueDetailModals();
   const project = useProject();
+  const { canDeleteIssue } = useUserPermissions();
   const { handleRedirection } = useIssuePeekOverviewRedirection();
   const { isMobile } = usePlatformOS();
   const issue = getIssueById(issueId);
@@ -105,6 +107,26 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
 
   // check if current issue is the root issue
   const isCurrentIssueRoot = issueId === rootIssueId;
+  const expanded = subIssueHelpers.issue_visibility.includes(issueId);
+
+  /** Hides what is under it, or shows it: what is held at once, being read again, else once nerve has given it. */
+  const toggle = async () => {
+    const held = expanded || subIssuesByIssueId(issueId) !== undefined;
+    if (held) setSubIssueHelpers(parentIssueId, "issue_visibility", issueId);
+    if (expanded || pending.current) return;
+    const current = capture();
+    pending.current = true;
+    setLoading(!held);
+    try {
+      await fetchSubIssues(workspaceSlug, projectId, issueId);
+      if (!held && current()) setSubIssueHelpers(parentIssueId, "issue_visibility", issueId);
+    } catch {
+      // The resource retains the refusal for the inline read-only retry.
+    } finally {
+      pending.current = false;
+      if (current()) setLoading(false);
+    }
+  };
 
   const workItemLink = generateWorkItemLink({
     workspaceSlug,
@@ -130,45 +152,24 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
             <div className="flex size-5 flex-shrink-0 items-center justify-center">
               {/* disable the chevron when current issue is also the root issue*/}
               {subIssueCount > 0 && !isCurrentIssueRoot && (
-                <>
+                <button
+                  type="button"
+                  aria-busy={loading}
+                  aria-label={t("common.sub_work_items")}
+                  aria-expanded={expanded}
+                  className="flex h-full w-full cursor-pointer items-center justify-center text-placeholder hover:text-tertiary"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    void toggle();
+                  }}
+                >
                   {loading ? (
-                    <div className="flex h-full w-full cursor-not-allowed items-center justify-center rounded-xs bg-layer-1 transition-all">
-                      <LinkOutline width={14} height={14} className="animate-spin" />
-                    </div>
+                    <LinkOutline width={14} height={14} className="animate-spin" />
                   ) : (
-                    <button
-                      type="button"
-                      aria-label={t("common.sub_work_items")}
-                      aria-expanded={subIssueHelpers.issue_visibility.includes(issueId)}
-                      className="flex h-full w-full cursor-pointer items-center justify-center text-placeholder hover:text-tertiary"
-                      onClick={async (e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        if (pending.current) return;
-                        const current = capture();
-                        pending.current = true;
-                        setLoading(true);
-                        try {
-                          if (!subIssueHelpers.issue_visibility.includes(issueId)) {
-                            await fetchSubIssues(workspaceSlug, projectId, issueId);
-                          }
-                          if (current()) setSubIssueHelpers(parentIssueId, "issue_visibility", issueId);
-                        } catch {
-                          // The resource retains the refusal for the inline read-only retry.
-                        } finally {
-                          pending.current = false;
-                          if (current()) setLoading(false);
-                        }
-                      }}
-                    >
-                      <ChevronRightOutline
-                        className={cn("size-3.5 transition-all", {
-                          "rotate-90": subIssueHelpers.issue_visibility.includes(issue.id),
-                        })}
-                      />
-                    </button>
+                    <ChevronRightOutline className={cn("size-3.5 transition-all", { "rotate-90": expanded })} />
                   )}
-                </>
+                </button>
               )}
             </div>
 
@@ -254,7 +255,7 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
                   </CustomMenu.MenuItem>
                 )}
 
-                {canEdit && (
+                {canEdit && canDeleteIssue(workspaceSlug, issue) && (
                   <CustomMenu.MenuItem
                     onClick={() => {
                       handleIssueCrudState("delete", parentIssueId, issue);
@@ -290,22 +291,19 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
             setSubIssueHelpers(parentIssueId, "issue_visibility", issueId);
         }}
       />
-      {subIssueHelpers.issue_visibility.includes(issueId) &&
-        issue.project_id &&
-        subIssueCount > 0 &&
-        !isCurrentIssueRoot && (
-          <SubIssuesListRoot
-            storeType={storeType}
-            workspaceSlug={workspaceSlug}
-            projectId={issue.project_id}
-            parentIssueId={issue.id}
-            rootIssueId={rootIssueId}
-            spacingLeft={spacingLeft + 22}
-            canEdit={canEdit}
-            handleIssueCrudState={handleIssueCrudState}
-            subIssueOperations={subIssueOperations}
-          />
-        )}
+      {expanded && issue.project_id && subIssueCount > 0 && !isCurrentIssueRoot && (
+        <SubIssuesListRoot
+          storeType={storeType}
+          workspaceSlug={workspaceSlug}
+          projectId={issue.project_id}
+          parentIssueId={issue.id}
+          rootIssueId={rootIssueId}
+          spacingLeft={spacingLeft + 22}
+          canEdit={canEdit}
+          handleIssueCrudState={handleIssueCrudState}
+          subIssueOperations={subIssueOperations}
+        />
+      )}
     </div>
   );
 });

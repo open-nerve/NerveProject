@@ -10,24 +10,22 @@ import { useEffect, useState, useRef } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // types
-import { PROJECT_ERROR_MESSAGES, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { PROJECT_ERROR_MESSAGES } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
-import type { TDeDupeIssue } from "@nerve/types";
 // ui
 import { AlertModalCore } from "@nerve/ui";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
-import { useUser, useUserPermissions } from "@/hooks/store/user";
+import { useUserPermissions } from "@/hooks/store/user";
 import { followInSession } from "@/lib/in-session";
-import { SessionChangedError } from "@/lib/auth/token-manager";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { useDetailScope } from "./issue-detail-widgets/use-detail-scope";
+import { useRefusedChange } from "./use-late-refusal";
 
 type Props = {
   isOpen: boolean;
   handleClose: () => void;
-  data?: Issue | TDeDupeIssue;
+  data?: Issue;
   isSubIssue?: boolean;
   /** Deletes it: the confirmation is busy until it settles. */
   onSubmit: () => Promise<void>;
@@ -41,12 +39,10 @@ export const DeleteIssueModal = observer(function DeleteIssueModal(props: Props)
   // store hooks
   const { workspaceSlug } = useParams();
   const { getProjectById } = useProject();
-  const { allowPermissions } = useUserPermissions();
+  const { canDeleteIssue } = useUserPermissions();
   const { t } = useTranslation();
-
-  const { data: currentUser } = useUser();
   const capture = useDetailScope(workspaceSlug ?? "", issue?.project_id ?? undefined, `${issue?.id ?? ""}:${isOpen}`);
-  const refusal = useRefusalToast();
+  const refusedChange = useRefusedChange();
 
   useEffect(() => {
     setIsDeleting(false);
@@ -57,17 +53,6 @@ export const DeleteIssueModal = observer(function DeleteIssueModal(props: Props)
 
   // derived values
   const projectDetails = getProjectById(issue?.project_id);
-  const issueCreatorId = issue && ("created_by_id" in issue ? issue.created_by_id : issue.created_by);
-  const isIssueCreator = !!issueCreatorId && issueCreatorId === currentUser?.id;
-
-  const canPerformProjectAdminActions = allowPermissions(
-    [EUserPermissions.ADMIN],
-    EUserPermissionsLevel.PROJECT,
-    workspaceSlug,
-    projectDetails?.id
-  );
-
-  const authorized = isIssueCreator || canPerformProjectAdminActions;
 
   const finishClose = () => {
     setIsDeleting(false);
@@ -83,7 +68,7 @@ export const DeleteIssueModal = observer(function DeleteIssueModal(props: Props)
     sending.current = true;
     setIsDeleting(true);
 
-    if (!authorized) {
+    if (!canDeleteIssue(workspaceSlug, issue)) {
       setToast({
         title: t(PROJECT_ERROR_MESSAGES.permissionError.i18n_title),
         type: TOAST_TYPE.ERROR,
@@ -95,8 +80,8 @@ export const DeleteIssueModal = observer(function DeleteIssueModal(props: Props)
       return;
     }
     await followInSession(onSubmit, {
+      // a deletion may take off what it was asked from, this dialog with it: its success is said all the same
       done: () => {
-        if (!current()) return;
         setToast({
           type: TOAST_TYPE.SUCCESS,
           title: t("common.success"),
@@ -104,11 +89,9 @@ export const DeleteIssueModal = observer(function DeleteIssueModal(props: Props)
             entity: isSubIssue ? t("common.sub_work_item") : t("common.work_item"),
           }),
         });
-        finishClose();
+        if (current()) finishClose();
       },
-      failed: (error) => {
-        if (current() && !(error instanceof SessionChangedError)) refusal(error);
-      },
+      failed: refusedChange(issue.id, current),
     });
     if (current()) {
       sending.current = false;

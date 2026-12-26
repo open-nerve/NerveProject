@@ -62,8 +62,6 @@ export const generateCalendarData = (
           day: dayNumber + 1,
           week: weekNumber,
           is_current_month: date.getMonth() === month,
-          is_current_week: getWeekNumberOfDate(date) === getWeekNumberOfDate(new Date()),
-          is_today: date.toDateString() === new Date().toDateString(),
         };
     }
 

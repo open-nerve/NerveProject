@@ -9,7 +9,7 @@ import type {
   ModuleCreate,
   ModuleLink,
   ModuleLinkCreate,
-  ModuleLinkPatch,
+  ModuleLinkUpdate,
   ModuleListItem,
   ModuleUpdate,
   Progress,
@@ -103,7 +103,7 @@ export class ModulesService {
   }
 
   /** Changes the link's URL or title; a changed URL empties its preview metadata. */
-  async changeLink(linkId: string, body: ModuleLinkPatch): Promise<ModuleLink> {
+  async changeLink(linkId: string, body: ModuleLinkUpdate): Promise<ModuleLink> {
     return unwrap(
       await this.api.PATCH("/api/v0/module-links/{module_link_id}", {
         params: { path: { module_link_id: linkId } },

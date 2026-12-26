@@ -19,7 +19,7 @@ beforeEach(async () => {
   binding.app = tab.app;
   await answered(
     tab.nerve,
-    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 20 }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 20 }),
     ["GET", "/api/v0/projects/A/issues"],
     issuePageOf([issueOf("R0")]),
     "list"
@@ -49,7 +49,8 @@ it("waitsForRealResponseThenAddsCanonicalGroupAndCountOnce", async () => {
 it("refusedCreationLeavesCanonicalGroupAndCountUnchanged", async () => {
   const { app, nerve } = tab;
   const store = app.issue.projectIssues;
-  const request = await requestedIssue(nerve, () => store.createIssue("ws", "A", { name: "First" }), [
+  // under a work item held, by which the store finds whatever it would hold of the new one
+  const request = await requestedIssue(nerve, () => store.createIssue("ws", "A", { name: "First", parent_id: "R0" }), [
     "POST",
     "/api/v0/projects/A/issues",
   ]);
@@ -58,7 +59,8 @@ it("refusedCreationLeavesCanonicalGroupAndCountUnchanged", async () => {
   await rejected;
   expect(store.getIssueIds()).toEqual(["R0"]);
   expect(store.total).toBe(1);
-  expect(Object.keys(app.issue.issues.issuesMap)).toEqual(["R0"]);
+  expect(app.issue.issues.knownDescendants("R0")).toEqual([]);
+  expect(app.issue.issues.getIssueById("R0")).toEqual(issueOf("R0"));
 });
 it("lateACreationUpdatesItsBoundListWithoutEnteringSelectedB", async () => {
   const { app, nerve } = tab;
@@ -75,7 +77,7 @@ it("lateACreationUpdatesItsBoundListWithoutEnteringSelectedB", async () => {
   runInAction(() => app.router.setQuery({ workspaceSlug: "ws", projectId: "B" }));
   await answered(
     nerve,
-    () => store.fetchIssues("ws", "B", "init-loader", { limit: 20 }),
+    () => store.fetchIssues("ws", "B", { limit: 20 }),
     ["GET", "/api/v0/projects/B/issues"],
     issuePageOf([issueOf("B0", "B")]),
     "B list"

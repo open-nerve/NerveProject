@@ -39,8 +39,8 @@ const tokenOf = (loginId: string) => ({
   id: `${loginId.slice(0, 8)}-0000-4000-8000-000000000000`,
   label: `token of ${loginId}`,
   description: "",
-  expired_at: null,
-  last_used: null,
+  expires_at: null,
+  last_used_at: null,
   created_at: "2026-09-27T00:00:00Z",
 });
 
@@ -207,7 +207,7 @@ describe("store-context", () => {
     await loadProjects(nerve, x.projectRoot.project, workspace, [projectOf("A", workspace.id, { id: "A" })]);
     await answered(
       nerve,
-      () => x.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 20 }),
+      () => x.issue.projectIssues.fetchIssues("ws", "A", { limit: 20 }),
       ["GET", "/api/v0/projects/A/issues"],
       issuePageOf([issueOf("x")]),
       "X list"
@@ -219,11 +219,10 @@ describe("store-context", () => {
       ["PATCH", "/api/v0/issues/x"]
     );
     const queued = track(x.issue.projectIssues.updateIssue("ws", "A", "x", { name: "second" }));
-    const reading = await requestedIssue(
-      nerve,
-      () => x.issue.projectIssues.fetchIssues("ws", "A", "mutation", { limit: 20 }),
-      ["GET", "/api/v0/projects/A/issues"]
-    );
+    const reading = await requestedIssue(nerve, () => x.issue.projectIssues.fetchIssues("ws", "A", { limit: 20 }), [
+      "GET",
+      "/api/v0/projects/A/issues",
+    ]);
     const count = nerve.calls.length;
     const oldToken = x.issue.captureRead();
     await follow(Y);

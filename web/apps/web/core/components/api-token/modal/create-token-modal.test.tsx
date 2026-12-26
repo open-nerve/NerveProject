@@ -5,7 +5,7 @@
 
 import { isValidElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiTokenCreate, ApiTokenCreated } from "@nerve/api-client";
 import { heldChange, lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
 import { emptyShown, shown } from "@/lib/fake-controls";
@@ -22,20 +22,25 @@ type Submit = (data: ApiTokenCreate, refused: (error: unknown) => void) => Promi
 
 const tokens = vi.hoisted(() => ({ createToken: vi.fn(), csvDownload: vi.fn() }));
 vi.mock("@/hooks/store/user", () => ({ useApiTokens: () => ({ createToken: tokens.createToken }) }));
-vi.mock("@nerve/utils", () => ({ csvDownload: tokens.csvDownload, renderFormattedDate: () => "Oct 18, 2026" }));
+vi.mock("@nerve/utils", async (original) => ({
+  ...(await original<typeof import("@nerve/utils")>()),
+  csvDownload: tokens.csvDownload,
+}));
 vi.mock("./form", () => ({ CreateApiTokenForm: () => null }));
 vi.mock("./generated-token-details", () => ({ GeneratedTokenDetails: () => null }));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
-const data: ApiTokenCreate = { label: "deploy", description: "ci", expired_at: "2026-10-18T00:00:00.000Z" };
+// in UTC the 19th already; in the browser's Los Angeles the evening of the 18th
+const EXPIRES = "2026-10-19T04:00:00.000Z";
+const data: ApiTokenCreate = { label: "deploy", description: "ci", expires_at: EXPIRES };
 const created: ApiTokenCreated = {
   id: "t-deploy",
   label: "deploy",
   description: "ci",
-  expired_at: "2026-10-18T00:00:00.000Z",
-  last_used: null,
+  expires_at: EXPIRES,
+  last_used_at: null,
   created_at: "2026-10-11T00:00:00.000Z",
   token: "nrv_pat_deploy",
 };
@@ -51,12 +56,15 @@ function submitted(): Promise<void> {
 }
 
 beforeEach(() => {
+  vi.stubEnv("TZ", "America/Los_Angeles");
   signedIn();
   tokens.createToken.mockReset();
   tokens.createToken.mockResolvedValue(created);
   tokens.csvDownload.mockReset();
   refused.mockReset();
 });
+
+afterEach(() => void vi.unstubAllEnvs());
 
 describe("CreateApiTokenModal", () => {
   it("creates the token the form gives; once nerve has, downloads its secret", async () => {

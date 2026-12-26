@@ -20,7 +20,6 @@ it("exposes the ref only once its editor exists", async () => {
       editable: true,
       enableHistory: true,
       forwardedRef: ref,
-      id: "use-editor-test",
       getEditorMetaData,
       initialValue: "<p></p>",
       mentionHandler: { getMentionedEntityDetails: () => undefined, renderComponent: () => null },

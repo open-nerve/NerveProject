@@ -17,7 +17,6 @@ vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: fa
 vi.mock("../../issue-detail/use-issue-operations", () => ({ useDetailCommand: () => vi.fn() }));
 vi.mock("@makeplane/propel/components/tooltip", () => ({ Tooltip: ({ children }: PropsWithChildren) => children }));
 vi.mock("@/components/dropdowns/date", () => ({ DateDropdown: () => null }));
-vi.mock("@/components/dropdowns/date-range", () => ({ DateRangeDropdown: () => null }));
 vi.mock("@/components/dropdowns/member/dropdown", () => ({ MemberDropdown: () => null }));
 vi.mock("@/components/dropdowns/priority", () => ({ PriorityDropdown: () => null }));
 vi.mock("@/components/dropdowns/state/dropdown", () => ({ StateDropdown: () => null }));

@@ -29,9 +29,9 @@ import { sentHeld } from "./settings-pages";
 import { createProjectView, createWorkspaceView } from "./views";
 
 // The sidebar's favorites and the stars of their targets (M7/P7 spec 2.3–2.5, 2.13), as a person uses them: the
-// world of their stories, the favorites section of the main sidebar (its copy for peeking holds a second, inert) with
-// its rows, folders, menus and drops, a target's star, and the favorites' addresses and rows. What other pages'
-// stories share (toast, recordApi, sentHeld, person, dragOnto…) is imported from there; the calls are favorites.ts's.
+// world of their stories, the favorites section of the main sidebar with its rows, folders, menus and drops, a target's
+// star, and the favorites' addresses and rows. What other pages' stories share (toast, recordApi, sentHeld, person,
+// dragOnto…) is imported from there; the calls are favorites.ts's.
 
 /**
  * The world of the favorites pages' stories: alice's workspace Acme, of which bob and nia are members and gus a guest,
@@ -105,7 +105,7 @@ export function favoritesReads(watch: PageWatch, slug: string): number {
   return watch.apiRequests.filter((request) => read.has(request)).length;
 }
 
-/** The app's main sidebar on page: its copy for peeking, inert, holds the same controls once more. */
+/** The app's main sidebar on page. */
 export function mainSidebar(page: Page): Locator {
   return page.getByRole("complementary", { name: "Main sidebar", exact: true });
 }

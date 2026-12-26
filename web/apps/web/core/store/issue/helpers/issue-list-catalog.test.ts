@@ -8,8 +8,9 @@ import { runInAction } from "mobx";
 import { FakeNerve, answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issuePageOf, listIssue, requestedIssue } from "@/store/issue/fake-issues";
-import { labelOf, loadProjects, projectOf } from "@/store/project/fake-projects";
+import { labelOf, loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
+import { IssueListBinding } from "./issue-list-binding";
 
 // A list ordered by label name names its rows' labels from the label store before it shows them (prepareListCatalog,
 // M4): with the workspace's label catalog held (M7/P6b spec 2.2, R17), a project the catalog lists has its labels, and
@@ -66,7 +67,7 @@ it("orders a project's list by label name from the workspace's catalog, reading 
   const request = await requestedIssue(
     nerve,
     () =>
-      app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 10,
         query: { group_by: undefined, order_by: "label_name" },
       }),
@@ -77,4 +78,44 @@ it("orders a project's list by label name from the workspace's catalog, reading 
   expect(nerve.calls.map((call) => call.path)).toEqual(["/api/v0/workspaces/ws/labels", "/api/v0/projects/A/issues"]);
   expect([request.result.settled, request.result.error]).toEqual([true, undefined]);
   expect(app.issue.projectIssues.groups?.get("")?.rows[0]?.key).toBe("alpha");
+});
+
+const listOf = (limit: number) =>
+  new IssueListBinding(app.issue, {
+    scope: "project",
+    workspaceSlug: ws.slug,
+    workspaceID: ws.id,
+    projectID: project.id,
+    query: { limit },
+  });
+const tables = ({ context }: IssueListBinding) => {
+  const { states, labels, members } = context.catalog;
+  return { states, labels, members };
+};
+
+it("knows states, labels and members by one set of tables for every list, each made anew only once it has changed", async () => {
+  const [one, other] = [listOf(10), listOf(20)];
+  const before = tables(one);
+  for (const again of [tables(one), tables(other)])
+    for (const name of ["states", "labels", "members"] as const) expect(again[name], name).toBe(before[name]);
+
+  const backlog = stateOf(project, "Backlog", "backlog", 1);
+  await answered(
+    nerve,
+    () => app.state.fetchProjectStates(project.id),
+    ["GET", "/api/v0/projects/A/states"],
+    { data: [backlog] },
+    "the states"
+  );
+  runInAction(() => {
+    app.memberRoot.memberMap["u-2"] = { id: "u-2", display_name: "Two" } as never;
+  });
+  const after = tables(one);
+  expect([before.states.size, after.states.get(backlog.id), after.members.get("u-2")?.display_name]).toEqual([
+    0,
+    backlog,
+    "Two",
+  ]);
+  expect(after.labels, "what has not changed").toBe(before.labels);
+  expect(tables(other).states).toBe(after.states);
 });

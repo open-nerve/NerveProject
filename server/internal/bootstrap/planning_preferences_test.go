@@ -250,7 +250,7 @@ func checkPageWords(t *testing.T, w issueWorld, p settingsPage) {
 	if p.other > "label_id" {
 		keys[0], keys[1] = keys[1], keys[0]
 	}
-	refusedWords(t, w.send(t, "bob", http.MethodPatch, p.path(), body, http.StatusUnprocessableEntity), append(keys, "filters.target_date[0] not_allowed",
+	refusedWords(t, draftRequest(t, w, "bob", http.MethodPatch, p.path(), body, http.StatusUnprocessableEntity), append(keys, "filters.target_date[0] not_allowed",
 		"filters.target_date[1] not_allowed", "display_filters.layout not_allowed", "display_filters.group_by not_allowed",
 		"display_filters.sub_group_by not_allowed", "display_filters.order_by not_allowed", "display_filters.calendar.layout not_allowed")...)
 	if after := p.row(t, w, "bob"); after != before {

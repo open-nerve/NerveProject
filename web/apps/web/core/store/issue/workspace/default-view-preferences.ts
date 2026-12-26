@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { IssueListDisplayProperties } from "@nerve/api-client";
-import type { WorkspacePageFilters } from "@/lib/issue-filters";
+import { isListOrder, type WorkspacePageFilters } from "@/lib/issue-filters";
 import { storage } from "@/lib/local-storage";
 import { WORKSPACE_VIEW_CONTENT } from "@/store/views/view-content";
 import type { PagePreferences, PagePreferencesService } from "../helpers/page-preferences-filter.store";
@@ -32,8 +32,8 @@ function stored(): Record<string, unknown> {
 
 /**
  * A display read back from the browser, field by field: the spreadsheet without grouping, the calendar's defaults; an
- * order, the sub-issues, the empty groups and each property kept only with its type, its default otherwise. An order
- * nerve's list does not take falls back where it is used (show, workspaceListQuery).
+ * order kept only if nerve's lists take it, the sub-issues, the empty groups and each property only with its type; its
+ * default otherwise.
  */
 function readBack(entry: unknown): Display {
   const display = isRecord(entry) && isRecord(entry.display_filters) ? entry.display_filters : {};
@@ -47,7 +47,7 @@ function readBack(entry: unknown): Display {
   return {
     display_filters: {
       ...base,
-      order_by: typeof display.order_by === "string" ? display.order_by : base.order_by,
+      order_by: isListOrder(display.order_by) ? display.order_by : base.order_by,
       sub_issue: typeof display.sub_issue === "boolean" ? display.sub_issue : base.sub_issue,
       show_empty_groups:
         typeof display.show_empty_groups === "boolean" ? display.show_empty_groups : base.show_empty_groups,

@@ -3,23 +3,22 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	platformgate "github.com/open-nerve/NerveProject/server/internal/platform/gate"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// The work-item side's write gate and lock timeout (M4 design 3.5, 11.11),
-// and the one place that answers either's refusal as 503 server_busy: a
-// project too busy for one more write now, which the client tries again
-// after Retry-After.
+// The projects' write gate (M4 design 3.5, 11.11), which answers its
+// refusals as 503 server_busy: a project too busy for one more write now,
+// which the client tries again after Retry-After. The gate's own error goes
+// with the answer, for the log (httpserver.APIErrors.Write).
 
-// busyRetry is the Retry-After of a write refused as server_busy.
+// busyRetry is the Retry-After of a request refused as server_busy, by the
+// gate or for a lock it waited too long for (busyTx).
 const busyRetry = time.Second
 
 // writeGate is platform/gate's gate per project as issue's WriteGate.
@@ -42,27 +41,7 @@ func newWriteGate(c config.WriteGateConfig) writeGate {
 func (g writeGate) Enter(ctx context.Context, projectIDs ...uuid.UUID) (func(), error) {
 	leave, err := g.gate.Enter(ctx, projectIDs...)
 	if errors.Is(err, platformgate.ErrFull) || errors.Is(err, platformgate.ErrTimeout) || errors.Is(err, context.DeadlineExceeded) {
-		return nil, shared.ServerBusy(busyRetry)
+		return nil, fmt.Errorf("%w (the project's write gate: %w)", shared.ServerBusy(busyRetry), err)
 	}
 	return leave, err
-}
-
-// busyTx are the transactions of the work-item side's writes:
-// platform/postgres's with issue.write_lock_timeout, each of whose waits
-// for a lock ends there; a transaction ended so (55P03) is server_busy.
-type busyTx struct {
-	tx shared.TxManager
-}
-
-// newIssueJobTx is the common raw transaction construction for jobs and requests.
-func newIssueJobTx(pool *pgxpool.Pool, cfg config.Config) shared.TxManager {
-	return postgres.NewTxManager(pool, cfg.Database.CommitTimeout, postgres.LockTimeout(cfg.Issue.WriteLockTimeout))
-}
-
-func (b busyTx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	err := b.tx.WithinTx(ctx, fn)
-	if postgres.LockNotAvailable(err) {
-		return shared.ServerBusy(busyRetry)
-	}
-	return err
 }

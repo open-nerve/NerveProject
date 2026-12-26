@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
+import type { Issue } from "@nerve/api-client";
 
 import type { Dispatch, MouseEvent, SetStateAction } from "react";
 import { useEffect, useRef } from "react";
@@ -30,13 +30,12 @@ import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { usePlatformOS } from "@/hooks/use-platform-os";
-import { openIssuePeek } from "../../peek-overview/selection";
+import { useOpenIssuePeek } from "../../peek-overview/selection";
 import { useIdentifierWidth } from "./identifier-width";
 import type { TRenderQuickActions } from "./list-view-types";
 
 interface IssueBlockProps {
   issueId: string;
-  issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
   groupId: string;
   updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
   quickActions: TRenderQuickActions;
@@ -53,7 +52,6 @@ interface IssueBlockProps {
 
 export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
   const {
-    issuesMap,
     issueId,
     groupId,
     updateIssue,
@@ -77,8 +75,13 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
   // hooks
   const { sidebarCollapsed: isSidebarCollapsed } = useAppTheme();
   const { getProjectIdentifierById } = useProject();
-  const detail = useIssueDetail();
-  const { getIsIssuePeeked, peekIssue, subIssues: subIssuesStore } = detail;
+  const {
+    getIsIssuePeeked,
+    issue: { getIssueById },
+    peekIssue,
+    subIssues: subIssuesStore,
+  } = useIssueDetail();
+  const openIssuePeek = useOpenIssuePeek();
 
   const handleIssuePeekOverview = (issue: Issue, trigger: HTMLElement) =>
     workspaceSlug &&
@@ -87,7 +90,6 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
     issue.id &&
     !getIsIssuePeeked(issue.id) &&
     openIssuePeek(
-      detail,
       {
         workspaceSlug,
         projectId: issue.project_id,
@@ -99,7 +101,7 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
     );
 
   // derived values
-  const issue = issuesMap[issueId];
+  const issue = getIssueById(issueId);
   const subIssuesCount = issue?.sub_issues_count ?? 0;
   const canEditIssueProperties = canEditProperties(issue?.project_id ?? undefined);
   const isDraggingAllowed = canDrag && canEditIssueProperties;
@@ -177,10 +179,10 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
             if (!isDraggingAllowed) {
               setToast({
                 type: TOAST_TYPE.WARNING,
-                title: "Cannot move work item",
+                title: t("issue.drag.refused.title"),
                 message: !canEditIssueProperties
-                  ? "You are not allowed to move this work item"
-                  : "Drag and drop is disabled for the current grouping",
+                  ? t("issue.drag.refused.not_allowed")
+                  : t("issue.drag.refused.grouping"),
               });
             }
           }}
@@ -254,7 +256,9 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
       </ControlLink>
       {isExpanded && workspaceSlug && (
         <>
-          {subIssuesStore.getLoading(issueId) && <div role="status">{t("common.loading")}</div>}
+          {subIssuesStore.getLoading(issueId) && !subIssuesStore.subIssuesByIssueId(issueId) && (
+            <div role="status">{t("common.loading")}</div>
+          )}
           <DetailResourceError
             error={subIssuesStore.getError(issueId)}
             retry={() => subIssuesStore.retry(workspaceSlug, issue.project_id, issueId)}

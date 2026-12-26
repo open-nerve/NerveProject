@@ -192,6 +192,19 @@ it.each([
   ]);
 });
 
+it("gains the cycle's column as the project turns its cycles on, and loses it as it turns them off", async () => {
+  const cycles = (cycle_view: boolean) =>
+    act(async () => tab.app.projectRoot.project.confirmProject(tab.project, (held) => ({ ...held, cycle_view })));
+  const shown = () => [titles().includes("common.cycle"), control("common.cycle", "one") !== undefined];
+  await cycles(false);
+  await table([row("one", null, [])]);
+  expect(shown()).toEqual([false, false]);
+  await cycles(true);
+  expect(shown()).toEqual([true, true]);
+  await cycles(false);
+  expect(shown()).toEqual([false, false]);
+});
+
 it("names the cells' archived cycle and modules with their caption, the project's lists read once for all its rows", async () => {
   const { now, old, alpha, gamma } = planning(tab.project);
   await table([row("one", old.id, [gamma.id]), row("two", old.id, [alpha.id, gamma.id]), row("three", now.id, [])]);

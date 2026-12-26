@@ -38,6 +38,7 @@ import { GlobalIssuesFilter } from "./workspace/filter.store";
 import type { IWorkspaceDraftIssues } from "./workspace-draft";
 import { WorkspaceDraftIssues } from "./workspace-draft";
 import { IssueWrites } from "./issue-writes";
+import { UnansweredChanges } from "./unanswered-changes";
 import { membershipFields } from "./issue-write-fields";
 import type { IIntakeStore } from "./intake/intake.store";
 import { IntakeStore } from "./intake/intake.store";
@@ -49,7 +50,9 @@ import { CyclePreferencesService } from "@/services/planning/cycle-preferences.s
 import { ModulePreferencesService } from "@/services/planning/module-preferences.service";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { toCycleFilters, toModuleFilters } from "@/lib/issue-filters";
+import type { PagePart } from "@/lib/paged-groups";
 import type { IssueListBinding } from "./helpers/issue-list-binding";
+import { ListCatalog } from "./helpers/issue-list-catalog";
 import { PermissionReads } from "./permission-reads";
 import type { DetailRegistration } from "./issue-details/resource";
 import { IssueDetailService } from "@/services/issue/issue-detail.service";
@@ -63,6 +66,8 @@ import { IntakeService } from "@/services/issue/intake.service";
 export type IIssueRootStore = IssueRootStore;
 export type IssueWriteScope = Readonly<{ workspaceSlug: string; projectID: string; workspaceID: string }>;
 export type IssueReadToken = Readonly<{ owner: symbol; serial: number; permission: number; member: boolean }>;
+/** What a page of a list was read of: a part of the list, or the whole of it (null). */
+export type ListPageRead = Readonly<{ list: IssueListBinding; part: PagePart | null }>;
 
 export class IssueRootStore {
   get currentUserId(): string | undefined {
@@ -159,6 +164,10 @@ export class IssueRootStore {
   private readonly lists = new Set<IssueListBinding>();
   private readonly resources = new Set<DetailRegistration>();
   readonly permissionReads: PermissionReads;
+  /** The states, labels, members, cycles and modules by which the lists of this generation place their rows. */
+  readonly listCatalog: ListCatalog;
+  /** The user's changes of this generation that nerve has yet to answer. */
+  readonly unanswered = new UnansweredChanges();
   /** This generation's writes: the queues, the writes in flight, the confirmation and the commands (P6b R1). */
   readonly writes = new IssueWrites(this);
   /** The lists registered in this generation, read by the writes; never a second copy. */
@@ -200,6 +209,8 @@ export class IssueRootStore {
         )
           list.invalidatePermission();
     });
+
+    this.listCatalog = new ListCatalog(this);
 
     this.issues = new IssueStore(this);
 
@@ -246,12 +257,15 @@ export class IssueRootStore {
     runInAction(() => {
       this.active = false;
     });
-    for (const list of this.lists) list.reconciled.invalidate();
     for (const resource of this.resources) resource.dispose();
   }
-  registerList(list: IssueListBinding): void {
+  /** From now on the list is told of every write and every read that may concern it, until it is taken off again. */
+  registerList(list: IssueListBinding): () => void {
     this.assertActive();
     this.lists.add(list);
+    return () => {
+      this.lists.delete(list);
+    };
   }
   registerResource(resource: DetailRegistration): () => void {
     this.assertActive();
@@ -274,18 +288,43 @@ export class IssueRootStore {
     const permission = this.permissionReads.capture();
     return () => this.active && this.permissionReads.currentWorkspace(permission, workspaceID);
   }
-  isReadCurrent(token: IssueReadToken, projectIDs: string[], workspaceID?: string): boolean {
+  /** Whether the session and the caller's permissions are still those the token was taken under. */
+  isPermitted(token: IssueReadToken, projectIDs: string[], workspaceID?: string): boolean {
     return (
       this.active &&
       token.owner === this.owner &&
-      this.permissionReads.current(token.permission, workspaceID, projectIDs, token.member) &&
-      (projectIDs.length
-        ? projectIDs.every((id) => token.serial >= (this.deletions.get(id)?.serial ?? 0))
-        : [...this.deletions.values()].every(
-            (deletion) =>
-              (workspaceID !== undefined && deletion.workspaceID !== workspaceID) || token.serial >= deletion.serial
-          ))
+      this.permissionReads.current(token.permission, workspaceID, projectIDs, token.member)
     );
+  }
+  /** Whether nerve confirmed a deletion in the projects, or in the workspace for none named, after serial. */
+  deletedSince(serial: number, projectIDs: string[], workspaceID?: string): boolean {
+    return projectIDs.length
+      ? projectIDs.some((id) => (this.deletions.get(id)?.serial ?? 0) > serial)
+      : [...this.deletions.values()].some(
+          (deletion) => (workspaceID === undefined || deletion.workspaceID === workspaceID) && deletion.serial > serial
+        );
+  }
+  /**
+   * Whether the work items a read brings may be taken: not once nerve confirmed a deletion after the read was sent, as
+   * it may have taken along sub-work items this tab knows nothing of. What only hangs on a work item asks isPermitted.
+   */
+  isReadCurrent(token: IssueReadToken, projectIDs: string[], workspaceID?: string): boolean {
+    return (
+      this.isPermitted(token, projectIDs, workspaceID) && !this.deletedSince(token.serial, projectIDs, workspaceID)
+    );
+  }
+  /**
+   * What a command or a load does after nerve's answer goes on only under the session and the permissions it began
+   * with. The deletion of another work item does not count: nerve has made the write, so its answer is confirmed.
+   */
+  assertPermitted(
+    token: IssueReadToken,
+    scope: IssueWriteScope | Pick<IssueWriteScope, "workspaceSlug" | "workspaceID">,
+    projectIDs: string[] = []
+  ): void {
+    const own = "projectID" in scope ? [scope.projectID] : [];
+    if (!this.isPermitted(token, [...own, ...projectIDs], scope.workspaceID)) throw new SessionChangedError();
+    for (const id of own) this.assertProjectReadable(scope.workspaceSlug, id);
   }
   scope(workspaceSlug: string, projectID: string): IssueWriteScope {
     const workspaceID =
@@ -310,37 +349,37 @@ export class IssueRootStore {
         undefined
     );
   }
-  acceptListIssues(issues: Issue[], token: IssueReadToken): void {
-    for (const issue of issues) this.issues.acceptRead(issue, token);
+  /** Takes the work items a read brought; from says of what list it was a page, which then shows them as they are. */
+  acceptListIssues(issues: Issue[], token: IssueReadToken, from?: ListPageRead): void {
+    for (const issue of issues) this.issues.acceptRead(issue, token, from);
   }
   listsForIssue(id: string): IssueListBinding[] {
     const issue = this.issues.held(id);
-    return issue
-      ? [...this.lists].filter((list) =>
-          list.covers({
-            projectID: issue.project_id,
-            workspaceID: issue.workspace_id,
-            workspaceSlug: list.scope.workspaceSlug,
-          })
-        )
-      : [];
+    return issue ? [...this.lists].filter((list) => list.coversIssue(issue)) : [];
   }
   /** A related command may have changed an unread old parent in any covered group. */
   markScopeListsStale(scope: IssueWriteScope): void {
-    for (const list of this.lists) if (list.covers(scope)) list.markVerificationStale();
+    for (const list of this.lists) if (list.covers(scope)) list.markStale();
   }
-  observeRead(before: Issue | undefined, after: Issue): void {
+  /**
+   * A read gave a work item that was held as before, null for one that nerve had said is not there: the lists it has
+   * another place in are to be read again there.
+   */
+  observeRead(before: Issue | null | undefined, after: Issue, from?: ListPageRead): void {
     const pending = this.writes.observePendingRead(after);
-    if (!pending && before && membershipFields(before) !== membershipFields(after))
-      for (const list of this.lists) list.markMembershipStale(before, after);
+    if (pending || before === undefined) return;
+    if (before?.updated_at === after.updated_at && membershipFields(before) === membershipFields(after)) return;
+    for (const list of this.lists)
+      if ((before && list.coversIssue(before)) || list.coversIssue(after))
+        list.observeRead(before, after, from?.list === list ? from.part : undefined);
   }
+  /** nerve confirmed a deletion: a read sent before it brings in no work item of the project, whose lists are stale. */
   invalidateProjectReads(projectID: string, workspaceID: string): void {
     this.deletions.set(projectID, { serial: ++this.serial, workspaceID });
-    for (const resource of this.resources) if (resource.affects(workspaceID, projectID)) resource.invalidate();
     for (const list of this.lists)
       if (list.covers({ projectID, workspaceID, workspaceSlug: list.scope.workspaceSlug })) {
         list.reconciled.invalidate();
-        list.markVerificationStale();
+        list.markStale();
       }
   }
 }

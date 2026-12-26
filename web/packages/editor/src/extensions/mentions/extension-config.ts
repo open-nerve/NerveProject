@@ -8,6 +8,8 @@ import { mergeAttributes } from "@tiptap/core";
 import type { MentionOptions } from "@tiptap/extension-mention";
 import { Mention } from "@tiptap/extension-mention";
 import type { Node as NodeType } from "@tiptap/pm/model";
+// extensions
+import { stringAttribute } from "@/extensions/string-attribute";
 // types
 import type { TMentionHandler } from "@/types";
 // local types
@@ -22,15 +24,11 @@ export type TMentionExtensionOptions = MentionOptions & {
 export const CustomMentionExtensionConfig = Mention.extend<TMentionExtensionOptions>({
   addAttributes() {
     return {
-      [EMentionComponentAttributeNames.ID]: {
-        default: null,
-      },
-      [EMentionComponentAttributeNames.ENTITY_IDENTIFIER]: {
-        default: null,
-      },
-      [EMentionComponentAttributeNames.ENTITY_NAME]: {
-        default: null,
-      },
+      [EMentionComponentAttributeNames.ID]: stringAttribute(EMentionComponentAttributeNames.ID),
+      [EMentionComponentAttributeNames.ENTITY_IDENTIFIER]: stringAttribute(
+        EMentionComponentAttributeNames.ENTITY_IDENTIFIER
+      ),
+      [EMentionComponentAttributeNames.ENTITY_NAME]: stringAttribute(EMentionComponentAttributeNames.ENTITY_NAME),
     };
   },
 
@@ -49,6 +47,9 @@ export const CustomMentionExtensionConfig = Mention.extend<TMentionExtensionOpti
   renderText({ node }) {
     return getMentionDisplayText(this.options, node);
   },
+
+  // The library's Backspace also takes out what comes right after the mention. ProseMirror deletes the mention alone.
+  addKeyboardShortcuts: () => ({}),
 });
 
 function getMentionDisplayText(options: TMentionExtensionOptions, node: NodeType): string {

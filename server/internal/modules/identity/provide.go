@@ -46,16 +46,27 @@ type CredentialLock interface {
 	LockCaller(ctx context.Context, actor shared.Actor, now time.Time) error
 }
 
+// CredentialCheck is what CredentialLock checks, without its lock: that the
+// account is active and the caller's session or personal access token valid
+// at now, as the transaction of ctx sees them; 401 unauthorized otherwise;
+// a failed read is returned as itself. A read that hands out signed URLs
+// asks it in its snapshot, so that a revocation the snapshot shows gets no
+// new one.
+type CredentialCheck interface {
+	CheckCaller(ctx context.Context, actor shared.Actor, now time.Time) error
+}
+
 // Provided are the adapters identity offers the other modules. They depend
 // on the pool alone, so bootstrap builds them before any module (M3 design
-// 6.6, step 2); CredentialLock is identity's own protocol step, on its
-// store alone.
+// 6.6, step 2); CredentialLock and CredentialCheck are identity's own
+// protocol steps, on its store alone.
 type Provided struct {
 	ImageReferences ImageReferences
 	Purger          *purge.Purger
 	Accounts        Accounts
 	PublicProfiles  PublicProfiles
 	CredentialLock  CredentialLock
+	CredentialCheck CredentialCheck
 }
 
 // Provide builds identity's adapters for the other modules.
@@ -64,14 +75,20 @@ func Provide(pool *pgxpool.Pool) Provided {
 	return Provided{
 		ImageReferences: ImageReferences{rows: store},
 		Purger:          purge.New([]purge.Step{{Table: "api_tokens", Delete: store.PurgeAPITokens}}),
-		Accounts:        store, PublicProfiles: store, CredentialLock: callerLock{lock: credentialLock(store)},
+		Accounts:        store, PublicProfiles: store,
+		CredentialLock: callerLock{lock: credentialLock(store)}, CredentialCheck: credentialCheck(store),
 	}
 }
 
 // credentialLock is the credential lock over the store, identity's use
 // cases' and the other modules' alike.
 func credentialLock(store *postgresadapter.Store) app.CredentialLock {
-	return app.CredentialLock{Locker: store, Sessions: store, APITokens: store}
+	return app.CredentialLock{Locker: store, Check: credentialCheck(store)}
+}
+
+// credentialCheck is that lock's check, for the reads, which take no lock.
+func credentialCheck(store *postgresadapter.Store) app.CredentialCheck {
+	return app.CredentialCheck{Sessions: store, APITokens: store}
 }
 
 // callerLock is the credential lock without the locked account: another

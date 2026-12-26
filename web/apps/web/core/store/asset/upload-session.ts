@@ -212,6 +212,10 @@ export class UploadSession {
   cancel(): void {
     if (!this.disposed) this.clear("cancelled");
   }
+  /** What it brought has gone where it was for: it is free for the next file, and nothing was stopped. */
+  reset(): void {
+    if (!this.disposed) this.clear("idle");
+  }
   dispose(): void {
     if (this.disposed) return;
     runInAction(() => {

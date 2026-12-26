@@ -22,6 +22,7 @@ import { calculateTimeAgo, cn, renderFormattedDate, renderFormattedTime } from "
 import { LiteTextEditor } from "@/components/editor/lite-text";
 import { useCommentView } from "../use-comment-content";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
+import { useReadOnlyContent } from "@/hooks/editor/use-read-only-content";
 // local imports
 import { CommentAttachments } from "../attachments";
 import { CommentReactions } from "../comment-reaction";
@@ -29,13 +30,13 @@ import { CommentCardEditForm } from "./edit-form";
 import { EmojiReactionPicker } from "@nerve/propel/emoji-reaction";
 import { ReactionOutline } from "@makeplane/propel/icons";
 import { useMember } from "@/hooks/store/use-member";
+import { useSends } from "@/hooks/use-sends";
 
 export type TCommentCardDisplayProps = {
   activityOperations: TCommentsOperations;
   comment: IssueComment;
   disabled: boolean;
   projectId?: string;
-  readOnlyEditorRef: React.RefObject<EditorRefApi | null>;
   workspaceId: string;
   workspaceSlug: string;
   isEditing?: boolean;
@@ -49,7 +50,6 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
     comment,
     disabled,
     projectId,
-    readOnlyEditorRef,
     workspaceId,
     workspaceSlug,
     isEditing = false,
@@ -59,12 +59,14 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
   const { t } = useTranslation();
   const view = useCommentView(workspaceSlug, projectId, comment.issue_id, comment.id);
   const images = useEditorAssets(view, true);
+  const editorRef = useRef<EditorRefApi>(null);
+  useReadOnlyContent(editorRef, comment.comment_html);
   // states
   const [highlightClassName, setHighlightClassName] = useState("");
   // state
   const [isPickerOpen, setIsPickerOpen] = useState(false);
-  const [reactionPending, setReactionPending] = useState(false);
-  const reacting = useRef(false);
+  // of the header's picker and the footer's reactions alike
+  const { sending, send } = useSends();
   // store hooks
   const { getUserDetails } = useMember();
   // derived values
@@ -98,16 +100,9 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
   }, [isHashMatch]);
 
   const handleEmojiSelect = async (emoji: string) => {
-    if (disabled || reacting.current || !userReactions) return;
-    reacting.current = true;
-    setReactionPending(true);
-    try {
-      // One lock covers the header picker and the footer. Operations own scope and refusal feedback.
-      await activityOperations.react(comment.id, emoji, userReactions);
-    } finally {
-      reacting.current = false;
-      setReactionPending(false);
-    }
+    if (disabled || !userReactions) return;
+    // Operations own scope and refusal feedback.
+    await send(emoji, () => activityOperations.react(comment.id, emoji, userReactions));
   };
 
   return (
@@ -142,7 +137,6 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
               isOpen={isPickerOpen}
               handleToggle={setIsPickerOpen}
               onChange={(value) => void handleEmojiSelect(value)}
-              disabled={reactionPending}
               searchPlaceholder={t("search")}
               buttonClassName="inline-flex size-6 items-center justify-center rounded hover:bg-layer-1"
               label={
@@ -162,7 +156,6 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
           activityOperations={activityOperations}
           comment={comment}
           isEditing={isEditing}
-          readOnlyEditorRef={readOnlyEditorRef.current}
           setIsEditing={setIsEditing}
           projectId={projectId}
           workspaceId={workspaceId}
@@ -173,7 +166,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
           <LiteTextEditor
             images={images}
             editable={false}
-            ref={readOnlyEditorRef}
+            ref={editorRef}
             id={comment.id}
             initialValue={comment.comment_html ?? ""}
             workspaceId={workspaceId}
@@ -189,7 +182,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
             <CommentReactions
               comment={comment}
               disabled={disabled}
-              pending={reactionPending}
+              sending={sending}
               displayName={displayName}
               onReact={handleEmojiSelect}
               activityOperations={activityOperations}

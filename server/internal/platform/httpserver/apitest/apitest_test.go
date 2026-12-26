@@ -183,6 +183,15 @@ func TestLoadIgnoresServers(t *testing.T) {
 	c.CheckResponse(t, httptest.NewRequest(http.MethodGet, "/api/v0/instance", nil), instanceResponse())
 }
 
+// Parsing the contract takes far longer than most tests, and nearly every
+// composition test loads it, in a -short run only to skip a moment later.
+func TestLoadParsesTheContractOnce(t *testing.T) {
+	first, second := Load(t), Load(t)
+	if first != second {
+		t.Error("Load parsed the contract again")
+	}
+}
+
 func TestEnum(t *testing.T) {
 	c := Load(t)
 	if codes, err := c.enum("FieldError", "code"); err != nil || !slices.Contains(codes, "required") {
@@ -195,6 +204,26 @@ func TestEnum(t *testing.T) {
 	} {
 		if values, err := c.enum(tt.schema, tt.property); err == nil {
 			t.Errorf("enum(%s, %s) = %q, want an error", tt.schema, tt.property, values)
+		}
+	}
+	if words, err := c.enum("IssueListDisplayFilters", "group_by"); err != nil || !slices.Contains(words, "state_id") || slices.Contains(words, "null") {
+		t.Errorf("enum(IssueListDisplayFilters, group_by) = %q, %v; want the groups, without null", words, err)
+	}
+	if words, err := c.parameterEnum("listMemberIssues", "relation"); err != nil || !slices.Contains(words, "assigned") {
+		t.Errorf("parameterEnum(listMemberIssues, relation) = %q, %v; want the relations", words, err)
+	}
+	if words, err := c.parameterEnum("listNotifications", "type"); err != nil || !slices.Contains(words, "assigned") {
+		t.Errorf("parameterEnum(listNotifications, type), one of several = %q, %v; want the senders", words, err)
+	}
+	for _, tt := range []struct{ operation, parameter string }{
+		{"nope", "relation"},
+		{"listMemberIssues", "nope"},
+		{"listMemberIssues", "slug"},     // in the path
+		{"listMemberIssues", "limit"},    // a parameter without an enum
+		{"listMemberIssues", "label_id"}, // one of several, without an enum
+	} {
+		if words, err := c.parameterEnum(tt.operation, tt.parameter); err == nil {
+			t.Errorf("parameterEnum(%s, %s) = %q, want an error", tt.operation, tt.parameter, words)
 		}
 	}
 }

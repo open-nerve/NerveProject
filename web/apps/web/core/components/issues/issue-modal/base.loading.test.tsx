@@ -5,12 +5,11 @@ import { heldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { ApiError } from "@/lib/api-error";
 import type { Issue } from "@nerve/api-client";
-import React, { act, forwardRef, useImperativeHandle } from "react";
+import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi, type Mock } from "vitest";
 import { CreateUpdateIssueModalBase } from "./base";
 import type { IssuesModalProps } from "./modal";
-import type { RichTextEditor } from "@/components/editor/rich-text";
 import { configure, runInAction } from "mobx";
 // MobX actions remain real; configurable descriptors allow call-through observations.
 configure({ safeDescriptors: false });
@@ -105,18 +104,7 @@ vi.mock("@/components/dropdowns/project/dropdown", () => ({
     </select>
   ),
 }));
-vi.mock("@/components/editor/rich-text", () => ({
-  RichTextEditor: forwardRef((props: React.ComponentProps<typeof RichTextEditor>, ref) => {
-    useImperativeHandle(ref, () => ({ isEditorReadyToDiscard: () => true, clearEditor: () => {} }));
-    return (
-      <textarea
-        aria-label="description"
-        value={props.initialValue ?? ""}
-        onChange={(e) => props.onChange?.({}, e.target.value)}
-      />
-    );
-  }),
-}));
+vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
 vi.mock("@nerve/ui", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@nerve/ui")>()),
   ModalTitle: ({ children }: React.PropsWithChildren) => <h3>{children}</h3>,
@@ -169,7 +157,7 @@ beforeEach(() => {
       call.answer(
         json(200, { ...issueOf("parent", project.id, project.workspace_id), description_html: "<p>parent</p>" })
       );
-    else if (!app.issue.verification.isUncertain(id)) call.answer(json(200, core(id)));
+    else if (!app.issue.verification.isUnsettled(id)) call.answer(json(200, core(id)));
   });
   nerve.respond = (call) => native(call);
   container = document.createElement("div");
@@ -299,6 +287,25 @@ it("a response without actual HTML is an error rather than a successful empty cl
   expect(container.querySelector("[role=alert]")).not.toBeNull();
   await submit();
   expect(ui.create).not.toHaveBeenCalled();
+});
+it("a work item given to edit without its description, and not read, is an error rather than an empty description", async () => {
+  await act(async () =>
+    root.render(
+      <StoreContext.Provider value={app}>
+        <CreateUpdateIssueModalBase
+          data={{ id: "listed", name: "Listed", project_id: project.id }}
+          fetchIssueDetails={false}
+          isOpen
+          onClose={ui.close}
+        />
+      </StoreContext.Provider>
+    )
+  );
+  expect(container.querySelector("[role=alert]")).not.toBeNull();
+  expect(container.querySelector("textarea[aria-label=description]")).toBeNull();
+  await title("Renamed");
+  await submit();
+  expect(ui.update).not.toHaveBeenCalled();
 });
 it("a real empty HTML detail remains a valid editable description", async () => {
   sourceHtml = "";

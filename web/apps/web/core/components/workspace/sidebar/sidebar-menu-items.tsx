@@ -41,8 +41,8 @@ export const SidebarMenuItems = observer(function SidebarMenuItems() {
       </div>
       <div className="flex flex-col">
         <div className="group flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-placeholder hover:bg-layer-transparent-hover">
-          {/* the menu's heading, named by its words, says whether the menu shows; the stored isWorkspaceMenuOpen alone
-          decides that, in the sidebar and in its copy for peeking alike */}
+          {/* the menu's heading, named by its words, says whether the menu shows: the stored isWorkspaceMenuOpen alone
+          decides that */}
           <button
             type="button"
             className="flex w-full items-center gap-1 text-left text-13 font-semibold whitespace-nowrap text-placeholder"

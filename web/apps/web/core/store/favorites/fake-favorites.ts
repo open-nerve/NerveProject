@@ -10,7 +10,7 @@ import type { Favorite } from "@nerve/api-client";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
 import type { WorkspaceRef } from "@/store/favorites/favorite-changes";
 import type { TargetFavorite, TargetKind } from "@/store/favorites/favorite-tree";
-import { FavoriteStore } from "@/store/favorites/favorite.store";
+import { FavoriteStore, type IFavoriteStore } from "@/store/favorites/favorite.store";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 
 export const acme = workspaceOf("acme");
@@ -72,7 +72,7 @@ export function favoritesTab() {
 /** The store reads the workspace's favorites, and nerve lists these. */
 export function loadFavorites(
   nerve: FakeNerve,
-  store: FavoriteStore,
+  store: IFavoriteStore,
   favorites: Favorite[],
   workspace: WorkspaceRef = acme
 ) {

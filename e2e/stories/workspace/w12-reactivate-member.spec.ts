@@ -186,12 +186,12 @@ test("W12: nerve workspaces reactivate-member restores a removed admin's members
   // The database compares the moments: a Date holds milliseconds, a timestamptz microseconds.
   expect(
     await db.query(
-      `SELECT accepted, responded_at IS NOT NULL AS responded, deleted_at = responded_at AS deleted_when_answered
+      `SELECT responded_at IS NOT NULL AS responded, deleted_at = responded_at AS deleted_when_answered
          FROM workspace_member_invites WHERE id = $1`,
       [oldInvitation.id]
     ),
     "the old invitation"
-  ).toEqual([{ accepted: true, responded: true, deleted_when_answered: true }]);
+  ).toEqual([{ responded: true, deleted_when_answered: true }]);
 
   // carol declines B's invitation back; reactivated by the command, she keeps the declined invitation, and so she
   // does when B removes her again: an ending deletes pending invitations alone.
@@ -208,10 +208,10 @@ test("W12: nerve workspaces reactivate-member restores a removed admin's members
   const declinedRow = () =>
     db.query("SELECT to_jsonb(i) AS row FROM workspace_member_invites i WHERE i.id = $1", [declined.id]);
   const kept = await declinedRow();
-  // It is declined, unaccepted and undeleted: were it pending or deleted, a reactivation that deleted declined
-  // invitations would leave it as it was.
+  // It is declined and undeleted: were it pending or deleted, a reactivation that deleted declined invitations would
+  // leave it as it was.
   expect(kept, "the declined invitation to carol, before her reactivation").toMatchObject([
-    { row: { accepted: false, deleted_at: null, responded_at: expect.any(String) } },
+    { row: { deleted_at: null, responded_at: expect.any(String) } },
   ]);
   expect(await nerveWorkspaces(db, reactivate(slug, carolEmail))).toBe(
     `reactivated ${carolEmail} in ${slug} as member; project memberships still ended: 1, each restored when the member joins or is added to its project\n`

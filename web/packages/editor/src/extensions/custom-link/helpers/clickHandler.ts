@@ -4,58 +4,32 @@
  * See the LICENSE file for details.
  */
 
-import { getAttributes } from "@tiptap/core";
-import type { MarkType } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
+// helpers
+import { isStorableHref } from "@/helpers/link-url";
 
-type ClickHandlerOptions = {
-  type: MarkType;
-};
-
-export function clickHandler(options: ClickHandlerOptions): Plugin {
+export function clickHandler(): Plugin {
   return new Plugin({
     key: new PluginKey("handleClickLink"),
     props: {
-      handleClick: (view, pos, event) => {
-        if (event.button !== 0) {
+      handleClick: (view, _pos, event) => {
+        // Where nothing is edited, the browser itself opens the link that is clicked on.
+        if (event.button !== 0 || !view.editable) {
           return false;
         }
 
-        let a = event.target as HTMLElement;
-        const els: HTMLElement[] = [];
+        // What was clicked on may be out of the page by now: an earlier handler of this click can have redrawn it.
+        const link = event.target instanceof Element ? event.target.closest("a") : null;
 
-        while (a?.nodeName !== "DIV") {
-          els.push(a);
-          a = a?.parentNode as HTMLElement;
-        }
-
-        if (!els.find((value) => value.nodeName === "A")) {
+        // Defence in depth: catches any dangerous URI that slipped past the editor's parse- and render-time guards
+        // (GHSA-v2vv-7wq3-8w2j).
+        if (!link || !view.dom.contains(link) || !isStorableHref(link.href)) {
           return false;
         }
 
-        const attrs = getAttributes(view.state, options.type.name);
-        const link = event.target as HTMLLinkElement;
+        window.open(link.href, link.target, "noopener,noreferrer");
 
-        const href = link?.href ?? attrs.href;
-        const target = link?.target ?? attrs.target;
-
-        if (link && href) {
-          // Defence-in-depth: link.href is the browser-resolved URL (whitespace
-          // already stripped by the browser's WHATWG URL parser), so a protocol
-          // check here is sufficient to catch any dangerous URI that slipped past
-          // the editor's parse/render-time guards. Matches the blocked-scheme list
-          // in isValidHttpUrl (javascript:, data:, vbscript:, file:, about:)
-          // to keep the policy consistent (GHSA-v2vv-7wq3-8w2j).
-          if (/^(javascript|data|vbscript|file|about):/i.test(href)) {
-            return false;
-          }
-
-          window.open(href, target, "noopener,noreferrer");
-
-          return true;
-        }
-
-        return false;
+        return true;
       },
     },
   });

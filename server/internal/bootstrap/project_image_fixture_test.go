@@ -29,7 +29,7 @@ func (projectFixtureImages) ApplyImageBindings(ctx context.Context, q projectapp
 	}
 	return nil
 }
-func (projectFixtureImages) ReadProjectImages(_ context.Context, refs []projectapp.ProjectImageReference) (map[uuid.UUID]projectapp.ImageURL, error) {
+func (projectFixtureImages) ReadProjectImages(_ context.Context, _ uuid.UUID, refs []projectapp.ProjectImageReference) (map[uuid.UUID]projectapp.ImageURL, error) {
 	for _, ref := range refs {
 		if ref.CoverImageAssetID != nil {
 			return nil, errors.New("unexpected image in no-image fixture")

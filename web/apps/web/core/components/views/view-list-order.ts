@@ -7,7 +7,7 @@ import { orderBy } from "lodash-es";
 // nerve imports
 import type { View } from "@nerve/api-client";
 import type { TViewFiltersSortBy, TViewFiltersSortKey } from "@nerve/types";
-import { getDate, satisfiesDateFilter } from "@nerve/utils";
+import { satisfiesDateFilter } from "@nerve/utils";
 
 /**
  * The filters of a project's views list (P6a spec 2.3): its views' owners, and their dates of creation; and whether it
@@ -53,12 +53,15 @@ const ORDER_OF: Record<TViewFiltersSortKey, (view: View) => string | number> = {
   updated_at: (view) => Date.parse(view.updated_at),
 };
 
-/** Whether the view passes the filters: owned by one of their owners, created as each of their dates says. */
+/**
+ * Whether the view passes the filters: owned by one of their owners, created as each of their dates says; its creation
+ * is a moment, whose day is the browser's.
+ */
 function passes(view: View, filters: ViewListFilters): boolean {
-  const created = getDate(view.created_at);
+  const created = new Date(view.created_at);
   return (
     (filters.owned_by.length === 0 || filters.owned_by.includes(view.owned_by_id)) &&
-    filters.created_at.every((date) => created !== undefined && satisfiesDateFilter(created, date))
+    filters.created_at.every((date) => satisfiesDateFilter(created, date))
   );
 }
 

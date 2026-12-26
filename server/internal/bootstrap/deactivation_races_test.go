@@ -33,7 +33,7 @@ func (w deactivationWorld) endings(t *testing.T) string {
 		UNION ALL SELECT 'invitation of ' || i.email || ' to ' || s.slug, i.deleted_at IS NOT NULL, true,
 			CASE WHEN i.responded_at IS NULL THEN 'pending' ELSE 'declined' END, i.updated_by_id
 			FROM workspace_member_invites i JOIN workspaces s ON s.id = i.workspace_id WHERE i.email IN ('bob@example.com', 'robert@example.com')
-				AND NOT i.accepted) r
+				AND NOT coalesce(i.deleted_at = i.responded_at, false)) r
 		LEFT JOIN LATERAL (SELECT split_part(u.email, '@', 1) AS by FROM users u WHERE u.id = r.writer) b ON true`, w.ids["bob"]).
 		Scan(&got); err != nil {
 		t.Fatal(err)
@@ -53,7 +53,7 @@ func (w deactivationWorld) lastWrittenBy(t *testing.T, name string, memberships,
 	by, bob := w.ids[name], w.ids["bob"]
 	stampWriter(t, w.pool, by, memberships, "workspace_members", "member_id = $2", bob)
 	stampWriter(t, w.pool, by, projects, "project_members", "member_id = $2", bob)
-	stampWriter(t, w.pool, by, invitations, "workspace_member_invites", "email IN ('bob@example.com', 'robert@example.com') AND NOT accepted")
+	stampWriter(t, w.pool, by, invitations, "workspace_member_invites", "email IN ('bob@example.com', 'robert@example.com') AND NOT coalesce(deleted_at = responded_at, false)")
 }
 
 // bobsStanding is endings once alice has joined Ops and Lab, before any

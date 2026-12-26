@@ -26,6 +26,11 @@ func newAttachmentCapacity(t *testing.T) attachmentCapacityFixture {
 	cfg := testConfig(t, pgtest.NewDatabase(t), false)
 	w, _ := startImageAPIWorld(t, cfg, appFactories{pool: trace.pool, assets: newAssets})
 	w.requests = requests
+	// The start-time jobs finish before any row is seeded: asset.cleanup visits
+	// every row of file_assets, so one that starts late would work through the
+	// thousands seeded here, and still be on them, in the app's pool, when
+	// cancelRead locks the table.
+	waitForStartupRuns(t, w.pool)
 	for _, name := range []string{"bob", "walt"} {
 		email := name + "@example.com"
 		w.tokens[name] = registerAccount(t, w.contract, w.base, email).AccessToken

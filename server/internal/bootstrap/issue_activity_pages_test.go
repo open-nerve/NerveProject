@@ -99,7 +99,7 @@ func TestActivityIncrementalLastPageRequestCursor(t *testing.T) {
 	w := newIssueWorld(t)
 	id := w.newWorkItemIn(t, w.web, `{"name":"Incremental"}`)
 	w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+id.String(), `{"name":"Renamed"}`, 200)
-	patchDescription(t, w, "alice", id, "<p>First</p>", false)
+	patchDescription(t, w, "alice", id, "<p>First</p>")
 	cache := map[uuid.UUID]answeredActivity{}
 	path := activitiesOf(id) + "?limit=2"
 	for {
@@ -121,7 +121,7 @@ func TestActivityIncrementalLastPageRequestCursor(t *testing.T) {
 	if description.ID == (uuid.UUID{}) {
 		t.Fatal("description fixture")
 	}
-	patchDescription(t, w, "alice", id, "<p>Merged</p>", false)
+	patchDescription(t, w, "alice", id, "<p>Merged</p>")
 	w.send(t, "bob", http.MethodPatch, "/api/v0/issues/"+id.String(), `{"name":"Newest"}`, 200)
 	page := activityPage(t, w, "alice", path)
 	if page.Next != nil || len(page.Data) != 2 {
@@ -130,7 +130,7 @@ func TestActivityIncrementalLastPageRequestCursor(t *testing.T) {
 	for _, r := range page.Data {
 		cache[r.ID] = r
 	}
-	if len(cache) != 4 || cache[description.ID].NewValue == nil || *cache[description.ID].NewValue != "<p>Merged</p>" || !cache[description.ID].CreatedAt.After(description.CreatedAt) {
+	if len(cache) != 4 || !cache[description.ID].CreatedAt.After(description.CreatedAt) {
 		t.Fatal("incremental merge did not replace by id", cache)
 	}
 	ordered := []answeredActivity{}

@@ -11,12 +11,13 @@ import (
 )
 
 // ListNotifications serves GET /api/v0/workspaces/{slug}/notifications:
-// the filters go to the use case as the strings given, nil when left out
-// (the domain parses them, P1c spec 2.3), with limit and cursor.
+// the filters go to the use case as given, nil when left out, the tab and
+// the types unchecked (the domain checks them, P1c spec 2.3), with limit and
+// cursor.
 func (h handler) ListNotifications(ctx context.Context, req gen.ListNotificationsRequestObject) (gen.ListNotificationsResponseObject, error) {
 	p := req.Params
-	q := domain.ListQuery{Tab: p.Tab, Type: p.Type, Read: p.Read, Archived: p.Archived, Snoozed: p.Snoozed}
-	page, err := h.uc.ListNotifications.Execute(ctx, req.Slug, q, p.Limit, p.Cursor)
+	v := domain.ListValues{FilterValues: filterValues(p.Tab, p.Type, p.Archived, p.Snoozed), Read: p.Read}
+	page, err := h.uc.ListNotifications.Execute(ctx, req.Slug, v, p.Limit, p.Cursor)
 	if err != nil {
 		return nil, err
 	}
@@ -45,19 +46,25 @@ func (h handler) GetNotificationUnreadCount(ctx context.Context, req gen.GetNoti
 // out is nil, a type given empty is kept.
 func (h handler) MarkAllNotificationsRead(ctx context.Context, req gen.MarkAllNotificationsReadRequestObject) (gen.MarkAllNotificationsReadResponseObject, error) {
 	b := req.Body
-	v := domain.FilterValues{Tab: (*domain.Tab)(b.Tab), Archived: b.Archived, Snoozed: b.Snoozed}
-	if b.Type != nil {
-		senders := make([]domain.Sender, len(*b.Type))
-		for n, t := range *b.Type {
-			senders[n] = domain.Sender(t)
-		}
-		v.Type = &senders
-	}
-	marked, err := h.uc.MarkAllRead.Execute(ctx, req.Slug, v)
+	marked, err := h.uc.MarkAllRead.Execute(ctx, req.Slug, filterValues(b.Tab, b.Type, b.Archived, b.Snoozed))
 	if err != nil {
 		return nil, err
 	}
 	return gen.MarkAllNotificationsRead200JSONResponse{Marked: int64(marked)}, nil
+}
+
+// filterValues are a request's filters as the domain takes them, each as
+// given and nil when left out.
+func filterValues(tab *gen.NotificationTab, types *[]gen.NotificationType, archived, snoozed *bool) domain.FilterValues {
+	v := domain.FilterValues{Tab: (*domain.Tab)(tab), Archived: archived, Snoozed: snoozed}
+	if types != nil {
+		senders := make([]domain.Sender, len(*types))
+		for n, t := range *types {
+			senders[n] = domain.Sender(t)
+		}
+		v.Type = &senders
+	}
+	return v
 }
 
 // UpdateNotification serves PATCH /api/v0/notifications/{notification_id}:
@@ -84,7 +91,7 @@ func notificationOf(v app.NotificationView) gen.Notification {
 		ReadAt: orNull(v.State.ReadAt), ArchivedAt: orNull(v.State.ArchivedAt), SnoozedTill: orNull(v.State.SnoozedTill),
 		Data: gen.NotificationData{
 			Issue: gen.NotificationIssue{ID: i.ID, Name: i.Name, SequenceID: i.SequenceID, Identifier: i.Identifier, StateName: i.StateName,
-				StateGroup: i.StateGroup},
+				StateGroup: gen.NotificationIssueStateGroup(i.StateGroup)},
 			Change: gen.NotificationChange{Field: c.Field, Verb: gen.NotificationVerb(c.Verb), OldValue: orNull(c.OldValue), NewValue: orNull(c.NewValue),
 				OldID: orNull(c.OldID), NewID: orNull(c.NewID), OldIssue: orNull(issueRefOf(c.OldIssue)), NewIssue: orNull(issueRefOf(c.NewIssue)),
 				CommentID: orNull(c.CommentID), Excerpt: orNull(c.Excerpt)},

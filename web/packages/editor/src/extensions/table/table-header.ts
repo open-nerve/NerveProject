@@ -7,8 +7,11 @@
 import { mergeAttributes, Node } from "@tiptap/core";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// extensions
+import { colorAttribute } from "@/extensions/color-attribute";
 // local imports
-import { DEFAULT_COLUMN_WIDTH } from "./table";
+import { cellBackgroundStyle } from "./cell-background";
+import { columnWidthsAttribute } from "./column-widths";
 
 type TableHeaderOptions = {
   HTMLAttributes: Record<string, unknown>;
@@ -33,16 +36,9 @@ export const TableHeader = Node.create<TableHeaderOptions>({
       rowspan: {
         default: 1,
       },
-      colwidth: {
-        default: [DEFAULT_COLUMN_WIDTH],
-        parseHTML: (element) => {
-          const colwidth = element.getAttribute("colwidth");
-          const value = colwidth ? [parseInt(colwidth, 10)] : null;
-
-          return value;
-        },
-      },
+      colwidth: columnWidthsAttribute,
       background: {
+        ...colorAttribute("background"),
         default: "none",
       },
     };
@@ -60,7 +56,7 @@ export const TableHeader = Node.create<TableHeaderOptions>({
     return [
       "th",
       mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, {
-        style: `background-color: ${node.attrs.background};`,
+        style: cellBackgroundStyle(node.attrs.background),
       }),
       0,
     ];

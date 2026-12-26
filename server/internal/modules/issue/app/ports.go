@@ -364,7 +364,6 @@ type IssueUpdater interface {
 	MentionStore
 	DescriptionVersions
 	DescriptionActivityStore
-	WriteDescription(context.Context, DescriptionWrite) error
 	// Ancestry reads the work item and those above it, its parent, its
 	// parent's parent and so on, each once, in no order: a work item that
 	// is in it may not be put under it (M4 design 3.9).

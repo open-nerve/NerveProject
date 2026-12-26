@@ -12,17 +12,6 @@ import (
 
 const uploadResponseGrace = 5 * time.Second
 
-func (t *Transfer) claim(w http.ResponseWriter) (func(), bool) {
-	select {
-	case t.slots <- struct{}{}:
-		return func() { <-t.slots }, true
-	default:
-		w.Header().Set("Retry-After", "1")
-		transferProblem(w, http.StatusServiceUnavailable, "server_busy")
-		return nil, false
-	}
-}
-
 // transferBudget uses the real monotonic runtime clock: socket deadlines cannot
 // follow the application business clock or a clock used to test signed expiry.
 type transferBudget struct {

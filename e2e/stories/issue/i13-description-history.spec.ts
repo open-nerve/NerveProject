@@ -23,6 +23,7 @@ import { instantKey } from "../../fixtures/instant";
 import { expect, test } from "../../fixtures/test";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
+import { recordApi } from "../../fixtures/cycle-pages";
 import { answerTo, moveWithinApp, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
 import { pageBehindHidden, focusInDialog } from "../../fixtures/dialogs";
 
@@ -115,14 +116,15 @@ test("I13 (page): history loads a second page, copies actual Markdown after sett
   const versions = await descriptionPage(api, seed.member.token, issue.id, undefined, 100);
   expect(versions.data).toHaveLength(3);
   // Warm the actual detail/editor before interception: WebKit refetches module preloads
-  // when routing disables its HTTP cache. Also settle the real block-ID migration before
-  // installing a refusal for an ordinary restoration through the same PATCH endpoint.
+  // when routing disables its HTTP cache.
   const { watch } = await openIssueList(page, seed);
+  const reads = recordApi(page);
   const path = `/api/v0/issues/${issue.id}`;
   const detailPath = `/${seed.slug}/browse/WEB-${issue.sequence_id}`;
-  expect((await answerTo(page, "PATCH", path, () => moveWithinApp(page, detailPath))).status()).toBe(200);
+  await moveWithinApp(page, detailPath);
   const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
   await expect(editor).toHaveText("Revision 2");
+  await expect.poll(() => reads().pending).toBe(0);
   await moveWithinApp(page, seed.path);
   await expect(page.getByRole("link").filter({ has: page.getByText(issue.name, { exact: true }) })).toBeVisible();
   const writes: IssueUpdate[] = [];
@@ -187,7 +189,6 @@ test("I13 (page): history loads a second page, copies actual Markdown after sett
     (url) => url.pathname === path,
     async (route) => {
       if (route.request().method() !== "PATCH" || refused) return route.fallback();
-      if ((route.request().postDataJSON() as IssueUpdate).skip_activity) return route.fallback();
       refused = true;
       await route.fulfill({
         status: 403,
@@ -218,11 +219,9 @@ test("I13 (page): history loads a second page, copies actual Markdown after sett
   expect((await descriptionPage(api, seed.member.token, issue.id, undefined, 100)).data.map((row) => row.id)).toEqual(
     versions.data.map((row) => row.id)
   );
-  // Only the two explicit restorations count here; real block-ID migrations may also save.
-  expect(writes.filter((body) => !body.skip_activity)).toEqual([
-    { description_html: original },
-    { description_html: original },
-  ]);
+  // The two explicit restorations alone: the editor saves nothing of what they put in it.
+  await page.waitForTimeout(1_800);
+  expect(writes).toEqual([{ description_html: original }, { description_html: original }]);
   await expectListPageQuiet(page, watch, {
     failures: [`403 PATCH ${path}`],
     errors:

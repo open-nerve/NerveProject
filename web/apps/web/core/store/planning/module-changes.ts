@@ -10,7 +10,7 @@ import type {
   ModuleCreate,
   ModuleLink,
   ModuleLinkCreate,
-  ModuleLinkPatch,
+  ModuleLinkUpdate,
   ModuleListItem,
   ModuleUpdate,
 } from "@nerve/api-client";
@@ -35,17 +35,21 @@ export interface IModuleChanges {
   archive: (moduleId: string) => Promise<Module>;
   unarchive: (moduleId: string) => Promise<Module>;
   addLink: (moduleId: string, body: ModuleLinkCreate) => Promise<ModuleLink>;
-  changeLink: (linkId: string, body: ModuleLinkPatch) => Promise<ModuleLink>;
+  changeLink: (linkId: string, body: ModuleLinkUpdate) => Promise<ModuleLink>;
   removeLink: (linkId: string) => Promise<void>;
 }
 
-/** What the changes write nerve's answers into and find their module or link in: the module store's (ModuleStore). */
+/**
+ * What the changes write nerve's answers into, find their module or link in and fetch again: the module store's
+ * (ModuleStore).
+ */
 type HeldModules = {
   readonly unarchived: ReconciledByKey<ModuleListItem[]>;
   readonly archived: ReconciledByKey<ModuleListItem[]>;
   readonly details: ReconciledByKey<Module | null>;
   readonly links: ReconciledByKey<ModuleLink[]>;
   getModuleById: (moduleId: string) => Module | undefined;
+  fetchProgress: (moduleId: string) => Promise<unknown>;
 };
 
 /** A module nerve has just created, as its project's list gives it: it has no work items yet, so these are exact. */
@@ -123,10 +127,17 @@ export class ModuleChanges implements IModuleChanges {
 
   /**
    * @description changes the fields body names as the caller gives them (a form's member_ids, the whole set); the
-   * store then shows nerve's answer. Fails, changing nothing, when refused.
+   * store then shows nerve's answer. A change of its days fetches its progress again, whose burndown nerve reckons over
+   * them (the queue does not wait for it; a failed fetch leaves what the store had). Fails, changing nothing, when
+   * refused.
    */
   update = (moduleId: string, body: ModuleUpdate): Promise<Module> =>
-    this.queue(async () => this.changed(await this.service.update(moduleId, body)));
+    this.queue(async () => {
+      const module = this.changed(await this.service.update(moduleId, body));
+      if ("start_date" in body || "target_date" in body)
+        void Promise.allSettled([this.modules.fetchProgress(module.id)]);
+      return module;
+    });
 
   /**
    * @description adds and removes members of a module: its whole set is reckoned in the change's turn, from the members
@@ -179,7 +190,7 @@ export class ModuleChanges implements IModuleChanges {
    * metadata empty). Fails, changing nothing, when nerve refuses, or asking nerve nothing when the store does not give
    * the link in its turn.
    */
-  changeLink = (linkId: string, body: ModuleLinkPatch): Promise<ModuleLink> =>
+  changeLink = (linkId: string, body: ModuleLinkUpdate): Promise<ModuleLink> =>
     this.linkInTurn(linkId, async (link) => {
       const changed = await this.service.changeLink(link.id, body);
       this.modules.links.confirm(changed.module_id, replaced(changed));

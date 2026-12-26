@@ -169,7 +169,7 @@ T1、T3、T12 不加守卫，没有变异；T5 只改标签，没有性质一级
 - Produces：`assetCountOf(db): Promise<number>`；`expectCommentFileStamp(db, assetId, authorId, deleterId)`（三列 `original_author`、`original_stamp`、`by_deleter` 都为真）。
 
 - [ ] **Step 1 抽断言与接口版的格**：两个函数；`f13` 加“访客准备新附件 403、`assetCountOf` 前后相等”一格；`f14` 的期望照改名；`t8-api`（两个接口文件照过）。
-- [ ] **Step 2 写页面版**（F13：降级之后页面不重读角色、离开之前不先下载，两句行内的话照 spec；F14：没有确认框）；`t8-build`；`t8-e2e`；`t8-m5-content-cf`、`-webkit`；`t8-lint-web`。
+- [ ] **Step 2 写页面版**（F13：降级之后页面不重读角色、离开之前不先下载，两句行内的话照 spec；F14：没有确认框，2026-12-24 起先确认）；`t8-build`；`t8-e2e`；`t8-m5-content-cf`、`-webkit`；`t8-lint-web`。
 - [ ] **Step 3 `TP` 与变异**：F13、F14 进 `pairs`、删 `until`；`t8-parity`；`t8-mut-f13-shared`、`-f14-shared`；`t8-mut-f13-guest-write`、`-f14-stamp`（`make build`）。
 - [ ] **Step 4**：提交 `test(M8/P6): F13、F14 的页面版——降为访客之后在同一页传附件被拒、行数不变（接口版加同一格），离开项目之后下载答找不到；在页面上删带附件的评论，文件与评论同一时刻同一人盖上删除、新的授权 404、工作项自己的附件不变；断言 assetCountOf、expectCommentFileStamp 抽进 assert/storage.ts`。
 

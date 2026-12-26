@@ -1,14 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import {
-  act,
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-  type ComponentProps,
-  type ComponentType,
-} from "react";
+import { act, useRef, useState, type ComponentProps, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import type React from "react";
 import { useFormContext } from "react-hook-form";
@@ -18,7 +9,6 @@ import type { Draft } from "@nerve/api-client";
 import type { EditorRefApi } from "@nerve/editor";
 import type { ModalCore, ModalTitle } from "@nerve/ui";
 import { EIssuesStoreType } from "@nerve/types";
-import type { RichTextEditor } from "@/components/editor/rich-text";
 import { issueDetailOf, issueStoreTab, draftOf, requestedIssue } from "@/store/issue/fake-issues";
 import { json } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -64,8 +54,10 @@ vi.mock("./components/default-properties", async () => {
   return {
     IssueDefaultProperties: (props: ComponentProps<typeof IssueDateFields>) => {
       const Extra = formUI.extra;
+      const { isDirty } = useFormContext<IssueFormValues>().formState;
       return (
         <>
+          <output data-form-dirty>{String(isDirty)}</output>
           <IssueDateFields {...props} />
           {Extra && <Extra />}
         </>
@@ -87,49 +79,11 @@ vi.mock("@nerve/ui", async (original) => {
       formUI.realDialogs ? <actual.ModalTitle {...props} /> : <h3>{props.children}</h3>,
   };
 });
-vi.mock("@/components/editor/rich-text", () => ({
-  RichTextEditor: forwardRef((props: ComponentProps<typeof RichTextEditor>, ref) => {
-    const [value, setValue] = useState(props.initialValue);
-    const {
-      formState: { isDirty },
-      getValues,
-    } = useFormContext<IssueFormValues>();
-    useImperativeHandle(ref, () => ({
-      isEditorReadyToDiscard: () => formUI.editorReady,
-      clearEditor: () => setValue(""),
-    }));
-    useEffect(() => {
-      if (props.value != null) setValue(props.value);
-    }, [props.value]);
-    const migrate = () => {
-      const html = value.replace("<p>", '<p data-id="migrated">');
-      setValue(html);
-      props.onChange?.({}, html, { isMigrationUpdate: true });
-    };
-    return (
-      <>
-        <textarea
-          aria-label="description"
-          value={value}
-          onChange={(event) => {
-            setValue(event.target.value);
-            props.onChange?.({}, event.target.value);
-          }}
-        />
-        <button type="button" onClick={migrate}>
-          migrate description
-        </button>
-        <output data-form-dirty>{String(isDirty)}</output>
-        <output data-form-html>{getValues("description_html")}</output>
-      </>
-    );
-  }),
-}));
+vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
 
 export let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-export const formUI: { realDialogs: boolean; editorReady: boolean; extra?: ComponentType } = {
+export const formUI: { realDialogs: boolean; extra?: ComponentType } = {
   realDialogs: false,
-  editorReady: true,
 };
 export let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -151,14 +105,12 @@ export const writes = () => tab.nerve.calls.filter((call) => call.method !== "GE
 const button = (name: string) =>
   [...host.querySelectorAll("button")].find((node) => node.textContent?.trim() === name)!;
 export const dirty = () => host.querySelector("[data-form-dirty]")?.textContent;
-export const html = () => host.querySelector("[data-form-html]")?.textContent;
 export const submit = () =>
   act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
 export const click = (name: string) => act(async () => button(name).click());
 export function useFormFixture({ realDialogs = false }: { realDialogs?: boolean } = {}) {
   beforeEach(async () => {
     formUI.realDialogs = realDialogs;
-    formUI.editorReady = true;
     formUI.extra = undefined;
     vi.useFakeTimers();
     if (realDialogs) vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
@@ -228,7 +180,8 @@ const withStore = (node: React.ReactNode) => (
   </StoreContext.Provider>
 );
 export const mountDialog = () => act(async () => root.render(withStore(<DialogHost />)));
-export async function mountExisting(kind: "issue" | "draft") {
+/** Mounts the form of an existing work item, issue, which the store holds already, or of an existing draft. */
+export async function mountExisting(kind: "issue" | "draft", issue = original()) {
   let draft: Draft | undefined;
   if (kind === "draft") {
     draft = { ...draftOf("d"), payload: { name: "Existing", description_html: "<p>Original</p>" } };
@@ -248,7 +201,7 @@ export async function mountExisting(kind: "issue" | "draft") {
         ) : (
           <CreateUpdateIssueModalBase
             isOpen
-            data={original()}
+            data={issue}
             fetchIssueDetails={false}
             onClose={close}
             onSubmit={confirmed}

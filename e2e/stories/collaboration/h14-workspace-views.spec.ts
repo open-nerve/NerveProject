@@ -84,7 +84,7 @@ test("H14 (API): bob, acme's member, makes a view of acme's own, the defaults fi
     // H13: he saves in it his top-level work items of Alpha, the oldest first. Read back, its words are acme's list's
     // query, which shows those alone, in that order.
     const words = { filters: { project_id: [alpha.id], assignee_id: [bob.id] } };
-    const display = { ...viewDefaults.display_filters, order_by: "created_at", sub_issue: false };
+    const display = { ...viewDefaults.display_filters, order_by: "created_at" as const, sub_issue: false };
     const saved = viewOf(await views.update(as(bob), made.id, { ...words, display_filters: display }), 200);
     expect(saved, "bob's view with his words").toEqual({
       ...made,

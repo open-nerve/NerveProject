@@ -53,7 +53,7 @@ func TestTheInvitationReadsFindOnlyAnUndeletedInvitation(t *testing.T) {
 	exec(t, pool, "UPDATE workspace_member_invites SET responded_at = $1 WHERE id = $2", now, declined.ID)
 	declined.RespondedAt = &now
 	accepted := invite(t, s, acme.ID, "erin@corp.com", shared.RoleMember, alice)
-	exec(t, pool, "UPDATE workspace_member_invites SET accepted = true, responded_at = $1, deleted_at = $1 WHERE id = $2", now, accepted.ID)
+	exec(t, pool, "UPDATE workspace_member_invites SET responded_at = $1, deleted_at = $1 WHERE id = $2", now, accepted.ID)
 	deleted := invite(t, s, acme.ID, "frank@corp.com", shared.RoleMember, alice)
 	exec(t, pool, "UPDATE workspace_member_invites SET deleted_at = $1 WHERE id = $2", now, deleted.ID)
 	cancelled, cancel := context.WithCancel(context.Background())
@@ -255,14 +255,13 @@ func TestDeleteInvitation(t *testing.T) {
 	if err := s.DeleteInvitation(context.Background(), declined.ID, bob, later); err != nil {
 		t.Fatalf("DeleteInvitation() of the declined one = %v", err)
 	}
-	var accepted bool
 	var responded, deleted *time.Time
-	if err := pool.QueryRow(context.Background(), "SELECT accepted, responded_at, deleted_at FROM workspace_member_invites WHERE id = $1", declined.ID).
-		Scan(&accepted, &responded, &deleted); err != nil {
+	if err := pool.QueryRow(context.Background(), "SELECT responded_at, deleted_at FROM workspace_member_invites WHERE id = $1", declined.ID).
+		Scan(&responded, &deleted); err != nil {
 		t.Fatal(err)
 	}
-	if accepted || responded == nil || !responded.Equal(now) || deleted == nil || !deleted.Equal(later) {
-		t.Errorf("the declined one: accepted %v, responded %v, deleted %v; want declined at %v, deleted at %v", accepted, responded, deleted, now, later)
+	if responded == nil || !responded.Equal(now) || deleted == nil || !deleted.Equal(later) {
+		t.Errorf("the declined one: responded %v, deleted %v; want declined at %v, deleted at %v", responded, deleted, now, later)
 	}
 	invite(t, s, acme.ID, "erin@corp.com", shared.RoleGuest, alice)
 	invite(t, s, acme.ID, "carol@corp.com", shared.RoleGuest, alice)

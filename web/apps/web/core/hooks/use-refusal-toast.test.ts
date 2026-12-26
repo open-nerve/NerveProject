@@ -9,10 +9,10 @@ import { toasts } from "@/lib/fake-toast";
 import { useRefusalMessage, useRefusalToast } from "./use-refusal-toast";
 
 // How a page says why a change failed (M2 design 7.3): the hook runs as a plain function; its toasts are
-// fake-toast.ts's, its texts their keys (fake-i18n.ts).
+// fake-toast.ts's, its texts their keys, then the values given (fake-i18n-values.ts).
 
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 
 beforeEach(() => {
   toasts.length = 0;
@@ -35,6 +35,13 @@ describe("useRefusalToast", () => {
   ])("says $failure in a toast under the usual title", ({ error, message }) => {
     useRefusalToast()(error);
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message }]);
+  });
+
+  it("puts into its title the values it is given", () => {
+    useRefusalToast("content_files.input.not_saved.title")(refusal(403, "forbidden"), { name: "T-1" });
+    expect(toasts).toEqual([
+      { type: "error", title: "content_files.input.not_saved.title T-1", message: "errors.forbidden" },
+    ]);
   });
 
   it("says it under the title it is given", () => {

@@ -74,13 +74,15 @@ export function deleteFromGeneralPage(page: Page, slug: string, name: string): P
 
 /**
  * Picks a time zone on the workspace's general page, which page shows, by the keyboard alone (M3 design 7.7, the M2
- * closeout's section 14): Tab reaches the select's button, named by the zone current, from the size's (the address
- * between them is disabled); Enter opens the list beside it with its search focused; Escape closes it and gives the
- * button the focus back; then typed filters the list, and the arrows and Enter pick its first option, which closes it.
+ * closeout's section 14): once the zones have been read, which enables it, Tab reaches the select's button, named by the
+ * zone current, from the size's (the address between them is disabled); Enter opens the list beside it with its search
+ * focused; Escape closes it and gives the button the focus back; then typed filters the list, and the arrows and Enter
+ * pick its first option, which closes it.
  */
 export async function pickTimeZone(page: Page, current: string, typed: string): Promise<void> {
-  await page.keyboard.press("Tab");
   const timezone = page.getByRole("button", { name: current });
+  await expect(timezone).toBeEnabled();
+  await page.keyboard.press("Tab");
   await expect(timezone).toBeFocused();
   await page.keyboard.press("Enter");
   await expectListBesideButton(page, timezone);

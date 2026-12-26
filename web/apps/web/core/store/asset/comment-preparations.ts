@@ -4,30 +4,29 @@ import type { Asset } from "@nerve/api-client";
 import type { ContentView } from "./content-view";
 import { matchesContent } from "./content-target";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-/** Current-view metadata only. The form retains IDs; removal never deletes a server preparation. */
+/** The IDs of the files chosen for a comment, which its form keeps: it may end them itself, once nerve has them. */
+export type CommentSelection = { ids(): readonly string[]; select(ids: string[]): void };
+/** What the current view has verified of a comment's chosen files; removal never deletes a server preparation. */
 export class CommentPreparations {
-  private selected: readonly string[];
   private assets: readonly Asset[] = [];
   private ended = false;
   private request = 0;
   private controller = new AbortController();
-  loading = false;
-  error: unknown;
+  private reading = false;
+  private failure: unknown;
   constructor(
     readonly view: ContentView,
     private readonly inspect: (id: string, signal: AbortSignal) => Promise<Asset>,
-    ids: readonly string[],
-    private readonly changed: (ids: string[]) => void
+    private readonly selection: CommentSelection
   ) {
+    const ids = selection.ids();
     if (view.host.kind !== "new_comment" || ids.length > 100 || new Set(ids).size !== ids.length)
       throw new Error("Invalid comment preparations");
-    this.selected = [...ids];
-    makeObservable<CommentPreparations, "selected" | "assets" | "ended">(this, {
-      selected: observable.ref,
+    makeObservable<CommentPreparations, "assets" | "ended" | "reading" | "failure">(this, {
       assets: observable.ref,
       ended: observable,
-      loading: observable,
-      error: observable.ref,
+      reading: observable,
+      failure: observable.ref,
     });
     view.signal.addEventListener("abort", this.dispose, { once: true });
   }
@@ -35,16 +34,24 @@ export class CommentPreparations {
     return !this.ended && this.view.current;
   }
   get ids(): readonly string[] {
-    return this.current ? this.selected : [];
+    return this.current ? this.selection.ids() : [];
   }
   get rows(): readonly Asset[] {
-    return this.current ? this.assets : [];
+    const { ids } = this;
+    return this.assets.filter((asset) => ids.includes(asset.id));
   }
   get unresolved(): readonly string[] {
     return this.ids.filter((id) => !this.assets.some((asset) => asset.id === id));
   }
+  /** A read of files that are chosen no more is of no account, nor is its failure. */
+  get loading(): boolean {
+    return this.reading && this.unresolved.length > 0;
+  }
+  get error(): unknown {
+    return this.unresolved.length > 0 ? this.failure : undefined;
+  }
   get ready(): boolean {
-    return this.current && !this.loading && this.error === undefined && this.unresolved.length === 0;
+    return this.current && this.unresolved.length === 0;
   }
   private check(asset: Asset): void {
     if (!this.current) throw new SessionChangedError();
@@ -58,13 +65,13 @@ export class CommentPreparations {
     const request = ++this.request;
     const current = () => this.current && this.request === request;
     runInAction(() => {
-      this.loading = true;
-      this.error = undefined;
+      this.reading = true;
+      this.failure = undefined;
       this.assets = [];
     });
     try {
       const assets = await Promise.all(
-        this.selected.map(async (id) => {
+        this.ids.map(async (id) => {
           const asset = await this.inspect(id, this.controller.signal);
           this.check(asset);
           if (asset.id !== id) throw new Error("Mismatched preparation");
@@ -78,55 +85,41 @@ export class CommentPreparations {
     } catch (error) {
       if (current()) {
         runInAction(() => {
-          this.error = error;
+          this.failure = error;
         });
         throw error;
       }
     } finally {
       if (current())
         runInAction(() => {
-          this.loading = false;
+          this.reading = false;
         });
     }
   }
   add(asset: Asset): void {
     this.check(asset);
     if (!this.ready) throw new Error("Read the selected files first");
-    if (this.selected.includes(asset.id)) return;
-    if (this.selected.length >= 100) throw new Error("A comment accepts at most 100 ordinary attachments");
+    const { ids } = this;
+    if (ids.includes(asset.id)) return;
+    if (ids.length >= 100) throw new Error("A comment accepts at most 100 ordinary attachments");
     runInAction(() => {
-      this.selected = [...this.selected, asset.id];
       this.assets = [...this.assets, asset];
     });
-    if (this.current) this.changed([...this.selected]);
+    this.selection.select([...ids, asset.id]);
   }
   remove(id: string): void {
     if (!this.current) throw new SessionChangedError();
     ++this.request;
     this.controller.abort();
     runInAction(() => {
-      this.selected = this.selected.filter((value) => value !== id);
-      this.assets = this.assets.filter((asset) => asset.id !== id);
-      this.loading = false;
-      this.error = undefined;
+      this.reading = false;
+      this.failure = undefined;
     });
-    if (this.current) this.changed([...this.selected]);
-  }
-  clear(): void {
-    if (!this.current) return;
-    ++this.request;
-    this.controller.abort();
-    runInAction(() => {
-      this.selected = [];
-      this.assets = [];
-      this.loading = false;
-      this.error = undefined;
-    });
-    this.changed([]);
+    this.selection.select(this.ids.filter((value) => value !== id));
   }
   payload(): string[] {
     if (!this.ready) throw new Error("Selected files have not been verified");
-    return [...this.selected];
+    return [...this.ids];
   }
   dispose = (): void => {
     if (this.ended) return;

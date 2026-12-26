@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { useIssueImages } from "@/hooks/editor/use-issue-images";
 import { observer } from "mobx-react";
 // nerve imports
@@ -17,8 +17,6 @@ import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifi
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useUser } from "@/hooks/store/user";
-import useReloadConfirmations from "@/hooks/use-reload-confirmation";
-import useSize from "@/hooks/use-window-size";
 // services
 // local imports
 import { IssueDetailWidgets } from "../issue-detail-widgets";
@@ -26,6 +24,7 @@ import { NameDescriptionUpdateStatus } from "../issue-update-status";
 import { PeekOverviewProperties } from "../peek-overview/properties";
 import { IssueTitleInput } from "../title-input";
 import { IssueActivity } from "./issue-activity";
+import { descriptionSaves } from "./description-saves";
 import { IssueParentDetail } from "./parent";
 import { IssueReaction } from "./reactions";
 import type { TIssueOperations } from "./root";
@@ -38,29 +37,25 @@ type Props = {
   issueOperations: TIssueOperations;
   isEditable: boolean;
   isArchived: boolean;
+  /** Whether the work item's properties are here, before its activity: no sidebar beside it has them. */
+  showProperties: boolean;
 };
 
 export const IssueMainContent = observer(function IssueMainContent(props: Props) {
-  const { workspaceSlug, projectId, issueId, issueOperations, isEditable, isArchived } = props;
+  const { workspaceSlug, projectId, issueId, issueOperations, isEditable, isArchived, showProperties } = props;
   // refs
   const editorRef = useRef<EditorRefApi>(null);
   const descriptionInputRef = useRef<DescriptionInputHandle>(null);
   // states
   const { status: isSubmitting, setTitleStatus, setDescriptionStatus } = useIssueSaveStatus();
   // hooks
-  const windowSize = useSize();
   const { data: currentUser } = useUser();
   const {
     issue: { getIssueDetailById },
   } = useIssueDetail();
-  const { setShowAlert } = useReloadConfirmations(isSubmitting === "submitting" || isSubmitting === "failed");
   // derived values
   const issue = issueId ? getIssueDetailById(issueId) : undefined;
   const { images } = useIssueImages(workspaceSlug, projectId, issueId);
-
-  useEffect(() => {
-    setShowAlert(isSubmitting === "submitting" || isSubmitting === "failed");
-  }, [isSubmitting, setShowAlert]);
 
   if (!issue || !issue.project_id) return <></>;
 
@@ -98,18 +93,7 @@ export const IssueMainContent = observer(function IssueMainContent(props: Props)
         <DescriptionInput
           autosaveRef={descriptionInputRef}
           images={images}
-          prepareSubmit={
-            issueOperations.prepareUpdate
-              ? () => {
-                  const update = issueOperations.prepareUpdate!();
-                  return (value, isMigrationUpdate) =>
-                    update(workspaceSlug, projectId, issueId, {
-                      description_html: value.description_html,
-                      ...(isMigrationUpdate ? { skip_activity: true } : {}),
-                    });
-                }
-              : undefined
-          }
+          {...descriptionSaves(issueOperations, workspaceSlug, projectId, issueId)}
           issueSequenceId={issue.sequence_id}
           containerClassName="-ml-6 border-none p-0! pl-6!"
           disabled={isArchived || !isEditable}
@@ -117,13 +101,6 @@ export const IssueMainContent = observer(function IssueMainContent(props: Props)
           entityId={issue.id}
           initialValue={issue.description_html}
           key={issue.id}
-          onSubmit={async (value, isMigrationUpdate) => {
-            if (!issue.id || !issue.project_id) return;
-            await issueOperations.update(workspaceSlug, issue.project_id, issue.id, {
-              description_html: value.description_html,
-              ...(isMigrationUpdate ? { skip_activity: true } : {}),
-            });
-          }}
           projectId={issue.project_id}
           setIsSubmitting={setDescriptionStatus}
           workspaceSlug={workspaceSlug}
@@ -157,7 +134,7 @@ export const IssueMainContent = observer(function IssueMainContent(props: Props)
         disabled={!isEditable || isArchived}
       />
 
-      {windowSize[0] < 768 && (
+      {showProperties && (
         <PeekOverviewProperties
           workspaceSlug={workspaceSlug}
           projectId={projectId}

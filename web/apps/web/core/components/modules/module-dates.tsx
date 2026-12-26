@@ -23,47 +23,42 @@ type Props = {
   editable: boolean;
 } & Pick<
   ComponentProps<typeof DateRangeDropdown>,
-  "buttonContainerClassName" | "buttonVariant" | "className" | "hideIcon" | "mergeDates"
+  "buttonContainerClassName" | "buttonVariant" | "className" | "hideIcon" | "isClearable" | "mergeDates"
 >;
 
 /**
  * A module's days, calendar days (P6a spec 2.6, R13), in its sidebar, its row and its card, which the caller changes
- * there while editable. A range goes to nerve as a pair, once both its days are picked or both cleared (a day picked
- * alone waits for the other: one day alone is the dialog's to set); the days the module has go nowhere. It is nerve's
- * change to make (useModuleChange): while the pair is out, the days picked show and the picker is busy; refused, the
- * module's days show again.
+ * there while editable. A range goes to nerve as a pair, once both its days are picked, or both cleared (in the sidebar,
+ * isClearable); a day picked alone waits for the other (one day alone is the dialog's to set), and the days the module
+ * has go nowhere. It is nerve's change to make (useModuleChange): while the pair is out, it shows and the picker is
+ * busy; refused, the module's days show again.
  */
-export const ModuleDates = observer(function ModuleDates({ module, editable, ...look }: Props) {
+export const ModuleDates = observer(function ModuleDates({ module, editable, ...props }: Props) {
   // hooks
   const { t } = useTranslation();
   const { update } = useModules();
   const { busy, send } = useModuleChange();
-  // states
-  const [picked, setPicked] = useState<DateRange>();
+  // states: the pair that is out
+  const [out, setOut] = useState<DateRange>();
 
-  const change = async (start_date: string | null, target_date: string | null) => {
-    if (await send(() => update(module.id, { start_date, target_date }))) setPicked(undefined);
+  const select = async (range: DateRange) => {
+    const start_date = renderFormattedPayloadDate(range.from) ?? null;
+    const target_date = renderFormattedPayloadDate(range.to) ?? null;
+    if ((start_date === null) !== (target_date === null)) return;
+    if (start_date === module.start_date && target_date === module.target_date) return;
+    setOut(range);
+    if (await send(() => update(module.id, { start_date, target_date }))) setOut(undefined);
   };
 
-  const select = (range: DateRange | undefined) => {
-    const start = renderFormattedPayloadDate(range?.from) ?? null;
-    const target = renderFormattedPayloadDate(range?.to) ?? null;
-    if (start === module.start_date && target === module.target_date) {
-      setPicked(undefined);
-      return;
-    }
-    setPicked(range ?? { from: undefined });
-    if ((start === null) === (target === null)) void change(start, target);
-  };
-
-  const shown = picked ?? { from: getDate(module.start_date), to: getDate(module.target_date) };
+  const shown = out ?? { from: getDate(module.start_date), to: getDate(module.target_date) };
   return (
     <DateRangeDropdown
-      {...look}
+      {...props}
       value={{ from: shown.from, to: shown.to }}
-      onSelect={select}
+      onSelect={(range) => void select(range)}
       placeholder={{ from: t("start_date"), to: t("end_date") }}
-      disabled={!editable || busy}
+      disabled={!editable}
+      busy={busy}
     />
   );
 });

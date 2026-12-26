@@ -42,6 +42,8 @@ var (
 	// The workspace's list has no group (M7/P3a spec 2.2), so a group or a
 	// sub-group is refused; Plane's workspace views are spreadsheets.
 	workspaceSettings = savedSettings{scope: domain.WorkspaceList, layouts: []string{"spreadsheet", "list"}}
+	// The calendar shows a month or a week, on every page.
+	calendarLayouts = []string{"month", "week"}
 )
 
 // validate accepts nil top-level fields as omitted and empty filter arrays
@@ -89,7 +91,7 @@ func (s savedSettings) validate(filters map[string][]string, display *shared.Lis
 		if !domain.ListOrderAllowed(domain.ListOrder(d.OrderBy)) {
 			refuse("display_filters.order_by")
 		}
-		if d.Calendar.Layout != "month" && d.Calendar.Layout != "week" {
+		if !slices.Contains(calendarLayouts, d.Calendar.Layout) {
 			refuse("display_filters.calendar.layout")
 		}
 	}

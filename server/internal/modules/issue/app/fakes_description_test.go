@@ -18,7 +18,7 @@ func (descriptionSanitizer) Clean(input string) domain.RichText {
 		input = "<p></p>"
 	}
 	text := strings.TrimSpace(regexp.MustCompile(`<[^>]*>`).ReplaceAllString(input, ""))
-	return domain.RichText{HTML: input, Text: text, Identity: domain.ContentIdentity{Text: text}}
+	return domain.RichText{HTML: input, Text: text}
 }
 func (f *fakeIssues) MentionIDs(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
 	if err := f.log.add(ctx, "MentionIDs", id); err != nil {
@@ -56,15 +56,6 @@ func (f *fakeIssues) LatestDescriptionVersion(_ context.Context, _ uuid.UUID) (d
 		return domain.DescriptionVersion{}, false, nil
 	}
 	return f.versions[len(f.versions)-1], true, nil
-}
-func (f *fakeIssues) WriteDescription(ctx context.Context, w app.DescriptionWrite) error {
-	if err := f.log.add(ctx, "WriteDescription", w.IssueID); err != nil {
-		return err
-	}
-	f.descriptionWrites++
-	f.issue.DescriptionHTML = w.HTML
-	f.issue.DescriptionStripped = &w.Text
-	return nil
 }
 func (f *fakeIssues) LatestActivity(_ context.Context, _ uuid.UUID) (app.ActivityRecord, bool, error) {
 	return app.ActivityRecord{}, false, nil

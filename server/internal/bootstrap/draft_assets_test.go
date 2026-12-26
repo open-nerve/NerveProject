@@ -51,7 +51,7 @@ func TestDraftAssetsSaveAndMove(t *testing.T) {
 	file := draftAsset(t, w, d.ID, false)
 	pending := prepareAssetHTTP(t, w, "alice", "DRAFT_ISSUE_ATTACHMENT", attachmentScope("draft", d.ID), "later.txt", "text/plain", 5)
 	html := issueImageHTML(image.Asset.ID) + "<script>discard only when publishing</script>"
-	payload := map[string]any{"description_html": html, "priority": "invalid"}
+	payload := map[string]any{"description_html": html, "name": ""}
 	var saved draftHTTP
 	decodeAnswer(t, draftRequest(t, w, "alice", "PATCH", draftPath(d.ID), draftPayloadBody(t, payload), 200), &saved)
 	if !reflect.DeepEqual(saved.Payload, payload) {

@@ -28,15 +28,13 @@ type WorkspaceImageReference struct {
 
 type ImageURL = domain.ImageURL
 
-// ImageReader signs only the fixed references read under owner locks.
+// ImageReader signs the logos of the workspaces referred to, those that may
+// be read, for viewer: what one viewer is shown expires together. viewer is
+// the account the logos are shown to, or the invitation whose link shows one,
+// which has no caller. It reads them in the transaction of ctx, which has read
+// the references: a read's snapshot, or a write's, whose own changes it sees.
 type ImageReader interface {
-	ReadWorkspaceImages(context.Context, []WorkspaceImageReference) (map[uuid.UUID]ImageURL, error)
-}
-
-// ImageWorkspaceSharer locks the undeleted candidates FOR SHARE in UUID order
-// and returns only the IDs it locked. It never discovers additional owners.
-type ImageWorkspaceSharer interface {
-	ShareImageWorkspaces(context.Context, []uuid.UUID) ([]uuid.UUID, error)
+	ReadWorkspaceImages(ctx context.Context, viewer uuid.UUID, refs []WorkspaceImageReference) (map[uuid.UUID]ImageURL, error)
 }
 
 // MemberAvatarReference comes only from a workspace-authorized public profile.
@@ -44,6 +42,9 @@ type MemberAvatarReference struct {
 	UserID  uuid.UUID
 	AssetID *uuid.UUID
 }
+
+// MemberAvatarReader signs members' avatars as ImageReader does logos, for the
+// account that reads of the members, not for theirs.
 type MemberAvatarReader interface {
-	ReadMemberAvatars(context.Context, []MemberAvatarReference) (map[uuid.UUID]ImageURL, error)
+	ReadMemberAvatars(ctx context.Context, viewer uuid.UUID, refs []MemberAvatarReference) (map[uuid.UUID]ImageURL, error)
 }

@@ -36,7 +36,7 @@ type FavoriteToggle = {
  * the workspace, whether a change of it is under way, and the change. Pressed, it favors the target or removes its
  * favorite as the list holds it then (favoriteOf), an intent of the store's queue that sends nothing when it already is
  * so in its turn; once nerve answers, while the tab is in the session it was sent in (followInSession), it says so, and
- * opens the sidebar's favorites when it added one (IS_FAVORITE_MENU_OPEN, which every copy of the sidebar follows), or
+ * opens the sidebar's favorites when it added one (IS_FAVORITE_MENU_OPEN, which the sidebar follows), or
  * says why nerve refused (useRefusalToast). The list changes only on nerve's answer. With no target, which a command
  * has where none is offered, nothing is favored nor under way, and the change does nothing. A component that reads it
  * is an observer.

@@ -4,13 +4,11 @@
  * See the LICENSE file for details.
  */
 
-import { useCallback } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { FilterOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
-import type { TProjectFilters } from "@nerve/types";
 import { calculateTotalFilters } from "@nerve/utils";
 // components
 import { FiltersDropdown } from "@/components/issues/issue-layouts/filters";
@@ -29,34 +27,12 @@ const HeaderFilters = observer(function HeaderFilters() {
   const {
     currentWorkspaceDisplayFilters: displayFilters,
     currentWorkspaceFilters: filters,
-    updateFilters,
+    toggleFilter,
     updateDisplayFilters,
   } = useProjectFilter();
   const {
     workspace: { workspaceMemberIds },
   } = useMember();
-  const handleFilters = useCallback(
-    (key: keyof TProjectFilters, value: string | string[]) => {
-      if (!workspaceSlug) return;
-      let newValues = filters?.[key] ?? [];
-      if (Array.isArray(value)) {
-        if (key === "created_at" && newValues.find((v) => v.includes("custom"))) newValues = [];
-        value.forEach((val) => {
-          if (!newValues.includes(val)) newValues.push(val);
-          else newValues.splice(newValues.indexOf(val), 1);
-        });
-      } else {
-        if (filters?.[key]?.includes(value)) newValues.splice(newValues.indexOf(value), 1);
-        else {
-          if (key === "created_at") newValues = [value];
-          else newValues.push(value);
-        }
-      }
-
-      updateFilters(workspaceSlug, { [key]: newValues });
-    },
-    [filters, updateFilters, workspaceSlug]
-  );
   const isFiltersApplied = calculateTotalFilters(filters ?? {}) !== 0;
 
   return (
@@ -80,7 +56,10 @@ const HeaderFilters = observer(function HeaderFilters() {
           <ProjectFiltersSelection
             displayFilters={displayFilters ?? {}}
             filters={filters ?? {}}
-            handleFiltersUpdate={handleFilters}
+            handleFiltersUpdate={(key, value) => {
+              if (!workspaceSlug) return;
+              toggleFilter(workspaceSlug, key, value);
+            }}
             handleDisplayFiltersUpdate={(val) => {
               if (!workspaceSlug) return;
               updateDisplayFilters(workspaceSlug, val);

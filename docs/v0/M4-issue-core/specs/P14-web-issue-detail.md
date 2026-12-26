@@ -51,7 +51,7 @@ key/owner 继承 workspace、解析后的 project/issue 与现有权限身份；
 
 详情已有 useConfirmedAutosave 的 1.5 秒窗口、prepareUpdate 捕获和 boolean skip_activity；保留它们。真实编辑器在窗口内撤销再重做，最后保存必须等于界面内容；相等于确认值时也要撤销过时的待发保存。普通编辑被拒绝保留输入与重试；切实体/会话结束后旧确认不回写当前编辑器。不发送 description_json 或字符串 skip_activity。
 
-弹窗 description-editor 的 onChange 第三个参数必须读取 isMigrationUpdate。**编辑已有普通工作项、打开已有草稿**两种分别测试：补块 id 可以更新待提交 HTML，但不得单独标记用户 dirty、触发保存提示或制造一次业务写；有真实编辑时保留 dirty 和最新 HTML，不让后到迁移清掉用户修改。新建空编辑器不能替代这两种测试。若用户随后显式保存迁移后的 HTML，沿对应原生更新语义处理；已有工作项只在纯迁移时允许 boolean skip_activity，草稿不扩展不存在的字段。
+弹窗 description-editor 的 onChange 第三个参数必须读取 isMigrationUpdate。**编辑已有普通工作项、打开已有草稿**两种分别测试：补块 id 可以更新待提交 HTML，但不得单独标记用户 dirty、触发保存提示或制造一次业务写；有真实编辑时保留 dirty 和最新 HTML，不让后到迁移清掉用户修改。新建空编辑器不能替代这两种测试。若用户随后显式保存迁移后的 HTML，沿对应原生更新语义处理；已有工作项只在纯迁移时允许 boolean skip_activity，草稿不扩展不存在的字段。（2026-12-24 更正：弹窗不再发用户没改过的描述，纯迁移的显式保存也不发，什么都没改时没有请求；否则会以打开时的描述盖掉别人其间的修改，收集箱的接受弹窗同此。块 id 由详情页打开时补，那里仍带 skip_activity。）
 
 ### 2.5 弹窗生命周期
 

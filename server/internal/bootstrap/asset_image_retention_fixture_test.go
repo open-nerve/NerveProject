@@ -173,7 +173,9 @@ func (s imageDeleteFault) Delete(ctx context.Context, key assetdomain.ObjectKey)
 	return s.assetStore.Delete(ctx, key)
 }
 
-func cleanImageObjects(t *testing.T, w imageRetentionWorld, objects assetStore, allowed ...error) int {
+// cleanImageObjects runs a cycle of the files' cleanup and answers how many
+// failures of the storage it went on past.
+func cleanImageObjects(t *testing.T, w imageRetentionWorld, objects assetStore) int {
 	t.Helper()
 	rows := assetpg.New(w.pool)
 	parents := assetParentReader{workspaces: workspace.Provide(w.pool, protectedAssetReferences()).AssetParents, projects: project.Provide(w.pool, protectedAssetReferences()).AssetParents, issues: issue.Provide(w.pool, protectedAssetReferences()).AssetParents}
@@ -183,11 +185,7 @@ func cleanImageObjects(t *testing.T, w imageRetentionWorld, objects assetStore, 
 	failed := 0
 	for range 100 {
 		result, err := uc.Execute(t.Context(), cursor)
-		accepted := errors.Is(err, errImageDelete)
-		for _, expected := range allowed {
-			accepted = accepted || errors.Is(err, expected)
-		}
-		if err != nil && !accepted {
+		if err != nil {
 			t.Fatal(err)
 		}
 		failed += result.Failed

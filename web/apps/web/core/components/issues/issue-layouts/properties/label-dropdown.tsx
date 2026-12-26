@@ -7,8 +7,6 @@ import { ChevronDownOutline } from "@makeplane/propel/icons";
 import { EUserPermissionsLevel } from "@nerve/constants";
 import { EUserProjectRoles } from "@nerve/types";
 import { cn } from "@nerve/utils";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
-import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useLabel } from "@/hooks/store/use-label";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useLabelChanges } from "@/components/labels/use-label-changes";
@@ -21,7 +19,8 @@ export interface ILabelDropdownProps {
   projectId: string | null;
   issueName?: string;
   value: string[];
-  onChange: (data: string[]) => void;
+  /** Says itself why its change was refused, if it was. */
+  onChange: (data: string[]) => void | Promise<void>;
   onClose?: () => void;
   disabled?: boolean;
   hideDropdownArrow?: boolean;
@@ -64,16 +63,6 @@ const LabelDropdownContent = observer(function LabelDropdownContent(props: ILabe
   const { allowPermissions } = useUserPermissions();
   const capture = useDetailScope(workspaceSlug ?? "", projectId ?? undefined, "label-create", true);
   const { create } = useLabelChanges(capture);
-  const refuse = useRefusalToast();
-  const select = async (ids: string[]) => {
-    const current = capture();
-    try {
-      await onChange(ids);
-    } catch (error) {
-      if (!current()) throw new SessionChangedError();
-      throw error;
-    }
-  };
   const read = useDirectoryRead(
     workspaceSlug,
     projectId ?? undefined,
@@ -86,10 +75,7 @@ const LabelDropdownContent = observer(function LabelDropdownContent(props: ILabe
       grouped={false}
       issueName={issueName}
       value={value}
-      onChange={select}
-      onChangeError={(error) => {
-        if (!(error instanceof SessionChangedError)) refuse(error);
-      }}
+      onChange={onChange}
       onClose={onClose}
       disabled={disabled}
       createLabelEnabled={canCreate}

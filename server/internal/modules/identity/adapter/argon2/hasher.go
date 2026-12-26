@@ -58,7 +58,7 @@ func New(p Params, logger *slog.Logger) *Hasher {
 // Hash returns the PHC string of password:
 // $argon2id$v=19$m=<KiB>,t=<iterations>,p=<lanes>$<salt>$<key>, base64
 // without padding. When no slot frees up within MaxWait it returns 503
-// server_busy with Retry-After: 1 and logs the queue length.
+// server_busy with Retry-After: 1, and with it, for the log, how many wait.
 func (h *Hasher) Hash(ctx context.Context, password string) (string, error) {
 	if err := h.acquire(ctx); err != nil {
 		return "", err
@@ -155,8 +155,7 @@ func (h *Hasher) acquire(ctx context.Context) error {
 	case h.slots <- struct{}{}:
 		return nil
 	case <-timer.C:
-		h.logger.LogAttrs(ctx, slog.LevelInfo, "password hashing is saturated", slog.Int64("queued", queued))
-		return shared.ServerBusy(retryAfter)
+		return fmt.Errorf("%w (password hashing is saturated, %d waiting)", shared.ServerBusy(retryAfter), queued)
 	case <-ctx.Done():
 		return ctx.Err()
 	}

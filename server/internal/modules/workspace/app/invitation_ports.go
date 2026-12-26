@@ -30,6 +30,12 @@ type CallerLock interface {
 	LockCaller(ctx context.Context, actor shared.Actor, now time.Time) error
 }
 
+// CallerCheck is that lock's check without the lock, which identity.Provide
+// offers too: what a read that hands out signed URLs asks in its snapshot.
+type CallerCheck interface {
+	CheckCaller(ctx context.Context, actor shared.Actor, now time.Time) error
+}
+
 // InvitationLister reads a workspace and lists its invitations.
 type InvitationLister interface {
 	WorkspaceFinder

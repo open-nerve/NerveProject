@@ -17,14 +17,13 @@ import (
 // backlogProduction are the settings of server/configs/config.yaml the
 // backlog's app takes where testConfig's differ: the pool and the workers
 // the fan-outs share with the requests (database.max_conns 10, testConfig's
-// 4; jobs.default_workers 10, the same), the lock wait of a work item's
-// write and the server's deadlines. The rate limits stay testConfig's
-// roomy ones, which no sample reaches, and the access token lives an hour,
-// past the run.
+// 4; jobs.default_workers 10, the same), the lock timeout and the server's
+// deadlines. The rate limits stay testConfig's roomy ones, which no sample
+// reaches, and the access token lives an hour, past the run.
 func backlogProduction(c *config.Config) {
 	c.Database.MaxConns = 10
-	c.Jobs = config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 2, WebhookWorkers: 5, ShutdownTimeout: 10 * time.Second}
-	c.Issue.WriteLockTimeout = 5 * time.Second
+	c.Jobs = config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 4, WebhookWorkers: 5, ShutdownTimeout: 10 * time.Second}
+	c.Database.LockTimeout = 5 * time.Second
 	c.Server.ReadHeaderTimeout, c.Server.ReadTimeout, c.Server.WriteTimeout = 5*time.Second, 30*time.Second, 60*time.Second
 	c.Server.RequestTimeout = 15 * time.Second
 	c.Auth.AccessTokenTTL = time.Hour
@@ -81,7 +80,7 @@ func TestRequestsWhileAFanoutBacklogDrains(t *testing.T) {
 	environment["base"] = "9a3a388a7a3be57df0c4da76d539ed7a5cead34a"
 	environment["seed_version"] = fmt.Sprintf("fanout-backlog-v1: Archive, %d done work items inactive 60 days at the round, bob subscribed to each; a probe in Web and in Archive", archiveScaleItems)
 	environment["measurement"] = "M4's probe pairs through the intact app, idle then while one auto-archive round's fan-outs drain on the app's pool and default workers"
-	environment["production_overrides"] = "database.max_conns 10, jobs 10/2/10s, issue.write_lock_timeout 5s, server deadlines 5s/30s/60s/15s; rate limits roomy, token 1h"
+	environment["production_overrides"] = "database.max_conns 10, jobs 10/2/10s, database.lock_timeout 5s, server deadlines 5s/30s/60s/15s; rate limits roomy, token 1h"
 	listEvidence(t, dir, "fanout-backlog-environment", environment)
 	archive := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Archive", "ARC")
 	w.makeMember(t, "bob", archive, shared.RoleMember)

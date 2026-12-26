@@ -46,7 +46,7 @@ func sameCalls(t *testing.T, got, want []string) {
 func TestListNotificationsReadsAPageInOneSnapshot(t *testing.T) {
 	f := newInboxPorts()
 	f.rows = []app.Notification{note(anHourAgo, parentChange), note(twoHoursAgo, renamedChange)}
-	page, err := listNotifications(f).Execute(readerOf(alice), "acme", domain.ListQuery{}, nil, nil)
+	page, err := listNotifications(f).Execute(readerOf(alice), "acme", domain.ListValues{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestListNotificationsTrimsThePageToItsLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	unreadMentions := domain.ListQuery{Tab: str("mentions"), Read: str("false")}
+	unreadMentions := domain.ListValues{FilterValues: domain.FilterValues{Tab: new(domain.TabMentions)}, Read: new(false)}
 	for _, c := range []struct {
 		name  string
 		rows  []app.Notification
@@ -145,7 +145,7 @@ func TestListNotificationsAsksForTheWorkItemsOnlyWhenThePageNamesSome(t *testing
 		t.Run(c.name, func(t *testing.T) {
 			f := newInboxPorts()
 			f.rows = c.rows
-			page, err := listNotifications(f).Execute(readerOf(alice), "acme", domain.ListQuery{}, nil, nil)
+			page, err := listNotifications(f).Execute(readerOf(alice), "acme", domain.ListValues{}, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -169,16 +169,16 @@ func TestListNotificationsRefusesItsParametersBeforeReading(t *testing.T) {
 	zero, bad := 0, "nope"
 	for _, c := range []struct {
 		name   string
-		q      domain.ListQuery
+		q      domain.ListValues
 		limit  *int
 		cursor *string
 		field  string
 	}{
-		{"a tab", domain.ListQuery{Tab: &bad}, nil, nil, "tab"},
-		{"a limit", domain.ListQuery{}, &zero, nil, "limit"},
-		{"a cursor", domain.ListQuery{}, nil, &bad, "cursor"},
-		{"a tab and a limit", domain.ListQuery{Tab: &bad}, &zero, &bad, "tab"},
-		{"a limit and a cursor", domain.ListQuery{}, &zero, &bad, "limit"},
+		{"a tab", domain.ListValues{FilterValues: domain.FilterValues{Tab: new(domain.Tab(bad))}}, nil, nil, "tab"},
+		{"a limit", domain.ListValues{}, &zero, nil, "limit"},
+		{"a cursor", domain.ListValues{}, nil, &bad, "cursor"},
+		{"a tab and a limit", domain.ListValues{FilterValues: domain.FilterValues{Tab: new(domain.Tab(bad))}}, &zero, &bad, "tab"},
+		{"a limit and a cursor", domain.ListValues{}, &zero, &bad, "limit"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := newInboxPorts()
@@ -196,7 +196,7 @@ func TestListNotificationsRefusesItsParametersBeforeReading(t *testing.T) {
 // answered as it is.
 func TestTheInboxOfAWorkspaceNotSeenIsNotFound(t *testing.T) {
 	read := func(f *inboxPorts, slug string) error {
-		_, err := listNotifications(f).Execute(readerOf(alice), slug, domain.ListQuery{}, nil, nil)
+		_, err := listNotifications(f).Execute(readerOf(alice), slug, domain.ListValues{}, nil, nil)
 		return err
 	}
 	count := func(f *inboxPorts, slug string) error {
@@ -245,7 +245,7 @@ func TestListNotificationsFailsAsTheWorkItemsRead(t *testing.T) {
 	f := newInboxPorts()
 	f.rows = []app.Notification{note(anHourAgo, parentChange)}
 	f.fail = "IssueRefs"
-	if _, err := listNotifications(f).Execute(readerOf(alice), "acme", domain.ListQuery{}, nil, nil); !errors.Is(err, errInboxPort) {
+	if _, err := listNotifications(f).Execute(readerOf(alice), "acme", domain.ListValues{}, nil, nil); !errors.Is(err, errInboxPort) {
 		t.Fatalf("Execute = %v, want the read's error", err)
 	}
 }

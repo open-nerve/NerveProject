@@ -48,8 +48,9 @@ func TestDraftPublishUsesStoredPayload(t *testing.T) {
 // Saving remains permissive; publishing has exactly the same problem object
 // as create for both shape failures and aggregate business/reference failures,
 // a cycle's and modules' too, with Web's cycles and modules turned on (M6 P3a
-// spec 2.3). A cycle or modules whose shape create refuses cannot be saved:
-// saving refuses them as create does, each problem under payload.
+// spec 2.3). A cycle or modules whose shape create refuses, and a priority
+// that is not one, cannot be saved: saving refuses them as create does, each
+// problem under payload.
 func TestDraftPublishMatchesCreateBodyErrors(t *testing.T) {
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
@@ -65,7 +66,7 @@ func TestDraftPublishMatchesCreateBodyErrors(t *testing.T) {
 	}{
 		{`{}`, 400},
 		{fmt.Sprintf(`{"name":"Refs","state_id":%q,"label_ids":[%q],"parent_id":%q,"assignee_ids":[%q]}`, uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), w.ids["olga"]), 422},
-		{`{"name":"` + strings.Repeat("x", 256) + `","priority":"bad","label_ids":` + idArray(ids...) + `}`, 422},
+		{`{"name":"` + strings.Repeat("x", 256) + `","label_ids":` + idArray(ids...) + `}`, 422},
 		{fmt.Sprintf(`{"cycle_id":%q,"module_ids":[%q]}`, cycle, module), 400},
 		{fmt.Sprintf(`{"name":"Refs","label_ids":[%q],"cycle_id":%q,"module_ids":[%q,%q]}`, uuid.NewV7(), cycle, module, w.bug), 422},
 		{`{"name":"Many","module_ids":` + idArray(ids...) + `}`, 422},
@@ -82,11 +83,15 @@ func TestDraftPublishMatchesCreateBodyErrors(t *testing.T) {
 			t.Fatal("validation wrote rows")
 		}
 	}
+	refused := map[string]int{`{"name":"Fix","priority":"bad"}`: 422}
 	for _, body := range []string{`{"name":"Fix","cycle_id":null}`, `{"name":"Fix","cycle_id":"Sprint"}`, `{"name":"Fix","module_ids":null}`,
 		`{"name":"Fix","module_ids":[null]}`, `{"name":"Fix","module_ids":["Auth"]}`, `{"name":"Fix","module_ids":{}}`} {
+		refused[body] = 400
+	}
+	for body, status := range refused {
 		before := draftState(t, w)
-		saved := problemObject(t, draftRequest(t, w, "alice", http.MethodPost, draftsPath, `{"project_id":"`+w.web.String()+`","payload":`+body+`}`, 400))
-		want := problemObject(t, draftRequest(t, w, "alice", http.MethodPost, "/api/v0/projects/"+w.web.String()+"/issues", body, 400))
+		saved := problemObject(t, draftRequest(t, w, "alice", http.MethodPost, draftsPath, `{"project_id":"`+w.web.String()+`","payload":`+body+`}`, status))
+		want := problemObject(t, draftRequest(t, w, "alice", http.MethodPost, "/api/v0/projects/"+w.web.String()+"/issues", body, status))
 		for _, e := range want["errors"].([]any) {
 			e.(map[string]any)["field"] = "payload." + e.(map[string]any)["field"].(string)
 		}

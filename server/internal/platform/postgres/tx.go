@@ -53,6 +53,14 @@ func DB(ctx context.Context, pool *pgxpool.Pool) Querier {
 // that fails is an infrastructure fault: WithinTx returns an error that wraps
 // the failure and keeps only the text of fn's error, so a domain error behind
 // it is answered as a logged 500, not as itself.
+//
+// Once the connection is closed there is nothing to roll back, the
+// transaction having ended with it, and WithinTx returns fn's error as it is.
+// pgx closes it when the context ends while a statement runs: that error is
+// the context's own, so a client that went away or a budget that ran out is
+// not taken for a fault. It is closed too when the server ends it under a
+// statement, or the network breaks: that error is the statement's own, e.g.
+// 57P01 admin_shutdown, a fault still, answered as a logged 500.
 type TxManager struct {
 	pool             *pgxpool.Pool
 	commitTimeout    time.Duration
@@ -146,9 +154,12 @@ func (m *TxManager) WithinTx(ctx context.Context, fn func(ctx context.Context) e
 	}
 	returned = true
 	if err != nil {
-		if rbErr := m.end(ctx, tx.Rollback); rbErr != nil {
+		closed := tx.Conn().IsClosed() // read first: a Rollback that fails closes it too
+		if rbErr := m.end(ctx, tx.Rollback); rbErr != nil && !closed {
 			// fn's error keeps only its text: a domain error must not
-			// hide the infrastructure fault behind its own answer.
+			// hide the infrastructure fault behind its own answer. On a
+			// connection already closed, Rollback fails always and only
+			// gives the connection back to the pool.
 			return fmt.Errorf("roll back transaction after %v: %w", err, rbErr)
 		}
 		return err

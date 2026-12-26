@@ -209,6 +209,10 @@ function ToastRender({
   );
 }
 
+/**
+ * Shows a toast, and gives its id. It goes by itself after a while, but for one that says that something is going on
+ * (TOAST_TYPE.LOADING): that one stays until the caller, who knows when it ends, takes it away (dismissToast).
+ */
 export const setToast = (props: SetToastProps) => {
   let toastId: string | undefined;
   if (props.type !== TOAST_TYPE.LOADING) {
@@ -222,6 +226,8 @@ export const setToast = (props: SetToastProps) => {
     });
   } else {
     toastId = toastManager.add({
+      // Base UI's own, which no timer closes
+      type: "loading",
       data: {
         type: props.type,
         title: props.title,
@@ -230,6 +236,12 @@ export const setToast = (props: SetToastProps) => {
   }
   return toastId;
 };
+
+/** Has a toast that says that something is going on say what is going on now, in its place. */
+export const retitleToast = (toastId: string, title: string): void =>
+  toastManager.update(toastId, { data: { type: TOAST_TYPE.LOADING, title } });
+
+export const dismissToast = (toastId: string): void => toastManager.close(toastId);
 
 export const setPromiseToast = <ToastData,>(
   promise: Promise<ToastData>,

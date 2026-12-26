@@ -1,8 +1,21 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState } from "react";
+import { useFormContext } from "react-hook-form";
 import { beforeEach, expect, it, vi } from "vitest";
-import { close, create, formUI, host, tab, mountDialog, useFormFixture, writes } from "./fake-form";
+import {
+  close,
+  create,
+  formUI,
+  host,
+  tab,
+  mountDialog,
+  mountExisting,
+  mountNew,
+  useFormFixture,
+  writes,
+} from "./fake-form";
+import type { IssueFormValues } from "./types";
 import { ParentIssuesListModal } from "../parent-issues-list-modal";
 import { draftOf, issueDetailOf } from "@/store/issue/fake-issues";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -115,12 +128,12 @@ it("pendingCannotCloseOrResubmit, retains a refused form and closes only after a
 });
 it("returnsFocusToConnectedTrigger after outer Escape, and readiness blocks the same close decision", async () => {
   await openForm();
-  formUI.editorReady = false;
+  await fill('textarea[aria-label="description"]', "<p>New</p><image-component></image-component>");
   await escape(document.querySelector("#name")! as HTMLElement);
   await click("discard");
   expect(close).not.toHaveBeenCalled();
   expect(dialogs()).toHaveLength(1);
-  formUI.editorReady = true;
+  await fill('textarea[aria-label="description"]', "<p>New</p>");
   await escape(document.querySelector("#name")! as HTMLElement);
   expect(close).toHaveBeenCalledOnce();
   expect(dialogs()).toHaveLength(0);
@@ -157,7 +170,6 @@ it("saveToDraftsFromCreateKeepsFormOnRefusal: empty title bypasses publish valid
       module_ids: [],
     },
   });
-  expect(writes()[0]!.body).not.toHaveProperty("skip_activity");
   expect(writes()[0]!.body).not.toHaveProperty("is_draft");
   await escape(dialogs()[0]);
   expect(close).not.toHaveBeenCalled();
@@ -187,7 +199,7 @@ it("saveToDraftsFromCreateKeepsFormOnRefusal: empty title bypasses publish valid
 it("draft saving from a create form checks the actual editor readiness before sending", async () => {
   await openForm();
   expect(button("save_to_drafts")).toBeDefined();
-  formUI.editorReady = false;
+  await fill('textarea[aria-label="description"]', "<p>New</p><image-component></image-component>");
   await click("save_to_drafts");
   expect(writes()).toHaveLength(0);
   expect(close).not.toHaveBeenCalled();
@@ -223,5 +235,127 @@ it("a workspace guest cannot save from either the direct action or close prompt"
   await click("discard");
   expect(dialogs()).toHaveLength(0);
   expect(close).toHaveBeenCalledOnce();
+  expect(writes()).toHaveLength(0);
+});
+
+/** The form's project and priority fields, as they change the form's values: a pick of the project B, of Urgent. */
+function Picks() {
+  const { setValue } = useFormContext<IssueFormValues>();
+  return (
+    <>
+      <button type="button" onClick={() => setValue("project_id", "B", { shouldDirty: true })}>
+        Project B
+      </button>
+      <button type="button" onClick={() => setValue("priority", "urgent", { shouldDirty: true })}>
+        Urgent
+      </button>
+    </>
+  );
+}
+const prompt = () =>
+  dialogs().find((dialog) => dialog.textContent?.includes("issue.draft.save_prompt.title")) as HTMLElement;
+/** Saves the draft the prompt offers, and gives what it sent of it. */
+async function savedFromPrompt() {
+  await click("save_to_drafts", prompt());
+  await vi.waitFor(() => expect(writes()).toHaveLength(1));
+  const [write] = writes();
+  expect(write).toMatchObject({ method: "POST", path: "/api/v0/workspaces/ws/drafts" });
+  await act(async () => write!.answer(json(201, draftOf("saved"))));
+  expect(close).toHaveBeenCalledOnce();
+  return write!.body;
+}
+
+it.each(["escape", "discard"])(
+  "closing by %s asks to save what a new work item's form holds after its project changed",
+  async (by) => {
+    formUI.extra = Picks;
+    await mountNew({ project_id: "A" });
+    await fill("#name", "Moved");
+    await fill('textarea[aria-label="description"]', "<p>Written before the move</p>");
+    await click("Project B");
+    if (by === "escape") await escape(document.querySelector<HTMLElement>("#name")!);
+    else await click("discard");
+    expect(close).not.toHaveBeenCalled();
+    expect(prompt()).toBeDefined();
+    expect(await savedFromPrompt()).toMatchObject({
+      project_id: "B",
+      payload: { name: "Moved", description_html: "<p>Written before the move</p>" },
+    });
+  }
+);
+
+it("closing asks to save a title pasted at once after a priority, and saves the form as it then stands", async () => {
+  formUI.extra = Picks;
+  await mountNew({ project_id: "A" });
+  await click("Urgent");
+  await fill("#name", "Pasted");
+  await click("discard");
+  expect(close).not.toHaveBeenCalled();
+  expect(prompt()).toBeDefined();
+  await click("cancel", prompt());
+  await vi.waitFor(async () => {
+    await settle();
+    expect(dialogs()).toHaveLength(1);
+  });
+  await fill("#name", "Pasted, then changed");
+  await click("discard");
+  expect(await savedFromPrompt()).toMatchObject({
+    project_id: "A",
+    payload: { name: "Pasted, then changed", priority: "urgent" },
+  });
+});
+
+it("closing in the same moment as a pick, before the form draws it, asks to save it", async () => {
+  formUI.extra = Picks;
+  await mountNew();
+  await act(async () => {
+    button("Urgent").click();
+    button("discard").click();
+  });
+  await settle();
+  expect(close).not.toHaveBeenCalled();
+  expect(await savedFromPrompt()).toMatchObject({ payload: { name: "New", priority: "urgent" } });
+});
+
+it("closing asks to save a form opened with a title once its project alone changed", async () => {
+  formUI.extra = Picks;
+  await mountNew();
+  await click("Project B");
+  await click("discard");
+  expect(close).not.toHaveBeenCalled();
+  expect(await savedFromPrompt()).toMatchObject({ project_id: "B", payload: { name: "New" } });
+});
+
+it("closing asks nothing of a new work item's form with no title nor description, its project and priority picked", async () => {
+  formUI.extra = Picks;
+  await mountNew({ project_id: "A" });
+  await click("Urgent");
+  await click("Project B");
+  await click("discard");
+  expect(close).toHaveBeenCalledOnce();
+  expect(prompt()).toBeUndefined();
+});
+
+it("closing asks nothing once the work item typed is created and the form starts over for the next", async () => {
+  await mountNew({ project_id: "A" });
+  await act(async () => document.querySelector<HTMLElement>('[role="switch"][aria-label="create_more"]')!.click());
+  await fill("#name", "First");
+  await fill('textarea[aria-label="description"]', "<p>First's</p>");
+  await click("save");
+  await vi.waitFor(() => expect(writes()).toHaveLength(1));
+  await act(async () => writes()[0]!.answer(json(201, issueDetailOf("created"))));
+  await vi.waitFor(() => expect(document.querySelector<HTMLInputElement>("#name")!.value).toBe(""));
+  expect(close).not.toHaveBeenCalled();
+  await click("discard");
+  expect(close).toHaveBeenCalledOnce();
+  expect(prompt()).toBeUndefined();
+});
+
+it("closing asks nothing of an existing work item's edited form", async () => {
+  await mountExisting("issue");
+  await rename();
+  await click("discard");
+  expect(close).toHaveBeenCalledOnce();
+  expect(prompt()).toBeUndefined();
   expect(writes()).toHaveLength(0);
 });

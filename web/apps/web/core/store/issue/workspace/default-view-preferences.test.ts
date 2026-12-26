@@ -86,26 +86,29 @@ describe("a default view's preferences", () => {
     expect((await of("u-other").get(ACME)).display_filters).toEqual(SHOWN);
   });
 
-  it("read back the spreadsheet without grouping, and each other field kept only with its type", async () => {
-    const stored = {
-      display_filters: {
-        layout: "list",
-        group_by: "state_id",
-        sub_group_by: "priority",
-        order_by: 5,
-        sub_issue: "no",
-        show_empty_groups: false,
-        calendar: { layout: "year" },
-      },
-      display_properties: { cycle: false, key: "no", labels: false, extra: true },
-    };
-    window.localStorage.setItem(KEY, JSON.stringify({ "u-me": { [ACME]: stored } }));
-    await expect(of("u-me").get(ACME)).resolves.toEqual({
-      filters: {},
-      display_filters: { ...SHOWN, show_empty_groups: false },
-      display_properties: { ...EVERY, cycle: false, labels: false },
-    });
-  });
+  it.each([5, "future"])(
+    "read back the spreadsheet without grouping, and the default for the order %s and for each field of another type",
+    async (order_by) => {
+      const stored = {
+        display_filters: {
+          layout: "list",
+          group_by: "state_id",
+          sub_group_by: "priority",
+          order_by,
+          sub_issue: "no",
+          show_empty_groups: false,
+          calendar: { layout: "year" },
+        },
+        display_properties: { cycle: false, key: "no", labels: false, extra: true },
+      };
+      window.localStorage.setItem(KEY, JSON.stringify({ "u-me": { [ACME]: stored } }));
+      await expect(of("u-me").get(ACME)).resolves.toEqual({
+        filters: {},
+        display_filters: { ...SHOWN, show_empty_groups: false },
+        display_properties: { ...EVERY, cycle: false, labels: false },
+      });
+    }
+  );
 
   it.each([
     ["not JSON", "{"],

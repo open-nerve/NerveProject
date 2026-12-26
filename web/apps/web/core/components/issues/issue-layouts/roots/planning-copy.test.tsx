@@ -7,14 +7,17 @@
 // none), the page's module put beside them, as its defaults, not as an edit; what it holds is what it sends. A form
 // whose project was changed meanwhile keeps its own. A list nerve refuses shows its refusal under its field, with a
 // retry: the form holds none of what was given of it, which the modal keeps until a retry answers (P7a T12, the
-// controller's ruling on a failed read). The pages, the rows, the dialog's form and its fields, the stores and HTTP
-// are real.
+// controller's ruling on a failed read). The copy asked from the work item's own menu, on its page or its preview, is
+// the row's. The pages, the rows, the headers, the dialog's form and its fields, the stores and HTTP are real.
 import { act, createElement, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
+import { IssueDetailHost } from "@/components/issues/detail-host";
+import { IssueDetailQuickActions } from "@/components/issues/issue-detail/issue-detail-quick-actions";
+import { IssuePeekOverviewHeader } from "@/components/issues/peek-overview/header";
 import { WorkItemLevelModals } from "@/components/modals/work-item-level";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -68,10 +71,7 @@ vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
   ...(await import("@/components/issues/issue-modal/fake-dialog")).modal,
 }));
-vi.mock(
-  "@/components/editor/rich-text",
-  async () => (await import("@/components/issues/issue-modal/fake-dialog")).editor
-);
+vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 
 /** The project's cycle that has ended; its modules Edge, and Gone, archived. */
@@ -220,6 +220,52 @@ it("holds a copy's cycle and modules, its fields loading, until the project's tw
   expect(creates()[0]!.body).not.toHaveProperty("cycle_id");
 });
 
+const first = { workspaceSlug: "ws", projectId: "A", issueId: "first" };
+it.each([
+  { where: "page", header: <IssueDetailQuickActions {...first} /> },
+  {
+    where: "preview",
+    header: (
+      <IssuePeekOverviewHeader
+        {...first}
+        peekMode="side-peek"
+        setPeekMode={() => {}}
+        removeRoutePeekId={() => {}}
+        disabled={false}
+        embedIssue={false}
+        toggleDeleteIssueModal={() => {}}
+        toggleArchiveIssueModal={() => {}}
+        toggleEditIssueModal={() => {}}
+        handleRestoreIssue={async () => {}}
+        isSubmitting="saved"
+      />
+    ),
+  },
+])("copies the work item from its own $where with its cycle and modules, as from its row", async ({ header }) => {
+  bound.params = { workspaceSlug: "ws", projectId: "A" };
+  page = await planningPageTab(EIssuesStoreType.CYCLE, { role: 15 });
+  bound.app = page.app;
+  await holdNames();
+  const { issue } = page.app;
+  issue.issues.acceptRead({ ...issueDetailOf("first"), ...own }, issue.captureRead());
+  await page.render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter>
+        <IssueDetailHost {...first}>{header}</IssueDetailHost>
+      </MemoryRouter>
+    </SWRConfig>
+  );
+  await choose("common.actions.make_a_copy");
+  await until(() => !!form()?.querySelector('textarea[aria-label="description"]'), "the form");
+  await until(() => cycleReads().length === 1 && moduleReads().length === 1, "the reads of the two lists");
+  await answerLists();
+  expect(cycleField()?.textContent).toBe("common.cycle: Now");
+  expect(moduleField()?.textContent).toBe("common.modules: Edge");
+  await act(async () => save()!.click());
+  await until(() => creates().length === 1, "the copy");
+  expect(creates()[0]!.body).toMatchObject({ name: "first (copy)", cycle_id: C1, module_ids: [EDGE] });
+});
+
 // re-73 M1: what the form holds of the copy's cycle and modules while the lists are out is not yet what it may send.
 it("saves a copy only once the project's two lists answered: its save is disabled meanwhile, then it sends the options alone", async () => {
   await shown();
@@ -277,6 +323,39 @@ it("keeps a form's own cycle once its project changed before the lists of the pr
   await act(async () => form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await until(() => elsewhere().length === 1, "the creation in B");
   expect(elsewhere()[0]!.body).not.toHaveProperty("cycle_id");
+});
+
+it("keeps no cycle in a form whose project changed and changed back before the lists of that project answer", async () => {
+  bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
+  page = await planningPageTab(EIssuesStoreType.CYCLE, { role: 15 });
+  bound.app = page.app;
+  const other = projectOf("B", page.workspace.id, { id: "B" });
+  await loadProjects(page.nerve, page.app.projectRoot.project, page.workspace, [page.project, other]);
+  await page.show(
+    cyclePreferencesOf(layouts.list.display),
+    page.listOf("list"),
+    <WorkItemLevelModals workItemIdentifier={undefined} />
+  );
+  await act(async () => page.app.commandPalette.toggleCreateIssueModal(true));
+  await until(() => cycleReads().length === 1 && moduleReads().length === 1, "the reads of the two lists");
+  expect(cycleField()?.textContent).toContain("Now");
+  const project = () => fieldOf("common.project");
+  await pick(project, "B");
+  await until(() => project()?.textContent === "common.project: B", "the project B");
+  await pick(project, "A");
+  await until(() => project()?.textContent === "common.project: A", "the project A again");
+  await answerLists();
+  expect(loading(cycleField()), "the field, once the lists answered").toBe(false);
+  expect(cycleField()?.textContent).toBe("common.cycle: cycle.label");
+  await act(async () => {
+    const input = form()!.querySelector<HTMLInputElement>("#name")!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Back");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await until(() => creates().length === 1, "the creation");
+  expect(creates()[0]!.body).toMatchObject({ name: "Back" });
+  expect(creates()[0]!.body).not.toHaveProperty("cycle_id");
 });
 
 it("shows under each field nerve's refusal of its project's list, with a retry; the form holds none of the copy's cycle and modules", async () => {

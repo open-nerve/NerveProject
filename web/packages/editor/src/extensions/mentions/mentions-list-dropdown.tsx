@@ -74,6 +74,8 @@ export const MentionsListDropdown = forwardRef(function MentionsListDropdown(pro
   useImperativeHandle(ref, () => ({
     onKeyDown: ({ event }: { event: KeyboardEvent }) => {
       if (!DROPDOWN_NAVIGATION_KEYS.includes(event.key)) return false;
+      // Until the answer is there, a name may still come that Enter is meant for.
+      if (!isLoading && !sections.length) return false;
 
       if (event.key === "Enter") {
         selectItem(selectedIndex.section, selectedIndex.item);
@@ -101,8 +103,13 @@ export const MentionsListDropdown = forwardRef(function MentionsListDropdown(pro
     });
   }, [sections]);
 
+  // Who is found by a longer query is found by the start of it: after this one there is nobody to look for.
+  const nobody = useRef<string | null>(null);
+
   // End the previous request as soon as the query changes, including the next debounce window.
   useLayoutEffect(() => {
+    if (nobody.current !== null && query.startsWith(nobody.current)) return;
+    nobody.current = null;
     let current = true;
     setSections([]);
     setFailure(undefined);
@@ -111,7 +118,9 @@ export const MentionsListDropdown = forwardRef(function MentionsListDropdown(pro
       if (!searchCallback || ended.current || !currentScope.current()) return;
       void searchCallback(query)
         .then((answer) => {
-          if (current && !ended.current && currentScope.current()) setSections(answer);
+          if (!current || ended.current || !currentScope.current()) return undefined;
+          setSections(answer);
+          if (!answer.length) nobody.current = query;
           return undefined;
         })
         .catch((error: unknown) => {

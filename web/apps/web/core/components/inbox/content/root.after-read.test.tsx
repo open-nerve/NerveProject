@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentProps } from "react";
+import { observer } from "mobx-react";
 import { describe, expect, it, vi } from "vitest";
 import type { EmptyStateCompact, EmptyStateDetailed } from "@nerve/propel/empty-state";
 import { useCommentInput } from "@/components/comments/use-comment-input";
@@ -67,12 +68,12 @@ vi.mock("@/components/inbox/filters/applied", () => ({ IntakeAppliedFilters: () 
 vi.mock("@/components/issues/issue-modal/modal", () => ({ CreateUpdateIssueModal: () => null }));
 
 /** The detail's body: a comment's box, whose text the detail host keeps as it keeps a comment's (useCommentInput). */
-function CommentBox() {
+const CommentBox = observer(function CommentBox() {
   const input = useCommentInput("new-comment", "");
   return (
     <textarea aria-label="comment" value={input.value.html} onChange={(event) => input.change(event.target.value)} />
   );
-}
+});
 
 useIntakePageFixture();
 

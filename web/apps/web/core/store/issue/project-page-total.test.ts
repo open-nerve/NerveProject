@@ -47,7 +47,7 @@ it.each([
     const read = (project: string) =>
       requestedIssue(
         tab.nerve,
-        () => store.fetchIssues("ws", project, "init-loader", { limit: 20, query: { group_by: "state_id" } }),
+        () => store.fetchIssues("ws", project, { limit: 20, query: { group_by: "state_id" } }),
         ["GET", `/api/v0/projects/${project}/issues`]
       );
     expect(store.pageTotal("A"), "nothing read").toBeUndefined();

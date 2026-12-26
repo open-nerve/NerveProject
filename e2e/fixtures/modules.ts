@@ -11,7 +11,7 @@ type ModuleCreate = components["schemas"]["ModuleCreate"];
 type ModuleUpdate = components["schemas"]["ModuleUpdate"];
 type ModuleLink = components["schemas"]["ModuleLink"];
 type ModuleLinkCreate = components["schemas"]["ModuleLinkCreate"];
-type ModuleLinkPatch = components["schemas"]["ModuleLinkPatch"];
+type ModuleLinkUpdate = components["schemas"]["ModuleLinkUpdate"];
 type ModulePreferences = components["schemas"]["ModulePreferences"];
 type ModulePreferencesUpdate = components["schemas"]["ModulePreferencesUpdate"];
 
@@ -124,7 +124,7 @@ export async function updateModuleLink(
   api: Api,
   token: string,
   id: string,
-  body: ModuleLinkPatch
+  body: ModuleLinkUpdate
 ): Promise<ModuleLink> {
   const { data, error, response } = await api.PATCH("/api/v0/module-links/{module_link_id}", {
     params: { path: { module_link_id: id } },
@@ -213,7 +213,7 @@ export function moduleCalls(api: Api) {
       });
       return answer(response, error);
     },
-    changeLink: async (token: string, id: string, body: ModuleLinkPatch) => {
+    changeLink: async (token: string, id: string, body: ModuleLinkUpdate) => {
       const { error, response } = await api.PATCH("/api/v0/module-links/{module_link_id}", {
         params: { path: { module_link_id: id } },
         body,

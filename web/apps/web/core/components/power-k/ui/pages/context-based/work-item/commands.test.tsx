@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { seedAccount } from "@/store/user/fake-account";
-import { act, createContext, useContext, useMemo } from "react";
+import { act, createContext, useContext, useMemo, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { IssueDetail, ProjectRole, WorkspaceRole } from "@nerve/api-client";
+import { AlertModalCore, CustomMenu, CustomSelect } from "@nerve/ui";
+import { PowerKCommandRegistry } from "@/components/power-k/core/registry";
+import { ShortcutHandler } from "@/components/power-k/core/shortcut-handler";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/components/power-k/core/types";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { accountOf } from "@/store/member/fake-users";
-import { loadProjects } from "@/store/project/fake-projects";
+import { loadProject, loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -17,9 +20,19 @@ import { heldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { usePowerKWorkItemContextBasedCommands } from "./commands";
 
+const noop = () => {};
 const route = createContext({ workspaceSlug: "ws", workItem: "A-1" });
 const auth = vi.hoisted(() => ({ state: { loginId: "commands-login" } }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+// jsdom lays nothing out: Headless UI's menus and lists watch their button's box
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+);
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: auth, publicClient: {} }));
 vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
@@ -102,6 +115,7 @@ async function setup(
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
+  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   auth.state.loginId = "commands-login";
   tab = await issueStoreTab();
   await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
@@ -164,6 +178,23 @@ it.each([
 });
 
 it.each([
+  { who: "on it", on: ["first", "second"], after: ["second"] },
+  { who: "not on it", on: ["second"], after: ["second", "first"] },
+])("two presses of one $who, before nerve answers, ask for the same as its list shows them", async ({ on, after }) => {
+  await setup();
+  issue = { ...issue, assignee_ids: on, updated_at: "2026-10-30T01:00:00Z" };
+  await act(async () => tab.app.issue.issues.acceptRead(issue, tab.app.issue.captureRead()));
+  await start("change_work_item_assignees", "first");
+  await act(async () => until(() => patches().length === 1, "the first press"));
+  await start("change_work_item_assignees", "first");
+  await act(async () =>
+    patches()[0]!.answer(json(200, { ...issue, assignee_ids: after, updated_at: "2026-10-30T02:00:00Z" }))
+  );
+  await act(async () => until(() => patches().length === 2, "the second press"));
+  expect(patches().map((call) => call.body)).toEqual([{ assignee_ids: after }, { assignee_ids: after }]);
+});
+
+it.each([
   [15, 15, true, false, true, true, true],
   [15, 15, false, false, true, true, false],
   [20, 15, false, false, true, true, true],
@@ -189,6 +220,20 @@ it.each([
     }
   }
 );
+
+it("offers an admin neither a change nor the deletion of a work item whose project is archived", async () => {
+  await setup(20);
+  expect(["change_work_item_state", "delete_work_item"].map((id) => command(id).isEnabled(ctx))).toEqual([true, true]);
+  const archived = { ...tab.project, member_role: 20, archived_at: "2026-10-30T00:00:00Z" } as const;
+  await act(async () => loadProject(tab.nerve, tab.app.projectRoot.project, archived));
+  expect(command("copy_work_item_title").isVisible(ctx)).toBe(true);
+  expect(["change_work_item_state", "delete_work_item"].map((id) => command(id).isEnabled(ctx))).toEqual([
+    false,
+    false,
+  ]);
+  await start("delete_work_item");
+  expect(tab.app.commandPalette.isDeleteIssueModalOpen).toBe(false);
+});
 
 it("oldContextCannotMutateNewIssue after A to B to A, or copy its title from a retained action", async () => {
   await setup();
@@ -231,7 +276,7 @@ it.each([403, 409, 422])(
     if (status === 403) expect(toasts[0]!.message).toBe("errors.forbidden");
   }
 );
-it("a retired command refusal cannot notify another route or a later session", async () => {
+it("a retired command refusal cannot notify a later session", async () => {
   await setup();
   await start("change_work_item_state", "new");
   await act(async () => until(() => patches().length === 1, "old command"));
@@ -253,27 +298,134 @@ it.each([
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "something_went_wrong_please_try_again" }]);
 });
 
+/** The keys of the page, heard by the palette's shortcuts over the work item's commands, until the test ends. */
+function hearShortcuts() {
+  const registry = new PowerKCommandRegistry();
+  registry.registerMultiple(commands);
+  const handler = new ShortcutHandler(
+    registry,
+    () => ctx,
+    () => {}
+  );
+  document.addEventListener("keydown", handler.handleKeyDown);
+  onTestFinished(() => {
+    document.removeEventListener("keydown", handler.handleKeyDown);
+    handler.destroy();
+  });
+}
+const press = (keys: KeyboardEventInit, target: Element = document.body) =>
+  act(async () => {
+    target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...keys }));
+  });
+
+it.each([
+  ["its number", { key: ".", code: "Period" }, "A-1"],
+  ["its title", { key: '"', code: "Quote", shiftKey: true }, "x"],
+  ["its address", { key: "<", code: "Comma", shiftKey: true }, `${window.location.origin}/ws/browse/A-1`],
+])("copies %s by the shortcut the palette shows", async (_, keys, copied) => {
+  await setup();
+  hearShortcuts();
+  await press({ ...keys, ctrlKey: true });
+  expect(write).toHaveBeenCalledExactlyOnceWith(copied);
+});
+
+/** What opens over the page, as the app opens it, and the role it says it has. */
+const overlays: [string, string, () => ReactElement][] = [
+  [
+    "a confirmation",
+    "dialog",
+    () => (
+      <AlertModalCore isOpen title="Delete" content="" isSubmitting={false} handleClose={noop} handleSubmit={noop} />
+    ),
+  ],
+  [
+    "a row's menu",
+    "menu",
+    () => (
+      <CustomMenu label="Open">
+        <CustomMenu.MenuItem onClick={noop}>Item</CustomMenu.MenuItem>
+      </CustomMenu>
+    ),
+  ],
+  [
+    "a select's list",
+    "listbox",
+    () => (
+      <CustomSelect label="Open" value="" onChange={noop}>
+        <CustomSelect.Option value="item">Item</CustomSelect.Option>
+      </CustomSelect>
+    ),
+  ],
+];
+it.each(overlays)("sends nothing for the letters pressed in %s open over the work item", async (_, role, Overlay) => {
+  await setup();
+  hearShortcuts();
+  const over = document.createElement("div");
+  document.body.append(over);
+  const opened = createRoot(over);
+  await act(async () => opened.render(<Overlay />));
+  // a menu's or a select's button; the confirmation opens by itself
+  await act(async () => over.querySelector("button")?.click());
+  await act(async () => vi.advanceTimersByTimeAsync(500));
+  const focused = document.activeElement!;
+  expect(focused.closest(`[role="${role}"]`)).not.toBeNull();
+  // the assignment to the caller, and the subscription
+  await press({ key: "i" }, focused);
+  await press({ key: "S", shiftKey: true }, focused);
+  expect(tab.nerve.calls).toEqual([]);
+  await act(async () => opened.unmount());
+  over.remove();
+  // pressed on the page, each sends its own, the second in its turn
+  await press({ key: "i" });
+  await press({ key: "S", shiftKey: true });
+  await act(async () => until(() => patches().length === 1, "the assignment"));
+  await act(async () => patches()[0]!.answer(json(200, { ...issue, assignee_ids: ["u-actor"] })));
+  await act(async () => until(() => tab.nerve.to("/api/v0/issues/x/subscribe").length === 1, "the subscription"));
+});
+
 it("current commands are visible on the first committed render without another store notification", async () => {
   await setup();
   expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toContain("change_work_item_state");
 });
-it.each(["route", "archived"])("a queued toggle is dropped when its %s retires before execution", async (reason) => {
-  await setup();
-  await start("change_work_item_assignees", "first");
-  await act(async () => until(() => patches().length === 1, "first pending toggle"));
-  await start("change_work_item_assignees", "second");
-  if (reason === "route") await render("A-2");
-  await act(async () =>
-    patches()[0]!.answer(
-      json(200, {
-        ...issue,
-        assignee_ids: ["first"],
-        updated_at: "2026-10-30T01:00:00Z",
-        archived_at: reason === "archived" ? "2026-10-30T01:00:00Z" : null,
-      })
-    )
-  );
-  await tick();
-  expect(patches()).toHaveLength(1);
-  expect(toasts).toHaveLength(0);
+describe("a toggle that waits for its turn", () => {
+  const first = (fields: Partial<IssueDetail> = {}) =>
+    json(200, { ...issue, assignee_ids: ["first"], updated_at: "2026-10-30T01:00:00Z", ...fields });
+  beforeEach(async () => {
+    await setup();
+    await start("change_work_item_assignees", "first");
+    await act(async () => until(() => patches().length === 1, "the first toggle"));
+    await start("change_work_item_assignees", "second");
+    expect(patches()).toHaveLength(1);
+  });
+  const sent = async (response: Response) => {
+    await act(async () => patches()[0]!.answer(response));
+    await act(async () => until(() => patches().length === 2, "the second toggle"));
+    expect(patches()[1]).toMatchObject({ path: "/api/v0/issues/x", body: { assignee_ids: ["first", "second"] } });
+  };
+
+  it.each<[string, () => Promise<unknown>]>([
+    ["is on another work item", () => render("A-2")],
+    ["is on a page of no work item", () => act(async () => root.render(null))],
+  ])("goes on once the user %s, and is told of by the number if nerve refuses it", async (_, leave) => {
+    await leave();
+    await sent(first());
+    expect(toasts).toEqual([]);
+    await act(async () => patches()[1]!.answer(problem(503, "server_busy")));
+    expect(toasts).toEqual([
+      { type: "error", title: "content_files.input.not_saved.change", message: "errors.server_busy" },
+    ]);
+  });
+  it("goes on though the work item has been archived by then, which nerve says", async () => {
+    await sent(first({ archived_at: "2026-10-30T01:00:00Z" }));
+    await act(async () => patches()[1]!.answer(problem(409, "issue.archived")));
+    expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.issue_archived" }]);
+  });
+  it("ends with its session", async () => {
+    auth.state.loginId = "later-session";
+    tab.app.issue.retire();
+    await act(async () => patches()[0]!.answer(first()));
+    await tick();
+    expect(patches()).toHaveLength(1);
+    expect(toasts).toEqual([]);
+  });
 });

@@ -15,7 +15,7 @@ func (h handler) ListIssueActivities(ctx context.Context, req gen.ListIssueActiv
 	data := make([]gen.IssueActivity, len(page.Data))
 	for n, r := range page.Data {
 		a := r.Activity
-		data[n] = gen.IssueActivity{ID: r.ID, IssueID: r.IssueID, ProjectID: r.ProjectID, ActorID: orNull(r.ActorID), Verb: string(a.Verb), Field: orNull(a.Field), OldValue: orNull(a.OldValue), NewValue: orNull(a.NewValue), OldIdentifier: orNull(a.OldIdentifier), NewIdentifier: orNull(a.NewIdentifier), CreatedAt: r.CreatedAt}
+		data[n] = gen.IssueActivity{ID: r.ID, IssueID: r.IssueID, ProjectID: r.ProjectID, ActorID: orNull(r.ActorID), Verb: gen.IssueActivityVerb(a.Verb), Field: orNull(a.Field), OldValue: orNull(a.OldValue), NewValue: orNull(a.NewValue), OldIdentifier: orNull(a.OldIdentifier), NewIdentifier: orNull(a.NewIdentifier), CreatedAt: r.CreatedAt}
 	}
 	var cursor *string
 	if page.NextCursor != "" {

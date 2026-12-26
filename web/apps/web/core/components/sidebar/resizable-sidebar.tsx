@@ -7,36 +7,27 @@
 import type { Dispatch, ReactElement, SetStateAction } from "react";
 import React, { useCallback, useEffect, useState, useRef } from "react";
 // helpers
-import { usePlatformOS } from "@nerve/hooks";
 import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 
 interface ResizableSidebarProps {
-  showPeek?: boolean;
-  togglePeek: (value?: boolean) => void;
   isCollapsed?: boolean;
+  /** Whether it lies over the page, which keeps its whole width, rather than beside it. */
+  isOverPage: boolean;
   width: number;
   setWidth: Dispatch<SetStateAction<number>>;
-  defaultWidth?: number;
   minWidth?: number;
   maxWidth?: number;
-  defaultCollapsed?: boolean;
-  peekDuration?: number;
-  toggleCollapsed: (value?: boolean) => void;
+  toggleCollapsed: () => void;
   onWidthChange?: (width: number) => void;
-  onCollapsedChange?: (collapsed: boolean) => void;
   className?: string;
   children?: ReactElement;
-  isAnySidebarDropdownOpen?: boolean;
 }
 
 export function ResizableSidebar({
-  showPeek = false,
-  togglePeek,
-  peekDuration = 500,
   isCollapsed = false,
-  toggleCollapsed: toggleCollapsedProp,
-  onCollapsedChange,
+  isOverPage,
+  toggleCollapsed,
   width,
   setWidth,
   onWidthChange,
@@ -44,25 +35,15 @@ export function ResizableSidebar({
   maxWidth = 350,
   className = "",
   children,
-  isAnySidebarDropdownOpen = false,
 }: ResizableSidebarProps) {
   // states
   const [isResizing, setIsResizing] = useState(false);
   // refs
-  const peekTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const initialWidthRef = useRef<number>(0);
   const initialMouseXRef = useRef<number>(0);
   // hooks
-  const { isMobile } = usePlatformOS();
   const { t } = useTranslation();
   // handlers
-  const setShowPeek = useCallback(
-    (value: boolean) => {
-      togglePeek(value);
-    },
-    [togglePeek]
-  );
-
   const handleResize = useCallback(
     (e: MouseEvent) => {
       if (!isResizing) return;
@@ -87,30 +68,6 @@ export function ResizableSidebar({
     setIsResizing(false);
   }, []);
 
-  const toggleCollapsed = useCallback(() => {
-    toggleCollapsedProp();
-    setShowPeek(false);
-    if (peekTimeoutRef.current) {
-      clearTimeout(peekTimeoutRef.current);
-    }
-  }, [toggleCollapsedProp, setShowPeek]);
-
-  const handlePeekEnter = useCallback(() => {
-    if (isCollapsed && showPeek) {
-      if (peekTimeoutRef.current) {
-        clearTimeout(peekTimeoutRef.current);
-      }
-    }
-  }, [isCollapsed, showPeek]);
-
-  const handlePeekLeave = useCallback(() => {
-    if (isCollapsed && !isAnySidebarDropdownOpen) {
-      peekTimeoutRef.current = setTimeout(() => {
-        setShowPeek(false);
-      }, peekDuration);
-    }
-  }, [isCollapsed, peekDuration, setShowPeek, isAnySidebarDropdownOpen]);
-
   // Set up event listeners for resizing
   useEffect(() => {
     if (isResizing) {
@@ -128,120 +85,52 @@ export function ResizableSidebar({
     };
   }, [isResizing, handleResize, stopResizing]);
 
-  // Clean up timeout on unmount
-  useEffect(
-    () => () => {
-      if (peekTimeoutRef.current) {
-        clearTimeout(peekTimeoutRef.current);
-      }
-    },
-    []
-  );
-
-  // Reset peek when sidebar is expanded
-  useEffect(() => {
-    if (!isCollapsed) {
-      setShowPeek(false);
-      if (peekTimeoutRef.current) {
-        clearTimeout(peekTimeoutRef.current);
-      }
-    }
-  }, [isCollapsed, setShowPeek]);
-
   // Call external handlers when state changes
   useEffect(() => {
     onWidthChange?.(width);
   }, [width, onWidthChange]);
 
-  useEffect(() => {
-    onCollapsedChange?.(isCollapsed);
-  }, [isCollapsed, onCollapsedChange]);
-
   return (
-    <>
-      {/* Main Sidebar */}
-      <div
-        id="main-sidebar"
-        className={cn(
-          "z-20 h-full border-r border-subtle bg-surface-1",
-          !isResizing && "transition-all duration-300 ease-in-out",
-          isCollapsed ? "w-0 translate-x-[-100%] opacity-0" : "translate-x-0 opacity-100",
-          isMobile && "absolute",
-          className
-        )}
-        style={{
-          width: `${isCollapsed ? 0 : width}px`,
-          minWidth: `${isCollapsed ? 0 : width}px`,
-          maxWidth: `${isCollapsed ? 0 : width}px`,
-        }}
-        role="complementary"
-        aria-label={t("aria_labels.sidebar.main")}
-        // collapsed, it shows nothing: none of its controls is the keyboard's or assistive technology's
-        inert={isCollapsed}
-        data-prevent-outside-click={isMobile}
-      >
-        <aside className="group/sidebar relative flex h-full w-full flex-col overflow-hidden bg-surface-1 pt-3">
-          {children}
+    <div
+      id="main-sidebar"
+      className={cn(
+        "h-full border-r border-subtle bg-surface-1",
+        !isResizing && "transition-all duration-300 ease-in-out",
+        isCollapsed ? "w-0 translate-x-[-100%] opacity-0" : "translate-x-0 opacity-100",
+        // above the scrim, which comes before it and is of the same z (_sidebar.tsx)
+        isOverPage ? "absolute z-[28]" : "z-20",
+        className
+      )}
+      style={{
+        width: `${isCollapsed ? 0 : width}px`,
+        minWidth: `${isCollapsed ? 0 : width}px`,
+        maxWidth: `${isCollapsed ? 0 : width}px`,
+      }}
+      role="complementary"
+      aria-label={t("aria_labels.sidebar.main")}
+      // collapsed, it shows nothing: none of its controls is the keyboard's or assistive technology's
+      inert={isCollapsed}
+      // a press in it is none outside what closes at one: the extended sidebar beside it, a search open on the page
+      data-prevent-outside-click
+    >
+      <aside className="group/sidebar relative flex h-full w-full flex-col overflow-hidden bg-surface-1 pt-3">
+        {children}
 
-          {/* Resize Handle */}
-          <div
-            className={cn(
-              "absolute z-[20] h-full w-1 cursor-ew-resize transition-all duration-200",
-              !isResizing && "hover:bg-surface-2",
-              isResizing && "w-1.5 bg-layer-1",
-              "top-0 right-0"
-            )}
-            // onDoubleClick toggle sidebar
-            onDoubleClick={() => toggleCollapsed()}
-            onMouseDown={(e) => startResizing(e)}
-            role="separator"
-            aria-label={t("aria_labels.sidebar.resize")}
-          />
-        </aside>
-      </div>
-      {/* Peek View */}
-      <div
-        className={cn(
-          "shadow-sm absolute left-0 z-20 h-full bg-surface-1",
-          !isResizing && "transition-all duration-300 ease-in-out",
-          isCollapsed && showPeek ? "translate-x-0 opacity-100" : "translate-x-[-100%] opacity-0",
-          "pointer-events-none",
-          isCollapsed && showPeek && "pointer-events-auto",
-          !showPeek ? "w-0" : "w-full"
-        )}
-        style={{
-          width: `${width}px`,
-        }}
-        onMouseEnter={handlePeekEnter}
-        onMouseLeave={handlePeekLeave}
-        role="complementary"
-        aria-label={t("aria_labels.sidebar.peek")}
-        // its copy of the sidebar's controls is for the pointer that asks for it, the keyboard's only while it shows
-        inert={!(isCollapsed && showPeek)}
-      >
-        <aside
+        {/* Resize Handle */}
+        <div
           className={cn(
-            "group/sidebar relative z-20 flex h-full w-full flex-col overflow-hidden bg-surface-1 pt-4",
-            "self-center rounded-md rounded-tl-none rounded-bl-none border-r border-subtle"
+            "absolute z-[20] h-full w-1 cursor-ew-resize transition-all duration-200",
+            !isResizing && "hover:bg-surface-2",
+            isResizing && "w-1.5 bg-layer-1",
+            "top-0 right-0"
           )}
-        >
-          {children}
-          {/* Resize Handle */}
-          <div
-            className={cn(
-              "absolute z-[20] h-full w-1 cursor-ew-resize transition-all duration-200",
-              !isResizing && "hover:bg-surface-2",
-              isResizing && "bg-layer-1",
-              "top-0 right-0"
-            )}
-            // onDoubleClick toggle sidebar
-            onDoubleClick={() => toggleCollapsed()}
-            onMouseDown={(e) => startResizing(e)}
-            role="separator"
-            aria-label={t("aria_labels.sidebar.resize")}
-          />
-        </aside>
-      </div>
-    </>
+          // onDoubleClick toggle sidebar
+          onDoubleClick={() => toggleCollapsed()}
+          onMouseDown={(e) => startResizing(e)}
+          role="separator"
+          aria-label={t("aria_labels.sidebar.resize")}
+        />
+      </aside>
+    </div>
   );
 }

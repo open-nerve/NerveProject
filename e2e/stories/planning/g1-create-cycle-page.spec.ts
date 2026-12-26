@@ -187,8 +187,8 @@ test("G1 (page): Web's cycles are off, so its member's list says so and reads no
   await expect(days).toContainText(shownDay(d15));
   await expectCycles(db, web.id, rows);
 
-  // Its last day picked again, d14: nerve makes Sprint 1, and the dialog closes.
-  await pickDays(page, days, [d14]);
+  // Its days picked again, d1 to d14: nerve makes Sprint 1, and the dialog closes.
+  await pickDays(page, days, [d1, d14]);
   await name.click();
   const sprint1Sent = await sentTo(page, "POST", listed, () => create.click());
   expect([sprint1Sent.answer.status(), sprint1Sent.body]).toEqual([

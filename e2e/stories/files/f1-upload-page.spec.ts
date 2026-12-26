@@ -4,6 +4,7 @@
 import { expectStoredAsset } from "../../fixtures/assert/storage";
 import { expectQuietConsole, requestsElsewhere } from "../../fixtures/browser";
 import { chooseAttachment, contentFilesPage, textFile, type Prepared } from "../../fixtures/content-files-page";
+import { toast } from "../../fixtures/cycle-pages";
 import { test } from "../../fixtures/profile-image-wire";
 import { expect } from "../../fixtures/test";
 
@@ -21,7 +22,7 @@ test("F1 (page): an attachment chosen on the work item's page is prepared, sent 
   const prepared = preparation();
   await chooseAttachment(page, widget, chosen);
   const { asset }: Prepared = await (await prepared).json();
-  await expect.soft(page.getByRole("status").filter({ hasText: "File uploaded." })).toBeVisible();
+  await expect.soft(toast(page, "File uploaded.")).toBeVisible();
   await expectStoredAsset(db, asset.id, {
     kind: "ISSUE_ATTACHMENT",
     name: chosen.name,

@@ -34,7 +34,7 @@ func (a *app) schedule(w *wiring) error {
 	expire := newExpireLogs([]expiringLogs{{"webhook", w.webhookPorts.Logs, w.cfg.Webhook.LogRetention}, {"audit", w.auditPorts.Logs, w.cfg.Audit.Retention}},
 		w.businessClock, time.Now, w.cfg.Cleanup.ExpireLogsBatch, w.cfg.Cleanup.ExpireLogsBudget)
 	definitions := append(slices.Concat(w.ident.Jobs(), w.issues.Jobs(), w.plans.Jobs(), w.files.Jobs(), w.notes.Jobs(), w.views.Jobs(), w.hooks.Jobs()),
-		purgeJob(purge, w.cfg.Cleanup.PurgeInterval), expireLogsJob(expire, w.cfg.Cleanup.ExpireLogsInterval, w.logger))
+		purgeJob(purge, w.cfg.Cleanup.PurgeInterval), expireLogsJob(expire, w.cfg.Cleanup.ExpireLogsInterval))
 	var err error
 	a.jobs, err = jobs.New(w.pool, jobsConfig(w.cfg.Jobs, w.logger), definitions, slices.Concat(identity.EnqueuedKinds(), issue.EnqueuedKinds(), planning.EnqueuedKinds(), asset.EnqueuedKinds(), notification.EnqueuedKinds(),
 		navigation.EnqueuedKinds(), webhook.EnqueuedKinds()))
@@ -56,7 +56,7 @@ const webhookPollInterval = 200 * time.Millisecond
 // every webhookPollInterval; the other two at River's 1 s.
 func jobsConfig(c config.JobsConfig, logger *slog.Logger) jobs.Config {
 	return jobs.Config{ShutdownTimeout: c.ShutdownTimeout, Logger: logger,
-		Queues:        map[string]int{river.QueueDefault: c.DefaultWorkers, "periodic": c.PeriodicWorkers, "webhook": c.WebhookWorkers},
+		Queues:        map[string]int{river.QueueDefault: c.DefaultWorkers, jobs.PeriodicQueue: c.PeriodicWorkers, "webhook": c.WebhookWorkers},
 		PollIntervals: map[string]time.Duration{"webhook": webhookPollInterval}}
 }
 
@@ -107,7 +107,10 @@ func (a *app) route(w *wiring, webFiles fs.FS) error {
 	w.proj.Register(a.router, api)
 	w.issues.Register(a.router, api)
 	w.plans.Register(a.router, api)
-	w.files.Register(a.router, api, bucket(w.limiter, "file_transfer", w.cfg.Files.TransferRate))
+	w.files.Register(a.router, api, asset.TransferLimiters{
+		Upload: bucket(w.limiter, "file_upload", w.cfg.Files.UploadRate),
+		Read:   bucket(w.limiter, "file_read", w.cfg.Files.ReadRate),
+	})
 	w.notes.Register(a.router, api)
 	w.views.Register(a.router, api)
 	w.hooks.Register(a.router, api)

@@ -20,21 +20,22 @@ import (
 // is longer than 1024 bytes as given is refused before net/http converts
 // it with IDNA (M8 P2c spec §2.1; the limited re-review of M8 P2b, outside
 // its scope 1): the icon stage is "blocked", no socket is opened, and the
-// page's metadata comes back as usual. The host is the loopback literal
-// padded with code points IDNA drops (U+00AD, U+200B), which net/http
-// converts back to 127.0.0.1 and dials, so the danger fixture accepting a
-// socket is the sign that the conversion ran: at 1024 bytes it does and
-// the icon is fetched; at 1025 it never does. No name is resolved and
-// nothing is timed.
+// page's metadata comes back as usual. The host is the loopback literal,
+// each of its labels padded with code points IDNA drops (U+00AD, U+200B) and
+// kept within the 256 it takes, which net/http converts back to 127.0.0.1
+// and dials, so the danger fixture accepting a socket is the sign that the
+// conversion ran: at 1024 bytes it does and the icon is fetched; at 1025 it
+// never does. No name is resolved and nothing is timed.
 func TestAnIconHostLongerThan1024BytesIsBlockedBeforeIDNA(t *testing.T) {
+	padding := strings.Repeat("\u00ad", 126)
 	for _, tc := range []struct {
 		name    string
-		padding string
+		last    string // the last label's padding
 		bytes   int
 		fetched bool
 	}{
-		{"1024_bytes", strings.Repeat("\u00ad", 506) + "\u200b", 1024, true},
-		{"1025_bytes", strings.Repeat("\u00ad", 508), 1025, false},
+		{"1024_bytes", strings.Repeat("\u00ad", 128) + "\u200b", 1024, true},
+		{"1025_bytes", strings.Repeat("\u00ad", 130), 1025, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			danger, listener, hits := dangerousFixture(t)
@@ -42,7 +43,7 @@ func TestAnIconHostLongerThan1024BytesIsBlockedBeforeIDNA(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			host := "127.0.0.1" + tc.padding
+			host := strings.Join([]string{"127" + padding, "0" + padding, "0" + padding, "1" + tc.last}, ".")
 			if len(host) != tc.bytes {
 				t.Fatalf("the icon's host is %d bytes, want %d", len(host), tc.bytes)
 			}

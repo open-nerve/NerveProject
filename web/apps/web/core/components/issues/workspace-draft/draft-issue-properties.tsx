@@ -5,18 +5,18 @@
  */
 
 import type { Draft, IssueDraftPayload, Project } from "@nerve/api-client";
-import { ISSUE_PRIORITIES } from "@nerve/constants";
 import type { DraftEdits } from "@/services/issue/draft-input";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { usePlanningNames } from "@/hooks/use-planning-names";
 import { modulesAfter } from "@/lib/planning-directory";
 import { planningOn } from "@/lib/planning-switch";
+import { isDue } from "@/lib/today";
 import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
 import { observer } from "mobx-react";
 // icons
 import { DueDateOutline, StartDateOutline } from "@makeplane/propel/icons";
 // types
-import { getDate, renderFormattedPayloadDate, shouldHighlightIssueDueDate } from "@nerve/utils";
+import { getDate, renderFormattedPayloadDate } from "@nerve/utils";
 // components
 import { CycleDropdown } from "@/components/dropdowns/cycle/dropdown";
 import { DateDropdown } from "@/components/dropdowns/date";
@@ -120,7 +120,7 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
     }
   };
   const handleState = (state_id: string) => change(() => ({ state_id }));
-  const handlePriority = (priority: string) => change(() => ({ priority }));
+  const handlePriority = (priority: IssueDraftPayload["priority"]) => change(() => ({ priority }));
   const handleLabel = (label_ids: string[]) => change(() => ({ label_ids }));
   const handleAssignee = (assignee_ids: string[]) => change(() => ({ assignee_ids }));
   const handleStartDate = (date: Date | null) =>
@@ -156,7 +156,7 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
       {/* priority */}
       <div className="h-5">
         <PriorityDropdown
-          value={ISSUE_PRIORITIES.find((row) => row.key === issue.priority)?.key}
+          value={issue.priority}
           onChange={handlePriority}
           buttonVariant="border-without-text"
           buttonClassName="border"
@@ -202,9 +202,7 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
           placeholder="Due date"
           icon={<DueDateOutline className="h-3 w-3 flex-shrink-0" />}
           buttonVariant={issue.target_date ? "border-with-text" : "border-without-text"}
-          buttonClassName={
-            shouldHighlightIssueDueDate(issue?.target_date || null, stateDetails?.group) ? "text-danger-primary" : ""
-          }
+          buttonClassName={isDue(issue.target_date ?? null, stateDetails?.group) ? "text-danger-primary" : ""}
           clearIconClassName="!text-primary"
           optionsClassName="z-10"
           renderByDefault={isMobile}

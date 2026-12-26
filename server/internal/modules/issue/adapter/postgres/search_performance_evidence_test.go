@@ -62,11 +62,11 @@ func (trace *searchPerfTrace) TraceQueryStart(ctx context.Context, conn *pgx.Con
 			r.Args = append(r.Args, searchPerfPointer(v))
 		case *int32:
 			r.Args = append(r.Args, searchPerfPointer(v))
+		case *time.Time:
+			r.Args = append(r.Args, searchPerfPointer(v))
 		case []uuid.UUID:
 			r.Args = append(r.Args, slices.Clone(v))
 		case []bool:
-			r.Args = append(r.Args, slices.Clone(v))
-		case []string:
 			r.Args = append(r.Args, slices.Clone(v))
 		default:
 			r.Error = fmt.Sprintf("unsupported actual argument %T", arg)

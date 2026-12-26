@@ -71,8 +71,8 @@ export class ApiTokenStore implements IApiTokenStore {
         id: created.id,
         label: created.label,
         description: created.description,
-        expired_at: created.expired_at,
-        last_used: created.last_used,
+        expires_at: created.expires_at,
+        last_used_at: created.last_used_at,
         created_at: created.created_at,
       };
       this.list.confirm(prepended([listed]));

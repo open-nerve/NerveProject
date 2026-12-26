@@ -4,7 +4,7 @@
 // against the session's stores and a fake nerve, as in its detail's sidebar: each shown while its project's domain is
 // on, read-only while the preview is, one PATCH a pick (a module's as one addition to the set held), nerve's refusal
 // said. An archived cycle or module it is in is named once the project's lists are read, with the caption Archived,
-// the lists read once for the sidebar and the preview a narrow detail shows.
+// the lists read once for the sidebar and a preview opened over it.
 import { act } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";

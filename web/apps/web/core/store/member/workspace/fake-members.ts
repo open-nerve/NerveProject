@@ -6,9 +6,10 @@
 // The workspace members' store, for the tests of its members and of its invitations, against a fake nerve. A test
 // file that uses it mocks @/lib/auth/api-client: the account's store, which it builds, imports the tab's session.
 
-import type { MemberUser, WorkspaceInvitation, WorkspaceMember } from "@nerve/api-client";
-import { FakeNerve } from "@/lib/auth/fake-nerve";
+import type { MemberUser, Workspace, WorkspaceInvitation, WorkspaceMember } from "@nerve/api-client";
+import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
 import { fakeRoot, withoutImageObservation } from "@/store/fake-root";
+import type { IMemberRootStore } from "@/store/member";
 import { userOf } from "@/store/member/fake-users";
 import { WorkspaceMemberStore } from "@/store/member/workspace/workspace-member.store";
 import { RouterStore } from "@/store/router.store";
@@ -46,7 +47,6 @@ export function invitationOf(
     workspace_id: `id-${slug}`,
     email: `${name}@example.com`,
     role: 15,
-    accepted: false,
     responded_at: null,
     created_at: "2026-10-02T09:00:00Z",
     created_by_id: "u-ann",
@@ -80,4 +80,20 @@ export async function memberStore(slug = "acme") {
     api
   );
   return { nerve, api, user, users, store };
+}
+
+/** The store fetches the workspace's memberships, whose profiles then name everyone, and nerve lists these. */
+export function loadWorkspaceMembers(
+  nerve: FakeNerve,
+  store: IMemberRootStore,
+  workspace: Pick<Workspace, "id" | "slug">,
+  memberships: WorkspaceMember[]
+) {
+  return answered(
+    nerve,
+    () => store.workspace.fetchWorkspaceMembers(workspace),
+    ["GET", `/api/v0/workspaces/${workspace.slug}/members`],
+    { data: memberships },
+    "the workspace's members"
+  );
 }

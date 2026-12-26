@@ -64,9 +64,11 @@ target 是生成 NewAsset 的 purpose/scope 子集；内容工厂唯一映射：
 
 新评论没有已发表列表端点：表单持有本视图已确认的普通准备件数组（Asset），≤100；移除仅从待发送集合去掉，取消交现有准备件 GC。发表成功后由新 comment view 读取服务端 AttachmentPage。禁止用已有 issue 的附件列表代替 comment 的列表。
 
-删除按目标 ID oneAtATime，204 才确认移除；拒绝保留列表/确认框，未知结果先重读列表，不自动重发。确认成功后 `DetailResource.refreshAfterConfirmation` 承担只读刷新，刷新失败用独立“重新读取”入口而不是把命令称为失败。issue 的普通附件增删还调用 `issue.issues.refreshAuthoritative(issueID,{afterWrite:true})` 和现有 `issueDetail.refreshAfterChange`，使详情、排序和活动重新核准；不手工±attachment_count，不把loaded页长度当总数。评论/草稿普通附件不改变 Issue.attachment_count。
+删除按目标 ID oneAtATime，204 才确认移除；拒绝保留列表/确认框，未知结果先重读列表，不自动重发。确认成功后重读一次（`PagedContent.refreshConfirmed`，2026-12-25 起），读失败由这次读自己写，用独立“重新读取”入口重试，不把命令称为失败。issue 的普通附件增删还调用 `issue.issues.refreshAuthoritative(issueID,{afterWrite:true})` 和现有 `issueDetail.refreshAfterChange`，使详情、排序和活动重新核准；不手工±attachment_count，不把loaded页长度当总数。评论/草稿普通附件不改变 Issue.attachment_count。
 
 ### 4.1 权威重读期间的输入与命令结果
+
+> 2026-12-25 起，回读期间正文与列表不再撤下，本节保留输入的那一套仍在用：读失败之后再读回来、打了字之后被归档、速览换样式。现状见 [frontend-changes 3.9](../../frontend-changes.md#39-发布前修复回读时留在原处2026-12-25)。
 
 当前`IssueVerification.request`会把Issue标为pending，规范getter随即返回undefined；详情和peek据此卸载正文子树。省略afterWrite同样会进入pending，不能靠参数或旧DTO绕过。T5在现有`IssueDetailHost`作用域内持有一个小型`IssueDetailInputState`（建议文件`components/issues/detail-input-state.ts`及相邻context/hook），放在该条件子树之外。它只管理用户输入与已确认命令收据，不承担授权、网络读取或上传算法。
 

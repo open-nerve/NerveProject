@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 
+import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectModules, type ModuleRow } from "../../fixtures/assert/planning";
-import { shownNameOf } from "../../fixtures/auth";
+import { emailFor, shownNameOf } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage, type PageWatch } from "../../fixtures/browser";
 import {
   calendarOf,
@@ -39,7 +40,7 @@ import {
   turnModules,
 } from "../../fixtures/module-pages";
 import { createModule } from "../../fixtures/modules";
-import { sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { bodiesSentTo, registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
 // G9's page version (M6 P6a spec 2.6, 2.7, R5, R6, R11, R13): a project's modules created from its modules list, by its
@@ -345,10 +346,12 @@ test("G9 (page): mem's dialog of Alpha, named for a change and holding it, sends
     .poll(() => avatarNames(sidebarDetail(page, "Members")))
     .toEqual([adminName, shownNameOf(mem.email), niaName].toSorted());
 
-  // Its end moved to the 25th: the days picked show and are busy until nerve has changed them, sent as a pair.
+  // Its days picked again, to end on the 25th: they show and are busy until nerve has changed them, sent as a pair.
   await dismissToasts(page);
   const days = page.getByRole("button", { name: "Date range", exact: true });
-  const moved = await sentHeld(page, "PATCH", alphaPath, () => pickDays(page, days, [`${year}-01-25`]));
+  const moved = await sentHeld(page, "PATCH", alphaPath, () =>
+    pickDays(page, days, [`${year}-01-01`, `${year}-01-25`])
+  );
   expect(moved.body).toEqual({ start_date: `${year}-01-01`, target_date: `${year}-01-25` });
   await expect(days).toBeDisabled();
   await expect(days).toContainText(shownDay(`${year}-01-25`));
@@ -377,7 +380,9 @@ test("G9 (page): mem's dialog of Alpha, named for a change and holding it, sends
   await expect(refusal).toBeVisible();
   await expect(status).toBeEnabled();
   await dismissToasts(page);
-  const shortened = await sentTo(page, "PATCH", alphaPath, () => pickDays(page, days, [`${year}-01-20`]));
+  const shortened = await sentTo(page, "PATCH", alphaPath, () =>
+    pickDays(page, days, [`${year}-01-01`, `${year}-01-20`])
+  );
   expect([shortened.answer.status(), shortened.body]).toEqual([
     409,
     { start_date: `${year}-01-01`, target_date: `${year}-01-20` },
@@ -394,4 +399,57 @@ test("G9 (page): mem's dialog of Alpha, named for a change and holding it, sends
     [],
   ]);
   await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 409, 409) });
+});
+
+test("G9 (page): Draft, a module of no days, is given two on its page by its admin: the first picked alone is sent nowhere and dropped as its calendar closes, two picked from none, the later first, are sent once, as a pair; the button beside them, which a module of no days does not have, clears both, sent once too", async ({
+  api,
+  db,
+  signedInPage,
+}, testInfo) => {
+  const email = emailFor(testInfo, "admin");
+  const tokens = await registerOnboarded(api, email);
+  const token = tokens.access_token;
+  const slug = slugFor(testInfo);
+  await createWorkspace(api, token, { name: "Acme", slug });
+  const web = await createProject(api, token, slug, { name: "Web", identifier: "WEB" });
+  await turnModules(api, token, web, true);
+  const draft = await createModule(api, token, web.id, { name: "Draft" });
+
+  const page = await signedInPage(tokens);
+  // The calendar's year list runs 30 years around the browser's: Draft's days are in the browser's year.
+  const year = await page.evaluate(() => new Date().getFullYear());
+  const [first, last] = [`${year}-03-01`, `${year}-03-31`];
+  const watch = await watchPage(page);
+  await page.goto(modulePath(slug, web.id, draft.id));
+  const days = page.getByRole("button", { name: "Date range", exact: true });
+  const clear = page.getByRole("button", { name: "Clear date: Date range", exact: true });
+  const updated = toast(page, "Module updated successfully.");
+  await expect(days).toContainText("Start date");
+  await expect(clear).toHaveCount(0);
+  const path = `/api/v0/modules/${draft.id}`;
+  const sent = await bodiesSentTo(page, "PATCH", path);
+  await pickDays(page, days, [first]);
+  await expect(days).toContainText(shownDay(first));
+  await page.keyboard.press("Escape");
+  await expect(calendarOf(page)).toBeHidden();
+  await expect(days).toContainText("Start date");
+  const dated = await sentTo(page, "PATCH", path, () => pickDays(page, days, [last, first]));
+  expect([dated.answer.status(), dated.body]).toEqual([200, { start_date: first, target_date: last }]);
+  await expect(updated).toBeVisible();
+  await expect(days).toContainText(shownDay(first));
+  await expect(days).toContainText(shownDay(last));
+
+  await dismissToasts(page);
+  const cleared = await sentTo(page, "PATCH", path, () => clear.click());
+  expect([cleared.answer.status(), cleared.body]).toEqual([200, { start_date: null, target_date: null }]);
+  await expect(updated).toBeVisible();
+  await expect(days).toContainText("Start date");
+  await expect(clear).toHaveCount(0);
+  expect(sent).toEqual([
+    { start_date: first, target_date: last },
+    { start_date: null, target_date: null },
+  ]);
+  await expectModules(db, web.id, [madeModule("Draft", "planned", email)]);
+  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
+  await expectQuietConsole(page, watch);
 });

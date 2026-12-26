@@ -4,7 +4,6 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
 import { EIssueLayoutTypes } from "@nerve/types";
-import { Spinner } from "@nerve/ui";
 // components
 import { PlanningDisabled } from "@/components/planning/disabled";
 import { ReadFailure } from "@/components/common/read-failure";
@@ -23,6 +22,7 @@ import { useSessionSWR } from "@/lib/use-session-swr";
 import { IssuePeekOverview } from "../../peek-overview";
 import { PlanningPageCalendarLayout } from "../calendar/roots/planning-page-root";
 import { PlanningPageKanBanLayout } from "../kanban/roots/planning-page-root";
+import { IssueListFrame } from "../list-frame";
 import { PlanningPageListLayout } from "../list/roots/planning-page-root";
 import { PLANNING_PAGE_LAYOUTS } from "../planning-page-layouts";
 import { PreferencesRereadFailure } from "../preferences-reread-failure";
@@ -76,7 +76,7 @@ export const PlanningPageLayoutRoot = observer(function PlanningPageLayoutRoot({
   const { domain, preferences: preferencesKey, filters } = PLANNING_PAGE_LAYOUTS[storeType];
   const entityId = params[param];
   // store hooks
-  const { issues, issuesFilter } = useIssues(storeType);
+  const { issuesFilter } = useIssues(storeType);
   // hooks
   const follow = usePlanningPagePreferencesFollow(storeType);
   const updateExpression = usePageFilterExpression(storeType, workspaceSlug, entityId, issuesFilter, follow);
@@ -113,15 +113,9 @@ export const PlanningPageLayoutRoot = observer(function PlanningPageLayoutRoot({
           <div className="relative flex h-full w-full flex-col overflow-hidden">
             {preferences.error !== undefined && <PreferencesRereadFailure error={preferences.error} onRetry={retry} />}
             {pageWorkItemsFilter && <WorkItemFiltersRow filter={pageWorkItemsFilter} />}
-            <div className="relative h-full w-full overflow-auto bg-surface-1">
-              {/* mutation loader */}
-              {issues.getIssueLoader() === "mutation" && (
-                <div className="shadow-sm fixed top-[70px] right-[20px] z-20 flex h-[40px] w-[40px] items-center justify-center rounded-sm bg-layer-1">
-                  <Spinner className="h-4 w-4" />
-                </div>
-              )}
+            <IssueListFrame>
               <PlanningPageIssueLayout storeType={storeType} activeLayout={workItemFilters.displayFilters?.layout} />
-            </div>
+            </IssueListFrame>
             <IssuePeekOverview hostScope={JSON.stringify([name, workspaceSlug, projectId, entityId])} />
             {children}
           </div>

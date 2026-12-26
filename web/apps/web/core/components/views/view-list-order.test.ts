@@ -65,6 +65,42 @@ describe("viewsShown", () => {
     expect(shown({ filters: { owned_by: ["u-bob"], created_at: ["1_months;before;fromnow"] } })).toEqual([]);
   });
 
+  // A creation is a moment, and UTC's day of it is not the browser's in the small hours of Shanghai (here the 20th's) nor
+  // in the evening of Los Angeles (the 18th's).
+  describe.each([
+    { zone: "Asia/Shanghai", created_at: "2026-11-19T17:30:00Z", day: 20 },
+    { zone: "UTC", created_at: "2026-11-19T17:30:00Z", day: 19 },
+    { zone: "America/Los_Angeles", created_at: "2026-11-19T03:30:00Z", day: 18 },
+  ])("in $zone, of a view created at $created_at", ({ zone, created_at, day }) => {
+    beforeEach(() => void vi.stubEnv("TZ", zone));
+    afterEach(() => void vi.unstubAllEnvs());
+    const passes = (filter: string) =>
+      viewsShown(
+        [viewOf(web, "Night", "u-ann", { created_at })],
+        { ...FIRST_CHOICES, filters: { ...NO_VIEW_FILTERS, created_at: [filter] } },
+        () => false
+      ).length === 1;
+
+    it("reads the browser's day, the custom day itself included, after it and before it", () => {
+      const passed = [day - 1, day, day + 1].flatMap((custom) =>
+        [`2026-11-${custom};after`, `2026-11-${custom};before`].filter(passes)
+      );
+      expect(passed).toEqual([
+        `2026-11-${day - 1};after`,
+        `2026-11-${day};after`,
+        `2026-11-${day};before`,
+        `2026-11-${day + 1};before`,
+      ]);
+    });
+
+    it("counts a week ago in the browser's days", () => {
+      vi.setSystemTime(new Date(2026, 10, day + 6, 23, 30));
+      expect(passes("1_weeks;before;fromnow")).toBe(false);
+      vi.setSystemTime(new Date(2026, 10, day + 7, 0, 30));
+      expect(passes("1_weeks;before;fromnow")).toBe(true);
+    });
+  });
+
   it.each([
     { sortKey: "name", sortBy: "asc", names: ["alpha", "Bugs", "Old bugs"] },
     { sortKey: "name", sortBy: "desc", names: ["Old bugs", "Bugs", "alpha"] },

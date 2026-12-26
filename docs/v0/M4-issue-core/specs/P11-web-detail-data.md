@@ -57,7 +57,7 @@
 
 P10b 已交付 `IssueRootStore.captureRead/isReadCurrent`、`PermissionReads`、`issues.acceptRead`、`verification.refresh`、per-id 写队列和列表确认协调。P11 **沿用已批准的方案 A**：权限事实仍只有 root 的一处观察，详情资源不得另订阅一套角色或复制项目/工作项实体。
 
-新局部 resource 容器基于现有 Reconciled，每份值带 root 的读取令牌与 workspace/project scope；root 在权限改变、成功删除和退役时使相关读取失效。读取值时再次核令牌，失效值立即不可见；当前代的普通读取失败保留原值并公开错误，不能等下次成功 GET 才遮住失权值。未知后代删除沿 P10b 项目读取代际处理。注册有 dispose；root.retire 幂等释放；引用者不得通过裸 map 读绕开判定。
+新局部 resource 容器基于现有 Reconciled，每份值带 root 的读取令牌与 workspace/project scope；root 在权限改变和退役时使相关读取失效（2026-12-25 起别的工作项被删不再使它们失效：在外时撞上删除的读换令牌重发，见 [frontend-changes](../../frontend-changes.md) 3.8）。读取值时再次核令牌，失效值立即不可见；当前代的普通读取失败保留原值并公开错误，不能等下次成功 GET 才遮住失权值。未知后代删除沿 P10b 项目读取代际处理。注册有 dispose；root.retire 幂等释放；引用者不得通过裸 map 读绕开判定。
 
 `fetch(read)`、`confirm(change)`、`invalidate()` 复用 Reconciled 的最新轮次与确认重放；collection 的历史 GET 晚到不能撤销确认的新增/编辑/删除。跨项目关联资源保存涉及项目的权限证明（包括实际内嵌项目），失效只处理受影响范围。权限降级再恢复也不能使旧响应或 SWR 缓存复活；SessionSWR key 除 loginId、业务参数，还带 root 的 permission identity。
 
@@ -71,7 +71,7 @@ P10b 已交付 `IssueRootStore.captureRead/isReadCurrent`、`PermissionReads`、
 
 只消费服务端成功答案；拒绝期间不预改 canonical、计数、关系/评论集合。 评论增改删和工作项表情会更新工作项审计时间，确认后经既有权威回读同步canonical与列表；评论表情不自行假定工作项时间变化，但不得清掉前一操作未完成的待核状态。子项、关联应答中的 Issue 经 canonical 接收，资源本身只存 ID/原生资源 DTO；不得维护第二套完整 Issue。涉及父项计数、link_count 或其它列表投影变化时，通过 root 既有确认/权威回查路径刷新相关 Issue，再向全部持有列表传播；未知旧父或第三方版本按 P10b 标 stale/补取，不能手加减猜计数。
 
-POST/PATCH/DELETE 成功后补读失败，与修改本身被拒绝分开：保留成功资源确认，canonical 标待核/列表 stale，报告补读错误并提供读重试；不要回滚服务端成功，也不要重发写入。退役或权限失效后不写本地/不 toast/不导航，不自动重试命令。每个异步 UI 跟进同时核 followInSession 和宿主 scope，避免同账号切项目后关掉新页面的弹窗。
+POST/PATCH/DELETE 成功后补读失败，与修改本身被拒绝分开：保留成功资源确认，补读在外时 canonical 照给（2026-12-25 起），补读失败才撤下，报告补读错误并提供读重试；不要回滚服务端成功，也不要重发写入。退役或权限失效后不写本地/不 toast/不导航，不自动重试命令。每个异步 UI 跟进同时核 followInSession 和宿主 scope，避免同账号切项目后关掉新页面的弹窗。
 
 T14调用方核对明确：要求修改结果的表单/编辑器不得把拒绝转换为成功Promise；只有显示拒绝的终端事件可消费该失败。标题和描述分别跟踪本次输入与确认状态，失败保留输入/显示失败且可显式重试，旧应答不覆盖较新输入，不在卸载时重复已尝试的命令；父项及peek不重复store已负责的权威补读。这里修通用UI的结果与生命周期，不改M7传输协议或领域store。
 

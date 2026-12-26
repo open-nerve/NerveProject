@@ -1,6 +1,43 @@
 package domain
 
-import "testing"
+import (
+	"maps"
+	"slices"
+	"testing"
+
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
+)
+
+// The contract names every order and every group a page's list takes, and no
+// other: a word too many there is one its reader sends and is refused, a
+// word too few one he never learns of.
+func TestTheContractNamesTheOrdersAndTheGroups(t *testing.T) {
+	contract := apitest.Load(t)
+	var groups []ListGroup
+	for scope := range maps.Keys(listGroups) {
+		groups = append(groups, listGroups[scope]...)
+	}
+	for _, tt := range []struct {
+		field string
+		takes []string
+	}{
+		{"order_by", inOrder(listOrders)}, {"group_by", inOrder(groups)}, {"sub_group_by", inOrder(groups)},
+	} {
+		if got := slices.Sorted(slices.Values(contract.Enum(t, "IssueListDisplayFilters", tt.field))); !slices.Equal(got, tt.takes) {
+			t.Errorf("the contract's words of %s are %q; the lists take %q", tt.field, got, tt.takes)
+		}
+	}
+}
+
+// inOrder is words as text, sorted, each once.
+func inOrder[T ~string](words []T) []string {
+	var texts []string
+	for _, word := range words {
+		texts = append(texts, string(word))
+	}
+	slices.Sort(texts)
+	return slices.Compact(texts)
+}
 
 // These tables catch accidental admission of future words, project-only
 // capabilities on member pages, and me/none on the wrong fields.

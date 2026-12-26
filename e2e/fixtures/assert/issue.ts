@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 
 import { shownNameOf } from "../auth";
 import type { Database } from "../db";
-import type { IssueCollection, IssuePage } from "../issues";
+import type { IssueList, IssuePage } from "../issues";
 import { keysBelow } from "./catalog";
 
 // Database assertions of the work-item stories. The page version and the
@@ -39,7 +39,7 @@ export function expectIssuePage(page: IssuePage, ids: string[], total = ids.leng
 }
 
 /** Search has only issue data, with ordered identities and no detail-only HTML or pagination. */
-export function expectIssueCollection(collection: IssueCollection, ids: string[]): void {
+export function expectIssueList(collection: IssueList, ids: string[]): void {
   expect(Object.keys(collection)).toEqual(["data"]);
   expect(collection.data.map((row) => row.id)).toEqual(ids);
   for (const row of collection.data) {
@@ -95,7 +95,7 @@ function activityRow(
 export function changed(
   field: string,
   old: string | null,
-  now: string,
+  now: string | null,
   comment: string,
   named: string | null = null,
   was: string | null = null

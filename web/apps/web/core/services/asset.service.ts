@@ -18,25 +18,37 @@ export class AssetService {
   }
 
   async complete(id: string, signal?: AbortSignal): Promise<Asset> {
-    return unwrap(await this.api.POST("/api/v0/assets/{id}/complete", { params: { path: { id } }, body: {}, signal }));
+    return unwrap(
+      await this.api.POST("/api/v0/assets/{asset_id}/complete", {
+        params: { path: { asset_id: id } },
+        body: {},
+        signal,
+      })
+    );
   }
 
   async read(id: string, signal?: AbortSignal): Promise<Asset> {
-    return unwrap(await this.api.GET("/api/v0/assets/{id}", { params: { path: { id } }, signal }));
+    return unwrap(await this.api.GET("/api/v0/assets/{asset_id}", { params: { path: { asset_id: id } }, signal }));
   }
 
   async remove(id: string, signal?: AbortSignal): Promise<void> {
-    unwrap(await this.api.DELETE("/api/v0/assets/{id}", { params: { path: { id } }, signal }));
+    unwrap(await this.api.DELETE("/api/v0/assets/{asset_id}", { params: { path: { asset_id: id } }, signal }));
   }
 
   async duplicate(id: string, input: DuplicateAsset, signal?: AbortSignal): Promise<Asset> {
     return unwrap(
-      await this.api.POST("/api/v0/assets/{id}/duplicate", { params: { path: { id } }, body: input, signal })
+      await this.api.POST("/api/v0/assets/{asset_id}/duplicate", {
+        params: { path: { asset_id: id } },
+        body: input,
+        signal,
+      })
     );
   }
 
   async content(id: string, signal?: AbortSignal): Promise<Content> {
-    return unwrap(await this.api.GET("/api/v0/assets/{id}/content", { params: { path: { id } }, signal }));
+    return unwrap(
+      await this.api.GET("/api/v0/assets/{asset_id}/content", { params: { path: { asset_id: id } }, signal })
+    );
   }
 
   async listDraftPreparations(

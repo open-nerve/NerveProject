@@ -1,5 +1,4 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { TLoader } from "@nerve/types";
 import type { IssueListOptions } from "@/lib/issue-filters";
 import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
 import type { IIssueRootStore } from "../root.store";
@@ -47,12 +46,14 @@ export class PlanningPageIssues extends PagePreferencesIssues<IPagePreferencesFi
    * list is selected the current one may be another cycle's or module's, whose count is not this page's (G19).
    */
   pageTotal(page: PlanningPage): number | undefined {
-    return this.pageList(page)?.value?.total;
+    return this.pageList(page)?.total;
   }
-  fetchIssues = (slug: string, page: PlanningPage, _loader: TLoader, options: IssueListOptions) =>
-    this.fetchPage(slug, page.projectID, page.entityID, options, { [this.term]: [page.entityID] });
+  selectIssues = (slug: string, page: PlanningPage, options: IssueListOptions) =>
+    this.selectPage(slug, page.projectID, page.entityID, options, { [this.term]: [page.entityID] });
+  fetchIssues = (slug: string, page: PlanningPage, options: IssueListOptions) =>
+    this.selectIssues(slug, page, options).fetchFirst();
   fetchNextIssues = (slug: string, page: PlanningPage, group?: string, subgroup?: string) =>
     this.pageList(page, slug)?.fetchNext(group, subgroup) ?? Promise.resolve(undefined);
-  fetchIssuesWithExistingPagination = (slug: string, page: PlanningPage, loader: TLoader = "mutation") =>
-    this.options ? this.fetchIssues(slug, page, loader, this.options) : Promise.resolve(undefined);
+  fetchIssuesWithExistingPagination = (slug: string, page: PlanningPage) =>
+    this.options ? this.fetchIssues(slug, page, this.options) : Promise.resolve(undefined);
 }

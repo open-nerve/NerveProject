@@ -14,12 +14,13 @@ import { usePowerKMiscellaneousCommands } from "./miscellaneous-commands";
 import { usePowerKNavigationCommands } from "./navigation/root";
 import { usePowerKPreferencesCommands } from "./preferences-commands";
 
-export const useProjectsAppPowerKCommands = (): TPowerKCommandConfig[] => {
+/** The commands of a page, which has the app's sidebar or not. */
+export const useProjectsAppPowerKCommands = (hasSidebar: boolean): TPowerKCommandConfig[] => {
   const navigationCommands = usePowerKNavigationCommands();
   const creationCommands = usePowerKCreationCommands();
   const contextualCommands = usePowerKContextBasedActions();
   const accountCommands = usePowerKAccountCommands();
-  const miscellaneousCommands = usePowerKMiscellaneousCommands();
+  const miscellaneousCommands = usePowerKMiscellaneousCommands(hasSidebar);
   const preferencesCommands = usePowerKPreferencesCommands();
   const helpCommands = usePowerKHelpCommands();
 

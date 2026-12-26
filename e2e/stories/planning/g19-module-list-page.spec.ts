@@ -4,7 +4,7 @@ import { addProjectMembers, createProject, projectMembershipOf, projectMemberWri
 import { expectCountedInDatabase } from "../../fixtures/assert/progress";
 import { anotherTabSignsIn, shownNameOf } from "../../fixtures/auth";
 import { watchPage } from "../../fixtures/browser";
-import { tabKey, tabStops, toast } from "../../fixtures/cycle-pages";
+import { recordApi, tabKey, tabStops, toast } from "../../fixtures/cycle-pages";
 import { modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { createIssue, listIssues, updateIssue } from "../../fixtures/issues";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
@@ -32,6 +32,7 @@ import { memberships } from "../../fixtures/planning-lists";
 import { moduleProgress } from "../../fixtures/planning-progress";
 import { answerTo, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
+import { settled } from "../../fixtures/workspace-view-pages";
 
 // G19, a module's page's work items (M6 P6b spec 2.3, 2.6–2.8, 2.10, R3, R14, R15; M4 handoff M6-02; v0 design 7.7),
 // as mem and Web's guests use them in a browser: a list read belongs to its session and its page, so nerve's late
@@ -159,6 +160,7 @@ test("G19 (page): the module Now's page reads its list again and nerve's answer 
   const page = await signedInPage(w.mem.tokens);
   await page.clock.install();
   const watch = await watchPage(page);
+  const recorded = recordApi(page);
   await page.goto(w.path(now.id));
   await expect.poll(() => shownItems(page)).toEqual(["Build", "Plan"]);
 
@@ -170,6 +172,8 @@ test("G19 (page): the module Now's page reads its list again and nerve's answer 
   await expect(page).toHaveURL(w.path(now.id));
   await expect(headerCount(page, "Now")).toHaveText("2");
   const membership = await projectMembershipOf(api, w.token, w.web.id, w.mem.id);
+  // Whatever else is read of Web is answered while mem is still in it: all but the one held.
+  await settled(page, recorded, 1);
   expect(await projectMemberWrites(api, w.web.id).remove(w.token, membership), "mem removed from Web").toEqual({
     status: 204,
   });

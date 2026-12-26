@@ -87,11 +87,22 @@
     "input": {
       "conflict": "This content changed while your input was preserved. Choose what to keep.",
       "preserved": "Your unsaved input has been preserved. Save it when you are ready.",
+      "busy": "This content changed while an image here is unfinished. Finish the image to choose what to keep, or use the latest saved content.",
       "keep": "Save my changes",
       "save": "Save preserved input",
       "latest": "Use latest saved content",
       "read_only": "Your unsaved input is preserved, but this work item is now read-only.",
-      "keep_editing": "Keep editing my text"
+      "keep_editing": "Keep editing my text",
+      "leave": {
+        "title": "Discard unsaved changes?",
+        "content": "There are changes that are not saved. Once you leave, they cannot be recovered."
+      },
+      "not_saved": {
+        "title": "The title of {name} was not saved",
+        "description": "The description of {name} was not saved",
+        "comment": "A comment on {name} was not saved",
+        "change": "The change to {name} was not saved"
+      }
     },
     "comment": {
       "files": "Files for this comment",
@@ -628,7 +639,6 @@
     },
     "filter_dates": {
       "incomplete": "Choose both dates to apply the range",
-      "reversed": "The end date must be on or after the start date",
       "out_of_bounds": "Choose dates within the allowed range",
       "choose": "Choose dates"
     }
@@ -648,7 +658,6 @@
     }
   },
   "entity": {
-    "drop_here_to_move": "Drop here to move the {entity}",
     "delete": {
       "label": "Delete {entity}",
       "success": "{entity} deleted successfully",
@@ -804,5 +813,10 @@
     "random": "Random cover",
     "remove": "Remove cover",
     "upload": "Upload image"
+  },
+  "page_not_found": {
+    "title": "Page not found",
+    "description": "Sorry, the page you are looking for cannot be found. It may have been removed, had its name changed, or is temporarily unavailable.",
+    "go_home": "Go to Home"
   }
 }

@@ -2,10 +2,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { runInAction } from "mobx";
-import React, { act, useEffect } from "react";
+import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { InboxIssueCreateRoot } from "./create-root";
-import type { InboxIssueDescription } from "./issue-description";
 import type { InboxIssueProperties } from "./issue-properties";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -54,7 +53,7 @@ vi.mock("@nerve/ui", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@nerve/ui")>()),
   ModalTitle: ({ children }: { children: React.ReactNode }) => <h3>{children}</h3>,
 }));
-const ui = vi.hoisted(() => ({ navigate: vi.fn(), close: vi.fn(), clear: vi.fn() }));
+const ui = vi.hoisted(() => ({ navigate: vi.fn(), close: vi.fn() }));
 vi.mock("react-router", () => ({ useNavigate: () => ui.navigate }));
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => app.issue.intake }));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => app.workspaceRoot }));
@@ -63,27 +62,13 @@ vi.mock("./issue-properties", () => ({
     <button type="button" aria-label="due date" onClick={() => props.handleData("target_date", "2026-12-01")} />
   ),
 }));
-vi.mock("./issue-description", () => ({
-  InboxIssueDescription: (props: React.ComponentProps<typeof InboxIssueDescription>) => {
-    useEffect(() => {
-      Object.assign(props.editorRef, { current: { isEditorReadyToDiscard: () => true, clearEditor: ui.clear } });
-    }, [props.editorRef]);
-    return (
-      <textarea
-        aria-label="description"
-        value={props.data.description_html}
-        onChange={(e) => props.handleData("description_html", e.target.value)}
-      />
-    );
-  },
-}));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 let root: Root;
 let container: HTMLElement;
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   ui.navigate.mockReset();
   ui.close.mockReset();
-  ui.clear.mockReset();
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -173,6 +158,8 @@ it("sends the day chosen as a date string", async () => {
   });
 });
 it("says nerve's refusal through the refusal toast, without console.error and without a success's actions", async () => {
+  await loadList(nerve, app.issue.intake, project.id, open, pageOf([]));
+  nerve.calls.length = 0;
   await fill("<p>retry</p>");
   const log = vi.spyOn(console, "error");
   await submit();
@@ -181,7 +168,7 @@ it("says nerve's refusal through the refusal toast, without console.error and wi
   expect(log).not.toHaveBeenCalled();
   expect(ui.navigate).not.toHaveBeenCalled();
   expect(ui.close).not.toHaveBeenCalled();
-  expect(ui.clear).not.toHaveBeenCalled();
-  expect(Object.keys(app.issue.issues.issuesMap)).toEqual([]);
+  expect(nerve.calls, "the list held is not read again").toHaveLength(1);
+  expect(container.querySelector("textarea")!.value).toBe("<p>retry</p>");
   log.mockRestore();
 });

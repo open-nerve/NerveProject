@@ -1,0 +1,596 @@
+{
+  "description": "每个错误码的 HTTP 状态，与模块的码在 detail 里说的话：由 make gen-go 从 server/ 的源码导出，不手改。对外的接口文档从这里取状态与说明（tools/public-api.mjs）。",
+  "codes": {
+    "asset.bound": {
+      "status": 409,
+      "details": [
+        "This file is in use and cannot be deleted here."
+      ]
+    },
+    "asset.busy": {
+      "status": 503,
+      "details": [
+        "Previous content attempts are still being recovered. Please retry shortly."
+      ]
+    },
+    "asset.content_invalid": {
+      "status": 422,
+      "details": [
+        "The file does not match its declared size, type or image requirements."
+      ]
+    },
+    "asset.invalid_range": {
+      "status": 416
+    },
+    "asset.invalid_signature": {
+      "status": 403
+    },
+    "asset.invalid_upload": {
+      "status": 400
+    },
+    "asset.not_found": {
+      "status": 404,
+      "details": [
+        "The asset does not exist, or you cannot see it."
+      ]
+    },
+    "asset.not_uploaded": {
+      "status": 409,
+      "details": [
+        "The asset's content has not been completed."
+      ]
+    },
+    "asset.object_changed": {
+      "status": 409,
+      "details": [
+        "The content changed while it was being verified. Please try again."
+      ]
+    },
+    "asset.object_exists": {
+      "status": 409
+    },
+    "asset.object_missing": {
+      "status": 409,
+      "details": [
+        "The source file content is not available."
+      ]
+    },
+    "asset.object_not_found": {
+      "status": 404
+    },
+    "asset.precondition_failed": {
+      "status": 412
+    },
+    "asset.scope_changed": {
+      "status": 409,
+      "details": [
+        "The asset's scope or storage state changed. Please try again."
+      ]
+    },
+    "asset.storage_unavailable": {
+      "status": 503,
+      "details": [
+        "File storage is temporarily unavailable. Please retry shortly."
+      ]
+    },
+    "asset.too_large": {
+      "status": 413,
+      "details": [
+        "The asset exceeds the allowed file size."
+      ]
+    },
+    "asset.transfer_timeout": {
+      "status": 408
+    },
+    "asset.type_unsupported": {
+      "status": 415,
+      "details": [
+        "This purpose requires a JPEG, PNG, WebP or GIF image."
+      ]
+    },
+    "bad_request": {
+      "status": 400
+    },
+    "forbidden": {
+      "status": 403
+    },
+    "identity.account_deactivated": {
+      "status": 403,
+      "details": [
+        "This account is deactivated."
+      ]
+    },
+    "identity.account_not_found": {
+      "status": 404,
+      "details": [
+        "No account has this e-mail address."
+      ]
+    },
+    "identity.api_token_not_found": {
+      "status": 404,
+      "details": [
+        "The API token does not exist."
+      ]
+    },
+    "identity.current_password_incorrect": {
+      "status": 422,
+      "details": [
+        "The current password is incorrect."
+      ]
+    },
+    "identity.email_taken": {
+      "status": 409,
+      "details": [
+        "An account with this e-mail address already exists."
+      ]
+    },
+    "identity.email_unchanged": {
+      "status": 422,
+      "details": [
+        "The new e-mail address is the account's current one."
+      ]
+    },
+    "identity.invalid_credentials": {
+      "status": 401,
+      "details": [
+        "The e-mail address or the password is incorrect."
+      ]
+    },
+    "identity.refresh_token_invalid": {
+      "status": 401,
+      "details": [
+        "The refresh token is not valid; sign in again."
+      ]
+    },
+    "identity.signup_disabled": {
+      "status": 403,
+      "details": [
+        "Sign-up is disabled on this instance."
+      ]
+    },
+    "internal_error": {
+      "status": 500
+    },
+    "issue.archived": {
+      "status": 409,
+      "details": [
+        "The work item is archived; unarchive it to change it."
+      ]
+    },
+    "issue.comment_not_found": {
+      "status": 404,
+      "details": [
+        "The comment does not exist, or you cannot see it."
+      ]
+    },
+    "issue.description_version_not_found": {
+      "status": 404,
+      "details": [
+        "The description version does not exist, or you cannot see it."
+      ]
+    },
+    "issue.draft_changed": {
+      "status": 409,
+      "details": [
+        "The draft's project changed. Please try again."
+      ]
+    },
+    "issue.draft_not_found": {
+      "status": 404,
+      "details": [
+        "The draft does not exist, or you cannot see it."
+      ]
+    },
+    "issue.in_triage": {
+      "status": 409,
+      "details": [
+        "The work item is in the project's intake; triage it before changing it."
+      ]
+    },
+    "issue.intake_closed": {
+      "status": 409,
+      "details": [
+        "The intake work item has been accepted, declined or marked a duplicate; it can no longer be edited in the intake."
+      ]
+    },
+    "issue.intake_disabled": {
+      "status": 409,
+      "details": [
+        "Intake is turned off in this project; turn it on to submit or triage work items."
+      ]
+    },
+    "issue.intake_not_found": {
+      "status": 404,
+      "details": [
+        "The intake work item does not exist, or you cannot see it."
+      ]
+    },
+    "issue.intake_transition_not_allowed": {
+      "status": 409,
+      "details": [
+        "The intake work item cannot move from its status to the one asked for."
+      ]
+    },
+    "issue.link_exists": {
+      "status": 409,
+      "details": [
+        "This work item already has this link."
+      ]
+    },
+    "issue.link_not_found": {
+      "status": 404,
+      "details": [
+        "The link does not exist, or you cannot see it."
+      ]
+    },
+    "issue.not_archivable": {
+      "status": 409,
+      "details": [
+        "Only a completed or cancelled work item can be archived; move it to such a state first."
+      ]
+    },
+    "issue.not_author": {
+      "status": 403,
+      "details": [
+        "Only the author can edit a comment; only the author or a project administrator can delete it."
+      ]
+    },
+    "issue.not_found": {
+      "status": 404,
+      "details": [
+        "The work item does not exist, or you cannot see it."
+      ]
+    },
+    "issue.reaction_exists": {
+      "status": 409,
+      "details": [
+        "You already have this reaction."
+      ]
+    },
+    "issue.reaction_not_found": {
+      "status": 404,
+      "details": [
+        "You do not have this reaction."
+      ]
+    },
+    "issue.relation_not_found": {
+      "status": 404,
+      "details": [
+        "The relation does not exist, or you cannot see either of its work items."
+      ]
+    },
+    "navigation.favorite_folder_name_taken": {
+      "status": 409,
+      "details": [
+        "You have a folder of this name in this workspace already."
+      ]
+    },
+    "navigation.favorite_not_found": {
+      "status": 404,
+      "details": [
+        "The favorite does not exist, or you cannot see it."
+      ]
+    },
+    "navigation.view_not_found": {
+      "status": 404,
+      "details": [
+        "The view does not exist, or you cannot see it."
+      ]
+    },
+    "navigation.views_disabled": {
+      "status": 409,
+      "details": [
+        "Views are turned off in this project; turn them on to change them."
+      ]
+    },
+    "not_found": {
+      "status": 404
+    },
+    "not_ready": {
+      "status": 503
+    },
+    "notification.not_found": {
+      "status": 404,
+      "details": [
+        "The notification does not exist, or you cannot see it."
+      ]
+    },
+    "payload_too_large": {
+      "status": 413
+    },
+    "planning.archived": {
+      "status": 409,
+      "details": [
+        "The cycle or module is archived; a work item cannot join it.",
+        "The cycle or module is archived; unarchive it to change it."
+      ]
+    },
+    "planning.cycle_completed": {
+      "status": 409,
+      "details": [
+        "A completed cycle cannot take work items.",
+        "The cycle is completed; a work item cannot join it.",
+        "The cycle is completed; only its order can change."
+      ]
+    },
+    "planning.cycle_dates_overlap": {
+      "status": 409,
+      "details": [
+        "The dates overlap another cycle of this project."
+      ]
+    },
+    "planning.cycle_not_completed": {
+      "status": 409,
+      "details": [
+        "Only a completed cycle can be archived.",
+        "Only a completed cycle can transfer its work items."
+      ]
+    },
+    "planning.cycle_not_found": {
+      "status": 404,
+      "details": [
+        "The cycle does not exist, or you cannot see it."
+      ]
+    },
+    "planning.cycles_disabled": {
+      "status": 409,
+      "details": [
+        "Cycles are turned off in this project; turn them on to change a work item's cycle.",
+        "Cycles are turned off in this project; turn them on to change them."
+      ]
+    },
+    "planning.module_link_exists": {
+      "status": 409,
+      "details": [
+        "This module already has this link."
+      ]
+    },
+    "planning.module_link_not_found": {
+      "status": 404,
+      "details": [
+        "The link does not exist, or you cannot see it."
+      ]
+    },
+    "planning.module_name_taken": {
+      "status": 409,
+      "details": [
+        "A module of this project has this name."
+      ]
+    },
+    "planning.module_not_closed": {
+      "status": 409,
+      "details": [
+        "Only a completed or cancelled module can be archived."
+      ]
+    },
+    "planning.module_not_found": {
+      "status": 404,
+      "details": [
+        "The module does not exist, or you cannot see it."
+      ]
+    },
+    "planning.modules_disabled": {
+      "status": 409,
+      "details": [
+        "Modules are turned off in this project; turn them on to change a work item's modules.",
+        "Modules are turned off in this project; turn them on to change them."
+      ]
+    },
+    "project.archived": {
+      "status": 409,
+      "details": [
+        "The project is archived; unarchive it to change it."
+      ]
+    },
+    "project.identifier_taken": {
+      "status": 409,
+      "details": [
+        "A project of the workspace has this identifier."
+      ]
+    },
+    "project.label_name_taken": {
+      "status": 409,
+      "details": [
+        "A label of the project has this name, in this case or another."
+      ]
+    },
+    "project.label_not_found": {
+      "status": 404,
+      "details": [
+        "The label does not exist, or you cannot see its project."
+      ]
+    },
+    "project.member_not_found": {
+      "status": 404,
+      "details": [
+        "The project member does not exist, or you cannot see the project."
+      ]
+    },
+    "project.name_taken": {
+      "status": 409,
+      "details": [
+        "A project of the workspace has this name."
+      ]
+    },
+    "project.not_found": {
+      "status": 404,
+      "details": [
+        "The project does not exist, or you cannot see it."
+      ]
+    },
+    "project.own_membership": {
+      "status": 409,
+      "details": [
+        "You cannot remove your own membership of the project, nor change your own role in it unless you are a workspace admin."
+      ]
+    },
+    "project.role_too_high": {
+      "status": 403,
+      "details": [
+        "The role is too high for you. Unless you are a workspace admin, you change only members whose project role is below yours, to roles below yours. You remove only members whose project role is not above yours."
+      ]
+    },
+    "project.sole_admin": {
+      "status": 409,
+      "details": [
+        "The project would be left without an admin: its only active admin cannot leave it, and that admin's membership cannot end while it has other active members. It must first be given another admin, or be deleted."
+      ]
+    },
+    "project.state_default": {
+      "status": 409,
+      "details": [
+        "The default state cannot be deleted; make another state the default first."
+      ]
+    },
+    "project.state_in_use": {
+      "status": 409,
+      "details": [
+        "Work items are in the state, archived ones too, so it cannot be deleted; unarchive the archived ones and move them all to another state first."
+      ]
+    },
+    "project.state_last_in_group": {
+      "status": 409,
+      "details": [
+        "The state is the only one of its group, and every group keeps one; add another to the group first."
+      ]
+    },
+    "project.state_name_taken": {
+      "status": 409,
+      "details": [
+        "A state of the project has this name."
+      ]
+    },
+    "project.state_not_found": {
+      "status": 404,
+      "details": [
+        "The state does not exist, cannot be changed through this API, or you cannot see its project."
+      ]
+    },
+    "rate_limited": {
+      "status": 429
+    },
+    "server_busy": {
+      "status": 503
+    },
+    "unauthorized": {
+      "status": 401
+    },
+    "validation_failed": {
+      "status": 422
+    },
+    "webhook.delivery_disabled": {
+      "status": 409,
+      "details": [
+        "Webhook deliveries are turned off on this instance."
+      ]
+    },
+    "webhook.limit_reached": {
+      "status": 409,
+      "details": [
+        "This workspace has as many webhooks as it may have."
+      ]
+    },
+    "webhook.not_found": {
+      "status": 404,
+      "details": [
+        "The webhook does not exist, or you cannot see it."
+      ]
+    },
+    "webhook.url_not_allowed": {
+      "status": 422,
+      "details": [
+        "This URL cannot be used for a webhook."
+      ]
+    },
+    "webhook.url_taken": {
+      "status": 409,
+      "details": [
+        "Another webhook of this workspace has this URL."
+      ]
+    },
+    "webhook.url_unresolvable": {
+      "status": 422,
+      "details": [
+        "The URL's host name could not be resolved."
+      ]
+    },
+    "workspace.account_deactivated": {
+      "status": 403,
+      "details": [
+        "The account is deactivated."
+      ]
+    },
+    "workspace.account_not_found": {
+      "status": 404,
+      "details": [
+        "No account has this e-mail address."
+      ]
+    },
+    "workspace.creation_disabled": {
+      "status": 403,
+      "details": [
+        "Creating workspaces is disabled on this instance."
+      ]
+    },
+    "workspace.invitation_email_mismatch": {
+      "status": 403,
+      "details": [
+        "The invitation was sent to another e-mail address."
+      ]
+    },
+    "workspace.invitation_not_found": {
+      "status": 404,
+      "details": [
+        "The invitation does not exist, or its link is not valid."
+      ]
+    },
+    "workspace.invitation_responded": {
+      "status": 409,
+      "details": [
+        "The invitation has been answered already."
+      ]
+    },
+    "workspace.member_not_found": {
+      "status": 404,
+      "details": [
+        "The member does not exist, or you cannot see the workspace."
+      ]
+    },
+    "workspace.never_a_member": {
+      "status": 404,
+      "details": [
+        "The account has never been a member of this workspace."
+      ]
+    },
+    "workspace.not_found": {
+      "status": 404,
+      "details": [
+        "The workspace does not exist, or you are not a member of it."
+      ]
+    },
+    "workspace.own_membership": {
+      "status": 409,
+      "details": [
+        "You cannot change your own membership."
+      ]
+    },
+    "workspace.slug_not_found": {
+      "status": 404,
+      "details": [
+        "No workspace has this slug."
+      ]
+    },
+    "workspace.slug_taken": {
+      "status": 409,
+      "details": [
+        "A workspace with this slug exists."
+      ]
+    },
+    "workspace.sole_admin": {
+      "status": 409,
+      "details": [
+        "The workspace would be left without an admin: its only active admin cannot leave it, and that admin's membership cannot end while it has other active members. It must first be given another admin, or be deleted."
+      ]
+    }
+  }
+}

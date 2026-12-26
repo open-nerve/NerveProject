@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { afterEach, expect, it } from "vitest";
 import { CoreEditorExtensions } from "@/extensions/extensions";
+import { writeHTML } from "@/helpers/write-html";
 import { CoreEditorProps } from "@/props";
 import type { TMentionHandler } from "@/types";
 
@@ -20,7 +21,6 @@ const createEditor = async (content: string | JSONContent, editable = false) => 
   const editor = new Editor({
     element,
     editable,
-    parseOptions: { preserveWhitespace: true },
     editorProps: CoreEditorProps({ editorClassName: "" }),
     extensions: CoreEditorExtensions({
       disabledExtensions: [],
@@ -28,14 +28,7 @@ const createEditor = async (content: string | JSONContent, editable = false) => 
       enableHistory: true,
       mentionHandler,
       getEditorMetaData: () => ({ file_assets: [], user_mentions: [] }),
-    }).map((extension) =>
-      extension.name === "uniqueID"
-        ? extension.configure({
-            generateUniqueID: ({ node, pos }: { node: { type: { name: string } }; pos: number }) =>
-              `fixed-${node.type.name}-${pos}`,
-          })
-        : extension
-    ),
+    }),
     content,
   });
   editors.push(editor);
@@ -66,6 +59,10 @@ it("keeps every saved node and mark through the real editor schema", async () =>
     // oxlint-disable-next-line no-await-in-loop -- real editors share document plugins; finish one fixture at a time
     const editor = await createEditor(fixture.sanitized, fixture.editable);
     if (fixture.editor_document) {
+      // the only thing that the document leaves out and the HTML says
+      const stored = new DOMParser().parseFromString(fixture.input, "text/html").querySelector("image-component");
+      const image = fixture.editor_document.content?.find(({ type }) => type === "imageComponent");
+      if (stored && image) image.attrs = { ...image.attrs, id: stored.id };
       // oxlint-disable-next-line no-await-in-loop -- compare this source document with the current fixture editor
       const source = await createEditor(fixture.editor_document, fixture.editable);
       expect(source.getHTML(), "fixture must originate in the real editor").toBe(fixture.input);
@@ -87,6 +84,8 @@ it("keeps every saved node and mark through the real editor schema", async () =>
       if (kept.text !== undefined) expect(element?.textContent, kept.selector).toBe(kept.text);
     }
     expect(editor.getHTML(), fixture.name).toBe(fixture.reserialized);
+    // what the app saves is written by the package's own writer, and the tests read TipTap's
+    expect(writeHTML(editor.state.doc), fixture.name).toBe(fixture.reserialized);
     editor.state.doc.descendants((node) => {
       nodes.add(node.type.name);
       for (const mark of node.marks) marks.add(mark.type.name);
@@ -134,10 +133,11 @@ it("normalizes the current attribute-free textStyle without losing text", async 
   expect(reopened.state.doc.firstChild?.firstChild?.marks).toEqual([]);
 });
 
-it("cannot regenerate injected CSS from sanitized color attributes", async () => {
+it.each(["input", "sanitized"] as const)("reads as a color only what the server keeps as one: %s", async (form) => {
   const fixture = fixtures.cases.find((item) => item.name === "color-attribute-injection");
   expect(fixture).toBeDefined();
-  const editor = await createEditor(fixture!.sanitized);
+  const editor = await createEditor(fixture![form]);
+  expect(editor.getHTML()).toBe(fixture!.reserialized);
   const body = new DOMParser().parseFromString(editor.getHTML(), "text/html").body;
   expect(body.querySelector("[data-text-color], [data-background-color], [textcolor]")).toBeNull();
   for (const element of body.querySelectorAll<HTMLElement>("[style]")) expect(element.getAttribute("style")).toBe("");

@@ -102,7 +102,7 @@ func TestAPersonalAccessTokenAuthenticates(t *testing.T) {
 	}
 }
 
-// last_used is best effort (M2 design 3.6): when the database refuses to
+// last_used_at is best effort (M2 design 3.6): when the database refuses to
 // write it, the token still authenticates.
 func TestAPersonalAccessTokenAuthenticatesWhenLastUsedIsNotWritten(t *testing.T) {
 	base, pool := sessionApp(t)
@@ -110,8 +110,8 @@ func TestAPersonalAccessTokenAuthenticatesWhenLastUsedIsNotWritten(t *testing.T)
 	token := createPAT(t, contract, base, registerAccount(t, contract, base, "touch@example.com").AccessToken)
 	ctx := context.Background()
 	for _, sql := range []string{
-		`CREATE FUNCTION refuse_last_used() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'last_used refused'; END $$`,
-		`CREATE TRIGGER refuse_last_used BEFORE UPDATE OF last_used ON api_tokens FOR EACH ROW EXECUTE FUNCTION refuse_last_used()`,
+		`CREATE FUNCTION refuse_last_used() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'last_used_at refused'; END $$`,
+		`CREATE TRIGGER refuse_last_used BEFORE UPDATE OF last_used_at ON api_tokens FOR EACH ROW EXECUTE FUNCTION refuse_last_used()`,
 	} {
 		if _, err := pool.Exec(ctx, sql); err != nil {
 			t.Fatal(err)
@@ -121,9 +121,9 @@ func TestAPersonalAccessTokenAuthenticatesWhenLastUsedIsNotWritten(t *testing.T)
 	status, body := call(t, contract, http.MethodGet, base+"/api/v0/me", token.Token, "")
 
 	var written bool
-	err := pool.QueryRow(ctx, "SELECT last_used IS NOT NULL FROM api_tokens WHERE id = $1", token.ID).Scan(&written)
+	err := pool.QueryRow(ctx, "SELECT last_used_at IS NOT NULL FROM api_tokens WHERE id = $1", token.ID).Scan(&written)
 	if status != http.StatusOK || err != nil || written {
-		t.Errorf("GET /me = %d %s; last_used written %v (%v); want 200 with last_used not written", status, body, written, err)
+		t.Errorf("GET /me = %d %s; last_used_at written %v (%v); want 200 with last_used_at not written", status, body, written, err)
 	}
 }
 
@@ -138,12 +138,12 @@ func TestATokenExpiryReadsBackAsCreated(t *testing.T) {
 	sent := at.In(time.FixedZone("", 2*60*60)).Format("2006-01-02T15:04:05.0000000-07:00")
 	want := at.UTC().Truncate(time.Microsecond).Format("2006-01-02T15:04:05.000000Z07:00")
 
-	createStatus, body := call(t, contract, http.MethodPost, base+"/api/v0/me/api-tokens", token, `{"expired_at":"`+sent+`"}`)
+	createStatus, body := call(t, contract, http.MethodPost, base+"/api/v0/me/api-tokens", token, `{"expires_at":"`+sent+`"}`)
 	listStatus, list := call(t, contract, http.MethodGet, base+"/api/v0/me/api-tokens", token, "")
 
 	type listed struct {
 		ID        string `json:"id"`
-		ExpiredAt string `json:"expired_at"`
+		ExpiresAt string `json:"expires_at"`
 	}
 	var created listed
 	var page struct {
@@ -152,12 +152,12 @@ func TestATokenExpiryReadsBackAsCreated(t *testing.T) {
 	if createStatus != http.StatusCreated || listStatus != http.StatusOK || json.Unmarshal([]byte(body), &created) != nil || json.Unmarshal([]byte(list), &page) != nil {
 		t.Fatalf("POST /me/api-tokens = %d %s, then GET = %d %s; want 201, 200", createStatus, body, listStatus, list)
 	}
-	if created.ExpiredAt != want {
-		t.Errorf("POST /me/api-tokens answered expired_at %q, want %s", created.ExpiredAt, want)
+	if created.ExpiresAt != want {
+		t.Errorf("POST /me/api-tokens answered expires_at %q, want %s", created.ExpiresAt, want)
 	}
 	i := slices.IndexFunc(page.Data, func(read listed) bool { return read.ID == created.ID })
-	if i < 0 || page.Data[i].ExpiredAt != created.ExpiredAt {
-		t.Errorf("GET /me/api-tokens = %s, want the token created with expired_at %q", list, created.ExpiredAt)
+	if i < 0 || page.Data[i].ExpiresAt != created.ExpiresAt {
+		t.Errorf("GET /me/api-tokens = %s, want the token created with expires_at %q", list, created.ExpiresAt)
 	}
 }
 

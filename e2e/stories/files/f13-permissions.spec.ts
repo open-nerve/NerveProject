@@ -39,29 +39,36 @@ test("F13 (API): preparation ownership and current host rights govern every oper
   );
   expect(asset.is_bound).toBe(false);
   const headers = bearer(w.owner.token);
-  const get = (id: string) => api.GET("/api/v0/assets/{id}", { params: { path: { id } }, headers });
+  const get = (id: string) => api.GET("/api/v0/assets/{asset_id}", { params: { path: { asset_id: id } }, headers });
   const hidden = await get(asset.id);
   const absent = await get(randomUUID());
   expect(hidden.response.status).toBe(404);
   expect(hidden.error).toEqual(absent.error);
   // Even the workspace/project admin cannot claim another applicant's preparation.
   const before = await assetCountOf(db, accounts);
-  const deniedCopy = await api.POST("/api/v0/assets/{id}/duplicate", {
-    params: { path: { id: asset.id } },
+  const deniedCopy = await api.POST("/api/v0/assets/{asset_id}/duplicate", {
+    params: { path: { asset_id: asset.id } },
     headers,
     body: { purpose: "USER_AVATAR", scope: { kind: "user" } },
   });
   expect(deniedCopy.response.status).toBe(404);
   expect(deniedCopy.error?.code).toBe("asset.not_found");
   expect(
-    (await api.DELETE("/api/v0/assets/{id}", { params: { path: { id: asset.id } }, headers })).response.status
-  ).toBe(404);
-  expect(
-    (await api.POST("/api/v0/assets/{id}/complete", { params: { path: { id: asset.id } }, body: {}, headers })).response
+    (await api.DELETE("/api/v0/assets/{asset_id}", { params: { path: { asset_id: asset.id } }, headers })).response
       .status
   ).toBe(404);
   expect(
-    (await api.GET("/api/v0/assets/{id}/content", { params: { path: { id: asset.id } }, headers })).response.status
+    (
+      await api.POST("/api/v0/assets/{asset_id}/complete", {
+        params: { path: { asset_id: asset.id } },
+        body: {},
+        headers,
+      })
+    ).response.status
+  ).toBe(404);
+  expect(
+    (await api.GET("/api/v0/assets/{asset_id}/content", { params: { path: { asset_id: asset.id } }, headers })).response
+      .status
   ).toBe(404);
   expect(await assetCountOf(db, accounts)).toEqual(before);
   const issued = await fileContent(api, w.other.token, asset.id);
@@ -86,13 +93,13 @@ test("F13 (API): preparation ownership and current host rights govern every oper
     .toEqual([403, "forbidden"]);
   expect.soft(await assetCountOf(db, accounts), "the file rows after the guest's refused attachment").toBe(guestBefore);
   expect(
-    (await api.GET("/api/v0/assets/{id}", { params: { path: { id: asset.id } }, headers: memberHeaders })).response
-      .status
+    (await api.GET("/api/v0/assets/{asset_id}", { params: { path: { asset_id: asset.id } }, headers: memberHeaders }))
+      .response.status
   ).toBe(200);
   expect(
     (
-      await api.POST("/api/v0/assets/{id}/complete", {
-        params: { path: { id: asset.id } },
+      await api.POST("/api/v0/assets/{asset_id}/complete", {
+        params: { path: { asset_id: asset.id } },
         body: {},
         headers: memberHeaders,
       })
@@ -100,8 +107,12 @@ test("F13 (API): preparation ownership and current host rights govern every oper
   ).toBe(403);
   expect(await projectMemberWrites(api, w.project.id).leave(w.other.token)).toEqual({ status: 204 });
   expect(
-    (await api.GET("/api/v0/assets/{id}/content", { params: { path: { id: asset.id } }, headers: memberHeaders }))
-      .response.status
+    (
+      await api.GET("/api/v0/assets/{asset_id}/content", {
+        params: { path: { asset_id: asset.id } },
+        headers: memberHeaders,
+      })
+    ).response.status
   ).toBe(404);
   const target = await createProject(api, w.owner.token, w.workspace.slug, {
     name: "Forbidden target",
@@ -119,8 +130,8 @@ test("F13 (API): preparation ownership and current host rights govern every oper
     },
   });
   expect(targetAlone.response.status).toBe(403);
-  const bothDenied = await api.POST("/api/v0/assets/{id}/duplicate", {
-    params: { path: { id: asset.id } },
+  const bothDenied = await api.POST("/api/v0/assets/{asset_id}/duplicate", {
+    params: { path: { asset_id: asset.id } },
     headers: memberHeaders,
     body: { purpose: "PROJECT_COVER", scope: { kind: "project", id: target.id } },
   });

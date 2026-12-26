@@ -19,6 +19,7 @@ import { generateWorkItemLink } from "@nerve/utils";
 // hooks
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
+import { useUserPermissions } from "@/hooks/store/user";
 import useIssuePeekOverviewRedirection from "@/hooks/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // components
@@ -27,9 +28,8 @@ import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifi
 import { useRelationOperations } from "../issue-detail-widgets/relations/helper";
 import { RelationIssueProperty } from "./properties";
 import { followInSession } from "@/lib/in-session";
-import { SessionChangedError } from "@/lib/auth/token-manager";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
+import { useRefusedChange } from "../use-late-refusal";
 
 type Props = {
   workspaceSlug: string;
@@ -53,6 +53,7 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
   } = useIssueDetail();
   const { toggleCreateIssueModal, toggleDeleteIssueModal } = useIssueDetailModals();
   const project = useProject();
+  const { canDeleteIssue } = useUserPermissions();
   const { isMobile } = usePlatformOS();
   // derived values
   const issue = getIssueById(relationIssueId);
@@ -62,7 +63,7 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
   const projectId = issue?.project_id;
   const sourceProject = getProjectId(issueId);
   const capture = useDetailScope(workspaceSlug, sourceProject, issueId);
-  const refusal = useRefusalToast();
+  const refusedChange = useRefusedChange();
 
   if (!issue || !projectId) return <></>;
 
@@ -105,9 +106,7 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
     const current = capture();
     if (!current() || !sourceProject) return;
     await followInSession(() => removeRelation(workspaceSlug, sourceProject, issueId, relationKey, relationIssueId), {
-      failed: (error) => {
-        if (current() && !(error instanceof SessionChangedError)) refusal(error);
-      },
+      failed: refusedChange(issueId, current),
     });
   };
 
@@ -182,7 +181,7 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
                   </CustomMenu.MenuItem>
                 )}
 
-                {!disabled && (
+                {!disabled && canDeleteIssue(workspaceSlug, issue) && (
                   <CustomMenu.MenuItem onClick={handleDeleteIssue}>
                     <div className="flex items-center gap-2">
                       <DeleteOutline className="h-3.5 w-3.5" />
