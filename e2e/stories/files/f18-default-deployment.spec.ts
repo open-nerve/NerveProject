@@ -14,6 +14,7 @@ import {
   textFile,
   type ContentFile,
 } from "../../fixtures/content-files-page";
+import { toast } from "../../fixtures/cycle-pages";
 import { deploymentTest as test, loggedConfiguration } from "../../fixtures/deployment";
 import { modalDialog } from "../../fixtures/dialogs";
 import { expandBelowDescription } from "../../fixtures/issue-detail-page";
@@ -136,7 +137,7 @@ test("F18 (page): a default production deployment keeps every kind of file throu
   const description = page.locator(`[id="editor-container-${issue.id}"] .ProseMirror`);
   await expandBelowDescription(description, attachments(0));
   await chooseAttachment(page, widget, report);
-  await expect(page.getByRole("status").filter({ hasText: "File uploaded." })).toBeVisible();
+  await expect(toast(page, "File uploaded.")).toBeVisible();
   await expect(attachments(1)).toBeVisible();
   const download = (where: Locator, file: ContentFile) =>
     downloadedExactly(page, where.getByRole("button", { name: `Download ${file.name}`, exact: true }), file);

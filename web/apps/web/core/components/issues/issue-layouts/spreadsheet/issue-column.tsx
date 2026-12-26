@@ -38,9 +38,9 @@ export const IssueColumn = observer(function IssueColumn(props: Props) {
 
   const handleUpdateIssue = async (issue: Issue, data: IssueChange) => {
     if (!updateIssue) return;
-    // The label picker awaits and reports its own command; other inline controls are void event boundaries.
-    if (property === "labels") await updateIssue(issue.project_id, issue.id, data);
-    else await run(() => updateIssue(issue.project_id, issue.id, data)).catch(() => undefined);
+    const sent = run(() => updateIssue(issue.project_id, issue.id, data));
+    // The label picker waits for its change, and keeps what was typed in it if that is refused; the others go on.
+    await (property === "labels" ? sent : sent.catch(() => undefined));
   };
 
   return (

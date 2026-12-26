@@ -73,7 +73,7 @@ func (u *JoinProject) Execute(ctx context.Context, id uuid.UUID) (domain.Project
 		if err != nil {
 			return err
 		}
-		images, err := withProjectImages(ctx, u.d.Images, []domain.Project{joined})
+		images, err := withProjectImages(ctx, u.d.Images, actor.UserID, []domain.Project{joined})
 		if err != nil {
 			return err
 		}

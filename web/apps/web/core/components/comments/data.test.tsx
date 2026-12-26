@@ -12,6 +12,7 @@ import { toasts } from "@/lib/fake-toast";
 import { accountOf } from "@/store/member/fake-users";
 import { issueCommentOf, issueDetailOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import { useWorkItemCommentOperations } from "../issues/issue-detail/issue-activity/helper";
+import { IssueDetailHost } from "../issues/detail-host";
 import { CommentCreate } from "./comment-create";
 import { CommentCardEditForm } from "./card/edit-form";
 import { IssueActivityCommentRoot } from "../issues/issue-detail/issue-activity/activity-comment-root";
@@ -100,7 +101,9 @@ const render = (id = "x", edit = false) =>
   act(async () =>
     root.render(
       <StoreContext.Provider value={binding.tab!.app}>
-        <Host id={id} edit={edit} />
+        <IssueDetailHost workspaceSlug="ws" projectId="A" issueId={id}>
+          <Host id={id} edit={edit} />
+        </IssueDetailHost>
       </StoreContext.Provider>
     )
   );
@@ -234,7 +237,9 @@ it("renders the native comment with nullable edited time and the member-director
     root.render(
       <StoreContext.Provider value={binding.tab!.app}>
         <MemoryRouter>
-          <Card />
+          <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+            <Card />
+          </IssueDetailHost>
         </MemoryRouter>
       </StoreContext.Provider>
     )

@@ -94,7 +94,7 @@ export const SpreadsheetTable = observer(function SpreadsheetTable(props: Props)
     };
   }, [handleScroll, containerRef]);
 
-  const isPaginating = !!getIssueLoader("") || !!getIssueLoader();
+  const isPaginating = getIssueLoader("") === "pagination";
 
   useIntersectionObserver(
     containerRef,

@@ -1,5 +1,4 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { TLoader } from "@nerve/types";
 import { projectListQuery, toProjectFilters, type IssueListOptions } from "@/lib/issue-filters";
 import { BaseIssuesStore } from "../helpers/base-issues.store";
 import type { IssueListBinding } from "../helpers/issue-list-binding";
@@ -22,9 +21,9 @@ export class ArchivedIssues extends BaseIssuesStore<IArchivedIssuesFilter> {
    * is the project's: until the project's list is selected the current one may be another project's.
    */
   pageTotal(projectID: string): number | undefined {
-    return this.pageList(projectID)?.value?.total;
+    return this.pageList(projectID)?.total;
   }
-  fetchIssues = (slug: string, projectID: string, _loader: TLoader, options: IssueListOptions) => {
+  selectIssues = (slug: string, projectID: string, options: IssueListOptions) => {
     const scope = this.rootIssueStore.scope(slug, projectID);
     const filters = this.issueFilterStore.getIssueFilters(projectID, slug);
     const query = {
@@ -33,10 +32,12 @@ export class ArchivedIssues extends BaseIssuesStore<IArchivedIssuesFilter> {
       ...options.query,
       archived: true,
     };
-    return this.select({ ...scope, scope: "project", query }, options).fetchFirst();
+    return this.select({ ...scope, scope: "project", query }, options);
   };
+  fetchIssues = (slug: string, projectID: string, options: IssueListOptions) =>
+    this.selectIssues(slug, projectID, options).fetchFirst();
   fetchNextIssues = (slug: string, projectID: string, group?: string, subgroup?: string) =>
     this.pageList(projectID, slug)?.fetchNext(group, subgroup) ?? Promise.resolve(undefined);
-  fetchIssuesWithExistingPagination = (slug: string, project: string, loader: TLoader = "mutation") =>
-    this.options ? this.fetchIssues(slug, project, loader, this.options) : Promise.resolve(undefined);
+  fetchIssuesWithExistingPagination = (slug: string, project: string) =>
+    this.options ? this.fetchIssues(slug, project, this.options) : Promise.resolve(undefined);
 }

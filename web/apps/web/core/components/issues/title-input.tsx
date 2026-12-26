@@ -49,6 +49,7 @@ const IssueTitleInputContent = observer(function IssueTitleInputContent(props: I
   const retention = useIssueDetailText("title");
   const {
     value: title,
+    unsaved,
     change,
     composition,
     failure,
@@ -83,7 +84,7 @@ const IssueTitleInputContent = observer(function IssueTitleInputContent(props: I
     return (
       <>
         <div className="text-20 font-medium whitespace-pre-line">{value}</div>
-        {paused && <p role="status">{t("content_files.input.read_only")}</p>}
+        {unsaved && <p role="status">{t("content_files.input.read_only")}</p>}
       </>
     );
 

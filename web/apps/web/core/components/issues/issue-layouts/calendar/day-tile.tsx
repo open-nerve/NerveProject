@@ -6,7 +6,7 @@ import type { Group } from "@/lib/paged-groups";
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
+import type { Issue } from "@nerve/api-client";
 
 import { useEffect, useRef, useState } from "react";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
@@ -19,6 +19,9 @@ import type { ICalendarDate } from "@nerve/types";
 import { cn, renderFormattedPayloadDate } from "@nerve/utils";
 // helpers
 import { MONTHS_LIST } from "@nerve/constants";
+// hooks
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { isToday } from "@/lib/today";
 // types
 import type { TCalendarLayouts } from "@nerve/types";
 import type { TRenderQuickActions } from "../list/list-view-types";
@@ -27,8 +30,7 @@ import { CalendarIssueBlocks } from "./issue-blocks";
 type Props = {
   calendarLayout: TCalendarLayouts;
   date: ICalendarDate;
-  issues: Record<string, Issue | IssueDetail> | undefined;
-  groups: Map<string, Group>;
+  groups: ReadonlyMap<string, Group>;
   loadMoreIssues: (dateString: string) => void;
   getPaginationData: (groupId: string | undefined) => Group | undefined;
   getGroupIssueCount: (groupId: string | undefined) => number | undefined;
@@ -52,7 +54,6 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
   const {
     calendarLayout,
     date,
-    issues,
     groups,
     loadMoreIssues,
     getPaginationData,
@@ -73,6 +74,9 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
   const formattedDatePayload = renderFormattedPayloadDate(date.date);
 
   const { t } = useTranslation();
+  const {
+    issue: { getIssueById },
+  } = useIssueDetail();
   const dayTileRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -96,7 +100,7 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
           const destinationData = self?.data as { date: string } | undefined;
           if (!sourceData || !destinationData) return;
 
-          const issueDetails = issues?.[sourceData?.id];
+          const issueDetails = getIssueById(sourceData.id);
           if (issueDetails?.start_date && destinationData.date < issueDetails.start_date) {
             setToast({
               type: TOAST_TYPE.ERROR,
@@ -115,12 +119,12 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
         },
       })
     );
-  }, [formattedDatePayload, issues, handleDragAndDrop, t]);
+  }, [formattedDatePayload, getIssueById, handleDragAndDrop, t]);
 
   if (!formattedDatePayload) return null;
   const issueIds = groups?.get(formattedDatePayload)?.rows.map((row) => row.id) ?? [];
 
-  const isToday = date.date.toDateString() === new Date().toDateString();
+  const isCurrentDay = isToday(formattedDatePayload);
   const isSelectedDate = date.date.toDateString() == selectedDate.toDateString();
 
   const isWeekend = [0, 6].includes(date.date.getDay());
@@ -143,7 +147,7 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
           } ${isWeekend ? "bg-layer-1" : "bg-layer-transparent"} `}
         >
           {date.date.getDate() === 1 && MONTHS_LIST[date.date.getMonth() + 1].shortTitle + " "}
-          {isToday ? (
+          {isCurrentDay ? (
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-primary text-on-color">
               {date.date.getDate()}
             </span>
@@ -195,7 +199,7 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
           <span
             className={cn("flex size-6 items-center justify-center rounded-full", {
               "bg-accent-primary text-on-color": isSelectedDate,
-              "bg-accent-primary/10 text-accent-primary": isToday && !isSelectedDate,
+              "bg-accent-primary/10 text-accent-primary": isCurrentDay && !isSelectedDate,
             })}
           >
             {date.date.getDate()}

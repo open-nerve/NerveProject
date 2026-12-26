@@ -9,7 +9,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RootStore } from "@/store/root.store";
 import { bodyImagesTab } from "./fake-body-images";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
-import { json, type Call } from "@/lib/auth/fake-nerve";
+import { json, problem, type Call } from "@/lib/auth/fake-nerve";
+import { issueReactionOf } from "@/store/issue/fake-issues";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
 vi.mock("@/lib/store-context", async () => ({
@@ -74,39 +75,108 @@ const leaveConfirmed = () => {
   window.dispatchEvent(leaving);
   return leaving.defaultPrevented;
 };
-/** A comment on the work item, whose write reads the work item again (afterWrite); that read is held. */
-async function commentWithItsReadHeld() {
-  let read: Call | undefined;
-  tab.control.core = (call) => {
-    read = call;
+/** The reads again of the work item, held from now on until nerve is to answer them, or not to give it. */
+function heldCore() {
+  const reads: Call[] = [];
+  const { core } = tab.control;
+  tab.control.core = (call) => void reads.push(call);
+  const end = async (answer: (call: Call) => void) => {
+    tab.control.core = core;
+    await act(async () => reads.splice(0).forEach(answer));
   };
-  const sent = tab.app.issue.issueDetail.comment.createComment("ws", "A", tab.issue.id, { comment_html: "<p>On</p>" });
-  await waitForPickerDOM(() => read !== undefined, "the comment's read of the work item");
-  return async () => {
-    tab.control.core = (call) => call.answer(json(200, tab.canonical()));
-    await act(async () => {
-      read!.answer(json(200, tab.canonical()));
-      await sent;
-    });
-    await waitForPickerDOM(() => !!tab.editor(), "the body drawn again");
+  return {
+    out: () => waitForPickerDOM(() => reads.length > 0, "the work item, being read again"),
+    release: () => end(core),
+    refuse: () => end((call) => call.answer(problem(503, "server_busy"))),
   };
 }
+/** Writes of what hangs on the work item: each has the work item read again after it, in its turn of the queue. */
+const beside = {
+  comment: () =>
+    tab.app.issue.issueDetail.createComment("ws", "A", tab.issue.id, { comment_html: "<p>On</p>" }) as Promise<unknown>,
+  reaction: () => {
+    const reaction = issueReactionOf("reaction", tab.issue.id, tab.app.issue.currentUserId);
+    const { respond } = tab.nerve;
+    tab.nerve.respond = (call) =>
+      call.method === "POST" && call.path.endsWith("/reactions") ? call.answer(json(201, reaction)) : respond!(call);
+    return tab.app.issue.issueDetail.createReaction("ws", "A", tab.issue.id, reaction.reaction) as Promise<unknown>;
+  },
+};
 
 it.each(["intake", "detail"] as const)(
-  "%s: what the user typed just before a comment's read withdraws the body is kept, and offered back once it is drawn again",
+  "%s: what the user typed just before a comment is saved after it, in a body that stays while the work item is read again",
+  async (kind) => {
+    if (kind === "intake") await tab.toIntake();
+    await tab.render(kind);
+    const field = tab.editor()!;
+    await tab.paste("<p>Typed</p>");
+    const core = heldCore();
+    const sent = beside.comment();
+    await core.out();
+    await tab.debounce();
+    expect([tab.editor(), tab.patches().length], "it waits behind the comment").toEqual([field, 0]);
+    await core.release();
+    await act(async () => void (await sent));
+    await waitForPickerDOM(() => tab.patches().length === 1, "the description");
+    expect(saved()[0]).toContain("Typed");
+    await tab.debounce();
+    expect([tab.editor(), saving(), text().includes("content_files.input")]).toEqual([field, false, false]);
+    expect(tab.patches()).toHaveLength(1);
+  }
+);
+it.each(["comment", "reaction"] as const)(
+  "what the user typed in the peek is saved though he sends a %s and closes the peek at once, the work item being read again",
+  async (what) => {
+    await tab.render("peek");
+    await tab.typeTitle("My title");
+    await tab.typeBody("Typed ");
+    const core = heldCore();
+    const sent = beside[what]();
+    await core.out();
+    await act(async () => tab.app.issue.issueDetail.setPeekIssue(undefined));
+    expect(tab.editor(), "closed").toBeNull();
+    await core.release();
+    await act(async () => void (await sent));
+    await waitForPickerDOM(() => tab.patches().length === 2, "the title and the description");
+    expect(saved()).toEqual(["My title", expect.stringContaining("Typed Original body")]);
+    expect([tab.canonical().name, tab.canonical().description_html]).toEqual(saved());
+  }
+);
+it.each(["intake", "detail"] as const)(
+  "%s: what the user typed just before a read again that fails withdraws the body is kept, and offered back once it is drawn anew",
   async (kind) => {
     if (kind === "intake") await tab.toIntake();
     await tab.render(kind);
     await tab.paste("<p>Typed</p>");
-    const release = await commentWithItsReadHeld();
-    expect(tab.editor(), "the body is withdrawn while the work item is read again").toBeNull();
-    await release();
+    const redraw = await tab.withdraw();
+    await redraw();
     expect(text()).toContain("content_files.input.preserved");
     expect(tab.editor()!.textContent).toContain("Typed");
     await tab.debounce();
     expect(tab.patches()).toHaveLength(0);
   }
 );
+
+it("a save whose turn comes once the work item could not be read again is said to have failed, and is offered again", async () => {
+  await tab.render("detail");
+  const core = heldCore();
+  const sent = beside.comment();
+  await core.out();
+  await tab.typeTitle("Mine");
+  await tab.debounce();
+  expect([tab.patches().length, saving()], "it waits behind the comment").toEqual([0, true]);
+  await core.refuse();
+  await act(async () => void (await sent));
+  expect([tab.titleField(), tab.patches().length], "the body is withdrawn").toEqual([null, 0]);
+  await tab.click("common.retry");
+  await waitForPickerDOM(() => !!tab.titleField(), "the body drawn anew");
+  expect(tab.patches()).toHaveLength(0);
+  expect(document.querySelector('[role="alert"]')?.textContent?.trim()).toBe("errors.unknown");
+  expect([tab.titleField()!.value, text().includes("content_files.input.preserved")]).toEqual(["Mine", true]);
+  await tab.click("content_files.input.save");
+  await waitForPickerDOM(() => tab.patches().length === 1, "the title");
+  expect(saved()).toEqual(["Mine"]);
+});
 
 /** Every PATCH of a description or a title so far, by what it saved. */
 const saved = () =>
@@ -305,20 +375,6 @@ it.each(["title", "description"] as const)(
     expect([saving(), text().includes("content_files.input")]).toEqual([false, false]);
   }
 );
-/** The work item read again and withdrawn with its body, until the function returned lets nerve answer the reads. */
-function heldCore() {
-  const reads: Call[] = [];
-  const { core } = tab.control;
-  tab.control.core = (call) => void reads.push(call);
-  return {
-    withdrawn: () => waitForPickerDOM(() => reads.length > 0 && !tab.editor(), "the body withdrawn"),
-    release: async () => {
-      tab.control.core = core;
-      await act(async () => reads.splice(0).forEach(core));
-      await waitForPickerDOM(() => !!tab.editor(), "the body drawn again");
-    },
-  };
-}
 const wrote = `Don't stop`;
 const expectSaved = async () => {
   expect.soft(tab.editor()!.textContent, "what the user wrote is shown").toBe(wrote);
@@ -328,11 +384,12 @@ const expectSaved = async () => {
   expect.soft(tab.patches(), "it was sent once").toHaveLength(1);
 };
 it.each(["intake", "detail"] as const)(
-  "%s: a body withdrawn with its write in the queue, and drawn again before nerve answers it, takes the answer for its own",
+  "%s: a body whose write waits in the queue while the work item is read again takes the answer for its own",
   async (kind) => {
     tab.control.rewrites = true;
     if (kind === "intake") await tab.toIntake();
     await tab.render(kind);
+    const editor = tab.editor();
     let post: Call | undefined;
     const { comment } = tab.control;
     tab.control.comment = (call) => {
@@ -347,16 +404,17 @@ it.each(["intake", "detail"] as const)(
     expect(tab.patches(), "the description waits behind the comment").toHaveLength(0);
     const core = heldCore();
     await act(async () => comment(post!));
-    await core.withdrawn();
+    await core.out();
     const answer = heldWrites();
     await core.release();
     await act(async () => void (await sent));
     await answer(1);
+    expect(tab.editor()).toBe(editor);
     await expectSaved();
   }
 );
 it.each(["intake", "detail"] as const)(
-  "%s: a body withdrawn while nerve answers its write is drawn again as saved",
+  "%s: a body withdrawn by a read that failed while nerve answers its write is drawn again as saved",
   async (kind) => {
     tab.control.rewrites = true;
     if (kind === "intake") await tab.toIntake();
@@ -364,15 +422,9 @@ it.each(["intake", "detail"] as const)(
     const answer = heldWrites();
     await tab.replaceBody(`<p class="editor-paragraph-block">${wrote}</p>`);
     await tab.debounce();
-    const core = heldCore();
-    let read!: Promise<unknown>;
-    await act(async () => {
-      read = tab.app.issue.issues.refreshAuthoritative(tab.issue.id);
-    });
-    await core.withdrawn();
+    const redraw = await tab.withdraw();
     await answer(1);
-    await core.release();
-    await act(async () => void (await read));
+    await redraw();
     await expectSaved();
   }
 );

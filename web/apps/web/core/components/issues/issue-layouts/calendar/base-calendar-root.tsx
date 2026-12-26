@@ -12,13 +12,14 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
 import { EIssueFilterType, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { useRefusedChange } from "@/components/issues/use-late-refusal";
 import { useDropHighlight } from "@/hooks/use-drop-highlight";
 
 import type { EIssuesStoreType } from "@nerve/types";
 // hooks
 import { useCalendarView } from "@/hooks/store/use-calendar-view";
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssues } from "@/hooks/store/use-issues";
 import { usePageIssueFilters } from "@/hooks/store/use-page-issue-filters";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -27,7 +28,7 @@ import { useIssuesActions } from "@/hooks/use-issues-actions";
 import { useIssueListRefresh, IssueListRetry } from "@/hooks/use-issue-list-refresh";
 import { useIssueListMount } from "@/hooks/use-issue-list-mount";
 // types
-import type { IQuickActionProps } from "../list/list-view-types";
+import type { IQuickActionProps, TRenderQuickActions } from "../list/list-view-types";
 import { CalendarChart } from "./calendar";
 import type { TUpdateCalendarDisplay } from "./dropdowns";
 import { handleDragDrop } from "./utils";
@@ -57,9 +58,12 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
   // hooks
   const storeType = useIssueStoreType() as CalendarStoreType;
   const { allowPermissions } = useUserPermissions();
-  const { issues, issueMap } = useIssues(storeType);
+  const { issues } = useIssues(storeType);
   const {
-    fetchIssues,
+    issue: { getIssueById },
+  } = useIssueDetail();
+  const {
+    selectIssues,
     fetchNextIssues,
     createIssue,
     dropIssue,
@@ -88,7 +92,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
 
   const calendar = usePageIssueFilters(storeType)?.displayFilters?.calendar;
 
-  const groups = (issues.groups ?? new Map()) as Map<string, Group>;
+  const groups = issues.groups ?? new Map<string, Group>();
 
   const layout = calendar?.layout ?? "month";
   const showWeekends = calendar?.show_weekends ?? false;
@@ -96,7 +100,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
   const host = JSON.stringify([workspaceSlug, projectId, layout, startDate, endDate]);
   const capture = useDetailScope(workspaceSlug ?? "", projectId, host, true);
   const highlight = useDropHighlight(host);
-  const refuse = useRefusalToast();
+  const refusedChange = useRefusedChange();
   const staleRefresh = useIssueListRefresh(
     issues.currentList,
     [...groups.keys()]
@@ -114,7 +118,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
   useIssueListMount(
     storeType,
     issues.rootIssueStore,
-    fetchIssues,
+    selectIssues,
     startDate && endDate
       ? {
           limit: layout === "month" ? 4 : 30,
@@ -132,7 +136,11 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
     destinationDate: string | undefined
   ) => {
     if (!issueId || !destinationDate || !sourceDate || !issueProjectId || !dropIssue || isCalendarReadOnly) return;
-    if (sourceDate === destinationDate || issueProjectId !== projectId || issueMap[issueId]?.target_date !== sourceDate)
+    if (
+      sourceDate === destinationDate ||
+      issueProjectId !== projectId ||
+      getIssueById(issueId)?.target_date !== sourceDate
+    )
       return;
     const binding = issues.currentList;
     const sameHost = capture();
@@ -145,9 +153,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
         done: () => {
           if (current()) highlight(`issue-${issueId}`, false, current);
         },
-        failed: (error) => {
-          if (current()) refuse(error);
-        },
+        failed: refusedChange(issueId),
       }
     );
   };
@@ -189,33 +195,35 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
     [canEditPropertiesBasedOnProject, enableInlineEditing, isEditingAllowed, readOnly]
   );
 
+  const renderQuickActions: TRenderQuickActions = useCallback(
+    ({ issue, parentRef, customActionButton, placement }) => (
+      <QuickActions
+        parentRef={parentRef}
+        customActionButton={customActionButton}
+        issue={issue}
+        handleDelete={async () => removeIssue(issue.project_id, issue.id)}
+        handleRemoveFromView={removeIssueFromView && (async () => removeIssueFromView(issue.project_id, issue.id))}
+        handleArchive={async () => archiveIssue && archiveIssue(issue.project_id, issue.id)}
+        handleRestore={async () => restoreIssue && restoreIssue(issue.project_id, issue.id)}
+        readOnly={!canEditProperties(issue.project_id ?? undefined)}
+        placements={placement}
+      />
+    ),
+    [QuickActions, canEditProperties, removeIssue, removeIssueFromView, archiveIssue, restoreIssue]
+  );
+
   return (
     <>
       <IssueListRetry {...staleRefresh} />
       <div className="h-full w-full overflow-hidden bg-surface-1 pt-4">
         <CalendarChart
           readOnly={isCalendarReadOnly}
-          issues={issueMap}
           groups={groups}
           layout={layout}
           showWeekends={showWeekends}
           updateCalendar={updateCalendar}
           issueCalendarView={issueCalendarView}
-          quickActions={({ issue, parentRef, customActionButton, placement }) => (
-            <QuickActions
-              parentRef={parentRef}
-              customActionButton={customActionButton}
-              issue={issue}
-              handleDelete={async () => removeIssue(issue.project_id, issue.id)}
-              handleRemoveFromView={
-                removeIssueFromView && (async () => removeIssueFromView(issue.project_id, issue.id))
-              }
-              handleArchive={async () => archiveIssue && archiveIssue(issue.project_id, issue.id)}
-              handleRestore={async () => restoreIssue && restoreIssue(issue.project_id, issue.id)}
-              readOnly={!canEditProperties(issue.project_id ?? undefined)}
-              placements={placement}
-            />
-          )}
+          quickActions={renderQuickActions}
           loadMoreIssues={loadMoreIssues}
           getPaginationData={getPaginationData}
           getGroupIssueCount={getGroupIssueCount}

@@ -6,7 +6,7 @@ import { projectMembershipOf, projectMemberWrites } from "../../fixtures/api";
 import { assetCountOf } from "../../fixtures/assert/storage";
 import { expectQuietConsole, requestsElsewhere } from "../../fixtures/browser";
 import { chooseAttachment, contentFilesPage, textFile, type Prepared } from "../../fixtures/content-files-page";
-import { failedLoads } from "../../fixtures/cycle-pages";
+import { failedLoads, toast } from "../../fixtures/cycle-pages";
 import { createIssue } from "../../fixtures/issues";
 import { test } from "../../fixtures/profile-image-wire";
 import { expect } from "../../fixtures/test";
@@ -29,7 +29,7 @@ test("F13 (page): a member made a guest, on the page that has not read his role 
   const prepared = preparation();
   await chooseAttachment(page, widget, attached);
   const { asset }: Prepared = await (await prepared).json();
-  await expect(page.getByRole("status").filter({ hasText: "File uploaded." })).toBeVisible();
+  await expect(toast(page, "File uploaded.")).toBeVisible();
   await files.quiet();
 
   // The owner makes him a guest. The page reads his role only when it reads the project again, which nothing here

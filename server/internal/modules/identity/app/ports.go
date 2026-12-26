@@ -307,7 +307,7 @@ type APITokenCredential struct {
 	UserActive bool
 }
 
-// APITokenReader reads what authentication and the credential lock need.
+// APITokenReader reads what authentication and the credential check need.
 type APITokenReader interface {
 	// APITokenByHash returns ErrNotFound when no token has hash.
 	APITokenByHash(ctx context.Context, hash []byte) (APITokenCredential, error)

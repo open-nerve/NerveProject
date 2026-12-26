@@ -26,6 +26,7 @@ vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: fa
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => tab.app.label }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
+vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 vi.mock("@/hooks/store/user", () => ({
   useUser: () => tab.app.user,
@@ -44,10 +45,11 @@ export const choices = [
   {
     name: "detail",
     view: (project = "A") => {
-      // the detail's labels change by its own write (useIssueDetail().updateIssue), changed's here as the others' are
-      vi.spyOn(tab.app.issue.issueDetail, "updateIssue").mockImplementation(async (_slug, _project, issue, data) => {
-        await changed(data.label_ids ?? []);
-        return issueDetailOf(issue);
+      // the detail's labels change by the work item's own writes, whose request is changed here, as the others' change is
+      let made = 0;
+      vi.spyOn(tab.app.issue.api, "update").mockImplementation(async (issue, { label_ids = [] }) => {
+        await changed(label_ids);
+        return { ...issueDetailOf(issue), label_ids, updated_at: `2027-01-01T00:00:0${++made}Z` };
       });
       return <IssueLabel workspaceSlug="ws" projectId={project} issueId="x" disabled={false} />;
     },

@@ -6,6 +6,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
+import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -97,9 +98,10 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 const writes = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
+const field = (index: number) => host.querySelectorAll("textarea")[index];
 const edit = (index: number, value: string) =>
   act(async () => {
-    const input = host.querySelectorAll("textarea")[index]!;
+    const input = field(index)!;
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
@@ -114,6 +116,27 @@ const answer = (index: number, html: string) =>
       })
     )
   );
+/** The user's roles from now on. */
+const roles = (inWorkspace: 15 | 20, inProject: 15 | 20) =>
+  act(async () => {
+    const { app, nerve, workspace, project } = tab;
+    nerve.respond = undefined;
+    await loadWorkspaces(nerve, app.workspaceRoot, [{ ...workspace, role: inWorkspace }]);
+    await loadProjects(nerve, app.projectRoot.project, workspace, [{ ...project, member_role: inProject }]);
+  });
+const readUnderThem = () =>
+  act(async () => tab.app.issue.issues.acceptRead(issueDetailOf("x"), tab.app.issue.captureRead()));
+/** What was typed before is shown and saved no more, and what is typed from now on is saved. */
+async function startsAfresh(index: number, stored: string) {
+  expect(field(index)!.value).toBe(stored);
+  await act(async () => vi.advanceTimersByTimeAsync(2000));
+  expect(writes()).toHaveLength(0);
+  await edit(index, "typed since");
+  await act(async () => vi.advanceTimersByTimeAsync(1500));
+  const typed = index === 0 ? { name: "typed since" } : { description_html: "typed since" };
+  expect(writes().map(({ body }) => body)).toMatchObject([typed]);
+  expect(toasts).toHaveLength(0);
+}
 for (const index of [0, 1]) {
   it(`flushes the last unattempted ${index === 0 ? "title" : "description"} through the real command when the entire host leaves`, async () => {
     await edit(index, "last edit");
@@ -135,6 +158,28 @@ for (const index of [0, 1]) {
     await act(async () => vi.advanceTimersByTimeAsync(2000));
     expect(writes()).toHaveLength(0);
     expect(toasts).toHaveLength(0);
+  });
+  it(`starts the ${index === 0 ? "title" : "description"} afresh once the user's role in the workspace alone has changed, the work item staying on screen`, async () => {
+    await roles(20, 20);
+    await readUnderThem();
+    const stored = field(index)!.value;
+    await edit(index, "typed before");
+    // An admin of the workspace no more, and of the project still.
+    await roles(15, 20);
+    await startsAfresh(index, stored);
+  });
+  it(`starts the ${index === 0 ? "title" : "description"} afresh once the user's permission has changed while the work item was being read again`, async () => {
+    const stored = field(index)!.value;
+    await edit(index, "typed before");
+    tab.nerve.respond = undefined;
+    void tab.app.issue.issues.refreshAuthoritative("x");
+    const reads = () => tab.nerve.to("/api/v0/issues/x").filter((call) => call.method === "GET");
+    await act(async () => until(() => reads().length === 1, "the work item, read again"));
+    await roles(15, 20);
+    expect([field(index), tab.app.issue.verification.isUnsettled("x")], "nobody knows yet").toEqual([undefined, true]);
+    await act(async () => reads()[0]!.answer(json(200, issueDetailOf("x"))));
+    await readUnderThem();
+    await startsAfresh(index, stored);
   });
 }
 for (const prior of ["debouncing", "refused", "in-flight"] as const) {

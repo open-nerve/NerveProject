@@ -2,12 +2,13 @@
 
 // A page of the workspace with one work item open, for the tests of what leaving it asks: the real details, peek, intake
 // and notifications, stores, editors and dialogs (fake-body-images.tsx), on a data router like the app's, under the
-// workspace's own layout, whose guard asks. A test file mocks what the layout and the details draw besides.
+// app's own layouts, whose guard asks. A test file mocks what the layouts and the details draw besides.
 
 import { act, useEffect, type ComponentProps, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import { vi } from "vitest";
 import WorkspaceLayout from "@/app/(all)/[workspaceSlug]/layout";
+import AppLayout from "@/app/(all)/layout";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { editorDOM } from "@/components/editor/fake-editor-dom";
 import { NotificationsRoot } from "@/components/workspace-notifications";
@@ -16,6 +17,7 @@ import {
   NotificationPageStateProvider,
   useNotificationPageState,
 } from "@/components/workspace-notifications/page-state";
+import { useSignOut } from "@/hooks/use-sign-out";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { notificationOf } from "@/store/notification/fake-notifications";
 import { bodyImagesTab } from "./fake-body-images";
@@ -38,8 +40,19 @@ export async function closeTab() {
 export const HERE = "/ws/projects";
 export const BEFORE = "/ws/drafts";
 export const NEXT = "/ws/workspace-views";
+/** The account's settings, which are of no workspace. */
+export const ACCOUNT = "/settings/profile/general";
 function Workspace() {
   return <WorkspaceLayout {...({ params: useParams() } as ComponentProps<typeof WorkspaceLayout>)} />;
+}
+/** What signs out there: in the app, a command of the palette. */
+function Account() {
+  const signOut = useSignOut();
+  return (
+    <button type="button" onClick={() => void signOut()}>
+      sign_out
+    </button>
+  );
 }
 /** A row of a list, which peeks at another work item. */
 function Row() {
@@ -83,11 +96,17 @@ function onPage(content: ReactNode, query = "") {
   router = createMemoryRouter(
     [
       {
-        path: "/:workspaceSlug",
-        element: <Workspace />,
+        element: <AppLayout />,
         children: [
-          { path: "projects", element: page },
-          { path: "*", element: null },
+          {
+            path: "/:workspaceSlug",
+            element: <Workspace />,
+            children: [
+              { path: "projects", element: page },
+              { path: "*", element: null },
+            ],
+          },
+          { path: ACCOUNT, element: <Account /> },
         ],
       },
     ],
@@ -222,6 +241,6 @@ export const reloadAsks = () => {
   window.dispatchEvent(event);
   return event.defaultPrevented;
 };
-/** Reads the work item again, which withdraws the body and draws it anew. */
-export const readAgain = () => tab.setBody(tab.canonical().description_html);
+/** The body withdrawn by a read again that failed, and drawn anew by the next, with the input kept. */
+export const redrawn = async () => (await tab.withdraw())();
 export const text = () => document.body.textContent ?? "";

@@ -51,7 +51,9 @@ export interface IUserStore {
   changePassword: (payload: ChangePasswordRequest) => Promise<void>;
   signIn: (credentials: LoginRequest) => Promise<void>;
   signUp: (credentials: RegisterRequest) => Promise<void>;
-  signOut: () => Promise<void>;
+  signOut: (ready: () => Promise<boolean>) => Promise<boolean>;
+  /** Whether the user is on their way out by a signOut, whoever asked for it: while it waits to be ready too. */
+  readonly signingOut: boolean;
   // computed
   projectsWithCreatePermissions: { [projectId: string]: TUserPermissions };
 }
@@ -170,13 +172,21 @@ export class UserStore implements IUserStore {
     await tokenManager.signIn(await this.authService.register(credentials));
   };
 
+  signingOut = false;
   /**
-   * @description signs out this browser's session; once it ends, a new RootStore without a session takes
-   * over (store-context.tsx)
-   * @returns {Promise<void>}
+   * @description signs out this browser's session once ready gives true; once it ends, a new RootStore without a
+   * session takes over (store-context.tsx)
+   * @returns {Promise<boolean>} whether it was signed out: not when ready gives false
    */
-  signOut = async (): Promise<void> => {
-    await tokenManager.signOut();
+  signOut = async (ready: () => Promise<boolean>): Promise<boolean> => {
+    this.signingOut = true;
+    try {
+      if (!(await ready())) return false;
+      await tokenManager.signOut();
+      return true;
+    } finally {
+      this.signingOut = false;
+    }
   };
 
   /**

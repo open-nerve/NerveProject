@@ -140,7 +140,8 @@ const CycleDates = observer(function CycleDates({ cycle, editable }: { cycle: Cy
           to: t("project_cycles.end_date"),
         }}
         mergeDates
-        disabled={!editable || out !== undefined}
+        disabled={!editable}
+        busy={out !== undefined}
       />
     </div>
   );

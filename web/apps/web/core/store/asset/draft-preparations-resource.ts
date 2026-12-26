@@ -17,12 +17,7 @@ export class DraftPreparationsResource extends PagedContent<Asset> {
         throw new Error("Invalid draft preparation scope or binding");
       return page;
     });
-    this.deletion = new ContentDeletion(
-      this,
-      service,
-      () => {},
-      () => this.load()
-    );
+    this.deletion = new ContentDeletion(this, service, () => this.load());
   }
   get uncertainIDs(): readonly string[] {
     return this.deletion.uncertainIDs;

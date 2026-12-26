@@ -92,7 +92,9 @@ export class IssueSubIssuesStore {
       this.accept(answer.data, parentID, scope, read.token);
       await this.states(project);
       if (!read.isCurrent()) throw new SessionChangedError();
-      if (verifyParent) await this.root.issues.refreshAuthoritative(parentID);
+      // Its count, which its rows and its detail show, is the one thing of the parent that its children tell.
+      if (verifyParent && this.root.issues.getIssueById(parentID)?.sub_issues_count !== answer.data.length)
+        await this.root.issues.refreshAuthoritative(parentID);
       if (!read.isCurrent()) throw new SessionChangedError();
       return answer.data.map((child) => child.id);
     });
@@ -122,7 +124,7 @@ export class IssueSubIssuesStore {
   createSubIssues = (ws: string, project: string, parentID: string, ids: string[]): Promise<void> =>
     this.root.writes.enqueueIssueChanges(
       [parentID, ...ids],
-      async () => {
+      async (answered) => {
         const resource = this.resources.entry(ws, project, parentID);
         const scope = this.root.scope(ws, project);
         const token = this.root.captureRead();
@@ -130,7 +132,7 @@ export class IssueSubIssuesStore {
           const old = this.root.issues.getIssueById(id)?.parent_id;
           return old ? [old] : [];
         });
-        const answer = await this.root.detailApi.addSubIssues(parentID, { sub_issue_ids: ids });
+        const answer = await this.root.detailApi.addSubIssues(parentID, { sub_issue_ids: ids }).finally(answered);
         this.accept(answer.data, parentID, scope, token);
         // A batch answer does not contain the previous parent/version. Do not guess its list projection.
         this.root.markScopeListsStale(scope);

@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
+	identitypg "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 )
 
@@ -73,8 +74,7 @@ type assetLink struct {
 // hostLinks are the rows Access.Within locks of alice's write on a draft in
 // Web before any asset's, in its transaction, in this order: her own row FOR
 // NO KEY UPDATE, acme's FOR SHARE, Web's FOR NO KEY UPDATE and the draft's FOR
-// UPDATE (TestAssetContentLockOrder's chain); then each asset it names, in id
-// order, FOR UPDATE.
+// UPDATE; then each asset it names, in id order, FOR UPDATE.
 func hostLinks(w issueWorld, draft uuid.UUID) []assetLink {
 	return []assetLink{{"users", w.ids["alice"], "FOR NO KEY UPDATE"}, {"workspaces", w.acme, "FOR SHARE"},
 		{"projects", w.web, "FOR NO KEY UPDATE"}, {"draft_issues", draft, "FOR UPDATE"}}
@@ -211,5 +211,37 @@ func (aw assetWrite) checkAccessLocks(t *testing.T, w issueWorld, draft uuid.UUI
 	w.contract.CheckResponse(t, a.res.Request, a.res)
 	if a.res.StatusCode != aw.want {
 		t.Errorf("%s = %d %s, want %d", aw.op, a.res.StatusCode, a.body, aw.want)
+	}
+}
+
+// An asset write locks its caller's row first so as to judge his credential
+// again under it. bob asks to upload a file while his password is being
+// reset: his session is live when the request is let in, and the write waits
+// for his row, which the reset holds. Once the reset has committed, the
+// session revoked with it, the write is refused 401 and prepares nothing.
+func TestAPreparationWaitingForAPasswordResetIsRefused(t *testing.T) {
+	w := newObservedIssueWorld(t)
+	before := fileAssetRows(t, w)
+	g, tx := newGate(), requestTx(w.pool)
+	finish := requestBackground(t, func() error {
+		return resetPassword(t.Context(), w.pool, tx, gatedPasswords{identitypg.New(w.pool), g}, "bob@example.com")
+	}, func() { requestOpen(g) })
+	receiveWithin(t, g.held, 5*time.Second, "the reset, holding bob's row")
+
+	req := newRequest(t, http.MethodPost, w.base+"/api/v0/assets", w.tokens["bob"],
+		[]byte(assetPrepareBody("USER_AVATAR", `{"kind":"user"}`, "bob.png", "image/png", 3)))
+	probe := w.observe(req)
+	answered := sendInBackground(req)
+	requestBlocked(t, w.pool, probe, requestPID(t, tx), "users")
+	requestOpen(g)
+	finish()
+
+	a := receiveWithin(t, answered, 5*time.Second, "the answer to the preparation")
+	if a.err != nil {
+		t.Fatal(a.err)
+	}
+	w.contract.CheckResponse(t, req, a.res)
+	if after := fileAssetRows(t, w); a.res.StatusCode != http.StatusUnauthorized || after != before {
+		t.Errorf("the preparation after the reset = %d %s; want 401, file_assets as it was", a.res.StatusCode, a.body)
 	}
 }

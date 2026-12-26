@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
 import type { User } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
@@ -14,10 +14,11 @@ import type { EmojiReactionType } from "@nerve/propel/emoji-reaction";
 import { cn } from "@nerve/utils";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
+import { useSends } from "@/hooks/use-sends";
 import { followInSession } from "@/lib/in-session";
 import { DetailResourceError } from "@/components/issues/issue-detail-widgets/resource-error";
 import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { useRefusedChange } from "@/components/issues/use-late-refusal";
 
 type IssueReactionProps = {
   workspaceSlug: string;
@@ -41,40 +42,34 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
   const { workspaceSlug, projectId, issueId, currentUser, disabled = false, className = "" } = props;
   const { t } = useTranslation();
   const [isPickerOpen, setIsPickerOpen] = useState(false);
-  const [pending, setPending] = useState(false);
-  const sending = useRef(false);
+  // Of this keyed host, whose busy state ends even if its permission proof expired meanwhile.
+  const { sending, send } = useSends();
   const detail = useIssueDetail();
   const { reaction } = detail;
   const { getUserDetails } = useMember();
-  const refuse = useRefusalToast();
+  const refusedChange = useRefusedChange();
   const scope = useDetailScope(workspaceSlug, projectId, issueId);
   const reactionIds = reaction.getReactionsByIssueId(issueId);
   const userReactions = new Set(reaction.reactionsByUser(issueId, currentUser.id).map((row) => row.reaction));
 
   const react = async (value: string) => {
     const current = scope();
-    if (disabled || sending.current || !current()) return;
-    sending.current = true;
-    setPending(true);
-    await followInSession(
-      async () =>
-        userReactions.has(value)
-          ? detail.removeReaction(workspaceSlug, projectId, issueId, value)
-          : detail.createReaction(workspaceSlug, projectId, issueId, value),
-      {
-        failed: (error) => {
-          if (current()) refuse(error);
-        },
-      }
+    if (disabled || !current()) return;
+    await send(value, () =>
+      followInSession(
+        async () =>
+          userReactions.has(value)
+            ? detail.removeReaction(workspaceSlug, projectId, issueId, value)
+            : detail.createReaction(workspaceSlug, projectId, issueId, value),
+        { failed: refusedChange(issueId, current) }
+      )
     );
-    // Busy state belongs to this keyed host, even if its permission proof expired.
-    sending.current = false;
-    setPending(false);
   };
   const reactions: EmojiReactionType[] = Object.entries(reactionIds ?? {}).map(([value, ids]) => ({
     emoji: stringToEmoji(value),
     count: ids.length,
     reacted: userReactions.has(value),
+    busy: sending.has(value),
     users: ids.map((id) => {
       const row = reaction.getReactionById(issueId, id);
       return (row && getUserDetails(row.actor_id)?.display_name) || t("common.deactivated_user");
@@ -89,7 +84,7 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
         issueId={issueId}
         retry={() => reaction.retry(workspaceSlug, projectId, issueId)}
       />
-      <fieldset disabled={disabled || pending} className="flex min-w-0 items-center gap-2">
+      <fieldset disabled={disabled} className="flex min-w-0 items-center gap-2">
         <EmojiReactionGroup
           reactions={reactions}
           onReactionClick={(emoji) => void react(Array.from(emoji, (char) => char.codePointAt(0)).join("-"))}
@@ -101,7 +96,6 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
             isOpen={isPickerOpen}
             handleToggle={setIsPickerOpen}
             onChange={(value) => void react(value)}
-            disabled={disabled || pending}
             searchPlaceholder={t("search")}
             buttonClassName="inline-flex size-6 items-center justify-center rounded hover:bg-layer-1"
             label={

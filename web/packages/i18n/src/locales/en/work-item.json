@@ -176,6 +176,7 @@
       "error": "Please select at least one work item",
       "empty": "No work items selected",
       "add_selected": "Add selected work items",
+      "not_added": "{count, plural, one {# work item was} other {# work items were}} not added",
       "select_all": "Select all",
       "deselect_all": "Deselect all"
     },

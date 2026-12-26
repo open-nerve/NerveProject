@@ -70,11 +70,10 @@ it("keeps a field confirmed with nothing read when a read started before it answ
   await read.promise;
   expect(store.getIssueFilters("A")?.richFilters).toEqual(high);
   expect(store.getIssueFilters("A")?.displayProperties?.state).toBe(false);
-  const list = await requestedIssue(
-    nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 20 }),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const list = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 20 }), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   expect(list.call.query).toMatchObject({ priority: "high" });
   list.call.answer(json(200, { total: 0, data: [], next_cursor: null }));
   await list.promise;

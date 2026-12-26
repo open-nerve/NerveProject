@@ -101,6 +101,8 @@ R14 的两个后果（预检 O3，与 B-14 一致，§7 第 3 条登记）：收
 
 **`ConfirmedContentNotice`**（`C/components/issues/detail-host.tsx:64-73`）：画在 `IN/content/root.tsx` 的 `IssueDetailHost` 之内、页头之前（它读宿主的输入 context，画在宿主之外读不到；同 M4 详情 `C/components/issues/issue-detail/root.tsx:91` 与浮层 `peek-overview/view.tsx:171`），确认的上传或删除之后说出结果。
 
+> 2026-12-25 起，附件传好、删掉由右下角的提示说，`ConfirmedContentNotice` 已删；本文各处提到它的地方照当时写。
+
 ### 2.3 附件与链接（R10、R11）
 
 新文件 `IN/content/widgets.tsx`（约 70–90 行），由 `detail.tsx` 在属性之后渲染，在 `IssueDetailHost` 之内（弹窗的 context 现成，`IN/content/root.tsx:163`）。它读项目与角色（R10 的规则写在它里面），收入 `K` 的 `project-address-route` 并带样例（预检 m13）。

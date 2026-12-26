@@ -4,45 +4,32 @@
  * See the LICENSE file for details.
  */
 
-import { differenceInCalendarDays } from "date-fns/differenceInCalendarDays";
 import { isEmpty } from "lodash-es";
 // nerve imports
 import { STATE_GROUPS } from "@nerve/constants";
 import type { StateGroup } from "@nerve/api-client";
 import type { IIssueDisplayFilterOptions, IIssueDisplayProperties } from "@nerve/types";
 import { EIssueLayoutTypes } from "@nerve/types";
-// local imports
-import { getDate } from "../datetime";
-import { isEditorEmpty } from "../editor";
 
 /**
- * @description check if the issue due date should be highlighted
- * @param date
- * @param stateGroup
- * @returns boolean
+ * Whether a work item's due date is to stand out: its day has come, and the work is not over. The caller says which day
+ * it is, as what it shows has to go on with the day; both days are written as nerve writes one, "2026-10-15".
  */
 export const shouldHighlightIssueDueDate = (
-  date: string | Date | null,
-  stateGroup: StateGroup | undefined
+  date: string | null,
+  stateGroup: StateGroup | undefined,
+  today: string
 ): boolean => {
   if (!date || !stateGroup) return false;
   // if the issue is completed or cancelled, don't highlight the due date
   if ([STATE_GROUPS.completed.key, STATE_GROUPS.cancelled.key].includes(stateGroup)) return false;
 
-  const parsedDate = getDate(date);
-  if (!parsedDate) return false;
-
-  const targetDateDistance = differenceInCalendarDays(parsedDate, new Date());
-
-  // if the issue is overdue, highlight the due date
-  return targetDateDistance <= 0;
+  // days so written sort as they follow each other
+  return date <= today;
 };
 
-export const getDescriptionPlaceholderI18n = (isFocused: boolean, description: string | undefined): string => {
-  const isDescriptionEmpty = isEditorEmpty(description);
-  if (!isDescriptionEmpty || isFocused) return "common.press_for_commands";
-  else return "common.click_to_add_description";
-};
+export const getDescriptionPlaceholderI18n = (isFocused: boolean, isDescriptionEmpty: boolean): string =>
+  isDescriptionEmpty && !isFocused ? "common.click_to_add_description" : "common.press_for_commands";
 
 /**
  * @description This method is used to apply the display filters on the issues

@@ -18,7 +18,7 @@ import {
   StateOutline,
   UserOutline,
 } from "@makeplane/propel/icons";
-import { cn, getDate, renderFormattedPayloadDate, shouldHighlightIssueDueDate } from "@nerve/utils";
+import { cn, getDate, renderFormattedPayloadDate } from "@nerve/utils";
 // components
 import { DateDropdown } from "@/components/dropdowns/date";
 import { ButtonAvatars } from "@/components/dropdowns/member/avatar";
@@ -31,6 +31,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { assigneeSetChange } from "@/lib/assignee-set";
+import { isDue } from "@/lib/today";
 import { inIntake } from "@/store/issue/intake/status";
 // components
 import { IssueParentSelectRoot } from "@/components/issues/parent-select-root";
@@ -172,7 +173,7 @@ export const PeekOverviewProperties = observer(function PeekOverviewProperties(p
               buttonContainerClassName="w-full text-left h-7.5"
               buttonClassName={cn("text-body-xs-medium", {
                 "text-placeholder": !issue.target_date,
-                "text-danger-primary": shouldHighlightIssueDueDate(issue.target_date, stateDetails?.group),
+                "text-danger-primary": isDue(issue.target_date, stateDetails?.group),
               })}
               hideIcon
               clearIconClassName="h-3 w-3 hidden group-hover:inline text-primary"

@@ -6,10 +6,12 @@ import { formAlert, signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { bearer, createPAT, emailFor, login, password, recordOf, register, registeredPAT } from "../../fixtures/auth";
 import { deferred } from "../../fixtures/deferred";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
+import { recordApi } from "../../fixtures/cycle-pages";
 import { closedByEscape, modalDialog } from "../../fixtures/dialogs";
 import { answerTo, registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { nerveUsers } from "../../fixtures/users";
+import { settled } from "../../fixtures/workspace-view-pages";
 
 // A12, deactivating an account (M2 design 2, decision 3), with the
 // administrator's nerve users activate and deactivate.
@@ -46,6 +48,7 @@ test("A12 (page): the general page deactivates the account once confirmed; the s
   await login(api, email);
   const page = await signedInPage(tokens);
   const watch = await watchPage(page);
+  const recorded = recordApi(page);
   await page.goto("/settings/profile/general");
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-theme", "dark");
@@ -56,6 +59,8 @@ test("A12 (page): the general page deactivates the account once confirmed; the s
   await page.getByRole("button", { name: "Deactivate account" }).click();
   await expect(modalDialog(page)).toHaveAccessibleName("Deactivate your account");
   await expect(page.getByText("ask an administrator of this server to reactivate it", { exact: false })).toBeVisible();
+  // nerve refuses a read whose session has ended: the page's are answered first.
+  await settled(page, recorded);
   const deactivated = await answerTo(page, "POST", "/api/v0/me/deactivate", () =>
     page.getByRole("button", { name: "Confirm" }).click()
   );

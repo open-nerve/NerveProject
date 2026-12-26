@@ -62,7 +62,7 @@ export interface IIssueDetail
   getIsIssuePeeked: (issueId: string) => boolean;
   // actions
   setPeekIssue: (peekIssue: TPeekIssue | undefined) => void;
-  setLastWidgetAction: (action: TWorkItemWidgets) => void;
+  openWidget: (widget: TWorkItemWidgets) => void;
   toggleOpenWidget: (state: TWorkItemWidgets) => void;
   // store
   rootIssueStore: IIssueRootStore;
@@ -103,7 +103,7 @@ export class IssueDetail implements IIssueDetail {
       // computed
       // action
       setPeekIssue: action,
-      setLastWidgetAction: action,
+      openWidget: action,
       toggleOpenWidget: action,
     });
 
@@ -126,8 +126,9 @@ export class IssueDetail implements IIssueDetail {
 
   // actions
   setPeekIssue = (peekIssue: TPeekIssue | undefined) => (this.peekIssue = peekIssue);
-  setLastWidgetAction = (widget: TWorkItemWidgets) => {
-    this.openWidgets = [widget];
+  /** Opens the section that something was added to: the others stay as the user has them. */
+  openWidget = (widget: TWorkItemWidgets) => {
+    if (!this.openWidgets.includes(widget)) this.toggleOpenWidget(widget);
   };
   toggleOpenWidget = (state: TWorkItemWidgets) => {
     if (this.openWidgets && this.openWidgets.includes(state))

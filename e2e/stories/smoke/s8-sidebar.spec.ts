@@ -12,19 +12,22 @@ import { expect, test } from "../../fixtures/test";
 
 /**
  * The heading of one of the sidebar's lists is named by its words and says whether the list shows: Enter on heading
- * closes the list, first, the list's first entry, going, and Enter opens it again, the focus staying on the heading.
+ * closes the list, first, the list's first entry, going, and Enter opens it again, first there again, the focus staying
+ * on the heading.
  * Its chevron, which does what the heading does, is neither read nor a Tab stop: the heading's row reads buttonsInRow
  * buttons, the heading one of them.
  */
 async function togglesByEnter(heading: Locator, first: Locator, buttonsInRow: number): Promise<void> {
   const page = heading.page();
   await expect(heading).toHaveAttribute("aria-expanded", "true");
+  await expect(first).toBeVisible();
   await heading.focus();
   await page.keyboard.press("Enter");
   await expect(heading).toHaveAttribute("aria-expanded", "false");
   await expect(first).toHaveCount(0);
   await page.keyboard.press("Enter");
   await expect(heading).toHaveAttribute("aria-expanded", "true");
+  await expect(first).toBeVisible();
   await expect(heading).toBeFocused();
   await expect(heading.locator("xpath=..").getByRole("button")).toHaveCount(buttonsInRow);
 }

@@ -54,7 +54,7 @@ export const IssueParentSiblings = observer(function IssueParentSiblings(props: 
           projectId={projectId}
           issueId={parentId}
         />
-      ) : isLoading ? (
+      ) : isLoading && !subIssueIds ? (
         <div className="flex items-center gap-2 px-1 py-1 text-left text-11 whitespace-nowrap text-secondary">
           Loading
         </div>

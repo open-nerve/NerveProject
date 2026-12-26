@@ -8,14 +8,14 @@ import type { IssueRootStore } from "@/store/issue/root.store";
 import { workspacePageId } from "@/store/issue/workspace/page-id";
 import type { IssueActions } from "@/hooks/use-issues-actions";
 import { useUserPermissions } from "@/hooks/store/user";
-import { useSessionSWR } from "@/lib/use-session-swr";
 import { isPlanningPageStoreType, PLANNING_PAGE_DOMAINS } from "./planning-page-domains";
+import { useListRead } from "./use-list-read";
 
-/** A mounted layout's first page belongs to its session, scope, page, view and query. */
+/** A mounted layout's list belongs to its session, scope, page, view and query: shown and read as useListRead has it. */
 export function useIssueListMount(
   type: EIssuesStoreType,
   root: IssueRootStore,
-  fetchIssues: IssueActions["fetchIssues"],
+  selectIssues: IssueActions["selectIssues"],
   options: IssueListOptions | undefined,
   viewId?: TProfileViews,
   variant = ""
@@ -75,5 +75,5 @@ export function useIssueListMount(
           JSON.stringify(options),
         ] as const)
       : null;
-  return useSessionSWR(key, () => fetchIssues("init-loader", options!, viewId), { dedupingInterval: 0 });
+  useListRead(root, key, () => selectIssues(options!, viewId));
 }

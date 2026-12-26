@@ -1,11 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Issue, IssueDetail } from "@nerve/api-client";
-import { computed, makeObservable, observable, runInAction } from "mobx";
+import { makeObservable, observable, runInAction } from "mobx";
 import { ReconciledByKey } from "@/lib/reconciled";
 import { compareIssueTime } from "@/lib/issue-order";
 import type { ConfirmedIssueChange } from "@/lib/paged-groups";
 import { inIntake } from "./intake/status";
-import type { IssueReadToken, IssueRootStore } from "./root.store";
+import type { IssueReadToken, IssueRootStore, ListPageRead } from "./root.store";
 
 type Entity = Issue | IssueDetail | null;
 export type IIssueStore = IssueStore;
@@ -18,14 +18,7 @@ export class IssueStore {
   private readonly withdrawn = observable.set<string>();
   readonly issuesIdentifierMap: Record<string, string> = {};
   constructor(private readonly root: IssueRootStore) {
-    makeObservable(this, { issuesMap: computed, issuesIdentifierMap: observable });
-  }
-  get issuesMap(): Readonly<Record<string, Issue | IssueDetail>> {
-    return Object.freeze(
-      Object.fromEntries(
-        this.canonical.values().flatMap((issue) => (issue && this.getIssueById(issue.id) ? [[issue.id, issue]] : []))
-      )
-    );
+    makeObservable(this, { issuesIdentifierMap: observable });
   }
   /**
    * A list row landing over a held detail keeps the detail's own fields: its HTML, the caller's subscription, its intake
@@ -50,7 +43,7 @@ export class IssueStore {
     Object.freeze(merged.label_ids);
     return Object.freeze(merged);
   };
-  acceptRead(answer: Issue | IssueDetail, token: IssueReadToken): void {
+  acceptRead(answer: Issue | IssueDetail, token: IssueReadToken, from?: ListPageRead): void {
     if (
       !this.root.isReadCurrent(token, [answer.project_id], answer.workspace_id) ||
       !this.root.canSeeIssue(answer) ||
@@ -75,8 +68,10 @@ export class IssueStore {
       this.permissionProof.set(answer.id, token.permission);
       this.withdrawn.delete(answer.id);
     });
-    // No list counts a withdrawn copy, and each was marked stale as it was withdrawn: its return changes none of them.
-    this.root.observeRead(withdrawn ? undefined : held, answer);
+    // No list has one that nerve had said is not there: they are to be read again for its return. Nor a withdrawn copy,
+    // but each list was marked stale as that was withdrawn: its return changes none of them.
+    const before = this.root.verification.wasMissing(answer.id) ? null : held;
+    this.root.observeRead(withdrawn ? undefined : before, answer, from);
     this.root.verification.accept(answer.id, token);
     const identifier = this.root.rootStore.projectRoot.project.getProjectIdentifierById(answer.project_id);
     if (identifier) this.addIssueIdentifier(`${identifier}-${answer.sequence_id}`, answer.id);
@@ -139,7 +134,7 @@ export class IssueStore {
       this.root.permissionReads.current(this.permissionProof.get(issueId) ?? 0, issue.workspace_id, [
         issue.project_id,
       ]) &&
-      !this.root.verification.isUncertain(issueId)
+      !this.root.verification.withholds(issueId)
       ? issue
       : undefined;
   };

@@ -1,11 +1,16 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { when } from "mobx";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
+import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { StoreContext } from "@/lib/store-context";
 import { errorMessageKey } from "@/lib/error-messages";
+import { oneAtATime } from "@/lib/one-at-a-time";
+import { leavesNothing, useLeaveConfirmation } from "@/components/common/leave-guard";
 import { useContentUpload } from "@/hooks/use-content-assets";
+import { useSends } from "@/hooks/use-sends";
 import type { ContentView } from "@/store/asset/content-view";
 import type { AttachmentResource } from "@/store/asset/attachment-resource";
 import { AttachmentPicker } from "./picker";
@@ -17,77 +22,80 @@ export const Attachments = observer(function Attachments({
   resource,
   readOnly = false,
   onDialogOpened,
-  onDialogLeft,
   onBusyChange,
-  takeFocus,
-  beginCommand,
 }: {
   view: ContentView;
   resource: AttachmentResource;
   readOnly?: boolean;
   onDialogOpened?(): () => void;
-  onDialogLeft?(): void;
   /** Whether a transfer is on the wire; a host that moves or publishes must wait for it. */
   onBusyChange?(busy: boolean): void;
-  /**
-   * The command a host re-read confirmed while it unmounted this widget, once, so that the focus it lost returns; none
-   * where the user has given the focus to another control meanwhile.
-   */
-  takeFocus?(): "uploaded" | "deleted" | undefined;
-  /** A transfer or deletion starts: the host's notice of an earlier result ends. */
-  beginCommand?(): void;
 }) {
   const { t } = useTranslation();
   const root = useContext(StoreContext);
   const upload = useContentUpload(readOnly ? undefined : view, "attachment");
   const refresh = useRef<HTMLButtonElement>(null);
-  const picker = useRef<HTMLInputElement>(null);
   const [selection, setSelection] = useState<{ resource: AttachmentResource; row: AttachmentRow }>();
+  // the reads the user has asked for
+  const { sending: asked, send } = useSends();
+  const [inTurn] = useState(oneAtATime);
+  // A file on its way is lost with the page and with the session, which wait for it, or ask first. A leaving inside the
+  // app, which ends this section, gives it up unasked.
+  const transfer = useMemo(
+    () => ({
+      held: false,
+      get saving() {
+        return !!upload?.busy;
+      },
+    }),
+    [upload]
+  );
+  useLeaveConfirmation(transfer, leavesNothing);
   useEffect(() => {
     void resource.load().catch(() => undefined);
   }, [resource]);
-  const [returning, setReturning] = useState<"uploaded" | "deleted">();
-  useLayoutEffect(() => {
-    if (!view.current) return;
-    const kind = takeFocus?.();
-    if (kind) setReturning(kind);
-  }, [view, takeFocus]);
-  const pickerExpected = !readOnly && view.canWrite("attachment");
-  useLayoutEffect(() => {
-    if (!returning) return;
-    const target = returning === "uploaded" && pickerExpected ? picker.current : refresh.current;
-    // The picker mounts with its upload session, a render after this widget; the reload control waits for the read.
-    if (!target || target.disabled) return;
-    setReturning(undefined);
-    if (focusLost()) target.focus({ preventScroll: true });
-  }, [returning, upload, pickerExpected, resource.loading]);
   if (!view.current) return null;
   const selected = selection?.resource === resource ? selection.row : undefined;
+  const unread = resource.nextCursor === undefined;
+  /** Reads what the user asks for once nothing is being read: it would take the place of a read that is out. */
+  const ask = (what: "again" | "more", read: () => Promise<void>) =>
+    void send(what, () =>
+      inTurn(async () => {
+        await when(() => !resource.loading);
+        await read();
+      })
+    ).catch(() => undefined);
+  /** In a toast, as what this stands in may leave the page: the work item is read again after each change to its files. */
+  const say = (key: string) => setToast({ type: TOAST_TYPE.SUCCESS, title: t("common.success"), message: t(key) });
   return (
     <div className="space-y-3">
       {upload && (
         <AttachmentPicker
-          input={picker}
           upload={upload}
-          onUploaded={(asset) => resource.afterUpload(asset)}
-          onBusyChange={(busy) => {
-            if (busy) beginCommand?.();
-            onBusyChange?.(busy);
-          }}
+          onUploaded={(asset) =>
+            resource.afterUpload(asset, () => {
+              say("content_files.confirmed_upload");
+              // The picker is the next file's: this one shows in the list, once that is read again.
+              upload.reset();
+            })
+          }
+          onBusyChange={onBusyChange}
         />
       )}
       <div className="flex items-center justify-between">
+        {/* What is held stays as it is read again: that is said only to the user who asked for it. */}
         <p aria-live="polite" className="text-13 text-secondary">
-          {resource.loading ? t("content_files.reading") : resource.rows.length === 0 ? t("content_files.empty") : null}
+          {asked.size > 0 || (resource.loading && unread)
+            ? t("content_files.reading")
+            : !unread && resource.rows.length === 0
+              ? t("content_files.empty")
+              : null}
         </p>
         <Button
           ref={refresh}
           type="button"
           variant="secondary"
-          disabled={resource.loading}
-          onClick={() => {
-            void resource.retryRead().catch(() => undefined);
-          }}
+          onClick={() => ask("again", () => resource.retryRead())}
         >
           {t("content_files.refresh")}
         </Button>
@@ -106,6 +114,7 @@ export const Attachments = observer(function Attachments({
         remove={
           !readOnly && view.canRemoveAttachment()
             ? (row) => {
+                // What has the focus as the dialog opens gets it back, and the row goes with its file.
                 refresh.current?.focus();
                 setSelection({ resource, row });
               }
@@ -113,14 +122,7 @@ export const Attachments = observer(function Attachments({
         }
       />
       {resource.nextCursor && (
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={resource.loading}
-          onClick={() => {
-            void resource.more().catch(() => undefined);
-          }}
-        >
+        <Button type="button" variant="secondary" onClick={() => ask("more", () => resource.more())}>
           {t("content_files.more")}
         </Button>
       )}
@@ -128,14 +130,10 @@ export const Attachments = observer(function Attachments({
         <DeleteAttachmentDialog
           key={selected.id}
           onDialogOpened={onDialogOpened}
-          onDialogLeft={onDialogLeft}
           view={view}
           file={selected}
           uncertain={resource.uncertainIDs.includes(selected.id)}
-          remove={(id) => {
-            beginCommand?.();
-            return resource.remove(id);
-          }}
+          remove={(id) => resource.remove(id, () => say("content_files.confirmed_delete"))}
           verify={() => resource.verifyDeletion()}
           onClose={() => setSelection(undefined)}
         />
@@ -143,4 +141,3 @@ export const Attachments = observer(function Attachments({
     </div>
   );
 });
-const focusLost = () => !document.activeElement || document.activeElement === document.body;

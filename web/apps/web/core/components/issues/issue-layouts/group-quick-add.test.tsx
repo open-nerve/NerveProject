@@ -113,7 +113,7 @@ async function list(query: Record<string, string>, page: IssueListPage) {
   await answered(
     tab.nerve,
     () =>
-      tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      tab.app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 10,
         query: { order_by: "sort_order", ...query },
       }),
@@ -129,7 +129,6 @@ const group = (key: string, id = `in-${key}`) => ({ key, total: 1, data: [listIs
 const create = (project: string | null | undefined, body: IssueCreate) =>
   project ? tab.app.issue.projectIssues.createIssue("ws", project, body) : Promise.resolve(undefined);
 const common = {
-  issuesMap: {},
   orderBy: "sort_order" as const,
   updateIssue: undefined,
   quickActions: () => null,

@@ -4,7 +4,7 @@ import { act, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueIntake, Project } from "@nerve/api-client";
-import { problem } from "@/lib/auth/fake-nerve";
+import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { acme, detailOf, intakeTab } from "@/store/issue/intake/fake-intake";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
@@ -168,15 +168,24 @@ describe("IntakeDetail, who changes the work item (spec 2.7)", () => {
     expect(versions()).toBe(reads);
   });
 
-  it("says it is loading while the work item is read again, and why that read failed, with its retry", async () => {
+  it("stays while the work item is read again, and says why that read failed, with its retry, in its place", async () => {
     await shown(ADMIN, "pending");
+    const title = host.querySelector('input[aria-label="title"]');
     const again = tab.app.issue.issues.refreshAuthoritative("i-x").catch(() => undefined);
     await act(async () => until(() => tab.nerve.calls.length === 1, "the read again"));
-    expect(host.querySelector('[role="status"]')?.textContent).toBe("common.loading");
-    expect(host.querySelector('input[aria-label="title"]')).toBeNull();
+    expect([host.querySelector('input[aria-label="title"]'), host.querySelector('[role="status"]')]).toEqual([
+      title,
+      null,
+    ]);
     tab.nerve.calls[0]!.answer(problem(503, "service.unavailable"));
     await act(async () => void (await again));
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("common.retry");
+    expect(host.querySelector('input[aria-label="title"]')).toBeNull();
+    await act(async () => host.querySelector<HTMLButtonElement>('[role="alert"] button')!.click());
+    await act(async () => until(() => tab.nerve.calls.length === 2, "the retry"));
+    expect(host.querySelector('input[aria-label="title"]'), "not before nerve gives it").toBeNull();
+    await act(async () => tab.nerve.calls[1]!.answer(json(200, detailOf("x", { intake: intakeOf("pending") }))));
+    expect(host.querySelector('input[aria-label="title"]')).not.toBeNull();
   });
 });
 

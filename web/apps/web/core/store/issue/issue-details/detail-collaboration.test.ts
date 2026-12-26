@@ -174,6 +174,20 @@ it.each(["comment", "issueReaction"] as const)(
   }
 );
 
+it("a comment reaction made while the work item is read again does not have it read once more", async () => {
+  replies("commentReaction");
+  const answer = tab.nerve.respond!;
+  tab.nerve.respond = (call) => {
+    if (call.path !== "/api/v0/issues/x" || tab.nerve.to(call.path).length > 1) answer(call);
+  };
+  const again = track(tab.app.issue.issues.refreshAuthoritative("x"));
+  await until(() => tab.nerve.to("/api/v0/issues/x").length === 1, "the read again");
+  await operate("commentReaction");
+  expect(tab.nerve.to("/api/v0/issues/x")).toHaveLength(1);
+  tab.nerve.to("/api/v0/issues/x")[0]!.answer(json(200, updated));
+  await until(() => again.settled, "its end");
+});
+
 it("a comment reaction cannot erase a pending core-read failure from the prior comment write", async () => {
   replies("comment");
   const fallback = tab.nerve.respond!;

@@ -5,11 +5,13 @@
 // browser's) and the dialog are real. What the details and the peek do with it: ../issues/leaving.test.tsx.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { runInAction } from "mobx";
+import { observable, runInAction } from "mobx";
+import { observer } from "mobx-react";
 import { createBrowserRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { heldChange } from "@/lib/auth/fake-tab";
 import { track } from "@/lib/auth/fake-time";
-import { answerLeave, heldInput, leaveQuestion, letGo, View } from "./fake-held-input";
+import { answerLeave, heldInput, keptInput, leaveQuestion, letGo, View } from "./fake-held-input";
 import { LeaveGuardProvider, useLeave, useLeaveSession, type Leaving } from "./leave-guard";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
@@ -18,13 +20,18 @@ let host: HTMLDivElement, root: Root;
 let router: ReturnType<typeof createBrowserRouter>;
 let page: ReturnType<typeof heldInput>, peek: ReturnType<typeof heldInput>;
 let leave: ReturnType<typeof useLeave>;
-let leaveSession: ReturnType<typeof useLeaveSession>;
+let leaveSession: () => Promise<boolean>;
+/** Hears that a sign-out is asked about. */
+const onAsk = vi.fn<() => void>();
 let warned: ReturnType<typeof vi.spyOn>;
+/** What the page at /ws/here/slow waits for before it is shown, as a page's code on its way. */
+let slow: ReturnType<typeof heldChange<null>>;
 const anotherPage = (leaving: Leaving) => leaving.kind === "page" && leaving.from.pathname !== leaving.to.pathname;
 const pageOrPeek = (leaving: Leaving) => leaving.kind === "peek" || anotherPage(leaving);
 function Page() {
   leave = useLeave();
-  leaveSession = useLeaveSession();
+  const leaves = useLeaveSession();
+  leaveSession = () => leaves(onAsk);
   return (
     <>
       <input aria-label="field" />
@@ -33,6 +40,15 @@ function Page() {
     </>
   );
 }
+/** The session the tab is in; what is below the guard is each session's own, as below AuthenticationWrapper. */
+const session = observable.box("mine");
+const Guarded = observer(function Guarded() {
+  return (
+    <LeaveGuardProvider session={session.get()}>
+      <Page key={session.get()} />
+    </LeaveGuardProvider>
+  );
+});
 beforeEach(async () => {
   vi.useFakeTimers();
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -46,8 +62,11 @@ beforeEach(async () => {
   );
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   warned = vi.spyOn(console, "warn");
+  onAsk.mockReset();
   page = heldInput();
   peek = heldInput();
+  slow = heldChange();
+  runInAction(() => session.set("mine"));
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -55,11 +74,11 @@ beforeEach(async () => {
   router = createBrowserRouter([
     {
       path: "/ws/here",
-      element: (
-        <LeaveGuardProvider>
-          <Page />
-        </LeaveGuardProvider>
-      ),
+      element: <Guarded />,
+      children: [
+        { index: true, element: null },
+        { path: "slow", element: null, loader: () => slow.sent },
+      ],
     },
     { path: "*", element: null },
   ]);
@@ -116,12 +135,29 @@ it("a navigation while the question of another leaving is open takes its place",
   await answerLeave("discard");
   expect([window.location.pathname, go.mock.calls.length]).toEqual(["/ws/before", 0]);
 });
+it("a sign-out asked for while the question of another leaving is open is none, and that question stays", async () => {
+  await back();
+  const signedOut = track(leaveSession());
+  await settled();
+  expect([signedOut.value, onAsk.mock.calls.length]).toEqual([false, 0]);
+  await answerLeave("discard");
+  expect([leaveQuestion(), window.location.pathname]).toEqual([undefined, "/ws/before"]);
+});
+it("a sign-out that waits for a save asks nothing any more once the user has gone to another page", async () => {
+  await letGo(peek);
+  await act(async () => runInAction(() => Object.assign(page, { held: false, saving: true })));
+  const waiting = track(leaveSession());
+  await back();
+  expect([waiting.value, window.location.pathname, leaveQuestion()]).toEqual([false, "/ws/before", undefined]);
+  expect(onAsk).not.toHaveBeenCalled();
+});
 it("a navigation takes the place of a sign-out asked about too, which can then be asked for again", async () => {
   const first = track(leaveSession());
   await settled();
   expect(leaveQuestion()).toBeDefined();
   await back();
   expect([first.value, document.querySelectorAll('[role="dialog"]').length]).toEqual([false, 1]);
+  expect(onAsk).toHaveBeenCalledTimes(1);
   await answerLeave("common.cancel");
   expect([leaveQuestion(), window.location.pathname]).toEqual([undefined, "/ws/here"]);
   const second = track(leaveSession());
@@ -133,12 +169,40 @@ it("a navigation asked about while a sign-out waits for a save has the sign-out 
   await act(async () => runInAction(() => Object.assign(peek, { held: false, saving: true })));
   const signedOut = track(leaveSession());
   await back();
-  expect([signedOut.settled, leaveQuestion() === undefined]).toEqual([false, false]);
+  expect([signedOut.value, leaveQuestion() === undefined]).toEqual([false, false]);
   await letGo(peek);
   await settled();
-  expect([signedOut.value, document.querySelectorAll('[role="dialog"]').length]).toEqual([false, 1]);
+  expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
   await answerLeave("discard");
   expect(window.location.pathname, "the answer is the navigation's").toBe("/ws/before");
+});
+it("a sign-out that waits for a save is given up as soon as the user goes elsewhere, not as he arrives", async () => {
+  await letGo(page);
+  await act(async () => runInAction(() => Object.assign(peek, { held: false, saving: true })));
+  const before = track(leaveSession());
+  await navigate("/ws/here/slow");
+  expect([before.value, window.location.pathname]).toEqual([false, "/ws/here"]);
+  const onTheWay = track(leaveSession());
+  await act(async () => slow.answer(null));
+  await settled();
+  expect([onTheWay.settled, window.location.pathname]).toEqual([false, "/ws/here/slow"]);
+  await letGo(peek);
+  expect(onTheWay.value).toBe(true);
+});
+it.each([
+  ["waits for a save", { held: false, saving: true }],
+  ["is asked about", { held: true, saving: false }],
+])("a sign-out that %s is given up with its session, and the next session waits for nothing of it", async (_, left) => {
+  await letGo(peek);
+  await act(async () => runInAction(() => Object.assign(page, left)));
+  const before = track(leaveSession());
+  await settled();
+  expect([before.settled, leaveQuestion() !== undefined]).toEqual([false, left.held]);
+  [page, peek] = [keptInput(), keptInput()];
+  await act(async () => runInAction(() => session.set("another account's")));
+  await settled();
+  expect([before.value, leaveQuestion()]).toEqual([false, undefined]);
+  expect(await leaveSession()).toBe(true);
 });
 it("asks again after a refusal, and gives up the question with the input", async () => {
   await back();

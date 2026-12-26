@@ -38,7 +38,7 @@ beforeEach(async () => {
   await render(<Probe />);
   const first = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.archivedIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
+    () => tab.app.issue.archivedIssues.fetchIssues("ws", "A", { limit: 10 }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   first.call.answer(json(200, issuePageOf([])));

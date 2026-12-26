@@ -138,9 +138,19 @@ const layouts: Record<
   },
 };
 
+/** Draws the layout on the cycle's page, or the layout shown again, read-only as the page then is. */
+function draw(layout: Layout, readOnly?: boolean) {
+  const { Root } = layouts[layout];
+  return tab.render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter>
+        <Root QuickActions={Recorded} readOnly={readOnly} />
+      </MemoryRouter>
+    </SWRConfig>
+  );
+}
 /** Shows the layout on the cycle's page with the page's display and one row, grouped as said if not as the layout is. */
 async function show(layout: Layout, readOnly?: boolean, group?: { by: "created_by_id"; key: string }) {
-  const { Root } = layouts[layout];
   const display = { ...layouts[layout].display, ...(group && { group_by: group.by }) };
   const page = group
     ? { total: 1, groups: [{ key: group.key, total: 1, data: [first], next_cursor: null }] }
@@ -158,13 +168,7 @@ async function show(layout: Layout, readOnly?: boolean, group?: { by: "created_b
     preferences,
     "the cycle page's preferences"
   );
-  await tab.render(
-    <SWRConfig value={{ provider: () => new Map() }}>
-      <MemoryRouter>
-        <Root QuickActions={Recorded} readOnly={readOnly} />
-      </MemoryRouter>
-    </SWRConfig>
-  );
+  await draw(layout, readOnly);
   await until(() => lists().length === 1, "the page's list");
   await act(async () => lists()[0]!.answer(json(200, page)));
   expect(document.querySelectorAll('[id^="issue-first"]').length).toBeGreaterThan(0);
@@ -185,6 +189,9 @@ const priorities = () =>
     node.textContent?.startsWith("common.priority: ")
   );
 
+/** What a read-only layout offers. */
+const NOTHING = { quickAdd: false, groupCreate: false, inlineEdit: false, drag: false, quickActions: ["read-only"] };
+
 it.each(Object.keys(layouts) as Layout[])(
   "a read-only %s offers no quick add, group create, inline edit or drag, and its quick actions are read-only",
   async (layout) => {
@@ -192,13 +199,7 @@ it.each(Object.keys(layouts) as Layout[])(
     const { offers } = layouts[layout];
     if (offers.inlineEdit) expect(priorities().length, "the row's priority").toBeGreaterThan(0);
     if (offers.drag) expect(bound.drags.size, "the row's drag source").toBeGreaterThan(0);
-    expect(offered()).toEqual({
-      quickAdd: false,
-      groupCreate: false,
-      inlineEdit: false,
-      drag: false,
-      quickActions: ["read-only"],
-    });
+    expect(offered()).toEqual(NOTHING);
     expect(writes()).toEqual([]);
   }
 );
@@ -209,6 +210,18 @@ it.each(Object.keys(layouts) as Layout[])(
     await show(layout);
     expect(offered()).toEqual({ quickAdd: true, ...layouts[layout].offers, quickActions: ["writable"] });
     expect(priorities().every((node) => !node.disabled)).toBe(true);
+  }
+);
+
+it.each(Object.keys(layouts) as Layout[])(
+  "a %s left open as its cycle is archived, and taken out of the archive again, offers what it then may",
+  async (layout) => {
+    await show(layout);
+    const writable = offered();
+    await draw(layout, true);
+    expect(offered()).toEqual(NOTHING);
+    await draw(layout, false);
+    expect(offered()).toEqual(writable);
   }
 );
 

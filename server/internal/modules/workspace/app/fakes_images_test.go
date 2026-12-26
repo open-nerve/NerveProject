@@ -3,7 +3,6 @@ package app_test
 import (
 	"context"
 	"fmt"
-	"slices"
 	"time"
 	"uuid"
 
@@ -30,7 +29,7 @@ func (n noWorkspaceImages) LockImageBindings(_ context.Context, q app.LogoImageC
 func (n noWorkspaceImages) ApplyImageBindings(_ context.Context, q app.LogoImageChange, _ time.Time) error {
 	return n.check(q)
 }
-func (noWorkspaceImages) ReadWorkspaceImages(_ context.Context, refs []app.WorkspaceImageReference) (map[uuid.UUID]app.ImageURL, error) {
+func (noWorkspaceImages) ReadWorkspaceImages(_ context.Context, _ uuid.UUID, refs []app.WorkspaceImageReference) (map[uuid.UUID]app.ImageURL, error) {
 	for _, ref := range refs {
 		if ref.LogoAssetID != nil {
 			return nil, fmt.Errorf("unexpected logo in no-image fixture")
@@ -38,15 +37,11 @@ func (noWorkspaceImages) ReadWorkspaceImages(_ context.Context, refs []app.Works
 	}
 	return nil, nil
 }
-func (f *fakeWorkspaces) ShareImageWorkspaces(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	f.log.add(ctx, "ShareImageWorkspaces %v", ids)
-	return slices.Clone(ids), nil
-}
 func getWorkspace(store *fakeWorkspaces, auth shared.Authorizer) *app.GetWorkspace {
-	return app.NewGetWorkspace(app.GetWorkspaceDeps{Workspaces: store, Auth: auth, Caller: &fakeCallerLock{log: store.log}, Images: noWorkspaceImages{}, Tx: &fakeTx{}, Clock: clockAt{at: clockNow}})
+	return app.NewGetWorkspace(app.GetWorkspaceDeps{Workspaces: store, Auth: auth, Caller: &fakeCallerCheck{log: store.log}, Images: noWorkspaceImages{}, ReadTx: &fakeTx{}, Clock: clockAt{at: clockNow}})
 }
 func listWorkspaces(store *fakeWorkspaces) *app.ListWorkspaces {
-	return app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: store, Caller: &fakeCallerLock{log: store.log}, Images: noWorkspaceImages{}, Tx: &fakeTx{}, Clock: clockAt{at: clockNow}})
+	return app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: store, Caller: &fakeCallerCheck{log: store.log}, Images: noWorkspaceImages{}, ReadTx: &fakeTx{}, Clock: clockAt{at: clockNow}})
 }
 func updateWorkspace(store *fakeWorkspaces, auth shared.Authorizer, tx shared.TxManager, clock app.Clock) *app.UpdateWorkspace {
 	return app.NewUpdateWorkspace(app.UpdateWorkspaceDeps{Workspaces: store, Auth: auth, Caller: &fakeCallerLock{log: store.log}, Images: noWorkspaceImages{}, Bindings: noWorkspaceImages{clock: clock}, Tx: tx, Clock: clock})
@@ -55,7 +50,24 @@ func callerImageCall(user app.AccountState) string {
 	return fmt.Sprintf("LockCaller %s session %s token %s at %s", user.ID, uuid.Nil(), uuid.Nil(), clockNow.Format(time.RFC3339Nano))
 }
 
-func (noWorkspaceImages) ReadMemberAvatars(_ context.Context, refs []app.MemberAvatarReference) (map[uuid.UUID]app.ImageURL, error) {
+// fakeCallerCheck logs whose credential it is asked of, and at what moment,
+// and answers err.
+type fakeCallerCheck struct {
+	log *callLog
+	err error
+}
+
+func (f *fakeCallerCheck) CheckCaller(ctx context.Context, actor shared.Actor, now time.Time) error {
+	f.log.add(ctx, "CheckCaller %s session %s token %s at %s", actor.UserID, actor.SessionID, actor.APITokenID, now.Format(time.RFC3339Nano))
+	return f.err
+}
+
+// callerCheckCall is the call of a read by user: the first of its snapshot.
+func callerCheckCall(user app.AccountState) string {
+	return fmt.Sprintf("CheckCaller %s session %s token %s at %s", user.ID, uuid.Nil(), uuid.Nil(), clockNow.Format(time.RFC3339Nano))
+}
+
+func (noWorkspaceImages) ReadMemberAvatars(_ context.Context, _ uuid.UUID, refs []app.MemberAvatarReference) (map[uuid.UUID]app.ImageURL, error) {
 	for _, ref := range refs {
 		if ref.AssetID != nil {
 			return nil, fmt.Errorf("unexpected avatar in no-image fixture")

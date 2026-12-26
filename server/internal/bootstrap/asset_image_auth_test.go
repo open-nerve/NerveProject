@@ -68,8 +68,9 @@ func checkImageRefusalsEqual(t *testing.T, w issueWorld, who, path, firstBody, s
 	}
 }
 
-// Project images, work-item writes and generic asset content must consume the
-// same gate. Cancellation must release both the active SQL and its gate slot.
+// A project's update and the writes on its work items consume the same gate;
+// the reads that sign its images and files do not enter it. Cancellation must
+// release both the active SQL and its gate slot.
 func TestImageAuthSharedGateAndCancel(t *testing.T) {
 	w := newObservedIssueWorldWith(t, func(c *config.Config) {
 		c.Issue.WriteGate = config.WriteGateConfig{PerProject: 1, MaxQueue: 0, MaxWait: time.Second}
@@ -78,43 +79,29 @@ func TestImageAuthSharedGateAndCancel(t *testing.T) {
 	image := bindRaceImage(t, w, "alice", "PROJECT_COVER", assetScopeBody("project", w.web), p, "cover_image")
 	item := w.newWorkItem(t)
 	file := uploadedAssetHTTP(t, w, "bob", "ISSUE_ATTACHMENT", assetScopeBody("issue", item), "gate.txt", "text/plain", []byte("shared gate"))
-	for _, op := range []string{"get", "list", "update"} {
-		t.Run(op, func(t *testing.T) {
-			method, path, body := "GET", p, ""
-			if op == "list" {
-				path = "/api/v0/workspaces/acme/projects"
-			}
-			if op == "update" {
-				method, body = "PATCH", `{}`
-			}
-			held := holding(t, w.pool, "SELECT id FROM file_assets WHERE id=$1 FOR SHARE", image)
-			defer requestRelease(t, held)
-			ctx, cancel := context.WithCancel(t.Context())
-			defer cancel()
-			req := newRequest(t, method, w.base+path, w.tokens["alice"], []byte(body)).WithContext(ctx)
-			probe := w.observe(req)
-			result := sendInBackground(req)
-			requestBlocked(t, w.pool, probe, held.Conn().PgConn().PID(), "file_assets")
-			for _, target := range []struct{ method, path, body string }{
-				{"PATCH", "/api/v0/issues/" + item.String(), `{"name":"Busy"}`},
-				{"GET", "/api/v0/assets/" + file.Asset.ID.String() + "/content", ""},
-			} {
-				busy := newRequest(t, target.method, w.base+target.path, w.tokens["bob"], []byte(target.body))
-				got := imageRaceAnswer(t, w, busy, sendInBackground(busy), 503)
-				if problemCode(t, got.body) != "server_busy" || got.res.Header.Get("Retry-After") != "1" {
-					t.Fatal("lost shared gate refusal", got)
-				}
-			}
-			w.send(t, "olga", "GET", p, "", 404) // Precheck does not enter the occupied gate.
-			cancel()
-			got := receiveWithin(t, result, 5*time.Second, "cancelled image response")
-			if got.err == nil {
-				t.Fatal("cancelled request succeeded", got)
-			}
-			requestRelease(t, held)
-			requestEventually(t, "cancelled image releases connection", func(context.Context) bool { return w.requests.appPool.Stat().AcquiredConns() == 0 })
-			checkImageReply(t, w, w.send(t, "alice", "GET", p, "", 200), "cover_image", image, assetTestPNG(t))
-			w.send(t, "bob", "PATCH", "/api/v0/issues/"+item.String(), `{"name":"After cancellation"}`, 200)
-		})
+	held := holding(t, w.pool, "SELECT id FROM file_assets WHERE id=$1 FOR SHARE", image)
+	defer requestRelease(t, held)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	req := newRequest(t, "PATCH", w.base+p, w.tokens["alice"], []byte(`{}`)).WithContext(ctx)
+	probe := w.observe(req)
+	result := sendInBackground(req)
+	requestBlocked(t, w.pool, probe, held.Conn().PgConn().PID(), "file_assets")
+	busy := newRequest(t, "PATCH", w.base+"/api/v0/issues/"+item.String(), w.tokens["bob"], []byte(`{"name":"Busy"}`))
+	refused := imageRaceAnswer(t, w, busy, sendInBackground(busy), 503)
+	if problemCode(t, refused.body) != "server_busy" || refused.res.Header.Get("Retry-After") != "1" {
+		t.Fatal("lost shared gate refusal", refused)
 	}
+	checkImageReply(t, w, w.send(t, "bob", "GET", p, "", 200), "cover_image", image, assetTestPNG(t))
+	w.send(t, "bob", "GET", "/api/v0/workspaces/acme/projects", "", 200)
+	w.send(t, "bob", "GET", "/api/v0/assets/"+file.Asset.ID.String()+"/content", "", 200)
+	w.send(t, "olga", "PATCH", p, `{}`, 404) // Precheck does not enter the occupied gate.
+	cancel()
+	if got := receiveWithin(t, result, 5*time.Second, "cancelled image response"); got.err == nil {
+		t.Fatal("cancelled request succeeded", got)
+	}
+	requestRelease(t, held)
+	requestEventually(t, "cancelled image releases connection", func(context.Context) bool { return w.requests.appPool.Stat().AcquiredConns() == 0 })
+	w.send(t, "bob", "PATCH", "/api/v0/issues/"+item.String(), `{"name":"After cancellation"}`, 200)
+	checkImageReply(t, w, w.send(t, "alice", "PATCH", p, `{}`, 200), "cover_image", image, assetTestPNG(t))
 }

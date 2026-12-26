@@ -7,9 +7,11 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 )
 
-// The caller holds its credential/account lock in this same transaction.
+// withProfileImages is u with its images signed, as it is shown to itself,
+// read in the transaction of ctx: GetMe's snapshot, or UpdateMe's own, which
+// has just bound them.
 func withProfileImages(ctx context.Context, reader ImageReader, u domain.User) (domain.User, error) {
-	images, err := reader.ReadProfileImages(ctx, []ProfileImageReference{{UserID: u.ID, AvatarAssetID: u.AvatarAssetID, CoverImageAssetID: u.CoverImageAssetID}})
+	images, err := reader.ReadProfileImages(ctx, u.ID, []ProfileImageReference{{UserID: u.ID, AvatarAssetID: u.AvatarAssetID, CoverImageAssetID: u.CoverImageAssetID}})
 	if err != nil {
 		return domain.User{}, err
 	}

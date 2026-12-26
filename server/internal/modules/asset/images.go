@@ -22,5 +22,5 @@ type ImageURL = app.ImageURL
 type ImageReader = app.ImageReader
 
 func NewImageReader(p Provided, signer app.ReadSigner, runtimeNow func() time.Time) ImageReader {
-	return app.NewImageReader(app.ImageReadDeps{Locks: p.store, Signer: signer, RuntimeNow: runtimeNow})
+	return app.NewImageReader(app.ImageReadDeps{Rows: p.store, Signer: signer, RuntimeNow: runtimeNow})
 }

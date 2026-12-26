@@ -24,7 +24,7 @@ import {
   peeked,
   previewed,
   question,
-  readAgain,
+  redrawn,
   reloadAsks,
   settled,
   showSecond,
@@ -237,10 +237,10 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     ]);
   });
 
-  it("asks when input waits after its body was withdrawn, though nothing failed", async () => {
+  it("asks when input waits after its body was withdrawn, though no save failed", async () => {
     await open(kind);
     await tab.typeBody("Mine ");
-    await readAgain();
+    await redrawn();
     expect(text()).toContain("content_files.input.preserved");
     if (kind === "detail") expect(text(), "its header, drawn anew, no longer knows").not.toContain("saving");
     expect(reloadAsks()).toBe(true);
@@ -317,14 +317,12 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
 
   it("asks while the body is withdrawn, and when its write is refused meanwhile", async () => {
     await open(kind);
-    tab.control.core = () => undefined;
     const held: Parameters<LeavingTab["control"]["patch"]>[0][] = [];
     tab.control.patch = (call) => void held.push(call);
     await tab.typeTitle("Mine");
     await tab.debounce();
     expect(held).toHaveLength(1);
-    await act(async () => void tab.app.issue.issues.refreshAuthoritative(tab.issue.id).catch(() => undefined));
-    await settled();
+    await tab.withdraw();
     expect(tab.titleField(), "withdrawn").toBeNull();
     await act(async () => held[0]!.answer(problem(500, "internal")));
     await settled();

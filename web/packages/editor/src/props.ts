@@ -4,9 +4,11 @@
  * See the LICENSE file for details.
  */
 
-import type { EditorProps } from "@tiptap/pm/view";
+import type { DirectEditorProps, EditorProps } from "@tiptap/pm/view";
 // nerve utils
 import { cn, isComposing } from "@nerve/utils";
+// extensions
+import { blankImages } from "@/extensions/image";
 // helpers
 import { processAssetDuplication } from "@/helpers/paste-asset";
 
@@ -15,10 +17,12 @@ type TArgs = {
   attributes?: EditorProps["attributes"];
 };
 
-export const CoreEditorProps = (props: TArgs): EditorProps => {
+export const CoreEditorProps = (props: TArgs): EditorProps & Pick<DirectEditorProps, "plugins"> => {
   const { editorClassName, attributes } = props;
 
   return {
+    // the same list every time: with another one the view builds the views of all its plugins again
+    plugins: blankImages,
     // TipTap initializes DOM attributes from an object; preserve a caller's existing function contract unchanged.
     attributes:
       typeof attributes === "function"

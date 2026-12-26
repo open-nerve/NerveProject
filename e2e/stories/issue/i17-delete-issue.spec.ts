@@ -1,7 +1,7 @@
 import { furnishIssueFiles } from "../../fixtures/storage";
 import { furnishAcceptedIntake, furnishPlanningRows } from "../../fixtures/furnish";
 import { c12Evidence } from "../../fixtures/c12-evidence";
-import { toast } from "../../fixtures/cycle-pages";
+import { recordApi, toast } from "../../fixtures/cycle-pages";
 import {
   addProjectMembers,
   amidAnotherWorkspace,
@@ -39,6 +39,7 @@ import {
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { dragOnto } from "../../fixtures/project-pages";
 import { answerTo, sentHeld, transitionsEnded } from "../../fixtures/settings-pages";
+import { settled } from "../../fixtures/workspace-view-pages";
 
 /** Include complete asset rows in the old-branch, live-neighbour and author comparisons. */
 async function deletionRows(db: import("../../fixtures/db").Database, ids: string[]) {
@@ -118,7 +119,9 @@ test("I17 (page): the confirmation names the whole subtree including archived de
   // A work item the admin accepted from the project's intake is under the root too, with its intake row
   // (furnishAcceptedIntake).
   await furnishAcceptedIntake(api, seed.member.token, seed.project.id, root.id);
+  const recorded = recordApi(page);
   const watch = await openIssueDetail(page, seed, root);
+  await settled(page, recorded);
   await page.getByRole("button", { name: `Options: ${root.name}`, exact: true }).click();
   await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Delete Work item", exact: true });

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import type { ProjectRole, WorkspaceRole } from "@nerve/api-client";
+import type { IssueDetail, ProjectRole, WorkspaceRole } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { runInAction } from "mobx";
 import { createRoot } from "react-dom/client";
@@ -606,14 +606,39 @@ it("a refused filter save keeps the current draft without refreshing or retrying
 
 const dataOf = (entry: DropRegistration) =>
   entry.getData!({ input: { clientX: 50, clientY: 90 }, element: entry.element } as never);
-it("actual middle list row exposes a bottom indicator and drops below through the shared root", async () => {
+/** The row of the work item that the user sees. */
+const rowOf = (id: string) => container.querySelector(`[id^="issue_${id}_"]`);
+/** Has the work item's row go, as a read of it fails, and come back, as the user presses Retry. */
+async function readBack(issue: IssueDetail) {
+  const reads = () => tab.nerve.to(`/api/v0/issues/${issue.id}`);
+  await act(async () => {
+    const read = tab.app.issue.issues.refreshAuthoritative(issue.id).catch(() => undefined);
+    await until(() => reads().length === 1, "the read of the work item");
+    reads()[0]!.answer(problem(500, "internal_error"));
+    await read;
+  });
+  expect(rowOf(issue.id)).toBeNull();
+  const retry = [...container.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!;
+  await act(async () => {
+    retry.click();
+    await until(() => reads().length === 2, "the read the user asks for");
+    reads()[1]!.answer(json(200, issue));
+    await vi.advanceTimersByTimeAsync(20);
+  });
+}
+it.each([
+  ["as first listed", () => Promise.resolve()],
+  ["back after a failed read of it", readBack],
+])("actual middle list row, %s, shows its bottom indicator and drops below through the root", async (_, meanwhile) => {
   const prefs = preferencesOf();
   prefs.display_filters.order_by = "sort_order";
   await mountWithPreferences(prefs);
   const rows = ["x", "a", "b", "c"].map((id, i) => Object.assign(issueDetailOf(id), { sort_order: (i + 1) * 1000 }));
   await act(async () => tab.nerve.calls[1]!.answer(json(200, issuePageOf(rows))));
+  await meanwhile(rows[2]!);
   const column = [...dnd.drops.values()].find((entry) => dataOf(entry).type === "COLUMN")!;
-  const row = [...dnd.drops.values()].find((entry) => dataOf(entry).id === "b")!;
+  const row = dnd.drops.get(rowOf("b")!)!;
+  expect(row, "the row takes a drop").toBeDefined();
   vi.spyOn(row.element, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 100));
   const drag = [...dnd.drags.values()].find((entry) => entry.getInitialData?.({} as never).id === "x")!;
   const target = { element: column.element, data: dataOf(column) };

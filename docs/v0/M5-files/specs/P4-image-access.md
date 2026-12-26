@@ -46,7 +46,7 @@ owner的小端口命名沿用这两个方法，但请求值按本模块裁剪：
 - identity `ProfileImageChanges{UserID; AvatarCurrent,AvatarNext,CoverCurrent,CoverNext *uuid.UUID}`；
 - workspace `LogoImageChange{ActorID,WorkspaceID uuid.UUID; Current,Next *uuid.UUID}`；
 - project `CoverImageChange{ActorID,WorkspaceID,ProjectID uuid.UUID; NewProject bool; Current,Next *uuid.UUID}`。
-对应返回At，Apply同请求+At。Read端口各为 `ReadProfileImages(ctx, []ProfileImageReference)`、`ReadWorkspaceImages(ctx, []WorkspaceImageReference)`、`ReadProjectImages(ctx, []ProjectImageReference)`；workspace成员另用 `ReadMemberAvatars(ctx, []MemberAvatarReference)`，PublicProfile增加AvatarAssetID，身份端口只返回事实，不自行签发。每个reference包含所属实体ID及可空的字段ID；结果为本模块app的ImageURL映射，domain只承载纯值。
+对应返回At，Apply同请求+At。Read端口各为 `ReadProfileImages(ctx, viewer, []ProfileImageReference)`、`ReadWorkspaceImages(ctx, viewer, []WorkspaceImageReference)`、`ReadProjectImages(ctx, viewer, []ProjectImageReference)`；workspace成员另用 `ReadMemberAvatars(ctx, viewer, []MemberAvatarReference)`。viewer是看的人（邀请预览没有登录的人，用邀请的id），只决定URL的到期时刻。PublicProfile增加AvatarAssetID，身份端口只返回事实，不自行签发。每个reference包含所属实体ID及可空的字段ID；结果为本模块app的ImageURL映射，domain只承载纯值。
 
 ## 2. 绑定完整事务
 
@@ -65,11 +65,11 @@ owner的小端口命名沿用这两个方法，但请求值按本模块裁剪：
 
 ## 3. 签发端口与批量
 
-ReadBoundImages只消费从owner事实产生的引用。单次先收齐所有非零资产UUID，去重升序。每条SQL最多1000个ID；超出时按同一全局顺序分块，先取得所有块的锁并校验，再签发。不能在签完一部分后追一个更小ID，也不能按输入显示顺序加锁。重复引用结果只签一次。各用途校验准确的宿主：user的UserID，workspace的WorkspaceID，project的WorkspaceID+ProjectID。准备件、未上传、deleted、无active final、scope/purpose不匹配不签发，返回该引用缺项，由owner将URL/期限设null。真正SQL、metadata解码或签名失败原样error，不作为缺项。
+ReadBoundImages只消费从owner事实产生的引用。单次先收齐所有非零资产UUID，去重。每条SQL最多1000个ID，超出时分块；不加锁，所有块读完并校验之后才签发。读取在自己的只读快照里，写入在自己的事务里，看得到它刚绑定的。重复引用结果只签一次。各用途校验准确的宿主：user的UserID，workspace的WorkspaceID，project的WorkspaceID+ProjectID。准备件、未上传、deleted、无active final、scope/purpose不匹配不签发，返回该引用缺项，由owner将URL/期限设null。真正SQL、metadata解码或签名失败原样error，不作为缺项。
 
 同一AssetID对应不同purpose或宿主的reference集合属于端口输入不一致，在签发前整体报错，不能按ID去重后把一个合法引用的结果送给另一个非法引用。SQL查询数为O(ceil(唯一资产ID/1000))，不是每图一次；签名纯CPU，零UPDATE资产/owner/计数/审计。URL/ExpiresAt使用P2同一contentExpiry函数与P3精确签名，期限来自runtimeNow，不依赖业务时钟。结果只含URL和expires，不泄露key、存储配置或申请者。
 
-owner拿到用户资料的头像引用时不锁“目标用户”账号：M3已经允许在W/P锁下无锁批量读取PublicProfiles，防止与目标用户停用的账号→W顺序成环。只锁当前调用者账号第一把。若目标用户换图抢先提交，旧asset已软删，ReadBoundImages不再签它，允许这次回答null；后续重读得到新图。若本次先锁到有效旧asset并签发，则换图等待本次提交，旧URL仍按bearer期限有效。缺项不从客户端猜测另一个ID重试或越序追锁。
+owner拿到用户资料的头像引用时不锁“目标用户”账号：M3已经允许在W/P锁下无锁批量读取PublicProfiles，防止与目标用户停用的账号→W顺序成环。读取在一个快照里拿到引用与资产行，别人同时换图时看到的是旧图或新图，不会缺。改成员角色的回答在写事务里签，只锁当前调用者账号第一把：目标用户恰在两条语句之间换了图，这次回答null，重读得到新图，不另查、不反锁。换掉的旧URL仍按bearer期限有效。
 
 ## 4. 所有响应入口
 
@@ -77,23 +77,24 @@ owner拿到用户资料的头像引用时不锁“目标用户”账号：M3已�
 
 | 入口 | 边界 |
 |---|---|
-| identity GetMe/UpdateMe | 自己账号N+CredentialLock，User读取和两图签发在同一事务 |
-| workspace Get/List | 预读范围候选，Tx内当前账号N → 候选W(S)按ID → 活成员事实重读/既有授权 → 批量logo |
+| identity GetMe | 只读快照：复核凭据 → User → 两图签发 |
+| identity UpdateMe | 自己账号N+CredentialLock，User读取和两图签发在同一事务 |
+| workspace Get/List | 只读快照：复核凭据 → 工作区与活成员/授权 → 批量logo |
 | workspace Create | 新工作区没有logo准备范围，回答真实null；原账号/创建规则保持 |
 | workspace Update | §2；W(N)内读写logo并签发 |
 | workspace AcceptInvitation | 账号CredentialLock先于原responder账号/工作区锁；既有邀请/成员恢复和project cascade结束后签工作区logo；任一失败同事务回滚 |
-| workspace ListMembers | 预读workspace → Tx内CallerLock → W(S) → 原member.list判定 → memberships + PublicProfiles无目标账号锁批量读取 → 批量avatar；guest邮箱规则保持 |
+| workspace ListMembers | 只读快照：复核凭据 → workspace → 原member.list判定 → memberships + PublicProfiles → 批量avatar；guest邮箱规则保持 |
 | workspace UpdateMember | CallerLock第一把；原W(N)/角色规则/必要project cascade之后、commit之前签返回成员头像 |
-| project Get/List | 原可见性预检收齐候选 → 无连接进入相同项目gate → Tx内CallerLock → W(S) → P(S)全部UUID升序 → 原权限/过滤重读 → 批量cover |
+| project Get/List | 只读快照：复核凭据 → 原权限/过滤 → 批量cover；不进项目gate |
 | project Create/Update | §2 |
 | project Archive/Unarchive/Join | CallerLock第一把；原W/成员/P锁、授权与变更结束后读取最终project并签cover，commit后再返回；不改变原动作权限与归档语义 |
-| public GetInvitation | 首先MAC验证（错误token仍零查询）→ 无锁预读邀请的workspace → Tx内W(S) → 邀请行S并重读同一未删/未accepted邀请及有效workspace → 固定logo签发；没有actor时不造账号锁，不接收任意资产ID |
+| public GetInvitation | 首先MAC验证（错误token仍零查询）→ 只读快照：未删/未accepted邀请及有效workspace → 固定logo签发；没有actor，不接收任意资产ID |
 
-公开邀请预览是M3已有的“有效链接持有者可看工作区名/slug/logo”的窄能力，OpenAPI原字段明确待M5；它不授予workspace.read，也不开放generic资产API。M3的修改/撤回/忽略邀请实际持W(S)+邀请U，接受和workspace删除持W(N)，账户停用还可不锁该工作区而删除发给它的邀请。预览因此必须在W(S)后持固定邀请行S，直到图片签发事务提交；只持W(S)不足以保护邀请有效性。先撤销提交则锁下重读404，先锁定有效邀请并签发则撤销等提交。新ShareInvitationPreview固定查询只锁邀请表，不改任何既有写用例的锁型/顺序；错token仍在全部数据库访问前拒绝。被忽略但未删除的链接保持M3现有预览语义。复制、猜测UUID、错误token、指向另一workspace的伪造请求均不能得到图片。
+公开邀请预览是M3已有的“有效链接持有者可看工作区名/slug/logo”的窄能力，OpenAPI原字段明确待M5；它不授予workspace.read，也不开放generic资产API。预览在一个只读快照里读邀请、工作区与图标，不取锁：快照之前提交的撤回、接受、停用与工作区删除答404；之后才提交的，这一次照快照回答。错token仍在全部数据库访问前拒绝。被忽略但未删除的链接保持M3现有预览语义。复制、猜测UUID、错误token、指向另一workspace的伪造请求均不能得到图片。
 
-所有签发读取都使用短写事务（只行锁、无DML），不能把readonly snapshot当成可线性签发的替代。列表先预读候选IDs，在锁下只返回仍可见且属于候选集合的行；期间新加入的workspace/project留到下一次请求，不追新锁。保持现有名称/ID排序、整集合响应及归档过滤，不截前N条；不把已不可见行残留在DTO。单目标不可见仍原owner404。项目ID升序共享锁在owner自有SQL执行；读操作永不升级为N。
+所有签发读取都在一个只读快照（`REPEATABLE READ READ ONLY`）里完成凭据、角色、可见性、资产行的检查与签发，不取行锁，不进写门，不会答`server_busy`。放弃的只有“撤权的同一瞬间也绝不签发”：快照之后才提交的撤权，这一次仍签得出，URL有效到过期。保持现有名称/ID排序、整集合响应及归档过滤，不截前N条；单目标不可见仍原owner404。
 
-普通元数据列表现有容量边界不擅自变化；多锁批次代价明确记入1000引用实测。写门失败统一沿bootstrap映射503 server_busy/Retry-After:1，不在owner新增错误包装。所有读/写事务取消或错误后放回连接与gate。零业务DML指图片与owner业务记录，不改变认证中既有PAT last_used机制；相关断言需明确观察范围。
+普通元数据列表现有容量边界不擅自变化。写门失败统一沿bootstrap映射503 server_busy/Retry-After:1，不在owner新增错误包装。所有读/写事务取消或错误后放回连接与gate。零业务DML指图片与owner业务记录，不改变认证中既有PAT last_used机制；相关断言需明确观察范围。
 
 T12冷统计验收发现既有ListProjects在新建大量项目时会重复扫描成员/偏好组合。所属SQL将个人偏好连接明确锚定当前project与user，并以有效成员行存在为前提；非成员的sort_order仍null，权限、排序、归档和整集合语义不变。不通过预先ANALYZE、延长请求期限或截断列表掩盖此问题；1000/1001引用在未经手工统计更新的真实API夹具上验证。
 
@@ -104,6 +105,6 @@ T12冷统计验收发现既有ListProjects在新建大量项目时会重复扫�
 - 7天exact/正1微秒边界；signed upload过期但7天内已完成件仍可绑定，不能按运行时钟误判。
 - CreateProject在默认状态/Apply/签名/commit注入失败，所有业务行和候选scope/bound/audit回滚；双请求最终仅一个project成功且没有另一套成员/state。
 - 每个表中列出的响应操作实际产生URL，读取真实内容、ExpiresAt匹配，PG触发器/审计证明GET不写。
-- 密码reset/账户停用、workspace成员撤权、project私有化/归档/删除、邀请删除/accepted双方先后，以真实PID/阻塞观察决定签发是否成功；正常请求无40P01。
-- profile替换与其他用户在member.list读头像并发，证明不在W后锁目标账号；旧件失效不签、已有URL边界诚实。
-- 大列表中预读后新添/撤权对象，最终仅锁住且仍可见集合；1000/1001引用分块有序、重复去重、无N+1，取消后池与gate可再次使用。
+- 退出登录/撤销令牌/停用账户、workspace移出成员/删除、project私有化/移出成员/删除、工作项与文件的删除、邀请撤回/接受，在读取的快照之前与之后各提交一次：前者签不出，后者照签，写入不等读取；正常请求无40P01。
+- 同时换图时，读取只显示自己快照里的那一张，不缺图。
+- 1000/1001引用分块、重复去重、无N+1，最后一块没读完一个也不签，取消后连接归还。

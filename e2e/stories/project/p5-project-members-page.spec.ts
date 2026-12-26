@@ -10,6 +10,7 @@ import {
 import { expectMembers, type MemberRow } from "../../fixtures/assert/project";
 import { accountId, emailFor, newAccount, shownNameOf } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
+import { recordApi } from "../../fixtures/cycle-pages";
 import {
   closedByEscape,
   closedWithin,
@@ -23,6 +24,7 @@ import { answerTo, holdAnswer, registerOnboarded, sentHeld, sentTo } from "../..
 import { endProjectMembership, leavingOf, removalOf } from "../../fixtures/project-pages";
 import { expect, test } from "../../fixtures/test";
 import { anotherBrowser, memberRow } from "../../fixtures/workspace-pages";
+import { settled } from "../../fixtures/workspace-view-pages";
 
 // P5's page version (M3 design 2, 3.5, 3.7, 7.6): a project's members on its settings page, as a project admin who is
 // no workspace admin adds, changes and removes them, and as its members leave. The API version is
@@ -224,10 +226,14 @@ test("P5 (page): a project admin who is no workspace admin filters the members b
     errors: ["Failed to load resource: the server responded with a status of 409 (Conflict)"],
   });
 
-  // bob leaves: the page stays while nerve has not answered, the dialog busy; then the workspace's projects show.
+  // bob leaves, all that his page reads of the project answered before: the page stays while nerve has not answered, the
+  // dialog busy; then the workspace's projects show.
   const theMember = await anotherBrowser(browser, baseURL ?? "", bob.tokens);
   const memberWatch = await watchPage(theMember.page);
+  const memberRecorded = recordApi(theMember.page);
   await theMember.page.goto(members);
+  await expect(memberRow(theMember.page, bob.email)).toBeVisible();
+  await settled(theMember.page, memberRecorded);
   const releaseLeaving = await holdAnswer(theMember.page, leaving.method, leaving.path);
   const left = endProjectMembership(theMember.page, bob.email, "Leave", leaving);
   const busy = theMember.page.getByRole("dialog").getByRole("button", { name: "Leaving" });

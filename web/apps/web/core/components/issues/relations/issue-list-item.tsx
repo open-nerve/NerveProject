@@ -28,9 +28,8 @@ import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifi
 import { useRelationOperations } from "../issue-detail-widgets/relations/helper";
 import { RelationIssueProperty } from "./properties";
 import { followInSession } from "@/lib/in-session";
-import { SessionChangedError } from "@/lib/auth/token-manager";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
+import { useRefusedChange } from "../use-late-refusal";
 
 type Props = {
   workspaceSlug: string;
@@ -64,7 +63,7 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
   const projectId = issue?.project_id;
   const sourceProject = getProjectId(issueId);
   const capture = useDetailScope(workspaceSlug, sourceProject, issueId);
-  const refusal = useRefusalToast();
+  const refusedChange = useRefusedChange();
 
   if (!issue || !projectId) return <></>;
 
@@ -107,9 +106,7 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
     const current = capture();
     if (!current() || !sourceProject) return;
     await followInSession(() => removeRelation(workspaceSlug, sourceProject, issueId, relationKey, relationIssueId), {
-      failed: (error) => {
-        if (current() && !(error instanceof SessionChangedError)) refusal(error);
-      },
+      failed: refusedChange(issueId, current),
     });
   };
 

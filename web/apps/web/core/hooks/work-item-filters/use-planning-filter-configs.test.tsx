@@ -229,7 +229,7 @@ it("saves No cycle as the page's filter none, which the list's query sends", asy
   expect(toProjectFilters(store.getIssueFilters("A")!.richFilters)).toEqual({ cycle_id: ["none"] });
   const list = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 20 }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 20 }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   expect(list.call.query).toMatchObject({ cycle_id: "none" });

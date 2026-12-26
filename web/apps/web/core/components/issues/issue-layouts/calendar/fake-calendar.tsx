@@ -107,12 +107,16 @@ export function tile(day: string) {
   return target!;
 }
 export const cards = (day: string) => [...tile(day).element.querySelectorAll('a[id^="issue-"]')].map((node) => node.id);
-export async function drop(day = destinationDate) {
-  const source = [...bound.drags.values()].find((item) => item.getInitialData?.({} as never).id === first.id)!;
+/** The first work item as it is picked up: what the drag says of it until it is dropped. */
+export function pickedUp() {
+  const card = [...bound.drags.values()].find((item) => item.getInitialData?.({} as never).id === first.id)!;
+  return { element: card.element, data: card.getInitialData!({} as never) };
+}
+export async function drop(day = destinationDate, source = pickedUp()) {
   const target = tile(day);
   await act(async () =>
     target.onDrop!({
-      source: { element: source.element, data: source.getInitialData!({} as never) },
+      source,
       self: { element: target.element, data: target.getData!({} as never) },
     } as never)
   );

@@ -15,6 +15,7 @@ import {
 } from "../../fixtures/assert/workspace";
 import { accountId, bearer, emailFor, registeredPAT } from "../../fixtures/auth";
 import { expectQuietConsole } from "../../fixtures/browser";
+import { recordApi } from "../../fixtures/cycle-pages";
 import { furnishWorkspace } from "../../fixtures/furnish";
 import { registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
@@ -25,6 +26,7 @@ import {
   signInAnew,
   switchWorkspace,
 } from "../../fixtures/workspace-pages";
+import { settled } from "../../fixtures/workspace-view-pages";
 
 // W2, where an account lands once signed in (M3 design 2). The landing rule is the web app's: the page version
 // follows it; the API version checks the list it rests on.
@@ -136,11 +138,13 @@ test("W2 (page): signed in, an account lands on the workspace it opened last; on
   await inviteAndAccept(api, alice.access_token, first, { email: bobEmail, token: bob.access_token }, 15);
   const secondWorkspace = await createWorkspace(api, alice.access_token, { name: "Second", slug: second });
   const bobsMembership = await membershipOf(api, alice.access_token, first, await accountId(api, bob.access_token));
-  /** Signs alice in, in a browser of her own, and checks where she lands. */
+  /** Signs alice in, in a browser of her own, and checks where she lands, once all that is read there is answered. */
   const signIn = async (landing: string) => {
     const signedIn = await signInAnew(browser, baseURL ?? "", aliceEmail);
+    const recorded = recordApi(signedIn.page);
     await expect(signedIn.page).toHaveURL(landing);
-    return signedIn;
+    await settled(signedIn.page, recorded);
+    return { ...signedIn, recorded };
   };
   /** Nothing failed in the signed-in browser; then it closes. */
   const nothingFailed = async ({ page, watch, close }: Awaited<ReturnType<typeof signIn>>) => {
@@ -158,9 +162,11 @@ test("W2 (page): signed in, an account lands on the workspace it opened last; on
   expect(await lastWorkspaceOf(db, aliceEmail)).toBe(secondWorkspace.id);
   await nothingFailed(one);
 
-  // Signed in again, she lands on Second, and deletes it from its general page: the root lands her on First.
+  // Signed in again, she lands on Second, and deletes it from its general page, all that it reads answered: the root
+  // lands her on First.
   const two = await signIn(`/${second}`);
   await two.page.goto(`/${second}/settings`);
+  await settled(two.page, two.recorded);
   expect((await deleteFromGeneralPage(two.page, second, "Second")).status()).toBe(204);
   await expect(two.page).toHaveURL(`/${first}`);
   await nothingFailed(two);
@@ -171,6 +177,7 @@ test("W2 (page): signed in, an account lands on the workspace it opened last; on
   await three.page.goto(`/${first}/settings/members`);
   const promoted = await pickRole(three.page, bobEmail, bobsMembership, { from: "Member", to: "Admin" });
   expect([promoted.answer.status(), promoted.body]).toEqual([200, { role: 20 }]);
+  await settled(three.page, three.recorded);
   const leaving = { method: "POST", path: `/api/v0/workspaces/${first}/leave` };
   expect((await endMembership(three.page, aliceEmail, "Leave", leaving)).status()).toBe(204);
   await expect(three.page).toHaveURL("/create-workspace");

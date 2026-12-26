@@ -53,7 +53,7 @@ export const BaseSpreadsheetRoot = observer(function BaseSpreadsheetRoot(props: 
   const { issues } = useIssues(storeType);
   const filters = usePageIssueFilters(storeType);
   const {
-    fetchIssues,
+    selectIssues,
     fetchNextIssues,
     createIssue,
     updateIssue,
@@ -76,7 +76,7 @@ export const BaseSpreadsheetRoot = observer(function BaseSpreadsheetRoot(props: 
       projectId
     );
 
-  useIssueListMount(storeType, issues.rootIssueStore, fetchIssues, { limit: 100 });
+  useIssueListMount(storeType, issues.rootIssueStore, selectIssues, { limit: 100 });
 
   const canEditProperties = useCallback(
     (targetProjectId: string | undefined) => {

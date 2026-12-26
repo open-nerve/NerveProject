@@ -55,10 +55,6 @@ type Props = {
    */
   onSubmit: (value: { description_html: string }) => Promise<string>;
   /**
-   * @description Placeholder, if not provided, the placeholder will be the default placeholder
-   */
-  placeholder?: string | ((isFocused: boolean, value: string) => string);
-  /**
    * @description projectId, if not provided, the entity will be considered as a workspace entity
    */
   projectId?: string;
@@ -99,7 +95,6 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
     initialValue,
     issueSequenceId,
     onSubmit,
-    placeholder,
     projectId,
     setIsSubmitting,
     workspaceSlug,
@@ -112,6 +107,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
   const { t } = useTranslation();
   const {
     value: localDescription,
+    unsaved,
     change,
     composition,
     failure,
@@ -192,7 +188,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
   return (
     <>
       {/* Verification blocks input without rebuilding the editor, which would end its image transfers. */}
-      <div className="contents" inert={verifying} aria-busy={verifying} {...composition}>
+      <div className="contents" inert={verifying} {...composition}>
         <RichTextEditor
           key={entityId}
           editable={!disabled && !replacing}
@@ -207,7 +203,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
           projectId={projectId}
           dragDropEnabled
           onChange={(_document, description_html) => change(description_html)}
-          placeholder={placeholder ?? ((isFocused, value) => t(getDescriptionPlaceholderI18n(isFocused, value)))}
+          placeholder={(isFocused, isEmpty) => t(getDescriptionPlaceholderI18n(isFocused, isEmpty))}
           containerClassName={containerClassName}
         />
       </div>
@@ -218,7 +214,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
           <PreservedInput reason={paused} resume={() => void recover()} discard={discard} />
         </div>
       )}
-      {paused && disabled && <p role="status">{t("content_files.input.read_only")}</p>}
+      {unsaved && disabled && <p role="status">{t("content_files.input.read_only")}</p>}
       <AutosaveError failure={failure} retry={paused ? undefined : retry} />
     </>
   );

@@ -96,6 +96,9 @@ info:
     - Elements more than 300 deep in one another are taken out, but not their
       text. A table whose rows are not all of one length goes on in a second
       table after 5000 rows, or sooner if very many cells are missing.
+    - Of all images, mentions, code blocks (`pre`) and callouts (`div` with
+      `data-block-type="callout-component"`) together, the first 2000 stay. The
+      others are taken out, but not their text.
     - Characters may be written another way, such as `&#39;` for `'`.
 
     ## Compatibility
@@ -379,7 +382,7 @@ paths:
       tags:
         - asset
       summary: Get an address that reads a file
-      description: 'An address that answers the file''s bytes to a GET without a token, until expires_at: the next full hour in UTC, or the one after it when less than five minutes are left. For whoever may read the file (getAsset). The address works for anyone who has it, and until then even once the caller may no longer read the file. An attachment is answered as a download; an image of a text, an account, a workspace or a project can be shown in a page. A file not confirmed answers asset.not_uploaded.'
+      description: An address that answers the file's bytes to a GET without a token, until expires_at, 5 to 65 minutes from now; the addresses one account gets share that moment until less than five minutes of it are left. For whoever may read the file (getAsset). The address works for anyone who has it, and until then even once the caller may no longer read the file. An attachment is answered as a download; an image of a text, an account, a workspace or a project can be shown in a page. A file not confirmed answers asset.not_uploaded.
       security:
         - bearer: []
       x-problem-codes:
@@ -387,7 +390,6 @@ paths:
         - asset.not_found
         - asset.scope_changed
         - asset.not_uploaded
-        - server_busy
       responses:
         '200':
           description: The address, and until when it works.
@@ -507,8 +509,7 @@ paths:
       description: The account the credential acts as, a session's or a personal access token's, with short-lived URLs of its profile images and when they expire.
       security:
         - bearer: []
-      x-problem-codes:
-        - server_busy
+      x-problem-codes: []
       responses:
         '200':
           description: The caller's account.
@@ -801,8 +802,7 @@ paths:
       description: 'The workspaces of which the caller is an active member, each with the caller''s role and the number of active members, by name and then by id. The whole collection at once: collections are not paginated.'
       security:
         - bearer: []
-      x-problem-codes:
-        - server_busy
+      x-problem-codes: []
       responses:
         '200':
           description: The caller's workspaces.
@@ -853,7 +853,6 @@ paths:
         - bearer: []
       x-problem-codes:
         - workspace.not_found
-        - server_busy
       responses:
         '200':
           description: The workspace, with the caller's role.
@@ -925,7 +924,6 @@ paths:
         - bearer: []
       x-problem-codes:
         - workspace.not_found
-        - server_busy
       responses:
         '200':
           description: The workspace's memberships.
@@ -1083,7 +1081,6 @@ paths:
             type: string
       x-problem-codes:
         - workspace.invitation_not_found
-        - server_busy
       responses:
         '200':
           description: The invitation as its link shows it.
@@ -1280,7 +1277,6 @@ paths:
         - bearer: []
       x-problem-codes:
         - workspace.not_found
-        - server_busy
       parameters:
         - name: archived
           in: query
@@ -1373,7 +1369,6 @@ paths:
         - bearer: []
       x-problem-codes:
         - project.not_found
-        - server_busy
       responses:
         '200':
           description: The project, as the caller sees it.

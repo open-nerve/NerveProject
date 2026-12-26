@@ -30,7 +30,7 @@ import {
   NEXT,
   open,
   openPreview,
-  readAgain,
+  redrawn,
   settled,
   showSecond,
   type,
@@ -320,7 +320,7 @@ describe("a comment refused while its work item is shown", () => {
   it("is not spoken of once its body has been drawn anew: the words are in the composer still", async () => {
     const { held } = await sending("detail");
     const before = composer();
-    await readAgain();
+    await redrawn();
     await waitForPickerDOM(() => !!composer() && composer() !== before, "the body drawn anew");
     await refuse(held[0]!);
     expect([toasts, composer()!.textContent]).toEqual([[], "Mine"]);

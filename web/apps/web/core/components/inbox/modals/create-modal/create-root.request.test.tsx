@@ -158,6 +158,8 @@ it("sends the day chosen as a date string", async () => {
   });
 });
 it("says nerve's refusal through the refusal toast, without console.error and without a success's actions", async () => {
+  await loadList(nerve, app.issue.intake, project.id, open, pageOf([]));
+  nerve.calls.length = 0;
   await fill("<p>retry</p>");
   const log = vi.spyOn(console, "error");
   await submit();
@@ -166,7 +168,7 @@ it("says nerve's refusal through the refusal toast, without console.error and wi
   expect(log).not.toHaveBeenCalled();
   expect(ui.navigate).not.toHaveBeenCalled();
   expect(ui.close).not.toHaveBeenCalled();
+  expect(nerve.calls, "the list held is not read again").toHaveLength(1);
   expect(container.querySelector("textarea")!.value).toBe("<p>retry</p>");
-  expect(Object.keys(app.issue.issues.issuesMap)).toEqual([]);
   log.mockRestore();
 });

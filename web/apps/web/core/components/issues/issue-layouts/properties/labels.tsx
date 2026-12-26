@@ -23,7 +23,7 @@ export interface IIssuePropertyLabels {
   projectId: string | null;
   issueName?: string;
   value: string[];
-  onChange: (data: string[]) => void;
+  onChange: (data: string[]) => void | Promise<void>;
   disabled?: boolean;
   hideDropdownArrow?: boolean;
   className?: string;

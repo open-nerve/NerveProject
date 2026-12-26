@@ -33,7 +33,7 @@ async function listed(query: ProjectIssueQuery, rows: Issue[]) {
   await answered(
     nerve,
     () =>
-      app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 20,
         query: { ...query, order_by: "sort_order" },
       }),

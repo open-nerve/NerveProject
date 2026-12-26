@@ -12,28 +12,18 @@ import { useLabel } from "@/hooks/store/use-label";
 import type { TLabelOperations } from "./root";
 
 type TLabelListItem = {
-  workspaceSlug: string;
-  projectId: string;
-  issueId: string;
   labelId: string;
-  values: string[];
   labelOperations: TLabelOperations;
   disabled: boolean;
 };
 
 export const LabelListItem = observer(function LabelListItem(props: TLabelListItem) {
-  const { workspaceSlug, projectId, issueId, labelId, values, labelOperations, disabled } = props;
+  const { labelId, labelOperations, disabled } = props;
   // hooks
   const { getLabelById } = useLabel();
 
   const label = getLabelById(labelId);
-
-  const handleLabel = async () => {
-    if (values && !disabled) {
-      const currentLabels = values.filter((_labelId) => _labelId !== labelId);
-      await labelOperations.updateIssue(workspaceSlug, projectId, issueId, { label_ids: currentLabels });
-    }
-  };
+  const busy = labelOperations.changing.has(labelId);
 
   if (!label) return <></>;
   return (
@@ -41,8 +31,11 @@ export const LabelListItem = observer(function LabelListItem(props: TLabelListIt
       variant="tertiary"
       size="sm"
       key={labelId}
-      onClick={() => void handleLabel().catch(() => undefined)}
+      className={busy ? "cursor-progress" : undefined}
+      onClick={() => void labelOperations.change(labelId, false).catch(() => undefined)}
       disabled={disabled}
+      aria-busy={busy}
+      aria-disabled={busy || undefined}
     >
       <LabelsFilled className="size-3" color={label.color ?? "#000000"} />
       <span className="text-body-xs-regular">{label.name}</span>

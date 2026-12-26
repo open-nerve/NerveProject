@@ -8,6 +8,7 @@ import type { Group } from "@/lib/paged-groups";
 
 import type { Issue } from "@nerve/api-client";
 
+import { useMemo } from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 
@@ -50,6 +51,7 @@ export const CalendarIssueBlocks = observer(function CalendarIssueBlocks(props: 
     canEditProperties,
   } = props;
   const formattedDatePayload = renderFormattedPayloadDate(date);
+  const quickAddPrefill = useMemo(() => ({ target_date: formattedDatePayload }), [formattedDatePayload]);
   const { t } = useTranslation();
 
   const {
@@ -60,7 +62,7 @@ export const CalendarIssueBlocks = observer(function CalendarIssueBlocks(props: 
 
   const dayIssueCount = getGroupIssueCount(formattedDatePayload, undefined, false);
   const nextCursor = getPaginationData(formattedDatePayload, undefined)?.nextCursor;
-  const isPaginating = !!getIssueLoader(formattedDatePayload);
+  const isPaginating = getIssueLoader(formattedDatePayload) === "pagination";
 
   const shouldLoadMore =
     nextCursor === undefined && dayIssueCount !== undefined ? issueIdList?.length < dayIssueCount : !!nextCursor;
@@ -86,12 +88,7 @@ export const CalendarIssueBlocks = observer(function CalendarIssueBlocks(props: 
 
       {enableQuickIssueCreate && !disableIssueCreation && !readOnly && (
         <div className="border-b border-subtle px-1 py-1 md:border-none md:px-2">
-          <CalendarQuickAddIssueActions
-            prePopulatedData={{
-              target_date: formattedDatePayload,
-            }}
-            quickAddCallback={quickAddCallback}
-          />
+          <CalendarQuickAddIssueActions prePopulatedData={quickAddPrefill} quickAddCallback={quickAddCallback} />
         </div>
       )}
 

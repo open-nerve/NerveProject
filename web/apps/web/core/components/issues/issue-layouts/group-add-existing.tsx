@@ -19,7 +19,7 @@ type Props = {
  * cycle's or a module's page only, while the page's cycle or module takes work items (its list state's joinable).
  * Named by the group, as the "+" is (M3 handoff 3). The work items chosen join the page, not the group, as the empty
  * state's do: the request carries nothing of the group's (dragging one into the group is what gives it the group's
- * value). The layout's command host holds the dialog, which outlives the header while the list is checked (R11).
+ * value). The layout's command host holds the dialog, as the header goes with the group's last work item (R11).
  */
 export function GroupAddExisting(props: Props) {
   const storeType = useIssueStoreType();

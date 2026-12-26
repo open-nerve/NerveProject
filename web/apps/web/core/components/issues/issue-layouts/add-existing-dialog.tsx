@@ -33,10 +33,10 @@ const PLANNING_SEARCH_LIMIT = 100;
 
 /**
  * The dialog of an "add existing" request the host holds (P7b spec 2.9, R2, R11, R21): it searches the route's project,
- * starts the batch the host sends and, while it stays open, shows each chosen one's outcome. A cycle's or a module's
- * page searches nerve's most at once and hides the work items already in its cycle or module, nerve's search excluding
- * none, saying so once each found is; one in another cycle is listed with that cycle beside it (its domain's
- * OptionCaption), and adding it moves it.
+ * starts the batch the host sends and, while it stays open, shows each chosen one's outcome; once it is closed, a toast
+ * says how many were not added. A cycle's or a module's page searches nerve's most at once and hides the work items
+ * already in its cycle or module, nerve's search excluding none, saying so once each found is; one in another cycle is
+ * listed with that cycle beside it (its domain's OptionCaption), and adding it moves it.
  */
 export const AddExistingDialog = observer(function AddExistingDialog(props: {
   request: AddExistingRequest;

@@ -17,7 +17,6 @@ interface EmojiReactionPickerProps {
   handleToggle: (value: boolean) => void;
   buttonClassName?: string;
   closeOnSelect?: boolean;
-  disabled?: boolean;
   dropdownClassName?: string;
   label: React.ReactNode;
   onChange: (emoji: string) => void;
@@ -34,7 +33,6 @@ export function EmojiReactionPicker(props: EmojiReactionPickerProps) {
     handleToggle,
     buttonClassName,
     closeOnSelect = true,
-    disabled = false,
     dropdownClassName,
     label,
     onChange,
@@ -65,9 +63,7 @@ export function EmojiReactionPicker(props: EmojiReactionPickerProps) {
 
   return (
     <Popover open={isOpen} onOpenChange={handleToggle}>
-      <Popover.Button className={cn("outline-none", buttonClassName)} disabled={disabled}>
-        {label}
-      </Popover.Button>
+      <Popover.Button className={cn("outline-none", buttonClassName)}>{label}</Popover.Button>
       <Popover.Panel
         positionerClassName="z-50"
         className={cn("w-80 overflow-hidden rounded-md border-[0.5px] border-strong bg-surface-1", dropdownClassName)}

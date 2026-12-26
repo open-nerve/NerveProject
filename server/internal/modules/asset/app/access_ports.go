@@ -51,6 +51,12 @@ type DraftLocks interface {
 type CallerLock interface {
 	LockCaller(context.Context, shared.Actor, time.Time) error
 }
+
+// CallerCheck is CallerLock's check of the caller's credential without the
+// lock: what a read that signs asks in its snapshot.
+type CallerCheck interface {
+	CheckCaller(context.Context, shared.Actor, time.Time) error
+}
 type WriteGate interface {
 	Enter(context.Context, ...uuid.UUID) (func(), error)
 }

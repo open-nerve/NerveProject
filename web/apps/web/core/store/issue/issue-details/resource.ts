@@ -150,7 +150,10 @@ export class DetailResource<V> implements DetailRegistration {
       };
     });
   }
-  /** A successful command stays successful; its read failure has a separate, read-only retry. */
+  /**
+   * A successful command stays successful; its read failure has a separate, read-only retry. A read that a newer one
+   * has overtaken (SessionChangedError) has not failed: the newer one brings what it would have, and says how it went.
+   */
   async refreshAfterConfirmation(read: () => Promise<unknown>, token: IssueReadToken): Promise<void> {
     const attempt = { read };
     this.followup = attempt;
@@ -165,8 +168,10 @@ export class DetailResource<V> implements DetailRegistration {
         });
       }
     } catch (error) {
-      if (!current() || error instanceof SessionChangedError) throw new SessionChangedError();
-      if (this.followup === attempt)
+      if (!current()) throw new SessionChangedError();
+      if (this.followup !== attempt) return;
+      if (error instanceof SessionChangedError) this.followup = undefined;
+      else
         runInAction(() => {
           this.error = error;
         });

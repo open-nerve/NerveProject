@@ -152,12 +152,12 @@ for (const kind of ["detail", "peek"] as const) {
     expect(document.querySelector("a")?.textContent).toContain(parent.name);
     await act(async () => trigger.click());
     await act(async () => until(() => tab.nerve.to("/api/v0/issues/parent").length === 1, "parent verification"));
-    expect(tab.app.issue.issues.getIssueById("parent")).toBeUndefined();
-    // The still-visible child's relationship owns the shell, but uncertain parent data must not be displayed.
+    // The parent stays while it is read again. Once nerve does not give it, the still-visible child's relationship owns
+    // the shell, but the parent's data must not be displayed.
     expect(document.querySelector('button[aria-haspopup="menu"]')).toBe(trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     expect(document.querySelector('[role="menu"]')?.textContent).toContain("Loading");
-    expect(document.querySelector("a")).toBeNull();
+    expect(document.querySelector("a")?.textContent).toContain(parent.name);
     const reply = status === 200 ? json(200, parent) : problem(status, status === 404 ? "not_found" : "server_busy");
     await act(async () => tab.nerve.to("/api/v0/issues/parent")[0]!.answer(reply));
     await act(async () =>

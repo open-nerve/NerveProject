@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { IssueIntake } from "@nerve/api-client";
 import type { EmptyStateCompact, EmptyStateDetailed } from "@nerve/propel/empty-state";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
+import { heldChange } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import type { RootStore } from "@/store/root.store";
@@ -221,6 +222,37 @@ describe("the selection after a triage (R14)", () => {
     expect(callsTo("GET", ISSUE("i-x"))).toHaveLength(1);
     expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-z", type: "PUSH" });
     expect(document.activeElement).toBe(rowOf("i-z"));
+  });
+
+  it("is refused by its number once the user is on another work item, which keeps the selection and the focus", async () => {
+    await opened([x, y, z], detailOf("x", { intake: snoozed }));
+    await chooseFromMenu("wide", "inbox_issue.actions.unsnooze");
+    await callTo("POST", TRIAGE("i-x"));
+    await pressByKeyboard(rowOf("i-z"));
+    await settled();
+    await answer(callTo("POST", TRIAGE("i-x")), problem(503, "server_busy"));
+    await settled();
+    expect(toasts).toEqual([
+      { type: "error", title: "content_files.input.not_saved.change", message: "errors.server_busy" },
+    ]);
+    expect(selected()).toBe("i-z");
+    expect(document.activeElement).toBe(rowOf("i-z"));
+  });
+
+  it("is refused by its number as the user signs out, the header's controls ready again should they stay", async () => {
+    await opened([x, y], detailOf("x", { intake: snoozed }));
+    await chooseFromMenu("wide", "inbox_issue.actions.unsnooze");
+    const triage = await callTo("POST", TRIAGE("i-x"));
+    const ready = heldChange<boolean>();
+    const signedOut = page.tab.app.user.signOut(() => ready.sent);
+    await answer(triage, problem(503, "server_busy"));
+    await settled();
+    expect(toasts).toEqual([
+      { type: "error", title: "content_files.input.not_saved.change", message: "errors.server_busy" },
+    ]);
+    await act(async () => ready.answer(false));
+    expect([await signedOut, selected()]).toEqual([false, "i-x"]);
+    expect(buttonSaying("inbox_issue.actions.decline", detailRegion()!)?.disabled).toBe(false);
   });
 
   // H20 (page): a browser's router draws the address in a transition, which nerve's answer can come before; one act

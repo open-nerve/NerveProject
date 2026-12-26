@@ -5,6 +5,7 @@ import { addProjectMembers, inviteAndAccept } from "../../fixtures/api";
 import { assetRows, expectBoundToComment } from "../../fixtures/assert/storage";
 import { bearer } from "../../fixtures/auth";
 import { chooseAttachment as choose, contentFilesPage, textFile as text } from "../../fixtures/content-files-page";
+import { toast } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
 import { expandBelowDescription } from "../../fixtures/issue-detail-page";
@@ -111,15 +112,16 @@ pageFileStory(
     await write("Third comment whose answer is lost");
     await choose(page, composer, third);
     const thirdID = await files.transfer(2, "COMMENT_ATTACHMENT", scope, third);
+    let lost = false;
     await page.route(
       (url) => url.pathname === path,
       async (route) => {
-        if (route.request().method() !== "POST") return route.fallback();
+        if (route.request().method() !== "POST" || lost) return route.fallback();
+        lost = true;
         sent.push(route.request().postDataJSON());
         await route.fetch();
         await route.abort("failed");
-      },
-      { times: 1 }
+      }
     );
     await submit.click();
     const unknown = page.getByRole("status").filter({ hasText: "The comment may have been saved." });
@@ -175,7 +177,7 @@ pageFileStory(
     await section.getByRole("button", { name: `Delete file ${later.name}`, exact: true }).click();
     await modalDialog(page).getByRole("button", { name: "Delete file", exact: true }).click();
     await expect(section.getByRole("button", { name: `Download ${later.name}`, exact: true })).toHaveCount(0);
-    await expect(page.getByRole("status").filter({ hasText: "File deleted." })).toBeVisible();
+    await expect(toast(page, "File deleted.")).toBeVisible();
     await page.waitForTimeout(1000);
     expect(files.calls("DELETE", `/api/v0/assets/${laterID}`)).toHaveLength(1);
     expect(await assetRows(db, [laterID])).toMatchObject([{ is_deleted: true }]);

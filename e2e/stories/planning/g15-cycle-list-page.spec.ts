@@ -352,8 +352,8 @@ test("G15 (page): on Now's page the header's new work item and a quick one each 
   ]);
   await quiet();
 
-  // Keep's edit dialog, on Now's page and then on Web's: the dialog reads Keep, its sub-issues' read checks Keep and
-  // the list reads its first page again, the row off the page meanwhile; the dialog stays open with Keep.
+  // Keep's edit dialog, on Now's page and then on Web's: the dialog reads Keep and its sub-work items, the list as it
+  // was behind it.
   const editStays = async () => {
     await dialogReads(page, keep.id, w.web.id, () => chooseFromRow(page, "Keep", "Edit"));
     await expect(modalDialog(page).getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Keep");

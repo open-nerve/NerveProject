@@ -134,7 +134,7 @@ paths:
         token's, with short-lived URLs of its profile images and when they
         expire.
       security: [{bearer: []}]
-      x-problem-codes: [server_busy]
+      x-problem-codes: []
       responses:
         '200':
           description: The caller's account.

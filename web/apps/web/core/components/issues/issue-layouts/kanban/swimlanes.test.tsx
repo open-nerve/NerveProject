@@ -5,7 +5,7 @@ import { act } from "react";
 import { expect, it } from "vitest";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { listIssue } from "@/store/issue/fake-issues";
+import { changedElsewhere, listIssue } from "@/store/issue/fake-issues";
 import { labelOf } from "@/store/project/fake-projects";
 
 it("swimlane uses unique subgroup total, independent cell cursors and one canonical entity", async () => {
@@ -21,7 +21,7 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
   await answered(
     tab.nerve,
     () =>
-      tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      tab.app.issue.projectIssues.fetchIssues("ws", "A", {
         query: { order_by: "sort_order", group_by: "label_id", sub_group_by: "priority" },
         limit: 1,
       }),
@@ -41,7 +41,6 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
   const lane = [...container.querySelectorAll("button")].find((button) => button.textContent === "high4");
   expect(lane, "accessible lane header reports unique count, not 3+3 cells").toBeDefined();
   expect(container.querySelectorAll('a[id^="issue_shared_"]')).toHaveLength(2);
-  expect(Object.keys(tab.app.issue.issues.issuesMap)).toEqual(["shared"]);
   const cell = (id: string) => container.querySelector(`[id="${id}__high"]`)!;
   const more = (id: string) =>
     [...cell(id).querySelectorAll("button")].find((el) => el.textContent === "common.load_more ↓")!;
@@ -79,4 +78,10 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
   expect(more("L1")).toBeUndefined();
   expect(lane?.textContent).toBe("high4");
   expect(tab.app.issue.issues.getIssueById("shared")!.label_ids).toEqual(["L1", "L2"]);
+  // both cells show the one work item, as it now is
+  await act(async () => changedElsewhere(tab, { ...shared, name: "Renamed", updated_at: "2026-10-30T00:00:00Z" }));
+  expect([...container.querySelectorAll('a[id^="issue_shared_"]')].map((card) => card.textContent)).toEqual([
+    expect.stringContaining("Renamed"),
+    expect.stringContaining("Renamed"),
+  ]);
 });

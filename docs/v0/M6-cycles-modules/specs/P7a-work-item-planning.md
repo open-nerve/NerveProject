@@ -94,6 +94,8 @@ P7b、P7c 在 P7a 合入之后各写自己的 spec、plan 与预检，各自的 
 
 ### 2.7 分组头的弹窗与复制（A13、A14，R15、R16）
 
+> 2026-12-25 起，回读期间正文与列表不再撤下，本节与 R16 说的“列表核验时整个布局换成加载”不再发生。弹窗仍归命令宿主，理由换成：读失败、或别人把这一组最后一项移走时，组会卸下。现状见 [frontend-changes 3.9](../../frontend-changes.md#39-发布前修复回读时留在原处2026-12-25)。
+
 - **分组头的新建弹窗移到列表的命令宿主**（R16）：列表与看板的分组头把弹窗放在组里（`list/headers/group-by-card.tsx:92-100`、`kanban/headers/group-by-card.tsx:56-64`）；列表核验时整个布局换成加载（`issue-layout-HOC.tsx:52-58`，`getIssueLoader` 在核验中给 `"init-loader"`，`helpers/base-issues.store.ts:64-67`），弹窗随之卸下，而命令宿主（`IssueListCommandHost`，`issue-layout-HOC.tsx:55`）留着。命令宿主照行的修改与复制（P5b T13）改三处（re-72 F4）：
   - 加一种“新建”的请求，带分组的 `data` 与 store 类型（`command-host.tsx:27` 的 `RequestDialog`）。今天宿主只在 `holds(dialog, dialog.data.project_id)` 时渲染对话（`:160-165`、`:196`），分组的 payload 多半没有 `project_id`（按状态分组是 `{state_id}`），照旧就永远不显示：新建的对话由路由的项目持有，按项目分组时由分组的 `project_id` 持有，没有路由的项目的页（个人页）由工作区的权限身份持有（项目列表为空）。
   - 锁定项目（`isProjectSelectionDisabled`）由宿主按 `isPlanningPageStoreType` 给出，同今天的两个分组头（`list/headers/group-by-card.tsx:99`、`kanban/headers/group-by-card.tsx:63`；P6b §2.6）。

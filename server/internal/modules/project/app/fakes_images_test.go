@@ -27,7 +27,7 @@ func (noProjectImages) ApplyImageBindings(ctx context.Context, q app.CoverImageC
 	}
 	return nil
 }
-func (noProjectImages) ReadProjectImages(ctx context.Context, refs []app.ProjectImageReference) (map[uuid.UUID]app.ImageURL, error) {
+func (noProjectImages) ReadProjectImages(ctx context.Context, _ uuid.UUID, refs []app.ProjectImageReference) (map[uuid.UUID]app.ImageURL, error) {
 	if ctx.Value(inTxKey{}) != true {
 		return nil, errors.New("fixture signing outside transaction")
 	}
@@ -44,6 +44,23 @@ type imageCaller struct{ log *callLog }
 func (f imageCaller) LockCaller(ctx context.Context, a shared.Actor, _ time.Time) error {
 	f.log.add(ctx, "LockCaller %s", a.UserID)
 	return nil
+}
+
+// callerCheck logs whose credential it is asked of, and answers err.
+type callerCheck struct {
+	log *callLog
+	err error
+}
+
+func (f callerCheck) CheckCaller(ctx context.Context, a shared.Actor, at time.Time) error {
+	f.log.add(ctx, "CheckCaller %s at %s", a.UserID, at.Format(time.RFC3339Nano))
+	return f.err
+}
+
+// checkedCaller are the calls a read by user begins with: its snapshot, the
+// time and his credential.
+func checkedCaller(user uuid.UUID) []string {
+	return []string{"Begin", "Now", fmt.Sprintf("CheckCaller %s at %s", user, clockNow.Format(time.RFC3339Nano))}
 }
 
 type imageGate struct{ log *callLog }

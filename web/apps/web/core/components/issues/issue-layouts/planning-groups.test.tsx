@@ -86,7 +86,6 @@ afterEach(async () => {
 
 const archivedAt = "2026-10-20T09:00:00Z";
 const common = {
-  issuesMap: {},
   orderBy: "sort_order" as const,
   updateIssue: undefined,
   quickActions: () => null,
@@ -117,7 +116,7 @@ async function list(query: { group_by: "cycle_id" | "module_id"; sub_group_by?: 
   await answered(
     tab.nerve,
     () =>
-      tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      tab.app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 10,
         query: { order_by: "sort_order", ...query },
       }),

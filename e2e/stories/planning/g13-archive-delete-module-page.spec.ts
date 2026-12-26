@@ -45,6 +45,7 @@ import {
 } from "../../fixtures/mounts";
 import { moveWithinApp, registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
+import { settled } from "../../fixtures/workspace-view-pages";
 
 // G13's page version (M6 P6a spec 2.6, R5, R11, R12): a project's closed modules archived from its list, its archive of
 // modules, a module's preview there, and its restore, by its member in his browser; a module's deletion, by those nerve
@@ -222,6 +223,7 @@ test("G13 (page): Launch, mem's, offers him its deletion, and Beta, the admin's,
   // mem's menus: Launch, his, offers its deletion; Beta, the admin's, does not. Neither may be archived, planned.
   const page = await signedInPage(mem.tokens);
   const watch = await watchPage(page);
+  const recorded = recordApi(page);
   await page.goto(path);
   const listed = listedOn(page);
   await expect.poll(listed).toEqual([beta.id, launch.id]);
@@ -265,12 +267,14 @@ test("G13 (page): Launch, mem's, offers him its deletion, and Beta, the admin's,
   expect(await closedWithin(page)).toBe(true);
   await turnModules(api, token, web, true);
 
-  // On Launch's page, its header's menu deletes it: the deletion waits for nerve, Escape not closing its dialog nor
-  // Cancel enabled; once nerve has deleted it, the dialog closes, says so, and Web's list shows, without Launch.
+  // On Launch's page, all that it reads answered, its header's menu deletes it: the deletion waits for nerve, Escape not
+  // closing its dialog nor Cancel enabled; once nerve has deleted it, the dialog closes, says so, and Web's list shows,
+  // without Launch.
   await dismissToasts(page);
   await page.locator(`a[href="${modulePath(slug, web.id, launch.id)}"]`).click();
   await expect(page).toHaveURL(modulePath(slug, web.id, launch.id));
   await expect(page.getByRole("heading", { name: "Launch", exact: true })).toBeVisible();
+  await settled(page, recorded);
   await chooseFromMenu(page, "Launch", "Delete");
   await expect(dialog).toHaveAccessibleName("Delete module");
   const deletion = await sentHeld(page, "DELETE", launchPath, () => confirm.click());

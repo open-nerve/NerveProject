@@ -5,11 +5,11 @@ import {
   confirmGroups,
   decodePage,
   pagePartKey,
+  rowParts,
   type PageAnswer,
   type PagePart,
   type Boundary,
 } from "@/lib/paged-groups";
-import { issueParts } from "@/lib/issue-membership";
 import type { IIssueRootStore } from "../root.store";
 import type { IssueListBinding } from "./issue-list-binding";
 
@@ -43,6 +43,8 @@ export type ReadRequest = Readonly<{
   first: boolean;
   cursor: string | null;
   lower: Boundary | null;
+  /** How many rows of each group to ask for, where it is not the list's own page. */
+  limit?: number;
 }>;
 
 /** The user's role in the scope now; undefined without one, or when the slug no longer names the scope's workspace. */
@@ -66,6 +68,12 @@ export function allowsRole(scope: IssueListScope, role: number | undefined): boo
 }
 
 /**
+ * nerve may have given the page before a change of a work item of its projects: a read of the item, begun since, has
+ * yet to end or could not say what it is. The page is not taken; one asked for now would be.
+ */
+export class PageOvertaken extends Error {}
+
+/**
  * One page of the list, checked against its scope, the session and the directories before any row is published.
  * nextSource numbers the page when it is decoded, so a later answer gets a later source.
  */
@@ -79,8 +87,10 @@ export async function readPage(
   const currentScope = () => scopeRole(list.root, list.scope) === role && allowsRole(list.scope, role);
   const { part, first, cursor, lower } = request;
   const token = list.root.captureRead(list.scope.scope === "member");
+  const limit = request.limit === undefined ? {} : { limit: request.limit };
   const query = {
     ...list.scope.query,
+    ...limit,
     ...(part
       ? {
           ...(list.scope.query.group_by ? { group_key: part.group } : {}),
@@ -101,6 +111,7 @@ export async function readPage(
         : // flat: a later page names its cursor alone
           await list.root.listApi.listWorkspace(scope.workspaceSlug, {
             ...scope.query,
+            ...limit,
             ...(part && !first && cursor ? { cursor } : {}),
           });
   const projects = list.scope.scope === "project" ? [list.scope.projectID] : (list.scope.query.project_id ?? []);
@@ -139,42 +150,29 @@ export async function readPage(
   await list.prepareCatalog(issues);
   if (!returnedCurrent() || !currentScope() || !list.root.isReadCurrent(token, projects, list.scope.workspaceID))
     throw new SessionChangedError();
-  const known = list.reconciled.value;
-  const rowParts: PagePart[] = part
-    ? []
-    : [...(known?.groups ?? [])].flatMap(([group, data]) =>
-        data.subgroups ? [...data.subgroups.keys()].map((subgroup) => ({ group, subgroup })) : [{ group }]
-      );
+  // What a read of the whole empties where nerve's answer leaves it out.
+  const known = part ? undefined : list.reconciled.value;
   let answer = decodePage(
     page,
     {
       sourceID: nextSource(),
       part: list.scope.query.group_by ? part : null,
       first,
-      rowParts,
-      resetCounters: !part
-        ? [...(known?.subgroupTotals?.keys() ?? [])].map((subgroup) => ({ kind: "subgroup", subgroup }))
-        : [],
+      rowParts: known ? rowParts(known) : [],
+      resetCounters: [...(known?.subgroupTotals?.keys() ?? [])].map((subgroup) => ({ kind: "subgroup", subgroup })),
       ranges: new Map(part ? [[pagePartKey(part), { lower, upper: null, complete: false }]] : []),
     },
     list.context
   );
   // Decode every row before touching canonical; malformed trailing rows cannot partially publish a page.
-  if (list.root.verification.blocksPage(list, token)) throw new SessionChangedError();
-  list.root.acceptListIssues(issues, token);
-  for (const issue of issues) {
+  if (list.root.verification.blocksPage(list, token)) throw new PageOvertaken();
+  list.root.acceptListIssues(issues, token, { list, part });
+  for (const issue of issues)
     if (list.root.issues.held(issue.id) === null)
       answer = {
         ...confirmGroups(answer, { id: issue.id, beforeSnapshot: { kind: "known", issue }, after: null }, list.context)
           .value,
         read: answer.read,
       };
-    else if (list.root.verification.isUncertain(issue.id))
-      for (const affected of issueParts(issue, list.context)) {
-        const group = answer.groups.get(affected.group);
-        const cell = affected.subgroup === undefined ? group : group?.subgroups?.get(affected.subgroup);
-        if (cell) cell.stale = true;
-      }
-  }
   return answer;
 }

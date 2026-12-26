@@ -11,8 +11,6 @@ export interface ICalendarDate {
   day: number;
   week: number; // week number wrt year, eg- 51, 52
   is_current_month: boolean;
-  is_current_week: boolean;
-  is_today: boolean;
 }
 
 export interface ICalendarWeek {

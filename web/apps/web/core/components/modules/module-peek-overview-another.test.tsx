@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
-import { datesButton, pickDays } from "@/components/dropdowns/fake-calendar";
+import { datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
 import { signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { moduleProgressOf, moduleRowOf } from "@/store/planning/fake-modules";
@@ -98,7 +98,6 @@ const progressRead = () => held.modules.answer("progress", moduleProgressOf());
 const pick = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
 /** The days the dates say. */
 const shownDays = () => datesButton().textContent;
-const datesEnabled = () => !datesButton().disabled;
 const name = () => host.querySelector("h4")?.textContent;
 const selectedTab = () => host.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
 const tab = (title: string) =>
@@ -128,17 +127,17 @@ it("previews another module afresh: the module before's change of days still out
     start_date: "2026-11-17",
     target_date: "2026-11-25",
   });
-  expect(datesEnabled()).toBe(false);
+  expect(takesDays()).toBe(false);
   await previewAnother(beta);
   // Beta's days, which the person may change while Alpha's change is out
   expect(shownDays()).toBe("Nov 23, 2026Nov 29, 2026");
-  expect(datesEnabled()).toBe(true);
+  expect(takesDays()).toBe(true);
   // nerve makes Alpha's change: Beta's preview does not say so
   await act(async () =>
     held.modules.sent[0]?.answer({ ...alpha, start_date: "2026-11-17", target_date: "2026-11-25" })
   );
   expect(toasts).toEqual([]);
-  expect(datesEnabled()).toBe(true);
+  expect(takesDays()).toBe(true);
 });
 
 it("previews another module afresh: the tab of its progress is the other's own", async () => {

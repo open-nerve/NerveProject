@@ -1,4 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { when } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
@@ -20,8 +21,7 @@ async function fixture(kind: "issue" | "comment" | "draft" = "draft") {
   const tab = await contentAssetTab();
   close.push(() => tab.app.dispose());
   const view = tab.app.asset.openContent(tab.hosts[kind]);
-  const receipts: unknown[] = [];
-  const resource = tab.app.asset.attachments(view, (receipt) => receipts.push(receipt));
+  const resource = tab.app.asset.attachments(view);
   const path =
     kind === "issue"
       ? `/api/v0/issues/${tab.issue.id}/attachments`
@@ -30,7 +30,7 @@ async function fixture(kind: "issue" | "comment" | "draft" = "draft") {
         : `/api/v0/drafts/${tab.draft.id}/attachments`;
   const load = (data = [attachmentOf("a")], next_cursor: string | null = null) =>
     answered(tab.nerve, () => resource.load(), ["GET", path], { data, next_cursor }, "attachment page");
-  return { ...tab, view, resource, receipts, path, load };
+  return { ...tab, view, resource, confirmed: vi.fn(), path, load };
 }
 it.each(["issue", "comment", "draft"] as const)(
   "reads %s native attachment pages without signed URLs",
@@ -61,6 +61,18 @@ it("keeps server UUID order across 51 files, coalesces one cursor and never call
   expect(tab.resource.nextCursor).toBeNull();
   await tab.resource.more();
   expect(tab.nerve.to(tab.path)).toHaveLength(2);
+});
+it("a deletion is a change that nerve has yet to answer until it has, whatever is read after that", async () => {
+  const tab = await fixture("issue");
+  await tab.load();
+  const { unanswered } = tab.app.issue;
+  const deletion = track(tab.resource.remove("a", tab.confirmed));
+  expect(unanswered.saving).toBe(true);
+  await until(() => tab.nerve.to("/api/v0/assets/a").length === 1, "the deletion");
+  expect(unanswered.saving).toBe(true);
+  tab.nerve.to("/api/v0/assets/a")[0]!.answer(noContent());
+  await until(() => tab.nerve.to(tab.path).length === 2, "the files, read again");
+  expect([deletion.settled, unanswered.saving, tab.confirmed.mock.calls.length]).toEqual([false, false, 1]);
 });
 it("a new first page wins over an already received old page and its cursor", async () => {
   const tab = await fixture();
@@ -130,12 +142,12 @@ it("confirmed deletion survives an older first-page answer; refresh errors never
   await until(() => tab.nerve.to(tab.path).length === 2, "old page");
   tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [attachmentOf("a")], next_cursor: null }));
   await until(() => !!held, "old read boundary");
-  const command = track(tab.resource.remove("a"));
-  const double = track(tab.resource.remove("a"));
+  const command = track(tab.resource.remove("a", tab.confirmed));
+  const double = track(tab.resource.remove("a", tab.confirmed));
   await until(() => tab.nerve.to("/api/v0/assets/a").length === 1, "delete");
   tab.nerve.to("/api/v0/assets/a")[0]!.answer(noContent());
   await until(() => tab.nerve.to(tab.path).length === 3, "confirmed refresh");
-  expect(tab.receipts).toEqual([{ kind: "deleted", id: "a" }]);
+  expect(tab.confirmed, "said once, before the read after it").toHaveBeenCalledOnce();
   tab.nerve.to(tab.path)[2]!.answer(problem(503, "server_busy"));
   gate.answer(held!);
   await until(() => command.settled && double.settled && old.settled, "confirmation settled");
@@ -152,39 +164,64 @@ it("confirmed deletion survives an older first-page answer; refresh errors never
   );
   expect(tab.nerve.to("/api/v0/assets/a")).toHaveLength(1);
 });
-it("a refused delete keeps its row, has no receipt and does not start a refresh", async () => {
+it.each(["issue", "draft"] as const)(
+  "%s: the failure of the read after a change is not said of a read sent as soon as that was over",
+  async (kind) => {
+    const tab = await fixture(kind);
+    await tab.load();
+    const change = track(tab.resource.refreshConfirmed());
+    await until(() => tab.nerve.to(tab.path).length === 2, "the read after it");
+    when(
+      () => !tab.resource.loading,
+      () => void tab.resource.load()
+    );
+    tab.nerve.to(tab.path)[1]!.answer(problem(503, "server_busy"));
+    await until(() => change.settled && tab.nerve.to(tab.path).length === 3, "the next read");
+    expect(tab.resource.error).toBeUndefined();
+    tab.nerve.to(tab.path)[2]!.answer(json(200, { data: [attachmentOf("c")], next_cursor: null }));
+    await until(() => !tab.resource.loading, "its answer");
+    expect([tab.resource.error, tab.resource.rows.map((row) => row.id)]).toEqual([undefined, ["c"]]);
+  }
+);
+it("a refused delete keeps its row, confirms nothing and does not start a refresh", async () => {
   const tab = await fixture();
   await tab.load();
-  const result = track(tab.resource.remove("a"));
+  const result = track(tab.resource.remove("a", tab.confirmed));
   await until(() => tab.nerve.to("/api/v0/assets/a").length === 1, "refused delete");
   tab.nerve.to("/api/v0/assets/a")[0]!.answer(problem(403, "forbidden"));
   await until(() => result.settled, "refusal");
   expect(result.error).toMatchObject({ status: 403 });
   expect(tab.resource.rows).toHaveLength(1);
-  expect(tab.receipts).toEqual([]);
+  expect(tab.confirmed).not.toHaveBeenCalled();
   expect(tab.nerve.to(tab.path)).toHaveLength(1);
 });
-it("publishes the successful issue attachment receipt before authoritative pending retires the view", async () => {
+it("says that an upload is confirmed before the work item is read again, and lists it without waiting for that", async () => {
   const tab = await fixture("issue");
-  await tab.load();
+  await tab.load([]);
   tab.nerve.respond = (call) => {
     if (call.path.endsWith("/comments")) call.answer(json(200, { data: [tab.comment], next_cursor: null }));
   };
   const asset = contentAssetOf("a", tab.view.host, "attachment");
-  let atReceipt: boolean | undefined;
-  const resource = tab.app.asset.attachments(tab.view, () => {
-    atReceipt = tab.view.current;
-  });
-  const work = track(resource.afterUpload(asset));
-  await until(() => tab.nerve.to(`/api/v0/issues/${tab.issue.id}`).length > 0 || work.settled, "owner refresh");
-  expect(atReceipt).toBe(true);
-  expect(tab.view.current).toBe(false);
+  const reads = () => [tab.path, `/api/v0/issues/${tab.issue.id}`].map((path) => tab.nerve.to(path).length);
+  let whenConfirmed: unknown;
+  const { resource } = tab;
+  const work = track(
+    resource.afterUpload(asset, () => {
+      whenConfirmed = [tab.view.current, ...reads()];
+    })
+  );
+  await until(() => work.settled || reads().join() === "2,1", "the files and the work item, read again");
+  expect(whenConfirmed).toEqual([true, 1, 0]);
+  expect(tab.view.current, "the work item is only being read again").toBe(true);
+  tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [attachmentOf("a")], next_cursor: null }));
+  await until(() => resource.rows.length === 1, "the file listed, the work item not yet read");
   tab.nerve
     .to(`/api/v0/issues/${tab.issue.id}`)
     .at(-1)!
     .answer(json(200, { ...tab.issue, attachment_count: 71 }));
   await until(() => work.settled, "confirmed owner");
   expect(work.error).toBeUndefined();
+  expect(resource.rows.map((row) => row.id)).toEqual(["a"]);
   expect(tab.app.issue.issues.getIssueDetailById(tab.issue.id)?.attachment_count).toBe(71);
   expect(tab.nerve.calls.filter((call) => call.method !== "GET")).toHaveLength(0);
 });
@@ -201,6 +238,7 @@ it("an upload confirmed as another work item is deleted still reads the activity
   const work = track(tab.resource.afterUpload(contentAssetOf("a", tab.view.host, "attachment")));
   await until(() => tab.nerve.to(core).length === 1 || work.settled, "the work item read again");
   await deletedIssue(tab, "other");
+  tab.nerve.to(tab.path)[0]!.answer(json(200, { data: [], next_cursor: null }));
   tab.nerve.respond = (call) =>
     call.answer(json(200, call.path === core ? tab.issue : { data: [], next_cursor: null }));
   tab.nerve.to(core)[0]!.answer(json(200, tab.issue));
@@ -213,13 +251,13 @@ it.each(["comment", "draft"] as const)("%s confirmation only rereads its own att
   const asset = contentAssetOf("a", tab.view.host, "attachment");
   const result = await answered(
     tab.nerve,
-    () => tab.resource.afterUpload(asset),
+    () => tab.resource.afterUpload(asset, tab.confirmed),
     ["GET", tab.path],
     { data: [attachmentOf("a")], next_cursor: null },
     "bound attachment"
   );
   expect(result.error).toBeUndefined();
-  expect(tab.receipts).toEqual([{ kind: "uploaded", id: "a" }]);
+  expect(tab.confirmed).toHaveBeenCalledOnce();
   expect(tab.nerve.calls).toHaveLength(1);
 });
 it("retiring a view cancels pagination and permanently withdraws its rows", async () => {

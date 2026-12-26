@@ -7,7 +7,7 @@ import { nonEmptyGroups, type Group } from "@/lib/paged-groups";
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
+import type { Issue } from "@nerve/api-client";
 
 import { useEffect, useRef } from "react";
 import { useParams } from "react-router";
@@ -37,8 +37,7 @@ import type { TRenderQuickActions } from "./list-view-types";
 
 export interface IList {
   viewId?: string;
-  groups: Map<string, Group>;
-  issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
+  groups: ReadonlyMap<string, Group>;
   group_by: TIssueGroupByOptions | null;
   orderBy: TIssueOrderByOptions | undefined;
   updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
@@ -58,7 +57,6 @@ export interface IList {
 export const List = observer(function List(props: IList) {
   const {
     groups,
-    issuesMap,
     group_by,
     orderBy,
     updateIssue,
@@ -127,7 +125,6 @@ export const List = observer(function List(props: IList) {
               <ListGroup
                 key={group.id}
                 groupIssueIds={groups?.get(group.id)?.rows.map((row) => row.id)}
-                issuesMap={issuesMap}
                 group_by={group_by}
                 group={group}
                 updateIssue={updateIssue}

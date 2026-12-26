@@ -15,7 +15,14 @@ import { assetRows } from "../../fixtures/assert/storage";
 import { createIssueComment } from "../../fixtures/comments";
 import { bearer, password } from "../../fixtures/auth";
 import { submitSignIn } from "../../fixtures/auth-pages";
-import { chooseAttachment, contentFilesPage, textFile, type ContentFile } from "../../fixtures/content-files-page";
+import {
+  attachmentsRead,
+  chooseAttachment,
+  contentFilesPage,
+  textFile,
+  type ContentFile,
+} from "../../fixtures/content-files-page";
+import { recordToasts, toast } from "../../fixtures/cycle-pages";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory, type PageFileStoryWorld } from "../../fixtures/file-story";
@@ -53,7 +60,7 @@ async function openHost(page: Page, baseURL: string, slug: string, projectID: st
   return peek;
 }
 
-/** Every control of the work item that a canonical re-read unmounts and remounts. */
+/** Every control of the work item that leaves the page once a canonical re-read of it fails, and only then. */
 function controls(host: Locator, issueID: string, commentID = "") {
   const card = host.locator(`#comment-${commentID}`);
   return {
@@ -139,24 +146,33 @@ async function holdNextRead(page: Page, issueID: string) {
   return { reached: reached.promise, answer: ending.resolve };
 }
 
-/** The work item's attachment widget, expanded once the description above it shows (M5-06i). */
-const openFiles = (c: Controls) => expandBelowDescription(c.document, c.trigger);
+/** The work item's attachment widget, expanded once the description above it shows (M5-06i), its files read. */
+async function openFiles(c: Controls) {
+  await expandBelowDescription(c.document, c.trigger);
+  await attachmentsRead(c.widget);
+}
 
-/** A confirmed upload of file into the work item's own attachment widget. */
+/**
+ * A confirmed upload of file into the work item's own attachment widget: a toast says so, and the widget lists the file
+ * once its own read is in. The page sends that beside the work item's, and cancels it if the work item is refused
+ * meanwhile, so a story that goes on to have the work item refused leaves no request without an answer.
+ */
 async function upload(page: Page, files: Files, c: Controls, issueID: string, file: ContentFile, ordinal = 0) {
   await openFiles(c);
   await chooseAttachment(page, c.widget, file);
-  return files.transfer(ordinal, "ISSUE_ATTACHMENT", { kind: "issue", id: issueID }, file);
+  const id = await files.transfer(ordinal, "ISSUE_ATTACHMENT", { kind: "issue", id: issueID }, file);
+  await expect(toast(page, "File uploaded.")).toBeVisible();
+  await expect(c.widget.getByRole("button", { name: `Download ${file.name}`, exact: true })).toBeVisible();
+  return id;
 }
 
-/** Nothing of the old input shows: the stored body, an empty composer, no preserved input and no confirmation. */
+/** Nothing of the old input shows: the stored body, an empty composer and no preserved input. */
 async function expectNoOldInput(c: Controls) {
   await expect(c.document).toContainText("Stored body");
   await expect(c.document).not.toContainText("refused edit");
   await expect(c.composer).toBeEmpty();
   await expect(c.status("Your unsaved input")).toHaveCount(0);
   await expect(c.status("This content changed")).toHaveCount(0);
-  await expect(c.status("File uploaded.")).toHaveCount(0);
 }
 
 for (const kind of ["detail", "peek"] as const)
@@ -208,28 +224,31 @@ for (const kind of ["detail", "peek"] as const)
       await page.keyboard.insertText("Unsent comment");
       await expect(c.composer).toHaveText("Unsent comment");
 
-      // A confirmed upload into the same work item: its canonical re-read withdraws every control above it.
+      // A confirmed upload into the same work item: while its canonical re-read is out, everything stays as it was.
       const read = await holdNextRead(page, issue.id);
       const file = textFile("lifetime.txt", "bytes of an attachment whose confirmation re-reads its work item");
       const fileID = await upload(page, files, c, issue.id, file);
       await read.reached;
-      await expect(c.status("File uploaded.")).toBeVisible();
+      await expect(c.title).toHaveValue(issue.name);
+      await expect(c.body).toContainText("Stored body and a refused edit");
+      await expect(c.composer).toHaveText("Unsent comment");
+      await expect(c.edit).toHaveText("Edited comment whose answer is lost");
+      // The read fails for now: the work item can no longer be vouched for, so all of it leaves the page. Only a read
+      // retry is offered, and nothing of the input is sent.
+      read.answer({ status: 503, code: "server_busy" });
+      const retry = host.getByRole("alert").filter({ hasText: "The server is busy." });
+      await expect(retry.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
       await expect(c.title).toHaveCount(0);
       await expect(c.body).toHaveCount(0);
       await expect(c.composer).toHaveCount(0);
       await expect(c.card).toHaveCount(0);
-      // The read fails for now: only a read retry is offered, and nothing of the input is sent.
-      read.answer({ status: 503, code: "server_busy" });
-      const retry = host.getByRole("alert").filter({ hasText: "The server is busy." });
-      await expect(retry.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
-      await expect(c.status("File uploaded.")).toBeVisible();
       await files.persisted(fileID, file);
       // Meanwhile another member changes the body the refused edit started from.
       await updateIssue(api, other.token, issue.id, { description_html: "<p>Body from the other member</p>" });
       const readsBefore = contentReads();
       await retry.getByRole("button", { name: "Retry", exact: true }).click();
 
-      // The fresh owner: every input and the confirmation are back; the changed body waits for the person's choice.
+      // The fresh owner: every input is back; the changed body waits for the person's choice.
       await expect(c.body).toContainText("Stored body and a refused edit");
       await expect(c.body).not.toContainText("Body from the other member");
       await expectDecoded(c.body.locator("img.image-component"));
@@ -238,7 +257,6 @@ for (const kind of ["detail", "peek"] as const)
       await expect(c.composer).toHaveText("Unsent comment");
       await expect(c.edit).toHaveText("Edited comment whose answer is lost");
       await expect(c.card.getByText(/^The comment may have been saved\./)).toBeVisible();
-      await expect(c.status("File uploaded.")).toBeVisible();
       await expect(c.title).toHaveValue(issue.name);
       await page.waitForTimeout(2500);
       expect(bodies.saves).toHaveLength(1);
@@ -252,7 +270,7 @@ for (const kind of ["detail", "peek"] as const)
       // A confirmed deletion: the same re-read, read at once this time; the inputs stay, the deletion is announced.
       await c.widget.getByRole("button", { name: `Delete file ${file.name}`, exact: true }).click();
       await modalDialog(page).getByRole("button", { name: "Delete file", exact: true }).click();
-      await expect(c.status("File deleted.")).toBeVisible();
+      await expect(toast(page, "File deleted.")).toBeVisible();
       await expect(c.widget.getByRole("button", { name: `Delete file ${file.name}`, exact: true })).toHaveCount(0);
       await expect(c.body).toContainText("Stored body and a refused edit");
       await expect(c.status("This content changed while your input was preserved.")).toBeVisible();
@@ -308,7 +326,7 @@ for (const [status, kind] of [
   [403, "detail"],
   [404, "peek"],
 ] as const)
-  test(`F16 (page, ${kind}): a canonical ${status} retires the retained input and the confirmation; the same work item read again revives neither [local]`, async ({
+  test(`F16 (page, ${kind}): a canonical ${status} retires the retained input; the same work item read again revives none of it [local]`, async ({
     imageWorld: world,
   }, info) => {
     info.setTimeout(120_000);
@@ -332,11 +350,10 @@ for (const [status, kind] of [
       textFile("refused-owner.txt", "bytes confirmed before the owner is refused")
     );
     await read.reached;
-    await expect(c.body).toHaveCount(0);
-    await expect(c.status("File uploaded.")).toBeVisible();
+    await expect(c.body).toContainText("Stored body and a refused edit");
+    await expect(c.composer).toHaveText("Unsent comment");
     read.answer(status === 404 ? { status, code: "issue.not_found" } : { status, code: "forbidden" });
-    // The owner's refusal is a conclusion, not a passing failure: the confirmation and every input end with it.
-    await expect(c.status("File uploaded.")).toHaveCount(0);
+    // The owner's refusal is a conclusion, not a passing failure: every input ends with it.
     await expect.poll(() => files.watch.apiFailures).toContain(`${status} GET /api/v0/issues/${issue.id}`);
 
     // The same work item, visible again: a new owner holding none of the old input. The detail's reader asks for it;
@@ -367,6 +384,7 @@ test("F16 (page): a canonical re-read refused once with 401 is renewed and sent 
   await refusedEdit(page, host, c, bodies.saves);
   await c.composer.click();
   await page.keyboard.insertText("Unsent comment");
+  const body = await c.body.elementHandle();
 
   // nerve refuses the confirmation's re-read once as unauthenticated; the page renews its token and sends it again.
   const tokens: (string | null)[] = [];
@@ -386,13 +404,14 @@ test("F16 (page): a canonical re-read refused once with 401 is renewed and sent 
   expect((await renewal).status()).toBe(200);
   await expect(c.body).toContainText("Stored body and a refused edit");
   await expect(c.composer).toHaveText("Unsent comment");
-  await expect(c.status("File uploaded.")).toBeVisible();
-  await expect(c.status("Your unsaved input has been preserved.")).toBeVisible();
   expect(tokens).toHaveLength(2);
   expect(tokens[1]).toMatch(/^Bearer /);
   expect(tokens[1]).not.toBe(tokens[0]);
   await page.waitForTimeout(2500);
   expect(bodies.saves).toHaveLength(1);
+  // It is the same body all along, with nothing to ask about input that was never put away.
+  expect(await body!.evaluate((node) => node.isConnected)).toBe(true);
+  await expect(c.status("Your unsaved input")).toHaveCount(0);
   await files.finish(
     (failure) => failure === `422 PATCH /api/v0/issues/${issue.id}` || failure === `401 GET /api/v0/issues/${issue.id}`
   );
@@ -478,6 +497,7 @@ test("F16 (page): Back and Forward keep a left transfer's late end out of the wo
   await expect(detail.title).toHaveValue(issue.name);
   await openFiles(detail);
   const file = textFile("left-behind.txt", "bytes whose upload the person leaves behind");
+  const told = await recordToasts(page);
   await chooseAttachment(page, detail.widget, file);
   await putReached.promise;
 
@@ -501,7 +521,7 @@ test("F16 (page): Back and Forward keep a left transfer's late end out of the wo
   );
   expect(row).toMatchObject({ uploaded: false });
   expect(files.calls("POST", `/api/v0/assets/${row!.id}/complete`)).toHaveLength(0);
-  await expect(detail.status("File uploaded.")).toHaveCount(0);
+  expect(await told()).not.toContain("File uploaded.");
   await expect(detail.widget.getByRole("button", { name: `Download ${file.name}`, exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Attachments 0", exact: true })).toBeVisible();
   // Forward again: the other work item is as it was.
@@ -509,7 +529,7 @@ test("F16 (page): Back and Forward keep a left transfer's late end out of the wo
   await expect(away.title).toHaveValue(next.name);
   await openFiles(away);
   await expect(away.widget.getByText("Choose a file.", { exact: true })).toBeVisible();
-  await expect(away.status("File uploaded.")).toHaveCount(0);
+  expect(await told()).not.toContain("File uploaded.");
   await files.finish();
 });
 
@@ -550,6 +570,7 @@ test("F16 (page): a transfer left behind in one workspace ends there; in another
   await expect(here.title).toHaveValue(issue.name);
   await openFiles(here);
   const file = textFile("left-in-files.txt", "bytes whose upload the person leaves in the first workspace");
+  const told = await recordToasts(page);
   await chooseAttachment(page, here.widget, file);
   await putReached.promise;
 
@@ -569,7 +590,6 @@ test("F16 (page): a transfer left behind in one workspace ends there; in another
   );
   expect(row).toMatchObject({ uploaded: false });
   expect(files.calls("POST", `/api/v0/assets/${row!.id}/complete`)).toHaveLength(0);
-  await expect(page.getByRole("status").filter({ hasText: "File uploaded." })).toHaveCount(0);
   await openFiles(thereControls);
   await expect(thereControls.widget.getByText("Choose a file.", { exact: true })).toBeVisible();
   await expect(thereControls.widget.getByRole("button", { name: /^Download / })).toHaveCount(0);
@@ -582,10 +602,11 @@ test("F16 (page): a transfer left behind in one workspace ends there; in another
   await expect(here.title).toHaveValue(issue.name);
   await hereFiles;
   await expect(page.getByRole("button", { name: "Attachments 0", exact: true })).toBeVisible();
+  expect(await told()).not.toContain("File uploaded.");
   await files.finish();
 });
 
-test("F16 (page): a reconnect does not read the proven browse route again, so its detail host keeps the unsent comment and the upload's confirmation [local]", async ({
+test("F16 (page): a reconnect does not read the proven browse route again, so its detail host keeps the unsent comment [local]", async ({
   imageWorld: world,
 }, info) => {
   info.setTimeout(120_000);
@@ -597,7 +618,6 @@ test("F16 (page): a reconnect does not read the proven browse route again, so it
   await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
   await expect(c.title).toHaveValue(issue.name);
   await upload(page, files, c, issue.id, textFile("kept.txt", "bytes confirmed before the network went away"));
-  await expect(c.status("File uploaded.")).toBeVisible();
   await c.composer.click();
   await page.keyboard.type("Unsent through the outage");
   const title = await c.title.elementHandle();
@@ -612,7 +632,6 @@ test("F16 (page): a reconnect does not read the proven browse route again, so it
   expect(files.calls("GET", route)).toHaveLength(lookups);
   expect(await title!.evaluate((node) => node.isConnected)).toBe(true);
   await expect(c.composer).toContainText("Unsent through the outage");
-  await expect(c.status("File uploaded.")).toBeVisible();
   await files.finish();
 });
 
@@ -700,7 +719,6 @@ test("F16 (page): a project role that changes and changes back retires the membe
   await ownerFileReadOnly();
   const file = textFile("member-file.txt", "bytes the member attached");
   await upload(page, files, c, issue.id, file);
-  await expect(c.status("File uploaded.")).toBeVisible();
   await expect(c.widget.getByRole("button", { name: `Delete file ${file.name}`, exact: true })).toBeVisible();
   await refusedEdit(page, host, c, bodies.saves);
   await c.composer.click();
@@ -737,7 +755,6 @@ test("F16 (page): a project role that changes and changes back retires the membe
   await expect(c.title).toHaveCount(0);
   await expect(c.body).toHaveCount(0);
   await expect(c.composer).toBeEmpty();
-  await expect(c.status("File uploaded.")).toHaveCount(0);
   await openFiles(c);
   await expect(c.widget.getByRole("button", { name: `Download ${file.name}`, exact: true })).toBeVisible();
   await expect(c.widget.getByLabel("Choose or replace file", { exact: true })).toHaveCount(0);

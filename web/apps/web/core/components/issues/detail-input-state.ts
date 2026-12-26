@@ -4,14 +4,12 @@ import { isCommentEmpty } from "@nerve/utils";
 import { contentImageIDs, withoutContentImages } from "@/hooks/editor/verify-images";
 import { ApiError } from "@/lib/api-error";
 import type { IssueRootStore } from "@/store/issue/root.store";
-import type { DetailRegistration } from "@/store/issue/issue-details/resource";
 import {
   AutosaveWrites,
   type AutosaveRetention,
   type AutosaveSnapshot,
   type AutosaveWait,
 } from "@/components/editor/autosave-retention";
-import type { ContentConfirmation } from "@/store/asset/attachment-resource";
 /** The key of the comment being written; an edit's is its comment's ID. */
 export const COMPOSER = "new-comment";
 export type RetainedForm = {
@@ -19,7 +17,8 @@ export type RetainedForm = {
   baseHTML: string;
   attachmentIDs: string[];
   revision: number;
-  rejectedRevision?: number;
+  /** The sending of it that nerve has yet to answer: the answer is about no other input than the one that has it. */
+  sent?: object;
   error?: unknown;
   unknown?: boolean;
   verified?: boolean;
@@ -30,7 +29,6 @@ export const isEdited = ({ html, baseHTML }: RetainedForm): boolean => html !== 
 const isUnsent = (form: RetainedForm): boolean =>
   form.attachmentIDs.length > 0 ||
   (isEdited(form) && (contentImageIDs(form.html).ids.length > 0 || !isCommentEmpty(withoutContentImages(form.html))));
-type Receipt = ContentConfirmation;
 class LocalInput<T> {
   private value: T | undefined;
   constructor(
@@ -160,12 +158,11 @@ class LocalForm extends LocalInput<RetainedForm> {
   }
 }
 type Texts = Readonly<Record<"title" | "description", LocalText>>;
-/** Per mounted detail/peek; only canonical owner conclusions and the issue root end its input lifetime. */
-export class IssueDetailInputState implements DetailRegistration {
+/** Per mounted detail/peek; only canonical owner conclusions, the end of the session and its host end its input lifetime. */
+export class IssueDetailInputState {
   private active = false;
   private terminal = false;
   private seen = false;
-  private readonly permission: number;
   /** Before `text`, whose slots are made for it: fields are initialized in the order written. */
   epoch = 0;
   private text = this.texts();
@@ -176,15 +173,8 @@ export class IssueDetailInputState implements DetailRegistration {
   private readonly ended = observable.array<LocalText | LocalForm>([], { deep: false });
   /** Whether something was on its way as the host ended, until its bodies have ended too: they send the last edits then. */
   private ending = false;
-  private confirmed: readonly Receipt[] = [];
-  /** The control has taken back the focus its remount lost: the next withdrawal of the body ends the notice. */
-  private delivered = false;
-  /**
-   * The control that is to have the focus once the body, which the canonical re-read of a confirmed command withdraws,
-   * is shown again; and what a dialog that went with the body left the focus on, which the user did not choose.
-   */
-  private refocus: { owner: string; left?: Element | null } | undefined;
-  private unregister?: () => void;
+  /** What the dialog of a deleted comment left the focus on, which the user did not choose: it is to go to the composer. */
+  private left: { element: Element | null } | undefined = undefined;
   private stopOwner?: () => void;
   constructor(
     private readonly root: IssueRootStore,
@@ -194,22 +184,17 @@ export class IssueDetailInputState implements DetailRegistration {
     /** Hears why the last save of a text, or a comment, was refused, once nothing is kept here any more to show it by. */
     private readonly refusedLate: (what: keyof Texts | "comment", error: unknown) => void
   ) {
-    this.permission = root.permissionReads.capture();
-    makeObservable<IssueDetailInputState, "active" | "terminal" | "ending" | "confirmed" | "text">(this, {
+    makeObservable<IssueDetailInputState, "active" | "terminal" | "ending" | "text" | "left">(this, {
       active: observable,
       terminal: observable,
       ending: observable,
       epoch: observable,
-      confirmed: observable.ref,
       text: observable.ref,
+      left: observable.ref,
     });
   }
-  private permissionCurrent(): boolean {
-    return (
-      this.root.active && this.root.permissionReads.current(this.permission, this.workspaceID, [this.projectID], true)
-    );
-  }
   private ownerInvalid(): boolean {
+    if (!this.root.active) return true;
     const error = this.root.verification.getError(this.issueID);
     if (
       this.root.verification.isMissing(this.issueID) ||
@@ -218,18 +203,13 @@ export class IssueDetailInputState implements DetailRegistration {
       return true;
     const issue = this.root.issues.getIssueById(this.issueID);
     if (issue) return issue.workspace_id !== this.workspaceID || issue.project_id !== this.projectID;
-    return this.seen && !this.root.verification.isUncertain(this.issueID);
+    return this.seen && !this.root.verification.isUnsettled(this.issueID);
   }
   get current(): boolean {
-    return this.active && !this.terminal && this.permissionCurrent() && !this.ownerInvalid();
+    return this.active && !this.terminal && !this.ownerInvalid();
   }
   get canFlushOnUnmount(): boolean {
-    return (
-      !this.terminal &&
-      this.permissionCurrent() &&
-      !this.ownerInvalid() &&
-      !this.root.verification.isUncertain(this.issueID)
-    );
+    return !this.terminal && !this.ownerInvalid() && !this.root.verification.withholds(this.issueID);
   }
   /**
    * The title, the description and the comments. Whom each waits for tells the host what leaving it would lose. A
@@ -247,19 +227,11 @@ export class IssueDetailInputState implements DetailRegistration {
   get held(): boolean {
     return this.kept.some(({ waitsFor }) => waitsFor === "user");
   }
-  get receipts(): readonly Receipt[] {
-    return this.current ? this.confirmed : [];
-  }
   activate(): void {
     if (this.terminal || this.active) return;
-    if (!this.permissionCurrent()) {
-      this.retire();
-      return;
-    }
     runInAction(() => {
       this.active = true;
     });
-    this.unregister = this.root.registerResource(this);
     this.stopOwner = reaction(
       () => {
         const issue = this.root.issues.getIssueById(this.issueID);
@@ -268,7 +240,6 @@ export class IssueDetailInputState implements DetailRegistration {
       ({ present, invalid }) => {
         if (invalid) this.retire();
         else if (present) this.seen = true;
-        else if (this.delivered) this.endNotice();
       },
       { fireImmediately: true }
     );
@@ -286,12 +257,10 @@ export class IssueDetailInputState implements DetailRegistration {
     this.text.description.end((error) => this.refusedLate("description", error));
     for (const form of this.forms.values()) form.end((error) => this.refusedLate("comment", error));
     this.forms.clear();
-    this.refocus = undefined;
-    this.delivered = false;
     runInAction(() => {
+      this.left = undefined;
       this.ended.push(...this.kept);
       this.written.clear();
-      this.confirmed = [];
       ++this.epoch;
       this.text = this.texts();
     });
@@ -309,8 +278,6 @@ export class IssueDetailInputState implements DetailRegistration {
     );
     this.stopOwner?.();
     this.stopOwner = undefined;
-    this.unregister?.();
-    this.unregister = undefined;
     this.clear();
   };
   private retire(): void {
@@ -318,15 +285,6 @@ export class IssueDetailInputState implements DetailRegistration {
       this.terminal = true;
     });
     this.deactivate();
-  }
-  affects(workspace: string, project?: string): boolean {
-    return workspace === this.workspaceID && (!project || project === this.projectID);
-  }
-  invalidate(): void {
-    if (!this.permissionCurrent() || this.ownerInvalid()) this.retire();
-  }
-  dispose(): void {
-    this.retire();
   }
   slot(key: keyof Texts): LocalText {
     return this.text[key];
@@ -345,57 +303,37 @@ export class IssueDetailInputState implements DetailRegistration {
   hasComment(id: string): boolean {
     return this.root.issueDetail.comment.getCommentById(this.issueID, id) !== undefined;
   }
-  /** owner names the control that sent the command, so that it can take back the focus a remount loses. */
-  confirm(receipt: Receipt, owner: string): void {
-    if (!this.current) return;
-    this.returnFocus(owner);
-    this.delivered = false;
+  /**
+   * The dialog that deleted a comment goes with its card (an effect's cleanup), and the composer is to have the focus. A
+   * microtask after its own, which React runs after this caller's, Headless UI gives the focus back to what had it
+   * before the dialog and is still there: it may be outside the details, such as the row behind a peek or a link of the
+   * sidebar. The user did not choose that, so the composer is told, and what has the focus noted, once Headless UI has.
+   */
+  commentDeleted(): void {
+    queueMicrotask(() =>
+      queueMicrotask(() => {
+        if (this.current)
+          runInAction(() => {
+            this.left = { element: document.activeElement };
+          });
+      })
+    );
+  }
+  /** Whether the focus waits for the composer, which is drawn, to take it. */
+  get focusesComposer(): boolean {
+    return this.current && this.left !== undefined;
+  }
+  /**
+   * Whether the composer is to take the focus: once, and only while the focus is nowhere, or where the dialog left it. A
+   * control the user has chosen keeps it.
+   */
+  takeFocus(): boolean {
+    if (!this.current || !this.left) return false;
+    const { element } = this.left;
     runInAction(() => {
-      this.confirmed = [
-        ...this.confirmed.filter((value) => value.id !== receipt.id),
-        { kind: receipt.kind, id: receipt.id },
-      ];
+      this.left = undefined;
     });
-  }
-  /** A content command began on this host: the notice describes only the most recent confirmed result. */
-  beginCommand(): void {
-    this.refocus = undefined;
-    this.endNotice();
-  }
-  /** A command nerve confirmed withdraws the body: owner's control is to have the focus once it is shown again. */
-  returnFocus(owner: string): void {
-    if (this.current) this.refocus = { owner };
-  }
-  /**
-   * The dialog that sent a command goes with the withdrawn body (an effect's cleanup). A microtask after its own, which
-   * React runs after this caller's, Headless UI gives the focus back to what had it before the dialog and is still
-   * there: something outside the body, such as the row behind a peek or a link of the sidebar. The user did not choose
-   * that, so it is noted once Headless UI has.
-   */
-  dialogLeft(): void {
-    const { refocus } = this;
-    if (refocus) queueMicrotask(() => queueMicrotask(() => (refocus.left = document.activeElement)));
-  }
-  /**
-   * Whether owner's control, mounted with the body shown again, is to take the focus: once, and only while the focus is
-   * nowhere, or where the dialog left it. A control the user has chosen keeps it, and the notice then stays until the
-   * next command; else it stays with the body shown now and ends when that is withdrawn.
-   */
-  takeFocus(owner: string): boolean {
-    if (!this.current || this.refocus?.owner !== owner) return false;
-    const { left } = this.refocus;
-    this.refocus = undefined;
     const holder = document.activeElement;
-    if (holder && holder !== document.body && holder !== left) return false;
-    // The control may need a render more: nothing has the focus until then, unless the user gives it to something.
-    if (left instanceof HTMLElement) left.blur();
-    this.delivered = true;
-    return true;
-  }
-  private endNotice(): void {
-    this.delivered = false;
-    runInAction(() => {
-      this.confirmed = [];
-    });
+    return !holder || holder === document.body || holder === element;
   }
 }

@@ -13,9 +13,11 @@ import { ProjectsAppPowerKModalWrapper } from "@/components/power-k/ui/modal/wra
 import { UserMenuRoot } from "@/components/workspace/sidebar/user-menu-root";
 import { WorkspaceMenuRoot } from "@/components/workspace/sidebar/workspace-menu-root";
 import { problem } from "@/lib/auth/fake-nerve";
+import { heldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import type { RootStore } from "@/store/root.store";
 import {
+  ACCOUNT,
   asked,
   at,
   closeTab,
@@ -36,6 +38,7 @@ import {
   stay,
   type,
   untilComments,
+  ways,
   type LeavingTab,
 } from "./fake-leaving";
 const session = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>(), state: { loginId: "images" } }));
@@ -140,7 +143,12 @@ const places = {
   "the caller's menu": () => menus()[1]!,
   "the command palette": () => tab.button("palette"),
 };
-const signOut = () => choose(places["the caller's menu"]());
+/** By the caller's menu, or elsewhere than in a workspace by what the page has for it. */
+const signOut = async () => {
+  if (!entry()) return choose(places["the caller's menu"]());
+  await act(async () => entry()!.click());
+  await settled();
+};
 const outs = () => session.signOut.mock.calls.length;
 const openDetail = async (kind: "detail" | "peek" = "detail") => {
   await open(kind);
@@ -160,6 +168,19 @@ describe.each(Object.entries(places))("signing out by %s", (_place, control) => 
     await discard();
     expect([asked(), outs()]).toEqual([false, 1]);
   });
+});
+
+it("signs out once, and says so once, whichever of its places it is asked by while the logout is on its way", async () => {
+  const logout = heldChange<void>();
+  session.signOut.mockReturnValue(logout.sent);
+  await openDetail();
+  await choose(places["the workspace's menu"]());
+  await choose(places["the caller's menu"]());
+  await choose(places["the command palette"]());
+  await act(async () => void (await vi.advanceTimersByTimeAsync(600)));
+  expect([outs(), toasts]).toEqual([1, [{ type: "loading", title: "auth.sign_out.toast.signing_out" }]]);
+  await act(async () => logout.answer());
+  expect(toasts).toEqual([]);
 });
 
 describe("signing out with a work item open", () => {
@@ -255,16 +276,13 @@ describe("signing out with a work item open", () => {
     expect([asked(), outs(), tab.canonical().name]).toEqual([false, 1, "ni hao"]);
   });
 
-  it.each([
-    ["its page, by Back", "detail", () => go(-1)],
-    ["its peek, by a press outside", "peek", () => closings["a press outside"]()],
-  ] as const)("goes on waiting as the user leaves %s, which sends the last edit", async (_how, kind, leave) => {
-    await openDetail(kind);
+  it("goes on waiting as the user closes its peek, which sends the last edit", async () => {
+    await openDetail("peek");
     const { held, answer } = heldTexts();
     await tab.typeTitle("Mine");
     await choose(places["the command palette"]());
     expect([held.length, asked(), outs()]).toEqual([0, false, 0]);
-    await leave();
+    await closings["a press outside"]();
     expect([held.length, asked(), outs()]).toEqual([1, false, 0]);
     await answer(held[0]!);
     await settled();
@@ -284,13 +302,17 @@ describe("signing out with a work item open", () => {
     expect(tab.titleField()!.value).toBe("Mine");
   });
 
-  it("is given up as the user goes to another workspace while it waits for a save", async () => {
+  it.each([
+    ...ways,
+    ["a navigation to another workspace", () => go("/another/drafts"), "/another/drafts"],
+    ["a navigation out of the workspaces", () => go(ACCOUNT), ACCOUNT],
+  ] as const)("is given up as the user goes to another page by %s while it waits for a save", async (_, way, there) => {
     await openDetail();
     const { held, answer } = heldTexts();
     await tab.typeTitle("Mine");
     await signOut();
-    await go("/another/drafts");
-    expect([asked(), at(), held.length]).toEqual([false, "/another/drafts", 1]);
+    await way();
+    expect([asked(), at(), held.length]).toEqual([false, there, 1]);
     await answer(held[0]!);
     await settled();
     expect([outs(), tab.canonical().name]).toEqual([0, "Mine"]);

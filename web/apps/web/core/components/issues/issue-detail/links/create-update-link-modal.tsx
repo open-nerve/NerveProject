@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { IssueLink } from "@nerve/api-client";
 import { observer } from "mobx-react";
@@ -15,10 +15,10 @@ import { useTranslation } from "@nerve/i18n";
 // nerve types
 import { Button } from "@nerve/propel/button";
 import { followInSession } from "@/lib/in-session";
-import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useFormRefusal } from "@/lib/form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import { useDetailScope } from "../../issue-detail-widgets/use-detail-scope";
+import { useRefusedChange } from "../../use-late-refusal";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 // nerve ui
 import { ModalCore, ModalTitle } from "@nerve/ui";
@@ -45,17 +45,14 @@ type TIssueLinkCreateEditModal = {
   linkOperations: TLinkOperationsModal;
 };
 
-const defaultValues: TIssueLinkCreateFormFieldOptions = {
-  title: "",
-  url: "",
-};
-
 export const IssueLinkCreateUpdateModal = observer(function IssueLinkCreateUpdateModal(
   props: TIssueLinkCreateEditModal
 ) {
-  const { rootIssueStore: root } = useIssueDetail();
+  const { rootIssueStore: root, link } = useIssueDetail();
   const { issueLinkData } = useIssueDetailModals();
-  const preloadedData = issueLinkData?.issue_id === props.issueId ? issueLinkData : null;
+  const edited = issueLinkData?.issue_id === props.issueId ? issueLinkData : null;
+  // As it was read last; as it was chosen, once it is there no more.
+  const preloadedData = edited && (link.getLinkById(props.issueId, edited.id) ?? edited);
   const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(props.workspaceSlug);
   const permission = root.permissionReads.identity(workspace?.id, [props.projectId], true);
   return props.isModalOpen ? (
@@ -78,18 +75,25 @@ function LinkForm({
 }: TIssueLinkCreateEditModal & { preloadedData: IssueLink | null }) {
   // i18n
   const { t } = useTranslation();
+  const id = preloadedData?.id;
+  const url = preloadedData?.url ?? "";
+  const title = preloadedData?.title ?? "";
   // react hook form
   const {
     formState: { errors, submitCount },
+    getValues,
     handleSubmit,
     control,
     setError,
-  } = useForm<TIssueLinkCreateFormFieldOptions>({
-    defaultValues: preloadedData
-      ? { id: preloadedData.id, url: preloadedData.url, title: preloadedData.title ?? "" }
-      : defaultValues,
-    shouldFocusError: false,
-  });
+    setValue,
+  } = useForm<TIssueLinkCreateFormFieldOptions>({ defaultValues: { id, url, title }, shouldFocusError: false });
+  const base = useRef({ url, title });
+  useLayoutEffect(() => {
+    // The link changed elsewhere: a field that the user has not changed takes that over.
+    if (getValues("url") === base.current.url) setValue("url", url);
+    if (getValues("title") === base.current.title) setValue("title", title);
+    base.current = { url, title };
+  }, [url, title, getValues, setValue]);
   // store hooks
   const { setIssueLinkData } = useIssueDetailModals();
   const capture = useDetailScope(workspaceSlug, projectId, issueId, true);
@@ -98,6 +102,7 @@ function LinkForm({
   const [isSubmitting, setSubmitting] = useState(false);
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
   const refusal = useFormRefusal(["url", "title"], { "issue.link_exists": "url" });
+  const refusedChange = useRefusedChange();
 
   const finishClose = () => {
     setIssueLinkData(null);
@@ -110,10 +115,10 @@ function LinkForm({
   const handleFormSubmit = async (formData: TIssueLinkCreateFormFieldOptions) => {
     const current = capture();
     if (!current()) return;
-    // The canonical re-read after the write withdraws the body and this form with it; the detail host that sent the
-    // command outlives that, so it reports the result unless the host itself has ended.
-    const epoch = host?.epoch;
-    const reported = host ? () => host.current && host.epoch === epoch : current;
+    // The canonical re-read after the write, if it fails, withdraws the body and this form with it; the detail host that
+    // sent the command outlives that, so it reports the result unless the host itself has ended.
+    const { epoch } = host;
+    const reported = () => host.current && host.epoch === epoch;
     // The API owns scheme normalization and validation; retain its exact uniqueness semantics.
     const body = { title: formData.title || null, url: formData.url.trim() };
     await followInSession(
@@ -129,10 +134,9 @@ function LinkForm({
             });
           if (current()) finishClose();
         },
-        failed: (error) => {
-          if (current() && !(error instanceof SessionChangedError))
-            refusal(error, (field, message) => setError(field, { type: "server", message }));
-        },
+        failed: refusedChange(issueId, current, (error) =>
+          refusal(error, (field, message) => setError(field, { type: "server", message }))
+        ),
       }
     );
   };

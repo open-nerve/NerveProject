@@ -6,7 +6,7 @@ import type { Group } from "@/lib/paged-groups";
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
+import type { Issue } from "@nerve/api-client";
 
 import type { MutableRefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -51,8 +51,7 @@ interface IKanbanGroup {
   column: IGroupByColumn;
   /** The column of the sub-grouping whose lane the board is in, of a board's lanes. */
   lane: IGroupByColumn | undefined;
-  issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
-  groups: Map<string, Group>;
+  groups: ReadonlyMap<string, Group>;
   displayProperties: IIssueDisplayProperties | undefined;
   sub_group_by: TIssueGroupByOptions | undefined;
   group_by: TIssueGroupByOptions | undefined;
@@ -78,7 +77,6 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
     group_by,
     orderBy,
     sub_group_by,
-    issuesMap,
     displayProperties,
     groups,
     isDragDisabled,
@@ -119,7 +117,7 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
     loadMoreIssues(groupId, sub_group_id);
   }, [loadMoreIssues, groupId, sub_group_id]);
 
-  const isPaginating = !!getIssueLoader(groupId, sub_group_id);
+  const isPaginating = getIssueLoader(groupId, sub_group_id) === "pagination";
 
   useIntersectionObserver(
     containerRef,
@@ -240,7 +238,6 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
       <KanbanIssueBlocksList
         sub_group_id={sub_group_id}
         groupId={groupId}
-        issuesMap={issuesMap}
         issueIds={issueIds || []}
         displayProperties={displayProperties}
         updateIssue={updateIssue}

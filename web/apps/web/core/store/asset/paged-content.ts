@@ -107,22 +107,9 @@ export class PagedContent<T extends { id: string }> {
     if (this.detail) this.detail.confirm(change, this.root.captureRead());
     else this.held.confirm(change);
   }
-  /** Confirmation is already published. A later read failure cannot turn it into a failed command. */
+  /** Confirmation is already published: a later read that fails says so itself, and cannot make it a failed command. */
   async refreshConfirmed(read: () => Promise<unknown> = () => this.load()): Promise<void> {
-    try {
-      if (this.detail) {
-        await this.detail.refreshAfterConfirmation(read, this.root.captureRead());
-        if (this.current)
-          runInAction(() => {
-            this.error = this.detail!.error;
-          });
-      } else await read();
-    } catch (error) {
-      if (this.current)
-        runInAction(() => {
-          this.error = error;
-        });
-    }
+    await read().catch(() => undefined);
   }
   dispose(): void {
     if (this.ended) return;

@@ -99,8 +99,8 @@ export async function holdAnswer(
 
 /**
  * Holds from page nerve's answer to the request of method to path that act makes page send (holdAnswer): resolves once
- * the request has left page, with its body (bodiesSentTo), and the function that lets the answer through, which
- * resolves with it once page has it.
+ * nerve has answered, so that whatever the story does next comes after it for nerve too, with the request's body
+ * (bodiesSentTo), and the function that lets the answer through, which resolves with it once page has it.
  */
 export async function sentHeld(
   page: Page,
@@ -108,11 +108,15 @@ export async function sentHeld(
   path: string,
   act: () => Promise<void>
 ): Promise<{ body: unknown; release: () => Promise<Response> }> {
-  const release = await holdAnswer(page, method, path);
+  let answered = false;
+  const release = await holdAnswer(page, method, path, 1, () => {
+    answered = true;
+  });
   // registered after the hold, so that it reads the request first, on its way to the hold
   const bodies = await bodiesSentTo(page, method, path);
   await act();
   await expect.poll(() => bodies.length, { message: `${method} ${path} sent` }).toBeGreaterThan(0);
+  await expect.poll(() => answered, { message: `${method} ${path} answered by nerve` }).toBe(true);
   return { body: bodies[0], release: () => answerTo(page, method, path, release) };
 }
 

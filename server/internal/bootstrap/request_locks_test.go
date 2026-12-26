@@ -40,6 +40,7 @@ type requestProbe struct {
 	id          string
 	waitTimeout time.Duration
 	onLockWait  func(requestLockSample)
+	stop        *snapshotStop
 }
 
 func (d *requestProbe) WithinTx(ctx context.Context, fn func(context.Context) error) error {
@@ -208,13 +209,16 @@ func (p *requestProbe) snapshot() (uint32, uint64) {
 	defer p.mu.Unlock()
 	return p.pid.Load(), p.active
 }
-func (tr requestQueryTracer) TraceQueryStart(ctx context.Context, conn *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+func (tr requestQueryTracer) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
 	p, _ := ctx.Value(requestProbeKey{}).(*requestProbe)
 	if p == nil && tr.requests != nil {
 		p = tr.requests.lookup(httpserver.RequestID(ctx))
 	}
 	if p == nil {
 		return ctx
+	}
+	if p.stop != nil {
+		ctx = p.stop.started(ctx, data.SQL)
 	}
 	p.mu.Lock()
 	p.sequence++
@@ -225,6 +229,7 @@ func (tr requestQueryTracer) TraceQueryStart(ctx context.Context, conn *pgx.Conn
 	return context.WithValue(ctx, requestQueryIdentityKey{}, identity)
 }
 func (requestQueryTracer) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryEndData) {
+	endedInSnapshot(ctx)
 	if identity, ok := ctx.Value(requestQueryIdentityKey{}).(requestQueryIdentity); ok {
 		p := identity.probe
 		p.mu.Lock()

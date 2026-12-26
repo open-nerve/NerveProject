@@ -39,7 +39,7 @@ export const IntakeWidgets = observer(function IntakeWidgets(props: Props) {
   const {
     issue: { getIssueDetailById },
   } = useIssueDetail();
-  const { isIssueLinkModalOpen, toggleIssueLinkModal, setIssueLinkData, setLastWidgetAction } = useIssueDetailModals();
+  const { isIssueLinkModalOpen, toggleIssueLinkModal, setIssueLinkData } = useIssueDetailModals();
   const { canWriteIssue } = useUserPermissions();
   const linkOperations = useLinkOperations(workspaceSlug, projectId, issueId);
 
@@ -78,7 +78,6 @@ export const IntakeWidgets = observer(function IntakeWidgets(props: Props) {
         isModalOpen={isIssueLinkModalOpen}
         handleOnClose={() => {
           toggleIssueLinkModal(false);
-          setLastWidgetAction("links");
           setIssueLinkData(null);
         }}
         linkOperations={linkOperations}

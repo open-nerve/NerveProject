@@ -38,8 +38,9 @@ export function useWorkItemSubscriptionCommand({ root, read, capture }: WorkItem
     isVisible: () => !!offered(),
     action: async () => {
       const target = read();
-      if (!capture()() || !target) return;
-      await toggle(target.workspaceSlug, target.project.id, target.issue.id);
+      const current = capture();
+      if (!current() || !target) return;
+      await toggle(target.workspaceSlug, target.project.id, target.issue.id, current);
     },
   };
 }

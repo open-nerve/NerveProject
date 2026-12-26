@@ -34,6 +34,8 @@ func imageReadFixture(t *testing.T, purpose domain.Purpose) (*imageRows, ImageRe
 	return f, ref, now
 }
 
+// Each purpose's image is signed as an inline read, its URL expiring at the
+// viewer's moment of the hour, whoever's image it is.
 func TestReadBoundImages(t *testing.T) {
 	for _, purpose := range []domain.Purpose{domain.UserAvatar, domain.UserCover, domain.WorkspaceLogo, domain.ProjectCover} {
 		t.Run(string(purpose), func(t *testing.T) {
@@ -43,12 +45,12 @@ func TestReadBoundImages(t *testing.T) {
 				t.Fatal(err)
 			}
 			calls := 0
-			u := NewImageReader(ImageReadDeps{Locks: f, RuntimeNow: func() time.Time { return now },
+			u := NewImageReader(ImageReadDeps{Rows: f, RuntimeNow: func() time.Time { return now },
 				Signer: readSignFunc(func(_ context.Context, grant domain.ReadGrant) (domain.SignedRequest, error) {
 					calls++
 					row := f.rows[ref.AssetID]
-					if len(f.locks) != 1 || !reflect.DeepEqual(f.locks[0], []uuid.UUID{ref.AssetID}) {
-						t.Fatal("sign before complete locks")
+					if !reflect.DeepEqual(f.reads, [][]uuid.UUID{{ref.AssetID}}) || len(f.locks) != 0 {
+						t.Fatal("signed before the rows were read, or under a lock")
 					}
 					if grant.Key != row.Metadata.Final.Key || grant.Method != "GET" || !grant.Inline || grant.Name != row.Name || grant.ContentType != row.ContentType {
 						t.Fatalf("grant=%+v", grant)
@@ -58,8 +60,8 @@ func TestReadBoundImages(t *testing.T) {
 					}
 					return domain.SignedRequest{URL: "signed-image", ExpiresAt: grant.ExpiresAt}, nil
 				})})
-			got, err := u.ReadBoundImages(t.Context(), []ImageReference{ref, ref})
-			if err != nil || len(got) != 1 || calls != 1 || got[ref.AssetID].URL != "signed-image" || !got[ref.AssetID].ExpiresAt.Equal(now.Truncate(time.Hour).Add(time.Hour)) {
+			got, err := u.ReadBoundImages(t.Context(), viewerAt(1200), []ImageReference{ref, ref})
+			if err != nil || len(got) != 1 || calls != 1 || got[ref.AssetID].URL != "signed-image" || !got[ref.AssetID].ExpiresAt.Equal(now.Truncate(time.Hour).Add(20*time.Minute)) {
 				t.Fatalf("images=%+v calls=%d err=%v", got, calls, err)
 			}
 			after, err := json.Marshal(f.rows)
@@ -109,11 +111,11 @@ func TestReadBoundImagesMissingOrInvalid(t *testing.T) {
 			if name == "missing" {
 				delete(f.rows, a.ID)
 			}
-			u := NewImageReader(ImageReadDeps{Locks: f, RuntimeNow: func() time.Time { return now }, Signer: readSignFunc(func(context.Context, domain.ReadGrant) (domain.SignedRequest, error) {
+			u := NewImageReader(ImageReadDeps{Rows: f, RuntimeNow: func() time.Time { return now }, Signer: readSignFunc(func(context.Context, domain.ReadGrant) (domain.SignedRequest, error) {
 				t.Fatal("invalid reference reached signer")
 				return domain.SignedRequest{}, nil
 			})})
-			got, err := u.ReadBoundImages(t.Context(), []ImageReference{ref})
+			got, err := u.ReadBoundImages(t.Context(), viewerAt(1200), []ImageReference{ref})
 			if err != nil || len(got) != 0 || len(f.writes) != 0 {
 				t.Fatalf("invalid image=%+v %v", got, err)
 			}
@@ -130,19 +132,19 @@ func TestReadBoundImagesErrors(t *testing.T) {
 				want = domain.ErrInvalidMetadata
 			}
 			if name != "signer" {
-				f.lockErr = want
+				f.readErr = want
 			}
 			calls := 0
-			u := NewImageReader(ImageReadDeps{Locks: f, RuntimeNow: func() time.Time { return now }, Signer: readSignFunc(func(context.Context, domain.ReadGrant) (domain.SignedRequest, error) {
+			u := NewImageReader(ImageReadDeps{Rows: f, RuntimeNow: func() time.Time { return now }, Signer: readSignFunc(func(context.Context, domain.ReadGrant) (domain.SignedRequest, error) {
 				calls++
 				return domain.SignedRequest{}, want
 			})})
-			got, err := u.ReadBoundImages(t.Context(), []ImageReference{ref})
+			got, err := u.ReadBoundImages(t.Context(), viewerAt(1200), []ImageReference{ref})
 			if !errors.Is(err, want) || got != nil {
 				t.Fatalf("error swallowed: %+v %v", got, err)
 			}
 			if name != "signer" && calls != 0 {
-				t.Fatal("signed after lock/decode failure")
+				t.Fatal("signed after read/decode failure")
 			}
 		})
 	}
@@ -164,11 +166,11 @@ func TestReadBoundImagesConflictingReferences(t *testing.T) {
 				other.ProjectID = accessID(99)
 			}
 			for _, refs := range [][]ImageReference{{ref, other}, {other, ref}} {
-				u := NewImageReader(ImageReadDeps{Locks: f, RuntimeNow: func() time.Time { return now }, Signer: readSignFunc(func(context.Context, domain.ReadGrant) (domain.SignedRequest, error) {
+				u := NewImageReader(ImageReadDeps{Rows: f, RuntimeNow: func() time.Time { return now }, Signer: readSignFunc(func(context.Context, domain.ReadGrant) (domain.SignedRequest, error) {
 					t.Fatal("conflicting reference granted a shared capability")
 					return domain.SignedRequest{}, nil
 				})})
-				got, err := u.ReadBoundImages(t.Context(), refs)
+				got, err := u.ReadBoundImages(t.Context(), viewerAt(1200), refs)
 				if !errors.Is(err, domain.ErrInvalidAsset) || got != nil {
 					t.Fatalf("conflict=%+v %v", got, err)
 				}

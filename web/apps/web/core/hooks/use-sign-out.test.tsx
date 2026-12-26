@@ -8,22 +8,27 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react";
+import { useNavigate, type NavigateFunction } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answerLeave, GuardedPage, keptInput, leaveQuestion, View } from "@/components/common/fake-held-input";
 import type { Leaving } from "@/components/common/leave-guard";
+import { FakeNerve } from "@/lib/auth/fake-nerve";
+import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { track } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
+import { fakeRoot } from "@/store/fake-root";
+import { UserStore } from "@/store/user";
 import { useSignOut } from "./use-sign-out";
 
-// How a page signs the caller out (M2 design 7.1), with a stand-in for the user's store, whose sign-out the test makes
-// succeed or fail; its toasts are fake-toast.ts's, its texts their keys. In a workspace, what the page keeps goes with
-// the session: the guard, the question and its dialog are real. The menus and the palette over real details:
+// How a page signs the caller out (M2 design 7.1), with the real user store over a stand-in for the token manager, whose
+// sign-out the test makes succeed or fail; its toasts are fake-toast.ts's, its texts their keys. What the page keeps goes
+// with the session: the guard, the question and its dialog are real. The menus and the palette over real details:
 // ../components/issues/leaving-session.test.tsx.
 
-const user = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>() }));
-const session = vi.hoisted(() => ({ state: { loginId: "mine" } }));
+let user: UserStore;
+const session = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>(), state: { loginId: "mine" } }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => user }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: session }));
+vi.mock("@/lib/auth/api-client", () => ({ tokenManager: session, publicClient: {} }));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
@@ -44,7 +49,20 @@ async function press() {
   });
   return () => result.value;
 }
-const outs = () => user.signOut.mock.calls.length;
+const outs = () => session.signOut.mock.calls.length;
+/** nerve's logout, on its way until the test settles it. */
+function heldLogout(): HeldChange<void> {
+  const logout = heldChange<void>();
+  session.signOut.mockReturnValueOnce(logout.sent);
+  return logout;
+}
+const saving = { type: "loading", title: "auth.sign_out.toast.saving" };
+const signingOut = { type: "loading", title: "auth.sign_out.toast.signing_out" };
+const failed = {
+  type: "error",
+  title: "auth.sign_out.toast.error.title",
+  message: "auth.sign_out.toast.error.message",
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -58,8 +76,9 @@ beforeEach(() => {
     }
   );
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  user.signOut.mockReset().mockResolvedValue(undefined);
+  session.signOut.mockReset().mockResolvedValue(undefined);
   session.state = { loginId: "mine" };
+  user = new UserStore(fakeRoot({}), new FakeNerve().client());
   toasts.length = 0;
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
@@ -79,26 +98,61 @@ describe("useSignOut", () => {
     expect([signedOut(), outs(), toasts]).toEqual([true, 1, []]);
   });
 
-  it("says so when nerve's logout fails, and does not reject: the session stays", async () => {
-    user.signOut.mockRejectedValueOnce(new TypeError("offline"));
+  it("says so when nerve's logout fails, and does not reject: the session stays, to be signed out of again", async () => {
+    session.signOut.mockRejectedValueOnce(new TypeError("offline"));
     await render(<Page />);
     const signedOut = await press();
     expect(signedOut()).toBe(false);
-    expect(toasts).toEqual([
-      { type: "error", title: "auth.sign_out.toast.error.title", message: "auth.sign_out.toast.error.message" },
-    ]);
+    expect(toasts).toEqual([failed]);
+    expect((await press())()).toBe(true);
+  });
+
+  it.each<[string, (logout: HeldChange<void>) => void, boolean, object[]]>([
+    ["it is back", (logout) => logout.answer(), true, []],
+    ["it has failed, which it says instead", (logout) => logout.refuse(new TypeError("offline")), false, [failed]],
+  ])("says that it signs out once the logout has taken half a second, until %s", async (_how, settle, out, left) => {
+    const logout = heldLogout();
+    await render(<Page />);
+    const signedOut = await press();
+    await pass(400);
+    expect(toasts).toEqual([]);
+    await pass(200);
+    expect(toasts).toEqual([signingOut]);
+    await pass(5_000);
+    expect([signedOut(), toasts]).toEqual([undefined, [signingOut]]);
+    await act(async () => settle(logout));
+    await pass(1_000);
+    expect([signedOut(), toasts]).toEqual([out, left]);
+  });
+
+  it("signs out once, and says so once, however often it is asked to while the logout is on its way", async () => {
+    const logout = heldLogout();
+    await render(<Page />);
+    const [first, second] = [await press(), await press()];
+    await pass(600);
+    expect([second(), outs(), toasts]).toEqual([false, 1, [signingOut]]);
+    await act(async () => logout.answer());
+    expect([first(), toasts]).toEqual([true, []]);
   });
 });
 
 type Kept = ReturnType<typeof keptInput>;
 const set = (input: Kept, now: Partial<Kept>) => act(async () => runInAction(() => Object.assign(input, now)));
 const onPeek = (leaving: Leaving) => leaving.kind === "peek";
-describe("useSignOut, in a workspace whose page keeps input", () => {
+let navigate: NavigateFunction;
+/** The page's link and shortcuts, which go by the router. */
+function Router() {
+  navigate = useNavigate();
+  return null;
+}
+const go = (to: string | number) => act(async () => void (await navigate(to as string)));
+describe("useSignOut, on a page that keeps input", () => {
   /** A page of two views, the second a peek: a sign-out ends both. */
   const open = (page: Kept, peek = keptInput()) =>
     render(
       <GuardedPage at="/ws">
         <Page />
+        <Router />
         <View input={page} endsWith={() => true} />
         <View input={peek} endsWith={onPeek} />
       </GuardedPage>
@@ -135,6 +189,23 @@ describe("useSignOut, in a workspace whose page keeps input", () => {
     expect([signedOut(), outs(), leaveQuestion()]).toEqual([undefined, 0, undefined]);
     await set(input, { saving: false });
     expect([signedOut(), outs(), leaveQuestion()]).toEqual([true, 1, undefined]);
+  });
+
+  it("has the user signing out from the press on, until they stay or are signed out", async () => {
+    const [input, logout] = [keptInput({ saving: true }), heldLogout()];
+    await open(input);
+    expect(user.signingOut).toBe(false);
+    await press();
+    expect(user.signingOut, "as it waits for the save").toBe(true);
+    await set(input, { saving: false, held: true });
+    expect([user.signingOut, leaveQuestion() === undefined], "as they are asked").toEqual([true, false]);
+    await answerLeave("common.cancel");
+    expect(user.signingOut, "as they stay").toBe(false);
+    const signedOut = await press();
+    await answerLeave("discard");
+    expect([user.signingOut, outs()], "with the logout on its way").toEqual([true, 1]);
+    await act(async () => logout.answer());
+    expect([user.signingOut, signedOut()]).toEqual([false, true]);
   });
 
   it("asks about a save that nerve refuses", async () => {
@@ -182,6 +253,127 @@ describe("useSignOut, in a workspace whose page keeps input", () => {
     expect([signedOut(), outs()]).toEqual([true, 1]);
   });
 
+  it("says that it saves once that has taken half a second, until nerve has it", async () => {
+    const input = keptInput({ saving: true });
+    await open(input);
+    const signedOut = await press();
+    await pass(400);
+    expect(toasts).toEqual([]);
+    await pass(200);
+    expect(toasts).toEqual([saving]);
+    await pass(5_000);
+    expect([signedOut(), toasts]).toEqual([undefined, [saving]]);
+    await set(input, { saving: false });
+    expect([signedOut(), toasts]).toEqual([true, []]);
+  });
+
+  it("says nothing of a save that nerve has sooner", async () => {
+    const input = keptInput({ saving: true });
+    await open(input);
+    const signedOut = await press();
+    await pass(400);
+    await set(input, { saving: false });
+    await pass(1_000);
+    expect([signedOut(), toasts]).toEqual([true, []]);
+  });
+
+  it("says in the same toast that it signs out, once nerve has the save", async () => {
+    const [input, logout] = [keptInput({ saving: true }), heldLogout()];
+    await open(input);
+    const signedOut = await press();
+    await pass(600);
+    const [toast] = toasts;
+    expect(toasts).toEqual([saving]);
+    await set(input, { saving: false });
+    expect([toasts, toasts[0] === toast]).toEqual([[signingOut], true]);
+    await act(async () => logout.answer());
+    expect([signedOut(), toasts]).toEqual([true, []]);
+  });
+
+  it("counts the logout's half a second from the logout, not from the save before it", async () => {
+    const [input, logout] = [keptInput({ saving: true }), heldLogout()];
+    await open(input);
+    const signedOut = await press();
+    await pass(400);
+    await set(input, { saving: false });
+    await pass(400);
+    expect([outs(), toasts]).toEqual([1, []]);
+    await pass(200);
+    expect(toasts).toEqual([signingOut]);
+    await act(async () => logout.answer());
+    expect([signedOut(), toasts]).toEqual([true, []]);
+  });
+
+  it("says that it signs out after it was asked about a save it has said it waits for", async () => {
+    const [input, logout] = [keptInput({ saving: true }), heldLogout()];
+    await open(input);
+    const signedOut = await press();
+    await pass(600);
+    await set(input, { saving: false, held: true });
+    expect(toasts).toEqual([]);
+    await answerLeave("discard");
+    await pass(600);
+    expect([outs(), toasts]).toEqual([1, [signingOut]]);
+    await act(async () => logout.answer());
+    expect([signedOut(), toasts]).toEqual([true, []]);
+  });
+
+  it("goes on saying that it signs out wherever the user goes: a logout on its way is not taken back", async () => {
+    const logout = heldLogout();
+    await open(keptInput());
+    const signedOut = await press();
+    await pass(600);
+    await go("/ws/other");
+    expect([signedOut(), toasts]).toEqual([undefined, [signingOut]]);
+    await render(null);
+    expect([signedOut(), toasts]).toEqual([undefined, [signingOut]]);
+    await act(async () => logout.answer());
+    expect([signedOut(), toasts]).toEqual([true, []]);
+  });
+
+  it.each<[string, (input: Kept) => Promise<unknown>, boolean]>([
+    ["nerve refuses it, and the user is asked", (input) => set(input, { saving: false, held: true }), true],
+    ["it takes too long, and the user is asked", () => pass(8_100), true],
+    ["the user goes to another page", () => go("/ws/other"), false],
+    ["the guard's layout is left", () => render(null), false],
+  ])("says no more that it saves once %s", async (_how, end, asks) => {
+    const input = keptInput({ saving: true });
+    await open(input);
+    const signedOut = await press();
+    await pass(600);
+    expect(toasts).toEqual([saving]);
+    await end(input);
+    expect([signedOut(), toasts, leaveQuestion() !== undefined]).toEqual([asks ? undefined : false, [], asks]);
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ["a link", () => go("/ws/other")],
+    ["Back", () => go(-1)],
+    ["a link to what the page shows by its address", () => go("?shown=another")],
+  ])("is given up as the user goes elsewhere by %s, and can be asked for there", async (_how, leave) => {
+    const input = keptInput({ saving: true });
+    await open(input);
+    await go("/ws/here");
+    const signedOut = await press();
+    await leave();
+    expect(signedOut()).toBe(false);
+    await set(input, { saving: false });
+    await pass(9_000);
+    expect([outs(), leaveQuestion(), toasts]).toEqual([0, undefined, []]);
+    expect((await press())()).toBe(true);
+  });
+
+  it("asks nothing any more as the user goes Back with the question open", async () => {
+    await open(keptInput({ saving: true }));
+    await go("/ws/here");
+    const signedOut = await press();
+    await pass(8_100);
+    expect(leaveQuestion()).toBeDefined();
+    await go(-1);
+    await pass(400);
+    expect([signedOut(), outs(), leaveQuestion()]).toEqual([false, 0, undefined]);
+  });
+
   it("waits for the last save of a view that has ended", async () => {
     const input = keptInput({ saving: true });
     const shown = observable.box(true);
@@ -213,7 +405,7 @@ describe("useSignOut, in a workspace whose page keeps input", () => {
   it.each<[string, (input: Kept) => Promise<unknown>]>([
     ["nerve has after that", (input) => set(input, { saving: false })],
     ["nerve never answers", () => pass(8_100)],
-  ])("is given up when the workspace is left while it waits for a save that %s", async (_how, settle) => {
+  ])("is given up when the guard's layout is left while it waits for a save that %s", async (_how, settle) => {
     const input = keptInput({ saving: true });
     await open(input);
     const signedOut = await press();
@@ -223,7 +415,7 @@ describe("useSignOut, in a workspace whose page keeps input", () => {
     expect([outs(), leaveQuestion()]).toEqual([0, undefined]);
   });
 
-  it("is given up when the workspace is left with the question open", async () => {
+  it("is given up when the guard's layout is left with the question open", async () => {
     await open(keptInput({ saving: true }));
     const signedOut = await press();
     await pass(8_100);
@@ -232,12 +424,14 @@ describe("useSignOut, in a workspace whose page keeps input", () => {
     expect([signedOut(), outs()]).toEqual([false, 0]);
   });
 
-  it("leaves the session alone that another tab has changed to meanwhile", async () => {
+  it("leaves the session alone that another tab has changed to meanwhile, and says nothing more", async () => {
     const input = keptInput({ saving: true });
     await open(input);
     const signedOut = await press();
+    await pass(600);
+    expect(toasts).toEqual([saving]);
     session.state = { loginId: "another's" };
     await set(input, { saving: false });
-    expect([signedOut(), outs(), leaveQuestion()]).toEqual([false, 0, undefined]);
+    expect([signedOut(), outs(), leaveQuestion(), toasts]).toEqual([false, 0, undefined, []]);
   });
 });

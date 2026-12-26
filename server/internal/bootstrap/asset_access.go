@@ -114,7 +114,8 @@ func assetHostError(err error) error {
 }
 
 // The authentication middleware identifies the current user; capability
-// issuance also rechecks its credential under the account's first row lock.
+// issuance also rechecks its credential, an upload's under the account's
+// first row lock and a read's in its snapshot.
 func assetUserHost(actor shared.Actor, q assetapp.HostRequest) (assetapp.Host, error) {
 	if actor.UserID == uuid.Nil() {
 		return assetapp.Host{}, shared.Unauthenticated()

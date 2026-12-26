@@ -27,6 +27,7 @@ import {
 } from "../../fixtures/intake-pages";
 import { createIssue, type Issue } from "../../fixtures/issues";
 import { expect, test } from "../../fixtures/test";
+import { settled } from "../../fixtures/workspace-view-pages";
 
 // H11's page version, the text of a work item of a project's intake and who may change it (M7 design 2, 3.6; P5a
 // spec 2.4, 2.7, 2.9, 2.12, R3, R15, R16, R17, R20, R27): its admin changes its name, its description and its
@@ -189,6 +190,7 @@ test("H11 (page): bob, a member of Web, changes the name and the priority of the
   // From the closed tab to the open one: his own selected.
   const page = await signedInPage(bob.tokens);
   const watch = await watchPage(page);
+  const recorded = recordApi(page);
   const writes = await writesSeen(page, browserName);
   await page.goto(`${intakePath(slug, web.id)}?currentTab=closed`);
   await expect(page.getByText("No request closed yet", { exact: true })).toBeVisible();
@@ -234,9 +236,11 @@ test("H11 (page): bob, a member of Web, changes the name and the priority of the
   ]);
   await expect(detail.getByText("Blue is good", { exact: true })).toBeVisible();
 
-  // His own deleted, by the intake's deletion: gone from the list, the list focused, Gus's idea selected in its place.
+  // His own deleted, by the intake's deletion, all that the page reads of it answered before: gone from the list, the
+  // list focused, Gus's idea selected in its place.
   await intakeRow(page, { ...dark, name: "Dark mode, please" }).click();
   await expectHeaderOf(page, dark);
+  await settled(page, recorded);
   await detail.getByRole("button", { name: "Options", exact: true }).click();
   await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   const deleting = page.getByRole("dialog", { name: "Delete work item", exact: true });

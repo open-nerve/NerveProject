@@ -4,6 +4,7 @@
 import { assetRows } from "../../fixtures/assert/storage";
 import { expectQuietConsole, requestsElsewhere } from "../../fixtures/browser";
 import { chooseAttachment, contentFilesPage, textFile, type Prepared } from "../../fixtures/content-files-page";
+import { toast } from "../../fixtures/cycle-pages";
 import { test } from "../../fixtures/profile-image-wire";
 import { sendFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
@@ -21,7 +22,7 @@ test("F3 (page): the page's own PUT, sent again after its confirmation with othe
   const answer = preparation();
   await chooseAttachment(page, widget, first);
   const prepared: Prepared = await (await answer).json();
-  await expect(page.getByRole("status").filter({ hasText: "File uploaded." })).toBeVisible();
+  await expect(toast(page, "File uploaded.")).toBeVisible();
   // The signed address of the page's one PUT, as the page sent it.
   const puts = files.calls("PUT", /^\/static\/local\//);
   expect(puts).toHaveLength(1);

@@ -28,7 +28,7 @@ export function useProjectViewPreferencesFollow() {
   );
   const relist = useCallback(
     async (slug: string, id: string) => {
-      if (projectId) await issues.fetchIssuesWithExistingPagination(slug, projectId, id, "mutation");
+      if (projectId) await issues.fetchIssuesWithExistingPagination(slug, projectId, id);
     },
     [issues, projectId]
   );

@@ -9,6 +9,7 @@ import type {
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { oneAtATime } from "@/lib/one-at-a-time";
 import type { ConfirmedIssueChange } from "@/lib/paged-groups";
+import { settleEach, WRITES_PER_PROJECT, type Outcomes } from "@/lib/settle-each";
 import type { IssueListBinding } from "./helpers/issue-list-binding";
 import type { IssueChange } from "@nerve/types";
 import { inIntake } from "./intake/status";
@@ -22,9 +23,9 @@ export type IssueDrop = NonNullable<ConfirmedIssueChange["drop"]> & { binding?: 
 class Unread extends Error {}
 
 /**
- * A change sent to nerve and, once nerve confirms it, written into every held copy: one queue per issue and the seven
+ * A change sent to nerve and, once nerve confirms it, written into every held copy: one queue per issue and the
  * commands with their request bodies (P6b R1); the writes in flight and the confirmation are its confirmation's
- * (issue-write-confirm.ts), whose two public members it forwards, and those of a work item of an intake its intake
+ * (issue-write-confirm.ts), whose observePendingRead it forwards, and those of a work item of an intake its intake
  * route's (issue-write-intake.ts).
  */
 export class IssueWrites {
@@ -36,15 +37,23 @@ export class IssueWrites {
     this.confirmation = new IssueWriteConfirmation(root);
     this.intakeRoute = new IssueWriteIntake(root);
   }
-  get pendingIDs(): ReadonlySet<string> {
-    return this.confirmation.pendingIDs;
-  }
   /** Keeps a read that arrived while a write to its issue is out, for that write's confirmation; false if none is out. */
   observePendingRead(after: Issue): boolean {
     return this.confirmation.observePendingRead(after);
   }
-  /** Reserve every affected ID before yielding; queued operations must not enqueue another write. */
+  /**
+   * Sends a change in its turn of each of the work items; it says as nerve has answered it (UnansweredChanges). Queued
+   * operations must not enqueue another write.
+   */
   enqueueIssueChanges<T>(
+    ids: readonly string[],
+    operation: (answered: () => void) => Promise<T>,
+    requestedScope?: Pick<IssueWriteScope, "workspaceSlug" | "projectID">
+  ): Promise<T> {
+    return this.root.unanswered.count((answered) => this.inTurn(ids, () => operation(answered), requestedScope));
+  }
+  /** Reserve every affected ID before yielding. */
+  private inTurn<T>(
     ids: readonly string[],
     operation: () => Promise<T>,
     requestedScope?: Pick<IssueWriteScope, "workspaceSlug" | "projectID">
@@ -90,7 +99,9 @@ export class IssueWrites {
   }
   createIssue(scope: IssueWriteScope, input: IssueCreate): Promise<IssueDetailAnswer> {
     const body = createBody(input);
-    return this.confirmCreation(scope, () => this.root.api.create(scope.projectID, body));
+    return this.root.unanswered.count((answered) =>
+      this.confirmCreation(scope, () => this.root.api.create(scope.projectID, body).finally(answered))
+    );
   }
   /** Freeze existing list evidence before sending, then confirm the new issue in every held view. */
   confirmCreation(
@@ -107,32 +118,32 @@ export class IssueWrites {
   ): Promise<IssueDetailAnswer> {
     const root = this.root;
     const dragPermission = drop ? root.permissionReads.capture() : undefined;
-    const update = () =>
-      this.enqueueIssueChanges([id], async () => {
+    const update = (answered: () => void) =>
+      this.inTurn([id], async () => {
         root.assertActive();
         if (
           dragPermission !== undefined &&
           !root.permissionReads.current(dragPermission, operationScope.workspaceID, [operationScope.projectID], true)
         )
           throw new SessionChangedError();
-        const heldNow = root.issues.getIssueById(id);
-        if (!heldNow) throw new Error("Issue has not been read");
         // Where it goes is decided by the work item held in its turn: one accepted while this waited goes to /issues.
-        if (inIntake(root.issues.getIssueDetailById(id)))
+        const detail = root.issues.getIssueDetailById(id);
+        if (detail && inIntake(detail))
           return this.intakeRoute.edit(id, operationScope, () =>
-            root.intakeApi.update(id, intakeUpdateBody(updateBody(makeBody(heldNow))))
+            root.intakeApi.update(id, intakeUpdateBody(updateBody(makeBody(detail)))).finally(answered)
           );
         return (await this.confirmation.write(
           id,
           operationScope,
           (held) => {
             if (!held) throw new Error("Issue has not been read");
-            return root.api.update(id, updateBody(makeBody(held)));
+            return root.api.update(id, updateBody(makeBody(held))).finally(answered);
           },
           drop
         ))!;
       });
-    return drop ? this.dragQueue(update) : update();
+    // A drop is counted from now on, though another has to be in its place before it takes its turn.
+    return root.unanswered.count((answered) => (drop ? this.dragQueue(() => update(answered)) : update(answered)));
   }
   /**
    * Sends a change of the work item (P7a spec 2.2, R3; P5b R20): its modules' and assignees' additions and removals
@@ -143,12 +154,28 @@ export class IssueWrites {
   changeIssue(id: string, change: IssueChange, scope: IssueWriteScope): Promise<IssueDetailAnswer> {
     return this.updateIssue(id, (held) => changeBody(change, held), undefined, scope);
   }
+  /**
+   * Sends the change of each of the work items, no more at once than nerve takes of a project (P7b spec 2.9, R6); each
+   * one's outcome. They are counted as one until the last of them is sent, counted itself from then on as those before
+   * it were: at times nerve has answered all that were sent, and the next waits for what is read again after them.
+   */
+  changeEach(ids: readonly string[], change: IssueChange, scope: IssueWriteScope): Promise<Outcomes> {
+    let unsent = ids.length;
+    return this.root.unanswered.count((allCounted) =>
+      settleEach(ids, WRITES_PER_PROJECT, (id) => {
+        const sent = this.changeIssue(id, change, scope);
+        unsent -= 1;
+        if (unsent === 0) allCounted();
+        return sent;
+      })
+    );
+  }
   deleteIssue(id: string, scope: IssueWriteScope): Promise<void> {
     return this.enqueueIssueChanges(
       [id],
-      async () => {
+      async (answered) => {
         await this.confirmation.write(id, scope, async () => {
-          await this.root.api.delete(id);
+          await this.root.api.delete(id).finally(answered);
           return null;
         });
       },
@@ -158,14 +185,16 @@ export class IssueWrites {
   archiveIssue(id: string, scope: IssueWriteScope): Promise<IssueDetailAnswer> {
     return this.enqueueIssueChanges(
       [id],
-      async () => (await this.confirmation.write(id, scope, () => this.root.api.archive(id)))!,
+      async (answered) =>
+        (await this.confirmation.write(id, scope, () => this.root.api.archive(id).finally(answered)))!,
       scope
     );
   }
   unarchiveIssue(id: string, scope: IssueWriteScope): Promise<IssueDetailAnswer> {
     return this.enqueueIssueChanges(
       [id],
-      async () => (await this.confirmation.write(id, scope, () => this.root.api.unarchive(id)))!,
+      async (answered) =>
+        (await this.confirmation.write(id, scope, () => this.root.api.unarchive(id).finally(answered)))!,
       scope
     );
   }
@@ -178,10 +207,11 @@ export class IssueWrites {
    */
   triageIntake(id: string, body: IntakeTriage, scope: IssueWriteScope): Promise<void> {
     const { root, intakeRoute } = this;
-    const send = () => intakeRoute.triage(id, scope, () => root.intakeApi.triage(id, body));
-    const accept = () =>
+    const send = (answered: () => void) =>
+      intakeRoute.triage(id, scope, () => root.intakeApi.triage(id, body).finally(answered));
+    const accept = (answered: () => void) =>
       this.confirmCreation(scope, async () => {
-        const read = await send();
+        const read = await send(answered);
         if (!read) throw new Unread();
         return read;
       }).then(
@@ -192,19 +222,24 @@ export class IssueWrites {
       );
     return this.enqueueIssueChanges(
       [id],
-      async () => {
-        if (body.status === "accepted") await accept();
-        else if (await send()) await root.issueDetail.refreshAfterChange(scope.workspaceSlug, scope.projectID, id);
+      async (answered) => {
+        if (body.status === "accepted") await accept(answered);
+        else if (await send(answered))
+          await root.issueDetail.refreshAfterChange(scope.workspaceSlug, scope.projectID, id);
       },
       scope
     );
   }
   /** Deletes the work item of an intake in its turn, on the intake's route (P5a spec 2.4). */
   deleteIntake(id: string, scope: IssueWriteScope): Promise<void> {
-    const request = async () => {
-      await this.root.intakeApi.delete(id);
+    const request = async (answered: () => void) => {
+      await this.root.intakeApi.delete(id).finally(answered);
       return null;
     };
-    return this.enqueueIssueChanges([id], () => this.intakeRoute.delete(id, scope, request), scope);
+    return this.enqueueIssueChanges(
+      [id],
+      (answered) => this.intakeRoute.delete(id, scope, () => request(answered)),
+      scope
+    );
   }
 }

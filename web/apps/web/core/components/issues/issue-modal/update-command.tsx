@@ -17,12 +17,12 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 import { sessionGuard } from "@/lib/in-session";
 import { draftInput } from "@/services/issue/draft-input";
 import type { DraftContent } from "./draft-files";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // hooks
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 import type { IssueActions } from "@/hooks/use-issues-actions";
 // local imports
 import { CreateIssueToastActionItems } from "../create-issue-toast-action-items";
+import { useRefusedChange } from "../use-late-refusal";
 
 type UpdateCommandInput = {
   workspaceSlug: string | undefined;
@@ -48,7 +48,7 @@ export function useUpdateCommand({
   showActionItemsOnUpdate,
 }: UpdateCommandInput) {
   const { t } = useTranslation();
-  const refuse = useRefusalToast();
+  const refusedChange = useRefusedChange();
   const draftIssues = useWorkspaceDraftIssues();
 
   return async (payload: IssueFormData, options?: IssueFormSubmitOptions): Promise<Draft | undefined> => {
@@ -56,6 +56,7 @@ export function useUpdateCommand({
     const session = sessionGuard();
     const current = formScope();
     const inSession = () => session() && current();
+    const refused = refusedChange(data.id, current, options?.onRefused);
     try {
       let response: Draft | undefined;
       if (isDraft) {
@@ -96,7 +97,7 @@ export function useUpdateCommand({
       });
       return response;
     } catch (error) {
-      if (inSession()) (options?.onRefused ?? refuse)(error);
+      refused(error);
       throw error;
     }
   };

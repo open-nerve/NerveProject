@@ -5,7 +5,6 @@ import { useIssues } from "./use-issues";
 
 const store = vi.hoisted(() => ({
   issue: {
-    issues: { issuesMap: {} },
     projectIssues: { marker: "project" },
     projectIssuesFilter: {},
     profileIssues: { marker: "profile" },
@@ -16,6 +15,10 @@ const store = vi.hoisted(() => ({
     cycleIssuesFilter: { marker: "cycle preferences" },
     moduleIssues: { marker: "module" },
     moduleIssuesFilter: { marker: "module preferences" },
+    projectViewIssues: { marker: "project's view" },
+    projectViewIssuesFilter: { marker: "project's view preferences" },
+    globalIssues: { marker: "workspace's view" },
+    globalIssuesFilter: { marker: "workspace's view preferences" },
     workspaceDraftIssues: { marker: "draft" },
   },
 }));
@@ -23,11 +26,7 @@ vi.mock("react", () => ({ useContext: () => store }));
 vi.mock("@/lib/store-context", () => ({ StoreContext: {} }));
 
 describe("issue store selection", () => {
-  it.each(["unknown"])("rejects the retired %s list instead of selecting project state", (kind) => {
-    expect(() => useIssues(kind as EIssuesStoreType)).toThrow("Unsupported issue store");
-  });
   it("keeps default, project, profile, archived and workspace draft selection", () => {
-    expect(useIssues().issues).toEqual(store.issue.projectIssues);
     expect(useIssues(EIssuesStoreType.DEFAULT).issues).toEqual(store.issue.projectIssues);
     expect(useIssues(EIssuesStoreType.PROJECT).issues).toEqual(store.issue.projectIssues);
     expect(useIssues(EIssuesStoreType.PROFILE).issues).toEqual(store.issue.profileIssues);
@@ -44,5 +43,13 @@ describe("issue store selection", () => {
     const module = useIssues(EIssuesStoreType.MODULE);
     expect(module.issues).toEqual(store.issue.moduleIssues);
     expect(module.issuesFilter).toEqual(store.issue.moduleIssuesFilter);
+  });
+  it("selects a project's view's and a workspace's view's page's own list and preferences", () => {
+    const view = useIssues(EIssuesStoreType.PROJECT_VIEW);
+    expect(view.issues).toEqual(store.issue.projectViewIssues);
+    expect(view.issuesFilter).toEqual(store.issue.projectViewIssuesFilter);
+    const global = useIssues(EIssuesStoreType.GLOBAL);
+    expect(global.issues).toEqual(store.issue.globalIssues);
+    expect(global.issuesFilter).toEqual(store.issue.globalIssuesFilter);
   });
 });

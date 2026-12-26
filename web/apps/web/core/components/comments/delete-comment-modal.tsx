@@ -6,7 +6,6 @@ import type { TCommentsOperations } from "@nerve/types";
 import { AlertModalCore } from "@nerve/ui";
 import { useIssueDetail, useOptionalIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
-import { COMPOSER } from "../issues/detail-input-state";
 
 type Props = {
   comment: IssueComment;
@@ -34,9 +33,7 @@ export function DeleteCommentModal({ comment, isOpen, onClose, remove }: Props) 
   useLayoutEffect(() => (isOpen ? modals?.retainContentDialog() : undefined), [isOpen, modals]);
   useEffect(
     () => () => {
-      if (!sending.current || getCommentById(issueId, id)) return;
-      detail?.returnFocus(COMPOSER);
-      detail?.dialogLeft();
+      if (sending.current && !getCommentById(issueId, id)) detail.commentDeleted();
     },
     [detail, getCommentById, issueId, id]
   );

@@ -2,65 +2,42 @@ package app
 
 import (
 	"context"
-	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-type ListWorkspaceRows interface {
-	WorkspaceLister
-	ImageWorkspaceSharer
-}
-
 type ListWorkspacesDeps struct {
-	Workspaces ListWorkspaceRows
-	Caller     CallerLock
+	Workspaces WorkspaceLister
+	Caller     CallerCheck
 	Images     ImageReader
-	Tx         shared.TxManager
+	ReadTx     shared.TxManager
 	Clock      Clock
 }
 
-// ListWorkspaces returns the whole active membership collection, by name then
-// ID, restricted to candidates locked during this request. New memberships
-// discovered on reread wait for the next request; revoked ones are absent.
+// ListWorkspaces lists the workspaces the caller is an active member of, by
+// name, then id, their logos signed: GET /api/v0/workspaces.
 type ListWorkspaces struct{ d ListWorkspacesDeps }
 
 func NewListWorkspaces(d ListWorkspacesDeps) *ListWorkspaces { return &ListWorkspaces{d: d} }
 
+// Execute checks the caller's credential again and reads the workspaces and
+// their logos in one read-only snapshot, without a row lock.
 func (u *ListWorkspaces) Execute(ctx context.Context) ([]domain.Workspace, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	candidates, err := u.d.Workspaces.ListWorkspaces(ctx, actor.UserID)
-	if err != nil {
-		return nil, err
-	}
 	var out []domain.Workspace
-	err = u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
-		if err := u.d.Caller.LockCaller(ctx, actor, u.d.Clock.Now()); err != nil {
+	err = u.d.ReadTx.WithinTx(ctx, func(ctx context.Context) error {
+		if err := u.d.Caller.CheckCaller(ctx, actor, u.d.Clock.Now()); err != nil {
 			return err
 		}
-		locked, err := u.d.Workspaces.ShareImageWorkspaces(ctx, imageWorkspaceIDs(candidates))
+		list, err := u.d.Workspaces.ListWorkspaces(ctx, actor.UserID)
 		if err != nil {
 			return err
 		}
-		allowed := make(map[uuid.UUID]bool, len(locked))
-		for _, id := range locked {
-			allowed[id] = true
-		}
-		current, err := u.d.Workspaces.ListWorkspaces(ctx, actor.UserID)
-		if err != nil {
-			return err
-		}
-		var visible []domain.Workspace
-		for _, w := range current {
-			if allowed[w.ID] {
-				visible = append(visible, w)
-			}
-		}
-		out, err = withWorkspaceImages(ctx, u.d.Images, visible)
+		out, err = withWorkspaceImages(ctx, u.d.Images, actor.UserID, list)
 		return err
 	})
 	if err != nil {

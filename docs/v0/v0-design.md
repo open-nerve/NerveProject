@@ -544,7 +544,7 @@ M4/P6 已以锁定的 River 0.47.0 落地只投递客户端、`default`/`periodi
   1. `POST /api/v0/assets`：检查权限、类型和大小，写入一条未完成的记录，返回 `{method, url, headers}`（预签名 PUT，文件大小和类型都写在签名里）。
   2. 前端按返回的信息直接上传文件。
   3. `POST /api/v0/assets/{asset_id}/complete`：服务端核实文件确实存在、大小相符，然后标记为已上传。
-- **读取**：返回短期有效的签名地址，过期时间按小时取整，以便浏览器缓存。
+- **读取**：返回短期有效的签名地址，同一个人在一段时间里拿到的过期时刻相同（各人错开），以便浏览器缓存。
 - 两种实现共用一套存储契约测试。
 
 ### 6.8 配置与环境
@@ -574,7 +574,7 @@ server/configs/
 - 详见 [M0/P2 spec](M0-foundation/specs/P2-server-platform.md) 2.3 节。
 
 ### 6.9 其他
-- **富文本安全**：描述和评论的 HTML 用 bluemonday 清洗，只放行 Plane 编辑器用到的标签；同时提取纯文本存入 `description_stripped`，供摘要/Webhook 使用，工作项搜索不搜该列。清洗顺着标签走一遍，不建树，用时与内存随长度线性；同时开着的元素与格式标签、一个链接重写的量、表格的行、列与缺的格子都有上限（2026-12-25 起，见 [M4 设计](M4-issue-core/M4-design.md) 3.7）；清洗两遍与一遍相同。带空字节的描述与评论答 422。
+- **富文本安全**：描述和评论的 HTML 用 bluemonday 清洗，只放行 Plane 编辑器用到的标签；同时提取纯文本存入 `description_stripped`，供摘要/Webhook 使用，工作项搜索不搜该列。清洗顺着标签走一遍，不建树，用时与内存随长度线性；同时开着的元素与格式标签、一个链接重写的量、表格的行、列与缺的格子、编辑器用 React 画的节点的个数都有上限（2026-12-25 起，见 [M4 设计](M4-issue-core/M4-design.md) 3.7）；清洗两遍与一遍相同。带空字节的描述与评论答 422。
 - **搜索（M4/P8）**：`GET /api/v0/workspaces/{slug}/issue-search` 返回完整 `Issue` 的 `{data:[]}`，无分页、total 或 page。q 去首尾空白后至多100个 Unicode 字符，拒非法UTF-8/NUL；未知参数、重复标量422。非空词候选为“完整项目编号精确匹配 OR 纯ASCII数字编号 OR 标题不分大小写的字面包含”，`%/_/反斜线` 不成为通配符；按精确0/数字1/标题2分级，再 similarity、created_at、id 降序。完整编号复用共享Unicode项目标识折叠与原编号规则；纯数字允许前导零，0/溢出只失去数字分支，仍可匹配标题。空词按 updated_at、id 降序。
 - **搜索范围与选择器**：同一 ReadOnlySnapshot 内完成授权、有效项目成员目录、source、SQL、隐藏父与可见子数；排除已删/归档项目和工作项，逐项目 OwnOnly，全部过滤先于 limit（默认50，1–100）。显式项目不可见404；parent/sub_issue 限source项目，分别排自己/当前父/全部后代及自己/全部祖先且只根项；relation 排自己及双向所有类型活关联。递归穿过隐藏/删除/归档中间节点。start_date/target_date 单日/闭区间/none，重复非none为AND，none不可与同字段其他条件并用。详见 [P8 spec](M4-issue-core/specs/P8-drafts-search.md) §2.6。
 - **搜索索引与计数**：标题部分 GIN 依赖 pg_trgm，但计划由实际选择性与locale决定；P8的10万中英文实测八个标题场景顺扫，单项目login使用bitmap，不承诺三字符必走索引或固定延迟。所有 Issue/IssueDetail 的 required 非负 int64 `link_count` 只数活链接，不看作者或metadata；当前排序为保留原19码并新增 ±link_count 的21码，跨请求数量变化仍可影响游标位置。

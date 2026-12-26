@@ -16,6 +16,7 @@ import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { issueCommentOf, issueDetailOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import { observer } from "mobx-react";
 import { useWorkItemCommentOperations } from "../issues/issue-detail/issue-activity/helper";
+import { IssueDetailHost } from "../issues/detail-host";
 import { CommentCard } from "./card/root";
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
@@ -112,7 +113,9 @@ const render = (disabled = false) =>
     root.render(
       <StoreContext.Provider value={binding.tab!.app}>
         <MemoryRouter>
-          <Card disabled={disabled} />
+          <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+            <Card disabled={disabled} />
+          </IssueDetailHost>
         </MemoryRouter>
       </StoreContext.Provider>
     )

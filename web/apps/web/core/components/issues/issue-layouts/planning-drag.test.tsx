@@ -148,8 +148,8 @@ async function list(query: Record<string, string>, page: IssueListPage, cycle?: 
     tab.nerve,
     () =>
       cycle
-        ? issues.cycleIssues.fetchIssues("ws", { projectID: "A", entityID: cycle }, "init-loader", options)
-        : issues.projectIssues.fetchIssues("ws", "A", "init-loader", options),
+        ? issues.cycleIssues.fetchIssues("ws", { projectID: "A", entityID: cycle }, options)
+        : issues.projectIssues.fetchIssues("ws", "A", options),
     ["GET", "/api/v0/projects/A/issues"],
     page,
     "the grouped list"
@@ -164,7 +164,6 @@ const Host = observer(function Host({ layout, grouping, lanes: laneGrouping, pag
   const issues = page ? tab.app.issue.cycleIssues : tab.app.issue.projectIssues;
   const onDrop = useGroupIssuesDragNDrop(page ? CYCLE : PROJECT, "sort_order", grouping, laneGrouping);
   const common = {
-    issuesMap: tab.app.issue.issues.issuesMap,
     groups: issues.groups!,
     orderBy: "sort_order" as const,
     updateIssue: undefined,
@@ -404,7 +403,9 @@ it("says nerve's reason when it refuses a drop the page let through; the row sta
     sentDrag("x").answer(problem(409, "planning.cycle_completed"));
     await vi.advanceTimersByTimeAsync(100);
   });
-  expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.planning_cycle_completed" }]);
+  expect(toasts).toEqual([
+    { type: "error", title: "content_files.input.not_saved.change", message: "errors.planning_cycle_completed" },
+  ]);
   expect(held(ids.sprint)).toEqual([["x"], [], 1, 0]);
 });
 

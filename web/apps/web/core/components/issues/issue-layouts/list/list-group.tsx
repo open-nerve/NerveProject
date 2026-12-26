@@ -5,7 +5,7 @@ import type { IssueCreate } from "@nerve/api-client";
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
+import type { Issue } from "@nerve/api-client";
 
 import type { MutableRefObject } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -45,7 +45,6 @@ import type { TRenderQuickActions } from "./list-view-types";
 interface Props {
   groupIssueIds: string[] | undefined;
   group: IGroupByColumn;
-  issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
   group_by: TIssueGroupByOptions | null;
   orderBy: TIssueOrderByOptions | undefined;
   getGroupIndex: (groupId: string | undefined) => number;
@@ -70,7 +69,6 @@ export const ListGroup = observer(function ListGroup(props: Props) {
   const {
     groupIssueIds = [],
     group,
-    issuesMap,
     group_by,
     orderBy,
     getGroupIndex,
@@ -108,7 +106,7 @@ export const ListGroup = observer(function ListGroup(props: Props) {
 
   const groupIssueCount = getGroupIssueCount(group.id, undefined, false) ?? 0;
   const nextCursor = getPaginationData(group.id, undefined)?.nextCursor;
-  const isPaginating = !!getIssueLoader(group.id);
+  const isPaginating = getIssueLoader(group.id) === "pagination";
 
   useIntersectionObserver(
     containerRef,
@@ -247,7 +245,6 @@ export const ListGroup = observer(function ListGroup(props: Props) {
             <IssueBlocksList
               issueIds={groupIssueIds}
               groupId={group.id}
-              issuesMap={issuesMap}
               updateIssue={updateIssue}
               quickActions={quickActions}
               displayProperties={displayProperties}

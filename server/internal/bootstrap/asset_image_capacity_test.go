@@ -29,18 +29,21 @@ type imageCapacityTrace struct {
 	id      string
 	queries int
 	batches [][]uuid.UUID
+	holdAt  int // the batch of assets, from 1, whose read is held at held; 0 holds none
+	held    *gate
 	err     string
 	timings []string
 }
 
 func (tr *imageCapacityTrace) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	var held *gate
 	tr.mu.Lock()
 	if tr.id != "" && httpserver.RequestID(ctx) == tr.id {
 		tr.queries++
 		name, _, _ := strings.Cut(data.SQL, "\n")
 		tr.timings = append(tr.timings, fmt.Sprintf("start %s %s", time.Now().Format(time.RFC3339Nano), name))
 
-		if strings.HasPrefix(data.SQL, "-- name: LockAssets :many") {
+		if strings.HasPrefix(data.SQL, "-- name: FindAssets :many") {
 			if len(data.Args) != 1 {
 				tr.err = "wrong asset argument count"
 			} else if ids, ok := data.Args[0].([]uuid.UUID); ok {
@@ -48,9 +51,15 @@ func (tr *imageCapacityTrace) TraceQueryStart(ctx context.Context, conn *pgx.Con
 			} else {
 				tr.err = fmt.Sprintf("wrong asset argument type %T", data.Args[0])
 			}
+			if len(tr.batches) == tr.holdAt {
+				held = tr.held
+			}
 		}
 	}
 	tr.mu.Unlock()
+	if held != nil {
+		_ = held.wait(ctx)
+	}
 	return tr.requestQueryTracer.TraceQueryStart(ctx, conn, data)
 }
 
@@ -66,7 +75,16 @@ func (tr *imageCapacityTrace) TraceQueryEnd(ctx context.Context, conn *pgx.Conn,
 func (tr *imageCapacityTrace) watch(id string) {
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
-	tr.id, tr.queries, tr.batches, tr.err, tr.timings = id, 0, nil, "", nil
+	tr.id, tr.queries, tr.batches, tr.holdAt, tr.err, tr.timings = id, 0, nil, 0, "", nil
+}
+
+// hold holds the request watched before the read of its nth batch of assets,
+// until the gate opens or the request ends.
+func (tr *imageCapacityTrace) hold(n int) *gate {
+	tr.mu.Lock()
+	defer tr.mu.Unlock()
+	tr.holdAt, tr.held = n, newGate()
+	return tr.held
 }
 
 func (tr *imageCapacityTrace) counts() (int, [][]uuid.UUID, string) {
@@ -174,15 +192,16 @@ func TestImageReadCapacity(t *testing.T) {
 		slices.SortFunc(wanted, uuid.UUID.Compare)
 		queries, batches, traceErr := trace.counts()
 		flat := slices.Concat(batches...)
+		slices.SortFunc(flat, uuid.UUID.Compare)
 		if traceErr != "" || !slices.Equal(gotIDs, wanted) || !slices.Equal(flat, wanted) || len(batches) != (n+999)/1000 {
-			t.Fatal("wrong bulk lock set", traceErr, len(gotIDs), len(flat), len(batches))
+			t.Fatal("wrong bulk read set", traceErr, len(gotIDs), len(flat), len(batches))
 		}
 		for _, batch := range batches {
 			if len(batch) > 1000 {
 				t.Fatal("oversized SQL chunk", len(batch))
 			}
 		}
-		if queries > 22 {
+		if queries > 10 {
 			t.Fatal("N+1 queries", queries)
 		}
 		t.Logf("images=%d SQL=%d asset_chunks=%v signs=%d storage_IO=0 elapsed=%s", n, queries, []int{len(batches[0]), len(flat) - len(batches[0])}, storage.signs.Load()-beforeSigns, time.Since(started))
@@ -193,26 +212,24 @@ func TestImageReadCapacity(t *testing.T) {
 	if got := check(1001); got != firstQueries+1 {
 		t.Fatal("adding one image must add only the second asset SQL chunk", firstQueries, got)
 	}
-	// Block the final chunk: no capability may be signed before it finishes.
-	held := holding(t, w.pool, "SELECT id FROM file_assets WHERE id=$1 FOR SHARE", slices.MaxFunc(ids, uuid.UUID.Compare))
-	defer requestRelease(t, held)
+	// Hold the final chunk: no capability may be signed before it is read.
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	req := newRequest(t, "GET", w.base+"/api/v0/workspaces/acme/projects", w.tokens["alice"], nil).WithContext(ctx)
 	probe := w.observe(req)
 	trace.watch(probe.id)
-	before := storage.signs.Load()
+	before, last := storage.signs.Load(), trace.hold(2)
 	response := sendInBackground(req)
-	requestBlocked(t, w.pool, probe, held.Conn().PgConn().PID(), "file_assets")
-	_, batches, err := trace.counts()
-	if err != "" || len(batches) != 2 || storage.signs.Load() != before {
-		t.Fatal("signed before all batches locked", err, len(batches), storage.signs.Load()-before)
+	receiveWithin(t, last.held, 5*time.Second, "second batch of assets")
+	if _, batches, err := trace.counts(); err != "" || len(batches) != 2 || storage.signs.Load() != before {
+		t.Fatal("signed before all batches were read", err, len(batches), storage.signs.Load()-before)
 	}
 	cancel()
 	if got := receiveWithin(t, response, 5*time.Second, "capacity request cancellation"); got.err == nil {
 		t.Fatal("cancelled bulk request succeeded")
 	}
-	requestRelease(t, held)
 	requestEventually(t, "bulk request releases connection", func(context.Context) bool { return requests.appPool.Stat().AcquiredConns() == 0 })
-	check(1001) // Also proves every acquired project gate was released.
+	if storage.signs.Load() != before {
+		t.Fatal("the cancelled request signed", storage.signs.Load()-before)
+	}
 }

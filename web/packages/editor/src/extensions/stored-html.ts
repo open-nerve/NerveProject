@@ -7,6 +7,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { CORE_EDITOR_META } from "@/constants/meta";
 // helpers
 import { readStoredHTML } from "@/helpers/stored-html";
+import { writeHTML } from "@/helpers/write-html";
 
 /** The stored HTML that the host last put in the editor, and the document that became of it. */
 type OpenedDocument = { html: string; doc: ProseMirrorNode };
@@ -32,7 +33,7 @@ const openedDocument = (initial: string | undefined) =>
  */
 export const getDocumentHTML = (editor: Editor): string => {
   const opened = openedDocumentKey.getState(editor.state);
-  return opened?.doc.eq(editor.state.doc) ? opened.html : editor.getHTML();
+  return opened?.doc.eq(editor.state.doc) ? opened.html : writeHTML(editor.state.doc);
 };
 
 /**

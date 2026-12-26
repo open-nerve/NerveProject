@@ -3,6 +3,7 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { IssueLink } from "@nerve/api-client";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueDetailOf, issueLinkOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
@@ -175,6 +176,38 @@ it.each([200, 500])(
     }
   }
 );
+it("the edit of a link takes over what is changed elsewhere, but for what the user has typed, which is saved with it", async () => {
+  const { app, nerve } = binding.tab!;
+  const links = (link: Partial<IssueLink>) =>
+    act(async () => {
+      const read = await requestedIssue(nerve, () => app.issue.issueDetail.link.fetchLinks("ws", "A", "x"), [
+        "GET",
+        "/api/v0/issues/x/links",
+      ]);
+      nerve
+        .to("/api/v0/issues/x/links")
+        .at(-1)!
+        .answer(json(200, { data: [{ ...issueLinkOf("link"), ...link }] }));
+      await read.promise;
+    });
+  await links({ url: "https://old.test/", title: "Old" });
+  await render();
+  await act(async () => modals.setIssueLinkData(app.issue.issueDetail.link.getLinkById("x", "link")!));
+  const [url, title] = ["url", "title"].map((id) => container.querySelector<HTMLInputElement>(`#${id}`)!);
+  const shown = () => [url!.isConnected, url!.value, title!.value];
+  expect(shown()).toEqual([true, "https://old.test/", "Old"]);
+  await links({ url: "https://new.test/", title: "New" });
+  expect(shown()).toEqual([true, "https://new.test/", "New"]);
+  await fill("title", "Mine");
+  await links({ url: "https://newer.test/", title: "Newer" });
+  expect(shown()).toEqual([true, "https://newer.test/", "Mine"]);
+  await submit();
+  await until(() => nerve.calls.some((call) => call.method === "PATCH"), "link PATCH");
+  expect(nerve.calls.find((call) => call.method === "PATCH")!.body).toEqual({
+    url: "https://newer.test/",
+    title: "Mine",
+  });
+});
 it("a successful old host's write cannot close the new host or clear its editing data", async () => {
   const { nerve } = binding.tab!;
   await render();

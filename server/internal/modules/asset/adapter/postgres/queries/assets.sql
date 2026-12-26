@@ -1,6 +1,9 @@
 -- name: FindAsset :one
 SELECT * FROM file_assets WHERE id=$1;
 
+-- name: FindAssets :many
+SELECT * FROM file_assets WHERE id=ANY(sqlc.arg(ids)::uuid[]);
+
 -- name: LockAssets :many
 SELECT * FROM file_assets WHERE id=ANY(sqlc.arg(ids)::uuid[]) ORDER BY id FOR UPDATE;
 

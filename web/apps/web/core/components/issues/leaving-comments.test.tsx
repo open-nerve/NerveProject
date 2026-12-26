@@ -33,7 +33,7 @@ import {
   openPreview,
   peeked,
   previewed,
-  readAgain,
+  redrawn,
   reloadAsks,
   settled,
   showSecond,
@@ -146,9 +146,9 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     const before = composer();
     await type(composer()!, "First");
     await enter(composer()!);
-    await waitForPickerDOM(() => !!composer() && composer() !== before, "the body, read again");
     await settled();
-    expect([sent(), reloadAsks()]).toEqual([["First"], false]);
+    expect([sent(), composer()!.textContent, reloadAsks()]).toEqual([["First"], "", false]);
+    expect(composer(), "the same one").toBe(before);
     await type(composer()!, "Second");
     await go(-1);
     expect([asked(), at()]).toEqual([true, HERE]);
@@ -207,17 +207,12 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     await open(kind);
     await untilComments();
     await type(composer()!, "Mine");
-    const answer = tab.control.core;
-    const reads: Call[] = [];
-    tab.control.core = (call) => void reads.push(call);
-    await act(async () => void tab.app.issue.issues.refreshAuthoritative(tab.issue.id).catch(() => undefined));
-    await settled();
+    const redraw = await tab.withdraw();
     expect(composer(), "withdrawn").toBeNull();
     await go(-1);
     expect([asked(), at()]).toEqual([true, HERE]);
     await stay();
-    tab.control.core = answer;
-    await act(async () => reads.forEach(answer));
+    await redraw();
     await untilComments();
     await go(-1);
     expect([asked(), composer()!.textContent]).toEqual([true, "Mine"]);
@@ -231,10 +226,18 @@ describe("a comment sent just before its body was withdrawn", () => {
     await settled();
     expect(held).toHaveLength(1);
     const before = field();
-    await readAgain();
+    await redrawn();
     await waitForPickerDOM(() => !!field() && field() !== before, "the body drawn anew");
-    return () => answer(held[0]!);
+    return Object.assign(() => answer(held[0]!), {
+      refuse: () => act(async () => held[0]!.answer(problem(403, "forbidden"))),
+    });
   };
+  const says = (...keys: string[]) => keys.map((key) => text().includes(key));
+  const [UNKNOWN, CONFLICT, REFUSED] = [
+    "content_files.comment.unknown",
+    "content_files.input.conflict",
+    "errors.forbidden",
+  ];
   it("is sent all the same once nerve has it: nothing is asked, and the composer is empty", async () => {
     await open("detail");
     await untilComments();
@@ -247,6 +250,86 @@ describe("a comment sent just before its body was withdrawn", () => {
     await go(-1);
     expect([asked(), at(), sent()]).toEqual([false, BEFORE, ["Mine"]]);
   });
+  it("empties the composer drawn since, without drawing it once more", async () => {
+    await open("detail");
+    await untilComments();
+    await type(composer()!, "Mine");
+    const answer = await sendAndRedraw(composer);
+    const drawn = composer();
+    expect(drawn!.textContent).toBe("Mine");
+    await answer();
+    await settled();
+    expect([composer() === drawn, drawn!.textContent]).toEqual([true, ""]);
+  });
+  it("takes what was sent off the composer drawn since, and leaves the file chosen in it for the next one", async () => {
+    const chosen = (name: string) => !!form()!.querySelector(`button[aria-label="content_files.remove ${name}"]`);
+    const choose = async (name: string) => {
+      const { length } = tab.puts;
+      await tab.select([new File(["body"], name, { type: "text/plain" })], form()!);
+      await tab.click("content_files.upload", form()!);
+      await waitForPickerDOM(() => tab.puts.length > length, "the file's PUT");
+      await act(async () => tab.puts[length]!.answer(new Response(null, { status: 200 })));
+      await waitForPickerDOM(() => chosen(name), "the file, ready");
+    };
+    await open("detail");
+    await untilComments();
+    await type(composer()!, "Mine");
+    await choose("first.txt");
+    const answer = await sendAndRedraw(composer);
+    await waitForPickerDOM(() => chosen("first.txt"), "the file sent, in the body drawn since");
+    await choose("next.txt");
+    await answer();
+    await settled();
+    expect([composer()!.textContent, chosen("first.txt"), chosen("next.txt")]).toEqual(["", false, true]);
+    await go(-1);
+    expect([asked(), at()]).toEqual([true, HERE]);
+    await stay();
+    await type(composer()!, "Next");
+    await enter(composer()!);
+    await settled();
+    expect(sent()).toEqual(["Mine", "Next"]);
+    // Their IDs count the files as they were chosen.
+    const files = tab.nerve.calls.flatMap(({ body }) => {
+      const ids = (body as Partial<IssueCommentCreate> | undefined)?.attachment_ids;
+      return ids ? [ids.map((id) => id.at(-1))] : [];
+    });
+    expect(files).toEqual([["1"], ["2"]]);
+  });
+  it.each([
+    ["new comment", composer],
+    ["edit", editing],
+  ] as const)(
+    "says why nerve refused a %s in the body drawn since, which keeps what was written on",
+    async (kind, field) => {
+      await open("detail");
+      await untilComments();
+      if (kind === "edit") await edit();
+      await type(field()!, "Mine ");
+      const answer = await sendAndRedraw(field);
+      const drawn = field();
+      await type(drawn!, "More ");
+      expect(says(UNKNOWN, REFUSED)).toEqual([true, false]);
+      await answer.refuse();
+      await settled();
+      expect([field() === drawn, drawn!.textContent!.includes("More ")]).toEqual([true, true]);
+      expect(says(UNKNOWN, REFUSED, CONFLICT)).toEqual([false, true, false]);
+      await enter(drawn!);
+      await settled();
+      expect(sent().at(-1)).toContain("More ");
+    }
+  );
+  it("leaves an edit what was written on since, on the comment as nerve has it now", async () => {
+    await open("detail");
+    await untilComments();
+    await edit();
+    await type(editing()!, "Mine ");
+    const answer = await sendAndRedraw(editing);
+    await type(editing()!, "More ");
+    await answer();
+    await settled();
+    expect(editing()!.textContent).toContain("More ");
+    expect(says(UNKNOWN, CONFLICT)).toEqual([false, false]);
+  });
   it("leaves the user what was written on since", async () => {
     await open("detail");
     await untilComments();
@@ -256,7 +339,7 @@ describe("a comment sent just before its body was withdrawn", () => {
     await answer();
     await settled();
     await untilComments();
-    expect(composer()!.textContent).toContain("More ");
+    expect([composer()!.textContent!.includes("More "), ...says(UNKNOWN)]).toEqual([true, false]);
     await go(-1);
     expect([asked(), at()]).toEqual([true, HERE]);
   });

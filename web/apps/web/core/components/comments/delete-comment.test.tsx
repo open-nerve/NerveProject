@@ -16,8 +16,8 @@ import { IssueDetailRoot } from "../issues/issue-detail/root";
 import { IssuePeekOverview } from "../issues/peek-overview/root";
 
 // The deletion of a comment from its menu, on the work item's page and in its peek: the actual hosts, activity list,
-// composer, menu, dialog, stores and HTTP client. nerve's confirmation withdraws the whole body for a canonical
-// re-read, the dialog and the comment's card with it: that it is deleted is said all the same.
+// composer, menu, dialog, stores and HTTP client. nerve's confirmation takes the comment's card off the page, and the
+// dialog with it: that it is deleted is said all the same, and the composer, which stays, has the focus.
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "host" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "host" }) }));
 vi.mock("@/lib/store-context", async () => ({
@@ -159,9 +159,15 @@ async function confirmed(deletion: Call) {
   };
   comments = [];
   await act(async () => deletion.answer(noContent()));
+  const form = composer();
   await act(async () => until(() => !!reread, "the re-read"));
-  expect([dialog(), card(), composer()], "the body, withdrawn").toEqual([null, null, null]);
-  return () => act(async () => reread!.answer(json(200, tab.issue)));
+  await tick();
+  expect([dialog(), card()], "the comment, and what asked about it").toEqual([null, null]);
+  return async () => {
+    await act(async () => reread!.answer(json(200, tab.issue)));
+    await tick();
+    expect(composer(), "the same composer").toBe(form);
+  };
 }
 
 for (const kind of ["page", "peek"] as const) {
@@ -202,11 +208,11 @@ for (const kind of ["page", "peek"] as const) {
     expect([...dialog()!.querySelectorAll("button")].map((button) => button.disabled)).toEqual([false, false]);
     expect(card()).not.toBeNull();
     expect(deletions()).toHaveLength(1);
-    const reshow = await confirmed(await confirm(2));
-    expect(toasts, "said as nerve deletes it").toEqual([refused, deleted]);
     const focus = vi.spyOn(HTMLFormElement.prototype, "focus");
-    await reshow();
-    await waitForPickerDOM(() => !!composer(), "the body again");
+    const follow = await confirmed(await confirm(2));
+    expect(toasts, "said as nerve deletes it").toEqual([refused, deleted]);
+    expect(document.activeElement).toBe(composer());
+    await follow();
     expect(document.activeElement).toBe(composer());
     expect(focus.mock.calls, "the view stays where it is").toEqual([[{ preventScroll: true }]]);
     expect([card(), dialog(), document.querySelector("[inert]")]).toEqual([null, null, null]);
@@ -215,7 +221,11 @@ for (const kind of ["page", "peek"] as const) {
   });
   it.each<[string, (deletion: Call) => void, (typeof toasts)[number][]]>([
     ["says that the comment is deleted", (deletion) => deletion.answer(noContent()), [deleted]],
-    ["says nothing of a refusal", (deletion) => deletion.answer(problem(503, "server_busy")), []],
+    [
+      "names the work item, refused",
+      (deletion) => deletion.answer(problem(503, "server_busy")),
+      [{ ...refused, title: "content_files.input.not_saved.change" }],
+    ],
   ])(`${kind}: left before nerve answers, it %s`, async (_what, settle, said) => {
     await render(kind);
     await ask();
@@ -234,10 +244,9 @@ for (const kind of ["page", "peek"] as const) {
     before.focus();
     await render(kind);
     await ask();
-    let reshow = await confirmed(await confirm());
-    await reshow();
-    await waitForPickerDOM(() => !!composer(), "the body again");
+    let follow = await confirmed(await confirm());
     expect(document.activeElement).toBe(composer());
+    await follow();
     // Another comment, the focus moved during its re-read.
     comments = [tab.comment];
     await act(async () => {
@@ -245,10 +254,9 @@ for (const kind of ["page", "peek"] as const) {
     });
     await waitForPickerDOM(() => !!card(), "another comment");
     await ask();
-    reshow = await confirmed(await confirm(2));
+    follow = await confirmed(await confirm(2));
     chosen.focus();
-    await reshow();
-    await waitForPickerDOM(() => !!composer(), "the body once more");
+    await follow();
     expect(document.activeElement).toBe(chosen);
   });
 }

@@ -418,7 +418,7 @@ it("a reopened child row has its own loader and an older read cannot release the
   await act(async () => chevron()!.click());
   expect(nerve.to(path)).toHaveLength(2);
   await act(async () => nerve.to(path)[0]!.answer(json(200, { data: [] })));
-  expect(chevron()).toBeNull();
+  expect([chevron()!.getAttribute("aria-busy"), chevron()!.getAttribute("aria-expanded")]).toEqual(["true", "false"]);
   await act(async () => nerve.to(path)[1]!.answer(json(200, { data: [] })));
   expect(chevron()?.getAttribute("aria-expanded")).toBe("true");
 });

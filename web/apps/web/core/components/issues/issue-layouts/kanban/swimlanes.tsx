@@ -8,7 +8,7 @@ import { nonEmptyGroups, type Group } from "@/lib/paged-groups";
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
+import type { Issue } from "@nerve/api-client";
 
 import type { MutableRefObject } from "react";
 import { observer } from "mobx-react";
@@ -93,10 +93,9 @@ interface ISubGroupSwimlane extends ISubGroupSwimlaneHeader {
     subGroupId: string | undefined,
     isSubGroupCumulative: boolean
   ) => number | undefined;
-  groups: Map<string, Group>;
+  groups: ReadonlyMap<string, Group>;
   handleCollapsedGroups: (toggle: "group_by" | "sub_group_by", value: string) => void;
   handleOnDrop: (source: GroupDropLocation, destination: GroupDropLocation) => Promise<void>;
-  issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
   loadMoreIssues: (groupId?: string, subGroupId?: string) => void;
   orderBy: TIssueOrderByOptions | undefined;
   quickActions: TRenderQuickActions;
@@ -118,7 +117,6 @@ const SubGroupSwimlane = observer(function SubGroupSwimlane(props: ISubGroupSwim
     groups,
     handleCollapsedGroups,
     handleOnDrop,
-    issuesMap,
     list,
     loadMoreIssues,
     orderBy,
@@ -154,7 +152,6 @@ const SubGroupSwimlane = observer(function SubGroupSwimlane(props: ISubGroupSwim
             {!collapsedGroups?.sub_group_by.includes(_list.id) && (
               <div className="relative">
                 <KanBan
-                  issuesMap={issuesMap}
                   groups={groups}
                   getGroupIssueCount={getGroupIssueCount}
                   displayProperties={displayProperties}
@@ -196,10 +193,9 @@ export interface IKanBanSwimLanes {
     isSubGroupCumulative: boolean
   ) => number | undefined;
   group_by: TIssueGroupByOptions | undefined;
-  groups: Map<string, Group>;
+  groups: ReadonlyMap<string, Group>;
   handleCollapsedGroups: (toggle: "group_by" | "sub_group_by", value: string) => void;
   handleOnDrop: (source: GroupDropLocation, destination: GroupDropLocation) => Promise<void>;
-  issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
   loadMoreIssues: (groupId?: string, subGroupId?: string) => void;
   orderBy: TIssueOrderByOptions | undefined;
   quickActions: TRenderQuickActions;
@@ -212,7 +208,6 @@ export interface IKanBanSwimLanes {
 
 export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanSwimLanes) {
   const {
-    issuesMap,
     groups,
     getGroupIssueCount,
     displayProperties,
@@ -281,7 +276,6 @@ export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanS
 
       {sub_group_by && (
         <SubGroupSwimlane
-          issuesMap={issuesMap}
           list={drawn(subGroupByList, subgroupIds)}
           groups={groups}
           getGroupIssueCount={getGroupIssueCount}

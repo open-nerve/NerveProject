@@ -86,6 +86,7 @@ export function useConfirmedAutosave<T>({
   const [replacing, setReplacing] = useState(false);
   const [failure, setFailure] = useState(owner.failure);
   const [paused, setPaused] = useState(owner.paused);
+  const [unsaved, setUnsaved] = useState(owner.dirty);
   const latest = useRef({ save, status, same, disabled, prepareSave, retention, unsendable, resumesOnEdit, view });
   useLayoutEffect(() => {
     latest.current = { save, status, same, disabled, prepareSave, retention, unsendable, resumesOnEdit, view };
@@ -142,6 +143,13 @@ export function useConfirmedAutosave<T>({
     },
     [owner]
   );
+  const mark = useCallback(
+    (dirty: boolean) => {
+      owner.dirty = dirty;
+      setUnsaved(dirty);
+    },
+    [owner]
+  );
   /** Whether nerve holds `input` when it holds `base`: the same, or what it stored that input as. */
   const holds = useCallback(
     (base: T, input: T) => {
@@ -156,11 +164,11 @@ export function useConfirmedAutosave<T>({
   const rest = useCallback(
     (base: T) => {
       owner.confirmed = base;
-      owner.dirty = false;
+      mark(false);
       fail(undefined);
       pause(undefined);
     },
-    [owner, fail, pause]
+    [owner, mark, fail, pause]
   );
   /** Puts what nerve holds in the place of the value. */
   const adopt = useCallback(
@@ -312,7 +320,7 @@ export function useConfirmedAutosave<T>({
       owner.unsendable = latest.current.unsendable?.(next);
       owner.revision += 1;
       // A write that is out, or a base in conflict, is not the value even when the value is back at the confirmed one.
-      owner.dirty = latest.current.retention.writes.out || owner.paused === "conflict" || !holds(owner.confirmed, next);
+      mark(latest.current.retention.writes.out || owner.paused === "conflict" || !holds(owner.confirmed, next));
       setValue(next);
       fail(undefined);
       // What was under way in the view has come to a value, which another's change is judged against.
@@ -324,7 +332,7 @@ export function useConfirmedAutosave<T>({
       latest.current.status(owner.dirty ? "submitting" : "saved");
       schedule();
     },
-    [owner, schedule, holds, fail, judge, pause, remember]
+    [owner, schedule, holds, mark, fail, judge, pause, remember]
   );
   const retry = useCallback(() => {
     if (!owner.active || !owner.dirty || latest.current.retention.writes.out || owner.paused) return;
@@ -388,7 +396,7 @@ export function useConfirmedAutosave<T>({
     },
     [owner, adopt, judge, fail, remember]
   );
-  return { value, change, composition, failure, retry, replaceWith, replacing, paused, resume, discard };
+  return { value, unsaved, change, composition, failure, retry, replaceWith, replacing, paused, resume, discard };
 }
 
 const PAUSED = {

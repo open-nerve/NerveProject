@@ -3,7 +3,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { Toast, setToast, TOAST_TYPE } from "@nerve/propel/toast";
+import { Toast, dismissToast, retitleToast, setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { EmojiReactionGroup } from "@nerve/propel/emoji-reaction";
 import { Tooltip } from "@nerve/propel/tooltip";
 
@@ -27,6 +27,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   document.body.replaceChildren();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 it.each(["Close", "关闭"])("names the toast close button as %s and lets it dismiss the message", async (closeLabel) => {
@@ -40,6 +41,38 @@ it.each(["Close", "关闭"])("names the toast close button as %s and lets it dis
   expect(button.getAttribute("aria-label")).toBe(closeLabel);
   await act(async () => button.click());
   await vi.waitFor(() => expect(document.body.textContent).not.toContain("Saved feedback"));
+});
+
+const shown = () => ["Going on", "Done"].filter((title) => document.body.textContent!.includes(title));
+it("keeps the toast of what is going on until it is dismissed, while any other goes by itself", async () => {
+  vi.useFakeTimers();
+  await act(async () => root.render(<Toast theme="light" label="Notifications" closeLabel="Close" />));
+  let going = "";
+  await act(async () => {
+    going = setToast({ type: TOAST_TYPE.LOADING, title: "Going on" });
+    setToast({ type: TOAST_TYPE.SUCCESS, title: "Done" });
+  });
+  const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  expect(shown()).toEqual(["Going on", "Done"]);
+  await pass(60_000);
+  expect(shown()).toEqual(["Going on"]);
+  await act(async () => dismissToast(going));
+  await pass(1_000);
+  expect(shown()).toEqual([]);
+});
+
+it("has the toast of what is going on say another thing where it is, and stay as before", async () => {
+  vi.useFakeTimers();
+  await act(async () => root.render(<Toast theme="light" label="Notifications" closeLabel="Close" />));
+  let going = "";
+  await act(async () => {
+    going = setToast({ type: TOAST_TYPE.LOADING, title: "Going on" });
+  });
+  const dialog = document.querySelector('[role="dialog"]')!;
+  await act(async () => retitleToast(going, "Done"));
+  await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)));
+  expect([...document.querySelectorAll('[role="dialog"]')]).toEqual([dialog]);
+  expect(dialog.textContent).toBe("Done");
 });
 
 it("a reaction reports users beyond the display limit", async () => {

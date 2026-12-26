@@ -126,8 +126,8 @@ test("H11 (page): bob, a member of Web who did not submit it, adds a link to the
   await expect.poll(() => reads().pending).toBe(0);
   await dismissToasts(page);
 
-  // Alice's deleted by its options' Delete: gone once nerve has deleted it. (M4's removal says nothing once done: the
-  // detail's read again withdraws the list whose scope it reports through.)
+  // Alice's deleted by its options' Delete: gone once nerve has deleted it, which the detail says once it has read the
+  // work item again.
   await detail.getByRole("button", { name: "Notes options", exact: true }).click();
   const remove = page.getByRole("menuitem", { name: "Delete", exact: true });
   expect(await wrote(page, writes, "DELETE", `/api/v0/issue-links/${notes.id}`, () => remove.click())).toEqual([
@@ -137,7 +137,9 @@ test("H11 (page): bob, a member of Web who did not submit it, adds a link to the
   await expect(detail.getByRole("link", { name: "Notes", exact: true })).toHaveCount(0);
   await expect(detail.getByRole("button", { name: "Links 1", exact: true })).toBeVisible();
   await expect(linked(detail, specURL, "Login spec")).toBeVisible();
+  await expect(toast(page, "The link has been successfully removed")).toBeVisible();
   await expect.poll(() => reads().pending).toBe(0);
+  await dismissToasts(page);
   expect(writes.map(({ write }) => write)).toEqual([
     `POST ${linksPath}`,
     `PATCH /api/v0/issue-links/${spec!.id}`,

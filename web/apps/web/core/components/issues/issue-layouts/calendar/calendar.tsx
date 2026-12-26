@@ -6,7 +6,7 @@ import type { Group } from "@/lib/paged-groups";
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
+import type { Issue } from "@nerve/api-client";
 
 import { useEffect, useState } from "react";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
@@ -37,8 +37,7 @@ import { CalendarWeekDays } from "./week-days";
 import { CalendarWeekHeader } from "./week-header";
 
 type Props = {
-  issues: Record<string, Issue | IssueDetail> | undefined;
-  groups: Map<string, Group>;
+  groups: ReadonlyMap<string, Group>;
   /** The page's calendar display, resolved from its display filters, and how to change it (P5b spec 2.5). */
   layout: TCalendarLayouts;
   showWeekends: boolean;
@@ -61,7 +60,6 @@ type Props = {
 
 export const CalendarChart = observer(function CalendarChart(props: Props) {
   const {
-    issues,
     groups,
     layout,
     showWeekends,
@@ -135,7 +133,7 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
             })}
             ref={setScrollableContainer}
           >
-            <CalendarWeekHeader isLoading={!issues} showWeekends={showWeekends} />
+            <CalendarWeekHeader showWeekends={showWeekends} />
             <div className="h-full w-full">
               {layout === "month" && (
                 <div className="grid h-full w-full grid-cols-1 divide-y-[0.5px] divide-subtle-1">
@@ -149,7 +147,6 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
                         showWeekends={showWeekends}
                         key={weekKey}
                         week={week}
-                        issues={issues}
                         groups={groups}
                         loadMoreIssues={loadMoreIssues}
                         getPaginationData={getPaginationData}
@@ -172,7 +169,6 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
                   calendarLayout={layout}
                   showWeekends={showWeekends}
                   week={issueCalendarView.allDaysOfActiveWeek}
-                  issues={issues}
                   groups={groups}
                   loadMoreIssues={loadMoreIssues}
                   getPaginationData={getPaginationData}

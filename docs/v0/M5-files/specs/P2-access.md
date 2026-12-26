@@ -69,7 +69,7 @@ asset/app/access.go 内 `Access.Within(ctx, actor, requests, assetIDs, fn)` 是�
 5. 在事务内生成 CPU-only 签名，成功提交后才返回 URL。local HMAC 和后续静态配置 S3 presign 不执行网络 I/O；任何配置会触发网络取凭据的方式均不在此合同中。Inspect/Open/Seal/Delete/List 全在事务外。
 6. 任一错误/取消/panic 均结束事务，再放回所有门；等待门时无连接，外部操作时无连接、父锁、资产锁及门。
 
-`GET /assets/{id}` 使用既有只读快照事务：资产+owner 授权在同一快照，不签发 capability。`GET .../content` 使用上述短锁事务，生成 URL 但不 UPDATE 资产、不改使用次数或审计；撤权先提交则不能新签发，已先签发 URL 仍按 M5 bearer 边界有效。
+`GET /assets/{id}` 使用既有只读快照事务：资产+owner 授权在同一快照，不签发 capability。`GET .../content` 同样在一个只读快照里完成：不带锁地再核一次凭据，读资产与 owner 授权，签发 URL；不取行锁，不进写门，不 UPDATE 资产，不改使用次数或审计。快照之前提交的撤权签不出；快照之后才提交的，这一次仍签得出，URL 有效到过期。
 
 complete 的候选准备和最终提交各走上述完整路径，中间释放全部资源；duplicate 的两段都一次收集源与目标。最终提交不仅检查目标，还重验源可读、source final key/摘要仍相同；源失效不发布目标，保留目标候选待回收。source 与 target 任何 ID 次序都遵守同一物理排序，拒绝顺序仍源先目标后。
 
@@ -83,7 +83,7 @@ bootstrap 明确接线顺序：
 2. Provide identity/workspace/project/issue/asset 自有存储端口，构造 authorizer 和同一 write gate。
 3. NewInserter；构造 issue 原订阅者 + asset 自有同步删除/父范围任务订阅者，再一次创建 immutable dispatcher。
 4. issue.New（已有 Locks + 新 AssetAccess；DeleteDraft 注入 asset 的同步删除小端口），project.New，workspace.New，identity.New。
-5. asset.New 接 storage、CallerLock、owner access、小锁端口、gate、Tx/ReadTx/JobTx/Clock/RuntimeNow；一次完成业务与 raw 端点。无 New 后补注入。
+5. asset.New 接 storage、CallerLock、CallerCheck（同一项检查，不取锁，读取内容用）、owner access、小锁端口、gate、Tx/ReadTx/JobTx/Clock/RuntimeNow；一次完成业务与 raw 端点。无 New 后补注入。
 6. 汇集 jobs、注册路由；失败和 close 仍 HTTP → jobs → storage → DB，覆盖后半构造失败。
 
 实际评论事件名是 `issue.comment_deleted`，不是 `comment.deleted`。issue.deleted 与 issue.comment_deleted 的资产订阅者在原事务锁定并软删对应资产，沿用 envelope 的 At/By。DeleteDraft 没有删除事件，在 draft_writes.go 的真正删除路径声明消费方 `DraftAssets.DeleteDraftAssets(ctx, id, by, at) error`；PublishDraft 内部软删不得调用它。project.deleted/workspace.deleted 原事务只投递资产范围任务，保持既有父同步删除不遍历全部资产。
@@ -100,5 +100,7 @@ bootstrap 明确接线顺序：
 | 双 complete / copy-vs-delete | 资产升序锁与 metadata revision；唯一 final，外部残留有记录 |
 | 周期回收 | 仅持 asset 锁，不能在其后查询带锁 owner；读父事实在前、锁下核当前 scope，再标记 |
 | 物理父 CASCADE | 受保护 FK 保留恢复记录；真实 40P01/连接错必须重试，不能记为 blocked |
+
+以上是资产写入的防线。读取内容不取锁，只看自己的快照：快照见到撤销就拒绝，否则照签，撤销也不等它。
 
 组合测试用 pgtest 的真实请求 PID、blocker 与查询身份观察，不靠 sleep。至少三种项目 ID 次序、同一项目去重、一个拒绝来源不进门、持锁时撤权的两个方向、三阶段存储阻塞时池余量、普通 issue 写使用同一 gate 都有区分数据。执行时 -race -count=5，正常写不允许 40P01；物理 purge 与迟到软删的 PostgreSQL 重试边界沿用 M4。

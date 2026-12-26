@@ -63,13 +63,13 @@ export type IntakeActions = {
   take: (action: IntakeAction, opener?: HTMLElement | null) => void;
   /**
    * The modal's close: a cancel, the focus back on the control that opened it (on the primary action, else the
-   * detail, once a read again withdrew that control); for the accept modal once it accepted the work item, its
+   * detail, once a read again has taken that control away); for the accept modal once it accepted the work item, its
    * update's confirmed close or a cancel, the selection leaving it (R14).
    */
   close: () => void;
   /**
    * Accepts the work item, the accept modal's beforeFormSubmit, and nothing else: one this modal accepted, or one held
-   * out of the intake (another accepted it, R29), is not triaged again, one not held (a read again out) is; a refusal
+   * out of the intake (another accepted it, R29), is not triaged again, one not held (its read again failed) is; a refusal
    * is said and rejects, so that no update follows, a conflict closing the modal.
    */
   accept: () => Promise<void>;

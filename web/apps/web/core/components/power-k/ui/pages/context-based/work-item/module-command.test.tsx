@@ -352,20 +352,20 @@ it("an old work item's command cannot change the modules of the one now at its a
   expect(patches()).toEqual([]);
 });
 
-it.each(["session", "archive"])(
-  "a queued module change is dropped when its %s changes before its turn",
-  async (why) => {
-    await opening([]);
-    await pick("Alpha");
-    await act(async () => until(() => patches().length === 1, "the first change"));
-    await pick("Beta");
-    if (why === "session") auth.state.loginId = "later-session";
-    await confirm(0, ["m-A-Alpha"], { archived_at: why === "archive" ? "2026-10-30T01:00:00Z" : null });
-    await settle();
-    expect(patches()).toHaveLength(1);
-    expect(toasts).toEqual([]);
-  }
-);
+it("a queued module change goes on in its turn, into the set then held, though the user is on another work item", async () => {
+  await opening([]);
+  await pick("Alpha");
+  await act(async () => until(() => patches().length === 1, "the first change"));
+  await pick("Beta");
+  await render(null, "A-2");
+  await confirm(0, ["m-A-Alpha"]);
+  await settle();
+  expect(patches().map(({ path, body }) => [path, body])).toEqual([
+    ["/api/v0/issues/x", { module_ids: ["m-A-Alpha"] }],
+    ["/api/v0/issues/x", { module_ids: ["m-A-Alpha", "m-A-Beta"] }],
+  ]);
+  expect(toasts).toEqual([]);
+});
 
 it("says nerve's refusal of a module change, the work item still in none", async () => {
   await opening([]);

@@ -4,19 +4,17 @@
  * See the LICENSE file for details.
  */
 
-import type { Editor } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 // nerve imports
 import { convertHTMLToMarkdown } from "@nerve/utils";
 import type { TCustomComponentsMetaData } from "@nerve/utils";
 
 type TArgs = {
-  editor: Editor;
   getEditorMetaData: (htmlContent: string) => TCustomComponentsMetaData;
 };
 
 export const MarkdownClipboardPlugin = (args: TArgs): Plugin => {
-  const { editor, getEditorMetaData } = args;
+  const { getEditorMetaData } = args;
 
   return new Plugin({
     key: new PluginKey("markdownClipboard"),
@@ -26,11 +24,8 @@ export const MarkdownClipboardPlugin = (args: TArgs): Plugin => {
           try {
             event.preventDefault();
             event.clipboardData?.clearData();
-            // editor meta data
-            const editorHTML = editor.getHTML();
-            const metaData = getEditorMetaData(editorHTML);
-            // meta data from selection
             const clipboardHTML = view.serializeForClipboard(view.state.selection.content()).dom.innerHTML;
+            const metaData = getEditorMetaData(clipboardHTML);
             // convert to markdown
             const markdown = convertHTMLToMarkdown({
               description_html: clipboardHTML,

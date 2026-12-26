@@ -4,10 +4,9 @@ import { useParams } from "react-router";
 import type { Issue, IssueCreate } from "@nerve/api-client";
 import type { TSupportedFilterTypeForUpdate } from "@nerve/constants";
 import { EIssuesStoreType } from "@nerve/types";
-import type { IssueChange, TLoader, TSupportedFilterForUpdate } from "@nerve/types";
+import type { IssueChange, TSupportedFilterForUpdate } from "@nerve/types";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { IssueListOptions } from "@/lib/issue-filters";
-import { settleEach, WRITES_PER_PROJECT } from "@/lib/settle-each";
 import type { IssueDrop } from "@/store/issue/issue-writes";
 import { useIssues } from "./store/use-issues";
 import { useUserPermissions } from "./store/user";
@@ -31,10 +30,10 @@ export function useProjectViewIssueActions() {
       ? permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, routeProjectId)
       : undefined;
 
-  const fetchIssues = useCallback(
-    async (loadType: TLoader, options: IssueListOptions) => {
-      if (!workspaceSlug || !routeProjectId || !viewId || role === undefined) return;
-      return issues.fetchIssues(workspaceSlug, routeProjectId, viewId, loadType, options);
+  const selectIssues = useCallback(
+    (options: IssueListOptions) => {
+      if (!workspaceSlug || !routeProjectId || !viewId || role === undefined) return undefined;
+      return issues.selectIssues(workspaceSlug, routeProjectId, viewId, options);
     },
     [issues, workspaceSlug, routeProjectId, viewId, role]
   );
@@ -84,9 +83,7 @@ export function useProjectViewIssueActions() {
   const addIssuesToView = useCallback(
     async (ids: readonly string[], extra: IssueChange = {}) => {
       if (!workspaceSlug || !routeProjectId) throw new SessionChangedError();
-      return await settleEach(ids, WRITES_PER_PROJECT, (id) =>
-        issues.updateIssue(workspaceSlug, routeProjectId, id, extra)
-      );
+      return await issues.updateEach(workspaceSlug, routeProjectId, ids, extra);
     },
     [issues, workspaceSlug, routeProjectId]
   );
@@ -102,7 +99,7 @@ export function useProjectViewIssueActions() {
 
   return useMemo(
     () => ({
-      fetchIssues,
+      selectIssues,
       fetchNextIssues,
       createIssue,
       createIssueAsGiven: createIssue,
@@ -114,7 +111,7 @@ export function useProjectViewIssueActions() {
       updateFilters,
     }),
     [
-      fetchIssues,
+      selectIssues,
       fetchNextIssues,
       createIssue,
       updateIssue,

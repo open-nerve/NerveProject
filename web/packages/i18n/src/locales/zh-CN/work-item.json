@@ -176,6 +176,7 @@
       "error": "请至少选择一个工作项",
       "empty": "未选择工作项",
       "add_selected": "添加所选工作项",
+      "not_added": "有 {count} 个工作项没有加进来",
       "select_all": "全选",
       "deselect_all": "取消全选"
     },

@@ -6,7 +6,7 @@
 
 import type { IssueDetail } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
-import { ConfirmedContentNotice, IssueDetailHost } from "../detail-host";
+import { IssueDetailHost } from "../detail-host";
 import { useIssueOperations } from "./use-issue-operations";
 import { observer } from "mobx-react";
 // nerve imports
@@ -68,7 +68,6 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
     is_archived ||
     !!issue?.archived_at ||
     !!rootIssueStore.rootStore.projectRoot.project.getProjectById(projectId)?.archived_at;
-  const uncertain = rootIssueStore.verification.isUncertain(issueId);
   const readError =
     subIssues.getError(issueId) ??
     relation.getError(issueId) ??
@@ -91,8 +90,7 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
   return (
     <>
       <IssueDetailHost workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId}>
-        <ConfirmedContentNotice />
-        {!issue && uncertain && !rootIssueStore.verification.isMissing(issueId) ? (
+        {!issue && rootIssueStore.verification.isUnsettled(issueId) ? (
           readError ? (
             <DetailResourceError
               error={readError}

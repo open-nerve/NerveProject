@@ -22,7 +22,7 @@ import { answered, json, noContent } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { loadLabels, loadStates } from "@/store/fake-project-lists";
 import { sent } from "@/store/fake-queue";
-import { issueDetailOf, issueStoreTab, listIssue } from "@/store/issue/fake-issues";
+import { issueDetailOf, issueStoreTab, listIssue, wholeView } from "@/store/issue/fake-issues";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
 import { labelOf, loadProjectMembers, projectMemberOf, stateOf } from "@/store/project/fake-projects";
 import { KanBan } from "./kanban/default";
@@ -117,7 +117,7 @@ async function list(query: Record<string, string>, page: IssueListPage) {
   await answered(
     tab.nerve,
     () =>
-      tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      tab.app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 10,
         query: { order_by: "sort_order", ...query },
       }),
@@ -149,7 +149,6 @@ const Host = observer(function Host({ layout, grouping, lanes, hidesEmpty = fals
   const issues = tab.app.issue.projectIssues;
   const onDrop = useGroupIssuesDragNDrop(EIssuesStoreType.PROJECT, "sort_order", grouping, lanes);
   const common = {
-    issuesMap: tab.app.issue.issues.issuesMap,
     groups: issues.groups!,
     orderBy: "sort_order" as const,
     updateIssue: undefined,
@@ -474,7 +473,7 @@ describe("a work item that came to a board of lanes by its cell's own read", () 
       issues.issues.acceptRead({ ...y, updated_at: "2026-10-30T00:00:00Z" }, issues.captureRead());
       await answered(
         tab.nerve,
-        () => issues.projectIssues.currentList!.refreshStale(),
+        () => wholeView(issues.projectIssues.currentList!).refreshStale(),
         ["GET", "/api/v0/projects/A/issues"],
         { total: 1, data: [y], next_cursor: null },
         "the cell"

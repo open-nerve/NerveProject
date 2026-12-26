@@ -11,12 +11,11 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
-import { useIssues } from "@/hooks/store/use-issues";
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { followInSession } from "@/lib/in-session";
-import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useDetailScope } from "./issue-detail-widgets/use-detail-scope";
+import { useRefusedChange } from "./use-late-refusal";
 
 type Props = {
   data?: Issue;
@@ -32,8 +31,10 @@ export const ArchiveIssueModal = observer(function ArchiveIssueModal(props: Prop
   const { data, dataId, ...confirmation } = props;
   const { workspaceSlug } = useParams();
   const { getProjectById } = useProject();
-  const { issueMap } = useIssues();
-  const issue = data ?? (dataId ? issueMap[dataId] : undefined);
+  const {
+    issue: { getIssueById },
+  } = useIssueDetail();
+  const issue = data ?? (dataId ? getIssueById(dataId) : undefined);
   if (!issue || !workspaceSlug || !issue.project_id) return null;
   return (
     <ArchiveConfirmation
@@ -63,7 +64,7 @@ function ArchiveConfirmation({
   const [isArchiving, setIsArchiving] = useState(false);
   const sending = useRef(false);
   const capture = useDetailScope(workspaceSlug, snapshot.projectId, snapshot.id);
-  const refusal = useRefusalToast();
+  const refusedChange = useRefusedChange();
   const { t } = useTranslation();
   const onClose = () => {
     if (!sending.current) handleClose();
@@ -84,9 +85,7 @@ function ArchiveConfirmation({
         handleClose();
         onArchived?.();
       },
-      failed: (error) => {
-        if (current() && !(error instanceof SessionChangedError)) refusal(error);
-      },
+      failed: refusedChange(snapshot.id, current),
     });
     if (current()) {
       sending.current = false;

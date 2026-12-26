@@ -303,6 +303,7 @@ test("H16 (page): alice archives Arc from its settings: back on the projects, he
   // Arc archived from its settings, which have no app sidebar: back on the projects, the sidebar mounted again, Arc's
   // favorites are gone while the read of hers it may make is held.
   await cardSettings(page, arc);
+  await settled(page, recorded);
   const archiveRead = await holdAnswer(page, "GET", favoritesPath(slug));
   await page.getByRole("button", { name: "Archive", exact: true }).click();
   await confirmed(page, "Archive Arc", "Archive", `POST /api/v0/projects/${arc.id}/archive`, 200);
@@ -323,6 +324,7 @@ test("H16 (page): alice archives Arc from its settings: back on the projects, he
 
   // Doomed deleted from its settings, by its name and the words: gone as Arc's were, the read again held.
   await cardSettings(page, doomed);
+  await settled(page, recorded);
   const deleteRead = await holdAnswer(page, "GET", favoritesPath(slug));
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await page.locator("#projectName").fill("Doomed");
