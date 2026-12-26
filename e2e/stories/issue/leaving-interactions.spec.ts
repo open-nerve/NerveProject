@@ -129,7 +129,10 @@ for (const { where, leave, signOut } of PLACES)
     // nerve may have ended the session by the time it comes.
     await expect.poll(() => reads.size, "the reads out answered").toBe(0);
     const late = watch.apiFailures.filter((failure) => failure.startsWith(`401 GET ${path}/`));
-    await expectListPageQuiet(page, watch, { failures: late, errors: failedLoads(browserName, ...late.map(() => 401)) });
+    await expectListPageQuiet(page, watch, {
+      failures: late,
+      errors: failedLoads(browserName, ...late.map(() => 401)),
+    });
   });
 
 test("C12 (leaving): a state picked in a row of the list, which nerve refuses once the user is on another page, is told of there once: the work item's number, and why", async ({
