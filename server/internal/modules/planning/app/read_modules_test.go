@@ -58,9 +58,7 @@ func TestGetModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"Begin", "GetModule", "Facts", "Authorize module.read", "End"}; !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	w.wantRead(t, domain.ActionModuleRead)
 	if !reflect.DeepEqual(got, m) {
 		t.Fatalf("got %+v, want the module as read %+v", got, m)
 	}
@@ -88,9 +86,7 @@ func TestListModules(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := []string{"Begin", "Facts", "Authorize module.read", tt.list, "StateGroups", "ModuleCounts", "End"}; !slices.Equal(w.calls, want) {
-			t.Fatalf("archived=%t: calls\n%q\nwant\n%q", tt.archived, w.calls, want)
-		}
+		w.wantRead(t, domain.ActionModuleRead, tt.list, "StateGroups", "ModuleCounts")
 		var ids []uuid.UUID
 		for _, m := range got {
 			ids = append(ids, m.ID)

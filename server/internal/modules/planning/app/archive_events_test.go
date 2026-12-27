@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // wantArchive checks that published is one event, the archive or the unarchive of kind, of entity of the lock world's
@@ -99,9 +99,7 @@ func TestAFailedPublicationFailsTheArchive(t *testing.T) {
 	if _, err := NewArchiveCycle(ArchiveCycleDeps{Locks: w.locks(), Cycles: w, Clock: w, Events: cycles}).Execute(editor, lockCycle); !errors.Is(err, refusal) {
 		t.Fatalf("Execute() = %v, want the publication's error", err)
 	}
-	if want := []string{"SetCycleArchived true", "Publish planning.cycle_archived", "End", "Leave"}; !slices.Equal(w.calls[len(w.calls)-4:], want) {
-		t.Errorf("calls %q, want them to end %q", w.calls, want)
-	}
+	sharedtest.WantStoppedAt(t, w.calls, "SetCycleArchived true", "Publish planning.cycle_archived", "End", "Leave")
 
 	m := archiveWorld(domain.ModuleCancelled, false)
 	m.events = &deletionEvents{lockWorld: m.lockWorld, refusal: refusal}
@@ -109,7 +107,5 @@ func TestAFailedPublicationFailsTheArchive(t *testing.T) {
 	if _, err := uc.Execute(editor, lockModule); !errors.Is(err, refusal) {
 		t.Fatalf("Execute() = %v, want the publication's error", err)
 	}
-	if want := []string{"SetModuleArchived true", "Publish planning.module_archived", "End", "Leave"}; !slices.Equal(m.calls[len(m.calls)-4:], want) {
-		t.Errorf("calls %q, want them to end %q", m.calls, want)
-	}
+	sharedtest.WantStoppedAt(t, m.calls, "SetModuleArchived true", "Publish planning.module_archived", "End", "Leave")
 }
