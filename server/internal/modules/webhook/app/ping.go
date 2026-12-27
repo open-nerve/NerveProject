@@ -12,7 +12,7 @@ import (
 // Ping makes a test delivery of a webhook (pingWebhook, M8 design 3.7, M8 P2c spec §2.11, R13, M8 P2d spec §2.8, R10).
 type Ping struct {
 	d          Deps
-	chains     Chains
+	chains     PingChains
 	drains     Drains
 	enabled    bool
 	runtimeNow func() time.Time
@@ -20,7 +20,7 @@ type Ping struct {
 
 // NewPing returns the use case over d, putting the test delivery at the head of its webhook's chain (chains), whose
 // drain it enqueues (drains), while deliveries are on (webhook.delivery_enabled), on the runtime clock runtimeNow.
-func NewPing(d Deps, chains Chains, drains Drains, enabled bool, runtimeNow func() time.Time) *Ping {
+func NewPing(d Deps, chains PingChains, drains Drains, enabled bool, runtimeNow func() time.Time) *Ping {
 	return &Ping{d: d, chains: chains, drains: drains, enabled: enabled, runtimeNow: runtimeNow}
 }
 

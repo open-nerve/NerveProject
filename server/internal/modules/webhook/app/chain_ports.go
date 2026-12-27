@@ -8,26 +8,57 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
 )
 
-// Chains keeps the webhooks' chains of pending deliveries (M8 design 3.3, M8 P2d spec §2.4, §2.5, R2): a webhook with
-// a pending row either has a chain, its token chain_id, which one webhook.drain job carries, or none and a wake_at no
-// later than its earliest row's moment. Each method runs in the transaction ctx carries, or on the pool; EndIfIdle in
-// one only. Every moment is the caller's, the runtime clock's (R13); EndIfIdle's is the clock, which it reads itself.
-type Chains interface {
-	// InsertDeliveries inserts ds, none of them a test delivery, in one statement: never tried, no step error, each
-	// first due at its Due. Its foreign key's check holds each webhook's row FOR KEY SHARE until the transaction ends,
-	// which EndIfIdle's fence waits for (R2): so a write inserts its rows before it starts their chains.
-	InsertDeliveries(ctx context.Context, ds []PendingDelivery) error
+// A webhook's pending deliveries wait in its chain (M8 design 3.3, M8 P2d spec §2.4, §2.5, R2): a webhook with a pending
+// row either has a chain, its token chain_id, which one webhook.drain job carries, or none and a wake_at no later than
+// its earliest row's moment. Each use case that keeps the chains has a port of its own, of what it may do to them: the
+// subscriber of the deliveries, a test delivery, the relink and the drain. Each method runs in the transaction ctx
+// carries, or on the pool; EndIfIdle in one only. Every moment is the caller's, the runtime clock's (R13); EndIfIdle's
+// is the clock, which it reads itself.
+
+// ChainStarter starts the chains of the webhooks whose rows its caller has just inserted.
+type ChainStarter interface {
 	// StartChains opens a chain, a new token and its beat at now, for each of webhookIDs that has none, locking them
 	// FOR NO KEY UPDATE in id order (R17), and answers those it opened: one another transaction opens meanwhile is
 	// waited for, then left out (R2).
 	StartChains(ctx context.Context, webhookIDs []uuid.UUID, now time.Time) ([]Chain, error)
+}
+
+// DeliveryChains are the chains as a write's deliveries are enqueued on them.
+type DeliveryChains interface {
+	ChainStarter
+	// InsertDeliveries inserts ds, none of them a test delivery, in one statement: never tried, no step error, each
+	// first due at its Due. Its foreign key's check holds each webhook's row FOR KEY SHARE until the transaction ends,
+	// which EndIfIdle's fence waits for (R2): so a write inserts its rows before it starts their chains.
+	InsertDeliveries(ctx context.Context, ds []PendingDelivery) error
+}
+
+// PingChains are the chains as a test delivery is put at the head of one.
+type PingChains interface {
+	ChainStarter
+	// EnqueuePing inserts d, a test delivery, at the head of its webhook's chain and answers its id; while one is
+	// pending, that one's id, d left out (R10).
+	EnqueuePing(ctx context.Context, d PendingDelivery) (uuid.UUID, error)
+}
+
+// RelinkChains are the chains as the relink finds those without a live job.
+type RelinkChains interface {
+	// WakeChains opens a chain, as StartChains, for at most batch of the webhooks without one whose wake_at is by now,
+	// the earliest first, passing over a webhook another transaction holds (R11).
+	WakeChains(ctx context.Context, now time.Time, batch int) ([]Chain, error)
+	// ReclaimChains gives at most batch of the chains whose beat is before cutoff a new token and a beat at now, the
+	// oldest beat first, passing over a webhook another transaction holds: the old token then holds nothing (R12).
+	ReclaimChains(ctx context.Context, now, cutoff time.Time, batch int) ([]Chain, error)
+	// DropDeliveries deletes at most batch of all the pending rows, passing over those another transaction holds,
+	// and answers how many: deliveries are off (R11).
+	DropDeliveries(ctx context.Context, batch int) (int, error)
+}
+
+// DrainedChain is a chain as the job that drains it goes through its rows.
+type DrainedChain interface {
 	// Beat records the chain's check-in at now while chainID is the webhook's token; held is false otherwise (R12).
 	Beat(ctx context.Context, webhookID, chainID uuid.UUID, now time.Time) (held bool, err error)
 	// HoldsChain tells, without a lock, whether chainID is the webhook's token (R12).
 	HoldsChain(ctx context.Context, webhookID, chainID uuid.UUID) (bool, error)
-	// EnqueuePing inserts d, a test delivery, at the head of its webhook's chain and answers its id; while one is
-	// pending, that one's id, d left out (R10).
-	EnqueuePing(ctx context.Context, d PendingDelivery) (uuid.UUID, error)
 	// Head reads the chain's head while chainID is the webhook's token, else HeadStale: its pending test delivery,
 	// else the row due by now earliest, then by id (R4), else HeadNone. Two probes of the head index, each by its own
 	// condition.
@@ -52,18 +83,6 @@ type Chains interface {
 	// chain; else it clears the chain and its beat and sets wake_at to the earliest row's moment, none without a row.
 	// stale: chainID is not the token, or the webhook's row is gone; it writes nothing (R12).
 	EndIfIdle(ctx context.Context, webhookID, chainID uuid.UUID, now func() time.Time) (more, stale bool, err error)
-	// WakeChains opens a chain, as StartChains, for at most batch of the webhooks without one whose wake_at is by now,
-	// the earliest first, passing over a webhook another transaction holds (R11).
-	WakeChains(ctx context.Context, now time.Time, batch int) ([]Chain, error)
-	// ReclaimChains gives at most batch of the chains whose beat is before cutoff a new token and a beat at now, the
-	// oldest beat first, passing over a webhook another transaction holds: the old token then holds nothing (R12).
-	ReclaimChains(ctx context.Context, now, cutoff time.Time, batch int) ([]Chain, error)
-	// DropDeliveries deletes at most batch of all the pending rows, passing over those another transaction holds,
-	// and answers how many: deliveries are off (R11).
-	DropDeliveries(ctx context.Context, batch int) (int, error)
-	// DisableForBacklog turns the webhook, while it is on and undeleted, off for domain.DisabledBacklog (R9). The
-	// admin's last write stays.
-	DisableForBacklog(ctx context.Context, webhookID uuid.UUID) error
 }
 
 // ChainsAtCommit starts the chains a write transaction's publications need once, just before it commits (M8 P2d spec
@@ -132,7 +151,7 @@ type HeadRow struct {
 // attempt does, and the chain.
 type DrainStore interface {
 	DeliveryStore
-	Chains
+	DrainedChain
 }
 
 // WorkspaceSlots are the chains in flight in this process, in two layers (M8 P2d spec §2.7 step 3, R5): at most c a

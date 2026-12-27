@@ -41,10 +41,16 @@ func TestADisableAndAnOldChainsRecordTakeTheWebhookFirst(t *testing.T) {
 					return f.store.RecordFailure(ctx, h, fenceAt, time.Hour, true)
 				}
 				disabled := func(ctx context.Context) error {
-					if reason == domain.DisabledBacklog {
+					var written bool
+					var err error
+					switch reason {
+					case domain.DisabledOwnerNotAdmin:
+						written, err = f.store.DisableForOwner(ctx, h, f.owner)
+					case domain.DisabledSecretUnavailable:
+						written, err = f.store.DisableForSecret(ctx, h, [16]byte{0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab})
+					default:
 						return f.store.DisableForBacklog(ctx, h)
 					}
-					written, err := f.store.Disable(ctx, h, reason, f.owner, [16]byte{0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab, 0xab})
 					if err == nil && !written {
 						err = fmt.Errorf("the webhook was not turned off")
 					}
