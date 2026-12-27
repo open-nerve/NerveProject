@@ -18,6 +18,10 @@ import { ECalloutAttributeNames } from "./types";
 // utils
 import { updateStoredBackgroundColor } from "./utils";
 
+export const CALLOUT_CLASS =
+  "editor-callout-component group/callout-node relative my-2 flex items-start gap-4 rounded-lg bg-layer-3 p-4 break-words text-primary transition-colors duration-500";
+export const CALLOUT_CONTENT_CLASS = "w-full break-words";
+
 export type CustomCalloutNodeViewProps = NodeViewProps & {
   node: NodeViewProps["node"] & {
     attrs: TCalloutBlockAttributes;
@@ -35,7 +39,7 @@ export function CustomCalloutBlock(props: CustomCalloutNodeViewProps) {
 
   return (
     <NodeViewWrapper
-      className="editor-callout-component group/callout-node relative my-2 flex items-start gap-4 rounded-lg bg-layer-3 p-4 break-words text-primary transition-colors duration-500"
+      className={CALLOUT_CLASS}
       style={{
         backgroundColor: activeBackgroundColor,
       }}
@@ -58,7 +62,7 @@ export function CustomCalloutBlock(props: CustomCalloutNodeViewProps) {
           updateStoredBackgroundColor(val);
         }}
       />
-      <NodeViewContent as="div" className="w-full break-words" />
+      <NodeViewContent as="div" className={CALLOUT_CONTENT_CLASS} />
     </NodeViewWrapper>
   );
 }

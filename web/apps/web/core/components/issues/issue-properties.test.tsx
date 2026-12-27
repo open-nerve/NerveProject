@@ -169,7 +169,7 @@ it.each([
   }
 );
 
-it("takes a second label off in its turn, of the labels the work item then has, not of those shown as it was pressed", async () => {
+it("takes a second label off in its turn, and leaves alone one that someone else has put on meanwhile", async () => {
   const labels = ["First", "Second", "Third"].map((name, at) => labelOf(tab.project, name, at + 1));
   const [first, second, third] = labels.map(({ id }) => id);
   tab.nerve.respond = (call) => {
@@ -182,14 +182,14 @@ it("takes a second label off in its turn, of the labels the work item then has, 
   await act(async () => namedButton("First").click());
   await act(async () => namedButton("Second").click());
   await act(async () => until(() => writes().length === 1, "remove First"));
-  expect(writes()[0]!.body).toEqual({ label_ids: [second] });
+  expect(writes()[0]!.body).toEqual({ remove_label_ids: [first] });
   const answer = (at: number, label_ids: string[]) =>
     act(async () => {
       writes()[at]!.answer(json(200, { ...issueDetailOf("x"), label_ids, updated_at: `2026-10-30T10:00:0${at}Z` }));
       await vi.advanceTimersByTimeAsync(20);
     });
   await answer(0, [second!, third!]); // someone else has put the third on meanwhile
-  expect(writes().map(({ body }) => body)).toEqual([{ label_ids: [second] }, { label_ids: [third] }]);
+  expect(writes().map(({ body }) => body)).toEqual([{ remove_label_ids: [first] }, { remove_label_ids: [second] }]);
   await answer(1, [third!]);
   expect(tab.app.issue.issues.getIssueById("x")?.label_ids).toEqual([third]);
 });

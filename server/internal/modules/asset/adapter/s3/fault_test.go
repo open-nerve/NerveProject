@@ -287,6 +287,10 @@ func resourceIncompleteErrors(t *testing.T) {
 						t.Fatalf("incomplete protocol error treated as a business result: %v", err)
 					}
 					assertSafeError(t, err)
+					var told domain.StorageError
+					if !errors.As(err, &told) || told.Error() != err.Error() {
+						t.Errorf("%v is %T; want a StorageError that says it all", err, err)
+					}
 				})
 			}
 		})

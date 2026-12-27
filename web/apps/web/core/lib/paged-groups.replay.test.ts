@@ -358,6 +358,7 @@ test("partialDeletionDoesNotSubtractUnansweredOuterAndLaneCountersAgain", () => 
   expect(result.value.groups.get("L")?.subgroups?.get("U")).toEqual({
     ...confirmed.groups.get("L")!.subgroups!.get("U")!,
     nextCursor: "more",
+    boundary: { id: "x", key: 4 },
     cursorBoundary: { id: "x", key: 4 },
   });
   expect(result.verifyIds).toEqual([]);

@@ -45,9 +45,12 @@ pageFileStory(
     await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
     await descriptionEditorMounted(page, issue);
     const trigger = (count: number) => page.getByRole("button", { name: `Attachments ${count}`, exact: true });
-    await trigger(49).focus();
-    await page.keyboard.press("Enter");
-    await expect(trigger(49)).toHaveAttribute("aria-expanded", "true");
+    const openWidget = async (count: number) => {
+      await trigger(count).focus();
+      await page.keyboard.press("Enter");
+      await expect(trigger(count)).toHaveAttribute("aria-expanded", "true");
+    };
+    await openWidget(49);
     // The comment composer has its own picker: every control below belongs to the widget's own panel, which stays
     // where it is while a confirmed command's canonical re-read is out.
     const widget = page.getByRole("button", { name: /^Attachments \d+$/ }).locator("xpath=../following-sibling::*[1]");
@@ -123,16 +126,27 @@ pageFileStory(
     expect(files.calls("POST", `/api/v0/assets/${stoppedRow!.id}/complete`)).toHaveLength(0);
     await expect(trigger(51)).toBeVisible();
 
-    // Fifty rows, then the server's continuation: every one of the 51 exactly once.
-    await expect(downloads).toHaveCount(50);
+    // The person had every file listed: those they sent are listed too, the last of them on the server's second page.
     const more = widget.getByRole("button", { name: "Load more", exact: true });
+    await expect(downloads).toHaveCount(51);
+    await expect(more).toHaveCount(0);
+
+    // Opened anew: fifty rows, then the server's continuation: every one of the 51 exactly once.
+    const listReads = () => files.calls("GET", `/api/v0/issues/${issue.id}/attachments`);
+    const readBefore = listReads().length;
+    await page.reload();
+    await descriptionEditorMounted(page, issue);
+    await openWidget(51);
+    await expect(downloads).toHaveCount(50);
     await more.click();
     await expect(downloads).toHaveCount(51);
     await expect(more).toHaveCount(0);
     expect((await downloads.allTextContents()).length).toBe(51);
     const listed = await downloads.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
     expect(listed.toSorted()).toEqual([...seeds, chosen, dropped].map((file) => `Download ${file.name}`).toSorted());
-    const reads = files.calls("GET", `/api/v0/issues/${issue.id}/attachments`).map((request) => new URL(request.url()));
+    const reads = listReads()
+      .slice(readBefore)
+      .map((request) => new URL(request.url()));
     expect(reads.filter((url) => url.searchParams.has("cursor"))).toHaveLength(1);
 
     // The browser's own downloads hold the stored bytes.

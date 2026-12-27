@@ -3,7 +3,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { TPowerKCommandConfig, TPowerKContext } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import { signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { usePowerKCycleContextBasedActions } from "./commands";

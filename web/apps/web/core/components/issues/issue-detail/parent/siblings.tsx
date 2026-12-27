@@ -39,7 +39,7 @@ export const IssueParentSiblings = observer(function IssueParentSiblings(props: 
   const canRead =
     root.active &&
     root.rootStore.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId) !== undefined;
-  const { isLoading, error, mutate } = useSessionSWR(
+  const { error, mutate } = useSessionSWR(
     canRead ? ["ISSUE_PARENT_CHILD_ISSUES", identity, workspaceSlug, projectId, parentId] : null,
     (_identity, ws, project, id) => fetchSubIssues(ws, project, id)
   );
@@ -56,11 +56,11 @@ export const IssueParentSiblings = observer(function IssueParentSiblings(props: 
           projectId={projectId}
           issueId={parentId}
         />
-      ) : isLoading && !subIssueIds ? (
+      ) : !subIssueIds ? (
         <div className="flex items-center gap-2 px-1 py-1 text-left text-11 whitespace-nowrap text-secondary">
           {t("common.loading")}
         </div>
-      ) : subIssueIds && subIssueIds.length > 0 ? (
+      ) : subIssueIds.length > 0 ? (
         subIssueIds.map(
           (issueId) =>
             currentIssue.id != issueId && (

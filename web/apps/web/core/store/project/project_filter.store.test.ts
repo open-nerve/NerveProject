@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TProjectFilters } from "@nerve/types";
 import { projectTab } from "@/store/project/fake-projects";
@@ -34,6 +35,19 @@ describe("ProjectFilterStore", () => {
     await loadWorkspaces(nerve, workspaceRoot, [workspaceOf("acme", { id: "id-acme-2" }), beta]);
     expect(filters.currentWorkspaceDisplayFilters).toEqual({ order_by: "created_at" });
     expect(filters.currentWorkspaceFilters).toEqual({});
+  });
+
+  it("names no display filter as applied before the workspace the address has come to has any", async () => {
+    const { projectRoot, router } = await projectTab({ workspace: acme }, { workspace: beta });
+    const filters = projectRoot.projectFilter;
+    filters.updateDisplayFilters("acme", { my_projects: true });
+    expect(filters.currentWorkspaceAppliedDisplayFilters).toEqual(["my_projects"]);
+    // what reads it as the address changes comes before what sets them
+    const applied = runInAction(() => {
+      router.setQuery({ workspaceSlug: "beta" });
+      return filters.currentWorkspaceAppliedDisplayFilters;
+    });
+    expect([applied, filters.currentWorkspaceAppliedDisplayFilters]).toEqual([[], []]);
   });
 
   const [TODAY, YESTERDAY] = ["today;custom;custom", "yesterday;custom;custom"];

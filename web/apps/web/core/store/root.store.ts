@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import type { ObserveProfileRead } from "./asset/image-owner-read";
 import { enableStaticRendering } from "mobx-react";
 // nerve imports
 import type { ApiClient } from "@nerve/api-client";
@@ -20,6 +19,7 @@ import { CommandPaletteStore } from "@/store/command-palette.store";
 import { WorkspaceRootStore } from "@/store/workspace";
 import { RootAssetStore } from "@/store/asset/root.store";
 // stores
+import type { ObserveProfileRead } from "./asset/image-owner-read";
 import type { IFavoriteStore } from "./favorites/favorite.store";
 import { FavoriteStore } from "./favorites/favorite.store";
 import type { IInstanceStore } from "./instance.store";

@@ -5,12 +5,13 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"slices"
 	"strings"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 )
 
 // The cursor is adapter-owned and versioned. It contains only a validated flat
@@ -20,7 +21,7 @@ func inventoryToken(kind, after string) string {
 }
 
 func parseInventoryToken(token, kind string, limit int) (string, error) {
-	invalid := errors.New("invalid local inventory cursor or limit")
+	invalid := domain.StorageErrorf("invalid local inventory cursor or limit")
 	if limit < 1 || limit > 1000 {
 		return "", invalid
 	}
@@ -47,7 +48,7 @@ func openInventoryDirectory(root *os.Root, path string) (*os.File, error) {
 		return nil, storageError("inspect inventory directory", err)
 	}
 	if !before.IsDir() {
-		return nil, errors.New("invalid local inventory directory")
+		return nil, domain.StorageErrorf("invalid local inventory directory")
 	}
 	dir, err := root.Open(path)
 	if err != nil {
@@ -59,7 +60,7 @@ func openInventoryDirectory(root *os.Root, path string) (*os.File, error) {
 		if err != nil {
 			return nil, storageError("inspect opened inventory directory", err)
 		}
-		return nil, errors.New("local inventory directory changed while opening")
+		return nil, domain.StorageErrorf("local inventory directory changed while opening")
 	}
 	return dir, nil
 }
@@ -88,7 +89,7 @@ func directoryPage(ctx context.Context, dir directoryReader, after string, limit
 				return nil, err
 			}
 			if !entry.IsDir() || !validName(entry.Name()) {
-				return nil, fmt.Errorf("invalid local inventory entry %.100q", entry.Name())
+				return nil, domain.StorageErrorf("invalid local inventory entry %.100q", entry.Name())
 			}
 			name := entry.Name()
 			if name <= after {

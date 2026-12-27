@@ -4,14 +4,11 @@
  * See the LICENSE file for details.
  */
 
-// Due to some weird issue with the import order, the import of useFontFaceObserver
-// should be after the imported here rather than some below helper functions as it is in the original file
-
-import useFontFaceObserver from "use-font-face-observer";
 // nerve imports
 import type { LogoProps } from "@nerve/api-client";
 // local imports
 import { getEmojiSize, stringToEmoji } from "./helper";
+import { useIconFont } from "./icon-font";
 import { LUCIDE_ICONS_LIST } from "./lucide-icons";
 
 type Props = {
@@ -21,14 +18,7 @@ type Props = {
 };
 
 export function Logo({ logo, size = 16, type = "material" }: Props) {
-  const isMaterialSymbolsFontLoaded = useFontFaceObserver([
-    {
-      family: "Material Symbols Rounded",
-      style: "normal",
-      weight: "normal",
-      stretch: "condensed",
-    },
-  ]);
+  const hasIconFont = useIconFont();
 
   // Reusable loading skeleton
   const loadingSkeleton = <span style={{ height: size, width: size }} className="rounded-sm bg-layer-1" />;
@@ -72,7 +62,7 @@ export function Logo({ logo, size = 16, type = "material" }: Props) {
       return <LucideIconElement style={{ color, height: size, width: size }} />;
     }
 
-    if (!isMaterialSymbolsFontLoaded) return loadingSkeleton;
+    if (!hasIconFont) return loadingSkeleton;
 
     // Material icon
     return (

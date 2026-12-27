@@ -68,7 +68,7 @@ export interface Measure {
   /** nerve's gctrace lines so far (docker compose logs nerve: the new container's). */
   gctrace(): Promise<GcLine[]>;
   /**
-   * Fetches index.html and, from there, every /assets/… its HTML, JavaScript and CSS name, recursively, with the two
+   * Fetches index.html and, from there, every /assets/… its HTML, JavaScript and CSS name, recursively, with the
    * files of the emoji picker's data and the files the page and the web manifest link; then, where the build is here,
    * fails naming each of its files not fetched. Answers the files, requests (one a path), bytes, what was not 200.
    */

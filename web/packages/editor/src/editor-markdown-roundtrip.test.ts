@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { convertHTMLToMarkdown } from "@nerve/utils";
 import { getEditorRefHelpers } from "@/helpers/editor-ref";
 import { useEditor } from "@/hooks/use-editor";
-import { bare, createEditor, destroyEditors, getEditorMetaData, pasteText } from "./editor-test-fixture";
+import { ADA, bare, createEditor, destroyEditors, getEditorMetaData, pasteText } from "./editor-test-fixture";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -75,6 +75,53 @@ it("exports custom references as Markdown nodes without interpreting their label
   expect(pasted.view.dom.querySelector("em")).toBeNull();
 });
 
+const PROFILE = "https://nerve.test/acme/profile/user-ada";
+const mentioned = (text: string, as: string) => text.replaceAll("@", as);
+const ELSEWHERE = '<a href="https://x.test/a">link</a>';
+it.each([
+  "<p>@</p>",
+  "<p>hi @</p>",
+  "<p>@ hi</p>",
+  "<p>hi @ all</p>",
+  "<p>hi @, all (@)</p>",
+  "<p>你好@，在吗</p>",
+  "<p>@@ and @ @</p>",
+  "<p>hi @<br>@ there</p>",
+  "<h2>hi @</h2>",
+  "<blockquote><p>hi @</p></blockquote>",
+  "<p>hi <strong>all</strong> @</p>",
+  "<p><strong>all</strong>@<strong>all</strong></p>",
+  "<p><strong>hi @</strong> all</p>",
+  "<p><strong>hi @</strong>all</p>",
+  "<p>all<em>@ hi</em></p>",
+  "<p><s>hi @</s> all</p>",
+  `<p>${ELSEWHERE} @</p>`,
+  `<p>${ELSEWHERE}@${ELSEWHERE} @ ${ELSEWHERE}</p>`,
+  "<p>run <code>it</code> @</p>",
+  "<ul><li><p>hi @</p><ul><li><p>@ hi</p></li></ul></li><li><p>@</p></li></ul>",
+  "<ol><li><p>hi @</p></li><li><p>@ hi</p></li></ol>",
+  '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>hi @</p></li><li data-type="taskItem" data-checked="true"><p>@ hi</p></li></ul>',
+  "<table><tbody><tr><th><p>hi @</p></th><th><p>@ hi</p></th></tr><tr><td><p>hi @</p></td><td><p>@</p></td></tr></tbody></table>",
+])("copies a mention as a link to the person, with the space around it as it was: %s", async (html) => {
+  const mention = `<mention-component entity_name="user_mention" entity_identifier="${ADA.id}"></mention-component>`;
+  const markdown = convertHTMLToMarkdown({
+    description_html: (await createEditor({ content: mentioned(html, mention) })).getHTML(),
+    metaData: { file_assets: [], user_mentions: [{ ...ADA, url: PROFILE }] },
+  });
+  const pasted = await createEditor();
+  pasteText(pasted, markdown);
+  const expected = await createEditor({ content: mentioned(html, `<a href="${PROFILE}">@Ada</a>`) });
+  expect(bare(pasted.getHTML())).toBe(bare(expected.getHTML()));
+});
+
+it("copies a mention within a link as the name alone", () => {
+  const markdown = convertHTMLToMarkdown({
+    description_html: `<p>see <a href="https://x.test/a">what <mention-component entity_name="user_mention" entity_identifier="${ADA.id}"></mention-component> says</a></p>`,
+    metaData: getEditorMetaData(),
+  });
+  expect(markdown).toBe("see [what @Ada says](https://x.test/a)\n");
+});
+
 it.each([false, true])("copies a task with checked=%s without adding an empty paragraph", async (checked) => {
   const original = await createEditor({
     content: `<ul data-type="taskList"><li data-type="taskItem" data-checked="${checked}"><p>Keep task</p></li></ul>`,
@@ -83,9 +130,7 @@ it.each([false, true])("copies a task with checked=%s without adding an empty pa
   const markdown = getEditorRefHelpers({ editor: original, getEditorMetaData }).getMarkDown();
   const pasted = await createEditor();
   pasteText(pasted, markdown);
-  // The task parser retains the separator after its checkbox; it must not create a paragraph or visible marker.
-  expect(pasted.getText().trim()).toBe("Keep task");
-  expect(pasted.view.dom.querySelectorAll("li p")).toHaveLength(1);
+  expect(Array.from(pasted.view.dom.querySelectorAll("li p"), (node) => node.textContent)).toEqual(["Keep task"]);
   expect(pasted.view.dom.querySelector("li")?.getAttribute("data-checked")).toBe(String(checked));
 });
 
@@ -196,7 +241,7 @@ it.each([
   pasteText(editor, text);
   expect(
     Array.from(editor.view.dom.querySelectorAll<HTMLElement>("ul,ol"), ({ tagName, dataset, children }) =>
-      [tagName, dataset.type, ...Array.from(children, (item) => item.textContent?.trim())].filter(Boolean).join(" ")
+      [tagName, dataset.type, ...Array.from(children, (item) => item.textContent)].filter(Boolean).join(" ")
     )
   ).toEqual(lists);
 });
@@ -209,7 +254,7 @@ it("keeps separate paragraphs and nested tasks while exporting a task list", asy
   const markdown = getEditorRefHelpers({ editor: original, getEditorMetaData }).getMarkDown();
   const pasted = await createEditor();
   pasteText(pasted, markdown);
-  expect(Array.from(pasted.view.dom.querySelectorAll("p"), (node) => node.textContent?.trim())).toEqual([
+  expect(Array.from(pasted.view.dom.querySelectorAll("p"), (node) => node.textContent)).toEqual([
     "Parent",
     "Second paragraph",
     "Child",

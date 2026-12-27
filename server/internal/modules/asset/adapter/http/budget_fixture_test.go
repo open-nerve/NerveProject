@@ -30,6 +30,25 @@ type budgetWorld struct {
 	finished      chan string
 	cancellations chan context.CancelFunc
 	accepted      chan *budgetConnection
+	logs          *transferLogs
+}
+
+// transferLogs are what the transfers log, at every level.
+type transferLogs struct {
+	mu  sync.Mutex
+	buf strings.Builder
+}
+
+func (l *transferLogs) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.Write(p)
+}
+
+func (l *transferLogs) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.String()
 }
 
 // Bound queued output without replacing real TCP backpressure or deadlines.
@@ -96,7 +115,7 @@ func budgetTestFiles() config.FilesConfig {
 
 func newBudgetWorld(t *testing.T, files config.FilesConfig, globalRead, globalWrite time.Duration) *budgetWorld {
 	t.Helper()
-	w := &budgetWorld{root: t.TempDir(), client: &http.Client{Timeout: 5 * time.Second}, started: make(chan struct{}, 32), finished: make(chan string, 32), cancellations: make(chan context.CancelFunc, 32), accepted: make(chan *budgetConnection, 32)}
+	w := &budgetWorld{root: t.TempDir(), client: &http.Client{Timeout: 5 * time.Second}, started: make(chan struct{}, 32), finished: make(chan string, 32), cancellations: make(chan context.CancelFunc, 32), accepted: make(chan *budgetConnection, 32), logs: &transferLogs{}}
 	s, err := local.New(local.Config{Root: w.root, SizeLimit: domain.MaxObjectSize}, local.Deps{UploadMAC: storagetest.MAC("budget-upload"), ReadMAC: storagetest.MAC("budget-read"), RuntimeNow: time.Now})
 	if err != nil {
 		t.Fatal(err)
@@ -107,7 +126,7 @@ func newBudgetWorld(t *testing.T, files config.FilesConfig, globalRead, globalWr
 			t.Error(err)
 		}
 	})
-	logger := slog.New(slog.DiscardHandler)
+	logger := slog.New(slog.NewTextHandler(w.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	transfer, err := NewTransfer(Deps{UploadVerifier: s, ReadVerifier: s, Uploader: observingUploader{s, w.started}, Reader: s, Files: files, RuntimeNow: time.Now, Errors: httpserver.NewAPIErrors(logger)})
 	if err != nil {
 		t.Fatal(err)

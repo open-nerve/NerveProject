@@ -238,6 +238,14 @@ test("S7 (page): one whose language is Chinese reads in it the menu of a selecti
   await expect(tone).toHaveAccessibleName("更换肤色（浅肤色）");
   await tone.click();
   await expect(tone).toHaveAccessibleName("更换肤色（中浅肤色）");
+  // An emoji is named in Chinese, and found by that name and by its English one.
+  const search = page.getByRole("searchbox", { name: "搜索", exact: true });
+  const rocket = page.getByRole("gridcell", { name: "火箭", exact: true });
+  await search.fill("火箭");
+  await expect(rocket).toHaveText("🚀");
+  await search.fill("rocket");
+  await expect(rocket).toHaveText("🚀");
+  await search.fill("");
   await page.getByRole("tab", { name: "图标", exact: true }).click();
   await expect(page.getByText("颜色会自动微调，保证看得清。", { exact: true })).toBeVisible();
   expect([watch.apiFailures, watch.pageErrors]).toEqual([[], []]);

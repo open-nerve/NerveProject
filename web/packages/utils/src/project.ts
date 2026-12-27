@@ -32,12 +32,14 @@ export const projectMatches = (project: Pick<Project, "name" | "identifier">, qu
  * @param {Project} project
  * @param {TProjectFilters} filters
  * @param {TProjectDisplayFilters} displayFilters
+ * @param {Date} today any moment of the day it is
  * @returns {boolean}
  */
 export const shouldFilterProject = (
   project: Project,
   displayFilters: TProjectDisplayFilters,
-  filters: TProjectFilters
+  filters: TProjectFilters,
+  today: Date
 ): boolean => {
   let fallsInFilters = true;
   Object.keys(filters).forEach((key) => {
@@ -52,7 +54,7 @@ export const shouldFilterProject = (
     if (filterKey === "created_at" && filters.created_at && filters.created_at.length > 0) {
       const createdDate = getDate(project.created_at);
       filters.created_at.forEach((dateFilter) => {
-        fallsInFilters = fallsInFilters && !!createdDate && satisfiesDateFilter(createdDate, dateFilter);
+        fallsInFilters = fallsInFilters && !!createdDate && satisfiesDateFilter(createdDate, dateFilter, today);
       });
     }
   });

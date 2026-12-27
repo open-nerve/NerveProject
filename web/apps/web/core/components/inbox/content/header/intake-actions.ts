@@ -6,7 +6,7 @@
 // nerve imports
 import type { IntakeTriage, IssueDetail, Project } from "@nerve/api-client";
 // store
-import { effectiveStatus } from "@/store/issue/intake/status";
+import { statusNow } from "@/store/issue/intake/status";
 // local imports
 import type { IntakeSelectionPort } from "../selection-port";
 
@@ -103,7 +103,7 @@ export function offeredOn(
   kind: IntakeSelectionPort["kind"]
 ): IntakeAction[] {
   if (!detail) return [];
-  const status = detail.intake ? effectiveStatus(detail.intake, new Date()) : undefined;
+  const status = detail.intake ? statusNow(detail.intake) : undefined;
   const on = !!project?.intake_view;
   const open = status === "accepted" || (kind === "embed" && on) ? (["open"] as const) : [];
   if (!on || project?.archived_at || (status !== "pending" && status !== "snoozed")) return ["copy", ...open];

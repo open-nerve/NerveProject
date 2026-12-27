@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { observer } from "mobx-react";
 import {
   ClockOutline,
   CloseCircleOutline,
@@ -15,8 +16,10 @@ import type { IntakeStatus, IssueIntake } from "@nerve/api-client";
 import { INTAKE_STATUS_LABELS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { cn, findHowManyDaysLeft } from "@nerve/utils";
+// lib
+import { startOfToday } from "@/lib/today";
 // store
-import { effectiveStatus } from "@/store/issue/intake/status";
+import { statusNow } from "@/store/issue/intake/status";
 
 /** How each status looks: its icon and its colours. */
 const LOOKS: Readonly<Record<IntakeStatus, { icon: typeof ClockOutline; className: string }>> = {
@@ -29,12 +32,12 @@ const LOOKS: Readonly<Record<IntakeStatus, { icon: typeof ClockOutline; classNam
 
 /**
  * The status of a work item of a project's intake, by its name (P5a spec 2.7): the status nerve would answer now
- * (effectiveStatus: a snooze whose day has come is pending), a snooze saying the days it has to go.
+ * (statusNow: a snooze whose day has come is pending), a snooze saying the days it has to go.
  */
-export function IntakeStatusChip({ intake }: { intake: IssueIntake }) {
+export const IntakeStatusChip = observer(function IntakeStatusChip({ intake }: { intake: IssueIntake }) {
   const { t } = useTranslation();
-  const status = effectiveStatus(intake, new Date());
-  const days = status === "snoozed" ? findHowManyDaysLeft(intake.snoozed_till) : undefined;
+  const status = statusNow(intake);
+  const days = status === "snoozed" ? findHowManyDaysLeft(intake.snoozed_till, startOfToday()) : undefined;
   const { icon: Icon, className } = LOOKS[status];
   return (
     <div className={cn("flex items-center gap-1 rounded-sm p-1.5 py-0.5", className)}>
@@ -44,4 +47,4 @@ export function IntakeStatusChip({ intake }: { intake: IssueIntake }) {
       </span>
     </div>
   );
-}
+});

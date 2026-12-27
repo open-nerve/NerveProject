@@ -17,7 +17,7 @@ export interface IProjectFilterStore {
   searchQuery: string;
   // computed
   currentWorkspaceDisplayFilters: TProjectDisplayFilters | undefined;
-  currentWorkspaceAppliedDisplayFilters: TProjectAppliedDisplayFilterKeys[] | undefined;
+  currentWorkspaceAppliedDisplayFilters: TProjectAppliedDisplayFilterKeys[];
   currentWorkspaceFilters: TProjectFilters | undefined;
   // actions
   updateDisplayFilters: (workspaceSlug: string, displayFilters: TProjectDisplayFilters) => void;
@@ -95,18 +95,12 @@ export class ProjectFilterStore implements IProjectFilterStore {
   }
 
   /**
-   * @description get project state applied display filter of the current workspace
-   * @returns {TProjectAppliedDisplayFilterKeys[] | undefined} // An array of keys of applied display filters
+   * @description the display filters that choose which projects of the current workspace show; none before its filters
+   * are set (initWorkspaceFilters)
    */
-  // TODO: Figure out a better approach for this
   get currentWorkspaceAppliedDisplayFilters() {
-    const workspaceId = this.currentWorkspaceId;
-    if (!workspaceId) return;
-    const displayFilters = this.displayFilters[workspaceId];
-    return Object.keys(displayFilters).filter(
-      (key): key is TProjectAppliedDisplayFilterKeys =>
-        ["my_projects", "archived_projects"].includes(key) && !!displayFilters[key as keyof TProjectDisplayFilters]
-    );
+    const held = this.currentWorkspaceDisplayFilters;
+    return (["my_projects", "archived_projects"] as const).filter((key) => held?.[key]);
   }
 
   /**
@@ -200,7 +194,6 @@ export class ProjectFilterStore implements IProjectFilterStore {
     const workspaceId = this.idOf(workspaceSlug);
     if (!workspaceId) return;
     runInAction(() => {
-      if (!this.currentWorkspaceAppliedDisplayFilters) return;
       this.currentWorkspaceAppliedDisplayFilters.forEach((key) => {
         set(this.displayFilters, [workspaceId, key], false);
       });

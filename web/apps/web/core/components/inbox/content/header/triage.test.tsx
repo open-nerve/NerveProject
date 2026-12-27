@@ -252,7 +252,7 @@ describe("the selection after a triage (R14)", () => {
     ]);
     await act(async () => ready.answer(false));
     expect([await signedOut, selected()]).toEqual([false, "i-x"]);
-    expect(buttonSaying("inbox_issue.actions.decline", detailRegion()!)?.disabled).toBe(false);
+    expect(buttonSaying("inbox_issue.actions.decline", detailRegion()!)?.getAttribute("aria-disabled")).toBeNull();
   });
 
   // H20 (page): a browser's router draws the address in a transition, which nerve's answer can come before; one act
@@ -321,6 +321,12 @@ describe("the selection after a triage (R14)", () => {
   });
 });
 
+/** What a control says of whether it waits: by the native disabled, which would take the focus from it, or without. */
+const waits = (button: HTMLButtonElement) => [
+  button.disabled,
+  button.getAttribute("aria-disabled"),
+  button.getAttribute("aria-busy"),
+];
 describe("the focus after a triage that stays, a refusal and a cancel (R35)", () => {
   it("lands on the new header's primary action once a conflict read it again: Accept, for a pending one", async () => {
     await opened([x, y], detailOf("x", { intake: snoozed }));
@@ -376,13 +382,24 @@ describe("the focus after a triage that stays, a refusal and a cancel (R35)", ()
     await opened([x, y], detailOf("x", { intake: snoozed }));
     await chooseFromMenu("wide", "inbox_issue.actions.unsnooze");
     const triage = await callTo("POST", TRIAGE("i-x"));
-    // the header's controls wait while the triage is out
-    expect(buttonSaying("inbox_issue.actions.decline", detailRegion()!)?.disabled).toBe(true);
-    expect(menuButton("wide")?.disabled).toBe(true);
+    // the header's controls wait while the triage is out, and keep the focus
+    const controls = () => [
+      ...["accept", "decline"].map((action) => buttonSaying(`inbox_issue.actions.${action}`, detailRegion()!)!),
+      menuButton("wide")!,
+      menuButton("narrow")!,
+    ];
+    expect(controls().map(waits)).toEqual(Array.from({ length: 4 }, () => [false, "true", "true"]));
+    expect(document.activeElement).toBe(menuButton("wide"));
+    await act(async () => controls().forEach((button) => button.click()));
+    await settled();
+    expect([document.querySelector('[role="dialog"], [role="menu"]'), callsTo("POST", TRIAGE("i-x")).length]).toEqual([
+      null,
+      1,
+    ]);
     await answer(triage, problem(403, "forbidden"));
     await settled();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.forbidden" }]);
-    expect(buttonSaying("inbox_issue.actions.decline", detailRegion()!)?.disabled).toBe(false);
+    expect(controls().map(waits)).toEqual(Array.from({ length: 4 }, () => [false, null, null]));
     expect(document.activeElement).toBe(menuButton("wide"));
   });
 });

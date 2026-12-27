@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
-import { ApiError } from "@/lib/api-error";
+import { ApiError, UnansweredError } from "@/lib/api-error";
 import { detailInputs, Kept } from "./fake-detail-inputs";
 import { IssueMainContent } from "./issue-detail/main-content";
 import type { TIssueOperations } from "./issue-detail/use-issue-operations";
@@ -68,31 +68,37 @@ const edit = async (index: number, value: string) =>
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(textarea, value);
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
   });
-it("the actual detail content retains a failed description status when the title subsequently succeeds", async () => {
-  await act(async () =>
-    root.render(
-      <Kept by={detail.inputs}>
-        <IssueMainContent
-          workspaceSlug="ws"
-          projectId="A"
-          issueId="x"
-          isEditable
-          isArchived={false}
-          showProperties={false}
-          issueOperations={{ fetch: async () => {}, update, prepareUpdate: () => update, restore: async () => {} }}
-        />
-      </Kept>
-    )
-  );
-  await edit(1, "unsaved description");
-  await act(async () => vi.advanceTimersByTimeAsync(1500));
-  await edit(0, "saved title");
-  await act(async () => vi.advanceTimersByTimeAsync(1500));
-  expect(update).toHaveBeenCalledTimes(2);
-  await act(async () => requests[0]!.refuse(new ApiError(403, { status: 403, code: "forbidden", title: "Forbidden" })));
-  await act(async () => requests[1]!.answer({ ...issueDetailOf("x"), name: "saved title" }));
-  await act(async () => vi.advanceTimersByTimeAsync(2000));
-  expect(host.textContent).toContain("save_failed");
-  expect([...host.querySelectorAll("span")].some((span) => span.textContent === "saved")).toBe(false);
-  expect(host.querySelectorAll("textarea")[1]!.value).toBe("unsaved description");
-});
+it.each([
+  ["failed", "save_failed", new ApiError(403, { status: 403, code: "forbidden", title: "Forbidden" })],
+  ["unknown", "save_unknown", new UnansweredError(undefined)],
+])(
+  "the actual detail content retains a %s description status when the title subsequently succeeds",
+  async (_, says, error) => {
+    await act(async () =>
+      root.render(
+        <Kept by={detail.inputs}>
+          <IssueMainContent
+            workspaceSlug="ws"
+            projectId="A"
+            issueId="x"
+            isEditable
+            isArchived={false}
+            showProperties={false}
+            issueOperations={{ fetch: async () => {}, update, prepareUpdate: () => update, restore: async () => {} }}
+          />
+        </Kept>
+      )
+    );
+    await edit(1, "unsaved description");
+    await act(async () => vi.advanceTimersByTimeAsync(1500));
+    await edit(0, "saved title");
+    await act(async () => vi.advanceTimersByTimeAsync(1500));
+    expect(update).toHaveBeenCalledTimes(2);
+    await act(async () => requests[0]!.refuse(error));
+    await act(async () => requests[1]!.answer({ ...issueDetailOf("x"), name: "saved title" }));
+    await act(async () => vi.advanceTimersByTimeAsync(2000));
+    expect(host.textContent).toContain(says);
+    expect([...host.querySelectorAll("span")].some((span) => span.textContent === "saved")).toBe(false);
+    expect(host.querySelectorAll("textarea")[1]!.value).toBe("unsaved description");
+  }
+);

@@ -13,7 +13,7 @@ import (
 
 // A transfer that waits for Web's row past its lock timeout, as every
 // request's write, is answered 503 server_busy, Retry-After: 1
-// (busyTx; M6 P4 spec 2.3, A6), and writes nothing: Sprint is not frozen,
+// (answeredTx; M6 P4 spec 2.3, A6), and writes nothing: Sprint is not frozen,
 // a, b and d are as they were. Once the row is free, the same transfer
 // moves a and b. The freeze job's lock timeout keeps PostgreSQL's error,
 // and a failure keeps the projects committed before it

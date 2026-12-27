@@ -74,17 +74,19 @@ export const IntakeList = observer(function IntakeList(props: Props) {
   const refusalToast = useRefusalToast();
   const container = useRef<HTMLDivElement>(null);
   const [end, setEnd] = useState<HTMLDivElement | null>(null);
-  // whether a next page's read is out: one at a time
-  const reading = useRef(false);
+  // the list as it was when the read of its next page that is out was sent: one at a time
+  const reading = useRef<typeof list.page>(undefined);
   const { page, read } = list;
   const cursor = page?.next_cursor;
+  // Another for each list, one that ends where it did too: the end of a list read again may have been in view all along,
+  // and the browser says so only once it is asked anew (useIntersectionObserver).
   const readMore = useCallback(() => {
-    if (!cursor || reading.current) return;
-    reading.current = true;
+    if (!page?.next_cursor || reading.current === page) return;
+    reading.current = page;
     void followInSession(() => fetchMore(projectId, filters), { failed: refusalToast }).finally(() => {
-      reading.current = false;
+      if (reading.current === page) reading.current = undefined;
     });
-  }, [cursor, fetchMore, projectId, filters, refusalToast]);
+  }, [page, fetchMore, projectId, filters, refusalToast]);
   useIntersectionObserver(container, end, readMore, "20%");
 
   if (read.error !== undefined) return <ReadFailure error={read.error} onRetry={() => void read.mutate()} />;

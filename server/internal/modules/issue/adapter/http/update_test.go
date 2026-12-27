@@ -35,6 +35,9 @@ func TestUpdateIssue(t *testing.T) {
 		{`{"sort_order":0}`, domain.IssuePatch{SortOrder: &zero}},
 		{`{"description_html":"<p>Rich</p>"}`, domain.IssuePatch{DescriptionHTML: &html}},
 		{`{"assignee_ids":[],"label_ids":[]}`, domain.IssuePatch{AssigneeIDs: &none, LabelIDs: &none}},
+		{`{"add_assignee_ids":["0199a2b4-0000-7000-8000-000000000002"],"remove_assignee_ids":[],"add_label_ids":[],` +
+			`"remove_label_ids":["0199a2b4-0000-7000-8000-0000000000d1"]}`,
+			domain.IssuePatch{AddAssigneeIDs: &[]uuid.UUID{bobID}, RemoveAssigneeIDs: &none, AddLabelIDs: &none, RemoveLabelIDs: &[]uuid.UUID{bugID}}},
 		{`{"start_date":"2026-10-12","target_date":null}`, domain.IssuePatch{SetStartDate: true, StartDate: &startDay, SetTargetDate: true}},
 		{`{"start_date":null,"target_date":"2026-10-19"}`, domain.IssuePatch{SetStartDate: true, SetTargetDate: true, TargetDate: &targetDay}},
 		{`{"parent_id":"0199a2b4-0000-7000-8000-0000000000e6"}`, domain.IssuePatch{SetParentID: true, ParentID: &webSixID}},
@@ -61,6 +64,7 @@ func TestUpdateIssueHoldsTheBodyToItsStructure(t *testing.T) {
 	h := newServer(t, httpadapter.UseCases{UpdateIssue: update})
 	for _, body := range []string{`{"sequence_id":3}`, `{"sort_order":null}`, `{"sort_order":"1"}`, `{"sort_order":false}`, `{"description_html":null}`,
 		`{"name":null}`, `{"state_id":null}`, `{"assignee_ids":null}`, `{"name":1}`, `{"state_id":"Backlog"}`, `{"assignee_ids":"bob"}`,
+		`{"add_assignee_ids":null}`, `{"remove_label_ids":["Bug"]}`, `{"add_module_ids":"Auth"}`,
 		`{"label_ids":["Bug"]}`, `{"parent_id":"WEB-6"}`, `{"start_date":"2026-02-30"}`, `{"target_date":"2026-10-19T00:00:00Z"}`} {
 		res, got := do(t, h, request(http.MethodPatch, "/api/v0/issues/"+webSeven.ID.String(), "alice", body))
 		var problem struct{ Code string }
@@ -81,7 +85,7 @@ func TestUpdateIssueRefusals(t *testing.T) {
 		status int
 		want   string
 	}{
-		{"a label refused", shared.Invalid(domain.UnknownLabel(0)), http.StatusUnprocessableEntity,
+		{"a label refused", shared.Invalid(domain.UnknownLabel("label_ids", 0)), http.StatusUnprocessableEntity,
 			`{"status":422,"code":"validation_failed","title":"Unprocessable Entity","detail":"The request has invalid values.",` +
 				`"errors":[{"field":"label_ids[0]","code":"not_allowed","message":"must be a label of the project"}]}`},
 		{"no work item", domain.ErrIssueNotFound, http.StatusNotFound,

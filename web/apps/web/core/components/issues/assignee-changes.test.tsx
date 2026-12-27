@@ -2,9 +2,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // P5b spec 2.6, R20 (Q34): each dropdown that changes the assignees of an existing work item hands its write a change
 // of additions and removals against the set it showed as it was picked (the value it drew), never the whole set the
-// dropdown made of it; the write makes the whole set in its turn, from the set then held (issue-write-assignees.test).
-// The seven: the intake detail's properties, the preview's, the detail's sidebar, a list row's, the spreadsheet's
-// column, a sub-work item's and a relation's. The create and edit forms and the drafts keep their whole sets.
+// dropdown made of it, and lets whom a change is out of wait, and no other. The seven: the intake detail's properties,
+// the preview's, the detail's sidebar, a list row's, the spreadsheet's column, a sub-work item's and a relation's.
 import { act } from "react";
 import type { PropsWithChildren, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -12,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vite
 import type { Issue } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
 import { InboxIssueContentProperties } from "@/components/inbox/content/issue-properties";
+import { gate } from "@/lib/auth/fake-browser";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { IssueDetailsSidebar } from "./issue-detail/sidebar";
 import { SubIssuesListItemProperties } from "./issue-detail-widgets/sub-issues/issues-list/properties";
@@ -40,7 +40,7 @@ vi.mock("./issue-detail/use-issue-operations", () => ({
 }));
 // The assignees' dropdown as each caller draws it: the value it shows and what it does with the set picked.
 vi.mock("@/components/dropdowns/member/dropdown", () => ({
-  MemberDropdown: (props: { multiple?: boolean; value: string[]; onChange: (ids: string[]) => void }) => {
+  MemberDropdown: (props: { multiple?: boolean } & NonNullable<typeof drawn>) => {
     if (props.multiple) drawn = props;
     return null;
   },
@@ -57,7 +57,7 @@ vi.mock("./issue-layouts/properties/row-planning-properties", () => ({ IssueRowP
 vi.mock("@/components/inbox/content/duplicate-of", () => ({ IntakeDuplicateOf: () => null }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-let drawn: { value: string[]; onChange: (ids: string[]) => void } | undefined;
+let drawn: { value: string[]; changing: ReadonlySet<string>; onChange: (ids: string[]) => void } | undefined;
 let host: HTMLDivElement;
 let renderer: ReturnType<typeof createRoot>;
 
@@ -197,6 +197,19 @@ describe.each(callers)("$name", ({ draw }) => {
     await shown(handed);
     await act(async () => drawn!.onChange(["A", "Z", "B"]));
     expect(handed.mock.calls).toEqual([[{ assignees: { add: ["B"], remove: [] } }]]);
+  });
+
+  it("says whom a change is out of, wherever that was made, until it is over", async () => {
+    await shown(vi.fn());
+    const { promise, open } = gate();
+    const out = tab.app.issue.sends.during("x", ["B"], () => promise);
+    await act(async () => {});
+    expect([...drawn!.changing]).toEqual(["B"]);
+    await act(async () => {
+      open();
+      await out;
+    });
+    expect([...drawn!.changing]).toEqual([]);
   });
 
   it("hands its write the member taken out as a removal from the set it showed, not the whole set", async () => {

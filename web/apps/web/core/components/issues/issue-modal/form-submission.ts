@@ -23,10 +23,23 @@ import type { EditorRefApi } from "@nerve/editor";
 // i18n
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
+import type { IssueSetChanges } from "@nerve/types";
 // hooks
 import { getChangedIssuefields } from "@nerve/utils";
 import { useFormRefusal } from "@/lib/form-refusal";
-import { moduleSetChange } from "@/lib/planning-directory";
+import { setChange } from "@/lib/set-change";
+
+const SETS = { labels: "label_ids", assignees: "assignee_ids", modules: "module_ids" } as const;
+type SetValues = Partial<Pick<IssueFormValues, (typeof SETS)[keyof typeof SETS]>>;
+/** The changes that make the sets now of those before; none of a set that is as it was. */
+const setChanges = (before: SetValues, now: SetValues): IssueSetChanges => {
+  const changes: IssueSetChanges = {};
+  for (const set of ["labels", "assignees", "modules"] as const) {
+    const change = setChange(before[SETS[set]] ?? [], now[SETS[set]] ?? []);
+    if (change.add.length > 0 || change.remove.length > 0) changes[set] = change;
+  }
+  return changes;
+};
 
 /** The fields the form shows nerve's refusal under: the cycle's and the modules' too (P7a spec 2.6, R17). */
 const FIELDS = ["name", "project_id", "start_date", "target_date", "cycle_id", "module_ids"] as const;
@@ -75,9 +88,9 @@ export function useFormSubmission({
     setError,
   } = methods;
   const refuse = useFormRefusal(FIELDS, TAKEN);
-  // The modules the form started with, the work item's own as the modal opened it: a work item's edit sends the change
-  // from them to the set the form holds, never from what a read gave the form's data since (P7a spec 2.6, R3).
-  const [startModules] = useState(() => getValues("module_ids"));
+  // The sets the form started with, the work item's own as the modal opened it: a work item's edit sends the changes
+  // from them to those the form holds, never from what a read gave the form's data since (P7a spec 2.6, R3).
+  const [startSets] = useState(() => pick(getValues(), Object.values(SETS)));
   // The project the form started in, of which what it was opened with is.
   const [startProject] = useState(() => getValues("project_id"));
   /** Whether the form has left that project, and with it the values it was opened with that name something of it. */
@@ -134,7 +147,7 @@ export function useFormSubmission({
     }
 
     await onSubmit(sending(formData), is_draft_issue, {
-      modules: data?.id && !isDraft ? moduleSetChange(startModules, formData.module_ids ?? []) : undefined,
+      sets: data?.id && !isDraft ? setChanges(startSets, formData) : undefined,
       onRefused: underFields,
     })
       .then(() => {

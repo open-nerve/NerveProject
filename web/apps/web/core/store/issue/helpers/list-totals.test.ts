@@ -361,3 +361,77 @@ describe("a work item moved more than once while its list is read again", () => 
     expect(says(issues)).toEqual({ counts: [3, 1, 1], with_x: ["Todo"], due: [] });
   });
 });
+
+/** How many work items the page says it has, and its groups L and M. */
+const flat = (issues: Awaited<ReturnType<typeof page>>) => () => [
+  issues.total,
+  issues.getGroupIssueCount("L"),
+  issues.getGroupIssueCount("M"),
+];
+describe.each([
+  ["label_id", "label_ids"],
+  ["assignee_id", "assignee_ids"],
+  ["module_id", "module_ids"],
+] as const)("a list by %s, of which a work item may have several", (field, ids) => {
+  const at = { updated_at: "2026-10-28T12:00:00Z" };
+  /** A work item of the groups. */
+  const of = (id: string, sort: number, keys: string[], more: Partial<Issue> = {}) =>
+    listIssue(id, sort, { ...A, [ids]: keys, ...more });
+  /** What the page says it has, once nothing of what it shows is to be read again. */
+  async function settled(issues: Awaited<ReturnType<typeof page>>, counts: () => unknown) {
+    const view = wholeView(issues.currentList!);
+    // oxlint-disable-next-line no-await-in-loop -- A read may find that more is to be read.
+    for (let reads = 0; view.due().length && reads < 5; ++reads) await view.refreshStale();
+    expect(view.due()).toEqual([]);
+    return counts();
+  }
+  it("has as many as nerve once one of its groups turns out to have one more", async () => {
+    nerve = new FakeIssueLists([of("a", 10, ["L"]), of("b", 20, ["M"])]);
+    const issues = await page({ group_by: field });
+    expect(flat(issues)()).toEqual([2, 1, 1]);
+    const moved = of("a", 11, ["L"], at);
+    nerve.set(moved);
+    nerve.set(of("c", 30, ["L"]));
+    changedElsewhere(tab, moved);
+    expect(await settled(issues, flat(issues))).toEqual([3, 2, 1]);
+  });
+
+  it("has as many as nerve once a group's next page counts one more", async () => {
+    nerve = new FakeIssueLists([of("a", 10, ["L"]), of("b", 20, ["L"]), of("c", 30, ["L"]), of("d", 10, ["M"])]);
+    const issues = await page({ group_by: field }, 2);
+    expect(flat(issues)()).toEqual([4, 3, 1]);
+    nerve.set(of("e", 40, ["L"]));
+    await issues.fetchNextIssues("ws", "A", "L");
+    expect(await settled(issues, flat(issues))).toEqual([5, 4, 1]);
+  });
+
+  it("a board's lane and column that a work item may share have as many as nerve too", async () => {
+    nerve = new FakeIssueLists([of("a", 10, ["L"]), of("b", 20, ["M"])]);
+    const moved = of("a", 11, ["L"], at);
+    const lanes = await page({ group_by: field, sub_group_by: "priority" });
+    nerve.set(moved);
+    nerve.set(of("c", 30, ["L"]));
+    changedElsewhere(tab, moved);
+    expect(
+      await settled(lanes, () => [lanes.total, lanes.getGroupIssueCount(undefined, "high", true)]),
+      "the lane across its columns"
+    ).toEqual([3, 3]);
+    const columns = await page({ group_by: "state_id", sub_group_by: field });
+    const again = of("a", 12, ["L"], { updated_at: "2026-10-28T13:00:00Z" });
+    nerve.set(again);
+    nerve.set(of("d", 40, ["M"]));
+    nerve.set(of("e", 50, ["L"]));
+    changedElsewhere(tab, again);
+    expect(
+      await settled(columns, () => [columns.total, columns.getGroupIssueCount("A")]),
+      "the column across its lanes"
+    ).toEqual([5, 5]);
+  });
+
+  it("is not read whole for the user's own change, which it counts by itself", async () => {
+    nerve = new FakeIssueLists([of("a", 10, ["L"]), of("b", 20, ["M"])]);
+    const issues = await page({ group_by: field });
+    await archived("a");
+    expect([flat(issues)(), wholeView(issues.currentList!).due()]).toEqual([[1, 0, 1], []]);
+  });
+});

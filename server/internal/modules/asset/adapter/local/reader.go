@@ -33,7 +33,7 @@ func (r *objectReader) Read(p []byte) (int, error) {
 		return 0, err
 	}
 	if r.store.closed.Load() {
-		return 0, fs.ErrClosed
+		return 0, storageError("use object", fs.ErrClosed)
 	}
 	n, err := r.file.Read(p)
 	if canceled := r.ctx.Err(); canceled != nil {
@@ -56,7 +56,7 @@ func (r *objectReader) Seek(offset int64, whence int) (int64, error) {
 		return 0, err
 	}
 	if r.store.closed.Load() {
-		return 0, fs.ErrClosed
+		return 0, storageError("use object", fs.ErrClosed)
 	}
 	position, err := r.file.Seek(offset, whence)
 	if canceled := r.ctx.Err(); canceled != nil {

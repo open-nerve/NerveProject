@@ -23,6 +23,7 @@ import { oneAtATime } from "@/lib/one-at-a-time";
 import { placeAt } from "@/lib/place-between";
 import type { Change } from "@/lib/reconciled";
 import { ReconciledByKey, dropped, prepended, replaced, upserted } from "@/lib/reconciled";
+import { startOfToday } from "@/lib/today";
 // services
 import { ProjectPreferencesService } from "@/services/project/project-preferences.service";
 import { ProjectsService } from "@/services/project/projects.service";
@@ -191,8 +192,9 @@ export class ProjectStore implements IProjectStore {
     } = this.filters;
     const { unarchived, archived } = this.currentLists;
     if (!displayFilters || !filters || !unarchived || !archived) return undefined;
+    const today = startOfToday();
     const found = [...unarchived, ...archived].filter(
-      (project) => projectMatches(project, searchQuery) && shouldFilterProject(project, displayFilters, filters)
+      (project) => projectMatches(project, searchQuery) && shouldFilterProject(project, displayFilters, filters, today)
     );
     return orderProjects(found, displayFilters.order_by).map((project) => project.id);
   }

@@ -87,18 +87,18 @@ func TestForgetDeletedIssue(t *testing.T) {
 }
 
 type deletionCall struct {
-	project uuid.UUID
-	at      time.Time
-	by      uuid.UUID
+	projects []uuid.UUID
+	at       time.Time
+	by       uuid.UUID
 }
-type deletionEnqueue func(context.Context, uuid.UUID, time.Time, uuid.UUID) error
+type deletionEnqueue func(context.Context, []uuid.UUID, time.Time, uuid.UUID) error
 
-func (f deletionEnqueue) Enqueue(ctx context.Context, project uuid.UUID, at time.Time, by uuid.UUID) error {
-	return f(ctx, project, at, by)
+func (f deletionEnqueue) Enqueue(ctx context.Context, projects []uuid.UUID, at time.Time, by uuid.UUID) error {
+	return f(ctx, projects, at, by)
 }
 
-// A project's deletion enqueues its notifications' deletion, a workspace's each of its projects', in the publisher's
-// context, with the event's moment and actor: the rows are deleted as of the request, not of the worker's run. The
+// A project's deletion enqueues its notifications' deletion, a workspace's each of its projects' at once, in the
+// publisher's context, with the event's moment and actor: the rows are deleted as of the request, not of the worker's run. The
 // whole event is validated before the first insert.
 func TestDeleteRowsOnDeletion(t *testing.T) {
 	ws, p, q, by := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
@@ -112,16 +112,16 @@ func TestDeleteRowsOnDeletion(t *testing.T) {
 		event shared.Event
 		want  []deletionCall
 	}{
-		{project, []deletionCall{{p, at, by}}},
-		{workspace, []deletionCall{{p, at, by}, {q, at, by}}},
-		{empty, nil},
+		{project, []deletionCall{{[]uuid.UUID{p}, at, by}}},
+		{workspace, []deletionCall{{[]uuid.UUID{p, q}, at, by}}},
+		{empty, []deletionCall{{[]uuid.UUID{}, at, by}}},
 	} {
 		var calls []deletionCall
-		sub := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(ctx context.Context, id uuid.UUID, a time.Time, b uuid.UUID) error {
+		sub := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(ctx context.Context, projects []uuid.UUID, a time.Time, b uuid.UUID) error {
 			if ctx != t.Context() {
 				t.Error("context replaced")
 			}
-			calls = append(calls, deletionCall{id, a, b})
+			calls = append(calls, deletionCall{projects, a, b})
 			return nil
 		}))
 		if sub.Name != "notification_delete_rows_on_deletion" || !reflect.DeepEqual(sub.Types, []string{"project.deleted", "workspace.deleted"}) {
@@ -155,7 +155,7 @@ func TestDeleteRowsOnDeletion(t *testing.T) {
 			e := workspace
 			change(&e)
 			called := false
-			sub := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(context.Context, uuid.UUID, time.Time, uuid.UUID) error {
+			sub := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(context.Context, []uuid.UUID, time.Time, uuid.UUID) error {
 				called = true
 				return nil
 			}))
@@ -166,13 +166,13 @@ func TestDeleteRowsOnDeletion(t *testing.T) {
 	}
 	bad := project
 	bad.Entity.ID = q
-	if err := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(context.Context, uuid.UUID, time.Time, uuid.UUID) error {
+	if err := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(context.Context, []uuid.UUID, time.Time, uuid.UUID) error {
 		return nil
 	})).Handle(t.Context(), bad); err == nil {
 		t.Fatal("mismatched project accepted")
 	}
 	failed := errors.New("insert failed")
-	if err := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(context.Context, uuid.UUID, time.Time, uuid.UUID) error {
+	if err := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(context.Context, []uuid.UUID, time.Time, uuid.UUID) error {
 		return failed
 	})).Handle(t.Context(), project); !errors.Is(err, failed) {
 		t.Fatalf("enqueue failure = %v", err)

@@ -11,22 +11,11 @@ import type { Transaction } from "@tiptap/pm/state";
 import { TableMap } from "@tiptap/pm/tables";
 import type { CellSelection } from "@tiptap/pm/tables";
 // extensions
-import { getSelectedRect } from "@/extensions/table/table/utilities/helpers";
-import type { TableNodeLocation } from "@/extensions/table/table/utilities/helpers";
+import { getCellsAcross, getSelectedRect } from "@/extensions/table/table/utilities/helpers";
+import type { Axis, TableNodeLocation } from "@/extensions/table/table/utilities/helpers";
 
 type TableRow = (ProseMirrorNode | null)[];
 type TableRows = TableRow[];
-
-type Axis = "row" | "column";
-
-/** Whether a merged cell is on both sides of the line before a row, or before a column. */
-const isAcross = ({ map, width, height }: TableMap, axis: Axis, line: number) => {
-  const isRow = axis === "row";
-  if (line <= 0 || line >= (isRow ? height : width)) return false;
-  return Array.from({ length: isRow ? width : height }, (_, i) => (isRow ? line * width + i : i * width + line)).some(
-    (at) => map[at] > 0 && map[at] === map[at - (isRow ? width : 1)]
-  );
-};
 
 /**
  * What is moved with the selected rows or columns, from the line `start` to the line `end`, and the lines that it can be
@@ -36,10 +25,10 @@ export const getMove = (table: TableNodeLocation, selection: CellSelection, axis
   const map = TableMap.get(table.node);
   const rect = getSelectedRect(selection, map);
   let [start, end] = axis === "row" ? [rect.top, rect.bottom] : [rect.left, rect.right];
-  while (isAcross(map, axis, start)) start--;
-  while (isAcross(map, axis, end)) end++;
+  while (getCellsAcross(map, axis, start).length) start--;
+  while (getCellsAcross(map, axis, end).length) end++;
   const lines = Array.from({ length: (axis === "row" ? map.height : map.width) + 1 }, (_, line) => line).filter(
-    (line) => !isAcross(map, axis, line)
+    (line) => !getCellsAcross(map, axis, line).length
   );
   return { start, end, lines };
 };

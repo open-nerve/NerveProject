@@ -48,8 +48,9 @@ func DB(ctx context.Context, pool *pgxpool.Pool) Querier {
 // commitTimeout (database.commit_timeout). A transaction whose statements
 // have all finished therefore commits even if the request is cancelled
 // meanwhile, and a failed one is rolled back and its connection returned to
-// the pool in a known state (M2 design 3.6). A COMMIT that gets no answer
-// within commitTimeout has an unknown outcome and returns an error. A ROLLBACK
+// the pool in a known state (M2 design 3.6). A COMMIT that gets no answer,
+// within commitTimeout or because the connection breaks, has an unknown
+// outcome, which its error says (ErrOutcomeUnknown). A ROLLBACK
 // that fails is an infrastructure fault: WithinTx returns an error that wraps
 // the failure and keeps only the text of fn's error, so a domain error behind
 // it is answered as a logged 500, not as itself.
@@ -122,6 +123,10 @@ func LockNotAvailable(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "55P03"
 }
 
+// ErrOutcomeUnknown is in WithinTx's error when the COMMIT was sent and no
+// answer to it came: the transaction may be committed, or not.
+var ErrOutcomeUnknown = errors.New("no answer to the commit, which may have been made")
+
 // WithinTx runs fn in a transaction and commits it when fn returns nil. The
 // context fn receives carries the transaction; a nested WithinTx on it runs
 // fn in the same transaction. Once fn has returned nil, the commit hooks
@@ -164,10 +169,30 @@ func (m *TxManager) WithinTx(ctx context.Context, fn func(ctx context.Context) e
 		}
 		return err
 	}
+	closed := tx.Conn().IsClosed() // read first: pgx says the same of a connection the COMMIT broke on
 	if err := m.end(ctx, tx.Commit); err != nil {
+		if !closed && unanswered(err) {
+			err = fmt.Errorf("%w: %w", ErrOutcomeUnknown, err)
+		}
 		return fmt.Errorf("commit transaction: %w", err)
 	}
 	return nil
+}
+
+// unanswered reports whether err, of a COMMIT on an open connection, leaves
+// its outcome unknown. It does not when PostgreSQL answered: with an error,
+// or by rolling back a transaction that had failed; one that ends the
+// connection (FATAL, PANIC) says nothing of the COMMIT. Nor does it when
+// pgx sent nothing, the connection being busy with rows left open. But pgx
+// takes "conn closed" for one of those too, although it is also its error
+// for a connection that broke after the COMMIT was sent.
+func unanswered(err error) bool {
+	var answer *pgconn.PgError
+	if errors.As(err, &answer) {
+		return answer.SeverityUnlocalized != "ERROR"
+	}
+	notSent := pgconn.SafeToRetry(err) && !errors.Is(err, pgconn.ErrConnClosed)
+	return !notSent && !errors.Is(err, pgx.ErrTxCommitRollback)
 }
 
 // end runs COMMIT or ROLLBACK detached from ctx's cancellation, within the

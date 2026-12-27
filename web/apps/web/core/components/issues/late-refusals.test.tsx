@@ -19,7 +19,7 @@ import { StoreContext } from "@/lib/store-context";
 import { deletedIssue, issueCommentOf, issueDetailOf, issueLinkOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { labelOf, loadProjects } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
-import type { TPowerKContext } from "../power-k/core/types";
+import type { TPowerKContext } from "@/lib/power-k/types";
 import { useWorkItemCommandContext } from "../power-k/ui/pages/context-based/work-item/context";
 import { useWorkItemSubscriptionCommand } from "../power-k/ui/pages/context-based/work-item/subscription-command";
 import { useWorkItemWrites } from "../power-k/ui/pages/context-based/work-item/writes";
@@ -164,7 +164,7 @@ function CommentReactions() {
 }
 function Palette() {
   const writes = useWorkItemWrites(useWorkItemCommandContext());
-  change = () => writes.change(HIGH);
+  change = () => writes(HIGH);
   return null;
 }
 function Subscription() {
@@ -366,6 +366,24 @@ describe.each(kinds)("%s that nerve refuses", (_what, Drawn, sequence, how) => {
     await act(async () => tab.app.dispose());
     await refuse(call);
     expect(toasts).toEqual([]);
+  });
+});
+
+describe.each(kinds)("%s that brings no answer", (_what, Drawn, sequence, how) => {
+  it.each(["shown", "gone"])("is not said to be unsaved, what it was made in %s: nobody knows", async (still) => {
+    const call = await made(Drawn);
+    if (still === "gone") await render();
+    // the work item read again gives none either
+    tab.nerve.respond = undefined;
+    await act(async () => call.answer(problem(503, "outcome_unknown")));
+    await pass();
+    await act(async () => {
+      for (const read of tab.nerve.calls.filter(({ method }) => method === "GET")) read.fail();
+    });
+    await pass();
+    const named = `content_files.input.not_known.change ${tab.project.identifier}-${sequence}`;
+    const title = still === "shown" && how === THERE ? "toast.error" : named;
+    expect(toasts).toEqual([{ type: "error", title, message: "errors.outcome_unknown" }]);
   });
 });
 

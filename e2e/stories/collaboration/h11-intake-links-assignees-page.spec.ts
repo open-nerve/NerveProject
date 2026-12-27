@@ -166,7 +166,7 @@ test("H11 (page): bob, a member of Web who did not submit it, adds a link to the
   await expectQuietConsole(page, watch);
 });
 
-test("H11 (page): alice, Web's admin, opens the assignees of a pending work item of its intake on its detail by the keyboard: Enter opens their list beside the button, its search focused, and Escape closes it, the focus back on the button; she picks Bob, and Odo while nerve's answer to Bob's change is held: the second change carries both, and nerve keeps both", async ({
+test("H11 (page): alice, Web's admin, opens the assignees of a pending work item of its intake on its detail by the keyboard: Enter opens their list beside the button, its search focused, and Escape closes it, the focus back on the button; she picks Bob, and Odo while nerve's answer to Bob's change is held: the second change adds Odo alone, and nerve keeps both", async ({
   api,
   browserName,
   db,
@@ -199,7 +199,7 @@ test("H11 (page): alice, Web's admin, opens the assignees of a pending work item
   expect(writes).toEqual([]);
 
   // Picked one after the other (Q34, T8c): Bob, the answer to his change held once nerve has applied it; Odo meanwhile,
-  // his change waiting its turn behind Bob's. Let through, the second change carries both, and nerve keeps both.
+  // his change waiting its turn behind Bob's. Let through, the second change adds him alone, and nerve keeps both.
   const edit = intakeEditPath(crash);
   const answers: number[] = [];
   page.on("response", (response) => {
@@ -219,8 +219,8 @@ test("H11 (page): alice, Web's admin, opens the assignees of a pending work item
   await expect.poll(() => answers).toEqual([200, 200]);
   await expect.poll(() => reads().pending).toBe(0);
   expect(writes).toEqual([
-    { write: `PATCH ${edit}`, body: { assignee_ids: [bob.id] } },
-    { write: `PATCH ${edit}`, body: { assignee_ids: [bob.id, odo.id] } },
+    { write: `PATCH ${edit}`, body: { add_assignee_ids: [bob.id] } },
+    { write: `PATCH ${edit}`, body: { add_assignee_ids: [odo.id] } },
   ]);
   expect((await submittedOf(db, crash.id)).assignee_ids).toEqual([bob.id, odo.id].toSorted());
 

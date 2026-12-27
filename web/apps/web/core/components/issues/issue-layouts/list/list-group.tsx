@@ -198,7 +198,6 @@ export const ListGroup = observer(function ListGroup(props: Props) {
     isExpanded,
     handleCollapsedGroups,
     warnRefusal,
-    t,
   ]);
   const isDragAllowed = group_by ? DRAG_ALLOWED_GROUPS.includes(group_by) : true;
   const canOverlayBeVisible = orderBy !== "sort_order";

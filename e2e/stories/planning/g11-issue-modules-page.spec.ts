@@ -92,16 +92,13 @@ test("G11 (page): Write the guide's preview on Web's list shows its modules Alph
     "true",
   ]);
 
-  // Beta, then Alpha, picked while the first change is out: the second is sent from the first one's answer.
+  // Beta, then Alpha, picked while the first change is out: each is a change of its own, the second in its turn.
   await page.getByRole("option", { name: "Beta", exact: true }).click();
   await expect.poll(() => changes.length, "the first change sent").toBe(1);
   await page.getByRole("option", { name: "Alpha", exact: true }).click();
   await release();
   await expect.poll(() => changes.length, "the second change sent once the first is answered").toBe(2);
-  expect(changes).toEqual([
-    { module_ids: [...ascendingIds(alpha, gamma), beta.id] },
-    { module_ids: ascendingIds(gamma, beta) },
-  ]);
+  expect(changes).toEqual([{ add_module_ids: [beta.id] }, { remove_module_ids: [alpha.id] }]);
   await expect(modules(shelved, beta)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("listbox")).toHaveCount(0);
@@ -131,7 +128,7 @@ test("G11 (page): Write the guide's preview on Web's list shows its modules Alph
   await expectPlanningActivity(db, item.id, activity);
 
   // Delta joins behind the page; the row's edit reads Write the guide as it is now, and Beta taken out of the form
-  // sends the form's change applied to the set it holds: Gamma and Delta.
+  // sends that alone.
   await updateIssue(api, w.token, item.id, { module_ids: [gamma.id, beta.id, delta.id] });
   const added = await lastWrite(db, item.id);
   await peek.getByRole("button", { name: "Close the peek view", exact: true }).click();
@@ -151,8 +148,8 @@ test("G11 (page): Write the guide's preview on Web's list shows its modules Alph
   await form.getByRole("button", { name: "Update", exact: true }).click();
   await expect(form).toHaveCount(0);
   expect(changes).toHaveLength(3);
-  expect(changes[2]).toMatchObject({ module_ids: ascendingIds(gamma, delta) });
-  expect(changes[2]).not.toHaveProperty("cycle_id");
+  expect(changes[2]).toMatchObject({ remove_module_ids: [beta.id] });
+  for (const other of ["cycle_id", "module_ids", "add_module_ids"]) expect(changes[2]).not.toHaveProperty(other);
   const edited = await lastWrite(db, item.id);
 
   // In the database Delta stays and Beta left, by the edit.
@@ -169,14 +166,14 @@ test("G11 (page): Write the guide's preview on Web's list shows its modules Alph
   await expectPlanningActivity(db, item.id, edits);
 
   // Gamma, archived, which the row's list has after the options, picked: picking it is one change that takes it alone
-  // out of the set the work item holds, Delta kept; once nerve confirms it, the list offers it no more.
+  // off the work item; once nerve confirms it, the list offers it no more.
   await page.getByRole("button", { name: inRow(modulesNamed(delta, shelved), "Write the guide") }).click();
   await expect(options).toHaveText(["Delta", "Beta", "Alpha", "Gamma, Archived"]);
   await page.getByRole("option", { name: /^Gamma ?, Archived$/ }).click();
   await expect(page.getByRole("button", { name: inRow(/^Modules: Delta$/, "Write the guide") })).toBeVisible();
   await expect(options).toHaveText(["Delta", "Beta", "Alpha"]);
   expect(changes).toHaveLength(4);
-  expect(changes[3]).toEqual({ module_ids: [delta.id] });
+  expect(changes[3]).toEqual({ remove_module_ids: [gamma.id] });
   await page.keyboard.press("Escape");
   const taken = await lastWrite(db, item.id);
 

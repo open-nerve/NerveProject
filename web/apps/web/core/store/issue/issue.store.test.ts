@@ -378,24 +378,26 @@ it("parallelPartsShareOneVerificationRound", async () => {
     workspaceSlug: "ws",
     workspaceID: "id-ws",
     projectID: "A",
-    query: { group_by: "label_id", order_by: "sort_order" },
+    query: { group_by: "state_id", order_by: "sort_order" },
   });
-  const before = { ...issueOf("x"), label_ids: ["A", "B"], sort_order: 5 };
+  const x = { ...issueOf("x"), state_id: "A", sort_order: 5 };
+  const y = { ...issueOf("y"), state_id: "B", sort_order: 5 };
   await load(binding, {
-    total: 1,
-    groups: ["A", "B"].map((key) => ({ key, total: 1, data: [before], next_cursor: null })),
+    total: 2,
+    groups: [x, y].map((one) => ({ key: one.state_id, total: 1, data: [one], next_cursor: null })),
   });
-  accept({ ...before, sort_order: 6, updated_at: version(2) });
+  accept({ ...x, sort_order: 6, updated_at: version(2) });
+  accept({ ...y, sort_order: 6, updated_at: version(2) });
   const writing = await requestedIssue(
     tab.nerve,
-    () =>
-      tab.app.issue.writes.updateIssue("x", () => ({ label_ids: ["C"] }), undefined, tab.app.issue.scope("ws", "A")),
+    () => tab.app.issue.writes.updateIssue("x", () => ({ state_id: "B" }), undefined, tab.app.issue.scope("ws", "A")),
     ["PATCH", "/api/v0/issues/x"]
   );
   const refreshing = binding.refreshStale([{ group: "A" }, { group: "B" }]);
   await until(() => tab.nerve.calls.length === 4, "parallel parts");
-  writing.call.answer(json(200, { ...issueDetailOf("x"), label_ids: ["C"], updated_at: version(3) }));
+  writing.call.answer(json(200, { ...issueDetailOf("x"), state_id: "B", updated_at: version(3) }));
   await writing.promise;
+  // neither has x: which of its change and the reads nerve made first, only x itself tells
   tab.nerve.calls[2]!.answer(json(200, issuePageOf([])));
   tab.nerve.calls[3]!.answer(json(200, issuePageOf([])));
   await vi.advanceTimersByTimeAsync(1);

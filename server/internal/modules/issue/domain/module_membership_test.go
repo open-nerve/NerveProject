@@ -117,7 +117,7 @@ func TestModulesAreCheckedAsLabels(t *testing.T) {
 // code.
 func TestModuleNotAllowed(t *testing.T) {
 	want := shared.FieldError{Field: "module_ids[3]", Code: shared.FieldNotAllowed, Message: "must be a module of the project"}
-	if got := ModuleNotAllowed(3); got != want {
+	if got := ModuleNotAllowed("module_ids", 3); got != want {
 		t.Errorf("ModuleNotAllowed(3) = %+v, want %+v", got, want)
 	}
 	var e *shared.Error

@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { when } from "mobx";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { reaction, when } from "mobx";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
 import { heldChange } from "@/lib/auth/fake-tab";
@@ -290,16 +290,14 @@ it("a retired pagination cannot poison a later complete refresh that legitimatel
   await until(() => tab.nerve.to(tab.path).length === 2, "old pagination");
   tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [attachmentOf("b")], next_cursor: null }));
   await until(() => !!held, "old page held");
-  await tab.load([attachmentOf("new-a")], "fresh");
+  const next = track(tab.resource.load());
+  await until(() => tab.nerve.to(tab.path).length === 3, "fresh first page");
+  tab.nerve.to(tab.path)[2]!.answer(json(200, { data: [attachmentOf("new-a")], next_cursor: "fresh" }));
   gate.answer(held!);
   await until(() => old.settled, "old page ignored");
-  const next = await answered(
-    tab.nerve,
-    () => tab.resource.more(),
-    ["GET", tab.path],
-    { data: [attachmentOf("new-b")], next_cursor: "reused" },
-    "fresh pagination"
-  );
+  await until(() => tab.nerve.to(tab.path).length === 4, "the page that was asked for");
+  tab.nerve.to(tab.path)[3]!.answer(json(200, { data: [attachmentOf("new-b")], next_cursor: "reused" }));
+  await until(() => next.settled, "fresh pagination");
   expect(next.error).toBeUndefined();
   expect(tab.resource.rows.map((row) => row.id)).toEqual(["new-a", "new-b"]);
   expect(tab.resource.nextCursor).toBe("reused");
@@ -309,4 +307,81 @@ it("a short page with a server cursor is still incomplete", async () => {
   await tab.load([attachmentOf("only-visible")], "next-visible");
   expect(tab.resource.rows).toHaveLength(1);
   expect(tab.resource.nextCursor).toBe("next-visible");
+});
+
+describe("the files read again after a change of them, when there is more than a page", () => {
+  /** nerve's files, three to a page. */
+  async function pages(kind: "issue" | "draft", files: string[]) {
+    const tab = await fixture(kind);
+    tab.nerve.respond = (call) => {
+      if (call.method === "DELETE") {
+        files.splice(files.indexOf(call.path.split("/").at(-1)!), 1);
+        return call.answer(noContent());
+      }
+      if (call.path !== tab.path)
+        return call.answer(json(200, call.path.endsWith("/comments") ? { data: [], next_cursor: null } : tab.issue));
+      const after = call.queryEntries.find(([name]) => name === "cursor")?.[1] ?? "";
+      const rest = files.filter((id) => id > after);
+      const data = rest.slice(0, 3).map(attachmentOf);
+      return call.answer(json(200, { data, next_cursor: rest.length > 3 ? data[2]!.id : null }));
+    };
+    const { resource } = tab;
+    const upload = (id: string) => {
+      files.push(id);
+      return resource.afterUpload(contentAssetOf(id, tab.view.host, "attachment"));
+    };
+    await settle(resource.load(), "the first page");
+    /** What the list shows, each time that changes. */
+    const shown: string[] = [];
+    close.push(
+      reaction(
+        () => resource.rows.map((row) => row.id).join(""),
+        (rows) => shown.push(rows)
+      )
+    );
+    return { ...tab, upload, shown, rows: () => resource.rows.map((row) => row.id).join("") };
+  }
+  it.each(["issue", "draft"] as const)(
+    "%s: goes as far as the user has, and takes nothing away meanwhile",
+    async (kind) => {
+      const { resource, upload, shown, rows } = await pages(kind, [..."abcdefghijk"]);
+      await settle(resource.more(), "the second page");
+      expect(shown).toEqual(["abcdef"]);
+      await settle(upload("l"), "the upload");
+      expect([rows(), resource.nextCursor]).toEqual(["abcdef", "f"]);
+      await settle(resource.remove("b"), "the deletion");
+      expect(shown, "the next file takes the place").toEqual(["abcdef", "acdef", "acdefg"]);
+      await settle(resource.retryRead(), "asked for");
+      expect([rows(), resource.nextCursor]).toEqual(["acdefg", "g"]);
+    }
+  );
+  it("goes to the end once the user has reached it: what was uploaded is there", async () => {
+    const { resource, upload, shown } = await pages("issue", [..."abcdef"]);
+    await settle(resource.more(), "the last page");
+    expect(resource.nextCursor).toBeNull();
+    await settle(upload("g"), "the upload");
+    expect([shown, resource.nextCursor]).toEqual([["abcdef", "abcdefg"], null]);
+  });
+  it("brings the page the user has asked for, whatever changes until it does", async () => {
+    const { resource, upload, shown } = await pages("issue", [..."abcdefghijk"]);
+    const asked = track(resource.more());
+    const [first, second] = [track(upload("l")), track(resource.remove("b"))];
+    await until(() => asked.settled && first.settled && second.settled, "all of it");
+    expect([asked.error, first.error, second.error]).toEqual([undefined, undefined, undefined]);
+    expect([shown.at(-1), resource.nextCursor]).toEqual(["acdefg", "g"]);
+  });
+  it("leaves what is shown as it is when a page of it fails, and goes as far the next time", async () => {
+    const tab = await pages("issue", [..."abcdefghijk"]);
+    await settle(tab.resource.more(), "the second page");
+    const { respond } = tab.nerve;
+    tab.nerve.respond = (call) =>
+      call.path === tab.path && call.queryEntries.length > 1
+        ? call.answer(problem(503, "server_busy"))
+        : respond!(call);
+    await settle(tab.upload("l"), "the upload");
+    expect([tab.rows(), tab.resource.error]).toEqual(["abcdef", expect.objectContaining({ status: 503 })]);
+    tab.nerve.respond = respond;
+    await settle(tab.resource.retryRead(), "asked for");
+    expect([tab.shown, tab.resource.error]).toEqual([["abcdef"], undefined]);
+  });
 });

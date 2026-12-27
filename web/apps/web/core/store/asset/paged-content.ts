@@ -10,7 +10,10 @@ export type ContentPage<T> = { data: T[]; next_cursor: string | null };
 export class PagedContent<T extends { id: string }> {
   private readonly held = new Reconciled<ContentPage<T>>();
   private readonly detail?: DetailResource<ContentPage<T>>;
-  private readonly seen = new Set<string>();
+  /** The cursors of the pages held after the first. */
+  private seen: ReadonlySet<string> = new Set();
+  /** How many pages the user has gone through, one that a read of them all took the place of included. */
+  private gone = 1;
   private request = 0;
   private controller?: AbortController;
   private pendingMore?: Promise<void>;
@@ -43,21 +46,23 @@ export class PagedContent<T extends { id: string }> {
   protected assertCurrent(): void {
     if (!this.current) throw new SessionChangedError();
   }
+  /** Reads again from the first page as far as the user has gone: to the end, once he has reached it. */
   load(): Promise<void> {
-    this.seen.clear();
+    if (this.pendingMore) this.gone += 1;
     this.pendingMore = undefined;
-    return this.fetch();
+    return this.fetch(this.nextCursor === null ? Infinity : this.gone);
   }
   more(): Promise<void> {
     if (this.pendingMore) return this.pendingMore;
     if (!this.nextCursor) return Promise.resolve();
-    const pending = this.fetch(this.nextCursor).finally(() => {
+    const pending = this.fetch(1, this.nextCursor).finally(() => {
       if (this.pendingMore === pending) this.pendingMore = undefined;
     });
     this.pendingMore = pending;
     return pending;
   }
-  private async fetch(cursor?: string): Promise<void> {
+  /** Reads up to count pages, the first, or the one after from, and shows them once it has them all. */
+  private async fetch(count: number, from?: string): Promise<void> {
     this.assertCurrent();
     const request = ++this.request;
     this.controller?.abort();
@@ -68,24 +73,31 @@ export class PagedContent<T extends { id: string }> {
       this.error = undefined;
     });
     const current = () => this.current && request === this.request;
+    let seen: ReadonlySet<string> = this.seen;
+    const read = async () => {
+      const cursors = new Set(from === undefined ? [] : [...this.seen, from]);
+      const rows = new Map((from === undefined ? [] : this.rows).map((row) => [row.id, row]));
+      let next: string | null | undefined = from;
+      for (let pages = 0; pages < count && next !== null; pages += 1) {
+        // oxlint-disable-next-line no-await-in-loop -- nerve gives the cursor of a page with the one before it
+        const page = await this.readPage(next, controller.signal);
+        if (!current()) throw new SessionChangedError();
+        if (page.next_cursor !== null && (!page.next_cursor || cursors.has(page.next_cursor)))
+          throw new Error("Attachment pagination repeated a cursor");
+        for (const row of page.data) rows.set(row.id, row);
+        next = page.next_cursor;
+        if (next !== null && pages + 1 < count) cursors.add(next);
+      }
+      seen = cursors;
+      return { data: [...rows.values()], next_cursor: next ?? null };
+    };
     try {
       if (!current()) return;
-      const read = async () => {
-        const page = await this.readPage(cursor, controller.signal);
-        if (!current()) throw new SessionChangedError();
-        if (
-          page.next_cursor !== null &&
-          (!page.next_cursor || page.next_cursor === cursor || this.seen.has(page.next_cursor))
-        )
-          throw new Error("Attachment pagination repeated a cursor");
-        const rows = new Map((cursor ? this.rows : []).map((row) => [row.id, row]));
-        for (const row of page.data) rows.set(row.id, row);
-        return { data: [...rows.values()], next_cursor: page.next_cursor };
-      };
       if (this.detail) await this.detail.fetch(read);
       else await this.held.fetch(read);
       if (!current()) return;
-      if (cursor) this.seen.add(cursor);
+      this.seen = seen;
+      this.gone = seen.size + 1;
     } catch (error) {
       if (!current()) return;
       runInAction(() => {
@@ -124,7 +136,6 @@ export class PagedContent<T extends { id: string }> {
     this.pendingMore = undefined;
     this.detail?.dispose();
     this.held.invalidate();
-    this.seen.clear();
     this.view.signal.removeEventListener("abort", this.end);
   }
 }

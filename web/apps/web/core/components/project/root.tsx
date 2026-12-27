@@ -41,8 +41,9 @@ export const ProjectRoot = observer(function ProjectRoot() {
 
   const isArchived = matchPath("/:workspaceSlug/projects/archives", pathname) !== null;
 
-  const allowedDisplayFilters =
-    currentWorkspaceAppliedDisplayFilters?.filter((filter) => filter !== "archived_projects") ?? [];
+  const allowedDisplayFilters = currentWorkspaceAppliedDisplayFilters.filter(
+    (filter) => filter !== "archived_projects"
+  );
 
   const handleRemoveFilter = useCallback(
     (key: keyof TProjectFilters, value: string | null) => {

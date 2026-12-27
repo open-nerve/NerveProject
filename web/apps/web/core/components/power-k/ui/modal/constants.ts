@@ -4,8 +4,8 @@
  * See the LICENSE file for details.
  */
 
-// local imports
-import type { TPowerKPageType } from "../../core/types";
+// lib
+import type { TPowerKPageType } from "@/lib/power-k/types";
 
 export type TPowerKModalPageDetails = {
   i18n_placeholder: string;

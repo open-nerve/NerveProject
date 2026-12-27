@@ -5,14 +5,15 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { drawnOnce } from "@/lib/fake-component";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 import { useInvitationAnswer } from "./use-invitation-answer";
 
 // What the invitation page sends for an answer to the invitation of its link, and what it does with nerve's word on it
-// (M3 design 7.1, 7.4; W5): the hook runs as a plain function, with stand-ins for the store's answers, which nerve
-// settles when the test says, and for the opening of a workspace. Its session is fake-tab.ts's.
+// (M3 design 7.1, 7.4; W5): the hook runs in a component drawn once, with stand-ins for the store's answers, which
+// nerve settles when the test says, and for the opening of a workspace. Its session is fake-tab.ts's.
 
 const page = vi.hoisted(() => ({
   acceptInvitation: vi.fn(),
@@ -31,7 +32,7 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const acme = workspaceOf("acme", { role: 15 });
 /** The page's hook, with the page's follow-ups: reading the invitation again, and saying it is another address's. */
-const answers = () => useInvitationAnswer({ reread: page.reread, mismatched: page.mismatched });
+const answers = () => drawnOnce(() => useInvitationAnswer({ reread: page.reread, mismatched: page.mismatched }));
 
 /** Each answer the page gives, by its store change. */
 const given = [

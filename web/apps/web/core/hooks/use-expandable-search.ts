@@ -27,10 +27,11 @@ export const useExpandableSearch = (options?: UseExpandableSearchOptions) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const wasClickedRef = useRef<boolean>(false);
 
-  // Handle close
+  // The box gives its focus to the element around it (focusable by script: tabIndex -1), not to nobody: a dialog that
+  // closes gives the focus to the last element to have had it, and the page's shortcuts would be typed into the box.
   const handleClose = useCallback(() => {
     setIsOpen(false);
-    inputRef.current?.blur();
+    if (document.activeElement === inputRef.current) containerRef.current?.focus({ preventScroll: true });
     onClose?.();
   }, [onClose]);
 

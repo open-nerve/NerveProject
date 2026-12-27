@@ -220,6 +220,7 @@
       "empty": "No work items selected",
       "add_selected": "Add selected work items",
       "not_added": "{count, plural, one {# work item was} other {# work items were}} not added",
+      "not_known_added": "{count, plural, one {# work item} other {# work items}} may not have been added",
       "select_all": "Select all",
       "deselect_all": "Deselect all"
     },

@@ -4,6 +4,7 @@
     "block_actions": "Block actions",
     "duplicate": "Duplicate",
     "copy_code": "Copy code",
+    "copy_code_failed": "The code could not be copied. Try again.",
     "callout_icon": "Callout icon",
     "task_item": "Task item checkbox for {text}",
     "empty_task_item": "Task item checkbox for empty task item",

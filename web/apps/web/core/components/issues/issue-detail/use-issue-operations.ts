@@ -5,7 +5,7 @@ import { useTranslation } from "@nerve/i18n";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import type { IssueChange } from "@nerve/types";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
+import { useFailedChangeToast } from "@/hooks/use-refusal-toast";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { sessionGuard } from "@/lib/in-session";
 import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
@@ -56,7 +56,7 @@ export function useIssueOperations(
   const detail = useIssueDetail();
   const run = useDetailCommand(workspaceSlug, projectId, issueId);
   const capture = useDetailScope(workspaceSlug, projectId, issueId, true);
-  const refuse = useRefusalToast();
+  const refuse = useFailedChangeToast();
   const { t } = useTranslation();
   return useMemo(
     () => ({

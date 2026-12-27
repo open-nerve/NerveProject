@@ -32,9 +32,12 @@ const listed = [bugs, alpha, old];
 /** The names of the views shown as chosen, the favorites filter off (view-list-order-favorites.test.ts has it on). */
 type Chosen = Partial<Omit<ViewListChoices, "filters">> & { filters?: Omit<ViewListFilters, "favorites"> };
 const shown = ({ filters, ...choices }: Chosen) =>
-  viewsShown(listed, { ...FIRST_CHOICES, ...choices, filters: { ...NO_VIEW_FILTERS, ...filters } }, () => false).map(
-    (view: View) => view.name
-  );
+  viewsShown(
+    listed,
+    { ...FIRST_CHOICES, ...choices, filters: { ...NO_VIEW_FILTERS, ...filters } },
+    () => false,
+    new Date()
+  ).map((view: View) => view.name);
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-11-24T12:00:00Z") });
@@ -78,7 +81,8 @@ describe("viewsShown", () => {
       viewsShown(
         [viewOf(web, "Night", "u-ann", { created_at })],
         { ...FIRST_CHOICES, filters: { ...NO_VIEW_FILTERS, created_at: [filter] } },
-        () => false
+        () => false,
+        new Date()
       ).length === 1;
 
     it("reads the browser's day, the custom day itself included, after it and before it", () => {
@@ -114,7 +118,7 @@ describe("viewsShown", () => {
   it("orders the names by the numbers in them, as the modules' list does", () => {
     const views = ["View 10", "view 2", "View 9"].map((name) => viewOf(web, name, "u-ann"));
     const ordered = (sortBy: "asc" | "desc") =>
-      viewsShown(views, { ...FIRST_CHOICES, sortKey: "name", sortBy }, () => false).map(({ name }) => name);
+      viewsShown(views, { ...FIRST_CHOICES, sortKey: "name", sortBy }, () => false, new Date()).map(({ name }) => name);
     expect(ordered("asc")).toEqual(["view 2", "View 9", "View 10"]);
     expect(ordered("desc")).toEqual(["View 10", "View 9", "view 2"]);
   });
@@ -122,6 +126,6 @@ describe("viewsShown", () => {
   it("keeps nerve's order of the views the order does not tell apart", () => {
     const same = { updated_at: "2026-11-01T09:00:00Z" };
     const views = [viewOf(web, "B", "u-ann", same), viewOf(web, "A", "u-ann", same), viewOf(web, "C", "u-ann", same)];
-    expect(viewsShown(views, FIRST_CHOICES, () => false).map(({ name }) => name)).toEqual(["B", "A", "C"]);
+    expect(viewsShown(views, FIRST_CHOICES, () => false, new Date()).map(({ name }) => name)).toEqual(["B", "A", "C"]);
   });
 });

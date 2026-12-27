@@ -33,7 +33,7 @@ export class ProfileStore implements IUserProfileStore {
   private readonly changes = oneAtATime();
 
   // services
-  userService: UserService;
+  private readonly userService: UserService;
 
   constructor(api: ApiClient) {
     makeObservable(this, {

@@ -17,9 +17,6 @@ export interface IRouterStore {
   // computed
   workspaceSlug: string | undefined;
   projectId: string | undefined;
-  cycleId: string | undefined;
-  viewId: string | undefined;
-  globalViewId: string | undefined;
   userId: string | undefined;
 }
 
@@ -36,9 +33,6 @@ export class RouterStore implements IRouterStore {
       //computed
       workspaceSlug: computed,
       projectId: computed,
-      cycleId: computed,
-      viewId: computed,
-      globalViewId: computed,
       userId: computed,
     });
   }
@@ -67,30 +61,6 @@ export class RouterStore implements IRouterStore {
    */
   get projectId() {
     return this.query.projectId;
-  }
-
-  /**
-   * Returns the cycle id from the query
-   * @returns string|undefined
-   */
-  get cycleId() {
-    return this.query.cycleId;
-  }
-
-  /**
-   * Returns the view id from the query
-   * @returns string|undefined
-   */
-  get viewId() {
-    return this.query.viewId;
-  }
-
-  /**
-   * Returns the global view id from the query
-   * @returns string|undefined
-   */
-  get globalViewId() {
-    return this.query.globalViewId;
   }
 
   /**

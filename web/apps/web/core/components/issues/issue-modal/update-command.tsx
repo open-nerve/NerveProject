@@ -69,17 +69,17 @@ export function useUpdateCommand({
           throw error;
         }
       } else if (updateIssue) {
-        // The project moves apart; the modules are a set nerve replaces whole, never sent as the form holds it: they go
-        // as the form's change, applied in the write's turn to the set the work item then holds (P7a spec 2.6, R3).
+        // The project moves apart. The sets go as what the user changed of them, never as the form holds them: another
+        // may have changed them since it was opened (P7a spec 2.6, R3).
         const change: IssueChange = {
           ...pick(
             payload,
             ISSUE_FORM_FIELDS.filter(
-              (field): field is Exclude<IssueFormField, "project_id" | "module_ids"> =>
-                field !== "project_id" && field !== "module_ids"
+              (field): field is Exclude<IssueFormField, "project_id" | "label_ids" | "assignee_ids" | "module_ids"> =>
+                !["project_id", "label_ids", "assignee_ids", "module_ids"].includes(field)
             )
           ),
-          modules: options?.modules,
+          ...options?.sets,
         };
         // A form that changed nothing has nothing to send: an acceptance is then its triage alone.
         if (Object.values(change).some((value) => value !== undefined))

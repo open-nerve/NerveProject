@@ -55,7 +55,7 @@ function Input({ initial = "original", disabled = false }: { initial?: string; d
   });
   return (
     <>
-      <input value={input.value} onChange={(event) => input.change(event.target.value)} />
+      <input value={input.value} onChange={(event) => input.change(event.target.value)} {...input.composition} />
       <output>{input.paused ?? "ready"}</output>
       <button onClick={input.resume}>resume</button>
       <button onClick={input.discard}>discard</button>
@@ -429,6 +429,65 @@ it("each edit starts the debounce anew", async () => {
   expect(sent()).toEqual([]);
   await pass(500);
   expect(sent()).toEqual(["mine"]);
+});
+describe("as the page is hidden", () => {
+  const hide = async (visibility: DocumentVisibilityState = "hidden") =>
+    act(async () => {
+      const page = vi.spyOn(document, "visibilityState", "get").mockReturnValue(visibility);
+      document.dispatchEvent(new Event("visibilitychange"));
+      page.mockRestore();
+    });
+  const compose = async (event: "compositionstart" | "compositionend") =>
+    act(async () => void host.querySelector("input")!.dispatchEvent(new CompositionEvent(event, { bubbles: true })));
+  it("saves the value at once, and not as the page is shown again", async () => {
+    await render(true);
+    await type("mine");
+    await hide("visible");
+    expect(sent()).toEqual([]);
+    await hide();
+    expect(sent()).toEqual(["mine"]);
+  });
+  it("sends nothing that waits for the user: refused, in conflict, unfinished, or not to be flushed", async () => {
+    await render(true);
+    await type("unfinished");
+    await hide();
+    canFlush = false;
+    await type("withheld");
+    await hide();
+    canFlush = true;
+    expect(sent()).toEqual([]);
+    save.mockRejectedValueOnce(new Error("refused"));
+    await type("mine");
+    await hide();
+    expect([sent(), refusal()]).toEqual([["mine"], true]);
+    await hide();
+    await type("mine too");
+    await render(true, "theirs");
+    await hide();
+    expect([sent(), state()]).toEqual([["mine"], "conflict"]);
+  });
+  it("what another wrote as an input method began to spell is not taken for what the user had typed", async () => {
+    await render(true);
+    await compose("compositionstart");
+    await render(true, "theirs");
+    await type("theirs ni");
+    await hide();
+    expect(sent()).toEqual([]);
+    await type("theirs 你");
+    await compose("compositionend");
+    await hide();
+    expect(sent()).toEqual(["theirs 你"]);
+  });
+  it("while a longer spelling is out, what was there before it is not sent over it", async () => {
+    await render(true);
+    await type("mine ");
+    await compose("compositionstart");
+    await type("mine ni");
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    await type("mine nih");
+    await hide();
+    expect(sent()).toEqual(["mine ni"]);
+  });
 });
 it("input that turning read-only kept from being saved is saved once editable again", async () => {
   await render(true);

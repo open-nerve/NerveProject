@@ -52,7 +52,7 @@ func TestIssueGroupListing(t *testing.T) {
 	if page.Groups[1].Key != "none" || page.Groups[1].Total != 2 || page.Groups[1].NextCursor != "" || page.Groups[1].Data[0].ID != third || page.Groups[1].Data[0].ParentID != nil {
 		t.Fatalf("last group %+v", page.Groups[1])
 	}
-	if !slices.Equal(f.calls, []string{"states", "labels", "assignees", "profiles", "groups", "parents"}) {
+	if !slices.Equal(f.calls, []string{"states", "groups", "parents"}) {
 		t.Fatalf("calls %v", f.calls)
 	}
 	page.Groups[0].Data[0].AssigneeIDs[0] = carol

@@ -21,7 +21,7 @@ import { useProject } from "@/hooks/store/use-project";
 import { useUser, useUserPermissions } from "@/hooks/store/user";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 
-export const NoProjectsEmptyState = observer(function NoProjectsEmptyState() {
+export const QuickstartGuide = observer(function QuickstartGuide() {
   // navigation
   const { workspaceSlug } = useParams();
   // store hooks
@@ -42,7 +42,7 @@ export const NoProjectsEmptyState = observer(function NoProjectsEmptyState() {
   const mayCreateProject = canCreateProject(workspaceSlug);
   const isWorkspaceAdmin = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.WORKSPACE, workspaceSlug);
 
-  const EMPTY_STATE_DATA = [
+  const STEPS = [
     {
       id: "create-project",
       title: "home.empty.create_project.title",
@@ -137,20 +137,20 @@ export const NoProjectsEmptyState = observer(function NoProjectsEmptyState() {
         </button>
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {EMPTY_STATE_DATA.map((item) => {
-          const isStateComplete = isComplete(item.flag);
+        {STEPS.map((item) => {
+          const done = isComplete(item.flag);
           return (
             <div key={item.id} className="flex flex-col rounded-xl border border-subtle bg-layer-2 p-4">
               <div
                 className={cn("mb-3 grid size-9 place-items-center rounded-full bg-surface-2 text-placeholder", {
-                  "bg-accent-primary/10 text-accent-primary": !isStateComplete,
+                  "bg-accent-primary/10 text-accent-primary": !done,
                 })}
               >
                 <span className="my-auto text-24">{item.icon}</span>
               </div>
               <h3 className="mb-2 text-13 font-medium text-primary">{t(item.title)}</h3>
               <p className="mb-2 text-11 text-tertiary">{t(item.description)}</p>
-              {isStateComplete ? (
+              {done ? (
                 <div className="flex w-fit items-center gap-2 rounded-full bg-[#17a34a] p-1">
                   <TickOutline className="size-3 text-accent-primary text-on-color" />
                 </div>

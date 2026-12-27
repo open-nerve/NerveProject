@@ -11,10 +11,11 @@ import { useRef } from "react";
 import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 // constants
-import { DEFAULT_DISPLAY_CONFIG } from "@/constants/config";
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // components
 import { LinkContainer } from "@/components/link-container";
+// helpers
+import { getEditorContainerClassName } from "@/helpers/common";
 // types
 import type { TDisplayConfig } from "@/types";
 
@@ -89,14 +90,9 @@ export function EditorContainer(props: Props) {
       ref={containerRef}
       id={`editor-container-${id}`}
       onMouseLeave={handleContainerMouseLeave}
-      className={cn(
-        `editor-container relative cursor-text line-spacing-${displayConfig.lineSpacing ?? DEFAULT_DISPLAY_CONFIG.lineSpacing}`,
-        {
-          "active-editor": editor?.isFocused && editor?.isEditable,
-        },
-        displayConfig.fontSize ?? DEFAULT_DISPLAY_CONFIG.fontSize,
-        editorContainerClassName
-      )}
+      className={cn(getEditorContainerClassName(displayConfig, editorContainerClassName), {
+        "active-editor": editor?.isFocused && editor?.isEditable,
+      })}
     >
       {editor.isEditable && (
         <button

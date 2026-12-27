@@ -2,7 +2,7 @@
 import { TicketCheck } from "lucide-react";
 import { LinkOutline, TextOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
-import type { TPowerKCommandConfig } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import { useCopyLink, useCopyText } from "@/hooks/use-copy-link";
 import type { WorkItemCommandContext } from "./context";
 

@@ -82,7 +82,7 @@ duplicate 可跨用途，但目标重新执行大小/图片验证；非图片附
 | 415 asset.type_unsupported | 图片用途声明不是允许的4种栅格 MIME |
 | 422 validation_failed | 非法用途/范围/name/size格式等；沿用 shared.Invalid 字段顺序 |
 | 422 asset.content_invalid | 实物大小/MIME不符、图片头/尺寸非法、超过头部上限 |
-| 503 asset.busy | 未回收候选已3个；Retry-After:1 |
+| 503 asset.busy | 未回收候选已3个，且都还没过各自的安全时刻；Retry-After 是最早一个的安全时刻（至多约 60 秒） |
 | 503 asset.storage_unavailable | 独立 I/O 预算超时或请求取消之外的后端故障；Retry-After:1，不能映404 |
 | 503 server_busy | 既有 gate/锁等待转换只在 bootstrap，Retry-After:1 |
 

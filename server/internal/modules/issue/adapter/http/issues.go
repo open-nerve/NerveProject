@@ -49,7 +49,9 @@ func (h handler) GetIssueByIdentifier(ctx context.Context, req gen.GetIssueByIde
 // value given goes to the use case as it came, which checks it.
 func (h handler) UpdateIssue(ctx context.Context, req gen.UpdateIssueRequestObject) (gen.UpdateIssueResponseObject, error) {
 	p := domain.IssuePatch{SortOrder: req.Body.SortOrder, DescriptionHTML: req.Body.DescriptionHTML, Name: req.Body.Name, StateID: req.Body.StateID, Priority: (*domain.Priority)(req.Body.Priority),
-		AssigneeIDs: req.Body.AssigneeIds, LabelIDs: req.Body.LabelIds, ModuleIDs: req.Body.ModuleIds}
+		AssigneeIDs: req.Body.AssigneeIds, AddAssigneeIDs: req.Body.AddAssigneeIds, RemoveAssigneeIDs: req.Body.RemoveAssigneeIds,
+		LabelIDs: req.Body.LabelIds, AddLabelIDs: req.Body.AddLabelIds, RemoveLabelIDs: req.Body.RemoveLabelIds,
+		ModuleIDs: req.Body.ModuleIds, AddModuleIDs: req.Body.AddModuleIds, RemoveModuleIDs: req.Body.RemoveModuleIds}
 	p.SetStartDate, p.StartDate = given(req.Body.StartDate)
 	p.SetTargetDate, p.TargetDate = given(req.Body.TargetDate)
 	p.SetParentID, p.ParentID = given(req.Body.ParentID)

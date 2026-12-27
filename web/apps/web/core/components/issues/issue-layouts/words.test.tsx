@@ -32,6 +32,7 @@ vi.mock("@/hooks/store/user", () => ({
 }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({
   useIssueDetail: () => ({
+    rootIssueStore: { sends: { of: () => new Set() } },
     subIssues: { subIssuesByIssueId: () => ["a", "b"], stateDistributionByIssueId: () => ({ completed: ["a"] }) },
   }),
 }));

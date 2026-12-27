@@ -3,9 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { computedFn } from "mobx-utils";
 // nerve imports
 import type { IntakeIssue, IntakeStatus, IssueDetail, IssueIntake, Project } from "@nerve/api-client";
 import { EUserPermissions } from "@nerve/constants";
+// lib
+import { thisMinute } from "@/lib/today";
 
 /**
  * @description the status of the intake row at now, as nerve answers, lists and counts it (C7): a snooze whose time
@@ -17,6 +20,9 @@ export const effectiveStatus = (intake: IssueIntake, now: Date): IntakeStatus =>
   new Date(intake.snoozed_till).getTime() <= now.getTime()
     ? "pending"
     : intake.status;
+
+/** @description the status of the intake row now, for what is drawn, which is drawn again as the snooze ends (today.ts) */
+export const statusNow = computedFn((intake: IssueIntake) => effectiveStatus(intake, thisMinute()));
 
 /**
  * @description the work item nerve answered as the intake list shows it (IntakeIssue): the keys of the row alone, not

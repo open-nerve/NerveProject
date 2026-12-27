@@ -68,6 +68,9 @@ export const CustomTaskListExtension = TaskList.extend({
   },
 });
 
+/** What the checkbox of a task that says text is called. TipTap calls it in English, by what it said when it was drawn. */
+export const taskName = (text: string) => translate(text ? "editor.task_item" : "editor.empty_task_item", { text });
+
 export const CustomTaskItemExtension = TaskItem.extend({
   addAttributes() {
     const inherited: Attributes = this.parent?.() ?? {};
@@ -89,10 +92,8 @@ export const CustomTaskItemExtension = TaskItem.extend({
       const view = draw(props) as Required<Pick<NodeView, "dom" | "contentDOM" | "update">>;
       const checkbox = (view.dom as HTMLElement).querySelector("input")!;
       let { node } = props;
-      // TipTap names the checkbox in English, and by what the item said when it was drawn.
       const name = () => {
-        const text = node.textContent;
-        checkbox.ariaLabel = translate(text ? "editor.task_item" : "editor.empty_task_item", { text });
+        checkbox.ariaLabel = taskName(node.textContent);
       };
       name();
       return {

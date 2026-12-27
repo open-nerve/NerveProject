@@ -7,7 +7,7 @@
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // components
-import type { TPowerKPageType } from "@/components/power-k/core/types";
+import type { TPowerKPageType } from "@/lib/power-k/types";
 import { PowerKMembersMenu } from "@/components/power-k/menus/members";
 // hooks
 import { useMember } from "@/hooks/store/use-member";

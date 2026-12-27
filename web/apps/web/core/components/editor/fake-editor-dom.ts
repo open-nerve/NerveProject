@@ -2,9 +2,9 @@
 import { vi } from "vitest";
 
 /**
- * What jsdom lacks for the real editor (the editor-implementation modules): an observer and a clipboard event to
- * construct, animations to ask for, and the measures of a Range. Called before each test; vi.unstubAllGlobals and
- * vi.restoreAllMocks take back what they can.
+ * What jsdom lacks for the real editor (the editor-implementation modules): observers and a clipboard event to
+ * construct, animations to ask for, the measures of a Range, and a page in front. Every editor is on the screen. Called
+ * before each test; vi.unstubAllGlobals and vi.restoreAllMocks take back what they can.
  */
 export function editorDOM() {
   vi.stubGlobal(
@@ -15,6 +15,19 @@ export function editorDOM() {
       disconnect() {}
     }
   );
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(private readonly report: IntersectionObserverCallback) {}
+      observe(element: Element) {
+        // Not a dialog: Headless UI measures it at a report, and closes one without a size, as all are here.
+        if (!element.id.startsWith("editor-container-")) return;
+        this.report([{ isIntersecting: true } as IntersectionObserverEntry], this as never);
+      }
+      disconnect() {}
+    }
+  );
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
   vi.stubGlobal(
     "ClipboardEvent",
     class extends Event {

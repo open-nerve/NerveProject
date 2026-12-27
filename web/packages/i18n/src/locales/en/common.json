@@ -101,7 +101,14 @@
         "title": "The title of {name} was not saved",
         "description": "The description of {name} was not saved",
         "comment": "A comment on {name} was not saved",
-        "change": "The change to {name} was not saved"
+        "change": "The change to {name} was not saved",
+        "upload": "{name} did not finish uploading",
+        "removal": "{name} was not deleted"
+      },
+      "not_known": {
+        "title": "The title of {name} may not have been saved",
+        "description": "The description of {name} may not have been saved",
+        "change": "The change to {name} may not have been saved"
       }
     },
     "comment": {
@@ -187,6 +194,7 @@
   "saving": "Saving",
   "saved": "Saved",
   "save_failed": "Not saved",
+  "save_unknown": "May not be saved",
   "save_changes": "Save changes",
   "deactivate_account": "Deactivate account",
   "deactivate_account_description": "Signs you out everywhere; your password and personal access tokens stop working until an administrator of this server reactivates the account. Nothing is deleted.",

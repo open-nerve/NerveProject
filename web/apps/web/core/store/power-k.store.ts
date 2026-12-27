@@ -5,10 +5,10 @@
  */
 
 import { observable, action, makeObservable } from "mobx";
-// components
-import type { IPowerKCommandRegistry } from "@/components/power-k/core/registry";
-import { PowerKCommandRegistry } from "@/components/power-k/core/registry";
-import type { TPowerKContextType, TPowerKPageType } from "@/components/power-k/core/types";
+// lib
+import type { IPowerKCommandRegistry } from "@/lib/power-k/registry";
+import { PowerKCommandRegistry } from "@/lib/power-k/registry";
+import type { TPowerKContextType, TPowerKPageType } from "@/lib/power-k/types";
 
 export interface IPowerKStore {
   // observables

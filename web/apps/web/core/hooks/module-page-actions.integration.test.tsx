@@ -135,7 +135,7 @@ const writes: Record<
   "a removal from the module": {
     send: () => fixture.actions!.removeIssueFromView!("A", "old"),
     endpoint: ["PATCH", "/api/v0/issues/old"],
-    body: { module_ids: [M2, M3] },
+    body: { remove_module_ids: [M1] },
     confirmed: () => json(200, old({ module_ids: [M2, M3] })),
   },
   "a deletion": {

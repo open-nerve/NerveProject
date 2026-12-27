@@ -10,7 +10,7 @@ import { Attachments } from "@/components/assets/attachments/root";
 import { useCommentView } from "./use-comment-content";
 type Props = {
   workspaceSlug: string;
-  projectId: string | undefined;
+  projectId: string;
   issueId: string;
   commentId: string;
   disabled: boolean;
@@ -19,7 +19,7 @@ export const CommentAttachments = observer(function CommentAttachments(props: Pr
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const detail = useIssueDetail();
-  if (!props.projectId || !detail.comment.getCommentById(props.issueId, props.commentId)) return null;
+  if (!detail.comment.getCommentById(props.issueId, props.commentId)) return null;
   return (
     <section className="space-y-2">
       <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>

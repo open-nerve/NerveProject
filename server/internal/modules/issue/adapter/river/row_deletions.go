@@ -4,14 +4,25 @@ import (
 	"context"
 	"time"
 	"uuid"
+
+	"github.com/riverqueue/river"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 )
 
-// RowDeletions adapts deletion events to transactional River inserts.
+// RowDeletions adapts a deletion event to one transactional River insert of
+// all its jobs (app.RowDeletions).
 type RowDeletions struct{ inserter Inserter }
 
 func NewRowDeletions(i Inserter) *RowDeletions { return &RowDeletions{inserter: i} }
-func (r *RowDeletions) Enqueue(ctx context.Context, scope string, id uuid.UUID, at time.Time, by uuid.UUID) error {
-	args := DeleteRowsArgs{Scope: scope, ID: id, At: at, By: by}
-	opts := args.InsertOpts()
-	return r.inserter.InsertTx(ctx, args, &opts)
+
+// Enqueue inserts a job for each parent, at once.
+func (r *RowDeletions) Enqueue(ctx context.Context, parents []app.DeletedParent, at time.Time, by uuid.UUID) error {
+	params := make([]river.InsertManyParams, len(parents))
+	for n, parent := range parents {
+		args := DeleteRowsArgs{Scope: parent.Scope, ID: parent.ID, At: at, By: by}
+		opts := args.InsertOpts()
+		params[n] = river.InsertManyParams{Args: args, InsertOpts: &opts}
+	}
+	return r.inserter.InsertManyTx(ctx, params)
 }

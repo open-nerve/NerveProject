@@ -23,13 +23,12 @@ export const useMemberColumns = (workspaceSlug: string) => {
   const { data: currentUser } = useUser();
   const { allowPermissions } = useUserPermissions();
   const {
-    workspace: {
-      filtersStore: { filters, updateFilters },
-    },
+    workspace: { getFilters, updateFilters },
   } = useMember();
   const { language } = useTranslation();
 
   // derived values
+  const filters = getFilters(workspaceSlug);
   const isAdmin = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.WORKSPACE, workspaceSlug);
 
   // oxlint-disable-next-line unicorn/consistent-function-scoping
@@ -37,7 +36,7 @@ export const useMemberColumns = (workspaceSlug: string) => {
 
   // handlers
   const handleDisplayFilterUpdate = (filterUpdates: Partial<IMemberFilters>) => {
-    updateFilters(filterUpdates);
+    updateFilters(workspaceSlug, filterUpdates);
   };
 
   const columns = [

@@ -158,6 +158,43 @@ it("offers a named code-copy action that copies the actual code block text", asy
   }
 });
 
+const copyCode = () =>
+  act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Copy code"]')!.click());
+const alerts = () => [...document.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent);
+
+it("says so when the browser lets the page copy no code, until a copy goes through", async () => {
+  const current = await mount("<pre><code>const answer = 42;</code></pre>");
+  const writeText = vi.fn(async () => {});
+  writeText.mockRejectedValueOnce(new DOMException("Write permission denied.", "NotAllowedError"));
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  try {
+    await copyCode();
+    expect(alerts()).toEqual(["The code could not be copied. Try again."]);
+    expect(current.editor.getText()).toBe("const answer = 42;");
+    await copyCode();
+    expect(alerts()).toEqual([]);
+  } finally {
+    Reflect.deleteProperty(navigator, "clipboard");
+  }
+});
+
+it("copies code from a server on plain http, where there is no navigator.clipboard", async () => {
+  await mount("<pre><code>const answer = 42;</code></pre>");
+  const copied: string[] = [];
+  const execCommand = vi.fn(() => copied.push((document.activeElement as HTMLTextAreaElement).value) > 0);
+  Object.defineProperty(document, "execCommand", { configurable: true, value: execCommand });
+  try {
+    await copyCode();
+    expect(copied).toEqual(["const answer = 42;"]);
+    expect(alerts()).toEqual([]);
+    execCommand.mockReturnValueOnce(false);
+    await copyCode();
+    expect(alerts()).toEqual(["The code could not be copied. Try again."]);
+  } finally {
+    Reflect.deleteProperty(document, "execCommand");
+  }
+});
+
 it("ends the copied mark's timer when its code block goes away", async () => {
   const current = await mount("<p></p>");
   await act(async () => current.editor.commands.setContent("<pre><code>const answer = 42;</code></pre>"));
