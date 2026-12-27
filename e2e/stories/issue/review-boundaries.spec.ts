@@ -276,7 +276,7 @@ for (const language of ["en", "zh-CN"] as const) {
     await page.keyboard.press(`Shift+${tab}`);
     await expect(reaction).toBeFocused();
     await expect(reaction).toHaveCSS("outline-style", /^(auto|solid)$/);
-    const tooltip = page.getByRole("tooltip").filter({ hasText: "and 1 more" });
+    const tooltip = page.getByRole("tooltip").filter({ hasText: language === "en" ? "and 1 more" : "和另外 1 人" });
     await expect(tooltip).toBeVisible();
     expect((await reaction.getAttribute("aria-describedby"))?.split(" ")).toContain(await tooltip.getAttribute("id"));
     await c12Evidence(page, "B16", `review-${language}-reaction-tooltip`);
