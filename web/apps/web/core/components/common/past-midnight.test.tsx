@@ -139,6 +139,22 @@ it.each([
   expect(offered()).toEqual([`from ${after}`]);
 });
 
+it("a snooze opened just after the computer woke on another day offers that day's, and the page goes on to it too", async () => {
+  const chip = <IntakeStatusChip intake={{ status: "snoozed", snoozed_till: moment(20), duplicate_to_id: null }} />;
+  await show(chip);
+  expect(text()).toContain("description 8");
+  // no timer has run on in the meantime
+  vi.setSystemTime(new Date(2026, 9, 14, 9));
+  await show(
+    <>
+      {chip}
+      <InboxIssueSnoozeModal value={null} onClose={nothing} onSubmit={nothing} />
+    </>
+  );
+  expect(offered()).toEqual(["from 2026-10-15, 2026-10-15"]);
+  expect(text()).toContain("description 6");
+});
+
 it("a token's last day is the day after the new day at the earliest", async () => {
   await show(
     <ModalCore isOpen handleClose={nothing}>
