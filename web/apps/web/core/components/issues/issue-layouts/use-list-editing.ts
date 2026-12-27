@@ -8,7 +8,8 @@ import { useUserPermissions } from "@/hooks/store/user";
 
 /**
  * What the caller may do in a list page's list, by their role in each work item's project: to be called in what draws
- * the list, or a row of it, which is drawn again as a role changes. Nothing in a list that is read-only (ListPageView).
+ * the list, or a row of it, which is drawn again as a role changes. Nothing in a list that is read-only (its page's
+ * useReadOnly, LIST_PAGE_PARTS).
  */
 export function useListEditing(storeType: TListPageType, readOnly: boolean) {
   const { workspaceSlug, projectId } = useParams();
