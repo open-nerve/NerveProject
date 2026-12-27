@@ -84,7 +84,7 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
           customClassName="border-none"
           actionElement={
             <Button variant="secondary" onClick={() => resetFilters(rootIssueId)}>
-              {t("sub_work_item.empty_state.list_filters.action")}
+              {t("common.clear_filters")}
             </Button>
           }
         />

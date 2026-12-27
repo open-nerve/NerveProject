@@ -412,6 +412,7 @@
     "states": "状态",
     "state": "状态",
     "state_groups": "状态组",
+    "state_group": "状态组",
     "priority": "优先级",
     "project": "项目",
     "cycle": "周期",
@@ -436,6 +437,8 @@
       "message": "发生错误。请重试。"
     },
     "group_by": "分组方式",
+    "sub_group_by": "子分组方式",
+    "clear_filters": "清除过滤器",
     "work_item": "工作项",
     "sub_work_item": "子工作项",
     "add": "添加",
@@ -472,6 +475,10 @@
     },
     "done": "完成",
     "sub_work_items": "子工作项",
+    "sub_work_item_count": "{count} 个子工作项",
+    "sub_work_item_progress": "子工作项进度",
+    "no_sibling_work_items": "没有同级工作项",
+    "project_count": "{count} 个项目",
     "comment": "评论",
     "workspace_level": "工作区级别",
     "order_by": {

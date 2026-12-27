@@ -191,9 +191,6 @@
       "sub_list_filters": {
         "title": "您没有符合您应用的过滤器的子工作项。",
         "description": "要查看所有子工作项，请清除所有应用的过滤器。"
-      },
-      "list_filters": {
-        "action": "清除过滤器"
       }
     }
   },

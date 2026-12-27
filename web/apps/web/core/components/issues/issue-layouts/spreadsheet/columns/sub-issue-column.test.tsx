@@ -8,6 +8,7 @@ import { issueOf } from "@/store/issue/fake-issues";
 import { SpreadsheetSubIssueColumn } from "./sub-issue-column";
 
 let identifier: string | undefined;
+vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectIdentifierById: () => identifier }) }));
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -54,7 +55,7 @@ async function render(archived = false, sequence = 42, count = 2) {
 it.each([false, true])("opens the visible %s archived parent directly, with no fragment", async (archived) => {
   await render(archived);
   const link = host.querySelector("a")!;
-  expect(link.textContent).toBe("2 sub-work items");
+  expect(link.textContent).toBe("common.sub_work_item_count 2");
   expect(link.getAttribute("href")).toBe("/ws/browse/WEB-42");
   await act(async () => link.click());
   expect(host.querySelector("output")?.textContent).toBe("/ws/browse/WEB-42");
@@ -63,7 +64,7 @@ it("retains the count without a bad link when the directory has not loaded", asy
   identifier = undefined;
   await render();
   expect(host.querySelector("a")).toBeNull();
-  expect(host.textContent).toContain("2 sub-work items");
+  expect(host.textContent).toContain("common.sub_work_item_count 2");
 });
 it.each([0, -1, Number.NaN, Number.MAX_SAFE_INTEGER + 1])(
   "does not generate an invalid sequence link: %s",
@@ -75,5 +76,5 @@ it.each([0, -1, Number.NaN, Number.MAX_SAFE_INTEGER + 1])(
 it("does not offer a link for an empty count", async () => {
   await render(false, 42, 0);
   expect(host.querySelector("a")).toBeNull();
-  expect(host.textContent).toContain("0 sub-work items");
+  expect(host.textContent).toContain("common.sub_work_item_count 0");
 });

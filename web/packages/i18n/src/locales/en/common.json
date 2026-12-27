@@ -412,6 +412,7 @@
     "states": "States",
     "state": "State",
     "state_groups": "State groups",
+    "state_group": "State group",
     "priority": "Priority",
     "project": "Project",
     "cycle": "Cycle",
@@ -436,6 +437,8 @@
       "message": "Some error occurred. Please try again."
     },
     "group_by": "Group by",
+    "sub_group_by": "Sub-group by",
+    "clear_filters": "Clear filters",
     "work_item": "Work item",
     "sub_work_item": "Sub-work item",
     "add": "Add",
@@ -472,6 +475,10 @@
     },
     "done": "Done",
     "sub_work_items": "Sub-work items",
+    "sub_work_item_count": "{count, plural, one {# sub-work item} other {# sub-work items}}",
+    "sub_work_item_progress": "Sub-work-item progress",
+    "no_sibling_work_items": "No sibling work items",
+    "project_count": "{count, plural, one {# project} other {# projects}}",
     "comment": "Comment",
     "workspace_level": "Workspace level",
     "order_by": {

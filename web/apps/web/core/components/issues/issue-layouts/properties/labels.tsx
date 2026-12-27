@@ -48,7 +48,7 @@ const NoLabel = observer(function NoLabel({ isMobile, noLabelBorder, fullWidth, 
   const { t } = useTranslation();
 
   return (
-    <Tooltip label={`${t("common.labels")}: None`} disabled={isMobile}>
+    <Tooltip label={`${t("common.labels")}: ${t("common.none")}`} disabled={isMobile}>
       <div
         className={cn(
           "flex h-full items-center justify-center gap-2 rounded-sm px-2.5 py-1 text-caption-sm-regular hover:bg-layer-1",
@@ -91,7 +91,7 @@ function LabelSummary({ isMobile, fullWidth, noLabelBorder, disabled, projectLab
       <Tooltip label={`${t("common.labels")}: ${selectedLabelNames.join(", ")}`} layout="stacked" disabled={isMobile}>
         <div className="flex h-full items-center gap-1.5 text-secondary">
           <span className="h-2 w-2 flex-shrink-0 rounded-full bg-accent-primary" />
-          {`${value.length} Labels`}
+          {t("common.label_count", { count: value.length })}
         </div>
       </Tooltip>
     </div>
