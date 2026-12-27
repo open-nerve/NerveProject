@@ -19,7 +19,7 @@ import (
 // stored17 is note 17 as a read of it alone answers it.
 func stored17(w readWorld) app.StoredNotification {
 	later := now.Add(time.Hour)
-	return app.StoredNotification{Notification: app.Notification{ID: purgeID(17), WorkspaceID: w.workspace, ProjectID: w.project, IssueID: purgeID(1017),
+	return app.StoredNotification{Notification: app.Notification{ID: numberedID(17), WorkspaceID: w.workspace, ProjectID: w.project, IssueID: numberedID(1017),
 		Sender: domain.SenderMentioned, TriggeredByID: &w.alice, Data: noteData(17), State: domain.State{ReadAt: &minuteAgo, ArchivedAt: &minuteAgo,
 			SnoozedTill: &later}, CreatedAt: now.Add(-17 * time.Minute)}, IssueCreatedByID: &w.alice}
 }
@@ -36,17 +36,17 @@ func TestReadANotificationAlone(t *testing.T) {
 		"unlocked": s.GetNotification, "locked": s.LockNotification} {
 		t.Run(name, func(t *testing.T) {
 			err := tx.WithinTx(context.Background(), func(ctx context.Context) error {
-				got, found, err := read(ctx, purgeID(17), w.receiver)
+				got, found, err := read(ctx, numberedID(17), w.receiver)
 				if want := stored17(w); err != nil || !found || !reflect.DeepEqual(got, want) {
 					t.Fatalf("read %+v, %v, %v; want %+v", got, found, err, want)
 				}
-				if got, found, err := read(ctx, purgeID(11), w.receiver); err != nil || !found || got.IssueCreatedByID != nil || got.ProjectID != w.ops {
+				if got, found, err := read(ctx, numberedID(11), w.receiver); err != nil || !found || got.IssueCreatedByID != nil || got.ProjectID != w.ops {
 					t.Fatalf("an unknown creator's in an own-only project: %+v, %v, %v; want it, of no creator", got, found, err)
 				}
 				for _, miss := range []struct {
 					what         string
 					id, receiver uuid.UUID
-				}{{"carol's", purgeID(15), w.receiver}, {"his, as carol", purgeID(1), w.carol}, {"deleted", purgeID(14), w.receiver},
+				}{{"carol's", numberedID(15), w.receiver}, {"his, as carol", numberedID(1), w.carol}, {"deleted", numberedID(14), w.receiver},
 					{"none", uuid.NewV7(), w.receiver}} {
 					if got, found, err := read(ctx, miss.id, miss.receiver); err != nil || found || !reflect.DeepEqual(got, app.StoredNotification{}) {
 						t.Fatalf("%s: %+v, %v, %v; want not found", miss.what, got, found, err)
@@ -70,13 +70,13 @@ func TestLockNotification(t *testing.T) {
 	tx := postgres.NewTxManager(pool, time.Second)
 	held := func(id uuid.UUID) bool { return pgtest.RowWaits(t, pool, "notifications", id, "FOR NO KEY UPDATE") }
 	err := tx.WithinTx(context.Background(), func(ctx context.Context) error {
-		if _, found, err := s.GetNotification(ctx, purgeID(1), w.receiver); err != nil || !found || held(purgeID(1)) {
-			t.Fatalf("the unlocked read: %v, %v, held %v; want it found and not held", found, err, held(purgeID(1)))
+		if _, found, err := s.GetNotification(ctx, numberedID(1), w.receiver); err != nil || !found || held(numberedID(1)) {
+			t.Fatalf("the unlocked read: %v, %v, held %v; want it found and not held", found, err, held(numberedID(1)))
 		}
-		if _, found, err := s.LockNotification(ctx, purgeID(1), w.receiver); err != nil || !found {
+		if _, found, err := s.LockNotification(ctx, numberedID(1), w.receiver); err != nil || !found {
 			t.Fatalf("the locked read: %v, %v", found, err)
 		}
-		if !held(purgeID(1)) || held(purgeID(2)) {
+		if !held(numberedID(1)) || held(numberedID(2)) {
 			t.Fatal("the locked read does not hold its row alone FOR NO KEY UPDATE")
 		}
 		return nil
@@ -84,7 +84,7 @@ func TestLockNotification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if held(purgeID(1)) {
+	if held(numberedID(1)) {
 		t.Fatal("the row is still held after the transaction")
 	}
 	lockWhileDeleted(t, s, pool, w)
@@ -99,7 +99,7 @@ func lockWhileDeleted(t *testing.T, s *postgresadapter.Store, pool *pgxpool.Pool
 		t.Fatal(err)
 	}
 	defer func() { _ = deleter.Rollback(context.Background()) }()
-	if _, err := deleter.Exec(pgtest.Soon(t), "UPDATE notifications SET deleted_at = $2, updated_at = $2 WHERE id = $1", purgeID(2), now); err != nil {
+	if _, err := deleter.Exec(pgtest.Soon(t), "UPDATE notifications SET deleted_at = $2, updated_at = $2 WHERE id = $1", numberedID(2), now); err != nil {
 		t.Fatal(err)
 	}
 	type answer struct {
@@ -111,7 +111,7 @@ func lockWhileDeleted(t *testing.T, s *postgresadapter.Store, pool *pgxpool.Pool
 		var a answer
 		a.err = postgres.NewTxManager(pool, time.Second).WithinTx(soon, func(ctx context.Context) error {
 			var err error
-			_, a.found, err = s.LockNotification(ctx, purgeID(2), w.receiver)
+			_, a.found, err = s.LockNotification(ctx, numberedID(2), w.receiver)
 			return err
 		})
 		done <- a
@@ -136,10 +136,10 @@ func TestUpdateNotification(t *testing.T) {
 	want := stored17(w).Notification
 	want.State = domain.State{ReadAt: &read, SnoozedTill: &till}
 	err := postgres.NewTxManager(pool, time.Second).WithinTx(context.Background(), func(ctx context.Context) error {
-		if _, found, err := s.LockNotification(ctx, purgeID(17), w.receiver); err != nil || !found {
+		if _, found, err := s.LockNotification(ctx, numberedID(17), w.receiver); err != nil || !found {
 			t.Fatalf("lock: %v, %v", found, err)
 		}
-		got, err := s.UpdateNotification(ctx, app.StateWrite{ID: purgeID(17), ReceiverID: w.receiver, State: want.State, At: at})
+		got, err := s.UpdateNotification(ctx, app.StateWrite{ID: numberedID(17), ReceiverID: w.receiver, State: want.State, At: at})
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Fatalf("updated %+v, %v; want %+v", got, err, want)
 		}
@@ -148,26 +148,26 @@ func TestUpdateNotification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := stamps(t, pool, purgeID(17))[0]; got != stamp(nil, at, &w.receiver) {
+	if got := stamps(t, pool, numberedID(17))[0]; got != stamp(nil, at, &w.receiver) {
 		t.Fatalf("stamped %s; want the change's moment and its receiver", got)
 	}
-	stored, found, err := s.GetNotification(context.Background(), purgeID(17), w.receiver)
+	stored, found, err := s.GetNotification(context.Background(), numberedID(17), w.receiver)
 	if wantStored := (app.StoredNotification{Notification: want, IssueCreatedByID: &w.alice}); err != nil || !found || !reflect.DeepEqual(stored, wantStored) {
 		t.Fatalf("stored %+v, %v, %v; want %+v", stored, found, err, wantStored)
 	}
 	want.State = domain.State{ArchivedAt: &read}
-	if got, err := s.UpdateNotification(context.Background(), app.StateWrite{ID: purgeID(17), ReceiverID: w.receiver, State: want.State, At: at}); err != nil ||
+	if got, err := s.UpdateNotification(context.Background(), app.StateWrite{ID: numberedID(17), ReceiverID: w.receiver, State: want.State, At: at}); err != nil ||
 		!reflect.DeepEqual(got, want) {
 		t.Fatalf("updated %+v, %v; want read and snoozed cleared, archived: %+v", got, err, want)
 	}
-	before := stamps(t, pool, purgeID(15), purgeID(1), purgeID(14))
-	for _, bad := range []app.StateWrite{{ID: purgeID(15), ReceiverID: w.receiver, At: at}, {ID: purgeID(1), ReceiverID: w.carol, At: at},
-		{ID: purgeID(14), ReceiverID: w.receiver, At: at}} {
+	before := stamps(t, pool, numberedID(15), numberedID(1), numberedID(14))
+	for _, bad := range []app.StateWrite{{ID: numberedID(15), ReceiverID: w.receiver, At: at}, {ID: numberedID(1), ReceiverID: w.carol, At: at},
+		{ID: numberedID(14), ReceiverID: w.receiver, At: at}} {
 		if _, err := s.UpdateNotification(context.Background(), bad); err == nil {
 			t.Fatalf("wrote %+v", bad)
 		}
 	}
-	if got := stamps(t, pool, purgeID(15), purgeID(1), purgeID(14)); !reflect.DeepEqual(got, before) {
+	if got := stamps(t, pool, numberedID(15), numberedID(1), numberedID(14)); !reflect.DeepEqual(got, before) {
 		t.Fatalf("carol's, bob's as carol and the deleted one %v; want them as they were: %v", got, before)
 	}
 }

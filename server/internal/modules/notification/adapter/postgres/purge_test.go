@@ -2,7 +2,6 @@ package postgresadapter_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -16,7 +15,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
-	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge/purgetest"
 )
 
 var now = time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)
@@ -38,7 +37,9 @@ func exec(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) {
 	}
 }
 
-func purgeID(n int) uuid.UUID { return uuid.MustParse(fmt.Sprintf("0199a2b4-0000-7000-8000-%012x", n)) }
+func numberedID(n int) uuid.UUID {
+	return uuid.MustParse(fmt.Sprintf("0199a2b4-0000-7000-8000-%012x", n))
+}
 
 // world is an account, a workspace and its project, written directly: identity, workspace and project own them.
 type world struct{ receiver, workspace, project uuid.UUID }
@@ -61,66 +62,13 @@ func notificationRow(t *testing.T, pool *pgxpool.Pool, w world, id uuid.UUID, de
 		id, w.workspace, w.project, w.receiver, now.Add(-90*24*time.Hour), deleted)
 }
 
-// The purge deletes, a bounded page at a time after its cursor, the notifications deleted before the cutoff, each
-// page committed on the pool whatever the caller's transaction does; the notification deleted at the cutoff, a recent
-// one and a live one stay. The module's purger binds the table. Dropping the cursor, the limit, the pool or using <=
-// fails here.
 func TestPurgeNotifications(t *testing.T) {
-	s, pool := newStore(t)
-	ctx := context.Background()
+	_, pool := newStore(t)
 	w := newWorld(t, pool)
-	cutoff := now.Add(-60 * 24 * time.Hour)
-	old, older, recent := now.Add(-61*24*time.Hour), now.Add(-62*24*time.Hour), now.Add(-59*24*time.Hour)
-	for _, row := range []struct {
-		n  int
-		at *time.Time
-	}{{30, &older}, {10, &old}, {20, &cutoff}, {40, &recent}, {50, nil}, {60, &old}} {
-		notificationRow(t, pool, w, purgeID(row.n), row.at)
-	}
-	first, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: "notifications"})
-	if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.Cursor.After != purgeID(10) {
-		t.Fatalf("first batch=%+v,%v; want the lowest eligible id only", first, err)
-	}
-	skipped, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: "notifications", After: purgeID(60)})
-	if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 {
-		t.Fatalf("after the greatest=%+v,%v; want empty", skipped, err)
-	}
-	rollback := errors.New("rollback the caller")
-	err = postgres.NewTxManager(pool, time.Second).WithinTx(ctx, func(txctx context.Context) error {
-		page, err := s.Purger().Page(txctx, cutoff, 1, purge.Cursor{Table: "notifications", After: purgeID(10)})
-		if err != nil || page.Scanned != 1 || page.Deleted != 1 || page.Cursor.After != purgeID(30) {
-			t.Fatalf("page in a caller's transaction=%+v,%v; want 30", page, err)
-		}
-		return rollback
-	})
-	if !errors.Is(err, rollback) {
-		t.Fatal(err)
-	}
 	purger := notification.Provide(pool).Purger
+	purgetest.Table{Name: "notifications", Pool: pool, Tx: postgres.NewTxManager(pool, time.Second), Purger: purger, Now: now,
+		Insert: func(n int, deleted *time.Time) { notificationRow(t, pool, w, purgetest.ID(n), deleted) }}.Check(t)
 	if !slices.Equal(purger.Tables(), []string{"notifications"}) || len(purger.ProtectedTables()) != 0 {
-		t.Fatalf("directory=%v protected=%v; want notifications alone, unprotected", purger.Tables(), purger.ProtectedTables())
-	}
-	deleted := 0
-	cursor := purge.Cursor{}
-	for {
-		p, err := purger.Page(ctx, cutoff, 1, cursor)
-		if err != nil {
-			t.Fatal(err)
-		}
-		deleted += p.Deleted
-		if p.Done {
-			break
-		}
-		cursor = p.Cursor
-	}
-	if deleted != 1 {
-		t.Fatalf("module purge deleted %d; want the remaining one, the caller's rollback undoing no page", deleted)
-	}
-	var left []uuid.UUID
-	if err := pool.QueryRow(ctx, "SELECT coalesce(array_agg(id ORDER BY id),'{}') FROM notifications").Scan(&left); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(left, []uuid.UUID{purgeID(20), purgeID(40), purgeID(50)}) {
-		t.Fatalf("boundary/recent/live=%v; want 20,40,50", left)
+		t.Errorf("purges %q, %q of them protected; want notifications alone, unprotected", purger.Tables(), purger.ProtectedTables())
 	}
 }

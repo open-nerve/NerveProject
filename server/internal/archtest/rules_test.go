@@ -265,6 +265,7 @@ var testHelpers = []string{
 	"internal/platform/containertest",
 	"internal/platform/httpserver/apitest",
 	"internal/platform/postgres/pgtest",
+	"internal/platform/purge/purgetest",
 	"internal/platform/s3test",
 	"internal/modules/asset/adapter/storagetest",
 }
