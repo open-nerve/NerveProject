@@ -4,14 +4,13 @@
  * See the LICENSE file for details.
  */
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { sortBy } from "lodash-es";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 // nerve ui
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 import { ProfileAvatar } from "@/components/assets/profile-image";
-import { Loader } from "@nerve/ui";
 // components
 import { FilterHeader, FilterOption } from "@/components/issues/issue-layouts/filters";
 // hooks
@@ -38,22 +37,18 @@ export const FilterAssignees = observer(function FilterAssignees(props: Props) {
 
   const appliedFiltersCount = appliedFilters?.length ?? 0;
 
-  const sortedOptions = useMemo(() => {
-    const filteredOptions = (memberIds || []).filter((memberId) =>
+  const sortedOptions = sortBy(
+    (memberIds ?? []).filter((memberId) =>
       getUserDetails(memberId)?.display_name.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-
-    return sortBy(filteredOptions, [
+    ),
+    [
       (memberId) => !(appliedFilters ?? []).includes(memberId),
       (memberId) => memberId !== currentUser?.id,
       (memberId) => getUserDetails(memberId)?.display_name.toLowerCase(),
-    ]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery]);
+    ]
+  );
 
   const handleViewToggle = () => {
-    if (!sortedOptions) return;
-
     if (itemsToRender === sortedOptions.length) setItemsToRender(5);
     else setItemsToRender(sortedOptions.length);
   };
@@ -67,49 +62,41 @@ export const FilterAssignees = observer(function FilterAssignees(props: Props) {
       />
       {previewEnabled && (
         <div>
-          {sortedOptions ? (
-            sortedOptions.length > 0 ? (
-              <>
-                {sortedOptions.slice(0, itemsToRender).map((memberId) => {
-                  const member = getUserDetails(memberId);
+          {sortedOptions.length > 0 ? (
+            <>
+              {sortedOptions.slice(0, itemsToRender).map((memberId) => {
+                const member = getUserDetails(memberId);
 
-                  if (!member) return null;
-                  return (
-                    <FilterOption
-                      key={`assignees-${member.id}`}
-                      isChecked={!!appliedFilters?.includes(member.id)}
-                      onClick={() => handleUpdate(member.id)}
-                      icon={
-                        <ProfileAvatar
-                          alt={member.display_name}
-                          fallback={member.display_name?.[0]?.toUpperCase()}
-                          source={{ kind: "member", workspaceID: imageWorkspace?.id ?? "", memberID: member.id }}
-                          size="xs"
-                        />
-                      }
-                      title={currentUser?.id === member.id ? t("you") : member?.display_name}
-                    />
-                  );
-                })}
-                {sortedOptions.length > 5 && (
-                  <button
-                    type="button"
-                    className="ml-8 text-11 font-medium text-accent-primary"
-                    onClick={handleViewToggle}
-                  >
-                    {itemsToRender === sortedOptions.length ? t("common.view_less") : t("common.view_all")}
-                  </button>
-                )}
-              </>
-            ) : (
-              <p className="text-11 text-placeholder italic">{t("common.search.no_matches_found")}</p>
-            )
+                if (!member) return null;
+                return (
+                  <FilterOption
+                    key={`assignees-${member.id}`}
+                    isChecked={!!appliedFilters?.includes(member.id)}
+                    onClick={() => handleUpdate(member.id)}
+                    icon={
+                      <ProfileAvatar
+                        alt={member.display_name}
+                        fallback={member.display_name?.[0]?.toUpperCase()}
+                        source={{ kind: "member", workspaceID: imageWorkspace?.id ?? "", memberID: member.id }}
+                        size="xs"
+                      />
+                    }
+                    title={currentUser?.id === member.id ? t("you") : member?.display_name}
+                  />
+                );
+              })}
+              {sortedOptions.length > 5 && (
+                <button
+                  type="button"
+                  className="ml-8 text-11 font-medium text-accent-primary"
+                  onClick={handleViewToggle}
+                >
+                  {itemsToRender === sortedOptions.length ? t("common.view_less") : t("common.view_all")}
+                </button>
+              )}
+            </>
           ) : (
-            <Loader className="space-y-2">
-              <Loader.Item height="20px" />
-              <Loader.Item height="20px" />
-              <Loader.Item height="20px" />
-            </Loader>
+            <p className="text-11 text-placeholder italic">{t("common.search.no_matches_found")}</p>
           )}
         </div>
       )}
