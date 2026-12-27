@@ -20,6 +20,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // The one style sheet a test reads (styles/globals.test.ts); any other is empty in the tests.
+    css: { include: [/\/styles\/globals\.css/] },
     setupFiles: ["./vitest.setup.ts"],
     // The first test of a file, or its hook, often loads the app's whole module graph (`await import`): on a busy machine
     // that alone takes longer than vitest's 5 and 10 seconds, and fails the next test too. The limits end a test that
