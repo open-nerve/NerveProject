@@ -193,15 +193,11 @@ func TestAssetCleanupGoesOnPastAnInventoryItCannotRead(t *testing.T) {
 	assertInventoryObject(t, objects, orphan, false)
 }
 
-// failingReferences fails the reads of the assets' rows, or the transaction
-// they are read in, with the error it is.
+// failingReferences fails the reads of the assets' rows with the error it is.
 type failingReferences struct{ error }
 
-func (f failingReferences) LockAssets(context.Context, []uuid.UUID) ([]domain.Asset, error) {
+func (f failingReferences) FindAssets(context.Context, []uuid.UUID) ([]domain.Asset, error) {
 	return nil, f.error
-}
-func (f failingReferences) WithinTx(context.Context, func(context.Context) error) error {
-	return f.error
 }
 
 // What the database still refers to is what tells an object in use from an
@@ -227,20 +223,15 @@ func TestAssetCleanupDeletesNoObjectWhoseReferencesItCannotRead(t *testing.T) {
 	physical = w.now
 	from := app.SweepCursor{Version: 1, Stage: "objects", Cutoff: w.now, RuntimeCutoff: w.now.Add(-24 * time.Hour)}
 	fault := failingReferences{errors.New("the database does not answer")}
-	for name, without := range map[string]func(d *app.CleanupDeps){
-		"rows":        func(d *app.CleanupDeps) { d.Locks = fault },
-		"transaction": func(d *app.CleanupDeps) { d.Tx = fault },
-	} {
-		d := w.cleanupDeps(objects, nil, w.now)
-		without(&d)
-		r, err := app.NewCleanup(d).Execute(t.Context(), from)
-		if !errors.Is(err, fault.error) || r.Cursor != from || r.Complete || r.Removed != 0 {
-			t.Errorf("a sweep without the %s: %+v %v; want it stopped where it began, with the error", name, r, err)
-		}
-		assertInventoryObject(t, objects, final.Key, true)
-		assertInventoryObject(t, objects, orphan, true)
+	d := w.cleanupDeps(objects, nil, w.now)
+	d.References = fault
+	r, err := app.NewCleanup(d).Execute(t.Context(), from)
+	if !errors.Is(err, fault.error) || r.Cursor != from || r.Complete || r.Removed != 0 {
+		t.Errorf("a sweep without the rows: %+v %v; want it stopped where it began, with the error", r, err)
 	}
-	r, err := w.cleanup(objects, nil, w.now).Execute(t.Context(), from)
+	assertInventoryObject(t, objects, final.Key, true)
+	assertInventoryObject(t, objects, orphan, true)
+	r, err = w.cleanup(objects, nil, w.now).Execute(t.Context(), from)
 	if err != nil || !r.Complete || r.Removed != 1 || r.Failed != 0 {
 		t.Fatalf("the next run from there: %+v %v; want the orphan deleted", r, err)
 	}

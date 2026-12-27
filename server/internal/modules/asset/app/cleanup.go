@@ -41,6 +41,7 @@ func (r *SweepResult) passOver(err error) {
 
 type CleanupDeps struct {
 	Rows                     RecoveryReader
+	References               AssetSetReader
 	Locks                    AssetLocker
 	Writer                   MetadataWriter
 	Parents                  ParentDeletionReader

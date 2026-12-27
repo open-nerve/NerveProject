@@ -9,6 +9,17 @@ import (
 )
 
 func (u *Cleanup) cleanRow(ctx context.Context, snapshot domain.Asset, facts map[ParentKey]DeletionStamp, cutoff, until time.Time) (int, bool, error) {
+	// settle marks what is to be done about a, and answers the objects to
+	// delete and whether it marked anything.
+	settle := func(a *domain.Asset) ([]domain.ObjectKey, bool) {
+		deleted := applyDeletionFacts(a, facts, cutoff)
+		keys, claimed := claimObjects(a, cutoff.Add(-u.d.PurgeAfter), u.d.RuntimeNow())
+		return keys, deleted || claimed
+	}
+	// Nothing, for most: they are not locked to find it out again.
+	if keys, changed := settle(&snapshot); len(keys) == 0 && !changed {
+		return 0, true, nil
+	}
 	var keys []domain.ObjectKey
 	err := u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
 		rows, err := u.d.Locks.LockAssets(ctx, []uuid.UUID{snapshot.ID})
@@ -22,11 +33,8 @@ func (u *Cleanup) cleanRow(ctx context.Context, snapshot domain.Asset, facts map
 		if a.Placement != snapshot.Placement || a.StorageRevision != snapshot.StorageRevision {
 			return nil
 		}
-		changed := applyDeletionFacts(&a, facts, cutoff)
-		claimed, altered := claimObjects(&a, cutoff.Add(-u.d.PurgeAfter), u.d.RuntimeNow())
-		keys = claimed
-		changed = changed || altered
-		if changed {
+		var changed bool
+		if keys, changed = settle(&a); changed {
 			_, err = u.d.Writer.SaveAsset(ctx, a)
 		}
 		return err

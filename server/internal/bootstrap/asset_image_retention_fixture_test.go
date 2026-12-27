@@ -179,7 +179,7 @@ func cleanImageObjects(t *testing.T, w imageRetentionWorld, objects assetStore) 
 	t.Helper()
 	rows := assetpg.New(w.pool)
 	parents := assetParentReader{workspaces: workspace.Provide(w.pool, protectedAssetReferences()).AssetParents, projects: project.Provide(w.pool, protectedAssetReferences()).AssetParents, issues: issue.Provide(w.pool, protectedAssetReferences()).AssetParents}
-	uc := assetapp.NewCleanup(assetapp.CleanupDeps{Rows: rows, Locks: rows, Writer: rows, Parents: parents, Objects: objects, Inventory: objects, Temporary: objects,
+	uc := assetapp.NewCleanup(assetapp.CleanupDeps{Rows: rows, References: rows, Locks: rows, Writer: rows, Parents: parents, Objects: objects, Inventory: objects, Temporary: objects,
 		Tx: postgres.NewTxManager(w.pool, time.Second), Clock: clockAt(w.now), RuntimeNow: time.Now, Batch: 1, Budget: time.Second, OperationTimeout: time.Second, PurgeAfter: 60 * 24 * time.Hour})
 	var cursor assetapp.SweepCursor
 	failed := 0

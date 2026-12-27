@@ -98,26 +98,24 @@ func (u *Cleanup) inventoryReferences(ctx context.Context, ids []uuid.UUID) (map
 	if len(ids) == 0 {
 		return references, nil
 	}
-	// This transaction reads only asset-owned rows. It never goes back to an
-	// owner lock. Every phase, including reclaiming, protects its exact key.
-	err := u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
-		rows, err := u.d.Locks.LockAssets(ctx, ids)
-		if err != nil {
-			return err
-		}
-		for _, a := range rows {
-			for _, record := range []*domain.ObjectRecord{a.Metadata.Staging, a.Metadata.Final} {
-				if record != nil {
-					references[record.Key] = true
-				}
-			}
-			for _, candidate := range a.Metadata.Candidates {
-				references[candidate.Key] = true
+	// Read without a lock: a row names a key from before its object is written
+	// until its deletion is confirmed, in every phase, so whatever a write
+	// under way makes of it, the row as it was names the key too.
+	rows, err := u.d.References.FindAssets(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range rows {
+		for _, record := range []*domain.ObjectRecord{a.Metadata.Staging, a.Metadata.Final} {
+			if record != nil {
+				references[record.Key] = true
 			}
 		}
-		return nil
-	})
-	return references, err
+		for _, candidate := range a.Metadata.Candidates {
+			references[candidate.Key] = true
+		}
+	}
+	return references, nil
 }
 
 func (u *Cleanup) cleanTemporaryPage(ctx context.Context, result *SweepResult) error {

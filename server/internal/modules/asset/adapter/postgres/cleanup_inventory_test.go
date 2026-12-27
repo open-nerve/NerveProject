@@ -1,6 +1,7 @@
 package postgresadapter
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/storagetest"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 func inventoryStore(t *testing.T, now *time.Time) (*local.Store, string) {
@@ -218,4 +220,58 @@ func TestAssetCleanupStrictBusinessBoundaries(t *testing.T) {
 	}
 	assertInventoryObject(t, objects, staging.Key, false)
 	assertInventoryObject(t, objects, final.Key, false)
+}
+
+// openedTx counts the transactions a cleanup opens.
+type openedTx struct {
+	shared.TxManager
+	opened int
+}
+
+func (m *openedTx) WithinTx(ctx context.Context, fn func(context.Context) error) error {
+	m.opened++
+	return m.TxManager.WithinTx(ctx, fn)
+}
+
+// Most files have nothing to be done about them, hour after hour: the sweep
+// reads them, in the rows and by the objects that they name, and opens no
+// transaction, so it locks none of them. One that has a failed attempt to
+// reclaim takes the two of its own.
+func TestAssetCleanupOpensNoTransactionForAFileWithNothingToDo(t *testing.T) {
+	w := newAssetWorld(t)
+	physical := w.now.Add(-25 * time.Hour)
+	objects, _ := inventoryStore(t, &physical)
+	old := w
+	old.now = physical
+	a := w.asset(domain.ScopeIssue)
+	a.Uploaded, a.BoundAt = true, &w.now
+	final := old.object(t, objects, a, 'o')
+	a.Metadata.Final = &final
+	stored, err := w.store.CreateAsset(t.Context(), a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	physical = w.now
+	sweep := func(want int) {
+		t.Helper()
+		deps := w.cleanupDeps(objects, nil, w.now)
+		tx := &openedTx{TxManager: deps.Tx}
+		deps.Tx = tx
+		result, err := app.NewCleanup(deps).Execute(t.Context(), app.SweepCursor{})
+		if err != nil || !result.Complete || result.Failed != 0 || result.Scanned != 2 || tx.opened != want {
+			t.Fatalf("Execute() = %+v, %v in %d transactions; want the row and its object scanned in %d", result, err, tx.opened, want)
+		}
+		assertInventoryObject(t, objects, final.Key, true)
+	}
+	sweep(0)
+	failed, err := domain.NewObjectKey('o', a.ID, uuid.NewV7())
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored.Metadata.Candidates = []domain.Candidate{{ObjectRecord: domain.ObjectRecord{Key: failed, Phase: domain.ObjectActive, SafeAfter: w.now.Add(-time.Minute), Size: a.Size, ContentType: a.ContentType},
+		LeaseUntil: w.now.Add(-time.Hour)}}
+	if _, err := w.store.SaveAsset(t.Context(), stored); err != nil {
+		t.Fatal(err)
+	}
+	sweep(2)
 }
