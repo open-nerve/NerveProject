@@ -1,5 +1,5 @@
-// The browsers check: a story that drives a page runs in Chromium, Firefox and WebKit, in one of the e2e configs that
-// have the three as projects, or CHROMIUM_ALONE says why it runs in Chromium alone. A new story that no pattern of
+// The browsers check: a story that drives a page runs in Chromium, Firefox and WebKit, by the e2e configs that have the
+// three as projects, or CHROMIUM_ALONE says why it runs in Chromium alone. A new story that no pattern of
 // those configs takes would otherwise be left out of the run before a release, and nothing would say so.
 // Which config takes which story is Playwright's own answer (`--list`, which starts no browser, server or container).
 // usage: node tools/browsers.mjs   (from anywhere)
@@ -19,6 +19,10 @@ const CHROMIUM_ALONE = [
   { stories: /^workspace\//, why: LATER },
   { stories: /^project\//, why: LATER },
   { stories: /^smoke\/s(?:5-maintenance|6-dialogs|7-chinese(?:-\w+)?|8-sidebar)\.spec\.ts /, why: LATER },
+  {
+    stories: /^smoke\/s5-region-crash\.spec\.ts /,
+    why: "a crash is caught as the page renders, by React, which is the same in every browser",
+  },
   {
     stories: /^smoke\/static-resources\.spec\.ts /,
     why: "a check of the stories' own guard; the default config runs it in Firefox too, whose aborted images it is about",
@@ -66,14 +70,10 @@ function drivesPage({ file, line, story }) {
 
 const configs = fs.readdirSync(E2E).filter((file) => /^playwright\..+\.config\.ts$/.test(file));
 const [ordinary, ...others] = await Promise.all([DEFAULT, ...configs].map(list));
-const inThree = new Set(
-  others
-    .filter((stories) => THREE.every((browser) => stories.some(({ project }) => project === browser)))
-    .flat()
-    .map(({ story }) => story)
-);
+const run = new Set(others.flat().map(({ project, story }) => `${project} ${story}`));
+const inThree = (story) => THREE.every((browser) => run.has(`${browser} ${story}`));
 const pages = ordinary.filter((entry) => entry.project === "chromium" && drivesPage(entry));
-const outside = pages.filter(({ story }) => !inThree.has(story)).map(({ story }) => story);
+const outside = pages.filter(({ story }) => !inThree(story)).map(({ story }) => story);
 
 const problems = [
   ...outside
