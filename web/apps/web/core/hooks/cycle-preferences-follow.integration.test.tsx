@@ -13,7 +13,7 @@ import type { IIssueDisplayFilterOptions } from "@nerve/types";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import { loadProjects, preferencesOf } from "@/store/project/fake-projects";
 import { usePlanningPagePreferencesFollow } from "./use-planning-page-preferences-follow";
@@ -28,7 +28,7 @@ const fixture = vi.hoisted(() => ({
   actions: undefined as IssueActions | undefined,
   follow: undefined as ReturnType<typeof usePlanningPagePreferencesFollow> | undefined,
 }));
-vi.mock("@/lib/store-context", async () => {
+vi.mock("@/hooks/store/store-context", async () => {
   const { createContext } = await import("react");
   return {
     StoreContext: createContext(undefined),

@@ -22,7 +22,7 @@ import { tokenManager } from "@/lib/auth/api-client";
 import { useSession } from "@/lib/auth/use-session";
 import { workspaceSlugIn } from "@/lib/landing";
 import { useRouteTable } from "@/lib/router-now";
-import { isOnboarded, useLanding } from "@/lib/use-landing";
+import { isOnboarded, useLanding } from "@/layouts/wrappers/use-landing";
 import { useCurrentUserFetch } from "@/hooks/use-current-user-fetch";
 
 type TAuthenticationWrapper = {

@@ -17,14 +17,14 @@ import type { Issue, Project } from "@nerve/api-client";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { cycleRequests, loadCycle, progressOf } from "@/store/planning/fake-cycles";
 import { cycleOf, stateOf } from "@/store/project/fake-projects";
 import { ActiveCycleStats } from "./cycle-stats";
 
 const fixture = vi.hoisted(() => ({ session: { loginId: "one" } }));
-vi.mock("@/lib/store-context", async () => {
+vi.mock("@/hooks/store/store-context", async () => {
   const { createContext } = await import("react");
   return { StoreContext: createContext(undefined), rootStore: undefined };
 });

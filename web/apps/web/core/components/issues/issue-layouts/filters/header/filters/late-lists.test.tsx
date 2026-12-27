@@ -13,7 +13,7 @@ import { FilterState } from "./state";
 // untouched: the members and the states come from the panel, the projects from the store.
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: undefined, publicClient: undefined }));
-vi.mock("@/lib/store-context", () => ({ StoreContext: undefined, rootStore: undefined }));
+vi.mock("@/hooks/store/store-context", () => ({ StoreContext: undefined, rootStore: undefined }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => undefined }));

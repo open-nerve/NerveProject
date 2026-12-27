@@ -17,7 +17,7 @@ vi.mock("@/lib/auth/api-client", async () => ({
     fetch: (request: Request) => nerve().fetch(request),
   }),
 }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let renderer: Root, host: HTMLDivElement, cache: Cache<InvitationPreview>;
 const preview = (url = "/static/public.png", expires = Date.now() + 60_000): InvitationPreview => ({

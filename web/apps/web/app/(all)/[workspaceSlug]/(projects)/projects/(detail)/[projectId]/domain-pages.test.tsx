@@ -8,7 +8,7 @@ import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
 import { tokenManager } from "@/lib/auth/api-client";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { RootStore } from "@/store/root.store";
 import { RouterStore } from "@/store/router.store";
 import { InstanceStore } from "@/store/instance.store";

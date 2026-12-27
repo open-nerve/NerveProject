@@ -9,7 +9,7 @@ import { toProjectFilters } from "@/lib/issue-filters";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { EIssuesStoreType } from "@nerve/types";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "archive" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 const tabs: Awaited<ReturnType<typeof issueStoreTab>>[] = [];
 async function archiveTab(account = "alice") {
   const tab = await issueStoreTab();

@@ -11,7 +11,7 @@ import { deletedIssue, issueDetailOf, issueOf, issueStoreTab, wholeView } from "
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 
 const X = "/api/v0/issues/x";
 const EARLIER = "2026-10-27T00:00:00Z";

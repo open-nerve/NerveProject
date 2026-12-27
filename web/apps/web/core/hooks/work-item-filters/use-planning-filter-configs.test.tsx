@@ -27,7 +27,7 @@ import { WorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/b
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toProjectFilters } from "@/lib/issue-filters";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import { cycleRequests, loadCycles, rowOf } from "@/store/planning/fake-cycles";
@@ -35,7 +35,7 @@ import { loadModules, moduleRequests, moduleRowOf } from "@/store/planning/fake-
 import { cycleOf, loadProjects, moduleOf, preferencesOf } from "@/store/project/fake-projects";
 
 const bound = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext(undefined),
   get rootStore() {
     return bound.app;

@@ -36,7 +36,7 @@ import { seedAccount } from "@/store/user/fake-account";
 // around them is not mounted (the sidebar, the workspace's wrapper).
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

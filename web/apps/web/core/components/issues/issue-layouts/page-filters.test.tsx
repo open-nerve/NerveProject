@@ -21,7 +21,7 @@ import { BaseListRoot } from "./list/base-list-root";
 import { BaseSpreadsheetRoot } from "./spreadsheet/base-spreadsheet-root";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

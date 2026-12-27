@@ -6,7 +6,7 @@
 
 import { createContext, useContext } from "react";
 // mobx store
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 // types
 import type { IIssueDetail } from "@/store/issue/issue-details/root.store";
 

@@ -36,12 +36,12 @@ import {
 import { openIssuePeek } from "./peek-overview/selection";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/wrappers/authentication-wrapper", () => ({
+vi.mock("@/layouts/wrappers/authentication-wrapper", () => ({
   AuthenticationWrapper: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("@/layouts/auth-layout/workspace-wrapper", () => ({

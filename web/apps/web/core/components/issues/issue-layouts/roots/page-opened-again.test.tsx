@@ -18,7 +18,7 @@ import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection
 import { ProjectLayoutRoot } from "./project-layout-root";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

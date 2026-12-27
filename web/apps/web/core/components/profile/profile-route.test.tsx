@@ -19,7 +19,7 @@ import Layout from "@/app/(all)/[workspaceSlug]/(projects)/profile/[userId]/layo
 import Page from "@/app/(all)/[workspaceSlug]/(projects)/profile/[userId]/[profileViewId]/page";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

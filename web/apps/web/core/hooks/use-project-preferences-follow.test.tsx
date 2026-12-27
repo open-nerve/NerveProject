@@ -21,7 +21,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("react-router", () => ({ useParams: () => state.route }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: state.session }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/use-refusal-toast", () => ({ useRefusalToast: () => (e: unknown) => state.failures.push(e) }));
 vi.mock("@/hooks/store/use-issues", () => {

@@ -15,7 +15,7 @@ import { FilterStateGroup } from "./state-group";
 // members, the button that shows the rest, a day of one's own, and a search that finds nothing.
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: undefined, publicClient: undefined }));
-vi.mock("@/lib/store-context", () => ({ StoreContext: undefined, rootStore: undefined }));
+vi.mock("@/hooks/store/store-context", () => ({ StoreContext: undefined, rootStore: undefined }));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => undefined }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "u-1" } }) }));

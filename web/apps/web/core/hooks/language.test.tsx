@@ -26,7 +26,7 @@ import { useCopyLink } from "./use-copy-link";
 import { useJoinRefusalWarning, useRefusalMessage, useRefusalToast } from "./use-refusal-toast";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

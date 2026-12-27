@@ -21,7 +21,7 @@ import { useWorkItemCommentOperations } from "./issue-detail/issue-activity/help
 import { IssueDetailHost } from "./detail-host";
 import { DescriptionVersionsModal } from "@/components/core/description-versions/modal";
 import { useIssueImages } from "@/hooks/editor/use-issue-images";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";

@@ -23,7 +23,7 @@ const store = vi.hoisted(() => ({
   },
 }));
 vi.mock("react", () => ({ useContext: () => store }));
-vi.mock("@/lib/store-context", () => ({ StoreContext: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ StoreContext: {} }));
 
 describe("issue store selection", () => {
   it("keeps default, project, profile, archived and workspace draft selection", () => {

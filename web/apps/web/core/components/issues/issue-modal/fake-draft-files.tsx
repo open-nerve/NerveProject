@@ -13,7 +13,7 @@ import type {
   NewAsset,
 } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { contentAssetOf, contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { issueDetailOf } from "@/store/issue/fake-issues";

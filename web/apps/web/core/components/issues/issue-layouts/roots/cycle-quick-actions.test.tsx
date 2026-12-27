@@ -27,7 +27,7 @@ const bound = vi.hoisted(() => ({
   session: { loginId: "one" },
   dialog: undefined as Pick<IssuesModalProps, "storeType" | "sourceIssueId" | "data"> | undefined,
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

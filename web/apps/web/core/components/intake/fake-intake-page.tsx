@@ -24,7 +24,7 @@ import type { Call } from "@/lib/auth/fake-nerve";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { acme, intakeTab, listPath, pageOf } from "@/store/issue/intake/fake-intake";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { IntakePageStateProvider } from "./page-state";

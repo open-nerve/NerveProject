@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
 import type { TIssueGroupByOptions } from "@nerve/types";
 import type { RootStore } from "@/store/root.store";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { loadProjects, projectOf, labelOf, stateOf, projectMemberOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -24,7 +24,7 @@ const bound = vi.hoisted(() => ({
   app: undefined as RootStore | undefined,
   route: { workspaceSlug: "ws", projectId: "B" as string | undefined },
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { sessionTheme } from "@/lib/wrappers/session-theme";
+import { sessionTheme } from "@/layouts/wrappers/session-theme";
 
 // StoreWrapper sets the page's theme from what sessionTheme returns, each time its effect runs: when the session,
 // its user store, the profile's theme or next-themes' setTheme changes. Two sessions, as StoreWrapper tells them

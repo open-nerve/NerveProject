@@ -2,7 +2,7 @@
 import { useContext } from "react";
 import { observer } from "mobx-react";
 import { cn } from "@nerve/utils";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { projectCoverURL } from "@/helpers/project-covers";
 import { DEFAULT_COVER_IMAGE_URL } from "@/helpers/cover-image.helper";
 import { ProfileImage } from "./profile-image";

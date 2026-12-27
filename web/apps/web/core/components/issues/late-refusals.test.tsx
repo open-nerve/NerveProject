@@ -15,7 +15,7 @@ import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { deletedIssue, issueCommentOf, issueDetailOf, issueLinkOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { labelOf, loadProjects } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
@@ -41,7 +41,7 @@ import { RelationIssueListItem } from "./relations/issue-list-item";
 
 const session = vi.hoisted(() => ({ state: { loginId: "one" } }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: session, publicClient: {} }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));

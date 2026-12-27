@@ -30,7 +30,7 @@ vi.mock("@/hooks/use-current-user-fetch", () => ({
   useCurrentUserFetch: () => ({ error: tab.error, mutate: vi.fn() }),
 }));
 vi.mock("@/lib/router-now", () => ({ useRouteTable: () => [] }));
-vi.mock("@/lib/use-landing", () => ({ useLanding: () => ({ kind: "none" }), isOnboarded: () => true }));
+vi.mock("@/layouts/wrappers/use-landing", () => ({ useLanding: () => ({ kind: "none" }), isOnboarded: () => true }));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 

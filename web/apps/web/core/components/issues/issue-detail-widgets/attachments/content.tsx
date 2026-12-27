@@ -3,7 +3,7 @@ import { useContext, useLayoutEffect, useState } from "react";
 import { observer } from "mobx-react";
 import { useContentView } from "@/hooks/use-content-assets";
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { Attachments } from "@/components/assets/attachments/root";
 import type { AttachmentResource } from "@/store/asset/attachment-resource";
 import type { ContentView } from "@/store/asset/content-view";

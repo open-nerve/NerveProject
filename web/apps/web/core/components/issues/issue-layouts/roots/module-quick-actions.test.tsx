@@ -37,7 +37,7 @@ const bound = vi.hoisted(() => ({
   params: {} as Record<string, string>,
   session: { loginId: "one" },
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

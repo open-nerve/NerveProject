@@ -5,14 +5,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { EditorImages, ImageOperation, ImageTransferPhase } from "@nerve/editor";
 import type { RootStore } from "@/store/root.store";
 import type { ContentView } from "@/store/asset/content-view";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { contentAssetOf, contentAssetTab, imageFile } from "@/store/asset/fake-assets";
 import { pickerDOM } from "@/components/assets/fake-image-picker";
 import { useEditorAssets } from "./use-editor-assets";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));

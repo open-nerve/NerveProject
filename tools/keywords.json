@@ -2221,7 +2221,7 @@
             "web/apps/web/core/hooks/use-workspaces-fetch.ts",
             "web/apps/web/core/store/workspace/index.ts",
             "web/apps/web/core/hooks/store/fake-store-hooks.ts",
-            "web/apps/web/core/lib/store-context.test.ts"
+            "web/apps/web/core/hooks/store/store-context.test.ts"
           ]
         }
       }

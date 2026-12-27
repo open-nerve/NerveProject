@@ -12,7 +12,7 @@ import type { GroupJoinRefusal, IGroupByColumn, TIssueGroupByOptions } from "@ne
 import { ProfileAvatar } from "@/components/assets/profile-image";
 import { usePlanningNames } from "@/hooks/use-planning-names";
 import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
-import { rootStore } from "@/lib/store-context";
+import { rootStore } from "@/hooks/store/store-context";
 
 type ColumnScope = {
   /** The page's texts, for the names no one gave: every work item, a group of states, no value. */

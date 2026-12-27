@@ -16,7 +16,7 @@ import { EIssuesStoreType } from "@nerve/types";
 import { answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import { loadModule, moduleProgressOf, moduleRequests } from "@/store/planning/fake-modules";
 import { loadProjects, moduleOf, preferencesOf, projectOf } from "@/store/project/fake-projects";
@@ -34,7 +34,7 @@ const fixture = vi.hoisted(() => ({
   storeType: undefined as EIssuesStoreType.MODULE | EIssuesStoreType.CYCLE | undefined,
   actions: undefined as IssueActions | undefined,
 }));
-vi.mock("@/lib/store-context", async () => {
+vi.mock("@/hooks/store/store-context", async () => {
   const { createContext } = await import("react");
   return {
     StoreContext: createContext(undefined),

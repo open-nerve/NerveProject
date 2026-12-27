@@ -9,18 +9,20 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useLeaveSession } from "@/components/common/leave-guard";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { track } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { UnansweredChanges } from "@/store/issue/unanswered-changes";
 import WorkspaceLayout from "./[workspaceSlug]/layout";
 import AppLayout from "./layout";
 
-vi.mock("@/lib/store-context", async () => ({ StoreContext: (await import("react")).createContext(undefined) }));
+vi.mock("@/hooks/store/store-context", async () => ({
+  StoreContext: (await import("react")).createContext(undefined),
+}));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 /** What it wraps, as it is. */
 function through({ children }: { children: ReactNode }) {
   return children;
 }
-vi.mock("@/lib/wrappers/authentication-wrapper", () => ({ AuthenticationWrapper: through }));
+vi.mock("@/layouts/wrappers/authentication-wrapper", () => ({ AuthenticationWrapper: through }));
 vi.mock("@/layouts/auth-layout/workspace-wrapper", () => ({ WorkspaceAuthWrapper: through }));
 vi.mock("@/components/workspace/content-wrapper", () => ({
   WorkspaceContentWrapper: ({ children }: { children: ReactNode }) => (

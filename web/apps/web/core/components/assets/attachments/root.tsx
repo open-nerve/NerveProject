@@ -4,7 +4,7 @@ import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { errorMessageKey } from "@/lib/error-messages";
 import { leavesNothing, useLeaveConfirmation } from "@/components/common/leave-guard";

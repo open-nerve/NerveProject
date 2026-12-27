@@ -6,7 +6,7 @@
 
 import { useContext } from "react";
 // mobx store
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { IStateStore } from "@/store/state.store";
 
 export const useProjectState = (): IStateStore => {

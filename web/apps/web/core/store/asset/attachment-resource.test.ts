@@ -8,7 +8,7 @@ import { deletedIssue } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
 import { attachmentOf, contentAssetOf, contentAssetTab } from "./fake-assets";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 const close: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {

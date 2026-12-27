@@ -7,7 +7,7 @@
 import { useContext } from "react";
 
 import { EIssuesStoreType } from "@nerve/types";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { IArchivedIssues, IArchivedIssuesFilter } from "@/store/issue/archived";
 import type { ICycleIssues } from "@/store/issue/cycle/issue.store";
 import type { IPagePreferencesFilter } from "@/store/issue/helpers/page-preferences-filter.store";

@@ -11,7 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import WorkspaceLayout from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/layout";
 import ProjectLayout from "@/app/(all)/[workspaceSlug]/(settings)/settings/projects/[projectId]/layout";
 import { profilePage } from "@/components/assets/fake-profile-page";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { RootStore } from "@/store/root.store";
 
 vi.mock("@/lib/auth/api-client", () => ({
@@ -22,7 +22,7 @@ vi.mock("@/lib/auth/api-client", () => ({
   },
   publicClient: {},
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));

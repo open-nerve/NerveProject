@@ -21,7 +21,7 @@ const bound = vi.hoisted(() => ({
   params: {} as Record<string, string>,
   drags: new Map<Element, Drag>(),
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

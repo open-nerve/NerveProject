@@ -13,7 +13,7 @@ import { COMPOSER } from "../issues/detail-input-state";
 import { detailInputs, Kept } from "../issues/fake-detail-inputs";
 import { useCommentInput } from "./use-comment-input";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 
 const [NOTHING, MINE] = ["<p></p>", "<p>Mine</p>"];
 let input: ReturnType<typeof useCommentInput>;

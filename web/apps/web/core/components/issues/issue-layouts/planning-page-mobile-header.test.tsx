@@ -21,7 +21,7 @@ import type { RootStore } from "@/store/root.store";
 import { C1, cyclePreferencesOf, layouts, M1, modulePreferencesOf, planningPageTab } from "./roots/fake-planning-page";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

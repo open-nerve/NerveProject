@@ -19,8 +19,8 @@ import { WorkspaceContentWrapper } from "@/components/workspace/content-wrapper"
 import useKeypress from "@/hooks/use-keypress";
 import usePeekOverviewOutsideClickDetector from "@/hooks/use-peek-overview-outside-click";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/lib/store-context";
-import StoreWrapper from "@/lib/wrappers/store-wrapper";
+import { StoreContext } from "@/hooks/store/store-context";
+import StoreWrapper from "@/layouts/wrappers/store-wrapper";
 import { favoriteOfTarget, loadFavorites } from "@/store/favorites/fake-favorites";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
@@ -36,7 +36,7 @@ import WorkspaceLayout from "./layout";
 // its shortcuts, the router and the stores are real, over a fake nerve; the window's size and the browser's name are the
 // test's. What lies over what is the browser's to say, not this file's, but what raises the top navigation is read here.
 
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));

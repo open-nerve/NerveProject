@@ -12,7 +12,7 @@ import { loadProjectPage, projectPageTab } from "./fake-project-page";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", () => ({
+vi.mock("@/hooks/store/store-context", () => ({
   get rootStore() {
     return binding.app;
   },

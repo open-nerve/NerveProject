@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectTab } from "@nerve/api-client";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { settle } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -18,7 +18,7 @@ import { TabNavigationRoot } from "./tab-navigation-root";
 // bar, the router and the stores are real, over a fake nerve; jsdom lays nothing out, so the widths are the test's:
 // 100 for a tab, room for the bar.
 
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));

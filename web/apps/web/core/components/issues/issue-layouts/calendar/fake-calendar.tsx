@@ -20,7 +20,7 @@ const bound = vi.hoisted(() => ({
   drags: new Map<Element, Drag>(),
   scrolls: new Set<Element>(),
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

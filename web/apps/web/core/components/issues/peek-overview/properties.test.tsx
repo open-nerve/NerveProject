@@ -23,7 +23,7 @@ import { useIssueOperations } from "../issue-detail/use-issue-operations";
 import { PeekOverviewProperties } from "./properties";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "preview" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "preview" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));

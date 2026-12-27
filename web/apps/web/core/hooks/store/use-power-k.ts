@@ -6,7 +6,7 @@
 
 import { useContext } from "react";
 // mobx store
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 // types
 import type { IPowerKStore } from "@/store/power-k.store";
 

@@ -23,7 +23,7 @@ const binding = vi.hoisted(() => ({
   session: { loginId: "A" },
   retry: undefined as undefined | (() => Promise<void>),
 }));
-vi.mock("@/lib/store-context", () => ({
+vi.mock("@/hooks/store/store-context", () => ({
   get rootStore() {
     return binding.app;
   },

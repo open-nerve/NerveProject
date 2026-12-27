@@ -21,7 +21,7 @@ import type { RootStore } from "@/store/root.store";
 import { clickUpdate, rowAddFilter, updateButton, viewSavingTab } from "./fake-view-saving";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, session: { loginId: "one" } }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

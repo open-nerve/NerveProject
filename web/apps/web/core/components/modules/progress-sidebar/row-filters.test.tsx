@@ -18,7 +18,7 @@ import { ANN, BUG, UI, openTab, partOf, rowButton, rowsIn } from "@/components/c
 import { LIST, M1, PAGE, answerPreferences, moduleRoutesTab } from "../fake-module-routes";
 
 const fixture = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return fixture.app;
   },

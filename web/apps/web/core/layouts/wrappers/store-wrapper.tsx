@@ -19,7 +19,7 @@ import useSize from "@/hooks/use-window-size";
 import type { IUserStore } from "@/store/user";
 // lib
 import { useSession } from "@/lib/auth/use-session";
-import { sessionTheme } from "@/lib/wrappers/session-theme";
+import { sessionTheme } from "@/layouts/wrappers/session-theme";
 
 type TStoreWrapper = {
   children: ReactNode;

@@ -9,8 +9,8 @@ import { AuthBase } from "@/components/auth-screens/auth-base";
 // helpers
 import { EAuthModes, EPageTypes } from "@/helpers/authentication.helper";
 // assets
-import DefaultLayout from "@/layouts/default-layout";
-import { AuthenticationWrapper } from "@/lib/wrappers/authentication-wrapper";
+import DefaultLayout from "@/components/common/default-layout";
+import { AuthenticationWrapper } from "@/layouts/wrappers/authentication-wrapper";
 
 function SignUpPage() {
   return (

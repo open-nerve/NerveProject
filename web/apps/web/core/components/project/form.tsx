@@ -22,7 +22,7 @@ import { CustomSelect } from "@nerve/ui";
 import { projectIdentifierSanitizer, renderFormattedDate } from "@nerve/utils";
 import { ProjectCover } from "@/components/assets/project-cover";
 import { ProfileImageRetry } from "@/components/assets/profile-image";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { useCoverDraft } from "./use-cover-draft";
 import { CoverDraftModal } from "./cover-draft-modal";
 import { TimezoneSelect } from "@/components/global";

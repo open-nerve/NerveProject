@@ -12,7 +12,7 @@ import type { RootStore } from "@/store/root.store";
 import { answerViews, DEFAULTS, listTab, rowOf } from "./fake-list-page";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

@@ -24,7 +24,7 @@ import { cycleOf, loadProjects, moduleOf, projectOf } from "@/store/project/fake
 import { WorkspaceDraftIssuesRoot } from "./root";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

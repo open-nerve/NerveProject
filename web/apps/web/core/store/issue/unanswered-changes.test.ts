@@ -11,7 +11,7 @@ import { draftOf, issueDetailOf, issueStoreTab, requestedIssue } from "./fake-is
 import { detailOf, holdDetail, intakeIssueOf, loadList, open, pageOf, writesTab } from "./intake/fake-intake";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 
 const updated_at = "2026-10-31T00:00:00Z";
 beforeEach(() => vi.useFakeTimers());

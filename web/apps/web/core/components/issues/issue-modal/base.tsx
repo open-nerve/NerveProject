@@ -16,7 +16,7 @@ import { sessionGuard } from "@/lib/in-session";
 import { draftFormData } from "./draft-form";
 import { TransferPendingError, useDraftContent } from "./draft-files";
 import { ContentCopy, CopyNotice } from "./content-copy";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { joinUrlPath } from "@nerve/utils";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";

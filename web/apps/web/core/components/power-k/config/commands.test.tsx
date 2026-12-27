@@ -4,7 +4,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import type { Params } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { loadFavorites } from "@/store/favorites/fake-favorites";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { accountOf } from "@/store/member/fake-users";
@@ -27,7 +27,7 @@ vi.mock("@/lib/auth/api-client", () => ({
   tokenManager: { state: { loginId: "one" }, subscribe: () => () => {} },
   publicClient: {},
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   rootStore: undefined,
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));

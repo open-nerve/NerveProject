@@ -21,7 +21,7 @@ const bound = vi.hoisted(() => ({
   app: undefined as RootStore | undefined,
   peek: undefined as { hostScope: string; store: unknown } | undefined,
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

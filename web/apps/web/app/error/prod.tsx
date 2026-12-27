@@ -10,7 +10,7 @@ import { useTheme } from "next-themes";
 import maintenanceModeDarkModeImage from "@/app/assets/instance/maintenance-mode-dark.svg?url";
 import maintenanceModeLightModeImage from "@/app/assets/instance/maintenance-mode-light.svg?url";
 // layouts
-import DefaultLayout from "@/layouts/default-layout";
+import DefaultLayout from "@/components/common/default-layout";
 
 // Production Error Component
 interface ProdErrorComponentProps {

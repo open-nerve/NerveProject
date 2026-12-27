@@ -22,7 +22,7 @@ import { powerKFilter } from "@/components/power-k/ui/modal/filter";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { accountOf } from "@/store/member/fake-users";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";
@@ -38,7 +38,7 @@ vi.mock("@/lib/auth/api-client", () => ({ tokenManager: auth, publicClient: {} }
 vi.mock("@/lib/auth/use-session", () => ({
   useSession: () => ({ status: "signed-in", loginId: auth.state.loginId }),
 }));
-vi.mock("@/lib/store-context", async () => {
+vi.mock("@/hooks/store/store-context", async () => {
   const react = await import("react");
   return { StoreContext: react.createContext(undefined), rootStore: undefined };
 });

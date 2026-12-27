@@ -3,7 +3,7 @@ import { useContext } from "react";
 import { useParams } from "react-router";
 import type { IIssueFilters } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { workspacePageId } from "@/store/issue/workspace/page-id";
 
 /** The store types of the pages whose layouts list work items under the page's own filters. */

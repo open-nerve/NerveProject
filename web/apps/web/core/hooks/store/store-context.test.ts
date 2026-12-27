@@ -92,7 +92,7 @@ async function load() {
     };
   });
   const { tokenManager: tm } = await import("@/lib/auth/api-client");
-  const context = await import("@/lib/store-context");
+  const context = await import("@/hooks/store/store-context");
   const { SessionChangedError } = await import("@/lib/auth/token-manager");
   /** Answers the first refresh: the tab is signed in as X. */
   const signedIn = async () => {
@@ -115,9 +115,9 @@ async function load() {
 // afresh, in milliseconds.
 beforeAll(async () => {
   vi.doMock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {}, apiFor: () => ({}) }));
-  vi.doMock("@/lib/store-context", () => ({ rootStore: {} }));
+  vi.doMock("@/hooks/store/store-context", () => ({ rootStore: {} }));
   await import("@/store/root.store");
-  vi.doUnmock("@/lib/store-context");
+  vi.doUnmock("@/hooks/store/store-context");
   vi.doUnmock("@/lib/auth/api-client");
 }, 60_000);
 beforeEach(() => {

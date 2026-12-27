@@ -22,7 +22,7 @@ import { SpreadsheetSubIssueColumn } from "./spreadsheet/columns/sub-issue-colum
 const web = projectOf("WEB", "w-acme");
 const labels = ["Bug", "Docs", "Ops"].map((name, n) => labelOf(web, name, n));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: undefined, publicClient: undefined }));
-vi.mock("@/lib/store-context", () => ({ StoreContext: undefined, rootStore: undefined }));
+vi.mock("@/hooks/store/store-context", () => ({ StoreContext: undefined, rootStore: undefined }));
 vi.mock("@makeplane/propel/components/tooltip", () => import("@/lib/fake-controls"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectIdentifierById: () => undefined }) }));
 vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => ({ getStateById: () => undefined }) }));

@@ -7,7 +7,7 @@ import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { contentAssetTab } from "./fake-assets";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 const close: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {

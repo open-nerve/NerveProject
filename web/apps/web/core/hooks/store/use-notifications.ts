@@ -5,7 +5,7 @@
 
 import { useContext } from "react";
 // mobx store
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { INotificationStore } from "@/store/notification/notification.store";
 
 /** The caller's notifications of the session's stores (RootStore.notification). */

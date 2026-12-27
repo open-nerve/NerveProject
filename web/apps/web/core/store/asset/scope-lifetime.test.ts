@@ -7,7 +7,7 @@ import { assetTab, avatarTarget, imageFile } from "./fake-assets";
 import type { ProfileUploadTarget } from "./upload-policy";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 const close: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {

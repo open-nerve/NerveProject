@@ -19,7 +19,7 @@ const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
 // Every mount of the route's body, so that one committed with an earlier visit's answer shows even when it is replaced
 // before a later check.
 const bodies = vi.hoisted(() => ({ mounted: [] as string[] }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

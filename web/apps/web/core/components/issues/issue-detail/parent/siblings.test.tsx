@@ -10,7 +10,7 @@ import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { IssueParentSiblings } from "./siblings";
 
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@/lib/auth/api-client", () => ({

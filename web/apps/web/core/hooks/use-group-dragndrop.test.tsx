@@ -29,7 +29,7 @@ vi.mock("@/lib/auth/api-client", () => ({
   publicClient: {},
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/propel/toast", () => ({
   TOAST_TYPE: { ERROR: "error" },
   setToast: (toast: unknown) => state.toasts.push(toast),

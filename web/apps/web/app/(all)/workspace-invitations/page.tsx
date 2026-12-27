@@ -25,7 +25,7 @@ import { useSignOut } from "@/hooks/use-sign-out";
 // lib
 import { invitationAuthPath } from "@/lib/invitation-link";
 // wrappers
-import { AuthenticationWrapper } from "@/lib/wrappers/authentication-wrapper";
+import { AuthenticationWrapper } from "@/layouts/wrappers/authentication-wrapper";
 
 /**
  * The page an invitation's link opens (M3 design 7.4, W5): what invitationView decides, from the link, its invitation

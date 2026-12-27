@@ -9,7 +9,7 @@ import { FilterPriority } from "./priority";
 
 // the panel's other sections, in its folder's index, bring the tab's session and store, which this one does not read
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: undefined, publicClient: undefined }));
-vi.mock("@/lib/store-context", () => ({ StoreContext: undefined, rootStore: undefined }));
+vi.mock("@/hooks/store/store-context", () => ({ StoreContext: undefined, rootStore: undefined }));
 
 beforeAll(async () => {
   await initPromise;

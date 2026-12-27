@@ -11,7 +11,7 @@ import type { TCreateModalStoreTypes } from "@nerve/constants";
 import type { TProfileSettingsTabs } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
 // lib
-import { rootStore } from "@/lib/store-context";
+import { rootStore } from "@/hooks/store/store-context";
 
 export interface ICommandPaletteStore {
   // computed

@@ -11,7 +11,7 @@ import type { IssueDetail } from "@nerve/api-client";
 import { calendarDay, clearButton, datesButton } from "@/components/dropdowns/fake-calendar";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueStoreTab, updatedBy } from "@/store/issue/fake-issues";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { projectMemberOf, stateOf } from "@/store/project/fake-projects";
@@ -21,7 +21,7 @@ import { useSubIssueOperations } from "./helper";
 import { SubIssuesListItem } from "./issues-list/list-item";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "row" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));

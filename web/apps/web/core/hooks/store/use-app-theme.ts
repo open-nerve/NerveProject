@@ -6,7 +6,7 @@
 
 import { useContext } from "react";
 // store
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { IThemeStore } from "@/store/theme.store";
 
 export const useAppTheme = (): IThemeStore => {
