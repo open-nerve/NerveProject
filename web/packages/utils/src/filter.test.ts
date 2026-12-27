@@ -19,18 +19,16 @@ describe("satisfiesDateFilter", () => {
     expect(passed).toEqual(["2026-11-19;after", "2026-11-20;after", "2026-11-20;before", "2026-11-21;before"]);
   });
 
-  // each from the last moment of the day before its first to the last of today
+  // the last 7 days are 7, today among them
   it.each([
-    ["last_7_days", 7],
-    ["last_30_days", 30],
-  ])("counts today among the days of %s", (value, days) => {
-    const today = new Date(2026, 10, 20, 9);
-    const first = new Date(2026, 10, 20 - days + 1);
-    const passes = (date: Date) => satisfiesDateFilter(date, `${value};custom;custom`, today);
-    expect([new Date(first.getTime() - 1), first, new Date(2026, 10, 20, 23, 59)].map(passes)).toEqual([
-      false,
-      true,
-      true,
-    ]);
+    ["today", 20, 20],
+    ["yesterday", 19, 19],
+    ["last_7_days", 14, 20],
+    ["last_30_days", -9, 20],
+  ])("counts the days of %s from the first moment of the first to the last of the last", (value, first, last) => {
+    const passes = (date: Date) => satisfiesDateFilter(date, `${value};custom;custom`, new Date(2026, 10, 20, 9));
+    const [start, end] = [new Date(2026, 10, first), new Date(2026, 10, last + 1)];
+    expect([start, new Date(end.getTime() - 1)].map(passes)).toEqual([true, true]);
+    expect([new Date(start.getTime() - 1), end].map(passes)).toEqual([false, false]);
   });
 });

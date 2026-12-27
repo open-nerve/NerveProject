@@ -5,6 +5,8 @@
  */
 
 import type { IntakeStatus } from "@nerve/api-client";
+// local imports
+import type { TDatePreset } from "./filter";
 
 /**
  * The label of each status of a work item in a project's intake, by the status's name as nerve gives it (IntakeStatus;
@@ -45,11 +47,11 @@ export const INTAKE_ORDER_FIELDS: readonly {
 
 /**
  * The days a project's intake list is filtered by in a press, by when its work items were submitted or last changed
- * (M7 P5a spec 2.2 C3, R10): today, yesterday, the last 7 or 30 days, each with its label's key, whole. The page turns
- * each into days of the caller's calendar as it is chosen.
+ * (M7 P5a spec 2.2 C3, R10): today, yesterday, the last 7 or 30 days (DATE_PRESET_DAYS), each with its label's key, whole.
+ * The page turns each into days of the caller's calendar as it is chosen.
  */
 export const INTAKE_DATE_PRESETS: readonly {
-  value: "today" | "yesterday" | "last_7_days" | "last_30_days";
+  value: TDatePreset;
   i18n_label: string;
 }[] = [
   { value: "today", i18n_label: "inbox_issue.filters.presets.today" },

@@ -286,10 +286,10 @@ describe("IntakeFiltersMenu's days", () => {
   it("names a preset's days of the caller's calendar as it is chosen, one range a field (R10, C3)", async () => {
     await opened();
     await pick(CREATED, "inbox_issue.filters.presets.last_7_days");
-    expect(await sent(1)).toEqual([first(), ["created_at", "2026-11-16..2026-11-23"], ...newest]);
+    expect(await sent(1)).toEqual([first(), ["created_at", "2026-11-17..2026-11-23"], ...newest]);
     // another preset takes its place: one range
     await pick(CREATED, "inbox_issue.filters.presets.last_30_days");
-    expect(await sent(2)).toEqual([first(), ["created_at", "2026-10-24..2026-11-23"], ...newest]);
+    expect(await sent(2)).toEqual([first(), ["created_at", "2026-10-25..2026-11-23"], ...newest]);
     expect(shown(CREATED).filter(([, pressed]) => pressed === "true")).toEqual([
       ["inbox_issue.filters.presets.last_30_days", "true"],
     ]);

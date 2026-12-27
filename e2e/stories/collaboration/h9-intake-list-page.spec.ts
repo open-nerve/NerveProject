@@ -317,15 +317,15 @@ test("H9 (page): alice filters Web's intake by status, priority, assignee, creat
   await asked(() => pick("Labels", "UX"), `status=pending&label_id=${ux.id}&order_by=-created_at&limit=50`, [slowRow]);
   await asked(() => remove("UX"), first, [slowRow, crashRow]);
 
-  // The snoozed too, both statuses in one parameter; then the last 7 days of submission, days of Tokyo's calendar, and
-  // a last change before today, by the custom dates' dialog: one range each, kept together.
+  // The snoozed too, both statuses in one parameter; then the last 7 days of submission, today among them, days of
+  // Tokyo's calendar, and a last change before today, by the custom dates' dialog: one range each, kept together.
   const statuses = "status=pending,snoozed";
   await asked(() => pick("Status", "Snoozed"), `${statuses}&order_by=-created_at&limit=50`, [
     typoRow,
     slowRow,
     crashRow,
   ]);
-  const week = `created_at=${await browserDay(page, -7)}..${await browserDay(page, 0)}`;
+  const week = `created_at=${await browserDay(page, -6)}..${await browserDay(page, 0)}`;
   await asked(() => pick("Created date", "Last 7 days"), `${statuses}&${week}&order_by=-created_at&limit=50`, [
     typoRow,
     slowRow,
