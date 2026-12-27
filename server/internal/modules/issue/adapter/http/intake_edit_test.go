@@ -55,6 +55,9 @@ func TestUpdateIntakeIssue(t *testing.T) {
 		{`{}`, domain.IntakeIssueUpdate{}},
 		{`{"description_html":"<p>Rich</p>"}`, domain.IntakeIssueUpdate{DescriptionHTML: &html}},
 		{`{"assignee_ids":[],"label_ids":[]}`, domain.IntakeIssueUpdate{AssigneeIDs: &none, LabelIDs: &none}},
+		{`{"add_assignee_ids":["0199a2b4-0000-7000-8000-000000000002"],"remove_assignee_ids":[],"add_label_ids":[],` +
+			`"remove_label_ids":["0199a2b4-0000-7000-8000-0000000000d1"]}`,
+			domain.IntakeIssueUpdate{AddAssigneeIDs: &[]uuid.UUID{bobID}, RemoveAssigneeIDs: &none, AddLabelIDs: &none, RemoveLabelIDs: &[]uuid.UUID{bugID}}},
 		{`{"target_date":null}`, domain.IntakeIssueUpdate{SetTargetDate: true}},
 	} {
 		update := &fakeIntakeUpdate{answer: pending}
@@ -78,7 +81,7 @@ func TestUpdateIntakeIssueHoldsTheBodyToItsStructure(t *testing.T) {
 	update := &fakeIntakeUpdate{}
 	h := newServer(t, httpadapter.UseCases{UpdateIntakeIssue: update})
 	for _, body := range []string{`{"state_id":"0199a2b4-0000-7000-8000-0000000000c1"}`, `{"start_date":"2026-10-12"}`,
-		`{"parent_id":"0199a2b4-0000-7000-8000-0000000000e6"}`, `{"cycle_id":null}`, `{"module_ids":[]}`, `{"sort_order":0}`, `{"status":"accepted"}`,
+		`{"parent_id":"0199a2b4-0000-7000-8000-0000000000e6"}`, `{"cycle_id":null}`, `{"module_ids":[]}`, `{"add_module_ids":[]}`, `{"sort_order":0}`, `{"status":"accepted"}`,
 		`{"name":null}`, `{"description_html":null}`, `{"priority":null}`, `{"assignee_ids":null}`, `{"name":1}`,
 		`{"assignee_ids":"bob"}`, `{"label_ids":["Bug"]}`, `{"target_date":"2026-02-30"}`, `{"target_date":"2026-10-19T00:00:00Z"}`} {
 		res, got := do(t, h, request(http.MethodPatch, intakeItemPath, "alice", body))
@@ -107,7 +110,7 @@ func TestUpdateIntakeIssueRefusals(t *testing.T) {
 		status int
 		want   string
 	}{
-		{"a label refused", shared.Invalid(domain.UnknownLabel(0)), http.StatusUnprocessableEntity,
+		{"a label refused", shared.Invalid(domain.UnknownLabel("label_ids", 0)), http.StatusUnprocessableEntity,
 			`{"status":422,"code":"validation_failed","title":"Unprocessable Entity","detail":"The request has invalid values.",` +
 				`"errors":[{"field":"label_ids[0]","code":"not_allowed","message":"must be a label of the project"}]}`},
 		{"no intake work item", domain.ErrIntakeNotFound, http.StatusNotFound, intakeNotFound},

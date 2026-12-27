@@ -276,7 +276,7 @@ func TestTheLockPathDecidesAgainUnderTheLock(t *testing.T) {
 	}
 }
 
-// A refusal of the write gate, or a busy transaction (a lock timeout, 503 through bootstrap's busyTx), is the
+// A refusal of the write gate, or a busy transaction (a lock timeout, 503 through bootstrap's answeredTx), is the
 // write's answer; the gate is left on every path after it was entered.
 func TestTheLockPathPassesOnGateAndTransactionFailures(t *testing.T) {
 	busy := shared.ServerBusy(time.Second)
