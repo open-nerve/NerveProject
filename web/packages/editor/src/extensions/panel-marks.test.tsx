@@ -76,6 +76,24 @@ it("redraws no block as a panel opens beside an editor with an image not chosen 
   expect(editor.view.dom.querySelectorAll("p[data-base-ui-inert]").length).toBeGreaterThan(0);
 });
 
+it.each(["data-base-ui-inert", "data-floating-ui-inert", "aria-hidden", "inert"])(
+  "redraws no block between two that are marked %s",
+  async (mark) => {
+    const editor = await mount(`<p>Before</p>${CALLOUT}<p>After</p>`);
+    const icon = button("Callout icon");
+    const [before, after] = ["Before", "After"].map(
+      (text) => [...editor.view.dom.querySelectorAll("p")].find((p) => p.textContent === text)!
+    );
+    await act(async () => {
+      before.setAttribute(mark, "");
+      after.setAttribute(mark, "");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(button("Callout icon") === icon, "the callout is drawn as it was").toBe(true);
+    expect([before.isConnected, after.isConnected]).toEqual([true, true]);
+  }
+);
+
 it("still draws again what else is changed in the editor from outside", async () => {
   const editor = await mount("<p>Before</p><p>After</p>");
   const paragraph = editor.view.dom.querySelector("p")!;
