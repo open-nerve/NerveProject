@@ -3,7 +3,7 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { FakeNerve, json, noContent, problem, type Endpoint } from "@/lib/auth/fake-nerve";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { draftOf, issueDetailOf, requestedIssue } from "@/store/issue/fake-issues";
-import { WorkspaceDraftService } from "./workspace_draft.service";
+import { WorkspaceDraftService } from "./workspace-draft.service";
 const cases: {
   name: string;
   endpoint: Endpoint;

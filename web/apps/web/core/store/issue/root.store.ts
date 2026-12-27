@@ -59,11 +59,11 @@ import { DetailResource, type DetailRegistration } from "./issue-details/resourc
 import { IssueRetention } from "./issue-retention";
 import { IssueSearch } from "./issue-search";
 import { IssueDetailService } from "@/services/issue/issue-detail.service";
-import { IssueCommentService } from "@/services/issue/issue_comment.service";
-import { WorkspaceDraftService } from "@/services/issue/workspace_draft.service";
-import { WorkItemVersionService } from "@/services/issue/work_item_version.service";
-import { IssueActivityService } from "@/services/issue/issue_activity.service";
-import { IssueReactionService } from "@/services/issue/issue_reaction.service";
+import { IssueCommentService } from "@/services/issue/issue-comment.service";
+import { WorkspaceDraftService } from "@/services/issue/workspace-draft.service";
+import { WorkItemVersionService } from "@/services/issue/work-item-version.service";
+import { IssueActivityService } from "@/services/issue/issue-activity.service";
+import { IssueReactionService } from "@/services/issue/issue-reaction.service";
 import { IntakeService } from "@/services/issue/intake.service";
 
 export type IIssueRootStore = IssueRootStore;
