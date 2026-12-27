@@ -5,7 +5,7 @@ import { gzipSync } from "node:zlib";
 import type { BrowserContext, Locator, Page, Request } from "@playwright/test";
 
 import { createWorkspace, slugFor } from "../../fixtures/api";
-import { emailFor, recordOf, shownNameOf } from "../../fixtures/auth";
+import { emailFor, recordOf } from "../../fixtures/auth";
 import { expectQuietConsole, requestsElsewhere, watchPage } from "../../fixtures/browser";
 import { tabKey } from "../../fixtures/cycle-pages";
 import { registerOnboarded } from "../../fixtures/settings-pages";
@@ -348,8 +348,7 @@ test("K11 (page): /api-docs shows every operation and webhooks: item, issue.upda
 
   // ② Signed in: the sidebar's help menu opens the page in a new tab. The shell there refreshes the session once, as in
   // any new tab of the app (the same sign-in); the page itself fetches the document without the token.
-  const email = emailFor(testInfo);
-  const tokens = await registerOnboarded(api, email);
+  const tokens = await registerOnboarded(api, emailFor(testInfo));
   const slug = slugFor(testInfo);
   await createWorkspace(api, tokens.access_token, { name: "Acme", slug });
   const home = await signedInPage(tokens);
@@ -358,13 +357,7 @@ test("K11 (page): /api-docs shows every operation and webhooks: item, issue.upda
   await expect(home.getByRole("button", { name: "Add Project", exact: true })).toBeVisible();
   const loginId = (await recordOf(home))?.login_id;
   expect(loginId, "the sign-in's login_id").toMatch(/^[0-9a-f]{32}$/);
-  // The help menu's button, which has no name of its own yet (M8's handoff, section 4): the menu button before the
-  // account's.
-  await home
-    .getByRole("button", { name: shownNameOf(email) })
-    .first()
-    .locator('xpath=preceding::button[@aria-haspopup="menu"][1]')
-    .click();
+  await home.getByRole("button", { name: "Help", exact: true }).click();
   const [tab] = await Promise.all([
     home.context().waitForEvent("page"),
     home.getByRole("menuitem", { name: "API documentation", exact: true }).click(),

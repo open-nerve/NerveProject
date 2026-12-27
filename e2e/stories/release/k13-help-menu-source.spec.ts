@@ -1,6 +1,6 @@
 import { createWorkspace, slugFor } from "../../fixtures/api";
 import { expectSourceOfTheRunningCommit } from "../../fixtures/assert/instance";
-import { emailFor, shownNameOf } from "../../fixtures/auth";
+import { emailFor } from "../../fixtures/auth";
 import { requestsElsewhere, watchPage } from "../../fixtures/browser";
 import { tourTaken } from "../../fixtures/home-pages";
 import { registerOnboarded } from "../../fixtures/settings-pages";
@@ -28,8 +28,7 @@ test("K13 (page): the help menu names the version and the commit make build was 
   expect(commit, "NERVE_COMMIT, the COMMIT make build injected into bin/nerve (make e2e sets it)").toBeTruthy();
 
   // An admin, his workspace's creator, on its home; the home's tour taken, so that its dialog covers nothing.
-  const email = emailFor(testInfo);
-  const tokens = await registerOnboarded(api, email);
+  const tokens = await registerOnboarded(api, emailFor(testInfo));
   const slug = slugFor(testInfo);
   await createWorkspace(api, tokens.access_token, { name: "Acme", slug });
   await tourTaken(api, tokens.access_token);
@@ -37,13 +36,8 @@ test("K13 (page): the help menu names the version and the commit make build was 
   const watch = await watchPage(page);
   await page.goto(`/${slug}`);
 
-  // The help menu's button, which has no name of its own yet (M8's handoff, section 4): the menu button before the
-  // account's. Its last line is the version and the commit's first seven characters.
-  await page
-    .getByRole("button", { name: shownNameOf(email) })
-    .first()
-    .locator('xpath=preceding::button[@aria-haspopup="menu"][1]')
-    .click();
+  // The help menu's last line is the version and the commit's first seven characters.
+  await page.getByRole("button", { name: "Help", exact: true }).click();
   const menu = page.getByRole("menu");
   const named = `Nerve v${version} (${commit?.slice(0, 7)})`;
   await expect(menu.getByText(named, { exact: true })).toBeVisible();

@@ -28,6 +28,7 @@ export const HelpMenuRoot = observer(function HelpMenuRoot() {
 
   return (
     <CustomMenu
+      ariaLabel={t("aria_labels.help_menu")}
       customButton={
         <AppSidebarItem
           variant="button"

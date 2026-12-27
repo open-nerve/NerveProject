@@ -11,14 +11,16 @@ import { cn } from "@nerve/utils";
 // TYPES
 // ============================================================================
 
-interface AppSidebarItemData {
-  href?: string;
-  /** The link's or the button's name, where its icon alone says nothing. */
-  label?: string;
+/** What a menu's button shows: the menu names the button itself (CustomMenu's ariaLabel). */
+interface AppSidebarButtonData {
   icon?: React.ReactNode;
   isActive?: boolean;
-  onClick?: () => void;
-  disabled?: boolean;
+}
+
+interface AppSidebarLinkData extends AppSidebarButtonData {
+  href?: string;
+  /** The link's name, where its icon alone says nothing. */
+  label?: string;
 }
 
 /**
@@ -32,12 +34,12 @@ type AppSidebarLinkWrapperProps = Omit<
 >;
 
 /**
- * An item: a link, which takes what a wrapper gives it, or a button, a menu's, which takes nothing more (its menu gives
- * it nothing, and a wrapper's props would be lost on it).
+ * An item: a link, which takes what a wrapper gives it, or what a menu's button shows, which takes nothing more: the
+ * menu draws it in the button it opens by, and a wrapper's props would be lost on it.
  */
 type AppSidebarItemProps =
-  | ({ variant?: "link"; item?: AppSidebarItemData } & AppSidebarLinkWrapperProps)
-  | { variant: "button"; item?: AppSidebarItemData };
+  | ({ variant?: "link"; item?: AppSidebarLinkData } & AppSidebarLinkWrapperProps)
+  | { variant: "button"; item?: AppSidebarButtonData };
 
 interface AppSidebarItemIconProps {
   icon?: React.ReactNode;
@@ -48,13 +50,6 @@ interface AppSidebarLinkItemProps extends AppSidebarLinkWrapperProps {
   href?: string;
   label?: string;
   children: React.ReactNode;
-}
-
-interface AppSidebarButtonItemProps {
-  label?: string;
-  children: React.ReactNode;
-  onClick?: () => void;
-  disabled?: boolean;
 }
 
 // ============================================================================
@@ -97,30 +92,17 @@ function AppSidebarLinkItem({ href, label, children, ...wrapper }: AppSidebarLin
   );
 }
 
-function AppSidebarButtonItem({ label, children, onClick, disabled = false }: AppSidebarButtonItemProps) {
-  return (
-    <button aria-label={label} className={styles.base} onClick={onClick} disabled={disabled} type="button">
-      {children}
-    </button>
-  );
-}
-
 function AppSidebarItem(props: AppSidebarItemProps) {
   if (!props.item) return null;
 
-  const { icon, label, isActive, href, onClick, disabled } = props.item;
+  const { icon, isActive } = props.item;
 
   const commonItems = <AppSidebarItemIcon icon={icon} highlight={isActive} />;
 
-  if (props.variant === "button") {
-    return (
-      <AppSidebarButtonItem label={label} onClick={onClick} disabled={disabled}>
-        {commonItems}
-      </AppSidebarButtonItem>
-    );
-  }
+  if (props.variant === "button") return <span className={styles.base}>{commonItems}</span>;
 
-  const { variant: _variant, item: _item, ...wrapper } = props;
+  const { variant: _variant, item, ...wrapper } = props;
+  const { href, label } = item;
   return (
     <AppSidebarLinkItem {...wrapper} href={href} label={label}>
       {commonItems}

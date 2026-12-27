@@ -51,7 +51,12 @@ export const ProjectFiltersSelection = observer(function ProjectFiltersSelection
             autoFocus={!isMobile}
           />
           {filtersSearchQuery !== "" && (
-            <button type="button" className="grid place-items-center" onClick={() => setFiltersSearchQuery("")}>
+            <button
+              type="button"
+              aria-label={t("common.search.clear")}
+              className="grid place-items-center"
+              onClick={() => setFiltersSearchQuery("")}
+            >
               <CloseOutline className="text-tertiary" height={12} width={12} />
             </button>
           )}

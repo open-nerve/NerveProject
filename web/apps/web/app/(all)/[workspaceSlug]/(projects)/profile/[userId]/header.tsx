@@ -108,6 +108,8 @@ export const UserProfileHeader = observer(function UserProfileHeader(props: TUse
             <Button
               variant="ghost"
               size="lg"
+              aria-label={t("aria_labels.toggle_details")}
+              aria-expanded={!profileSidebarCollapsed}
               onClick={() => {
                 toggleProfileSidebar();
               }}
