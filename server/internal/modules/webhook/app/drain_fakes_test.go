@@ -57,8 +57,26 @@ type drainFailure struct {
 }
 
 // drainWorld is the fakes of a drain's ports, one value for all of them but its transactions: the DrainStore, the
-// Authorizer, the Sealer, the Renderer, the Poster, the WorkspaceSlots and both clocks. calls logs each call in order, and where each transaction begins and
-// ends, so a test holds the whole order of a drain's phases.
+// Authorizer, the Sealer, the Renderer, the Poster, the WorkspaceSlots and both clocks. calls logs each call in order,
+// and where each transaction begins and ends, so a test holds the whole order of a drain's phases.
+//
+// As the DrainStore it does again in Go what these rules of the store's SQL say, so that a chain runs over several
+// steps. Nothing compares the two: whoever changes a rule in adapter/postgres changes it here, and the test there that
+// holds it tells which one it is.
+//   - Beat, HoldsChain, Head and EndIfIdle answer only to the chain's token: TestOnlyTheTokenHoldsTheChain, which also
+//     has EndIfIdle ask for a transaction.
+//   - The head is the pending test delivery, then the due row of the earliest moment, then of the least id, here the
+//     first added: TestHeadIsThePingThenTheDueRowsByMomentAndID.
+//   - EndIfIdle keeps a chain with a head, and ends another with its earliest row's moment as wake_at:
+//     TestEndIfIdleEndsAtTheEarliestRowOrKeepsTheChain.
+//   - Reschedule counts an attempt, RecordStepError an error, 0 of a row gone, Finish deletes the row, EndDeliveries at
+//     most its batch, the test delivery only when told: TestARowsAttemptsErrorsAndEnd.
+//   - DisableForBacklog writes only a webhook that is on and undeleted:
+//     TestDisableForBacklogTurnsOffOnlyAnUndeletedWebhookThatIsOn. DisableForOwner and DisableForSecret, besides, only
+//     while the owner or the key judged is still its own: TestDisableWritesOnlyWhileTheFactItJudgedStands.
+//
+// RecordFailure and ClearFailures only note the call: which failure turns a webhook off is the store's alone
+// (TestRecordFailureCountsEveryFailureAndJudgesTheWindowOnTheFinalOne).
 type drainWorld struct {
 	calls []string
 	names map[uuid.UUID]string
