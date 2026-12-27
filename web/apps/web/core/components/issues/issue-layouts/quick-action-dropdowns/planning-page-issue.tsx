@@ -40,8 +40,8 @@ export const PlanningPageIssueQuickActions = observer(function PlanningPageIssue
   const removeFromView =
     removable && handleRemoveFromView && requestRemoval
       ? {
-          label: remove.label,
-          remove: () => void requestRemoval(issue, handleRemoveFromView, remove.success).catch(() => undefined),
+          title: remove.label,
+          run: () => void requestRemoval(issue, handleRemoveFromView, remove.success).catch(() => undefined),
         }
       : undefined;
 

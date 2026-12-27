@@ -10,18 +10,16 @@ import { useParams } from "react-router";
 // nerve imports
 import { ARCHIVABLE_STATE_GROUPS } from "@nerve/constants";
 
-import { ContextMenu, CustomMenu } from "@nerve/ui";
-import { cn } from "@nerve/utils";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useUserPermissions } from "@/hooks/store/user";
-// helper
+// components
+import { QuickActionsMenu } from "@/components/common/quick-actions-menu";
 import { useArchiveRequest, useDeleteRequest, useWorkItemDialogRequest } from "../command-host";
 import type { IQuickActionProps } from "../list/list-view-types";
 import { useRowMoves } from "../row-move";
-import type { MenuItemFactoryProps } from "./helper";
-import { useProjectIssueMenuItems } from "./helper";
+import { useLinkCommands, useMenuItems, type MenuOffer } from "./menu-commands";
 
 /**
  * A row's quick actions, as the project's page has them; a cycle's or a module's page adds the removal of the work item
@@ -32,7 +30,7 @@ import { useProjectIssueMenuItems } from "./helper";
 export const ProjectIssueQuickActions = observer(function ProjectIssueQuickActions(
   props: IQuickActionProps & {
     /** The removal of the work item from the page's cycle or module, by its domain's label; offered while given. */
-    removeFromView?: MenuItemFactoryProps["removeFromView"];
+    removeFromView?: MenuOffer;
   }
 ) {
   const { t } = useTranslation();
@@ -62,98 +60,52 @@ export const ProjectIssueQuickActions = observer(function ProjectIssueQuickActio
   const projectIdentifier = getProjectIdentifierById(issue?.project_id);
   // auth
   const isEditingAllowed = !readOnly && canWriteIssue(workspaceSlug, issue);
-  const isArchivingAllowed = !!handleArchive && isEditingAllowed;
   const isInArchivableGroup = !!stateDetails && ARCHIVABLE_STATE_GROUPS.includes(stateDetails?.group);
   const isDeletingAllowed = !readOnly && canDeleteIssue(workspaceSlug, issue);
 
-  // Menu items and modals using helper
-  const menuItemProps: MenuItemFactoryProps = {
-    issue,
-    workspaceSlug,
-    projectIdentifier,
-    isEditingAllowed,
-    isArchivingAllowed,
-    isDeletingAllowed,
-    isInArchivableGroup,
-    openDialog: (kind) => {
-      if (!requestDialog) throw new Error("Project issue actions require an IssueListCommandHost");
-      requestDialog(kind, issue);
-    },
-    moves: isEditingAllowed ? moves : undefined,
-    removeFromView,
-    setDeleteIssueModal: () => {
-      if (!requestDelete) throw new Error("Project issue actions require an IssueListCommandHost");
-      requestDelete(issue, handleDelete);
-    },
-    setArchiveIssueModal: () => {
-      if (handleArchive) {
+  const { openInNewTab, copyLink } = useLinkCommands(issue, workspaceSlug, projectIdentifier);
+  const openDialog = (kind: "edit" | "copy") => {
+    if (!requestDialog) throw new Error("Project issue actions require an IssueListCommandHost");
+    requestDialog(kind, issue);
+  };
+  const items = useMenuItems({
+    edit: isEditingAllowed && (() => openDialog("edit")),
+    "make-a-copy": isEditingAllowed && (() => openDialog("copy")),
+    "open-in-new-tab": openInNewTab,
+    "copy-link": copyLink,
+    ...(isEditingAllowed &&
+      moves && {
+        "move-to_top": { run: moves.to_top },
+        "move-up": { run: moves.up },
+        "move-down": { run: moves.down },
+        "move-to_bottom": { run: moves.to_bottom },
+      }),
+    "remove-from-view": removeFromView,
+    archive:
+      isInArchivableGroup &&
+      isEditingAllowed &&
+      !!handleArchive &&
+      (() => {
         if (!requestArchive) throw new Error("Project issue actions require an IssueListCommandHost");
         requestArchive(issue, handleArchive);
-      }
-    },
-  };
-
-  const MENU_ITEMS = useProjectIssueMenuItems(menuItemProps);
-
-  const CONTEXT_MENU_ITEMS = MENU_ITEMS.map(function CONTEXT_MENU_ITEMS(item) {
-    return {
-      ...item,
-
-      onClick: () => {
-        item.action();
-      },
-    };
+      }),
+    delete:
+      isDeletingAllowed &&
+      (() => {
+        if (!requestDelete) throw new Error("Project issue actions require an IssueListCommandHost");
+        requestDelete(issue, handleDelete);
+      }),
   });
 
   return (
-    <>
-      <ContextMenu parentRef={parentRef} items={CONTEXT_MENU_ITEMS} />
-      <CustomMenu
-        ellipsis
-        placement={placements}
-        customButton={customActionButton}
-        portalElement={portalElement}
-        ariaLabel={`${t("common.options")}: ${issue.name}`}
-        menuItemsClassName="z-20"
-        maxHeight="2xl"
-        closeOnSelect
-      >
-        {MENU_ITEMS.map((item) => {
-          if (item.shouldRender === false) return null;
-
-          // Render regular menu item
-          return (
-            <CustomMenu.MenuItem
-              key={item.key}
-              onClick={() => {
-                item.action();
-              }}
-              className={cn(
-                "flex items-center gap-2",
-                {
-                  "text-placeholder": item.disabled,
-                },
-                item.className
-              )}
-              disabled={item.disabled}
-            >
-              {item.icon && <item.icon className={cn("h-3 w-3", item.iconClassName)} />}
-              <div>
-                <h5>{item.title}</h5>
-                {item.description && (
-                  <p
-                    className={cn("whitespace-pre-line text-tertiary", {
-                      "text-placeholder": item.disabled,
-                    })}
-                  >
-                    {item.description}
-                  </p>
-                )}
-              </div>
-            </CustomMenu.MenuItem>
-          );
-        })}
-      </CustomMenu>
-    </>
+    <QuickActionsMenu
+      items={items}
+      label={`${t("common.options")}: ${issue.name}`}
+      parentRef={parentRef}
+      placement={placements}
+      customButton={customActionButton}
+      portalElement={portalElement}
+      maxHeight="2xl"
+    />
   );
 });

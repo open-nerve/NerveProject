@@ -203,7 +203,6 @@ export const IssuePeekOverviewHeader = observer(function IssuePeekOverviewHeader
               toggleDeleteIssueModal={toggleDeleteIssueModal}
               toggleArchiveIssueModal={toggleArchiveIssueModal}
               toggleEditIssueModal={toggleEditIssueModal}
-              isPeekMode
             />
           )}
         </div>

@@ -7,15 +7,13 @@
 import { useTranslation } from "@nerve/i18n";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
-// ui
-import { ContextMenu, CustomMenu } from "@nerve/ui";
-import { cn } from "@nerve/utils";
+// components
+import { QuickActionsMenu } from "@/components/common/quick-actions-menu";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
 import type { IQuickActionProps } from "../list/list-view-types";
-import type { ArchivedIssueMenuProps } from "./helper";
-import { useArchivedIssueMenuItems } from "./helper";
+import { useLinkCommands, useMenuItems } from "./menu-commands";
 import { useDeleteRequest, useRestoreRequest } from "../command-host";
 
 export const ArchivedIssueQuickActions = observer(function ArchivedIssueQuickActions(props: IQuickActionProps) {
@@ -36,82 +34,32 @@ export const ArchivedIssueQuickActions = observer(function ArchivedIssueQuickAct
   // store hooks
   const { canDeleteIssue, canWriteIssue } = useUserPermissions();
 
-  // derived values
-  // auth
-  const isRestoringAllowed = !!handleRestore && !!requestRestore && canWriteIssue(workspaceSlug, issue);
-  const isDeletingAllowed = canDeleteIssue(workspaceSlug, issue);
-
-  // Menu items using helper: they open no dialog, so the menu is given none
-  const menuItemProps: ArchivedIssueMenuProps = {
-    issue,
-    workspaceSlug,
-    isDeletingAllowed,
-    isRestoringAllowed,
-    setDeleteIssueModal: () => {
-      if (!requestDelete) throw new Error("Archived issue actions require an IssueListCommandHost");
-      requestDelete(issue, handleDelete);
-    },
-    handleRestore: handleRestore && requestRestore ? () => requestRestore(issue, handleRestore) : undefined,
-  };
-
-  const MENU_ITEMS = useArchivedIssueMenuItems(menuItemProps);
-
-  const CONTEXT_MENU_ITEMS = MENU_ITEMS.map(function CONTEXT_MENU_ITEMS(item) {
-    return {
-      ...item,
-
-      onClick: () => {
-        item.action();
-      },
-    };
+  const { openInNewTab, copyLink } = useLinkCommands(issue, workspaceSlug, undefined);
+  const items = useMenuItems({
+    restore:
+      !!handleRestore &&
+      !!requestRestore &&
+      canWriteIssue(workspaceSlug, issue) &&
+      // the host has said what came of it
+      (() => void requestRestore(issue, handleRestore).catch(() => undefined)),
+    "open-in-new-tab": openInNewTab,
+    "copy-link": copyLink,
+    delete:
+      canDeleteIssue(workspaceSlug, issue) &&
+      (() => {
+        if (!requestDelete) throw new Error("Archived issue actions require an IssueListCommandHost");
+        requestDelete(issue, handleDelete);
+      }),
   });
+
   return (
-    <>
-      <ContextMenu parentRef={parentRef} items={CONTEXT_MENU_ITEMS} />
-      <CustomMenu
-        ellipsis
-        customButton={customActionButton}
-        portalElement={portalElement}
-        placement={placements}
-        ariaLabel={`${t("common.options")}: ${issue.name}`}
-        menuItemsClassName="z-20"
-        maxHeight="lg"
-        closeOnSelect
-      >
-        {MENU_ITEMS.map((item) => {
-          if (item.shouldRender === false) return null;
-          return (
-            <CustomMenu.MenuItem
-              key={item.key}
-              onClick={() => {
-                item.action();
-              }}
-              className={cn(
-                "flex items-center gap-2",
-                {
-                  "text-placeholder": item.disabled,
-                },
-                item.className
-              )}
-              disabled={item.disabled}
-            >
-              {item.icon && <item.icon className={cn("h-3 w-3", item.iconClassName)} />}
-              <div>
-                <h5>{item.title}</h5>
-                {item.description && (
-                  <p
-                    className={cn("whitespace-pre-line text-tertiary", {
-                      "text-placeholder": item.disabled,
-                    })}
-                  >
-                    {item.description}
-                  </p>
-                )}
-              </div>
-            </CustomMenu.MenuItem>
-          );
-        })}
-      </CustomMenu>
-    </>
+    <QuickActionsMenu
+      items={items}
+      label={`${t("common.options")}: ${issue.name}`}
+      parentRef={parentRef}
+      placement={placements}
+      customButton={customActionButton}
+      portalElement={portalElement}
+    />
   );
 });
