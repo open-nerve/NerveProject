@@ -21,15 +21,15 @@ import (
 
 // Interleaving 20 of M4 design 3.5 and 9.3, starvation and the connection
 // pool (the regressions of the design's S5 and SP1): through the app as
-// bootstrap wires it, on a pool of database.max_conns' default, 10
-// connections, with the write gate of testIssueConfig, the defaults: two
+// bootstrap wires it, on a pool of 10 connections, which the burst
+// outnumbers, with the write gate of testIssueConfig, the defaults: two
 // writes on a project in the database at once, 64 more waiting in the
 // process, without a connection, for 2 seconds at most (a minute in the
 // burst's test, which counts the gate's places and its queue's room, not
 // the wait).
 
-// newPoolWorld is the world in an app whose pool has database.max_conns'
-// default, 10 connections, its configuration then changed by configure.
+// newPoolWorld is the world in an app whose pool has 10 connections, its
+// configuration then changed by configure.
 func newPoolWorld(t *testing.T, configure ...func(cfg *config.Config)) issueWorld {
 	t.Helper()
 	return newObservedIssueWorldWith(t, func(cfg *config.Config) {

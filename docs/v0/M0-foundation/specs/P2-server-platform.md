@@ -78,7 +78,7 @@ platform/postgres/pgtest ──→ platform/postgres, platform/config, migration
 | `server.read_header_timeout` | 时长 | `5s` | | | |
 | `server.shutdown_timeout` | 时长 | `20s` | | | |
 | `database.url` | 字符串，必填 | `""` | `postgres://nerve:nerve@localhost:55432/nerve?sslmode=disable` | 由环境变量提供 | 由环境变量提供 |
-| `database.max_conns` | 整数 ≥ 1 | `10` | | | |
+| `database.max_conns` | 整数 ≥ 1 | `24`（M8 起；此前 `10`） | | | |
 | `database.auto_migrate` | 布尔 | `true` | | | `false` |
 | `log.level` | debug / info / warn / error | `info` | `debug` | `warn` | |
 | `log.format` | text / json | `json` | `text` | `text` | |
