@@ -29,6 +29,15 @@ export async function submitSignIn(page: Page, email: string, password: string):
   return response.status();
 }
 
+/**
+ * Waits until page is at path, which it goes to by itself. toHaveURL with a string reads the address inside the page,
+ * so a page that is busy drawing a hundred rows right after it moved answers too late on a slow machine; a function is
+ * asked with the address the browser reports, however busy the page is.
+ */
+export async function expectArrival(page: Page, path: string): Promise<void> {
+  await expect(page).toHaveURL((url) => url.pathname + url.search === path);
+}
+
 /** Fills the sign-up form, which page shows, with password typed twice. */
 export async function fillSignUp(page: Page, email: string, password: string): Promise<void> {
   await page.getByLabel("Email", { exact: true }).fill(email);

@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { password } from "./auth";
-import { signInPath, submitSignIn } from "./auth-pages";
+import { expectArrival, signInPath, submitSignIn } from "./auth-pages";
 import { watchPage } from "./browser";
 import type { ListProject } from "./issue-list-page";
 import type { Issue } from "./issues";
@@ -17,7 +17,7 @@ export async function openIssueDetail(
   const path = `/${seed.slug}/browse/${seed.project.identifier}-${issue.sequence_id}`;
   await page.goto(signInPath(path));
   expect(await submitSignIn(page, seed.member.email, password)).toBe(200);
-  await expect(page).toHaveURL(path);
+  await expectArrival(page, path);
   if (readOnlyTitle) await expect(page.getByText(readOnlyTitle, { exact: true })).toBeVisible();
   else await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toBeVisible();
   return watch;
