@@ -173,7 +173,8 @@ func (f *fakeCheck) Execute(ctx context.Context, slug string) (domain.SlugReason
 	return f.reasons[slug], nil
 }
 
-// newServer serves the module with f; a fake left nil is an idle one.
+// newServer serves the module with uc; a request that comes to a use case left
+// out panics.
 func newServer(t *testing.T, uc httpadapter.UseCases) http.Handler {
 	t.Helper()
 	logger := slog.New(slog.DiscardHandler)

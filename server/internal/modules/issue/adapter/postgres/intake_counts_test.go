@@ -53,7 +53,7 @@ func TestThePendingCountsCountTheirRows(t *testing.T) {
 	row(web, "pending", nil, &guest, "issue")
 	row(ops, "pending", nil, &guest, "")
 	row(ops, "snoozed", &out, &alice, "")
-	count := func(projects ...app.VisibleProject) []app.IntakeCount {
+	count := func(t *testing.T, projects ...app.VisibleProject) []app.IntakeCount {
 		t.Helper()
 		got, err := s.CountPendingIntake(context.Background(), guest, projects, listNow)
 		if err != nil {
@@ -78,7 +78,7 @@ func TestThePendingCountsCountTheirRows(t *testing.T) {
 		{"none", []app.VisibleProject{}, []app.IntakeCount{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := count(tc.projects...); !slices.Equal(got, tc.want) || got == nil {
+			if got := count(t, tc.projects...); !slices.Equal(got, tc.want) || got == nil {
 				t.Errorf("counts %+v, want %+v", got, tc.want)
 			}
 		})

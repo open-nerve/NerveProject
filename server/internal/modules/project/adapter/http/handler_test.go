@@ -117,7 +117,8 @@ func (f *fakeDelete) Execute(ctx context.Context, id uuid.UUID) error {
 	return f.err
 }
 
-// newServer serves the module with f; a fake left nil is an idle one.
+// newServer serves the module with uc; a request that comes to a use case left
+// out panics.
 func newServer(t *testing.T, uc httpadapter.UseCases) http.Handler {
 	t.Helper()
 	logger := slog.New(slog.DiscardHandler)
