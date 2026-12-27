@@ -218,7 +218,7 @@ func (u *AddSubIssues) moves(ctx context.Context, h held, moving []domain.Issue)
 	}
 	out := make([]move, len(moving))
 	for n, i := range moving {
-		out[n] = move{item: i, parent: domain.Changed[*domain.Ref]{Old: before[n], New: refOf(h.project, h.issue)}}
+		out[n] = move{item: i, parent: domain.Changed[*domain.Ref]{Old: before[n], New: refOf(h.project, h.issue.ID, h.issue.SequenceID)}}
 	}
 	return out, nil
 }

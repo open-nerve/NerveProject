@@ -53,7 +53,7 @@ function sortedMembers(body: unknown): unknown {
   return { ...rest, member_ids: member_ids.toSorted() };
 }
 
-test("G9 (page): Web's modules are off, so its member's list says so and reads none, Web's features its admin's alone to open; turned on, the empty list offers the first module, disabled for Web's guest; mem's new module dialog, named by its title, has its name focused, Tab goes round it and Escape closes it, the focus back on Add Module; a name left empty is said under it and sent nowhere, one of spaces nerve refuses there; Docs, of a name alone, is sent with its status and no days, and the dialog waits for nerve; Release, its days picked in the dialog, its lead and members picked among Web's members who are not its guests, is refused under Docs's name in another case, the dialog keeping what it holds and saying why, and is made under its own; a workspace admin who is Web's guest has no Add Module", async ({
+test("G9 (page): Web's modules are off, so its member's list says so and reads none, Web's features its admin's alone to open; turned on, the empty list offers the first module, disabled for Web's guest; mem's new module dialog, named by its title, has its name focused, Tab goes round it and Escape closes it, the focus back on Add Module; a name left empty, or of spaces alone, is said under it and sent nowhere; Docs, of a name alone, is sent with its status and no days, and the dialog waits for nerve; Release, its days picked in the dialog, its lead and members picked among Web's members who are not its guests, is refused under Docs's name in another case, the dialog keeping what it holds and saying why, and is made under its own; a workspace admin who is Web's guest has no Add Module", async ({
   api,
   baseURL,
   browser,
@@ -123,8 +123,7 @@ test("G9 (page): Web's modules are off, so its member's list says so and reads n
   expect(await closedByEscape(page)).toBe(true);
   await expect(add).toBeFocused();
 
-  // A name left empty is said under it, which has the focus, and nothing is sent; one of spaces nerve refuses (422),
-  // said under it again, the dialog open and nothing written.
+  // A name left empty, or of spaces alone, is said under it, which has the focus, the dialog open and nothing sent.
   await page.keyboard.press("Enter");
   await expect(name).toBeFocused();
   const create = dialog.getByRole("button", { name: "Create Module", exact: true });
@@ -133,10 +132,9 @@ test("G9 (page): Web's modules are off, so its member's list says so and reads n
   await expect(name).toBeFocused();
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await name.fill("   ");
-  const spaces = await sentTo(page, "POST", listed, () => create.click());
-  expect([spaces.answer.status(), spaces.body]).toEqual([422, { name: "   ", status: "backlog" }]);
+  expect(await sentWithin(page, "POST", listed, () => create.click())).toBe(false);
+  await expect(name).toHaveAccessibleDescription("Title is required");
   expect(await closedWithin(page)).toBe(false);
-  await expect(name).toHaveAccessibleDescription("Too short");
   await expect(name).toBeFocused();
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await expectModules(db, web.id, []);
@@ -235,12 +233,8 @@ test("G9 (page): Web's modules are off, so its member's list says so and reads n
     await expect.poll(listedOn(other)).toEqual([docs, releaseId]);
     await expect(other.getByRole("button", { name: "Add Module", exact: true })).toHaveCount(0);
   });
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
-    [`422 POST ${listed}`, `409 POST ${listed}`],
-    [],
-    [],
-  ]);
-  await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 422, 409) });
+  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[`409 POST ${listed}`], [], []]);
+  await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 409) });
 });
 
 test("G9 (page): mem's dialog of Alpha, named for a change and holding it, sends its new name and description alone and waits for nerve; on Sprint A's page, its sidebar's status, lead, members and days are each sent alone, among Web's members who are not its guests, and shown once nerve has made them, the control busy meanwhile; its status and days changed while Web's modules were turned off are refused, said, and shown as nerve has them", async ({

@@ -282,7 +282,7 @@ psql -v ON_ERROR_STOP=1 -f runtime-grants.sql 'postgres://nerve:…@127.0.0.1:54
 systemctl start nerve
 ```
 
-不支持降级：旧程序连上升级过的库时，`nerve serve`、`nerve migrate up`、`nerve migrate down`、`nerve users` 与 `nerve workspaces` 都报错退出，什么也不写，错误里写明库与程序各到第几个迁移（示例 compose 里先停下的是 `migrate`，这句话在 `docker compose logs migrate`）；`nerve migrate status` 照常列出，末尾多一行说库更新；升级时还在运行的旧程序，`/readyz` 从此答 503。换回新版程序，或恢复升级之前的备份。启动时库连不上或读不到版本，这一项就没有核，`nerve serve` 照常启动，记一条 WARN `database version not checked`。`nerve migrate down`（撤掉最近的一个迁移）是开发用的，不是回退的路：一个迁移的回退多半连同数据删掉它建的表或列。
+不支持降级：旧程序连上升级过的库时，`nerve serve`、`nerve migrate up`、`nerve migrate down`、`nerve users` 与 `nerve workspaces` 都报错退出，什么也不写，错误里写明库与程序各到第几个迁移（示例 compose 里先停下的是 `migrate`，这句话在 `docker compose logs migrate`）；`nerve migrate status` 照常列出，末尾多一行说库更新；升级时还在运行的旧程序，`/readyz` 从此答 503。换回新版程序，或恢复升级之前的备份。启动时库连不上或读不到版本，这一项就没有核，`nerve serve` 照常启动，记一条 WARN `database version not checked`。`nerve migrate down`（撤掉最近的一个迁移）是开发用的，不是回退的路：一个迁移的回退多半连同数据删掉它建的表或列。所以 `NERVE_ENV=prod` 时它拒绝执行，错误里写明会撤掉哪一个迁移；真要连数据一起删，加 `--destroy-data`。
 
 ### 备份与恢复
 
@@ -349,14 +349,14 @@ rm compose.override.yaml && docker compose up -d --wait
 | 节 | 键 | 管什么 | 运维里讲它的一条 |
 |---|---|---|---|
 | `server` | `addr`、`read_header_timeout`、`read_timeout`、`write_timeout`、`shutdown_timeout`、`request_timeout`、`max_body_bytes`、`addr_file`、`trusted_proxies` | 监听地址、连接与请求的期限、JSON 请求体的上限、可信的反向代理 | “反向代理”“停机” |
-| `database` | `url`、`max_conns`、`auto_migrate`、`commit_timeout`、`lock_timeout` | 连接地址、连接池、启动时是否迁移、提交与等锁的期限 | “迁移”“等锁的期限”“工作项的写闸门” |
+| `database` | `url`、`max_conns`、`auto_migrate`、`commit_timeout`、`lock_timeout` | 连接地址、连接池、启动时是否迁移、提交与等锁的期限 | “迁移”“等锁的期限”“工作项的写闸门”“数据库的连接数” |
 | `auth` | `signup_enabled`、`access_token_ttl`、`session_ttl`、`refresh_deadline`、`session_cleanup_interval`、`jwt.private_key_file`、`password.argon2_memory_kib`、`password.argon2_iterations`、`password.argon2_parallelism`、`password.max_concurrent_hashes`、`password.max_wait` | 注册、访问令牌与会话的期限、签名密钥、口令的哈希 | “注册”“签名密钥” |
 | `ratelimit` | `ipv6_prefix_len`、`anonymous`、`auth_failure`、`authenticated`、`login_ip`、`login_ip_email`、`register_ip`、`password_user` | 按客户端 IP、凭据与账户的限流 | “反向代理”“注册” |
 | `clock` | `offset` | 业务时钟的偏移（只 test 可非零） | “后台任务与自动归档” |
 | `outbound` | `allow_cidrs` | 链接抓取的地址放行（只 test 可非空） | —（“链接抓取与出站安全”一节） |
 | `webhook` | `allow_cidrs`、`delivery_enabled`、`retry_delays`、`disable_after`、`relink_interval`、`log_retention`、`max_per_workspace` | Webhook 的地址放行、投递的总开关、重试与停用、补链、投递记录的保留、每个工作区的上限 | “Webhook 的出站”“接口调用日志”（投递记录的清理） |
 | `audit` | `retention` | 接口调用日志的保留 | “接口调用日志” |
-| `jobs` | `default_workers`、`periodic_workers`、`webhook_workers`、`shutdown_timeout` | 后台任务（River）各队列的 worker 数、停机时等任务的时长 | “后台任务与自动归档”“停机” |
+| `jobs` | `default_workers`、`periodic_workers`、`webhook_workers`、`shutdown_timeout` | 后台任务（River）各队列的 worker 数、停机时等任务的时长 | “后台任务与自动归档”“数据库的连接数”“停机” |
 | `workspace` | `creation_enabled` | 能否经接口建工作区 | “建工作区” |
 | `instance` | `source_url` | 运行的构建的源码地址：帮助菜单的“源代码”与 `GET /api/v0/instance` 的 `source_url` | “源码地址” |
 | `cleanup` | `purge_after`、`purge_interval`、`purge_batch`、`expire_logs_interval`、`expire_logs_batch`、`expire_logs_budget` | 软删的行的物理清理、过期记录的清理 | “后台删除、保留与冻结”“接口调用日志” |
@@ -382,19 +382,19 @@ rm compose.override.yaml && docker compose up -d --wait
 
   | 配置 | 默认 | 环境变量 | 合法值 |
   |---|---|---|---|
-  | `cleanup.purge_after` | `1440h`（60天） | `NERVE_CLEANUP__PURGE_AFTER` | `>0` |
+  | `cleanup.purge_after` | `1440h`（60天） | `NERVE_CLEANUP__PURGE_AFTER` | `≥1h5m`（签出的文件地址最长的期限） |
   | `cleanup.purge_interval` | `24h` | `NERVE_CLEANUP__PURGE_INTERVAL` | `≥1s` |
   | `cleanup.purge_batch` | `1000` | `NERVE_CLEANUP__PURGE_BATCH` | `1..2147483647` |
   | `issue.trim_versions_interval` | `24h` | `NERVE_ISSUE__TRIM_VERSIONS_INTERVAL` | `≥1s` |
   | `issue.delete_batch` | `1000` | `NERVE_ISSUE__DELETE_BATCH` | `1..2147483647` |
-  | `issue.delete_budget` | `45s` | `NERVE_ISSUE__DELETE_BUDGET` | `>0`且加5s不溢出 |
+  | `issue.delete_budget` | `45s` | `NERVE_ISSUE__DELETE_BUDGET` | `>0`且`≤4m` |
   | `planning.delete_batch` | `1000` | `NERVE_PLANNING__DELETE_BATCH` | `1..2147483647` |
-  | `planning.delete_budget` | `45s` | `NERVE_PLANNING__DELETE_BUDGET` | `>0`且加5s不溢出 |
+  | `planning.delete_budget` | `45s` | `NERVE_PLANNING__DELETE_BUDGET` | `>0`且`≤4m` |
   | `planning.freeze_interval` | `1h` | `NERVE_PLANNING__FREEZE_INTERVAL` | `≥1s` |
   | `notification.delete_batch` | `1000` | `NERVE_NOTIFICATION__DELETE_BATCH` | `1..2147483647` |
-  | `notification.delete_budget` | `45s` | `NERVE_NOTIFICATION__DELETE_BUDGET` | `>0`且加5s不溢出 |
+  | `notification.delete_budget` | `45s` | `NERVE_NOTIFICATION__DELETE_BUDGET` | `>0`且`≤4m` |
   | `navigation.delete_batch` | `1000` | `NERVE_NAVIGATION__DELETE_BATCH` | `1..2147483647` |
-  | `navigation.delete_budget` | `45s` | `NERVE_NAVIGATION__DELETE_BUDGET` | `>0`且加5s不溢出 |
+  | `navigation.delete_budget` | `45s` | `NERVE_NAVIGATION__DELETE_BUDGET` | `>0`且`≤4m` |
 
   `cleanup.purge_deleted` 是一个无参周期任务，一次读取业务时钟固定截止点，依次调用asset→notification→navigation→issue→planning→project→workspace→identity。每表按id键集分批、每批独立提交，只选择 `deleted_at < cutoff`；精确截止点和较新的直接候选保留。父行的CASCADE可带走仍活或较新的子行。不物理删除账户；会话仍由原会话清理任务负责。
 
@@ -412,7 +412,7 @@ rm compose.override.yaml && docker compose up -d --wait
 
   六配置、runtime角色、失败/窗口及实测入口见 [P9 review](docs/v0/M4-issue-core/reviews/P9-purge-review.md)。六项目各660000行的规模原件和全部160个存活邻居读写样本见 [P9 spec附录B](docs/v0/M4-issue-core/specs/P9-purge.md)；数据只代表记录的机器/数据库/池/缓存与observer条件，M8继续承担部署与超目标规模评估。
 
-- **本地文件存储**：`files.driver=local`，`files.local.root` 默认为相对于 nerve **进程工作目录**的 `./data/files`；生产部署应通过 `NERVE_FILES__LOCAL__ROOT` 指定稳定的绝对路径，并让服务进程独占该目录。数据库备份不包含文件字节，备份时需一起保存文件根目录及签名密钥，恢复到彼此一致的时点。周期清理会删除没有数据库行引用、早于 24 小时的对象，所以恢复出的数据库或预发实例不能指向同一个目录（S3 时同一个前缀）。按基础配置（`files.driver: local`，出厂的大小、期限与限速），头像、工作区图标、项目封面、附件、正文图片和评论文件的字节都在这个目录里；默认部署演示（"端到端测试"一节）照本节的步骤部署，在三个浏览器中逐一上传，重启后全部重读。根目录的 `objects` 与 `tmp` 里（S3 是前缀之下）不能有别的东西，它们的子目录里也一样。有一个（NAS 自己建的文件夹、Finder 的 `.DS_Store`、在 S3 控制台里建的“文件夹”，替前缀本身建的也算），清理就在那里停下：在 `objects` 里的，没有数据库行引用的对象不再删；在 `tmp` 里的，没传完的残留不再删。每个 `files.cleanup_interval`（默认 1 小时）记一条 ERROR `job failed; given up`（`kind` 是 `asset.cleanup`），错误里写着它在哪、叫什么；拿走它，下一个间隔照常清理。
+- **本地文件存储**：`files.driver=local`，`files.local.root` 默认为相对于 nerve **进程工作目录**的 `./data/files`；生产部署应通过 `NERVE_FILES__LOCAL__ROOT` 指定稳定的绝对路径，并让服务进程独占该目录。数据库备份不包含文件字节，备份时需一起保存文件根目录及签名密钥，恢复到彼此一致的时点。周期清理会删除没有数据库行引用、早于 24 小时的对象，所以恢复出的数据库或预发实例不能指向同一个目录（S3 时同一个前缀）。按基础配置（`files.driver: local`，出厂的大小、期限与限速），头像、工作区图标、项目封面、附件、正文图片和评论文件的字节都在这个目录里；默认部署演示（"端到端测试"一节）照本节的步骤部署，在三个浏览器中逐一上传，重启后全部重读。上传得到确认时，文件的字节、元数据与所在的目录都已同步到磁盘，主机断电也还在；磁盘没有同步成的不确认，要重新上传。目录在不支持同步目录的文件系统上时（有的网络挂载）做不到这一点：启动时记一条 WARN `file storage cannot sync directories`，断电之前几秒内确认的文件可能丢，而记录里仍写着已上传。删到一半时进程被杀留下的半个对象不用管，清理会接着删。根目录的 `objects` 与 `tmp` 里（S3 是前缀之下）不能有别的东西，它们的子目录里也一样。有一个（NAS 自己建的文件夹、Finder 的 `.DS_Store`、在 S3 控制台里建的“文件夹”，替前缀本身建的也算），清理就在那里停下：在 `objects` 里的，没有数据库行引用的对象不再删；在 `tmp` 里的，没传完的残留不再删。每个 `files.cleanup_interval`（默认 1 小时）记一条 ERROR `job failed; given up`（`kind` 是 `asset.cleanup`），错误里写着它在哪、叫什么；拿走它，下一个间隔照常清理。
   - 文件签名从同一 Ed25519 密钥按用途派生；保持目录和密钥后，重启不使未过期文件链接失效。换密钥或 dev/test 使用临时密钥重启后，旧上传/读取链接失效；存储文件不会因此删除。
   - 文件传输独占 `/static/local/{key}`，`static` 从既有预留名字转为服务端路径；`/assets` 仍是构建资源。开发时由 Vite 的具名传输插件送到 Go；生产反向代理应将 `/static` 完整送到 nerve，保留方法/query/响应缓存头，不将它映射成磁盘静态目录或统一设为公共长期缓存。代理日志不得记录签名 query。
   - 普通 JSON 接口的请求体和期限保持原值；原始文件传输按文件大小、最低速率、空闲期限和最大时长单独约束，见 [M5/P1 spec](docs/v0/M5-files/specs/P1-local-storage.md#25-期限并发和配置)。上传与读取（显示图片、下载）各有自己的并发名额和按客户端 IP 的限流，互不占用：上传是 `files.max_concurrent_uploads` 与 `files.upload_rate`，名额满了立即答 503；读取是 `files.max_concurrent_reads` 与宽得多的 `files.read_rate`，名额满了先等几秒，仍等不到才答 503。一个客户端（按 IP 认，与限流相同）至多占每种名额的一半，所以一个写坏的客户端占不满全部；地址多的人仍能占满，这时在前面的代理上按地址限连接数。同一个出口 IP 后面的人共用一份限流和这一半的名额；前面有反向代理却没有配 `server.trusted_proxies` 时，所有人算作一个客户端，也只用得到一半。页面上有图片加载失败时看日志：有 `bucket` 是 `file_read` 的 `rate limited`，调大 `files.read_rate`；有 `this client's read slots`，调大 `files.max_concurrent_reads`。
@@ -445,7 +445,7 @@ rm compose.override.yaml && docker compose up -d --wait
     }
     ```
 
-    用别的代理时也要开压缩（上面的 `encode` 一行）：nerve 自己不压缩，第一次打开登录页要下载约 2.4 MB，压缩之后约 0.7 MB。
+    用别的代理时也要开压缩（上面的 `encode` 一行）：nerve 自己不压缩，第一次打开登录页要下载约 2.4 MB，压缩之后约 0.7 MB。nerve 把空闲的连接留 5 分钟才关：代理留着到 nerve 的空闲连接的时间要比它短，不然恰好在 nerve 关掉的那一刻送来的写请求会得到 502。
   - **可信代理填什么**：代理与 nerve 在同一台机器上，nerve 是单个程序时填 `127.0.0.1/32`。nerve 在示例 compose 里时不是它：连接由 Docker 转进容器，nerve 看到的对端是 compose 网络的网关，即网段的第一个地址。网段不写明时由 Docker 分，`down` 之后再 `up` 可能换一个，所以把它一起定住：
     1. 在 `compose.yaml` 里去掉两处的注释：`NERVE_SERVER__TRUSTED_PROXIES: 10.231.0.1/32` 一行，和文件末尾的 `networks` 一段（`subnet: 10.231.0.0/24`）。这台机器已经在用这一段（`ip route` 看得到）时换一段，两处一起改。
     2. 已经起着的，先 `docker compose down`（不带 `-v`，库与文件都还在），再 `docker compose up -d --wait`。只 `up` 不行：网段换不过来，nerve 也可能起不来。
@@ -466,7 +466,7 @@ rm compose.override.yaml && docker compose up -d --wait
 - **源码地址（M8/P7c）**：帮助菜单的“源代码”与 `GET /api/v0/instance` 的 `source_url` 指向运行的提交的源码（AGPL-3.0 第 13 条：经网络与程序交互的用户能取得对应源码）。`instance.source_url` 是模板，默认 `https://github.com/open-nerve/NerveProject/tree/{commit}`：`{commit}` 换成运行的提交（40 位小写十六进制），没有 `{commit}` 时原样回答；提交不明（例如 `go run`）时回落到地址的前两段路径，默认即仓库首页，GitLab 的子组回落到组的页面。改了代码再部署的，把它设成自己的源码地址（例如 `NERVE_INSTANCE__SOURCE_URL=https://git.example.org/me/nerve/src/commit/{commit}`）；载入时校验：只许 http、https，有主机、不带用户名与口令，`{commit}` 至多一次、独占路径的一段、之前至少两段。
 - **注册**：prod 默认关闭注册（`auth.signup_enabled: false`）。第一个账户用 `nerve users create --email <邮箱>` 创建（见下一条），注册关闭时也能用。开放注册时，注册接口会暴露一个邮箱是否已经注册：没有邮件通道，就无法让两种回答相同。注册按客户端 IP 限流（默认每分钟 10 次），只能压低探测的速度。登录不暴露账户是否存在；存储的哈希都用当前的 argon2 参数时，耗时也相同。调高 `auth.password.argon2_memory_kib`、`argon2_iterations` 之后，还没有重新登录过的账户能从耗时上与不存在的邮箱区分开，直到它们各登录一次，所以这两个参数少调（M2 设计 §16）。关闭注册时，不带有效的邀请链接的注册，无论邮箱是否已注册，都得到同一个 403，邀请无效的各种情况也是这同一个 403；带着有效的邀请链接、注册邮箱与邀请的邮箱相同时，按注册平常的规则回答：成功建账户，或者密码不合规 422、邮箱已注册 409 `identity.email_taken`（这两种不建账户），所以持链接的人能得知被邀请的邮箱是否已注册（M3 设计 3.8）。
 - **邀请链接**：工作区管理员在成员页（或经接口）邀请邮箱，复制每份邀请的链接交给对方（nerve 不发邮件）；对方用这个邮箱的账户登录后凭链接接受。链接里的令牌由签名密钥派生（M3 设计 3.8），数据库里不存：
-  - 同一部署的全部 nerve 进程用同一个密钥文件，否则一个进程发的链接在别的进程上无效（访问令牌本来也这样要求）。
+  - 换机器、重装或从备份恢复时带上同一个密钥文件，否则原来发出的链接无效（“签名密钥”一条写着别的后果）。
   - 换签名密钥之后，待接受的链接全部失效，管理员在成员页（或经接口）重新复制即可；dev、test 没有配置密钥时，nerve 重启也让链接失效。
   - 链接没有有效期。让一个泄露的链接失效：删除这份邀请，重新邀请（新的链接）。
   - 令牌在链接的查询参数里。nerve 的访问日志只记路径，不记查询参数；反向代理的访问日志通常记下整个地址，这样的日志要像密钥一样保管，或者让代理不记查询参数。
@@ -508,9 +508,10 @@ rm compose.override.yaml && docker compose up -d --wait
   - 少了 River 的权限时 `/readyz` 仍是 200，River 的任务（会话清理、自动归档、迭代冻结、链接抓取、物理清理、描述版本保留、删除行）和索引重建因 `permission denied`（42501）失败，只记在日志里；少了业务表的权限时接口请求失败（只少了 `api_activity_logs` 的权限时写请求照常成功，调用日志整批丢弃（WARN `api call log dropped` 带上 `permission denied`），读它的 `GET /api/v0/me/api-calls` 答 500，`cleanup.expire_logs` 每次失败、记一条 ERROR `job failed; given up`，River 的表里是 `discarded`，投递记录照删、下一个间隔（`cleanup.expire_logs_interval`，从当选 River leader 的进程开始排期起算（单进程即进程启动），不对齐整点）照投）；少了 `goose_db_version` 的读时 `/readyz` 是 503，`nerve users` 与 `nerve workspaces` 报错退出（它们先核库的版本）。`server/internal/bootstrap/runtime_role_test.go` 用恰好这些权限的角色运行 nerve（就绪、会话清理、索引重建、管理命令），`public` 里有表、视图、序列或函数的权限与文件不符时失败。P7 的 `issue_link_runtime_test.go` 另以受限角色验证链接真实 CRUD、自动任务 completed 和 metadata 更新，重跑 grants 后未列入授权的额外表仍报 42501。 P9的 `purge_runtime_test.go` 以真实受限角色记录四模块清理次序；`TestRuntimeRoleDeletesDraftsInWorkspaceWithoutProjects` 等准确workspace_drafts任务completed后核原请求审计与邻workspace不变，权限证据见P9 review。
 - **数据库的 locale**：用 UTF-8 的 locale 初始化数据库（官方的 PostgreSQL 镜像是 `en_US.utf8`）。标签的名称在项目内不分大小写，按数据库的 `LC_CTYPE` 折叠（`lower(name)`）：以 `C` 初始化的数据库只折叠 ASCII，`Ä` 与 `ä` 算两个名称（M3/P7b spec 第 7 节）。
 - **等锁的期限**：接口请求的事务在数据库里每一次等锁至多 `database.lock_timeout`（默认 5 秒）；到期时这个事务整个回滚，请求得到 503 `server_busy`，带 `Retry-After: 1`，客户端隔这么久重发同一个请求。通知的“全部已读”分批提交：中途得到 503 时，前面几批已经标好，重发接着标剩下的。这个期限加上 `issue.write_gate.max_wait`（下一条）必须短于 `server.request_timeout`，否则 nerve 拒绝启动。与接口争同一批行的后台任务（工作项、迭代与模块、通知、视图的）用同一个上限，到期算那一次任务失败（“后台任务的失败”）；投递 Webhook、清理文件的任务和命令行（`nerve users`、`nerve workspaces`）没有这个上限，命令一直等到锁放开或被操作的人打断。
-- **工作项的写闸门**：一个项目上的工作项的写，每个进程里至多 `issue.write_gate.per_project`（默认 2）个同时在数据库里；多的在进程里排队，至多 `issue.write_gate.max_queue`（默认 64）个，每个至多等 `issue.write_gate.max_wait`（默认 2 秒）。排满、等不到或在闸门上请求到期的写同样得到 503 `server_busy`，带 `Retry-After: 1`。闸门让一个热的项目上的工作项的写至多占用连接池（`database.max_conns`，默认 10）里的这么多个连接：同时热的项目少于 `max_conns / per_project`（默认 5）个时，别的项目的读写不排在这些写后面；达到这个数（默认 5 个）或更多的项目同时热时（比如删除一个大的工作区，它的每个项目上都有写在等行锁），等锁的写仍能占满连接池，别的请求在池的队列里等到这些写等锁到期。部署多个 nerve 进程时每个进程各有这么多个：连接池的大小怎样配合 `per_project`、同时热的项目数和进程数，由 M8 的部署说明定。
+- **工作项的写闸门**：一个项目上的工作项的写，每个进程里至多 `issue.write_gate.per_project`（默认 2）个同时在数据库里；多的在进程里排队，至多 `issue.write_gate.max_queue`（默认 64）个，每个至多等 `issue.write_gate.max_wait`（默认 2 秒）。排满、等不到或在闸门上请求到期的写同样得到 503 `server_busy`，带 `Retry-After: 1`。闸门让一个热的项目上的工作项的写至多占用连接池（`database.max_conns`，默认 24）里的这么多个连接：同时热的项目少于 `max_conns / per_project`（默认 12）个时，别的项目的读写不排在这些写后面；达到这个数（默认 12 个）或更多的项目同时热时（比如删除一个大的工作区，它的每个项目上都有写在等行锁），等锁的写仍能占满连接池，别的请求在池的队列里等到这些写等锁到期。所以调大 `per_project` 时把 `database.max_conns` 一起调大（下一条）。
+- **数据库的连接数**：nerve 进程至多连 `database.max_conns`（默认 24）加 1 个：多的一个是后台任务听通知用的，不在池里；给 PostgreSQL 配 `max_connections`（出厂 100）时算上它，以及 `nerve users` 这类命令、备份与你自己的 `psql`。池由请求与后台任务共用，各自只在一个语句或事务期间占一个：后台任务同时至多占 `jobs.default_workers`、`jobs.periodic_workers`、`jobs.webhook_workers` 三个数之和（默认 10 + 4 + 5 = 19）个，池比这个和多不出 5 个时，任务都在跑的那一阵请求要排队等连接，启动时记一条 WARN `database pool small for the background jobs`，带池的大小（`max_conns`）、worker 的总数（`job_workers`）与至少该有的数（`at_least`）。照它调大 `database.max_conns`，或调小那三个数。
 - **503 的原因**：接口请求（文件的上传与读取也算）答 503 时，日志里有一条 WARN `API request not served`，带请求 id、方法、路径与错误码，`error` 写明是哪一种：写闸门排满（`write gate: gate: the queue is full`）、在闸门上等得太久（`write gate: gate: waited too long`）、等锁到期（`lock timeout`）、密码哈希排满（`password hashing is saturated`）、本地文件存储上传的名额满了（全部满了是 `the upload slots`，这一个客户端的一半满了是 `this client's upload slots`）、等读取的名额等得太久（`the read slots`、`this client's read slots`），或者文件存储出错。回答里不写原因。要不要调 `issue.write_gate`、`database.lock_timeout`、`auth.password`、`files.max_concurrent_uploads`（上传）或 `files.max_concurrent_reads`（读取），先看它。
-- **只支持一个 nerve 进程连一个库**：Webhook 的在途上限与慢链的标记、按项目的写闸门（上一条）、接口调用日志的缓冲都在进程里；几个 nerve 进程连同一个库时这些上限各算各的，在途的投递、占用的连接与排队的写都按进程数放大。v0 不支持多副本。
+- **只支持一个 nerve 进程连一个库**：Webhook 的在途上限与慢链的标记、按项目的写闸门（“工作项的写闸门”一条）、接口调用日志的缓冲都在进程里；几个 nerve 进程连同一个库时这些上限各算各的，在途的投递、占用的连接与排队的写都按进程数放大。v0 不支持多副本。
 - **停机**：收到 SIGTERM 或 SIGINT 后，nerve 依次停下：先是 HTTP 优雅停机，不再接受新连接，处理中的请求最多等 `server.shutdown_timeout`（默认 20 秒）；然后写完缓冲里的接口调用日志（上面“接口调用日志”一条），最多 5 秒；然后是后台任务（River），不再取新任务，正在运行的任务最多再等 `jobs.shutdown_timeout`（默认 10 秒），到期取消它们，再等 1 秒；最后关闭连接池，最多等 5 秒。HTTP 与后台任务两步到期时 nerve 记 ERROR 并以退出码 1 退出；调用日志一步到期只记 WARN（`api call log dropped`），没写完的按丢弃计；连接池到期只记 WARN。默认配置下最坏约 41 秒（M8/P3a 加调用日志一步之前是 36 秒）；实测空闲的 nerve 只要几到二十几毫秒。容器或进程管理器的停止宽限期要比 41 秒长（示例 compose 设 45 秒）：Docker 默认只等 10 秒（Compose 用 `stop_grace_period` 调大），Kubernetes 默认 30 秒（`terminationGracePeriodSeconds`）；也可以调小这几个期限。宽限期不够时，nerve 在收尾中被 SIGKILL（再收到一次 SIGTERM 或 SIGINT 时也立即退出）：处理中的请求被切断，缓冲里还没写完的调用日志丢失，正在运行的任务留在 `running`，River 在它开始运行 5 分钟之后（任务自己的期限更长时，在那个期限之后）才把它当作卡住的任务：还有次数的重新排入重试，次数用完的放弃，其中的周期任务由下一个间隔重来。
 - **停机时 River 的日志**：nerve 启动后的最初几秒内停机时，River 可能记几条 ERROR：它的维护服务还在错开启动时是 `maintenance.PeriodicJobEnqueuer: Error starting transaction`（`context canceled`）；nerve 还没记 `jobs started` 时，还可能有 `notifier.Notifier: Error running listener (will attempt reconnect after backoff)` 等几条 `conn closed`。这是 River 停止时自己记的，不是故障：退出码为 0，没有任务停在 `running`，没有连接泄漏；这次没投递的会话清理，下次启动时投递。运行中的 nerve 停机，只有恰好落在清理任务投递的那几毫秒（每 `auth.session_cleanup_interval` 一次）才会出现第一条。River 每天 00:00 UTC 用 `REINDEX INDEX CONCURRENTLY` 重建 `river_job` 的索引；停机打断重建时，River 先删掉没建完的 `*_ccnew` 索引再停下，这次删除最多等 15 秒。有访问过 `river_job` 的长事务挡住删除、超过 `jobs.shutdown_timeout` 加 1 秒时，nerve 记 ERROR（`jobs still running …`）并以退出码 1 退出；挡满 15 秒时索引留下，River 此后跳过这个索引，每次重建都记 WARN `maintenance.Reindexer: Found reindex artifact … skipping reindex`：用 `DROP INDEX CONCURRENTLY` 删掉这条 WARN 的 `artifact_names` 中列出的索引。迁移和服务分用两个角色时，索引属于表的所有者，服务的角色删不掉它（River 停机时的那次删除也会因此失败，索引留下）：由表的所有者执行这条删除。
 - **内存（M8/P7c）**：空闲的 nerve 常驻（`VmRSS`）约 55 MB，其中约 35 MB 是程序文件页（`RssFile`：程序代码与嵌入的网页资源，系统需要时可收回）；发布前的内存实测（`test:release-measure`，照“安装（示例 compose）”起镜像，K16）以空闲 600 秒的堆内存（`RssAnon`）判，须低于 50 MB。登录时每个并发的 argon2 约另占 19 MiB、至多四个约 76 MiB，几分钟后才还给系统，给容器设内存上限时照峰值留。

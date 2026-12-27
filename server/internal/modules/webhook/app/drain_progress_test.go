@@ -12,9 +12,9 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// A test delivery that cannot go ends in a few steps, sending nothing (M8 P2d spec §2.7 step 4 a, R10, re-107 I2): its
-// owner no longer an admin, or its secret not opening, turns the webhook off and ends it; so does an owner refused
-// while the webhook is off already, which no disable writes. None of them spins.
+// A test delivery that cannot go ends in a few steps, sending nothing (M8 P2d spec §2.7 step 4 a, R10): its owner no
+// longer an admin, or its secret not opening, turns the webhook off and ends it; so does an owner refused while the
+// webhook is off already, which no disable writes. None of them spins.
 func TestATestDeliveryThatCannotGoEnds(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -41,9 +41,9 @@ func TestATestDeliveryThatCannotGoEnds(t *testing.T) {
 	}
 }
 
-// Only a disable that did not write while the webhook is on reads again (M8 P2d spec §2.7 step 4 a, re-108 m3): the
-// facts it was judged on changed, as when another admin took the webhook over; the read after sees him, an admin, and
-// the test delivery goes out as his.
+// Only a disable that did not write while the webhook is on reads again (M8 P2d spec §2.7 step 4 a): the facts it was
+// judged on changed, as when another admin took the webhook over; the read after sees him, an admin, and the test
+// delivery goes out as his.
 func TestADisableThatDidNotWriteReadsAgain(t *testing.T) {
 	w := newDrainWorld(0)
 	w.addPing()
@@ -56,9 +56,9 @@ func TestADisableThatDidNotWriteReadsAgain(t *testing.T) {
 		"begin write", "holds", "log alice", "finish ping", "end write"}, drainIdle, []string{"release slow=false"})...)
 }
 
-// Every step makes progress (M8 P2d spec §2.7, R12, re-107 I2, re-108 m6 ④): stepping a chain again and again, a
-// minute apart, whatever its webhook's state and its rows', never makes more than two steps in a row that end no row,
-// change no token and record no step's error, and comes to DrainDone.
+// Every step makes progress (M8 P2d spec §2.7, R12): stepping a chain again and again, a minute apart, whatever its
+// webhook's state and its rows', never makes more than two steps in a row that end no row, change no token and record
+// no step's error, and comes to DrainDone.
 func TestEveryStepMakesProgress(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -112,10 +112,10 @@ func TestEveryStepMakesProgress(t *testing.T) {
 	}
 }
 
-// A step's error after the head was taken is recorded on that row (M8 P2d spec §2.7 step 5, R12, re-107 I3): no log
-// row, nothing counted, the row due again after 2^errors seconds, at most a minute, the chain going on (DrainMore) to
-// the rows after it; a row whose render always fails ends at its tenth error, with an ERROR line, while the row after
-// it was delivered long before.
+// A step's error after the head was taken is recorded on that row (M8 P2d spec §2.7 step 5, R12): no log row, nothing
+// counted, the row due again after 2^errors seconds, at most a minute, the chain going on (DrainMore) to the rows
+// after it; a row whose render always fails ends at its tenth error, with an ERROR line, while the row after it was
+// delivered long before.
 func TestAStepsErrorIsRecordedOnItsRowAndTheChainGoesOn(t *testing.T) {
 	w := newDrainWorld(2)
 	bad, id := w.rows[0].Resource, w.rows[0].ID.String()
@@ -134,8 +134,8 @@ func TestAStepsErrorIsRecordedOnItsRowAndTheChainGoesOn(t *testing.T) {
 			len(w.logs), len(w.failures), want)
 	}
 	var backoffs []time.Duration
-	for _, seconds := range []time.Duration{2, 4, 8, 16, 32, 60, 60, 60, 60, 60} {
-		backoffs = append(backoffs, seconds*time.Second)
+	for _, seconds := range []int{2, 4, 8, 16, 32, 60, 60, 60, 60, 60} {
+		backoffs = append(backoffs, time.Duration(seconds)*time.Second)
 	}
 	if !slices.Equal(w.backoffs, backoffs) {
 		t.Errorf("backoffs %v; want %v, 2^errors seconds, at most a minute", w.backoffs, backoffs)
@@ -146,7 +146,7 @@ func TestAStepsErrorIsRecordedOnItsRowAndTheChainGoesOn(t *testing.T) {
 }
 
 // The tenth error of a step on a row ends it, with an ERROR line naming the webhook, the delivery and the error (M8
-// P2d spec §2.7 step 5, R12, re-108 m6): the delivery is given up, no log row; the step answers DrainMore.
+// P2d spec §2.7 step 5, R12): the delivery is given up, no log row; the step answers DrainMore.
 func TestTheTenthStepErrorEndsTheRow(t *testing.T) {
 	w := newDrainWorld(1)
 	w.rows[0].Errors, w.renderErr = 9, func(domain.Resource) error { return errDrainFailed }
@@ -161,28 +161,32 @@ func TestTheTenthStepErrorEndsTheRow(t *testing.T) {
 }
 
 // Errors that are not a row's are the caller's, River's (M8 P2d spec §2.7 step 5, R12): one before the head was
-// taken, and a step's error whose record failed too; neither ends nor touches the row.
+// taken, and a step's error whose record failed too, with why it failed; neither ends nor touches the row.
 func TestErrorsNotOnARowAreTheCallers(t *testing.T) {
+	unrecorded := errors.New("the record failed")
 	for _, tt := range []struct {
 		name string
 		set  func(w *drainWorld)
+		also error
 	}{
-		{"the recheck's read", func(w *drainWorld) { w.hookErr = errDrainFailed }},
+		{"the recheck's read", func(w *drainWorld) { w.hookErr = errDrainFailed }, nil},
 		{"a render whose record failed too", func(w *drainWorld) {
-			w.renderErr, w.stepErr = func(domain.Resource) error { return errDrainFailed }, errors.New("the record failed")
-		}},
+			w.renderErr, w.stepErr = func(domain.Resource) error { return errDrainFailed }, unrecorded
+		}, unrecorded},
 	} {
 		w := newDrainWorld(1)
 		tt.set(w)
 		if _, err := w.work(t); !errors.Is(err, errDrainFailed) || len(w.rows) != 1 || w.rows[0].Errors != 0 || len(w.sent) != 0 {
 			t.Errorf("%s: %v, rows %d; want the error, the row as it was", tt.name, err, len(w.rows))
+		} else if tt.also != nil && !errors.Is(err, tt.also) {
+			t.Errorf("%s: %v; want it to say why the record failed too", tt.name, err)
 		}
 	}
 }
 
-// A row that does not read ends at once with an ERROR line (M8 P2d spec §2.7 step 4 a, R12, re-107 I3): its external
-// type not in the catalog or not of its resource's kind, its changes not the shape a change has. No step's error is
-// recorded on it; the row after it is delivered.
+// A row that does not read ends at once with an ERROR line (M8 P2d spec §2.7 step 4 a, R12): its external type not
+// in the catalog or not of its resource's kind, its changes not the shape a change has. No step's error is recorded
+// on it; the row after it is delivered.
 func TestARowThatDoesNotReadEndsAtOnce(t *testing.T) {
 	for _, tt := range []struct {
 		name string

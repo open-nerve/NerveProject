@@ -3,7 +3,6 @@ package config
 import (
 	"bytes"
 	"log/slog"
-	"math"
 	"reflect"
 	"slices"
 	"strings"
@@ -275,8 +274,8 @@ func TestDeliveryKeysValidate(t *testing.T) {
 		{"cleanup.expire_logs_batch", "10001", func(c *Config) { c.Cleanup.ExpireLogsBatch = 10001 }, false},
 		{"cleanup.expire_logs_budget", "0s", func(c *Config) { c.Cleanup.ExpireLogsBudget = 0 }, false},
 		{"cleanup.expire_logs_budget", "-1s", func(c *Config) { c.Cleanup.ExpireLogsBudget = -time.Second }, false},
-		{"cleanup.expire_logs_budget", "max", func(c *Config) { c.Cleanup.ExpireLogsBudget = math.MaxInt64 }, false},
-		{"cleanup.expire_logs_budget", "max-5s", func(c *Config) { c.Cleanup.ExpireLogsBudget = math.MaxInt64 - 5*time.Second }, true},
+		{"cleanup.expire_logs_budget", "4m", func(c *Config) { c.Cleanup.ExpireLogsBudget = 4 * time.Minute }, true},
+		{"cleanup.expire_logs_budget", "4m0.000000001s", func(c *Config) { c.Cleanup.ExpireLogsBudget = 4*time.Minute + 1 }, false},
 	} {
 		t.Run(tt.key+"="+tt.value, func(t *testing.T) {
 			cfg := validConfig()

@@ -69,10 +69,7 @@ export function standInMembers() {
       },
     },
     workspace: {
-      getWorkspaceMemberDetails: (id: string) => {
-        const member = person(id);
-        return member ? { member } : null;
-      },
+      getMemberships: () => Object.fromEntries(Object.keys(PEOPLE).map((id) => [id, { member: person(id) }])),
     },
   };
 }

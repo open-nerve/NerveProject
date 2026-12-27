@@ -119,8 +119,9 @@ export const toggledOptions = <T extends string>(held: readonly T[] | undefined,
 /** An option of the modules list's order without its direction. */
 type ModuleOrderKey = Exclude<ModuleOrderBy, `-${string}`>;
 
-/** Names in their natural order: the numbers within them as numbers ("Sprint 9" before "Sprint 10"), any case. */
 const collator = new Intl.Collator("en-US", { numeric: true, sensitivity: "base" });
+/** Names in their natural order: the numbers within them as numbers ("Sprint 9" before "Sprint 10"), any case. */
+export const compareNames = (a: string, b: string): number => collator.compare(a, b);
 
 /**
  * What a row is ordered by, for each option: a name, or a number. A target day is that day's local midnight (getDate,
@@ -137,7 +138,7 @@ const ORDER_VALUE: Record<ModuleOrderKey, (row: ModuleListItem) => string | numb
 };
 
 const compareValues = (a: string | number, b: string | number): number =>
-  typeof a === "number" && typeof b === "number" ? a - b : collator.compare(String(a), String(b));
+  typeof a === "number" && typeof b === "number" ? a - b : compareNames(String(a), String(b));
 
 /**
  * A project's modules in the order its list and archive show them (P6a spec 2.4, R14): by the option chosen, the

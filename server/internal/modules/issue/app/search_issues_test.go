@@ -24,7 +24,7 @@ func TestSearchVisibleIdentifierAndSeen(t *testing.T) {
 	if len(rows.in) != 1 || rows.in[0].ExactProjectID == nil || *rows.in[0].ExactProjectID != web || rows.in[0].ActorID != alice {
 		t.Fatal(rows.in)
 	}
-	want := []string{"Begin", line("WorkspaceBySlug", "acme"), line("Authorize", alice, domain.ActionSearch, acme, uuid.Nil()), line("Visible", acme, alice), line("Identifiers", acme), "Search", line("SubIssueCounts", alice, []uuid.UUID{got[0].ID}), line("GetIssues", []uuid.UUID{bob})}
+	want := []string{"Begin", line("WorkspaceBySlug", "acme"), line("Authorize", alice, domain.ActionSearch, acme, uuid.Nil()), line("Visible", acme, alice), line("Identifiers", acme), "Search", line("SubIssueCounts", alice, []uuid.UUID{got[0].ID}), line("IssueRefRows", []uuid.UUID{bob})}
 	if !slices.Equal(w.log.calls, want) {
 		t.Fatal(w.log.calls, want)
 	}
@@ -68,7 +68,7 @@ func TestSearchPreflightAndFailures(t *testing.T) {
 		{name: "catalog error", ctx: as(alice), fail: "Identifiers", want: errDisk, calls: 5},
 		{name: "rows error", ctx: as(alice), fail: "Search", want: errDisk, calls: 6},
 		{name: "count error", ctx: as(alice), fail: "SubIssueCounts", want: errDisk, calls: 7},
-		{name: "parents error", ctx: as(alice), fail: "GetIssues", want: errDisk, calls: 8},
+		{name: "parents error", ctx: as(alice), fail: "IssueRefRows", want: errDisk, calls: 8},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			u, w, _, _, _ := searchFixture()

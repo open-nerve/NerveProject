@@ -35,7 +35,7 @@ vi.mock("@/components/settings/heading", () => ({ SettingsHeading: () => null })
 vi.mock("@/components/settings/project/content/feature-control-item", () => ({
   ProjectSettingsFeatureControlItem: ({ value }: { value: boolean }) => `switch ${value}`,
 }));
-vi.mock("@/components/automation", () => ({ AutoArchiveAutomation: () => "auto-archive" }));
+vi.mock("@/components/automation/auto-archive-automation", () => ({ AutoArchiveAutomation: () => "auto-archive" }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** A page, at its route under the project's settings, and what it shows those it lets change web. */

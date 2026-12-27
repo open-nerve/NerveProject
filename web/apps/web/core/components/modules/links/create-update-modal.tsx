@@ -32,7 +32,6 @@ type LinkUnderField = (field: LinkFormField, message: string) => void;
  * has already (planning.module_link_exists) among them.
  */
 const FIELDS: readonly LinkFormField[] = ["url", "title"];
-const TAKEN: Readonly<Record<string, LinkFormField>> = {};
 
 type Props = {
   isOpen: boolean;
@@ -58,7 +57,7 @@ export function ModuleLinkModal(props: Props) {
   const { t } = useTranslation();
   // store hooks
   const { addLink, changeLink } = useModules();
-  const showRefusal = useFormRefusal(FIELDS, TAKEN);
+  const showRefusal = useFormRefusal(FIELDS);
   // states
   const [busy, setBusy] = useState(false);
   const out = useRef(false);

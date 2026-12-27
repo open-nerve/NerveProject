@@ -41,8 +41,8 @@ WHERE id = $1 AND is_active AND deleted_at IS NULL
 `
 
 // The webhook, while it is on and undeleted, turned off because its chain's head has fallen behind (M8 P2d spec §2.5,
-// R9, re-108 m10 ②): with the facts the judgement rests on, as the other system's writes of a webhook. The admin's
-// last write stays.
+// R9): with the facts the judgement rests on, as the other system's writes of a webhook. The admin's last write
+// stays.
 func (q *Queries) DisableForBacklog(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, disableForBacklog, id)
 	return err
@@ -81,8 +81,7 @@ WHERE id = $1
 `
 
 // The end's third step (M8 P2d spec §2.5, R2): the chain and its beat cleared, wake_at the earliest moment of the
-// webhook's rows but the test delivery, read by the head index, or none (re-107 m3 ②). A system's write: the admin's
-// stays.
+// webhook's rows but the test delivery, read by the head index, or none. A system's write: the admin's stays.
 func (q *Queries) EndChain(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, endChain, id)
 	return err
@@ -139,8 +138,8 @@ type HeadDueParams struct {
 	Now       time.Time
 }
 
-// The head's second probe: the webhook's row due by now earliest, then by id (M8 P2d spec §2.5, R4, re-107 m3). Its
-// own condition, next_attempt_at in the head index's, reads one entry, or none, not the webhook's rows due later.
+// The head's second probe: the webhook's row due by now earliest, then by id (M8 P2d spec §2.5, R4). Its own
+// condition, next_attempt_at in the head index's, reads one entry, or none, not the webhook's rows due later.
 func (q *Queries) HeadDue(ctx context.Context, arg HeadDueParams) (WebhookDelivery, error) {
 	row := q.db.QueryRow(ctx, headDue, arg.WebhookID, arg.Now)
 	var i WebhookDelivery
@@ -169,7 +168,7 @@ WHERE webhook_id = $1 AND ping
 LIMIT 1
 `
 
-// The head's first probe: the webhook's pending test delivery (M8 P2d spec §2.5, R4, R10, re-107 m3).
+// The head's first probe: the webhook's pending test delivery (M8 P2d spec §2.5, R4, R10).
 func (q *Queries) HeadPing(ctx context.Context, webhookID uuid.UUID) (WebhookDelivery, error) {
 	row := q.db.QueryRow(ctx, headPing, webhookID)
 	var i WebhookDelivery
@@ -200,7 +199,7 @@ type HoldsChainParams struct {
 	ChainID uuid.UUID
 }
 
-// Whether chain_id is the webhook's token, without a lock (M8 P2d spec §2.5, R12, re-108 m1).
+// Whether chain_id is the webhook's token, without a lock (M8 P2d spec §2.5, R12).
 func (q *Queries) HoldsChain(ctx context.Context, arg HoldsChainParams) (bool, error) {
 	row := q.db.QueryRow(ctx, holdsChain, arg.ID, arg.ChainID)
 	var exists bool
@@ -302,7 +301,7 @@ type LockChainParams struct {
 // The end's first step, its fence (M8 P2d spec §2.5, R2): the webhook's row FOR UPDATE while chain_id is its token. It
 // waits for every write that inserted a row of the webhook, whose foreign key's check holds the row FOR KEY SHARE, and
 // for a test delivery's write, which holds it FOR UPDATE, until they commit; after the wait the token's condition is
-// evaluated again on the row's newest version, so a token a reclaim took meanwhile reads no row (R12, re-108 I3).
+// evaluated again on the row's newest version, so a token a reclaim took meanwhile reads no row (R12).
 func (q *Queries) LockChain(ctx context.Context, arg LockChainParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, lockChain, arg.ID, arg.ChainID)
 	var id uuid.UUID
@@ -487,7 +486,7 @@ type WakeChainsRow struct {
 // A chain for at most batch of the webhooks without one whose wake_at is by now, the earliest first (M8 P2d spec
 // §2.5, R11): by webhooks_wake_at_idx. A webhook another transaction holds is passed over, for the next run. The rows
 // are a MATERIALIZED CTE, read once: an IN subquery the plan rescans locks again on each scan, passing over the rows
-// this statement wrote, so it would open past its batch (M7-M8-05, re-108 m4).
+// this statement wrote, so it would open past its batch (M7-M8-05).
 func (q *Queries) WakeChains(ctx context.Context, arg WakeChainsParams) ([]WakeChainsRow, error) {
 	rows, err := q.db.Query(ctx, wakeChains, arg.Now, arg.Batch)
 	if err != nil {

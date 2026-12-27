@@ -8,11 +8,10 @@ import { useState } from "react";
 import { observer } from "mobx-react";
 import { LogOutOutline, SettingsOutline } from "@makeplane/propel/icons";
 // nerve imports
-import { ProfileAvatar } from "@/components/assets/profile-image";
 import { useTranslation } from "@nerve/i18n";
 import { CustomMenu } from "@nerve/ui";
 // components
-import { ProfileImage } from "@/components/assets/profile-image";
+import { ProfileAvatar, ProfileImage } from "@/components/assets/profile-image";
 import { AppSidebarItem } from "@/components/sidebar/sidebar-item";
 // hooks
 import { useCommandPalette } from "@/hooks/store/use-command-palette";

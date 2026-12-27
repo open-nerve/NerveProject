@@ -21,8 +21,6 @@ import { CycleForm, type CycleFormField, type CycleFormValues, type CycleUnderFi
 
 /** The fields of the form under which nerve's refusals show (422 validation_failed); others show in a toast. */
 const FIELDS: readonly CycleFormField[] = ["name", "start_date", "end_date"];
-/** No code of nerve's names a field's value as another cycle's: an overlap of days is the whole cycle's, in a toast. */
-const TAKEN: Readonly<Record<string, CycleFormField>> = {};
 
 /**
  * A new cycle as nerve takes it (CycleCreate, a closed body): its name, its description when it has one, and each day
@@ -75,7 +73,7 @@ export const CycleCreateUpdateModal = observer(function CycleCreateUpdateModal(p
   const { t } = useTranslation();
   // store hooks
   const { getCycleById, create, update } = useCycles();
-  const showRefusal = useFormRefusal(FIELDS, TAKEN);
+  const showRefusal = useFormRefusal(FIELDS);
   // states
   const [busy, setBusy] = useState(false);
   const out = useRef(false);

@@ -160,7 +160,7 @@ func (m *TxManager) WithinTx(ctx context.Context, fn func(ctx context.Context) e
 			// hide the infrastructure fault behind its own answer. On a
 			// connection already closed, Rollback fails always and only
 			// gives the connection back to the pool.
-			return fmt.Errorf("roll back transaction after %v: %w", err, rbErr)
+			return fmt.Errorf("roll back transaction after %v: %w", err, rbErr) //nolint:errorlint // err keeps only its text, as said above
 		}
 		return err
 	}

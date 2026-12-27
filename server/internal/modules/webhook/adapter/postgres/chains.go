@@ -85,11 +85,18 @@ func (s *Store) StartChains(ctx context.Context, webhookIDs []uuid.UUID, now tim
 	if err != nil {
 		return nil, fmt.Errorf("start the chains of %d webhooks: %w", len(webhookIDs), err)
 	}
-	out := make([]app.Chain, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, app.Chain{WebhookID: r.ID, WorkspaceID: r.WorkspaceID, ChainID: *r.ChainID})
+	return chainsOf(rows), nil
+}
+
+// chainsOf are the chains a statement opened: sqlc gives each such statement a
+// row type of its own, all of the same fields.
+func chainsOf[Row gen.StartChainsRow | gen.WakeChainsRow | gen.ReclaimChainsRow](rows []Row) []app.Chain {
+	out := make([]app.Chain, len(rows))
+	for i, row := range rows {
+		r := gen.StartChainsRow(row)
+		out[i] = app.Chain{WebhookID: r.ID, WorkspaceID: r.WorkspaceID, ChainID: *r.ChainID}
 	}
-	return out, nil
+	return out
 }
 
 // Beat records the chain's check-in at now while chainID is the webhook's token (app.Chains, R12).
@@ -123,8 +130,8 @@ type pingQueries interface {
 }
 
 // enqueuePing inserts d, a test delivery; one the webhook has pending already leaves it out, and its id, read by a
-// statement after, is the answer. That one may end between the two statements (re-108 m8): with none to read, it
-// inserts d again, in two rounds at most.
+// statement after, is the answer. That one may end between the two statements: with none to read, it inserts d
+// again, in two rounds at most.
 func enqueuePing(ctx context.Context, q pingQueries, d app.PendingDelivery) (uuid.UUID, error) {
 	for range 2 {
 		id, err := q.InsertPing(ctx, gen.InsertPingParams{ID: d.ID, WebhookID: d.WebhookID, EventID: d.Event.ID, EventType: d.Event.Type,
@@ -165,8 +172,8 @@ func (s *Store) Head(ctx context.Context, webhookID, chainID uuid.UUID, now time
 }
 
 // pending reads the webhook's pending test delivery, else its row due by now earliest, then by id: two probes of the
-// head index, each by its own condition (re-107 m3), with its attempts and its steps' errors, from which the drain
-// counts the next one's backoff (R12). found is false for neither.
+// head index, each by its own condition, with its attempts and its steps' errors, from which the drain counts the
+// next one's backoff (R12). found is false for neither.
 func pending(ctx context.Context, q *gen.Queries, webhookID uuid.UUID, now time.Time) (app.HeadRow, bool, error) {
 	r, err := q.HeadPing(ctx, webhookID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -229,14 +236,13 @@ func (s *Store) EndDeliveries(ctx context.Context, webhookID uuid.UUID, withPing
 	return int(n), nil
 }
 
-// EndIfIdle ends the chain chainID of the webhook unless something is due, in the transaction ctx carries
-// (app.Chains, R2): ① the fence, the webhook's row FOR UPDATE; ② a statement after, the head's two probes, by now read
-// once the lock is held: a write the fence waited for made its row due at a moment it read before it committed, so no
-// later than this one (the whole-branch review's minor 1) as long as both moments come from one clock that never goes
-// back, this process's runtime clock; ③ the end. With more processes, an ending process whose clock is δ behind the
-// writer's judges a row made due within δ not yet due: the chain ends and the row waits for a relink, the behaviour
-// before that fix, nothing lost or sent twice (P2d's limited review, minor 2). Without a transaction the fence's lock
-// would end with its statement, before the look: an error.
+// EndIfIdle ends the chain chainID of the webhook unless something is due, in the transaction ctx carries (app.Chains,
+// R2): ① the fence, the webhook's row FOR UPDATE; ② a statement after, the head's two probes, by now read once the
+// lock is held: a write the fence waited for made its row due at a moment it read before it committed, so no later
+// than this one as long as both moments come from one clock that never goes back, this process's runtime clock; ③ the
+// end. With more processes, an ending process whose clock is δ behind the writer's judges a row made due within δ not
+// yet due: the chain ends and the row waits for a relink, nothing lost or sent twice.
+// Without a transaction the fence's lock would end with its statement, before the look: an error.
 func (s *Store) EndIfIdle(ctx context.Context, webhookID, chainID uuid.UUID, now func() time.Time) (more, stale bool, err error) {
 	if _, ok := postgres.Tx(ctx); !ok {
 		return false, false, fmt.Errorf("end the chain of webhook %s: ending a chain requires a transaction", webhookID)
@@ -268,11 +274,7 @@ func (s *Store) WakeChains(ctx context.Context, now time.Time, batch int) ([]app
 	if err != nil {
 		return nil, fmt.Errorf("wake the chains due by %s: %w", now.Format(time.RFC3339Nano), err)
 	}
-	out := make([]app.Chain, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, app.Chain{WebhookID: r.ID, WorkspaceID: r.WorkspaceID, ChainID: *r.ChainID})
-	}
-	return out, nil
+	return chainsOf(rows), nil
 }
 
 // ReclaimChains gives at most batch of the chains whose beat is before cutoff a new token and a beat at now
@@ -286,11 +288,7 @@ func (s *Store) ReclaimChains(ctx context.Context, now, cutoff time.Time, batch 
 	if err != nil {
 		return nil, fmt.Errorf("reclaim the chains that beat before %s: %w", cutoff.Format(time.RFC3339Nano), err)
 	}
-	out := make([]app.Chain, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, app.Chain{WebhookID: r.ID, WorkspaceID: r.WorkspaceID, ChainID: *r.ChainID})
-	}
-	return out, nil
+	return chainsOf(rows), nil
 }
 
 // DropDeliveries deletes at most batch of all the pending rows and answers how many (app.Chains, R11).

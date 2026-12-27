@@ -17,7 +17,7 @@ import { useCycleFilters } from "@/hooks/store/use-cycle-filters";
 // store
 import type { CycleList } from "@/store/planning/cycle_filter.store";
 // local imports
-import { CycleFiltersSelection } from "./dropdowns";
+import { CycleFiltersSelection } from "./dropdowns/filters/root";
 
 type Props = {
   projectId: string;

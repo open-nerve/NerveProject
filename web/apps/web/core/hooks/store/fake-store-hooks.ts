@@ -73,8 +73,6 @@ export function useMember() {
       fetchWorkspaceMemberInvitations: (workspace: Pick<Workspace, "id" | "slug">) =>
         fetching(`the invitations of ${named(workspace)}`),
       getMemberships: (slug: string) => stores.members[slug],
-      getWorkspaceMemberDetails: (userId: string) =>
-        (stores.address === undefined ? undefined : stores.members[stores.address]?.[userId]) ?? null,
     },
     project: {
       fetchProjectMembers: (projectId: string) => fetching(`the members of ${projectId}`),

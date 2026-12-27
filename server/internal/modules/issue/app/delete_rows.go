@@ -101,7 +101,7 @@ func (u *DeleteRows) Execute(ctx context.Context, scope string, id uuid.UUID, at
 			}
 		}
 	}
-	if err == budgetReached {
+	if errors.Is(err, budgetReached) {
 		return result, nil
 	}
 	if err != nil {

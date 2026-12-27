@@ -29,11 +29,8 @@ const WorkspaceSettingLayout = observer(function WorkspaceSettingLayout({ params
   // derived values
   const { accessKey } = pathnameToAccessKey(pathname);
   const userWorkspaceRole = getWorkspaceRoleByWorkspaceSlug(workspaceSlug);
-
-  let isAuthorized: boolean | string = false;
-  if (pathname && workspaceSlug && userWorkspaceRole) {
-    isAuthorized = WORKSPACE_SETTINGS_ACCESS[accessKey]?.includes(userWorkspaceRole);
-  }
+  const isAuthorized =
+    userWorkspaceRole !== undefined && WORKSPACE_SETTINGS_ACCESS[accessKey]?.includes(userWorkspaceRole);
 
   return (
     <>

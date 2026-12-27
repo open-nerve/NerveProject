@@ -111,16 +111,6 @@ it("a previous ID entry cannot navigate after its host has moved", async () => {
   expect(ui.navigate).toHaveBeenCalledWith(`/ws/browse/${tab.project.identifier}-2`, { replace: true });
 });
 
-it("the archive header names its work item by the session's core data", async () => {
-  await mount(<ProjectArchivedIssueDetailsHeader workspaceSlug="ws" projectId="A" archivedIssueId="one" />);
-  await firstRequest();
-  expect(tab.nerve.calls[0]?.path).toBe("/api/v0/issues/one");
-  await act(async () => tab.nerve.calls[0]!.answer(json(200, { ...issueDetailOf("one"), sequence_id: 42 })));
-  await act(async () =>
-    until(() => container.textContent?.includes(`${tab.project.identifier}-42`) === true, "archive identity")
-  );
-});
-
 const pageInputs = { loaderData: undefined, actionData: undefined, matches: [] };
 it.each(["id", "archived"])("%s entry exposes a native refusal and a read-only retry", async (entry) => {
   await mount(
@@ -146,7 +136,7 @@ it.each(["id", "archived"])("%s entry exposes a native refusal and a read-only r
     ["GET", path],
   ]);
 });
-it("archive page and header still request a single readable issue for a legitimate guest", async () => {
+it("the archive page and its header read a guest's work item once, by which the header names it", async () => {
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: 5 }]);
   tab.nerve.calls.length = 0;
   await mount(
@@ -155,9 +145,11 @@ it("archive page and header still request a single readable issue for a legitima
       <ProjectArchivedIssueDetailsHeader workspaceSlug="ws" projectId="A" archivedIssueId="one" />
     </>
   );
+  await firstRequest();
   await act(async () => vi.advanceTimersByTimeAsync(20));
-  expect(tab.nerve.calls.map((call) => [call.method, call.path])).toEqual([
-    ["GET", "/api/v0/issues/one"],
-    ["GET", "/api/v0/issues/one"],
-  ]);
+  expect(tab.nerve.calls.map((call) => [call.method, call.path])).toEqual([["GET", "/api/v0/issues/one"]]);
+  await act(async () => tab.nerve.calls[0]!.answer(json(200, { ...issueDetailOf("one"), sequence_id: 42 })));
+  await act(async () =>
+    until(() => container.textContent?.includes(`${tab.project.identifier}-42`) === true, "archive identity")
+  );
 });

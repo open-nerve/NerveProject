@@ -23,22 +23,22 @@ export function ViewOrderByDropdown(props: Props) {
   const { onChange, sortBy, sortKey, isMobile = false } = props;
   const { t } = useTranslation();
 
-  const orderByDetails = VIEW_SORTING_KEY_OPTIONS.find((option) => sortKey === option.key);
+  const chosen = VIEW_SORTING_KEY_OPTIONS.find((option) => sortKey === option.key);
+  const label = chosen ? t(chosen.i18n_label) : "";
   const isDescending = sortBy === "desc";
 
   const buttonClassName = isMobile
     ? "flex items-center text-13 text-secondary gap-2 w-full"
     : getButtonStyling("secondary", "lg");
 
-  const icon = (
-    <>{!isDescending ? <SortAscendingOutline className="size-3" /> : <SortDescendingOutline className="size-3" />}</>
-  );
+  const Icon = isDescending ? SortDescendingOutline : SortAscendingOutline;
   return (
     <CustomMenu
+      ariaLabel={`${t("common.order_by.label")}: ${label}`}
       customButton={
         <span className={buttonClassName}>
-          {!isMobile && icon}
-          <span className="shrink-0"> {orderByDetails?.i18n_label && t(orderByDetails?.i18n_label)}</span>
+          {!isMobile && <Icon className="size-3" aria-hidden="true" />}
+          <span className="shrink-0">{label}</span>
         </span>
       }
       placement="bottom-end"

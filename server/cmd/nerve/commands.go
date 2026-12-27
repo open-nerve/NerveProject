@@ -92,9 +92,15 @@ func newMigrateCommand(load configLoader) *cobra.Command {
 			},
 		}
 	}
+	var destroyData bool
+	down := sub("down", "Roll back the most recent migration, deleting the data in what it added",
+		func(ctx context.Context, cfg config.Config, out io.Writer) error {
+			return bootstrap.MigrateDown(ctx, cfg, destroyData, out)
+		})
+	down.Flags().BoolVar(&destroyData, "destroy-data", false, "the data is meant to go: prod rolls nothing back without this")
 	migrate.AddCommand(
 		sub("up", "Apply all pending migrations", bootstrap.MigrateUp),
-		sub("down", "Roll back the most recent migration", bootstrap.MigrateDown),
+		down,
 		sub("status", "List migrations and whether they are applied", bootstrap.MigrateStatus),
 	)
 	return migrate

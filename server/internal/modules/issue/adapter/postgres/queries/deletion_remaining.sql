@@ -1,6 +1,7 @@
 -- name: ProjectDeletionStepRemaining :one
--- Candidate-only reads: no locks, ownership filtering, or cross-module joins.
-SELECT CASE sqlc.arg(step)::text
+-- Candidate-only reads: no locks, ownership filtering, or cross-module joins. A step without its
+-- branch here answers NULL, which the store reads as an error, never as nothing left.
+SELECT (CASE sqlc.arg(step)::text
 WHEN 'draft_issues' THEN EXISTS (SELECT 1 FROM draft_issues r WHERE r.project_id = sqlc.arg(project_id)::uuid
     AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid)
 WHEN 'issues' THEN EXISTS (SELECT 1 FROM issues r WHERE r.project_id = sqlc.arg(project_id)::uuid
@@ -33,7 +34,7 @@ WHEN 'issue_activities' THEN EXISTS (SELECT 1 FROM issue_activities r WHERE r.pr
     AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid)
 WHEN 'issue_description_versions' THEN EXISTS (SELECT 1 FROM issue_description_versions r WHERE r.project_id = sqlc.arg(project_id)::uuid
     AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid)
-ELSE false END AS remaining;
+END)::boolean AS remaining;
 
 -- name: WorkspaceDraftDeletionRemaining :one
 SELECT EXISTS (SELECT 1 FROM draft_issues r

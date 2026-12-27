@@ -17,6 +17,7 @@ import { Button } from "@nerve/propel/button";
 import { EmojiIconPickerTypes, EmojiPicker, Logo } from "@nerve/propel/emoji-icon-picker";
 import { ModalTitle } from "@nerve/ui";
 // components
+import { useNameRule } from "@/components/planning/use-name-rule";
 import { logoPropsOf } from "@/components/project/logo-props";
 // lib
 import { useRefusedFocus } from "@/lib/refused-focus";
@@ -27,9 +28,6 @@ export type ViewFormValues = Pick<View, "name" | "description" | "logo_props">;
 export type ViewFormField = "name";
 /** Where the form says a message of nerve's refusal: under the field (its setError). */
 export type ViewUnderField = (field: ViewFormField, message: string) => void;
-
-/** The most characters of a view's name, as nerve counts them: without the white space around it. */
-const NAME_LENGTH = 255;
 
 type Props = {
   /** The view a change starts from, as the store holds it as the form opens; none for a new view. */
@@ -71,12 +69,7 @@ export function ViewForm(props: Props) {
   } = useForm<ViewFormValues>({ defaultValues: initial, shouldFocusError: false });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
   const underField: ViewUnderField = (field, message) => setError(field, { type: "server", message });
-  const checkName = (value: string) => {
-    const name = value.trim();
-    if (name === "") return t("title_is_required");
-    if (Array.from(name).length > NAME_LENGTH) return t("title_should_be_less_than_255_characters");
-    return true;
-  };
+  const nameRule = useNameRule();
 
   return (
     <form
@@ -122,7 +115,7 @@ export function ViewForm(props: Props) {
               <Controller
                 name="name"
                 control={control}
-                rules={{ validate: checkName }}
+                rules={{ validate: nameRule }}
                 render={({ field: { value, onChange } }) => (
                   <Field name="name" invalid={Boolean(errors.name)}>
                     <InputGroup size="2xl">

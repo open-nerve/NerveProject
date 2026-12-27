@@ -11,6 +11,7 @@ import { useTranslation } from "@nerve/i18n";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { PageHead } from "@/components/core/page-title";
 import { ProjectStateRoot } from "@/components/project-states";
+import { SettingsBreadcrumbHeader } from "@/components/settings/breadcrumb-header";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 import { SettingsHeading } from "@/components/settings/heading";
 // hook
@@ -18,7 +19,6 @@ import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
 import type { Route } from "./+types/page";
-import { StatesProjectSettingsHeader } from "./header";
 
 function StatesSettingsPage({ params }: Route.ComponentProps) {
   // router: the address's project, as the store gives it (the wrapper shows the page once it has)
@@ -45,7 +45,7 @@ function StatesSettingsPage({ params }: Route.ComponentProps) {
   }
 
   return (
-    <SettingsContentWrapper header={<StatesProjectSettingsHeader />}>
+    <SettingsContentWrapper header={<SettingsBreadcrumbHeader scope="project" tab="states" />}>
       <PageHead title={pageTitle} />
       <div className="w-full">
         <SettingsHeading

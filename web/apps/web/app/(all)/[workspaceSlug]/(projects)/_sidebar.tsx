@@ -58,7 +58,7 @@ export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
     event.preventDefault();
     closeNarrowSidebar();
     // a control of the page's keeps the focus it has
-    if (from?.closest("#main-sidebar, #extended-project-sidebar-toggle")) focusSidebarToggle();
+    if (from?.closest("#main-sidebar, #extended-project-sidebar")) focusSidebarToggle();
   });
 
   return (

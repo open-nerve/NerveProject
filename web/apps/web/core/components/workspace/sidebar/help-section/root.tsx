@@ -37,7 +37,6 @@ export const HelpMenuRoot = observer(function HelpMenuRoot() {
           }}
         />
       }
-      // customButtonClassName="relative grid place-items-center rounded-md p-1.5 outline-none"
       menuButtonOnClick={() => !isNeedHelpOpen && setIsNeedHelpOpen(true)}
       onMenuClose={() => setIsNeedHelpOpen(false)}
       placement="bottom-end"

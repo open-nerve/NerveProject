@@ -23,10 +23,10 @@ func NewUpdateWebhook(d Deps) *UpdateWebhook { return &UpdateWebhook{d: d} }
 // Under the locks, p, its URL normalized, applies to the webhook as the
 // lock read it (domain.Webhook.Apply): a p that leaves it as it is, {}
 // among them, writes nothing and takes nothing over, and answers it so; a
-// change writes its columns, never the sealed secret or its key id
-// (re-105 I4), the caller its owner from now on, last changed by him at
-// the moment read after the locks. A URL the workspace has on another
-// undeleted webhook is webhook.url_taken, the store's.
+// change writes its columns, never the sealed secret or its key id, the
+// caller its owner from now on, last changed by him at the moment read
+// after the locks. A URL the workspace has on another undeleted webhook
+// is webhook.url_taken, the store's.
 func (u *UpdateWebhook) Execute(ctx context.Context, id uuid.UUID, p domain.Patch) (View, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {

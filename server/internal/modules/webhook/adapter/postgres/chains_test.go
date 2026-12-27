@@ -135,7 +135,7 @@ func TestInsertDeliveriesStoresTheFactsAndHeadReadsThemBack(t *testing.T) {
 }
 
 // Head reads a row back with its attempts and the errors of steps recorded on it, from which the drain counts the
-// next one's backoff (M8 P2d spec §2.5, R12; T7's ruling): one attempt and three errors, the row due at now still.
+// next one's backoff (M8 P2d spec §2.5, R12): one attempt and three errors, the row due at now still.
 func TestHeadReadsARowsAttemptsAndStepErrors(t *testing.T) {
 	s, pool := newStore(t)
 	ctx := context.Background()
@@ -328,7 +328,7 @@ func TestEnqueuePingCoalescesIntoThePendingOne(t *testing.T) {
 }
 
 // DisableForBacklog turns off only a webhook on and undeleted, for backlog, and leaves the admin's last write (M8 P2d
-// spec §2.5, R9, re-108 m10 ②): one off, for failures or by its admin, and one deleted are not written.
+// spec §2.5, R9): one off, for failures or by its admin, and one deleted are not written.
 func TestDisableForBacklogTurnsOffOnlyAnUndeletedWebhookThatIsOn(t *testing.T) {
 	s, pool := newStore(t)
 	hooks := failingHooks(t, s, pool, newWorld(t, pool), "", "is_active = false, disabled_reason = 'failures'", "is_active = false", "deleted_at = updated_at")

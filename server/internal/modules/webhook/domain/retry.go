@@ -11,8 +11,8 @@ const retryJitter = 0.1
 // to 10% either way as jitter, which the caller draws in [-1, 1], decides
 // (M8 design 3.3, M8 P2c spec §2.5): a pending row is due again after it
 // (M8 P2d spec §2.7 step 4 d, R13). An attempt past them takes the last;
-// one before the first the first. It never panics (re-106 m3). The config
-// has at least one delay.
+// one before the first the first. It never panics. The config has at
+// least one delay.
 func RetryDelay(delays []time.Duration, attempt int, jitter func() float64) time.Duration {
 	delay := delays[min(max(attempt, 1), len(delays))-1]
 	return time.Duration(float64(delay) * (1 + retryJitter*jitter()))

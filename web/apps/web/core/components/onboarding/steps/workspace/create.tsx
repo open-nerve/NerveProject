@@ -143,7 +143,7 @@ export const WorkspaceCreateStep = observer(function WorkspaceCreateStep({ onCre
                   )}
                 >
                   <span className={cn("rounded-md pr-0 whitespace-nowrap text-secondary")}>
-                    {window && window.location.host}/
+                    {window.location.host}/
                   </span>
                   <FieldControl
                     id="slug"
@@ -199,12 +199,9 @@ export const WorkspaceCreateStep = observer(function WorkspaceCreateStep({ onCre
                     return (
                       <button
                         key={size}
+                        type="button"
                         aria-pressed={isSelected}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          onChange(size);
-                        }}
+                        onClick={() => onChange(size)}
                         className={`flex items-center justify-between gap-1 rounded-lg border px-3 py-2 text-13 transition-all duration-200 ${
                           isSelected
                             ? "border-subtle bg-layer-1 text-secondary"

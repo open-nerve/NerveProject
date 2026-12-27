@@ -7,7 +7,6 @@
 import { observer } from "mobx-react";
 import { Link } from "react-router";
 
-import { Disclosure } from "@headlessui/react";
 // nerve imports
 import { EUserPermissions, EUserPermissionsLevel, ROLE_DETAILS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
@@ -47,50 +46,46 @@ export const NameColumn = observer(function NameColumn(props: NameProps) {
   const isSuspended = rowData.is_active === false;
 
   return (
-    <Disclosure>
-      {() => (
-        <div className="group relative">
-          <div className="flex w-72 items-center justify-between gap-x-4 gap-y-2">
-            <div className="flex flex-1 items-center gap-x-2 gap-y-2">
-              {isSuspended ? (
-                <div className="rounded-full bg-layer-1">
-                  <DeactivatedUserOutline className="size-6 text-placeholder" />
-                </div>
-              ) : (
-                <Link to={`/${workspaceSlug}/profile/${id}`}>
-                  <ProfileImage
-                    source={{ kind: "member", workspaceID: imageWorkspace?.id ?? "", memberID: id }}
-                    alt={display_name || email || ""}
-                    className="relative flex size-6 items-center justify-center rounded-full bg-layer-3 object-cover text-11 text-tertiary capitalize"
-                    fallback={(email ?? display_name ?? "?")[0]}
-                  />
-                </Link>
-              )}
-              <span className={isSuspended ? "text-placeholder" : ""}>
-                {first_name} {last_name}
-              </span>
+    <div className="group relative">
+      <div className="flex w-72 items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-1 items-center gap-x-2 gap-y-2">
+          {isSuspended ? (
+            <div className="rounded-full bg-layer-1">
+              <DeactivatedUserOutline className="size-6 text-placeholder" />
             </div>
-
-            {!isSuspended && (isAdmin || id === currentUser?.id) && (
-              // the menu a project member's row has too: named by the member, shown as the keyboard reaches it
-              <CustomMenu
-                ellipsis
-                ariaLabel={t("common.item_options", { name: display_name })}
-                buttonClassName="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
-                placement="bottom-end"
-              >
-                <CustomMenu.MenuItem onClick={() => setRemoveMemberModal(rowData)}>
-                  <div className="flex items-center gap-x-3">
-                    <DeleteOutline className="size-3.5 align-middle" />
-                    {id === currentUser?.id ? t("leave") : t("remove")}
-                  </div>
-                </CustomMenu.MenuItem>
-              </CustomMenu>
-            )}
-          </div>
+          ) : (
+            <Link to={`/${workspaceSlug}/profile/${id}`}>
+              <ProfileImage
+                source={{ kind: "member", workspaceID: imageWorkspace?.id ?? "", memberID: id }}
+                alt={display_name || email || ""}
+                className="relative flex size-6 items-center justify-center rounded-full bg-layer-3 object-cover text-11 text-tertiary capitalize"
+                fallback={(email ?? display_name ?? "?")[0]}
+              />
+            </Link>
+          )}
+          <span className={isSuspended ? "text-placeholder" : ""}>
+            {first_name} {last_name}
+          </span>
         </div>
-      )}
-    </Disclosure>
+
+        {!isSuspended && (isAdmin || id === currentUser?.id) && (
+          // the menu a project member's row has too: named by the member, shown as the keyboard reaches it
+          <CustomMenu
+            ellipsis
+            ariaLabel={t("common.item_options", { name: display_name })}
+            buttonClassName="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+            placement="bottom-end"
+          >
+            <CustomMenu.MenuItem onClick={() => setRemoveMemberModal(rowData)}>
+              <div className="flex items-center gap-x-3">
+                <DeleteOutline className="size-3.5 align-middle" />
+                {id === currentUser?.id ? t("leave") : t("remove")}
+              </div>
+            </CustomMenu.MenuItem>
+          </CustomMenu>
+        )}
+      </div>
+    </div>
   );
 });
 

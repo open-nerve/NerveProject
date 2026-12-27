@@ -177,69 +177,69 @@ func (a AuthConfig) validate(env string, fail func(key, format string, args ...a
 	}
 }
 
-func (c CleanupConfig) validate(fail func(key, format string, args ...any)) {
-	if c.PurgeAfter <= 0 {
-		fail("cleanup.purge_after", "must be positive, got %s", c.PurgeAfter)
+// maxJobBudget bounds the budget of a job that works in batches, after which a
+// run gives its worker back and goes on later. A run may take its budget and 5s
+// more. River takes back what a killed process left after five minutes (jobs'
+// rescueAfter), or after what a run may take when that is longer: under this
+// bound it never is.
+const maxJobBudget = 4 * time.Minute
+
+func validateJobBudget(key string, budget time.Duration, fail func(key, format string, args ...any)) {
+	if budget <= 0 || budget > maxJobBudget {
+		fail(key, "must be positive and at most %s, got %s", maxJobBudget, budget)
 	}
+}
+
+// validateJobBatch bounds a batch by the int32 of its statement's LIMIT.
+func validateJobBatch(key string, batch int, fail func(key, format string, args ...any)) {
+	if batch < 1 || batch > math.MaxInt32 {
+		fail(key, "must be from 1 to %d, got %d", math.MaxInt32, batch)
+	}
+}
+
+// validateDeletion checks the two keys of the job that deletes the rows of a
+// module's deleted projects.
+func validateDeletion(module string, batch int, budget time.Duration, fail func(key, format string, args ...any)) {
+	validateJobBatch(module+".delete_batch", batch, fail)
+	validateJobBudget(module+".delete_budget", budget, fail)
+}
+
+// validate leaves purge_after to asset.New: the least it may be is the asset
+// module's longest file address, which this package cannot see.
+func (c CleanupConfig) validate(fail func(key, format string, args ...any)) {
 	if c.PurgeInterval < time.Second {
 		fail("cleanup.purge_interval", "must be at least 1s, got %s", c.PurgeInterval)
 	}
-	if c.PurgeBatch < 1 || c.PurgeBatch > math.MaxInt32 {
-		fail("cleanup.purge_batch", "must be from 1 to 2147483647, got %d", c.PurgeBatch)
-	}
+	validateJobBatch("cleanup.purge_batch", c.PurgeBatch, fail)
 	if c.ExpireLogsInterval < time.Second {
 		fail("cleanup.expire_logs_interval", "must be at least 1s, got %s", c.ExpireLogsInterval)
 	}
 	if c.ExpireLogsBatch < 1 || c.ExpireLogsBatch > 10000 {
 		fail("cleanup.expire_logs_batch", "must be from 1 to 10000, got %d", c.ExpireLogsBatch)
 	}
-	// The job's timeout is the budget plus 5s (M8 P2c spec §2.7).
-	if c.ExpireLogsBudget <= 0 || c.ExpireLogsBudget > math.MaxInt64-5*time.Second {
-		fail("cleanup.expire_logs_budget", "must be positive and leave 5s before duration overflow, got %s", c.ExpireLogsBudget)
-	}
+	validateJobBudget("cleanup.expire_logs_budget", c.ExpireLogsBudget, fail)
 }
 
 func (p PlanningConfig) validate(fail func(key, format string, args ...any)) {
-	if p.DeleteBatch < 1 || p.DeleteBatch > math.MaxInt32 {
-		fail("planning.delete_batch", "must be from 1 to 2147483647, got %d", p.DeleteBatch)
-	}
-	if p.DeleteBudget <= 0 || p.DeleteBudget > math.MaxInt64-5*time.Second {
-		fail("planning.delete_budget", "must be positive and leave 5s before duration overflow, got %s", p.DeleteBudget)
-	}
+	validateDeletion("planning", p.DeleteBatch, p.DeleteBudget, fail)
 	if p.FreezeInterval < time.Second {
 		fail("planning.freeze_interval", "must be at least 1s, got %s", p.FreezeInterval)
 	}
 }
 
 func (n NotificationConfig) validate(fail func(key, format string, args ...any)) {
-	if n.DeleteBatch < 1 || n.DeleteBatch > math.MaxInt32 {
-		fail("notification.delete_batch", "must be from 1 to 2147483647, got %d", n.DeleteBatch)
-	}
-	if n.DeleteBudget <= 0 || n.DeleteBudget > math.MaxInt64-5*time.Second {
-		fail("notification.delete_budget", "must be positive and leave 5s before duration overflow, got %s", n.DeleteBudget)
-	}
+	validateDeletion("notification", n.DeleteBatch, n.DeleteBudget, fail)
 }
 
 func (n NavigationConfig) validate(fail func(key, format string, args ...any)) {
-	if n.DeleteBatch < 1 || n.DeleteBatch > math.MaxInt32 {
-		fail("navigation.delete_batch", "must be from 1 to 2147483647, got %d", n.DeleteBatch)
-	}
-	if n.DeleteBudget <= 0 || n.DeleteBudget > math.MaxInt64-5*time.Second {
-		fail("navigation.delete_budget", "must be positive and leave 5s before duration overflow, got %s", n.DeleteBudget)
-	}
+	validateDeletion("navigation", n.DeleteBatch, n.DeleteBudget, fail)
 }
 
 func (i IssueConfig) validate(fail func(key, format string, args ...any)) {
 	if i.TrimVersionsInterval < time.Second {
 		fail("issue.trim_versions_interval", "must be at least 1s, got %s", i.TrimVersionsInterval)
 	}
-	if i.DeleteBatch < 1 || i.DeleteBatch > math.MaxInt32 {
-		fail("issue.delete_batch", "must be from 1 to 2147483647, got %d", i.DeleteBatch)
-	}
-	if i.DeleteBudget <= 0 || i.DeleteBudget > math.MaxInt64-5*time.Second {
-		fail("issue.delete_budget", "must be positive and leave 5s before duration overflow, got %s", i.DeleteBudget)
-	}
-
+	validateDeletion("issue", i.DeleteBatch, i.DeleteBudget, fail)
 	if i.AutoArchiveInterval < time.Second {
 		fail("issue.auto_archive_interval", "must be at least 1s, got %s", i.AutoArchiveInterval)
 	}

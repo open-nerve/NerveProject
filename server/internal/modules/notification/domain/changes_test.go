@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -19,6 +20,26 @@ func TestEventTypes(t *testing.T) {
 		"issue.relation_added", "issue.relation_removed", "asset.attachment_added", "asset.attachment_deleted"}
 	if got := EventTypes(); !reflect.DeepEqual(got, want) {
 		t.Errorf("EventTypes() = %v, want %v", got, want)
+	}
+}
+
+// The table and the branches beside it are of the same events: each of
+// EventTypes, and no other, has its line in notifiedBy, is about a work
+// item when it is as its module publishes it, and is of a comment when it is
+// a comment's.
+func TestEveryEventTypeHasItsRule(t *testing.T) {
+	if got, want := slices.Sorted(maps.Keys(notifiedBy)), slices.Sorted(slices.Values(EventTypes())); !slices.Equal(got, want) {
+		t.Errorf("notifiedBy is of %q; want EventTypes(), %q", got, want)
+	}
+	for _, typ := range EventTypes() {
+		e := shared.Event{Type: typ, Entity: shared.EntityRef{ID: comment}, Changes: []shared.Change{{Field: "issue", NewID: ref(other)},
+			{Field: "requested_on", NewID: ref(other)}}}
+		if _, ok := WorkItem(e); !ok {
+			t.Errorf("%s is about no work item", typ)
+		}
+		if got, want := commentOf(e) != nil, strings.HasPrefix(typ, "issue.comment_"); got != want {
+			t.Errorf("%s: of a comment %v, want %v", typ, got, want)
+		}
 	}
 }
 

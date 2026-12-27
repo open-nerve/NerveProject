@@ -31,7 +31,7 @@ export const ProjectsListMobileHeader = observer(function ProjectsListMobileHead
   } = useProjectFilter();
 
   const {
-    workspace: { workspaceMemberIds },
+    workspace: { getWorkspaceMemberIds },
   } = useMember();
 
   const isFiltersApplied = calculateTotalFilters(filters ?? {}) !== 0;
@@ -73,7 +73,7 @@ export const ProjectsListMobileHeader = observer(function ProjectsListMobileHead
               if (!workspaceSlug) return;
               updateDisplayFilters(workspaceSlug, val);
             }}
-            memberIds={workspaceMemberIds ?? undefined}
+            memberIds={workspaceSlug ? getWorkspaceMemberIds(workspaceSlug) : undefined}
           />
         </FiltersDropdown>
       </div>

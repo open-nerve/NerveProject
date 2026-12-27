@@ -272,7 +272,7 @@
   "open_project": "打开项目",
   "cycles": "周期",
   "modules": "模块",
-  "intake": "收集",
+  "intake": "收集箱",
   "projects_and_issues": "项目和工作项",
   "projects_and_issues_description": "在此项目中开启或关闭这些功能。",
   "cycles_description": "为每个项目设置时间框，并根据需要调整周期。一个周期可以是两周，下一个周期是一周。",

@@ -134,7 +134,9 @@ type IssueRowLock interface {
 	ShareIssue(ctx context.Context, id uuid.UUID) (i SharedIssue, found bool, err error)
 }
 
-// IssueRefReader reads the work items IssueRefs names (M7 P1c spec 2.6).
+// IssueRefReader reads what names a work item, and not the rest of it: for
+// IssueRefs (M7 P1c spec 2.6), and for the parent an answer or an activity
+// names.
 type IssueRefReader interface {
 	// IssueRefRows reads, without a lock, the undeleted work items among
 	// ids, archived or not, of any project, in id order, in the
@@ -149,10 +151,16 @@ type IssueRefRow struct {
 	CreatedByID *uuid.UUID
 }
 
+// hiddenFrom is domain.Issue.HiddenFrom of the work item r names.
+func (r IssueRefRow) hiddenFrom(actor uuid.UUID, ownOnly bool) bool {
+	return domain.Issue{CreatedByID: r.CreatedByID}.HiddenFrom(actor, ownOnly)
+}
+
 // IssueReader reads work items, in the transaction ctx carries, or
 // without one (M4 design 3.5, 5.2), and locks a work item's row alone.
 type IssueReader interface {
 	IssueRowLock
+	IssueRefReader
 	// GetIssue reads the undeleted work item, archived or not, with its
 	// assignees and labels; found is false when there is none.
 	GetIssue(ctx context.Context, id uuid.UUID) (i domain.Issue, found bool, err error)

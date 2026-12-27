@@ -3128,6 +3128,8 @@ components:
           items:
             type: string
             format: uuid
+    # 草稿照这个样子存着（IssueDraftPayload，draft_issues.payload）：不兼容的改动（改名、改类型、收窄取值）
+    # 要带草稿的数据迁移（v0 设计 5.4）；两边的字段由 apitest 的 shapes 核相等
     IssueCreate:
       type: object
       additionalProperties: false

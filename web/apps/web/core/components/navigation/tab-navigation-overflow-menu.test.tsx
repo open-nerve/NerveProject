@@ -27,7 +27,6 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** A tab of Web's header, as the header lists it. */
 const tabOf = (key: ProjectTab): TNavigationItem => ({
-  name: key,
   href: `/acme/projects/p-web/${key}`,
   icon: () => null,
   access: [],

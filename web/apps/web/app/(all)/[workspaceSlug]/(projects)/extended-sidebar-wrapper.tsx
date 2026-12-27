@@ -20,11 +20,13 @@ type Props = {
   extendedSidebarRef: React.RefObject<HTMLDivElement | null>;
   isExtendedSidebarOpened: boolean;
   handleClose: () => void;
-  excludedElementId: string;
+  id: string;
+  /** The id of the button that opens and closes it: a press on that is not one outside. */
+  toggleId: string;
 };
 
 export const ExtendedSidebarWrapper = observer(function ExtendedSidebarWrapper(props: Props) {
-  const { className, children, extendedSidebarRef, isExtendedSidebarOpened, handleClose, excludedElementId } = props;
+  const { className, children, extendedSidebarRef, isExtendedSidebarOpened, handleClose, id, toggleId } = props;
   // store hooks
   const { isWindowNarrow, sidebarCollapsed } = useAppTheme();
   // local storage
@@ -32,7 +34,7 @@ export const ExtendedSidebarWrapper = observer(function ExtendedSidebarWrapper(p
   // derived values: it goes with the sidebar beside it, at once, not as the effect below closes it
   const isShown = isExtendedSidebarOpened && !sidebarCollapsed;
 
-  useExtendedSidebarOutsideClickDetector(extendedSidebarRef, handleClose, excludedElementId);
+  useExtendedSidebarOutsideClickDetector(extendedSidebarRef, handleClose, toggleId);
 
   useEffect(() => {
     if (sidebarCollapsed) {
@@ -42,7 +44,7 @@ export const ExtendedSidebarWrapper = observer(function ExtendedSidebarWrapper(p
 
   return (
     <div
-      id={excludedElementId}
+      id={id}
       ref={extendedSidebarRef}
       className={cn(
         "shadow-sm absolute flex h-full transform flex-col border-r border-subtle bg-surface-1 p-4 py-2 transition-all duration-300 ease-in-out",

@@ -79,7 +79,7 @@ func TestUpsertPreferences(t *testing.T) {
 	alice, bob := newAccount(t, pool, "alice@corp.com"), newAccount(t, pool, "bob@corp.com")
 	acme, beta := newWorkspace(t, s, "Acme", "acme", alice), newWorkspace(t, s, "Beta", "beta", alice)
 	first := uuid.NewV7()
-	hour := func(n time.Duration) time.Time { return now.Add(n * time.Hour) }
+	hour := func(n int) time.Time { return now.Add(time.Duration(n) * time.Hour) }
 
 	steps := []struct {
 		r    app.PreferencesRow

@@ -311,7 +311,12 @@ func TestNotReadyOnceTheDatabaseIsNewer(t *testing.T) {
 	if _, err := openPool(t, db).Exec(pgtest.Soon(t), "INSERT INTO goose_db_version (version_id, is_applied) VALUES (3, true)"); err != nil {
 		t.Fatal(err)
 	}
-	if status, p := getReadyz(t, base); status != http.StatusServiceUnavailable || p.Code != httpserver.CodeNotReady || p.Detail != "migrations is not ready" {
+	// /readyz gives an answer again for a second.
+	status, p := getReadyz(t, base)
+	for deadline := time.Now().Add(10 * time.Second); status == http.StatusOK && time.Now().Before(deadline); status, p = getReadyz(t, base) {
+		time.Sleep(50 * time.Millisecond)
+	}
+	if status != http.StatusServiceUnavailable || p.Code != httpserver.CodeNotReady || p.Detail != "migrations is not ready" {
 		t.Errorf("GET /readyz on a newer database = %d %+v, want 503 not_ready for migrations", status, p)
 	}
 }

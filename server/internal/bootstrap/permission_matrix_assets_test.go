@@ -14,6 +14,7 @@ import (
 	assetpg "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
 // Every column owns an explicit pending preparation, before any bytes arrive.
@@ -35,7 +36,23 @@ func assetMatrixRows() []matrixRow {
 			return method, "/api/v0/assets/" + s.asset(c).String() + suffix, requestBody
 		}
 	}
+	// On an archived work item each write of its files is refused as
+	// updateIssue is, before anything of the file is looked at, so the
+	// file's bytes need not have arrived; the 404 is the asset's.
+	onArchived := func(op string, request func(caller, seeded) (string, string, string)) matrixRow {
+		return matrixRow{op: op, variant: "archived work item", write: true, columns: issueColumns, prepare: fileOnArchived, request: request,
+			cells: asAssetHost(onAWorkItem(cellIssueArchived, cellIssueArchived, cellIssueArchived, cellForbidden))}
+	}
+	onTheItem := func(c caller, s seeded) string { return assetScopeBody("issue", s.issue(projectOf(c), issueOf(c))) }
 	return []matrixRow{
+		onArchived("createAsset", func(c caller, s seeded) (string, string, string) {
+			return "POST", "/api/v0/assets", assetPrepareBody("ISSUE_ATTACHMENT", onTheItem(c, s), "notes.txt", "text/plain", 3)
+		}),
+		onArchived("completeAsset", own("POST", "/complete", `{}`)),
+		onArchived("duplicateAsset", func(c caller, s seeded) (string, string, string) {
+			return "POST", duplicateAssetPath(s.asset(c)), `{"purpose":"ISSUE_ATTACHMENT","scope":` + onTheItem(c, s) + `}`
+		}),
+		onArchived("deleteAsset", own("DELETE", "", "")),
 		{op: "listDraftAssetPreparations", request: func(c caller, s seeded) (string, string, string) {
 			return "GET", preparationsPath(s.drafts[workspaceOf(c)+"/"+string(c)]), ""
 		}, cells: cells(cellOK, cellOK, notFound), check: func(t *testing.T, _ caller, _ seeded, answer string) {
@@ -52,8 +69,7 @@ func assetMatrixRows() []matrixRow {
 		// put into its project's intake, pending, by its maker (inTheIntake):
 		// intake.update and its submitter rule decide (M7 P2c spec 2.2), as
 		// updateIntakeIssue's cells (bySubmitter), a host its caller does not
-		// see the asset's 404. The other writes name the column's private
-		// asset in its workspace by {asset_id} (targetViolation), not a work item.
+		// see the asset's 404.
 		{op: "createAsset", variant: "a work item in the intake", write: true, columns: issueColumns, prepare: inTheIntake,
 			request: func(c caller, s seeded) (string, string, string) {
 				return "POST", "/api/v0/assets", assetPrepareBody("ISSUE_ATTACHMENT", assetScopeBody("issue", s.issue(projectOf(c), issueOf(c))), "notes.txt", "text/plain", 3)
@@ -125,22 +141,47 @@ func (s seeded) asset(c caller) uuid.UUID {
 
 func seedMatrixAssets(t *testing.T, pool *pgxpool.Pool, s seeded, at time.Time) {
 	t.Helper()
-	expires := at.Add(15 * time.Minute)
 	for _, c := range workspaceColumns {
-		id, by, workspace := s.asset(c), s.account(c), s.workspace(workspaceOf(c))
-		key, err := domain.NewObjectKey('u', id, uuid.New())
-		if err != nil {
-			t.Fatal(err)
-		}
-		row := domain.Asset{ID: id, Purpose: domain.WorkspaceLogo, Name: "logo.png", Size: 3, ContentType: "image/png",
-			Placement: domain.Placement{Scope: domain.Scope{Kind: domain.ScopeWorkspace, ID: workspace}, UserID: by, WorkspaceID: workspace},
-			CreatedAt: at, UpdatedAt: at, CreatedByID: &by, UpdatedByID: &by, UploadExpiresAt: &expires,
-			Metadata: domain.StorageMetadata{SchemaVersion: 1, Origin: domain.OriginUpload, Candidates: []domain.Candidate{},
-				Staging: &domain.ObjectRecord{Key: key, Phase: domain.ObjectActive, SafeAfter: expires.Add(time.Minute), Size: 3, ContentType: "image/png"}},
-		}
-		if _, err := assetpg.New(pool).CreateAsset(t.Context(), row); err != nil {
-			t.Fatal(err)
-		}
+		by, workspace := s.account(accountOf(c)), s.workspace(workspaceOf(c))
+		pendingFile(t, pool, s.asset(c), domain.WorkspaceLogo, "logo.png", "image/png", at,
+			domain.Placement{Scope: domain.Scope{Kind: domain.ScopeWorkspace, ID: workspace}, UserID: by, WorkspaceID: workspace})
+	}
+}
+
+// fileOnArchived is a cell's prepare: the column's work item archived
+// (inDone), and the column's file (seeded.asset) a pending attachment on it
+// that its account prepared while it was not. A column of the workspace
+// level's too had its file seeded on its workspace: it is moved.
+func fileOnArchived(t *testing.T, c caller, s seeded, url string) {
+	t.Helper()
+	inDone(true)(t, c, s, url)
+	pool := openPool(t, url)
+	defer pool.Close()
+	if _, err := pool.Exec(pgtest.Soon(t), "DELETE FROM file_assets WHERE id = $1", s.asset(c)); err != nil {
+		t.Fatal(err)
+	}
+	item := s.issue(projectOf(c), issueOf(c))
+	pendingFile(t, pool, s.asset(c), domain.IssueAttachment, "notes.txt", "text/plain", time.Now().UTC().Truncate(time.Microsecond),
+		domain.Placement{Scope: domain.Scope{Kind: domain.ScopeIssue, ID: item}, UserID: s.account(accountOf(c)),
+			WorkspaceID: s.workspace(workspaceOf(c)), ProjectID: s.project(projectOf(c)), IssueID: item})
+}
+
+// pendingFile writes the file id, prepared at at by p's account for the host
+// p names, its bytes not arrived.
+func pendingFile(t *testing.T, pool *pgxpool.Pool, id uuid.UUID, purpose domain.Purpose, name, contentType string, at time.Time, p domain.Placement) {
+	t.Helper()
+	key, err := domain.NewObjectKey('u', id, uuid.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	expires := at.Add(15 * time.Minute)
+	row := domain.Asset{ID: id, Purpose: purpose, Name: name, Size: 3, ContentType: contentType, Placement: p,
+		CreatedAt: at, UpdatedAt: at, CreatedByID: &p.UserID, UpdatedByID: &p.UserID, UploadExpiresAt: &expires,
+		Metadata: domain.StorageMetadata{SchemaVersion: 1, Origin: domain.OriginUpload, Candidates: []domain.Candidate{},
+			Staging: &domain.ObjectRecord{Key: key, Phase: domain.ObjectActive, SafeAfter: expires.Add(time.Minute), Size: 3, ContentType: contentType}},
+	}
+	if _, err := assetpg.New(pool).CreateAsset(t.Context(), row); err != nil {
+		t.Fatal(err)
 	}
 }
 

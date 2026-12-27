@@ -3,6 +3,7 @@ package postgresadapter
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"uuid"
 
@@ -21,8 +22,11 @@ func (s *Store) ProjectDeletionRemaining(ctx context.Context, r app.ProjectRemai
 	after := r.After
 	for _, step := range steps[index:] {
 		pending, err := s.queries(ctx).ProjectDeletionStepRemaining(ctx, gen.ProjectDeletionStepRemainingParams{Step: string(step), ProjectID: r.ProjectID, After: after})
-		if err != nil || pending {
-			return pending, err
+		if err != nil {
+			return false, fmt.Errorf("read the project's remaining %s: %w", step, err)
+		}
+		if pending {
+			return true, nil
 		}
 		after = uuid.UUID{}
 	}

@@ -1,8 +1,11 @@
+// @vitest-environment jsdom
 /**
  * Copyright (c) 2026-present OpenNerve
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
@@ -50,6 +53,39 @@ beforeEach(() => {
 });
 
 describe("DeleteWorkspaceModal", () => {
+  it("empties once it has gone, and never what is typed into it once it is open again", async () => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    vi.useFakeTimers();
+    const root = createRoot(document.createElement("div"));
+    const onClose = vi.fn();
+    const show = (isOpen: boolean) =>
+      act(async () => root.render(<DeleteWorkspaceModal isOpen={isOpen} workspace={acme} onClose={onClose} />));
+    // the name's input as it was rendered last, before the words'
+    const name = () => shown.inputs.at(-2) as { value?: string; onChange: (event: object) => void };
+    const type = (text: string) => act(async () => name().onChange({ target: { value: text } }));
+    const cancel = () =>
+      act(async () =>
+        shown.buttons.findLast((button) => button.children === "cancel")?.onClick?.({ preventDefault: () => {} })
+      );
+    await show(true);
+    await type("Ac");
+    await cancel();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await show(false);
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    await show(true);
+    await type("Acme");
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(name().value).toBe("Acme");
+    await cancel();
+    await show(false);
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    await show(true);
+    expect(name().value).toBe("");
+    await act(async () => root.unmount());
+    vi.useRealTimers();
+  });
+
   it("deletes the workspace once its name and the words are typed, then lands at the root and says so", async () => {
     const onClose = await confirm("Acme", "delete my workspace");
     expect(store.deleteWorkspace.mock.calls).toEqual([[acme]]);

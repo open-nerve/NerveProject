@@ -4,18 +4,9 @@
  * See the LICENSE file for details.
  */
 
-import { observer } from "mobx-react";
-// nerve imports
-import { Header, Row } from "@nerve/ui";
-import { cn } from "@nerve/utils";
 // components
 import { AppHeader } from "@/components/core/app-header";
-import { TabNavigationRoot } from "@/components/navigation";
-import { AppSidebarToggleButton } from "@/components/sidebar/sidebar-toggle-button";
-// hooks
-import { useAppTheme } from "@/hooks/store/use-app-theme";
-import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useProjectNavigationPreferences } from "@/hooks/use-navigation-preferences";
+import { ProjectTabsRow } from "@/components/navigation/project-tabs-row";
 // local components
 import { WorkItemDetailsHeader } from "./work-item-header";
 
@@ -25,47 +16,13 @@ type TProps = {
   projectId: string | undefined;
 };
 
-export const ProjectWorkItemDetailsHeader = observer(function ProjectWorkItemDetailsHeader(props: TProps) {
-  // router
-  const { workspaceSlug, issueId, projectId } = props;
-  // store hooks
-  const { sidebarCollapsed } = useAppTheme();
-  const {
-    issue: { getIssueById },
-  } = useIssueDetail();
-  // derived values
-  const issueDetails = issueId ? getIssueById(issueId) : undefined;
-  // preferences
-  const { preferences: projectPreferences } = useProjectNavigationPreferences();
-
+export function ProjectWorkItemDetailsHeader({ workspaceSlug, issueId, projectId }: TProps) {
   return (
     <>
-      {projectPreferences.navigationMode === "TABBED" && (
-        <div className="z-20">
-          <Row className="flex h-header w-full items-center gap-2 border-b border-subtle bg-surface-1">
-            <div className="flex h-full w-full items-center gap-2 divide-x divide-subtle">
-              <div className="flex size-full flex-1 items-center gap-2">
-                {sidebarCollapsed && (
-                  <div className="shrink-0">
-                    <AppSidebarToggleButton />
-                  </div>
-                )}
-                <Header className={cn("h-full", { "pl-1.5": !sidebarCollapsed })}>
-                  <Header.LeftItem className="h-full max-w-full">
-                    <TabNavigationRoot
-                      workspaceSlug={workspaceSlug}
-                      projectId={issueDetails?.project_id?.toString() ?? ""}
-                    />
-                  </Header.LeftItem>
-                </Header>
-              </div>
-            </div>
-          </Row>
-        </div>
-      )}
+      <ProjectTabsRow workspaceSlug={workspaceSlug} projectId={projectId} />
       <AppHeader
         header={<WorkItemDetailsHeader workspaceSlug={workspaceSlug} issueId={issueId} projectId={projectId} />}
       />
     </>
   );
-});
+}

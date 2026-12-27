@@ -51,8 +51,8 @@ func markSlow(t *testing.T, l *Limiter, workspace, webhook uuid.UUID) {
 }
 
 // A workspace has at most the limiter's number of chains in flight, c, the webhook queue's workers less one (M8 P2d
-// spec R5, M8 P2c re-106 I2 (a)): one more is refused for its workspace, while another workspace's goes on; one given
-// back lets the next in. No webhook's place is held: a chain is the only drain of its webhook.
+// spec R5): one more is refused for its workspace, while another workspace's goes on; one given back lets the
+// next in. No webhook's place is held: a chain is the only drain of its webhook.
 func TestALimiterHoldsAWorkspacesChainsToItsNumber(t *testing.T) {
 	l, _ := newLimiterAt(2)
 	acme, globex := uuid.NewV7(), uuid.NewV7()
@@ -68,10 +68,10 @@ func TestALimiterHoldsAWorkspacesChainsToItsNumber(t *testing.T) {
 }
 
 // The slow chains, those whose webhook had an attempt of a second or more within SlowHold, have caps of their own (M8
-// P2d spec R5, re-107 I4 (B)): at most c a workspace less one, at least one, so that a workspace's slow webhooks leave
-// its healthy ones a slot; and at most c in the instance, W − 1, so that once they are known slow, the workspaces'
-// slow chains together leave the healthy ones a worker. A slow chain past either is refused for it; a healthy one of
-// the same workspace is taken, up to the workspace's c.
+// P2d spec R5): at most c a workspace less one, at least one, so that a workspace's slow webhooks leave its healthy
+// ones a slot; and at most c in the instance, W − 1, so that once they are known slow, the workspaces' slow chains
+// together leave the healthy ones a worker. A slow chain past either is refused for it; a healthy one of the same
+// workspace is taken, up to the workspace's c.
 func TestTheSlowChainsHaveCapsOfTheirOwn(t *testing.T) {
 	t.Run("a workspace's", func(t *testing.T) {
 		l, _ := newLimiterAt(4)
@@ -142,10 +142,10 @@ func slowNow(t *testing.T, l *Limiter, blocker, webhook uuid.UUID) bool {
 }
 
 // A webhook is slow from an attempt of a second or more until SlowHold has passed since its last one, on the runtime
-// clock (M8 P2d spec R5, re-108 I1 H, m5): a slice ended on a slow attempt marks it; a slice of fast ones, a success
-// among them, leaves the mark, so a receiver that answers slowly once, then fast a few times, then slowly again, is
-// taken as slow all along; SlowHold after its last slow attempt it is healthy again. A refusal by the slow caps
-// leaves the mark too.
+// clock (M8 P2d spec R5): a slice ended on a slow attempt marks it; a slice of fast ones, a success among them,
+// leaves the mark, so a receiver that answers slowly once, then fast a few times, then slowly again, is taken as
+// slow all along; SlowHold after its last slow attempt it is healthy again. A refusal by the slow caps leaves the
+// mark too.
 func TestASlowWebhookStaysSlowForTheHoldAfterItsLastSlowAttempt(t *testing.T) {
 	l, clock := newLimiterAt(1)
 	blocker, alternating := uuid.NewV7(), uuid.NewV7()
@@ -176,7 +176,7 @@ func TestASlowWebhookStaysSlowForTheHoldAfterItsLastSlowAttempt(t *testing.T) {
 }
 
 // A mark past SlowHold leaves the table at the next Take, whatever its webhook, so that the marks of the webhooks
-// turned off or deleted do not stay (M8 P2d spec §2.8, re-108 m5 ③).
+// turned off or deleted do not stay (M8 P2d spec §2.8).
 func TestExpiredMarksLeaveTheTable(t *testing.T) {
 	l, clock := newLimiterAt(4)
 	start, acme := clock.at, uuid.NewV7()

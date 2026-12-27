@@ -5,7 +5,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { csvDownload, csvText } from "./file";
+import { csvDownload, csvText, formatFileSize } from "./file";
 
 // The CSV a new personal access token downloads with (M2 design 7.7): its fields are names, descriptions and dates
 // people write, so the text follows RFC 4180, and the file holds all of it.
@@ -79,5 +79,23 @@ describe("csvDownload", () => {
     expect(blob?.type).toBe("text/csv;charset=utf-8");
     expect(await blob?.text()).toBe('Title,Secret key\r\n"ci, #1",nrv_secret\r\n');
     expect(document.querySelector("a")).toBeNull();
+  });
+});
+
+describe("formatFileSize", () => {
+  it.each([
+    [0, "0 B"],
+    [1023, "1023 B"],
+    [1024, "1 KB"],
+    [1536, "1.5 KB"],
+    [250_000, "244.1 KB"],
+    // not "1024 KB"
+    [1_048_575, "1 MB"],
+    // the limit an instance has by default, as the upload's refusal says it
+    [5_242_880, "5 MB"],
+    [10_485_760, "10 MB"],
+    [104_857_600, "100 MB"],
+  ])("says %d bytes as %s", (bytes, size) => {
+    expect(formatFileSize(bytes)).toBe(size);
   });
 });
