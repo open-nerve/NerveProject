@@ -596,7 +596,8 @@ React Router 8.5.3、i18next 26.3.4、`@tiptap/core` 2.27.3、`prosemirror-view`
 - 13 份设置页头收成 `core/components/settings/breadcrumb-header.tsx`，4 份功能开关页收成 `core/components/settings/project/content/feature-page.tsx`。
 - 成员页的成员与邀请都按路由的工作区取，读到之前显示骨架，读失败时说明原因、可以重试；守卫 `workspace-address-route` 认得旧的 getter。
 - 移除一个还没接受的邀请有自己的确认框，说明邀请链接将失效、以后可以再次邀请。
-- 删除工作区与邀请成员的表单在弹窗消失后清空，再打开就取消（`core/hooks/use-emptied-once-closed.ts`）；账号设置不再需要复位。
+- 删除工作区、删除项目、邀请成员、添加项目成员的表单在弹窗消失后清空，再打开就取消（`core/hooks/use-emptied-once-closed.ts`）；账号设置不再需要复位。
+- 成员 store 不再读 router store：成员一律按收 `workspaceSlug` 的 getter 取。
 
 迭代、模块、视图、项目与附件
 - 视图与项目按名字排序认数字，与迭代、模块同一个比较（`@nerve/utils` 的 `compareNames`）；迭代、模块、视图的名字用同一条规则（`core/components/planning/use-name-rule.ts`），只有空格的当场说，不发请求。
@@ -607,10 +608,12 @@ React Router 8.5.3、i18next 26.3.4、`@tiptap/core` 2.27.3、`prosemirror-view`
 筛选（`core/components/rich-filters/`、`core/components/work-item-filters/`、`packages/shared-state`）
 - 筛选条件的配置按值比较，没变就不重新登记（`core/hooks/use-unchanged.ts`、`FilterConfigManager`）；选项同步给得出时当场给，已选的值不先显示“不可用”。
 - 单选输入、临时实例、挂载即显示、弹窗变体删除；筛选行是否显示只看有没有条件。
+- 筛选与显示的面板（`FiltersDropdown`）以顶栏下面的那一页为界，两边都放不下时取空处大的一边；原来矮窗口里搜索框会被顶栏盖住。
+- 筛选日期的预设在 `@nerve/constants` 里放译文的键（`i18n_name`），已选的由 `core/lib/date-filter-name.ts` 取名。
 
 详情与表单（`core/components/issues/`）
 - 从列表行编辑、复制的弹窗只读工作项自己（`fetchIssueCore`），父项由 `use-parent-issue.ts` 另读，附属读取失败不挡保存。
-- 副本的名字是译文 `common.copy_name`：英文“ (copy)”，中文“（副本）”。
+- 副本的名字是译文 `common.copy_name`，由 `core/lib/copy-name.ts` 一处拼：英文“ (copy)”，中文“（副本）”。
 
 命令面板（`core/components/power-k/`）
 - 命令由 `config/registered-commands.tsx` 登记，输入变了才重登记；面板开着时晚到的命令当场出现。同一页上两个命令占同一组键，先登记的留住，控制台报出是哪两个，`config/commands.test.tsx` 会红。
