@@ -22,7 +22,7 @@ const accessRulesPath = "../../../../../api/testdata/access-rules.json"
 
 // accessRulesNote says on the file itself what it is and where it comes from.
 const accessRulesNote = "Whom each action is allowed to, as nerve decides it from the caller's roles alone (20 admin, 15 member, 5 guest): " +
-	"the web's own checks are held to it. Written by make gen-go from the rule table, never by hand. " +
+	"the web's access-rules.test.ts says which of its own checks are held to it. Written by make gen-go from the rule table, never by hand. " +
 	"workspace: the roles in the workspace. project: the pairs [role in the workspace, role in the project] of its members, " +
 	"nobody else being allowed; project_creator: the same for who created the target, where that counts. " +
 	"project_visible: allowed to whoever sees the project."
@@ -33,7 +33,7 @@ var accessRoles = []shared.Role{shared.RoleAdmin, shared.RoleMember, shared.Role
 // The web decides by the caller's role what to offer him, in functions of its
 // own. The rules they repeat are written out for its test to hold them to: a
 // changed rule fails here until the file is written anew, and then there
-// until the web follows.
+// until the web follows, by the functions that test names.
 func TestAccessRulesFileIsTheRuleTable(t *testing.T) {
 	// The callers each action is allowed to, by the section it is in.
 	workspace, project, creator := map[shared.Action]any{}, map[shared.Action]any{}, map[shared.Action]any{}
