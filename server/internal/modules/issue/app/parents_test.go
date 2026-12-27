@@ -21,8 +21,8 @@ type kin struct{ up, top, mine, shelved, far domain.Issue }
 // withKin stores kin in w, besides the work item w keeps, and answers it.
 func withKin(w *world) kin {
 	made := func(number int, by uuid.UUID) domain.Issue {
-		return domain.Issue{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: web, SequenceID: number, Name: "Part", StateID: backlog.ID,
-			CreatedByID: &by}
+		return domain.Issue{IssueSummary: domain.IssueSummary{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: web, SequenceID: number, Name: "Part", StateID: backlog.ID,
+			CreatedByID: &by}}
 	}
 	k := kin{up: made(3, bob), top: made(12, carol), mine: made(10, alice), shelved: made(9, carol), far: made(4, carol)}
 	k.shelved.ArchivedAt, k.far.ProjectID = &earlier, uuid.NewV7()
@@ -237,7 +237,7 @@ func TestUpdateIssueComparesTheParentAsItsCallerIsAnswered(t *testing.T) {
 		return uc, w, id, k
 	}
 	// up read under the lock, the parent before, and the answer's read of
-	// its parent (Locks.seen)
+	// its parent (Answers.seen)
 	before := func(k kin) string { return line("IssueRefRows", []uuid.UUID{k.up.ID}) }
 	shown := func(parent uuid.UUID) string { return line("IssueRefRows", []uuid.UUID{parent}) }
 	var refusals []error

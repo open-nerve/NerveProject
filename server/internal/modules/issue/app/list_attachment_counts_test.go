@@ -68,7 +68,7 @@ func TestListAttachmentCountDirectory(t *testing.T) {
 				}
 				return page, nil
 			})
-			listing := app.NewListing(app.ListingDeps{Attachments: noIssueAttachments{}, AttachmentCatalog: catalog, Rows: f, States: f, Labels: f, Assignees: f, Profiles: f, Issues: f})
+			listing := app.NewListing(app.ListingDeps{Answers: app.NewAnswers(f, noIssueAttachments{}, nil), AttachmentCatalog: catalog, Rows: f, States: f, Labels: f, Assignees: f, Profiles: f})
 			_, err := listing.Read(f.ctx, in)
 			if fault == "" {
 				if err != nil || calls != 2 || len(f.reads) != 1 || !reflect.DeepEqual(f.reads[0].Directories.AttachmentCounts, counts) {

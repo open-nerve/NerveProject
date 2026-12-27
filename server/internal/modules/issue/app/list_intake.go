@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
@@ -15,7 +14,7 @@ import (
 // answered it; and the cursor of the page after it, empty on the last.
 type IntakeIssuePage struct {
 	Total      int64
-	Data       []domain.Issue
+	Data       []domain.IntakeIssue
 	NextCursor string
 }
 
@@ -23,11 +22,12 @@ type IntakeIssuePage struct {
 // reads Locks make, the intake list's store, the references of the work
 // items a page's duplicates duplicate, and the clock.
 type ListIntakeIssuesDeps struct {
-	ReadTx shared.TxManager
-	Locks  Locks
-	Rows   IntakeLister
-	Refs   *IssueRefs
-	Clock  Clock
+	ReadTx  shared.TxManager
+	Locks   Locks
+	Answers Answers
+	Rows    IntakeLister
+	Refs    *IssueRefs
+	Clock   Clock
 }
 
 // ListIntakeIssues lists a project's intake: GET
@@ -58,7 +58,7 @@ func (u *ListIntakeIssues) Execute(ctx context.Context, projectID uuid.UUID, raw
 	}
 	var page IntakeIssuePage
 	err = u.d.ReadTx.WithinTx(ctx, func(ctx context.Context) error {
-		grant, err := u.d.Locks.seeProject(ctx, actor, domain.ActionReadIntake, projectID, domain.ErrProjectNotFound)
+		grant, err := u.d.Locks.seeProject(ctx, actor, domain.ActionReadIntake, projectID)
 		if err != nil {
 			return err
 		}
@@ -80,7 +80,7 @@ func (u *ListIntakeIssues) page(ctx context.Context, in IntakeListRead) (IntakeI
 	if err != nil {
 		return IntakeIssuePage{}, err
 	}
-	page := IntakeIssuePage{Data: make([]domain.Issue, 0)}
+	page := IntakeIssuePage{Data: make([]domain.IntakeIssue, 0)}
 	if len(rows) == 0 {
 		if in.Query.Cursor == nil {
 			return page, nil
@@ -111,48 +111,42 @@ func (u *ListIntakeIssues) page(ctx context.Context, in IntakeListRead) (IntakeI
 // by his grant on the project, which shows him only his own when
 // in.OwnOnly (R10): each as the project list answers its row (Listing),
 // its sub-items as the store counted them, its parent none when the guest
-// rule hides it from him (hideParents), its attachments counted
-// (projectAttachments); and each with its intake row as his detail
-// answers it at in.Now (intakeSeen): its effective status then, the moment
+// rule hides it from him, its attachments counted (Answers.listed); and
+// each with its intake row as his detail answers it at in.Now
+// (Answers.intakeSeen): its effective status then, the moment
 // given and the clock not read again (domain.IntakeFacts.AsOf), and the
 // work item it duplicates only when that is an undeleted work item of the
 // project he sees, the targets of the page read once (IssueRefs, which
-// asks domain.Issue.HiddenFrom). A row without its intake row is an
-// error: the store lists none.
-func (u *ListIntakeIssues) issues(ctx context.Context, in IntakeListRead, rows []IntakeRecord) ([]domain.Issue, error) {
-	items := make([]domain.Issue, len(rows))
+// asks domain.HiddenFrom).
+func (u *ListIntakeIssues) issues(ctx context.Context, in IntakeListRead, rows []IntakeRecord) ([]domain.IntakeIssue, error) {
+	items := make([]domain.IssueSummary, len(rows))
+	facts := make([]domain.IntakeFacts, len(rows))
 	var guarded []int
 	var targets []uuid.UUID
 	for n, r := range rows {
-		if r.Issue.Intake == nil {
-			return nil, fmt.Errorf("work item %s listed in the intake of project %s without its intake row", r.Issue.ID, in.ProjectID)
-		}
-		f := r.Issue.Intake.AsOf(moment(in.Now).Now)
-		items[n] = r.Issue
-		items[n].Intake = &f
+		items[n], facts[n] = r.Issue.IssueSummary, r.Issue.Intake.AsOf(moment(in.Now).Now)
 		if in.OwnOnly && r.Issue.ParentID != nil {
 			guarded = append(guarded, n)
 		}
-		if f.DuplicateToID != nil {
-			targets = append(targets, *f.DuplicateToID)
+		if target := facts[n].DuplicateToID; target != nil {
+			targets = append(targets, *target)
 		}
 	}
-	if err := hideParents(ctx, u.d.Locks.issues, in.ActorID, items, guarded); err != nil {
-		return nil, err
-	}
-	if err := projectAttachments(ctx, u.d.Locks.attachments, items); err != nil {
+	if err := u.d.Answers.listed(ctx, in.ActorID, items, guarded); err != nil {
 		return nil, err
 	}
 	seen, err := u.d.Refs.IssueRefs(ctx, in.ActorID, []ProjectGrant{{ProjectID: in.ProjectID, OwnOnly: in.OwnOnly}}, ascending(targets))
 	if err != nil {
 		return nil, err
 	}
-	for n := range items {
-		if target := items[n].Intake.DuplicateToID; target != nil {
+	out := make([]domain.IntakeIssue, len(rows))
+	for n := range out {
+		if target := facts[n].DuplicateToID; target != nil {
 			if _, ok := seen[*target]; !ok {
-				items[n].Intake.DuplicateToID = nil
+				facts[n].DuplicateToID = nil
 			}
 		}
+		out[n] = domain.IntakeIssue{IssueSummary: items[n], Intake: facts[n]}
 	}
-	return items, nil
+	return out, nil
 }

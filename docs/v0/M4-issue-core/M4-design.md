@@ -219,6 +219,7 @@ M4 是 v0 中最大的一个领域：工作项和它下面的一切（父子、�
   - 动态：一行动态引用的工作项（父子的行、关联的行的 `old_identifier`、`new_identifier`）对调用者看不到时，这一行不在他的动态列表里（与关联列表不含看不到的对方同一个规则，3.13）。
   - 关注：自动关注只加能读这个工作项的人（3.12）：被提及的"只看自己"的访客不是创建者时不关注。关注之后读的权限还会变（降为访客、项目关掉"访客可见全部"、被移出），关注行不随之删除，所以"关注者都读得到"只在加入的那一刻成立；M7 发通知时按那一刻的 `issue.read` 加访客规则再判定一次（写进 M7 的交接，13.2；对抗性评审 M5）。
   - 一个集成测试对 9.2 的每种身份核对：列表、个人主页、搜索的结果等于"对每个工作项逐个判定 `issue.read` 并应用访客规则"的结果（M3 设计 3.4 的同一种测试）；计数和动态的过滤各有一组用例。
+  - 规则在两处：Go 的 `domain.HiddenFrom`，和自己挑工作项的 SQL 语句里的那一个条件，写法只有一种：`(NOT 只看自己 OR i.created_by_id = 调用者)`。`adapter/postgres/guest_rule_test.go` 看着两处说的是同一件事，也看着每一条读 `issues` 的语句：要么问了它，要么登记了为什么不问。改规则时先改这两处，还没跟上的语句会一条条报出来。登记为“由用例问”的读法，谁在用、用什么问，登记在旁边的 `guest_callers_test.go`：新加一处没有登记，或登记了却不再问，都会红。
 - **操作名和规则**（`issue/domain/actions.go`，每个操作名在规则表一行；9.2 的矩阵逐格）：
 
   | 操作名 | 级别 | 允许 | 说明 |
@@ -628,13 +629,13 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
   - 以名字、计数排序时，两页之间改了名字、加了子工作项，行会在页之间移动（Plane 相同）；游标只保证同一个全序上不重复地接着读。
 
 **SQL 的写法**（S1 已在 sqlc v1.31.1、PG 18.6 上验证，0.3）
-- **静态的 sqlc 查询**，不拼接 SQL（`TestModulesRunSQLOnlyThroughSQLC`，`server/internal/archtest/rawsql_test.go:19-26`：`gen` 之外的语句一律不许，所以没有"手写的查询"这条退路）：三条查询，不分组、分组、子分组；排序码、分组码是参数，筛选是数组参数（空数组表示不筛选）。
+- **静态的 sqlc 查询**，不拼接 SQL（`TestModulesRunSQLOnlyThroughSQLC`，`server/internal/archtest/rawsql_test.go:19-26`：`gen` 之外的语句一律不许，所以没有"手写的查询"这条退路）：一条查询 `ListIssues`，不分组、分组、子分组是它的三种形状；排序码、分组码是参数，筛选是数组参数（空数组表示不筛选）。每次调用都按当时的参数做计划（下面“连接的参数”），`CASE` 与连接条件里对分组码、排序码的判断在做计划之前就算完，这一形状用不着的窗口、连接与排序键不进计划：不分组的列表不为分组付代价。M8 之前是三条查询，筛选与排序键各抄一份，优化只落在不分组的一条上。
 - **一个快照**（对抗性评审 M10）：列表的读在一个只读的 `REPEATABLE READ` 事务里（`platform/postgres` 的 `TxManager` 的选项 `ReadOnlySnapshot()`，6.1）：经端口读目录和跑列表的查询用同一个快照。不这样做时，两次读之间新建了一个状态、把一个工作项改到它，这个工作项在这一页上消失（状态目录是内连接），总数也对不上。
 - **目录作为参数**（架构问题 5）：用例经端口读出状态（id、组、名字的比较键）、标签（id、比较键）、负责人（出现在负责人行上的账户的 id、显示名的比较键）、可读的项目（id、是否 `OwnOnly`），作为并列的数组传入。sqlc 不接受多个数组的 `unnest(a, b)`，写成 `ROWS FROM (unnest(@state_ids::uuid[]), unnest(@state_keys::text[])) AS st(id, key)`；它的列被定为 `interface{}`，只用来连接，要取出时在 `SELECT` 里转型。`issue` 的查询不读别的模块的表，sqlc 的守卫不开例外（3.3）。分诊状态不在目录里，连接时自然排除。
 - **数组参数从不为 `nil`**：Go 的 `nil` 切片作为 `NULL` 传出，`cardinality(NULL) = 0` 为假，会滤掉全部行（S1 验证过）。仓储把每个数组参数规整成非 `nil` 的空切片，查询里另写 `coalesce(cardinality(@x), 0) = 0` 作为"不筛选"；两样都有测试。
 - **形状**：
-  1. `filtered AS MATERIALIZED`：满足筛选、可见性（`OwnOnly` 的项目只有调用者建的）的工作项，每个一行，只带排序、分组要的列；`MATERIALIZED` 让后面的几次引用不重算它。
-  2. 窄的 CTE 算出排序键：每行 `(k_null, k_num, k_text)`：数值的键（时间的微秒数、日期的天数、排序值、优先级的等级、计数）在 `k_num`，名字的键在 `k_text`，空值时 `k_null` 为真。`ORDER BY k_null, CASE WHEN 升序 THEN k_num END, CASE WHEN 降序 THEN k_num END DESC, …, id` 和游标的谓词各只写一次，不为每个排序码写一份。
+  1. `filtered AS MATERIALIZED`：满足筛选、可见性（`OwnOnly` 的项目只有调用者建的）的工作项，每个一行，只带排序、分组要的列；名字与计数的排序键也在这里算，`MATERIALIZED` 让后面的几次引用不重算它们。
+  2. 窄的 CTE 算出排序键：每行 `(k_null, k_num, k_text)`：数值的键（时间的微秒数、日期的天数、排序值、优先级的等级、计数）在 `k_num`，名字的键在 `k_text`，空值时 `k_null` 为真。`ORDER BY CASE WHEN 升序 THEN k_num END NULLS LAST, CASE WHEN 降序 THEN k_num END DESC NULLS LAST, …, id`（空值在两个方向上都在最后）和游标的谓词各只写一次，不为每个排序码写一份。
   3. 多值的分组：`LEFT JOIN LATERAL` 取工作项的标签（负责人），没有时一行空值，就是 `none` 组。日期的组键用 `to_char(target_date, 'YYYY-MM-DD')`，与其余的键同是文本。
   4. 第一页：`row_number() OVER (PARTITION BY 组键[, 子组键] ORDER BY 全序)`，每组取前 `limit + 1` 行（多出的一行只用来判断有没有下一页、给出 `next_cursor`，不返回）。
   5. 总数是每一行上的窗口列，每一级都只数一个工作项一次：全部的总数在 `filtered` 上（每个工作项一行）；分组的组总数在按组键展开之后，`count(*) OVER (PARTITION BY 组键)`；泳道只展开一次，每个工作项每个（组键，子组键）一行（两个 `LEFT JOIN LATERAL unnest(…) WITH ORDINALITY`），三个总数都是这一条流上的窗口：组的总数只数工作项在子组方向上的第一行（`count(*) FILTER (WHERE first_lane) OVER (PARTITION BY 组键)`），子组（泳道）的总数只数它在组方向上的第一行，格的总数按（组键，子组键）分区；随行带出。不把分别计数的两条展开流按 `id` 相连：两边都是查询里算出的结果，没有统计、没有索引，连接方法全凭估计，估计一低就成平方的嵌套循环（M7 插入段，见下）。仍是一条 SQL（v0 3.4）。`UNION ALL` 拼"行"和"总数"、`GROUPING SETS` 都能生成，但运行时 pgx 不能把 `NULL` 扫进非空类型的列（S1），不用。
@@ -667,7 +668,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 - **一个搜索接口**：`GET /workspaces/{slug}/issue-search` 只接受 `q/project_id/for/issue_id/start_date/target_date/limit`；响应完整 `Issue` 的 `{data:[]}`，无分页、total、page。q可省略，TrimSpace后至多100个Unicode字符，非法UTF-8/NUL为422 `q/invalid_format`；limit默认50、1–100（不是整数、越界都是422；前者2026-12-25之前是400）。未知键/重复标量422，畸形原始百分号400优先。`for`只接受parent/sub_issue/relation且需要source issue_id，仅给issue_id或空for422。完整契约与拒绝顺序见[P8 spec §2.6](specs/P8-drafts-search.md#26-搜索端口词汇与同快照-sql)。
   - **空词**：按 `updated_at DESC,id DESC` 给最近更新项，排除照旧；兼容选择器初开空词，页面接入仍留P14/P15。
   - **日期**：单日/含两端区间/none，复用列表词汇；重复非none条件AND，none不能与同字段另一条件并用，错误带首个none的下标路径。
-- **范围与快照**：工作区授权后，取调用者有效加入、未删除未归档项目目录，逐项目OwnOnly；workspace admin在project guest时也保留OwnOnly。排除已删/归档工作项。显式project不在目录404；source不在同工作区目录、OwnOnly隐藏/删除/归档均issue404，之后才判parent/sub项目冲突422。目录、标识、source、静态SQL、`Locks.seen`的隐藏父/可见子数在同一ReadOnlySnapshot，全部授权/日期/排除先于LIMIT。
+- **范围与快照**：工作区授权后，取调用者有效加入、未删除未归档项目目录，逐项目OwnOnly；workspace admin在project guest时也保留OwnOnly。排除已删/归档工作项。显式project不在目录404；source不在同工作区目录、OwnOnly隐藏/删除/归档均issue404，之后才判parent/sub项目冲突422。目录、标识、source、静态SQL、`Answers.seen`的隐藏父/可见子数在同一ReadOnlySnapshot，全部授权/日期/排除先于LIMIT。
 - **匹配与顺序**：非空候选为完整编号、纯数字编号和标题字面包含的OR，每行只一次；rank为精确0、数字1、标题2，再 `similarity DESC,created_at DESC,id DESC`。完整编号复用3.7的Unicode标识折叠与原编号规则；纯ASCII数字允许前导零，0/超过2147483647只无数字分支，仍可匹配标题。标题不分大小写，`%/_/反斜线`按字面转义，不搜索description_stripped。Plane全局/选择器两路的数字提取与简要响应分别核源码，差异见[清单](../plane-diff.md)，不把本项目rank归因Plane。
 - **选择器的排除**（`for` 与 `issue_id`；`issue_id` 看不到时 404 `issue.not_found`）：
   - `parent`（给 `issue_id` 选父工作项）：只在它的项目里；排除它自己、它现在的父工作项、它的全部后代（Plane 只排除直接的子工作项，从页面就能造出环，R2 第 2 节）。
@@ -1153,7 +1154,7 @@ issue_comments
 
 ### 4.18 授权与 sqlc
 - `deploy/runtime-grants.sql`：每张新表 `SELECT, INSERT, UPDATE, DELETE`（物理清理要 `DELETE`），与 M3 的表相同；P1a 起每个建表的 Phase 加。
-- sqlc v1.31.1：`issue` 条目的查询放在 `issue/adapter/postgres/queries/`，按表或按用例分文件，每个不超过约 400 行；列表引擎的三条查询（3.16）各一个文件。`date` 列映射到 P2 选定的 Go 类型（6.1，M2 交接第 4 节：不能是 `openapi_types.Date`）。
+- sqlc v1.31.1：`issue` 条目的查询放在 `issue/adapter/postgres/queries/`，按表或按用例分文件，每个不超过约 400 行；列表引擎只有一条查询（3.16），自成一个文件。`date` 列映射到 P2 选定的 Go 类型（6.1，M2 交接第 4 节：不能是 `openapi_types.Date`）。
 
 ---
 
@@ -1317,6 +1318,8 @@ modules/issue/
   app/
     ports.go                仓储（按用例拆成小接口）、Clock、EventPublisher、ProjectGate、Sequences、StateCatalog、LabelCatalog、ProjectMembers、VisibleProjects、ArchivePolicies、WorkspaceDirectory、PublicProfiles、WriteGate、LinkCrawls、RowDeletions、HTMLSanitizer（消费方的小接口，返回领域纯值）
     lock.go                 工作项一侧的写共用的一步：读资源 → 预检 → 写闸门 → 项目 N → 重读 → 判定 → 访客规则（3.5）
+    lock_one_project.go  lock_across.go  lock_either.go  写的四种形态，各一个类型：在项目上、在工作项上、跨项目、两个工作项之一
+    answers.go              工作项作为回答：子工作项数、看不见的父项、附件数、收集箱当时的状态、是否关注
     create_issue.go         创建、快速添加、发布草稿共用的核心（createCore），和 createIssue 的入口
     get_issue.go  get_issue_by_identifier.go  update_issue.go  delete_issue.go  archive_issue.go
     issue_writes.go         修改共用的写：负责人、标签的差集，关注，提及，动态，版本，事件（update、create、addSubIssues 都用它）
@@ -1335,7 +1338,7 @@ modules/issue/
     purge.go                本模块的 Purger（3.21）
   adapter/
     content/                HTMLSanitizer 的实现；bluemonday 的唯一放行表、非空元素的自闭合改成对、`</br>` 改成 `<br>`、没闭合的格式标签与表格、链接的上限、顺着标签取文字（块之间有分隔）、提及与图片；描述和评论共用（3.7、3.12）
-    postgres/               仓储；queries/*.sql（按表、按用例分文件，列表引擎三个文件）；gen/（sqlc）；delete_rows.go：删除的任务每张表的一批（`queries/delete_rows.sql`，键集），清理的批同一种写法
+    postgres/               仓储；queries/*.sql（按表、按用例分文件，列表引擎一条语句 list_issues.sql）；gen/（sqlc）；delete_rows.go：删除的任务每张表的一批（`queries/delete_rows.sql`，键集），清理的批同一种写法
     http/                   handler，按资源分文件；原query深拷贝后交domain/list_query.go解析，三形状typed映射；gen/
     river/                  任务的参数和 worker：crawl_link、delete_rows（default 队列）、auto_archive、trim_versions（periodic 队列）；LinkCrawls、RowDeletions 的实现（经投递端口）
     crawler/                抓取：经 platform/outbound 取页面和图标、解析 title 和 link（3.11）

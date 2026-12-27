@@ -13,7 +13,6 @@ import (
 	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -83,7 +82,7 @@ func TestActivityPagesFilterBeforeLimit(t *testing.T) {
 				if len(page.Data) != limit {
 					t.Fatal("filtered after limit", page)
 				}
-				var decoded domain.ActivityCursor
+				var decoded domain.RowCursor
 				if err := shared.DecodeCursor(*page.Next, &decoded); err != nil || decoded.ID != page.Data[len(page.Data)-1].ID {
 					t.Fatal("cursor names hidden or probe row", decoded, err)
 				}
@@ -167,7 +166,7 @@ type activitySnapshotRows struct {
 	inspect func(context.Context)
 }
 
-func (s activitySnapshotRows) Activities(ctx context.Context, id, actor uuid.UUID, p []issueapp.VisibleProject, c *domain.ActivityCursor, n int) ([]issueapp.ActivityRecord, error) {
+func (s activitySnapshotRows) Activities(ctx context.Context, id, actor uuid.UUID, p []issueapp.VisibleProject, c *domain.RowCursor, n int) ([]issueapp.ActivityRecord, error) {
 	s.inspect(ctx)
 	return s.Store.Activities(ctx, id, actor, p, c, n)
 }
@@ -197,7 +196,7 @@ func TestActivityPagesReadSnapshot(t *testing.T) {
 			t.Fatal(err)
 		}
 	}}
-	locks := issueapp.NewLocks(projects, wrapped, authorizerOn(w.pool), versionReadOnly{}, versionReadOnly{}, attachmentCounterOn(w.pool), clock.System{})
+	locks := issueapp.NewLocks(projects, wrapped, authorizerOn(w.pool), versionReadOnly{}, versionReadOnly{})
 	list := issueapp.NewListIssueActivities(issueapp.ListIssueActivitiesDeps{Locks: locks, Projects: projects, Activities: activitySnapshotRows{Store: store, inspect: inspect}, ReadTx: postgres.NewTxManager(w.pool, 2*time.Second, postgres.ReadOnlySnapshot())})
 	ctx := shared.WithActor(pgtest.Soon(t), shared.Actor{UserID: w.ids["alice"]})
 	page, err := list.Execute(ctx, id, nil, nil)

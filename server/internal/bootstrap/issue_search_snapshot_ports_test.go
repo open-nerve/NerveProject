@@ -38,8 +38,8 @@ func (s snapshotSearchStore) IssueRefRows(ctx context.Context, ids []uuid.UUID) 
 func (s snapshotSearchStore) SubIssueCounts(ctx context.Context, actor uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]issueapp.SubIssueCount, error) {
 	return listObserved(ctx, s.p, "counts", func() (map[uuid.UUID]issueapp.SubIssueCount, error) { return s.Store.SubIssueCounts(ctx, actor, ids) })
 }
-func (s snapshotSearchStore) Search(ctx context.Context, in issueapp.SearchRead) ([]domain.Issue, error) {
-	return listObserved(ctx, s.p, "rows", func() ([]domain.Issue, error) { return s.Store.Search(ctx, in) })
+func (s snapshotSearchStore) Search(ctx context.Context, in issueapp.SearchRead) ([]domain.IssueSummary, error) {
+	return listObserved(ctx, s.p, "rows", func() ([]domain.IssueSummary, error) { return s.Store.Search(ctx, in) })
 }
 func snapshotSearchUseCase(w issueWorld, p *listSnapshotProbe) *issueapp.SearchIssues {
 	projects, workspaces := project.Provide(w.pool, nil), workspace.Provide(w.pool, nil)
@@ -49,6 +49,7 @@ func snapshotSearchUseCase(w issueWorld, p *listSnapshotProbe) *issueapp.SearchI
 	return issueapp.NewSearchIssues(issueapp.SearchIssuesDeps{
 		ReadTx: postgres.NewTxManager(w.pool, 3*time.Second, postgres.ReadOnlySnapshot()), Authorizer: auth,
 		Workspaces: snapshotListWorkspace{issueWorkspaces{directory: workspaces.WorkspaceDirectory}, p},
-		Projects:   dirs, Identifiers: dirs, Issues: store, Locks: issueapp.NewLocks(dirs, store, auth, nil, nil, attachmentCounterOn(w.pool), clock.System{}), Rows: store,
+		Projects:   dirs, Identifiers: dirs, Issues: store, Locks: issueapp.NewLocks(dirs, store, auth, nil, nil),
+		Answers: issueapp.NewAnswers(store, attachmentCounterOn(w.pool), clock.System{}), Rows: store,
 	})
 }

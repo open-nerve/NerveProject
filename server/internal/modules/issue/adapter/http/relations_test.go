@@ -64,8 +64,8 @@ var (
 		json      string
 	}{
 		{[]app.IssueRelation{
-			{ID: uuid.MustParse("0199a2b4-0000-7000-8000-0000000000f1"), Type: domain.BlockedBy, Issue: webEight, CreatedAt: created.Add(time.Hour)},
-			{ID: uuid.MustParse("0199a2b4-0000-7000-8000-0000000000f2"), Type: domain.Duplicate, Issue: webSeven, CreatedAt: created.Add(2 * time.Hour)},
+			{ID: uuid.MustParse("0199a2b4-0000-7000-8000-0000000000f1"), Type: domain.BlockedBy, Issue: webEight.IssueSummary, CreatedAt: created.Add(time.Hour)},
+			{ID: uuid.MustParse("0199a2b4-0000-7000-8000-0000000000f2"), Type: domain.Duplicate, Issue: webSeven.IssueSummary, CreatedAt: created.Add(2 * time.Hour)},
 		}, `{"data":[{"created_at":"2026-10-17T11:00:00.123456Z","id":"0199a2b4-0000-7000-8000-0000000000f1","issue":` + webEightJSON +
 			`,"relation_type":"blocked_by"},{"created_at":"2026-10-17T12:00:00.123456Z","id":"0199a2b4-0000-7000-8000-0000000000f2","issue":` +
 			webSevenJSON + `,"relation_type":"duplicate"}]}`},

@@ -15,7 +15,6 @@ import (
 	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -102,7 +101,7 @@ func TestDescriptionVersionsPages(t *testing.T) {
 			}
 		})
 	}
-	cursor, err := shared.EncodeCursor(domain.DescriptionVersionCursor{LastSavedAt: at, ID: versions[len(versions)-1]})
+	cursor, err := shared.EncodeCursor(domain.RowCursor{At: at, ID: versions[len(versions)-1]})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +111,7 @@ func TestDescriptionVersionsPages(t *testing.T) {
 		t.Fatal("empty terminal page", empty)
 	}
 	// Someone else's cursor is only a position and cannot broaden the issue's rows.
-	foreign, _ := shared.EncodeCursor(domain.DescriptionVersionCursor{LastSavedAt: at.Add(time.Hour), ID: neighbor.ID})
+	foreign, _ := shared.EncodeCursor(domain.RowCursor{At: at.Add(time.Hour), ID: neighbor.ID})
 	var page answeredVersionPage
 	decodeAnswer(t, w.send(t, "alice", http.MethodGet, versionsOf(id)+"?limit=100&cursor="+foreign, "", 200), &page)
 	if !slices.Equal(versionIDs(page.Data), versions) || page.Next != nil {
@@ -234,7 +233,7 @@ func TestDescriptionVersionsReadSnapshot(t *testing.T) {
 			t.Fatal(err)
 		}
 	}}
-	locks := issueapp.NewLocks(projects, wrapped, authorizerOn(w.pool), versionReadOnly{}, versionReadOnly{}, attachmentCounterOn(w.pool), clock.System{})
+	locks := issueapp.NewLocks(projects, wrapped, authorizerOn(w.pool), versionReadOnly{}, versionReadOnly{})
 	list := issueapp.NewListDescriptionVersions(issueapp.ListDescriptionVersionsDeps{Locks: locks, Versions: store, ReadTx: postgres.NewTxManager(w.pool, 2*time.Second, postgres.ReadOnlySnapshot())})
 	ctx := shared.WithActor(pgtest.Soon(t), shared.Actor{UserID: w.ids["alice"]})
 	page, err := list.Execute(ctx, id, nil, nil)
@@ -247,7 +246,7 @@ func TestDescriptionVersionsReadSnapshot(t *testing.T) {
 	// A detail has no transaction dependency and takes no write gate or row lock.
 	fresh := w.newWorkItem(t)
 	detail := savedVersion(t, w, fresh)
-	locks = issueapp.NewLocks(projects, store, authorizerOn(w.pool), versionReadOnly{}, versionReadOnly{}, attachmentCounterOn(w.pool), clock.System{})
+	locks = issueapp.NewLocks(projects, store, authorizerOn(w.pool), versionReadOnly{}, versionReadOnly{})
 	get := issueapp.NewGetDescriptionVersion(issueapp.GetDescriptionVersionDeps{Locks: locks, Versions: store})
 	got, err := get.Execute(ctx, detail.ID)
 	if err != nil || got.ID != detail.ID {

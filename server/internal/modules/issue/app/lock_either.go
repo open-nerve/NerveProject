@@ -9,18 +9,22 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// The form of Locks.run for a write on either of two work items
-// (deleteIssueRelation's, M4 design 3.10): it is the caller's to make
-// when he may make it on either, decided on the first, then, when that
-// refuses, on the second; both are read, and both their projects locked
-// all at once in ascending id order (convention 7), whichever was decided
-// on, since the write writes on both.
+// eitherWrite is the form of a write on either of two work items
+// (deleteIssueRelation's, M4 design 3.10): it is the caller's to make when he
+// may make it on either, decided on first, then, when that refuses, on
+// second, each on its own project; only both refusing refuse it. Both are
+// read, and both their projects locked all at once in ascending id order
+// (convention 7), whichever was decided on, since the write writes on both.
+type eitherWrite struct {
+	first, second uuid.UUID
+	action        shared.Action
+	notFound      error
+}
 
-// both reads the two work items of a write on either of them, w.issue's,
-// then w.instead's. One not there is w.notFound.
-func (l Locks) both(ctx context.Context, w write) ([2]domain.Issue, error) {
+// both reads the two work items. One not there is w.notFound.
+func (w eitherWrite) both(ctx context.Context, l Locks) ([2]domain.Issue, error) {
 	var items [2]domain.Issue
-	for n, id := range []uuid.UUID{*w.issue, *w.instead} {
+	for n, id := range []uuid.UUID{w.first, w.second} {
 		i, found, err := l.issues.GetIssue(ctx, id)
 		switch {
 		case err != nil:
@@ -33,12 +37,8 @@ func (l Locks) both(ctx context.Context, w write) ([2]domain.Issue, error) {
 	return items, nil
 }
 
-// eitherOf is the precheck of a write on either of two work items, before
-// any lock (M4 design 3.5, 3.10): both read (both), and the decision
-// (decideEither). It answers the scope of the write: both their projects,
-// in ascending id order, each once.
-func (l Locks) eitherOf(ctx context.Context, actor shared.Actor, w write) (scope, error) {
-	items, err := l.both(ctx, w)
+func (w eitherWrite) precheck(ctx context.Context, l Locks, actor shared.Actor) (scope, error) {
+	items, err := w.both(ctx, l)
 	if err != nil {
 		return scope{}, err
 	}
@@ -52,21 +52,22 @@ func (l Locks) eitherOf(ctx context.Context, actor shared.Actor, w write) (scope
 			return scope{}, w.notFound
 		}
 	}
-	if _, err := l.decideEither(ctx, actor, w, items); err != nil {
+	if _, err := w.decide(ctx, l, actor, items); err != nil {
 		return scope{}, err
 	}
 	return scope{projects: projects}, nil
 }
 
-// eitherUnder reads again, under the lock, the two work items of a write
-// on either of them (both), and decides on them again (decideEither): it
-// holds the first and its project, the second and its project
-// (held.instead), and the grant that let the write through. A work item
-// deleted while the lock waited is w.notFound, and so, before any
-// decision, is one of a project deleted meanwhile, which locked does not
-// hold.
-func (l Locks) eitherUnder(ctx context.Context, actor shared.Actor, w write, locked map[uuid.UUID]LockedProject) (held, error) {
-	items, err := l.both(ctx, w)
+// lockAndDecide holds the first work item and its project, the second and
+// its project (held.instead), and the grant that let the write through. A
+// project deleted while the lock waited is w.notFound, as a work item is,
+// before any decision.
+func (w eitherWrite) lockAndDecide(ctx context.Context, l Locks, actor shared.Actor, s scope) (held, error) {
+	locked, err := l.projects.LockMany(ctx, s.projects)
+	if err != nil {
+		return held{}, err
+	}
+	items, err := w.both(ctx, l)
 	if err != nil {
 		return held{}, err
 	}
@@ -75,23 +76,23 @@ func (l Locks) eitherUnder(ctx context.Context, actor shared.Actor, w write, loc
 	if !foundFirst || !foundSecond {
 		return held{}, w.notFound
 	}
-	grant, err := l.decideEither(ctx, actor, w, items)
+	grant, err := w.decide(ctx, l, actor, items)
 	if err != nil {
 		return held{}, err
 	}
 	return held{project: p, issue: items[0], grant: grant, instead: end{issue: items[1], project: q, ok: true}}, nil
 }
 
-// decideEither decides w's action for actor on the first of items, then,
-// when that refuses, on the second, each on its own project, the guest
-// rule first (M4 design 3.4, 3.10), and answers the grant of the decision
-// that let the write through. Both refusing is w.notFound when actor sees
-// neither, else the refusal of the first he sees, his role's (forbidden).
-// A failing decision is its error.
-func (l Locks) decideEither(ctx context.Context, actor shared.Actor, w write, items [2]domain.Issue) (shared.Grant, error) {
+// decide decides the action for actor on the first of items, then, when that
+// refuses, on the second, each on its own project, the guest rule first (M4
+// design 3.4, 3.10), and answers the grant of the decision that let the write
+// through. Both refusing is w.notFound when actor sees neither, else the
+// refusal of the first he sees, his role's (forbidden). A failing decision is
+// its error.
+func (w eitherWrite) decide(ctx context.Context, l Locks, actor shared.Actor, items [2]domain.Issue) (shared.Grant, error) {
 	var refusal error
 	for _, i := range items {
-		grant, err := l.decide(ctx, actor, w.action, i.WorkspaceID, i.ProjectID, &i, domain.ErrIssueNotFound)
+		grant, err := l.decide(ctx, actor, w.action, i.WorkspaceID, i.ProjectID, i.CreatedByID, domain.ErrIssueNotFound)
 		var refused *shared.Error
 		switch {
 		case err == nil:

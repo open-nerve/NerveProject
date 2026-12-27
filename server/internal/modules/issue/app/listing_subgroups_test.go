@@ -1,7 +1,6 @@
 package app_test
 
 import (
-	"context"
 	"reflect"
 	"slices"
 	"testing"
@@ -10,18 +9,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 )
-
-func (f *listingPorts) Subgroups(ctx context.Context, in app.ListRead) ([]app.ListRecord, error) {
-	f.reads = append(f.reads, in)
-	name := "subgroups"
-	if len(f.reads) > 1 {
-		name = "cell total"
-	}
-	if err := f.called(ctx, name); err != nil {
-		return nil, err
-	}
-	return f.pages[len(f.reads)-1], nil
-}
 
 func cellRecord(id uuid.UUID, group, lane string, parent *uuid.UUID) app.ListRecord {
 	r := groupRecord(id, group, 3, parent)

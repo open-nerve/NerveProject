@@ -17,7 +17,7 @@ import (
 type IssueRelation struct {
 	ID        uuid.UUID
 	Type      domain.RelationType
-	Issue     domain.Issue
+	Issue     domain.IssueSummary
 	CreatedAt time.Time
 }
 
@@ -26,6 +26,7 @@ type IssueRelation struct {
 type CreateIssueRelationsDeps struct {
 	Events    shared.EventBatchPublisher
 	Locks     Locks
+	Answers   Answers
 	Relations RelationCreator
 	Clock     Clock
 }
@@ -65,7 +66,7 @@ func NewCreateIssueRelations(d CreateIssueRelationsDeps) *CreateIssueRelations {
 // (rows 20 and 21 of 3.13). All of it is the caller's at that moment. The
 // answer is the relations as the work item reads them, in the others' id
 // order, each other read back in the transaction, as the caller sees it
-// (Locks.seen). Then it publishes, once, an issue.relation_added for each
+// (Answers.seen). Then it publishes, once, an issue.relation_added for each
 // relation, in the same order (M8 P2a spec 2.9): the publication's failure is
 // the addition's.
 func (u *CreateIssueRelations) Execute(ctx context.Context, id uuid.UUID, t domain.RelationType, ids []uuid.UUID) ([]IssueRelation, error) {
@@ -76,7 +77,7 @@ func (u *CreateIssueRelations) Execute(ctx context.Context, id uuid.UUID, t doma
 	if err := domain.CheckNewRelations(t, ids); err != nil {
 		return nil, err
 	}
-	w := write{issue: &id, action: domain.ActionUpdate, notFound: domain.ErrIssueNotFound, reach: ids, check: refuseTriage}
+	w := reachingWrite{issueWrite: issueWrite{issue: id, action: domain.ActionUpdate, notFound: domain.ErrIssueNotFound, check: refuseTriage}, reach: ids}
 	var created []IssueRelation
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		switch {
@@ -182,7 +183,7 @@ func (u *CreateIssueRelations) write(ctx context.Context, h held, by uuid.UUID, 
 
 // answer is the relations as the work item h holds reads them, each with
 // its other end, of others, read back in the transaction as the caller
-// actor sees it (Locks.seen), by his grants under the locks. One not there
+// actor sees it (Answers.seen), by his grants under the locks. One not there
 // to read back is an error: the write found each undeleted under the
 // locks.
 func (u *CreateIssueRelations) answer(ctx context.Context, actor uuid.UUID, h held, relations []domain.Relation, others []end) (
@@ -191,14 +192,14 @@ func (u *CreateIssueRelations) answer(ctx context.Context, actor uuid.UUID, h he
 	for n, o := range others {
 		ids[n], g[o.issue.ProjectID] = o.issue.ID, o.grant
 	}
-	stored, err := u.d.Relations.GetIssues(ctx, ids)
+	stored, err := u.d.Relations.UnfilteredIssueSummaries(ctx, ids)
 	switch {
 	case err != nil:
 		return nil, err
 	case len(stored) != len(ids):
 		return nil, fmt.Errorf("only %d of %d work items are there after their write", len(stored), len(ids))
 	}
-	seen, err := u.d.Locks.seen(ctx, actor, g, stored...)
+	seen, err := u.d.Answers.seen(ctx, actor, g, stored...)
 	if err != nil {
 		return nil, err
 	}

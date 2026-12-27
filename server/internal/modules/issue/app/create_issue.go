@@ -44,7 +44,7 @@ func (u *CreateIssue) Execute(ctx context.Context, projectID uuid.UUID, in domai
 	if in, err = domain.CheckNewIssue(in); err != nil {
 		return domain.Issue{}, err
 	}
-	w := write{project: projectID, action: domain.ActionCreate, notFound: domain.ErrProjectNotFound}
+	w := onProject(projectID, domain.ActionCreate)
 	var created domain.Issue
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		row, _, err := u.d.Creation.createLocked(ctx, actor.UserID, projectID, h, in, asAsked)

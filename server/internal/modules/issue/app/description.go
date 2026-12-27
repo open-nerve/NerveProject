@@ -16,19 +16,20 @@ type descriptionRelations struct {
 }
 
 // descriptionTargets keeps all active members as mentions, including hidden guests.
-// Only candidates who can see the work item may become subscribers.
-func descriptionTargets(ctx context.Context, members ProjectMembers, i domain.Issue, ids []uuid.UUID) ([]uuid.UUID, []uuid.UUID, error) {
+// Only candidates who can see the work item, the project's and the creator's,
+// may become subscribers.
+func descriptionTargets(ctx context.Context, members ProjectMembers, projectID uuid.UUID, creator *uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, []uuid.UUID, error) {
 	var mentions, subscribers []uuid.UUID
 	if len(ids) == 0 {
 		return mentions, subscribers, nil
 	}
-	candidates, err := members.MentionMembers(ctx, i.ProjectID, ascending(ids))
+	candidates, err := members.MentionMembers(ctx, projectID, ascending(ids))
 	if err != nil {
 		return nil, nil, err
 	}
 	for _, m := range candidates {
 		mentions = append(mentions, m.ID)
-		if !i.HiddenFrom(m.ID, m.OwnOnly) {
+		if !domain.HiddenFrom(creator, m.ID, m.OwnOnly) {
 			subscribers = append(subscribers, m.ID)
 		}
 	}
@@ -46,7 +47,7 @@ func prepareDescription(ctx context.Context, store MentionStore, members Project
 	if description == nil {
 		return r, nil
 	}
-	targets, subscribers, err := descriptionTargets(ctx, members, i, description.MentionIDs)
+	targets, subscribers, err := descriptionTargets(ctx, members, i.ProjectID, i.CreatedByID, description.MentionIDs)
 	if err != nil {
 		return r, err
 	}

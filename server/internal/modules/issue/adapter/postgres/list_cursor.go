@@ -4,12 +4,88 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"strings"
 	"time"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres/gen"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 )
+
+// ListIssues orders a list by a name, or by an integer that orders as the
+// key does: a cursor's key becomes one of the two here, and a row's becomes a
+// cursor's again. Each kind of key has its integer once, in keyNumber, its
+// inverse, in keyOfNumber, and in the statement, k_num.
+
+// cursorParameters starts the page after c, whose key is of its order's kind.
+func cursorParameters(p *gen.ListIssuesParams, c domain.ListCursor) error {
+	p.HasCursor, p.CursorNull, p.CursorID = true, string(c.Key) == "null", &c.ID
+	if p.CursorNull {
+		return nil
+	}
+	if c.Order.Key() == domain.ListKeyName {
+		return json.Unmarshal(c.Key, &p.CursorText)
+	}
+	number, err := keyNumber(c.Order.Key(), c.Key)
+	p.CursorNum = &number
+	return err
+}
+
+// listPosition is where the row r is in its list, the key as the statement
+// ordered by it: whoever gives it out writes it in its public spelling
+// (domain.EncodeListCursor).
+func listPosition(r gen.ListIssuesRow, order domain.ListOrder) (domain.ListCursor, error) {
+	position := domain.ListCursor{Order: order, Key: json.RawMessage("null"), ID: r.ID}
+	if r.KeyNull {
+		return position, nil
+	}
+	var key any = r.KeyText
+	if order.Key() != domain.ListKeyName {
+		key = keyOfNumber(order.Key(), r.KeyNum)
+	}
+	var err error
+	position.Key, err = json.Marshal(key)
+	return position, err
+}
+
+func keyNumber(kind domain.ListKeyKind, raw json.RawMessage) (int64, error) {
+	switch kind {
+	case domain.ListKeyMoment:
+		var at time.Time
+		err := json.Unmarshal(raw, &at)
+		return at.UnixMicro(), err
+	case domain.ListKeyDay:
+		var text string
+		if err := json.Unmarshal(raw, &text); err != nil {
+			return 0, err
+		}
+		day, err := time.Parse(time.DateOnly, text)
+		return day.Unix() / daySeconds, err
+	case domain.ListKeyNumber:
+		var value float64
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return 0, err
+		}
+		return sortOrderNumericKey(value)
+	default:
+		var value int64
+		err := json.Unmarshal(raw, &value)
+		return value, err
+	}
+}
+
+func keyOfNumber(kind domain.ListKeyKind, number int64) any {
+	switch kind {
+	case domain.ListKeyMoment:
+		return time.UnixMicro(number).UTC()
+	case domain.ListKeyDay:
+		return time.Unix(number*daySeconds, 0).UTC().Format(time.DateOnly)
+	case domain.ListKeyNumber:
+		return sortOrderOfKey(number)
+	default:
+		return number
+	}
+}
+
+const daySeconds = 24 * 60 * 60
 
 // sortOrderNumericKey maps finite IEEE binary64 to a signed, exact ordering
 // integer. Both zeros map to zero; negative magnitudes reverse their bits.
@@ -25,117 +101,11 @@ func sortOrderNumericKey(value float64) (int64, error) {
 	return key, nil
 }
 
-func cursorParameters(p *gen.FlatIssuesParams, c domain.ListCursor, order domain.ListOrder) error {
-	if c.Order != order {
-		return fmt.Errorf("list cursor ordering mismatch")
+// sortOrderOfKey is the number whose key sortOrderNumericKey gives, the
+// positive one of the two zeros.
+func sortOrderOfKey(key int64) float64 {
+	if key < 0 {
+		return -math.Float64frombits(uint64(-key))
 	}
-	// Reuse domain validation instead of trusting programmatically supplied keys.
-	encoded, err := domain.EncodeListCursor(c)
-	if err != nil {
-		return err
-	}
-	c, err = domain.DecodeListCursor(encoded, order)
-	if err != nil {
-		return err
-	}
-	p.HasCursor, p.CursorNull, p.CursorID = true, string(c.Key) == "null", &c.ID
-	if p.CursorNull {
-		return nil
-	}
-	var numeric int64
-	switch p.OrderKey {
-	case "state_name", "label_name", "assignee_name", "cycle_name", "module_name":
-		var value string
-		if err := json.Unmarshal(c.Key, &value); err != nil {
-			return err
-		}
-		p.CursorText = &value
-		return nil
-	case "created_at", "updated_at", "start_date", "target_date":
-		var value string
-		if err := json.Unmarshal(c.Key, &value); err != nil {
-			return err
-		}
-		layout := time.RFC3339Nano
-		if strings.HasSuffix(p.OrderKey, "_date") {
-			layout = time.DateOnly
-		}
-		at, err := time.Parse(layout, value)
-		if err != nil {
-			return err
-		}
-		numeric = at.UnixMicro()
-		if layout == time.DateOnly {
-			numeric = at.Unix() / 86400
-		}
-	case "sort_order":
-		var value float64
-		if err := json.Unmarshal(c.Key, &value); err != nil {
-			return err
-		}
-		numeric, err = sortOrderNumericKey(value)
-		if err != nil {
-			return err
-		}
-	default:
-		if err := json.Unmarshal(c.Key, &numeric); err != nil {
-			return err
-		}
-	}
-	p.CursorNum = &numeric
-	return nil
-}
-
-func listPosition(r gen.FlatIssuesRow, order domain.ListOrder) (domain.ListCursor, error) {
-	var key any
-	switch strings.TrimPrefix(string(order), "-") {
-	case "sort_order":
-		key = r.SortOrder
-	case "created_at":
-		key = r.CreatedAt.UTC().Format("2006-01-02T15:04:05.000000Z")
-	case "updated_at":
-		key = r.UpdatedAt.UTC().Format("2006-01-02T15:04:05.000000Z")
-	case "start_date":
-		if r.StartDate != nil {
-			key = r.StartDate.Format(time.DateOnly)
-		}
-	case "target_date":
-		if r.TargetDate != nil {
-			key = r.TargetDate.Format(time.DateOnly)
-		}
-	case "sub_issues_count":
-		key = r.SubIssuesCount
-	case "link_count":
-		key = r.LinkCount
-	case "attachment_count":
-		key = r.AttachmentCount
-	case "priority":
-		switch r.Priority {
-		case "urgent":
-			key = int64(4)
-		case "high":
-			key = int64(3)
-		case "medium":
-			key = int64(2)
-		case "low":
-			key = int64(1)
-		default:
-			key = int64(0)
-		}
-	default:
-		if !r.NameNull {
-			key = r.NameKey
-		}
-	}
-	raw, err := json.Marshal(key)
-	if err != nil {
-		return domain.ListCursor{}, err
-	}
-	position := domain.ListCursor{Order: order, Key: raw, ID: r.ID}
-	// Validate and normalize the public key (including negative zero).
-	encoded, err := domain.EncodeListCursor(position)
-	if err != nil {
-		return domain.ListCursor{}, err
-	}
-	return domain.DecodeListCursor(encoded, order)
+	return math.Float64frombits(uint64(key))
 }

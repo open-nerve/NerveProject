@@ -151,9 +151,9 @@ type IssueRefRow struct {
 	CreatedByID *uuid.UUID
 }
 
-// hiddenFrom is domain.Issue.HiddenFrom of the work item r names.
+// hiddenFrom is domain.HiddenFrom of the work item r names.
 func (r IssueRefRow) hiddenFrom(actor uuid.UUID, ownOnly bool) bool {
-	return domain.Issue{CreatedByID: r.CreatedByID}.HiddenFrom(actor, ownOnly)
+	return domain.HiddenFrom(r.CreatedByID, actor, ownOnly)
 }
 
 // IssueReader reads work items, in the transaction ctx carries, or
@@ -231,19 +231,29 @@ type IssueTriager interface {
 	InsertActivities(ctx context.Context, rows []ActivityRow) error
 }
 
+// IssueSummaryReader reads work items as a list shows them, in the
+// transaction ctx carries, or without one.
+type IssueSummaryReader interface {
+	// UnfilteredIssueSummaries reads the undeleted work items among ids,
+	// archived or not, in id order, whoever asks: the use case asks the guest
+	// rule of each (domain.HiddenFrom).
+	UnfilteredIssueSummaries(ctx context.Context, ids []uuid.UUID) ([]domain.IssueSummary, error)
+}
+
 // SubIssueLister reads the sub-items of a work item (M4 design 3.9).
 type SubIssueLister interface {
 	// SubIssues reads the undeleted, unarchived work items directly under
 	// the work item parent, with their assignees and labels, those the
 	// account by created when by is not nil, in the order of their
 	// creation, (created_at, id), without a lock.
-	SubIssues(ctx context.Context, parent uuid.UUID, by *uuid.UUID) ([]domain.Issue, error)
+	SubIssues(ctx context.Context, parent uuid.UUID, by *uuid.UUID) ([]domain.IssueSummary, error)
 }
 
 // SubIssueAdder is the work items' store as addSubIssues writes and reads
 // them, in the transaction ctx carries (M4 design 3.5, 3.9).
 type SubIssueAdder interface {
 	IssueReader
+	IssueSummaryReader
 	// Ancestry reads the work item and those above it, as IssueUpdater's.
 	Ancestry(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error)
 	// SetParents puts the undeleted work items r names under its parent.
@@ -256,6 +266,7 @@ type SubIssueAdder interface {
 // and reads them, in the transaction ctx carries (M4 design 3.5, 3.10).
 type RelationCreator interface {
 	IssueReader
+	IssueSummaryReader
 	// Related reads which of the work items ids relate to the work item
 	// id: an undeleted relation between them, of any type, either way, in
 	// id order.
@@ -271,12 +282,10 @@ type RelationCreator interface {
 // RelationLister is the relations' store as listIssueRelations reads it,
 // without a lock (M4 design 3.10).
 type RelationLister interface {
+	IssueSummaryReader
 	// Relations reads the undeleted relations of the work item id, either
 	// way, each as stored, in the order they were made, (created_at, id).
 	Relations(ctx context.Context, id uuid.UUID) ([]domain.Relation, error)
-	// GetIssues reads the undeleted work items among ids, as
-	// IssueReader's.
-	GetIssues(ctx context.Context, ids []uuid.UUID) ([]domain.Issue, error)
 }
 
 // RelationDeleter is the relations' store as deleteIssueRelation reads

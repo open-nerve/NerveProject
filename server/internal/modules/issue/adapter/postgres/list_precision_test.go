@@ -27,7 +27,7 @@ func checkFlatPages(t *testing.T, s *postgresadapter.Store, in app.ListRead, wan
 	in.Query.Limit = 1
 	var seen []uuid.UUID
 	for n := 0; n <= len(want); n++ {
-		rows, err := s.Flat(context.Background(), in)
+		rows, err := s.List(context.Background(), in)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -101,7 +101,7 @@ func TestFlatIssueListFinitePrecision(t *testing.T) {
 				t.Fatalf("startup parameter %q, %v", actual, err)
 			}
 			store := postgresadapter.New(other)
-			rows, err := store.Flat(context.Background(), in)
+			rows, err := store.List(context.Background(), in)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -174,13 +174,13 @@ func TestFlatIssueListWideDates(t *testing.T) {
 // handwritten approximation. Only its source row is a synthetic one: enormous
 // counts cannot be seeded. Child and link columns have independent sentinels;
 // this probe does not claim a 2^53-row page.
-func numericExpression(t *testing.T, file string) string {
+func numericExpression(t *testing.T) string {
 	t.Helper()
-	data, err := os.ReadFile("queries/" + file)
+	data, err := os.ReadFile("queries/list_issues.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, tail, ok := strings.Cut(string(data), "), numeric_keys AS (")
+	_, tail, ok := strings.Cut(string(data), "), counted AS (")
 	if !ok {
 		t.Fatal("numeric CTE missing")
 	}
@@ -193,16 +193,9 @@ func numericExpression(t *testing.T, file string) string {
 }
 
 func TestIssueListNumericExpressions(t *testing.T) {
-	for _, file := range []string{"list_issues.sql", "list_issue_groups.sql", "list_issue_subgroups.sql"} {
-		t.Run(file, func(t *testing.T) { checkListNumericExpression(t, file) })
-	}
-}
-
-func checkListNumericExpression(t *testing.T, file string) {
-	t.Helper()
 	_, pool := newStore(t)
-	expression := numericExpression(t, file)
-	query := "SELECT pg_typeof(k)::text,k::text,k=$7::numeric FROM (SELECT " + expression + " AS k FROM (SELECT pg_catalog.float8send($2::float8) AS bits,$3::timestamptz AS created_at,$3::timestamptz AS updated_at,$4::bigint AS child_count,$5::bigint AS link_count,$5::bigint AS attachment_count,$6::date AS start_date,$6::date AS target_date,'urgent'::text AS priority) s) probe"
+	expression := numericExpression(t)
+	query := "SELECT pg_typeof(k)::text,k::text,k=$7::numeric FROM (SELECT " + expression + " AS k FROM (SELECT pg_catalog.float8send($2::float8) AS sort_bits,$3::timestamptz AS created_at,$3::timestamptz AS updated_at,$4::bigint AS child_count,$5::bigint AS link_count,$5::bigint AS attachment_count,$6::date AS start_date,$6::date AS target_date,'urgent'::text AS priority) f) probe"
 	probe := func(order string, value float64, at time.Time, children, links int64, date, want string) {
 		t.Helper()
 		var kind, actual string

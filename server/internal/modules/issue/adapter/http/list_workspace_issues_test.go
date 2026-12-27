@@ -42,7 +42,7 @@ const workspaceListPath = "/api/v0/workspaces/acme/issues"
 // The answer is always the flat page (M7 P3a spec 2.3): total, data and
 // next_cursor, data never null; a cursor past the end keeps the total.
 func TestWorkspaceIssueListEnvelope(t *testing.T) {
-	row := []domain.Issue{webSeven, webEight}
+	row := []domain.IssueSummary{webSeven.IssueSummary, webEight.IssueSummary}
 	for _, tt := range []struct {
 		name string
 		page app.IssueListPage

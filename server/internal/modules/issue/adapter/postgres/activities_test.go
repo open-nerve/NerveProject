@@ -81,7 +81,7 @@ func TestActivityVisibilityQuery(t *testing.T) {
 	}
 	// Every limit-one page must advance over hidden interleaved rows before LIMIT.
 	got = nil
-	var after *domain.ActivityCursor
+	var after *domain.RowCursor
 	for n := 0; n < 100; n++ {
 		rows, err = s.Activities(ctx, target, actor, projects, after, 1)
 		if err != nil {
@@ -91,13 +91,13 @@ func TestActivityVisibilityQuery(t *testing.T) {
 			break
 		}
 		got = append(got, rows[0].ID)
-		after = &domain.ActivityCursor{CreatedAt: rows[0].CreatedAt, ID: rows[0].ID}
+		after = &domain.RowCursor{At: rows[0].CreatedAt, ID: rows[0].ID}
 	}
 	if !slices.Equal(got, want) {
 		t.Fatal("filter must precede limit", got, want)
 	}
 	// Empty directory must deny every nonnull issue reference, even on a cursor request.
-	rows, err = s.Activities(ctx, target, actor, nil, &domain.ActivityCursor{CreatedAt: now, ID: want[0]}, 100)
+	rows, err = s.Activities(ctx, target, actor, nil, &domain.RowCursor{At: now, ID: want[0]}, 100)
 	if err != nil {
 		t.Fatal(err)
 	}

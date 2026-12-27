@@ -181,19 +181,46 @@ func (s *Store) GetIssues(ctx context.Context, ids []uuid.UUID) ([]domain.Issue,
 	return issues, nil
 }
 
-// issueOf is the work item a read answers as r: each read of work items
-// has GetIssue's columns. GetIssue's, GetIssues' and SubIssues' carry its
-// undeleted intake row, none when the row's status is NULL (M7 P2a spec
-// 2.3); a search's row has no intake columns and no description, so it reads
-// neither.
+// UnfilteredIssueSummaries reads the undeleted work items among ids, archived
+// or not, as a list shows them, in id order, whoever asks: the guest rule is
+// the use case's to ask.
+func (s *Store) UnfilteredIssueSummaries(ctx context.Context, ids []uuid.UUID) ([]domain.IssueSummary, error) {
+	rows, err := s.queries(ctx).UnfilteredIssueSummaries(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("read the rows of %d work items: %w", len(ids), err)
+	}
+	issues := make([]domain.IssueSummary, len(rows))
+	for n, r := range rows {
+		issues[n] = summaryOf(r)
+	}
+	return issues, nil
+}
+
+// issueOf is the work item in full that GetIssue or GetIssues answers as r,
+// with its undeleted intake row, none when the row's status is NULL (M7 P2a
+// spec 2.3).
 func issueOf(r gen.GetIssueRow) domain.Issue {
 	return domain.Issue{
-		ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, SequenceID: int(r.SequenceID), Name: r.Name, StateID: r.StateID,
+		IssueSummary: summaryOf(gen.UnfilteredIssueSummariesRow{
+			ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, SequenceID: r.SequenceID, Name: r.Name, StateID: r.StateID,
+			Priority: r.Priority, StartDate: r.StartDate, TargetDate: r.TargetDate, ParentID: r.ParentID, SortOrder: r.SortOrder,
+			CompletedAt: r.CompletedAt, ArchivedAt: r.ArchivedAt, CreatedByID: r.CreatedByID, UpdatedByID: r.UpdatedByID,
+			CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, AssigneeIds: r.AssigneeIds, LabelIds: r.LabelIds, CycleID: r.CycleID,
+			ModuleIds: r.ModuleIds, LinkCount: r.LinkCount,
+		}),
 		DescriptionHTML: r.DescriptionHtml, DescriptionStripped: r.DescriptionStripped,
-		Priority: domain.Priority(r.Priority), StartDate: dayOf(r.StartDate), TargetDate: dayOf(r.TargetDate), ParentID: r.ParentID,
-		SortOrder: r.SortOrder, CompletedAt: r.CompletedAt, ArchivedAt: r.ArchivedAt, AssigneeIDs: r.AssigneeIds, LabelIDs: r.LabelIds, LinkCount: r.LinkCount,
-		CycleID: r.CycleID, ModuleIDs: r.ModuleIds, CreatedByID: r.CreatedByID, UpdatedByID: r.UpdatedByID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		Intake: intakeOf(r.IntakeStatus, r.IntakeSnoozedTill, r.IntakeDuplicateToID),
+	}
+}
+
+// summaryOf is the work item a read answers as r, as a list shows it.
+func summaryOf(r gen.UnfilteredIssueSummariesRow) domain.IssueSummary {
+	return domain.IssueSummary{
+		ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, SequenceID: int(r.SequenceID), Name: r.Name, StateID: r.StateID,
+		Priority: domain.Priority(r.Priority), StartDate: dayOf(r.StartDate), TargetDate: dayOf(r.TargetDate), ParentID: r.ParentID,
+		SortOrder: r.SortOrder, CompletedAt: r.CompletedAt, ArchivedAt: r.ArchivedAt, CreatedByID: r.CreatedByID, UpdatedByID: r.UpdatedByID,
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, AssigneeIDs: r.AssigneeIds, LabelIDs: r.LabelIds, CycleID: r.CycleID,
+		ModuleIDs: r.ModuleIds, LinkCount: r.LinkCount,
 	}
 }
 

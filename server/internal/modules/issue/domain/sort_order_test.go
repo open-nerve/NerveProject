@@ -16,18 +16,18 @@ func TestIssueSortOrderPatch(t *testing.T) {
 		if err != nil || !reflect.DeepEqual(got, p) {
 			t.Fatalf("finite %g: %+v, %v", value, got, err)
 		}
-		c := ChangesOf(Issue{SortOrder: 65535}, p)
+		c := ChangesOf(Issue{IssueSummary: IssueSummary{SortOrder: 65535}}, p)
 		if c.SortOrder == nil || *c.SortOrder != (Changed[float64]{Old: 65535, New: value}) || c.None() {
 			t.Fatalf("lost sort diff: %+v", c)
 		}
-		if c := ChangesOf(Issue{SortOrder: value}, p); !c.None() || c.SortOrder != nil {
+		if c := ChangesOf(Issue{IssueSummary: IssueSummary{SortOrder: value}}, p); !c.None() || c.SortOrder != nil {
 			t.Fatalf("same sort is a change: %+v", c)
 		}
 	}
-	if c := ChangesOf(Issue{SortOrder: 19}, IssuePatch{}); !c.None() || c.SortOrder != nil {
+	if c := ChangesOf(Issue{IssueSummary: IssueSummary{SortOrder: 19}}, IssuePatch{}); !c.None() || c.SortOrder != nil {
 		t.Fatal("omission changes sort", c)
 	}
-	if c := ChangesOf(Issue{SortOrder: 0}, IssuePatch{SortOrder: ptr(math.Copysign(0, -1))}); !c.None() {
+	if c := ChangesOf(Issue{IssueSummary: IssueSummary{SortOrder: 0}}, IssuePatch{SortOrder: ptr(math.Copysign(0, -1))}); !c.None() {
 		t.Fatal("signed zero changed", c)
 	}
 	if (Changes{SortOrder: &Changed[float64]{Old: 1, New: 0}}).None() {

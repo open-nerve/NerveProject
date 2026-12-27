@@ -63,10 +63,10 @@ type GetIssueRow struct {
 // assignees' rows and the labels of its undeleted labels' rows, in the accounts' and the labels' id order, NULL for
 // none; an assignee who left the project is still one (3.6). With the cycle of its undeleted cycle row, one at most
 // (cycle_issues_issue_id_key), and the modules of its undeleted modules' rows, in their id order, NULL for none;
-// archived cycles and modules too (M6 P3a spec 2.3). Every read of work items has these columns (spec 6). With its
+// archived cycles and modules too (M6 P3a spec 2.3). With its
 // undeleted intake row's status, time and target, NULL for none (M7 P2a spec 2.3): the condition is in the ON, so the
-// join stays a left join and intake_issues_issue_id_key, one undeleted row a work item at most, serves it. GetIssues and
-// SubIssues read the same columns, so their rows convert to this one's; a list's and a search's do not read them.
+// join stays a left join and intake_issues_issue_id_key, one undeleted row a work item at most, serves it. GetIssues
+// reads the same columns, so its rows convert to this one's.
 func (q *Queries) GetIssue(ctx context.Context, id uuid.UUID) (GetIssueRow, error) {
 	row := q.db.QueryRow(ctx, getIssue, id)
 	var i GetIssueRow
@@ -456,4 +456,92 @@ func (q *Queries) IssueByNumber(ctx context.Context, arg IssueByNumberParams) (u
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const unfilteredIssueSummaries = `-- name: UnfilteredIssueSummaries :many
+SELECT i.id, i.workspace_id, i.project_id, i.sequence_id, i.name, i.state_id, i.priority, i.start_date, i.target_date, i.parent_id,
+       i.sort_order, i.completed_at, i.archived_at, i.created_by_id, i.updated_by_id, i.created_at, i.updated_at,
+       (SELECT array_agg(a.assignee_id ORDER BY a.assignee_id) FROM issue_assignees a
+        WHERE a.issue_id = i.id AND a.deleted_at IS NULL)::uuid[] AS assignee_ids,
+       (SELECT array_agg(l.label_id ORDER BY l.label_id) FROM issue_labels l
+        WHERE l.issue_id = i.id AND l.deleted_at IS NULL)::uuid[] AS label_ids,
+       ci.cycle_id,
+       (SELECT array_agg(m.module_id ORDER BY m.module_id) FROM module_issues m
+        WHERE m.issue_id = i.id AND m.deleted_at IS NULL)::uuid[] AS module_ids,
+       (SELECT count(*) FROM issue_links l WHERE l.issue_id=i.id AND l.deleted_at IS NULL)::bigint AS link_count
+FROM issues i LEFT JOIN cycle_issues ci ON ci.issue_id = i.id AND ci.deleted_at IS NULL
+WHERE i.id = ANY ($1::uuid[]) AND i.deleted_at IS NULL
+ORDER BY i.id
+`
+
+type UnfilteredIssueSummariesRow struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ProjectID   uuid.UUID
+	SequenceID  int32
+	Name        string
+	StateID     uuid.UUID
+	Priority    string
+	StartDate   *time.Time
+	TargetDate  *time.Time
+	ParentID    *uuid.UUID
+	SortOrder   float64
+	CompletedAt *time.Time
+	ArchivedAt  *time.Time
+	CreatedByID *uuid.UUID
+	UpdatedByID *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	AssigneeIds []uuid.UUID
+	LabelIds    []uuid.UUID
+	CycleID     *uuid.UUID
+	ModuleIds   []uuid.UUID
+	LinkCount   int64
+}
+
+// The undeleted work items among ids, archived or not, as a list shows them, in id order: GetIssues without the
+// description, up to half a million characters a work item, and the intake row, which no list shows. A relation's other
+// ends, and the sub-items and relations a write answers. Unfiltered: another's work items too, whoever asks; the use
+// case asks the guest rule of each. SubIssues reads the same columns, so its rows convert to this one's.
+func (q *Queries) UnfilteredIssueSummaries(ctx context.Context, ids []uuid.UUID) ([]UnfilteredIssueSummariesRow, error) {
+	rows, err := q.db.Query(ctx, unfilteredIssueSummaries, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UnfilteredIssueSummariesRow
+	for rows.Next() {
+		var i UnfilteredIssueSummariesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ProjectID,
+			&i.SequenceID,
+			&i.Name,
+			&i.StateID,
+			&i.Priority,
+			&i.StartDate,
+			&i.TargetDate,
+			&i.ParentID,
+			&i.SortOrder,
+			&i.CompletedAt,
+			&i.ArchivedAt,
+			&i.CreatedByID,
+			&i.UpdatedByID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.AssigneeIds,
+			&i.LabelIds,
+			&i.CycleID,
+			&i.ModuleIds,
+			&i.LinkCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

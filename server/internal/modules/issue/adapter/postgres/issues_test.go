@@ -132,11 +132,11 @@ func TestCreatingAWorkItemWritesItsRows(t *testing.T) {
 	}
 
 	got, found, err := s.GetIssue(ctx, id)
-	want := domain.Issue{ID: id, WorkspaceID: web.workspace, ProjectID: web.id, SequenceID: 7, Name: "Fix the login", StateID: web.state,
+	want := domain.Issue{IssueSummary: domain.IssueSummary{ID: id, WorkspaceID: web.workspace, ProjectID: web.id, SequenceID: 7, Name: "Fix the login", StateID: web.state,
 		Priority: domain.PriorityHigh, StartDate: r.StartDate, TargetDate: r.TargetDate, SortOrder: 75535, CompletedAt: r.CompletedAt,
 		CreatedByID: &alice, UpdatedByID: &alice, CreatedAt: now, UpdatedAt: now,
 		AssigneeIDs: slices.SortedFunc(slices.Values([]uuid.UUID{bob, carol}), uuid.UUID.Compare),
-		LabelIDs:    slices.SortedFunc(slices.Values([]uuid.UUID{bug, ui}), uuid.UUID.Compare)}
+		LabelIDs:    slices.SortedFunc(slices.Values([]uuid.UUID{bug, ui}), uuid.UUID.Compare)}}
 	if err != nil || !found || !reflect.DeepEqual(got, want) {
 		t.Errorf("GetIssue() = %+v, %v, %v; want %+v", got, found, err, want)
 	}

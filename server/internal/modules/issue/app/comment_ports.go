@@ -27,7 +27,7 @@ type CommentCreator interface {
 // CommentLister reads undeleted comments after an exclusive position.
 type CommentLister interface {
 	CommentReactionReader
-	Comments(ctx context.Context, issueID uuid.UUID, after *domain.CommentCursor, limit int) ([]domain.Comment, error)
+	Comments(ctx context.Context, issueID uuid.UUID, after *domain.RowCursor, limit int) ([]domain.Comment, error)
 }
 
 // CommentUpdater reads and updates a comment and its new subscriptions.

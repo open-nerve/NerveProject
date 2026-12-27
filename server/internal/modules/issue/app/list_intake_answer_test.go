@@ -38,7 +38,7 @@ func TestAListRowAnswersItsIntakeRowAsItsDetailDoes(t *testing.T) {
 		{"a duplicate of one seen", intakeOf(domain.IntakeDuplicate, nil, &dup), func(*world) {}},
 		{"a duplicate of one not there", intakeOf(domain.IntakeDuplicate, nil, &missing), func(*world) {}},
 		{"a duplicate of another project's", intakeOf(domain.IntakeDuplicate, nil, &elsewhere), func(w *world) {
-			w.issues.others[elsewhere] = domain.Issue{ID: elsewhere, WorkspaceID: acme, ProjectID: ops, CreatedByID: &carol}
+			w.issues.others[elsewhere] = domain.Issue{IssueSummary: domain.IssueSummary{ID: elsewhere, WorkspaceID: acme, ProjectID: ops, CreatedByID: &carol}}
 		}},
 		{"a duplicate the guest rule hides", intakeOf(domain.IntakeDuplicate, nil, &dup), guest},
 		{"a duplicate the guest made", intakeOf(domain.IntakeDuplicate, nil, &dup), func(w *world) {
@@ -56,12 +56,12 @@ func TestAListRowAnswersItsIntakeRowAsItsDetailDoes(t *testing.T) {
 				t.Fatalf("the detail %+v, %v; want its intake row", want.Intake, err)
 			}
 			stored, _, _ := intake.GetIssue(context.Background(), id)
-			rows := &intakeLister{log: w.log, pages: [][]app.IntakeRecord{{{Issue: stored, Total: 1,
+			rows := &intakeLister{log: w.log, pages: [][]app.IntakeRecord{{{Issue: domain.IntakeIssue{IssueSummary: stored.IssueSummary, Intake: *stored.Intake}, Total: 1,
 				Position: domain.IntakeCursor{Order: "-created_at", At: stored.CreatedAt, ID: id}}}}}
-			list := app.NewListIntakeIssues(app.ListIntakeIssuesDeps{ReadTx: fakeTx{log: w.log}, Locks: w.locks, Rows: rows,
+			list := app.NewListIntakeIssues(app.ListIntakeIssuesDeps{ReadTx: fakeTx{log: w.log}, Locks: w.locks, Answers: w.answers, Rows: rows,
 				Refs: app.NewIssueRefs(w.issues), Clock: fixedAt(clockNow)})
 			page, err := list.Execute(as(alice), web, nil)
-			if err != nil || len(page.Data) != 1 || !reflect.DeepEqual(page.Data[0].Intake, want.Intake) {
+			if err != nil || len(page.Data) != 1 || !reflect.DeepEqual(page.Data[0].Intake, *want.Intake) {
 				t.Errorf("the list's row %+v, %v; want its intake %+v, the detail's", page.Data, err, *want.Intake)
 			}
 		})

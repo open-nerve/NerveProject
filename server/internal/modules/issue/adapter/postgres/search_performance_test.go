@@ -26,7 +26,7 @@ type searchPerfSample struct {
 	SnapshotMS float64
 	SQLMS      float64
 	Statement  searchPerfStatement
-	Rows       []domain.Issue
+	Rows       []domain.IssueSummary
 }
 
 func (f searchPerfFixture) input(t *testing.T, s searchPerfScenario) app.SearchRead {
@@ -117,7 +117,7 @@ func (f searchPerfFixture) expected(t *testing.T, s searchPerfScenario, in app.S
 	return count, matches
 }
 
-func searchPerfCheck(t *testing.T, got []domain.Issue, want []searchPerfRow) {
+func searchPerfCheck(t *testing.T, got []domain.IssueSummary, want []searchPerfRow) {
 	t.Helper()
 	if len(got) != len(want) {
 		t.Fatalf("topN size=%d want=%d", len(got), len(want))
@@ -171,7 +171,7 @@ func TestSearch100KPerformance(t *testing.T) {
 			for n := 0; n < 6; n++ {
 				request := fmt.Sprintf("%s-%d", scenario.Name, n)
 				ctx := context.WithValue(context.Background(), searchPerfRequestKey{}, request)
-				var got []domain.Issue
+				var got []domain.IssueSummary
 				var pid uint32
 				start := time.Now()
 				err := read.WithinTx(ctx, func(ctx context.Context) error {

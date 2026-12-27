@@ -17,7 +17,7 @@ type ProjectGrant struct {
 
 // seenByGrants tells which work items reader sees by grants (M7 P1c spec
 // 2.5, P3d spec 2.5): one in a project among grants, archived or not, that
-// the guest rule, domain.Issue.HiddenFrom, does not hide from him by his
+// the guest rule, domain.HiddenFrom, does not hide from him by his
 // grant there, its creator nil when not known; another workspace's work
 // item is in no project of grants.
 func seenByGrants(reader uuid.UUID, grants []ProjectGrant) func(project uuid.UUID, creator *uuid.UUID) bool {
@@ -27,7 +27,7 @@ func seenByGrants(reader uuid.UUID, grants []ProjectGrant) func(project uuid.UUI
 	}
 	return func(project uuid.UUID, creator *uuid.UUID) bool {
 		own, readable := ownOnly[project]
-		return readable && !(domain.Issue{CreatedByID: creator}).HiddenFrom(reader, own)
+		return readable && !domain.HiddenFrom(creator, reader, own)
 	}
 }
 
@@ -54,7 +54,7 @@ func NewIssueRefs(rows IssueRefReader) *IssueRefs {
 
 // IssueRefs answers, by id, those of the work items ids that are undeleted,
 // archived or not, in a project among grants, archived or not, and that
-// the guest rule, domain.Issue.HiddenFrom, does not hide from reader by his
+// the guest rule, domain.HiddenFrom, does not hide from reader by his
 // grant there; another workspace's work item is in no project of grants.
 // It reads once, in the transaction ctx carries or on the pool, and not at
 // all for no ids.

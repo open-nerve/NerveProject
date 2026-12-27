@@ -53,7 +53,7 @@ func (u *DeleteIntakeIssue) Execute(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	w := write{issue: &id, action: domain.ActionDeleteIntake, notFound: domain.ErrIntakeNotFound, check: hasIntakeRow}
+	w := issueWrite{issue: id, action: domain.ActionDeleteIntake, notFound: domain.ErrIntakeNotFound, check: hasIntakeRow}
 	return u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		if err := refuseIntakeOff(h.project); err != nil {
 			return err

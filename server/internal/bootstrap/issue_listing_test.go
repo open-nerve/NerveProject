@@ -13,6 +13,7 @@ import (
 	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	issuedomain "github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
+	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -43,7 +44,7 @@ func TestListingHistoricalAssignees(t *testing.T) {
 	one := poolOfOne(t, w.pool.Config().ConnString())
 	projects := issueProjects{projects: project.Provide(one, nil).IssueProjects}
 	store := issuepostgres.New(one)
-	listing := issueapp.NewListing(issueapp.ListingDeps{Attachments: attachmentCounterOn(one), Rows: store, States: projects, Labels: projects, Assignees: store, Profiles: issueProfiles{profiles: identity.Provide(one).PublicProfiles}, Issues: store})
+	listing := issueapp.NewListing(issueapp.ListingDeps{Answers: issueapp.NewAnswers(store, attachmentCounterOn(one), clock.System{}), Rows: store, States: projects, Labels: projects, Assignees: store, Profiles: issueProfiles{profiles: identity.Provide(one).PublicProfiles}})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	err := postgres.NewTxManager(one, 3*time.Second, postgres.ReadOnlySnapshot()).WithinTx(ctx, func(ctx context.Context) error {

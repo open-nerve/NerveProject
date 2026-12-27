@@ -44,7 +44,8 @@ func newIntakeDelete(t *testing.T) *intakeDeleteWorld {
 	w.project.locked.IntakeView = true
 	w.issues.issue.StateID = triage.ID
 	intake := &keptIntake{fakeIntake: &fakeIntake{fakeIssues: w.issues, facts: map[uuid.UUID]domain.IntakeFacts{id: {Status: domain.IntakePending}}}}
-	w.locks = app.NewLocks(w.project, intake, w.auth, fakeGate{}, fakeTx{log: w.log}, noIssueAttachments{}, fixedAt(clockNow))
+	w.locks = app.NewLocks(w.project, intake, w.auth, fakeGate{}, fakeTx{log: w.log})
+	w.answers = app.NewAnswers(intake, noIssueAttachments{}, fixedAt(clockNow))
 	events := &recordedEvents{t: t}
 	removal := app.NewIssueRemoval(app.IssueRemovalDeps{Events: events, Rows: w.issues, Relations: app.NewRelationDeletions(w.issues, w.project)})
 	uc := app.NewDeleteIntakeIssue(app.DeleteIntakeIssueDeps{Locks: w.locks, Delete: removal, Intake: intake, Clock: clockAt{at: clockNow, log: w.log}})

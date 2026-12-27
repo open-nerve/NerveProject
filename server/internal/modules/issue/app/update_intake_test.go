@@ -31,7 +31,7 @@ type intakeEditWorld struct {
 func newIntakeEdit(t *testing.T) *intakeEditWorld {
 	w := newTriage(t)
 	w.auth.grants = []shared.Grant{webAdmin, webAdmin}
-	update := app.NewIssueUpdate(app.IssueUpdateDeps{Events: w.events, Sanitizer: descriptionSanitizer{}, Locks: w.locks, Issues: w.intake,
+	update := app.NewIssueUpdate(app.IssueUpdateDeps{Events: w.events, Sanitizer: descriptionSanitizer{}, Answers: w.answers, Issues: w.intake,
 		States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles})
 	edit := app.NewUpdateIntakeIssue(app.UpdateIntakeIssueDeps{Locks: w.locks, Update: update, Clock: clockAt{at: clockNow, log: w.log}})
 	return &intakeEditWorld{triageWorld: w, edit: edit}

@@ -51,11 +51,11 @@ func (s *Store) GetDescriptionVersion(ctx context.Context, id uuid.UUID) (domain
 }
 
 // DescriptionVersions reads a descending keyset page in the caller's snapshot.
-func (s *Store) DescriptionVersions(ctx context.Context, id uuid.UUID, after *domain.DescriptionVersionCursor, limit int) ([]domain.DescriptionVersion, error) {
+func (s *Store) DescriptionVersions(ctx context.Context, id uuid.UUID, after *domain.RowCursor, limit int) ([]domain.DescriptionVersion, error) {
 	p := gen.DescriptionVersionsParams{IssueID: id, PageLimit: int32(limit)}
 	if after != nil {
 		p.HasAfter = true
-		p.AfterAt = after.LastSavedAt
+		p.AfterAt = after.At
 		p.AfterID = after.ID
 	}
 	rows, err := s.queries(ctx).DescriptionVersions(ctx, p)

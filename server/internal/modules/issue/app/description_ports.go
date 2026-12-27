@@ -28,5 +28,5 @@ type DescriptionVersionReader interface {
 
 // DescriptionVersionLister reads live versions in descending save order.
 type DescriptionVersionLister interface {
-	DescriptionVersions(context.Context, uuid.UUID, *domain.DescriptionVersionCursor, int) ([]domain.DescriptionVersion, error)
+	DescriptionVersions(context.Context, uuid.UUID, *domain.RowCursor, int) ([]domain.DescriptionVersion, error)
 }

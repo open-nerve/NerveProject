@@ -108,7 +108,7 @@ func TestListComments(t *testing.T) {
 				if len(page.Data) != 1 || page.NextCursor == "" {
 					t.Fatal("limit+1 page")
 				}
-				var c domain.CommentCursor
+				var c domain.RowCursor
 				if err := shared.DecodeCursor(page.NextCursor, &c); err != nil || c.ID != bob {
 					t.Fatal(c, err)
 				}
@@ -131,7 +131,7 @@ func TestListCommentsValidatesCursorBeforeLimitAndDoesNotAuthorizeCursor(t *test
 	if len(w.log.calls) != 0 {
 		t.Fatal(w.log.calls)
 	}
-	cursor, _ := shared.EncodeCursor(domain.CommentCursor{CreatedAt: earlier, ID: uuid.NewV7()})
+	cursor, _ := shared.EncodeCursor(domain.RowCursor{At: earlier, ID: uuid.NewV7()})
 	w.auth.answers = []error{shared.ErrNotVisible}
 	_, err = uc.Execute(as(alice), id, nil, &cursor)
 	wantRefused(t, err, domain.ErrIssueNotFound)
@@ -162,7 +162,7 @@ func TestCreateCommentHiddenGuestNeverEntersGate(t *testing.T) {
 	_, w, f, id := newComment()
 	w.auth.grants = []shared.Grant{ownOnly}
 	w.auth.answers = []error{shared.Forbidden()}
-	locks := app.NewLocks(w.project, w.issues, w.auth, fakeGate{log: w.log}, fakeTx{log: w.log}, noIssueAttachments{}, fixedAt(clockNow))
+	locks := app.NewLocks(w.project, w.issues, w.auth, fakeGate{log: w.log}, fakeTx{log: w.log})
 	uc := app.NewCreateIssueComment(app.CreateIssueCommentDeps{Events: discardEvents{}, Locks: locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: clockAt{at: clockNow, log: w.log}})
 	_, err := uc.Execute(as(alice), id, domain.NewComment{HTML: "<p>Hidden</p>"})
 	wantRefused(t, err, domain.ErrIssueNotFound)

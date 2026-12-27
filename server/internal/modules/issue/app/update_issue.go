@@ -43,7 +43,7 @@ func (u *UpdateIssue) Execute(ctx context.Context, id uuid.UUID, p domain.IssueP
 	if p, err = domain.CheckIssuePatch(p); err != nil {
 		return domain.Issue{}, err
 	}
-	w := write{issue: &id, action: domain.ActionUpdate, notFound: domain.ErrIssueNotFound, check: refuseTriage}
+	w := issueWrite{issue: id, action: domain.ActionUpdate, notFound: domain.ErrIssueNotFound, check: refuseTriage}
 	var updated domain.Issue
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		updated, err = u.d.Update.updateLocked(ctx, actor.UserID, h, p, u.d.Clock, nil)

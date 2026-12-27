@@ -3,9 +3,8 @@
 -- R2), in id order, each with its state, its completion and its undeleted assignees and labels, each once, in id
 -- order (planning does not count one twice). It reads in the transaction ctx carries: a read's read-only snapshot, or
 -- a freeze's or a transfer's write under the project's lock. A work item counts by an undeleted membership when it is
--- the project's, undeleted and not archived (a sub-item too; a draft is no work item). viewer is an OwnOnly caller,
--- who counts only the work items he created, none whose creator is gone (list_issues.sql's predicate,
--- domain.HiddenFrom); NULL counts every one. The states are the project module's: a state is answered by its id and
+-- the project's, undeleted and not archived (a sub-item too; a draft is no work item). A caller who sees only his own
+-- counts those he created, none whose creator is gone (the guest rule, domain.HiddenFrom). The states are the project module's: a state is answered by its id and
 -- planning reads its group. cycle_issues_cycle_id_idx serves it.
 SELECT i.id, i.state_id, i.completed_at,
        array(SELECT DISTINCT a.assignee_id FROM issue_assignees a WHERE a.issue_id = i.id AND a.deleted_at IS NULL
@@ -16,7 +15,7 @@ FROM cycle_issues c
 JOIN issues i ON i.id = c.issue_id
 WHERE c.cycle_id = sqlc.arg(cycle_id) AND c.deleted_at IS NULL
   AND i.project_id = sqlc.arg(project_id) AND i.deleted_at IS NULL AND i.archived_at IS NULL
-  AND (sqlc.narg(viewer)::uuid IS NULL OR i.created_by_id = sqlc.narg(viewer)::uuid)
+  AND (NOT sqlc.arg(own_only)::boolean OR i.created_by_id = sqlc.arg(actor_id)::uuid)
 ORDER BY i.id;
 
 -- name: ModuleItems :many
@@ -30,7 +29,7 @@ FROM module_issues m
 JOIN issues i ON i.id = m.issue_id
 WHERE m.module_id = sqlc.arg(module_id) AND m.deleted_at IS NULL
   AND i.project_id = sqlc.arg(project_id) AND i.deleted_at IS NULL AND i.archived_at IS NULL
-  AND (sqlc.narg(viewer)::uuid IS NULL OR i.created_by_id = sqlc.narg(viewer)::uuid)
+  AND (NOT sqlc.arg(own_only)::boolean OR i.created_by_id = sqlc.arg(actor_id)::uuid)
 ORDER BY i.id;
 
 -- name: CycleStateCounts :many
@@ -42,7 +41,7 @@ FROM cycle_issues c
 JOIN issues i ON i.id = c.issue_id
 WHERE c.cycle_id = ANY (sqlc.arg(cycle_ids)::uuid[]) AND c.deleted_at IS NULL
   AND i.project_id = sqlc.arg(project_id) AND i.deleted_at IS NULL AND i.archived_at IS NULL
-  AND (sqlc.narg(viewer)::uuid IS NULL OR i.created_by_id = sqlc.narg(viewer)::uuid)
+  AND (NOT sqlc.arg(own_only)::boolean OR i.created_by_id = sqlc.arg(actor_id)::uuid)
 GROUP BY c.cycle_id, i.state_id
 ORDER BY c.cycle_id, i.state_id;
 
@@ -54,7 +53,7 @@ FROM module_issues m
 JOIN issues i ON i.id = m.issue_id
 WHERE m.module_id = ANY (sqlc.arg(module_ids)::uuid[]) AND m.deleted_at IS NULL
   AND i.project_id = sqlc.arg(project_id) AND i.deleted_at IS NULL AND i.archived_at IS NULL
-  AND (sqlc.narg(viewer)::uuid IS NULL OR i.created_by_id = sqlc.narg(viewer)::uuid)
+  AND (NOT sqlc.arg(own_only)::boolean OR i.created_by_id = sqlc.arg(actor_id)::uuid)
 GROUP BY m.module_id, i.state_id
 ORDER BY m.module_id, i.state_id;
 
@@ -67,6 +66,6 @@ JOIN issues i ON i.id = c.issue_id
 JOIN issue_assignees a ON a.issue_id = i.id
 WHERE c.cycle_id = ANY (sqlc.arg(cycle_ids)::uuid[]) AND c.deleted_at IS NULL
   AND i.project_id = sqlc.arg(project_id) AND i.deleted_at IS NULL AND i.archived_at IS NULL
-  AND (sqlc.narg(viewer)::uuid IS NULL OR i.created_by_id = sqlc.narg(viewer)::uuid)
+  AND (NOT sqlc.arg(own_only)::boolean OR i.created_by_id = sqlc.arg(actor_id)::uuid)
   AND a.deleted_at IS NULL
 ORDER BY c.cycle_id, a.assignee_id;

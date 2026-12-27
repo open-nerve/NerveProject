@@ -14,7 +14,7 @@ import (
 )
 
 // counted is the call that counts the sub-items of the work items ids for
-// alice, whose answer shows them (Locks.seen), as her write's transaction
+// alice, whose answer shows them (Answers.seen), as her write's transaction
 // logs it; a read outside any logs it " outside tx" after.
 func counted(ids ...uuid.UUID) string {
 	return line("SubIssueCounts", alice, ids)
@@ -81,7 +81,7 @@ func TestAnAnswerNamesTheParentTheCallerSees(t *testing.T) {
 		get, w, id := newGet()
 		w.issues.issue.By, w.issues.issue.ParentID, w.auth.grants = alice, &parent, []shared.Grant{tt.grant}
 		if tt.by != nil {
-			w.issues.others = map[uuid.UUID]domain.Issue{parent: {ID: parent, WorkspaceID: acme, ProjectID: web, CreatedByID: tt.by}}
+			w.issues.others = map[uuid.UUID]domain.Issue{parent: {IssueSummary: domain.IssueSummary{ID: parent, WorkspaceID: acme, ProjectID: web, CreatedByID: tt.by}}}
 		}
 		got, err := get.Execute(as(alice), id)
 		want := []string{counted(id)}
@@ -97,7 +97,7 @@ func TestAnAnswerNamesTheParentTheCallerSees(t *testing.T) {
 
 	_, w, id := newUpdate()
 	w.issues.issue.By, w.issues.issue.ParentID = alice, &parent
-	w.issues.others = map[uuid.UUID]domain.Issue{parent: {ID: parent, WorkspaceID: acme, ProjectID: web, CreatedByID: &carol}}
+	w.issues.others = map[uuid.UUID]domain.Issue{parent: {IssueSummary: domain.IssueSummary{ID: parent, WorkspaceID: acme, ProjectID: web, CreatedByID: &carol}}}
 	w.auth.grants = []shared.Grant{adminGuest, adminGuest}
 	got, err := updateOver(w).Execute(as(alice), id, domain.IssuePatch{Name: name("Mend")})
 	if calls := w.log.calls[len(w.log.calls)-2:]; err != nil || got.ParentID != nil || !slices.Equal(calls, []string{counted(id), read}) {

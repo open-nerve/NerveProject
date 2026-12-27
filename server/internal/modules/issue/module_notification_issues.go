@@ -33,7 +33,7 @@ type NotificationIssues interface {
 	// CommentText reads the plain text the undeleted comment stores; found
 	// is false when there is none.
 	CommentText(ctx context.Context, commentID uuid.UUID) (text string, found bool, err error)
-	// HiddenFrom is the guest rule, domain.Issue.HiddenFrom of a work item
+	// HiddenFrom is the guest rule, domain.HiddenFrom of a work item
 	// whose creator is creator, nil when not known (M4 design 3.4): whether
 	// it hides the work item from the account, whose grant on its project
 	// is ownOnly. It reads nothing.
@@ -45,7 +45,7 @@ type NotificationIssues interface {
 type notificationIssues struct{ *postgresadapter.Store }
 
 func (notificationIssues) HiddenFrom(creator *uuid.UUID, account uuid.UUID, ownOnly bool) bool {
-	return domain.Issue{CreatedByID: creator}.HiddenFrom(account, ownOnly)
+	return domain.HiddenFrom(creator, account, ownOnly)
 }
 
 // IssueRowLock is the lock NotificationIssues embeds; SharedIssue, the

@@ -68,7 +68,7 @@ func TestIssueArchivalEvents(t *testing.T) {
 					if fail {
 						p.fail = errDisk
 					}
-					d := app.ArchiveIssueDeps{Events: p, Locks: w.locks, Issues: w.issues, States: w.project, Clock: clockAt{at: clockNow, log: w.log}}
+					d := app.ArchiveIssueDeps{Events: p, Locks: w.locks, Answers: w.answers, Issues: w.issues, States: w.project, Clock: clockAt{at: clockNow, log: w.log}}
 					execute := app.NewUnarchiveIssue(d).Execute
 					kind := "issue.unarchived"
 					changes := []shared.Change{{Field: "archived_at", Old: evptr("archive"), New: evptr("restore")}}

@@ -19,7 +19,7 @@ type activityReads struct {
 	projects []app.VisibleProject
 	received []app.VisibleProject
 	limit    int
-	after    *domain.ActivityCursor
+	after    *domain.RowCursor
 	actor    uuid.UUID
 }
 
@@ -29,7 +29,7 @@ func (f *activityReads) Historical(ctx context.Context, ws, actor uuid.UUID) ([]
 func (f *activityReads) Visible(context.Context, uuid.UUID, uuid.UUID) ([]app.VisibleProject, error) {
 	panic("activity references must use Historical, not Visible")
 }
-func (f *activityReads) Activities(ctx context.Context, id, actor uuid.UUID, projects []app.VisibleProject, after *domain.ActivityCursor, limit int) ([]app.ActivityRecord, error) {
+func (f *activityReads) Activities(ctx context.Context, id, actor uuid.UUID, projects []app.VisibleProject, after *domain.RowCursor, limit int) ([]app.ActivityRecord, error) {
 	f.limit, f.after, f.received, f.actor = limit, after, projects, actor
 	return f.rows, f.log.add(ctx, "Activities", id)
 }
@@ -44,8 +44,8 @@ func TestActivityPagesFilterBeforeLimit(t *testing.T) {
 	if err != nil || len(page.Data) != 1 || page.Data[0].ID != bob {
 		t.Fatal("visible page missing", page, err)
 	}
-	var c domain.ActivityCursor
-	if err := shared.DecodeCursor(page.NextCursor, &c); err != nil || c.ID != page.Data[0].ID || !c.CreatedAt.Equal(clockNow) {
+	var c domain.RowCursor
+	if err := shared.DecodeCursor(page.NextCursor, &c); err != nil || c.ID != page.Data[0].ID || !c.At.Equal(clockNow) {
 		t.Fatal("cursor names probe row", c, err)
 	}
 	if f.limit != 2 || f.actor != alice || !reflect.DeepEqual(f.received, f.projects) {
