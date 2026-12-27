@@ -18,9 +18,9 @@ import { useViews } from "@/hooks/store/use-views";
 // lib
 import { useFormRefusal } from "@/lib/form-refusal";
 import { followInSession } from "@/lib/in-session";
+import { NEW_VIEW_CONTENT, WORKSPACE_VIEW_CONTENT, type ViewContent } from "@/lib/views/view-content";
 // store
 import type { ViewContainer } from "@/store/views/view-container";
-import { NEW_VIEW_CONTENT, WORKSPACE_VIEW_CONTENT, type ViewContent } from "@/store/views/view-content";
 // local imports
 import { ViewForm, type ViewFormField, type ViewFormValues, type ViewUnderField } from "./form";
 import { viewPath } from "./view-paths";

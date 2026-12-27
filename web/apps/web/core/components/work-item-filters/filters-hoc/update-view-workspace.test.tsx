@@ -18,7 +18,7 @@ import { settle } from "@/components/common/fake-quick-actions";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { toFilterExpression } from "@/lib/issue-filters";
+import { toFilterExpression } from "@/lib/issue-list/issue-filters";
 import type { RootStore } from "@/store/root.store";
 import { refreshWorkspacesWhileMounted, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { clickUpdate, rowAddFilter, updateButton } from "./fake-view-saving";

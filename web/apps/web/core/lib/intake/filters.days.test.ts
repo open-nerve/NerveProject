@@ -4,7 +4,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { open } from "./fake-intake";
+import { open } from "@/store/issue/intake/fake-intake";
 import type { IntakeFilters } from "./filters";
 import {
   customRange,

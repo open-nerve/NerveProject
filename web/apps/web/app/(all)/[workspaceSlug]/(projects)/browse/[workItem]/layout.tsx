@@ -15,7 +15,7 @@ import { useRecordVisit } from "@/components/recent-visits/use-record-visit";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useSession } from "@/lib/auth/use-session";
 import { useSessionSWR } from "@/lib/use-session-swr";
-import { inIntake } from "@/store/issue/intake/status";
+import { inIntake } from "@/lib/intake/status";
 import { ProjectWorkItemDetailsHeader } from "./header";
 import type { Route } from "./+types/layout";
 

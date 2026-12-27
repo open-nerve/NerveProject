@@ -4,7 +4,7 @@
  */
 
 import type { Favorite, FavoriteUpdate } from "@nerve/api-client";
-import { siblingsOf } from "./favorite-tree";
+import { siblingsOf } from "@/lib/favorites/favorite-tree";
 
 /**
  * Where a favorite is dropped in the sidebar (M7/P7 spec 2.4): on a row's top or bottom half, above or below it; on a

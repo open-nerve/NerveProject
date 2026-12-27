@@ -26,7 +26,7 @@ import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
 import { useSession } from "@/lib/auth/use-session";
-import { workspaceViewsOn } from "@/lib/views-entry";
+import { workspaceViewsOn } from "@/lib/views/views-entry";
 import type { Route } from "./+types/page";
 
 /**

@@ -15,7 +15,7 @@ import { settle, where } from "@/components/common/fake-quick-actions";
 import { WorkspaceViewRoutes, workspaceViewPageTab } from "@/components/workspace/views/fake-view-page";
 import { until } from "@/lib/auth/fake-time";
 import { issueOf } from "@/store/issue/fake-issues";
-import { workspacePageId } from "@/store/issue/workspace/page-id";
+import { workspacePageId } from "@/lib/views/page-id";
 
 /** What a test says of the page: the caller's role in ws, and First's fields. */
 type Opened = { role?: WorkspaceRole; view?: Partial<View> };

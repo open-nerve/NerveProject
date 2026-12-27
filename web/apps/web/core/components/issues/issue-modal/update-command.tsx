@@ -15,7 +15,7 @@ import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { sessionGuard } from "@/lib/in-session";
-import { draftInput } from "@/services/issue/draft-input";
+import { draftInput } from "@/lib/draft-input";
 import type { DraftContent } from "./draft-files";
 // hooks
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";

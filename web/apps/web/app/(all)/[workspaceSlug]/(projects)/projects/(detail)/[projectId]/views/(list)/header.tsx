@@ -19,7 +19,7 @@ import { ViewListHeader } from "@/components/views/view-list-header";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
-import { viewEntryOn } from "@/lib/views-entry";
+import { viewEntryOn } from "@/lib/views/views-entry";
 
 type TProps = {
   workspaceSlug: string;

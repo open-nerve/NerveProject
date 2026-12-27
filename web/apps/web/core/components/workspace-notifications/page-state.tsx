@@ -6,9 +6,9 @@
 import { createContext, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { NotificationTab, NotificationType } from "@nerve/api-client";
-// store
-import type { NotificationFilters } from "@/store/notification/filters";
-import { DEFAULT_FILTERS } from "@/store/notification/filters";
+// lib
+import type { NotificationFilters } from "@/lib/notification/filters";
+import { DEFAULT_FILTERS } from "@/lib/notification/filters";
 
 /** The notification the page previews: its own, its work item and that work item's project. */
 export type NotificationSelection = { notificationId: string; issueId: string; projectId: string };

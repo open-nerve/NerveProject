@@ -9,7 +9,7 @@ import {
   type PageAnswer,
   type PagePart,
   type Boundary,
-} from "@/lib/paged-groups";
+} from "@/lib/issue-list/paged-groups";
 import type { IIssueRootStore } from "../root.store";
 import type { IssueListBinding } from "./issue-list-binding";
 

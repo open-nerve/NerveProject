@@ -23,8 +23,7 @@ import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { problemCode } from "@/lib/api-error";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { sessionGuard } from "@/lib/in-session";
-// store
-import { inIntake } from "@/store/issue/intake/status";
+import { inIntake } from "@/lib/intake/status";
 // local imports
 import { intakeAddress } from "../../address";
 import type { IntakeSelectionPort } from "../selection-port";

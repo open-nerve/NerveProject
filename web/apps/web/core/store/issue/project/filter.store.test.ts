@@ -3,7 +3,7 @@ import { seedAccount } from "@/store/user/fake-account";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectPreferences } from "@nerve/api-client";
 import { workItemFiltersAdapter } from "@nerve/shared-state";
-import { toProjectFilters } from "@/lib/issue-filters";
+import { toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { EIssueFilterType } from "@nerve/constants";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";

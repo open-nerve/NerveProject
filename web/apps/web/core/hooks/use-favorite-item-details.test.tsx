@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { LogoProps } from "@nerve/api-client";
 import { favoriteOfTarget, loadFavorites } from "@/store/favorites/fake-favorites";
-import type { TargetFavorite } from "@/store/favorites/favorite-tree";
+import type { TargetFavorite } from "@/lib/favorites/favorite-tree";
 import { FavoriteStore } from "@/store/favorites/favorite.store";
 import { its } from "@/store/user/fake-permissions";
 import { ME, loadViews, viewOf, viewsTab } from "@/store/views/fake-views";

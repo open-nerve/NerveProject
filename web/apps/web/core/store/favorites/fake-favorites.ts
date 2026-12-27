@@ -9,7 +9,7 @@
 import type { Favorite } from "@nerve/api-client";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
 import type { WorkspaceRef } from "@/store/favorites/favorite-changes";
-import type { TargetFavorite, TargetKind } from "@/store/favorites/favorite-tree";
+import type { TargetFavorite, TargetKind } from "@/lib/favorites/favorite-tree";
 import { FavoriteStore, type IFavoriteStore } from "@/store/favorites/favorite.store";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 

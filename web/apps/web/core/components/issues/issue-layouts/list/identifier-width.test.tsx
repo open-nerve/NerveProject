@@ -9,7 +9,7 @@ import { issueOf, issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues
 import { loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import type { Group } from "@/lib/paged-groups";
+import type { Group } from "@/lib/issue-list/paged-groups";
 import { List } from "./default";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 import { IssueBlockRoot } from "./block-root";

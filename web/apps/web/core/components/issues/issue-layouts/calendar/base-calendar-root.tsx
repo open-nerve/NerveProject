@@ -5,7 +5,7 @@
  */
 
 import { followInSession, sessionGuard } from "@/lib/in-session";
-import type { Group } from "@/lib/paged-groups";
+import type { Group } from "@/lib/issue-list/paged-groups";
 import type { FC } from "react";
 import { useCallback } from "react";
 import { observer } from "mobx-react";

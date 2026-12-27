@@ -12,11 +12,10 @@ import { EIssuesStoreType } from "@nerve/types";
 import { useIssues } from "@/hooks/store/use-issues";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
-import { toWorkspaceFilters } from "@/lib/issue-filters";
-import { workspaceViewsCreatableBy } from "@/lib/views-entry";
-// store
-import { defaultViewOfPage, ownTerm } from "@/store/issue/workspace/page-id";
-import type { ViewContent } from "@/store/views/view-content";
+import { toWorkspaceFilters } from "@/lib/issue-list/issue-filters";
+import { workspaceViewsCreatableBy } from "@/lib/views/views-entry";
+import { defaultViewOfPage, ownTerm } from "@/lib/views/page-id";
+import type { ViewContent } from "@/lib/views/view-content";
 // local imports
 import { useViewUpdate } from "./use-view-update";
 

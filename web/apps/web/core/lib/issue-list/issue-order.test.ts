@@ -21,7 +21,7 @@ type Scenario = {
   ascending_ids: string[];
   descending_ids?: string[];
 };
-const raw = readFileSync(new URL("../../../../../api/testdata/issue-order.json", import.meta.url), "utf8");
+const raw = readFileSync(new URL("../../../../../../api/testdata/issue-order.json", import.meta.url), "utf8");
 // Node 24 supplies the original numeric token before JSON's number rounding.
 const fixture: { name_keys: { name: string; key: string }[]; scenarios: Scenario[] } = JSON.parse(
   raw,

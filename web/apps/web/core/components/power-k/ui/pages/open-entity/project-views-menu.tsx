@@ -20,7 +20,7 @@ import { useUserPermissions } from "@/hooks/store/user";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 // lib
 import { useSessionSWR } from "@/lib/use-session-swr";
-import { viewEntryOn } from "@/lib/views-entry";
+import { viewEntryOn } from "@/lib/views/views-entry";
 
 type Props = {
   context: TPowerKContext;

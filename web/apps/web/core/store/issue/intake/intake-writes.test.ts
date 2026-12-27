@@ -28,7 +28,7 @@ import {
   shownList,
   writesTab,
 } from "@/store/issue/intake/fake-intake";
-import type { IntakeFilters } from "@/store/issue/intake/filters";
+import type { IntakeFilters } from "@/lib/intake/filters";
 import { loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });

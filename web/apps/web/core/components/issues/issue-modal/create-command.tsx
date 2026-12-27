@@ -19,7 +19,7 @@ import { sessionGuard } from "@/lib/in-session";
 import { cycleOptions, moduleOptions } from "@/lib/planning-directory";
 import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
 import { StoreContext } from "@/hooks/store/store-context";
-import { draftInput } from "@/services/issue/draft-input";
+import { draftInput } from "@/lib/draft-input";
 import { ContentCopy, CopyUnconfirmedError } from "./content-copy";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // hooks

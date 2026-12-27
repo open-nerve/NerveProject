@@ -5,7 +5,7 @@ import { EIssueFilterType } from "@nerve/constants";
 import { accountOf } from "@/store/member/fake-users";
 import { issueStoreTab, issuePageOf, requestedIssue } from "../fake-issues";
 import { json, problem } from "@/lib/auth/fake-nerve";
-import { toProjectFilters } from "@/lib/issue-filters";
+import { toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { EIssuesStoreType } from "@nerve/types";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "archive" } }, publicClient: {} }));

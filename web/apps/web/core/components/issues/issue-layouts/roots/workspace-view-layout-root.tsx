@@ -13,8 +13,8 @@ import { useViews } from "@/hooks/store/use-views";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 import { useGlobalPreferencesFollow } from "@/hooks/use-global-preferences-follow";
 import { useWorkspaceLabelCatalog } from "@/hooks/use-workspace-label-catalog";
-// store
-import { defaultViewOfPage, workspacePageId, workspacePageWords } from "@/store/issue/workspace/page-id";
+// lib
+import { defaultViewOfPage, workspacePageId, workspacePageWords } from "@/lib/views/page-id";
 // local imports
 import { IssuePeekOverview } from "../../peek-overview";
 import { DraftBusyContext } from "../draft-busy";

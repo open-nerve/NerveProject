@@ -21,7 +21,7 @@ import { FakeNerve, answered, json } from "@/lib/auth/fake-nerve";
 import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
 import { issueOf, requestedIssue } from "@/store/issue/fake-issues";
 import type { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
-import type { IntakeFilters } from "@/store/issue/intake/filters";
+import type { IntakeFilters } from "@/lib/intake/filters";
 import type { IIntakeStore } from "@/store/issue/intake/intake.store";
 import { accountOf } from "@/store/member/fake-users";
 import { seedAccount } from "@/store/user/fake-account";

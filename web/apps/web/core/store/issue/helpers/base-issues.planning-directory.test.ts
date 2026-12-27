@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue, Project } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
-import type { IssueCatalog } from "@/lib/issue-order";
+import type { IssueCatalog } from "@/lib/issue-list/issue-order";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";

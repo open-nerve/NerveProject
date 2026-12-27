@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { intakeIssueOf } from "./fake-intake";
+import { intakeIssueOf } from "@/store/issue/intake/fake-intake";
 import type { IntakeFilters } from "./filters";
 import { defaultFilters, filterKey, filtersOf, listQuery, matches } from "./filters";
 

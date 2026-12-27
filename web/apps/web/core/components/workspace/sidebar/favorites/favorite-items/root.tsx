@@ -12,8 +12,8 @@ import { DropIndicator } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // hooks
 import { useFavoriteItemDetails } from "@/hooks/use-favorite-item-details";
-// store
-import type { TargetFavorite } from "@/store/favorites/favorite-tree";
+// lib
+import type { TargetFavorite } from "@/lib/favorites/favorite-tree";
 // local imports
 import type { FavoriteMoves } from "../favorites.helpers";
 import { useFavoriteDragAndDrop } from "../favorites.helpers";

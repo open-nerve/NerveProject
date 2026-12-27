@@ -20,7 +20,7 @@ import { useMember } from "@/hooks/store/use-member";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
-import { viewEntryOn } from "@/lib/views-entry";
+import { viewEntryOn } from "@/lib/views/views-entry";
 
 type Props = {
   workspaceSlug: string;

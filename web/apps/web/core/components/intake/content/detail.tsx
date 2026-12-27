@@ -24,8 +24,8 @@ import { useIssueImages } from "@/hooks/editor/use-issue-images";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useUser, useUserPermissions } from "@/hooks/store/user";
-// store
-import { intakeEditableBy } from "@/store/issue/intake/status";
+// lib
+import { intakeEditableBy } from "@/lib/intake/status";
 // local imports
 import { IntakeIssueContentProperties } from "./issue-properties";
 import { IntakeWidgets } from "./widgets";

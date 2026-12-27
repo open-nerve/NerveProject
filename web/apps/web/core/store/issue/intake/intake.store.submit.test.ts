@@ -24,7 +24,7 @@ import {
   pageOf,
   writesTab,
 } from "@/store/issue/intake/fake-intake";
-import type { IntakeFilters } from "@/store/issue/intake/filters";
+import type { IntakeFilters } from "@/lib/intake/filters";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));

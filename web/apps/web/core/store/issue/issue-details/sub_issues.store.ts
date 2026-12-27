@@ -3,7 +3,7 @@ import type { Issue } from "@nerve/api-client";
 import { action, makeObservable, observable } from "mobx";
 import { computedFn } from "mobx-utils";
 import type { TSubIssuesStateDistribution, IssueChange } from "@nerve/types";
-import type { ConfirmedIssueChange } from "@/lib/paged-groups";
+import type { ConfirmedIssueChange } from "@/lib/issue-list/paged-groups";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { IssueReadToken, IssueWriteScope } from "../root.store";
 import { IssueResources } from "./resources";

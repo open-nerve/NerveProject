@@ -8,7 +8,7 @@ import { useFavorites } from "@/hooks/store/use-favorites";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
-import { favoritesOn } from "@/lib/favorites-gate";
+import { favoritesOn } from "@/lib/favorites/favorites-gate";
 
 /**
  * The route's workspace, by its id, where the caller is offered the stars, the palette's favorite command and the

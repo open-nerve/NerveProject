@@ -16,7 +16,7 @@ import { useViewsPage } from "@/components/views/actions-host";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
-import { workspaceViewsCreatableBy } from "@/lib/views-entry";
+import { workspaceViewsCreatableBy } from "@/lib/views/views-entry";
 
 /**
  * The header of the workspace's views list (M7/P6b spec 2.7, 2.10), of the route's workspace: its crumb, the views (the

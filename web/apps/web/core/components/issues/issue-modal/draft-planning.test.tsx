@@ -30,7 +30,7 @@ import {
 } from "@/store/project/fake-projects";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
-import { draftInput } from "@/services/issue/draft-input";
+import { draftInput } from "@/lib/draft-input";
 import { cycleField, form, moduleField, pick } from "../issue-layouts/roots/fake-planning-page";
 import { editor } from "../fake-body-images";
 import { CreateUpdateIssueModalBase } from "./base";

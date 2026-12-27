@@ -5,7 +5,7 @@ import type { Issue, IssueCreate } from "@nerve/api-client";
 import type { TSupportedFilterTypeForUpdate } from "@nerve/constants";
 import type { TSupportedFilterForUpdate, IssueChange } from "@nerve/types";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import type { IssueListOptions } from "@/lib/issue-filters";
+import type { IssueListOptions } from "@/lib/issue-list/issue-filters";
 import type { PlanningPage } from "@/store/issue/helpers/planning-page-issues.store";
 import type { IssueDrop } from "@/store/issue/issue-writes";
 import { useIssues } from "./store/use-issues";

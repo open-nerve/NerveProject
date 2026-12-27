@@ -11,13 +11,13 @@ import { problemCode } from "@/lib/api-error";
 import { oneAtATime } from "@/lib/one-at-a-time";
 import type { Change, ReconciledByKey } from "@/lib/reconciled";
 import { replaced, upserted } from "@/lib/reconciled";
+import type { TargetKind } from "@/lib/favorites/favorite-tree";
+import { favoriteIn } from "@/lib/favorites/favorite-tree";
 // services
 import type { FavoritesService } from "@/services/favorites/favorites.service";
 // store
 import type { FavoriteDrop } from "./favorite-place";
 import { moveOf } from "./favorite-place";
-import type { TargetKind } from "./favorite-tree";
-import { favoriteIn } from "./favorite-tree";
 
 /** A workspace as the caller's list gives it: its id holds its favorites, its slug names it to nerve. */
 export type WorkspaceRef = Pick<Workspace, "id" | "slug">;

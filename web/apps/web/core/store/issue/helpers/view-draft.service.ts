@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { View, ViewFilters } from "@nerve/api-client";
-import type { ListPageFilters } from "@/lib/issue-filters";
+import type { ListPageFilters } from "@/lib/issue-list/issue-filters";
 import type { PagePreferences, PagePreferencesService } from "./page-preferences-filter.store";
 
 /** A view's page's draft of the view: what the view lists and how, in nerve's words, the page's filters `F`. */

@@ -5,8 +5,8 @@
  */
 
 import type { IssueDrop } from "@/store/issue/issue-writes";
-import type { PagedGroups } from "@/lib/paged-groups";
-import type { IssueListOptions } from "@/lib/issue-filters";
+import type { PagedGroups } from "@/lib/issue-list/paged-groups";
+import type { IssueListOptions } from "@/lib/issue-list/issue-filters";
 import type { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
 import type { Issue, IssueCreate } from "@nerve/api-client";
 

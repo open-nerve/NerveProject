@@ -8,7 +8,7 @@ import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { acme, listTab, web } from "@/store/fake-project-lists";
 import { sent } from "@/store/fake-queue";
 import { favoriteFolder, favoriteOfTarget, loadFavorites } from "@/store/favorites/fake-favorites";
-import { isTargetFavorite } from "@/store/favorites/favorite-tree";
+import { isTargetFavorite } from "@/lib/favorites/favorite-tree";
 import type { FavoriteStore } from "@/store/favorites/favorite.store";
 import { loadArchivedModules, loadModules, moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
 import { ModuleStore } from "@/store/planning/module.store";

@@ -13,8 +13,8 @@ import { useFavorites } from "@/hooks/store/use-favorites";
 import { useModules } from "@/hooks/store/use-modules";
 import { useProject } from "@/hooks/store/use-project";
 import { useViews } from "@/hooks/store/use-views";
-// store
-import type { TargetFavorite } from "@/store/favorites/favorite-tree";
+// lib
+import type { TargetFavorite } from "@/lib/favorites/favorite-tree";
 
 /**
  * What a favorite's row shows (M7/P7 spec 2.3, R7; v0 design 7.7, "the copy nerve answered last"): its target's name,

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IntakeStatus, IssueIntake } from "@nerve/api-client";
 import { EUserPermissions } from "@nerve/constants";
 import { projectOf } from "@/store/project/fake-projects";
-import { acme, detailOf, intakeIssueOf } from "./fake-intake";
+import { acme, detailOf, intakeIssueOf } from "@/store/issue/intake/fake-intake";
 import { effectiveStatus, inIntake, intakeEditableBy, rowOf, snoozeDay, snoozeInstant } from "./status";
 
 // The status of a work item of an intake and the row the intake list shows of it (P5a spec 2.2; the contract's trap

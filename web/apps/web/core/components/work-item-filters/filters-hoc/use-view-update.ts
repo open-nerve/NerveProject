@@ -21,7 +21,7 @@ import { useWorkItemFilters } from "@/hooks/store/work-item-filters/use-work-ite
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
 import { followInSession } from "@/lib/in-session";
-import { toFilterExpression } from "@/lib/issue-filters";
+import { toFilterExpression } from "@/lib/issue-list/issue-filters";
 
 /** The pages of a view, whose draft Update view saves: a project's view's, a workspace's own view's. */
 type ViewPageStore = EIssuesStoreType.PROJECT_VIEW | EIssuesStoreType.GLOBAL;

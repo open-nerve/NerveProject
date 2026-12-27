@@ -7,7 +7,7 @@
 import { useParams } from "react-router";
 import { getGroupByColumns, usePlanningGroupNames } from "../group-columns";
 import type { Issue, IssueCreate } from "@nerve/api-client";
-import { nonEmptyGroups, type Group } from "@/lib/paged-groups";
+import { nonEmptyGroups, type Group } from "@/lib/issue-list/paged-groups";
 import type { MutableRefObject } from "react";
 import { observer } from "mobx-react";
 // nerve imports

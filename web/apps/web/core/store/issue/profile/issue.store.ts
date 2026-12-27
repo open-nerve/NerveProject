@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { makeObservable, observable, runInAction } from "mobx";
 import type { TProfileViews } from "@nerve/types";
-import { memberListQuery, toMemberFilters, type IssueListOptions } from "@/lib/issue-filters";
+import { memberListQuery, toMemberFilters, type IssueListOptions } from "@/lib/issue-list/issue-filters";
 import { BaseIssuesStore } from "../helpers/base-issues.store";
 import type { IIssueRootStore } from "../root.store";
 import type { IProfileIssuesFilter } from "./filter.store";

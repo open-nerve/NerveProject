@@ -29,8 +29,7 @@ import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useSession } from "@/lib/auth/use-session";
 import { problemMessageKey } from "@/lib/error-messages";
-// store
-import { inIntake } from "@/store/issue/intake/status";
+import { inIntake } from "@/lib/intake/status";
 // local imports
 import { useNotificationLanding } from "./landing";
 import type { NotificationSelection } from "./page-state";

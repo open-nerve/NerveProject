@@ -12,7 +12,7 @@ import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { EUserWorkspaceRoles } from "@nerve/types";
 // lib
 import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
-import { viewEntryOn } from "@/lib/views-entry";
+import { viewEntryOn } from "@/lib/views/views-entry";
 // store
 import type { RootStore } from "@/store/root.store";
 

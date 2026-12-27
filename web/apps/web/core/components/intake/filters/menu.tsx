@@ -21,16 +21,8 @@ import { useLabel } from "@/hooks/store/use-label";
 import { useMember } from "@/hooks/store/use-member";
 // lib
 import { startOfToday } from "@/lib/today";
-// store
-import type { DayRange } from "@/store/issue/intake/filters";
-import {
-  customRange,
-  customized,
-  presetOf,
-  presetRange,
-  tabStatuses,
-  toggledStatuses,
-} from "@/store/issue/intake/filters";
+import type { DayRange } from "@/lib/intake/filters";
+import { customRange, customized, presetOf, presetRange, tabStatuses, toggledStatuses } from "@/lib/intake/filters";
 // local imports
 import { useIntakePageState } from "../page-state";
 

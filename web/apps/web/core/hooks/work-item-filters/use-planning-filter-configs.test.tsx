@@ -26,7 +26,7 @@ import { FilterItem } from "@/components/rich-filters/filter-item/root";
 import { WorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/base";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { toProjectFilters } from "@/lib/issue-filters";
+import { toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { StoreContext } from "@/hooks/store/store-context";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";

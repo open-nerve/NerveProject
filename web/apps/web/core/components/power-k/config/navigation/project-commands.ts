@@ -23,9 +23,9 @@ import { handlePowerKNavigate } from "@/components/power-k/utils/navigation";
 import { useProject } from "@/hooks/store/use-project";
 import { useUser } from "@/hooks/store/user";
 // lib
-import { intakeEntryOn } from "@/lib/intake-entry";
+import { intakeEntryOn } from "@/lib/intake/intake-entry";
 import { planningEntryOn, type PlanningDomain } from "@/lib/planning-switch";
-import { viewEntryOn } from "@/lib/views-entry";
+import { viewEntryOn } from "@/lib/views/views-entry";
 
 type TPowerKProjectNavigationCommandKeys =
   | "nav_project_work_items"

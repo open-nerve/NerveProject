@@ -17,7 +17,7 @@ import { FilterDisplayProperties } from "@/components/issues/issue-layouts/filte
 import { StoreContext } from "@/hooks/store/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
-import { workspacePageId } from "@/store/issue/workspace/page-id";
+import { workspacePageId } from "@/lib/views/page-id";
 import type { RootStore } from "@/store/root.store";
 import { workspaceViewOf } from "@/store/views/fake-views";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";

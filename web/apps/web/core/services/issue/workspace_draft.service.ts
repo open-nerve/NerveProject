@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { ApiClient, Draft, DraftPage, DraftCreate, DraftUpdate, IssueDetail, operations } from "@nerve/api-client";
-import { draftPayload } from "./draft-input";
+import { draftPayload } from "@/lib/draft-input";
 import { unwrap } from "@/lib/api-error";
 export class WorkspaceDraftService {
   constructor(private readonly api: ApiClient) {}

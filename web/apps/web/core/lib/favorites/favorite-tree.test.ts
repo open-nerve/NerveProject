@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { Favorite } from "@nerve/api-client";
 import { favoriteFolder, favoriteOfTarget } from "@/store/favorites/fake-favorites";
-import { favoriteTree, siblingsOf } from "@/store/favorites/favorite-tree";
+import { favoriteTree, siblingsOf } from "@/lib/favorites/favorite-tree";
 
 // The sidebar's tree of one's favorites (M7/P7 spec 2.1): the top, and each folder's favorites under it, each in the
 // order nerve lists them, the greatest sequence first, then by id, both descending, whatever the list's order.

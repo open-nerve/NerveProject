@@ -6,7 +6,7 @@
 
 import React, { useRef, useState } from "react";
 import type { Draft } from "@nerve/api-client";
-import { draftInput } from "@/services/issue/draft-input";
+import { draftInput } from "@/lib/draft-input";
 import { draftPayloadFields } from "../issue-modal/draft-form";
 import { useTranslation } from "@nerve/i18n";
 import { observer } from "mobx-react";

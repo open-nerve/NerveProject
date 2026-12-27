@@ -5,8 +5,8 @@
 
 // nerve imports
 import type { IntakeTriage, IssueDetail, Project } from "@nerve/api-client";
-// store
-import { statusNow } from "@/store/issue/intake/status";
+// lib
+import { statusNow } from "@/lib/intake/status";
 // local imports
 import type { IntakeSelectionPort } from "../selection-port";
 

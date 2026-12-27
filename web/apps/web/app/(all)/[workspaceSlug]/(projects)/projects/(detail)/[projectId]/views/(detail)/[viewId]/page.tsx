@@ -26,7 +26,7 @@ import { useViews } from "@/hooks/store/use-views";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
 import { useSession } from "@/lib/auth/use-session";
-import { viewEntryOn } from "@/lib/views-entry";
+import { viewEntryOn } from "@/lib/views/views-entry";
 import type { Route } from "./+types/page";
 
 /**

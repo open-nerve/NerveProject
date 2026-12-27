@@ -8,7 +8,7 @@ import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
 import { WorkItemFilterStore, type IWorkItemFilterInstance } from "@nerve/shared-state";
 import { COLLECTION_OPERATOR, EIssuesStoreType, FILTER_FIELD_TYPE, type TWorkItemFilterExpression } from "@nerve/types";
 import { issueStoreTab } from "@/store/issue/fake-issues";
-import { toFilterExpression, toMemberFilters, toProjectFilters } from "@/lib/issue-filters";
+import { toFilterExpression, toMemberFilters, toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { FilterItem } from "@/components/rich-filters/filter-item/root";
 import { WorkItemFiltersHOC } from "./filters-hoc/base";
 

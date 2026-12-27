@@ -17,8 +17,7 @@ import { useIntake } from "@/hooks/store/use-intake";
 import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
 // lib
 import { followInSession } from "@/lib/in-session";
-// store
-import { customized } from "@/store/issue/intake/filters";
+import { customized } from "@/lib/intake/filters";
 // local imports
 import { useIntakePageState } from "../page-state";
 import type { IntakeList as IntakeListRead } from "../use-intake-list";

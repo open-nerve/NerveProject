@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
 import { sessionKey } from "@/lib/session-key";
 import { issueStoreTab } from "@/store/issue/fake-issues";
-import { workspacePageId } from "@/store/issue/workspace/page-id";
+import { workspacePageId } from "@/lib/views/page-id";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { useIssueListMount } from "./use-issue-list-mount";
 

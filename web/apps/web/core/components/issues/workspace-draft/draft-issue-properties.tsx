@@ -5,7 +5,7 @@
  */
 
 import type { Draft, IssueDraftPayload, Project } from "@nerve/api-client";
-import type { DraftEdits } from "@/services/issue/draft-input";
+import type { DraftEdits } from "@/lib/draft-input";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { usePlanningNames } from "@/hooks/use-planning-names";
 import { setAfter } from "@/lib/set-change";

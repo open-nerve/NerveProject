@@ -4,7 +4,7 @@ import type { Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { expect, vi, type Mock } from "vitest";
 import { Where, dialog, settle } from "@/components/common/fake-quick-actions";
-import type { ViewContent } from "@/store/views/view-content";
+import type { ViewContent } from "@/lib/views/view-content";
 import { CreateUpdateViewModal } from "./modal";
 
 // The view's dialog as a person uses it (P6a spec 2.4), for its tests: a page of web's views with the control that

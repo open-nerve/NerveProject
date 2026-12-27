@@ -12,7 +12,7 @@ import { useUserPermissions } from "@/hooks/store/user";
 // lib
 import { problemCode } from "@/lib/api-error";
 import { useSessionSWR } from "@/lib/use-session-swr";
-import { viewEntryOn } from "@/lib/views-entry";
+import { viewEntryOn } from "@/lib/views/views-entry";
 // store
 import { NoViewDraftError } from "@/store/issue/helpers/view-draft.service";
 

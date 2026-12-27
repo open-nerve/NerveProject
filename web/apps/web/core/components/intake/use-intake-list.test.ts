@@ -16,7 +16,7 @@ import {
   pageOf,
   snoozedToo,
 } from "@/store/issue/intake/fake-intake";
-import { filterKey } from "@/store/issue/intake/filters";
+import { filterKey } from "@/lib/intake/filters";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 
 // The read of a project's intake list the intake page's filters select (P5a spec 2.5), with fake-session-swr.ts's

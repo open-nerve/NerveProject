@@ -6,7 +6,7 @@
 
 import { getGroupByColumns, usePlanningGroupNames } from "../group-columns";
 import type { Issue, IssueCreate } from "@nerve/api-client";
-import { nonEmptyGroups, type Group } from "@/lib/paged-groups";
+import { nonEmptyGroups, type Group } from "@/lib/issue-list/paged-groups";
 import { useEffect, useRef } from "react";
 import { useParams } from "react-router";
 import { useSession } from "@/lib/auth/use-session";

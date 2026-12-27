@@ -5,7 +5,7 @@
 
 import type { ApiClient, ModulePreferences, ModulePreferencesUpdate } from "@nerve/api-client";
 import { unwrap } from "@/lib/api-error";
-import type { ModulePageFilters } from "@/lib/issue-filters";
+import type { ModulePageFilters } from "@/lib/issue-list/issue-filters";
 
 /** nerve's update of a module's page with the page's filters, which never hold module_id (P7b R18). */
 type ModulePreferencesChange = Omit<ModulePreferencesUpdate, "filters"> & { filters?: ModulePageFilters };

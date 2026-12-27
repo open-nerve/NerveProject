@@ -32,9 +32,8 @@ import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
 import { useSessionSWR } from "@/lib/use-session-swr";
-import { workspaceViewsCreatableBy, workspaceViewsOn } from "@/lib/views-entry";
-// store
-import { workspacePageId } from "@/store/issue/workspace/page-id";
+import { workspaceViewsCreatableBy, workspaceViewsOn } from "@/lib/views/views-entry";
+import { workspacePageId } from "@/lib/views/page-id";
 
 type TProps = {
   workspaceSlug: string;

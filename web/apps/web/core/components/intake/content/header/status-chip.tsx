@@ -18,8 +18,7 @@ import { useTranslation } from "@nerve/i18n";
 import { cn, findHowManyDaysLeft } from "@nerve/utils";
 // lib
 import { startOfToday } from "@/lib/today";
-// store
-import { statusNow } from "@/store/issue/intake/status";
+import { statusNow } from "@/lib/intake/status";
 
 /** How each status looks: its icon and its colours. */
 const LOOKS: Readonly<Record<IntakeStatus, { icon: typeof ClockOutline; className: string }>> = {

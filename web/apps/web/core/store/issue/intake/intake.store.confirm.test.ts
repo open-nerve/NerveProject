@@ -23,7 +23,7 @@ import {
   pageOf,
   snoozedToo,
 } from "@/store/issue/intake/fake-intake";
-import type { IntakeFilters } from "@/store/issue/intake/filters";
+import type { IntakeFilters } from "@/lib/intake/filters";
 import type { IIntakeStore } from "@/store/issue/intake/intake.store";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));

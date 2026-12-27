@@ -18,7 +18,7 @@ import type {
   TSupportedFilterForUpdate,
 } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
-import { toFilterExpression, toProjectFilters } from "@/lib/issue-filters";
+import { toFilterExpression, toProjectFilters } from "@/lib/issue-list/issue-filters";
 import type { IBaseIssueFilterStore } from "../helpers/issue-filter-helper.store";
 import { IssueFilterHelperStore } from "../helpers/issue-filter-helper.store";
 // types

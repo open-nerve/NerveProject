@@ -7,7 +7,7 @@ import type { Endpoint, FakeNerve } from "@/lib/auth/fake-nerve";
 import { answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { sent } from "@/store/fake-queue";
 import { acme, favoriteFolder, favoriteOfTarget, loadFavorites } from "@/store/favorites/fake-favorites";
-import { isTargetFavorite } from "@/store/favorites/favorite-tree";
+import { isTargetFavorite } from "@/lib/favorites/favorite-tree";
 import type { FavoriteStore } from "@/store/favorites/favorite.store";
 import { its } from "@/store/user/fake-permissions";
 import { ME, loadViews, viewOf, viewRequests, viewsTab, workspaceViewOf, workspaceViewsTab } from "./fake-views";

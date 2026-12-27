@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { notificationOf } from "./fake-notifications";
+import { notificationOf } from "@/store/notification/fake-notifications";
 import type { NotificationFilters } from "./filters";
 import { filterKey, filtersOf, listQuery, markAllBody, matches, snoozedNow, viewOffers } from "./filters";
 
