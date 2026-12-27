@@ -34,6 +34,7 @@ function Host({ editable, initialValue }: Props) {
     editable,
     enableHistory: true,
     forwardedRef: ref,
+    label: "Text",
     getEditorMetaData,
     initialValue,
     mentionHandler,

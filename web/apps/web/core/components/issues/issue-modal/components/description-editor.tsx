@@ -71,6 +71,7 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
               editable
               images={images}
               id="issue-modal-editor"
+              label={t("description")}
               // Read each time the editor is built, as a draft's is again once its images' lifetime is another. The
               // form has the loaded description only after the first build, and then holds what the user made of it.
               initialValue={(isDirty ? value : descriptionHtmlData) ?? ""}

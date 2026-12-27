@@ -99,7 +99,7 @@ export const createEditor = async ({
     element,
     editable,
     enablePasteRules: [CORE_EXTENSIONS.CUSTOM_LINK, CORE_EXTENSIONS.EMOJI],
-    editorProps: CoreEditorProps({ editorClassName: "consumer-editor", attributes }),
+    editorProps: CoreEditorProps({ editorClassName: "consumer-editor", attributes, label: "Text" }),
     extensions: [
       ...CoreEditorExtensions({
         disabledExtensions,

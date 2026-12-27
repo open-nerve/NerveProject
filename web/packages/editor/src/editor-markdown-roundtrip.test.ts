@@ -143,6 +143,7 @@ it("the consumer hook parses pasted Markdown once and still accepts intentional 
       disabledExtensions: ["image"],
       enableHistory: true,
       initialValue: "",
+      label: "Text",
       getEditorMetaData,
       mentionHandler,
     });

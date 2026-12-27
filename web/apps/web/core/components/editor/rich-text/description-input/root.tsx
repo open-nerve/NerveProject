@@ -195,6 +195,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
           ref={editorRef}
           images={images}
           id={entityId}
+          label={t("description")}
           issueSequenceId={issueSequenceId}
           disabledExtensions={disabledExtensions}
           initialValue={(disabled ? initialValue : localDescription) ?? "<p></p>"}

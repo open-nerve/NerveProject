@@ -157,7 +157,7 @@ test("I11 (page): real comment input ignores IME and empty submission, retains a
     }
   );
   expect((await answerTo(page, "POST", path, () => submit.click())).status()).toBe(422);
-  const field = page.getByRole("textbox", { name: "Comment", exact: true });
+  const field = page.getByRole("textbox", { name: "New comment", exact: true });
   await expect(field).toHaveAttribute("aria-invalid", "true");
   await expect(field).toBeFocused();
   await expect(field).toHaveAccessibleDescription("Required");

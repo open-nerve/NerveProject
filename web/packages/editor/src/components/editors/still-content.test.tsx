@@ -64,6 +64,7 @@ const Comment = ({ html, props }: { html: string; props?: Partial<ILiteTextEdito
     editable={false}
     initialValue={html}
     disabledExtensions={NONE_DISABLED}
+    label="Text"
     getEditorMetaData={() => ({ file_assets: [], user_mentions: [] })}
     mentionHandler={{ renderComponent: ({ entity_identifier }) => <b>@{entity_identifier}</b> }}
     {...props}

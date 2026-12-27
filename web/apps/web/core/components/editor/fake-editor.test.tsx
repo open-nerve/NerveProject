@@ -116,6 +116,7 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
       <Editor
         ref={ref as RefObject<EditorRefApi>}
         id="field"
+        label="Text"
         workspaceSlug="ws"
         workspaceId="id-ws"
         editable
@@ -144,6 +145,14 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {
     expect(told).toEqual([]);
     await act(async () => root.render(null));
     expect(ref.current).toBeNull();
+  });
+  it("says what its text is, and follows another name, as in another language", async () => {
+    await render();
+    expect(field().ariaLabel).toBe("Text");
+    await render({ label: "正文" });
+    expect(field().ariaLabel).toBe("正文");
+    await render({ label: "正文", editable: false });
+    expect(field().ariaLabel).toBe("正文");
   });
   it("does not follow another initial value, until it is built again", async () => {
     await render();

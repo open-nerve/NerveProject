@@ -112,6 +112,8 @@ export type IEditorProps = {
   id: string;
   initialValue: string;
   isTouchDevice?: boolean;
+  /** What the text is, for who does not see where it stands: a screen reader says it. */
+  label: string;
   mentionHandler: TMentionHandler;
   onEditorFocus?: () => void;
   /** The html of a document that is again the one that was opened is the HTML it was opened from, to the letter. */

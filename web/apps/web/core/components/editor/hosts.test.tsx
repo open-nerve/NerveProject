@@ -22,7 +22,7 @@ vi.mock("./lite-text/toolbar", () => ({ IssueCommentToolbar: () => null }));
 vi.mock("@/components/editor/embeds/mentions", () => ({ EditorMentionsRoot: () => null }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const scope = { workspaceSlug: "acme", workspaceId: "w1", id: "e1", initialValue: "<p></p>" };
+const scope = { workspaceSlug: "acme", workspaceId: "w1", id: "e1", label: "Text", initialValue: "<p></p>" };
 
 // what the editor's extensions are built from: another list, though as empty, has them built at each render
 it.each([
