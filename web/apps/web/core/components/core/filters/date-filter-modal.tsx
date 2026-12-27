@@ -5,6 +5,7 @@
  */
 
 import { useState } from "react";
+import { observer } from "mobx-react";
 import { Controller, useForm } from "react-hook-form";
 import { Button } from "@nerve/propel/button";
 import { Calendar } from "@nerve/propel/calendar";
@@ -12,7 +13,11 @@ import { CloseOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
 import { renderFormattedPayloadDate, renderFormattedDate, getDate } from "@nerve/utils";
+// hooks
+import { useUserProfile } from "@/hooks/store/user";
+// local
 import { DateFilterSelect } from "./date-filter-select";
+
 type Props = {
   title: string;
   handleClose: () => void;
@@ -26,8 +31,9 @@ type TFormValues = {
   date2: Date;
 };
 
-export function DateFilterModal({ title, handleClose, isOpen, onSelect }: Props) {
+export const DateFilterModal = observer(function DateFilterModal({ title, handleClose, isOpen, onSelect }: Props) {
   const { t, language } = useTranslation();
+  const weekStartsOn = useUserProfile().data?.start_of_the_week;
   const [defaultValues] = useState<TFormValues>(() => {
     const today = new Date();
     return {
@@ -90,6 +96,7 @@ export function DateFilterModal({ title, handleClose, isOpen, onSelect }: Props)
                     onChange(date);
                   }}
                   mode="single"
+                  weekStartsOn={weekStartsOn}
                   disabled={watch("filterType") === "range" && date2Value ? [{ after: date2Value }] : undefined}
                 />
               );
@@ -113,6 +120,7 @@ export function DateFilterModal({ title, handleClose, isOpen, onSelect }: Props)
                       onChange(date);
                     }}
                     mode="single"
+                    weekStartsOn={weekStartsOn}
                     disabled={date1Value ? [{ before: date1Value }] : undefined}
                   />
                 );
@@ -145,4 +153,4 @@ export function DateFilterModal({ title, handleClose, isOpen, onSelect }: Props)
       </form>
     </ModalCore>
   );
-}
+});
