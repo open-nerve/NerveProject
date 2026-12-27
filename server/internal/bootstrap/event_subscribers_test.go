@@ -57,7 +57,7 @@ func TestTheAppsEventSubscribers(t *testing.T) {
 			"planning.module_unarchived", "project.created", "project.updated", "project.deleted", "project.archived", "project.unarchived"}},
 	}
 	subscribers := eventSubscribers(issue.Provide(nil, nil), asset.Provide(nil), notification.Provide(nil), navigation.Provide(nil),
-		webhook.Provide(nil), jobInserter{}, webhook.Enqueueing{})
+		webhook.Provide(nil, webhook.Scheduling{}), jobInserter{})
 
 	t.Run("the fifteen, in their order", func(t *testing.T) {
 		takes := func(s shared.EventSubscriber) string {

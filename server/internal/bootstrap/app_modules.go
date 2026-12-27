@@ -117,11 +117,11 @@ func (w *wiring) webhookModule() *webhook.Module {
 	// one (M8 P2d spec R5, re-106 I2 (a)). A test delivery's chain's drain is inserted in its write's transaction (M8 P2d
 	// spec §2.8); a creation locks its workspace FOR NO KEY UPDATE and counts to webhook.max_per_workspace (M8 P2c spec
 	// R23). webhook.relink runs every webhook.relink_interval (M8 P2d spec §2.6).
-	return webhook.New(webhook.Deps{Pool: w.pool, Tx: w.tx.requests, JobTx: w.tx.patient, ReadTx: w.tx.snapshots, Clock: w.businessClock, Authorizer: w.authorizer,
+	return webhook.New(webhook.Deps{Ports: w.webhookPorts, Tx: w.tx.requests, JobTx: w.tx.patient, ReadTx: w.tx.snapshots, Clock: w.businessClock, Authorizer: w.authorizer,
 		Workspaces: webhookWorkspaces{directory: w.workspacePorts.WorkspaceDirectory, locks: w.workspacePorts.WorkspaceLocks},
 		Sealer:     webhookSealer{sealer: w.webhookSealer}, Addresses: webhookAddresses{client: w.webhookOutbound},
 		Renderer: webhookRenderer{issues: w.issues.WebhookRenderer(), plans: w.plans.WebhookRenderer(), projects: w.proj.WebhookRenderer()},
-		Poster:   webhookPoster{client: w.webhookOutbound}, DeliveryEnabled: w.cfg.Webhook.DeliveryEnabled, RetryDelays: w.cfg.Webhook.RetryDelays,
+		Poster:   webhookPoster{client: w.webhookOutbound}, RetryDelays: w.cfg.Webhook.RetryDelays,
 		DisableAfter: w.cfg.Webhook.DisableAfter, WorkspaceInFlight: max(1, w.cfg.Jobs.WebhookWorkers-1), Version: buildinfo.Get().Version,
 		Inserter: w.inserter, MaxPerWorkspace: w.cfg.Webhook.MaxPerWorkspace, RelinkInterval: w.cfg.Webhook.RelinkInterval, Logger: w.logger})
 }

@@ -46,7 +46,9 @@ func (w *wiring) provide() {
 	w.planningPorts = planning.Provide(w.pool, planningProjects{projects: w.projectPorts.PlanningProjects})
 	w.notificationPorts = notification.Provide(w.pool)
 	w.navigationPorts = navigation.Provide(w.pool)
-	w.webhookPorts = webhook.Provide(w.pool)
+	// The runtime clock is the wall clock: the business clock may be shifted, and a delivery waits in real time (M8 P2d
+	// spec R13).
+	w.webhookPorts = webhook.Provide(w.pool, webhook.Scheduling{Enabled: w.cfg.Webhook.DeliveryEnabled, RuntimeNow: time.Now})
 	w.auditPorts = audit.Provide(w.pool)
 	w.imageBindings = asset.NewImageBindings(w.assetPorts, w.businessClock)
 	w.imageReader = asset.NewImageReader(w.assetPorts, w.assets.store, w.assets.runtimeNow)
@@ -70,19 +72,15 @@ func (w *wiring) provide() {
 }
 
 // dispatchEvents builds the job inserter, then on it the dispatcher every
-// module publishes to, with every module's subscribers (eventSubscribers):
-// the webhooks' deliveries inserted, and their chains started, while
-// webhook.delivery_enabled is on, on the runtime clock (M8 P2d spec §2.8,
-// R13).
+// module publishes to, with every module's subscribers (eventSubscribers).
 func (w *wiring) dispatchEvents() error {
 	client, err := jobs.NewInserter(w.pool)
 	if err != nil {
 		return err
 	}
 	w.inserter = jobInserter{client: client}
-	enqueueing := webhook.Enqueueing{Enabled: w.cfg.Webhook.DeliveryEnabled, RuntimeNow: time.Now}
 	w.events, err = newDispatcher(eventTypes(), eventSubscribers(w.issuePorts, w.assetPorts, w.notificationPorts, w.navigationPorts, w.webhookPorts,
-		w.inserter, enqueueing))
+		w.inserter))
 	return err
 }
 
