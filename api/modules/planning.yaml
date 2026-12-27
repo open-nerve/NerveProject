@@ -63,8 +63,6 @@ paths:
         too (planning.cycle_dates_overlap). The new cycle comes first: its sort
         order is the lowest of the project's undeleted cycles, archived ones
         too, less 10000, or 65535 when it has none. Its owner is the caller.
-        Everything is decided after the project's row is locked, and written at
-        one moment by the caller.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, project.not_found, forbidden, project.archived, planning.cycles_disabled, planning.cycle_dates_overlap, server_busy]
       requestBody:
@@ -113,27 +111,25 @@ paths:
       tags: [planning]
       summary: Change a cycle
       description: >-
-        For its project's admins and members, not its guests, and not a
-        caller who sees only their own work items there. Each field given is
-        changed, each left out kept; start_date and end_date may each be
-        given alone or null. The name has 1–255 characters without its
-        surrounding white space, which is dropped, and no NUL; the
-        description no NUL; the sort order is a number (validation_failed);
-        these are checked before the cycle is looked at. A cycle that does
-        not exist or is deleted, one whose project is deleted, and one whose
-        project the caller does not see answer planning.cycle_not_found; a
-        caller who may not change it, forbidden; an archived project,
-        project.archived; cycles turned off, planning.cycles_disabled; an
-        archived cycle refuses any change, one of nothing too
-        (planning.archived); a completed cycle, any field but sort_order,
-        even given as it is (planning.cycle_completed). The dates given, each
-        else the cycle's, must be both or neither with the start not after the
-        end (validation_failed, at the date given alone, or where they part
-        when both are given), and may not share a day with another undeleted
-        cycle of the project, archived ones too
-        (planning.cycle_dates_overlap). A change of nothing writes nothing
-        and answers the cycle as it is. Everything is decided after the
-        project's row is locked, and written at one moment by the caller.
+        For its project's admins and members, not its guests, and not a caller
+        who sees only their own work items there. Each field given is changed,
+        each left out kept; start_date and end_date may each be given alone or
+        null. The name has 1–255 characters without its surrounding white space,
+        which is dropped, and no NUL; the description no NUL; the sort order is
+        a number (validation_failed); these are checked before the cycle is
+        looked at. A cycle that does not exist or is deleted, one whose project
+        is deleted, and one whose project the caller does not see answer
+        planning.cycle_not_found; a caller who may not change it, forbidden; an
+        archived project, project.archived; cycles turned off,
+        planning.cycles_disabled; an archived cycle refuses any change, one of
+        nothing too (planning.archived); a completed cycle, any field but
+        sort_order, even given as it is (planning.cycle_completed). The dates
+        given, each else the cycle's, must be both or neither with the start not
+        after the end (validation_failed, at the date given alone, or where they
+        part when both are given), and may not share a day with another
+        undeleted cycle of the project, archived ones too
+        (planning.cycle_dates_overlap). A change of nothing writes nothing and
+        answers the cycle as it is.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, planning.cycle_not_found, forbidden, project.archived, planning.cycles_disabled, planning.archived,
         planning.cycle_completed, planning.cycle_dates_overlap, server_busy]
@@ -157,15 +153,14 @@ paths:
       tags: [planning]
       summary: Delete a cycle
       description: >-
-        For its project's admins, and for the member who created it; not
-        another member, not a guest, and not a caller who sees only their own
-        work items there. Whatever its status and archive. A cycle that does
-        not exist or is deleted, one whose project is deleted, and one whose
-        project the caller does not see answer planning.cycle_not_found; a
-        caller who may not delete it, forbidden; an archived project,
-        project.archived; cycles turned off, planning.cycles_disabled.
-        Decided after the project's row is locked; its deletion and its last
-        change are one moment, the caller's. It is read no more.
+        For its project's admins, and for the member who created it; not another
+        member, not a guest, and not a caller who sees only their own work items
+        there. Whatever its status and archive. A cycle that does not exist or
+        is deleted, one whose project is deleted, and one whose project the
+        caller does not see answer planning.cycle_not_found; a caller who may
+        not delete it, forbidden; an archived project, project.archived; cycles
+        turned off, planning.cycles_disabled. Its deletion and its last change
+        are one moment, the caller's. It is read no more.
       security: [{bearer: []}]
       x-problem-codes: [planning.cycle_not_found, forbidden, project.archived, planning.cycles_disabled, server_busy]
       responses:
@@ -181,17 +176,15 @@ paths:
       tags: [planning]
       summary: Archive a completed cycle
       description: >-
-        For its project's admins and members, not its guests, and not a
-        caller who sees only their own work items there. Only a cycle
-        completed on the project's calendar day is archived
-        (planning.cycle_not_completed); one archived already is answered as
-        it is, nothing written. A cycle that does not exist or is deleted,
-        one whose project is deleted, and one whose project the caller does
-        not see answer planning.cycle_not_found; a caller who may not change
-        it, forbidden; an archived project, project.archived; cycles turned
-        off, planning.cycles_disabled. Decided after the project's row is
-        locked; archived_at and the cycle's last change are one moment, the
-        caller's.
+        For its project's admins and members, not its guests, and not a caller
+        who sees only their own work items there. Only a cycle completed on the
+        project's calendar day is archived (planning.cycle_not_completed); one
+        archived already is answered as it is, nothing written. A cycle that
+        does not exist or is deleted, one whose project is deleted, and one
+        whose project the caller does not see answer planning.cycle_not_found; a
+        caller who may not change it, forbidden; an archived project,
+        project.archived; cycles turned off, planning.cycles_disabled. The
+        cycle's archived_at and its last change are one moment, the caller's.
       security: [{bearer: []}]
       x-problem-codes: [planning.cycle_not_found, forbidden, project.archived, planning.cycles_disabled, planning.cycle_not_completed, server_busy]
       responses:
@@ -211,15 +204,14 @@ paths:
       tags: [planning]
       summary: Unarchive a cycle
       description: >-
-        For its project's admins and members, not its guests, and not a
-        caller who sees only their own work items there; whatever the cycle's
-        status. One not archived is answered as it is, nothing written. A
-        cycle that does not exist or is deleted, one whose project is
-        deleted, and one whose project the caller does not see answer
-        planning.cycle_not_found; a caller who may not change it, forbidden;
-        an archived project, project.archived; cycles turned off,
-        planning.cycles_disabled. Decided after the project's row is locked;
-        the cycle's last change is the caller's at that moment.
+        For its project's admins and members, not its guests, and not a caller
+        who sees only their own work items there; whatever the cycle's status.
+        One not archived is answered as it is, nothing written. A cycle that
+        does not exist or is deleted, one whose project is deleted, and one
+        whose project the caller does not see answer planning.cycle_not_found; a
+        caller who may not change it, forbidden; an archived project,
+        project.archived; cycles turned off, planning.cycles_disabled. The
+        cycle's last change is then the caller's.
       security: [{bearer: []}]
       x-problem-codes: [planning.cycle_not_found, forbidden, project.archived, planning.cycles_disabled, server_busy]
       responses:
@@ -268,27 +260,26 @@ paths:
       tags: [planning]
       summary: Move a completed cycle's unfinished work items to another cycle
       description: >-
-        For its project's admins and members, not its guests, and not a
-        caller who sees only their own work items there. The work items in the
-        cycle by an undeleted membership, undeleted and not archived, whose
-        state is of the backlog, unstarted or started group, whoever made
-        them, leave it and join the target cycle; completed, cancelled and
-        archived ones stay. Each moved work item gets one row of activity
-        naming both cycles and is last changed by the caller. First, unless
-        it is frozen already, the cycle's progress is frozen with the numbers
-        it has before the move (CycleProgress.progress_snapshot). With none
-        left to move, the answer is 0, the freeze written all the same; a
-        transfer may be repeated. A cycle that does not exist or is deleted,
-        one whose project is deleted, and one whose project the caller does
-        not see answer planning.cycle_not_found; a caller who may not change
-        it, forbidden; an archived project, project.archived; cycles turned
-        off, planning.cycles_disabled; an archived cycle, planning.archived.
-        The target must be another undeleted cycle of the same project
-        (validation_failed at target_cycle_id), not archived
-        (planning.archived). Then, on the project's calendar day, the cycle
-        must be completed (planning.cycle_not_completed) and the target not
-        (planning.cycle_completed). Everything is decided after the project's
-        row is locked, and written at one moment by the caller.
+        For its project's admins and members, not its guests, and not a caller
+        who sees only their own work items there. The work items in the cycle by
+        an undeleted membership, undeleted and not archived, whose state is of
+        the backlog, unstarted or started group, whoever made them, leave it and
+        join the target cycle; completed, cancelled and archived ones stay. Each
+        moved work item gets one row of activity naming both cycles and is last
+        changed by the caller. First, unless it is frozen already, the cycle's
+        progress is frozen with the numbers it has before the move
+        (CycleProgress.progress_snapshot). With none left to move, the answer is
+        0, the freeze written all the same; a transfer may be repeated. A cycle
+        that does not exist or is deleted, one whose project is deleted, and one
+        whose project the caller does not see answer planning.cycle_not_found; a
+        caller who may not change it, forbidden; an archived project,
+        project.archived; cycles turned off, planning.cycles_disabled; an
+        archived cycle, planning.archived. The target must be another undeleted
+        cycle of the same project (validation_failed at target_cycle_id), not
+        archived (planning.archived). Then, on the project's calendar day, the
+        cycle must be completed (planning.cycle_not_completed) and the target
+        not (planning.cycle_completed). The freeze and the move are made
+        together, or neither is.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, planning.cycle_not_found, forbidden, project.archived, planning.cycles_disabled, planning.archived,
         planning.cycle_not_completed, planning.cycle_completed, server_busy]
@@ -349,27 +340,26 @@ paths:
       tags: [planning]
       summary: Create a module in a project
       description: >-
-        For the project's admins and members, not its guests, and not a
-        caller who sees only their own work items there. The name has 1–255
-        characters without its surrounding white space, which is dropped,
-        and no NUL; the description has no NUL and is empty when it is left
-        out; the status is one of ModuleStatus, planned when it is left out;
-        the start and target dates are days, each given alone or neither,
-        the start not after the target; member_ids names at most 100
-        accounts, each once (validation_failed). The values are checked
-        before the project is looked at. A project that does not exist, is
-        deleted, or that the caller does not see answers project.not_found;
-        one they see but whose modules they may not change, forbidden; an
-        archived project, project.archived; a project whose modules are
-        turned off (Project.module_view), planning.modules_disabled. After
-        the project's row is locked, the lead and each member must be an
-        active member of the project who is not its guest
-        (validation_failed, at lead_id or member_ids[i]); and no other
-        undeleted module of the project, archived ones too, may have the
-        name, in any case (planning.module_name_taken). The new module comes
-        first: its sort order is the lowest of the project's undeleted
-        modules, archived ones too, less 10000, or 65535 when it has none.
-        It and its members' rows are written at one moment by the caller.
+        For the project's admins and members, not its guests, and not a caller
+        who sees only their own work items there. The name has 1–255 characters
+        without its surrounding white space, which is dropped, and no NUL; the
+        description has no NUL and is empty when it is left out; the status is
+        one of ModuleStatus, planned when it is left out; the start and target
+        dates are days, each given alone or neither, the start not after the
+        target; member_ids names at most 100 accounts, each once
+        (validation_failed). The values are checked before the project is looked
+        at. A project that does not exist, is deleted, or that the caller does
+        not see answers project.not_found; one they see but whose modules they
+        may not change, forbidden; an archived project, project.archived; a
+        project whose modules are turned off (Project.module_view),
+        planning.modules_disabled. Then the lead and each member must be an
+        active member of the project who is not its guest (validation_failed, at
+        lead_id or member_ids[i]); and no other undeleted module of the project,
+        archived ones too, may have the name, in any case
+        (planning.module_name_taken). The new module comes first: its sort order
+        is the lowest of the project's undeleted modules, archived ones too,
+        less 10000, or 65535 when it has none. It and its members' rows are
+        written at one moment by the caller.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, project.not_found, forbidden, project.archived, planning.modules_disabled, planning.module_name_taken,
         server_busy]
@@ -418,36 +408,41 @@ paths:
       operationId: updateModule
       tags: [planning]
       summary: Change a module
-      description: >-
-        For its project's admins and members, not its guests, and not a
-        caller who sees only their own work items there. Each field given is
-        changed, each left out kept; start_date, target_date and lead_id may
-        each be given alone, and null clears it. member_ids, given, is the
-        module's whole set of members: those it leaves out are removed,
-        those it adds are added, those it keeps are left as they are. The
-        name has 1–255 characters without its surrounding white space, which
-        is dropped, and no NUL; the description no NUL; the status is one of
-        ModuleStatus; member_ids names at most 100 accounts, each once; the
-        sort order is a number (validation_failed); these are checked before
-        the module is looked at. A module that does not exist or is deleted,
-        one whose project is deleted, and one whose project the caller does
-        not see answer planning.module_not_found; a caller who may not
-        change it, forbidden; an archived project, project.archived; modules
-        turned off, planning.modules_disabled; an archived module refuses any
-        change, one of nothing too (planning.archived). After the project's
-        row is locked: the dates given, each else the module's, may not put
-        the start after the target (validation_failed, at start_date when it
-        is given alone, else at target_date); a lead given anew and each
-        member added must be an active member of the project who is not its
-        guest (validation_failed, at lead_id or member_ids[i]), while a lead
-        or a member kept is not looked at, even one who has left the
-        project; and no other undeleted module of the project, archived ones
-        too, may have the name, in any case (planning.module_name_taken),
-        while its own name in another case is its to take. A change of
-        nothing, member_ids naming its members in any order too, writes
-        nothing and answers the module as it is. The module's change and its
-        removed and added members' rows are written at one moment by the
-        caller.
+      description: |-
+        Send the fields to change; the answer is the module as changed. For its
+        project's admins and members, not its guests, and not a caller who sees
+        only their own work items there.
+
+        Each field given is changed, each left out kept; start_date, target_date
+        and lead_id may each be given alone, and null clears it. member_ids,
+        given, is the module's whole set of members: those it leaves out are
+        removed, those it adds are added, those it keeps are left as they are. A
+        change of nothing, member_ids naming its members in any order too,
+        writes nothing and answers the module as it is.
+
+        Refusals, in this order:
+
+        1. validation_failed, before the module is looked at: the name has 1–255
+           characters without its surrounding white space, which is dropped, and
+           no NUL; the description no NUL; the status is one of ModuleStatus;
+           member_ids names at most 100 accounts, each once; the sort order is a
+           number.
+        2. planning.module_not_found: a module that does not exist or is
+           deleted, one whose project is deleted, and one whose project the
+           caller does not see.
+        3. forbidden: a caller who may not change it.
+        4. project.archived; then planning.modules_disabled, while the project's
+           modules are turned off; then planning.archived: an archived module
+           refuses any change, one of nothing too.
+        5. validation_failed, every problem at once: the dates given, each else
+           the module's, do not put the start after the target (at start_date
+           when it is given alone, else at target_date); a lead given anew and
+           each member added is an active member of the project who is not its
+           guest (at lead_id or member_ids[i]), while a lead or a member kept is
+           not looked at, even one who has left the project.
+        6. planning.module_name_taken: no other undeleted module of the project,
+           archived ones too, has the name, in any case; its own name in another
+           case is its to take.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, planning.module_not_found, forbidden, project.archived, planning.modules_disabled, planning.archived,
         planning.module_name_taken, server_busy]
@@ -471,16 +466,15 @@ paths:
       tags: [planning]
       summary: Delete a module
       description: >-
-        For its project's admins, and for the member who created it; not
-        another member, not a guest, and not a caller who sees only their own
-        work items there. Whatever its status and archive. A module that does
-        not exist or is deleted, one whose project is deleted, and one whose
-        project the caller does not see answer planning.module_not_found; a
-        caller who may not delete it, forbidden; an archived project,
-        project.archived; modules turned off, planning.modules_disabled.
-        Decided after the project's row is locked; its deletion, the
-        deletion of its members and of its links, and its last change are
-        one moment, the caller's. It is read no more, nor are its links.
+        For its project's admins, and for the member who created it; not another
+        member, not a guest, and not a caller who sees only their own work items
+        there. Whatever its status and archive. A module that does not exist or
+        is deleted, one whose project is deleted, and one whose project the
+        caller does not see answer planning.module_not_found; a caller who may
+        not delete it, forbidden; an archived project, project.archived; modules
+        turned off, planning.modules_disabled. Its deletion, the deletion of its
+        members and of its links, and its last change are one moment, the
+        caller's. It is read no more, nor are its links.
       security: [{bearer: []}]
       x-problem-codes: [planning.module_not_found, forbidden, project.archived, planning.modules_disabled, server_busy]
       responses:
@@ -496,17 +490,15 @@ paths:
       tags: [planning]
       summary: Archive a completed or cancelled module
       description: >-
-        For its project's admins and members, not its guests, and not a
-        caller who sees only their own work items there. Only a module whose
-        status is completed or cancelled is archived
-        (planning.module_not_closed); one archived already is answered as it
-        is, nothing written. A module that does not exist or is deleted, one
-        whose project is deleted, and one whose project the caller does not
-        see answer planning.module_not_found; a caller who may not change it,
-        forbidden; an archived project, project.archived; modules turned
-        off, planning.modules_disabled. Decided after the project's row is
-        locked; archived_at and the module's last change are one moment, the
-        caller's.
+        For its project's admins and members, not its guests, and not a caller
+        who sees only their own work items there. Only a module whose status is
+        completed or cancelled is archived (planning.module_not_closed); one
+        archived already is answered as it is, nothing written. A module that
+        does not exist or is deleted, one whose project is deleted, and one
+        whose project the caller does not see answer planning.module_not_found;
+        a caller who may not change it, forbidden; an archived project,
+        project.archived; modules turned off, planning.modules_disabled. The
+        module's archived_at and its last change are one moment, the caller's.
       security: [{bearer: []}]
       x-problem-codes: [planning.module_not_found, forbidden, project.archived, planning.modules_disabled, planning.module_not_closed, server_busy]
       responses:
@@ -526,15 +518,14 @@ paths:
       tags: [planning]
       summary: Unarchive a module
       description: >-
-        For its project's admins and members, not its guests, and not a
-        caller who sees only their own work items there; whatever the module's
-        status. One not archived is answered as it is, nothing written. A
-        module that does not exist or is deleted, one whose project is
-        deleted, and one whose project the caller does not see answer
-        planning.module_not_found; a caller who may not change it,
-        forbidden; an archived project, project.archived; modules turned
-        off, planning.modules_disabled. Decided after the project's row is
-        locked; the module's last change is the caller's at that moment.
+        For its project's admins and members, not its guests, and not a caller
+        who sees only their own work items there; whatever the module's status.
+        One not archived is answered as it is, nothing written. A module that
+        does not exist or is deleted, one whose project is deleted, and one
+        whose project the caller does not see answer planning.module_not_found;
+        a caller who may not change it, forbidden; an archived project,
+        project.archived; modules turned off, planning.modules_disabled. The
+        module's last change is then the caller's.
       security: [{bearer: []}]
       x-problem-codes: [planning.module_not_found, forbidden, project.archived, planning.modules_disabled, server_busy]
       responses:
@@ -607,22 +598,20 @@ paths:
       tags: [planning]
       summary: Add a link to a module
       description: >-
-        For its project's admins and members, not its guests, and not a
-        caller who sees only their own work items there. The URL has its
-        surrounding white space dropped and http:// added when it names no
-        scheme; it is an HTTP or HTTPS URL without credentials, zones or
-        control characters, of at most 2048 characters; the title, null or
-        empty too, has at most 255 characters and no NUL (validation_failed),
-        checked before the module is looked at. A module that does not exist
-        or is deleted, one whose project is deleted, and one whose project
-        the caller does not see answer planning.module_not_found; a caller
-        who may not change it, forbidden; an archived project,
-        project.archived; modules turned off, planning.modules_disabled; an
-        archived module, planning.archived. Another undeleted link of the
-        module may not have the URL, as it is spelt
-        (planning.module_link_exists). Decided after the project's row is
-        locked, and written at one moment by the caller; its preview
-        metadata is empty.
+        For its project's admins and members, not its guests, and not a caller
+        who sees only their own work items there. The URL has its surrounding
+        white space dropped and http:// added when it names no scheme; it is an
+        HTTP or HTTPS URL without credentials, zones or control characters, of
+        at most 2048 characters; the title, null or empty too, has at most 255
+        characters and no NUL (validation_failed), checked before the module is
+        looked at. A module that does not exist or is deleted, one whose project
+        is deleted, and one whose project the caller does not see answer
+        planning.module_not_found; a caller who may not change it, forbidden; an
+        archived project, project.archived; modules turned off,
+        planning.modules_disabled; an archived module, planning.archived.
+        Another undeleted link of the module may not have the URL, as it is
+        spelt (planning.module_link_exists). The new link's preview metadata is
+        empty.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, planning.module_not_found, forbidden, project.archived, planning.modules_disabled, planning.archived,
         planning.module_link_exists, server_busy]
@@ -649,20 +638,19 @@ paths:
       tags: [planning]
       summary: Change a module's link
       description: >-
-        For its project's admins and members, not its guests, and not a
-        caller who sees only their own work items there, whoever added it. The
-        URL and the title are checked as createModuleLink's, each when given,
-        before the link is looked at; the title may be given alone, null
-        clears it. A link that does not exist or is deleted, one whose module
-        or project is deleted, and one whose project the caller does not see
-        answer planning.module_link_not_found; a caller who may not change
-        it, forbidden; an archived project, project.archived; modules turned
-        off, planning.modules_disabled; an archived module, planning.archived,
-        for a change of nothing too. Another undeleted link of the module may
-        not have the URL (planning.module_link_exists). A change of nothing
-        writes nothing and answers the link as it is. A changed URL empties
-        its preview metadata; a title alone keeps it. Decided after the
-        project's row is locked, and written at one moment by the caller.
+        For its project's admins and members, not its guests, and not a caller
+        who sees only their own work items there, whoever added it. The URL and
+        the title are checked as createModuleLink's, each when given, before the
+        link is looked at; the title may be given alone, null clears it. A link
+        that does not exist or is deleted, one whose module or project is
+        deleted, and one whose project the caller does not see answer
+        planning.module_link_not_found; a caller who may not change it,
+        forbidden; an archived project, project.archived; modules turned off,
+        planning.modules_disabled; an archived module, planning.archived, for a
+        change of nothing too. Another undeleted link of the module may not have
+        the URL (planning.module_link_exists). A change of nothing writes
+        nothing and answers the link as it is. A changed URL empties its preview
+        metadata; a title alone keeps it.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, planning.module_link_not_found, forbidden, project.archived, planning.modules_disabled,
         planning.archived, planning.module_link_exists, server_busy]
@@ -686,15 +674,15 @@ paths:
       tags: [planning]
       summary: Remove a module's link
       description: >-
-        For its project's admins and members, not its guests, and not a
-        caller who sees only their own work items there, whoever added it. A
-        link that does not exist or is deleted, one whose module or project
-        is deleted, and one whose project the caller does not see answer
+        For its project's admins and members, not its guests, and not a caller
+        who sees only their own work items there, whoever added it. A link that
+        does not exist or is deleted, one whose module or project is deleted,
+        and one whose project the caller does not see answer
         planning.module_link_not_found; a caller who may not change it,
         forbidden; an archived project, project.archived; modules turned off,
-        planning.modules_disabled; an archived module, planning.archived.
-        Decided after the project's row is locked; its deletion and its last
-        change are one moment, the caller's. It is read no more.
+        planning.modules_disabled; an archived module, planning.archived. Its
+        deletion and its last change are one moment, the caller's. It is read no
+        more.
       security: [{bearer: []}]
       x-problem-codes: [planning.module_link_not_found, forbidden, project.archived, planning.modules_disabled, planning.archived, server_busy]
       responses:
@@ -735,23 +723,20 @@ paths:
       tags: [planning]
       summary: Change the caller's display settings on a cycle's page
       description: >-
-        For its project's admins, members and guests, their own settings,
-        also a caller who sees only their own work items there, whether the
-        project's cycles are turned on or off and whether the project or the
-        cycle is archived. The fields given change and the others stay; each
-        top-level field is replaced whole, and the first change stores the
-        caller's settings, the defaults with the change applied. The filters
-        have no cycle_id, the page's list being its cycle's (bad_request).
-        Invalid saved filter or display words are refused with indexed field
-        paths (validation_failed), before the cycle is looked at. An empty
-        filters object clears filtering, and empty arrays are retained. A
-        cycle that does not exist or is deleted, one whose project is
-        deleted, and one whose project the caller does not see answer
-        planning.cycle_not_found; one whose project they see but are not a
-        member of, forbidden. Decided after the project's row is locked for
-        share, which the cycle's deletion waits for or is waited for by: the
-        settings of a deleted cycle are deleted with it. Written at one
-        moment by the caller.
+        For its project's admins, members and guests, their own settings, also a
+        caller who sees only their own work items there, whether the project's
+        cycles are turned on or off and whether the project or the cycle is
+        archived. The fields given change and the others stay; each top-level
+        field is replaced whole, and the first change stores the caller's
+        settings, the defaults with the change applied. The filters have no
+        cycle_id, the page's list being its cycle's (bad_request). Invalid saved
+        filter or display words are refused with indexed field paths
+        (validation_failed), before the cycle is looked at. An empty filters
+        object clears filtering, and empty arrays are retained. A cycle that
+        does not exist or is deleted, one whose project is deleted, and one
+        whose project the caller does not see answer planning.cycle_not_found;
+        one whose project they see but are not a member of, forbidden. The
+        settings of a deleted cycle are deleted with it.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, planning.cycle_not_found, forbidden, server_busy]
       requestBody:
@@ -802,23 +787,20 @@ paths:
       tags: [planning]
       summary: Change the caller's display settings on a module's page
       description: >-
-        For its project's admins, members and guests, their own settings,
-        also a caller who sees only their own work items there, whether the
-        project's modules are turned on or off and whether the project or the
-        module is archived. The fields given change and the others stay; each
-        top-level field is replaced whole, and the first change stores the
-        caller's settings, the defaults with the change applied. The filters
-        have no module_id, the page's list being its module's (bad_request).
-        Invalid saved filter or display words are refused with indexed field
-        paths (validation_failed), before the module is looked at. An empty
-        filters object clears filtering, and empty arrays are retained. A
-        module that does not exist or is deleted, one whose project is
-        deleted, and one whose project the caller does not see answer
-        planning.module_not_found; one whose project they see but are not a
-        member of, forbidden. Decided after the project's row is locked for
-        share, which the module's deletion waits for or is waited for by: the
-        settings of a deleted module are deleted with it. Written at one
-        moment by the caller.
+        For its project's admins, members and guests, their own settings, also a
+        caller who sees only their own work items there, whether the project's
+        modules are turned on or off and whether the project or the module is
+        archived. The fields given change and the others stay; each top-level
+        field is replaced whole, and the first change stores the caller's
+        settings, the defaults with the change applied. The filters have no
+        module_id, the page's list being its module's (bad_request). Invalid
+        saved filter or display words are refused with indexed field paths
+        (validation_failed), before the module is looked at. An empty filters
+        object clears filtering, and empty arrays are retained. A module that
+        does not exist or is deleted, one whose project is deleted, and one
+        whose project the caller does not see answer planning.module_not_found;
+        one whose project they see but are not a member of, forbidden. The
+        settings of a deleted module are deleted with it.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, planning.module_not_found, forbidden, server_busy]
       requestBody:

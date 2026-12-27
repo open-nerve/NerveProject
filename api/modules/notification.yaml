@@ -120,22 +120,20 @@ paths:
       tags: [notification]
       summary: Mark the caller's unread notifications in a workspace read
       description: >-
-        Marks read the caller's unread notifications in the workspace that
-        the body's filters select, as listNotifications' filters of the same
-        names select them, of those they see as it lists them. When it starts
-        it reads its moment and what they see, once: a notification of a
-        change after that moment is not marked, nor one of a project they no
-        longer read, and read_at is that moment for every one it marks. It
-        marks them in batches, each in a transaction of its own, and never
-        waits for a notification another write holds: it passes over one
-        being deleted, or being changed at that moment, which it may then
-        leave unread. A notification of a change before its moment that is
-        sent while it runs may be marked. When a batch fails it answers that
-        error, and the batches before it stay marked: asking again marks the
-        rest. A tab or a type that listNotifications would refuse answers 422
-        validation_failed on it, and snoozed true with archived true
-        not_allowed on snoozed. A workspace that does not exist, is deleted,
-        or of which the caller is not an active member answers
+        Marks read the caller's unread notifications in the workspace that the
+        body's filters select, as listNotifications' filters of the same names
+        select them, of those they see as it lists them. When it starts it reads
+        its moment and what they see, once: a notification of a change after
+        that moment is not marked, nor one of a project they no longer read, and
+        read_at is that moment for every one it marks. It marks them in batches,
+        and passes over a notification that is being deleted or changed at that
+        moment, which it may then leave unread. A notification of a change
+        before its moment that is sent while it runs may be marked. When a batch
+        fails it answers that error, and the batches before it stay marked:
+        asking again marks the rest. A tab or a type that listNotifications
+        would refuse answers 422 validation_failed on it, and snoozed true with
+        archived true not_allowed on snoozed. A workspace that does not exist,
+        is deleted, or of which the caller is not an active member answers
         workspace.not_found.
       security: [{bearer: []}]
       x-problem-codes: [workspace.not_found, validation_failed, server_busy]
@@ -162,25 +160,23 @@ paths:
       tags: [notification]
       summary: Change the caller's notification
       description: >-
-        Changes the states of the caller's own notification, each on its
-        own: read true marks it read when it is not, with read_at the moment
-        of the change, and keeps it as it is when it is; false marks it
-        unread. archived does the same with archived_at. snoozed_till, a
-        moment after now, snoozes it until then; null ends its snooze. A
-        field left out stays as it is; {} changes nothing and answers the
-        notification. A notification that does not exist, is deleted, is
-        another's, is of a workspace of which the caller is not an active
-        member, of a project they do not read now, or, in a project where they
-        see only their own work items, of a work item they did not create,
-        answers notification.not_found, the same answer as an id that never
-        was. That is decided before the values are: a snoozed_till that is
-        not after now answers 422 must_be_future on snoozed_till on the
-        caller's own notification that they see, and notification.not_found
-        on any other. null for read or archived, or a value of another type,
-        answers 400 bad_request. The notification is locked and the moment
-        read after the lock; a wait for the lock that lasts too long answers
-        server_busy. The answer is the notification as listNotifications
-        answers it.
+        Changes the states of the caller's own notification, each on its own:
+        read true marks it read when it is not, with read_at the moment of the
+        change, and keeps it as it is when it is; false marks it unread.
+        archived does the same with archived_at. snoozed_till, a moment after
+        now, snoozes it until then; null ends its snooze. A field left out stays
+        as it is; {} changes nothing and answers the notification. A
+        notification that does not exist, is deleted, is another's, is of a
+        workspace of which the caller is not an active member, of a project they
+        do not read now, or, in a project where they see only their own work
+        items, of a work item they did not create, answers
+        notification.not_found, the same answer as an id that never was. That is
+        decided before the values are: a snoozed_till that is not after now
+        answers 422 must_be_future on snoozed_till on the caller's own
+        notification that they see, and notification.not_found on any other.
+        null for read or archived, or a value of another type, answers 400
+        bad_request. The answer is the notification as listNotifications answers
+        it.
       security: [{bearer: []}]
       x-problem-codes: [notification.not_found, validation_failed, server_busy]
       requestBody:

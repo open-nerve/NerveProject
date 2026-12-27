@@ -31,6 +31,28 @@ info:
     limit (`server.max_body_bytes`); a larger one answers 413
     `payload_too_large`.
 
+    A body that is not JSON, or not of the shape its operation declares, answers
+    400 `bad_request`; a query parameter that is not declared, is given twice or
+    has a value of another type answers 422, as above. `errors` names what is
+    wrong in the body: a property the operation does not declare
+    (`not_allowed`), one it requires and does not get (`required`), one given
+    twice (`duplicate`), or a value of another type, such as a text that is no
+    UUID (`invalid_format`). A value of the right type that the operation does
+    not take answers 422 `validation_failed`, in a body as in a query.
+
+    The filter of a list that is given a value it does not take answers
+    `not_allowed` on its name. `searchIssues` answers a date it cannot read with
+    `invalid_format` on its place, such as `start_date[1]`.
+
+    ## Changes
+
+    A request that changes something may wait for others that change the same
+    things. It is decided on what is there when its turn comes: a caller whose
+    role changed, or a thing that was archived or deleted, while the request
+    waited, is answered as they are by then. What one request changes, it
+    changes at one moment and all together, or not at all, unless its operation
+    says otherwise.
+
     ## Errors
 
     An error is answered as `application/problem+json` (RFC 9457). Branch on
