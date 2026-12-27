@@ -111,10 +111,6 @@ export function LinkEditView({ viewProps }: LinkEditViewProps) {
     setUrlRefused(false);
   }, []);
 
-  const handleTextChange = useCallback((value: string) => {
-    if (value.trim() !== "") setLocalText(value);
-  }, []);
-
   const applyChanges = useCallback((): boolean => {
     if (linkRemoved) return false;
     const url = toLinkUrl(localUrl);
@@ -130,8 +126,9 @@ export function LinkEditView({ viewProps }: LinkEditViewProps) {
     tr.removeMark(from, to, editor.schema.marks.link).addMark(from, to, editor.schema.marks.link.create({ href: url }));
     editor.view.dispatch(tr);
 
-    // Apply text change if different
-    if (localText !== initialText) {
+    // Apply text change if different. A link of no text could not be seen: it shows its address as it was typed
+    const text = localText.trim() === "" ? localUrl.trim() : localText;
+    if (text !== initialText) {
       const node = editor.view.state.doc.nodeAt(from) as Node;
       if (!node || !node.marks) return false;
 
@@ -139,8 +136,8 @@ export function LinkEditView({ viewProps }: LinkEditViewProps) {
         .chain()
         .setTextSelection(from)
         .deleteRange({ from: positionRef.from, to: positionRef.to })
-        .insertContent({ type: "text", text: localText })
-        .setTextSelection({ from, to: from + localText.length })
+        .insertContent({ type: "text", text })
+        .setTextSelection({ from, to: from + text.length })
         .run();
       //
       // Restore marks
@@ -187,7 +184,7 @@ export function LinkEditView({ viewProps }: LinkEditViewProps) {
         label={t("editor.link.form.text")}
         placeholder={t("editor.link.form.enter_text")}
         value={localText}
-        onChange={handleTextChange}
+        onChange={setLocalText}
       />
       <div className="bg-strong mb-1 h-[1px] w-full gap-2" />
       <div className="flex items-center gap-2 text-13 text-secondary">

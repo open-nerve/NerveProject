@@ -58,6 +58,17 @@ it("replaces the link's text with what was typed, not with what it would mean as
   expect(closed).toHaveBeenCalledTimes(1);
 });
 
+it.each(["", "  "])("lets the text be emptied, and then saves the link's address as its text: %j", async (typed) => {
+  const editor = await mount();
+  await fill("Text", typed);
+  expect(field("Text").value).toBe(typed);
+  await fill("URL", " example.org/docs ");
+  await submit();
+  expect(editor.getText()).toBe("see example.org/docs now");
+  expect(editor.view.dom.querySelector("a")?.outerHTML).toContain('href="https://example.org/docs"');
+  expect(closed).toHaveBeenCalledTimes(1);
+});
+
 it.each([
   ["localhost:3000", "https://localhost:3000/"],
   ["example.com:8080/x", "https://example.com:8080/x"],

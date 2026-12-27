@@ -61,6 +61,7 @@ export function CalloutBlockColorSelector(props: Props) {
                 <button
                   key={color.key}
                   type="button"
+                  aria-label={t("editor.color_menu.background_color", { color: t(color.i18n_label) })}
                   className="size-6 flex-shrink-0 rounded-sm border-[0.5px] border-strong-1 transition-opacity hover:opacity-60"
                   style={{
                     backgroundColor: color.backgroundColor,
@@ -70,6 +71,7 @@ export function CalloutBlockColorSelector(props: Props) {
               ))}
               <button
                 type="button"
+                aria-label={t("editor.color_menu.clear_background")}
                 className="grid size-6 flex-shrink-0 place-items-center rounded-sm border-[0.5px] border-strong-1 text-tertiary transition-colors hover:bg-layer-1-hover"
                 onClick={() => handleColorSelect(null)}
               >

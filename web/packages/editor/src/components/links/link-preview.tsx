@@ -4,9 +4,30 @@
  * See the LICENSE file for details.
  */
 
+import type { ComponentType, SVGProps } from "react";
 import { CopyOutline, EditOutline, GlobeOutline, UnlinkOutline } from "@makeplane/propel/icons";
+// nerve imports
+import { useTranslation } from "@nerve/i18n";
+import { Tooltip } from "@nerve/propel/tooltip";
 // components
 import type { LinkViewProps, LinkViews } from "@/components/links";
+
+type ActionProps = { icon: ComponentType<SVGProps<SVGSVGElement>>; label: string; onClick: () => void };
+
+function LinkAction({ icon: Icon, label, onClick }: ActionProps) {
+  return (
+    <Tooltip tooltipContent={label}>
+      <button
+        type="button"
+        aria-label={label}
+        onClick={onClick}
+        className="cursor-pointer transition-colors hover:text-primary"
+      >
+        <Icon width={14} height={14} className="inline-block" />
+      </button>
+    </Tooltip>
+  );
+}
 
 export function LinkPreview({
   viewProps,
@@ -16,6 +37,7 @@ export function LinkPreview({
   switchView: (view: LinkViews) => void;
 }) {
   const { editor, from, to, url } = viewProps;
+  const { t } = useTranslation();
 
   const removeLink = () => {
     editor.view.dispatch(editor.state.tr.removeMark(from, to, editor.schema.marks.link));
@@ -38,20 +60,11 @@ export function LinkPreview({
         <GlobeOutline width={14} height={14} className="inline-block" />
         <p>{url?.length > 40 ? url.slice(0, 40) + "..." : url}</p>
         <div className="flex gap-2">
-          <button onClick={copyLinkToClipboard} className="cursor-pointer transition-colors hover:text-primary">
-            <CopyOutline width={14} height={14} className="inline-block" />
-          </button>
+          <LinkAction icon={CopyOutline} label={t("common.actions.copy_link")} onClick={copyLinkToClipboard} />
           {editor.isEditable && (
             <>
-              <button
-                onClick={() => switchView("LinkEditView")}
-                className="cursor-pointer transition-colors hover:text-primary"
-              >
-                <EditOutline width={14} height={14} className="inline-block" />
-              </button>
-              <button onClick={removeLink} className="cursor-pointer transition-colors hover:text-primary">
-                <UnlinkOutline width={14} height={14} className="inline-block" />
-              </button>
+              <LinkAction icon={EditOutline} label={t("editor.link.edit")} onClick={() => switchView("LinkEditView")} />
+              <LinkAction icon={UnlinkOutline} label={t("editor.link.remove")} onClick={removeLink} />
             </>
           )}
         </div>

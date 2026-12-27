@@ -83,6 +83,7 @@
     "link": {
       "address": "Link URL",
       "enter": "Enter or paste a link",
+      "edit": "Edit link",
       "remove": "Remove link",
       "invalid": "Please enter a valid URL",
       "form": {

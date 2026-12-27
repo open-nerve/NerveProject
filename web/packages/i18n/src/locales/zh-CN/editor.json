@@ -83,6 +83,7 @@
     "link": {
       "address": "链接地址",
       "enter": "输入或粘贴链接",
+      "edit": "编辑链接",
       "remove": "移除链接",
       "invalid": "请输入有效的链接地址",
       "form": {

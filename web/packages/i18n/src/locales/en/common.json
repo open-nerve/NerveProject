@@ -808,6 +808,20 @@
       "dark": "Dark skin tone"
     },
     "contrast": "Colors will be adjusted to ensure sufficient contrast.",
+    "color": "Color: {color}",
+    "color_code": "Color code",
+    "enter_code": "Enter a color code",
+    "pick_color": "Pick a color",
+    "colors": {
+      "gray": "Gray",
+      "slate": "Slate",
+      "indigo": "Indigo",
+      "sky": "Sky blue",
+      "green": "Green",
+      "yellow": "Yellow",
+      "orange": "Orange",
+      "coral": "Coral"
+    },
     "groups": {
       "smileys": "Smileys & emotion",
       "people": "People & body",
