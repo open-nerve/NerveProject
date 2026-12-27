@@ -97,6 +97,21 @@ func TestSearchLiteralTermsAndOrder(t *testing.T) {
 	t.Run("sequence own exclusion", func(t *testing.T) { run(t, map[string][]string{"q": {"12"}}, true, scope, ids[2]) })
 }
 
+// A search's rows carry no description, which its answer does not show:
+// a page of a hundred long ones is not read to be dropped.
+func TestSearchReadsNoDescriptions(t *testing.T) {
+	s, pool := newStore(t)
+	a := newAccount(t, pool, "search-a")
+	p := newProject(t, pool, newWorkspace(t, pool, "search"), "WEB")
+	id := uuid.NewV7()
+	newIssue(t, pool, p, id, 1, a)
+	exec(t, pool, "UPDATE issues SET description_html='<p>needle</p>',description_stripped='needle' WHERE id=$1", id)
+	rows, err := s.Search(context.Background(), app.SearchRead{ActorID: a, Projects: []app.VisibleProject{{ID: p.id}}, Query: domain.SearchQuery{Limit: 1}})
+	if err != nil || len(rows) != 1 || rows[0].DescriptionHTML != "" || rows[0].DescriptionStripped != nil {
+		t.Errorf("Search() = %+v, %v; want the work item without its description", rows, err)
+	}
+}
+
 func searchIDs(t *testing.T, rows []domain.Issue, want ...uuid.UUID) {
 	t.Helper()
 	got := make([]uuid.UUID, len(rows))

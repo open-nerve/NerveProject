@@ -54,7 +54,7 @@ vi.mock("@/components/cycles/quick-actions", () => ({
     <button type="button" aria-label={`options of ${props.cycleId}`} />
   ),
 }));
-vi.mock("@/components/cycles/progress-sidebar", () => ({
+vi.mock("@/components/cycles/progress-sidebar/root", () => ({
   CycleDetailsSidebar: (props: { cycleId: string }) => <aside aria-label={`sidebar of ${props.cycleId}`} />,
 }));
 vi.mock("@/components/cycles/transfer-issues", () => ({

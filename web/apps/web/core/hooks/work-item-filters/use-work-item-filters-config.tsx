@@ -22,7 +22,6 @@ import { useWorkspace } from "@/hooks/store/use-workspace";
 import { ProfileAvatar } from "@/components/assets/profile-image";
 import { Logo } from "@nerve/propel/emoji-icon-picker";
 import { PriorityIcon, StateGroupIcon } from "@nerve/propel/icons";
-import type { MemberUser, Project, State, Label } from "@nerve/api-client";
 import type { TFilterConfig, TWorkItemFilterProperty } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 
@@ -47,6 +46,7 @@ import { useLabel } from "@/hooks/store/use-label";
 import { useMember } from "@/hooks/store/use-member";
 import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
+import { useUnchanged } from "@/hooks/use-unchanged";
 // local imports
 import type { TPlanningFilterCondition } from "./use-planning-filter-configs";
 import { usePlanningFilterConfigs } from "./use-planning-filter-configs";
@@ -72,7 +72,8 @@ export type TWorkItemFiltersConfig = {
 };
 
 export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps): TWorkItemFiltersConfig => {
-  const { allowedFilters, conditions, labelIds, memberIds, projectId, projectIds, stateIds, workspaceSlug } = props;
+  const { conditions, labelIds, memberIds, projectId, projectIds, stateIds, workspaceSlug } = props;
+  const allowedFilters = useUnchanged(props.allowedFilters);
   const imageWorkspaceID = useWorkspace().getWorkspaceBySlug(workspaceSlug)?.id;
   const { t } = useTranslation();
   const meLabel = t("common.filter_options.me");
@@ -115,27 +116,10 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
   const { getUserDetails } = useMember();
   // derived values
   const filtersToShow = useMemo(() => new Set(allowedFilters), [allowedFilters]);
-  const members: MemberUser[] | undefined = useMemo(
-    () =>
-      memberIds
-        ? (memberIds.map((memberId) => getUserDetails(memberId)).filter((member) => member) as MemberUser[])
-        : undefined,
-    [memberIds, getUserDetails]
-  );
-  const workItemStates: State[] | undefined = useMemo(
-    () =>
-      stateIds ? (stateIds.map((stateId) => getStateById(stateId)).filter((state) => state) as State[]) : undefined,
-    [stateIds, getStateById]
-  );
-  const workItemLabels: Label[] | undefined = useMemo(
-    () =>
-      labelIds ? (labelIds.map((labelId) => getLabelById(labelId)).filter((label) => label) as Label[]) : undefined,
-    [labelIds, getLabelById]
-  );
-  const projects = useMemo(
-    () => (projectIds ? (projectIds.map((id) => getProjectById(id)).filter((listed) => listed) as Project[]) : []),
-    [projectIds, getProjectById]
-  );
+  const members = useUnchanged(memberIds?.flatMap((id) => getUserDetails(id) ?? []));
+  const workItemStates = useUnchanged(stateIds?.flatMap((id) => getStateById(id) ?? []));
+  const workItemLabels = useUnchanged(labelIds?.flatMap((id) => getLabelById(id) ?? []));
+  const projects = useUnchanged((projectIds ?? []).flatMap((id) => getProjectById(id) ?? []));
   const areAllConfigsInitialized = useMemo(() => isLoaderReady(projectLoader), [projectLoader]);
 
   /**
@@ -336,7 +320,7 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
     () =>
       getProjectFilterConfig<TWorkItemFilterProperty>("project_id")({
         label: projectLabel,
-        isEnabled: isFilterEnabled("project_id") && projects !== undefined,
+        isEnabled: isFilterEnabled("project_id"),
         filterIcon: ProjectsOutline,
         projects: projects,
         getOptionIcon: (option) => <Logo logo={option.logo_props} size={12} />,
@@ -344,9 +328,8 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
     [projectLabel, isFilterEnabled, projects]
   );
 
-  return {
-    areAllConfigsInitialized,
-    configs: [
+  const configs = useMemo(
+    () => [
       stateFilterConfig,
       stateGroupFilterConfig,
       assigneeFilterConfig,
@@ -362,5 +345,23 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
       updatedAtFilterConfig,
       createdByFilterConfig,
     ],
-  };
+    [
+      stateFilterConfig,
+      stateGroupFilterConfig,
+      assigneeFilterConfig,
+      priorityFilterConfig,
+      projectFilterConfig,
+      mentionFilterConfig,
+      subscriberFilterConfig,
+      labelFilterConfig,
+      planningFilterConfigs,
+      startDateFilterConfig,
+      targetDateFilterConfig,
+      createdAtFilterConfig,
+      updatedAtFilterConfig,
+      createdByFilterConfig,
+    ]
+  );
+
+  return { areAllConfigsInitialized, configs };
 };

@@ -11,7 +11,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IntakeStatus, IssueDetail } from "@nerve/api-client";
 import type { RootStore } from "@/store/root.store";
-import type { WorkItemDetailRoot } from "@/components/browse/workItem-detail";
+import type { IssueDetailRoot } from "@/components/issues/issue-detail";
 import type { IssueDetailQuickActions } from "@/components/issues/issue-detail/issue-detail-quick-actions";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { issueDetailOf } from "@/store/issue/fake-issues";
@@ -48,8 +48,8 @@ vi.mock("@/components/issues/issue-detail/issue-detail-quick-actions", () => ({
     return null;
   },
 }));
-vi.mock("@/components/browse/workItem-detail", () => ({
-  WorkItemDetailRoot: function MockBody({ issueId }: ComponentProps<typeof WorkItemDetailRoot>) {
+vi.mock("@/components/issues/issue-detail", () => ({
+  IssueDetailRoot: function MockBody({ issueId }: ComponentProps<typeof IssueDetailRoot>) {
     useEffect(() => {
       mounts.seen.push(`body ${issueId}`);
     }, [issueId]);

@@ -16,7 +16,7 @@ type Props = {
   data: Draft;
   onSubmit: () => Promise<void>;
 };
-export const WorkspaceDraftIssueDeleteIssueModal = observer(function WorkspaceDraftIssueDeleteIssueModal({
+export const DeleteDraftModal = observer(function DeleteDraftModal({
   isOpen,
   handleClose,
   workspaceSlug,

@@ -8,6 +8,7 @@ import { Fragment } from "react";
 import { observer } from "mobx-react";
 import { Outlet, useLocation } from "react-router";
 // components
+import { RegionErrorBoundary } from "@/components/common/region-error-boundary";
 import { getProjectActivePath } from "@/components/settings/helper";
 import { SettingsMobileNav } from "@/components/settings/mobile/nav";
 // layouts
@@ -33,10 +34,14 @@ function ProjectDetailSettingsLayout({ params }: Route.ComponentProps) {
       <div className="inset-y-0 flex h-full w-full flex-row">
         <div className="relative flex size-full">
           <div className="hidden h-full shrink-0 md:block">
-            <ProjectSettingsSidebarRoot projectId={projectId} />
+            <RegionErrorBoundary>
+              <ProjectSettingsSidebarRoot projectId={projectId} />
+            </RegionErrorBoundary>
           </div>
           <ProjectAuthWrapper projectId={projectId}>
-            <Outlet />
+            <RegionErrorBoundary>
+              <Outlet />
+            </RegionErrorBoundary>
           </ProjectAuthWrapper>
         </div>
       </div>

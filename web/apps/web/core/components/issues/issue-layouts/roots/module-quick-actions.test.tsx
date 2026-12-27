@@ -271,5 +271,5 @@ it("joins the copy of a work item in three modules to the two it may join, the p
   await until(() => page.nerve.to(moduleRequests.list(page.project)).length === 1, "the read of the modules");
   await sendDialog();
   await until(() => creates().length === 1, "the copy");
-  expect(creates()[0]!.body).toMatchObject({ name: "first (copy)", module_ids: [M1, M2] });
+  expect(creates()[0]!.body).toMatchObject({ name: "common.copy_name", module_ids: [M1, M2] });
 });

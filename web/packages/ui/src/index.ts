@@ -11,6 +11,7 @@ export * from "./control-link";
 export * from "./drag-handle";
 export * from "./drop-indicator";
 export * from "./dropdowns";
+export * from "./error-boundary";
 export * from "./form-fields";
 export * from "./header";
 export * from "./loader";

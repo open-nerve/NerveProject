@@ -57,9 +57,10 @@ function isTypingInInput(target: EventTarget | null): boolean {
 
   const element = target as Element;
   if (element.classList?.contains("ProseMirror")) return true;
-  if (element.getAttribute?.("contenteditable") === "true") return true;
 
-  return false;
+  // "", "true" and "plaintext-only" all edit; an element that says nothing is as the one around it
+  const editing = element.closest?.("[contenteditable]")?.getAttribute("contenteditable");
+  return editing != null && editing.toLowerCase() !== "false";
 }
 
 /**
@@ -94,6 +95,8 @@ export class ShortcutHandler {
   handleKeyDown = (e: KeyboardEvent): void => {
     // React hydrates at document; another listener on that node can receive a host-consumed key.
     if (!this.isEnabled || e.defaultPrevented || isComposing(e)) return;
+    // The browser's autofill sends a keydown that names no key
+    if (!e.key) return;
 
     const key = e.key.toLowerCase();
     const isHeld = e.metaKey || e.ctrlKey || e.altKey;
@@ -151,11 +154,13 @@ export class ShortcutHandler {
       return;
     }
 
-    // Add key to sequence
-    this.sequence += key;
+    // Add key to sequence. A key that no sequence goes on with begins anew, so that a wrong key spoils none after it
+    const ctx = this.getContext();
+    const sequence = this.sequence + key;
+    this.sequence = this.registry.beginsKeySequence(ctx, sequence) ? sequence : key;
 
     // Check if sequence matches a command (e.g., "gm", "op")
-    const sequenceCommand = this.registry.findByKeySequence(this.getContext(), this.sequence);
+    const sequenceCommand = this.registry.findByKeySequence(ctx, this.sequence);
     if (sequenceCommand && this.canExecuteCommand(sequenceCommand)) {
       e.preventDefault();
       this.executeCommand(sequenceCommand);
@@ -165,7 +170,7 @@ export class ShortcutHandler {
 
     // If sequence is one character, check for single-key shortcut
     if (this.sequence.length === 1) {
-      const singleKeyCommand = this.registry.findByShortcut(this.getContext(), key);
+      const singleKeyCommand = this.registry.findByShortcut(ctx, key);
       if (singleKeyCommand && this.canExecuteCommand(singleKeyCommand)) {
         e.preventDefault();
         this.executeCommand(singleKeyCommand);

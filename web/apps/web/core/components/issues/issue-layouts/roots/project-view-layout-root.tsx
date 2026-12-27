@@ -7,7 +7,7 @@ import type { TWorkItemFilterExpression } from "@nerve/types";
 import { EIssueLayoutTypes, EIssuesStoreType } from "@nerve/types";
 // components
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
-import { WorkItemFiltersRow } from "@/components/work-item-filters/filters-row";
+import { FiltersRow } from "@/components/rich-filters/filters-row";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { useViews } from "@/hooks/store/use-views";
@@ -90,7 +90,7 @@ export const ProjectViewLayoutRoot = observer(function ProjectViewLayoutRoot(pro
         {({ filter: viewWorkItemsFilter }) => (
           <DraftBusyContext.Provider value={busy}>
             <div className="relative flex h-full w-full flex-col overflow-hidden">
-              {viewWorkItemsFilter && <WorkItemFiltersRow filter={viewWorkItemsFilter} disabled={busy} />}
+              {viewWorkItemsFilter && <FiltersRow filter={viewWorkItemsFilter} disabled={busy} />}
               <IssueListFrame>
                 <ProjectViewIssueLayout activeLayout={workItemFilters.displayFilters?.layout} />
               </IssueListFrame>

@@ -29,8 +29,6 @@ const generalSelectors = [
   ".image-component",
   ".image-upload-component",
   ".editor-callout-component",
-  ".editor-embed-component",
-  ".editor-drawio-component",
 ].join(", ");
 
 const maxScrollSpeed = 20;
@@ -45,11 +43,10 @@ function easeOutQuadAnimation(t: number) {
 const createDragHandleElement = (): HTMLElement => {
   const dragHandleElement = document.createElement("button");
   dragHandleElement.type = "button";
-  dragHandleElement.id = "drag-handle";
   dragHandleElement.draggable = true;
   dragHandleElement.dataset.dragHandle = "";
   dragHandleElement.classList.value =
-    "hidden sm:flex items-center size-5 aspect-square rounded-xs cursor-grab focus-visible:outline-2 focus-visible:outline-accent-primary hover:bg-layer-1-hover active:bg-layer-1 active:cursor-grabbing transition-[background-color,_opacity] duration-200 ease-linear";
+    "editor-drag-handle hidden sm:flex items-center size-5 aspect-square rounded-xs cursor-grab focus-visible:outline-2 focus-visible:outline-accent-primary hover:bg-layer-1-hover active:bg-layer-1 active:cursor-grabbing transition-[background-color,_opacity] duration-200 ease-linear";
 
   const iconElement1 = document.createElement("span");
   iconElement1.classList.value = "pointer-events-none text-tertiary";
@@ -110,11 +107,6 @@ export const nodeDOMAtCoords = (coords: { x: number; y: number }) => {
 
     // Skip table cells
     if (elem.closest("table")) {
-      continue;
-    }
-
-    // Skip elements inside .editor-embed-component
-    if (elem.closest(".editor-embed-component") && !elem.matches(".editor-embed-component")) {
       continue;
     }
 
@@ -263,11 +255,11 @@ export const DragHandlePlugin = (options: SideMenuPluginProps): SideMenuHandleOp
       showDragHandle();
     });
 
+    // The page around the editor takes a block dragged from it, and leaves what is dragged from elsewhere to its owner
     const dragOverHandler = (e: DragEvent) => {
+      if (!isDragging) return;
       e.preventDefault();
-      if (isDragging) {
-        lastClientY = e.clientY;
-      }
+      lastClientY = e.clientY;
     };
 
     const mouseMoveHandler = (e: MouseEvent) => {

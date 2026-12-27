@@ -117,7 +117,7 @@ export const handleBackspace = (editor: Editor, name: string, parentListTypes: s
   // if the current item is NOT inside a list item &
   // the previous item is a list (orderedList or bulletList)
   // move the cursor into the list and delete the current item
-  if (!isNodeActive(editor.state, name) && hasListBefore(editor.state, name, parentListTypes)) {
+  if (!isNodeActive(editor.state, name) && hasListBefore(editor.state, parentListTypes)) {
     const { $anchor } = editor.state.selection;
 
     const $listPos = editor.state.doc.resolve($anchor.before() - 1);
@@ -238,7 +238,7 @@ export const handleDelete = (editor: Editor, name: string) => {
   return editor.commands.joinItemForward();
 };
 
-const hasListBefore = (editorState: EditorState, name: string, parentListTypes: string[]) => {
+const hasListBefore = (editorState: EditorState, parentListTypes: string[]) => {
   const { $anchor } = editorState.selection;
 
   const previousNodePos = Math.max(0, $anchor.pos - 2);

@@ -18,15 +18,34 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 )
 
-// statements counts the statements its pool's connections send.
-type statements struct{ n atomic.Int64 }
+// statements counts the statements its pool's connections send, and keeps
+// the last one.
+type statements struct {
+	n    atomic.Int64
+	last atomic.Pointer[pgx.TraceQueryStartData]
+}
 
-func (s *statements) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+func (s *statements) TraceQueryStart(ctx context.Context, _ *pgx.Conn, d pgx.TraceQueryStartData) context.Context {
 	s.n.Add(1)
+	s.last.Store(&d)
 	return ctx
 }
 
 func (*statements) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+// traced is a store over pool's database whose statements are recorded.
+func traced(t *testing.T, pool *pgxpool.Pool) (*postgresadapter.Store, *statements) {
+	t.Helper()
+	sent := &statements{}
+	config := pool.Config()
+	config.ConnConfig.Tracer = sent
+	own, err := pgxpool.NewWithConfig(context.Background(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(own.Close)
+	return postgresadapter.New(own), sent
+}
 
 // The identifiers of the projects of the work items a page of
 // notifications names (M7 P1c spec 2.6; pre-flight re-84 m6), read by the
@@ -44,15 +63,7 @@ func TestNotificationIdentifiers(t *testing.T) {
 	site := newProject(t, s, beta, "Site", "SITE", maker)
 	exec(t, pool, "UPDATE projects SET archived_at = $2 WHERE id = $1", old, now)
 	exec(t, pool, "UPDATE projects SET deleted_at = $2 WHERE id = $1", gone, now)
-	trace := &statements{}
-	config := pool.Config()
-	config.ConnConfig.Tracer = trace
-	traced, err := pgxpool.NewWithConfig(context.Background(), config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(traced.Close)
-	store := postgresadapter.New(traced)
+	store, trace := traced(t, pool)
 	for _, tt := range []struct {
 		name string
 		ids  []uuid.UUID

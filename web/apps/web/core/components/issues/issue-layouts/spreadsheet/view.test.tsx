@@ -181,7 +181,7 @@ it.each([null, "2026-10-30T00:00:00Z"])(
   async (archived_at) => {
     await render(<SpreadsheetSubIssueColumn issue={{ ...first, archived_at }} />);
     expect(host.querySelector("a")?.getAttribute("href")).toBe(`/ws/browse/${tab.project.identifier}-9`);
-    expect(host.textContent).toBe("2 sub-work items");
+    expect(host.textContent).toBe("common.sub_work_item_count");
     expect(tab.nerve.calls).toHaveLength(0);
   }
 );

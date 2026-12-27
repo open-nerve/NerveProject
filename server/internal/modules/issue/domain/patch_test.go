@@ -181,22 +181,45 @@ func TestUnassignable(t *testing.T) {
 }
 
 // Changes change nothing only when each of them is empty: any one of them
-// alone is a change.
+// alone is a change, whatever it is from and to, or the update answers 200
+// and writes nothing.
 func TestChangesNone(t *testing.T) {
-	id := uuid.NewV7()
-	one := []uuid.UUID{id}
 	if !(Changes{}).None() {
 		t.Error("Changes{}.None() = false, want true")
 	}
-	for name, c := range map[string]Changes{
-		"the name": {Name: ptr("x")}, "the priority": {Priority: ptr(PriorityLow)}, "the state": {StateID: &id},
-		"the start date cleared": {StartDate: &DateChange{}}, "a target date": {TargetDate: &DateChange{To: october(19)}},
-		"the parent taken away": {Parent: &ParentChange{}}, "a parent": {Parent: &ParentChange{To: &id}},
-		"an account added": {Assignees: Diff{Added: one}}, "an account removed": {Assignees: Diff{Removed: one}},
-		"a label added": {Labels: Diff{Added: one}}, "a label removed": {Labels: Diff{Removed: one}},
-	} {
+	eachFieldAlone(t, func(name string, c Changes) {
 		if c.None() {
-			t.Errorf("%s: None() = true, want false", name)
+			t.Errorf("%s alone: None() = true, want false", name)
 		}
+	})
+}
+
+// eachFieldAlone calls check with a T that has one of its fields and nothing
+// else, for each of them: a pointer to a zero value, true, a list of one, or
+// each field alone of a struct.
+func eachFieldAlone[T any](t *testing.T, check func(name string, v T)) {
+	t.Helper()
+	var set func(name string, field reflect.Value, checked func(name string))
+	set = func(name string, field reflect.Value, checked func(name string)) {
+		switch field.Kind() {
+		case reflect.Pointer:
+			field.Set(reflect.New(field.Type().Elem()))
+		case reflect.Bool:
+			field.SetBool(true)
+		case reflect.Slice:
+			field.Set(reflect.MakeSlice(field.Type(), 1, 1))
+		case reflect.Struct:
+			for n := range field.NumField() {
+				set(name+"."+field.Type().Field(n).Name, field.Field(n), checked)
+			}
+			return
+		default:
+			t.Fatalf("%s is of kind %s, which eachFieldAlone does not know how to set", name, field.Kind())
+		}
+		checked(name)
+		field.SetZero()
 	}
+	var v T
+	value := reflect.ValueOf(&v).Elem()
+	set(value.Type().Name(), value, func(name string) { check(name, v) })
 }

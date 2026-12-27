@@ -31,11 +31,7 @@ afterEach(async () => tab.close());
 /** Opens the dialog that adds existing work items to one, as its sub-work items or as related ones; gives that one. */
 async function opened(mode: "sub_issue" | "relation") {
   if (mode === "sub_issue") {
-    modals.setIssueCrudOperationState({
-      create: { toggle: false, parentIssueId: undefined },
-      existing: { toggle: true, parentIssueId: "parent" },
-    });
-    modals.toggleSubIssuesModal("parent");
+    modals.openSubIssueDialog("existing", "parent");
   } else {
     modals.setRelationKey("blocked_by");
     modals.toggleRelationModal("source", "blocked_by");

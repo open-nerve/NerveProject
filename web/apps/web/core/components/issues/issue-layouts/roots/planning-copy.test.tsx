@@ -216,7 +216,7 @@ it("holds a copy's cycle and modules, its fields loading, until the project's tw
   expect(moduleField()?.textContent).toBe("common.modules: module.count: Core; Edge");
   await act(async () => form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await until(() => creates().length === 1, "the copy");
-  expect(creates()[0]!.body).toMatchObject({ name: "first (copy)", module_ids: [M1, EDGE] });
+  expect(creates()[0]!.body).toMatchObject({ name: "common.copy_name", module_ids: [M1, EDGE] });
   expect(creates()[0]!.body).not.toHaveProperty("cycle_id");
 });
 
@@ -263,7 +263,7 @@ it.each([
   expect(moduleField()?.textContent).toBe("common.modules: Edge");
   await act(async () => save()!.click());
   await until(() => creates().length === 1, "the copy");
-  expect(creates()[0]!.body).toMatchObject({ name: "first (copy)", cycle_id: C1, module_ids: [EDGE] });
+  expect(creates()[0]!.body).toMatchObject({ name: "common.copy_name", cycle_id: C1, module_ids: [EDGE] });
 });
 
 // re-73 M1: what the form holds of the copy's cycle and modules while the lists are out is not yet what it may send.
@@ -278,7 +278,7 @@ it("saves a copy only once the project's two lists answered: its save is disable
   expect(save()?.disabled, "the save, once both answered").toBe(false);
   await act(async () => save()!.click());
   await until(() => creates().length === 1, "the copy");
-  expect(creates()[0]!.body).toMatchObject({ name: "first (copy)", module_ids: [M1, EDGE] });
+  expect(creates()[0]!.body).toMatchObject({ name: "common.copy_name", module_ids: [M1, EDGE] });
   expect(creates()[0]!.body).not.toHaveProperty("cycle_id");
 });
 
@@ -398,7 +398,7 @@ it("sends neither the cycle nor the modules of a copy whose project's lists nerv
   await refuseLists();
   await act(async () => form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await until(() => creates().length === 1, "the copy");
-  expect(creates()[0]!.body).toMatchObject({ name: "first (copy)" });
+  expect(creates()[0]!.body).toMatchObject({ name: "common.copy_name" });
   expect(creates()[0]!.body).not.toHaveProperty("cycle_id");
   expect(creates()[0]!.body).not.toHaveProperty("module_ids");
 });

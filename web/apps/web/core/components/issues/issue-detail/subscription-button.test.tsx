@@ -208,6 +208,7 @@ function Peek({ embed }: { embed: boolean }) {
         workspaceSlug="ws"
         projectId="A"
         issueId="x"
+        retry={async () => {}}
         is_archived={false}
         issueOperations={operations}
         embedIssue={embed}

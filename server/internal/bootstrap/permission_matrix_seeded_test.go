@@ -133,8 +133,9 @@ func emailOf(c caller) string {
 // work item, by the project's key and its name; each relation, by the key
 // of its row's project and its name; each project's view, by the
 // project's key and its name, and each workspace's own view, by the
-// workspace's slug and whose; each workspace column's own favorite, by
-// its workspace's slug and the column; each webhook, by its workspace's slug and its owner
+// workspace's slug and whose; each workspace column's own favorite and
+// draft, and its own file, which each issue column has too
+// (fileOnArchived), by its workspace's slug and the column; each webhook, by its workspace's slug and its owner
 // (matrixWebhooks); and each account, by its name in matrixAccounts, which prepareMatrix registers.
 // t is the test that asks for them (in).
 type seeded struct {
@@ -178,6 +179,8 @@ func newSeeded() seeded {
 		projectViews: map[string]uuid.UUID{}, workspaceViews: map[string]uuid.UUID{}, accounts: map[caller]uuid.UUID{}}
 	for _, c := range workspaceColumns {
 		s.drafts[workspaceOf(c)+"/"+string(c)] = uuid.NewV7()
+	}
+	for _, c := range slices.Concat(workspaceColumns, issueColumns) {
 		s.assets[workspaceOf(c)+"/"+string(c)] = uuid.NewV7()
 	}
 	for _, n := range matrixNotifications() {

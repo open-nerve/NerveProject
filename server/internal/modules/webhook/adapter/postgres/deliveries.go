@@ -60,9 +60,8 @@ func (s *Store) HookForDelivery(ctx context.Context, id uuid.UUID) (app.Delivery
 // the fact the attempt judged on stands: its owner owner for
 // domain.DisabledOwnerNotAdmin, its key id keyID for
 // domain.DisabledSecretUnavailable; otherwise it writes nothing
-// (app.DeliveryStore, re-106 m5). written is whether it wrote, by the rows
-// the statement wrote (M8 P2d spec §2.3, re-108 m3). Another reason is an
-// error.
+// (app.DeliveryStore). written is whether it wrote, by the rows the
+// statement wrote (M8 P2d spec §2.3). Another reason is an error.
 func (s *Store) Disable(ctx context.Context, id uuid.UUID, reason domain.DisabledReason, owner uuid.UUID, keyID [16]byte) (bool, error) {
 	var n int64
 	var err error

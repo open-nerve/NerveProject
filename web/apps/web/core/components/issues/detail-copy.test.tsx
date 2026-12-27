@@ -108,7 +108,7 @@ function SubItem() {
       issueId="target"
       spacingLeft={0}
       canEdit
-      handleIssueCrudState={() => {}}
+      openRowDialog={() => {}}
       subIssueOperations={operations}
     />
   );
@@ -130,7 +130,7 @@ function consumer(kind: Consumer): ReactNode {
         relationKey="blocking"
         relationIssueId="target"
         disabled={false}
-        handleIssueCrudState={() => {}}
+        openRowDialog={() => {}}
       />
     );
   if (kind === "sub-item") return <SubItem />;

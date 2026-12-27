@@ -11,6 +11,7 @@ import { isPlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
 import { SessionChangedError } from "@/lib/auth/token-manager";
+import { copyName } from "@/lib/copy-name";
 import { ArchiveIssueModal } from "../archive-issue-modal";
 import { DeleteIssueModal } from "../delete-issue-modal";
 import { useDetailCommand } from "../issue-detail/use-issue-operations";
@@ -85,8 +86,8 @@ export const useAddExistingRequest = () => useContext(CommandsContext)?.addExist
  * A copy of issue, as its copy dialog starts it, a row's or the work item's own menu's: its fields, named as its copy,
  * its cycle and modules with them, of which its form keeps those it may join (P7a spec 2.7, R15).
  */
-export const copyOf = (issue: Issue): IssueFormData =>
-  pick({ ...issue, name: `${issue.name} (copy)` }, [
+export const copyOf = (issue: Issue, t: ReturnType<typeof useTranslation>["t"]): IssueFormData =>
+  pick({ ...issue, name: copyName(issue.name, t) }, [
     "name",
     "project_id",
     "state_id",
@@ -164,7 +165,7 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
       if (!root.active || !workspace || issue.workspace_id !== workspace.id) return;
       setDialog({
         owner,
-        data: kind === "edit" ? issue : copyOf(issue),
+        data: kind === "edit" ? issue : copyOf(issue, latest.current.t),
         sourceIssueId: kind === "copy" ? issue.id : undefined,
         storeType,
         projects: [issue.project_id],

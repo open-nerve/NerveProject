@@ -271,7 +271,7 @@ it("shows the filters applied to the list above it, the list's own, which clear 
   expect(text()).toContain(`the modules of ${web.id}`);
   // the archive's filters are its own: not the list's
   await act(async () => held.filters.updateFilters(web.id, "archived", { start_date: ["1_weeks;after;fromnow"] }));
-  expect(text()).not.toContain("1 week from now");
+  expect(text()).not.toContain("date_filter.one_week_from_now");
   await act(async () => button("common.clear_all")?.click());
   expect(held.filters.getFilters(web.id, "default")).toEqual({});
   expect(held.filters.getFilters(web.id, "archived")).toEqual({ start_date: ["1_weeks;after;fromnow"] });

@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { useCallback } from "react";
 import { CloseOutline } from "@makeplane/propel/icons";
 import { observer } from "mobx-react";
 // nerve imports
@@ -22,18 +21,9 @@ export const ProfileSettingsModal = observer(function ProfileSettingsModal() {
   const { profileSettingsModal, toggleProfileSettingsModal } = useCommandPalette();
   const { t } = useTranslation();
   // derived values
-  const activeTab = profileSettingsModal.activeTab ?? "general";
+  const { activeTab } = profileSettingsModal;
 
-  const handleClose = useCallback(() => {
-    toggleProfileSettingsModal({
-      isOpen: false,
-    });
-    setTimeout(() => {
-      toggleProfileSettingsModal({
-        activeTab: null,
-      });
-    }, 300);
-  }, [toggleProfileSettingsModal]);
+  const handleClose = () => toggleProfileSettingsModal({ isOpen: false });
 
   return (
     <ModalCore

@@ -25,7 +25,7 @@ vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: fa
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.WORKSPACE_DRAFT }));
 vi.mock("@/hooks/use-issues-actions", () => ({ useIssuesActions: () => ({}) }));
 vi.mock("@/hooks/context/use-issue-modal", () => ({
-  useIssueModal: () => ({ allowedProjectIds: m.projects, selectedParentIssue: null, setSelectedParentIssue: () => {} }),
+  useIssueModal: () => ({ allowedProjectIds: m.projects }),
 }));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 vi.mock("./components/default-properties", () => ({ IssueDefaultProperties: () => null }));

@@ -8,6 +8,7 @@ import React from "react";
 // nerve imports
 import { Avatar } from "@makeplane/propel/components/avatar";
 import { AvatarGroup, type AvatarGroupSize } from "@makeplane/propel/components/avatar-group";
+import { useTranslation } from "@nerve/i18n";
 
 type Props = {
   children: React.ReactNode;
@@ -32,6 +33,7 @@ type Props = {
  */
 export function AvatarGroupOverflow(props: Props) {
   const { children, size, max = 2 } = props;
+  const { t } = useTranslation();
 
   const avatars = React.Children.toArray(children);
   const totalAvatars = avatars.length;
@@ -43,7 +45,7 @@ export function AvatarGroupOverflow(props: Props) {
     <AvatarGroup size={size}>
       {avatars.slice(0, maxAvatarsToRender)}
       {maxAvatarsToRender < totalAvatars && (
-        <Avatar alt={`${overflowCount} more members`} fallback={`+${overflowCount}`} />
+        <Avatar alt={t("common.more_members", { count: overflowCount })} fallback={`+${overflowCount}`} />
       )}
     </AvatarGroup>
   );

@@ -23,14 +23,30 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/webui"
 )
 
+// purgeModules are the modules the purge of the deleted rows goes through,
+// in its order, children before the parents they hang from.
+func (w *wiring) purgeModules() []purgeModule {
+	return []purgeModule{
+		{"asset", forAssetPurge(w.assetPurger)},
+		{"notification", w.notificationPorts.Purger},
+		{"navigation", w.navigationPorts.Purger},
+		{"webhook", w.webhookPorts.Purger},
+		{"issue", w.issuePorts.Purger},
+		{"planning", w.planningPorts.Purger},
+		{"project", w.projectPorts.Purger},
+		{"workspace", w.workspacePorts.Purger},
+		{"identity", w.identityPorts.Purger},
+	}
+}
+
 // schedule gives the app its jobs runner: the purge of the deleted rows,
-// module by module in the order of purgeModule's list, and the expiry of
+// module by module (purgeModules), and the expiry of
 // the logs past their retention, the webhook deliveries' then the call
 // log's (M8 P2c spec §2.7, R16; M8 P3a spec §2.8, R8), then the modules'
 // jobs, the purge's and the expiry's, and the kinds the modules enqueue,
 // each concatenated in its order here.
 func (a *app) schedule(w *wiring) error {
-	purge := newPurgeDeleted([]purgeModule{{"asset", forAssetPurge(w.assetPurger)}, {"notification", w.notificationPorts.Purger}, {"navigation", w.navigationPorts.Purger}, {"webhook", w.webhookPorts.Purger}, {"issue", w.issuePorts.Purger}, {"planning", w.planningPorts.Purger}, {"project", w.projectPorts.Purger}, {"workspace", w.workspacePorts.Purger}, {"identity", w.identityPorts.Purger}}, w.businessClock, time.Now, w.cfg.Cleanup.PurgeAfter, w.cfg.Cleanup.PurgeBatch, w.cfg.Files.CleanupBudget)
+	purge := newPurgeDeleted(w.purgeModules(), w.businessClock, time.Now, w.cfg.Cleanup.PurgeAfter, w.cfg.Cleanup.PurgeBatch, w.cfg.Files.CleanupBudget)
 	expire := newExpireLogs([]expiringLogs{{"webhook", w.webhookPorts.Logs, w.cfg.Webhook.LogRetention}, {"audit", w.auditPorts.Logs, w.cfg.Audit.Retention}},
 		w.businessClock, time.Now, w.cfg.Cleanup.ExpireLogsBatch, w.cfg.Cleanup.ExpireLogsBudget)
 	definitions := append(slices.Concat(w.ident.Jobs(), w.issues.Jobs(), w.plans.Jobs(), w.files.Jobs(), w.notes.Jobs(), w.views.Jobs(), w.hooks.Jobs()),

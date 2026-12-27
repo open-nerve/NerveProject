@@ -266,7 +266,7 @@ func (u *IssueCreation) check(ctx context.Context, h held, actor, projectID uuid
 		}
 		c.parent = in.ParentID
 		if ok {
-			c.parentName = refOf(h.project, parent)
+			c.parentName = refOf(h.project, parent.ID, parent.SequenceID)
 		}
 	}
 	problems = append(problems, late...)

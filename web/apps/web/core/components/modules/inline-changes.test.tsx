@@ -42,7 +42,7 @@ vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails:
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
 vi.mock("@/components/favorites/favorite-star", () => ({ FavoriteStar: () => null }));
 vi.mock("./quick-actions", () => ({ ModuleQuickActions: () => null }));
-vi.mock("./progress-sidebar", () => ({ ModuleDetailsSidebar: () => null }));
+vi.mock("./progress-sidebar/root", () => ({ ModuleDetailsSidebar: () => null }));
 vi.mock("@/hooks/use-planning-reads", () => ({ usePlanningReads: () => ({ readable: true, listed: true }) }));
 
 // how each says its days, of November 2026: a row as one range, a card one after the other

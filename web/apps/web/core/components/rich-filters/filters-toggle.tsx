@@ -36,14 +36,6 @@ export const FiltersToggle = observer(function FiltersToggle<P extends TFilterPr
   const showFilterRowChangesPill = hasUpdates || hasAnyConditions === true;
   const showAddFilterButton = !hasAnyConditions && !isFilterRowVisible && !hasUpdates && !disabled;
 
-  const handleToggleFilter = () => {
-    if (!filter) {
-      console.error("Filters toggle error - filter instance not available");
-      return;
-    }
-    filter.toggleVisibility();
-  };
-
   // Base classes when filter is active
   const activeFilterBaseClasses =
     "text-accent-primary border border-accent-subtle-1 hover:border-accent-subtle-1 active:border-accent-subtle-1 focus:border-accent-subtle-1";
@@ -78,9 +70,8 @@ export const FiltersToggle = observer(function FiltersToggle<P extends TFilterPr
           buttonConfig={{
             variant: "secondary",
             className: COMMON_CLASSNAME,
-            label: null,
           }}
-          onFilterSelect={() => filter?.toggleVisibility(true)}
+          onFilterSelect={() => filter.toggleVisibility(true)}
         />
       ) : (
         <IconButton
@@ -88,7 +79,8 @@ export const FiltersToggle = observer(function FiltersToggle<P extends TFilterPr
           variant="secondary"
           icon={showFilterRowChangesPill ? SelectedFilterOutline : FilterOutline}
           aria-label={t("common.filters")}
-          onClick={handleToggleFilter}
+          disabled={!filter}
+          onClick={() => filter?.toggleVisibility()}
           className={buttonClassName}
           iconClassName={iconClassName}
         />

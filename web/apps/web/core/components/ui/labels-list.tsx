@@ -7,31 +7,28 @@
 // ui
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { Label } from "@nerve/api-client";
-// types
+import { useTranslation } from "@nerve/i18n";
+// hooks
 import { usePlatformOS } from "@/hooks/use-platform-os";
 
 type IssueLabelsListProps = {
-  labels?: (Label | undefined)[];
-  length?: number;
-  showLength?: boolean;
+  labels: (Label | undefined)[];
 };
 
 export function IssueLabelsList(props: IssueLabelsListProps) {
   const { labels } = props;
+  const { t } = useTranslation();
   const { isMobile } = usePlatformOS();
   return (
-    <>
-      {labels && (
-        <>
-          <Tooltip label={`Labels: ${labels.map((l) => l?.name).join(", ")}`} layout="stacked" disabled={isMobile}>
-            <div className="flex h-full items-center gap-1 rounded-sm border-[0.5px] border-strong px-2 py-1 text-11 text-secondary">
-              <span className="h-2 w-2 flex-shrink-0 rounded-full bg-accent-primary" />
-              <span>{labels.length}</span>
-              <span> Labels</span>
-            </div>
-          </Tooltip>
-        </>
-      )}
-    </>
+    <Tooltip
+      label={`${t("common.labels")}: ${labels.map((label) => label?.name).join(", ")}`}
+      layout="stacked"
+      disabled={isMobile}
+    >
+      <div className="flex h-full items-center gap-1 rounded-sm border-[0.5px] border-strong px-2 py-1 text-11 text-secondary">
+        <span className="h-2 w-2 flex-shrink-0 rounded-full bg-accent-primary" />
+        <span>{t("common.label_count", { count: labels.length })}</span>
+      </div>
+    </Tooltip>
   );
 }

@@ -77,6 +77,6 @@ it.each(Object.keys(layouts) as Layout[])(
 
 it("keeps a row's copy dialog, the module page's, open with the copy on a module's page while the row is checked and gone", async () => {
   const list = await modulePage("list");
-  await outlivesTheRow("common.actions.make_a_copy", "first (copy)", list);
+  await outlivesTheRow("common.actions.make_a_copy", "common.copy_name", list);
   expect([...bound.opened]).toEqual([EIssuesStoreType.MODULE]);
 });

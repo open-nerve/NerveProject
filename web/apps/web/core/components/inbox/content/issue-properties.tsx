@@ -15,7 +15,7 @@ import { DateDropdown } from "@/components/dropdowns/date";
 import { MemberDropdown } from "@/components/dropdowns/member/dropdown";
 import { PriorityDropdown } from "@/components/dropdowns/priority";
 import { StateDropdown } from "@/components/dropdowns/state/dropdown";
-import type { TIssueOperations } from "@/components/issues/issue-detail";
+import type { TIssueOperations } from "@/components/issues/issue-detail/use-issue-operations";
 import { IssueLabel } from "@/components/issues/issue-detail/label";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";

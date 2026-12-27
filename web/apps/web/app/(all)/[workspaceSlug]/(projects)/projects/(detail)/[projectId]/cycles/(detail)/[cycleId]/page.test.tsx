@@ -8,6 +8,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Project } from "@nerve/api-client";
 import { heldChange, signedIn, type HeldChange } from "@/lib/auth/fake-tab";
+import { UnansweredError } from "@/lib/api-error";
 import { refusal } from "@/lib/fake-refusal";
 import { cycleOf } from "@/store/project/fake-projects";
 import type { ProjectStore } from "@/store/project/project.store";
@@ -68,7 +69,7 @@ vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: ()
 vi.mock("@/components/core/app-header", () => ({
   AppHeader: (props: { header: never }) => <header>{props.header}</header>,
 }));
-vi.mock("@/components/cycles/progress-sidebar", () => ({
+vi.mock("@/components/cycles/progress-sidebar/root", () => ({
   CycleDetailsSidebar: (props: { cycleId: string; handleClose: () => void }) => {
     // one entry each time a sidebar mounts, none as it renders again
     useState(() => held.sidebars.push(props.cycleId));
@@ -270,7 +271,7 @@ it("says a cycle nerve does not find does not exist, with the way back to the li
 
 it.each([
   { what: "cycle", error: refusal(503, "server_busy"), says: "errors.server_busy" },
-  { what: "progress", error: new TypeError("Failed to fetch"), says: "errors.unknown" },
+  { what: "progress", error: new UnansweredError(new TypeError("Failed to fetch")), says: "errors.unreachable" },
   { what: "list", error: refusal(503, "server_busy"), says: "errors.server_busy" },
 ])("says why its $what could not be read, and reads it again on retry", async ({ what, error, says }) => {
   const { cycle } = await opened(its.member, "Gamma", { status: "upcoming" }, true);

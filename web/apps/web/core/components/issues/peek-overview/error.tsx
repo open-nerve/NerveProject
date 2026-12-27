@@ -17,7 +17,7 @@ import { usePlatformOS } from "@/hooks/use-platform-os";
 type TIssuePeekOverviewError = {
   removeRoutePeekId: () => void;
   error: unknown;
-  retry?: () => Promise<unknown>;
+  retry: () => Promise<unknown>;
   workspaceSlug: string;
   projectId: string;
   issueId: string;
@@ -44,7 +44,9 @@ export function IssuePeekOverviewError(props: TIssuePeekOverviewError) {
         </Tooltip>
       </div>
 
-      <div className="h-full w-full">{props.retry && <DetailResourceError {...props} retry={props.retry} />}</div>
+      <div className="h-full w-full">
+        <DetailResourceError {...props} />
+      </div>
     </div>
   );
 }

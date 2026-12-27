@@ -412,12 +412,15 @@
     "states": "States",
     "state": "State",
     "state_groups": "State groups",
+    "state_group": "State group",
     "priority": "Priority",
     "project": "Project",
     "cycle": "Cycle",
     "cycles": "Cycles",
     "modules": "Modules",
     "labels": "Labels",
+    "label_count": "{count, plural, one {# Label} other {# Labels}}",
+    "select_labels": "Select labels",
     "assignees": "Assignees",
     "assignee": "Assignee",
     "created_by": "Created by",
@@ -435,6 +438,8 @@
       "message": "Some error occurred. Please try again."
     },
     "group_by": "Group by",
+    "sub_group_by": "Sub-group by",
+    "clear_filters": "Clear filters",
     "work_item": "Work item",
     "sub_work_item": "Sub-work item",
     "add": "Add",
@@ -471,6 +476,10 @@
     },
     "done": "Done",
     "sub_work_items": "Sub-work items",
+    "sub_work_item_count": "{count, plural, one {# sub-work item} other {# sub-work items}}",
+    "sub_work_item_progress": "Sub-work-item progress",
+    "no_sibling_work_items": "No sibling work items",
+    "project_count": "{count, plural, one {# project} other {# projects}}",
     "comment": "Comment",
     "workspace_level": "Workspace level",
     "order_by": {
@@ -527,6 +536,8 @@
     "toggle_peek_view_layout": "Toggle peek view layout",
     "options": "Options",
     "item_options": "{name} options",
+    "copy_name": "{name} (copy)",
+    "more_members": "{count, plural, one {# more member} other {# more members}}",
     "edit_item": "Edit {name}",
     "delete_item": "Delete {name}",
     "color": "Color",
@@ -574,6 +585,9 @@
     "administration": "Administration",
     "filter_options": {
       "add": "Add filter",
+      "remove": "Remove filter",
+      "invalid": "Invalid filter",
+      "invalid_description": "This filter condition is no longer valid. The property may have been deleted or your access to it may have changed.",
       "custom": "Custom",
       "me": "Me",
       "subscribers": "Subscribers",
@@ -625,7 +639,16 @@
     "range": "{title} range",
     "range_after": "After:",
     "range_before": "Before:",
-    "apply": "Apply"
+    "apply": "Apply",
+    "one_week_from_now": "1 week from now",
+    "two_weeks_from_now": "2 weeks from now",
+    "one_month_from_now": "1 month from now",
+    "two_months_from_now": "2 months from now",
+    "one_week_ago": "1 week ago",
+    "two_weeks_ago": "2 weeks ago",
+    "one_month_ago": "1 month ago",
+    "after_day": "After {day}",
+    "before_day": "Before {day}"
   },
   "form": {
     "title": {
@@ -808,6 +831,20 @@
       "dark": "Dark skin tone"
     },
     "contrast": "Colors will be adjusted to ensure sufficient contrast.",
+    "color": "Color: {color}",
+    "color_code": "Color code",
+    "enter_code": "Enter a color code",
+    "pick_color": "Pick a color",
+    "colors": {
+      "gray": "Gray",
+      "slate": "Slate",
+      "indigo": "Indigo",
+      "sky": "Sky blue",
+      "green": "Green",
+      "yellow": "Yellow",
+      "orange": "Orange",
+      "coral": "Coral"
+    },
     "groups": {
       "smileys": "Smileys & emotion",
       "people": "People & body",

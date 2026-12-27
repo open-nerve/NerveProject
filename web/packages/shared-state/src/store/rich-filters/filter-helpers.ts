@@ -7,7 +7,7 @@
 import { cloneDeep } from "lodash-es";
 import { action, makeObservable, observable, toJS } from "mobx";
 // nerve imports
-import type { TAutoVisibilityOptions, TExpressionOptions } from "@nerve/constants";
+import type { TExpressionOptions } from "@nerve/constants";
 import { DEFAULT_FILTER_EXPRESSION_OPTIONS } from "@nerve/constants";
 import type {
   IFilterAdapter,
@@ -22,8 +22,6 @@ import type {
 } from "@nerve/types";
 import { LOGICAL_OPERATOR } from "@nerve/types";
 import { addAndCondition, createConditionNode, updateNodeInExpression } from "@nerve/utils";
-// local imports
-import type { IFilterInstance } from "./filter";
 
 type TFilterInstanceHelperParams<P extends TFilterProperty, E extends TExternalFilter> = {
   adapter: IFilterAdapter<P, E>;
@@ -42,7 +40,6 @@ export interface IFilterInstanceHelper<P extends TFilterProperty, E extends TExt
   initializeExpression: (initialExpression?: E) => TFilterExpression<P> | null;
   initializeExpressionOptions: (expressionOptions?: Partial<TExpressionOptions<E>>) => TExpressionOptions<E>;
   // visibility
-  setInitialVisibility: (visibilityOption: TAutoVisibilityOptions) => void;
   toggleVisibility: (isVisible?: boolean) => void;
   // condition operations
   addConditionToExpression: <V extends TFilterValue>(
@@ -77,8 +74,6 @@ export class FilterInstanceHelper<
   P extends TFilterProperty,
   E extends TExternalFilter,
 > implements IFilterInstanceHelper<P, E> {
-  // parent filter instance
-  private _filterInstance: IFilterInstance<P, E>;
   // adapter
   private adapter: IFilterAdapter<P, E>;
   // visibility
@@ -89,14 +84,12 @@ export class FilterInstanceHelper<
    *
    * @param adapter - The filter adapter for converting between internal and external formats
    */
-  constructor(filterInstance: IFilterInstance<P, E>, params: TFilterInstanceHelperParams<P, E>) {
-    this._filterInstance = filterInstance;
+  constructor(params: TFilterInstanceHelperParams<P, E>) {
     this.adapter = params.adapter;
     this.isVisible = false;
 
     makeObservable(this, {
       isVisible: observable,
-      setInitialVisibility: action,
       toggleVisibility: action,
     });
   }
@@ -121,29 +114,6 @@ export class FilterInstanceHelper<
   initializeExpressionOptions: IFilterInstanceHelper<P, E>["initializeExpressionOptions"] = (expressionOptions) => ({
     ...DEFAULT_FILTER_EXPRESSION_OPTIONS,
     ...expressionOptions,
-  });
-
-  /**
-   * Sets the initial visibility state for the filter based on options and active filters.
-   * @param visibilityOption - The visibility options for the filter instance.
-   * @returns The initial visibility state
-   */
-  setInitialVisibility: IFilterInstanceHelper<P, E>["setInitialVisibility"] = action((visibilityOption) => {
-    // If explicit initial visibility is provided, use it
-    if (visibilityOption.autoSetVisibility === false) {
-      this.isVisible = visibilityOption.isVisibleOnMount;
-      return;
-    }
-
-    // If filter has active filters, make it visible
-    if (this._filterInstance.hasActiveFilters) {
-      this.isVisible = true;
-      return;
-    }
-
-    // Default to hidden if no active filters
-    this.isVisible = false;
-    return;
   });
 
   /**

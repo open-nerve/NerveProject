@@ -70,6 +70,10 @@ function Harness({
   owner?: typeof detail;
 }) {
   const [status, setStatus] = useState<TNameDescriptionLoader>("saved");
+  const rename = async (_ws: string, _project: string, _id: string, body: { name: string }) => {
+    await submit(body.name);
+    return { ...issueDetailOf("x"), name: body.name };
+  };
   return (
     <Kept by={owner.inputs}>
       <output>{status}</output>
@@ -80,12 +84,7 @@ function Harness({
           issueId="x"
           value={confirmed}
           setIsSubmitting={setStatus}
-          issueOperations={{
-            update: async (_ws, _project, _id, body) => {
-              await submit(body.name);
-              return { ...issueDetailOf("x"), name: body.name };
-            },
-          }}
+          issueOperations={{ update: rename, prepareUpdate: () => rename }}
         />
       ) : (
         <DescriptionInput

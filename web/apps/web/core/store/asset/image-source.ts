@@ -9,6 +9,9 @@ export type ProfileImageSource =
   | { kind: "project"; workspaceID: string; projectID: string }
   | { kind: "member"; workspaceID: string; memberID: string };
 
+/** What an owner says of its image. asset is the file's id, null where the owner names none: a member's avatar. */
+export type ImageFact = { url: string | null; expiresAt: string | null; asset: string | null };
+
 /** A projection of canonical owners, never a second entity cache or a permission observer. */
 export class ImageSource {
   readonly source: ProfileImageSource;
@@ -61,7 +64,7 @@ export class ImageSource {
       return this.root.projectRoot.project.getProjectById(source.projectID)?.workspace_id === workspace.id;
     return true;
   }
-  get fact(): { url: string | null; expiresAt: string | null } | undefined {
+  get fact(): ImageFact | undefined {
     if (!this.allowed) return undefined;
     const source = this.source;
     if (source.kind === "self") {
@@ -69,24 +72,38 @@ export class ImageSource {
       return (
         user &&
         (source.image === "avatar"
-          ? { url: user.avatar_url, expiresAt: user.avatar_url_expires_at }
-          : { url: user.cover_image_url, expiresAt: user.cover_image_url_expires_at })
+          ? { url: user.avatar_url, expiresAt: user.avatar_url_expires_at, asset: user.avatar_asset_id }
+          : {
+              url: user.cover_image_url,
+              expiresAt: user.cover_image_url_expires_at,
+              asset: user.cover_image_asset_id,
+            })
       );
     }
     if (source.kind === "workspace") {
       const workspace = this.workspace;
-      return workspace && { url: workspace.logo_url, expiresAt: workspace.logo_url_expires_at };
+      return (
+        workspace && {
+          url: workspace.logo_url,
+          expiresAt: workspace.logo_url_expires_at,
+          asset: workspace.logo_asset_id,
+        }
+      );
     }
     if (source.kind === "project") {
       const project = this.root.projectRoot.project.getProjectById(source.projectID);
       return project && !project.cover_builtin_id
-        ? { url: project.cover_image_url, expiresAt: project.cover_image_url_expires_at }
+        ? {
+            url: project.cover_image_url,
+            expiresAt: project.cover_image_url_expires_at,
+            asset: project.cover_image_asset_id,
+          }
         : undefined;
     }
     const workspace = this.workspace;
     const member =
       workspace && this.root.memberRoot.workspace.getMemberships(workspace.slug)?.[source.memberID]?.member;
-    return member && { url: member.avatar_url, expiresAt: member.avatar_url_expires_at };
+    return member && { url: member.avatar_url, expiresAt: member.avatar_url_expires_at, asset: null };
   }
   currentAt(serial: number): boolean {
     if (!this.allowed) return false;

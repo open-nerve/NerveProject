@@ -6,7 +6,7 @@ import type { TWorkItemFilterExpression } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
 // components
 import { WorkspaceLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/workspace-level";
-import { WorkItemFiltersRow } from "@/components/work-item-filters/filters-row";
+import { FiltersRow } from "@/components/rich-filters/filters-row";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { useViews } from "@/hooks/store/use-views";
@@ -73,7 +73,7 @@ export const WorkspaceViewLayoutRoot = observer(function WorkspaceViewLayoutRoot
         {({ filter: pageFilter }) => (
           <DraftBusyContext.Provider value={busy}>
             <div className="relative flex h-full w-full flex-col overflow-hidden">
-              {pageFilter && <WorkItemFiltersRow filter={pageFilter} disabled={busy} />}
+              {pageFilter && <FiltersRow filter={pageFilter} disabled={busy} />}
               <IssueListFrame>
                 <WorkspaceSpreadsheetRoot workspaceSlug={workspaceSlug} />
               </IssueListFrame>

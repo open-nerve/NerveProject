@@ -4,6 +4,7 @@ import (
 	"context"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -32,25 +33,6 @@ func (f *intakeLister) ListIntake(ctx context.Context, in app.IntakeListRead) ([
 		return nil, nil
 	}
 	return f.pages[len(f.reads)-1], nil
-}
-
-// storeRefs is the store IssueRefs reads through, over the work items'
-// fake: each read logged, it answers the work items among ids the fake
-// has (fakeIssues.read), in id order, as the store reads the undeleted.
-type storeRefs struct{ issues *fakeIssues }
-
-func (f storeRefs) IssueRefRows(ctx context.Context, ids []uuid.UUID) ([]app.IssueRefRow, error) {
-	if err := f.issues.log.add(ctx, "IssueRefRows", ids); err != nil {
-		return nil, err
-	}
-	var out []app.IssueRefRow
-	for _, id := range slices.SortedFunc(slices.Values(ids), uuid.UUID.Compare) {
-		if i, found := f.issues.read(id); found {
-			out = append(out, app.IssueRefRow{IssueRef: app.IssueRef{ID: i.ID, ProjectID: i.ProjectID, SequenceID: i.SequenceID, Name: i.Name},
-				CreatedByID: i.CreatedByID})
-		}
-	}
-	return out, nil
 }
 
 // loggedAttachments counts each work item's attachments as counts has
@@ -105,7 +87,7 @@ func newIntakeList(clock func(*callLog) app.Clock) *intakeListWorld {
 	w.locks = app.NewLocks(w.project, w.issues, w.auth, fakeGate{log: w.log}, fakeTx{log: w.log}, attachments, fixedAt(clockNow))
 	rows := &intakeLister{log: w.log}
 	uc := app.NewListIntakeIssues(app.ListIntakeIssuesDeps{ReadTx: fakeTx{log: w.log}, Locks: w.locks, Rows: rows,
-		Refs: app.NewIssueRefs(storeRefs{w.issues}), Clock: clock(w.log)})
+		Refs: app.NewIssueRefs(w.issues), Clock: clock(w.log)})
 	return &intakeListWorld{world: w, uc: uc, rows: rows, attachments: attachments}
 }
 
@@ -182,7 +164,7 @@ func TestListIntakeIssuesReadsAPageAsTheProjectListTrimsIt(t *testing.T) {
 			}
 			calls := []string{"Begin", line("Find", web), line("Authorize", alice, domain.ActionReadIntake, acme, web), "Now", line("ListIntake", web, tt.grant.OwnOnly, false)}
 			if tt.parents != nil {
-				calls = append(calls, line("GetIssues", ascendingIDs(tt.parents)))
+				calls = append(calls, line("IssueRefRows", ascendingIDs(tt.parents)))
 			}
 			calls = append(calls, line("CountIssueAttachments", ascendingIDs([]uuid.UUID{a, b, c, d})), line("IssueRefRows", ascendingIDs([]uuid.UUID{targetHidden, targetOwn})))
 			if !slices.Equal(w.log.calls, calls) {
@@ -282,17 +264,18 @@ func TestListIntakeIssuesRefusals(t *testing.T) {
 		})
 	}
 	cursor, _ := domain.EncodeIntakeCursor(domain.IntakeCursor{Order: "-created_at", At: clockNow, ID: bob})
+	parent, target := uuid.NewV7(), uuid.NewV7()
 	for _, tt := range []struct {
 		fail string // a port's name, or its call (wantStoppedOn)
 		raw  map[string][]string
 	}{
-		{"Find", nil}, {"Authorize", nil}, {"ListIntake", nil}, {"GetIssues", nil}, {"CountIssueAttachments", nil}, {"IssueRefRows", nil},
+		{"Find", nil}, {"Authorize", nil}, {"ListIntake", nil}, {line("IssueRefRows", []uuid.UUID{parent}), nil}, {"CountIssueAttachments", nil},
+		{line("IssueRefRows", []uuid.UUID{target}), nil},
 		{line("ListIntake", web, true, false), map[string][]string{"cursor": {cursor}}},
 	} {
 		t.Run(tt.fail, func(t *testing.T) {
 			w := newIntakeList(loggedNow)
 			w.auth.grants = []shared.Grant{ownOnly}
-			parent, target := uuid.NewV7(), uuid.NewV7()
 			w.rows.pages = [][]app.IntakeRecord{{intakeRecord(bob, alice, &parent, intakeOf(domain.IntakeDuplicate, nil, &target))}}
 			if tt.raw != nil {
 				w.rows.pages = [][]app.IntakeRecord{nil}
@@ -302,7 +285,7 @@ func TestListIntakeIssuesRefusals(t *testing.T) {
 			if !reflect.DeepEqual(page, app.IntakeIssuePage{}) {
 				t.Errorf("Execute() = %+v, want no page", page)
 			}
-			if tt.raw != nil {
+			if strings.Contains(tt.fail, " ") {
 				wantStoppedOn(t, w.world, err, tt.fail)
 				return
 			}

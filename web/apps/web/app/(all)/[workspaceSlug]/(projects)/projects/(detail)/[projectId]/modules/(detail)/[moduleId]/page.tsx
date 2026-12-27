@@ -17,12 +17,12 @@ import emptyModule from "@/app/assets/empty-state/module.svg?url";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHead } from "@/components/core/page-title";
 import { PlanningPageLayoutRoot } from "@/components/issues/issue-layouts/roots/planning-page-layout-root";
-import { ModuleDetailsSidebar } from "@/components/modules/progress-sidebar";
+import { ModuleDetailsSidebar } from "@/components/modules/progress-sidebar/root";
 import { ReadFailure } from "@/components/common/read-failure";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
 import { useProject } from "@/hooks/store/use-project";
-import useLocalStorage from "@/hooks/use-local-storage";
+import { useLocalStorage } from "@nerve/hooks";
 import { usePlanningReads } from "@/hooks/use-planning-reads";
 // lib
 import { problemCode } from "@/lib/api-error";

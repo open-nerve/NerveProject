@@ -174,14 +174,13 @@ func handle(ctx context.Context, hooks *hooksRead, c *chained, on bool, events .
 	return app.NewEnqueueDeliveries(hooks, c, c, c, on, ids(), func() time.Time { return due }).HandleAll(ctx, events)
 }
 
-// The subscriber is webhook_enqueue_deliveries, takes a publication's events at once, and takes the 30 internal types
-// the catalog maps (M8 design 6.2, M8 P2c spec §2.8).
+// The subscriber is webhook_enqueue_deliveries, takes a publication's events at once, and takes the internal types the
+// catalog maps (M8 design 6.2, M8 P2c spec §2.8).
 func TestTheSubscriberOfTheDeliveriesTakesThePublicationsOfTheCatalogsTypes(t *testing.T) {
 	s := app.NewEnqueueDeliveries(&hooksRead{}, &chained{}, &chained{}, &chained{}, true, ids(), func() time.Time { return due })
-	if s.Name != "webhook_enqueue_deliveries" || s.Handle != nil || s.HandleAll == nil || !slices.Equal(s.Types, domain.InternalTypes()) ||
-		len(s.Types) != 30 {
-		t.Fatalf("subscriber %s, Handle %t, HandleAll %t, %d types %q; want webhook_enqueue_deliveries taking the catalog's 30 at once",
-			s.Name, s.Handle != nil, s.HandleAll != nil, len(s.Types), s.Types)
+	if s.Name != "webhook_enqueue_deliveries" || s.Handle != nil || s.HandleAll == nil || !slices.Equal(s.Types, domain.InternalTypes()) {
+		t.Fatalf("subscriber %s, Handle %t, HandleAll %t, types %q; want webhook_enqueue_deliveries taking the catalog's at once",
+			s.Name, s.Handle != nil, s.HandleAll != nil, s.Types)
 	}
 }
 
@@ -189,12 +188,11 @@ func TestTheSubscriberOfTheDeliveriesTakesThePublicationsOfTheCatalogsTypes(t *t
 // once, in the publishing transaction (its context), whatever the number of events; each external event goes to each
 // of them that takes its kind, a pending row each, in the external events' order, then the webhooks' as read: its own
 // id, new, after the external events' ids, first due at the runtime clock's moment (M8 P2d spec §2.8, R13). In the
-// same context, in this order, which the fence needs (re-107 I6): one InsertDeliveries of them all; then their
-// webhooks, each once, in the order they first came, are added to the transaction's chains to start at its commit,
-// and none is started before (R17). At the commit, in its context: one StartChains of them, on the runtime clock;
+// same context: their webhooks, each once, in the order they first came, are added to the transaction's chains to
+// start at its commit, and none is started before (R17); then one InsertDeliveries of them all. At the commit, in its context: one StartChains of them, on the runtime clock;
 // then one Enqueue of the chains it started, and of no other: all's webhook has a chain already, so it is started and
 // enqueued none.
-func TestAPublicationsRowsAreInsertedThenTheirChainsStarted(t *testing.T) {
+func TestAPublicationsRowsAreInsertedAndTheirChainsStartedAtTheCommit(t *testing.T) {
 	ctx := t.Context()
 	issues, all, projects := takes(acme, domain.KindIssue), takes(acme, domain.KindProject, domain.KindIssue, domain.KindCycle, domain.KindModule,
 		domain.KindIssueComment), takes(acme, domain.KindProject)
@@ -226,14 +224,14 @@ func TestAPublicationsRowsAreInsertedThenTheirChainsStarted(t *testing.T) {
 		row(externals[0], issues), row(externals[0], all), row(externals[1], issues), row(externals[1], all), row(externals[2], all),
 		row(externals[3], all), row(externals[3], projects), row(externals[4], issues), row(externals[4], all),
 	}
-	if !slices.Equal(c.calls, []string{"insert", "at commit"}) || slices.ContainsFunc(c.ctxs, func(got context.Context) bool { return got != ctx }) {
-		t.Fatalf("calls %q; want insert, then the chains to start at the commit, in the publication's context", c.calls)
+	if !slices.Equal(c.calls, []string{"at commit", "insert"}) || slices.ContainsFunc(c.ctxs, func(got context.Context) bool { return got != ctx }) {
+		t.Fatalf("calls %q; want the chains to start at the commit, then insert, in the publication's context", c.calls)
 	}
 	if !reflect.DeepEqual(c.rows, want) {
 		t.Errorf("rows inserted\n%+v\nwant\n%+v", c.rows, want)
 	}
 	committing := context.WithValue(ctx, committingKey{}, true)
-	if err := c.commit(committing); err != nil || !slices.Equal(c.calls, []string{"insert", "at commit", "start", "enqueue"}) ||
+	if err := c.commit(committing); err != nil || !slices.Equal(c.calls, []string{"at commit", "insert", "start", "enqueue"}) ||
 		c.ctxs[2] != committing || c.ctxs[3] != committing {
 		t.Fatalf("commit = %v, calls %q; want start, then enqueue, in the commit's context", err, c.calls)
 	}
@@ -250,8 +248,8 @@ func TestAPublicationsRowsAreInsertedThenTheirChainsStarted(t *testing.T) {
 type committingKey struct{}
 
 // Two publications of one transaction add their webhooks to its chains to start, and none is started until the
-// commit, when one StartChains runs over them all, each once, then one Enqueue of those it started (M8 P2d spec R17,
-// the controller's ruling on T8's lock sweep).
+// commit, when one StartChains runs over them all, each once, then one Enqueue of those it started (M8 P2d spec
+// R17).
 func TestTwoPublicationsOfATransactionStartTheirChainsOnceAtItsCommit(t *testing.T) {
 	ctx := t.Context()
 	issues, both, projects := takes(acme, domain.KindIssue), takes(acme, domain.KindIssue, domain.KindProject), takes(acme, domain.KindProject)
@@ -263,8 +261,8 @@ func TestTwoPublicationsOfATransactionStartTheirChainsOnceAtItsCommit(t *testing
 		New: text("Site")})); err != nil {
 		t.Fatalf("the second publication = %v", err)
 	}
-	if !slices.Equal(c.calls, []string{"insert", "at commit", "insert", "at commit"}) || c.asked != nil {
-		t.Fatalf("calls %q, chains started of %v before the commit; want each publication's insert and its chains added, none started",
+	if !slices.Equal(c.calls, []string{"at commit", "insert", "at commit", "insert"}) || c.asked != nil {
+		t.Fatalf("calls %q, chains started of %v before the commit; want each publication's chains added and its insert, none started",
 			c.calls, c.asked)
 	}
 	if err := c.commit(ctx); err != nil || !slices.Equal(c.calls[4:], []string{"start", "enqueue"}) ||
@@ -286,8 +284,8 @@ func TestEachWorkspaceOfAPublicationIsReadOnce(t *testing.T) {
 	if !slices.Equal(hooks.reads, []uuid.UUID{globex, acme}) {
 		t.Fatalf("reads %v; want globex's, then acme's, once each", hooks.reads)
 	}
-	if !slices.Equal(c.calls, []string{"insert", "at commit"}) || len(c.rows) != 4 || !slices.Equal(c.set, []uuid.UUID{globexes.ID, acmes.ID}) {
-		t.Fatalf("calls %q, %d rows, chains of %v; want one insert of four rows, then globex's and acme's chains added", c.calls, len(c.rows),
+	if !slices.Equal(c.calls, []string{"at commit", "insert"}) || len(c.rows) != 4 || !slices.Equal(c.set, []uuid.UUID{globexes.ID, acmes.ID}) {
+		t.Fatalf("calls %q, %d rows, chains of %v; want globex's and acme's chains added, then one insert of four rows", c.calls, len(c.rows),
 			c.set)
 	}
 	for i, d := range c.rows {
@@ -343,8 +341,9 @@ func TestTheSwitchOffInsertsNothing(t *testing.T) {
 
 // An error fails the write, which its transaction rolls back with the rows it inserted and the chains it started (M8
 // design 3.3, M8 P2d spec R2): an event the catalog cannot read, a field without a rule, before any read; the read's,
-// before any insert; the insert's, before the chains are added; their addition's. At the commit, the start's, before
-// any drain is enqueued, and the enqueue's, which fail the commit.
+// before any insert; the addition of the chains, before any insert too, so that a publication outside a write
+// transaction, which has no commit to start them at, leaves no row that nothing would deliver; the insert's. At the
+// commit, the start's, before any drain is enqueued, and the enqueue's, which fail the commit.
 func TestAnErrorIsTheWrites(t *testing.T) {
 	failure := errors.New("failed")
 	unruled := event(acme, "issue.updated", "issue", item, shared.Change{Field: "estimate", Old: text("1"), New: text("2")})
@@ -359,12 +358,12 @@ func TestAnErrorIsTheWrites(t *testing.T) {
 	}{
 		{"a field without a rule", unruled, nil, &chained{}, 0, nil, func(err error) bool { return err != nil && !errors.Is(err, failure) }},
 		{"the read's", renamed(acme, item), failure, &chained{}, 1, nil, func(err error) bool { return errors.Is(err, failure) }},
-		{"the insert's", renamed(acme, item), nil, &chained{insert: failure}, 1, []string{"insert"}, func(err error) bool { return errors.Is(err, failure) }},
-		{"their addition's", renamed(acme, item), nil, &chained{register: failure}, 1, []string{"insert", "at commit"},
+		{"the insert's", renamed(acme, item), nil, &chained{insert: failure}, 1, []string{"at commit", "insert"}, func(err error) bool { return errors.Is(err, failure) }},
+		{"their addition's", renamed(acme, item), nil, &chained{register: failure}, 1, []string{"at commit"},
 			func(err error) bool { return errors.Is(err, failure) }},
-		{"the start's", renamed(acme, item), nil, &chained{start: failure}, 1, []string{"insert", "at commit", "start"},
+		{"the start's", renamed(acme, item), nil, &chained{start: failure}, 1, []string{"at commit", "insert", "start"},
 			func(err error) bool { return errors.Is(err, failure) }},
-		{"the enqueue's", renamed(acme, item), nil, &chained{enqueue: failure}, 1, []string{"insert", "at commit", "start", "enqueue"},
+		{"the enqueue's", renamed(acme, item), nil, &chained{enqueue: failure}, 1, []string{"at commit", "insert", "start", "enqueue"},
 			func(err error) bool { return errors.Is(err, failure) }},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

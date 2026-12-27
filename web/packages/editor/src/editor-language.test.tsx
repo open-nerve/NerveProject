@@ -60,7 +60,7 @@ const TASKS =
 /** What is drawn without React says, element by element. */
 const outsideReact = () => ({
   placeholder: host.querySelector("[data-placeholder]")?.getAttribute("data-placeholder"),
-  handle: host.querySelector("#drag-handle")?.getAttribute("aria-label"),
+  handle: host.querySelector(".editor-drag-handle")?.getAttribute("aria-label"),
   insert: [".table-column-insert-button", ".table-row-insert-button"].map((button) => {
     const { title, ariaLabel } = host.querySelector<HTMLButtonElement>(button)!;
     return [title, ariaLabel];

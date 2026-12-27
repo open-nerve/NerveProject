@@ -53,6 +53,22 @@ func (f *fakeIssues) GetIssues(ctx context.Context, ids []uuid.UUID) ([]domain.I
 	return out, nil
 }
 
+// IssueRefRows logs the read and answers what names the work items among
+// ids that the fake has (read), in id order.
+func (f *fakeIssues) IssueRefRows(ctx context.Context, ids []uuid.UUID) ([]app.IssueRefRow, error) {
+	if err := f.log.add(ctx, "IssueRefRows", ids); err != nil {
+		return nil, err
+	}
+	var out []app.IssueRefRow
+	for _, id := range slices.SortedFunc(slices.Values(ids), uuid.UUID.Compare) {
+		if i, found := f.read(id); found {
+			out = append(out, app.IssueRefRow{IssueRef: app.IssueRef{ID: i.ID, ProjectID: i.ProjectID, SequenceID: i.SequenceID, Name: i.Name},
+				CreatedByID: i.CreatedByID})
+		}
+	}
+	return out, nil
+}
+
 // SubIssues logs the read, the parent's and whose sub-items it asks for,
 // anyone's for none, and answers the fake's subItems, whatever is asked.
 func (f *fakeIssues) SubIssues(ctx context.Context, parent uuid.UUID, by *uuid.UUID) ([]domain.Issue, error) {

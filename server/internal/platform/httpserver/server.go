@@ -14,8 +14,13 @@ import (
 )
 
 // idleTimeout closes keep-alive connections that stay idle this long, so idle
-// clients cannot hold connections open indefinitely.
-const idleTimeout = 2 * time.Minute
+// clients cannot hold connections open indefinitely. It is meant to be longer
+// than a reverse proxy keeps its idle connections to nerve, commonly a minute or
+// two (Go's own transport: 90 s): the proxy is then the one that closes them.
+// Were it nerve, a request the proxy sent on one just then would be lost, and
+// the proxy, which cannot tell whether nerve got it, would answer a write with
+// 502.
+const idleTimeout = 5 * time.Minute
 
 // Server is the HTTP server of a nerve process.
 type Server struct {

@@ -233,3 +233,10 @@ it("lists the members alone where one is picked in another's place, none who is 
   await open(<MemberDropdown {...common} key="cat" multiple={false} value="u-Cat" onChange={picked} />);
   expect(listed()[0]).toEqual([`Cat ${SUSPENDED}`, "chosen", "kept from a press"]);
 });
+
+it("of no project, lists the members of the workspace its address names, though the router store names another", async () => {
+  tab.app.router.setQuery({ workspaceSlug: "elsewhere" });
+  tab.nerve.respond = (call) => call.answer(json(200, { data: [membershipOf("Ann", {}, "ws")] }));
+  await open(<MemberDropdown multiple={false} buttonVariant="border-with-text" value={null} onChange={picked} />);
+  expect(options().map(said)).toContain("Ann");
+});

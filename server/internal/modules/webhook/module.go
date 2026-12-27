@@ -64,7 +64,7 @@ const SecretSealerPurpose = "webhook-secret"
 //   - slowAttempt is how long an attempt takes to be slow, which yields the
 //     slice and marks its webhook (R5);
 //   - slowHold is how long a webhook stays slow after its last slow attempt
-//     (R5, re-108 I1 H).
+//     (R5).
 const (
 	lease       = 2 * time.Minute
 	slice       = 2 * time.Second
@@ -150,7 +150,7 @@ type Deps struct {
 	// WorkspaceInFlight is c, how many chains of a workspace may be in
 	// flight at once: jobs.webhook_workers less one, at least one; the slow
 	// chains at most c in all and c − 1 of a workspace, at least one (M8
-	// P2d spec R5, re-106 I2 (a)).
+	// P2d spec R5).
 	WorkspaceInFlight int
 	// Version is the release's, which the deliveries' User-Agent names.
 	Version string
@@ -188,7 +188,7 @@ type Module struct {
 func New(d Deps) *Module {
 	store := postgresadapter.New(d.Pool)
 	deps := app.Deps{Workspaces: d.Workspaces, Store: store, HostNames: hostNames{}, Addresses: d.Addresses,
-		Sealer: d.Sealer, Clock: d.Clock, Authorizer: d.Authorizer, Tx: d.Tx, ReadTx: d.ReadTx, MaxPerWorkspace: d.MaxPerWorkspace}
+		Sealer: d.Sealer, Clock: d.Clock, NewID: uuid.NewV7, Authorizer: d.Authorizer, Tx: d.Tx, ReadTx: d.ReadTx, MaxPerWorkspace: d.MaxPerWorkspace}
 	drains := riveradapter.NewDrains(d.Inserter)
 	drain := app.NewDrain(app.DrainDeps{Store: store, Authorizer: d.Authorizer, Sealer: d.Sealer, Renderer: d.Renderer, Poster: d.Poster,
 		Slots: app.NewLimiter(d.WorkspaceInFlight, slowHold, time.Now), Tx: d.JobTx, ReadTx: d.ReadTx, Clock: d.Clock, RuntimeNow: time.Now,

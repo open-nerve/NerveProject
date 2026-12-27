@@ -41,7 +41,7 @@ export const ProjectLevelWorkItemFiltersHOC = observer(function ProjectLevelWork
   const saving = useProjectViewSaving({
     workspaceSlug,
     projectId,
-    entityId: entityId ?? "",
+    entityId,
     shown: initialWorkItemFilters,
     enableSaveView,
     enableUpdateView,

@@ -6,7 +6,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http/gen"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
-	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apigen"
 )
 
 // ListIntakeIssues serves GET /api/v0/projects/{project_id}/intake-issues
@@ -43,11 +42,10 @@ func (h handler) GetIntakeCounts(ctx context.Context, req gen.GetIntakeCountsReq
 // row a project list shows (issueRow), with its intake row, which the use
 // case gives every row it lists (app.ListIntakeIssues).
 func intakeIssueRow(i domain.Issue) gen.IntakeIssue {
-	return gen.IntakeIssue{Intake: issueIntake(*i.Intake), ID: i.ID, WorkspaceID: i.WorkspaceID, ProjectID: i.ProjectID, SequenceID: i.SequenceID,
-		Name: i.Name, StateID: i.StateID, Priority: apigen.IssuePriority(i.Priority), StartDate: orNull(i.StartDate), TargetDate: orNull(i.TargetDate),
-		ParentID: orNull(i.ParentID), SortOrder: i.SortOrder,
-		CompletedAt: orNull(i.CompletedAt), ArchivedAt: orNull(i.ArchivedAt), AssigneeIds: orEmpty(i.AssigneeIDs), LabelIds: orEmpty(i.LabelIDs),
-		CycleID: orNull(i.CycleID), ModuleIds: orEmpty(i.ModuleIDs),
-		SubIssuesCount: i.SubIssuesCount, LinkCount: i.LinkCount, AttachmentCount: i.AttachmentCount, CreatedByID: orNull(i.CreatedByID),
-		UpdatedByID: orNull(i.UpdatedByID), CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
+	r := issueRow(i)
+	return gen.IntakeIssue{Intake: issueIntake(*i.Intake), ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, SequenceID: r.SequenceID,
+		Name: r.Name, StateID: r.StateID, Priority: r.Priority, StartDate: r.StartDate, TargetDate: r.TargetDate, ParentID: r.ParentID,
+		SortOrder: r.SortOrder, CompletedAt: r.CompletedAt, ArchivedAt: r.ArchivedAt, AssigneeIds: r.AssigneeIds, LabelIds: r.LabelIds,
+		CycleID: r.CycleID, ModuleIds: r.ModuleIds, SubIssuesCount: r.SubIssuesCount, LinkCount: r.LinkCount, AttachmentCount: r.AttachmentCount,
+		CreatedByID: r.CreatedByID, UpdatedByID: r.UpdatedByID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }

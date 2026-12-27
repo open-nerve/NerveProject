@@ -17,57 +17,34 @@ import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-de
 type Props = {
   issueId: string;
   customButton?: React.ReactNode;
-  disabled?: boolean;
 };
 
 export const SubIssuesActionButton = observer(function SubIssuesActionButton(props: Props) {
-  const { issueId, customButton, disabled = false } = props;
+  const { issueId, customButton } = props;
   // translation
   const { t } = useTranslation();
   // store hooks
   const {
     issue: { getIssueById },
   } = useIssueDetail();
-  const { issueCrudOperationState, toggleCreateIssueModal, toggleSubIssuesModal, setIssueCrudOperationState } =
-    useIssueDetailModals();
+  const { openSubIssueDialog } = useIssueDetailModals();
 
   // derived values
   const issue = getIssueById(issueId);
 
   if (!issue) return <></>;
 
-  // handlers
-  const handleIssueCrudState = (key: "create" | "existing", _parentIssueId: string | null) => {
-    setIssueCrudOperationState({
-      ...issueCrudOperationState,
-      [key]: {
-        toggle: !issueCrudOperationState[key].toggle,
-        parentIssueId: _parentIssueId,
-      },
-    });
-  };
-
-  const handleCreateNew = () => {
-    handleIssueCrudState("create", issueId);
-    toggleCreateIssueModal(true);
-  };
-
-  const handleAddExisting = () => {
-    handleIssueCrudState("existing", issueId);
-    toggleSubIssuesModal(issue.id);
-  };
-
   // options
   const optionItems = [
     {
       i18n_label: "common.create_new",
       icon: <AddOutline className="h-3 w-3" />,
-      onClick: handleCreateNew,
+      onClick: () => openSubIssueDialog("create", issueId),
     },
     {
       i18n_label: "common.add_existing",
       icon: <WorkItemsOutline className="h-3 w-3" />,
-      onClick: handleAddExisting,
+      onClick: () => openSubIssueDialog("existing", issueId),
     },
   ];
 
@@ -75,7 +52,7 @@ export const SubIssuesActionButton = observer(function SubIssuesActionButton(pro
   const customButtonElement = customButton ? <>{customButton}</> : <AddOutline className="h-4 w-4" />;
 
   return (
-    <CustomMenu customButton={customButtonElement} placement="bottom-start" disabled={disabled} closeOnSelect>
+    <CustomMenu customButton={customButtonElement} placement="bottom-start" closeOnSelect>
       {optionItems.map((item) => (
         <CustomMenu.MenuItem
           key={item.i18n_label}

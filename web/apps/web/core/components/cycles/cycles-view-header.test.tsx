@@ -4,7 +4,7 @@ import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CycleFilterStore } from "@/store/planning/cycle_filter.store";
-import { CycleAppliedFiltersList } from "./applied-filters";
+import { CycleAppliedFiltersList } from "./applied-filters/root";
 import { CyclesViewHeader } from "./cycles-view-header";
 
 // What a project's cycles list and its archive are searched and filtered by (P5a spec 2.3, 2.5, R4): the search, and
@@ -97,7 +97,7 @@ it("filters the project's list by nerve's status and its days, each option on an
   expect(document.activeElement).not.toBe(field("common.filter_options.search"));
   await act(async () => option("project_cycles.status.draft")?.click());
   await act(async () => option("project_cycles.status.yet_to_start")?.click());
-  await act(async () => option("1 week from now")?.click());
+  await act(async () => option("date_filter.one_week_from_now")?.click());
   expect(held.filters.getFilters("p-web", "default")).toEqual({
     status: ["draft", "upcoming"],
     start_date: ["1_weeks;after;fromnow"],
@@ -117,7 +117,7 @@ it("finds the menu's options by what is typed into its search, as the page names
   await type(field("common.filter_options.search"), "yet");
   expect(option("project_cycles.status.yet_to_start")).not.toBeUndefined();
   expect(option("project_cycles.status.draft")).toBeUndefined();
-  expect(option("1 week from now")).toBeUndefined();
+  expect(option("date_filter.one_week_from_now")).toBeUndefined();
   expect(host.textContent).toContain("common.search.no_matches_found");
 });
 
@@ -126,7 +126,7 @@ it("filters the project's archive by its days alone", async () => {
   await act(async () => button("common.filters")?.click());
   await settle();
   expect(titles()).toEqual(["start_date", "end_date"]);
-  await act(async () => option("2 weeks from now")?.click());
+  await act(async () => option("date_filter.two_weeks_from_now")?.click());
   expect(held.filters.getFilters("p-web", "archived")).toEqual({ start_date: ["2_weeks;after;fromnow"] });
   expect(held.filters.getFilters("p-web", "default")).toEqual({});
 });
@@ -142,7 +142,7 @@ it("says the filters applied, by translated names, each removable, and clears th
   expect(said).toContain("project_cycles.filters.status");
   expect(said).toContain("project_cycles.status.draft");
   expect(said).toContain("end_date");
-  expect(said).toContain("Before Nov 30, 2026");
+  expect(said).toContain("date_filter.before_day Nov 30, 2026");
   await act(async () => button("common.remove_item project_cycles.status.draft")?.click());
   expect(held.filters.getFilters("p-web", "default").status).toEqual(["current"]);
   await act(async () => button("common.remove_item end_date")?.click());

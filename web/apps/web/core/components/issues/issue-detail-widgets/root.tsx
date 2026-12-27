@@ -24,7 +24,7 @@ export function IssueDetailWidgets(props: Props) {
   return (
     <>
       <div className="flex flex-col space-y-4">
-        {!disabled && <IssueDetailWidgetActionButtons issueId={issueId} disabled={disabled} />}
+        {!disabled && <IssueDetailWidgetActionButtons issueId={issueId} />}
         <IssueDetailWidgetCollapsibles
           workspaceSlug={workspaceSlug}
           projectId={projectId}

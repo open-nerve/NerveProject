@@ -75,7 +75,7 @@ P2c 是 M8 的第五个实现段、P2 的第三段（`D:451`）：把 P2b 管理
 | `webhook.max_per_workspace` | 20（test 5） | 1–1000（R23） |
 | `cleanup.expire_logs_interval` | 1h（test 2s） | ≥ 1s |
 | `cleanup.expire_logs_batch` | 1000 | 1–10000 |
-| `cleanup.expire_logs_budget` | 30s | 为正、离 duration 溢出至少 5 秒（`PF/config/validate.go:206-240` 的先例；任务的 `Timeout` 是它加 5 秒，re-106 m18） |
+| `cleanup.expire_logs_budget` | 30s | 为正、至多 4 分钟（任务的 `Timeout` 是它加 5 秒，短于 River 收回卡住的任务的 5 分钟） |
 
   `LogValue` 照各组加上（`retry_delays` 打成逗号列表）。`NERVE_WEBHOOK__DELIVERY_ENABLED=false` 照通用的环境变量规则生效（K15 与 P7b 的演练用它）。
 - **bootstrap**：`app_serve.go:28` 由配置给三个队列（一个帮手 `jobQueues(cfg.Jobs)`，`default`、`periodic`、`webhook`）；测试里直接调 `jobs.New` 的 11 处改用 `Queues`（它们不注册 `webhook` 队列的任务，照旧两个队列）；`testConfig`（`BS/app_test.go:92`）补上新键：`WebhookWorkers` 5、`DeliveryEnabled` true、`RetryDelays` 五个 1 秒、`DisableAfter` 3、`MaxPerWorkspace` 5、`LogRetention` 720h 照 test 的值，`ExpireLogsInterval` 却是 `time.Hour`——与 `testConfig` 里别的周期任务一样（`BS/app_test.go:77`、`:91`、`:95`），快的那一个由 `TestAllPeriodicJobsRun` 的各格自己设，任务本身以直接调用测（re-106 I4）；`notification_backlog_scale_test.go:26` 整组替换的 `JobsConfig` 补 `WebhookWorkers`（§2.16 的表）。

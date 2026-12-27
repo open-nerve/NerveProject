@@ -124,6 +124,14 @@ describe("a project's card", () => {
     }
   );
 
+  it.each<Caller>([its.admin, its.member, its.guest, its.outsider])(
+    "not archived, offers $who opening it in a new tab, which its menu keeps the browser's own from offering",
+    async (row) => {
+      const { menu } = await offeredTo(row.workspaceRole, row.projectRole, false);
+      expect(menu).toContain("open-new-tab");
+    }
+  );
+
   it("names its settings link by the project, tells a guest he joined it and offers one who is no member joining, in the page's language", async () => {
     const admin = await offeredTo(its.admin.workspaceRole, its.admin.projectRole, false);
     const guest = await offeredTo(its.guest.workspaceRole, its.guest.projectRole, false);

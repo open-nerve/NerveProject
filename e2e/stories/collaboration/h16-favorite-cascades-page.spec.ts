@@ -73,8 +73,8 @@ async function renamed(page: Page, name: string, title: string, to: string, path
 
 /** Picks entry from the quick actions of project's row in the main sidebar, shown while the pointer is on it. */
 async function projectAction(page: Page, project: { id: string; name: string }, entry: string): Promise<void> {
-  const row = mainSidebar(page).locator(`[id="${project.id}"]`);
-  await row.hover();
+  const row = mainSidebar(page).locator(`[id="sidebar-${project.id}-JOINED"]`);
+  await row.getByRole("link", { name: project.name, exact: true }).hover();
   await row.getByRole("button", { name: `${project.name} quick actions`, exact: true }).click();
   await page.getByRole("menuitem", { name: entry, exact: true }).click();
 }

@@ -23,7 +23,7 @@ import { settled } from "../../fixtures/workspace-view-pages";
 // K18, correctness and safety (M8 design 2 K18; M8 P5 spec §2.13, §2.14 item 3; M6-14): a grouping nerve keeps that the
 // layouts have no columns for (target_date, which only the API saves) draws no group and never throws: the list, the
 // board and the board's sub-groups by it, each saved through the API (i3-list-groups.spec.ts's saveListPreferences), show
-// neither the layout's "Something went wrong" nor log "Issue layout crashed"; another grouping chosen in the display
+// neither the layout's "Something went wrong" nor log "A region of the page crashed"; another grouping chosen in the display
 // panel brings the groups back, and nerve keeps it. Each property is a soft assertion (K11's precedent), so that a run
 // names every sentence that fails.
 
@@ -41,7 +41,7 @@ async function groupingKept(db: Database, seed: ListProject) {
  * Loads the list's page anew, the reads of the page before answered (recorded's: a load cancels the reads still out,
  * which the engines report, or never end), and once it answers its read of the work items grouped by groupBy (the
  * page's last), checks that its layout shows no "Something went wrong" (the layout's error boundary) and logged no
- * "Issue layout crashed": what of shows.
+ * "A region of the page crashed": what of shows.
  */
 async function drawnWithout(
   page: Page,
@@ -65,13 +65,13 @@ async function drawnWithout(
     .toBe(false);
   expect
     .soft(
-      watch.consoleErrors.filter((error) => error.includes("Issue layout crashed")),
-      `${of}: Issue layout crashed`
+      watch.consoleErrors.filter((error) => error.includes("A region of the page crashed")),
+      `${of}: A region of the page crashed`
     )
     .toEqual([]);
 }
 
-test("K18 (page): Web's list, its board and its board's sub-groups, each saved through the API grouped by target date, draw without Something went wrong and log no Issue layout crashed; States chosen in the display panel's Group by brings the groups back, Fix in Backlog, and nerve keeps it", async ({
+test("K18 (page): Web's list, its board and its board's sub-groups, each saved through the API grouped by target date, draw without Something went wrong and log no crash of a region; States chosen in the display panel's Group by brings the groups back, Fix in Backlog, and nerve keeps it", async ({
   api,
   db,
   signedInPage,

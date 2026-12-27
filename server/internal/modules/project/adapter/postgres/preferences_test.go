@@ -2,12 +2,15 @@ package postgresadapter_test
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
@@ -288,5 +291,38 @@ func TestEnsurePreferences(t *testing.T) {
 	}
 	if after := tableRows(t, pool, "project_user_properties", uuid.Nil()); after != all {
 		t.Errorf("the rows after an insert under another row's id:\n%s\nwant\n%s", after, all)
+	}
+}
+
+// The least place is one entry of an index, however many settings the
+// workspace's other members have: addProjectMembers reads it per target
+// under the project's lock. EXPLAIN of the statement the store sends, with
+// 200 members' settings in 100 projects.
+func TestLowestSortOrderReadsOneIndexEntry(t *testing.T) {
+	s, pool := newStore(t)
+	acme, bob := newWorkspace(t, pool, "acme"), newAccount(t, pool, "bob@corp.com")
+	exec(t, pool, "INSERT INTO users (id, email, password, display_name) SELECT gen_random_uuid(), n || '@corp.com', 'x', 'x' FROM generate_series(1, 199) n")
+	for n := range 100 {
+		newProject(t, s, acme, fmt.Sprintf("P%d", n), fmt.Sprintf("P%d", n), bob)
+	}
+	exec(t, pool, `INSERT INTO project_user_properties (id, workspace_id, project_id, user_id, sort_order)
+		SELECT gen_random_uuid(), $1, p.id, u.id, row_number() OVER (PARTITION BY u.id) - 50 FROM projects p, users u`, acme)
+	exec(t, pool, "ANALYZE project_user_properties")
+	store, sent := traced(t, pool)
+	if lowest, err := store.LowestSortOrder(context.Background(), acme, bob); err != nil || lowest == nil || *lowest != -49 {
+		t.Fatalf("LowestSortOrder() = %v, %v; want -49", lowest, err)
+	}
+	statement := sent.last.Load()
+	rows, err := pool.Query(context.Background(), "EXPLAIN (COSTS OFF) "+statement.SQL, statement.Args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan) < 2 || plan[0] != "Limit" ||
+		!strings.HasSuffix(plan[1], "using project_user_properties_user_id_workspace_id_sort_order_idx on project_user_properties") {
+		t.Errorf("the plan is\n%s\nwant a Limit of a scan of project_user_properties_user_id_workspace_id_sort_order_idx, no Sort", strings.Join(plan, "\n"))
 	}
 }

@@ -22,7 +22,7 @@ import {
 } from "@/components/issues/issue-layouts/roots/fake-planning-page";
 import { loadModuleProgress, moduleProgressOf, moduleRequests } from "@/store/planning/fake-modules";
 import { ModulePeekOverview } from "./module-peek-overview";
-import { ModuleDetailsSidebar } from "./progress-sidebar";
+import { ModuleDetailsSidebar } from "./progress-sidebar/root";
 
 export { M1 };
 export const LIST = "/ws/projects/A/modules";

@@ -17,7 +17,7 @@ import { usePlanningReads } from "@/hooks/use-planning-reads";
 // lib
 import { useSessionSWR } from "@/lib/use-session-swr";
 // local imports
-import { ModuleDetailsSidebar } from "./progress-sidebar";
+import { ModuleDetailsSidebar } from "./progress-sidebar/root";
 
 const PEEK = "peekModule";
 
@@ -53,7 +53,7 @@ export const ModulePeekOverview = observer(function ModulePeekOverview({ project
   // nerve hooks
   const { t } = useTranslation();
   // store hooks
-  const { fetchModule, fetchProgress, fetchLinks } = useModules();
+  const { fetchModule, fetchProgress, fetchLinks, getModuleById } = useModules();
   const [peekModule, peek] = usePeekModule();
   const { readable } = usePlanningReads(workspaceSlug, projectId, "modules");
   const previewed = readable ? peekModule : null;
@@ -64,6 +64,9 @@ export const ModulePeekOverview = observer(function ModulePeekOverview({ project
   if (!previewed) return null;
 
   const failed = [read, progress, links].filter((fetch) => fetch.error !== undefined);
+  // the route's project's modules alone, as a module's own page: one of another project is not found here
+  const held = getModuleById(previewed);
+  const isElsewhere = held !== undefined && held.project_id !== projectId;
   const handleClose = () => peek(null);
   return (
     <div
@@ -73,7 +76,7 @@ export const ModulePeekOverview = observer(function ModulePeekOverview({ project
           "0px 1px 4px 0px rgba(0, 0, 0, 0.06), 0px 2px 4px 0px rgba(16, 24, 40, 0.06), 0px 1px 8px -1px rgba(16, 24, 40, 0.06)",
       }}
     >
-      {failed.length > 0 ? (
+      {isElsewhere || failed.length > 0 ? (
         <>
           {/* the sidebar's close, which the panel has without the sidebar */}
           <button
@@ -84,7 +87,13 @@ export const ModulePeekOverview = observer(function ModulePeekOverview({ project
           >
             <ChevronRightOutline className="size-3 text-secondary" aria-hidden="true" />
           </button>
-          <ReadFailure error={failed[0]?.error} onRetry={() => failed.forEach((fetch) => void fetch.mutate())} />
+          {isElsewhere ? (
+            <div role="alert" className="flex size-full items-center justify-center text-13 text-secondary">
+              {t("project_module.not_found.title")}
+            </div>
+          ) : (
+            <ReadFailure error={failed[0]?.error} onRetry={() => failed.forEach((fetch) => void fetch.mutate())} />
+          )}
         </>
       ) : (
         // Keyed by the module previewed (v0 design 7.7), as a module's own page is: the preview of another mounts its

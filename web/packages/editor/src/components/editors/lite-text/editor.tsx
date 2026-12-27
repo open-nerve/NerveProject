@@ -13,7 +13,7 @@ import { EnterKeyExtension } from "@/extensions";
 import type { EditorRefApi, ILiteTextEditorProps } from "@/types";
 
 function LiteTextEditor(props: ILiteTextEditorProps) {
-  const { onEnterKeyPress, extensions: externalExtensions = [] } = props;
+  const { onEnterKeyPress, extensions: externalExtensions } = props;
 
   const latestOnEnterKeyPress = useRef(onEnterKeyPress);
   useLayoutEffect(() => {
@@ -21,7 +21,7 @@ function LiteTextEditor(props: ILiteTextEditorProps) {
   }, [onEnterKeyPress]);
 
   const extensions = useMemo(
-    () => [...externalExtensions, EnterKeyExtension(latestOnEnterKeyPress)],
+    () => [...(externalExtensions ?? []), EnterKeyExtension(latestOnEnterKeyPress)],
     [externalExtensions]
   );
 

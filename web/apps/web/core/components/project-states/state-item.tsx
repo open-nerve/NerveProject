@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useEffectEvent, useState } from "react";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { draggable, dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { attachClosestEdge, extractClosestEdge } from "@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge";
@@ -29,38 +29,40 @@ type TStateItem = {
 export const StateItem = observer(function StateItem(props: TStateItem) {
   const { groupKey, totalStates, state, disabled = false } = props;
   const { move } = useStateChanges();
-  // ref
-  const draggableElementRef = useRef<HTMLDivElement | null>(null);
+  // the row as it is rendered now: leaving its edit renders another, which is registered anew
+  const [rowElement, setRowElement] = useState<HTMLDivElement | null>(null);
   // states
   const [updateStateModal, setUpdateStateModal] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isDraggedOver, setIsDraggedOver] = useState(false);
   const [closestEdge, setClosestEdge] = useState<string | null>(null);
   // derived values
-  const isDraggable = totalStates !== 1;
+  const isDraggable = totalStates !== 1 && !disabled;
   const commonStateItemListProps = {
     stateCount: totalStates,
     state: state,
     setUpdateStateModal: setUpdateStateModal,
   };
 
+  const onDropped = useEffectEvent((source: TDraggableData, edge: string | null) => {
+    if (source.id) void move(source.id, groupKey, state.id, edge === "bottom");
+  });
+
   useEffect(() => {
-    const elementRef = draggableElementRef.current;
-    const initialData: TDraggableData = { groupKey: groupKey, id: state.id };
+    if (!rowElement) return;
+    const initialData: TDraggableData = { groupKey, id: state.id };
 
-    if (!elementRef) return;
-
-    // the cleanup: each run registers the element again, with the handlers of this render
     return combine(
       draggable({
-        element: elementRef,
+        element: rowElement,
         getInitialData: () => initialData,
         onDragStart: () => setIsDragging(true),
         onDrop: () => setIsDragging(false),
-        canDrag: () => isDraggable && !disabled,
+        canDrag: () => isDraggable,
       }),
       dropTargetForElements({
-        element: elementRef,
+        element: rowElement,
+        canDrop: ({ source }) => source.data.id !== state.id,
         getData: ({ input, element }) =>
           attachClosestEdge(initialData, {
             input,
@@ -75,21 +77,13 @@ export const StateItem = observer(function StateItem(props: TStateItem) {
           setIsDraggedOver(false);
           setClosestEdge(null);
         },
-        onDrop: (data) => {
+        onDrop: ({ self, source }) => {
           setIsDraggedOver(false);
-          const { self, source } = data;
-          const sourceData = source.data as TDraggableData;
-          const destinationData = self.data as TDraggableData;
-
-          if (sourceData && destinationData && sourceData.id) {
-            const destinationGroupKey = destinationData.groupKey;
-            const edge = extractClosestEdge(destinationData) || undefined;
-            void move(sourceData.id, destinationGroupKey, destinationData.id, edge === "bottom");
-          }
+          onDropped(source.data as TDraggableData, extractClosestEdge(self.data));
         },
       })
     );
-  }, [draggableElementRef, state, groupKey, isDraggable, move, disabled]);
+  }, [rowElement, state.id, groupKey, isDraggable]);
   // DND ends
 
   if (updateStateModal) return <StateUpdate state={state} handleClose={() => setUpdateStateModal(false)} />;
@@ -99,11 +93,11 @@ export const StateItem = observer(function StateItem(props: TStateItem) {
       {/* draggable drop top indicator */}
       <DropIndicator isVisible={isDraggedOver && closestEdge === "top"} />
       <div
-        ref={draggableElementRef}
+        ref={setRowElement}
         className={cn(
           "group relative rounded-sm border border-subtle bg-surface-1 px-3.5 py-3",
           isDragging ? `opacity-50` : `opacity-100`,
-          totalStates === 1 ? `cursor-auto` : `cursor-grab`
+          isDraggable ? `cursor-grab` : `cursor-auto`
         )}
       >
         <StateItemTitle {...commonStateItemListProps} disabled={disabled} />

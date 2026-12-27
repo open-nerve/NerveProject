@@ -12,6 +12,7 @@ import { SIDEBAR_WIDTH } from "@nerve/constants";
 import { useLocalStorage } from "@nerve/hooks";
 import { useTranslation } from "@nerve/i18n";
 // components
+import { RegionErrorBoundary } from "@/components/common/region-error-boundary";
 import { isInOverlay } from "@/components/power-k/core/shortcut-handler";
 import { ResizableSidebar } from "@/components/sidebar/resizable-sidebar";
 import { focusSidebarToggle } from "@/components/sidebar/sidebar-toggle-button";
@@ -58,7 +59,7 @@ export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
     event.preventDefault();
     closeNarrowSidebar();
     // a control of the page's keeps the focus it has
-    if (from?.closest("#main-sidebar, #extended-project-sidebar-toggle")) focusSidebarToggle();
+    if (from?.closest("#main-sidebar, #extended-project-sidebar")) focusSidebarToggle();
   });
 
   return (
@@ -88,9 +89,13 @@ export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
         isOverPage={isWindowNarrow}
         toggleCollapsed={toggleSidebar}
       >
-        <AppSidebar />
+        <RegionErrorBoundary>
+          <AppSidebar />
+        </RegionErrorBoundary>
       </ResizableSidebar>
-      <ExtendedProjectSidebar />
+      <RegionErrorBoundary>
+        <ExtendedProjectSidebar />
+      </RegionErrorBoundary>
     </>
   );
 });

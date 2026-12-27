@@ -149,7 +149,7 @@ function Relation() {
       relationKey="relates_to"
       relationIssueId="related"
       disabled={false}
-      handleIssueCrudState={noop}
+      openRowDialog={noop}
     />
   );
 }

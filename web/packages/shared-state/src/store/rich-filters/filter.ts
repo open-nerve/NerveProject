@@ -15,7 +15,6 @@ import type {
   TSaveViewOptions,
   TUpdateViewOptions,
 } from "@nerve/constants";
-import { DEFAULT_FILTER_VISIBILITY_OPTIONS } from "@nerve/constants";
 import type {
   IFilterAdapter,
   SingleOrArray,
@@ -137,7 +136,7 @@ export class FilterInstance<P extends TFilterProperty, E extends TExternalFilter
 
   constructor(params: TFilterParams<P, E>) {
     this.adapter = params.adapter;
-    this.helper = new FilterInstanceHelper<P, E>(this, {
+    this.helper = new FilterInstanceHelper<P, E>({
       adapter: this.adapter,
     });
     this.configManager = new FilterConfigManager<P, E>(this, {
@@ -149,7 +148,7 @@ export class FilterInstance<P extends TFilterProperty, E extends TExternalFilter
     this.expression = cloneDeep(initialExpression);
     this.expressionOptions = this.helper.initializeExpressionOptions(params.options?.expression);
     this.onExpressionChange = params.onExpressionChange;
-    this.helper.setInitialVisibility(params.options?.visibility ?? DEFAULT_FILTER_VISIBILITY_OPTIONS);
+    this.helper.toggleVisibility(this.hasActiveFilters);
 
     makeObservable(this, {
       // observables

@@ -27,7 +27,7 @@ import { IssueActivity } from "./issue-activity";
 import { descriptionSaves } from "./description-saves";
 import { IssueParentDetail } from "./parent";
 import { IssueReaction } from "./reactions";
-import type { TIssueOperations } from "./root";
+import type { TIssueOperations } from "./use-issue-operations";
 // services init
 
 type Props = {

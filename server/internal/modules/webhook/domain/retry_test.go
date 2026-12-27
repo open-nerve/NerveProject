@@ -23,7 +23,7 @@ func fixed(j float64) func() float64 { return func() float64 { return j } }
 // The delay after the n-th failed attempt is the n-th configured delay, give or take 10%, the caller's jitter in
 // [-1, 1] deciding where (M8 design 3.3, M8 P2c spec §2.5): both ends and the middle. An attempt past the
 // configured delays, the config shortened since the row's earlier attempts, takes the last; one before the first
-// the first; neither panics (re-106 m3).
+// the first; neither panics.
 func TestRetryDelayIsTheConfiguredDelayGiveOrTakeTenPercent(t *testing.T) {
 	delays := []time.Duration{time.Minute, 5 * time.Minute, 30 * time.Minute, 2 * time.Hour, 6 * time.Hour}
 	for attempt, d := range delays {

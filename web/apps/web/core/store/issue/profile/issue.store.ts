@@ -10,7 +10,7 @@ export class ProfileIssues extends BaseIssuesStore {
   currentView: TProfileViews = "assigned";
   constructor(
     root: IIssueRootStore,
-    readonly issueFilterStore: IProfileIssuesFilter
+    override readonly issueFilterStore: IProfileIssuesFilter
   ) {
     super(root, issueFilterStore);
     makeObservable(this, { currentView: observable });

@@ -33,7 +33,7 @@ vi.mock("@/hooks/store/use-member", () => ({
 }));
 vi.mock("@/components/ui/loader/settings/members", () => ({ MembersSettingsLoader: () => null }));
 vi.mock("./dropdowns/filters/member-list", () => ({ MemberListFiltersDropdown: () => null }));
-vi.mock("./member-list-item", () => ({ ProjectMemberListItem: () => null }));
+vi.mock("./members-table", () => ({ ProjectMembersTable: () => null }));
 vi.mock("./add-project-members-modal", () => ({ AddProjectMembersModal: () => null }));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));

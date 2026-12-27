@@ -37,7 +37,7 @@ import { expect, test } from "../../fixtures/test";
 // browser, through the new cycle dialog, its name composed by an input method too (M4 handoff M6-04). The API version
 // is g1-create-cycle.spec.ts; both assert the same rows.
 
-test("G1 (page): Web's cycles are off, so its member's list says so and reads none, Web's features its admin's alone to open; turned on, the empty list offers the first cycle; mem's new cycle dialog, named by its title, has its name focused, Tab goes round it and Escape closes it, the focus back on Add cycle; a name left empty is said under it and sent nowhere, one of spaces nerve refuses there; Backlog, a draft, is sent without days and the dialog waits for nerve; Sprint 1's days ending on Sprint 2's first are refused, the dialog keeping what it holds and saying why, and are taken ending the day before; Web's guest and a workspace admin who is its guest have no Add cycle", async ({
+test("G1 (page): Web's cycles are off, so its member's list says so and reads none, Web's features its admin's alone to open; turned on, the empty list offers the first cycle; mem's new cycle dialog, named by its title, has its name focused, Tab goes round it and Escape closes it, the focus back on Add cycle; a name left empty, or of spaces alone, is said under it and sent nowhere; Backlog, a draft, is sent without days and the dialog waits for nerve; Sprint 1's days ending on Sprint 2's first are refused, the dialog keeping what it holds and saying why, and are taken ending the day before; Web's guest and a workspace admin who is its guest have no Add cycle", async ({
   api,
   baseURL,
   browser,
@@ -91,8 +91,7 @@ test("G1 (page): Web's cycles are off, so its member's list says so and reads no
   expect(await closedByEscape(page)).toBe(true);
   await expect(add).toBeFocused();
 
-  // A name left empty is said under it, which has the focus, and nothing is sent; one of spaces nerve refuses (422),
-  // said under it again, the dialog open and nothing written.
+  // A name left empty, or of spaces alone, is said under it, which has the focus, the dialog open and nothing sent.
   await page.keyboard.press("Enter");
   await expect(name).toBeFocused();
   const create = dialog.getByRole("button", { name: "Create cycle", exact: true });
@@ -101,9 +100,8 @@ test("G1 (page): Web's cycles are off, so its member's list says so and reads no
   await expect(name).toBeFocused();
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await name.fill("   ");
-  const spaces = await sentTo(page, "POST", listed, () => create.click());
-  expect([spaces.answer.status(), spaces.body]).toEqual([422, { name: "   " }]);
-  await expect(name).toHaveAccessibleDescription("Too short");
+  expect(await sentWithin(page, "POST", listed, () => create.click())).toBe(false);
+  await expect(name).toHaveAccessibleDescription("Title is required");
   await expect(name).toBeFocused();
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await expectCycles(db, web.id, []);
@@ -215,12 +213,8 @@ test("G1 (page): Web's cycles are off, so its member's list says so and reads no
   // Read again, the list holds them upcoming by their first days, the draft after them.
   await page.reload();
   await expect.poll(() => linkedCycles(cycleSection(page, "Upcoming cycle"))).toEqual([sprint1, sprint2.id, backlog]);
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
-    [`422 POST ${listed}`, `409 POST ${listed}`],
-    [],
-    [],
-  ]);
-  await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 422, 409) });
+  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[`409 POST ${listed}`], [], []]);
+  await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 409) });
 
   // Web's guest, and a workspace admin who is its guest, whom nerve shows only their own work items there, see the
   // cycles and may make none: no Add cycle, nor the list's search.

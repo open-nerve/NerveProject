@@ -82,7 +82,7 @@ it.each(variants)("$name exposes a current refusal and retries the original read
     await vi.advanceTimersByTimeAsync(20);
   });
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.forbidden");
-  expect(host.textContent).not.toContain("No sibling work items");
+  expect(host.textContent).not.toContain("common.no_sibling_work_items");
   await act(async () => {
     host.querySelector<HTMLButtonElement>("button")!.click();
     await until(() => tab.nerve.to(path).length === 2, "retry");
@@ -99,7 +99,7 @@ it("siblings re-reads after permission ABA within SWR's deduping interval", asyn
     await until(() => tab.nerve.to("/api/v0/issues/parent").length === 1, "complete parent read");
     await vi.advanceTimersByTimeAsync(20);
   });
-  expect(host.textContent).toContain("No sibling work items");
+  expect(host.textContent).toContain("common.no_sibling_work_items");
   await act(async () => {
     await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: 5 }]);
     await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);

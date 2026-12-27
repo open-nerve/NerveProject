@@ -9,6 +9,7 @@ import { Outlet, useLocation } from "react-router";
 // components
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { getWorkspaceActivePath, pathnameToAccessKey } from "@/components/settings/helper";
+import { RegionErrorBoundary } from "@/components/common/region-error-boundary";
 import { SettingsMobileNav } from "@/components/settings/mobile/nav";
 // nerve imports
 import { WORKSPACE_SETTINGS_ACCESS } from "@nerve/constants";
@@ -29,11 +30,8 @@ const WorkspaceSettingLayout = observer(function WorkspaceSettingLayout({ params
   // derived values
   const { accessKey } = pathnameToAccessKey(pathname);
   const userWorkspaceRole = getWorkspaceRoleByWorkspaceSlug(workspaceSlug);
-
-  let isAuthorized: boolean | string = false;
-  if (pathname && workspaceSlug && userWorkspaceRole) {
-    isAuthorized = WORKSPACE_SETTINGS_ACCESS[accessKey]?.includes(userWorkspaceRole);
-  }
+  const isAuthorized =
+    userWorkspaceRole !== undefined && WORKSPACE_SETTINGS_ACCESS[accessKey]?.includes(userWorkspaceRole);
 
   return (
     <>
@@ -47,9 +45,13 @@ const WorkspaceSettingLayout = observer(function WorkspaceSettingLayout({ params
         ) : (
           <div className="relative flex size-full">
             <div className="hidden h-full md:block">
-              <WorkspaceSettingsSidebarRoot />
+              <RegionErrorBoundary>
+                <WorkspaceSettingsSidebarRoot />
+              </RegionErrorBoundary>
             </div>
-            <Outlet />
+            <RegionErrorBoundary>
+              <Outlet />
+            </RegionErrorBoundary>
           </div>
         )}
       </div>

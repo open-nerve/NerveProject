@@ -81,7 +81,7 @@ export function ImageFullScreenModal({
             src={src}
             referrerPolicy="no-referrer"
             draggable={false}
-            className="read-only-image rounded-lg"
+            className="rounded-lg"
             style={{
               width: Number.isFinite(baseWidth) ? baseWidth : parseFloat(width),
               maxWidth: "none",

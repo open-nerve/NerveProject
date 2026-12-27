@@ -34,7 +34,6 @@ vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({ workspace: { getMemberships: () => held.members } }),
 }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "u-me" } }) }));
-vi.mock("./header", () => ({ WebhooksWorkspaceSettingsHeader: () => null }));
 vi.mock("@/components/core/page-title", () => ({ PageHead: () => null }));
 vi.mock("@/components/settings/content-wrapper", () => ({
   SettingsContentWrapper: ({ children }: { children: unknown }) => children,

@@ -200,10 +200,10 @@ describe("RootStore", () => {
     /** What the stores show of the workspace the slug acme names. */
     const shown = () => ({
       members: members.getWorkspaceMemberIds("acme"),
-      invitations: members.workspaceMemberInvitationIds,
+      invitations: members.getSearchedWorkspaceInvitationIds("acme", ""),
       preferences: workspaceRoot.preferences.getPreferences("acme"),
     });
-    const nothing = { members: [], invitations: null, preferences: undefined };
+    const nothing = { members: [], invitations: undefined, preferences: undefined };
     /** The stores fetch what they keep of workspace; nerve gives name's membership and invitation, and tabbed. */
     const fetchAll = async (workspace: Workspace, name: string) => {
       await answered(

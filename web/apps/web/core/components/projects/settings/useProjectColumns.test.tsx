@@ -42,7 +42,8 @@ vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({
     project: { filters: { getFilters: () => undefined, updateFilters: vi.fn() } },
     workspace: {
-      getWorkspaceMemberDetails: (userId: string) => members.find((member) => member.member.id === userId) ?? null,
+      getMemberships: (slug: string) =>
+        slug === "acme" ? Object.fromEntries(members.map((member) => [member.member.id, member])) : undefined,
     },
   }),
 }));

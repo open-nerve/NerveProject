@@ -135,7 +135,7 @@ asset 表合入的同一阶段更新真实删除 fixture、目录/外键守卫�
 
 ### 5.3 local
 
-默认数据目录下的独立资产根目录，服务生成 key 并使用根约束的文件系统操作，拒绝 traversal、编码路径变体、符号链接逃逸、目录/设备文件。写入独立临时对象目录（字节文件和元数据），验证长度后原子发布；不将半文件暴露为成功对象。local 对同 key 的第二次 PUT 返回冲突，不覆写已经完整的对象；S3 staging 可被重放覆写，两者共同合同只承诺最终 seal 不变，客户端不能依赖 staging 可以重写。失败重传重新申请 key；响应丢失可先确认已有上传。签名绑定 method、key、size、type、expiry、用途和版本，用恒定时间比较。
+默认数据目录下的独立资产根目录，服务生成 key 并使用根约束的文件系统操作，拒绝 traversal、编码路径变体、符号链接逃逸、目录/设备文件。写入独立临时对象目录（字节文件和元数据），验证长度后原子发布；不将半文件暴露为成功对象。答成功之前，字节、元数据与它们所在的各级目录都已同步到磁盘，主机断电也不丢已确认的文件（负责人 2026-12-27 定，[P1 spec §2.1](specs/P1-local-storage.md#21-路径对象与发布)）。local 对同 key 的第二次 PUT 返回冲突，不覆写已经完整的对象；S3 staging 可被重放覆写，两者共同合同只承诺最终 seal 不变，客户端不能依赖 staging 可以重写。失败重传重新申请 key；响应丢失可先确认已有上传。签名绑定 method、key、size、type、expiry、用途和版本，用恒定时间比较。
 
 复用 `identity.Keys.MAC(purpose)` 已提供的用途隔离能力，bootstrap 为上传/读取分别派生 `asset-upload` / `asset-read` 的 MAC，asset 只接收 Tag/Verify 小接口，不 import identity，也不接触原始密钥。生产继续要求既有持久 signing key；同一密钥重启仍能验证，dev/test 使用既有临时密钥时重启使旧 URL 失效。轮换签名密钥同步使这些 URL 失效，不新增另一套密钥文件和发现逻辑。
 
@@ -223,7 +223,7 @@ S3来源主机使用DNS或IPv4；浏览器CSP不能精确允许IPv6字面量，�
 
 **M5/P6 PC3（负责人批准A）：** 资料图片共享既有CURRENT_USER/WORKSPACES/PROJECT/WORKSPACE_MEMBERS会话读取入口。宿主store经组合根的小接口发布实际读取完成，图片仅维护在途和视图证明；同一有效代次的在途读可加入，旧缓存不算新授权，旧完成不覆盖新证明。SWR继续管理页面请求，Reconciled继续管理事实，IssueRootStore继续唯一管理权限代次；workspaces-list-fetch守卫保持。详见[P6协议](specs/P6-image-lifecycle.md#pc3共享宿主读取与完成证明负责人批准a)。
 
-为保持既定的失败占位与明确重试，四个共享宿主hook关闭SWR隐式reconnect重读；图片仍由expiry/focus/online检查决定一次到期刷新，页面挂载、身份变化及显式mutate仍读取。useSessionSWR仅新增可关闭reconnect的窄选项，其他会话请求策略保持。代价：仅网络恢复本身不再独立触发这四种宿主读取，等待上述实际读取条件；避免网络事件绕过图片重试预算。
+为保持既定的失败占位与明确重试，四个共享宿主hook关闭SWR隐式reconnect重读；图片仍由expiry/focus/online检查决定一次到期刷新，页面挂载、身份变化及显式mutate仍读取。2026-12-27 修订：图片自己的挂载只在范围没有证明、或自己的地址已经到期时读取，已证明的图片不因别处的读取或它的失败撤下，见[P6协议的修订](specs/P6-image-lifecycle.md#2026-12-27-修订证明在手时不重读也不撤下)。useSessionSWR仅新增可关闭reconnect的窄选项，其他会话请求策略保持。代价：仅网络恢复本身不再独立触发这四种宿主读取，等待上述实际读取条件；避免网络事件绕过图片重试预算。
 
 **M5/P7b T13：** browse详情路由的读取拥有详情宿主及其保留的输入，同样关闭隐式reconnect重读；每次进入路由（含后退/前进）是一次访问，由访问自身以mutate发出唯一一次lookup，并关闭SWR的挂载读取（useSessionSWR再增一个窄选项`revalidateOnMount: false`），SWR温缓存中上一次访问的答案不当本次访问的读取，应答前不挂载交互子树。代价与上同：仅网络恢复不再刷新路由读取；页面挂载、身份变化与显式重试照常读取。
 

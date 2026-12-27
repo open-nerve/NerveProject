@@ -17,16 +17,15 @@ const maxURLBytes = 1024
 // it: punycode costs a label its distinct code points times their count;
 // IDNA itself refuses a label of more than 256 code points, but takes as
 // many labels as the name has, and nothing else bounds those before the
-// conversion (the whole-branch review of M8 P2b, Important 1). It bounds
-// that cost, not what is valid: a valid DNS name is at most 253 ASCII bytes
-// after IDNA, but IDNA composes a decomposed spelling (a letter and its
-// marks, Hangul jamo) into single code points, so a valid host can be
-// longer as given. Real names reach this bound very rarely (one near DNS's
-// limit stays near 700 bytes; past 1024 takes almost one repeated
-// character), and one that does answers url_not_allowed (the limited
-// re-review of M8 P2b, Minor 1).
-// It is outbound's maxHostBytes (platform/outbound/client.go), the same
-// number for the same reason (M8 P2c spec R1).
+// conversion. It bounds that cost, not what is valid: a valid DNS name is
+// at most 253 ASCII bytes after IDNA, but IDNA composes a decomposed
+// spelling (a letter and its marks, Hangul jamo) into single code points,
+// so a valid host can be longer as given. Real names reach this bound very
+// rarely (one near DNS's limit stays near 700 bytes; past 1024 takes almost
+// one repeated character), and one that does answers url_not_allowed (the
+// limited re-review of M8 P2b, Minor 1). It is outbound's maxHostBytes
+// (platform/outbound/client.go), the same number for the same reason (M8
+// P2c spec R1).
 const maxRawHostBytes = 1024
 
 // defaultPorts are the ports a URL of each scheme names by naming none.
@@ -43,15 +42,15 @@ var defaultPorts = map[string]string{"http": "80", "https": "443"}
 // query byte for byte, never decoded, re-cased or sorted. A host's
 // trailing dot, an empty path or /, and a trailing ? stay as given: they
 // evade no address rule, which judges the resolved addresses, and only let
-// two webhooks post to one receiver (re-105 m5). The path and the query
-// hold only what RFC 3986 lets them hold as they are, and well-formed
-// percent escapes (isURIPathAndQuery), so the stored URL is ASCII and is
-// what P2c sends: net/http writes the query into the request line as it
-// is and re-encodes the path. Anything else there, a space, a raw
-// non-ASCII character (re-105 I3), a control character, invalid UTF-8 or a
-// stray %, is refused: the caller percent-encodes it. A missing URL, or
-// one longer than maxURLBytes once normalized, is a validation_failed on
-// url, required or too_long; any other refusal is ErrURLNotAllowed.
+// two webhooks post to one receiver. The path and the query hold only what
+// RFC 3986 lets them hold as they are, and well-formed percent escapes
+// (isURIPathAndQuery), so the stored URL is ASCII and is what P2c sends:
+// net/http writes the query into the request line as it is and re-encodes
+// the path. Anything else there, a space, a raw non-ASCII character, a
+// control character, invalid UTF-8 or a stray %, is refused: the caller
+// percent-encodes it. A missing URL, or one longer than maxURLBytes once
+// normalized, is a validation_failed on url, required or too_long; any
+// other refusal is ErrURLNotAllowed.
 func NormalizeURL(raw string, asciiHost func(string) (string, error)) (string, error) {
 	value := strings.TrimSpace(raw)
 	if value == "" {

@@ -139,14 +139,14 @@ it.each<Caller & { offered: boolean }>([
 ])("offers $who the favorites filter first in the menu when he is the workspace's admin or member", async (caller) => {
   await listed(caller);
   await click(named("common.filters", header()));
-  expect(options()[0]?.textContent).toBe(caller.offered ? "favorites" : "1 week ago");
+  expect(options()[0]?.textContent).toBe(caller.offered ? "favorites" : "date_filter.one_week_ago");
   expect(favoritesOption() !== undefined).toBe(caller.offered);
 });
 
 it("offers no favorites filter before the caller's favorites in the workspace are held", async () => {
   await listed(its.member, { listHeld: false });
   await click(named("common.filters", header()));
-  expect(options()[0]?.textContent).toBe("1 week ago");
+  expect(options()[0]?.textContent).toBe("date_filter.one_week_ago");
 });
 
 it("keeps the favorites filter in the menu as its search finds nothing, saying whether it is on", async () => {

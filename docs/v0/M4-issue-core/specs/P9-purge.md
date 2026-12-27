@@ -92,12 +92,12 @@ func (*Purger) Tables() []string // 返回步骤名称副本，供目录核对�
 
 | 配置 | 默认 | 校验 | 测试配置 |
 |---|---|---|---|
-| cleanup.purge_after | 1440h | >0 | 1440h |
+| cleanup.purge_after | 1440h | ≥65m（M5 起：签出的文件地址最长的期限，由 `asset.New` 核） | 1440h |
 | cleanup.purge_interval | 24h | ≥1s | 2s |
 | cleanup.purge_batch | 1000 | 1..2147483647，匹配 sqlc int32 LIMIT | 1000 |
 | issue.trim_versions_interval | 24h | ≥1s | 2s |
 | issue.delete_batch | 1000 | 1..2147483647 | 1000 |
-| issue.delete_budget | 45s | >0，且加 5s 不溢出 time.Duration | 45s |
+| issue.delete_budget | 45s | >0，且 ≤4m（任务的期限是它加 5s，短于 River 收回卡住的任务的 5 分钟） | 45s |
 
 `Config` 新增 `Cleanup CleanupConfig`，字段 `PurgeAfter/PurgeInterval time.Duration; PurgeBatch int`；`IssueConfig` 增 `TrimVersionsInterval time.Duration; DeleteBatch int; DeleteBudget time.Duration`。默认、环境变量覆盖、日志展示与拒绝均在 config 测试钉住；不引入面向用户的新错误码。
 

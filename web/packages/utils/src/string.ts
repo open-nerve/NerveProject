@@ -48,13 +48,6 @@ export const getNumberCount = (number: number): string => {
   return number.toString();
 };
 
-/**
- * @description: This function will capitalize the first letter of a string
- * @param str String
- * @returns String
- */
-export const capitalizeFirstLetter = (str: string) => str.charAt(0).toUpperCase() + str.slice(1);
-
 // the body of an HTML fragment, as the browser parses it
 const parseHTML = (html: string) => new DOMParser().parseFromString(html, "text/html").body;
 

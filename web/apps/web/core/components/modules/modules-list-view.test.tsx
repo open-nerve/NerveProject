@@ -56,7 +56,7 @@ vi.mock("./quick-actions", () => ({
     <button type="button" aria-label={`options of ${props.moduleId}`} />
   ),
 }));
-vi.mock("./progress-sidebar", () => ({
+vi.mock("./progress-sidebar/root", () => ({
   ModuleDetailsSidebar: (props: { moduleId: string }) => <aside aria-label={`sidebar of ${props.moduleId}`} />,
 }));
 

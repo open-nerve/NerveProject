@@ -17,7 +17,7 @@ import type { TIssueRelationTypes } from "@nerve/types";
 import { ControlLink, CustomMenu } from "@nerve/ui";
 import { generateWorkItemLink } from "@nerve/utils";
 // hooks
-import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 import useIssuePeekOverviewRedirection from "@/hooks/use-issue-peek-overview-redirection";
@@ -37,11 +37,11 @@ type Props = {
   relationKey: TIssueRelationTypes;
   relationIssueId: string;
   disabled: boolean;
-  handleIssueCrudState: (key: "update" | "delete", issueId: string, issue?: Issue | null) => void;
+  openRowDialog: (kind: "update" | "delete", issue: Issue) => void;
 };
 
 export const RelationIssueListItem = observer(function RelationIssueListItem(props: Props) {
-  const { workspaceSlug, issueId, relationKey, relationIssueId, disabled = false, handleIssueCrudState } = props;
+  const { workspaceSlug, issueId, relationKey, relationIssueId, disabled = false, openRowDialog } = props;
 
   const { t } = useTranslation();
 
@@ -51,7 +51,6 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
     removeRelation,
     relation: { getProjectId },
   } = useIssueDetail();
-  const { toggleCreateIssueModal, toggleDeleteIssueModal } = useIssueDetailModals();
   const project = useProject();
   const { canDeleteIssue } = useUserPermissions();
   const { isMobile } = usePlatformOS();
@@ -83,15 +82,13 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
   const handleEditIssue = (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
     e.stopPropagation();
     e.preventDefault();
-    handleIssueCrudState("update", relationIssueId, { ...issue });
-    toggleCreateIssueModal(true);
+    openRowDialog("update", { ...issue });
   };
 
   const handleDeleteIssue = (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
     e.stopPropagation();
     e.preventDefault();
-    handleIssueCrudState("delete", relationIssueId, issue);
-    toggleDeleteIssueModal(relationIssueId);
+    openRowDialog("delete", issue);
   };
 
   const handleCopyIssueLink = async (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {

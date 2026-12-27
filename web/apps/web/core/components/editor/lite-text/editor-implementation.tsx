@@ -7,7 +7,7 @@
 import React, { useState } from "react";
 // nerve imports
 import { LiteTextEditorWithRef } from "@nerve/editor";
-import type { EditorRefApi } from "@nerve/editor";
+import type { EditorRefApi, TExtensions } from "@nerve/editor";
 import { useTranslation } from "@nerve/i18n";
 import type { LiteTextEditorWrapperProps } from "./types";
 import { cn, isCommentEmpty } from "@nerve/utils";
@@ -19,7 +19,9 @@ import { IssueCommentToolbar } from "@/components/editor/lite-text/toolbar";
 import { useEditorMention } from "@/hooks/editor";
 import { useMember } from "@/hooks/store/use-member";
 import { useParseEditorContent } from "@/hooks/use-parse-editor-content";
-// services
+
+/** One value for all renders: the editor package builds its extensions anew when the list is another. */
+const NONE_DISABLED: TExtensions[] = [];
 
 function isMutableRefObject<T>(ref: React.ForwardedRef<T>): ref is React.MutableRefObject<T | null> {
   return !!ref && typeof ref === "object" && "current" in ref;
@@ -42,7 +44,7 @@ export const LiteTextEditor = React.forwardRef(function LiteTextEditor(
     showToolbarInitially = true,
     parentClassName = "",
     placeholder = t("issue.comments.placeholder"),
-    disabledExtensions = [],
+    disabledExtensions = NONE_DISABLED,
     showPlaceholderOnEmpty = true,
     handleEditorReady,
     ...rest

@@ -23,16 +23,17 @@ type Props = {
 export const AppliedMembersFilters = observer(function AppliedMembersFilters(props: Props) {
   const { handleRemove, values, editable } = props;
   const { t } = useTranslation();
-  const imageWorkspace = useRouteWorkspace();
+  const workspace = useRouteWorkspace();
   // store hooks
   const {
-    workspace: { getWorkspaceMemberDetails },
+    workspace: { getMemberships },
   } = useMember();
+  const memberships = workspace ? getMemberships(workspace.slug) : undefined;
 
   return (
     <>
       {values.map((memberId) => {
-        const memberDetails = getWorkspaceMemberDetails(memberId)?.member;
+        const memberDetails = memberships?.[memberId]?.member;
 
         if (!memberDetails) return null;
 
@@ -41,7 +42,7 @@ export const AppliedMembersFilters = observer(function AppliedMembersFilters(pro
             <ProfileAvatar
               alt={memberDetails.display_name}
               fallback={memberDetails.display_name?.[0]?.toUpperCase()}
-              source={{ kind: "member", workspaceID: imageWorkspace?.id ?? "", memberID: memberId }}
+              source={{ kind: "member", workspaceID: workspace?.id ?? "", memberID: memberId }}
               size="2xs"
             />
             <span className="normal-case">{memberDetails.display_name}</span>

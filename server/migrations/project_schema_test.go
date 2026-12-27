@@ -56,6 +56,7 @@ var projectNames = []string{
 	"project_user_properties_project_id_user_id_key iuw",
 	"project_user_properties_updated_by_id_fkey f n",
 	"project_user_properties_user_id_fkey f c",
+	"project_user_properties_user_id_workspace_id_sort_order_idx iw",
 	"project_user_properties_workspace_id_fkey f c",
 	"project_user_properties_workspace_id_idx i",
 	"projects_archive_in_check c",

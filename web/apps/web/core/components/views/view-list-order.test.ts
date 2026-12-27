@@ -111,6 +111,14 @@ describe("viewsShown", () => {
     expect(shown({ sortKey, sortBy })).toEqual(names);
   });
 
+  it("orders the names by the numbers in them, as the modules' list does", () => {
+    const views = ["View 10", "view 2", "View 9"].map((name) => viewOf(web, name, "u-ann"));
+    const ordered = (sortBy: "asc" | "desc") =>
+      viewsShown(views, { ...FIRST_CHOICES, sortKey: "name", sortBy }, () => false).map(({ name }) => name);
+    expect(ordered("asc")).toEqual(["view 2", "View 9", "View 10"]);
+    expect(ordered("desc")).toEqual(["View 10", "View 9", "view 2"]);
+  });
+
   it("keeps nerve's order of the views the order does not tell apart", () => {
     const same = { updated_at: "2026-11-01T09:00:00Z" };
     const views = [viewOf(web, "B", "u-ann", same), viewOf(web, "A", "u-ann", same), viewOf(web, "C", "u-ann", same)];

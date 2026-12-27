@@ -50,7 +50,7 @@ async function mount(content: string, images?: EditorImages) {
     )
   );
   await act(async () => editor.commands.setNodeSelection(0));
-  const handle = editor.view.dom.parentElement!.querySelector<HTMLButtonElement>("#drag-handle")!;
+  const handle = editor.view.dom.parentElement!.querySelector<HTMLButtonElement>(".editor-drag-handle")!;
   expect(handle).not.toBeNull();
   const api = getEditorRefHelpers({ editor, getEditorMetaData });
   return { editor, root, handle, api };
@@ -90,13 +90,13 @@ it.each(["original", "copy"])(
 it("does not open block mutation controls for a read-only editor", async () => {
   const current = await mount("<p>Read only</p>");
   await act(async () => current.editor.setEditable(false));
-  expect(current.editor.view.dom.parentElement!.querySelector("#drag-handle")).toBeNull();
+  expect(current.editor.view.dom.parentElement!.querySelector(".editor-drag-handle")).toBeNull();
   expect(current.handle.isConnected).toBe(false);
   await act(async () => current.handle.click());
   expect(named("Delete")).toHaveLength(0);
   expect(current.api.isAnyDropbarOpen()).toBe(false);
   await act(async () => current.editor.setEditable(true));
-  const restored = current.editor.view.dom.parentElement!.querySelector<HTMLButtonElement>("#drag-handle")!;
+  const restored = current.editor.view.dom.parentElement!.querySelector<HTMLButtonElement>(".editor-drag-handle")!;
   expect(restored).not.toBeNull();
   await act(async () => restored.click());
   await act(async () => named("Duplicate")[0].click());
@@ -106,7 +106,7 @@ it("does not open block mutation controls for a read-only editor", async () => {
 it("does not mount an invisible keyboard stop when the editor starts read-only", async () => {
   const editor = await createEditor({ content: "<p>Archived content</p>", editable: false });
   expect(editor.getText()).toBe("Archived content");
-  expect(editor.view.dom.parentElement!.querySelector("#drag-handle")).toBeNull();
+  expect(editor.view.dom.parentElement!.querySelector(".editor-drag-handle")).toBeNull();
 });
 
 it.each(["outside", "unmount"] as const)("releases the public dropbar state after %s dismissal", async (exit) => {
@@ -188,12 +188,12 @@ it("names the block handle and reveals it when reached by keyboard", async () =>
   await act(async () => current.handle.focus());
   expect(current.handle.getAttribute("aria-label")).toBe("Block actions");
   expect(current.handle.classList.contains("drag-handle-hidden")).toBe(false);
-  expect(current.handle.closest("#editor-side-menu")!.classList.contains("side-menu-hidden")).toBe(false);
+  expect(current.handle.closest(".editor-side-menu")!.classList.contains("side-menu-hidden")).toBe(false);
 });
 
 it("does not move a pointer-focused handle away from its hovered block", async () => {
   const current = await mount("<p>Caret block</p><p>Hovered block</p>");
-  const sideMenu = current.handle.closest<HTMLElement>("#editor-side-menu")!;
+  const sideMenu = current.handle.closest<HTMLElement>(".editor-side-menu")!;
   sideMenu.style.top = "240px";
   // jsdom does not track the browser's input modality for :focus-visible.
   const matches = current.handle.matches.bind(current.handle);
@@ -258,4 +258,32 @@ it.each([{ isComposing: true }, { keyCode: 229 }])("preserves block actions on i
   expect(named("Delete")).toHaveLength(1);
   expect(current.api.isAnyDropbarOpen()).toBe(true);
   expect(current.editor.getText()).toBe("Composing block");
+});
+
+it("shares no id of its handles with another editor of the page", async () => {
+  await mount("<p>First document</p>");
+  await mount("<p>Second document</p>");
+  expect(document.querySelectorAll(".editor-side-menu .editor-drag-handle")).toHaveLength(2);
+  const ids = [...document.querySelectorAll("[id]")].map((element) => element.id);
+  expect(new Set(ids).size).toBe(ids.length);
+});
+
+/** Whether the page around the editor lets what is dragged over it be dropped there. */
+const taken = () => !document.body.dispatchEvent(new Event("dragover", { bubbles: true, cancelable: true }));
+
+it("has the page take a block dragged by its handle, and nothing dragged from elsewhere", async () => {
+  const { handle } = await mount("<p>Dragged block</p>");
+  expect(taken()).toBe(false);
+  handle.dispatchEvent(new Event("dragstart"));
+  expect(taken()).toBe(true);
+  handle.dispatchEvent(new Event("dragend"));
+  expect(taken()).toBe(false);
+});
+
+it("hides the handle as the wheel scrolls the block away from it", async () => {
+  const { editor, handle } = await mount("<p>Scrolled block</p>");
+  const menu = handle.closest(".editor-side-menu")!;
+  menu.classList.remove("side-menu-hidden");
+  editor.view.dom.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+  expect(menu.classList.contains("side-menu-hidden")).toBe(true);
 });

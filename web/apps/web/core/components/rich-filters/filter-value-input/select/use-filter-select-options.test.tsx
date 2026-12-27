@@ -3,13 +3,18 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import type { IFilterOption, TSingleSelectFilterFieldConfig } from "@nerve/types";
-import { FILTER_FIELD_TYPE } from "@nerve/types";
+import type { IFilterOption, TMultiSelectFilterFieldConfig } from "@nerve/types";
+import { EQUALITY_OPERATOR, FILTER_FIELD_TYPE } from "@nerve/types";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { useFilterSelectOptions } from "./use-filter-select-options";
 
-type Config = TSingleSelectFilterFieldConfig<string>;
+type Config = TMultiSelectFilterFieldConfig<string>;
 const options = (label: string): IFilterOption<string>[] => [{ id: label, label, value: label }];
+const configOf = (getOptions: Config["getOptions"]): Config => ({
+  type: FILTER_FIELD_TYPE.MULTI_SELECT,
+  getOptions,
+  singleValueOperator: EQUALITY_OPERATOR.EXACT,
+});
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const rendered: string[] = [];
 function Probe({ config }: { config: Config }) {
@@ -36,8 +41,8 @@ const render = (config: Config) => act(async () => root.render(<Probe config={co
 
 it.each(["success", "error"] as const)("ignores old %s after a new directory has already arrived", async (settling) => {
   const old = heldChange<IFilterOption<string>[]>();
-  await render({ type: FILTER_FIELD_TYPE.SINGLE_SELECT, getOptions: () => old.sent });
-  await render({ type: FILTER_FIELD_TYPE.SINGLE_SELECT, getOptions: options("Current") });
+  await render(configOf(() => old.sent));
+  await render(configOf(options("Current")));
   expect(host.querySelector("output")?.textContent).toBe("Current");
   rendered.length = 0;
   await act(async () => (settling === "success" ? old.answer(options("Old")) : old.refuse(new Error("Old"))));
@@ -47,17 +52,21 @@ it.each(["success", "error"] as const)("ignores old %s after a new directory has
   expect(rendered).not.toContain("Old");
 });
 
+it("gives at once what a new directory gives at once: what is chosen keeps its name meanwhile", async () => {
+  const directory = (label: string) => configOf(() => options(label));
+  await render(directory("Old"));
+  await render(directory("New"));
+  expect(rendered).toEqual(["Old", "New"]);
+});
+
 it("hides a previous array immediately and captures synchronous throws as retryable reads", async () => {
-  await render({ type: FILTER_FIELD_TYPE.SINGLE_SELECT, getOptions: options("Old") });
+  await render(configOf(options("Old")));
   const held = heldChange<IFilterOption<string>[]>();
   let calls = 0;
-  const next: Config = {
-    type: FILTER_FIELD_TYPE.SINGLE_SELECT,
-    getOptions: () => {
-      if (++calls === 1) throw null;
-      return held.sent;
-    },
-  };
+  const next = configOf(() => {
+    if (++calls === 1) throw null;
+    return held.sent;
+  });
   rendered.length = 0;
   await render(next);
   expect(rendered).not.toContain("Old");
@@ -71,9 +80,9 @@ it("hides a previous array immediately and captures synchronous throws as retrya
 
 it.each(["success", "error"] as const)("does not publish a late %s after the owner unmounts", async (settling) => {
   const old = heldChange<IFilterOption<string>[]>();
-  await render({ type: FILTER_FIELD_TYPE.SINGLE_SELECT, getOptions: () => old.sent });
+  await render(configOf(() => old.sent));
   await act(async () => root.render(null));
-  await render({ type: FILTER_FIELD_TYPE.SINGLE_SELECT, getOptions: options("New owner") });
+  await render(configOf(options("New owner")));
   rendered.length = 0;
   await act(async () => (settling === "success" ? old.answer(options("Old")) : old.refuse(new Error("Old"))));
   expect(host.querySelector("output")?.textContent).toBe("New owner");

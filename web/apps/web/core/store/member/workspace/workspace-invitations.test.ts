@@ -57,9 +57,11 @@ describe("WorkspaceMemberStore, the invitations", () => {
     expect(fetched.value).toEqual([dan, eve]);
     expect(store.getInvitations("acme")).toEqual([dan, eve]);
     expect(store.getInvitations("globex")).toBeUndefined();
-    expect(store.workspaceMemberInvitationIds).toEqual(["i-dan", "i-eve"]);
-    expect(store.getWorkspaceInvitationDetails("i-eve")).toEqual(eve);
-    expect(store.getSearchedWorkspaceInvitationIds("EVE@")).toEqual(["i-eve"]);
+    expect(store.getWorkspaceInvitationDetails("acme", "i-eve")).toEqual(eve);
+    expect(store.getWorkspaceInvitationDetails("globex", "i-eve")).toBeUndefined();
+    expect(store.getSearchedWorkspaceInvitationIds("acme", "")).toEqual(["i-dan", "i-eve"]);
+    expect(store.getSearchedWorkspaceInvitationIds("acme", "EVE@")).toEqual(["i-eve"]);
+    expect(store.getSearchedWorkspaceInvitationIds("globex", "")).toBeUndefined();
   });
 
   it("fails when nerve refuses the list, keeping the invitations it had", async () => {

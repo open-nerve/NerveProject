@@ -122,6 +122,14 @@ describe("useLanding", () => {
     expect(mutate).toHaveBeenCalledOnce();
   });
 
+  it("lands by the workspaces held when nerve cannot give them again, but for a next_path into none of them", () => {
+    response.current = { error: new Error("nerve cannot be reached") };
+    expect(useLanding(ONBOARDING, undefined, noWorkspace)).toEqual({ kind: "go", to: "/beta" });
+    expect(useLanding(NON_AUTHENTICATED, "/beta/projects", workspaceSlugOf)).toEqual({ kind: "none" });
+    stores.workspaces = [acme];
+    expect(useLanding(NON_AUTHENTICATED, "/beta/projects", workspaceSlugOf).kind).toBe("unavailable");
+  });
+
   // After a sign-in, a next_path into a workspace the account cannot enter is not followed: it lands as without one (M8
   // P5 spec §2.13, the owner's (c) of 2026-12-10). A sign-out keeps the page as next_path (M2 design 3.18), in this tab
   // or another, after a refused renewal or a deactivation, and whoever signs in next may not be a member of it.

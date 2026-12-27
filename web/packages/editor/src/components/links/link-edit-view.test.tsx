@@ -25,7 +25,6 @@ const mount = async (): Promise<Editor> => {
     root.render(
       <LinkEditView
         viewProps={{ editor, from: 5, to: 9, url: "https://example.com", text: "Link", closeLinkView: closed }}
-        switchView={() => {}}
       />
     )
   );
@@ -55,6 +54,17 @@ it("replaces the link's text with what was typed, not with what it would mean as
   const linked = editor.state.doc.firstChild!.child(1);
   expect(linked.text).toBe("a & b <b>x</b> *c* `d`");
   expect(linked.marks.map((mark) => [mark.type.name, mark.attrs.href])).toEqual([["link", "https://example.com/"]]);
+  expect(closed).toHaveBeenCalledTimes(1);
+});
+
+it.each(["", "  "])("lets the text be emptied, and then saves the link's address as its text: %j", async (typed) => {
+  const editor = await mount();
+  await fill("Text", typed);
+  expect(field("Text").value).toBe(typed);
+  await fill("URL", " example.org/docs ");
+  await submit();
+  expect(editor.getText()).toBe("see example.org/docs now");
+  expect(editor.view.dom.querySelector("a")?.outerHTML).toContain('href="https://example.org/docs"');
   expect(closed).toHaveBeenCalledTimes(1);
 });
 

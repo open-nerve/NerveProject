@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { CycleListItem } from "@nerve/api-client";
 import { refusal } from "@/lib/fake-refusal";
 import { listedCycles } from "./fake-cycle-lists";
 import { CyclePeekOverview } from "./cycle-peek-overview";
@@ -18,7 +19,7 @@ const held = vi.hoisted(() => ({ cycles: undefined as unknown as ReturnType<type
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
-vi.mock("./progress-sidebar", () => ({
+vi.mock("./progress-sidebar/root", () => ({
   CycleDetailsSidebar: (props: { cycleId: string; projectId: string; handleClose: () => void }) => (
     <aside aria-label={`${props.cycleId} of ${props.projectId}`}>
       <button type="button" onClick={props.handleClose}>
@@ -103,4 +104,13 @@ it("closes while it says nerve does not find the cycle", async () => {
   await act(async () => button("close")?.click());
   expect(location?.search).toBe("");
   expect(host.innerHTML).toBe("");
+});
+
+it("says there is no such cycle of the project's, for one of another project, and closes", async () => {
+  held.cycles.show("cycles", "p-ops", [{ id: "cold", project_id: "p-ops" } as CycleListItem]);
+  await previewing("?peekCycle=cold");
+  expect(sidebar()).toBeUndefined();
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("project_cycles.not_found.title");
+  await act(async () => button("close")?.click());
+  expect(location?.search).toBe("");
 });

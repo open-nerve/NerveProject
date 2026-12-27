@@ -370,7 +370,7 @@ it.each([0, 24])(
           rootIssueId="root"
           canEdit
           spacingLeft={spacingLeft}
-          handleIssueCrudState={noop}
+          openRowDialog={noop}
           subIssueOperations={{} as TSubIssueOperations}
         />
       )

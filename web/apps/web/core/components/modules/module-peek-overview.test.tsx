@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { ModuleListItem } from "@nerve/api-client";
 import { refusal } from "@/lib/fake-refusal";
 import { listedModules } from "./fake-module-lists";
 import { ModulePeekOverview } from "./module-peek-overview";
@@ -30,7 +31,7 @@ vi.mock("@/hooks/use-planning-reads", () => ({
     return { readable: held.readable, listed: held.readable };
   },
 }));
-vi.mock("./progress-sidebar", () => ({
+vi.mock("./progress-sidebar/root", () => ({
   ModuleDetailsSidebar: (props: { moduleId: string; projectId: string; handleClose: () => void }) => (
     <aside aria-label={`${props.moduleId} of ${props.projectId}`}>
       <button type="button" onClick={props.handleClose}>
@@ -115,7 +116,7 @@ it.each(["module", "progress", "links"])(
       "links of m-gone",
       `${what} of m-gone`,
     ]);
-    await held.modules.answer(what, what === "links" ? [] : {});
+    await held.modules.answer(what, what === "links" ? [] : { project_id: "p-web" });
     expect(host.querySelector('[role="alert"]')).toBeNull();
     expect(sidebar()).toBe("m-gone of p-web");
   }
@@ -128,4 +129,13 @@ it("closes while it says nerve does not find the module", async () => {
   await act(async () => button("close")?.click());
   expect(location?.search).toBe("");
   expect(host.innerHTML).toBe("");
+});
+
+it("says there is no such module of the project's, for one of another project, and closes", async () => {
+  held.modules.show("modules", "p-ops", [{ id: "m-auth", project_id: "p-ops" } as ModuleListItem]);
+  await previewing("?peekModule=m-auth");
+  expect(sidebar()).toBeUndefined();
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("project_module.not_found.title");
+  await act(async () => button("close")?.click());
+  expect(location?.search).toBe("");
 });

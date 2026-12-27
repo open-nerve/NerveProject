@@ -17,6 +17,7 @@ import { EPageTypes } from "@/helpers/authentication.helper";
 // hooks
 import { useUser, useUserProfile } from "@/hooks/store/user";
 // lib
+import { isDenied } from "@/lib/api-error";
 import { tokenManager } from "@/lib/auth/api-client";
 import { useSession } from "@/lib/auth/use-session";
 import { workspaceSlugIn } from "@/lib/landing";
@@ -44,7 +45,8 @@ function Loading() {
  * to a valid next_path, else to /onboarding until onboarded, else to the landing (M3 design 3.14), as from
  * the onboarding page once onboarded: useLanding decides it, and the wrapper renders what it says. A next_path that
  * is a workspace's page, by the app's routes, is followed only into a workspace of the account's (M8 P5 spec §2.13).
- * While nerve cannot be reached the session is kept, and the page says so instead of moving.
+ * While nerve cannot be reached the session is kept, and the page says so instead of moving; once the account and its
+ * profile are there, a later read that fails so leaves the page, with what is typed in it, as it is.
  * A sign-in or an account switch passes through Loading and mounts the children again; a sign-out keeps a PUBLIC
  * page's children mounted, so what such a page holds of a session is read only in its signed-in views; state above
  * the wrapper outlives every change, and holds nothing a session owns (M3/P9 spec 3 #4).
@@ -79,8 +81,10 @@ export const AuthenticationWrapper = observer(function AuthenticationWrapper(pro
     return <Navigate to={signInPath(pathname + search + hash)} replace />;
   }
 
-  if (error) return <SessionUnavailable autoRetry={false} onRetry={() => void mutate()} />;
-  if (!currentUser || !currentProfile) return <Loading />;
+  const held = currentUser !== undefined && currentProfile !== undefined;
+  if (error && (!held || isDenied(error)))
+    return <SessionUnavailable autoRetry={false} onRetry={() => void mutate()} />;
+  if (!held) return <Loading />;
   if (pageType === EPageTypes.PUBLIC) return <>{children}</>;
 
   if (landing.kind === "unavailable") return <SessionUnavailable autoRetry={false} onRetry={landing.retry} />;

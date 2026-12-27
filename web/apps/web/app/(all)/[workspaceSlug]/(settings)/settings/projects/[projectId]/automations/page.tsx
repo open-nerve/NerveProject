@@ -9,8 +9,9 @@ import { observer } from "mobx-react";
 import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
-import { AutoArchiveAutomation } from "@/components/automation";
+import { AutoArchiveAutomation } from "@/components/automation/auto-archive-automation";
 import { PageHead } from "@/components/core/page-title";
+import { SettingsBreadcrumbHeader } from "@/components/settings/breadcrumb-header";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 import { SettingsHeading } from "@/components/settings/heading";
 // hooks
@@ -18,7 +19,6 @@ import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
 import type { Route } from "./+types/page";
-import { AutomationsProjectSettingsHeader } from "./header";
 
 function AutomationSettingsPage({ params }: Route.ComponentProps) {
   // router: the route's project, as the store gives it
@@ -44,9 +44,9 @@ function AutomationSettingsPage({ params }: Route.ComponentProps) {
   }
 
   return (
-    <SettingsContentWrapper header={<AutomationsProjectSettingsHeader />} hugging>
+    <SettingsContentWrapper header={<SettingsBreadcrumbHeader scope="project" tab="automations" />} hugging>
       <PageHead title={pageTitle} />
-      <section className={`w-full ${canPerformProjectAdminActions ? "" : "opacity-60"}`}>
+      <section className="w-full">
         <SettingsHeading
           title={t("project_settings.automations.heading")}
           description={t("project_settings.automations.description")}

@@ -19,6 +19,8 @@ interface ScrollAreaProps extends React.ComponentProps<typeof BaseScrollArea.Roo
   size?: ScrollAreaSize;
   rootClassName?: string;
   viewportClassName?: string;
+  /** The element that scrolls. */
+  viewportRef?: React.Ref<HTMLDivElement>;
 }
 
 function ScrollArea({
@@ -28,11 +30,13 @@ function ScrollArea({
   size = "md",
   rootClassName,
   viewportClassName,
+  viewportRef,
   ...props
 }: ScrollAreaProps) {
   return (
     <BaseScrollArea.Root data-slot="scroll-area" className={cn("relative", rootClassName)} {...props}>
       <BaseScrollArea.Viewport
+        ref={viewportRef}
         data-slot="scroll-area-viewport"
         className={cn(
           "focus-visible:ring-ring/50 size-full overscroll-contain rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:outline",

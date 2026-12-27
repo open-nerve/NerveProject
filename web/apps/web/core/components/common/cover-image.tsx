@@ -12,7 +12,7 @@ type TCoverImageProps = {
   /** The cover image URL - can be static, uploaded, or external */
   src: string | null | undefined;
   /** Alt text for the image */
-  alt?: string;
+  alt: string;
   /** Additional className for the image or skeleton */
   className?: string;
   /** Whether to show default image when src is null/undefined. If false, shows loading skeleton */
@@ -27,7 +27,7 @@ type TCoverImageProps = {
  * - Fallback to default cover image
  */
 export function CoverImage(props: TCoverImageProps) {
-  const { src, alt = "Cover image", className, showDefaultWhenEmpty = false, ...restProps } = props;
+  const { src, alt, className, showDefaultWhenEmpty = false, ...restProps } = props;
 
   // Show loading skeleton when src is undefined/null and we don't want to show default
   if (!src && !showDefaultWhenEmpty) {

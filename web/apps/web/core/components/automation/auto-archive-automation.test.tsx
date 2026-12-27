@@ -37,7 +37,7 @@ vi.mock("@/hooks/store/use-project", () => ({
 }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => ({ allowPermissions: () => true }) }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "acme", projectId: web.id }) }));
-vi.mock("@/components/automation", () => ({
+vi.mock("./select-month-modal", () => ({
   SelectMonthModal: (props: ComponentProps<typeof SelectMonthModal>) => {
     ranges.push(props);
     return null;
@@ -105,6 +105,10 @@ describe("AutoArchiveAutomation", () => {
     settle(turn);
     await turned;
     expect(toasts).toEqual([]);
+  });
+
+  it("opens the custom range on the months the project has", () => {
+    expect(render().range.months).toBe(web.archive_in);
   });
 
   it("closes the custom range once nerve has made the months it sends", async () => {

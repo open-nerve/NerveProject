@@ -18,6 +18,7 @@ import { getDate, renderFormattedPayloadDate } from "@nerve/utils";
 // components
 import { DateRangeDropdown } from "@/components/dropdowns/date-range";
 import { ProjectDropdown } from "@/components/dropdowns/project/dropdown";
+import { useNameRule } from "@/components/planning/use-name-rule";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user/user-permissions";
 // lib
@@ -58,6 +59,7 @@ export function CycleForm(props: Props) {
   const { workspaceSlug, projectId, cycle, editing, busy, onSubmit, onCancel } = props;
   // nerve hooks
   const { t } = useTranslation();
+  const nameRule = useNameRule();
   // store hooks
   const { canWriteCycles } = useUserPermissions();
   // what the form opens with, which a change compares what it sends with
@@ -113,13 +115,7 @@ export function CycleForm(props: Props) {
           <Controller
             name="name"
             control={control}
-            rules={{
-              required: t("title_is_required"),
-              maxLength: {
-                value: 255,
-                message: t("title_should_be_less_than_255_characters"),
-              },
-            }}
+            rules={{ validate: nameRule }}
             render={({ field: { value, onChange } }) => (
               <Field name="name" invalid={Boolean(errors.name)}>
                 <InputGroup size="2xl">

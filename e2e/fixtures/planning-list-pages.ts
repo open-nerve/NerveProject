@@ -1,4 +1,5 @@
-import { expect, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { expect, type Browser, type Locator, type Page, type Request, type TestInfo } from "@playwright/test";
 
 import {
   addProjectMembers,
@@ -271,26 +272,30 @@ export function headerCount(page: Page, name: string): Locator {
 }
 
 /**
- * Waits for the reads a row's edit or copy dialog makes of the work item of id once act opens it: the dialog's own read
- * of the work item, then the one of its sub-work items, each answered. The two agree on how many it has, so that
- * neither the work item nor the list of the page is read again.
+ * Opens a row's edit or copy dialog of the work item of id by act, and sees it read the work item alone: nothing kept
+ * beside it (its sub-work items, its activity), nor the list of the page again, until a second after the answer.
  */
 export async function dialogReads(page: Page, id: string, projectId: string, act: () => Promise<void>): Promise<void> {
+  const item = `/api/v0/issues/${id}`;
+  const list = `/api/v0/projects/${projectId}/issues`;
   const reads: string[] = [];
-  const record = (response: { url: () => string; request: () => { method: () => string } }) => {
-    const { pathname } = new URL(response.url());
-    if (response.request().method() !== "GET") return;
-    if (pathname === `/api/v0/issues/${id}`) reads.push("work item");
-    if (pathname === `/api/v0/issues/${id}/sub-issues`) reads.push("sub-issues");
-    if (pathname === `/api/v0/projects/${projectId}/issues`) reads.push("list");
+  const record = (request: Request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() !== "GET") return;
+    if (pathname === item || pathname.startsWith(`${item}/`) || pathname === list) reads.push(pathname);
   };
-  page.on("response", record);
+  page.on("request", record);
   try {
+    const answered = page.waitForResponse(
+      (response) => response.request().method() === "GET" && new URL(response.url()).pathname === item
+    );
     await act();
+    await answered;
+    await sleep(1_000);
     // from the dialog's read on: a read of the list the page made before it is not the dialog's
-    await expect.poll(() => reads.slice(reads.indexOf("work item"))).toEqual(["work item", "sub-issues"]);
+    expect(reads.slice(reads.indexOf(item))).toEqual([item]);
   } finally {
-    page.off("response", record);
+    page.off("request", record);
   }
 }
 

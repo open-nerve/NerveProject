@@ -103,6 +103,10 @@ M6/P8 的 T15 最终候选（2026-11-16，`0ef661393be56c1fc0d88f1c65ca6314f430e
 
 **处理结果（M7/P1b）：** M7/P1b 的通知分发让每次写都投一个后台任务，每个 nerve 进程的池（上限 10）更常用满，本机撞线随之变多：检查点 1（`3311c058`）481 条中 3 条、检查点 2（`13394220`）5 条，现场都是 `sorry, too many clients already`（G5、P7、C12、C8、I4、G15、G7；台账 `cp1-e2e-test-results`、`cp2-e2e-test-results`）。按本条的验收核算并处理（`d954456f`）：每个工作进程同时最多持有自己的 nerve（10）、旁边第二个 nerve 或一条 nerve 命令（10）、测试一侧的池（`openDatabase`，2）、建库与 `pg_dump`（各 1），共 24；global setup 按 Playwright 解出的工作进程数给测试容器设 `max_connections = max(100, 工作进程数 × 24 + 20)`（`e2e/fixtures/db.ts` 的 `maxConnections`），本机 9 个工作进程为 236，CI 的 2 个仍为 100、用量约 68。没有收紧 nerve 的 `max_conns`（那会改变被测程序在池等待上的行为）。修复后本机完整 e2e 481 条全过、没有一处 53300（`cp2-fix-build-e2e`）。本条关闭；工作进程数或每进程的池变了，改 `connectionsPerWorker` 并在此补记。
 
+**补记（`4bf0cded4`，当时没有记在这里）：** 每个 nerve 按 11 个算，多的一个是 River 的监听者从池里摘走的连接；每个工作进程由 24 改为 2 × 11 + 2 + 2 = 26，测试容器的 `max_connections` 是本机 9 个工作进程 254、CI 的 2 个 100。
+
+**补记（2026-12-27）：** `database.max_conns` 的默认值由 10 改为 24（后台任务的位置共 19 个，加 5 个给请求；池比这小时启动记一条 WARN）。每个工作进程同时最多持有的随之改为 2 × 25 + 2 + 2 = 54：每个 nerve 进程至多连 `max_conns` 加 1 个，多的一个是后台任务听通知用的，不在池里。测试容器的 `max_connections` 按同一个式子变为本机 9 个工作进程 506、CI 的 2 个 128。
+
 <a id="M6-M8-04"></a>
 ## M6-M8-04 server 作业：Go 测试分两路并行，lint 工具每次在线下载
 
@@ -438,3 +442,5 @@ M6 的页面在三种引擎上的对等、矩阵专用的核对与规模，持�
 **处理结果（M7/P6a，同一类的补充，不关闭）：** P6a 把同一组件树里筛选行的英文字面量改为键（`web/apps/web/core/components/rich-filters/filters-row.tsx` 的 “Filters”“Clear all”“Save view”“Confirming”“Update view”，en 的文字不变；新键 `common.filter_options.{save_view,update_view,confirming}`，[P6a spec](../../M7-collaboration/specs/P6a-web-project-views.md) §2.7、R21），本条的 `close-button.tsx:35` 未改。同一类另有两处，P6a 交 M8 一并处理：`web/apps/web/core/components/rich-filters/filter-item/invalid.tsx:29` 的提示（“This filter condition is no longer valid. …”）与 `:35` 的 “Invalid filter” 是写死的英文（Plane 原样；P6a spec R21）。验收照本条。保持 open。
 
 **处理结果（M7/P8，并入，不关闭）：** P6a、P6b 交给 M8 的同一类两处并入本条、不另开（[P6a 阶段记录](../../M7-collaboration/reviews/P6a-web-project-views-review.md) `:193`、[P6b 阶段记录](../../M7-collaboration/reviews/P6b-web-workspace-views-review.md) `:217`，上一段 P6a 的处理结果已点名）：`web/apps/web/core/components/rich-filters/filter-item/invalid.tsx:29` 的提示与 `:35` 的 “Invalid filter” 仍是写死的英文，本条的 `close-button.tsx:35` 的 “Remove filter” 也仍未改（`c79a6233` 上核过）。验收照本条，三处在同一提交改读键（en 与 zh-CN，过 `check:sync`），各以单测钉住。
+
+**处理结果（审查后批八）：** 已核对，关闭。三处在同一提交改读键（`common.filter_options.{remove,invalid,invalid_description}`，en 的文字不变，zh-CN 为“移除筛选条件”“无效的筛选条件”与失效的原因），以两种语言的真实文字钉住（`web/apps/web/core/components/rich-filters/filter-item/words.test.tsx`）。筛选行的“Filters”随没有人用的弹窗变体一起删去。

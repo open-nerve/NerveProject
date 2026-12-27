@@ -70,13 +70,7 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws", projectId: "p-a" }) }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/hooks/context/use-issue-modal", () => ({
-  useIssueModal: () => ({
-    allowedProjectIds: ["p-a", "p-b"],
-    selectedParentIssue: null,
-    setSelectedParentIssue: () => {},
-  }),
-}));
+vi.mock("@/hooks/context/use-issue-modal", () => ({ useIssueModal: () => ({ allowedProjectIds: ["p-a", "p-b"] }) }));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: {} }) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => app.projectRoot.project }));
@@ -95,7 +89,7 @@ vi.mock("@/hooks/use-issues-actions", () => ({
 }));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 vi.mock("./components/default-properties", () => ({ IssueDefaultProperties: () => null }));
-vi.mock("./components/parent-tag", () => ({ IssueParentTag: () => null }));
+vi.mock("./components/parent-tag", () => ({ IssueParentTag: ({ parent }: { parent: Issue }) => <p>{parent.name}</p> }));
 vi.mock("@/components/dropdowns/project/dropdown", () => ({
   ProjectDropdown: ({ disabled, value }: { disabled?: boolean; value: string | null }) => (
     <select aria-label="project" disabled={disabled} value={value ?? ""} onChange={() => {}}>
@@ -118,7 +112,8 @@ class NoResize {
 }
 let root: Root;
 let container: HTMLElement;
-let failure: string | undefined;
+/** The work items nerve refuses to give. */
+let refused: Set<string>;
 let native: Mock<(call: Call) => void>;
 let sourceHasHtml: boolean;
 let sourceHtml: string;
@@ -137,25 +132,20 @@ beforeEach(() => {
   ui.update.mockReset();
   ui.close.mockReset();
   ui.draft.mockReset().mockResolvedValue(undefined);
-  failure = undefined;
+  refused = new Set();
   sourceHasHtml = true;
   sourceHtml = "<p>source</p>";
-  const detail = app.issue.issueDetail;
-  vi.spyOn(detail.activity, "fetchActivities").mockResolvedValue([]);
-  vi.spyOn(detail.comment, "fetchComments").mockResolvedValue([]);
-  vi.spyOn(detail.subIssues, "fetchSubIssues").mockResolvedValue([]);
-  vi.spyOn(detail.relation, "fetchRelations").mockResolvedValue([]);
-  vi.spyOn(app.state, "fetchProjectStates").mockResolvedValue([]);
   native = vi.fn((call: Call) => {
     if (call.method !== "GET" || !call.path.startsWith("/api/v0/issues/")) return;
     const id = call.path.split("/").at(-1)!;
-    if (id === "links") call.answer(failure === "/links" ? problem(403, "resource-refused") : json(200, { data: [] }));
-    else if (id === "reactions")
-      call.answer(failure === "/reactions" ? problem(403, "resource-refused") : json(200, { data: [] }));
-    else if (failure === "/issues/parent/" && id === "parent") call.answer(problem(403, "resource-refused"));
+    if (refused.has(id)) call.answer(problem(403, "resource-refused"));
     else if (id === "parent")
       call.answer(
-        json(200, { ...issueOf("parent", project.id, project.workspace_id), description_html: "<p>parent</p>" })
+        json(200, {
+          ...issueOf("parent", project.id, project.workspace_id),
+          name: "The parent",
+          description_html: "<p>parent</p>",
+        })
       );
     else if (!app.issue.verification.isUnsettled(id)) call.answer(json(200, core(id)));
   });
@@ -168,9 +158,14 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
 });
-async function render(source = "source", isOpen = true, withDraftIssueWrapper = false) {
+async function render(
+  source = "source",
+  isOpen = true,
+  withDraftIssueWrapper = false,
+  parentId: string | undefined = undefined
+) {
   const props: IssuesModalProps = {
-    data: { name: "Cloned", project_id: project.id, state_id: a.id },
+    data: { name: "Cloned", project_id: project.id, state_id: a.id, parent_id: parentId },
     sourceIssueId: source,
     isOpen,
     onClose: ui.close,
@@ -201,36 +196,58 @@ function retry() {
   expect(retryButton).toBeDefined();
   return retryButton!;
 }
-it.each(["/reactions", "/links", "/issues/parent/"])(
-  "real auxiliary refusal shows a retryable error in Base/Form, preserving input and blocking fake-empty submit (%s)",
-  async (resource) => {
-    failure = resource;
-    await render();
-    expect(container.querySelector("[role=alert]")).not.toBeNull();
-    expect(container.querySelector("textarea[aria-label=description]")).toBeNull();
-    expect(container.querySelector<HTMLButtonElement>("button[type=submit]")!.disabled).toBe(true);
-    const draftSave = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
-      (button) => button.textContent === "save_to_drafts"
-    );
-    expect(draftSave).toBeDefined();
-    expect(draftSave!.disabled).toBe(true);
-    await act(async () => draftSave!.click());
-    expect(ui.draft).not.toHaveBeenCalled();
-    await title("Keep my title");
-    await submit();
-    expect(ui.create).not.toHaveBeenCalled();
-    expect(ui.update).not.toHaveBeenCalled();
-    failure = undefined;
-    await act(async () => retry().click());
+it("a refused read shows a retryable error in Base/Form, preserving input and blocking fake-empty submit", async () => {
+  refused.add("source");
+  await render();
+  expect(container.querySelector("[role=alert]")).not.toBeNull();
+  expect(container.querySelector("textarea[aria-label=description]")).toBeNull();
+  expect(container.querySelector<HTMLButtonElement>("button[type=submit]")!.disabled).toBe(true);
+  const draftSave = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+    (button) => button.textContent === "save_to_drafts"
+  );
+  expect(draftSave).toBeDefined();
+  expect(draftSave!.disabled).toBe(true);
+  await act(async () => draftSave!.click());
+  expect(ui.draft).not.toHaveBeenCalled();
+  await title("Keep my title");
+  await submit();
+  expect(ui.create).not.toHaveBeenCalled();
+  expect(ui.update).not.toHaveBeenCalled();
+  refused.clear();
+  await act(async () => retry().click());
+  expect(container.querySelector("[role=alert]")).toBeNull();
+  expect(container.querySelector<HTMLInputElement>("input[name=name]")!.value).toBe("Keep my title");
+  expect(container.querySelector<HTMLTextAreaElement>("textarea[aria-label=description]")!.value).toBe("<p>source</p>");
+  await submit();
+  expect(ui.create).toHaveBeenCalledExactlyOnceWith(
+    project.id,
+    expect.objectContaining({ name: "Keep my title", description_html: "<p>source</p>" })
+  );
+});
+/** What the modal has asked nerve for: the reads of work items, and of what belongs to them. */
+const reads = () => nerve.calls.map((call) => call.path).filter((path) => path.startsWith("/api/v0/issues/"));
+it("reads the work item alone, neither what belongs to it nor what it is under", async () => {
+  await render();
+  expect(reads()).toEqual(["/api/v0/issues/source"]);
+  expect(container.querySelector<HTMLTextAreaElement>("textarea[aria-label=description]")!.value).toBe("<p>source</p>");
+});
+it.each(["given", "refused", "on its way"])(
+  "names the parent the tab does not hold by its own read: %s",
+  async (read) => {
+    const fallback = native.getMockImplementation()!;
+    if (read === "refused") refused.add("parent");
+    if (read === "on its way")
+      native.mockImplementation((call) => {
+        if (call.path !== "/api/v0/issues/parent") fallback(call);
+      });
+    await render("source", true, false, "parent");
+    expect(reads().toSorted()).toEqual(["/api/v0/issues/parent", "/api/v0/issues/source"]);
+    expect(container.textContent?.includes("The parent")).toBe(read === "given");
     expect(container.querySelector("[role=alert]")).toBeNull();
-    expect(container.querySelector<HTMLInputElement>("input[name=name]")!.value).toBe("Keep my title");
-    expect(container.querySelector<HTMLTextAreaElement>("textarea[aria-label=description]")!.value).toBe(
-      "<p>source</p>"
-    );
     await submit();
     expect(ui.create).toHaveBeenCalledExactlyOnceWith(
       project.id,
-      expect.objectContaining({ name: "Keep my title", description_html: "<p>source</p>" })
+      expect.objectContaining({ parent_id: "parent", description_html: "<p>source</p>" })
     );
   }
 );
@@ -319,7 +336,7 @@ it.each(["<p>source</p>", ""])(
   "retry synchronizes real source HTML into the wrapper draft payload (%s)",
   async (html) => {
     sourceHtml = html;
-    failure = "/reactions";
+    refused.add("source");
     await render("source", true, true);
     await title("Keep for retry");
     const discard = [...container.querySelectorAll("button")].find((button) => button.textContent === "discard")!;
@@ -329,7 +346,7 @@ it.each(["<p>source</p>", ""])(
     expect(ui.draft).not.toHaveBeenCalled();
     const cancel = [...container.querySelectorAll("button")].find((button) => button.textContent === "cancel")!;
     await act(async () => cancel.click());
-    failure = undefined;
+    refused.clear();
     await act(async () => retry().click());
     expect(container.querySelector<HTMLInputElement>("input[name=name]")!.value).toBe("Keep for retry");
     const discardAfterRetry = [...container.querySelectorAll("button")].find(

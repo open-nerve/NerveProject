@@ -33,19 +33,10 @@ export function ProjectOrderByDropdown(props: Props) {
     <CustomMenu
       className={`${isMobile ? "flex w-full justify-center" : ""}`}
       customButton={
-        <>
-          {isMobile ? (
-            <div className={getButtonStyling("secondary", "lg")}>
-              <SortDescendingOutline className="size-3.5 shrink-0" />
-              {orderByDetails && t(orderByDetails?.i18n_label)}
-            </div>
-          ) : (
-            <div className={getButtonStyling("secondary", "lg")}>
-              <SortDescendingOutline className="size-3.5 shrink-0" />
-              {orderByDetails && t(orderByDetails?.i18n_label)}
-            </div>
-          )}
-        </>
+        <div className={getButtonStyling("secondary", "lg")}>
+          <SortDescendingOutline className="size-3.5 shrink-0" />
+          {orderByDetails && t(orderByDetails.i18n_label)}
+        </div>
       }
       placement="bottom-end"
       closeOnSelect
@@ -72,7 +63,7 @@ export function ProjectOrderByDropdown(props: Props) {
         }}
         disabled={isOrderingDisabled}
       >
-        Ascending
+        {t("common.order_by.asc")}
         {!isOrderingDisabled && !isDescending && <TickOutline className="h-3 w-3" />}
       </CustomMenu.MenuItem>
       <CustomMenu.MenuItem
@@ -82,7 +73,7 @@ export function ProjectOrderByDropdown(props: Props) {
         }}
         disabled={isOrderingDisabled}
       >
-        Descending
+        {t("common.order_by.desc")}
         {!isOrderingDisabled && isDescending && <TickOutline className="h-3 w-3" />}
       </CustomMenu.MenuItem>
     </CustomMenu>

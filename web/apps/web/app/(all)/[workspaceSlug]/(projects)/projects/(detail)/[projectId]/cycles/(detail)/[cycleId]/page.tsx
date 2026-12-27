@@ -17,14 +17,14 @@ import emptyCycle from "@/app/assets/empty-state/cycle.svg?url";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHead } from "@/components/core/page-title";
 import { PeekOnEntry } from "@/components/cycles/peek-on-entry";
-import { CycleDetailsSidebar } from "@/components/cycles/progress-sidebar";
+import { CycleDetailsSidebar } from "@/components/cycles/progress-sidebar/root";
 import { TransferIssues } from "@/components/cycles/transfer-issues";
 import { PlanningPageLayoutRoot } from "@/components/issues/issue-layouts/roots/planning-page-layout-root";
 import { ReadFailure } from "@/components/common/read-failure";
 // hooks
 import { useCycles } from "@/hooks/store/use-cycles";
 import { useProject } from "@/hooks/store/use-project";
-import useLocalStorage from "@/hooks/use-local-storage";
+import { useLocalStorage } from "@nerve/hooks";
 import { usePlanningReads } from "@/hooks/use-planning-reads";
 // lib
 import { problemCode } from "@/lib/api-error";

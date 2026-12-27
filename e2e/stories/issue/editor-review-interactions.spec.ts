@@ -287,7 +287,7 @@ test("C12 (review): creation keeps its drag-disabled editor isolated from the mo
   await editor.fill("Modal block");
   expect(await page.locator('[contenteditable="true"]').count()).toBeGreaterThanOrEqual(2);
   // The actual creation host does not enable dragDrop. It must not borrow the detail's handle or menu.
-  await expect(outer.locator("#drag-handle")).toHaveCount(0);
+  await expect(outer.locator(".editor-drag-handle")).toHaveCount(0);
   expect(await background.evaluate((element) => !!element.closest('[inert], [aria-hidden="true"]'))).toBe(true);
   await composingKey(editor, "Escape");
   await expect(outer).toHaveCount(1);
@@ -307,6 +307,33 @@ test("C12 (review): creation keeps its drag-disabled editor isolated from the mo
   expect(await db.query("SELECT description_stripped FROM issues WHERE id=$1", [issue.id])).toEqual([
     { description_stripped: "Background stays unchanged" },
   ]);
+  await expectListPageQuiet(page, watch);
+});
+
+test("C12 (review): the icon of a callout between two blocks is chosen in its panel, and saved", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "Callout icon",
+    description_html:
+      '<p>Before</p><div data-block-type="callout-component" data-logo-in-use="emoji" data-emoji-unicode="128161"><p>Tip</p></div><p>After</p>',
+  });
+  const watch = await openIssueDetail(page, seed, issue);
+  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  // The panel marks the blocks around the callout as it opens. ProseMirror took the marks for changes of the text and
+  // drew the callout again, which closed the panel.
+  await editor.getByRole("button", { name: "Callout icon", exact: true }).click();
+  await page.getByRole("tab", { name: "Icon", exact: true }).click();
+  const saved = await answerTo(page, "PATCH", `/api/v0/issues/${issue.id}`, () =>
+    page.getByRole("button", { name: "Bell", exact: true }).click()
+  );
+  expect(saved.status()).toBe(200);
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await page.reload();
+  await expect(editor.locator(".editor-callout-component svg.lucide-bell")).toBeVisible();
+  await expect(editor.locator("p")).toHaveText(["Before", "Tip", "After"]);
   await expectListPageQuiet(page, watch);
 });
 
@@ -360,7 +387,7 @@ test("C12 (review): named bubble formatting preserves text color while clearing 
   const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
   await editor.click();
   await page.keyboard.press("ControlOrMeta+A");
-  const bold = page.getByRole("button", { name: "Bold", exact: true });
+  const bold = page.locator(".tippy-box").getByRole("button", { name: "Bold", exact: true });
   await expect(bold).toBeVisible();
   await bold.click();
   await expect(bold).toHaveAttribute("aria-pressed", "true");

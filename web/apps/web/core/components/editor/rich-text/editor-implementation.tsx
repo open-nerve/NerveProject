@@ -7,7 +7,7 @@
 import { forwardRef } from "react";
 // nerve imports
 import { RichTextEditorWithRef } from "@nerve/editor";
-import type { EditorRefApi } from "@nerve/editor";
+import type { EditorRefApi, TExtensions } from "@nerve/editor";
 import type { RichTextEditorWrapperProps } from "./types";
 import { cn } from "@nerve/utils";
 // components
@@ -17,6 +17,9 @@ import { EditorMentionsError } from "@/components/editor/mentions-error";
 import { useEditorMention } from "@/hooks/editor";
 import { useMember } from "@/hooks/store/use-member";
 import { useParseEditorContent } from "@/hooks/use-parse-editor-content";
+
+/** One value for all renders: the editor package builds its extensions anew when the list is another. */
+const NONE_DISABLED: TExtensions[] = [];
 
 export const RichTextEditor = forwardRef(function RichTextEditor(
   props: RichTextEditorWrapperProps,
@@ -28,7 +31,7 @@ export const RichTextEditor = forwardRef(function RichTextEditor(
     workspaceSlug,
     workspaceId,
     projectId,
-    disabledExtensions = [],
+    disabledExtensions = NONE_DISABLED,
     ...rest
   } = props;
   // store hooks

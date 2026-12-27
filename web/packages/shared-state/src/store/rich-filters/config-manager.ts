@@ -17,7 +17,7 @@ import type { IFilterInstance } from "./filter";
 
 /**
  * Interface for managing filter configurations.
- * Provides methods to register, update, and retrieve filter configurations.
+ * Provides methods to register and retrieve filter configurations.
  * - filterConfigs: Map storing filter configurations by their ID
  * - configOptions: Configuration options controlling filter behavior
  * - allConfigs: All registered filter configurations
@@ -25,7 +25,6 @@ import type { IFilterInstance } from "./filter";
  * - getConfigByProperty: Retrieves a filter configuration by its ID
  * - register: Registers a single filter configuration
  * - registerAll: Registers multiple filter configurations
- * - updateConfigByProperty: Updates an existing filter configuration by ID
  * @template P - The filter property type extending TFilterProperty
  */
 export interface IFilterConfigManager<P extends TFilterProperty> {
@@ -40,7 +39,6 @@ export interface IFilterConfigManager<P extends TFilterProperty> {
   // helpers
   register: <C extends TFilterConfig<P>>(config: C) => void;
   registerAll: (configs: TFilterConfig<P>[]) => void;
-  updateConfigByProperty: (property: P, configUpdates: Partial<TFilterConfig<P>>) => void;
   setAreConfigsReady: (value: boolean) => void;
 }
 
@@ -71,6 +69,8 @@ export class FilterConfigManager<
   areConfigsReady: IFilterConfigManager<P>["areConfigsReady"];
   // parent filter instance
   private _filterInstance: IFilterInstance<P, E>;
+  /** What each config was last registered from: the same again changes nothing, nor is told to who reads the config. */
+  private _registered = new Map<P, TFilterConfig<P>>();
 
   /**
    * Creates a new FilterConfigManager instance.
@@ -94,7 +94,6 @@ export class FilterConfigManager<
       // helpers
       register: action,
       registerAll: action,
-      updateConfigByProperty: action,
       setAreConfigsReady: action,
     });
   }
@@ -130,17 +129,14 @@ export class FilterConfigManager<
    * Register a config.
    * If a config with the same property already exists, it will be updated with the new values.
    * Otherwise, a new config will be created.
-   * @param configUpdates - The config updates to register.
+   * @param config - The config to register.
    */
-  register: IFilterConfigManager<P>["register"] = action((configUpdates) => {
-    if (this.filterConfigs.has(configUpdates.id)) {
-      // Update existing config if it has differences
-      const existingConfig = this.filterConfigs.get(configUpdates.id)!;
-      existingConfig.mutate(configUpdates);
-    } else {
-      // Create new config if it doesn't exist
-      this.filterConfigs.set(configUpdates.id, new FilterConfig(configUpdates));
-    }
+  register: IFilterConfigManager<P>["register"] = action((config) => {
+    if (this._registered.get(config.id) === config) return;
+    this._registered.set(config.id, config);
+    const existingConfig = this.filterConfigs.get(config.id);
+    if (existingConfig) existingConfig.mutate(config);
+    else this.filterConfigs.set(config.id, new FilterConfig(config));
   });
 
   /**
@@ -149,16 +145,6 @@ export class FilterConfigManager<
    */
   registerAll: IFilterConfigManager<P>["registerAll"] = action((configs) => {
     configs.forEach((config) => this.register(config));
-  });
-
-  /**
-   * Updates a config by filter property.
-   * @param property - The property of the config to update.
-   * @param configUpdates - The updates to apply to the config.
-   */
-  updateConfigByProperty: IFilterConfigManager<P>["updateConfigByProperty"] = action((property, configUpdates) => {
-    const prevConfig = this.filterConfigs.get(property);
-    prevConfig?.mutate(configUpdates);
   });
 
   /**

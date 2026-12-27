@@ -13,7 +13,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	issuepg "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres"
 	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
@@ -142,8 +141,8 @@ type snapshotListRows struct {
 func (s snapshotListRows) AssigneeIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
 	return listObserved(ctx, s.p, "assignees", func() ([]uuid.UUID, error) { return s.Store.AssigneeIDs(ctx, ids) })
 }
-func (s snapshotListRows) GetIssues(ctx context.Context, ids []uuid.UUID) ([]domain.Issue, error) {
-	return listObserved(ctx, s.p, "parents", func() ([]domain.Issue, error) { return s.Store.GetIssues(ctx, ids) })
+func (s snapshotListRows) IssueRefRows(ctx context.Context, ids []uuid.UUID) ([]issueapp.IssueRefRow, error) {
+	return listObserved(ctx, s.p, "parents", func() ([]issueapp.IssueRefRow, error) { return s.Store.IssueRefRows(ctx, ids) })
 }
 func (s snapshotListRows) Flat(ctx context.Context, in issueapp.ListRead) ([]issueapp.ListRecord, error) {
 	return s.read(ctx, in, s.Store.Flat)

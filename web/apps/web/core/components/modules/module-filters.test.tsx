@@ -154,8 +154,8 @@ it("filters the project's list by status, lead, members and days, each option on
   await act(async () => option("project_module.status", "project_modules.status.in_progress")?.click());
   await act(async () => option("lead", "Ann")?.click());
   await act(async () => option("members", "Bob")?.click());
-  await act(async () => option("start_date", "1 week from now")?.click());
-  await act(async () => option("due_date", "2 weeks from now")?.click());
+  await act(async () => option("start_date", "date_filter.one_week_from_now")?.click());
+  await act(async () => option("due_date", "date_filter.two_weeks_from_now")?.click());
   expect(held.filters.getFilters(WEB, "default")).toEqual({
     status: ["planned", "in-progress"],
     lead: ["u-Ann"],
@@ -194,7 +194,7 @@ it("filters the project's archive by its lead, members and days, no status, the 
   // the list's filters are not the archive's
   expect(option("members", "Bob")?.getAttribute("aria-pressed")).toBe("false");
   await act(async () => option("members", "Ann")?.click());
-  await act(async () => option("due_date", "1 month from now")?.click());
+  await act(async () => option("due_date", "date_filter.one_month_from_now")?.click());
   expect(held.filters.getFilters(WEB, "archived")).toEqual({
     members: ["u-Ann"],
     target_date: ["1_months;after;fromnow"],
@@ -226,7 +226,7 @@ it("says the filters applied, by translated names, each removable, and clears th
     "Bob",
     "distribution.former_member",
     "due_date",
-    "Before Nov 30, 2026",
+    "date_filter.before_day Nov 30, 2026",
   ])
     expect(said).toContain(name);
   await act(async () => button("common.remove_item project_modules.status.planned")?.click());

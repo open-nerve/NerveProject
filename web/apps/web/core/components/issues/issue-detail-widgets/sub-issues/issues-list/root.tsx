@@ -27,7 +27,7 @@ type Props = {
   rootIssueId: string;
   spacingLeft: number;
   canEdit: boolean;
-  handleIssueCrudState: (key: "update" | "delete", issueId: string, issue?: Issue | null) => void;
+  openRowDialog: (kind: "update" | "delete", parentIssueId: string, issue: Issue) => void;
   subIssueOperations: TSubIssueOperations;
   storeType: EIssuesStoreType;
 };
@@ -39,7 +39,7 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
     parentIssueId,
     rootIssueId,
     canEdit,
-    handleIssueCrudState,
+    openRowDialog,
     subIssueOperations,
     storeType = EIssuesStoreType.PROJECT,
     spacingLeft = 0,
@@ -84,7 +84,7 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
           customClassName="border-none"
           actionElement={
             <Button variant="secondary" onClick={() => resetFilters(rootIssueId)}>
-              {t("sub_work_item.empty_state.list_filters.action")}
+              {t("common.clear_filters")}
             </Button>
           }
         />
@@ -99,7 +99,7 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
             canEdit={canEdit}
             parentIssueId={parentIssueId}
             rootIssueId={rootIssueId}
-            handleIssueCrudState={handleIssueCrudState}
+            openRowDialog={openRowDialog}
             subIssueOperations={subIssueOperations}
             storeType={storeType}
             spacingLeft={spacingLeft}

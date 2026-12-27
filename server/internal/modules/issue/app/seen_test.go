@@ -65,7 +65,7 @@ func TestAReadCountsTheSubItemsTheCallerSees(t *testing.T) {
 // after the count. A failing read of the parent is the answer's error.
 func TestAnAnswerNamesTheParentTheCallerSees(t *testing.T) {
 	parent := uuid.NewV7()
-	read := line("GetIssues", []uuid.UUID{parent})
+	read := line("IssueRefRows", []uuid.UUID{parent})
 	for _, tt := range []struct {
 		name  string
 		grant shared.Grant
@@ -106,7 +106,7 @@ func TestAnAnswerNamesTheParentTheCallerSees(t *testing.T) {
 	}
 
 	get, w, id := newGet()
-	w.issues.issue.By, w.issues.issue.ParentID, w.auth.grants, w.log.fail = alice, &parent, []shared.Grant{ownOnly}, "GetIssues"
+	w.issues.issue.By, w.issues.issue.ParentID, w.auth.grants, w.log.fail = alice, &parent, []shared.Grant{ownOnly}, "IssueRefRows"
 	if got, err := get.Execute(as(alice), id); !errors.Is(err, errDisk) || !reflect.DeepEqual(got, domain.Issue{}) {
 		t.Errorf("Execute() with the read of the parent failing = %+v, %v; want %v", got, err, errDisk)
 	}

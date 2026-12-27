@@ -13,6 +13,7 @@ import { planningOn } from "@/lib/planning-switch";
 import { isDue } from "@/lib/today";
 import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
 import { observer } from "mobx-react";
+import { useTranslation } from "@nerve/i18n";
 // icons
 import { DueDateOutline, StartDateOutline } from "@makeplane/propel/icons";
 // types
@@ -103,6 +104,7 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
   className,
 }: Props) {
   const issue = draft.payload;
+  const { t } = useTranslation();
   const { getStateById } = useProjectState();
   const { getProjectById } = useProject();
   const { isMobile } = usePlatformOS();
@@ -128,12 +130,6 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
   const handleTargetDate = (date: Date | null) =>
     change(() => ({ target_date: date ? renderFormattedPayloadDate(date) : null }));
   const planning = project && { workspaceSlug, project, payload: issue, name, change };
-
-  const minDate = getDate(issue.start_date);
-  minDate?.setDate(minDate.getDate());
-
-  const maxDate = getDate(issue.target_date);
-  maxDate?.setDate(maxDate.getDate());
 
   return (
     <div className={className} data-draft-properties>
@@ -183,8 +179,8 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
         <DateDropdown
           value={issue.start_date ?? null}
           onChange={handleStartDate}
-          maxDate={maxDate}
-          placeholder="Start date"
+          maxDate={getDate(issue.target_date)}
+          placeholder={t("start_date")}
           icon={<StartDateOutline className="h-3 w-3 flex-shrink-0" />}
           buttonVariant={issue.start_date ? "border-with-text" : "border-without-text"}
           optionsClassName="z-10"
@@ -198,8 +194,8 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
         <DateDropdown
           value={issue?.target_date ?? null}
           onChange={handleTargetDate}
-          minDate={minDate}
-          placeholder="Due date"
+          minDate={getDate(issue.start_date)}
+          placeholder={t("due_date")}
           icon={<DueDateOutline className="h-3 w-3 flex-shrink-0" />}
           buttonVariant={issue.target_date ? "border-with-text" : "border-without-text"}
           buttonClassName={isDue(issue.target_date ?? null, stateDetails?.group) ? "text-danger-primary" : ""}
@@ -221,7 +217,7 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
             buttonVariant={(issue.assignee_ids?.length ?? 0) > 0 ? "transparent-without-text" : "border-without-text"}
             buttonClassName={(issue.assignee_ids?.length ?? 0) > 0 ? "hover:bg-transparent px-0" : ""}
             showTooltip={issue?.assignee_ids?.length === 0}
-            placeholder="Assignees"
+            placeholder={t("assignees")}
             optionsClassName="z-10"
             tooltipContent=""
             renderByDefault={isMobile}

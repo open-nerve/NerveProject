@@ -83,7 +83,7 @@ export function useMember() {
       fetchProjectMembers: () => Promise.resolve(undefined),
     },
     workspace: {
-      workspaceMemberIds: Object.values(PROJECT_MEMBERS).flatMap((members) => members.map(([id]) => id)),
+      getWorkspaceMemberIds: () => Object.values(PROJECT_MEMBERS).flatMap((members) => members.map(([id]) => id)),
       fetchWorkspaceMembers: () => Promise.resolve(undefined),
     },
   };

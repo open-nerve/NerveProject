@@ -105,6 +105,37 @@
       "toolbar",
       "top"
     ],
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "swr",
+            "allowTypeImports": true,
+            "message": "A fetch of the session goes through useSessionSWR, whose key carries the loginId (v0 design 7.7)."
+          },
+          {
+            "name": "vitest",
+            "message": "The app has no test runner: what imports vitest is a *.test.*, fake-* or *.fixture.ts file."
+          }
+        ],
+        "patterns": [
+          {
+            "group": ["swr/*"],
+            "allowTypeImports": true,
+            "message": "A fetch of the session goes through useSessionSWR, whose key carries the loginId (v0 design 7.7)."
+          },
+          {
+            "group": ["**/fake-*", "**/fake-*/**"],
+            "message": "A stand-in of the tests: the app imports what it stands in for."
+          },
+          {
+            "group": ["vitest/*"],
+            "message": "The app has no test runner: what imports vitest is a test's file, or vitest.config.ts."
+          }
+        ]
+      }
+    ],
     "no-unused-vars": [
       "warn",
       {
@@ -118,139 +149,9 @@
   },
   "overrides": [
     {
-      "files": [
-        "web/apps/web/core/store/workspace/**",
-        "web/apps/web/core/store/member/workspace/**",
-        "web/apps/web/core/store/member/project/**",
-        "web/apps/web/core/components/workspace/settings/**",
-        "web/apps/web/core/components/web-hooks/**",
-        "web/apps/web/app/(all)/\\[workspaceSlug\\]/(settings)/settings/(workspace)/webhooks/**",
-        "web/apps/web/core/components/profile/use-profile-member.ts",
-        "web/apps/web/core/layouts/auth-layout/use-workspace-fetch.ts",
-        "web/apps/web/core/components/projects/use-archived-projects-fetch.ts",
-        "web/apps/web/core/lib/use-landing.ts",
-        "web/apps/web/core/lib/wrappers/authentication-wrapper.tsx",
-        "web/apps/web/app/(all)/workspace-invitations/page.tsx",
-        "web/apps/web/core/components/account/auth-forms/auth-header.tsx",
-        "web/apps/web/core/components/api-token/token-list.tsx",
-        "web/apps/web/core/components/api-call/**",
-        "web/apps/web/core/store/user/api-call.store.ts",
-        "web/apps/web/core/hooks/store/user/use-api-calls.ts",
-        "web/apps/web/core/components/settings/profile/content/pages/api-calls.tsx",
-        "web/apps/web/core/hooks/use-workspace-members-fetch.ts",
-        "web/apps/web/core/hooks/use-issue-list-mount.ts",
-        "web/apps/web/core/components/issues/issue-layouts/list/base-list-root.tsx",
-        "web/apps/web/core/components/issues/issue-layouts/kanban/base-kanban-root.tsx",
-        "web/apps/web/core/components/issues/issue-layouts/calendar/base-calendar-root.tsx",
-        "web/apps/web/core/components/issues/issue-layouts/spreadsheet/base-spreadsheet-root.tsx",
-        "web/apps/web/core/components/issues/issue-layouts/roots/project-layout-root.tsx",
-        "web/apps/web/core/components/issues/issue-layouts/roots/archived-issue-layout-root.tsx",
-        "web/apps/web/core/components/issues/issue-layouts/roots/planning-page-layout-root.tsx",
-        "web/apps/web/core/components/profile/profile-issues.tsx",
-        "web/apps/web/core/store/project/**",
-        "web/apps/web/core/components/projects/page.tsx",
-        "web/apps/web/core/store/state.store.ts",
-        "web/apps/web/core/components/project-states/**",
-        "web/apps/web/core/layouts/auth-layout/workspace-wrapper.tsx",
-        "web/apps/web/core/store/label.store.ts",
-        "web/apps/web/core/components/labels/**",
-        "web/apps/web/core/layouts/auth-layout/project-wrapper.tsx",
-        "web/apps/web/core/layouts/auth-layout/use-project-fetch.ts",
-        "web/apps/web/core/components/project/project-settings-member-defaults.tsx",
-        "web/apps/web/core/components/onboarding/root.tsx",
-        "web/apps/web/core/hooks/use-workspaces-fetch.ts",
-        "web/apps/web/core/hooks/use-current-user-fetch.ts",
-        "web/apps/web/core/hooks/use-project-read.ts",
-        "web/apps/web/core/hooks/use-project-labels-read.ts",
-        "web/apps/web/core/components/settings/profile/sidebar/workspace-options.tsx",
-        "web/apps/web/core/store/issue/issue-details/**",
-        "web/apps/web/core/components/issues/issue-detail/parent/siblings.tsx",
-        "web/apps/web/core/components/issues/issue-detail/description-versions.tsx",
-        "web/apps/web/core/components/issues/peek-overview/root.tsx",
-        "web/apps/web/core/components/issues/peek-overview/use-peek-issue-read.ts",
-        "web/apps/web/core/components/issues/workspace-draft/root.tsx",
-        "web/apps/web/core/components/core/description-versions/root.tsx",
-        "web/apps/web/app/(all)/\\[workspaceSlug\\]/(projects)/browse/\\[workItem\\]/page.tsx",
-        "web/apps/web/app/(all)/\\[workspaceSlug\\]/(projects)/browse/\\[workItem\\]/layout.tsx",
-        "web/apps/web/app/(all)/\\[workspaceSlug\\]/(projects)/projects/(detail)/\\[projectId\\]/issues/(detail)/\\[issueId\\]/page.tsx",
-        "web/apps/web/app/(all)/\\[workspaceSlug\\]/(projects)/projects/(detail)/\\[projectId\\]/archives/issues/(detail)/\\[archivedIssueId\\]/page.tsx",
-        "web/apps/web/app/(all)/\\[workspaceSlug\\]/(projects)/projects/(detail)/\\[projectId\\]/archives/issues/(detail)/header.tsx",
-        "web/apps/web/core/store/planning/**",
-        "web/apps/web/core/hooks/store/use-cycles.ts",
-        "web/apps/web/core/hooks/store/use-cycle-filters.ts",
-        "web/apps/web/core/hooks/store/use-modules.ts",
-        "web/apps/web/core/hooks/store/use-module-filters.ts",
-        "web/apps/web/app/(all)/\\[workspaceSlug\\]/(projects)/projects/(detail)/\\[projectId\\]/cycles/(detail)/\\[cycleId\\]/page.tsx",
-        "web/apps/web/app/(all)/\\[workspaceSlug\\]/(projects)/projects/(detail)/\\[projectId\\]/cycles/(list)/page.tsx",
-        "web/apps/web/core/components/cycles/cycle-peek-overview.tsx",
-        "web/apps/web/core/components/cycles/archived-cycles/root.tsx",
-        "web/apps/web/core/components/cycles/active-cycle/root.tsx",
-        "web/apps/web/core/components/cycles/active-cycle/priority-issues.tsx",
-        "web/apps/web/core/components/power-k/ui/pages/open-entity/project-cycles-menu.tsx",
-        "web/apps/web/core/components/power-k/ui/pages/open-entity/project-modules-menu.tsx",
-        "web/apps/web/core/components/power-k/ui/pages/open-entity/project-views-menu.tsx",
-        "web/apps/web/core/components/power-k/ui/modal/search-menu.tsx",
-        "web/apps/web/core/components/power-k/ui/modal/use-planning-search.ts",
-        "web/apps/web/core/components/power-k/ui/modal/use-view-search.ts",
-        "web/apps/web/core/components/power-k/ui/pages/context-based/work-item/cycles-menu.tsx",
-        "web/apps/web/core/components/power-k/ui/pages/context-based/work-item/modules-menu.tsx",
-        "web/apps/web/app/(all)/\\[workspaceSlug\\]/(projects)/projects/(detail)/\\[projectId\\]/modules/(detail)/\\[moduleId\\]/page.tsx",
-        "web/apps/web/app/(all)/\\[workspaceSlug\\]/(projects)/projects/(detail)/\\[projectId\\]/modules/(list)/page.tsx",
-        "web/apps/web/core/components/modules/module-peek-overview.tsx",
-        "web/apps/web/core/components/modules/archived-modules/root.tsx",
-        "web/apps/web/core/components/modules/links/use-metadata-refresh.ts",
-        "web/apps/web/core/hooks/use-planning-names.ts",
-        "web/apps/web/core/store/notification/**",
-        "web/apps/web/core/hooks/store/use-notifications.ts",
-        "web/apps/web/core/hooks/use-unread-notification-count.ts",
-        "web/apps/web/core/components/navigation/top-navigation-root.tsx",
-        "web/apps/web/core/components/workspace-notifications/use-notification-list.ts",
-        "web/apps/web/core/components/workspace-notifications/root.tsx",
-        "web/apps/web/core/components/workspace-notifications/sidebar/list.tsx",
-        "web/apps/web/core/components/workspace-notifications/sidebar/tabs.tsx",
-        "web/apps/web/core/components/workspace-notifications/sidebar/header-options.tsx",
-        "web/apps/web/core/store/issue/intake/**",
-        "web/apps/web/core/hooks/store/use-intake.ts",
-        "web/apps/web/core/hooks/use-intake-counts.ts",
-        "web/apps/web/core/components/workspace/sidebar/projects-list.tsx",
-        "web/apps/web/core/components/inbox/content/root.tsx",
-        "web/apps/web/core/components/inbox/content/duplicate-of.tsx",
-        "web/apps/web/core/components/inbox/use-intake-list.ts",
-        "web/apps/web/core/components/inbox/root.tsx",
-        "web/apps/web/core/components/inbox/sidebar/list.tsx",
-        "web/apps/web/core/store/views/**",
-        "web/apps/web/core/hooks/store/use-views.ts",
-        "web/apps/web/app/(all)/\\[workspaceSlug\\]/(projects)/projects/(detail)/\\[projectId\\]/views/(list)/page.tsx",
-        "web/apps/web/app/(all)/\\[workspaceSlug\\]/(projects)/projects/(detail)/\\[projectId\\]/views/(detail)/\\[viewId\\]/header.tsx",
-        "web/apps/web/core/components/views/use-view-page-read.ts",
-        "web/apps/web/core/hooks/use-workspace-label-catalog.ts",
-        "web/apps/web/core/hooks/use-favorites-read.ts",
-        "web/apps/web/core/components/home/widgets/recents/use-recents-read.ts",
-        "web/apps/web/core/components/home/widgets/recents/use-archived-member-projects.ts",
-        "web/apps/web/core/components/home/widgets/recents/archived-project-states.tsx",
-        "web/apps/web/app/(all)/\\[workspaceSlug\\]/(projects)/workspace-views/(detail)/\\[globalViewId\\]/header.tsx",
-        "web/apps/web/app/(all)/\\[workspaceSlug\\]/(projects)/workspace-views/(list)/page.tsx"
-      ],
+      "files": ["**/*.test.{ts,tsx,mjs}", "**/fake-*", "**/*.fixture.ts", "**/vitest.config.ts"],
       "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "paths": [
-              {
-                "name": "swr",
-                "allowTypeImports": true,
-                "message": "A fetch of the session goes through useSessionSWR, whose key carries the loginId (v0 design 7.7)."
-              }
-            ],
-            "patterns": [
-              {
-                "group": ["swr/*"],
-                "allowTypeImports": true,
-                "message": "A fetch of the session goes through useSessionSWR, whose key carries the loginId (v0 design 7.7)."
-              }
-            ]
-          }
-        ]
+        "no-restricted-imports": "off"
       }
     },
     {
@@ -347,7 +248,7 @@
         "web/apps/web/core/hooks/use-refusal-toast.ts",
         "web/apps/web/core/hooks/use-refusal-toast.test.ts",
         "web/apps/web/core/hooks/use-sign-out.ts",
-        "web/apps/web/core/hooks/use-sign-out.test.ts",
+        "web/apps/web/core/hooks/use-sign-out.test.tsx",
         "web/apps/web/emojibase.ts",
         "web/apps/web/emojibase.test.ts",
         "web/apps/web/core/components/dropdowns/member/base.test.tsx",
@@ -373,7 +274,7 @@
         "web/apps/web/core/components/automation/select-month-modal.test.tsx",
         "web/apps/web/core/components/project/settings/use-project-membership-changes.ts",
         "web/apps/web/core/components/project/settings/use-project-membership-changes.test.ts",
-        "web/apps/web/core/components/project/member-list-item.test.tsx",
+        "web/apps/web/core/components/project/members-table.test.tsx",
         "web/apps/web/core/components/projects/settings/useProjectColumns.test.tsx",
         "web/apps/web/core/components/project/project-roles.ts",
         "web/apps/web/core/components/project/project-roles.test.tsx",

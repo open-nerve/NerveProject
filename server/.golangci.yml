@@ -3,11 +3,36 @@ version: "2"
 linters:
   # standard = errcheck、govet、ineffassign、staticcheck、unused
   default: standard
+  # 下面各条都拿写错的样子试过，会报。试过而没开的：sqlclosecheck 认不出没关的 pgx rows，rowserrcheck 不认
+  # pgx.ForEachRow（生产代码的查询都由 sqlc 生成，关闭与 rows.Err 都写好了）；wastedassign 比 ineffassign 只多报零值；
+  # copyloopvar、usestdlibvars、unparam 只管写法；exhaustive、gosec 命中的还多，要逐处看过再开
   enable:
     - depguard
     # 禁止 init()，对应总体设计 6.3 第 4 条
     - gochecknoinits
+    # 改别的包的包级变量（http.DefaultClient、time.Local 一类），对应总体设计 6.3 第 4 条
+    - reassign
+    # 响应体没关：连接不还，池用尽
+    - bodyclose
+    # 发请求、起进程、拨号、解析域名不带 context：请求或任务已经结束，它还在等
+    - noctx
+    # 包装过的错误用 ==、类型断言比，或以 %v 包装：认不出原来的错误
+    - errorlint
+    # 查到了错误却返回 nil
+    - nilerr
+    # 查的是一个错误，返回的是另一个、此处必为 nil 的错误
+    - nilnesserr
+    # 不查结果的类型断言：类型不对就 panic
+    - forcetypeassert
+    # 两个 time.Duration 相乘：30s 写成 30s×1s
+    - durationcheck
+    # 往 make([]T, n) 得到的切片后面 append：前面留下 n 个零值
+    - makezero
+    # 在循环或闭包里把 context 一层套一层：越跑越慢，占的内存不还
+    - fatcontext
   settings:
+    reassign:
+      patterns: [".*"]
     depguard:
       rules:
         # 整个项目都禁止使用的库。模块边界和分层方向由 internal/archtest 检查。
@@ -32,6 +57,13 @@ linters:
             # 末尾的 $ 表示精确匹配：只禁止 log，不影响 log/slog
             - pkg: log$
               desc: 用 log/slog
+  # 生产代码里有意的写法，在那一行上写 //nolint:<规则> // <理由>
+  exclusions:
+    rules:
+      # 测试里：响应由测试服务器随测试一起关；httptest 的请求不带 context；断言与错误的比较写错了，测试自己就红；
+      # 把回调收到的 context 存下来，是为了比它是不是同一个
+      - path: _test\.go$|internal/platform/httpserver/apitest/
+        linters: [bodyclose, noctx, errorlint, forcetypeassert, fatcontext]
 
 formatters:
   enable:

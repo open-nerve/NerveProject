@@ -42,8 +42,7 @@ export type TCycleDropdownBaseProps = TDropdownProps & {
 /**
  * A work item's cycle (P7a spec 2.4, R4): one pick, which closes the list. Its button shows the cycle the work item is
  * in by its name and status, an ended or an archived one too, which the list does not offer; an archived one with the
- * caption Archived. The Popover owns the one native trigger, named by the field and the value; the Combobox is only
- * the search and the options in its panel.
+ * caption Archived. Its one button is the select's (CustomSearchSelect), named by the field and the value.
  */
 export const CycleDropdownBase = observer(function CycleDropdownBase(props: TCycleDropdownBaseProps) {
   const {

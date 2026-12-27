@@ -29,8 +29,7 @@ export const AppHeader = observer(function AppHeader(props: AppHeaderProps) {
       <Row className={cn("flex h-11 w-full items-center gap-2 border-b border-subtle bg-surface-1", rowClassName)}>
         {hasSidebar ? <HeaderWithSidebarToggle header={header} /> : <div className="w-full">{header}</div>}
       </Row>
-      {/* eslint-disable-next-line oxc/const-comparisons */}
-      {mobileHeader && mobileHeader}
+      {mobileHeader}
     </div>
   );
 });

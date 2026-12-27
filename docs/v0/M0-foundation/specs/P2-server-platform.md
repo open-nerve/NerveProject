@@ -78,7 +78,7 @@ platform/postgres/pgtest ──→ platform/postgres, platform/config, migration
 | `server.read_header_timeout` | 时长 | `5s` | | | |
 | `server.shutdown_timeout` | 时长 | `20s` | | | |
 | `database.url` | 字符串，必填 | `""` | `postgres://nerve:nerve@localhost:55432/nerve?sslmode=disable` | 由环境变量提供 | 由环境变量提供 |
-| `database.max_conns` | 整数 ≥ 1 | `10` | | | |
+| `database.max_conns` | 整数 ≥ 1 | `24`（M8 起；此前 `10`） | | | |
 | `database.auto_migrate` | 布尔 | `true` | | | `false` |
 | `log.level` | debug / info / warn / error | `info` | `debug` | `warn` | |
 | `log.format` | text / json | `json` | `text` | `text` | |
@@ -264,7 +264,7 @@ type Check struct {
 	Run  func(ctx context.Context) error
 }
 ```
-- 每次 `/readyz` 请求的全部检查共用一个 2 秒的超时（常量），依赖卡住时返回 503，而不是让探针一直等。
+- 每次执行的全部检查共用一个 2 秒的超时（常量），依赖卡住时返回 503，而不是让探针一直等。一次的结果用一秒，同时来的探测等同一次（M8 起）。
 - `bootstrap` 注册两个检查：`database`（`pool.Ping`）和 `migrations`（`migrator.CheckUpToDate`，没有待执行的迁移）。
 - 失败时的响应体：`{"status":503,"code":"not_ready","title":"Service Unavailable","detail":"database is not ready"}`。**具体错误只写进日志**（warn 级别，带检查名和请求 ID），不返回给客户端，避免在公开端口上泄露内部主机名、账号等信息。
 
@@ -311,7 +311,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error
 ```
 - `Serve` 一直服务到 `ctx` 结束，然后停止接收新连接，最多等待 `server.shutdown_timeout` 让进行中的请求完成：按时完成返回 nil；超时则强制关闭剩余连接，返回包含 `context.DeadlineExceeded` 的错误。
 - **可测试的接缝**：停机由 `ctx` 触发，不直接处理信号；测试传入自己的 listener 和可取消的 context。信号只在 `main` 中转换为 context（2.9）。
-- `http.Server` 设置 `ReadHeaderTimeout`，以及 2 分钟的 `IdleTimeout`（包内常量，不是配置项）；`ErrorLog` 用 `slog.NewLogLogger` 接到同一个 logger（不导入标准库 `log`）。
+- `http.Server` 设置 `ReadHeaderTimeout`，以及 5 分钟的 `IdleTimeout`（包内常量，不是配置项；M8 起由 2 分钟改长，比反向代理留空闲连接的时间长）；`ErrorLog` 用 `slog.NewLogLogger` 接到同一个 logger（不导入标准库 `log`）。
 
   > **M0 加固后的变化**：另外设置 `ReadTimeout` 和 `WriteTimeout`（配置项 `server.read_timeout`、`server.write_timeout`），读请求和写响应也都有了上限；handler 自身的执行时间不受这些上限约束。见 M0 设计 3.3。
 
@@ -320,7 +320,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error
 ```go
 func Serve(ctx context.Context, cfg config.Config, logOut io.Writer) error
 func MigrateUp(ctx context.Context, cfg config.Config, out io.Writer) error
-func MigrateDown(ctx context.Context, cfg config.Config, out io.Writer) error
+func MigrateDown(ctx context.Context, cfg config.Config, destroyData bool, out io.Writer) error // destroyData 自 M8 起
 func MigrateStatus(ctx context.Context, cfg config.Config, out io.Writer) error
 ```
 - **`Serve`**：创建 logger（写到 `logOut`，即 stderr）→ 打印生效的配置（打码）→ 创建连接池和迁移执行器 → 注册就绪检查、创建路由（P3 起在这里挂模块）→ `database.auto_migrate=true` 时先执行迁移并逐条记录日志（迁移失败则退出）→ 监听并服务，直到 ctx 结束 → 按"迁移执行器、连接池"的顺序释放资源。
@@ -330,7 +330,7 @@ func MigrateStatus(ctx context.Context, cfg config.Config, out io.Writer) error
   | 命令 | 输出 |
   |---|---|
   | `migrate up` | 每个执行的迁移一行 `applied <文件名>`；没有待执行的：`no pending migrations` |
-  | `migrate down` | `rolled back <文件名>`；没有可回滚的：`no applied migrations to roll back` |
+  | `migrate down` | `rolled back <文件名>`；没有可回滚的：`no applied migrations to roll back`；`prod` 档不带 `--destroy-data` 时拒绝（M8 起） |
   | `migrate status` | 没有迁移文件：`no migrations`；否则一张对齐的表，时间为 UTC RFC 3339，未执行的显示 `-` |
 
   `migrate status` 的表：

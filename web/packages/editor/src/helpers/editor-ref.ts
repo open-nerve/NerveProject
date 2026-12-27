@@ -89,12 +89,7 @@ export const getEditorRefHelpers = (args: TArgs): EditorRefApi => {
       const getEditorMenuItem = (candidateKey: TEditorCommands) =>
         editorItems.find((item) => item.key === candidateKey);
 
-      const item = getEditorMenuItem(itemKey);
-      if (item) {
-        item.command(props);
-      } else {
-        console.warn(`No command found for item: ${itemKey}`);
-      }
+      getEditorMenuItem(itemKey)?.command(props);
     },
     focus: (focusOptions) => editor?.commands.focus(focusOptions),
     getCoordsFromPos: (pos) => editor?.view.coordsAtPos(pos ?? editor.state.selection.from),
@@ -134,10 +129,7 @@ export const getEditorRefHelpers = (args: TArgs): EditorRefApi => {
       scrollToNodeViaDOMCoordinates(editor, resolvedPos, behavior);
     },
     setFocusAtPosition: (position) => {
-      if (!editor || editor.isDestroyed) {
-        console.error("Editor reference is not available or has been destroyed.");
-        return;
-      }
+      if (!editor || editor.isDestroyed) return;
       try {
         const docSize = editor.state.doc.content.size;
         const safePosition = Math.max(0, Math.min(position, docSize));

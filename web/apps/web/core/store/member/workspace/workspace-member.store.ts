@@ -5,7 +5,7 @@
  */
 
 import { mapValues, set, sortBy } from "lodash-es";
-import { action, computed, makeObservable, runInAction } from "mobx";
+import { action, makeObservable, runInAction } from "mobx";
 import { computedFn } from "mobx-utils";
 // nerve imports
 import type {
@@ -25,7 +25,6 @@ import { ReconciledByKey, dropped, prepended, replaced } from "@/lib/reconciled"
 import { WorkspaceInvitationsService } from "@/services/workspace/workspace-invitations.service";
 import { WorkspaceMembersService } from "@/services/workspace/workspace-members.service";
 // types
-import type { IRouterStore } from "@/store/router.store";
 import type { IUserStore } from "@/store/user";
 import type { IWorkspaceRootStore } from "@/store/workspace";
 // store
@@ -40,17 +39,13 @@ type Memberships = Record<string, WorkspaceMember>;
 export interface IWorkspaceMemberStore {
   // filters store
   filtersStore: IWorkspaceMemberFiltersStore;
-  // computed
-  workspaceMemberIds: string[] | null;
-  workspaceMemberInvitationIds: string[] | null;
   // computed actions
   getMemberships: (workspaceSlug: string) => Memberships | undefined;
   getWorkspaceMemberIds: (workspaceSlug: string) => string[];
   getFilteredWorkspaceMemberIds: (workspaceSlug: string) => string[];
-  getSearchedWorkspaceMemberIds: (searchQuery: string) => string[] | null;
-  getSearchedWorkspaceInvitationIds: (searchQuery: string) => string[] | null;
-  getWorkspaceMemberDetails: (userId: string) => WorkspaceMember | null;
-  getWorkspaceInvitationDetails: (invitationId: string) => WorkspaceInvitation | null;
+  getSearchedWorkspaceMemberIds: (workspaceSlug: string, searchQuery: string) => string[];
+  getSearchedWorkspaceInvitationIds: (workspaceSlug: string, searchQuery: string) => string[] | undefined;
+  getWorkspaceInvitationDetails: (workspaceSlug: string, invitationId: string) => WorkspaceInvitation | undefined;
   // fetch actions
   fetchWorkspaceMembers: (workspace: Pick<Workspace, "id" | "slug">) => Promise<Memberships | undefined>;
   fetchWorkspaceMemberInvitations: (
@@ -96,7 +91,6 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
   // filters store
   filtersStore: IWorkspaceMemberFiltersStore;
   // stores
-  routerStore: IRouterStore;
   userStore: IUserStore;
   workspaceRoot: Pick<IWorkspaceRootStore, "getWorkspaceBySlug">;
   /** The users the stores read, which the members' profiles join. */
@@ -113,9 +107,6 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
     api: ApiClient
   ) {
     makeObservable(this, {
-      // computed
-      workspaceMemberIds: computed,
-      workspaceMemberInvitationIds: computed,
       // actions
       fetchWorkspaceMembers: action,
       updateMember: action,
@@ -128,7 +119,6 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
     // initialize filters store
     this.filtersStore = new WorkspaceMemberFiltersStore();
     // root store
-    this.routerStore = _rootStore.router;
     this.userStore = _rootStore.user;
     this.workspaceRoot = _rootStore.workspaceRoot;
     this.memberRoot = _memberRoot;
@@ -150,22 +140,7 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
   getInvitations = (workspaceSlug: string): WorkspaceInvitation[] | undefined =>
     this.invitations.get(this.workspaceIdOf(workspaceSlug));
 
-  /**
-   * @description get the list of all the user ids of all the members of the current workspace
-   */
-  get workspaceMemberIds() {
-    const workspaceSlug = this.routerStore.workspaceSlug;
-    if (!workspaceSlug) return null;
-
-    return this.getWorkspaceMemberIds(workspaceSlug);
-  }
-
-  get workspaceMemberInvitationIds() {
-    const workspaceSlug = this.routerStore.workspaceSlug;
-    if (!workspaceSlug) return null;
-    return this.getInvitations(workspaceSlug)?.map((inv) => inv.id) ?? null;
-  }
-
+  /** The ids of the workspace's members, ended memberships' too: the caller's first, then by their display names. */
   getWorkspaceMemberIds = computedFn((workspaceSlug: string) => {
     const members = sortBy(Object.values(this.getMemberships(workspaceSlug) ?? {}), [
       (m) => m.member.id !== this.userStore?.data?.id,
@@ -187,62 +162,32 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
   );
 
   /**
-   * @description get the list of all the user ids that match the search query of all the members of the current workspace
-   * @param searchQuery
+   * The ids of the members getFilteredWorkspaceMemberIds gives of the workspace, in its order, whose names or address
+   * hold searchQuery, whatever the case.
    */
-  getSearchedWorkspaceMemberIds = computedFn((searchQuery: string) => {
-    const workspaceSlug = this.routerStore.workspaceSlug;
-    if (!workspaceSlug) return null;
-    const filteredMemberIds = this.getFilteredWorkspaceMemberIds(workspaceSlug);
-    if (!filteredMemberIds) return null;
-    const searchedWorkspaceMemberIds = filteredMemberIds.filter((userId) => {
-      const memberDetails = this.getWorkspaceMemberDetails(userId);
-      if (!memberDetails) return false;
-      const memberSearchQuery = `${memberDetails.member.first_name} ${memberDetails.member.last_name} ${
-        memberDetails.member?.display_name
-      } ${memberDetails.member.email ?? ""}`;
-      return memberSearchQuery.toLowerCase()?.includes(searchQuery.toLowerCase());
+  getSearchedWorkspaceMemberIds = computedFn((workspaceSlug: string, searchQuery: string) => {
+    const memberships = this.getMemberships(workspaceSlug);
+    const needle = searchQuery.toLowerCase();
+    return this.getFilteredWorkspaceMemberIds(workspaceSlug).filter((userId) => {
+      const member = memberships?.[userId]?.member;
+      if (!member) return false;
+      return `${member.first_name} ${member.last_name} ${member.display_name} ${member.email ?? ""}`
+        .toLowerCase()
+        .includes(needle);
     });
-    return searchedWorkspaceMemberIds;
   });
 
-  /**
-   * @description get the list of all the invitation ids that match the search query of all the member invitations of the current workspace
-   * @param searchQuery
-   */
-  getSearchedWorkspaceInvitationIds = computedFn((searchQuery: string) => {
-    const workspaceSlug = this.routerStore.workspaceSlug;
-    if (!workspaceSlug) return null;
-    const workspaceMemberInvitationIds = this.workspaceMemberInvitationIds;
-    if (!workspaceMemberInvitationIds) return null;
-    const searchedWorkspaceMemberInvitationIds = workspaceMemberInvitationIds.filter((invitationId) => {
-      const invitationDetails = this.getWorkspaceInvitationDetails(invitationId);
-      if (!invitationDetails) return false;
-      const invitationSearchQuery = `${invitationDetails.email}`;
-      return invitationSearchQuery.toLowerCase()?.includes(searchQuery.toLowerCase());
-    });
-    return searchedWorkspaceMemberInvitationIds;
-  });
+  /** The ids of the workspace's invitations whose address holds searchQuery, whatever the case, once fetched. */
+  getSearchedWorkspaceInvitationIds = computedFn((workspaceSlug: string, searchQuery: string) =>
+    this.getInvitations(workspaceSlug)
+      ?.filter((invitation) => `${invitation.email}`.toLowerCase().includes(searchQuery.toLowerCase()))
+      .map((invitation) => invitation.id)
+  );
 
-  /**
-   * @description get the details of a workspace member
-   * @param userId
-   */
-  getWorkspaceMemberDetails = computedFn((userId: string) => {
-    const workspaceSlug = this.routerStore.workspaceSlug;
-    if (!workspaceSlug) return null;
-    return this.getMemberships(workspaceSlug)?.[userId] ?? null;
-  });
-
-  /**
-   * @description get the details of a workspace member invitation
-   * @param invitationId
-   */
-  getWorkspaceInvitationDetails = computedFn((invitationId: string) => {
-    const workspaceSlug = this.routerStore.workspaceSlug;
-    if (!workspaceSlug) return null;
-    return this.getInvitations(workspaceSlug)?.find((inv) => inv.id === invitationId) ?? null;
-  });
+  /** The invitation of the workspace, once fetched. */
+  getWorkspaceInvitationDetails = computedFn((workspaceSlug: string, invitationId: string) =>
+    this.getInvitations(workspaceSlug)?.find((invitation) => invitation.id === invitationId)
+  );
 
   /**
    * @description fetches a workspace's memberships, those that ended too, and shows them with the changes nerve

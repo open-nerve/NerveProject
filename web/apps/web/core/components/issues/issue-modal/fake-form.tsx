@@ -30,7 +30,7 @@ vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws", projectId: "A" }) }));
 vi.mock("@/hooks/context/use-issue-modal", () => ({
-  useIssueModal: () => ({ allowedProjectIds: ["A"], selectedParentIssue: null, setSelectedParentIssue: () => {} }),
+  useIssueModal: () => ({ allowedProjectIds: ["A"] }),
 }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));

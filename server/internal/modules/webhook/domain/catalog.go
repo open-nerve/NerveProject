@@ -39,8 +39,9 @@ const typeIssueUpdated = "issue.updated"
 // the relations, the links and the attachments, which write their work
 // items' activity, to issue.updated; the comments to issue_comment.*;
 // planning's cycles and modules to cycle.* and module.*; project.* to the
-// same name. 30 of the 33 internal types: the reactions write no activity
-// and the workspace's deletion takes its webhooks along. Its external
+// same name. The internal types it leaves out are the reactions', which
+// write no activity, and the workspace's deletion, which takes its webhooks
+// along. Its external
 // types, in their first row's order, are ExternalTypes.
 var catalog = []mapping{
 	{"issue.created", "issue.created", whole},
@@ -75,10 +76,9 @@ var catalog = []mapping{
 	{"project.unarchived", "project.unarchived", whole},
 }
 
-// ExternalTypes are the 23 types of the events webhooks are delivered (M8
-// design 3.1): issue 5, issue_comment 3, cycle 5, module 5, project 5, each
-// created, updated, deleted and, but for a comment, archived and
-// unarchived. The contract's webhooks: root has each, and webhook.ping.
+// ExternalTypes are the types of the events webhooks are delivered (M8
+// design 3.1): of each kind of resource, created, updated, deleted and, but
+// for a comment, archived and unarchived. The contract's webhooks: root has each, and webhook.ping.
 func ExternalTypes() []string {
 	var types []string
 	for _, m := range catalog {
@@ -89,7 +89,7 @@ func ExternalTypes() []string {
 	return types
 }
 
-// InternalTypes are the 30 internal event types the subscriber that
+// InternalTypes are the internal event types the subscriber that
 // enqueues deliveries takes, in the catalog's order.
 func InternalTypes() []string {
 	types := make([]string, len(catalog))

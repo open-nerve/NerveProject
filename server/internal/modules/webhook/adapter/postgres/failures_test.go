@@ -59,12 +59,12 @@ func failingHooks(t *testing.T, s *postgresadapter.Store, pool *pgxpool.Pool, w 
 	return hooks
 }
 
-// A failed request counts in one statement on the business clock (M8 P2d spec §2.3, R7, re-107 I5): every one adds
-// one, and the first keeps its moment, which no later one moves; only the final attempt of a delivery, its last or one
-// blocked, judges the window, and turns a webhook on off for failures once its first failure is webhook.disable_after
-// ago or more, so that one past the window but not final leaves it on (a sparse webhook's), and the final one within it
-// too. One off already keeps its reason, none or another (M8 P2c spec R9); a deleted one is not written; the admin's
-// last write never is.
+// A failed request counts in one statement on the business clock (M8 P2d spec §2.3, R7): every one adds one, and the
+// first keeps its moment, which no later one moves; only the final attempt of a delivery, its last or one blocked,
+// judges the window, and turns a webhook on off for failures once its first failure is webhook.disable_after ago or
+// more, so that one past the window but not final leaves it on (a sparse webhook's), and the final one within it too.
+// One off already keeps its reason, none or another (M8 P2c spec R9); a deleted one is not written; the admin's last
+// write never is.
 func TestRecordFailureCountsEveryFailureAndJudgesTheWindowOnTheFinalOne(t *testing.T) {
 	s, pool := newStore(t)
 	ctx := context.Background()
@@ -183,8 +183,8 @@ func TestClearFailuresClearsBothAndWritesOnlyWhenThereAreSome(t *testing.T) {
 }
 
 // Turning a failing webhook on again (Apply) and giving one off for its secret a new one (Regenerated) clear its
-// failures and their moment together, which the store writes within webhooks_failing_since_check (M8 P2d spec §2.3,
-// re-107 m7 ①).
+// failures and their moment together, which the store writes within webhooks_failing_since_check (M8 P2d spec
+// §2.3).
 func TestTurningOnAndANewSecretClearTheMomentWithTheFailures(t *testing.T) {
 	s, pool := newStore(t)
 	ctx := context.Background()

@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { EditorRefApi } from "@nerve/editor";
 import type { RichTextEditor } from "./rich-text/editor";
-import { LayoutErrorBoundary } from "@/components/common/layout-error-boundary";
+import { ErrorBoundary } from "@nerve/ui";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 type Props = ComponentProps<typeof RichTextEditor>;
@@ -114,7 +114,7 @@ for (const kind of ["rich", "lite"] as const) {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     await act(async () =>
       root.render(
-        <LayoutErrorBoundary>
+        <ErrorBoundary>
           <Editor
             editable={false}
             workspaceSlug="ws"
@@ -123,7 +123,7 @@ for (const kind of ["rich", "lite"] as const) {
             initialValue="Saved"
             handleEditorReady={ready}
           />
-        </LayoutErrorBoundary>
+        </ErrorBoundary>
       )
     );
     const error = new Error("editor import unavailable");
@@ -131,10 +131,10 @@ for (const kind of ["rich", "lite"] as const) {
       loading.reject(error);
       await vi.dynamicImportSettled();
     });
-    expect(host.textContent).toContain("something_went_wrong");
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
     expect(ready).not.toHaveBeenCalled();
     expect(logged.mock.calls).toContainEqual([
-      "Issue layout crashed",
+      "A region of the page crashed",
       expect.objectContaining({ cause: error }),
       expect.anything(),
     ]);

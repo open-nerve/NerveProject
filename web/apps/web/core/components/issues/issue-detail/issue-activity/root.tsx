@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { useMemo } from "react";
 import uniq from "lodash-es/uniq";
 import { observer } from "mobx-react";
 // nerve package imports
@@ -66,19 +65,17 @@ export const IssueActivity = observer(function IssueActivity(props: TIssueActivi
   const activityOperations = useWorkItemCommentOperations(workspaceSlug, projectId, issueId);
 
   const project = getProjectById(projectId);
-  const renderCommentCreationBox = useMemo(
-    () => (
-      <CommentCreate
-        workspaceSlug={workspaceSlug}
-        entityId={issueId}
-        activityOperations={activityOperations}
-        showToolbarInitially
-        projectId={projectId}
-      />
-    ),
-    [workspaceSlug, issueId, activityOperations, projectId]
-  );
   if (!project) return <></>;
+
+  const commentCreationBox = !disabled && (
+    <CommentCreate
+      workspaceSlug={workspaceSlug}
+      entityId={issueId}
+      activityOperations={activityOperations}
+      showToolbarInitially
+      projectId={projectId}
+    />
+  );
 
   return (
     <div className="space-y-4">
@@ -87,12 +84,7 @@ export const IssueActivity = observer(function IssueActivity(props: TIssueActivi
         <div className="text-h5-medium text-primary">{t("common.activity")}</div>
         <div className="flex items-center gap-2">
           <ActivitySortRoot sortOrder={sortOrder || E_SORT_ORDER.ASC} toggleSort={toggleSortOrder} />
-          <ActivityFilterRoot
-            selectedFilters={selectedFilters || defaultActivityFilters}
-            toggleFilter={toggleFilter}
-            isIntakeIssue={isIntakeIssue}
-            projectId={projectId}
-          />
+          <ActivityFilterRoot selectedFilters={selectedFilters || defaultActivityFilters} toggleFilter={toggleFilter} />
         </div>
       </div>
 
@@ -100,7 +92,7 @@ export const IssueActivity = observer(function IssueActivity(props: TIssueActivi
       <div className="space-y-3">
         <div className="min-h-[200px]">
           <div className="space-y-3">
-            {!disabled && sortOrder === E_SORT_ORDER.DESC && renderCommentCreationBox}
+            {sortOrder === E_SORT_ORDER.DESC && commentCreationBox}
             <IssueActivityCommentRoot
               projectId={projectId}
               workspaceSlug={workspaceSlug}
@@ -111,7 +103,7 @@ export const IssueActivity = observer(function IssueActivity(props: TIssueActivi
               disabled={disabled}
               sortOrder={sortOrder || E_SORT_ORDER.ASC}
             />
-            {!disabled && sortOrder === E_SORT_ORDER.ASC && renderCommentCreationBox}
+            {sortOrder === E_SORT_ORDER.ASC && commentCreationBox}
           </div>
         </div>
       </div>

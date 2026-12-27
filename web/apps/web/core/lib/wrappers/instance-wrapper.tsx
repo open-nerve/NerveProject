@@ -6,6 +6,7 @@
 
 import type { ReactNode } from "react";
 import { observer } from "mobx-react";
+// oxlint-disable-next-line no-restricted-imports -- the instance's settings, which are no session's
 import useSWR from "swr";
 // components
 import { LogoSpinner } from "@/components/common/logo-spinner";
@@ -36,7 +37,8 @@ const InstanceWrapper = observer(function InstanceWrapper(props: TInstanceWrappe
       </div>
     );
 
-  if (instanceSWRError) return <MaintenanceView />;
+  // read again as the network comes back: a failure then leaves the app as it is
+  if (instanceSWRError && !config) return <MaintenanceView />;
 
   return <>{children}</>;
 });

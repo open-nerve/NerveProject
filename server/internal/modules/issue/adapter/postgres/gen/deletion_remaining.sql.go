@@ -12,7 +12,7 @@ import (
 )
 
 const projectDeletionStepRemaining = `-- name: ProjectDeletionStepRemaining :one
-SELECT CASE $1::text
+SELECT (CASE $1::text
 WHEN 'draft_issues' THEN EXISTS (SELECT 1 FROM draft_issues r WHERE r.project_id = $2::uuid
     AND r.deleted_at IS NULL AND r.id > $3::uuid)
 WHEN 'issues' THEN EXISTS (SELECT 1 FROM issues r WHERE r.project_id = $2::uuid
@@ -45,7 +45,7 @@ WHEN 'issue_activities' THEN EXISTS (SELECT 1 FROM issue_activities r WHERE r.pr
     AND r.deleted_at IS NULL AND r.id > $3::uuid)
 WHEN 'issue_description_versions' THEN EXISTS (SELECT 1 FROM issue_description_versions r WHERE r.project_id = $2::uuid
     AND r.deleted_at IS NULL AND r.id > $3::uuid)
-ELSE false END AS remaining
+END)::boolean AS remaining
 `
 
 type ProjectDeletionStepRemainingParams struct {
@@ -54,7 +54,8 @@ type ProjectDeletionStepRemainingParams struct {
 	After     uuid.UUID
 }
 
-// Candidate-only reads: no locks, ownership filtering, or cross-module joins.
+// Candidate-only reads: no locks, ownership filtering, or cross-module joins. A step without its
+// branch here answers NULL, which the store reads as an error, never as nothing left.
 func (q *Queries) ProjectDeletionStepRemaining(ctx context.Context, arg ProjectDeletionStepRemainingParams) (bool, error) {
 	row := q.db.QueryRow(ctx, projectDeletionStepRemaining, arg.Step, arg.ProjectID, arg.After)
 	var remaining bool

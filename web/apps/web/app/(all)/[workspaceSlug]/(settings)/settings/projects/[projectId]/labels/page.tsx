@@ -14,13 +14,13 @@ import { useTranslation } from "@nerve/i18n";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { PageHead } from "@/components/core/page-title";
 import { ProjectSettingsLabelList } from "@/components/labels";
+import { SettingsBreadcrumbHeader } from "@/components/settings/breadcrumb-header";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
 import type { Route } from "./+types/page";
-import { LabelsProjectSettingsHeader } from "./header";
 
 function LabelsSettingsPage({ params }: Route.ComponentProps) {
   // router: the address's project, as the store gives it (the wrapper shows the page once it has)
@@ -61,7 +61,7 @@ function LabelsSettingsPage({ params }: Route.ComponentProps) {
   }
 
   return (
-    <SettingsContentWrapper header={<LabelsProjectSettingsHeader />}>
+    <SettingsContentWrapper header={<SettingsBreadcrumbHeader scope="project" tab="labels" />}>
       <PageHead title={pageTitle} />
       <div ref={scrollableContainerRef} className="size-full">
         <ProjectSettingsLabelList workspaceSlug={workspaceSlug} projectId={projectId} />

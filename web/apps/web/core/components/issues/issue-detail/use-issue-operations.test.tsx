@@ -9,7 +9,7 @@ import type { IssueDetail } from "@nerve/api-client";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { json } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
-import type { TIssueOperations } from "./root";
+import type { TIssueOperations } from "./use-issue-operations";
 import { useIssueOperations } from "./use-issue-operations";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "operations" } }, publicClient: {} }));
 vi.mock("@/lib/store-context", () => ({ rootStore: {} }));

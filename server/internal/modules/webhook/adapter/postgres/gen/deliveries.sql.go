@@ -83,8 +83,8 @@ type DisableForOwnerParams struct {
 }
 
 // The undeleted webhook id, on, turned off because its owner, as the attempt read him, is no longer an admin (M8 P2c
-// spec §2.7, re-106 m5): only while he still owns it, as the attempt read the row without a lock; the rows it wrote
-// tell whether it did (M8 P2d spec §2.3, re-108 m3). The admin's last write stays (R9).
+// spec §2.7): only while he still owns it, as the attempt read the row without a lock; the rows it wrote tell
+// whether it did (M8 P2d spec §2.3). The admin's last write stays (R9).
 func (q *Queries) DisableForOwner(ctx context.Context, arg DisableForOwnerParams) (int64, error) {
 	result, err := q.db.Exec(ctx, disableForOwner, arg.ID, arg.OwnerID)
 	if err != nil {
@@ -105,8 +105,8 @@ type DisableForSecretParams struct {
 }
 
 // The undeleted webhook id, on, turned off because its secret, sealed under the key id the attempt read, no longer
-// opens (M8 P2c spec §2.7, re-106 m5): only while it is still sealed under that key; the rows it wrote tell whether it
-// did (M8 P2d spec §2.3, re-108 m3). The admin's last write stays (R9).
+// opens (M8 P2c spec §2.7): only while it is still sealed under that key; the rows it wrote tell whether it did (M8
+// P2d spec §2.3). The admin's last write stays (R9).
 func (q *Queries) DisableForSecret(ctx context.Context, arg DisableForSecretParams) (int64, error) {
 	result, err := q.db.Exec(ctx, disableForSecret, arg.ID, arg.SecretKeyID)
 	if err != nil {
@@ -194,10 +194,10 @@ type RecordFailureParams struct {
 
 // One more failed request of the undeleted webhook id at at, on the business clock (M8 P2d spec §2.3, R7, R13): every
 // one counts in its failures in a row, and the first keeps its moment (failing_since), which no later one moves. Only a
-// final one, a delivery's last attempt or one blocked, judges the window (re-107 I5): one on whose first failure was at
-// or before cutoff, at less webhook.disable_after, is turned off for failures in this statement; one off already keeps
-// its reason, none or another (M8 P2c spec R9). One statement, so failures at once count each, the later judging on
-// the earlier's moment. The admin's last write stays.
+// final one, a delivery's last attempt or one blocked, judges the window: one on whose first failure was at or before
+// cutoff, at less webhook.disable_after, is turned off for failures in this statement; one off already keeps its
+// reason, none or another (M8 P2c spec R9). One statement, so failures at once count each, the later judging on the
+// earlier's moment. The admin's last write stays.
 func (q *Queries) RecordFailure(ctx context.Context, arg RecordFailureParams) error {
 	_, err := q.db.Exec(ctx, recordFailure,
 		arg.At,

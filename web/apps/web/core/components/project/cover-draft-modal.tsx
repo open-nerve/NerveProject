@@ -8,6 +8,7 @@ import type { useCoverDraft } from "./use-cover-draft";
 
 type Props = { draft: ReturnType<typeof useCoverDraft>; busyBinding: boolean; currentImage: ReactNode };
 export const CoverDraftModal = observer(function CoverDraftModal({ draft, busyBinding, currentImage }: Props) {
+  const { t } = useTranslation();
   return (
     <ModalCore
       isOpen={draft.open && !!draft.upload?.current}
@@ -15,7 +16,7 @@ export const CoverDraftModal = observer(function CoverDraftModal({ draft, busyBi
       width={EModalWidth.XL}
     >
       <div className="space-y-4 p-6">
-        <ModalTitle>{useTranslation().t("image_upload.change_cover")}</ModalTitle>
+        <ModalTitle>{t("image_upload.change_cover")}</ModalTitle>
         {draft.upload && (
           <ProjectCoverEditor
             upload={draft.upload}

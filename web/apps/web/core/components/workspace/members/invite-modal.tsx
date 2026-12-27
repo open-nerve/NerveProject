@@ -15,6 +15,7 @@ import { InvitationModalActions } from "@/components/workspace/invite-modal/acti
 import { InvitationFields } from "@/components/workspace/invite-modal/fields";
 import { InvitationForm } from "@/components/workspace/invite-modal/form";
 // hooks
+import { useEmptiedOnceClosed } from "@/hooks/use-emptied-once-closed";
 import { useWorkspaceInvitationActions } from "@/hooks/use-workspace-invitation";
 
 export type TSendWorkspaceInvitationModalProps = {
@@ -37,14 +38,10 @@ export const SendWorkspaceInvitationModal = observer(function SendWorkspaceInvit
       onSent: onClose,
     });
 
-  // the form empties once the modal has gone (its leave transition)
-  const handleClose = () => {
-    onClose();
-    setTimeout(clear, 350);
-  };
+  useEmptiedOnceClosed(isOpen, clear);
 
   return (
-    <ModalCore isOpen={isOpen} position={EModalPosition.TOP} width={EModalWidth.XXL}>
+    <ModalCore isOpen={isOpen} dismiss={onClose} position={EModalPosition.TOP} width={EModalWidth.XXL}>
       <InvitationForm
         title={t("workspace_settings.settings.members.modal.title")}
         description={t("workspace_settings.settings.members.modal.description")}
@@ -53,7 +50,7 @@ export const SendWorkspaceInvitationModal = observer(function SendWorkspaceInvit
         actions={
           <InvitationModalActions
             isSubmitting={formState.isSubmitting}
-            handleClose={handleClose}
+            handleClose={onClose}
             appendField={appendField}
           />
         }

@@ -125,57 +125,50 @@ func TestDeleteProjectPlanningRows(t *testing.T) {
 }
 
 // The remainder probe reads, without writing, its step after its cursor and every later step whole; the steps before
-// it are done and not read, nor are the other project's rows. An unknown step is an error.
+// it are done and not read, nor are the other project's rows. An unknown step is an error. Each step in turn holds the
+// project's one undeleted row, so that each answers by its own table and none by a later one's.
 func TestProjectDeletionRemainingFromItsStep(t *testing.T) {
-	s, pool := newStore(t)
-	ctx := context.Background()
-	w := newWorld(t, pool)
-	cycle(t, pool, w, w.web, uuid.NewV7(), nil)
-	link := uuid.NewV7()
-	planningRow(t, pool, w, "module_links", w.web, link, nil)
-	snapshot := func() string {
-		return rowsOf(t, pool, w.web) + tableRows(t, pool, "modules", w.web) + tableRows(t, pool, "module_links", w.web)
+	steps := app.DeletionRowSteps()
+	for i, step := range steps {
+		t.Run(string(step), func(t *testing.T) {
+			s, pool := newStore(t)
+			w := newWorld(t, pool)
+			id, others := uuid.NewV7(), uuid.NewV7()
+			for row, project := range map[uuid.UUID]uuid.UUID{id: w.web, others: w.ops} {
+				if step == "cycles" {
+					cycle(t, pool, w, project, row, nil)
+				} else {
+					planningRow(t, pool, w, string(step), project, row, nil)
+				}
+			}
+			// What the rows hang from is no candidate.
+			exec(t, pool, "UPDATE cycles SET deleted_at=now() WHERE id NOT IN ($1,$2)", id, others)
+			exec(t, pool, "UPDATE modules SET deleted_at=now() WHERE id NOT IN ($1,$2)", id, others)
+			check := func(from app.RowStep, after uuid.UUID, want bool) {
+				t.Helper()
+				got, err := s.ProjectDeletionRemaining(context.Background(), app.ProjectRemainder{ProjectID: w.web, Step: from, After: after})
+				if err != nil || got != want {
+					t.Errorf("remaining from %s after %s = %t, %v; want %t", from, after, got, err, want)
+				}
+			}
+			before := tableRows(t, pool, string(step), w.web)
+			check(step, uuid.Nil(), true)
+			check(step, id, false)
+			if i > 0 {
+				check(steps[i-1], uuid.Max(), true) // a later step starts from its first row
+			}
+			if i+1 < len(steps) {
+				check(steps[i+1], uuid.Nil(), false) // a step done is not read again
+			}
+			if tableRows(t, pool, string(step), w.web) != before {
+				t.Error("the probe wrote")
+			}
+			exec(t, pool, "UPDATE "+string(step)+" SET deleted_at=now() WHERE id=$1", id)
+			check(steps[0], uuid.Nil(), false)
+		})
 	}
-	before := snapshot()
-	for _, tt := range []struct {
-		r    app.ProjectRemainder
-		want bool
-	}{
-		{app.ProjectRemainder{ProjectID: w.web, Step: "cycles"}, true},
-		{app.ProjectRemainder{ProjectID: w.web, Step: "cycles", After: uuid.Max()}, true},
-		{app.ProjectRemainder{ProjectID: w.web, Step: "module_members", After: uuid.Max()}, true},
-		{app.ProjectRemainder{ProjectID: w.web, Step: "module_links", After: link}, false},
-		{app.ProjectRemainder{ProjectID: w.ops, Step: "cycles"}, false},
-	} {
-		if got, err := s.ProjectDeletionRemaining(ctx, tt.r); err != nil || got != tt.want {
-			t.Errorf("remaining %+v = %t, %v; want %t", tt.r, got, err, tt.want)
-		}
-	}
-	if snapshot() != before {
-		t.Error("the probe wrote")
-	}
-	exec(t, pool, "UPDATE module_links SET deleted_at=now() WHERE id=$1", link)
-	// The live cycle and the link's live module are before the members' step.
-	if got, err := s.ProjectDeletionRemaining(ctx, app.ProjectRemainder{ProjectID: w.web, Step: "module_members"}); err != nil || got {
-		t.Errorf("remaining from the members after the link's deletion = %t, %v; want false", got, err)
-	}
-	// The pages' preferences come after the links, the modules' last.
-	preferences := uuid.NewV7()
-	planningRow(t, pool, w, "module_user_properties", w.web, preferences, nil)
-	for _, tt := range []struct {
-		r    app.ProjectRemainder
-		want bool
-	}{
-		{app.ProjectRemainder{ProjectID: w.web, Step: "module_links", After: uuid.Max()}, true},
-		{app.ProjectRemainder{ProjectID: w.web, Step: "cycle_user_properties", After: uuid.Max()}, true},
-		{app.ProjectRemainder{ProjectID: w.web, Step: "module_user_properties"}, true},
-		{app.ProjectRemainder{ProjectID: w.web, Step: "module_user_properties", After: preferences}, false},
-	} {
-		if got, err := s.ProjectDeletionRemaining(ctx, tt.r); err != nil || got != tt.want {
-			t.Errorf("remaining %+v = %t, %v; want %t", tt.r, got, err, tt.want)
-		}
-	}
-	if _, err := s.ProjectDeletionRemaining(ctx, app.ProjectRemainder{ProjectID: w.web, Step: "issues"}); err == nil {
+	s, _ := newStore(t)
+	if _, err := s.ProjectDeletionRemaining(context.Background(), app.ProjectRemainder{ProjectID: uuid.NewV7(), Step: "issues"}); err == nil {
 		t.Error("an unknown step was read")
 	}
 }

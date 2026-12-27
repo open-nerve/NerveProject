@@ -46,7 +46,7 @@ vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-
 vi.mock("@/lib/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("react-router", async (original) => ({
@@ -62,7 +62,7 @@ vi.mock("@/hooks/use-issues-actions", () => ({
   }),
 }));
 vi.mock("@/hooks/context/use-issue-modal", () => ({
-  useIssueModal: () => ({ allowedProjectIds: m.projects, selectedParentIssue: null, setSelectedParentIssue: () => {} }),
+  useIssueModal: () => ({ allowedProjectIds: m.projects }),
 }));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 vi.mock("./components/parent-tag", () => ({ IssueParentTag: () => null }));
@@ -229,7 +229,7 @@ it("shows the cycle and the modules the draft holds, an ended cycle and an archi
   const { old, core, gone } = planning();
   await opened(await stored({ cycle_id: old.id, module_ids: [core.id, gone.id] }));
   await tab.waitFor(() => cycleField()?.textContent === "common.cycle: Old", "the ended cycle's name");
-  expect(moduleField()?.textContent).toBe("common.modules: module.count: Core; Gone, common.archived");
+  expect(moduleField()?.textContent).toBe("common.modules: module.count 2: Core; Gone, common.archived");
 });
 
 it("leaves no cycle in the draft for No cycle: its save drops the key, its modules as they were", async () => {
@@ -289,9 +289,9 @@ it("leaves all the draft holds of its project as the form moves it to another, a
   const rest: IssueDraftPayload = { priority: "high", start_date: "2026-12-01", target_date: "2026-12-31" };
   const draft = await stored({ ...ofProjectA(), ...rest });
   await opened(draft);
-  expect(labelsShown()).toBe("1 Labels");
+  expect(labelsShown()).toBe("common.label_count 1");
   await tab.chooseProject(projectB.id);
-  await tab.waitFor(() => cycleField()?.textContent === "common.cycle: cycle.label", "B's form");
+  await tab.waitFor(() => cycleField()?.textContent === "common.cycle: cycle.label 1", "B's form");
   expect(moduleField()?.textContent).toBe("common.modules: module.no_module");
   expect(labelsShown()).toBe("labels");
   expect(await saved(draft)).toEqual({
@@ -322,11 +322,11 @@ it("keeps all the draft holds once the form moves it to another project and back
   const draft = await stored(own);
   await opened(draft);
   await tab.chooseProject(projectB.id);
-  await tab.waitFor(() => cycleField()?.textContent === "common.cycle: cycle.label", "B's form");
+  await tab.waitFor(() => cycleField()?.textContent === "common.cycle: cycle.label 1", "B's form");
   await tab.chooseProject(tab.project.id);
   await tab.waitFor(() => cycleField()?.textContent === "common.cycle: Now", "A's form again");
-  expect(moduleField()?.textContent).toBe("common.modules: module.count: Core; Gone, common.archived");
-  expect(labelsShown()).toBe("1 Labels");
+  expect(moduleField()?.textContent).toBe("common.modules: module.count 2: Core; Gone, common.archived");
+  expect(labelsShown()).toBe("common.label_count 1");
   await act(async () => {
     const input = form()!.querySelector<HTMLInputElement>("#name")!;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Renamed");
@@ -404,9 +404,9 @@ it("keeps those of the first project picked, of the assignees and labels picked 
   await also("GGus");
   await pick(labelField, "Bug");
   await also("Idea");
-  expect(peopleAndLabels()).toEqual(["AB+2", "2 Labels"]);
+  expect(peopleAndLabels()).toEqual(["AB+2", "common.label_count 2"]);
   await tab.chooseProject(tab.project.id);
-  await tab.waitFor(() => peopleAndLabels().join() === "AC,1 Labels", "A's own");
+  await tab.waitFor(() => peopleAndLabels().join() === "AC,common.label_count 1", "A's own");
   await act(async () => {
     const input = form()!.querySelector<HTMLInputElement>("#name")!;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "New");
@@ -423,13 +423,19 @@ const sends = () => ["update", "add_to_project"].map((name) => !tab.button(name)
 
 // The two lists answer one after the other: neither alone is what the form waits for.
 it.each([
-  { lists: "answers with them", first: "members", answer: undefined, kept: ofAnyInA, shows: ["AC", "1 Labels"] },
+  {
+    lists: "answers with them",
+    first: "members",
+    answer: undefined,
+    kept: ofAnyInA,
+    shows: ["AC", "common.label_count 1"],
+  },
   {
     lists: "refuses them",
     first: "labels",
     answer: () => problem(403, "auth.forbidden"),
     kept: ofAny,
-    shows: ["AB+2", "2 Labels"],
+    shows: ["AB+2", "common.label_count 2"],
   },
 ])(
   "keeps all a draft of no project holds of assignees and labels, and sends none, until nerve lists its first project's: nerve $lists",
@@ -444,7 +450,7 @@ it.each([
     await tab.chooseProject(tab.project.id);
     await tab.waitFor(() => tab.held.length === 2, "the reads of A's members and labels");
     await act(async () => vi.advanceTimersByTimeAsync(50));
-    expect(peopleAndLabels()).toEqual(["AB+2", "2 Labels"]);
+    expect(peopleAndLabels()).toEqual(["AB+2", "common.label_count 2"]);
     expect(sends()).toEqual([false, false]);
     tab.control.hold = () => false;
     const answered = (call: Call | undefined) =>
@@ -471,7 +477,7 @@ it.each([
   const draft = await stored(ofAny(), null);
   await opened(draft);
   await tab.chooseProject(tab.project.id);
-  await tab.waitFor(() => labelsShown() === "1 Labels", "A's own");
+  await tab.waitFor(() => labelsShown() === "common.label_count 1", "A's own");
   await tab.chooseProject(project);
   await act(async () => vi.advanceTimersByTimeAsync(50));
   expect(await saved(draft)).toMatchObject({ project_id: project, payload: kept() });
@@ -604,7 +610,7 @@ it.each([
   async ({ kind, nothing }) => {
     const { sent, send } = await copiedToB(kind, ofProjectA());
     expect(labelsShown()).toBe("labels");
-    expect(cycleField()?.textContent).toBe("common.cycle: cycle.label");
+    expect(cycleField()?.textContent).toBe("common.cycle: cycle.label 1");
     await send();
     const fields = { name: "Copy", description_html: expect.any(String), ...nothing };
     const body = kind === "draft" ? { project_id: projectB.id, payload: fields } : fields;
@@ -616,7 +622,7 @@ it("with Create more on, gives the next copy of a draft all that it copied once 
   const own = ofProjectA();
   const { sent, send } = await copiedToB("draft", own);
   await tab.chooseProject(tab.project.id);
-  expect(labelsShown()).toBe("1 Labels");
+  expect(labelsShown()).toBe("common.label_count 1");
   await send();
   expect(sent()[1]!.body).toMatchObject({ project_id: tab.project.id, payload: own });
 });
@@ -625,7 +631,7 @@ it("with Create more on, gives each copy of a draft of no project what its first
   answeringMembers();
   await act(async () => tab.app.memberRoot.workspace.fetchWorkspaceMembers(tab.workspace));
   const { sent, send } = await copiedToB("draft", ofAny(), null);
-  expect(peopleAndLabels()).toEqual(["AB", "1 Labels"]);
+  expect(peopleAndLabels()).toEqual(["AB", "common.label_count 1"]);
   await send();
   const payload = { assignee_ids: ["u-Ann", "u-Bob"], label_ids: [labelOf(projectB, "Idea", 1).id] };
   for (const call of sent()) expect(call.body).toMatchObject({ project_id: projectB.id, payload });
@@ -636,7 +642,7 @@ it("with Create more on, closes the next copy at once while nobody touched it, t
   answeringMembers();
   await act(async () => tab.app.memberRoot.workspace.fetchWorkspaceMembers(tab.workspace));
   await copiedToB("draft", ofAny(), null);
-  expect(peopleAndLabels()).toEqual(["AB", "1 Labels"]);
+  expect(peopleAndLabels()).toEqual(["AB", "common.label_count 1"]);
   await tab.click("discard");
   expect(document.body.textContent).not.toContain("issue.draft.save_prompt.title");
   expect(tab.close).toHaveBeenCalledOnce();

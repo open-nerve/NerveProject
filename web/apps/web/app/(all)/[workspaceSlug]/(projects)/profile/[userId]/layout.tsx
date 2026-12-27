@@ -36,8 +36,8 @@ function UseProfileLayout({ params }: Pick<Route.ComponentProps, "params">) {
     workspaceSlug
   );
 
-  const windowSize = useSize();
-  const isSmallerScreen = windowSize[0] >= 768;
+  const [windowWidth] = useSize();
+  const isWideScreen = windowWidth >= 768;
 
   // derived values
   const currentTab = PROFILE_TABS.find((tab) => tab.route === profileViewId);
@@ -66,11 +66,11 @@ function UseProfileLayout({ params }: Pick<Route.ComponentProps, "params">) {
                   </div>
                 )}
               </div>
-              {!isSmallerScreen && <ProfileSidebar />}
+              {!isWideScreen && <ProfileSidebar />}
             </div>
           </ContentWrapper>
         </div>
-        {isSmallerScreen && <ProfileSidebar />}
+        {isWideScreen && <ProfileSidebar />}
       </div>
     </Fragment>
   );

@@ -49,13 +49,25 @@ SELECT unnest(sqlc.arg(ids)::uuid[]), sqlc.arg(workspace_id), sqlc.arg(project_i
        unnest(sqlc.arg(subscriber_ids)::uuid[]), sqlc.arg(by)::uuid, sqlc.arg(by), sqlc.arg(at)::timestamptz, sqlc.arg(at)
 ON CONFLICT (issue_id, subscriber_id) WHERE deleted_at IS NULL DO NOTHING;
 
--- name: InsertActivity :exec
--- A row of a work item's activity (M4 design 3.13): its actor, who also creates it, at the moment given.
+-- name: InsertActivities :exec
+-- Rows of work items' activity (M4 design 3.13), one statement, each array with an element per row, in the order given:
+-- each row's actor, who also creates it, at its moment. The arrays hold no NULL: a row on no field has the empty text
+-- here, no id and no actor the zero id, NULL in the row; its values, which may be empty texts, say whether they are there.
 INSERT INTO issue_activities (id, workspace_id, project_id, issue_id, verb, field, old_value, new_value, old_identifier,
                               new_identifier, comment, actor_id, created_by_id, updated_by_id, created_at, updated_at)
-VALUES (sqlc.arg(id), sqlc.arg(workspace_id), sqlc.arg(project_id), sqlc.arg(issue_id), sqlc.arg(verb), sqlc.narg(field),
-        sqlc.narg(old_value), sqlc.narg(new_value), sqlc.narg(old_identifier), sqlc.narg(new_identifier), sqlc.arg(comment),
-        sqlc.arg(actor_id)::uuid, sqlc.arg(actor_id), sqlc.arg(actor_id), sqlc.arg(at)::timestamptz, sqlc.arg(at));
+SELECT a.id, a.workspace_id, a.project_id, a.issue_id, a.verb, nullif(a.field, ''),
+       CASE WHEN a.has_old_value THEN a.old_value END, CASE WHEN a.has_new_value THEN a.new_value END,
+       nullif(a.old_identifier, '00000000-0000-0000-0000-000000000000'::uuid),
+       nullif(a.new_identifier, '00000000-0000-0000-0000-000000000000'::uuid), a.comment, p.id, p.id, p.id, a.at, a.at
+FROM ROWS FROM (unnest(sqlc.arg(ids)::uuid[]), unnest(sqlc.arg(workspace_ids)::uuid[]), unnest(sqlc.arg(project_ids)::uuid[]),
+                unnest(sqlc.arg(issue_ids)::uuid[]), unnest(sqlc.arg(verbs)::text[]), unnest(sqlc.arg(fields)::text[]),
+                unnest(sqlc.arg(have_old_values)::boolean[]), unnest(sqlc.arg(old_values)::text[]),
+                unnest(sqlc.arg(have_new_values)::boolean[]), unnest(sqlc.arg(new_values)::text[]),
+                unnest(sqlc.arg(old_identifiers)::uuid[]), unnest(sqlc.arg(new_identifiers)::uuid[]),
+                unnest(sqlc.arg(comments)::text[]), unnest(sqlc.arg(actor_ids)::uuid[]), unnest(sqlc.arg(ats)::timestamptz[]))
+         AS a(id, workspace_id, project_id, issue_id, verb, field, has_old_value, old_value, has_new_value, new_value, old_identifier,
+              new_identifier, comment, actor_id, at),
+     LATERAL (SELECT nullif(a.actor_id, '00000000-0000-0000-0000-000000000000'::uuid) AS id) AS p;
 
 -- name: GetIssue :one
 -- The undeleted work item, archived or not, as the API shows it (M4 design 5.2): with the accounts of its undeleted

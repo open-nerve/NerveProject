@@ -30,7 +30,6 @@ function navigationItemsOf(
     {
       i18n_key: "sidebar.work_items",
       key: "work_items",
-      name: "Work items",
       href: `${projectUrl}/issues`,
       icon: WorkItemsOutline,
       access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
@@ -39,7 +38,6 @@ function navigationItemsOf(
     {
       i18n_key: "sidebar.cycles",
       key: "cycles",
-      name: "Cycles",
       href: `${projectUrl}/cycles`,
       icon: CyclesOutline,
       access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
@@ -48,7 +46,6 @@ function navigationItemsOf(
     {
       i18n_key: "sidebar.modules",
       key: "modules",
-      name: "Modules",
       href: `${projectUrl}/modules`,
       icon: ModuleOutline,
       access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
@@ -57,7 +54,6 @@ function navigationItemsOf(
     {
       i18n_key: "sidebar.views",
       key: "views",
-      name: "Views",
       href: `${projectUrl}/views`,
       icon: ViewsOutline,
       access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
@@ -66,7 +62,6 @@ function navigationItemsOf(
     {
       i18n_key: "sidebar.intake",
       key: "intake",
-      name: "Intake",
       href: `${projectUrl}/intake`,
       icon: IntakeOutline,
       access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],

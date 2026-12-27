@@ -232,11 +232,10 @@ func TestAURLIsTakenByAnUndeletedWebhookOfTheWorkspaceOnly(t *testing.T) {
 }
 
 // A change writes its columns of that one undeleted webhook (M8 P2b spec
-// §2.9, re-105 I4): its URL, five kinds, whether it is on, why not and its
-// failures and their moment (M8 P2d spec §2.3), its owner and its last
-// change. Its sealed secret and key id
-// stay byte for byte, and so do its creation, its neighbour and a deleted
-// one, which a change of it leaves as it was.
+// §2.9): its URL, five kinds, whether it is on, why not and its failures
+// and their moment (M8 P2d spec §2.3), its owner and its last change. Its
+// sealed secret and key id stay byte for byte, and so do its creation, its
+// neighbour and a deleted one, which a change of it leaves as it was.
 func TestAChangeWritesItsColumnsAndNeverTheSecret(t *testing.T) {
 	s, pool := newStore(t)
 	ctx := context.Background()
@@ -275,11 +274,11 @@ func TestAChangeWritesItsColumnsAndNeverTheSecret(t *testing.T) {
 }
 
 // A new secret writes its columns of that one undeleted webhook (M8 P2b
-// spec §2.9, re-105 I4): its sealed secret and key id, both new, its
-// owner, whether it is on, why not and its failures and their moment (M8
-// P2d spec §2.3), and its last change.
-// Its URL, its kinds and its creation stay, and so do its neighbour and a
-// deleted one, which a new secret of it leaves as it was.
+// spec §2.9): its sealed secret and key id, both new, its owner, whether
+// it is on, why not and its failures and their moment (M8 P2d spec §2.3),
+// and its last change. Its URL, its kinds and its creation stay, and so
+// do its neighbour and a deleted one, which a new secret of it leaves as
+// it was.
 func TestANewSecretWritesItsColumnsOnly(t *testing.T) {
 	s, pool := newStore(t)
 	ctx := context.Background()

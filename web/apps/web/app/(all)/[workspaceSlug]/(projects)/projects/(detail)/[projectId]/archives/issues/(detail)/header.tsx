@@ -6,9 +6,6 @@
 
 import { useTranslation } from "@nerve/i18n";
 import { observer } from "mobx-react";
-import { useSessionSWR } from "@/lib/use-session-swr";
-import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { DetailResourceError } from "@/components/issues/issue-detail-widgets/resource-error";
 // ui
 import { ArchiveOutline, WorkItemsOutline } from "@makeplane/propel/icons";
 import { Breadcrumbs, Header } from "@nerve/ui";
@@ -16,6 +13,7 @@ import { Breadcrumbs, Header } from "@nerve/ui";
 import { BreadcrumbLink } from "@/components/common/breadcrumb-link";
 import { IssueDetailQuickActions } from "@/components/issues/issue-detail/issue-detail-quick-actions";
 // hooks
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 // components
 import { ProjectBreadcrumb } from "@/components/breadcrumbs/project";
@@ -32,16 +30,9 @@ export const ProjectArchivedIssueDetailsHeader = observer(function ProjectArchiv
   const { workspaceSlug, projectId, archivedIssueId } = props;
   // store hooks
   const { getProjectById, loader } = useProject();
-  const detail = useIssueDetail();
-  const root = detail.rootIssueStore;
-  const workspaceID = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug)?.id;
-  const identity = root.permissionReads.identity(workspaceID, [projectId]);
-  const { error, mutate } = useSessionSWR(
-    ["archive-issue-header", workspaceSlug, projectId, archivedIssueId, identity],
-    (slug, project, id) => detail.issue.fetchIssueCore(slug, project, id),
-    { dedupingInterval: 0 }
-  );
-  const issueDetails = detail.issue.getIssueDetailById(archivedIssueId);
+  const { issue } = useIssueDetail();
+  // the work item as the page reads it
+  const issueDetails = issue.getIssueDetailById(archivedIssueId);
   const project = getProjectById(projectId);
 
   return (
@@ -77,13 +68,6 @@ export const ProjectArchivedIssueDetailsHeader = observer(function ProjectArchiv
         </Breadcrumbs>
       </Header.LeftItem>
       <Header.RightItem>
-        <DetailResourceError
-          error={error}
-          retry={() => mutate()}
-          workspaceSlug={workspaceSlug}
-          projectId={projectId}
-          issueId={archivedIssueId}
-        />
         <IssueDetailQuickActions workspaceSlug={workspaceSlug} projectId={projectId} issueId={archivedIssueId} />
       </Header.RightItem>
     </Header>

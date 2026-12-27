@@ -18,7 +18,7 @@ import emptyMembers from "@/app/assets/empty-state/empty_members.svg?url";
 import { PROGRESS_STATS } from "@/components/core/sidebar/progress-stats/shared";
 import { SingleProgressStats } from "@/components/core/sidebar/single-progress-stats";
 // hooks
-import useLocalStorage from "@/hooks/use-local-storage";
+import { useLocalStorage } from "@nerve/hooks";
 // local imports
 import type { RowChoice } from "./distribution-stats";
 import { AssigneeStats, choiceOf, LabelStats, useDistributionRows } from "./distribution-stats";

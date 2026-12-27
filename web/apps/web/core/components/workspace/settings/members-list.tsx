@@ -12,6 +12,7 @@ import { Collapsible } from "@makeplane/propel/components/collapsible";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { CountChip } from "@/components/common/count-chip";
+import { ReadFailure } from "@/components/common/read-failure";
 import { MembersSettingsLoader } from "@/components/ui/loader/settings/members";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
@@ -31,38 +32,34 @@ export const WorkspaceMembersList = observer(function WorkspaceMembersList(props
   const { workspaceSlug } = useParams();
   // store hooks
   const {
-    workspace: {
-      workspaceMemberIds,
-      getFilteredWorkspaceMemberIds,
-      getSearchedWorkspaceMemberIds,
-      workspaceMemberInvitationIds,
-      getSearchedWorkspaceInvitationIds,
-      getWorkspaceMemberDetails,
-    },
+    workspace: { getMemberships, getSearchedWorkspaceMemberIds, getSearchedWorkspaceInvitationIds },
   } = useMember();
   const { t } = useTranslation();
-  useMembersSettingsFetch(workspaceSlug);
+  const read = useMembersSettingsFetch(workspaceSlug);
 
-  if (!workspaceMemberIds && !workspaceMemberInvitationIds) return <MembersSettingsLoader />;
+  // the route's workspace's own, not the router store's, which follows the route one commit late
+  const memberships = workspaceSlug ? getMemberships(workspaceSlug) : undefined;
+  if (!workspaceSlug || !memberships) {
+    if (read.error !== undefined) return <ReadFailure error={read.error} onRetry={() => void read.mutate()} />;
+    return <MembersSettingsLoader />;
+  }
 
   // derived values
-  const filteredMemberIds = workspaceSlug ? getFilteredWorkspaceMemberIds(workspaceSlug) : [];
-  const searchedMemberIds = searchQuery ? getSearchedWorkspaceMemberIds(searchQuery) : filteredMemberIds;
-  const searchedInvitationsIds = getSearchedWorkspaceInvitationIds(searchQuery);
-  const searchedMembers = searchedMemberIds?.map((memberId) => getWorkspaceMemberDetails(memberId)) ?? [];
+  const searchedMembers = getSearchedWorkspaceMemberIds(workspaceSlug, searchQuery).map((id) => memberships[id]);
+  const searchedInvitationsIds = getSearchedWorkspaceInvitationIds(workspaceSlug, searchQuery);
   // the active members first, then those whose membership ended, each in the order the filters give
   const memberDetails = [
-    ...searchedMembers.filter((member) => member?.is_active),
-    ...searchedMembers.filter((member) => !member?.is_active),
+    ...searchedMembers.filter((member) => member.is_active),
+    ...searchedMembers.filter((member) => !member.is_active),
   ];
 
   return (
     <>
       <div className="divide-y-[0.5px] divide-subtle overflow-scroll">
-        {workspaceSlug && searchedMemberIds?.length !== 0 && (
+        {memberDetails.length > 0 && (
           <WorkspaceMembersListItem workspaceSlug={workspaceSlug} memberDetails={memberDetails} />
         )}
-        {searchedInvitationsIds?.length === 0 && searchedMemberIds?.length === 0 && (
+        {searchedInvitationsIds?.length === 0 && memberDetails.length === 0 && (
           <h4 className="mt-16 text-center text-body-xs-regular text-placeholder">{t("no_matching_members")}</h4>
         )}
       </div>
@@ -74,13 +71,17 @@ export const WorkspaceMembersList = observer(function WorkspaceMembersList(props
             trigger={
               <span className="inline-flex items-center gap-2 py-2">
                 <span className="text-h5-medium">{t("workspace_settings.settings.members.pending_invites")}</span>
-                {searchedInvitationsIds && <CountChip count={searchedInvitationsIds.length} className="h-5" />}
+                <CountChip count={searchedInvitationsIds.length} className="h-5" />
               </span>
             }
           >
             <div className="ml-auto items-center gap-1.5 rounded-md bg-surface-1 py-1.5">
-              {searchedInvitationsIds?.map((invitationId) => (
-                <WorkspaceInvitationsListItem key={invitationId} invitationId={invitationId} />
+              {searchedInvitationsIds.map((invitationId) => (
+                <WorkspaceInvitationsListItem
+                  key={invitationId}
+                  workspaceSlug={workspaceSlug}
+                  invitationId={invitationId}
+                />
               ))}
             </div>
           </Collapsible>

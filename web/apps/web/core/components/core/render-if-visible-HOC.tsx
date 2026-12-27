@@ -51,8 +51,7 @@ function RenderIfVisible(props: Props) {
     if (target) {
       const observer = new IntersectionObserver(
         (entries) => {
-          //DO no remove comments for future
-          if (typeof window !== "undefined" && useIdleTime) {
+          if (useIdleTime) {
             visibilityIdleTaskRef.current?.cancel();
             visibilityIdleTaskRef.current = runIdleTask(() =>
               setShouldVisible(entries[entries.length - 1].isIntersecting)

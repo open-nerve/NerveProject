@@ -35,7 +35,7 @@ import { isDue } from "@/lib/today";
 import { inIntake } from "@/store/issue/intake/status";
 // components
 import { IssueParentSelectRoot } from "@/components/issues/parent-select-root";
-import type { TIssueOperations } from "../issue-detail";
+import type { TIssueOperations } from "../issue-detail/use-issue-operations";
 import { IssueLabel } from "../issue-detail/label";
 import { IssuePlanningProperties } from "../issue-detail/planning-properties";
 
@@ -64,12 +64,6 @@ export const PeekOverviewProperties = observer(function PeekOverviewProperties(p
   if (!issue) return <></>;
   const createdByDetails = issue.created_by_id ? getUserDetails(issue.created_by_id) : undefined;
   const stateDetails = getStateById(issue.state_id);
-
-  const minDate = getDate(issue.start_date);
-  minDate?.setDate(minDate.getDate());
-
-  const maxDate = getDate(issue.target_date);
-  maxDate?.setDate(maxDate.getDate());
 
   return (
     <div>
@@ -146,7 +140,7 @@ export const PeekOverviewProperties = observer(function PeekOverviewProperties(p
             }
             placeholder={t("issue.add.start_date")}
             buttonVariant="transparent-with-text"
-            maxDate={maxDate ?? undefined}
+            maxDate={getDate(issue.target_date)}
             disabled={disabled}
             className="group w-full grow"
             buttonContainerClassName="w-full text-left h-7.5"
@@ -167,7 +161,7 @@ export const PeekOverviewProperties = observer(function PeekOverviewProperties(p
               }
               placeholder={t("issue.add.due_date")}
               buttonVariant="transparent-with-text"
-              minDate={minDate ?? undefined}
+              minDate={getDate(issue.start_date)}
               disabled={disabled}
               className="group w-full grow"
               buttonContainerClassName="w-full text-left h-7.5"

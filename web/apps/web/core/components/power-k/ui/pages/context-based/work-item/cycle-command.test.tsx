@@ -202,7 +202,7 @@ it("Shift+C opens its page through the palette's shortcuts, which C and Cmd+Shif
   const keys = commands.flatMap((item) => [item.shortcut, item.keySequence, item.modifierShortcut]).filter(Boolean);
   expect(new Set(keys).size).toBe(keys.length);
   const registry = new PowerKCommandRegistry();
-  registry.registerMultiple(commands);
+  registry.register(commands);
   let palettes = 0;
   const handler = new ShortcutHandler(
     registry,

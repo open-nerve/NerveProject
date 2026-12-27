@@ -48,7 +48,7 @@ export const WorkspaceLevelWorkItemFiltersHOC = observer(function WorkspaceLevel
   } = useMember();
   const saving = useWorkspaceViewSaving({
     workspaceSlug,
-    entityId: entityId ?? "",
+    entityId,
     shown: initialWorkItemFilters,
     enableSaveView,
     enableUpdateView,

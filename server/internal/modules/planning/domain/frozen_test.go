@@ -10,9 +10,10 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 )
 
-// frozenDoc is a frozen progress as a cycle's progress_snapshot stores it: the API's FrozenProgress, by its field
-// names (M6 P4 spec 2.3, 2.4).
-const frozenDoc = `{"total_issues":3,"backlog_issues":0,"unstarted_issues":1,"started_issues":0,"completed_issues":1,` +
+// frozenDocV1 is a frozen progress as a cycle's progress_snapshot stores it: the API's FrozenProgress, by its field
+// names (M6 P4 spec 2.3, 2.4). It is the first format's, which databases hold: a test that fails on it is not mended by
+// changing it, but by a migration that rewrites the rows (domain.Frozen), whose test this then feeds.
+const frozenDocV1 = `{"total_issues":3,"backlog_issues":0,"unstarted_issues":1,"started_issues":0,"completed_issues":1,` +
 	`"cancelled_issues":1,` +
 	`"assignees":[{"assignee_id":"0a000000-0000-7000-8000-000000000001","total_issues":1,"completed_issues":1,"pending_issues":0},` +
 	`{"assignee_id":null,"total_issues":1,"completed_issues":0,"pending_issues":1}],` +
@@ -21,7 +22,7 @@ const frozenDoc = `{"total_issues":3,"backlog_issues":0,"unstarted_issues":1,"st
 	`"points":[{"date":"2026-11-01","remaining":2},{"date":"2026-11-02","remaining":null}]},` +
 	`"frozen_at":"2026-11-10T08:30:00.123456Z"}`
 
-// frozenValue is frozenDoc's value.
+// frozenValue is frozenDocV1's value.
 func frozenValue(t *testing.T) domain.Frozen {
 	two := int64(2)
 	return domain.Frozen{
@@ -56,10 +57,10 @@ func TestFrozenEncoding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(tree(t, doc), tree(t, []byte(frozenDoc))) {
-		t.Fatalf("encoded\n%s\nwant\n%s", doc, frozenDoc)
+	if !reflect.DeepEqual(tree(t, doc), tree(t, []byte(frozenDocV1))) {
+		t.Fatalf("encoded\n%s\nwant\n%s", doc, frozenDocV1)
 	}
-	got, err := domain.DecodeFrozen([]byte(frozenDoc))
+	got, err := domain.DecodeFrozen([]byte(frozenDocV1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,10 +114,10 @@ func TestFrozenRoundTrip(t *testing.T) {
 	}
 }
 
-// countsOnly is frozenDoc without the distributions and the burndown, as a cycle's list row reads the column (M6 P4
+// countsOnly is frozenDocV1 without the distributions and the burndown, as a cycle's list row reads the column (M6 P4
 // spec R5).
 func countsOnly(t *testing.T) []byte {
-	fields := tree(t, []byte(frozenDoc)).(map[string]any)
+	fields := tree(t, []byte(frozenDocV1)).(map[string]any)
 	for _, key := range []string{"assignees", "labels", "burndown"} {
 		delete(fields, key)
 	}
@@ -159,7 +160,7 @@ func TestDecodeFrozenCounts(t *testing.T) {
 			}
 		})
 	}
-	if got, err := domain.DecodeFrozenCounts([]byte(frozenDoc)); err == nil {
+	if got, err := domain.DecodeFrozenCounts([]byte(frozenDocV1)); err == nil {
 		t.Fatalf("read the whole document as %+v", got)
 	}
 }
@@ -193,7 +194,7 @@ func TestDecodeFrozenRefuses(t *testing.T) {
 		{"an id not a uuid", func(d map[string]any) { assignee(d, 0)["assignee_id"] = "alice" }},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			fields := tree(t, []byte(frozenDoc)).(map[string]any)
+			fields := tree(t, []byte(frozenDocV1)).(map[string]any)
 			tt.edit(fields)
 			doc, err := json.Marshal(fields)
 			if err != nil {
@@ -204,7 +205,7 @@ func TestDecodeFrozenRefuses(t *testing.T) {
 			}
 		})
 	}
-	for _, doc := range []string{"null", "[]", "{}", frozenDoc + "{}", ""} {
+	for _, doc := range []string{"null", "[]", "{}", frozenDocV1 + "{}", ""} {
 		if got, err := domain.DecodeFrozen([]byte(doc)); err == nil {
 			t.Fatalf("read %q as %+v", doc, got)
 		}

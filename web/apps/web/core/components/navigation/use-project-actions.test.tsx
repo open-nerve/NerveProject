@@ -22,7 +22,6 @@ vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 
 /** web's cycles tab, open. */
 const cycles: TNavigationItem = {
-  name: "Cycles",
   href: "/acme/projects/p-web/cycles",
   icon: () => null,
   access: [],

@@ -201,6 +201,11 @@ test("P6 (page): the admin creates Review in the started group, its form gone th
   const order = ["Backlog", "Todo", "Review", "In Progress", "Done", "Cancelled"];
   await expect(page.locator("div.group h6")).toHaveText(order);
   rows = changed(rows, "Review", { sequence: 20000 });
+  // Dropped back where it is, on itself or on the top of the one below it, it sends nothing.
+  const droppedOn = (row: Locator) =>
+    sentWithin(page, "PATCH", `/api/v0/states/${reviewId}`, () => dragOnto(page, review, review, row, { x: 60, y: 4 }));
+  expect(await droppedOn(review)).toBe(false);
+  expect(await droppedOn(stateRow(page, "In Progress"))).toBe(false);
 
   // Its member drags no state, though the started group holds two: In Progress dragged onto Review's top on his page
   // sends nothing, and the order stays. He signs in anew, each browser a session of its own: nerve rotates a session's
@@ -217,7 +222,7 @@ test("P6 (page): the admin creates Review in the started group, its form gone th
   await member.close();
 
   // Review the default, its button busy until nerve answers; Backlog the default no longer; neither offers its
-  // deletion, nor Todo, its group's only state.
+  // deletion, nor Todo, its group's only state, whose button says why as the pointer rests on it.
   const marked = `/api/v0/states/${reviewId}/mark-default`;
   const markReview = () => review.getByRole("button", { name: "Mark as default" }).click();
   const marking = await sentHeld(page, "POST", marked, markReview);
@@ -230,6 +235,8 @@ test("P6 (page): the admin creates Review in the started group, its form gone th
       expect(stateRow(page, name).getByRole("button", { name: "Delete" }), name).toBeDisabled()
     )
   );
+  await stateRow(page, "Todo").getByRole("button", { name: "Delete" }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Cannot have an empty group.");
   rows = changed(changed(rows, "Backlog", { default: false }), "Review", { default: true });
   await expectStates(db, web.id, rows);
 

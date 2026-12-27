@@ -4,21 +4,22 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 // ui
 import { Button } from "@nerve/propel/button";
 
 type Props = {
   title: string;
-  description?: React.ReactNode;
-  image: any;
+  description?: ReactNode;
+  /** The picture's address. */
+  image: string;
   primaryButton?: {
-    icon?: any;
+    icon?: ComponentProps<typeof Button>["prependIcon"];
     text: string;
     onClick: () => void;
   };
-  secondaryButton?: React.ReactNode;
+  secondaryButton?: ReactNode;
   disabled?: boolean;
 };
 

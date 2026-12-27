@@ -7,6 +7,7 @@
 import type { Issue } from "@nerve/api-client";
 
 import { observer } from "mobx-react";
+import { useTranslation } from "@nerve/i18n";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { DetailResourceError } from "../../issue-detail-widgets/resource-error";
 
@@ -24,6 +25,7 @@ export type TIssueParentSiblings = {
 export const IssueParentSiblings = observer(function IssueParentSiblings(props: TIssueParentSiblings) {
   const { workspaceSlug, currentIssue, parentId } = props;
   const projectId = currentIssue.project_id;
+  const { t } = useTranslation();
   // hooks
   const {
     fetchSubIssues,
@@ -56,7 +58,7 @@ export const IssueParentSiblings = observer(function IssueParentSiblings(props: 
         />
       ) : isLoading && !subIssueIds ? (
         <div className="flex items-center gap-2 px-1 py-1 text-left text-11 whitespace-nowrap text-secondary">
-          Loading
+          {t("common.loading")}
         </div>
       ) : subIssueIds && subIssueIds.length > 0 ? (
         subIssueIds.map(
@@ -67,7 +69,7 @@ export const IssueParentSiblings = observer(function IssueParentSiblings(props: 
         )
       ) : (
         <div className="flex items-center gap-2 px-1 py-1 text-left text-11 whitespace-nowrap text-secondary">
-          No sibling work items
+          {t("common.no_sibling_work_items")}
         </div>
       )}
     </div>

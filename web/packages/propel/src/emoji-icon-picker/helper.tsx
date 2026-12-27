@@ -91,7 +91,17 @@ export const adjustColorForContrast = (hex: string): string => {
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 };
 
-export const DEFAULT_COLORS = ["#95999f", "#6d7b8a", "#5e6ad2", "#02b5ed", "#02b55c", "#f2be02", "#e57a00", "#f38e82"];
+/** The colors an icon is offered in, each by its name in emoji_icon_picker.colors. */
+export const DEFAULT_COLORS = {
+  gray: "#95999f",
+  slate: "#6d7b8a",
+  indigo: "#5e6ad2",
+  sky: "#02b5ed",
+  green: "#02b55c",
+  yellow: "#f2be02",
+  orange: "#e57a00",
+  coral: "#f38e82",
+};
 
 /**
  * Enhanced emoji to decimal conversion that preserves emoji sequences

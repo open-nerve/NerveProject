@@ -12,9 +12,8 @@ export type TSharedWorkItemFiltersProps = {
   entityType: EIssuesStoreType; // entity type (project, cycle, workspace, etc)
   filtersToShowByLayout: TWorkItemFilterProperty[];
   updateFilters: (updatedFilters: TWorkItemFilterExpression) => void;
-  isTemporary?: boolean;
-  showOnMount?: boolean;
-} & ({ isTemporary: true; entityId?: string } | { isTemporary?: false; entityId: string }); // entity id (project_id, cycle_id, workspace_id, etc)
+  entityId: string; // entity id (project_id, cycle_id, workspace_id, etc)
+};
 
 export type TSharedWorkItemFiltersHOCProps = TSharedWorkItemFiltersProps & {
   children: React.ReactNode | ((props: { filter: IWorkItemFilterInstance | undefined }) => React.ReactNode);

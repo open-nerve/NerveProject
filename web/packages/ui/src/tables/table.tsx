@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
 // helpers
 import { cn } from "../utils";
 // types

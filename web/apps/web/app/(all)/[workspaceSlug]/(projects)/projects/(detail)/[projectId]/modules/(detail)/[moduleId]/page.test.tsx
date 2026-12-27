@@ -8,6 +8,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
 import { heldChange, signedIn, type HeldChange } from "@/lib/auth/fake-tab";
+import { UnansweredError } from "@/lib/api-error";
 import { refusal } from "@/lib/fake-refusal";
 import { moduleOf } from "@/store/project/fake-projects";
 import type { ProjectStore } from "@/store/project/project.store";
@@ -69,7 +70,7 @@ vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: ()
 vi.mock("@/components/core/app-header", () => ({
   AppHeader: (props: { header: never }) => <header>{props.header}</header>,
 }));
-vi.mock("@/components/modules/progress-sidebar", () => ({
+vi.mock("@/components/modules/progress-sidebar/root", () => ({
   ModuleDetailsSidebar: (props: { moduleId: string; handleClose: () => void }) => {
     // one entry each time a sidebar mounts, none as it renders again
     useState(() => held.sidebars.push(props.moduleId));
@@ -317,7 +318,7 @@ it("says a module of another project does not exist here", async () => {
 
 it.each([
   { what: "module", error: refusal(503, "server_busy"), says: "errors.server_busy" },
-  { what: "progress", error: new TypeError("Failed to fetch"), says: "errors.unknown" },
+  { what: "progress", error: new UnansweredError(new TypeError("Failed to fetch")), says: "errors.unreachable" },
   { what: "links", error: refusal(503, "server_busy"), says: "errors.server_busy" },
 ])("says why its $what could not be read, and reads it again on retry", async ({ what, error, says }) => {
   const { module } = await opened(its.member, "Gamma", { unlisted: true });
