@@ -16,7 +16,7 @@ import { useCycles } from "@/hooks/store/use-cycles";
 // lib
 import { useSessionSWR } from "@/lib/use-session-swr";
 // local imports
-import { CycleDetailsSidebar } from "./progress-sidebar";
+import { CycleDetailsSidebar } from "./progress-sidebar/root";
 
 const PEEK = "peekCycle";
 

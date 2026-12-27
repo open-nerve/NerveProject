@@ -13,7 +13,7 @@ import type { IIssueDisplayFilterOptions, IIssueDisplayProperties } from "@nerve
 import { EIssuesStoreType } from "@nerve/types";
 import { EHeaderVariant, Header } from "@nerve/ui";
 // components
-import { ArchiveTabsList } from "@/components/archives";
+import { ArchiveTabsList } from "@/components/archives/archive-tabs-list";
 import { DisplayFiltersSelection, FiltersDropdown } from "@/components/issues/issue-layouts/filters";
 import { WorkItemFiltersToggle } from "@/components/work-item-filters/filters-toggle";
 // hooks

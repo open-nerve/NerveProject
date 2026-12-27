@@ -26,7 +26,7 @@ import {
 import { loadCycles, progressOf, rowOf } from "@/store/planning/fake-cycles";
 import { ActiveCycleRoot } from "./active-cycle/root";
 import { CyclePeekOverview } from "./cycle-peek-overview";
-import { CycleDetailsSidebar } from "./progress-sidebar";
+import { CycleDetailsSidebar } from "./progress-sidebar/root";
 
 export { C1 };
 export const LIST = "/ws/projects/A/cycles";

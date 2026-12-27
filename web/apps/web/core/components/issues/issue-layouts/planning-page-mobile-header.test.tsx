@@ -43,8 +43,8 @@ vi.mock("@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cy
 vi.mock("@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/header", () => ({
   ModuleIssuesHeader: () => null,
 }));
-vi.mock("@/components/cycles/progress-sidebar", () => ({ CycleDetailsSidebar: () => null }));
-vi.mock("@/components/modules/progress-sidebar", () => ({ ModuleDetailsSidebar: () => null }));
+vi.mock("@/components/cycles/progress-sidebar/root", () => ({ CycleDetailsSidebar: () => null }));
+vi.mock("@/components/modules/progress-sidebar/root", () => ({ ModuleDetailsSidebar: () => null }));
 // each layout's icon says which it is
 vi.mock("@/components/issues/issue-layouts/layout-icon", () => ({
   IssueLayoutIcon: ({ layout }: { layout: string }) => <svg data-layout={layout} />,

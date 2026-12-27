@@ -48,7 +48,7 @@ vi.mock("@/components/cycles/quick-actions", () => ({
     <button type="button" aria-label={`options of ${props.cycleId}`} />
   ),
 }));
-vi.mock("@/components/cycles/progress-sidebar", () => ({ CycleDetailsSidebar: () => null }));
+vi.mock("@/components/cycles/progress-sidebar/root", () => ({ CycleDetailsSidebar: () => null }));
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

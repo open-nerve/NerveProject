@@ -17,7 +17,7 @@ import emptyModule from "@/app/assets/empty-state/module.svg?url";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHead } from "@/components/core/page-title";
 import { PlanningPageLayoutRoot } from "@/components/issues/issue-layouts/roots/planning-page-layout-root";
-import { ModuleDetailsSidebar } from "@/components/modules/progress-sidebar";
+import { ModuleDetailsSidebar } from "@/components/modules/progress-sidebar/root";
 import { ReadFailure } from "@/components/common/read-failure";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";

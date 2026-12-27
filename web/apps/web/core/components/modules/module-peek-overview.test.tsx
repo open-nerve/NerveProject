@@ -31,7 +31,7 @@ vi.mock("@/hooks/use-planning-reads", () => ({
     return { readable: held.readable, listed: held.readable };
   },
 }));
-vi.mock("./progress-sidebar", () => ({
+vi.mock("./progress-sidebar/root", () => ({
   ModuleDetailsSidebar: (props: { moduleId: string; projectId: string; handleClose: () => void }) => (
     <aside aria-label={`${props.moduleId} of ${props.projectId}`}>
       <button type="button" onClick={props.handleClose}>

@@ -5,7 +5,7 @@
  */
 
 // components
-import { ArchiveTabsList } from "@/components/archives";
+import { ArchiveTabsList } from "@/components/archives/archive-tabs-list";
 // local imports
 import { ModuleViewHeader } from "../module-view-header";
 
