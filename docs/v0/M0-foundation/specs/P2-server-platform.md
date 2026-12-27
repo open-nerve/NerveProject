@@ -264,7 +264,7 @@ type Check struct {
 	Run  func(ctx context.Context) error
 }
 ```
-- 每次 `/readyz` 请求的全部检查共用一个 2 秒的超时（常量），依赖卡住时返回 503，而不是让探针一直等。
+- 每次执行的全部检查共用一个 2 秒的超时（常量），依赖卡住时返回 503，而不是让探针一直等。一次的结果用一秒，同时来的探测等同一次（M8 起）。
 - `bootstrap` 注册两个检查：`database`（`pool.Ping`）和 `migrations`（`migrator.CheckUpToDate`，没有待执行的迁移）。
 - 失败时的响应体：`{"status":503,"code":"not_ready","title":"Service Unavailable","detail":"database is not ready"}`。**具体错误只写进日志**（warn 级别，带检查名和请求 ID），不返回给客户端，避免在公开端口上泄露内部主机名、账号等信息。
 
@@ -311,7 +311,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error
 ```
 - `Serve` 一直服务到 `ctx` 结束，然后停止接收新连接，最多等待 `server.shutdown_timeout` 让进行中的请求完成：按时完成返回 nil；超时则强制关闭剩余连接，返回包含 `context.DeadlineExceeded` 的错误。
 - **可测试的接缝**：停机由 `ctx` 触发，不直接处理信号；测试传入自己的 listener 和可取消的 context。信号只在 `main` 中转换为 context（2.9）。
-- `http.Server` 设置 `ReadHeaderTimeout`，以及 2 分钟的 `IdleTimeout`（包内常量，不是配置项）；`ErrorLog` 用 `slog.NewLogLogger` 接到同一个 logger（不导入标准库 `log`）。
+- `http.Server` 设置 `ReadHeaderTimeout`，以及 5 分钟的 `IdleTimeout`（包内常量，不是配置项；M8 起由 2 分钟改长，比反向代理留空闲连接的时间长）；`ErrorLog` 用 `slog.NewLogLogger` 接到同一个 logger（不导入标准库 `log`）。
 
   > **M0 加固后的变化**：另外设置 `ReadTimeout` 和 `WriteTimeout`（配置项 `server.read_timeout`、`server.write_timeout`），读请求和写响应也都有了上限；handler 自身的执行时间不受这些上限约束。见 M0 设计 3.3。
 
