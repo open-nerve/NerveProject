@@ -3,40 +3,19 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 // nerve imports
 import type { Cycle } from "@nerve/api-client";
+// components
+import { ArchivePlannedDialog, DeletePlannedDialog } from "@/components/planning/planned-dialogs";
 // hooks
+import { useDialogs } from "@/hooks/use-dialogs";
 import { useMounted } from "@/hooks/use-followed-change";
 // local imports
-import { ArchiveCycleModal } from "./archived-cycles/modal";
-import { CycleDeleteModal } from "./delete-modal";
+import { CyclesPageContext, type CycleDialog, type CyclesPage } from "./cycles-page";
 import { CycleCreateUpdateModal } from "./modal";
+import { CYCLES } from "./planned-cycles";
 import { TransferIssuesModal } from "./transfer-issues-modal";
-
-/**
- * The dialogs of a cycle that its page opens: those of its quick actions, which change it, archive it or delete it,
- * and the one that transfers its unfinished work items, from its row or its page's banner (transfer-issues.tsx).
- */
-type CycleDialog = "edit" | "archive" | "delete" | "transfer";
-
-/** What a cycle's quick actions and its transfer have of the page they are on (CycleActionsHost). */
-type CyclePage = {
-  /** Opens the page's dialog of the cycle. */
-  openDialog: (dialog: CycleDialog, cycle: Cycle) => void;
-  /** Whether the page is still mounted: a change sent from it is followed while it is, though its row has gone. */
-  pageMounted: { readonly current: boolean };
-};
-
-const CyclePageContext = createContext<CyclePage | undefined>(undefined);
-
-/** The cycles' page the caller is on (CycleActionsHost). */
-export function useCyclePage(): CyclePage {
-  const page = useContext(CyclePageContext);
-  if (page === undefined)
-    throw new Error("A cycle's quick actions and its transfer require the CycleActionsHost of their page");
-  return page;
-}
 
 type Props = {
   workspaceSlug: string;
@@ -57,44 +36,20 @@ type Props = {
  */
 export function CycleActionsHost(props: Props) {
   const { workspaceSlug, projectId, children } = props;
-  // states
-  const [shown, setShown] = useState<{ dialog: CycleDialog; cycle: Cycle; open: boolean }>();
-  const mounted = useMounted();
-
+  // hooks
+  const { subject: cycle, open, close, isOpen } = useDialogs<CycleDialog, Cycle>();
+  const pageMounted = useMounted();
   // the page as its rows have it, the same for its lifetime
-  const page = useMemo<CyclePage>(
-    () => ({ openDialog: (dialog, cycle) => setShown({ dialog, cycle, open: true }), pageMounted: mounted }),
-    [mounted]
-  );
-  // a dialog closed keeps its cycle while it fades out
-  const close = () => setShown((current) => current && { ...current, open: false });
-  const isOpen = (dialog: CycleDialog) => shown?.open === true && shown.dialog === dialog;
+  const page = useMemo<CyclesPage>(() => ({ openDialog: open, pageMounted }), [open, pageMounted]);
+  const ofProject = { handleClose: close, workspaceSlug, projectId };
 
   return (
-    <CyclePageContext.Provider value={page}>
+    <CyclesPageContext.Provider value={page}>
       {children}
-      <CycleCreateUpdateModal
-        isOpen={isOpen("edit")}
-        handleClose={close}
-        workspaceSlug={workspaceSlug}
-        projectId={projectId}
-        cycleId={shown?.cycle.id}
-      />
-      <ArchiveCycleModal
-        isOpen={isOpen("archive")}
-        handleClose={close}
-        cycle={shown?.cycle}
-        workspaceSlug={workspaceSlug}
-        projectId={projectId}
-      />
-      <CycleDeleteModal
-        isOpen={isOpen("delete")}
-        handleClose={close}
-        cycle={shown?.cycle}
-        workspaceSlug={workspaceSlug}
-        projectId={projectId}
-      />
-      <TransferIssuesModal isOpen={isOpen("transfer")} handleClose={close} cycle={shown?.cycle} projectId={projectId} />
-    </CyclePageContext.Provider>
+      <CycleCreateUpdateModal {...ofProject} isOpen={isOpen("edit")} cycleId={cycle?.id} />
+      <ArchivePlannedDialog {...ofProject} domain={CYCLES} isOpen={isOpen("archive")} planned={cycle} />
+      <DeletePlannedDialog {...ofProject} domain={CYCLES} isOpen={isOpen("delete")} planned={cycle} />
+      <TransferIssuesModal isOpen={isOpen("transfer")} handleClose={close} cycle={cycle} projectId={projectId} />
+    </CyclesPageContext.Provider>
   );
 }

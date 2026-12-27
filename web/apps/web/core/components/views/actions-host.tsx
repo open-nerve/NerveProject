@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 // nerve imports
 import type { View } from "@nerve/api-client";
 // hooks
+import { useDialogs } from "@/hooks/use-dialogs";
 import { useMounted } from "@/hooks/use-followed-change";
 // store
 import type { ViewContainer } from "@/store/views/view-container";
@@ -34,42 +35,22 @@ type Props = {
  */
 export function ViewActionsHost(props: Props) {
   const { workspaceSlug, container, children } = props;
-  // states
-  const [shown, setShown] = useState<{ dialog: "create" | ViewDialog; view?: View; open: boolean }>();
-  const mounted = useMounted();
-  const leaving = useRef(false);
-
+  // hooks
+  const { subject: view, open, close, isOpen } = useDialogs<"create" | ViewDialog, View | undefined>();
+  const pageMounted = useMounted();
+  const pageLeaving = useRef(false);
   // the page as its header, its list and its rows have it, the same for its lifetime
   const page = useMemo<ViewsPage>(
-    () => ({
-      openCreate: () => setShown({ dialog: "create", open: true }),
-      openDialog: (dialog, view) => setShown({ dialog, view, open: true }),
-      pageMounted: mounted,
-      pageLeaving: leaving,
-    }),
-    [mounted]
+    () => ({ openCreate: () => open("create", undefined), openDialog: open, pageMounted, pageLeaving }),
+    [open, pageMounted]
   );
-  // a dialog closed keeps its view while it fades out
-  const close = () => setShown((current) => current && { ...current, open: false });
-  const isOpen = (dialog: "create" | ViewDialog) => shown?.open === true && shown.dialog === dialog;
+  const ofContainer = { handleClose: close, workspaceSlug, container };
 
   return (
     <ViewsPageContext.Provider value={page}>
       {children}
-      <CreateUpdateViewModal
-        isOpen={isOpen("create") || isOpen("edit")}
-        handleClose={close}
-        workspaceSlug={workspaceSlug}
-        container={container}
-        viewId={shown?.dialog === "edit" ? shown.view?.id : undefined}
-      />
-      <DeleteViewModal
-        isOpen={isOpen("delete")}
-        handleClose={close}
-        view={shown?.view}
-        workspaceSlug={workspaceSlug}
-        container={container}
-      />
+      <CreateUpdateViewModal {...ofContainer} isOpen={isOpen("create") || isOpen("edit")} viewId={view?.id} />
+      <DeleteViewModal {...ofContainer} isOpen={isOpen("delete")} view={view} />
     </ViewsPageContext.Provider>
   );
 }
