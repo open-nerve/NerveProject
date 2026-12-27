@@ -38,8 +38,8 @@ func (s snapshotSearchStore) IssueRefRows(ctx context.Context, ids []uuid.UUID) 
 func (s snapshotSearchStore) SubIssueCounts(ctx context.Context, actor uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]issueapp.SubIssueCount, error) {
 	return listObserved(ctx, s.p, "counts", func() (map[uuid.UUID]issueapp.SubIssueCount, error) { return s.Store.SubIssueCounts(ctx, actor, ids) })
 }
-func (s snapshotSearchStore) Search(ctx context.Context, in issueapp.SearchRead) ([]domain.Issue, error) {
-	return listObserved(ctx, s.p, "rows", func() ([]domain.Issue, error) { return s.Store.Search(ctx, in) })
+func (s snapshotSearchStore) Search(ctx context.Context, in issueapp.SearchRead) ([]domain.IssueSummary, error) {
+	return listObserved(ctx, s.p, "rows", func() ([]domain.IssueSummary, error) { return s.Store.Search(ctx, in) })
 }
 func snapshotSearchUseCase(w issueWorld, p *listSnapshotProbe) *issueapp.SearchIssues {
 	projects, workspaces := project.Provide(w.pool, nil), workspace.Provide(w.pool, nil)

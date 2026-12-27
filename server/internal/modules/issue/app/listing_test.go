@@ -91,7 +91,7 @@ func listingFixture(t *testing.T) (*app.Listing, *listingPorts, app.ListingInput
 	return l, f, app.ListingInput{ActorID: alice, Projects: []app.VisibleProject{{ID: web, OwnOnly: true}}, Query: domain.ListQuery{Order: "sort_order", Limit: 1, Filters: domain.ListFilters{SubIssues: true}}}
 }
 func listRecord(id uuid.UUID, parent *uuid.UUID) app.ListRecord {
-	return app.ListRecord{Issue: domain.Issue{ID: id, ProjectID: web, ParentID: parent, SubIssuesCount: 7, AssigneeIDs: []uuid.UUID{bob}, LabelIDs: []uuid.UUID{}}, Total: 3, Position: domain.ListCursor{Order: "sort_order", Key: []byte("1"), ID: id}}
+	return app.ListRecord{Issue: domain.IssueSummary{ID: id, ProjectID: web, ParentID: parent, SubIssuesCount: 7, AssigneeIDs: []uuid.UUID{bob}, LabelIDs: []uuid.UUID{}}, Total: 3, Position: domain.ListCursor{Order: "sort_order", Key: []byte("1"), ID: id}}
 }
 
 func TestListingDirectoriesAndPage(t *testing.T) {

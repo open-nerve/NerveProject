@@ -28,9 +28,9 @@ func newGet() (*app.GetIssue, *world, uuid.UUID) {
 
 // readIssue is newGet's work item id as a read answers it.
 func readIssue(id uuid.UUID) domain.Issue {
-	return domain.Issue{ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Fix", StateID: backlog.ID, Priority: domain.PriorityHigh,
+	return domain.Issue{IssueSummary: domain.IssueSummary{ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Fix", StateID: backlog.ID, Priority: domain.PriorityHigh,
 		SortOrder: 65535, AssigneeIDs: []uuid.UUID{bob}, LabelIDs: []uuid.UUID{bug}, CreatedByID: &carol, UpdatedByID: &carol, CreatedAt: clockNow,
-		UpdatedAt: clockNow}
+		UpdatedAt: clockNow}}
 }
 
 // A read, in one read-only snapshot, without a lock and outside the write

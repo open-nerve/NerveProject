@@ -17,10 +17,9 @@ import (
 // item i under another of the project projectID, or another under it,
 // under h, his write's lock on the project (M4 design 3.4, 3.8, 3.9): it
 // is the project's, not archived, not in the project's intake
-// (domain.Issue.InTriage, M7 P2a spec 2.6), and he sees it (the guest rule
-// with h's grant, Issue.HiddenFrom). i is read by the GetIssue family,
-// which carries its intake row. Whether that makes a loop is the write's
-// to check (domain.Loops).
+// (domain.IntakeFacts.InTriage, M7 P2a spec 2.6), and he sees it (the guest rule
+// with h's grant, Issue.HiddenFrom). i is read in full, with its intake
+// row. Whether that makes a loop is the write's to check (domain.Loops).
 func inReach(h held, actor, projectID uuid.UUID, i domain.Issue) bool {
 	return i.ProjectID == projectID && i.ArchivedAt == nil && !i.InTriage() && !i.HiddenFrom(actor, h.grant.OwnOnly)
 }

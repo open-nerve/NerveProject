@@ -47,7 +47,7 @@ func TestTheOtherEndOfAWriteIsNoWorkItemInTheIntake(t *testing.T) {
 		{"a draft's publication's parent", func(_ *testing.T, status domain.IntakeStatus) error {
 			w := newDraftWorld()
 			w.p.id, w.p.found, w.p.locked, w.p.states = web, true, &app.LockedProject{WorkspaceID: acme, Identifier: "WEB"}, []app.StateRef{backlog}
-			parent := inIntake(domain.Issue{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: web, SequenceID: 3, StateID: backlog.ID, CreatedByID: &bob}, status)
+			parent := inIntake(domain.Issue{IssueSummary: domain.IssueSummary{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: web, SequenceID: 3, StateID: backlog.ID, CreatedByID: &bob}}, status)
 			issues := &fakeIssues{log: w.log, others: map[uuid.UUID]domain.Issue{parent.ID: parent}}
 			clock := clockAt{at: clockNow, log: w.log}
 			creation := app.NewIssueCreation(app.IssueCreationDeps{Attachments: noIssueAttachments{}, Events: discardEvents{}, Sanitizer: descriptionSanitizer{},
@@ -102,7 +102,7 @@ func TestASearchFromAWorkItemInTheIntakeIsNotFound(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			u, w, _, _, rows := searchFixture()
-			i := domain.Issue{ID: source, WorkspaceID: acme, ProjectID: web, SequenceID: 5, CreatedByID: &alice}
+			i := domain.Issue{IssueSummary: domain.IssueSummary{ID: source, WorkspaceID: acme, ProjectID: web, SequenceID: 5, CreatedByID: &alice}}
 			tt.set(&i)
 			w.issues.others[source] = i
 			rows.rows = nil

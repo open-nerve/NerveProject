@@ -66,8 +66,8 @@ func sourceWrites() []sourceWrite {
 		{"deleteIssue", plain, func(w *world, id uuid.UUID) error { return deleteOver(w).Execute(as(alice), id) }, as7(domain.ActionDelete)},
 		{"addSubIssues", func() (*world, uuid.UUID) {
 			w, id := plain()
-			w.issues.others = map[uuid.UUID]domain.Issue{part: {ID: part, WorkspaceID: acme, ProjectID: web, SequenceID: 3, Name: "Part",
-				StateID: backlog.ID, CreatedByID: &bob}}
+			w.issues.others = map[uuid.UUID]domain.Issue{part: {IssueSummary: domain.IssueSummary{ID: part, WorkspaceID: acme, ProjectID: web, SequenceID: 3, Name: "Part",
+				StateID: backlog.ID, CreatedByID: &bob}}}
 			return w, id
 		}, func(w *world, id uuid.UUID) error {
 			_, err := addOver(w).Execute(as(alice), id, []uuid.UUID{part})
@@ -77,7 +77,7 @@ func sourceWrites() []sourceWrite {
 			_, err := relateOver(w, &fakeRelations{fakeIssues: w.issues}).Execute(as(alice), id, domain.RelatesTo, []uuid.UUID{farID, nearID})
 			return err
 		}, func(id uuid.UUID) []string {
-			return reaching(id, relating{near: domain.Issue{ID: nearID}, far: domain.Issue{ID: farID}})[:10]
+			return reaching(id, relating{near: domain.Issue{IssueSummary: domain.IssueSummary{ID: nearID}}, far: domain.Issue{IssueSummary: domain.IssueSummary{ID: farID}}})[:10]
 		}},
 	}
 }

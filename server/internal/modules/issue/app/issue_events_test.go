@@ -90,7 +90,7 @@ func TestIssueCreatedEvent(t *testing.T) {
 			}
 			if full {
 				parent := uuid.NewV7()
-				w.issues.others = map[uuid.UUID]domain.Issue{parent: {ID: parent, ProjectID: web, SequenceID: 3}}
+				w.issues.others = map[uuid.UUID]domain.Issue{parent: {IssueSummary: domain.IssueSummary{ID: parent, ProjectID: web, SequenceID: 3}}}
 				w.project.locked.DefaultAssigneeID = &bob
 				in.DescriptionHTML = evptr("<p>Clean</p>")
 				in.StateID = &done.ID
@@ -125,7 +125,7 @@ func TestIssueUpdatedEvent(t *testing.T) {
 	w.issues.issue.ParentID = &oldParent
 	w.issues.issue.DescriptionHTML = "<p>Before</p>"
 	w.issues.issue.StartDate, w.issues.issue.TargetDate = october(18), october(19)
-	w.issues.others = map[uuid.UUID]domain.Issue{parent: {ID: parent, ProjectID: web, SequenceID: 9}, oldParent: {ID: oldParent, ProjectID: web, SequenceID: 3}}
+	w.issues.others = map[uuid.UUID]domain.Issue{parent: {IssueSummary: domain.IssueSummary{ID: parent, ProjectID: web, SequenceID: 9}}, oldParent: {IssueSummary: domain.IssueSummary{ID: oldParent, ProjectID: web, SequenceID: 3}}}
 	p := &recordedEvents{t: t}
 	_, err := eventUpdate(w, p).Execute(as(alice), id, domain.IssuePatch{Name: evptr("Mend"), DescriptionHTML: evptr("<p>After</p>"), StateID: &done.ID, Priority: evptr(domain.PriorityLow), SortOrder: evptr(0.0), SetStartDate: true, StartDate: october(17), SetTargetDate: true, SetParentID: true, ParentID: &parent, AssigneeIDs: set(carol, bob), LabelIDs: set(ui)})
 	if err != nil {
@@ -311,7 +311,7 @@ func TestIssueUpdatedEventParent(t *testing.T) {
 		t.Run(line("remove", remove), func(t *testing.T) {
 			_, w, id := newUpdate()
 			parent := uuid.NewV7()
-			w.issues.others = map[uuid.UUID]domain.Issue{parent: {ID: parent, ProjectID: web, SequenceID: 3}}
+			w.issues.others = map[uuid.UUID]domain.Issue{parent: {IssueSummary: domain.IssueSummary{ID: parent, ProjectID: web, SequenceID: 3}}}
 			patch := domain.IssuePatch{SetParentID: true, ParentID: &parent}
 			want := []shared.Change{{Field: "parent", Old: evptr(""), New: evptr("WEB-3"), NewID: &parent}}
 			if remove {

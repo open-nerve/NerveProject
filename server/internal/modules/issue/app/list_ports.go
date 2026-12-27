@@ -62,7 +62,7 @@ type ListRead struct {
 
 // ListRecord keeps the public typed cursor key alongside a projected issue.
 type ListRecord struct {
-	Issue                    domain.Issue
+	Issue                    domain.IssueSummary
 	Position                 domain.ListCursor
 	Total                    int64
 	GroupKey                 string

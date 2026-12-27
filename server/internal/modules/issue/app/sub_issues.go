@@ -29,12 +29,12 @@ func NewListSubIssues(locks Locks, issues SubIssueLister, readTx shared.TxManage
 // he sees, those he created when the guest rule hides others' from him
 // (Grant.OwnOnly), in the order of their creation, each as he sees it
 // (Locks.seen).
-func (u *ListSubIssues) Execute(ctx context.Context, id uuid.UUID) ([]domain.Issue, error) {
+func (u *ListSubIssues) Execute(ctx context.Context, id uuid.UUID) ([]domain.IssueSummary, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var out []domain.Issue
+	var out []domain.IssueSummary
 	err = u.readTx.WithinTx(ctx, func(ctx context.Context) error {
 		var err error
 		out, err = u.read(ctx, actor, id)
@@ -46,7 +46,7 @@ func (u *ListSubIssues) Execute(ctx context.Context, id uuid.UUID) ([]domain.Iss
 	return out, nil
 }
 
-func (u *ListSubIssues) read(ctx context.Context, actor shared.Actor, id uuid.UUID) ([]domain.Issue, error) {
+func (u *ListSubIssues) read(ctx context.Context, actor shared.Actor, id uuid.UUID) ([]domain.IssueSummary, error) {
 	i, grant, err := u.locks.see(ctx, actor, id, domain.ActionRead)
 	if err != nil {
 		return nil, err
@@ -100,7 +100,7 @@ func NewAddSubIssues(d AddSubIssuesDeps) *AddSubIssues {
 // The answer is those work items as stored, read back in the transaction,
 // in id order, as the caller sees them (Locks.seen); none, and nothing
 // written, when each is under the parent already.
-func (u *AddSubIssues) Execute(ctx context.Context, id uuid.UUID, ids []uuid.UUID) ([]domain.Issue, error) {
+func (u *AddSubIssues) Execute(ctx context.Context, id uuid.UUID, ids []uuid.UUID) ([]domain.IssueSummary, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return nil, err
@@ -109,7 +109,7 @@ func (u *AddSubIssues) Execute(ctx context.Context, id uuid.UUID, ids []uuid.UUI
 		return nil, err
 	}
 	w := write{issue: &id, action: domain.ActionUpdate, notFound: domain.ErrIssueNotFound, check: refuseTriage}
-	var added []domain.Issue
+	var added []domain.IssueSummary
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		switch {
 		case h.project.Archived:
@@ -138,7 +138,7 @@ func (u *AddSubIssues) Execute(ctx context.Context, id uuid.UUID, ids []uuid.UUI
 		if err := u.d.Issues.InsertActivities(ctx, rows); err != nil {
 			return err
 		}
-		stored, err := u.d.Issues.GetIssues(ctx, movedIDs)
+		stored, err := u.d.Issues.IssueSummaries(ctx, movedIDs)
 		switch {
 		case err != nil:
 			return err
@@ -174,8 +174,8 @@ type move struct {
 }
 
 // check reads the work items ids, which the caller actor's addition puts
-// under the work item h holds, under h (M4 design 3.4, 3.9), as the
-// GetIssue family reads them, with their intake rows: each an undeleted
+// under the work item h holds, under h (M4 design 3.4, 3.9), in
+// full, with their intake rows: each an undeleted
 // work item in his reach (inReach) that is neither the work item
 // nor one above it, in its ancestry (domain.Loops). Every problem is
 // reported at once, in one 422, each at its place in ids. It answers those

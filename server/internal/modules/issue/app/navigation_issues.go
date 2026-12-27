@@ -18,7 +18,7 @@ type NavigationIssuePlace struct {
 // (M7 P3d spec 2.4, 2.5, R3): its id, its project, its number, its name, its
 // state, its priority as written, the accounts of its undeleted assignees'
 // rows in id order, and whether it is in its project's intake
-// (domain.Issue.InTriage), which keeps it out of the list until it is
+// (domain.IntakeFacts.InTriage), which keeps it out of the list until it is
 // accepted. bootstrap converts it into navigation's value, whose fields are
 // these.
 type NavigationIssue struct {
@@ -82,10 +82,10 @@ func (n *NavigationIssues) NavigationIssuePlaces(ctx context.Context, ids []uuid
 
 // NavigationIssues answers, by id, those of the work items ids that are
 // undeleted, archived or not, in a project among grants, archived or not,
-// and that the guest rule, domain.Issue.HiddenFrom, does not hide from
+// and that the guest rule, domain.HiddenFrom, does not hide from
 // reader by his grant there; another workspace's work item is in no project
 // of grants. Each is answered with whether it is in its project's intake,
-// domain.Issue.InTriage of its undeleted intake row. It reads once, in the
+// domain.IntakeFacts.InTriage of its undeleted intake row. It reads once, in the
 // transaction ctx carries or on the pool, and not at all for no ids.
 func (n *NavigationIssues) NavigationIssues(ctx context.Context, reader uuid.UUID, grants []ProjectGrant, ids []uuid.UUID) (map[uuid.UUID]NavigationIssue, error) {
 	if len(ids) == 0 {
@@ -100,7 +100,7 @@ func (n *NavigationIssues) NavigationIssues(ctx context.Context, reader uuid.UUI
 	for _, row := range rows {
 		if sees(row.ProjectID, row.CreatedByID) {
 			seen[row.ID] = NavigationIssue{ID: row.ID, ProjectID: row.ProjectID, SequenceID: row.SequenceID, Name: row.Name, StateID: row.StateID,
-				Priority: string(row.Priority), AssigneeIDs: row.AssigneeIDs, InTriage: domain.Issue{Intake: row.Intake}.InTriage()}
+				Priority: string(row.Priority), AssigneeIDs: row.AssigneeIDs, InTriage: row.Intake.InTriage()}
 		}
 	}
 	return seen, nil

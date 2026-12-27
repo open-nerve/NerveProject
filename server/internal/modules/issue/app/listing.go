@@ -23,7 +23,7 @@ type ListingInput struct {
 // not in lanes, empty for none. An empty NextCursor represents the last page.
 type IssueListPage struct {
 	Total          int64
-	Data           []domain.Issue
+	Data           []domain.IssueSummary
 	NextCursor     string
 	Groups         []IssueListGroup
 	SubgroupTotals []ListTotal
@@ -39,7 +39,7 @@ type ListTotal struct {
 type IssueListGroup struct {
 	Key        string
 	Total      int64
-	Data       []domain.Issue
+	Data       []domain.IssueSummary
 	NextCursor string
 	Subgroups  []IssueListGroup
 }
@@ -70,7 +70,7 @@ func (l *Listing) Read(ctx context.Context, input ListingInput) (IssueListPage, 
 	if (input.TargetMemberID == nil) != (q.Relation == "") {
 		return IssueListPage{}, fmt.Errorf("list relation and target member do not match")
 	}
-	page := IssueListPage{Data: make([]domain.Issue, 0)}
+	page := IssueListPage{Data: make([]domain.IssueSummary, 0)}
 	if q.InGroups() {
 		page = IssueListPage{Groups: make([]IssueListGroup, 0)}
 	}
@@ -140,8 +140,8 @@ func pageCursor(rows []ListRecord, limit int) (string, error) {
 
 // issues copies and prunes only emitted rows; SQL child counts are retained.
 // Group pages use one batch so shared hidden parents are read only once.
-func (l *Listing) issues(ctx context.Context, input ListingInput, rows []ListRecord) ([]domain.Issue, error) {
-	items := make([]domain.Issue, len(rows))
+func (l *Listing) issues(ctx context.Context, input ListingInput, rows []ListRecord) ([]domain.IssueSummary, error) {
+	items := make([]domain.IssueSummary, len(rows))
 	own := make(map[uuid.UUID]bool, len(input.Projects))
 	for _, p := range input.Projects {
 		own[p.ID] = p.OwnOnly

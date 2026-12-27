@@ -105,7 +105,8 @@ func issueDetail(i domain.Issue) gen.IssueDetail {
 		CreatedByID: orNull(i.CreatedByID), UpdatedByID: orNull(i.UpdatedByID), CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
 }
 
-func issueRow(i domain.Issue) gen.Issue {
+// issueRow is i as a list shows it.
+func issueRow(i domain.IssueSummary) gen.Issue {
 	return gen.Issue{ID: i.ID, WorkspaceID: i.WorkspaceID, ProjectID: i.ProjectID, SequenceID: i.SequenceID, Name: i.Name,
 		StateID: i.StateID, Priority: apigen.IssuePriority(i.Priority), StartDate: orNull(i.StartDate), TargetDate: orNull(i.TargetDate),
 		ParentID: orNull(i.ParentID), SortOrder: i.SortOrder,

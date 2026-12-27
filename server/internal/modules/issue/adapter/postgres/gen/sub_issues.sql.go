@@ -84,8 +84,8 @@ func (q *Queries) SubIssueCounts(ctx context.Context, arg SubIssueCountsParams) 
 }
 
 const subIssues = `-- name: SubIssues :many
-SELECT i.id, i.workspace_id, i.project_id, i.sequence_id, i.name, i.description_html, i.description_stripped,
-       i.state_id, i.priority, i.start_date, i.target_date, i.parent_id, i.sort_order, i.completed_at, i.archived_at, i.created_by_id, i.updated_by_id, i.created_at, i.updated_at,
+SELECT i.id, i.workspace_id, i.project_id, i.sequence_id, i.name, i.state_id, i.priority, i.start_date, i.target_date, i.parent_id,
+       i.sort_order, i.completed_at, i.archived_at, i.created_by_id, i.updated_by_id, i.created_at, i.updated_at,
        (SELECT array_agg(a.assignee_id ORDER BY a.assignee_id) FROM issue_assignees a
         WHERE a.issue_id = i.id AND a.deleted_at IS NULL)::uuid[] AS assignee_ids,
        (SELECT array_agg(l.label_id ORDER BY l.label_id) FROM issue_labels l
@@ -93,10 +93,8 @@ SELECT i.id, i.workspace_id, i.project_id, i.sequence_id, i.name, i.description_
        ci.cycle_id,
        (SELECT array_agg(m.module_id ORDER BY m.module_id) FROM module_issues m
         WHERE m.issue_id = i.id AND m.deleted_at IS NULL)::uuid[] AS module_ids,
-       (SELECT count(*) FROM issue_links l WHERE l.issue_id=i.id AND l.deleted_at IS NULL)::bigint AS link_count,
-       ii.status AS intake_status, ii.snoozed_till AS intake_snoozed_till, ii.duplicate_to_id AS intake_duplicate_to_id
+       (SELECT count(*) FROM issue_links l WHERE l.issue_id=i.id AND l.deleted_at IS NULL)::bigint AS link_count
 FROM issues i LEFT JOIN cycle_issues ci ON ci.issue_id = i.id AND ci.deleted_at IS NULL
-     LEFT JOIN intake_issues ii ON ii.issue_id = i.id AND ii.deleted_at IS NULL
 WHERE i.parent_id = $1::uuid AND i.deleted_at IS NULL AND i.archived_at IS NULL
   AND ($2::uuid IS NULL OR i.created_by_id = $2::uuid)
 ORDER BY i.created_at, i.id
@@ -108,36 +106,31 @@ type SubIssuesParams struct {
 }
 
 type SubIssuesRow struct {
-	ID                  uuid.UUID
-	WorkspaceID         uuid.UUID
-	ProjectID           uuid.UUID
-	SequenceID          int32
-	Name                string
-	DescriptionHtml     string
-	DescriptionStripped *string
-	StateID             uuid.UUID
-	Priority            string
-	StartDate           *time.Time
-	TargetDate          *time.Time
-	ParentID            *uuid.UUID
-	SortOrder           float64
-	CompletedAt         *time.Time
-	ArchivedAt          *time.Time
-	CreatedByID         *uuid.UUID
-	UpdatedByID         *uuid.UUID
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
-	AssigneeIds         []uuid.UUID
-	LabelIds            []uuid.UUID
-	CycleID             *uuid.UUID
-	ModuleIds           []uuid.UUID
-	LinkCount           int64
-	IntakeStatus        *string
-	IntakeSnoozedTill   *time.Time
-	IntakeDuplicateToID *uuid.UUID
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ProjectID   uuid.UUID
+	SequenceID  int32
+	Name        string
+	StateID     uuid.UUID
+	Priority    string
+	StartDate   *time.Time
+	TargetDate  *time.Time
+	ParentID    *uuid.UUID
+	SortOrder   float64
+	CompletedAt *time.Time
+	ArchivedAt  *time.Time
+	CreatedByID *uuid.UUID
+	UpdatedByID *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	AssigneeIds []uuid.UUID
+	LabelIds    []uuid.UUID
+	CycleID     *uuid.UUID
+	ModuleIds   []uuid.UUID
+	LinkCount   int64
 }
 
-// The undeleted, unarchived work items directly under the work item parent_id, each as GetIssue reads it, those the
+// The undeleted, unarchived work items directly under the work item parent_id, each as IssueSummaries reads it, those the
 // account created_by created when it is given, in the order of their creation (M4 design 3.4, 3.9): listSubIssues',
 // read without a lock. issues_parent_id_idx serves it.
 func (q *Queries) SubIssues(ctx context.Context, arg SubIssuesParams) ([]SubIssuesRow, error) {
@@ -155,8 +148,6 @@ func (q *Queries) SubIssues(ctx context.Context, arg SubIssuesParams) ([]SubIssu
 			&i.ProjectID,
 			&i.SequenceID,
 			&i.Name,
-			&i.DescriptionHtml,
-			&i.DescriptionStripped,
 			&i.StateID,
 			&i.Priority,
 			&i.StartDate,
@@ -174,9 +165,6 @@ func (q *Queries) SubIssues(ctx context.Context, arg SubIssuesParams) ([]SubIssu
 			&i.CycleID,
 			&i.ModuleIds,
 			&i.LinkCount,
-			&i.IntakeStatus,
-			&i.IntakeSnoozedTill,
-			&i.IntakeDuplicateToID,
 		); err != nil {
 			return nil, err
 		}

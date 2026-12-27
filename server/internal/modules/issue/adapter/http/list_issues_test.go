@@ -37,7 +37,7 @@ func (f *fakeProjectList) Execute(ctx context.Context, id uuid.UUID, raw map[str
 var projectListPath = "/api/v0/projects/" + webID.String() + "/issues"
 
 func TestIssueListEnvelope(t *testing.T) {
-	row := []domain.Issue{webSeven, webEight}
+	row := []domain.IssueSummary{webSeven.IssueSummary, webEight.IssueSummary}
 	for _, tt := range []struct {
 		name, query string
 		page        app.IssueListPage

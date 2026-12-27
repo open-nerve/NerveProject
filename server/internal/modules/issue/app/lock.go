@@ -189,7 +189,7 @@ func (l Locks) lockAndDecide(ctx context.Context, actor shared.Actor, w write, s
 		return held{}, w.notFound
 	}
 	h := held{project: p}
-	var on *domain.Issue
+	var on *domain.IssueSummary
 	if w.issue != nil {
 		i, found, err := l.issues.GetIssue(ctx, *w.issue)
 		switch {
@@ -198,7 +198,7 @@ func (l Locks) lockAndDecide(ctx context.Context, actor shared.Actor, w write, s
 		case !found || i.ProjectID != w.project:
 			return held{}, w.notFound
 		}
-		h.issue, on = i, &i
+		h.issue, on = i, &i.IssueSummary
 	}
 	if h.grant, err = l.decide(ctx, actor, w.action, p.WorkspaceID, w.project, on, w.notFound); err != nil {
 		return held{}, err
@@ -246,7 +246,7 @@ func (l Locks) seeChoosing(ctx context.Context, actor shared.Actor, id uuid.UUID
 	case !found:
 		return domain.Issue{}, shared.Grant{}, notFound
 	}
-	grant, err := l.decide(ctx, actor, choose(i), i.WorkspaceID, i.ProjectID, &i, notFound)
+	grant, err := l.decide(ctx, actor, choose(i), i.WorkspaceID, i.ProjectID, &i.IssueSummary, notFound)
 	if err != nil {
 		return domain.Issue{}, shared.Grant{}, err
 	}
@@ -291,7 +291,7 @@ func (l Locks) seeWorkspace(ctx context.Context, actor shared.Actor, action shar
 // is as unknown to him as one that is not there (8.4). i is nil for an
 // action on the project or in the workspace. It answers the Authorizer's
 // grant, which a write keeps (held).
-func (l Locks) decide(ctx context.Context, actor shared.Actor, action shared.Action, workspaceID, projectID uuid.UUID, i *domain.Issue,
+func (l Locks) decide(ctx context.Context, actor shared.Actor, action shared.Action, workspaceID, projectID uuid.UUID, i *domain.IssueSummary,
 	notFound error) (shared.Grant, error) {
 	target := shared.Target{WorkspaceID: workspaceID, ProjectID: projectID}
 	if i != nil && i.CreatedByID != nil {

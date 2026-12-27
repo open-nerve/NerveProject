@@ -20,11 +20,11 @@ type IntakeListRead struct {
 }
 
 // IntakeRecord is a row of an intake list's page: the work item as a list
-// row has it, without its description and its attachments' count, with
-// its intake row as stored (Issue.Intake); its position in the page's
-// order; and the number of rows the filters select, the cursor aside.
+// row has it, but for its attachments' count, with its intake row as
+// stored; its position in the page's order; and the number of rows the
+// filters select, the cursor aside.
 type IntakeRecord struct {
-	Issue    domain.Issue
+	Issue    domain.IntakeIssue
 	Position domain.IntakeCursor
 	Total    int64
 }

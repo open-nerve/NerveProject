@@ -59,7 +59,7 @@ func listCursor(cursor string) nullable.Nullable[string] {
 	}
 	return nullable.NewNullableWithValue(cursor)
 }
-func listIssueRows(items []domain.Issue) []gen.Issue {
+func listIssueRows(items []domain.IssueSummary) []gen.Issue {
 	data := make([]gen.Issue, len(items))
 	for n, item := range items {
 		data[n] = issueRow(item)

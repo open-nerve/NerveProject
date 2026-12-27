@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
@@ -15,7 +14,7 @@ import (
 // answered it; and the cursor of the page after it, empty on the last.
 type IntakeIssuePage struct {
 	Total      int64
-	Data       []domain.Issue
+	Data       []domain.IntakeIssue
 	NextCursor string
 }
 
@@ -80,7 +79,7 @@ func (u *ListIntakeIssues) page(ctx context.Context, in IntakeListRead) (IntakeI
 	if err != nil {
 		return IntakeIssuePage{}, err
 	}
-	page := IntakeIssuePage{Data: make([]domain.Issue, 0)}
+	page := IntakeIssuePage{Data: make([]domain.IntakeIssue, 0)}
 	if len(rows) == 0 {
 		if in.Query.Cursor == nil {
 			return page, nil
@@ -117,24 +116,19 @@ func (u *ListIntakeIssues) page(ctx context.Context, in IntakeListRead) (IntakeI
 // given and the clock not read again (domain.IntakeFacts.AsOf), and the
 // work item it duplicates only when that is an undeleted work item of the
 // project he sees, the targets of the page read once (IssueRefs, which
-// asks domain.Issue.HiddenFrom). A row without its intake row is an
-// error: the store lists none.
-func (u *ListIntakeIssues) issues(ctx context.Context, in IntakeListRead, rows []IntakeRecord) ([]domain.Issue, error) {
-	items := make([]domain.Issue, len(rows))
+// asks domain.HiddenFrom).
+func (u *ListIntakeIssues) issues(ctx context.Context, in IntakeListRead, rows []IntakeRecord) ([]domain.IntakeIssue, error) {
+	items := make([]domain.IssueSummary, len(rows))
+	facts := make([]domain.IntakeFacts, len(rows))
 	var guarded []int
 	var targets []uuid.UUID
 	for n, r := range rows {
-		if r.Issue.Intake == nil {
-			return nil, fmt.Errorf("work item %s listed in the intake of project %s without its intake row", r.Issue.ID, in.ProjectID)
-		}
-		f := r.Issue.Intake.AsOf(moment(in.Now).Now)
-		items[n] = r.Issue
-		items[n].Intake = &f
+		items[n], facts[n] = r.Issue.IssueSummary, r.Issue.Intake.AsOf(moment(in.Now).Now)
 		if in.OwnOnly && r.Issue.ParentID != nil {
 			guarded = append(guarded, n)
 		}
-		if f.DuplicateToID != nil {
-			targets = append(targets, *f.DuplicateToID)
+		if target := facts[n].DuplicateToID; target != nil {
+			targets = append(targets, *target)
 		}
 	}
 	if err := hideParents(ctx, u.d.Locks.issues, in.ActorID, items, guarded); err != nil {
@@ -147,12 +141,14 @@ func (u *ListIntakeIssues) issues(ctx context.Context, in IntakeListRead, rows [
 	if err != nil {
 		return nil, err
 	}
-	for n := range items {
-		if target := items[n].Intake.DuplicateToID; target != nil {
+	out := make([]domain.IntakeIssue, len(rows))
+	for n := range out {
+		if target := facts[n].DuplicateToID; target != nil {
 			if _, ok := seen[*target]; !ok {
-				items[n].Intake.DuplicateToID = nil
+				facts[n].DuplicateToID = nil
 			}
 		}
+		out[n] = domain.IntakeIssue{IssueSummary: items[n], Intake: facts[n]}
 	}
-	return items, nil
+	return out, nil
 }

@@ -36,12 +36,12 @@ type listing struct {
 func newListing() (*app.ListIssueRelations, *world, *fakeRelations, uuid.UUID, listing) {
 	_, w, rel, id, r := newRelate()
 	l := listing{relating: r, lab: uuid.NewV7(), attic: uuid.NewV7()}
-	l.shelved = domain.Issue{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: web, SequenceID: 9, Name: "Shelved", CreatedByID: &bob,
-		ArchivedAt: &earlier}
-	l.mine = domain.Issue{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: ops, SequenceID: 4, Name: "Mine", CreatedByID: &alice}
-	l.hidden = domain.Issue{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: l.lab, SequenceID: 1, Name: "Hidden", CreatedByID: &carol}
-	l.boxed = domain.Issue{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: l.attic, SequenceID: 2, Name: "Boxed", CreatedByID: &alice}
-	l.unseen = domain.Issue{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: l.lab, SequenceID: 2, Name: "Unseen", CreatedByID: &bob}
+	l.shelved = domain.Issue{IssueSummary: domain.IssueSummary{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: web, SequenceID: 9, Name: "Shelved", CreatedByID: &bob,
+		ArchivedAt: &earlier}}
+	l.mine = domain.Issue{IssueSummary: domain.IssueSummary{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: ops, SequenceID: 4, Name: "Mine", CreatedByID: &alice}}
+	l.hidden = domain.Issue{IssueSummary: domain.IssueSummary{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: l.lab, SequenceID: 1, Name: "Hidden", CreatedByID: &carol}}
+	l.boxed = domain.Issue{IssueSummary: domain.IssueSummary{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: l.attic, SequenceID: 2, Name: "Boxed", CreatedByID: &alice}}
+	l.unseen = domain.Issue{IssueSummary: domain.IssueSummary{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: l.lab, SequenceID: 2, Name: "Unseen", CreatedByID: &bob}}
 	for _, o := range []domain.Issue{l.shelved, l.mine, l.hidden, l.boxed, l.unseen} {
 		w.issues.others[o.ID] = o
 	}
@@ -77,7 +77,7 @@ func (p *relationProjects) Historical(ctx context.Context, wid, actor uuid.UUID)
 // share the independent read transaction. Only the source is authorized directly.
 func listed(id uuid.UUID, l listing) []string {
 	return []string{"Begin", line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web), line("Relations", id),
-		line("GetIssues", []uuid.UUID{l.far.ID, l.mine.ID, l.shelved.ID, l.near.ID, l.hidden.ID, l.boxed.ID, l.unseen.ID}),
+		line("IssueSummaries", []uuid.UUID{l.far.ID, l.mine.ID, l.shelved.ID, l.near.ID, l.hidden.ID, l.boxed.ID, l.unseen.ID}),
 		line("Visible", acme, alice), counted(l.near.ID, l.mine.ID)}
 }
 
@@ -100,7 +100,7 @@ func TestListIssueRelationsListsWhatTheCallerSees(t *testing.T) {
 			uc, w, _, id, l := newListing()
 			w.issues.archivedAt = tt.archived
 			got, err := uc.Execute(as(alice), id)
-			mine, near := l.mine, l.near
+			mine, near := l.mine.IssueSummary, l.near.IssueSummary
 			mine.SubIssuesCount, near.SubIssuesCount = 3, 2
 			want := []app.IssueRelation{{ID: l.relations[1].ID, Type: domain.BlockedBy, Issue: mine, CreatedAt: l.relations[1].CreatedAt},
 				{ID: l.relations[3].ID, Type: domain.Blocking, Issue: near, CreatedAt: l.relations[3].CreatedAt}}
@@ -143,7 +143,7 @@ func TestListIssueRelationsRefusals(t *testing.T) {
 		{"the source read fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "GetIssue"; return id }, errDisk, 2},
 		{"the source decision fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "Authorize"; return id }, errDisk, 3},
 		{"the relations' read fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "Relations"; return id }, errDisk, 4},
-		{"the others' read fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "GetIssues"; return id }, errDisk, 5},
+		{"the others' read fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "IssueSummaries"; return id }, errDisk, 5},
 		{"the projects' read fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "Visible"; return id }, errDisk, 6},
 		{"the count fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "SubIssueCounts"; return id }, errDisk, 7},
 		{"no relations", func(_ *world, rel *fakeRelations, id uuid.UUID) uuid.UUID { rel.relations = nil; return id }, nil, 4},

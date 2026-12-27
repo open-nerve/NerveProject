@@ -16,7 +16,7 @@ import (
 type IssueRefs interface {
 	// IssueRefs answers, by id, those of the work items ids that are
 	// undeleted, archived or not, in a project among grants, archived or
-	// not, and that the guest rule, domain.Issue.HiddenFrom, does not hide
+	// not, and that the guest rule, domain.HiddenFrom, does not hide
 	// from reader by his grant there; another workspace's work item is in
 	// no project of grants. One read, in the transaction ctx carries or on
 	// the pool; none for no ids.

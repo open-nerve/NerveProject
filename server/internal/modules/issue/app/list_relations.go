@@ -46,7 +46,7 @@ func (u *ListIssueRelations) Execute(ctx context.Context, id uuid.UUID) ([]Issue
 		for n, r := range relations {
 			ids[n] = r.Other(i.ID)
 		}
-		others, err := u.d.Relations.GetIssues(ctx, ids)
+		others, err := u.d.Relations.IssueSummaries(ctx, ids)
 		if err != nil {
 			return err
 		}
@@ -61,7 +61,7 @@ func (u *ListIssueRelations) Execute(ctx context.Context, id uuid.UUID) ([]Issue
 		// The source was authorized independently; ordinary scope can omit its
 		// archived project and must never widen the explicit source grant.
 		g[i.ProjectID] = sourceGrant
-		var visible []domain.Issue
+		var visible []domain.IssueSummary
 		for _, o := range others {
 			grant, ok := g[o.ProjectID]
 			if ok && o.ArchivedAt == nil && !o.HiddenFrom(actor.UserID, grant.OwnOnly) {
@@ -72,7 +72,7 @@ func (u *ListIssueRelations) Execute(ctx context.Context, id uuid.UUID) ([]Issue
 		if err != nil {
 			return err
 		}
-		byID := make(map[uuid.UUID]domain.Issue, len(seen))
+		byID := make(map[uuid.UUID]domain.IssueSummary, len(seen))
 		for _, o := range seen {
 			byID[o.ID] = o
 		}

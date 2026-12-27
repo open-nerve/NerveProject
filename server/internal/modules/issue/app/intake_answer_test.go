@@ -36,7 +36,7 @@ func (c locksClockAt) Now() time.Time {
 // is in the store.
 func newIntakeRead(stored *domain.IntakeFacts) (*app.GetIssue, *world, *fakeIntake, uuid.UUID) {
 	_, w, id := newGet()
-	w.issues.others = map[uuid.UUID]domain.Issue{dup: {ID: dup, WorkspaceID: acme, ProjectID: web, SequenceID: 9, CreatedByID: &carol}}
+	w.issues.others = map[uuid.UUID]domain.Issue{dup: {IssueSummary: domain.IssueSummary{ID: dup, WorkspaceID: acme, ProjectID: web, SequenceID: 9, CreatedByID: &carol}}}
 	intake := &fakeIntake{fakeIssues: w.issues, facts: map[uuid.UUID]domain.IntakeFacts{}}
 	if stored != nil {
 		intake.facts[id] = *stored
@@ -84,7 +84,7 @@ func TestADetailAnswersItsIntakeRowAsOfItsMoment(t *testing.T) {
 		{"a duplicate of one not there", intakeOf(domain.IntakeDuplicate, nil, &missing), func(*world) {}, intakeOf(domain.IntakeDuplicate, nil, nil),
 			&missing},
 		{"a duplicate of another project's", intakeOf(domain.IntakeDuplicate, nil, &elsewhere), func(w *world) {
-			w.issues.others[elsewhere] = domain.Issue{ID: elsewhere, WorkspaceID: acme, ProjectID: uuid.NewV7(), CreatedByID: &carol}
+			w.issues.others[elsewhere] = domain.Issue{IssueSummary: domain.IssueSummary{ID: elsewhere, WorkspaceID: acme, ProjectID: uuid.NewV7(), CreatedByID: &carol}}
 		}, intakeOf(domain.IntakeDuplicate, nil, nil), &elsewhere},
 		{"a duplicate the guest rule hides", intakeOf(domain.IntakeDuplicate, nil, &dup), ownOnly, intakeOf(domain.IntakeDuplicate, nil, nil), &dup},
 		{"a duplicate the guest made", intakeOf(domain.IntakeDuplicate, nil, &dup), func(w *world) {

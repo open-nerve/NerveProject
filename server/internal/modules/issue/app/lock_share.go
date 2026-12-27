@@ -42,7 +42,7 @@ func (l Locks) share(ctx context.Context, actor shared.Actor, id uuid.UUID, acti
 		case !found:
 			return domain.ErrIssueNotFound
 		}
-		on := domain.Issue{ID: i.ID, WorkspaceID: i.WorkspaceID, ProjectID: i.ProjectID, CreatedByID: i.CreatedByID}
+		on := domain.IssueSummary{ID: i.ID, WorkspaceID: i.WorkspaceID, ProjectID: i.ProjectID, CreatedByID: i.CreatedByID}
 		if _, err := l.decide(ctx, actor, action, i.WorkspaceID, i.ProjectID, &on, domain.ErrIssueNotFound); err != nil {
 			return err
 		}

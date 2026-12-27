@@ -126,16 +126,16 @@ func (u *IssueCreation) createLocked(ctx context.Context, actorID, projectID uui
 // to it, read last (M7 P1a spec 2.3), which the creation's subscribing him
 // makes so. A creation and a draft's publication answer it alike.
 func (u *IssueCreation) answer(ctx context.Context, actorID uuid.UUID, created domain.Issue) (domain.Issue, error) {
-	items := []domain.Issue{created}
+	items := []domain.IssueSummary{created.IssueSummary}
 	if err := projectAttachments(ctx, u.d.Attachments, items); err != nil {
 		return domain.Issue{}, err
 	}
-	subscribed, err := u.d.Issues.IsSubscribed(ctx, created.ID, actorID)
-	if err != nil {
+	created.IssueSummary = items[0]
+	var err error
+	if created.Subscribed, err = u.d.Issues.IsSubscribed(ctx, created.ID, actorID); err != nil {
 		return domain.Issue{}, err
 	}
-	items[0].Subscribed = subscribed
-	return items[0], nil
+	return created, nil
 }
 
 func (u *IssueCreation) prepareLocked(ctx context.Context, actorID, projectID uuid.UUID, h held, in domain.NewIssue, place placement) (preparedIssue, error) {
@@ -148,7 +148,7 @@ func (u *IssueCreation) prepareLocked(ctx context.Context, actorID, projectID uu
 		return preparedIssue{}, err
 	}
 	clean := u.d.Sanitizer.Clean(*in.DescriptionHTML)
-	mentions, subscribers, err := descriptionTargets(ctx, u.d.Members, domain.Issue{ProjectID: projectID, CreatedByID: &actorID}, clean.MentionIDs)
+	mentions, subscribers, err := descriptionTargets(ctx, u.d.Members, projectID, &actorID, clean.MentionIDs)
 	if err != nil {
 		return preparedIssue{}, err
 	}

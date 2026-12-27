@@ -78,7 +78,7 @@ func TestFlatIssueList(t *testing.T) {
 	wantAll := []uuid.UUID{ids[1], ids[0], ids[2], ids[3], ids[7], ids[8]}
 	rows := query(t, base())
 	checkFlatIDs(t, rows, wantAll)
-	if rows[1].Issue.SubIssuesCount != 3 || len(rows[1].Issue.AssigneeIDs) != 2 || len(rows[1].Issue.LabelIDs) != 2 || rows[1].Issue.DescriptionHTML != "" {
+	if rows[1].Issue.SubIssuesCount != 3 || len(rows[1].Issue.AssigneeIDs) != 2 || len(rows[1].Issue.LabelIDs) != 2 {
 		t.Fatalf("projection/count/complete arrays: %+v", rows[1])
 	}
 	for _, row := range rows {

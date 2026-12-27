@@ -81,7 +81,7 @@ func TestEveryReadAnswersTheMemberships(t *testing.T) {
 	exec(t, pool, "ANALYZE cycle_issues, module_issues")
 	want := map[uuid.UUID]membership{p: {cycle: &sprint}, a: {cycle: &old, modules: []uuid.UUID{m1, m2}}, b: {}, c: {}}
 
-	check := func(t *testing.T, read string, issues []domain.Issue, n int) {
+	check := func(t *testing.T, read string, issues []domain.IssueSummary, n int) {
 		t.Helper()
 		if len(issues) != n {
 			t.Fatalf("%s read %d work items, want %d", read, len(issues), n)
@@ -102,13 +102,21 @@ func TestEveryReadAnswersTheMemberships(t *testing.T) {
 		if err != nil || !found {
 			t.Fatalf("GetIssue(%s) = %v, %v", id, found, err)
 		}
-		check(t, "GetIssue", []domain.Issue{i}, 1)
+		check(t, "GetIssue", []domain.IssueSummary{i.IssueSummary}, 1)
 	}
-	issues, err := s.GetIssues(ctx, []uuid.UUID{c, b, a, p})
+	full, err := s.GetIssues(ctx, []uuid.UUID{c, b, a, p})
 	if err != nil {
 		t.Fatal(err)
 	}
+	issues := make([]domain.IssueSummary, len(full))
+	for n, i := range full {
+		issues[n] = i.IssueSummary
+	}
 	check(t, "GetIssues", issues, 4)
+	if issues, err = s.IssueSummaries(ctx, []uuid.UUID{c, b, a, p}); err != nil {
+		t.Fatal(err)
+	}
+	check(t, "IssueSummaries", issues, 4)
 	if issues, err = s.SubIssues(ctx, p, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +140,7 @@ func TestEveryReadAnswersTheMemberships(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", list.name, err)
 		}
-		issues := make([]domain.Issue, len(rows))
+		issues := make([]domain.IssueSummary, len(rows))
 		for n, r := range rows {
 			issues[n] = r.Issue
 		}

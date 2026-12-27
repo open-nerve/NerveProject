@@ -21,7 +21,7 @@ type grants map[uuid.UUID]shared.Grant
 // (Grant.OwnOnly), read in one count; and with its parent only when he
 // sees it (hideParents). A work item of a project without a grant in
 // grants is an error: every answer is decided first.
-func (l Locks) seen(ctx context.Context, actor uuid.UUID, g grants, items ...domain.Issue) ([]domain.Issue, error) {
+func (l Locks) seen(ctx context.Context, actor uuid.UUID, g grants, items ...domain.IssueSummary) ([]domain.IssueSummary, error) {
 	if len(items) == 0 {
 		return nil, nil
 	}
@@ -65,7 +65,7 @@ func (l Locks) seen(ctx context.Context, actor uuid.UUID, g grants, items ...dom
 // read does not find, is hidden. Nothing is read when no place is guarded,
 // as under a grant that shows him every work item. A failing read is its
 // error.
-func hideParents(ctx context.Context, issues IssueRefReader, actor uuid.UUID, items []domain.Issue, guarded []int) error {
+func hideParents(ctx context.Context, issues IssueRefReader, actor uuid.UUID, items []domain.IssueSummary, guarded []int) error {
 	if len(guarded) == 0 {
 		return nil
 	}
@@ -106,17 +106,18 @@ func (l Locks) seenOne(ctx context.Context, actor uuid.UUID, grant shared.Grant,
 // work item in full but a creation's, which has no intake row, is this
 // one.
 func (l Locks) seenAt(ctx context.Context, actor uuid.UUID, grant shared.Grant, i domain.Issue, clock Clock) (domain.Issue, error) {
-	out, err := l.seen(ctx, actor, grants{i.ProjectID: grant}, i)
+	shown, err := l.seen(ctx, actor, grants{i.ProjectID: grant}, i.IssueSummary)
 	if err != nil {
 		return domain.Issue{}, err
 	}
-	if out[0].Intake, err = l.intakeSeen(ctx, actor, grant, i, clock); err != nil {
+	i.IssueSummary = shown[0]
+	if i.Intake, err = l.intakeSeen(ctx, actor, grant, i, clock); err != nil {
 		return domain.Issue{}, err
 	}
-	if out[0].Subscribed, err = l.issues.IsSubscribed(ctx, i.ID, actor); err != nil {
+	if i.Subscribed, err = l.issues.IsSubscribed(ctx, i.ID, actor); err != nil {
 		return domain.Issue{}, err
 	}
-	return out[0], nil
+	return i, nil
 }
 
 // intakeSeen is the intake row of the work item i as the caller actor, by

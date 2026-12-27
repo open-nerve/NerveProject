@@ -97,15 +97,14 @@ func newIntakeList(clock func(*callLog) app.Clock) *intakeListWorld {
 // position in -created_at.
 func intakeRecord(id, by uuid.UUID, parent *uuid.UUID, facts *domain.IntakeFacts) app.IntakeRecord {
 	return app.IntakeRecord{Total: 7, Position: domain.IntakeCursor{Order: "-created_at", At: clockNow, ID: id},
-		Issue: domain.Issue{ID: id, WorkspaceID: acme, ProjectID: web, CreatedByID: &by, ParentID: parent, SubIssuesCount: 4,
-			AssigneeIDs: []uuid.UUID{bob}, LabelIDs: []uuid.UUID{}, ModuleIDs: []uuid.UUID{}, Intake: facts}}
+		Issue: domain.IntakeIssue{IssueSummary: domain.IssueSummary{ID: id, WorkspaceID: acme, ProjectID: web, CreatedByID: &by, ParentID: parent, SubIssuesCount: 4, AssigneeIDs: []uuid.UUID{bob}, LabelIDs: []uuid.UUID{}, ModuleIDs: []uuid.UUID{}}, Intake: *facts}}
 }
 
 // listedRow is the record r as the list answers it: its parent parent,
 // count attachments, its intake row facts.
-func listedRow(r app.IntakeRecord, parent *uuid.UUID, count int64, facts *domain.IntakeFacts) domain.Issue {
+func listedRow(r app.IntakeRecord, parent *uuid.UUID, count int64, facts *domain.IntakeFacts) domain.IntakeIssue {
 	i := r.Issue
-	i.ParentID, i.AttachmentCount, i.Intake = parent, count, facts
+	i.ParentID, i.AttachmentCount, i.Intake = parent, count, *facts
 	return i
 }
 
@@ -129,14 +128,14 @@ func TestListIntakeIssuesReadsAPageAsTheProjectListTrimsIt(t *testing.T) {
 		name    string
 		grant   shared.Grant
 		parents []uuid.UUID // read for the guest rule
-		want    func(rows []app.IntakeRecord) []domain.Issue
+		want    func(rows []app.IntakeRecord) []domain.IntakeIssue
 	}{
-		{"an own-only guest", ownOnly, []uuid.UUID{parentHidden, parentOwn}, func(rows []app.IntakeRecord) []domain.Issue {
-			return []domain.Issue{listedRow(rows[0], nil, 2, pending), listedRow(rows[1], &parentOwn, 0, snoozed),
+		{"an own-only guest", ownOnly, []uuid.UUID{parentHidden, parentOwn}, func(rows []app.IntakeRecord) []domain.IntakeIssue {
+			return []domain.IntakeIssue{listedRow(rows[0], nil, 2, pending), listedRow(rows[1], &parentOwn, 0, snoozed),
 				listedRow(rows[2], nil, 0, intakeOf(domain.IntakeDuplicate, nil, nil)), listedRow(rows[3], nil, 0, intakeOf(domain.IntakeDuplicate, nil, &targetOwn))}
 		}},
-		{"a member", shared.Grant{ProjectRole: shared.RoleMember}, nil, func(rows []app.IntakeRecord) []domain.Issue {
-			return []domain.Issue{listedRow(rows[0], &parentHidden, 2, pending), listedRow(rows[1], &parentOwn, 0, snoozed),
+		{"a member", shared.Grant{ProjectRole: shared.RoleMember}, nil, func(rows []app.IntakeRecord) []domain.IntakeIssue {
+			return []domain.IntakeIssue{listedRow(rows[0], &parentHidden, 2, pending), listedRow(rows[1], &parentOwn, 0, snoozed),
 				listedRow(rows[2], nil, 0, intakeOf(domain.IntakeDuplicate, nil, &targetHidden)), listedRow(rows[3], nil, 0, intakeOf(domain.IntakeDuplicate, nil, &targetOwn))}
 		}},
 	} {
@@ -144,7 +143,7 @@ func TestListIntakeIssuesReadsAPageAsTheProjectListTrimsIt(t *testing.T) {
 			w := newIntakeList(loggedNow)
 			w.auth.grants = []shared.Grant{tt.grant}
 			for id, by := range map[uuid.UUID]uuid.UUID{parentHidden: carol, parentOwn: alice, targetHidden: carol, targetOwn: alice, afterParent: carol, afterTarget: carol} {
-				w.issues.others[id] = domain.Issue{ID: id, WorkspaceID: acme, ProjectID: web, CreatedByID: &by}
+				w.issues.others[id] = domain.Issue{IssueSummary: domain.IssueSummary{ID: id, WorkspaceID: acme, ProjectID: web, CreatedByID: &by}}
 			}
 			w.attachments.counts[a] = 2
 			rows := []app.IntakeRecord{intakeRecord(a, alice, &parentHidden, pending), intakeRecord(b, alice, &parentOwn, snoozed),
@@ -186,7 +185,7 @@ func TestListIntakeIssuesAnswersAtTheMomentItReadsAt(t *testing.T) {
 	id, till := uuid.NewV7(), clockNow.Add(30*time.Minute)
 	w.rows.pages = [][]app.IntakeRecord{{intakeRecord(id, alice, nil, intakeOf(domain.IntakeSnoozed, &till, nil))}}
 	page, err := w.uc.Execute(as(alice), web, nil)
-	if err != nil || len(page.Data) != 1 || !reflect.DeepEqual(page.Data[0].Intake, intakeOf(domain.IntakeSnoozed, &till, nil)) {
+	if err != nil || len(page.Data) != 1 || !reflect.DeepEqual(page.Data[0].Intake, *intakeOf(domain.IntakeSnoozed, &till, nil)) {
 		t.Fatalf("Execute() = %+v, %v; want the row snoozed till %s", page, err, till)
 	}
 	if len(w.rows.reads) != 1 || !w.rows.reads[0].Now.Equal(clockNow) {

@@ -48,7 +48,7 @@ func newTriageWith(t *testing.T, locks app.Clock) *triageWorld {
 	_, w, id := newUpdate()
 	w.project.locked.IntakeView = true
 	w.issues.issue.StateID = triage.ID
-	w.issues.others = map[uuid.UUID]domain.Issue{dup: {ID: dup, WorkspaceID: acme, ProjectID: web, SequenceID: 9, CreatedByID: &carol}}
+	w.issues.others = map[uuid.UUID]domain.Issue{dup: {IssueSummary: domain.IssueSummary{ID: dup, WorkspaceID: acme, ProjectID: web, SequenceID: 9, CreatedByID: &carol}}}
 	intake := &fakeIntake{fakeIssues: w.issues, facts: map[uuid.UUID]domain.IntakeFacts{id: {Status: domain.IntakePending}}}
 	w.locks = app.NewLocks(w.project, intake, w.auth, fakeGate{}, fakeTx{log: w.log}, noIssueAttachments{}, locks)
 	events := &recordedEvents{t: t}

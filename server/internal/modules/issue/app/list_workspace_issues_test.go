@@ -69,7 +69,7 @@ func TestListWorkspaceIssuesWithoutProjects(t *testing.T) {
 	u, w, p, d := workspaceList(t)
 	d.projects = nil
 	page, err := u.Execute(as(alice), "acme", map[string][]string{"subscriber_id": {"me"}})
-	if err != nil || !reflect.DeepEqual(page, app.IssueListPage{Data: []domain.Issue{}}) || len(p.calls) != 0 || len(p.reads) != 0 {
+	if err != nil || !reflect.DeepEqual(page, app.IssueListPage{Data: []domain.IssueSummary{}}) || len(p.calls) != 0 || len(p.reads) != 0 {
 		t.Fatal(page, err, p.calls)
 	}
 	if want := []string{"Begin", line("WorkspaceBySlug", "acme"), line("Authorize", alice, domain.ActionListWorkspaceIssues, acme, uuid.Nil()), line("Visible", acme, alice)}; !slices.Equal(w.log.calls, want) {

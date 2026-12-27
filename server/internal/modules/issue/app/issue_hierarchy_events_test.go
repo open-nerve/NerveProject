@@ -163,7 +163,7 @@ func TestRelationEvents(t *testing.T) {
 // requested_on, the work item reading relates_to, alice's at the clock's one reading, a new id each.
 func TestRelatingSeveralPublishesTheirEventsAtOnce(t *testing.T) {
 	_, w, rel, id, r := newRelate()
-	third := domain.Issue{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: web, SequenceID: 9, Name: "Third", StateID: backlog.ID, CreatedByID: &bob}
+	third := domain.Issue{IssueSummary: domain.IssueSummary{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: web, SequenceID: 9, Name: "Third", StateID: backlog.ID, CreatedByID: &bob}}
 	w.issues.others[third.ID] = third
 	p := &recordedEvents{t: t, before: func(shared.Event) {
 		if len(rel.inserted) != 3 || rel.marked == nil || len(rel.marked.IDs) != 4 || len(w.issues.activities) != 6 {

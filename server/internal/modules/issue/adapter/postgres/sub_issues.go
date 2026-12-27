@@ -28,14 +28,14 @@ func (s *Store) SubIssueCounts(ctx context.Context, actor uuid.UUID, ids []uuid.
 // SubIssues reads the undeleted, unarchived work items directly under the
 // work item parent, those the account by created when by is not nil, in
 // the order of their creation (M4 design 3.9).
-func (s *Store) SubIssues(ctx context.Context, parent uuid.UUID, by *uuid.UUID) ([]domain.Issue, error) {
+func (s *Store) SubIssues(ctx context.Context, parent uuid.UUID, by *uuid.UUID) ([]domain.IssueSummary, error) {
 	rows, err := s.queries(ctx).SubIssues(ctx, gen.SubIssuesParams{ParentID: parent, CreatedBy: by})
 	if err != nil {
 		return nil, fmt.Errorf("read the sub-items of work item %s: %w", parent, err)
 	}
-	issues := make([]domain.Issue, len(rows))
+	issues := make([]domain.IssueSummary, len(rows))
 	for n, r := range rows {
-		issues[n] = issueOf(gen.GetIssueRow(r))
+		issues[n] = summaryOf(gen.IssueSummariesRow(r))
 	}
 	return issues, nil
 }

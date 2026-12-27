@@ -26,9 +26,8 @@ func (h handler) AddSubIssues(ctx context.Context, req gen.AddSubIssuesRequestOb
 	return gen.AddSubIssues200JSONResponse(issueList(items)), nil
 }
 
-// issueList lists items in order, using [] for none. Each explicit Issue
-// mapping omits description_html, which only the detail contract exposes.
-func issueList(items []domain.Issue) gen.IssueList {
+// issueList lists items in order, using [] for none.
+func issueList(items []domain.IssueSummary) gen.IssueList {
 	data := make([]gen.Issue, len(items))
 	for n, i := range items {
 		data[n] = issueRow(i)

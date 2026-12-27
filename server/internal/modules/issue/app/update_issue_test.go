@@ -93,9 +93,9 @@ func TestUpdateIssueWritesTheChangesAndTheirRows(t *testing.T) {
 	low := domain.PriorityLow
 	got, err := uc.Execute(as(alice), id, domain.IssuePatch{Name: name(" Mend "), StateID: &done.ID, Priority: &low,
 		AssigneeIDs: set(out, dave, carol), LabelIDs: set(docs, ui)})
-	want := domain.Issue{ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Mend", StateID: done.ID, Priority: low,
+	want := domain.Issue{IssueSummary: domain.IssueSummary{ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Mend", StateID: done.ID, Priority: low,
 		SortOrder: 65535, CompletedAt: &clockNow, AssigneeIDs: []uuid.UUID{carol, out, dave}, LabelIDs: []uuid.UUID{ui, docs}, CreatedByID: &carol,
-		UpdatedByID: &alice, CreatedAt: earlier, UpdatedAt: clockNow}
+		UpdatedByID: &alice, CreatedAt: earlier, UpdatedAt: clockNow}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("Execute() = %+v, %v; want %+v", got, err, want)
 	}
@@ -135,9 +135,9 @@ func TestUpdateIssueThatChangesNothingWritesNothing(t *testing.T) {
 		t.Run(what, func(t *testing.T) {
 			uc, w, id := newUpdate()
 			got, err := uc.Execute(as(alice), id, p)
-			want := domain.Issue{ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Fix", StateID: backlog.ID, Priority: high,
+			want := domain.Issue{IssueSummary: domain.IssueSummary{ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Fix", StateID: backlog.ID, Priority: high,
 				SortOrder: 65535, AssigneeIDs: []uuid.UUID{bob, out}, LabelIDs: []uuid.UUID{bug}, CreatedByID: &carol, UpdatedByID: &carol,
-				CreatedAt: earlier, UpdatedAt: earlier}
+				CreatedAt: earlier, UpdatedAt: earlier}}
 			if err != nil || !reflect.DeepEqual(got, want) {
 				t.Errorf("Execute() = %+v, %v; want %+v", got, err, want)
 			}

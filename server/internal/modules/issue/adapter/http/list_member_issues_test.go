@@ -39,7 +39,7 @@ func (f *fakeMemberList) Execute(ctx context.Context, slug string, id uuid.UUID,
 var memberListPath = "/api/v0/workspaces/acme/members/" + webID.String() + "/issues"
 
 func TestMemberIssueListEnvelope(t *testing.T) {
-	row := []domain.Issue{webSeven, webEight}
+	row := []domain.IssueSummary{webSeven.IssueSummary, webEight.IssueSummary}
 	for _, tt := range []struct {
 		name, query string
 		page        app.IssueListPage
