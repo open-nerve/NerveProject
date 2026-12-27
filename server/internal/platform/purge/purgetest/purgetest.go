@@ -6,9 +6,11 @@ package purgetest
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 	"uuid"
@@ -31,6 +33,19 @@ func ids(ns ...int) []uuid.UUID {
 		out[i] = ID(n)
 	}
 	return out
+}
+
+// rowOf names id as a test does: by its row's number, none for a cursor's
+// zero id, or as it is when it is no row's.
+func rowOf(id uuid.UUID) string {
+	if id == uuid.Nil() {
+		return "none"
+	}
+	n := int(binary.BigEndian.Uint64(append([]byte{0, 0}, id[10:]...)))
+	if ID(n) != id {
+		return id.String()
+	}
+	return strconv.Itoa(n)
 }
 
 // All purges every table of p, limit rows a page, and answers how many rows
@@ -83,7 +98,8 @@ func (c Table) Check(t *testing.T) {
 		}
 		got, err := c.Purger.Page(ctx, cutoff, 1, from)
 		if err != nil || got.Scanned != scanned || got.Deleted != scanned || scanned > 0 && got.Cursor != (purge.Cursor{Table: c.Name, After: ID(last)}) {
-			t.Fatalf("%s: a page of one after %d = %+v, %v; want %d deleted, the last %d", name, after, got, err, scanned, last)
+			t.Fatalf("%s: a page of one after %d: %d read, %d deleted, the last %s of %q, %v; want %d of each, the last %d",
+				name, after, got.Scanned, got.Deleted, rowOf(got.Cursor.After), got.Cursor.Table, err, scanned, last)
 		}
 	}
 	remain := func(name string, all []int, want ...int) {
@@ -93,7 +109,11 @@ func (c Table) Check(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !slices.Equal(left, ids(want...)) {
-			t.Fatalf("%s: of the rows %v there remain %v, want %v", name, all, left, want)
+			rows := make([]string, len(left))
+			for i, id := range left {
+				rows[i] = rowOf(id)
+			}
+			t.Fatalf("%s: of the rows %v there remain %v, want %v", name, all, rows, want)
 		}
 	}
 	// The row deleted first is neither the first by id nor the last.
