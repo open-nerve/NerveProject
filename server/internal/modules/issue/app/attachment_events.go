@@ -12,7 +12,9 @@ import (
 // AttachmentChangeStore writes the activity and issue stamp in the existing
 // transaction under the publisher's project write lock; it never opens one.
 type AttachmentChangeStore interface {
-	GetIssue(ctx context.Context, id uuid.UUID) (domain.Issue, bool, error)
+	// AttachmentIssue reads the work item; without a transaction in ctx it is
+	// an error, before anything is written.
+	AttachmentIssue(ctx context.Context, id uuid.UUID) (domain.Issue, bool, error)
 	InsertActivities(ctx context.Context, rows []ActivityRow) error
 	MarkChanged(ctx context.Context, r ChangedRows) error
 }
@@ -24,7 +26,7 @@ func NewAttachmentChanges(rows AttachmentChangeStore) shared.EventSubscriber {
 			if err != nil {
 				return err
 			}
-			item, found, err := rows.GetIssue(ctx, id)
+			item, found, err := rows.AttachmentIssue(ctx, id)
 			if err != nil {
 				return err
 			}

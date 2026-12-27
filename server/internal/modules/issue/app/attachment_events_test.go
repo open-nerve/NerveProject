@@ -17,12 +17,12 @@ import (
 // change it is told of.
 type attachmentChanges struct {
 	item    *domain.Issue
-	failure error // GetIssue's
+	failure error // AttachmentIssue's
 	insert  func(context.Context, ActivityRow) error
 	changed *ChangedRows
 }
 
-func (f *attachmentChanges) GetIssue(_ context.Context, id uuid.UUID) (domain.Issue, bool, error) {
+func (f *attachmentChanges) AttachmentIssue(_ context.Context, id uuid.UUID) (domain.Issue, bool, error) {
 	if f.failure != nil || f.item == nil || f.item.ID != id {
 		return domain.Issue{}, false, f.failure
 	}
