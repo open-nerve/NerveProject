@@ -12,7 +12,7 @@ import { toasts } from "@/lib/fake-toast";
 import type { IProjectMemberDetails } from "@/store/member/project/project-member.store";
 import { projectMemberDetailsOf, projectOf } from "@/store/project/fake-projects";
 import type { ConfirmProjectMemberRemove } from "./confirm-project-member-remove";
-import { ProjectMembersTable } from "./member-list-item";
+import { ProjectMembersTable } from "./members-table";
 
 // How the members page closes the dialog that asked for a removal or the caller's leaving (M3 design 7.1, 7.6; spec
 // §3 #6, A-M2): only once nerve has made the change, in the session it was sent in. The rows render on the server for

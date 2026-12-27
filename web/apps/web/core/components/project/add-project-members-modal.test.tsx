@@ -1,8 +1,11 @@
+// @vitest-environment jsdom
 /**
  * Copyright (c) 2026-present OpenNerve
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectMember, ProjectMembersAdd } from "@nerve/api-client";
@@ -77,6 +80,41 @@ beforeEach(() => {
 });
 
 describe("AddProjectMembersModal", () => {
+  it("empties once it has gone, and never what is chosen in it once it is open again", async () => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    vi.useFakeTimers();
+    const root = createRoot(document.createElement("div"));
+    const show = (isOpen: boolean) =>
+      act(async () =>
+        root.render(
+          <AddProjectMembersModal isOpen={isOpen} onClose={page.onClose} workspaceSlug="acme" projectId={web.id} />
+        )
+      );
+    // the member select as it was rendered last
+    const members = () => shown.searchSelects.at(-1) as { value?: string; onChange: (userId: string) => void };
+    const choose = (userId: string) => act(async () => members().onChange(userId));
+    const cancel = () =>
+      act(async () =>
+        shown.buttons.findLast((button) => button.children === "cancel")?.onClick?.({ preventDefault: () => {} })
+      );
+    await show(true);
+    await choose("u-ann");
+    await cancel();
+    await show(false);
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    await show(true);
+    await choose("u-wes");
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(members().value).toBe("u-wes");
+    await cancel();
+    await show(false);
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    await show(true);
+    expect(members().value).toBe("");
+    await act(async () => root.unmount());
+    vi.useRealTimers();
+  });
+
   it("offers the workspace's active members who are not the project's", () => {
     expect(render().options?.map((option) => option.value)).toEqual(["u-ann", "u-wes", "u-gus"]);
   });

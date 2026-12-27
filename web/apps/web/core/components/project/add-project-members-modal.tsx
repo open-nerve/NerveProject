@@ -21,6 +21,7 @@ import { CustomSelect, CustomSearchSelect, EModalPosition, EModalWidth, ModalCor
 // helpers
 // hooks
 import { useMember } from "@/hooks/store/use-member";
+import { useEmptiedOnceClosed } from "@/hooks/use-emptied-once-closed";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
 import { followInSession } from "@/lib/in-session";
@@ -81,12 +82,14 @@ export const AddProjectMembersModal = observer(function AddProjectMembersModal(p
     (userId) => memberships?.[userId]?.is_active && getProjectMemberDetails(userId, projectId) === null
   );
 
+  useEmptiedOnceClosed(isOpen, reset);
+
   // The modal waits for nerve, and cannot be closed meanwhile: it closes once nerve has added them; a refusal shows
   // nerve's reason and keeps the form. The page follows the adding only in the session that sent it (M3 design 7.1).
   const onSubmit = (formData: FormValues) =>
     followInSession(() => bulkAddMembersToProject(projectId, formData), {
       done: () => {
-        handleClose();
+        onClose();
         setToast({
           title: t("toast.success"),
           type: TOAST_TYPE.SUCCESS,
@@ -95,15 +98,6 @@ export const AddProjectMembersModal = observer(function AddProjectMembersModal(p
       },
       failed: toastRefusal,
     });
-
-  const handleClose = () => {
-    onClose();
-
-    const timeout = setTimeout(() => {
-      reset(defaultValues);
-      clearTimeout(timeout);
-    }, 500);
-  };
 
   const appendField = () => {
     append({
@@ -145,7 +139,7 @@ export const AddProjectMembersModal = observer(function AddProjectMembersModal(p
   return (
     <ModalCore
       isOpen={isOpen}
-      handleClose={isSubmitting ? undefined : handleClose}
+      handleClose={isSubmitting ? undefined : onClose}
       position={EModalPosition.CENTER}
       width={EModalWidth.XXL}
     >
@@ -269,7 +263,7 @@ export const AddProjectMembersModal = observer(function AddProjectMembersModal(p
             {t("common.add_more")}
           </button>
           <div className="flex items-center gap-2">
-            <Button variant="secondary" size="lg" onClick={handleClose} disabled={isSubmitting}>
+            <Button variant="secondary" size="lg" onClick={onClose} disabled={isSubmitting}>
               {t("cancel")}
             </Button>
             <Button variant="primary" size="lg" type="submit" loading={isSubmitting}>

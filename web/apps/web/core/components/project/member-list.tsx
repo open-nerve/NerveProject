@@ -18,7 +18,7 @@ import { useMember } from "@/hooks/store/use-member";
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
 import { MemberListFiltersDropdown } from "./dropdowns/filters/member-list";
-import { ProjectMembersTable } from "./member-list-item";
+import { ProjectMembersTable } from "./members-table";
 import { AddProjectMembersModal } from "./add-project-members-modal";
 
 type TProjectMemberListProps = {
