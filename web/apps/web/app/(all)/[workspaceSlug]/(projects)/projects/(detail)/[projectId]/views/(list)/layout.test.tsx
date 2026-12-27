@@ -103,8 +103,9 @@ const dialogShown = () => [
 const rows = () => [...host.querySelectorAll("a[href*='/views/v-']")].map((link) => link.textContent);
 /** What the caller asked nerve: each request's method and path. */
 const asked = (nerve: FakeNerve) => nerve.calls.map(({ method, path }) => `${method} ${path}`);
-/** Types query into the header's search, as a person does. */
+/** Opens the header's search and types query into it, as a person does. */
 async function search(query: string) {
+  await act(async () => button("common.search.label", "header")?.click());
   const input = host.querySelector<HTMLInputElement>("header input");
   await act(async () => {
     if (!input) return;
@@ -198,7 +199,7 @@ it.each([
 ])("gives $caller.who the list's search, filters and order, and a new view if he may create one", async (each) => {
   const { nerve, web } = await opened(each.caller);
   await listViews(nerve, web, [viewOf(web, "Bugs", ME)]);
-  expect(host.querySelector("header input")).not.toBeNull();
+  expect(button("common.search.label", "header")).toBeDefined();
   expect(button("common.filters", "header")).toBeDefined();
   expect(button("common.filters", "nav")).toBeDefined();
   const add = button("project_views.add_view", "header");
@@ -225,6 +226,7 @@ it("keeps the page's search for its project alone: another project's list opens 
   await act(async () => where.navigate?.(`/acme/projects/${ops.id}/views`));
   await settle();
   await listViews(nerve, ops, [viewOf(ops, "Bugs", ME), viewOf(ops, "Infra", ME)]);
-  expect(host.querySelector<HTMLInputElement>("header input")?.value).toBe("");
+  expect(host.querySelector("header input")).toBeNull();
+  expect(button("common.search.label", "header")).toBeDefined();
   expect(rows()).toEqual(["Bugs", "Infra"]);
 });
