@@ -32,7 +32,9 @@ func TestBootstrapTakesWhatEachModuleOffers(t *testing.T) {
 			}
 		}
 		for _, s := range p.TypesInfo.Selections {
-			used[types.TypeString(s.Recv(), nil)+"."+s.Obj().Name()] = true
+			if s.Obj().Pkg() != nil && s.Obj().Pkg().Path() != p.PkgPath {
+				used[types.TypeString(s.Recv(), nil)+"."+s.Obj().Name()] = true
+			}
 		}
 	}
 	offers := 0

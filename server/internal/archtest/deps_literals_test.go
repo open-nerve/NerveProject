@@ -23,10 +23,10 @@ var partialDeps = map[string]string{
 }
 
 // TestDepsLiteralsGiveEveryField holds every literal of a *Deps struct in the
-// production code to give all of its fields. No New checks its dependencies,
-// so one left out is a nil that shows at its first use, to whoever makes that
-// request; a dependency added to a module is asked for here at every place
-// that builds it. The rule sees whether a field is written, not whether its
+// production code to give all of its fields. Hardly a New checks its
+// dependencies (asset's does), so one left out is a nil that shows at its
+// first use, to whoever makes that request; a dependency added to a module is
+// asked for here at every place that builds it. The rule sees whether a field is written, not whether its
 // value is there yet: a wiring field read before it is filled passes.
 func TestDepsLiteralsGiveEveryField(t *testing.T) {
 	pkgs := typedPackages(t)

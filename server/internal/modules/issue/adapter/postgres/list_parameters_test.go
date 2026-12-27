@@ -84,10 +84,11 @@ func TestListParametersOfManyDateConditions(t *testing.T) {
 // The grouped and the subgrouped list select as the ungrouped one does: each
 // takes every parameter of its, as listParameters gives it, and beside them
 // its own grouping alone. A filter forgotten in one of the copies is a board
-// that quietly shows what the list leaves out. Between them the three reads
-// give every parameter a value, a cursor's key being a text, a number or
-// none; a new parameter that none of them gives is reported, for its value
-// belongs here.
+// that quietly shows what the list leaves out. Between them the first three
+// reads give every parameter a value, a cursor's key being a text, a number
+// or none; a new parameter that none of them gives is reported, for its value
+// belongs here. The last gives nothing: each array of the copies is empty as
+// the ungrouped list's is (TestListParameterMapping), never nil.
 func TestEachGroupingTakesEveryListParameter(t *testing.T) {
 	id, none, day := uuid.NewV7(), "none", shared.DateOf(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC))
 	ids, names := []uuid.UUID{id}, []app.ListName{{ID: id, Key: "k"}}
@@ -98,10 +99,14 @@ func TestEachGroupingTakesEveryListParameter(t *testing.T) {
 			Labels: either, Assignees: either, Cycles: either, Modules: either, Start: on, Target: on, SubIssues: true, Archived: true}},
 		Directories: app.ListDirectories{Projects: []app.VisibleProject{{ID: id, OwnOnly: true}}, States: []app.ListState{{ID: id, Group: "started", Key: "k"}},
 			Labels: names, Assignees: names, Cycles: names, Modules: names, AttachmentCounts: []app.AttachmentCount{{IssueID: id, Count: 1}}}}
-	given := map[string]bool{}
+	var reads []app.ListRead
 	for _, c := range []domain.ListCursor{{Order: "label_name", Key: []byte(`"k"`), ID: id}, {Order: "-sub_issues_count", Key: []byte("1"), ID: id},
 		{Order: "label_name", Key: []byte("null"), ID: id}} {
 		in.Query.Order, in.Query.Cursor = c.Order, &c
+		reads = append(reads, in)
+	}
+	given := map[string]bool{}
+	for _, in := range append(reads, app.ListRead{Query: domain.ListQuery{Order: "sort_order", Limit: 1}}) {
 		flat, err := listParameters(in)
 		if err != nil {
 			t.Fatal(err)
@@ -127,7 +132,7 @@ func TestEachGroupingTakesEveryListParameter(t *testing.T) {
 				name := got.Type().Field(n).Name
 				if from := want.FieldByName(name); from.IsValid() {
 					if !reflect.DeepEqual(got.Field(n).Interface(), from.Interface()) {
-						t.Errorf("%s.%s = %v; want the ungrouped list's, %v", got.Type().Name(), name, got.Field(n), from)
+						t.Errorf("%s.%s = %#v; want the ungrouped list's, %#v", got.Type().Name(), name, got.Field(n), from)
 					}
 				} else if !slices.Contains(copied.own, name) || got.Field(n).IsZero() {
 					t.Errorf("%s.%s = %v is no parameter of the ungrouped list, nor the grouping given", got.Type().Name(), name, got.Field(n))
