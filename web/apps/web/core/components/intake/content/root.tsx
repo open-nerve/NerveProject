@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { observer } from "mobx-react";
 import type { Location } from "react-router";
 // nerve imports
@@ -21,10 +21,11 @@ import { ReadFailure } from "@/components/common/read-failure";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
-import { ApiError } from "@/lib/api-error";
+import { ApiError, isUnavailable } from "@/lib/api-error";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useSession } from "@/lib/auth/use-session";
 import { problemMessageKey } from "@/lib/error-messages";
+import { OWN_READ, useOwnRead } from "@/lib/use-own-read";
 import { useSessionSWR } from "@/lib/use-session-swr";
 // local imports
 import { IntakeAcceptModal } from "../modals/accept";
@@ -58,9 +59,6 @@ const endsWith = (leaving: Leaving) =>
   leaving.kind === "preview" ||
   endsWithPage(leaving) ||
   (leaving.kind === "page" && selectedBy(leaving.from) !== selectedBy(leaving.to));
-
-/** Refusals of a read that say the caller cannot read the work item. */
-const UNREADABLE = new Set([401, 403, 404]);
 
 /**
  * The detail region of a project's intake page (P5a spec 2.6, 2.7), or of the notifications page's preview that
@@ -117,28 +115,15 @@ const IntakeSelection = observer(function IntakeSelection(props: TIntakeContentR
   const read = useSessionSWR(
     ["intake-issue", identity, workspaceSlug, projectId, issueId],
     (_identity, ws, project, id) => operations.fetch(ws, project, id),
-    { revalidateOnMount: false, revalidateOnReconnect: false }
+    OWN_READ
   );
-  const { mutate } = read;
-  // whether this selection's own read has answered: what SWR keeps of an earlier selection's is not its own
-  const [answered, setAnswered] = useState(false);
-  useEffect(() => {
-    let selected = true;
-    // mutate reads the work item anew, never joining an earlier read, and settles once SWR holds its answer
-    void mutate().finally(() => {
-      if (selected) setAnswered(true);
-    });
-    return () => {
-      selected = false;
-    };
-  }, [mutate]);
+  const { settled } = useOwnRead(read);
   // whether the caller is deleting the work item, whose absence is then the delete's to follow
   const leaving = useRef(false);
   const actions = useIntakeActions(workspaceSlug, projectId, issueId, { ...selection, leaving });
 
-  const settled = answered && !read.isValidating;
   const error = settled && !(read.error instanceof SessionChangedError) ? read.error : undefined;
-  const refused = error instanceof ApiError && UNREADABLE.has(error.status);
+  const refused = isUnavailable(error);
   // the work item as held, by its read or a later one (a write refused as gone from the intake reads it again)
   const outOfIntake =
     settled && error === undefined && !leaving.current && root.issues.getIssueDetailById(issueId)?.intake === null;
@@ -148,8 +133,7 @@ const IntakeSelection = observer(function IntakeSelection(props: TIntakeContentR
     settled &&
     error === undefined &&
     !leaving.current &&
-    ((later instanceof ApiError && UNREADABLE.has(later.status)) ||
-      (!root.issues.getIssueById(issueId) && !root.verification.isUnsettled(issueId)));
+    (isUnavailable(later) || (!root.issues.getIssueById(issueId) && !root.verification.isUnsettled(issueId)));
   // whether the selection has said why it cannot show the work item, which it says once
   const said = useRef(false);
   useEffect(() => {
@@ -195,7 +179,7 @@ const IntakeSelection = observer(function IntakeSelection(props: TIntakeContentR
         <>
           {selection.kind === "embed" && <IntakeEmbedClose onClose={selection.close} className="m-4 self-start" />}
           {error !== undefined && !refused ? (
-            <ReadFailure error={error} onRetry={() => void mutate()} />
+            <ReadFailure error={error} onRetry={() => void read.mutate()} />
           ) : (
             <div role="status" className="p-4 text-13 text-secondary">
               {t("common.loading")}

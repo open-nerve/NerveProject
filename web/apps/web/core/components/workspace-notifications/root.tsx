@@ -30,6 +30,7 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useSession } from "@/lib/auth/use-session";
 import { problemMessageKey } from "@/lib/error-messages";
 import { inIntake } from "@/lib/intake/status";
+import { OWN_READ, useOwnRead } from "@/lib/use-own-read";
 // local imports
 import { useNotificationLanding } from "./landing";
 import type { NotificationSelection } from "./page-state";
@@ -103,24 +104,10 @@ const NotificationPreview = observer(function NotificationPreview(props: Preview
   const refusalToast = useRefusalToast();
   const { notificationId, projectId } = selected;
   const readable = getProjectRoleByWorkspaceSlugAndProjectId(workspace.slug, projectId) !== undefined;
-  const read = useProjectRead(readable ? undefined : projectId, { revalidateOnMount: false });
-  const { mutate } = read;
-  // whether this preview's own read of the project has answered: what SWR keeps of an earlier preview's is not its own
-  const [answered, setAnswered] = useState(false);
-  useEffect(() => {
-    if (readable) return;
-    let previewing = true;
-    // mutate reads the project anew, never joining an earlier read, and settles once SWR holds its answer
-    void mutate().finally(() => {
-      if (previewing) setAnswered(true);
-    });
-    return () => {
-      previewing = false;
-    };
-  }, [readable, mutate]);
+  const read = useProjectRead(readable ? undefined : projectId, OWN_READ);
+  const { settled } = useOwnRead(read, !readable);
   // this preview's read settled and the caller has no role still: refused, or answered without one
-  const unreadable =
-    !readable && answered && !read.isValidating && (read.error !== undefined || read.data !== undefined);
+  const unreadable = !readable && settled && (read.error !== undefined || read.data !== undefined);
   // whether the preview has said why it cannot show the work item, which it says once
   const said = useRef(false);
 
@@ -202,24 +189,8 @@ const NotificationJudgement = observer(function NotificationJudgement(
   const { issueId, projectId } = selected;
   const { rootIssueStore: root } = useIssueDetail();
   const { fetch } = useIssueOperations(workspace.slug, projectId, issueId);
-  const read = usePeekIssueRead({ workspaceSlug: workspace.slug, projectId, issueId }, fetch, {
-    revalidateOnMount: false,
-    revalidateOnReconnect: false,
-  });
-  const { mutate } = read;
-  // whether this judging's own read has answered
-  const [answered, setAnswered] = useState(false);
-  useEffect(() => {
-    let judging = true;
-    void mutate().finally(() => {
-      if (judging) setAnswered(true);
-    });
-    return () => {
-      judging = false;
-    };
-  }, [mutate]);
-  // its read settled: answered, the key no longer validating
-  const settled = answered && !read.isValidating;
+  const read = usePeekIssueRead({ workspaceSlug: workspace.slug, projectId, issueId }, fetch, OWN_READ);
+  const { settled } = useOwnRead(read);
   const failure = settled && !(read.error instanceof SessionChangedError) ? read.error : undefined;
   const judgement =
     settled && failure === undefined
@@ -236,7 +207,7 @@ const NotificationJudgement = observer(function NotificationJudgement(
       <IssuePeekOverviewError
         removeRoutePeekId={leave}
         error={failure}
-        retry={() => mutate()}
+        retry={() => read.mutate()}
         workspaceSlug={workspace.slug}
         projectId={projectId}
         issueId={issueId}
