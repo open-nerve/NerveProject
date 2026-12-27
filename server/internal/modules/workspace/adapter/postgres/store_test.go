@@ -229,17 +229,19 @@ func TestListWorkspaces(t *testing.T) {
 		{"no account", uuid.NewV7(), nil},
 	}
 	for _, tt := range tests {
-		got, err := f.s.ListWorkspaces(context.Background(), tt.user)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var items []item
-		for _, w := range got {
-			items = append(items, item{w.ID, w.Role, w.TotalMembers})
-		}
-		if !slices.Equal(items, tt.want) {
-			t.Errorf("%s: ListWorkspaces() = %v, want %v", tt.name, items, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := f.s.ListWorkspaces(context.Background(), tt.user)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var items []item
+			for _, w := range got {
+				items = append(items, item{w.ID, w.Role, w.TotalMembers})
+			}
+			if !slices.Equal(items, tt.want) {
+				t.Errorf("ListWorkspaces() = %v, want %v", items, tt.want)
+			}
+		})
 	}
 	// The columns are the stored ones: acme, changed through the store an
 	// hour after it was made, has a creation time and a last change's that
@@ -319,10 +321,12 @@ func TestActiveRole(t *testing.T) {
 		{"no workspace", uuid.NewV7(), f.alice, 0},
 	}
 	for _, tt := range tests {
-		role, ok, err := f.s.ActiveRole(context.Background(), tt.workspace, tt.user)
-		if err != nil || ok != (tt.want != 0) || role != tt.want {
-			t.Errorf("%s: ActiveRole() = %d, %v, %v; want %d", tt.name, role, ok, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			role, ok, err := f.s.ActiveRole(context.Background(), tt.workspace, tt.user)
+			if err != nil || ok != (tt.want != 0) || role != tt.want {
+				t.Errorf("ActiveRole() = %d, %v, %v; want %d", role, ok, err, tt.want)
+			}
+		})
 	}
 }
 

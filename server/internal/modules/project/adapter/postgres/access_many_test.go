@@ -71,10 +71,12 @@ func TestProjectFactsMany(t *testing.T) {
 		{"no project", uuid.NewV7(), everyone, app.AccessFactsMany{}, false},
 	}
 	for _, tt := range tests {
-		got, found, err := s.ProjectFactsMany(ctx, tt.project, tt.accounts)
-		if err != nil || found != tt.found || !sameFactsMany(got, tt.want) || found && got.Roles == nil {
-			t.Errorf("%s: ProjectFactsMany() = %+v, %v, %v; want %+v, %v", tt.name, got, found, err, tt.want, tt.found)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, found, err := s.ProjectFactsMany(ctx, tt.project, tt.accounts)
+			if err != nil || found != tt.found || !sameFactsMany(got, tt.want) || found && got.Roles == nil {
+				t.Errorf("ProjectFactsMany() = %+v, %v, %v; want %+v, %v", got, found, err, tt.want, tt.found)
+			}
+		})
 	}
 }
 

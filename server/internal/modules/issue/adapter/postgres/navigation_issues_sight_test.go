@@ -55,13 +55,15 @@ func TestNavigationIssuesAnswerWhatTheCallerSees(t *testing.T) {
 		{"gail, web's and ops' member", []app.ProjectGrant{{ProjectID: web.id}, {ProjectID: ops.id}}, append(webs[:7:7], answer(opsHers, ops, 1, false))},
 		{"gail, reading none", nil, nil},
 	} {
-		got, err := issues.NavigationIssues(context.Background(), gail, tt.grants, ids)
-		want := map[uuid.UUID]app.NavigationIssue{}
-		for _, i := range tt.want {
-			want[i.ID] = i
-		}
-		if err != nil || len(got) != len(want) || (len(want) > 0 && !reflect.DeepEqual(got, want)) {
-			t.Errorf("%s: NavigationIssues() =\n %+v, %v\nwant\n %+v", tt.name, got, err, want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := issues.NavigationIssues(context.Background(), gail, tt.grants, ids)
+			want := map[uuid.UUID]app.NavigationIssue{}
+			for _, i := range tt.want {
+				want[i.ID] = i
+			}
+			if err != nil || len(got) != len(want) || (len(want) > 0 && !reflect.DeepEqual(got, want)) {
+				t.Errorf("NavigationIssues() =\n %+v, %v\nwant\n %+v", got, err, want)
+			}
+		})
 	}
 }

@@ -55,9 +55,11 @@ func TestParseReserved(t *testing.T) {
 		{"a name twice in one section", rest + "help\n", `line 7: "help" is listed twice`},
 		{"a name in two sections", rest + "[app]\napi\n", `line 8: "api" is listed twice`},
 	} {
-		if _, err := parseReserved(tt.text); err == nil || err.Error() != tt.want {
-			t.Errorf("%s: parseReserved() = %v, want %q", tt.name, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := parseReserved(tt.text); err == nil || err.Error() != tt.want {
+				t.Errorf("parseReserved() = %v, want %q", err, tt.want)
+			}
+		})
 	}
 	// A name of 48 characters is a slug: the limit is not one less.
 	if _, err := parseReserved(rest + strings.Repeat("x", 48) + "\n"); err != nil {

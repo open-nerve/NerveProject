@@ -77,8 +77,10 @@ func TestTimezoneOffsets(t *testing.T) {
 	}
 	inJanuary, inJuly := offsets(january), offsets(july)
 	for _, tt := range tests {
-		if inJanuary[tt.label] != tt.january || inJuly[tt.label] != tt.july {
-			t.Errorf("%s: %q in January, %q in July; want %q, %q", tt.label, inJanuary[tt.label], inJuly[tt.label], tt.january, tt.july)
-		}
+		t.Run(tt.label, func(t *testing.T) {
+			if inJanuary[tt.label] != tt.january || inJuly[tt.label] != tt.july {
+				t.Errorf("%q in January, %q in July; want %q, %q", inJanuary[tt.label], inJuly[tt.label], tt.january, tt.july)
+			}
+		})
 	}
 }

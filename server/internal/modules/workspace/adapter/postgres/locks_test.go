@@ -147,26 +147,28 @@ func TestTheWorkspaceLocksFindOnlyAnUndeletedWorkspace(t *testing.T) {
 	exec(t, pool, "UPDATE workspaces SET deleted_at = $2 WHERE id = $1", gone.ID, now)
 	tx := postgres.NewTxManager(pool, 2*time.Second)
 	for _, l := range locks {
-		for _, tt := range []struct {
-			w    named
-			want uuid.UUID
-		}{
-			{named{"acme", acme.ID}, acme.ID}, {named{"beta", beta.ID}, beta.ID}, {named{"gone", gone.ID}, uuid.UUID{}},
-			{named{"nothing", uuid.NewV7()}, uuid.UUID{}}, {named{"ACME", uuid.NewV7()}, uuid.UUID{}},
-		} {
-			var got uuid.UUID
-			err := tx.WithinTx(context.Background(), func(ctx context.Context) error {
-				var err error
-				got, err = l.take(ctx, s, tt.w)
-				return err
-			})
-			if tt.want == (uuid.UUID{}) && (!errors.Is(err, app.ErrNotFound) || got != tt.want) {
-				t.Errorf("%s(%+v) = %s, %v; want app.ErrNotFound", l.name, tt.w, got, err)
+		t.Run(l.name, func(t *testing.T) {
+			for _, tt := range []struct {
+				w    named
+				want uuid.UUID
+			}{
+				{named{"acme", acme.ID}, acme.ID}, {named{"beta", beta.ID}, beta.ID}, {named{"gone", gone.ID}, uuid.UUID{}},
+				{named{"nothing", uuid.NewV7()}, uuid.UUID{}}, {named{"ACME", uuid.NewV7()}, uuid.UUID{}},
+			} {
+				var got uuid.UUID
+				err := tx.WithinTx(context.Background(), func(ctx context.Context) error {
+					var err error
+					got, err = l.take(ctx, s, tt.w)
+					return err
+				})
+				if tt.want == (uuid.UUID{}) && (!errors.Is(err, app.ErrNotFound) || got != tt.want) {
+					t.Errorf("%s(%+v) = %s, %v; want app.ErrNotFound", l.name, tt.w, got, err)
+				}
+				if tt.want != (uuid.UUID{}) && (err != nil || got != tt.want) {
+					t.Errorf("%s(%+v) = %s, %v; want %s", l.name, tt.w, got, err, tt.want)
+				}
 			}
-			if tt.want != (uuid.UUID{}) && (err != nil || got != tt.want) {
-				t.Errorf("%s(%+v) = %s, %v; want %s", l.name, tt.w, got, err, tt.want)
-			}
-		}
+		})
 	}
 }
 
@@ -229,8 +231,10 @@ func TestAFailedWorkspaceLockIsAnErrorNotAnAnswer(t *testing.T) {
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
 	for _, l := range locks {
-		if id, err := l.take(cancelled, s, named{"acme", acme.ID}); !errors.Is(err, context.Canceled) || errors.Is(err, app.ErrNotFound) || id != (uuid.UUID{}) {
-			t.Errorf("%s() = %s, %v; want context.Canceled, not app.ErrNotFound", l.name, id, err)
-		}
+		t.Run(l.name, func(t *testing.T) {
+			if id, err := l.take(cancelled, s, named{"acme", acme.ID}); !errors.Is(err, context.Canceled) || errors.Is(err, app.ErrNotFound) || id != (uuid.UUID{}) {
+				t.Errorf("%s() = %s, %v; want context.Canceled, not app.ErrNotFound", l.name, id, err)
+			}
+		})
 	}
 }

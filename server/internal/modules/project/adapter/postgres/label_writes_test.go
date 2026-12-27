@@ -42,17 +42,19 @@ func TestUpdateLabel(t *testing.T) {
 		{"the sort order alone", domain.LabelPatch{SortOrder: ptr(5.0)}, map[string]string{"sort_order": "5"}},
 		{"an empty color", domain.LabelPatch{Color: ptr("")}, map[string]string{"color": `""`}},
 	} {
-		by, at := []uuid.UUID{w.alice, bob}[i%2], now.Add(time.Duration(i)*time.Minute)
-		before := columns(t, w.pool, "labels", ui)
-		got, err := w.s.UpdateLabel(context.Background(), ui, tt.patch, by, at)
-		want := changed(before, changed(audit(by, at), tt.change))
-		if after := columns(t, w.pool, "labels", ui); err != nil || !maps.Equal(after, want) {
-			t.Errorf("%s: UpdateLabel() = %v, the row %v\nwant %v", tt.name, err, after, want)
-		}
-		if stored, _, _ := w.s.LabelByID(context.Background(), ui); jsonOf(t, got) != jsonOf(t, stored) || !got.CreatedAt.Equal(earlier) ||
-			!got.UpdatedAt.Equal(at) {
-			t.Errorf("%s: UpdateLabel() answered %+v; want the row as stored, %+v, made at %v and written at %v", tt.name, got, stored, earlier, at)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			by, at := []uuid.UUID{w.alice, bob}[i%2], now.Add(time.Duration(i)*time.Minute)
+			before := columns(t, w.pool, "labels", ui)
+			got, err := w.s.UpdateLabel(context.Background(), ui, tt.patch, by, at)
+			want := changed(before, changed(audit(by, at), tt.change))
+			if after := columns(t, w.pool, "labels", ui); err != nil || !maps.Equal(after, want) {
+				t.Errorf("UpdateLabel() = %v, the row %v\nwant %v", err, after, want)
+			}
+			if stored, _, _ := w.s.LabelByID(context.Background(), ui); jsonOf(t, got) != jsonOf(t, stored) || !got.CreatedAt.Equal(earlier) ||
+				!got.UpdatedAt.Equal(at) {
+				t.Errorf("UpdateLabel() answered %+v; want the row as stored, %+v, made at %v and written at %v", got, stored, earlier, at)
+			}
+		})
 	}
 	if after := tableRows(t, w.pool, "labels", ui); after != others {
 		t.Errorf("the other labels:\n%s\nwant\n%s", after, others)
@@ -102,10 +104,12 @@ func TestUpdateLabelBreakingAnotherConstraintIsInternal(t *testing.T) {
 		{"its own parent", domain.LabelPatch{SetParent: true, ParentID: &ui}, "labels_not_own_parent_check"},
 		{"a parent of none", domain.LabelPatch{SetParent: true, ParentID: &none}, "labels_parent_id_fkey"},
 	} {
-		_, err := w.s.UpdateLabel(context.Background(), ui, tt.patch, w.alice, now)
-		if !internalViolation(err, tt.constraint) {
-			t.Errorf("%s: UpdateLabel() = %v; want the violation of %s, not a domain error", tt.name, err, tt.constraint)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := w.s.UpdateLabel(context.Background(), ui, tt.patch, w.alice, now)
+			if !internalViolation(err, tt.constraint) {
+				t.Errorf("UpdateLabel() = %v; want the violation of %s, not a domain error", err, tt.constraint)
+			}
+		})
 	}
 }
 

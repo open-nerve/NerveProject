@@ -44,16 +44,18 @@ func TestUpdateState(t *testing.T) {
 		{"the group alone", domain.StatePatch{Group: ptr(domain.GroupCancelled)}, map[string]string{"group": `"cancelled"`}},
 		{"the sequence alone", domain.StatePatch{Sequence: ptr(25000.0)}, map[string]string{"sequence": "25000"}},
 	} {
-		before := columns(t, w.pool, "states", backlog)
-		got, err := w.s.UpdateState(context.Background(), backlog, tt.patch, w.alice, now)
-		want := changed(before, changed(audit(w.alice, now), tt.change))
-		if after := columns(t, w.pool, "states", backlog); err != nil || !maps.Equal(after, want) {
-			t.Errorf("%s: UpdateState() = %v, the row %v\nwant %v", tt.name, err, after, want)
-		}
-		if stored, _, _ := w.s.StateByID(context.Background(), backlog); got != stored || !got.CreatedAt.Equal(earlier) ||
-			!got.UpdatedAt.Equal(now) {
-			t.Errorf("%s: UpdateState() answered %+v; want the row as stored, %+v, made at %v and written at %v", tt.name, got, stored, earlier, now)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			before := columns(t, w.pool, "states", backlog)
+			got, err := w.s.UpdateState(context.Background(), backlog, tt.patch, w.alice, now)
+			want := changed(before, changed(audit(w.alice, now), tt.change))
+			if after := columns(t, w.pool, "states", backlog); err != nil || !maps.Equal(after, want) {
+				t.Errorf("UpdateState() = %v, the row %v\nwant %v", err, after, want)
+			}
+			if stored, _, _ := w.s.StateByID(context.Background(), backlog); got != stored || !got.CreatedAt.Equal(earlier) ||
+				!got.UpdatedAt.Equal(now) {
+				t.Errorf("UpdateState() answered %+v; want the row as stored, %+v, made at %v and written at %v", got, stored, earlier, now)
+			}
+		})
 	}
 	if after := tableRows(t, w.pool, "states", backlog); after != others {
 		t.Errorf("the other states:\n%s\nwant\n%s", after, others)
@@ -199,26 +201,28 @@ func TestMarkDefaultStateRefuses(t *testing.T) {
 		{"Web's Done, for Ops", w.ops, w.states[w.web]["Done"], w.states[w.web]["Backlog"]},
 		{"no state", w.web, uuid.NewV7(), w.states[w.ops]["Backlog"]},
 	} {
-		var marked bool
-		var defaults []uuid.UUID
-		err := postgres.NewTxManager(w.pool, 2*time.Second).WithinTx(context.Background(), func(ctx context.Context) error {
-			var err error
-			if marked, err = w.s.MarkDefaultState(ctx, tt.project, tt.id, w.alice, now); err != nil {
-				return err
-			}
-			if err := postgres.DB(ctx, w.pool).QueryRow(ctx, `SELECT coalesce(array_agg(id), '{}') FROM states WHERE "default"
+		t.Run(tt.name, func(t *testing.T) {
+			var marked bool
+			var defaults []uuid.UUID
+			err := postgres.NewTxManager(w.pool, 2*time.Second).WithinTx(context.Background(), func(ctx context.Context) error {
+				var err error
+				if marked, err = w.s.MarkDefaultState(ctx, tt.project, tt.id, w.alice, now); err != nil {
+					return err
+				}
+				if err := postgres.DB(ctx, w.pool).QueryRow(ctx, `SELECT coalesce(array_agg(id), '{}') FROM states WHERE "default"
 				AND deleted_at IS NULL AND project_id = ANY($1)`, []uuid.UUID{w.web, w.ops}).Scan(&defaults); err != nil {
-				return err
+					return err
+				}
+				return rollBack
+			})
+			if !errors.Is(err, rollBack) || marked || !slices.Equal(defaults, []uuid.UUID{tt.kept}) {
+				t.Errorf("MarkDefaultState() of %s = %v, %v, the defaults of Web and Ops then %v; want false, %v alone", tt.name, marked, err,
+					defaults, tt.kept)
 			}
-			return rollBack
+			if after := tableRows(t, w.pool, "states"); after != before {
+				t.Errorf("the states after %s:\n%s\nwant\n%s", tt.name, after, before)
+			}
 		})
-		if !errors.Is(err, rollBack) || marked || !slices.Equal(defaults, []uuid.UUID{tt.kept}) {
-			t.Errorf("MarkDefaultState() of %s = %v, %v, the defaults of Web and Ops then %v; want false, %v alone", tt.name, marked, err,
-				defaults, tt.kept)
-		}
-		if after := tableRows(t, w.pool, "states"); after != before {
-			t.Errorf("the states after %s:\n%s\nwant\n%s", tt.name, after, before)
-		}
 	}
 }
 

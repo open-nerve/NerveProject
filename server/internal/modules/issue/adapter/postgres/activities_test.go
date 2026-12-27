@@ -167,29 +167,31 @@ func TestInsertActivitiesIsOneStatement(t *testing.T) {
 		rows       []app.ActivityRow
 		statements int64
 	}{{"none", nil, 0}, {"one of each", each, 1}, {"three hundred", many, 1}} {
-		exec(t, pool, "DELETE FROM issue_activities")
-		sent.n.Store(0)
-		if err := s.InsertActivities(ctx, tt.rows); err != nil {
-			t.Fatal(err)
-		}
-		if n := sent.n.Load(); n != tt.statements {
-			t.Errorf("%s: %d statements for %d rows; want %d", tt.name, n, len(tt.rows), tt.statements)
-		}
-		read, err := pool.Query(ctx, `SELECT id, workspace_id, project_id, issue_id, verb, field, old_value, new_value, old_identifier, new_identifier, comment,
+		t.Run(tt.name, func(t *testing.T) {
+			exec(t, pool, "DELETE FROM issue_activities")
+			sent.n.Store(0)
+			if err := s.InsertActivities(ctx, tt.rows); err != nil {
+				t.Fatal(err)
+			}
+			if n := sent.n.Load(); n != tt.statements {
+				t.Errorf("%d statements for %d rows; want %d", n, len(tt.rows), tt.statements)
+			}
+			read, err := pool.Query(ctx, `SELECT id, workspace_id, project_id, issue_id, verb, field, old_value, new_value, old_identifier, new_identifier, comment,
 			actor_id, created_at FROM issue_activities
 			WHERE created_by_id IS NOT DISTINCT FROM actor_id AND updated_by_id IS NOT DISTINCT FROM actor_id AND updated_at = created_at ORDER BY ctid`)
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := pgx.CollectRows(read, func(row pgx.CollectableRow) (r app.ActivityRow, err error) {
-			a := &r.Activity
-			err = row.Scan(&r.ID, &r.WorkspaceID, &r.ProjectID, &r.IssueID, &a.Verb, &a.Field, &a.OldValue, &a.NewValue, &a.OldIdentifier, &a.NewIdentifier,
-				&a.Comment, &r.ActorID, &r.At)
-			r.At = r.At.UTC()
-			return r, err
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := pgx.CollectRows(read, func(row pgx.CollectableRow) (r app.ActivityRow, err error) {
+				a := &r.Activity
+				err = row.Scan(&r.ID, &r.WorkspaceID, &r.ProjectID, &r.IssueID, &a.Verb, &a.Field, &a.OldValue, &a.NewValue, &a.OldIdentifier, &a.NewIdentifier,
+					&a.Comment, &r.ActorID, &r.At)
+				r.At = r.At.UTC()
+				return r, err
+			})
+			if err != nil || len(got) != len(tt.rows) || len(got) > 0 && !reflect.DeepEqual(got, tt.rows) {
+				t.Errorf("stored %+v, %v; want %+v", got, err, tt.rows)
+			}
 		})
-		if err != nil || len(got) != len(tt.rows) || len(got) > 0 && !reflect.DeepEqual(got, tt.rows) {
-			t.Errorf("%s: stored %+v, %v; want %+v", tt.name, got, err, tt.rows)
-		}
 	}
 }

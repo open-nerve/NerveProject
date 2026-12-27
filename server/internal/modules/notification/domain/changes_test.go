@@ -32,14 +32,16 @@ func TestEveryEventTypeHasItsRule(t *testing.T) {
 		t.Errorf("notifiedBy is of %q; want EventTypes(), %q", got, want)
 	}
 	for _, typ := range EventTypes() {
-		e := shared.Event{Type: typ, Entity: shared.EntityRef{ID: comment}, Changes: []shared.Change{{Field: "issue", NewID: ref(other)},
-			{Field: "requested_on", NewID: ref(other)}}}
-		if _, ok := WorkItem(e); !ok {
-			t.Errorf("%s is about no work item", typ)
-		}
-		if got, want := commentOf(e) != nil, strings.HasPrefix(typ, "issue.comment_"); got != want {
-			t.Errorf("%s: of a comment %v, want %v", typ, got, want)
-		}
+		t.Run(typ, func(t *testing.T) {
+			e := shared.Event{Type: typ, Entity: shared.EntityRef{ID: comment}, Changes: []shared.Change{{Field: "issue", NewID: ref(other)},
+				{Field: "requested_on", NewID: ref(other)}}}
+			if _, ok := WorkItem(e); !ok {
+				t.Errorf("%s is about no work item", typ)
+			}
+			if got, want := commentOf(e) != nil, strings.HasPrefix(typ, "issue.comment_"); got != want {
+				t.Errorf("of a comment %v, want %v", got, want)
+			}
+		})
 	}
 }
 
@@ -117,13 +119,15 @@ func TestNotifiableOf(t *testing.T) {
 		t.Fatalf("%d cases for %d events", len(tests), len(all))
 	}
 	for name, want := range tests {
-		got := NotifiableOf(all[name])
-		if !reflect.DeepEqual(got, want) {
-			t.Errorf("%s: NotifiableOf() = %s, want %s", name, show(got), show(want))
-		}
-		if e := all[name]; got.AnyBut(e.ActorID) != (len(want.Changes)+len(want.Mentions) > 0) {
-			t.Errorf("%s: AnyBut(its actor) = %v", name, got.AnyBut(e.ActorID))
-		}
+		t.Run(name, func(t *testing.T) {
+			got := NotifiableOf(all[name])
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("NotifiableOf() = %s, want %s", show(got), show(want))
+			}
+			if e := all[name]; got.AnyBut(e.ActorID) != (len(want.Changes)+len(want.Mentions) > 0) {
+				t.Errorf("AnyBut(its actor) = %v", got.AnyBut(e.ActorID))
+			}
+		})
 	}
 }
 
@@ -154,9 +158,11 @@ func TestAnyBut(t *testing.T) {
 		{"a change and the actor's mention of himself", Notifiable{Changes: []Item{change}, Mentions: []Mention{mentionOf(alice)}}, &alice, true},
 		{"a change by nerve", Notifiable{Changes: []Item{change}}, nil, true},
 	} {
-		if got := tt.n.AnyBut(tt.actor); got != tt.want {
-			t.Errorf("%s: AnyBut() = %v, want %v", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.n.AnyBut(tt.actor); got != tt.want {
+				t.Errorf("AnyBut() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
 
@@ -169,17 +175,21 @@ func TestWorkItem(t *testing.T) {
 	for _, kind := range []string{"created", "updated", "archived", "auto archived", "unarchived", "comment created", "comment updated",
 		"comment deleted", "link created", "link retitled", "link deleted", "relation blocking", "relation relates", "relation removed",
 		"attachment added", "attachment deleted"} {
-		if got, ok := WorkItem(all[kind]); !ok || got != workItem {
-			t.Errorf("%s: WorkItem() = %s, %v, want the work item", kind, name(got), ok)
-		}
+		t.Run(kind, func(t *testing.T) {
+			if got, ok := WorkItem(all[kind]); !ok || got != workItem {
+				t.Errorf("WorkItem() = %s, %v, want the work item", name(got), ok)
+			}
+		})
 	}
 	noIssue := all["comment created"]
 	noIssue.Changes = noIssue.Changes[:3]
 	none := map[string]shared.Event{"deleted": all["deleted"], "reaction added": all["reaction added"], "comment without its issue": noIssue}
 	for kind, e := range none {
-		if got, ok := WorkItem(e); ok {
-			t.Errorf("%s: WorkItem() = %s, want none", kind, name(got))
-		}
+		t.Run(kind, func(t *testing.T) {
+			if got, ok := WorkItem(e); ok {
+				t.Errorf("WorkItem() = %s, want none", name(got))
+			}
+		})
 	}
 }
 
@@ -190,10 +200,12 @@ func TestWorkItem(t *testing.T) {
 // other event names its work item's.
 func TestMayNameAnotherProject(t *testing.T) {
 	for kind, e := range events() {
-		want := strings.HasPrefix(kind, "relation ")
-		if got := MayNameAnotherProject(e); got != want {
-			t.Errorf("%s: MayNameAnotherProject() = %v, want %v", kind, got, want)
-		}
+		t.Run(kind, func(t *testing.T) {
+			want := strings.HasPrefix(kind, "relation ")
+			if got := MayNameAnotherProject(e); got != want {
+				t.Errorf("MayNameAnotherProject() = %v, want %v", got, want)
+			}
+		})
 	}
 }
 
@@ -202,28 +214,30 @@ func TestMayNameAnotherProject(t *testing.T) {
 // are: what they notify of is what the event does, at the same positions.
 func TestWithoutHTML(t *testing.T) {
 	for name, e := range events() {
-		before := slices.Clone(e.Changes)
-		got := WithoutHTML(e.Changes)
-		if !reflect.DeepEqual(e.Changes, before) {
-			t.Errorf("%s: WithoutHTML() changed the event's changes", name)
-		}
-		if len(got) != len(e.Changes) {
-			t.Errorf("%s: WithoutHTML() kept %d of %d changes", name, len(got), len(e.Changes))
-		} else {
-			for n, c := range got {
-				want := e.Changes[n]
-				if want.Field == "description" || want.Field == "comment_html" {
-					want.Old, want.New = nil, nil
-				}
-				if !reflect.DeepEqual(c, want) {
-					t.Errorf("%s: change %d = %s, want %s", name, n, showChange(c), showChange(want))
+		t.Run(name, func(t *testing.T) {
+			before := slices.Clone(e.Changes)
+			got := WithoutHTML(e.Changes)
+			if !reflect.DeepEqual(e.Changes, before) {
+				t.Error("WithoutHTML() changed the event's changes")
+			}
+			if len(got) != len(e.Changes) {
+				t.Errorf("WithoutHTML() kept %d of %d changes", len(got), len(e.Changes))
+			} else {
+				for n, c := range got {
+					want := e.Changes[n]
+					if want.Field == "description" || want.Field == "comment_html" {
+						want.Old, want.New = nil, nil
+					}
+					if !reflect.DeepEqual(c, want) {
+						t.Errorf("change %d = %s, want %s", n, showChange(c), showChange(want))
+					}
 				}
 			}
-		}
-		args := e
-		args.Changes = got
-		if a, b := NotifiableOf(args), NotifiableOf(e); !reflect.DeepEqual(a, b) {
-			t.Errorf("%s: NotifiableOf() over the arguments = %s, over the event %s", name, show(a), show(b))
-		}
+			args := e
+			args.Changes = got
+			if a, b := NotifiableOf(args), NotifiableOf(e); !reflect.DeepEqual(a, b) {
+				t.Errorf("NotifiableOf() over the arguments = %s, over the event %s", show(a), show(b))
+			}
+		})
 	}
 }

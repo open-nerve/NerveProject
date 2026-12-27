@@ -109,14 +109,16 @@ func TestListProjects(t *testing.T) {
 		{"the archived ones", alice, domain.Visibility{All: true, Public: true}, true, []uuid.UUID{archived}},
 	}
 	for _, tt := range tests {
-		list, err := s.ListProjects(ctx, acme, tt.user, tt.v, tt.archived)
-		var got []uuid.UUID
-		for _, p := range list {
-			got = append(got, p.ID)
-		}
-		if err != nil || !slices.Equal(got, tt.want) {
-			t.Errorf("%s: ListProjects() = %v, %v; want %v", tt.name, got, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			list, err := s.ListProjects(ctx, acme, tt.user, tt.v, tt.archived)
+			var got []uuid.UUID
+			for _, p := range list {
+				got = append(got, p.ID)
+			}
+			if err != nil || !slices.Equal(got, tt.want) {
+				t.Errorf("ListProjects() = %v, %v; want %v", got, err, tt.want)
+			}
+		})
 	}
 	// Each as the user sees it: his role and place in his own, none in the
 	// others; the members.

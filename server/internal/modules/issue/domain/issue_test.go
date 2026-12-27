@@ -52,12 +52,14 @@ func TestCheckNewIssueAccepts(t *testing.T) {
 		}{string(p), NewIssue{Name: "a", Priority: ptr(p)}, NewIssue{Name: "a", Priority: ptr(p)}})
 	}
 	for _, tt := range tests {
-		got, err := CheckNewIssue(tt.in)
-		tt.want.AssigneeIDs, tt.want.LabelIDs = tt.in.AssigneeIDs, tt.in.LabelIDs
-		tt.want.DescriptionHTML = ptr("<p></p>")
-		if err != nil || !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: CheckNewIssue() = %+v, %v; want %+v", tt.name, got, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := CheckNewIssue(tt.in)
+			tt.want.AssigneeIDs, tt.want.LabelIDs = tt.in.AssigneeIDs, tt.in.LabelIDs
+			tt.want.DescriptionHTML = ptr("<p></p>")
+			if err != nil || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("CheckNewIssue() = %+v, %v; want %+v", got, err, tt.want)
+			}
+		})
 	}
 }
 
@@ -103,10 +105,12 @@ func TestCheckNewIssueReportsEveryProblem(t *testing.T) {
 			}},
 	}
 	for _, tt := range tests {
-		var e *shared.Error
-		if _, err := CheckNewIssue(tt.in); !errors.As(err, &e) || e.Code != "validation_failed" || !reflect.DeepEqual(e.Fields, tt.want) {
-			t.Errorf("%s: CheckNewIssue() = %v; want validation_failed with %+v", tt.name, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			var e *shared.Error
+			if _, err := CheckNewIssue(tt.in); !errors.As(err, &e) || e.Code != "validation_failed" || !reflect.DeepEqual(e.Fields, tt.want) {
+				t.Errorf("CheckNewIssue() = %v; want validation_failed with %+v", err, tt.want)
+			}
+		})
 	}
 }
 
@@ -150,10 +154,12 @@ func TestAssignees(t *testing.T) {
 		{"none asked for, no default", nil, nil, nil, nil},
 	}
 	for _, tt := range tests {
-		got, problems := Assignees(tt.asked, tt.fallback, roles)
-		if !reflect.DeepEqual(got, tt.want) || !reflect.DeepEqual(problems, tt.problems) {
-			t.Errorf("%s: Assignees() = %v, %+v; want %v, %+v", tt.name, got, problems, tt.want, tt.problems)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, problems := Assignees(tt.asked, tt.fallback, roles)
+			if !reflect.DeepEqual(got, tt.want) || !reflect.DeepEqual(problems, tt.problems) {
+				t.Errorf("Assignees() = %v, %+v; want %v, %+v", got, problems, tt.want, tt.problems)
+			}
+		})
 	}
 }
 
@@ -228,8 +234,10 @@ func TestTheGuestRuleHidesAnothersWorkItem(t *testing.T) {
 		{"one whose creator is not known, to a caller who sees every work item", nil, false, false},
 	}
 	for _, tt := range tests {
-		if got := (Issue{IssueSummary: IssueSummary{CreatedByID: tt.by}}).HiddenFrom(gus, tt.ownOnly); got != tt.want {
-			t.Errorf("%s: HiddenFrom() = %v, want %v", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := (Issue{IssueSummary: IssueSummary{CreatedByID: tt.by}}).HiddenFrom(gus, tt.ownOnly); got != tt.want {
+				t.Errorf("HiddenFrom() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

@@ -133,31 +133,33 @@ func TestCheckCostsAboutTheBody(t *testing.T) {
 		{"a number no float64 holds under 9,990 arrays of any type", things(), deepNumber, 64 << 20},
 	}
 	for _, tt := range tests {
-		runtime.GC()
-		var before, after runtime.MemStats
-		runtime.ReadMemStats(&before)
-		start := time.Now()
-		err := tt.table.Check(pattern, []byte(tt.body))
-		took := time.Since(start)
-		runtime.ReadMemStats(&after)
+		t.Run(tt.name, func(t *testing.T) {
+			runtime.GC()
+			var before, after runtime.MemStats
+			runtime.ReadMemStats(&before)
+			start := time.Now()
+			err := tt.table.Check(pattern, []byte(tt.body))
+			took := time.Since(start)
+			runtime.ReadMemStats(&after)
 
-		var shape *Error
-		if !errors.As(err, &shape) {
-			t.Fatalf("%s: Check = %v, want a *Error", tt.name, err)
-		}
-		got := after.TotalAlloc - before.TotalAlloc
-		if got > uint64(tt.limit) {
-			t.Errorf("%s: Check of %d bytes allocated %d KiB, want at most %d KiB", tt.name, len(tt.body), got>>10, tt.limit>>10)
-		}
-		// The answer's paths are at most maxProblems × maxPath bytes, whatever the body.
-		paths := 0
-		for _, f := range shape.Fields {
-			paths += len(f.Field)
-		}
-		if paths > maxProblems*maxPath {
-			t.Errorf("%s: the paths of the answer are %d bytes, want at most %d", tt.name, paths, maxProblems*maxPath)
-		}
-		t.Logf("%s: %d bytes, %d problems, paths of %d bytes, allocated %d KiB in %v", tt.name, len(tt.body), len(shape.Fields),
-			paths, got>>10, took.Round(100*time.Microsecond))
+			var shape *Error
+			if !errors.As(err, &shape) {
+				t.Fatalf("Check = %v, want a *Error", err)
+			}
+			got := after.TotalAlloc - before.TotalAlloc
+			if got > uint64(tt.limit) {
+				t.Errorf("Check of %d bytes allocated %d KiB, want at most %d KiB", len(tt.body), got>>10, tt.limit>>10)
+			}
+			// The answer's paths are at most maxProblems × maxPath bytes, whatever the body.
+			paths := 0
+			for _, f := range shape.Fields {
+				paths += len(f.Field)
+			}
+			if paths > maxProblems*maxPath {
+				t.Errorf("the paths of the answer are %d bytes, want at most %d", paths, maxProblems*maxPath)
+			}
+			t.Logf("%s: %d bytes, %d problems, paths of %d bytes, allocated %d KiB in %v", tt.name, len(tt.body), len(shape.Fields),
+				paths, got>>10, took.Round(100*time.Microsecond))
+		})
 	}
 }

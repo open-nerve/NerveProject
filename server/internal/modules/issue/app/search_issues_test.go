@@ -54,7 +54,7 @@ func TestSearchPreflightAndFailures(t *testing.T) {
 		auth  error
 		slug  string
 		fail  string
-		want  error // nil for a refusal of the syntax, whose fields the domain's tests have
+		want  error
 		calls int
 	}{
 		{name: "actor first", ctx: context.Background(), raw: map[string][]string{"limit": {"bad"}}, want: shared.Unauthenticated()},
@@ -79,7 +79,7 @@ func TestSearchPreflightAndFailures(t *testing.T) {
 				slug = "acme"
 			}
 			got, err := u.Execute(tc.ctx, slug, tc.raw)
-			if tc.want == nil {
+			if tc.want == nil { // a refusal of the syntax, whose fields the domain's tests have
 				if se, refused := errors.AsType[*shared.Error](err); !refused || se.Code != shared.CodeValidationFailed {
 					t.Fatalf("Execute() = %v, want the syntax refused", err)
 				}

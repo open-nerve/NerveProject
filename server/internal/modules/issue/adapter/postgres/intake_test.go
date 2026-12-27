@@ -123,11 +123,14 @@ func TestIntakeRowsAreWritten(t *testing.T) {
 }
 
 // intakeCase is a work item of the intake reads' tests, and the intake
-// facts a read of the GetIssue family carries for it: nil for none.
+// facts a read of the GetIssue family carries for it: nil for none, for the
+// one whose only row is deleted too. inTriage is whether it is in triage.
 type intakeCase struct {
-	name string
-	id   uuid.UUID
-	want *domain.IntakeFacts
+	name     string
+	id       uuid.UUID
+	want     *domain.IntakeFacts
+	inTriage bool
+	deleted  bool
 }
 
 // newIntakeCases stores, under the work item parent of web, by alice, a
@@ -140,20 +143,20 @@ func newIntakeCases(t *testing.T, pool *pgxpool.Pool, web project, parent, alice
 	t.Helper()
 	earlier, later, target := now.Add(-time.Hour).Truncate(time.Microsecond), now.Add(time.Hour).Truncate(time.Microsecond), uuid.NewV7()
 	cases := []intakeCase{
-		{"none", uuid.NewV7(), nil},
-		{"pending", uuid.NewV7(), &domain.IntakeFacts{Status: domain.IntakePending}},
-		{"snoozed", uuid.NewV7(), &domain.IntakeFacts{Status: domain.IntakeSnoozed, SnoozedTill: &later}},
-		{"snoozed, run out", uuid.NewV7(), &domain.IntakeFacts{Status: domain.IntakeSnoozed, SnoozedTill: &earlier}},
-		{"declined", uuid.NewV7(), &domain.IntakeFacts{Status: domain.IntakeDeclined}},
-		{"duplicate", uuid.NewV7(), &domain.IntakeFacts{Status: domain.IntakeDuplicate, DuplicateToID: &target}},
-		{"accepted", uuid.NewV7(), &domain.IntakeFacts{Status: domain.IntakeAccepted}},
-		{"deleted", uuid.NewV7(), nil},
+		{name: "none", id: uuid.NewV7()},
+		{"pending", uuid.NewV7(), &domain.IntakeFacts{Status: domain.IntakePending}, true, false},
+		{"snoozed", uuid.NewV7(), &domain.IntakeFacts{Status: domain.IntakeSnoozed, SnoozedTill: &later}, true, false},
+		{"snoozed, run out", uuid.NewV7(), &domain.IntakeFacts{Status: domain.IntakeSnoozed, SnoozedTill: &earlier}, true, false},
+		{"declined", uuid.NewV7(), &domain.IntakeFacts{Status: domain.IntakeDeclined}, true, false},
+		{"duplicate", uuid.NewV7(), &domain.IntakeFacts{Status: domain.IntakeDuplicate, DuplicateToID: &target}, true, false},
+		{"accepted", uuid.NewV7(), &domain.IntakeFacts{Status: domain.IntakeAccepted}, false, false},
+		{name: "deleted", id: uuid.NewV7(), deleted: true},
 	}
 	for n, c := range cases {
 		newIssue(t, pool, web, c.id, 100+n, alice)
 		exec(t, pool, "UPDATE issues SET parent_id = $2 WHERE id = $1", c.id, parent)
 		switch {
-		case c.name == "deleted":
+		case c.deleted:
 			newIntakeRow(t, pool, web, c.id, "declined", nil, nil, alice, true)
 		case c.want != nil:
 			newIntakeRow(t, pool, web, c.id, "accepted", nil, nil, alice, true)
@@ -186,18 +189,20 @@ func TestTheGetIssueReadsCarryTheIntakeRow(t *testing.T) {
 		t.Fatalf("GetIssues() = %d work items, %v; want %d", len(many), err, len(cases))
 	}
 	for n, c := range cases {
-		one, found, err := s.GetIssue(ctx, c.id)
-		if err != nil || !found {
-			t.Fatalf("%s: GetIssue() = %v, %v", c.name, found, err)
-		}
-		for read, got := range map[string]domain.Issue{"GetIssue": one, "GetIssues": many[n]} {
-			if got.ID != c.id || !reflect.DeepEqual(got.Intake, c.want) {
-				t.Errorf("%s: %s() = %s with %+v; want %s with %+v", c.name, read, got.ID, got.Intake, c.id, c.want)
+		t.Run(c.name, func(t *testing.T) {
+			one, found, err := s.GetIssue(ctx, c.id)
+			if err != nil || !found {
+				t.Fatalf("GetIssue() = %v, %v", found, err)
 			}
-			if inTriage := c.want != nil && c.name != "accepted"; got.InTriage() != inTriage {
-				t.Errorf("%s: %s()'s InTriage() = %v, want %v", c.name, read, got.InTriage(), inTriage)
+			for read, got := range map[string]domain.Issue{"GetIssue": one, "GetIssues": many[n]} {
+				if got.ID != c.id || !reflect.DeepEqual(got.Intake, c.want) {
+					t.Errorf("%s() = %s with %+v; want %s with %+v", read, got.ID, got.Intake, c.id, c.want)
+				}
+				if got.InTriage() != c.inTriage {
+					t.Errorf("%s()'s InTriage() = %v, want %v", read, got.InTriage(), c.inTriage)
+				}
 			}
-		}
+		})
 	}
 }
 
@@ -229,9 +234,11 @@ func TestSearchLeavesOutTheWorkItemsInTriage(t *testing.T) {
 		t.Errorf("Search() = %d rows without the parent, which has no intake row", len(rows))
 	}
 	for _, c := range cases {
-		if want := c.want == nil || c.name == "accepted"; found[c.id] != want {
-			t.Errorf("%s: Search() finds it %v, want %v", c.name, found[c.id], want)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			if found[c.id] == c.inTriage {
+				t.Errorf("Search() finds it %v, want %v", found[c.id], !c.inTriage)
+			}
+		})
 	}
 	if len(rows) != 4 {
 		t.Errorf("Search() = %d rows, want 4: the parent, none, accepted and deleted", len(rows))

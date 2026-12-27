@@ -41,10 +41,12 @@ func TestAllowCreatorAllowsAMemberWhoCreatedIt(t *testing.T) {
 			domain.Project{Member: domain.Membership{Active: true, Role: 10}}, true, forbidden},
 	}
 	for _, tt := range tests {
-		p := tt.p
-		_, err := domain.Decide(tt.rule, domain.Facts{Workspace: tt.ws, Project: &p, Creator: tt.creator})
-		if got := outcomeOf(t, err); got != tt.want {
-			t.Errorf("%s: Decide() = %s, want %s", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			p := tt.p
+			_, err := domain.Decide(tt.rule, domain.Facts{Workspace: tt.ws, Project: &p, Creator: tt.creator})
+			if got := outcomeOf(t, err); got != tt.want {
+				t.Errorf("Decide() = %s, want %s", got, tt.want)
+			}
+		})
 	}
 }

@@ -154,9 +154,11 @@ func TestCreationsDeletionsAndArchivesCarryNoChange(t *testing.T) {
 		published("planning.cycle_created", "cycle", cycle, name), published("planning.cycle_deleted", "cycle", cycle, name),
 		published("planning.module_archived", "module", module, name), published("project.unarchived", "project", project, name),
 	} {
-		if got := changesOf(t, e); got != nil {
-			t.Errorf("%s: changes =%s, want none", e.Type, showChanges(got))
-		}
+		t.Run(e.Type, func(t *testing.T) {
+			if got := changesOf(t, e); got != nil {
+				t.Errorf("changes =%s, want none", showChanges(got))
+			}
+		})
 	}
 }
 

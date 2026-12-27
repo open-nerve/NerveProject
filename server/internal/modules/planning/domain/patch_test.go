@@ -95,10 +95,12 @@ func TestApply(t *testing.T) {
 		{"a draft dated", draft, domain.CyclePatch{SetStart: true, Start: dayPtr(t, "2026-11-02"), SetEnd: true, End: dayPtr(t, "2026-11-02")},
 			domain.Cycle{Name: "Draft", SortOrder: 3, Dates: domain.Dates{Start: dayPtr(t, "2026-11-02"), End: dayPtr(t, "2026-11-02")}}, true},
 	} {
-		got, changed, err := tt.p.Apply(tt.c)
-		if err != nil || changed != tt.changed || !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: %+v, %t, %v; want %+v, %t", tt.name, got, changed, err, tt.want, tt.changed)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, changed, err := tt.p.Apply(tt.c)
+			if err != nil || changed != tt.changed || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("%+v, %t, %v; want %+v, %t", got, changed, err, tt.want, tt.changed)
+			}
+		})
 	}
 	for _, tt := range []struct {
 		name        string
@@ -116,10 +118,12 @@ func TestApply(t *testing.T) {
 			"end_date", "not_allowed"},
 		{"both, the end cleared", dated, domain.CyclePatch{SetStart: true, Start: dayPtr(t, "2026-11-20"), SetEnd: true}, "end_date", "required"},
 	} {
-		_, _, err := tt.p.Apply(tt.c)
-		var e *shared.Error
-		if !errors.As(err, &e) || e.Code != shared.CodeValidationFailed || len(e.Fields) != 1 || e.Fields[0].Field != tt.field || string(e.Fields[0].Code) != tt.code {
-			t.Errorf("%s: %v, want 422 at %s %s", tt.name, err, tt.field, tt.code)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			_, _, err := tt.p.Apply(tt.c)
+			var e *shared.Error
+			if !errors.As(err, &e) || e.Code != shared.CodeValidationFailed || len(e.Fields) != 1 || e.Fields[0].Field != tt.field || string(e.Fields[0].Code) != tt.code {
+				t.Errorf("%v, want 422 at %s %s", err, tt.field, tt.code)
+			}
+		})
 	}
 }

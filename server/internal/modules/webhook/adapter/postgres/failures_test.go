@@ -94,12 +94,14 @@ func TestRecordFailureCountsEveryFailureAndJudgesTheWindowOnTheFinalOne(t *testi
 	hooks := failingHooks(t, s, pool, w, append(seeds, "deleted_at = updated_at, "+before)...)
 	written := rowsOf(t, pool, []string{"is_active", "disabled_reason", "consecutive_failures", "failing_since"}, hookIDs(hooks)...)
 	for i, c := range cells {
-		if err := s.RecordFailure(ctx, hooks[i].ID, now.Add(c.at), window, c.final); err != nil {
-			t.Fatal(err)
-		}
-		if got := failing(t, pool, hooks[i].ID); got != c.want {
-			t.Errorf("%s: %q; want %q", c.name, got, c.want)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			if err := s.RecordFailure(ctx, hooks[i].ID, now.Add(c.at), window, c.final); err != nil {
+				t.Fatal(err)
+			}
+			if got := failing(t, pool, hooks[i].ID); got != c.want {
+				t.Errorf("%q; want %q", got, c.want)
+			}
+		})
 	}
 	deleted := hooks[len(cells)]
 	unwritten := row(t, pool, deleted.ID)

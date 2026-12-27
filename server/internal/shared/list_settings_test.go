@@ -24,14 +24,16 @@ func TestDefaultListDisplaySettings(t *testing.T) {
 		{"display properties", shared.DefaultListDisplayProperties(),
 			`{"assignee":true,"start_date":true,"due_date":true,"labels":true,"key":true,"priority":true,"state":true,"sub_issue_count":true,"link":true,"attachment_count":true,"created_on":true,"updated_on":true,"cycle":true,"modules":true}`},
 	} {
-		written, err := json.Marshal(tc.value)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var got, want map[string]any
-		if err := errors.Join(json.Unmarshal(written, &got), json.Unmarshal([]byte(tc.want), &want)); err != nil || !reflect.DeepEqual(got, want) {
-			t.Errorf("%s = %s, %v; want %s", tc.name, written, err, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			written, err := json.Marshal(tc.value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got, want map[string]any
+			if err := errors.Join(json.Unmarshal(written, &got), json.Unmarshal([]byte(tc.want), &want)); err != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("%s = %s, %v; want %s", tc.name, written, err, tc.want)
+			}
+		})
 	}
 }
 

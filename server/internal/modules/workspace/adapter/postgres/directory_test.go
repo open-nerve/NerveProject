@@ -118,17 +118,19 @@ func TestShareMembersLocksTheRowsAskedFor(t *testing.T) {
 		{"erin's deleted one", acme.ID, erin, false},
 		{"bob's in beta", beta.ID, bob, false},
 	} {
-		var updated int64
-		err := pgtest.WithLockTimeout(t, pool, 300*time.Millisecond, func(ctx context.Context) error {
-			tag, err := postgres.DB(ctx, pool).Exec(ctx, "UPDATE workspace_members SET role = role WHERE workspace_id = $1 AND member_id = $2",
-				tt.workspace, tt.user)
-			updated = tag.RowsAffected()
-			return err
-		})
+		t.Run(tt.name, func(t *testing.T) {
+			var updated int64
+			err := pgtest.WithLockTimeout(t, pool, 300*time.Millisecond, func(ctx context.Context) error {
+				tag, err := postgres.DB(ctx, pool).Exec(ctx, "UPDATE workspace_members SET role = role WHERE workspace_id = $1 AND member_id = $2",
+					tt.workspace, tt.user)
+				updated = tag.RowsAffected()
+				return err
+			})
 
-		if waited := postgres.LockNotAvailable(err); waited != tt.waits || (!waited && (err != nil || updated != 1)) {
-			t.Errorf("%s: updating it = %d rows, %v; want a wait %v, or else its one row", tt.name, updated, err, tt.waits)
-		}
+			if waited := postgres.LockNotAvailable(err); waited != tt.waits || (!waited && (err != nil || updated != 1)) {
+				t.Errorf("updating it = %d rows, %v; want a wait %v, or else its one row", updated, err, tt.waits)
+			}
+		})
 	}
 }
 
@@ -173,16 +175,18 @@ func TestShareMembersLocksInIDOrder(t *testing.T) {
 		{"bob's row (before carol's by id)", bobs, true},
 		{"dave's row (after carol's by id)", daves, false},
 	} {
-		var updated int64
-		err := pgtest.WithLockTimeout(t, pool, 300*time.Millisecond, func(ctx context.Context) error {
-			tag, err := postgres.DB(ctx, pool).Exec(ctx, "UPDATE workspace_members SET role = role WHERE id = $1", tt.id)
-			updated = tag.RowsAffected()
-			return err
-		})
+		t.Run(tt.name, func(t *testing.T) {
+			var updated int64
+			err := pgtest.WithLockTimeout(t, pool, 300*time.Millisecond, func(ctx context.Context) error {
+				tag, err := postgres.DB(ctx, pool).Exec(ctx, "UPDATE workspace_members SET role = role WHERE id = $1", tt.id)
+				updated = tag.RowsAffected()
+				return err
+			})
 
-		if waited := postgres.LockNotAvailable(err); waited != tt.waits || (!waited && (err != nil || updated != 1)) {
-			t.Errorf("updating %s while ShareMembers waits for carol's = %d rows, %v; want a wait %v, or else its one row", tt.name, updated, err, tt.waits)
-		}
+			if waited := postgres.LockNotAvailable(err); waited != tt.waits || (!waited && (err != nil || updated != 1)) {
+				t.Errorf("updating %s while ShareMembers waits for carol's = %d rows, %v; want a wait %v, or else its one row", tt.name, updated, err, tt.waits)
+			}
+		})
 	}
 	if err := end(); err != nil {
 		t.Fatal(err)

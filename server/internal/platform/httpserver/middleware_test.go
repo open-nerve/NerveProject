@@ -139,11 +139,13 @@ func TestAPIResponsesAreNotStored(t *testing.T) {
 		{"a path that only starts like the API", "/apis", answer, ""},
 	}
 	for _, tt := range tests {
-		rec := serve(middleware(tt.h, discard), httptest.NewRequest(http.MethodGet, tt.path, nil))
+		t.Run(tt.name, func(t *testing.T) {
+			rec := serve(middleware(tt.h, discard), httptest.NewRequest(http.MethodGet, tt.path, nil))
 
-		if got := rec.Result().Header.Get("Cache-Control"); got != tt.want {
-			t.Errorf("%s (GET %s, %d): Cache-Control = %q, want %q", tt.name, tt.path, rec.Code, got, tt.want)
-		}
+			if got := rec.Result().Header.Get("Cache-Control"); got != tt.want {
+				t.Errorf("%s (GET %s, %d): Cache-Control = %q, want %q", tt.name, tt.path, rec.Code, got, tt.want)
+			}
+		})
 	}
 }
 

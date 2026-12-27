@@ -114,9 +114,11 @@ func TestParseTokenRefuses(t *testing.T) {
 		"the token twice":                    valid + valid,
 		"a multi-byte character last":        valid[:len(valid)-1] + "é",
 	} {
-		if tag, ok, panicked := parseToken(token); ok || panicked != nil {
-			t.Errorf("%s: ParseToken(%q) = %x, %v, panic %v; want no token", name, token, tag, ok, panicked)
-		}
+		t.Run(name, func(t *testing.T) {
+			if tag, ok, panicked := parseToken(token); ok || panicked != nil {
+				t.Errorf("ParseToken(%q) = %x, %v, panic %v; want no token", token, tag, ok, panicked)
+			}
+		})
 	}
 }
 

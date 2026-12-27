@@ -325,8 +325,10 @@ func TestExternalsRefusesWhatItCannotRead(t *testing.T) {
 		"an unknown field":            published("issue.updated", "issue", item, shared.Change{Field: "estimate_point", Old: ptr("1"), New: ptr("2")}),
 		"a cycle's field on a module": published("planning.module_updated", "module", module, shared.Change{Field: "end_date", New: ptr("2026-03-04")}),
 	} {
-		if got, err := domain.Externals([]shared.Event{published("issue.deleted", "issue", itemA), e}, counter()); err == nil || got != nil {
-			t.Errorf("%s: Externals = %d external events, %v; want none and an error", name, len(got), err)
-		}
+		t.Run(name, func(t *testing.T) {
+			if got, err := domain.Externals([]shared.Event{published("issue.deleted", "issue", itemA), e}, counter()); err == nil || got != nil {
+				t.Errorf("Externals = %d external events, %v; want none and an error", len(got), err)
+			}
+		})
 	}
 }

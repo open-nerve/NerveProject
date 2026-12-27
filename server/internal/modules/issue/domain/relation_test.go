@@ -50,12 +50,14 @@ func TestCheckNewRelations(t *testing.T) {
 			{Field: "issue_ids[2]", Code: "duplicate", Message: "is listed before"},
 			{Field: "issue_ids[3]", Code: "duplicate", Message: "is listed before"}}},
 	} {
-		err := CheckNewRelations(tt.kind, tt.ids)
-		var se *shared.Error
-		if tt.want == nil && err != nil || tt.want != nil && (!errors.As(err, &se) || se.Code != "validation_failed" ||
-			!reflect.DeepEqual(se.Fields, tt.want)) {
-			t.Errorf("%s: CheckNewRelations() = %v, want %+v", tt.name, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			err := CheckNewRelations(tt.kind, tt.ids)
+			var se *shared.Error
+			if tt.want == nil && err != nil || tt.want != nil && (!errors.As(err, &se) || se.Code != "validation_failed" ||
+				!reflect.DeepEqual(se.Fields, tt.want)) {
+				t.Errorf("CheckNewRelations() = %v, want %+v", err, tt.want)
+			}
+		})
 	}
 	for got, want := range map[shared.FieldError]shared.FieldError{
 		RelatedNotAllowed(3): {Field: "issue_ids[3]", Code: "not_allowed",
@@ -79,19 +81,21 @@ func TestNewRelation(t *testing.T) {
 	from, to := Issue{IssueSummary: IssueSummary{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: web}}, Issue{IssueSummary: IssueSummary{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: ops}}
 	at := time.Date(2026, 10, 21, 10, 0, 0, 0, time.UTC)
 	for _, kind := range []RelationType{RelatesTo, Duplicate, BlockedBy, Blocking} {
-		id := uuid.NewV7()
-		r := NewRelation(id, from, to, kind, by, at)
-		want := Relation{ID: id, WorkspaceID: acme, ProjectID: web, IssueID: from.ID, RelatedID: to.ID, Type: kind, CreatedByID: &by, CreatedAt: at}
-		if kind == Blocking {
-			want.ProjectID, want.IssueID, want.RelatedID, want.Type = ops, to.ID, from.ID, BlockedBy
-		}
-		if !reflect.DeepEqual(r, want) {
-			t.Errorf("NewRelation(%s) = %+v, want %+v", kind, r, want)
-		}
-		if r.TypeFrom(from.ID) != kind || r.TypeFrom(to.ID) != kind.Reversed() || r.Other(from.ID) != to.ID || r.Other(to.ID) != from.ID {
-			t.Errorf("%s: from the work item asked from %s and %s, from the other %s and %s; want %s and %s, %s and %s", kind, r.TypeFrom(from.ID),
-				r.Other(from.ID), r.TypeFrom(to.ID), r.Other(to.ID), kind, to.ID, kind.Reversed(), from.ID)
-		}
+		t.Run(string(kind), func(t *testing.T) {
+			id := uuid.NewV7()
+			r := NewRelation(id, from, to, kind, by, at)
+			want := Relation{ID: id, WorkspaceID: acme, ProjectID: web, IssueID: from.ID, RelatedID: to.ID, Type: kind, CreatedByID: &by, CreatedAt: at}
+			if kind == Blocking {
+				want.ProjectID, want.IssueID, want.RelatedID, want.Type = ops, to.ID, from.ID, BlockedBy
+			}
+			if !reflect.DeepEqual(r, want) {
+				t.Errorf("NewRelation(%s) = %+v, want %+v", kind, r, want)
+			}
+			if r.TypeFrom(from.ID) != kind || r.TypeFrom(to.ID) != kind.Reversed() || r.Other(from.ID) != to.ID || r.Other(to.ID) != from.ID {
+				t.Errorf("from the work item asked from %s and %s, from the other %s and %s; want %s and %s, %s and %s", r.TypeFrom(from.ID),
+					r.Other(from.ID), r.TypeFrom(to.ID), r.Other(to.ID), kind, to.ID, kind.Reversed(), from.ID)
+			}
+		})
 	}
 }
 

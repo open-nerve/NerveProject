@@ -216,8 +216,10 @@ func TestIsSubscribedReadsAnUndeletedRow(t *testing.T) {
 		{"a row of another work item alone", id, carol, false},
 		{"another account's row alone", other, alice, false},
 	} {
-		if got, err := s.IsSubscribed(context.Background(), tt.issue, tt.account); err != nil || got != tt.want {
-			t.Errorf("%s: IsSubscribed() = %v, %v; want %v", tt.name, got, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := s.IsSubscribed(context.Background(), tt.issue, tt.account); err != nil || got != tt.want {
+				t.Errorf("IsSubscribed() = %v, %v; want %v", got, err, tt.want)
+			}
+		})
 	}
 }

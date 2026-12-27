@@ -234,9 +234,11 @@ func TestSoleAdminOfAWorkspace(t *testing.T) {
 		{"none asked about", nil, false},
 	}
 	for _, tt := range tests {
-		if got, err := s.SoleAdmin(context.Background(), tt.workspaces, bob); err != nil || got != tt.want {
-			t.Errorf("%s: SoleAdmin() = %v, %v; want %v", tt.name, got, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := s.SoleAdmin(context.Background(), tt.workspaces, bob); err != nil || got != tt.want {
+				t.Errorf("SoleAdmin() = %v, %v; want %v", got, err, tt.want)
+			}
+		})
 	}
 }
 

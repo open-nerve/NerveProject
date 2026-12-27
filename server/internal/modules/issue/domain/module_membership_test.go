@@ -30,10 +30,12 @@ func TestChangesOfTheModules(t *testing.T) {
 		{"emptied", IssuePatch{ModuleIDs: &[]uuid.UUID{}}, Diff{Removed: []uuid.UUID{a, c}}},
 		{"one more", IssuePatch{ModuleIDs: &[]uuid.UUID{d, a, c}}, Diff{Added: []uuid.UUID{d}}},
 	} {
-		got := ChangesOf(i, tt.p)
-		if !reflect.DeepEqual(got.Modules, tt.want) || got.None() != (len(tt.want.Added)+len(tt.want.Removed) == 0) {
-			t.Errorf("%s: ChangesOf().Modules = %+v, None() %t; want %+v", tt.name, got.Modules, got.None(), tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got := ChangesOf(i, tt.p)
+			if !reflect.DeepEqual(got.Modules, tt.want) || got.None() != (len(tt.want.Added)+len(tt.want.Removed) == 0) {
+				t.Errorf("ChangesOf().Modules = %+v, None() %t; want %+v", got.Modules, got.None(), tt.want)
+			}
+		})
 	}
 }
 
@@ -94,13 +96,15 @@ func TestModulesAreCheckedAsLabels(t *testing.T) {
 		{"too many, with repeats", many, []shared.FieldError{name, tooLong}},
 		{"repeats", []uuid.UUID{a, b, a, b}, append([]shared.FieldError{name}, repeats...)},
 	} {
-		var e *shared.Error
-		if _, err := CheckNewIssue(NewIssue{Name: " ", ModuleIDs: tt.modules}); !errors.As(err, &e) || !reflect.DeepEqual(e.Fields, tt.want) {
-			t.Errorf("%s: CheckNewIssue() = %v; want validation_failed with %+v", tt.name, err, tt.want)
-		}
-		if _, err := CheckIssuePatch(IssuePatch{Name: ptr(""), ModuleIDs: &tt.modules}); !errors.As(err, &e) || !reflect.DeepEqual(e.Fields, tt.want) {
-			t.Errorf("%s: CheckIssuePatch() = %v; want validation_failed with %+v", tt.name, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			var e *shared.Error
+			if _, err := CheckNewIssue(NewIssue{Name: " ", ModuleIDs: tt.modules}); !errors.As(err, &e) || !reflect.DeepEqual(e.Fields, tt.want) {
+				t.Errorf("CheckNewIssue() = %v; want validation_failed with %+v", err, tt.want)
+			}
+			if _, err := CheckIssuePatch(IssuePatch{Name: ptr(""), ModuleIDs: &tt.modules}); !errors.As(err, &e) || !reflect.DeepEqual(e.Fields, tt.want) {
+				t.Errorf("CheckIssuePatch() = %v; want validation_failed with %+v", err, tt.want)
+			}
+		})
 	}
 	for _, given := range [][]uuid.UUID{hundred, {}} {
 		if got, err := CheckNewIssue(NewIssue{Name: "Fix", ModuleIDs: given}); err != nil || !slices.Equal(got.ModuleIDs, given) {

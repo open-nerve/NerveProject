@@ -152,9 +152,11 @@ func TestEmailAddressVectors(t *testing.T) {
 		rows []row
 	}{{true, vectors.Valid}, {false, vectors.Invalid}} {
 		for _, r := range list.rows {
-			if got := shared.ValidEmail(shared.NormalizeEmail(r.Raw)); got != list.want {
-				t.Errorf("%s: ValidEmail(NormalizeEmail(%+q)) = %v, want %v", r.Name, r.Raw, got, list.want)
-			}
+			t.Run(r.Name, func(t *testing.T) {
+				if got := shared.ValidEmail(shared.NormalizeEmail(r.Raw)); got != list.want {
+					t.Errorf("ValidEmail(NormalizeEmail(%+q)) = %v, want %v", r.Raw, got, list.want)
+				}
+			})
 		}
 	}
 	for _, p := range vectors.Normalized {

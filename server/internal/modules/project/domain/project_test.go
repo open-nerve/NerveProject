@@ -113,11 +113,13 @@ func TestCheckNewProjectReportsEveryField(t *testing.T) {
 		}{"name with " + string(c), name("Web" + string(c) + "2"), field("name", "not_allowed", forbidden)})
 	}
 	for _, tt := range tests {
-		_, err := CheckNewProject(tt.p)
-		var e *shared.Error
-		if !errors.As(err, &e) || e.Code != shared.CodeValidationFailed || !slices.Equal(e.Fields, tt.want) {
-			t.Errorf("%s: CheckNewProject() = %v, want the fields %+v", tt.name, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := CheckNewProject(tt.p)
+			var e *shared.Error
+			if !errors.As(err, &e) || e.Code != shared.CodeValidationFailed || !slices.Equal(e.Fields, tt.want) {
+				t.Errorf("CheckNewProject() = %v, want the fields %+v", err, tt.want)
+			}
+		})
 	}
 }
 

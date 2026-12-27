@@ -46,8 +46,10 @@ func TestDatesOutOfOrder(t *testing.T) {
 		{"a target date alone, no start date", Issue{IssueSummary: IssueSummary{TargetDate: october(19)}}, IssuePatch{SetTargetDate: true, TargetDate: october(1)}, nil},
 	}
 	for _, tt := range tests {
-		if got := DatesOutOfOrder(tt.i, tt.p); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: DatesOutOfOrder() = %+v, want %+v", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := DatesOutOfOrder(tt.i, tt.p); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("DatesOutOfOrder() = %+v, want %+v", got, tt.want)
+			}
+		})
 	}
 }

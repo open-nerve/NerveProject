@@ -92,10 +92,12 @@ func TestAResponseBodyIsLoggedAsValidTextWithin4KiB(t *testing.T) {
 		{"a character ending at byte 4096", strings.Repeat("a", 4093) + "€x", strings.Repeat("a", 4093) + "€"},
 		{"NULs that grow past 4 KiB", strings.Repeat("\x00", 4096), strings.Repeat("\uFFFD", 1365)},
 	} {
-		got := domain.LogResponseBody([]byte(tt.raw))
-		if got != tt.want || !utf8.ValidString(got) || strings.ContainsRune(got, 0) || len(got) > 4096 {
-			t.Errorf("%s: LogResponseBody = %q (%d bytes), want %q", tt.name, abbreviate(got), len(got), abbreviate(tt.want))
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got := domain.LogResponseBody([]byte(tt.raw))
+			if got != tt.want || !utf8.ValidString(got) || strings.ContainsRune(got, 0) || len(got) > 4096 {
+				t.Errorf("LogResponseBody = %q (%d bytes), want %q", abbreviate(got), len(got), abbreviate(tt.want))
+			}
+		})
 	}
 }
 
@@ -111,9 +113,11 @@ func TestARequestBodyIsLoggedWithin64KiB(t *testing.T) {
 		{"longer", strings.Repeat("a", 65537), strings.Repeat("a", 65536), true},
 		{"a character cut at byte 65536", strings.Repeat("a", 65535) + "é", strings.Repeat("a", 65535), true},
 	} {
-		if got, cut := domain.LogRequestBody([]byte(tt.body)); got != tt.want || cut != tt.cut {
-			t.Errorf("%s: LogRequestBody = %q (%d bytes), %v; want %q, %v", tt.name, abbreviate(got), len(got), cut, abbreviate(tt.want), tt.cut)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got, cut := domain.LogRequestBody([]byte(tt.body)); got != tt.want || cut != tt.cut {
+				t.Errorf("LogRequestBody = %q (%d bytes), %v; want %q, %v", abbreviate(got), len(got), cut, abbreviate(tt.want), tt.cut)
+			}
+		})
 	}
 }
 

@@ -55,10 +55,12 @@ func TestConstructors(t *testing.T) {
 		{"NewError", shared.NewError(shared.KindConflict, "identity.email_taken", "taken"), 409, "identity.email_taken", 0},
 	}
 	for _, tt := range tests {
-		if tt.err.ProblemStatus() != tt.status || tt.err.ProblemCode() != tt.code || tt.err.RetryAfter() != tt.retry || tt.err.Error() == "" {
-			t.Errorf("%s = %d %q retry %s detail %q, want %d %q retry %s and a detail",
-				tt.name, tt.err.ProblemStatus(), tt.err.ProblemCode(), tt.err.RetryAfter(), tt.err.Error(), tt.status, tt.code, tt.retry)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.err.ProblemStatus() != tt.status || tt.err.ProblemCode() != tt.code || tt.err.RetryAfter() != tt.retry || tt.err.Error() == "" {
+				t.Errorf("%s = %d %q retry %s detail %q, want %d %q retry %s and a detail",
+					tt.name, tt.err.ProblemStatus(), tt.err.ProblemCode(), tt.err.RetryAfter(), tt.err.Error(), tt.status, tt.code, tt.retry)
+			}
+		})
 	}
 }
 

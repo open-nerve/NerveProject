@@ -85,15 +85,17 @@ func TestRevokeSessions(t *testing.T) {
 		{"another account's session", bobs, "", time.Time{}, now},
 	}
 	for _, tt := range tests {
-		r := readSession(t, pool, tt.id)
-		var reason string
-		var revoked time.Time
-		if r.reason != nil {
-			reason, revoked = *r.reason, *r.revoked
-		}
-		if reason != tt.reason || !revoked.Equal(tt.revoked) || !r.updated.Equal(tt.update) {
-			t.Errorf("%s: reason %q revoked %v updated %v; want %q, %v, %v", tt.name, reason, revoked, r.updated, tt.reason, tt.revoked, tt.update)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			r := readSession(t, pool, tt.id)
+			var reason string
+			var revoked time.Time
+			if r.reason != nil {
+				reason, revoked = *r.reason, *r.revoked
+			}
+			if reason != tt.reason || !revoked.Equal(tt.revoked) || !r.updated.Equal(tt.update) {
+				t.Errorf("reason %q revoked %v updated %v; want %q, %v, %v", reason, revoked, r.updated, tt.reason, tt.revoked, tt.update)
+			}
+		})
 	}
 	// uuid.Nil keeps none.
 	if n, err := s.RevokeSessions(context.Background(), alice.ID, uuid.Nil(), domain.RevokePasswordChanged, later); err != nil || n != 1 {

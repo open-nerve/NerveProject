@@ -38,10 +38,12 @@ func TestCreateProjectBreakingAnotherConstraintIsInternal(t *testing.T) {
 		{"a duplicate id", web, "OPS", "projects_pkey"},
 		{"a lower-case identifier", uuid.NewV7(), "ops", "projects_identifier_check"},
 	} {
-		err := s.CreateProject(context.Background(), app.ProjectRow{ID: tt.id, WorkspaceID: acme, Name: "Ops", Identifier: tt.identifier,
-			Timezone: "UTC", CreatedBy: alice, Now: now})
-		if !internalViolation(err, tt.constraint) {
-			t.Errorf("%s: CreateProject() = %v; want the violation of %s, not a domain error", tt.name, err, tt.constraint)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			err := s.CreateProject(context.Background(), app.ProjectRow{ID: tt.id, WorkspaceID: acme, Name: "Ops", Identifier: tt.identifier,
+				Timezone: "UTC", CreatedBy: alice, Now: now})
+			if !internalViolation(err, tt.constraint) {
+				t.Errorf("CreateProject() = %v; want the violation of %s, not a domain error", err, tt.constraint)
+			}
+		})
 	}
 }

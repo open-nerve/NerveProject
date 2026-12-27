@@ -255,19 +255,21 @@ func TestEveryRuleDecidesItsCells(t *testing.T) {
 		t.Fatalf("the rule table has rows %q; the cells here are for %q", got, want)
 	}
 	for _, action := range domain.RuleKeys() {
-		rule, ok := domain.RuleFor(action)
-		if !ok {
-			t.Fatalf("RuleFor(%q) found no row, though RuleKeys lists it", action)
-		}
-		checkCells(t, string(action), cells(t, rule, false), tableCells[action])
-		want, byCreator := creatorCells[action]
-		if !byCreator {
-			want = tableCells[action]
-		}
-		if byCreator != rule.AllowCreator {
-			t.Errorf("%s: AllowCreator %t, and creatorCells has a row for it %t", action, rule.AllowCreator, byCreator)
-		}
-		checkCells(t, string(action)+" for the target's creator", cells(t, rule, true), want)
+		t.Run(string(action), func(t *testing.T) {
+			rule, ok := domain.RuleFor(action)
+			if !ok {
+				t.Fatalf("RuleFor(%q) found no row, though RuleKeys lists it", action)
+			}
+			checkCells(t, string(action), cells(t, rule, false), tableCells[action])
+			want, byCreator := creatorCells[action]
+			if !byCreator {
+				want = tableCells[action]
+			}
+			if byCreator != rule.AllowCreator {
+				t.Errorf("AllowCreator %t, and creatorCells has a row for it %t", rule.AllowCreator, byCreator)
+			}
+			checkCells(t, string(action)+" for the target's creator", cells(t, rule, true), want)
+		})
 	}
 }
 

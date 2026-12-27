@@ -53,10 +53,12 @@ func TestCheckModulePatch(t *testing.T) {
 			SortOrder: ptr(math.Inf(1))},
 			[]string{"name too_short", "description invalid_format", "status invalid_format", "member_ids[1] duplicate", "sort_order invalid_format"}},
 	} {
-		got, err := domain.CheckModulePatch(tt.p)
-		if fields := fieldsOf(t, err); !reflect.DeepEqual(fields, tt.want) || !reflect.DeepEqual(got, domain.ModulePatch{}) {
-			t.Errorf("%s: %q, %+v; want %q", tt.name, fields, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := domain.CheckModulePatch(tt.p)
+			if fields := fieldsOf(t, err); !reflect.DeepEqual(fields, tt.want) || !reflect.DeepEqual(got, domain.ModulePatch{}) {
+				t.Errorf("%q, %+v; want %q", fields, got, tt.want)
+			}
+		})
 	}
 }
 
@@ -109,10 +111,12 @@ func TestModulePatchApply(t *testing.T) {
 		{"every member removed", m, domain.ModulePatch{MemberIDs: &[]uuid.UUID{}}, with(m, func(n *domain.Module) { n.MemberIDs = nil }), true},
 		{"no member, as it has", undated, domain.ModulePatch{MemberIDs: &[]uuid.UUID{}}, undated, false},
 	} {
-		got, changed, err := tt.p.Apply(tt.m, roles)
-		if err != nil || changed != tt.changed || !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: %+v, %t, %v; want %+v, %t", tt.name, got, changed, err, tt.want, tt.changed)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, changed, err := tt.p.Apply(tt.m, roles)
+			if err != nil || changed != tt.changed || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("%+v, %t, %v; want %+v, %t", got, changed, err, tt.want, tt.changed)
+			}
+		})
 	}
 }
 
@@ -143,10 +147,12 @@ func TestModulePatchApplyRefuses(t *testing.T) {
 		{"every problem", domain.ModulePatch{SetTargetDate: true, TargetDate: day(t, "2026-11-01"), SetLeadID: true, LeadID: &guest,
 			MemberIDs: &[]uuid.UUID{gone}}, []string{"target_date not_allowed", "lead_id not_allowed", "member_ids[0] not_allowed"}},
 	} {
-		got, changed, err := tt.p.Apply(m, roles)
-		if fields := fieldsOf(t, err); !reflect.DeepEqual(fields, tt.want) || changed || !reflect.DeepEqual(got, domain.Module{}) {
-			t.Errorf("%s: %q, %t, %+v; want %q", tt.name, fields, changed, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, changed, err := tt.p.Apply(m, roles)
+			if fields := fieldsOf(t, err); !reflect.DeepEqual(fields, tt.want) || changed || !reflect.DeepEqual(got, domain.Module{}) {
+				t.Errorf("%q, %t, %+v; want %q", fields, changed, got, tt.want)
+			}
+		})
 	}
 	// The lead who has left, given as he is, and the members kept — one who has left, one a guest now — are not looked
 	// at; nor is a member removed.
@@ -178,9 +184,11 @@ func TestDiffMembers(t *testing.T) {
 		{"all removed", []uuid.UUID{b, d}, []uuid.UUID{}, domain.MemberDiff{Removed: []uuid.UUID{b, d}}},
 		{"all replaced", []uuid.UUID{a, b}, []uuid.UUID{d, c}, domain.MemberDiff{Added: []uuid.UUID{c, d}, Removed: []uuid.UUID{a, b}}},
 	} {
-		if got := domain.DiffMembers(tt.from, tt.to); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: %+v; want %+v", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := domain.DiffMembers(tt.from, tt.to); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("%+v; want %+v", got, tt.want)
+			}
+		})
 	}
 }
 
@@ -206,9 +214,11 @@ func TestModulePatchNewcomers(t *testing.T) {
 		{"a lead and members", domain.ModulePatch{SetLeadID: true, LeadID: &other, MemberIDs: &[]uuid.UUID{kept, added}},
 			[]uuid.UUID{other, added}},
 	} {
-		if got := tt.p.Newcomers(m); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: %v; want %v", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.p.Newcomers(m); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("%v; want %v", got, tt.want)
+			}
+		})
 	}
 	if got := (domain.ModulePatch{SetLeadID: true, LeadID: &lead}).Newcomers(domain.Module{}); !reflect.DeepEqual(got, []uuid.UUID{lead}) {
 		t.Errorf("a lead given to a module without one: %v", got)

@@ -45,22 +45,24 @@ func TestDeleteRowsJobsOfADeletion(t *testing.T) {
 		"a workspace":                  {shared.ParentDeletion{WorkspaceID: workspace, Projects: projects, At: at, By: by}, []rowdeletion.Deletion{project(projects[0]), project(projects[1]), own}},
 		"a workspace without projects": {shared.ParentDeletion{WorkspaceID: workspace, At: at, By: by}, []rowdeletion.Deletion{own}},
 	} {
-		var got []rowdeletion.Deletion
-		err := EnqueueDeleteRows(insertManyCall(func(ctx context.Context, params []river.InsertManyParams) error {
-			if ctx != t.Context() {
-				t.Errorf("%s: not in the caller's context", name)
-			}
-			for _, p := range params {
-				if p.Args.Kind() != "issue.delete_rows" {
-					t.Errorf("%s: a job of kind %s", name, p.Args.Kind())
+		t.Run(name, func(t *testing.T) {
+			var got []rowdeletion.Deletion
+			err := EnqueueDeleteRows(insertManyCall(func(ctx context.Context, params []river.InsertManyParams) error {
+				if ctx != t.Context() {
+					t.Error("not in the caller's context")
 				}
-				got = append(got, asDecoded(t, p.Args.(DeleteRowsArgs)))
+				for _, p := range params {
+					if p.Args.Kind() != "issue.delete_rows" {
+						t.Errorf("a job of kind %s", p.Args.Kind())
+					}
+					got = append(got, asDecoded(t, p.Args.(DeleteRowsArgs)))
+				}
+				return failed
+			}))(t.Context(), tt.of)
+			if (len(tt.want) > 0) != errors.Is(err, failed) || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("enqueued %+v, %v, want %+v and the insert's failure", got, err, tt.want)
 			}
-			return failed
-		}))(t.Context(), tt.of)
-		if (len(tt.want) > 0) != errors.Is(err, failed) || !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: enqueued %+v, %v, want %+v and the insert's failure", name, got, err, tt.want)
-		}
+		})
 	}
 }
 

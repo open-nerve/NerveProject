@@ -66,10 +66,12 @@ func TestTheSubtreeOfAWorkItem(t *testing.T) {
 		{"d, deleted", d, nil},
 		{"no work item", uuid.NewV7(), nil},
 	} {
-		got, err := s.Subtree(ctx, tt.id)
-		if err != nil || !slices.Equal(got, tt.want) {
-			t.Errorf("Subtree(%s) = %v, %v; want %v", tt.name, got, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := s.Subtree(ctx, tt.id)
+			if err != nil || !slices.Equal(got, tt.want) {
+				t.Errorf("Subtree(%s) = %v, %v; want %v", tt.name, got, err, tt.want)
+			}
+		})
 	}
 	cancelled, stop := context.WithCancel(context.Background())
 	stop()

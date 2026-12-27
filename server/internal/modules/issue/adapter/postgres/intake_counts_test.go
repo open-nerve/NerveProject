@@ -77,9 +77,11 @@ func TestThePendingCountsCountTheirRows(t *testing.T) {
 			[]app.IntakeCount{{ProjectID: ops.id, Pending: 1}}},
 		{"none", []app.VisibleProject{}, []app.IntakeCount{}},
 	} {
-		if got := count(tc.projects...); !slices.Equal(got, tc.want) || got == nil {
-			t.Errorf("%s: counts %+v, want %+v", tc.name, got, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			if got := count(tc.projects...); !slices.Equal(got, tc.want) || got == nil {
+				t.Errorf("counts %+v, want %+v", got, tc.want)
+			}
+		})
 	}
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
