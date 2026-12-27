@@ -123,4 +123,12 @@ describe("orderProjects", () => {
   ])("orders the projects by %s", (order, names) => {
     expect(orderProjects(projects, order).map((project) => project.name)).toEqual(names);
   });
+
+  it.each<[TProjectOrderByOptions, string[]]>([
+    ["name", ["Phase 2", "phase 9", "Phase 10"]],
+    ["-name", ["Phase 10", "phase 9", "Phase 2"]],
+  ])("orders the numbers within the names as numbers, by %s", (order, names) => {
+    const phases = [projectOf("Phase 10"), projectOf("phase 9"), projectOf("Phase 2")];
+    expect(orderProjects(phases, order).map((project) => project.name)).toEqual(names);
+  });
 });

@@ -11,6 +11,7 @@ import type { TProjectDisplayFilters, TProjectFilters, TProjectOrderByOptions } 
 // local imports
 import { getDate } from "./datetime";
 import { satisfiesDateFilter } from "./filter";
+import { compareNames } from "./planning";
 
 /**
  * The identifier text typed makes (M3 design 3.19, 7.6): in upper case, of the characters an identifier may have
@@ -73,8 +74,8 @@ export const orderProjects = (projects: Project[], orderByKey: TProjectOrderByOp
   if (projects.length === 0) return orderedProjects;
 
   if (orderByKey === "sort_order") orderedProjects = sortBy(projects, [(p) => p.sort_order]);
-  if (orderByKey === "name") orderedProjects = sortBy(projects, [(p) => p.name.toLowerCase()]);
-  if (orderByKey === "-name") orderedProjects = sortBy(projects, [(p) => p.name.toLowerCase()]).toReversed();
+  if (orderByKey === "name") orderedProjects = projects.toSorted((a, b) => compareNames(a.name, b.name));
+  if (orderByKey === "-name") orderedProjects = projects.toSorted((a, b) => compareNames(b.name, a.name));
   // by the moment: as a text, one of a whole second ("...:00Z") comes after another of its second ("...:00.5Z")
   if (orderByKey === "created_at") orderedProjects = sortBy(projects, [(p) => Date.parse(p.created_at)]);
   if (orderByKey === "-created_at") orderedProjects = sortBy(projects, [(p) => Date.parse(p.created_at)]).toReversed();
