@@ -5,6 +5,7 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { StoreContext } from "@/lib/store-context";
+import { SessionChangedError } from "@/lib/auth/token-manager";
 import { errorMessageKey } from "@/lib/error-messages";
 import { leavesNothing, useLeaveConfirmation } from "@/components/common/leave-guard";
 import { useContentUpload } from "@/hooks/use-content-assets";
@@ -20,14 +21,15 @@ import { useAskedReads } from "./use-asked-reads";
 const uploadFailureKey = (error: unknown) => uploadErrorKey("content_files", error);
 /**
  * Tells in a toast of a file that did not come, or was not deleted, once the user signs out: that waits for it, and only
- * the toasts are left on the sign-in page. Until then the page says so itself.
+ * the toasts are left on the sign-in page. Until then the page says so itself; and once another account has signed in
+ * instead, in another tab, the page they come to is that account's.
  */
 function useLateFailure() {
   const { user } = useContext(StoreContext);
   const upload = useRefusalToast("content_files.input.not_saved.upload", uploadFailureKey);
   const removal = useRefusalToast("content_files.input.not_saved.removal");
   return (what: "upload" | "removal", { name }: { name: string }, error: unknown) => {
-    if (user.signingOut) ({ upload, removal })[what](error, { name });
+    if (user.signingOut && !(error instanceof SessionChangedError)) ({ upload, removal })[what](error, { name });
   };
 }
 export const Attachments = observer(function Attachments({
