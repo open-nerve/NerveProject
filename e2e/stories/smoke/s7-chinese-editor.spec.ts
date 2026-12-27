@@ -240,7 +240,7 @@ test("S7 (page): one whose language is Chinese reads in it the menu of a selecti
   await expect(tone).toHaveAccessibleName("更换肤色（中浅肤色）");
   // An emoji is named in Chinese, and found by that name and by its English one.
   const search = page.getByRole("searchbox", { name: "搜索", exact: true });
-  const rocket = page.getByRole("button", { name: "火箭", exact: true });
+  const rocket = page.getByRole("gridcell", { name: "火箭", exact: true });
   await search.fill("火箭");
   await expect(rocket).toHaveText("🚀");
   await search.fill("rocket");
