@@ -7,7 +7,7 @@
 import * as React from "react";
 import { ScrollArea as BaseScrollArea } from "@base-ui-components/react/scroll-area";
 
-import { cn } from "../utils/classname";
+import { cn } from "@nerve/utils";
 
 type ScrollAreaOrientation = "horizontal" | "vertical";
 type ScrollAreaScrollType = "always" | "scroll" | "hover";

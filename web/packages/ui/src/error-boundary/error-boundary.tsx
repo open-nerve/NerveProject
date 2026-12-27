@@ -9,7 +9,7 @@ import type { ErrorInfo, ReactNode } from "react";
 import { WarningTriangleOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
-import { cn } from "../utils";
+import { cn } from "@nerve/utils";
 
 type Props = {
   children: ReactNode;

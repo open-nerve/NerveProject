@@ -5,9 +5,8 @@
  */
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
-import { isComposing } from "@nerve/utils";
+import { cn, isComposing } from "@nerve/utils";
 import { usePlatformOS } from "../../hooks/use-platform-os";
-import { cn } from "../../utils";
 import { ContextMenuItem } from "./item";
 
 export type TContextMenuItem = {

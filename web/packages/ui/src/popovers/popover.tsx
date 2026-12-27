@@ -11,7 +11,7 @@ import type { Ref } from "react";
 import { Fragment, useState } from "react";
 import { usePopper } from "react-popper";
 // helpers
-import { cn } from "../utils";
+import { cn } from "@nerve/utils";
 // types
 import type { TPopover } from "./types";
 

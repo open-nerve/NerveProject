@@ -10,7 +10,7 @@ import { useState } from "react";
 import { Tooltip } from "@nerve/propel/tooltip";
 import type { ICustomSearchSelectOption } from "@nerve/types";
 import { CustomSearchSelect } from "../dropdowns";
-import { cn } from "../utils";
+import { cn } from "@nerve/utils";
 import { Breadcrumbs } from "./breadcrumbs";
 
 type TBreadcrumbNavigationSearchDropdownProps = {

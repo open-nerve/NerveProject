@@ -7,7 +7,7 @@
 import * as React from "react";
 import { useTranslation } from "@nerve/i18n";
 // helpers
-import { cn } from "../utils";
+import { cn } from "@nerve/utils";
 
 interface ISpinner extends React.SVGAttributes<SVGElement> {
   height?: string;

@@ -7,7 +7,7 @@
 import { observer } from "mobx-react";
 // nerve imports
 import { Tooltip } from "@makeplane/propel/components/tooltip";
-import { cn } from "@nerve/propel/utils";
+import { cn } from "@nerve/utils";
 import type { IFilterInstance } from "@nerve/shared-state";
 import type { TExternalFilter, TFilterProperty, TSupportedOperators } from "@nerve/types";
 // local imports

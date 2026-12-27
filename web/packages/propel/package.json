@@ -19,14 +19,13 @@
     "./tab-navigation": "./dist/tab-navigation/index.js",
     "./toast": "./dist/toast/index.js",
     "./tooltip": "./dist/tooltip/index.js",
-    "./utils": "./dist/utils/index.js",
     "./package.json": "./package.json",
     "./styles/react-day-picker.css": "./dist/styles/react-day-picker.css"
   },
   "scripts": {
     "dev": "tsdown --watch --no-clean",
     "build": "tsdown",
-    "check:lint": "node ../../../tools/lint-cap.mjs 6",
+    "check:lint": "node ../../../tools/lint-cap.mjs 5",
     "check:types": "tsc --noEmit",
     "check:format": "oxfmt --check .",
     "fix:format": "oxfmt ."
@@ -40,15 +39,13 @@
     "@nerve/types": "workspace:*",
     "@nerve/utils": "workspace:*",
     "class-variance-authority": "catalog:",
-    "clsx": "catalog:",
     "framer-motion": "catalog:",
     "frimousse": "catalog:",
     "lucide-react": "catalog:",
     "react": "catalog:",
     "react-day-picker": "catalog:",
     "react-dom": "catalog:",
-    "recharts": "catalog:",
-    "tailwind-merge": "catalog:"
+    "recharts": "catalog:"
   },
   "devDependencies": {
     "@nerve/typescript-config": "workspace:*",

@@ -8,12 +8,11 @@
 import { Menu } from "@headlessui/react";
 import { ChevronDownOutline, MoreHorizontalOutline } from "@makeplane/propel/icons";
 import * as React from "react";
-import { isComposing } from "@nerve/utils";
+import { cn, isComposing } from "@nerve/utils";
 import ReactDOM from "react-dom";
 import { usePopper } from "react-popper";
 // helpers
 import { useInsideModal } from "../modals/modal-core";
-import { cn } from "../utils";
 import { busyButtonProps } from "./busy-button";
 // types
 import type { ICustomMenuDropdownProps, ICustomMenuItemProps } from "./helper";

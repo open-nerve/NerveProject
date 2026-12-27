@@ -19,4 +19,3 @@ export * from "./popovers";
 export * from "./row";
 export * from "./spinners";
 export * from "./tables";
-export * from "./utils";

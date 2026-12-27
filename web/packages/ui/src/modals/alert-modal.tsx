@@ -9,7 +9,7 @@ import React from "react";
 // components
 import type { TButtonVariant } from "@nerve/propel/button";
 import { Button } from "@nerve/propel/button";
-import { cn } from "../utils";
+import { cn } from "@nerve/utils";
 import { EModalPosition, EModalWidth } from "./constants";
 import { ModalCore, ModalTitle } from "./modal-core";
 

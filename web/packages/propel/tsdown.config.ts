@@ -16,7 +16,6 @@ export default defineConfig({
     "src/tab-navigation/index.ts",
     "src/toast/index.ts",
     "src/tooltip/index.ts",
-    "src/utils/index.ts",
   ],
   format: ["esm"],
   dts: true,

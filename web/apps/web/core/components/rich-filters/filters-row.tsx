@@ -13,7 +13,8 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import type { IFilterInstance } from "@nerve/shared-state";
 import type { TExternalFilter, TFilterProperty } from "@nerve/types";
-import { cn, EHeaderVariant, Header, Loader } from "@nerve/ui";
+import { EHeaderVariant, Header, Loader } from "@nerve/ui";
+import { cn } from "@nerve/utils";
 // local imports
 import { AddFilterButton } from "./add-filters/button";
 import { FilterItem } from "./filter-item/root";

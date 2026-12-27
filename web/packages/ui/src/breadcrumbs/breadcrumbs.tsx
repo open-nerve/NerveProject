@@ -8,7 +8,7 @@ import * as React from "react";
 import { ChevronRightOutline } from "@makeplane/propel/icons";
 // oxlint-disable-next-line no-restricted-imports -- to retire: another look than the app's tooltip
 import { Tooltip } from "@nerve/propel/tooltip";
-import { cn } from "../utils";
+import { cn } from "@nerve/utils";
 
 type BreadcrumbsProps = {
   className?: string;

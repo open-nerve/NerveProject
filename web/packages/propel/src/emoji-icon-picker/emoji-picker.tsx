@@ -7,9 +7,8 @@
 import { useMemo, useCallback } from "react";
 import { Tabs } from "@base-ui-components/react";
 import { useTranslation } from "@nerve/i18n";
-import { isComposing } from "@nerve/utils";
+import { cn, isComposing } from "@nerve/utils";
 import { Popover } from "../popover";
-import { cn } from "../utils/classname";
 import { convertPlacementToSideAndAlign } from "../utils/placement";
 import { EmojiRoot } from "./emoji/emoji";
 import type { TCustomEmojiPicker } from "./helper";

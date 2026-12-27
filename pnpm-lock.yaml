@@ -795,9 +795,6 @@ importers:
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1
-      clsx:
-        specifier: 'catalog:'
-        version: 2.1.1
       framer-motion:
         specifier: 'catalog:'
         version: 12.23.12(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -819,9 +816,6 @@ importers:
       recharts:
         specifier: 'catalog:'
         version: 2.15.4(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
-      tailwind-merge:
-        specifier: 'catalog:'
-        version: 3.4.0
     devDependencies:
       '@nerve/typescript-config':
         specifier: workspace:*

@@ -7,11 +7,10 @@
 // oxlint-disable-next-line no-restricted-imports -- what wraps it
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
 import React, { useEffect, useState } from "react";
-import { isComposing } from "@nerve/utils";
+import { cn, isComposing } from "@nerve/utils";
 // components
 import { ErrorBoundary } from "../error-boundary";
 // helpers
-import { cn } from "../utils";
 // constants
 import { EModalPosition, EModalWidth } from "./constants";
 import { keepFocusIn } from "./keep-focus";

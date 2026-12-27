@@ -14,8 +14,7 @@ import { usePopper } from "react-popper";
 import { useTranslation } from "@nerve/i18n";
 // oxlint-disable-next-line no-restricted-imports -- to retire: another look than the app's tooltip
 import { Tooltip } from "@nerve/propel/tooltip";
-import { isComposing } from "@nerve/utils";
-import { cn } from "../utils";
+import { cn, isComposing } from "@nerve/utils";
 import { busyButtonProps } from "./busy-button";
 import { fieldButtonProps } from "./field-button";
 import type { ICustomSearchSelectProps } from "./helper";
