@@ -251,7 +251,7 @@ const NotificationJudgement = observer(function NotificationJudgement(
  * Close (the embed's, R17), which leaves the notification through the page's landing (R26; T11 m1): below 768 px the
  * list has no width while a notification is selected. With the embed's own read in flight or failed (InboxContentRoot),
  * these are the states the preview's Close covers before a work item shows; a write's read again of the embedded work
- * item is not one of them (left to M8).
+ * item is not one of them (left to after v0).
  */
 function PreviewLoading({ leave }: { leave: () => void }) {
   return (
