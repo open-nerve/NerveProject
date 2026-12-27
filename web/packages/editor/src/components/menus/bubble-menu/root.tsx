@@ -12,20 +12,6 @@ import { useEffect, useState, useRef } from "react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
-// components
-import type { EditorMenuItem } from "@/components/menus";
-import {
-  BackgroundColorItem,
-  BoldItem,
-  BubbleMenuColorSelector,
-  BubbleMenuNodeSelector,
-  CodeItem,
-  ItalicItem,
-  StrikeThroughItem,
-  TextAlignItem,
-  TextColorItem,
-  UnderLineItem,
-} from "@/components/menus";
 // constants
 import { COLORS_LIST } from "@/constants/common";
 import { CORE_EXTENSIONS } from "@/constants/extension";
@@ -34,8 +20,21 @@ import { isCellSelection } from "@/extensions/table/table/utilities/helpers";
 // types
 import type { TEditorCommands } from "@/types";
 // local imports
+import type { EditorMenuItem } from "../menu-items";
+import {
+  BackgroundColorItem,
+  BoldItem,
+  CodeItem,
+  ItalicItem,
+  StrikeThroughItem,
+  TextAlignItem,
+  TextColorItem,
+  UnderLineItem,
+} from "../menu-items";
 import { TextAlignmentSelector } from "./alignment-selector";
+import { BubbleMenuColorSelector } from "./color-selector";
 import { BubbleMenuLinkSelector } from "./link-selector";
+import { BubbleMenuNodeSelector } from "./node-selector";
 
 type EditorBubbleMenuProps = Omit<BubbleMenuProps, "children">;
 

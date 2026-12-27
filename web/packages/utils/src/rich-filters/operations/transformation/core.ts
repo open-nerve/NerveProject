@@ -11,7 +11,6 @@ import { isConditionNode, isGroupNode } from "../../types/core";
 import { getGroupChildren } from "../../types/shared";
 import { hasValidValue } from "../../validators/core";
 import { unwrapGroupIfNeeded } from "../manipulation/core";
-import { transformGroup } from "./shared";
 
 /**
  * Generic tree transformation result type
@@ -51,7 +50,7 @@ const createGroupTransformResult = <P extends TFilterProperty>(
  * Transforms groups with children by processing all children.
  * Handles child collection, null filtering, and empty group removal.
  */
-export const transformGroupWithChildren = <P extends TFilterProperty>(
+const transformGroupWithChildren = <P extends TFilterProperty>(
   group: TFilterGroupNode<P>,
   transformFn: TTreeTransformFn<P>
 ): TTreeTransformResult<P> => {
@@ -117,9 +116,9 @@ export const transformExpressionTree = <P extends TFilterProperty>(
     return { expression, shouldNotify: false };
   }
 
-  // Handle group nodes by delegating to the extended transformGroup function
+  // Handle group nodes by the children they have
   if (isGroupNode(expression)) {
-    return transformGroup(expression, transformFn);
+    return transformGroupWithChildren(expression, transformFn);
   }
 
   throw new Error("Unknown expression type in transformExpressionTree");

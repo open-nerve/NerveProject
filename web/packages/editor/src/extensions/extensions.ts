@@ -8,43 +8,37 @@ import type { Extensions } from "@tiptap/core";
 import type { RefObject } from "react";
 import { TextStyle } from "@tiptap/extension-text-style";
 import { Underline } from "@tiptap/extension-underline";
-// extensions
-import {
-  CustomCalloutExtension,
-  CustomCodeBlockExtension,
-  CustomCodeInlineExtension,
-  CustomColorExtension,
-  CustomHorizontalRule,
-  CustomKeymap,
-  CustomLinkExtension,
-  CustomMentionExtension,
-  CustomQuoteExtension,
-  CustomTextAlignExtension,
-  CustomTypographyExtension,
-  ImageExtension,
-  ListKeymap,
-  Table,
-  TableCell,
-  TableHeader,
-  TableRow,
-  UtilityExtension,
-} from "@/extensions";
 // types
 import type { IEditorProps } from "@/types";
 // local imports
 import { AttributeTypesExtension } from "./attribute-types";
+import { CustomCalloutExtension } from "./callout";
+import { CustomCodeBlockExtension } from "./code";
+import { CustomCodeInlineExtension } from "./code-inline";
 import { CompositionExtension } from "./composition";
+import { CustomColorExtension } from "./custom-color";
 import { CustomImageExtension } from "./custom-image/extension";
+import { CustomLinkExtension } from "./custom-link";
+import { ListKeymap } from "./custom-list-keymap";
 import { EmojiExtension } from "./emoji/extension";
+import { CustomHorizontalRule } from "./horizontal-rule";
+import { ImageExtension } from "./image";
 import { InlineTagExtension } from "./inline-tag";
+import { CustomKeymap } from "./keymap";
 import { LeaveBlockExtension } from "./leave-block";
 import { LineBreakExtension } from "./line-breaks";
 import { MarkdownPasteExtension } from "./markdown-paste";
+import { CustomMentionExtension } from "./mentions";
 import { PanelMarksExtension } from "./panel-marks";
 import { CustomPlaceholderExtension } from "./placeholder";
+import { CustomQuoteExtension } from "./quote";
 import { CustomStarterKitExtension } from "./starter-kit";
 import { StoredHTMLExtension } from "./stored-html";
+import { Table, TableCell, TableHeader, TableRow } from "./table";
 import { CustomTaskItemExtension, CustomTaskListExtension } from "./task-list";
+import { CustomTextAlignExtension } from "./text-align";
+import { CustomTypographyExtension } from "./typography";
+import { UtilityExtension } from "./utility";
 
 type TArguments = Pick<
   IEditorProps,

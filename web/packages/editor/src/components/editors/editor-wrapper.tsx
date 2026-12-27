@@ -5,8 +5,6 @@
  */
 
 import type { Editor, Extensions } from "@tiptap/core";
-// components
-import { EditorContainer } from "@/components/editors";
 // constants
 import { DEFAULT_DISPLAY_CONFIG } from "@/constants/config";
 // hooks
@@ -14,6 +12,8 @@ import { getEditorClassNames } from "@/helpers/common";
 import { useEditor } from "@/hooks/use-editor";
 // types
 import type { IEditorProps } from "@/types";
+// local imports
+import { EditorContainer } from "./editor-container";
 import { EditorContentWrapper } from "./editor-content";
 
 type Props = IEditorProps & {
