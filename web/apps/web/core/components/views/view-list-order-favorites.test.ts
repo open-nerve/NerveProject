@@ -29,9 +29,12 @@ const listed = [bugs, board, triage];
 const favored = (viewId: string) => [bugs.id, board.id].includes(viewId);
 
 const shown = (filters: Partial<ViewListFilters>, search = "") =>
-  viewsShown(listed, { ...FIRST_CHOICES, search, filters: { ...NO_VIEW_FILTERS, ...filters } }, favored).map(
-    (view: View) => view.name
-  );
+  viewsShown(
+    listed,
+    { ...FIRST_CHOICES, search, filters: { ...NO_VIEW_FILTERS, ...filters } },
+    favored,
+    new Date()
+  ).map((view: View) => view.name);
 
 describe("viewsShown, the favorites filter", () => {
   it("keeps the views the caller favors alone, in the order chosen", () => {

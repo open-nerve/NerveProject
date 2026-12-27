@@ -14,6 +14,8 @@ import { renderFormattedDate } from "@nerve/utils";
 // hooks
 import { useLabel } from "@/hooks/store/use-label";
 import { useMember } from "@/hooks/store/use-member";
+// lib
+import { startOfToday } from "@/lib/today";
 // store
 import type { DayRange, IntakeFilters } from "@/store/issue/intake/filters";
 import { customized, defaultFilters, presetOf, toggledStatuses } from "@/store/issue/intake/filters";
@@ -55,7 +57,6 @@ export const IntakeAppliedFilters = observer(function IntakeAppliedFilters({ pro
   const { getProjectLabels } = useLabel();
   if (!customized(filters)) return null;
 
-  const now = new Date();
   const unknown = t("common.filter_options.unavailable");
   const labels = getProjectLabels(projectId) ?? [];
   const without =
@@ -73,7 +74,13 @@ export const IntakeAppliedFilters = observer(function IntakeAppliedFilters({ pro
     const range = filters[field];
     return range === undefined
       ? []
-      : [{ key: field, label: rangeLabel(t, range, now), remove: (current) => ({ ...current, [field]: undefined }) }];
+      : [
+          {
+            key: field,
+            label: rangeLabel(t, range, startOfToday()),
+            remove: (current) => ({ ...current, [field]: undefined }),
+          },
+        ];
   };
   const groups: { key: string; title: string; chips: Chip[] }[] = [
     {

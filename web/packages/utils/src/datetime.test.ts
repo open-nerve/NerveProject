@@ -99,13 +99,13 @@ describe.each(ZONES)("the days left, in %s", (zone) => {
   it.each([0, 12, 23])("count to the day of a moment from today, whatever the hour: at %i o'clock", (hour) => {
     vi.stubEnv("TZ", zone);
     vi.useFakeTimers({ now: new Date(2026, 11, 24, hour, 30) });
-    expect([25, 26, 27].map((day) => findHowManyDaysLeft(moment(day)))).toEqual([1, 2, 3]);
-    expect([25, 26, 27].map((day) => findHowManyDaysLeft(moment(day, 23)))).toEqual([1, 2, 3]);
-    expect(findHowManyDaysLeft(new Date(2026, 11, 24, 23, 59))).toBe(0);
-    expect(findHowManyDaysLeft("2026-12-26")).toBe(2);
+    expect([25, 26, 27].map((day) => findHowManyDaysLeft(moment(day), new Date()))).toEqual([1, 2, 3]);
+    expect([25, 26, 27].map((day) => findHowManyDaysLeft(moment(day, 23), new Date()))).toEqual([1, 2, 3]);
+    expect(findHowManyDaysLeft(new Date(2026, 11, 24, 23, 59), new Date())).toBe(0);
+    expect(findHowManyDaysLeft("2026-12-26", new Date())).toBe(2);
   });
 });
 
 it.each([null, undefined, "", "none"])("counts no days left to %j", (text) => {
-  expect(findHowManyDaysLeft(text)).toBeUndefined();
+  expect(findHowManyDaysLeft(text, new Date())).toBeUndefined();
 });

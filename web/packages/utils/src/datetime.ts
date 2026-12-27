@@ -100,13 +100,14 @@ export const renderFormattedTime = (date: string | Date, timeFormat: "12-hour" |
 
 // Date Difference Helpers
 /**
- * How many days are left until date, a calendar day or a moment: the days of the browser's calendar from today to its
- * day, whatever the hour now or then; 1 for any time tomorrow, 0 for later today. None without a date.
+ * How many days are left until date, a calendar day or a moment: the days of the browser's calendar from today, any
+ * moment of it, to its day, whatever the hour now or then; 1 for any time tomorrow, 0 for later today. None without a
+ * date.
  */
-export const findHowManyDaysLeft = (date: Date | string | undefined | null): number | undefined => {
+export const findHowManyDaysLeft = (date: Date | string | undefined | null, today: Date): number | undefined => {
   const parsedDate = getDate(date);
   if (!parsedDate || !isValid(parsedDate)) return undefined;
-  return differenceInCalendarDays(parsedDate, new Date());
+  return differenceInCalendarDays(parsedDate, today);
 };
 
 // Time Difference Helpers

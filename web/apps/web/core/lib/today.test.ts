@@ -1,8 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // What day it is, as each part of a page that asks hears of it; here it is half a minute to midnight.
-import { autorun } from "mobx";
+import { autorun, computed } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { isDue, isToday } from "./today";
+import { isDue, isToday, startOfToday } from "./today";
 
 const asking: (() => void)[] = [];
 beforeEach(() => {
@@ -65,4 +65,17 @@ it("gives the day it is to one who asks after nobody has for days", () => {
   asking.pop()!();
   minutes(3 * 24 * 60);
   expect(told(() => isToday("2026-10-18"))).toEqual([true]);
+});
+
+it("gives the first moment of today, told of again as the day changes alone", () => {
+  const answers = told(() => startOfToday().getTime());
+  minutes(24 * 60);
+  expect(answers).toEqual([15, 16].map((day) => new Date(2026, 9, day).getTime()));
+});
+
+it("goes by the clock when it is asked at another time than while something is drawn", () => {
+  const asked = () => [isToday("2026-10-18"), computed(() => startOfToday().getDate()).get()];
+  expect(asked()).toEqual([false, 15]);
+  minutes(3 * 24 * 60);
+  expect(asked()).toEqual([true, 18]);
 });

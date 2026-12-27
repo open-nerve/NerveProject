@@ -16,7 +16,7 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { AlertModalCore, ModalTitle } from "@nerve/ui";
-import { isEmptyHtmlString, renderFormattedPayloadDate } from "@nerve/utils";
+import { isEmptyHtmlString } from "@nerve/utils";
 // hooks
 import { useIntake } from "@/hooks/store/use-intake";
 import { useWorkspace } from "@/hooks/store/use-workspace";
@@ -48,7 +48,6 @@ const defaultIssueData: Partial<IssueDetail> = {
   priority: "none",
   label_ids: [],
   assignee_ids: [],
-  start_date: renderFormattedPayloadDate(new Date()),
   target_date: "",
 };
 

@@ -14,7 +14,7 @@ describe("satisfiesDateFilter", () => {
     ["the last second", new Date(2026, 10, 20, 23, 59, 59)],
   ])("counts %s of a custom day as that day, after it and before it", (_, date) => {
     const passed = ["2026-11-19", "2026-11-20", "2026-11-21"].flatMap((day) =>
-      [`${day};after`, `${day};before`].filter((filter) => satisfiesDateFilter(date, filter))
+      [`${day};after`, `${day};before`].filter((filter) => satisfiesDateFilter(date, filter, new Date()))
     );
     expect(passed).toEqual(["2026-11-19;after", "2026-11-20;after", "2026-11-20;before", "2026-11-21;before"]);
   });

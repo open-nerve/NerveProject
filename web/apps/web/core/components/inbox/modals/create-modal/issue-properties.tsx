@@ -8,12 +8,14 @@ import type { IssueDetail } from "@nerve/api-client";
 
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
-import { renderFormattedPayloadDate, getDate } from "@nerve/utils";
+import { renderFormattedPayloadDate } from "@nerve/utils";
 // components
 import { DateDropdown } from "@/components/dropdowns/date";
 import { MemberDropdown } from "@/components/dropdowns/member/dropdown";
 import { PriorityDropdown } from "@/components/dropdowns/priority";
 import { IssueLabelSelect } from "@/components/issues/select";
+// lib
+import { startOfToday } from "@/lib/today";
 
 type TInboxIssueProperties = {
   projectId: string;
@@ -68,7 +70,7 @@ export const InboxIssueProperties = observer(function InboxIssueProperties(props
           value={data?.target_date || null}
           onChange={(date) => handleData("target_date", date ? renderFormattedPayloadDate(date) : "")}
           buttonVariant="border-with-text"
-          minDate={getDate(data?.start_date)}
+          minDate={startOfToday()}
           placeholder={t("issue.add.due_date")}
         />
       </div>

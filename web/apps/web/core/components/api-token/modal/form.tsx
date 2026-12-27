@@ -6,6 +6,7 @@
 
 import { useId, useState } from "react";
 import { add } from "date-fns";
+import { observer } from "mobx-react";
 import { Controller, useForm } from "react-hook-form";
 import { CalendarOutline } from "@makeplane/propel/icons";
 // nerve imports
@@ -26,6 +27,7 @@ import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
 import { fieldErrorKeys, needsErrorBanner } from "@/lib/error-messages";
 import { useRefusedFocus } from "@/lib/refused-focus";
+import { startOfToday, thisMinute } from "@/lib/today";
 // local imports
 import type { TExpiryChoice } from "./expiry";
 import { EXPIRY_PERIODS, expiryDate } from "./expiry";
@@ -53,7 +55,7 @@ const defaultValues: TFormValues = {
 /** The fields of ApiTokenCreate whose errors show under the form's fields. */
 const FIELDS = ["label", "expires_at"] as const;
 
-export function CreateApiTokenForm(props: Props) {
+export const CreateApiTokenForm = observer(function CreateApiTokenForm(props: Props) {
   const { handleClose, neverExpires, toggleNeverExpires, onSubmit } = props;
   // states
   const [customDate, setCustomDate] = useState<Date | null>(null);
@@ -95,9 +97,9 @@ export function CreateApiTokenForm(props: Props) {
     );
   };
 
-  const tomorrow = add(new Date(), { days: 1 });
+  const tomorrow = add(startOfToday(), { days: 1 });
   const expiry = watch("expiry");
-  const expiresAt = expiry === null ? undefined : expiryDate(expiry, new Date(), customDate);
+  const expiresAt = expiry === null ? undefined : expiryDate(expiry, thisMinute(), customDate);
 
   return (
     <form ref={formRef} onSubmit={handleSubmit(handleFormSubmit)}>
@@ -247,4 +249,4 @@ export function CreateApiTokenForm(props: Props) {
       </div>
     </form>
   );
-}
+});
