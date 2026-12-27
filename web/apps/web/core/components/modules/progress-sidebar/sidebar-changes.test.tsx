@@ -146,13 +146,17 @@ const shownDays = () => datesButton().textContent;
 /** The person picks in the members' picker of the lead or of the members, as its list would. */
 const choose = (picker: "lead" | "members", value: string | string[] | null) =>
   act(async () => (held.pickers[picker]?.onChange as ((picked: typeof value) => void) | undefined)?.(value));
+const takes = (picker: Picker | undefined) => picker?.disabled === false && !picker.busy;
 /** Whether each control lets the caller change the module: its status, its days, its lead, its members. */
-const enabled = () => ({
-  status: statusSelect()?.disabled === false,
-  days: takesDays(),
-  lead: held.pickers.lead?.disabled === false,
-  members: held.pickers.members?.disabled === false,
-});
+const enabled = () => {
+  const select = statusSelect();
+  return {
+    status: select?.disabled === false && select.getAttribute("aria-disabled") !== "true",
+    days: takesDays(),
+    lead: takes(held.pickers.lead),
+    members: takes(held.pickers.members),
+  };
+};
 const all = (on: boolean) => ({ status: on, days: on, lead: on, members: on });
 
 it.each([
@@ -185,7 +189,7 @@ it("changes its status once nerve has: busy while out, no success before, then n
   expect(statusSelect()?.textContent).toBe("project_modules.status.in_progress");
   expect(enabled()).toEqual({ ...all(true), status: false });
   await settle();
-  expect(toasts).toEqual([]);
+  expect([document.activeElement, statusSelect()?.disabled, toasts]).toEqual([statusSelect(), false, []]);
   await answer({ ...auth, status: "paused" });
   expect(toasts).toEqual([success]);
   expect(statusSelect()?.textContent).toBe("project_modules.status.paused");
@@ -200,6 +204,7 @@ it("changes its lead once nerve has, and sends nothing for the lead it has", asy
   expect(held.modules.update).toHaveBeenCalledExactlyOnceWith(auth.id, { lead_id: bob });
   expect(held.pickers.lead?.value).toBe(ann);
   expect(enabled()).toEqual({ ...all(true), lead: false });
+  expect(held.pickers.lead?.disabled, "it keeps the focus").toBe(false);
   await settle();
   expect(toasts).toEqual([]);
   await answer({ ...auth, lead_id: bob });
@@ -214,6 +219,7 @@ it("adds or removes one member a click, whom the store adds to nerve's set or re
   expect(held.modules.changeMembers).toHaveBeenCalledExactlyOnceWith(auth.id, { add: [bob], remove: [] });
   expect(held.pickers.members?.value).toEqual([ann]);
   expect(enabled()).toEqual({ ...all(true), members: false });
+  expect(held.pickers.members?.disabled, "it keeps the focus").toBe(false);
   await settle();
   expect(toasts).toEqual([]);
   await answer({ ...auth, member_ids: [ann, bob] });

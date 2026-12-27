@@ -9,7 +9,7 @@ import { LinkOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 // components
-import type { TPowerKCommandConfig } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 // hooks
 import { useCopyLink } from "@/hooks/use-copy-link";
 // local imports

@@ -12,14 +12,14 @@ import { useTranslation } from "@nerve/i18n";
 import { IconButton } from "@nerve/propel/icon-button";
 
 type Props = {
-  /** The search of the list, the caller's: the session's filters keep it for the project's list. */
+  /** The search of the list, the caller's. */
   query: string;
   /** Keeps the search typed, or "" as it is cleared. */
   onSearch: (query: string) => void;
 };
 
 /**
- * The search of a project's cycles or modules list or archive, in its header (P5a spec 2.3, P6a spec 2.4). It opens on
+ * The search of a project's cycles, modules or views list, in its header (P5a spec 2.3, P6a spec 2.4). It opens on
  * its button, the caret going into it, and stays open on a search kept from before; Escape clears it, then closes it,
  * and so does a click elsewhere on an empty one; its clear button empties and closes it.
  */

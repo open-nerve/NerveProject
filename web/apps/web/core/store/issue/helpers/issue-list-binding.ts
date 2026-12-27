@@ -9,6 +9,7 @@ import {
   groupAt,
   markStale,
   pagePartKey,
+  rowParts,
   type ConfirmedIssueChange,
   type ListContext,
   type PagePart,
@@ -17,7 +18,7 @@ import {
 } from "@/lib/paged-groups";
 import { replayGroups } from "@/lib/paged-groups.replay";
 import { listTotal } from "@/lib/paged-groups.totals";
-import { issueMembership, issuePlaces, movedPlaces, samePlace } from "@/lib/issue-membership";
+import { issueMembership, issuePlaces, mayShare, movedPlaces, samePlace } from "@/lib/issue-membership";
 import type { IIssueRootStore, IssueWriteScope } from "../root.store";
 import { prepareListCatalog } from "./issue-list-catalog";
 import { IssueListPages, pageAnswer } from "./issue-list-pages";
@@ -174,13 +175,16 @@ export class IssueListBinding {
   };
   /**
    * What is to be asked for of the parts the user sees: the whole list (null), if a read of its parts would not bring
-   * all that has changed; else those of them that are stale. Not what is being read, nor what nerve has refused: only a
-   * retry asks for that again.
+   * all that has changed, as it never does where parts may share work items (mayShare): they are not counted together
+   * then; else those of them that are stale. Not what is being read, nor what nerve has refused: only a retry asks for
+   * that again.
    */
   due(visible: readonly PagePart[]): readonly (PagePart | null)[] {
     const { value } = this;
     if (!value) return [];
-    const stale = value.stale ? [null] : visible.filter((part) => groupAt(value, part)?.stale);
+    const isStale = (part: PagePart) => !!groupAt(value, part)?.stale;
+    const whole = value.stale || (mayShare(this.scope.query) && rowParts(value).some(isStale));
+    const stale = whole ? [null] : visible.filter(isStale);
     return stale.filter((part) => !this.pages.isReading(part) && !this.failedReads.has(pageKey({ part, first: true })));
   }
   refreshStale = async (visible: readonly PagePart[]): Promise<void> => {

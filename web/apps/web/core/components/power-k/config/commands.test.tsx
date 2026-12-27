@@ -14,8 +14,8 @@ import { cycleOf, loadProjects, moduleOf } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
 import { seedAccount } from "@/store/user/fake-account";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
-import { detectContextFromURL } from "../core/context-detector";
-import type { TPowerKContext } from "../core/types";
+import { detectContextFromURL } from "@/lib/power-k/context-detector";
+import type { TPowerKContext } from "@/lib/power-k/types";
 import { RegisteredCommands } from "./registered-commands";
 
 // Every command of the app, as its pages register them for one who may run them all: no keys run two of the commands a

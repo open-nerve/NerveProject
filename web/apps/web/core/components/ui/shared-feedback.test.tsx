@@ -75,6 +75,43 @@ it("has the toast of what is going on say another thing where it is, and stay as
   expect(dialog.textContent).toBe("Done");
 });
 
+/** What the toasts not leaving say, the newest first. */
+const says = () =>
+  [...document.querySelectorAll('[role="dialog"]:not([data-ending-style])')].map((toast) => toast.textContent);
+it("says the same thing once at a time: at once, or again as the one before still says it", async () => {
+  vi.useFakeTimers();
+  await act(async () => root.render(<Toast theme="light" label="Notifications" closeLabel="Close" />));
+  const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  const busy = { type: TOAST_TYPE.ERROR, title: "Error", message: "Busy" } as const;
+  await act(async () => {
+    setToast(busy);
+    setToast(busy);
+    setToast({ ...busy, message: "Gone" });
+    setToast({ ...busy, type: TOAST_TYPE.WARNING });
+    setToast(busy);
+  });
+  expect(says()).toEqual(["ErrorBusy", "ErrorGone", "ErrorBusy"]);
+  await pass(4_000);
+  const [, , first] = document.querySelectorAll('[role="dialog"]');
+  await act(async () => void setToast(busy));
+  expect([says(), first!.hasAttribute("data-ending-style")]).toEqual([["ErrorBusy", "ErrorBusy", "ErrorGone"], true]);
+  await pass(4_000);
+  expect(says(), "for as long as any other, from the last time").toEqual(["ErrorBusy"]);
+  await pass(2_000);
+  expect(says()).toEqual([]);
+  await act(async () => void setToast(busy));
+  expect(says()).toEqual(["ErrorBusy"]);
+});
+
+it("keeps two that say the same thing, and lead to different places", async () => {
+  await act(async () => root.render(<Toast theme="light" label="Notifications" closeLabel="Close" />));
+  await act(async () => {
+    for (const to of ["one", "other"])
+      setToast({ type: TOAST_TYPE.SUCCESS, title: "Created", actionItems: <a href={to}>{to}</a> });
+  });
+  expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(2);
+});
+
 it("a reaction reports users beyond the display limit", async () => {
   await act(async () =>
     root.render(

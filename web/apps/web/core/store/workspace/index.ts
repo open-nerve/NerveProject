@@ -59,8 +59,6 @@ export class WorkspaceRootStore implements IWorkspaceRootStore {
   private readonly service: WorkspacesService;
   /** The changes of the workspaces, sent one at a time. */
   private readonly changes = oneAtATime();
-  // root store
-  router;
   // sub-stores
   preferences: IWorkspacePreferencesStore;
   webhooks: IWebhooksStore;
@@ -85,8 +83,6 @@ export class WorkspaceRootStore implements IWorkspaceRootStore {
 
     // services
     this.service = new WorkspacesService(api);
-    // root store
-    this.router = _rootStore.router;
     // sub-stores
     this.preferences = new WorkspacePreferencesStore(this.getWorkspaceBySlug, api);
     this.webhooks = new WebhooksStore(this, api);
@@ -98,7 +94,7 @@ export class WorkspaceRootStore implements IWorkspaceRootStore {
 
   /** The workspace the address names, when the caller is a member of it. */
   get currentWorkspace() {
-    const workspaceSlug = this.router.workspaceSlug;
+    const workspaceSlug = this._rootStore.router.workspaceSlug;
     return workspaceSlug ? this.getWorkspaceBySlug(workspaceSlug) : null;
   }
 

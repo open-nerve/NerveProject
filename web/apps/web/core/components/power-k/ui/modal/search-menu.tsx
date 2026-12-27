@@ -6,7 +6,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssueSearch } from "@/hooks/use-issue-search";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 import { useSessionSWR } from "@/lib/use-session-swr";
-import type { TPowerKContext, TPowerKPageType } from "../../core/types";
+import type { TPowerKContext, TPowerKPageType } from "@/lib/power-k/types";
 import { PowerKModalNoSearchResultsCommand } from "./no-results-command";
 import { PowerKModalSearchResults } from "./search-results";
 import { usePlanningSearch } from "./use-planning-search";

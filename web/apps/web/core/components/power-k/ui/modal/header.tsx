@@ -8,8 +8,9 @@ import React from "react";
 import { Command } from "cmdk";
 import { CloseOutline, SearchOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
+// lib
+import type { TPowerKContext, TPowerKPageType } from "@/lib/power-k/types";
 // local imports
-import type { TPowerKContext, TPowerKPageType } from "../../core/types";
 import { POWER_K_MODAL_PAGE_DETAILS } from "./constants";
 import { PowerKModalContextIndicator } from "./context-indicator";
 

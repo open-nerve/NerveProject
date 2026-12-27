@@ -160,7 +160,7 @@ export function useIntakeActions(
     else triaged(to);
   };
   const take = (action: IntakeAction, opener?: HTMLElement | null) => {
-    if (!offered.includes(action)) return;
+    if (!offered.includes(action) || (busy && action !== "copy" && action !== "open")) return;
     focus.remember(opener);
     if (action === "copy") void copyLink(link, t("common.link_copied_to_clipboard"));
     else if (action === "open") void navigate(openLink);

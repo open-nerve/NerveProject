@@ -4,7 +4,7 @@
  */
 
 import type { FieldError } from "@nerve/api-client";
-import { ApiError, isUnanswered, problemCode } from "@/lib/api-error";
+import { ApiError, isUnanswered, NotMadeError, problemCode } from "@/lib/api-error";
 import { SessionUnavailableError } from "@/lib/auth/token-manager";
 
 /**
@@ -39,6 +39,7 @@ export const PROBLEM_MESSAGES: Readonly<Record<string, string>> = {
   payload_too_large: "errors.payload_too_large",
   rate_limited: "errors.rate_limited",
   internal_error: "errors.internal_error",
+  outcome_unknown: "errors.outcome_unknown",
   validation_failed: "errors.validation_failed",
   server_busy: "errors.server_busy",
   forbidden: "errors.forbidden",
@@ -130,12 +131,19 @@ export const FIELD_ERROR_MESSAGES: Readonly<Record<FieldError["code"], string>> 
 };
 
 /**
- * The i18n key of the message for an error of a call to nerve: that nerve could not be reached, or the message of its
- * problem's code (problemCode), or the general one.
+ * The i18n key of the message for an error of a call to nerve: the message of its problem's code (problemCode), or that
+ * nerve could not be reached, or the general one.
  */
 export function errorMessageKey(error: unknown): string {
-  if (error instanceof SessionUnavailableError || isUnanswered(error)) return "errors.unreachable";
-  return problemMessageKey(problemCode(error));
+  if (error instanceof NotMadeError) return "errors.not_made";
+  const code = problemCode(error);
+  const unreachable = code === undefined && (error instanceof SessionUnavailableError || isUnanswered(error));
+  return unreachable ? "errors.unreachable" : problemMessageKey(code);
+}
+
+/** errorMessageKey, of a change: one that brought no answer may have been made, and nobody knows. */
+export function changeMessageKey(error: unknown): string {
+  return isUnanswered(error) ? problemMessageKey("outcome_unknown") : errorMessageKey(error);
 }
 
 /**

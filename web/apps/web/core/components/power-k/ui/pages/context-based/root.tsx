@@ -5,7 +5,7 @@
  */
 
 // components
-import type { TPowerKCommandConfig, TPowerKContextType, TPowerKPageType } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig, TPowerKContextType, TPowerKPageType } from "@/lib/power-k/types";
 // local imports
 import { usePowerKCycleContextBasedActions } from "./cycle/commands";
 import { PowerKModuleContextBasedPages } from "./module";

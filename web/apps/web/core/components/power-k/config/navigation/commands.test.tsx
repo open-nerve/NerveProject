@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
-import type { TPowerKCommandConfig, TPowerKContext } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import { loadProject, projectOf } from "@/store/project/fake-projects";
 import type { IProjectStore } from "@/store/project/project.store";
 import { its, permissionsOver, type Caller } from "@/store/user/fake-permissions";

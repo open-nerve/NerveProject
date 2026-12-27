@@ -6,8 +6,8 @@
 
 // nerve imports
 import { joinUrlPath } from "@nerve/utils";
-// local imports
-import type { TPowerKContext } from "../core/types";
+// lib
+import type { TPowerKContext } from "@/lib/power-k/types";
 
 export const handlePowerKNavigate = (context: TPowerKContext, routerSegments: (string | undefined)[]) => {
   const validRouterSegments = routerSegments.filter((segment) => segment !== undefined);

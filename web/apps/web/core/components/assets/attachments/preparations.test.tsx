@@ -4,6 +4,7 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
+import { withheld } from "@/lib/fake-screen-reader";
 import { contentAssetOf, contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "../fake-image-picker";
 import { DraftPreparations } from "./preparations";
@@ -34,7 +35,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
-async function open() {
+async function open(next_cursor: string | null = null) {
   await tab.click("content_files.preparations.open");
   await act(async () => until(() => tab.nerve.to(tab.path).length === 1, "preparation read"));
   tab.nerve.to(tab.path)[0]!.answer(
@@ -43,7 +44,7 @@ async function open() {
         { ...contentAssetOf("pending-id", tab.view.host, "description"), state: "pending", is_bound: false },
         { ...contentAssetOf("uploaded-id", tab.view.host, "attachment"), is_bound: false, size: 2_560 },
       ],
-      next_cursor: null,
+      next_cursor,
     })
   );
   await waitForPickerDOM(() => document.body.textContent?.includes("pending-id.png") ?? false, "preparation rows");
@@ -91,4 +92,29 @@ it("a confirmed discard closes even if its list refresh fails and offers only re
   await tab.click("content_files.refresh");
   await act(async () => until(() => tab.nerve.to(tab.path).length === 3, "retry"));
   expect(tab.nerve.to("/api/v0/assets/pending-id")).toHaveLength(1);
+});
+
+it("reads them again, and the next page, by controls that stay within reach, each press once what is out is over", async () => {
+  await open("zero");
+  const reads = () => tab.nerve.to(tab.path);
+  const row = (id: string) => ({ ...contentAssetOf(id, tab.view.host, "attachment"), is_bound: false });
+  const answer = (at: number, id: string, next_cursor: string | null) =>
+    act(async () => reads()[at]!.answer(json(200, { data: [row(id)], next_cursor })));
+  const sent = (count: number) => act(async () => until(() => reads().length === count, `read ${count}`));
+  const shown = () => tab.resource.rows.map(({ id }) => id);
+  await tab.click("content_files.refresh");
+  await sent(2);
+  await tab.click("content_files.refresh");
+  expect([tab.button("content_files.refresh").disabled, withheld(), reads().length]).toEqual([false, [], 2]);
+  await answer(1, "a", "one");
+  expect(shown()).toEqual(["a"]);
+  await act(async () => void tab.resource.load());
+  await sent(3);
+  expect(tab.button("content_files.more").disabled).toBe(false);
+  await tab.click("content_files.more");
+  await answer(2, "b", "two");
+  await sent(4);
+  expect(reads()[3]!.query.cursor).toBe("two");
+  await answer(3, "c", null);
+  expect([shown(), document.body.textContent!.includes("content_files.reading")]).toEqual([["b", "c"], false]);
 });

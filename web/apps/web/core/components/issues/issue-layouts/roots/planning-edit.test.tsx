@@ -210,8 +210,8 @@ it("takes out of the work item the module taken out in the form, in its turn: on
   await pick(moduleField, "Core");
   expect(moduleField()?.textContent).toBe("common.modules: Gone, common.archived");
   const change = await sent();
-  expect(change.body).toMatchObject({ module_ids: [GONE, M2] });
-  expect(change.body).not.toHaveProperty("cycle_id");
+  expect(change.body).toMatchObject({ remove_module_ids: [M1] });
+  for (const other of ["cycle_id", "module_ids", "add_module_ids"]) expect(change.body).not.toHaveProperty(other);
   await act(async () => change.answer(json(200, detailOf({ module_ids: [GONE, M2], updated_at: LATER }))));
   expect(toasts.map(({ type }) => type)).toEqual(["success"]);
   expect(patches()).toHaveLength(1);
@@ -222,8 +222,8 @@ it("adds to the work item the module added in the form, in its turn, beside the 
   await edit({ module_ids: [M1, GONE, M2], updated_at: LATER });
   await pick(moduleField, "Side");
   const change = await sent();
-  expect(change.body).toMatchObject({ module_ids: [M1, GONE, M2, M3] });
-  expect(change.body).not.toHaveProperty("cycle_id");
+  expect(change.body).toMatchObject({ add_module_ids: [M3] });
+  for (const other of ["cycle_id", "module_ids", "remove_module_ids"]) expect(change.body).not.toHaveProperty(other);
 });
 
 it.each([
@@ -237,7 +237,7 @@ it.each([
     await pick(cycleField, picked);
     const change = await sent();
     expect(change.body).toMatchObject({ cycle_id: cycle });
-    expect(change.body).not.toHaveProperty("module_ids");
+    for (const other of ["add_module_ids", "remove_module_ids"]) expect(change.body).not.toHaveProperty(other);
   }
 );
 
@@ -247,8 +247,8 @@ it("sends what else the form changed, neither the cycle nor the modules it left 
   await titled("Renamed");
   const change = await sent();
   expect(change.body).toMatchObject({ name: "Renamed" });
-  expect(change.body).not.toHaveProperty("module_ids");
-  expect(change.body).not.toHaveProperty("cycle_id");
+  for (const other of ["cycle_id", "add_module_ids", "remove_module_ids"])
+    expect(change.body).not.toHaveProperty(other);
 });
 
 /**
@@ -276,7 +276,7 @@ it("works the modules' change out from the form as it opened, not from the work 
   );
   await pick(moduleField, "Core");
   const change = await sent();
-  expect(change.body).toMatchObject({ module_ids: [GONE, M2] });
+  expect(change.body).toMatchObject({ remove_module_ids: [M1] });
 });
 
 it("shows nerve's refusal of a module it was sent under the modules, which take the focus", async () => {
@@ -284,8 +284,8 @@ it("shows nerve's refusal of a module it was sent under the modules, which take 
   await edit({ module_ids: [M1, GONE] });
   await pick(moduleField, "Side");
   const change = await sent();
-  expect(change.body).toMatchObject({ module_ids: [M1, GONE, M3] });
-  await act(async () => change.answer(fieldRefused("module_ids[1]")));
+  expect(change.body).toMatchObject({ add_module_ids: [M3] });
+  await act(async () => change.answer(fieldRefused("add_module_ids[0]")));
   expect(refusedAs(moduleField())).toEqual({ invalid: "true", message: "errors.field.not_allowed" });
   expect(document.activeElement, "the focus").toBe(moduleField());
   expect(refusedAs(cycleField()).invalid).toBeNull();

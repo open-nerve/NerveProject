@@ -101,7 +101,8 @@ const ModuleLead = observer(function ModuleLead({ module, projectId, editable }:
       multiple={false}
       buttonVariant="background-with-text"
       placeholder={t("lead")}
-      disabled={!editable || busy}
+      busy={busy}
+      disabled={!editable}
       icon={UserAltOutline}
     />
   );
@@ -134,7 +135,8 @@ const ModuleMembers = observer(function ModuleMembers({
       projectId={projectId}
       buttonVariant={members.length > 0 ? "transparent-without-text" : "background-with-text"}
       buttonClassName={members.length > 0 ? "hover:bg-transparent px-0" : ""}
-      disabled={!editable || busy}
+      busy={busy}
+      disabled={!editable}
     />
   );
 });

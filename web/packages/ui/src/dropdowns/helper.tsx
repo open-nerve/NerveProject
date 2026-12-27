@@ -13,6 +13,8 @@ interface IDropdownProps {
   buttonClassName?: string;
   className?: string;
   customButton?: React.ReactNode;
+  /** A change made by it is on its way: it takes no other until that is over, and keeps the focus (busyButtonProps). */
+  busy?: boolean;
   disabled?: boolean;
   input?: boolean;
   label?: string | React.ReactNode;

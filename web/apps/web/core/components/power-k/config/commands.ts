@@ -4,8 +4,9 @@
  * See the LICENSE file for details.
  */
 
+// lib
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 // local imports
-import type { TPowerKCommandConfig } from "../core/types";
 import { usePowerKContextBasedActions } from "../ui/pages/context-based";
 import { usePowerKAccountCommands } from "./account-commands";
 import { usePowerKCreationCommands } from "./creation/root";

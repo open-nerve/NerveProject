@@ -287,6 +287,37 @@ it("the same member in two workspaces uses each membership's URL, never the glob
   expect(fresh.url).toBe(`/static/${workspace.slug}`);
 });
 
+it("a member's avatar keeps the address it shows while it names the same file, and gives it up for another", async () => {
+  const { app, nerve, workspace, images } = await fixture();
+  const read = (avatar_asset_id: string, avatar_url: string) =>
+    answered(
+      nerve,
+      () => app.memberRoot.workspace.fetchWorkspaceMembers(workspace),
+      ["GET", `/api/v0/workspaces/${workspace.slug}/members`],
+      {
+        data: [
+          membershipOf("bob", {
+            workspace_id: workspace.id,
+            member: { ...userOf("bob"), avatar_asset_id, avatar_url, avatar_url_expires_at: expiry() },
+          }),
+        ],
+      },
+      "members"
+    );
+  await read("file", "/signed/1");
+  const avatar = images.acquire({ kind: "member", workspaceID: workspace.id, memberID: "u-bob" });
+  await Promise.all([avatar.read(() => read("file", "/signed/2")), vi.advanceTimersByTimeAsync(1)]);
+  avatar.arm();
+  expect(avatar.url).toBe("/signed/2");
+  await vi.advanceTimersByTimeAsync(30_000);
+  await read("file", "/signed/3");
+  expect(avatar.url, "the same file, signed anew").toBe("/signed/2");
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(avatar.url, "as the address shown runs out").toBe("/signed/3");
+  await read("another", "/signed/4");
+  expect(avatar.url).toBe("/signed/4");
+});
+
 it("guest does not fetch other members; his own avatar and cover share the me read", async () => {
   const { app, nerve, workspace, images } = await fixture();
   const user = {

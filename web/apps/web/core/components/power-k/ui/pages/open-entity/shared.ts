@@ -4,8 +4,8 @@
  * See the LICENSE file for details.
  */
 
-// local imports
-import type { TPowerKContext, TPowerKPageType } from "@/components/power-k/core/types";
+// lib
+import type { TPowerKContext, TPowerKPageType } from "@/lib/power-k/types";
 
 export type TPowerKOpenEntityActionsProps = {
   activePage: TPowerKPageType | null;

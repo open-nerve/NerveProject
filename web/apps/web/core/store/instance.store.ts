@@ -21,7 +21,7 @@ export class InstanceStore implements IInstanceStore {
   isLoading: boolean = true;
   config: InstanceInfo | undefined = undefined;
   // services
-  instanceService;
+  private readonly instanceService = new InstanceService();
 
   constructor() {
     makeObservable(this, {
@@ -31,8 +31,6 @@ export class InstanceStore implements IInstanceStore {
       // actions
       fetchInstanceInfo: action,
     });
-    // services
-    this.instanceService = new InstanceService();
   }
 
   /**

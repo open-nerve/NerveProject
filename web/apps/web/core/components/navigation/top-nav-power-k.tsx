@@ -12,7 +12,7 @@ import { CloseOutline, SearchOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { cn, isComposing } from "@nerve/utils";
 // power-k
-import type { TPowerKCommandConfig, TPowerKContext } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import { ProjectsAppPowerKCommandsList } from "@/components/power-k/ui/modal/commands-list";
 import { powerKFilter } from "@/components/power-k/ui/modal/filter";
 import { PowerKModalFooter } from "@/components/power-k/ui/modal/footer";
@@ -209,7 +209,7 @@ export const TopNavPowerK = observer(() => {
   return (
     // marked while open, as Headless UI marks its menus: the top navigation rises by it (top-navigation-root.tsx). The
     // field cannot say it itself: aria-expanded is a combobox's, not a text field's
-    <div ref={containerRef} className="relative" data-open={isOpen || undefined}>
+    <div ref={containerRef} tabIndex={-1} className="relative outline-none" data-open={isOpen || undefined}>
       <div
         className={cn("relative z-30 flex w-[364px] items-center transition-all duration-300 ease-in-out", {
           "w-[554px]": isOpen,

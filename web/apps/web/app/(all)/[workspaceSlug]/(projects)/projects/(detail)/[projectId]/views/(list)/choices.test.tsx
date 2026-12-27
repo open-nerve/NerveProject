@@ -126,6 +126,7 @@ const three = (web: Parameters<typeof viewOf>[0]) => [
 
 it("searches the views' names as typed, whatever its case", async () => {
   await listed(three);
+  await click(named("common.search.label", header()));
   await type(header()?.querySelector("input") ?? null, "bUG");
   expect(rows()).toEqual(["Bugs"]);
   await type(header()?.querySelector("input") ?? null, "");
@@ -189,7 +190,6 @@ it("filters the views by the dates of their creation", async () => {
 
 it("speaks the page's language in the filters' panel", async () => {
   await listed(three);
-  expect(header()?.querySelector("input")?.getAttribute("placeholder")).toBe("common.search.label");
   await click(named("common.filters", header()));
   const panel = header()?.querySelector<HTMLInputElement>("input[type='text']");
   expect(panel?.getAttribute("placeholder")).toBe("common.search.label");

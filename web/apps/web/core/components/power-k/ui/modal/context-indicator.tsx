@@ -7,8 +7,9 @@
 import { CloseOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
+// lib
+import type { TPowerKContextType } from "@/lib/power-k/types";
 // local imports
-import type { TPowerKContextType } from "../../core/types";
 import { useContextIndicator } from "../../hooks/use-context-indicator";
 import { CONTEXT_ENTITY_MAP } from "../pages/context-based";
 

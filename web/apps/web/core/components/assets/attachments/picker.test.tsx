@@ -6,7 +6,7 @@ import { problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { withheld } from "@/lib/fake-screen-reader";
 import { contentAssetTab, imageFile } from "@/store/asset/fake-assets";
-import { pickerDOM } from "../fake-image-picker";
+import { dropOf, pickerDOM } from "../fake-image-picker";
 import { AttachmentPicker } from "./picker";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
@@ -53,28 +53,37 @@ it("accepts a native arbitrary file without preview, shows its original name and
   expect(tab.button("content_files.upload").disabled).toBe(true);
   expect(document.activeElement).toBe(document.querySelector('input[type="file"]'));
 });
-it.each(["multiple", "directory", "text"])(
-  "rejects a %s drop with an accessible focused error and zero requests",
-  async (kind) => {
-    const file = imageFile("a.txt", 4, "text/plain");
-    const event = new Event("drop", { bubbles: true, cancelable: true });
-    Object.defineProperty(event, "dataTransfer", {
-      value: {
-        files: kind === "text" ? [] : kind === "multiple" ? [file, file] : [file],
-        items: [
-          {
-            kind: kind === "text" ? "string" : "file",
-            webkitGetAsEntry: () => ({ isDirectory: kind === "directory" }),
-          },
-        ],
-      },
-    });
-    await act(async () => document.querySelector('[aria-label="content_files.drop"]')!.dispatchEvent(event));
-    expect(alert()).not.toBeNull();
-    expect(document.activeElement).toBe(alert());
-    expect(tab.nerve.calls).toHaveLength(0);
-  }
-);
+it.each([
+  ["multiple", "multiple"],
+  ["directory", "directory"],
+  ["text", "not_file"],
+] as const)("rejects a %s drop with an accessible focused error and zero requests", async (kind, refusal) => {
+  await tab.select();
+  await act(async () => document.querySelector('[aria-label="content_files.drop"]')!.dispatchEvent(dropOf(kind)));
+  expect(alert()?.textContent).toBe(`content_files.errors.${refusal}`);
+  expect(document.activeElement).toBe(alert());
+  expect([tab.nerve.calls.length, document.body.textContent!.includes("picture.png")]).toEqual([0, false]);
+});
+it("taken away while a file is on its way, tells what waits for it that it is no longer", async () => {
+  const busy = vi.fn();
+  const draw = (shown: boolean) =>
+    act(async () =>
+      tab.renderer.render(
+        shown ? <AttachmentPicker upload={tab.upload} onUploaded={saved} onBusyChange={busy} /> : null
+      )
+    );
+  await draw(true);
+  await tab.select();
+  await tab.click("content_files.upload");
+  await act(async () => until(() => tab.puts.length === 1, "PUT"));
+  expect(busy.mock.calls).toEqual([[true]]);
+  await draw(false);
+  expect(busy.mock.calls).toEqual([[true], [false]]);
+  // with nothing on its way, it has nothing to tell
+  await draw(true);
+  await draw(false);
+  expect(busy).toHaveBeenCalledTimes(2);
+});
 it("cancel stops PUT and never confirms or announces a late success", async () => {
   await tab.select();
   await tab.click("content_files.upload");
@@ -102,7 +111,7 @@ it("uncertain transfer checks the same preparation without another PUT, then mis
   tab.nerve.respond = (call) =>
     call.path.endsWith("/complete") ? call.answer(problem(409, "asset.object_missing")) : tab.answer(call);
   await tab.click("content_files.check_upload");
-  await act(async () => until(() => tab.upload.recovery === "restart", "missing object"));
+  await act(async () => until(() => tab.upload.next === "restart", "missing object"));
   expect(alert()?.textContent).toBe("errors.asset_object_missing");
   tab.nerve.respond = tab.answer;
   await tab.click("content_files.upload_again");

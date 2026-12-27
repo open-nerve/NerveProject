@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { TPowerKCommandConfig } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import { useWorkItemCommandContext } from "./context";
 import { useWorkItemCopyCommands } from "./copy-commands";
 import { useWorkItemMutationCommands } from "./mutation-commands";

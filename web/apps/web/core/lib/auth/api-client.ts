@@ -15,8 +15,19 @@ import { AUTH_KEY, TokenManager } from "./token-manager";
 // The web app's clients of nerve's API and its token manager (M2 design 7.1). The clients send to the
 // page's own origin, where nerve serves both the app and the API.
 
-/** A client whose requests that bring no answer fail as such (UnansweredError). */
-const newClient = () => createClient({ fetch: (request) => answerOf(fetch(request)) });
+/** Whether the page is going away: from its pagehide on, unless the browser brings it back as it was. */
+let leaving = false;
+for (const event of ["pagehide", "pageshow"] as const)
+  window.addEventListener(event, () => {
+    leaving = event === "pagehide";
+  });
+
+/**
+ * A client whose requests that bring no answer fail as such (UnansweredError). One sent as the page goes away, the last
+ * edits (useConfirmedAutosave), is sent only with keepalive, which outlives the page and takes no more than 64 KiB.
+ */
+const newClient = () =>
+  createClient({ fetch: (request) => answerOf(leaving ? fetch(request, { keepalive: true }) : fetch(request)) });
 
 /** The client of the operations that need no token: the instance, sign-in and sign-up, and the token manager's own. */
 export const publicClient = newClient();

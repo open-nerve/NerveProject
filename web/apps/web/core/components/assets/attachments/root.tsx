@@ -1,22 +1,35 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import { when } from "mobx";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { StoreContext } from "@/lib/store-context";
 import { errorMessageKey } from "@/lib/error-messages";
-import { oneAtATime } from "@/lib/one-at-a-time";
 import { leavesNothing, useLeaveConfirmation } from "@/components/common/leave-guard";
 import { useContentUpload } from "@/hooks/use-content-assets";
-import { useSends } from "@/hooks/use-sends";
+import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import type { ContentView } from "@/store/asset/content-view";
 import type { AttachmentResource } from "@/store/asset/attachment-resource";
+import { uploadErrorKey } from "../use-upload-command";
 import { AttachmentPicker } from "./picker";
 import { AttachmentList } from "./list";
 import type { AttachmentRow } from "./item";
 import { DeleteAttachmentDialog } from "./delete-dialog";
+import { useAskedReads } from "./use-asked-reads";
+const uploadFailureKey = (error: unknown) => uploadErrorKey("content_files", error);
+/**
+ * Tells in a toast of a file that did not come, or was not deleted, once the user signs out: that waits for it, and only
+ * the toasts are left on the sign-in page. Until then the page says so itself.
+ */
+function useLateFailure() {
+  const { user } = useContext(StoreContext);
+  const upload = useRefusalToast("content_files.input.not_saved.upload", uploadFailureKey);
+  const removal = useRefusalToast("content_files.input.not_saved.removal");
+  return (what: "upload" | "removal", { name }: { name: string }, error: unknown) => {
+    if (user.signingOut) ({ upload, removal })[what](error, { name });
+  };
+}
 export const Attachments = observer(function Attachments({
   view,
   resource,
@@ -36,9 +49,8 @@ export const Attachments = observer(function Attachments({
   const upload = useContentUpload(readOnly ? undefined : view, "attachment");
   const refresh = useRef<HTMLButtonElement>(null);
   const [selection, setSelection] = useState<{ resource: AttachmentResource; row: AttachmentRow }>();
-  // the reads the user has asked for
-  const { sending: asked, send } = useSends();
-  const [inTurn] = useState(oneAtATime);
+  const { asking, ask } = useAskedReads(resource);
+  const failedLate = useLateFailure();
   // A file on its way is lost with the page and with the session, which wait for it, or ask first. A leaving inside the
   // app, which ends this section, gives it up unasked.
   const transfer = useMemo(
@@ -57,14 +69,6 @@ export const Attachments = observer(function Attachments({
   if (!view.current) return null;
   const selected = selection?.resource === resource ? selection.row : undefined;
   const unread = resource.nextCursor === undefined;
-  /** Reads what the user asks for once nothing is being read: it would take the place of a read that is out. */
-  const ask = (what: "again" | "more", read: () => Promise<void>) =>
-    void send(what, () =>
-      inTurn(async () => {
-        await when(() => !resource.loading);
-        await read();
-      })
-    ).catch(() => undefined);
   /** In a toast, as what this stands in may leave the page: the work item is read again after each change to its files. */
   const say = (key: string) => setToast({ type: TOAST_TYPE.SUCCESS, title: t("common.success"), message: t(key) });
   return (
@@ -80,12 +84,13 @@ export const Attachments = observer(function Attachments({
             })
           }
           onBusyChange={onBusyChange}
+          onFailed={(file, error) => failedLate("upload", file, error)}
         />
       )}
       <div className="flex items-center justify-between">
         {/* What is held stays as it is read again: that is said only to the user who asked for it. */}
         <p aria-live="polite" className="text-13 text-secondary">
-          {asked.size > 0 || (resource.loading && unread)
+          {asking || (resource.loading && unread)
             ? t("content_files.reading")
             : !unread && resource.rows.length === 0
               ? t("content_files.empty")
@@ -133,7 +138,14 @@ export const Attachments = observer(function Attachments({
           view={view}
           file={selected}
           uncertain={resource.uncertainIDs.includes(selected.id)}
-          remove={(id) => resource.remove(id, () => say("content_files.confirmed_delete"))}
+          remove={(id) =>
+            resource
+              .remove(id, () => say("content_files.confirmed_delete"))
+              .catch((error: unknown) => {
+                failedLate("removal", selected, error);
+                throw error;
+              })
+          }
           verify={() => resource.verifyDeletion()}
           onClose={() => setSelection(undefined)}
         />

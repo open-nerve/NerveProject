@@ -8,7 +8,7 @@ import { until } from "@/lib/auth/fake-time";
 import { withheld } from "@/lib/fake-screen-reader";
 import { imageFile } from "@/store/asset/fake-assets";
 import { ImagePicker } from "./image-picker";
-import { pickerTab } from "./fake-image-picker";
+import { dropOf, pickerTab } from "./fake-image-picker";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
@@ -91,25 +91,19 @@ it.each([
   expect(tab.button("image_upload.upload_save").disabled).toBe(true);
 });
 
-it.each(["one", "multiple", "directory", "text"])("drop accepts only a single real image file: %s", async (kind) => {
+it.each([
+  ["one", undefined],
+  ["image of a page", undefined],
+  ["multiple", "multiple"],
+  ["directory", "directory"],
+  ["directories", "multiple"],
+  ["text", "not_file"],
+  ["nothing", "not_file"],
+] as const)("a drop of %s is told: %s", async (kind, refusal) => {
   await render();
-  const file = imageFile();
-  const drop = new Event("drop", { bubbles: true, cancelable: true });
-  // JSDOM has no DataTransfer constructor; retain the real File and expose only the browser event fields read here.
-  Object.defineProperty(drop, "dataTransfer", {
-    value: {
-      files: kind === "text" ? [] : kind === "multiple" ? [file, file] : [file],
-      items: [
-        { kind: kind === "text" ? "string" : "file", webkitGetAsEntry: () => ({ isDirectory: kind === "directory" }) },
-      ],
-    },
-  });
-  await act(async () => document.querySelector('[aria-label="image_upload.drop"]')!.dispatchEvent(drop));
-  if (kind === "one") expect(document.querySelector("img")?.getAttribute("src")).toBe("blob:selection-1");
-  else {
-    expect(document.querySelector("img")).toBeNull();
-    expect(alert()).not.toBeNull();
-  }
+  await act(async () => document.querySelector('[aria-label="image_upload.drop"]')!.dispatchEvent(dropOf(kind)));
+  expect(document.querySelector("img")?.getAttribute("src")).toBe(refusal ? undefined : "blob:selection-1");
+  expect(alert()?.textContent).toBe(refusal && `image_upload.errors.${refusal}`);
   expect(tab.nerve.calls).toHaveLength(0);
 });
 

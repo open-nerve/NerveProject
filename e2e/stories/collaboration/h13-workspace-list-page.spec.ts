@@ -232,7 +232,7 @@ test("H13 (page): on bob's Assigned, Crash, his in Web, given to Alice instead s
   ).toBe(200);
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
   const off = await sentHeld(page, "PATCH", change, () => page.getByRole("option", { name: /^Bob/ }).click());
-  expect(off.body).toEqual({ assignee_ids: [w.alice.id] });
+  expect(off.body).toEqual({ remove_assignee_ids: [w.bob.id] });
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
   expect((await off.release()).status()).toBe(200);
   await expect.poll(() => shownItems(page)).toEqual([]);

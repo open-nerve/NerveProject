@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { SubscribeOutline, UnsubscribeOutline } from "@makeplane/propel/icons";
 import { useSubscriptionToggle } from "@/components/issues/issue-detail/use-subscription-toggle";
-import type { TPowerKCommandConfig } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import type { WorkItemCommandContext } from "./context";
 
 /**

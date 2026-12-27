@@ -11,6 +11,7 @@ import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { SearchOutline } from "@makeplane/propel/icons";
+import { toggledOptions } from "@nerve/utils";
 // components
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { CountChip } from "@/components/common/count-chip";
@@ -36,7 +37,7 @@ const WorkspaceMembersSettingsPage = observer(function WorkspaceMembersSettingsP
   // store hooks
   const { allowPermissions } = useUserPermissions();
   const {
-    workspace: { getWorkspaceMemberIds, inviteMembersToWorkspace, filtersStore },
+    workspace: { getWorkspaceMemberIds, inviteMembersToWorkspace, getFilters, updateFilters },
   } = useMember();
   const workspace = useRouteWorkspace();
   const memberCount = getWorkspaceMemberIds(workspaceSlug).length;
@@ -55,21 +56,14 @@ const WorkspaceMembersSettingsPage = observer(function WorkspaceMembersSettingsP
   );
 
   // Handler for role filter updates
-  const handleRoleFilterUpdate = (role: string) => {
-    const currentFilters = filtersStore.filters;
-    const currentRoles = currentFilters?.roles || [];
-    const updatedRoles = currentRoles.includes(role) ? currentRoles.filter((r) => r !== role) : [...currentRoles, role];
-
-    filtersStore.updateFilters({
-      roles: updatedRoles.length > 0 ? updatedRoles : undefined,
-    });
-  };
+  const appliedRoleFilters = getFilters(workspaceSlug)?.roles ?? [];
+  const handleRoleFilterUpdate = (role: string) =>
+    updateFilters(workspaceSlug, { roles: toggledOptions(appliedRoleFilters, [role]) });
 
   // derived values
   const pageTitle = workspace
     ? t("workspace_settings.settings.members.page_label", { workspace: workspace.name })
     : undefined;
-  const appliedRoleFilters = filtersStore.filters?.roles || [];
 
   // if user is not authorized to view this page
   if (!canPerformWorkspaceMemberActions) {

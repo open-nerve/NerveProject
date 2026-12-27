@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Cycle, Favorite, Module, Workspace } from "@nerve/api-client";
-import type { TPowerKCommandConfig, TPowerKContext } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import { listedCycles } from "@/components/cycles/fake-cycle-lists";
 import { listedModules } from "@/components/modules/fake-module-lists";
 import { json, noContent } from "@/lib/auth/fake-nerve";
