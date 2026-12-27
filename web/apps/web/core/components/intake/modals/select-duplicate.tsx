@@ -14,6 +14,7 @@ import { useIssueSearch } from "@/hooks/use-issue-search";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 import { IssueSearchModalEmptyState } from "@/components/core/modals/issue-search-modal-empty-state";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useSending } from "@/hooks/use-sending";
 
@@ -39,9 +40,7 @@ type Props = {
  */
 export const SelectDuplicateIntakeIssueModal = observer(function SelectDuplicateIntakeIssueModal(props: Props) {
   const { workspaceSlug, projectId, issueId } = props;
-  const { rootIssueStore: root } = useIssueDetail();
-  const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
-  const identity = root.permissionReads.identity(workspace?.id, [projectId], true);
+  const identity = usePermissionIdentity(workspaceSlug, projectId, { member: true });
   return props.isOpen ? (
     <DuplicateSelection key={JSON.stringify([workspaceSlug, projectId, issueId, identity])} {...props} />
   ) : null;

@@ -6,7 +6,7 @@
 import type { IntakeIssuePage } from "@nerve/api-client";
 // hooks
 import { useIntake } from "@/hooks/store/use-intake";
-import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
@@ -37,14 +37,13 @@ export type IntakeList = {
  */
 export function useIntakeList(projectId: string, filters: IntakeFilters): IntakeList {
   const workspace = useRouteWorkspace();
-  const { rootIssueStore: root } = useIssueDetail();
   const { getProjectById } = useProject();
   const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   const { fetchList, getList } = useIntake();
   const gated =
     workspace !== null &&
     intakeEntryOn(getProjectById(projectId), getProjectRoleByWorkspaceSlugAndProjectId(workspace.slug, projectId));
-  const identity = root.permissionReads.identity(workspace?.id, [projectId], true);
+  const identity = usePermissionIdentity(workspace?.slug, projectId, { member: true });
   const read = useSessionSWR(
     gated ? ["INTAKE_ISSUES", identity, workspace.id, workspace.slug, projectId, filterKey(filters)] : null,
     (_identity, _workspaceId, _slug, project, key) => fetchList(project, filtersOf(key)),

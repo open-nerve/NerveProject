@@ -8,6 +8,7 @@ import type { Issue } from "@nerve/api-client";
 
 import { useLayoutEffect, useMemo } from "react";
 import type { ICommandPaletteStore } from "@/store/command-palette.store";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { observer } from "mobx-react";
 // nerve imports
@@ -57,8 +58,7 @@ export const WorkItemLevelModals = observer(function WorkItemLevelModals(props: 
   // derived values
   const { fetchSubIssues: fetchSubWorkItems } = useIssueDetail();
 
-  const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug ?? "");
-  const identity = root.permissionReads.identity(workspace?.id, routerProjectId ? [routerProjectId] : [], true);
+  const identity = usePermissionIdentity(workspaceSlug, routerProjectId, { member: true });
   const scope = JSON.stringify([workspaceSlug, routerProjectId ?? workItemIdentifier, workItemIdentifier, identity]);
   const owner = useMemo(() => ({ active: false, scope, commands, root }), [commands, root, scope]);
   // The numbered route survives a confirmed deletion even though its canonical issue is gone.

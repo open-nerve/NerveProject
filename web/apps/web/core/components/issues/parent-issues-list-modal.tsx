@@ -16,6 +16,7 @@ import { useIssueSearch } from "@/hooks/use-issue-search";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 import { IssueSearchModalEmptyState } from "@/components/core/modals/issue-search-modal-empty-state";
 import { IssueIdentifier } from "./issue-detail/issue-identifier";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useSending } from "@/hooks/use-sending";
 
@@ -30,9 +31,7 @@ type Props = {
 
 export const ParentIssuesListModal = observer(function ParentIssuesListModal(props: Props) {
   const { workspaceSlug } = useParams();
-  const { rootIssueStore: root } = useIssueDetail();
-  const workspace = workspaceSlug ? root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug) : undefined;
-  const permission = root.permissionReads.identity(workspace?.id, props.projectId ? [props.projectId] : [], true);
+  const permission = usePermissionIdentity(workspaceSlug, props.projectId, { member: true });
   return props.isOpen ? (
     <ParentIssuesListContent
       key={JSON.stringify([workspaceSlug, props.projectId, props.issueId, permission])}

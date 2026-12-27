@@ -13,6 +13,7 @@ import { ContentWrapper } from "@/components/core/content-wrapper";
 import { intakeAddress } from "@/components/intake/address";
 import { useRecordVisit } from "@/components/recent-visits/use-record-visit";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { useSession } from "@/lib/auth/use-session";
 import { OWN_READ, useOwnRead } from "@/lib/use-own-read";
 import { useSessionSWR } from "@/lib/use-session-swr";
@@ -30,10 +31,8 @@ const ProjectIssueDetailsLayout = observer(function ProjectIssueDetailsLayout({
   params,
 }: Pick<Route.ComponentProps, "params">) {
   const { workspaceSlug, workItem } = params;
-  const { rootIssueStore } = useIssueDetail();
   const { loginId } = useSession();
-  const workspaceID = rootIssueStore.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug)?.id;
-  const identity = rootIssueStore.permissionReads.identity(workspaceID, [], true);
+  const identity = usePermissionIdentity(workspaceSlug, undefined, { member: true });
   // Every entry into a route is a visit of its own, Back and Forward included.
   return (
     <IssueRouteVisit

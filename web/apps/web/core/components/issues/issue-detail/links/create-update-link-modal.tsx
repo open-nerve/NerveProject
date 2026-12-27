@@ -17,6 +17,7 @@ import { Button } from "@nerve/propel/button";
 import { followInSession } from "@/lib/in-session";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useSending } from "@/hooks/use-sending";
 import { useRefusedChange } from "@/hooks/use-late-refusal";
@@ -49,13 +50,12 @@ type TIssueLinkCreateEditModal = {
 export const IssueLinkCreateUpdateModal = observer(function IssueLinkCreateUpdateModal(
   props: TIssueLinkCreateEditModal
 ) {
-  const { rootIssueStore: root, link } = useIssueDetail();
+  const { link } = useIssueDetail();
   const { issueLinkData } = useIssueDetailModals();
   const edited = issueLinkData?.issue_id === props.issueId ? issueLinkData : null;
   // As it was read last; as it was chosen, once it is there no more.
   const preloadedData = edited && (link.getLinkById(props.issueId, edited.id) ?? edited);
-  const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(props.workspaceSlug);
-  const permission = root.permissionReads.identity(workspace?.id, [props.projectId], true);
+  const permission = usePermissionIdentity(props.workspaceSlug, props.projectId, { member: true });
   return props.isModalOpen ? (
     <LinkForm
       key={JSON.stringify([props.workspaceSlug, props.projectId, props.issueId, preloadedData?.id, permission])}

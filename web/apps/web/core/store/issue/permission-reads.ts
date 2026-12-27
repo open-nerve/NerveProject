@@ -104,6 +104,12 @@ export class PermissionReads {
       });
     return !workspaceID || (this.workspaceProjects.get(workspaceID) ?? 0) <= serial;
   }
+  /**
+   * Names the caller's permission in the workspace and in the projects, all of its projects without any: another name
+   * once one of them changed, though it changed back since. member takes in the caller's own role in the workspace, for
+   * what depends on it beside the role in a project: what only its members may see or do, and what is typed or changed
+   * under it.
+   */
   identity(workspaceID: string | undefined, projectIDs: readonly string[], member = false): string {
     if (!workspaceID) return String(this.serial);
     const marks = [this.watermarks.get(key(workspaceID, "workspace")) ?? 0];
@@ -112,6 +118,11 @@ export class PermissionReads {
       for (const id of projectIDs) marks.push(this.watermarks.get(key(workspaceID, "project", id)) ?? 0);
     else marks.push(this.workspaceProjects.get(workspaceID) ?? 0);
     return String(Math.max(...marks));
+  }
+  /** Tells, whenever it is asked, whether the permission is still the one of now (identity). */
+  since(workspaceID: string | undefined, projectIDs: readonly string[], member = false): () => boolean {
+    const now = this.identity(workspaceID, projectIDs, member);
+    return () => this.identity(workspaceID, projectIDs, member) === now;
   }
   retire(): void {
     this.disposeObservation();

@@ -20,6 +20,7 @@ import { IssuePeekOverviewError } from "@/components/issues/peek-overview/error"
 import { usePeekIssueRead } from "@/components/issues/peek-overview/use-peek-issue-read";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useProjectLabelsRead } from "@/hooks/use-project-labels-read";
 import { useProjectRead } from "@/hooks/use-project-read";
@@ -98,11 +99,11 @@ const NotificationPreview = observer(function NotificationPreview(props: Preview
   const { workspace, selected } = props;
   const { t } = useTranslation();
   const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
-  const { rootIssueStore: root } = useIssueDetail();
   const { loginId } = useSession();
   const { clearSelection } = useNotificationPageState();
   const refusalToast = useRefusalToast();
   const { notificationId, projectId } = selected;
+  const identity = usePermissionIdentity(workspace.slug, projectId);
   const readable = getProjectRoleByWorkspaceSlugAndProjectId(workspace.slug, projectId) !== undefined;
   const read = useProjectRead(readable ? undefined : projectId, OWN_READ);
   const { settled } = useOwnRead(read, !readable);
@@ -121,7 +122,6 @@ const NotificationPreview = observer(function NotificationPreview(props: Preview
   }, [unreadable, read.error, refusalToast, t, clearSelection, notificationId]);
 
   if (!readable) return <PreviewLoading leave={props.leave} />;
-  const identity = root.permissionReads.identity(workspace.id, [projectId]);
   return <NotificationWorkItem key={JSON.stringify([identity, loginId])} {...props} />;
 });
 

@@ -12,6 +12,7 @@ import { ControlLink } from "@nerve/ui";
 import { generateWorkItemLink } from "@nerve/utils";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { useProject } from "@/hooks/store/use-project";
 // lib
 import { useSessionSWR } from "@/lib/use-session-swr";
@@ -34,10 +35,9 @@ export const IntakeDuplicateOf = observer(function IntakeDuplicateOf(props: Prop
   const { workspaceSlug, projectId, duplicateToId } = props;
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { rootIssueStore: root, issue: detail } = useIssueDetail();
+  const { issue: detail } = useIssueDetail();
   const { getProjectById } = useProject();
-  const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
-  const identity = root.permissionReads.identity(workspace?.id, [projectId], true);
+  const identity = usePermissionIdentity(workspaceSlug, projectId, { member: true });
   const read = useSessionSWR(
     duplicateToId ? ["intake-duplicate", identity, workspaceSlug, projectId, duplicateToId] : null,
     async (_identity, ws, project, id) => (await detail.fetchIssueCore(ws, project, id)) ?? null

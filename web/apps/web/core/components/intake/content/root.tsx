@@ -19,6 +19,7 @@ import { useIssueSaveStatus } from "@/components/issues/use-issue-save-status";
 import { ReadFailure } from "@/components/common/read-failure";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
 import { ApiError, isUnavailable } from "@/lib/api-error";
@@ -69,10 +70,8 @@ const endsWith = (leaving: Leaving) =>
 export const IntakeContentRoot = observer(function IntakeContentRoot(props: TIntakeContentRoot) {
   const { workspaceSlug, projectId, intakeIssueId, selection } = props;
   const { t } = useTranslation();
-  const { rootIssueStore: root } = useIssueDetail();
   const { loginId } = useSession();
-  const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
-  const identity = root.permissionReads.identity(workspace?.id, [projectId], true);
+  const identity = usePermissionIdentity(workspaceSlug, projectId, { member: true });
   return (
     <section
       ref={selection.region}

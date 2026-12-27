@@ -19,6 +19,7 @@ import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { followInSession, sessionGuard } from "@/lib/in-session";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProjectState } from "@/hooks/store/use-project-state";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
@@ -97,8 +98,7 @@ export const QuickAddIssueRoot = observer(function QuickAddIssueRoot(props: TQui
     workspaceSlug && projectId
       ? root.rootStore.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId)
       : undefined;
-  const workspace = workspaceSlug ? root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug) : undefined;
-  const identity = root.permissionReads.identity(workspace?.id, projectId ? [projectId] : []);
+  const identity = usePermissionIdentity(workspaceSlug, projectId);
   if (
     !workspaceSlug ||
     !projectId ||
