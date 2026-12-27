@@ -16,8 +16,9 @@
 @import "@makeplane/propel/styles";
 @source "../**/*.{ts,tsx}";
 /*
- * Classes of propel's split button and table, which this app does not use: rules for whatever stands beside another
- * element, which would restyle the whole page as any element of it comes or goes (web/apps/web/styles/globals.test.ts).
+ * Classes of propel's split button and table: rules for whatever stands beside another element, which would restyle the
+ * whole page as any element of it comes or goes (web/apps/web/styles/globals.test.ts). This app uses neither of the two;
+ * .oxlintrc.json has whoever would learn of this first.
  */
 @source not inline("[&>*+*]:{border-s-0,rounded-s-none,rounded-s-[2px]}");
 @source not inline("group-last/body-row:border-b-0");
