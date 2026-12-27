@@ -12,8 +12,8 @@ import (
 const ContentTypeProblem = "application/problem+json"
 
 // Codes of the problems the platform itself reports. The other platform codes
-// (validation_failed, server_busy) come from domain errors through
-// ProblemError; module codes are namespaced by module, e.g.
+// (validation_failed, server_busy, outcome_unknown) come from domain errors
+// through ProblemError; module codes are namespaced by module, e.g.
 // "identity.email_taken" (M2 design 3.11).
 const (
 	CodeBadRequest      = "bad_request"

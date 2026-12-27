@@ -295,6 +295,9 @@
         "The notification does not exist, or you cannot see it."
       ]
     },
+    "outcome_unknown": {
+      "status": 503
+    },
     "payload_too_large": {
       "status": 413
     },

@@ -276,7 +276,7 @@ func ofNerve(t reflect.Type) bool {
 // of a transaction begun with it.
 func kindOfTransaction(t *testing.T, a *app, tx shared.TxManager) string {
 	t.Helper()
-	if _, ok := tx.(busyTx); ok {
+	if _, ok := tx.(answeredTx); ok {
 		return "requests"
 	}
 	var lockTimeout, readOnly string
