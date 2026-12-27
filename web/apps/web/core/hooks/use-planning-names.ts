@@ -5,11 +5,12 @@ import { usePlanningReads } from "@/hooks/use-planning-reads";
 import { nextPlanningList } from "@/lib/planning-directory";
 import type { PlanningDomain } from "@/lib/planning-switch";
 import { useSessionSWR } from "@/lib/use-session-swr";
+import type { SessionFetchName } from "@/lib/use-session-swr";
 import type { IPlanningStore } from "@/store/planning";
 
 /** A project's list of a domain: the key every page reads it by, the ids the store holds of it, and its fetch. */
 type List = {
-  key: string;
+  key: SessionFetchName;
   held: (projectId: string | undefined) => string[] | undefined;
   fetch: (projectId: string) => Promise<unknown>;
 };

@@ -15,6 +15,7 @@ import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import type { PlanningDomain } from "@/lib/planning-switch";
 import { useSessionSWR } from "@/lib/use-session-swr";
+import type { SessionFetchName } from "@/lib/use-session-swr";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";
 import { moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
@@ -54,7 +55,7 @@ type Domain = {
   /** The path of the project's list, archived (archived=true) or not. */
   path: () => string;
   /** The keys the project's wrapper reads its list by, and its archive's page its archive (use-project-fetch.ts). */
-  keys: readonly [list: string, archive: string];
+  keys: readonly [list: SessionFetchName, archive: SessionFetchName];
   /** The store's fetches of the project's list and of its archive. */
   fetches: readonly [list: (projectId: string) => Promise<unknown>, archive: (projectId: string) => Promise<unknown>];
   /** The value's name as the store has it. */
