@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { File, Trash2, Download } from "lucide-react";
 import type { Attachment } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
-import { formatFileSize } from "@nerve/utils";
+import { cn, formatFileSize } from "@nerve/utils";
 import { errorMessageKey } from "@/lib/error-messages";
 export type AttachmentRow = Pick<Attachment, "id" | "name" | "size" | "content_type">;
 /** Plain metadata also presents selected new-comment preparations; it performs no implicit reads. */
@@ -56,9 +56,10 @@ export function AttachmentItem({
         {download && (
           <button
             type="button"
-            className="rounded p-1 hover:bg-layer-1"
+            className={cn("rounded p-1 hover:bg-layer-1", busy && "cursor-progress")}
             aria-label={`${t("content_files.download")} ${row.name}`}
-            disabled={busy}
+            aria-busy={busy}
+            aria-disabled={busy || undefined}
             onClick={() => {
               void save();
             }}

@@ -1,0 +1,22 @@
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { useState } from "react";
+import { when } from "mobx";
+import { oneAtATime } from "@/lib/one-at-a-time";
+import { useSends } from "@/hooks/use-sends";
+
+/**
+ * The reads of a list of files that its user asks for by its buttons, which stay within reach meanwhile: each goes out
+ * once nothing is being read, as it would take the place of a read that is out. A failure is the list's to say.
+ */
+export function useAskedReads(list: { readonly loading: boolean }) {
+  const { sending, send } = useSends();
+  const [inTurn] = useState(oneAtATime);
+  const ask = (what: "again" | "more", read: () => Promise<void>) =>
+    void send(what, () =>
+      inTurn(async () => {
+        await when(() => !list.loading);
+        await read();
+      })
+    ).catch(() => undefined);
+  return { asking: sending.size > 0, ask };
+}

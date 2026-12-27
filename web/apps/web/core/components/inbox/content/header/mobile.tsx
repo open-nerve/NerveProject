@@ -60,7 +60,7 @@ export const IntakeMobileHeader = observer(function IntakeMobileHeader(props: Pr
             customButton={<MoreHorizontalOutline className="size-4" />}
             customButtonClassName={getIconButtonStyling("secondary", "lg")}
             placement="bottom-end"
-            disabled={actions.busy}
+            busy={actions.busy}
           >
             {actions.offered.map((action) => (
               <CustomMenu.MenuItem key={action} onClick={(event) => actions.take(action, event.currentTarget)}>

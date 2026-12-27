@@ -1,6 +1,8 @@
 import type { TDropdownProps } from "../types";
 
 export type MemberDropdownProps = TDropdownProps & {
+  /** What was picked in it is on its way: it takes no other pick until that is over, and keeps the focus. */
+  busy?: boolean;
   dropdownArrow?: boolean;
   dropdownArrowClassName?: string;
   placeholder?: string;

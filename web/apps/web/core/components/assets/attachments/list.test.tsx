@@ -243,16 +243,20 @@ it("download starts only on click, shares double clicks and releases its object 
         })
       );
   };
+  const download = tab.button("content_files.download file-a.txt");
+  const offers = () => [download.disabled, download.getAttribute("aria-disabled"), download.getAttribute("aria-busy")];
   await act(async () => {
-    tab.button("content_files.download file-a.txt").click();
-    tab.button("content_files.download file-a.txt").click();
+    download.click();
+    download.click();
   });
   await act(async () => until(() => tab.puts.length === 1, "raw GET"));
+  expect(offers(), "it keeps the focus").toEqual([false, "true", "true"]);
   await act(async () => tab.puts[0]!.answer(new Response(new Uint8Array(4))));
   await waitForPickerDOM(() => anchor.mock.calls.length === 1, "download");
   expect(tab.create).toHaveBeenCalledTimes(1);
   expect(tab.revoke).toHaveBeenCalledTimes(1);
   expect(tab.puts).toHaveLength(1);
+  expect(offers()).toEqual([false, null, "false"]);
 });
 it("view retirement closes the dialog and old deletion cannot announce into the next page", async () => {
   await render();

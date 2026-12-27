@@ -48,6 +48,7 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
     buttonClassName,
     buttonContainerClassName,
     buttonVariant,
+    busy,
     className = "",
     disabled = false,
     dropdownArrow = false,
@@ -181,6 +182,7 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
         setIsOpen(false);
         onClose?.();
       }}
+      busy={busy}
       disabled={disabled}
       // as one of a form's fields, its button is refused and described by the field's message
       invalid={invalid}

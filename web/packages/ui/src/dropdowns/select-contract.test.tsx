@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, useState, type ReactNode } from "react";
+import { act, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { beforeEach, afterEach, it, expect, vi } from "vitest";
+import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import { CustomSelect } from "./custom-select";
 import { CustomSearchSelect } from "./custom-search-select";
 import { CustomMenu } from "./custom-menu";
@@ -286,4 +286,92 @@ it("a menu's opening notification has no arguments and its item receives the cli
   expect(opened.mock.calls).toEqual([[]]);
   expect(changed.mock.calls).toEqual([["click"]]);
   expect(eventTarget).toBe(button);
+});
+
+// A change picked in it is on its way: it takes no other, says so, and keeps the keyboard's focus, which the native
+// disabled would take from it.
+describe("while busy", () => {
+  const options = [
+    { value: 0, query: "Zero", content: "Zero" },
+    { value: 1, query: "One", content: "One" },
+  ];
+  const kinds = {
+    select: (busy: boolean) => (
+      <CustomSelect value={0} label="Pick" onChange={changed} busy={busy}>
+        <CustomSelect.Option value={1}>One</CustomSelect.Option>
+      </CustomSelect>
+    ),
+    "select by its caller's button": (busy: boolean) => (
+      <CustomSelect value={0} customButton="Pick" onChange={changed} busy={busy}>
+        <CustomSelect.Option value={1}>One</CustomSelect.Option>
+      </CustomSelect>
+    ),
+    "search select": (busy: boolean) => (
+      <CustomSearchSelect value={0} options={options} label="Pick" onChange={changed} busy={busy} />
+    ),
+    "search select by its caller's button": (busy: boolean) => (
+      <CustomSearchSelect value={0} options={options} customButton="Pick" onChange={changed} busy={busy} />
+    ),
+    menu: (busy: boolean) => (
+      <CustomMenu label="Pick" busy={busy}>
+        <CustomMenu.MenuItem onClick={changed}>One</CustomMenu.MenuItem>
+      </CustomMenu>
+    ),
+    "menu by its caller's button": (busy: boolean) => (
+      <CustomMenu customButton="Pick" busy={busy}>
+        <CustomMenu.MenuItem onClick={changed}>One</CustomMenu.MenuItem>
+      </CustomMenu>
+    ),
+    "menu of dots": (busy: boolean) => (
+      <CustomMenu ellipsis busy={busy}>
+        <CustomMenu.MenuItem onClick={changed}>One</CustomMenu.MenuItem>
+      </CustomMenu>
+    ),
+  };
+  const popup = () => document.querySelector('[role="listbox"], [role="menu"]');
+  /** What the button says of itself to a screen reader, and by the pointer. */
+  const says = () => {
+    const button = trigger();
+    return [button.disabled, button.getAttribute("aria-disabled"), button.getAttribute("aria-busy")];
+  };
+  it.each(Object.keys(kinds) as (keyof typeof kinds)[])("a %s opens nothing, and keeps the focus", async (kind) => {
+    const submit = vi.fn((event: FormEvent) => event.preventDefault());
+    const inForm = (busy: boolean) => <form onSubmit={submit}>{kinds[kind](busy)}</form>;
+    await render(inForm(false));
+    expect(says()).toEqual([false, null, null]);
+    trigger().focus();
+    await render(inForm(true));
+    expect([says(), document.activeElement]).toEqual([[false, "true", "true"], trigger()]);
+    await click(trigger());
+    for (const pressed of ["Enter", " ", "ArrowDown"]) {
+      // oxlint-disable-next-line no-await-in-loop -- one key after the other
+      await key(trigger(), pressed);
+    }
+    expect([popup(), submit.mock.calls.length]).toEqual([null, 0]);
+    const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    await act(async () => trigger().dispatchEvent(tab));
+    expect(tab.defaultPrevented, "Tab moves on").toBe(false);
+    await render(inForm(false));
+    await click(trigger());
+    expect([says(), !!popup()]).toEqual([[false, null, null], true]);
+  });
+  it("the open list of several values stays, its search with the focus, and takes no pick", async () => {
+    const several = (busy: boolean) => (
+      <CustomSearchSelect multiple value={[0]} options={options} label="Pick" onChange={changed} busy={busy} />
+    );
+    await render(several(false));
+    await click(trigger());
+    const input = document.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    await key(input, "ArrowDown");
+    await key(input, "ArrowDown");
+    await render(several(true));
+    expect([document.activeElement, input.disabled]).toEqual([input, false]);
+    expect(option("One").getAttribute("aria-disabled")).toBe("true");
+    await click(option("One"));
+    await key(input, "Enter");
+    expect([changed.mock.calls, !!list()]).toEqual([[], true]);
+    await render(several(false));
+    await click(option("One"));
+    expect(changed.mock.calls).toEqual([[[0, 1]]]);
+  });
 });
