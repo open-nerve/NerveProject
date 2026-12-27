@@ -146,7 +146,9 @@ func writesOutsideTheMatrix(t *testing.T, contract *apitest.Contract, w heldWorl
 	confirmed := uploadedAssetHTTP(t, files, "busy", avatar, scope, name, contentType, image)
 	waiting := prepareAssetHTTP(t, files, "busy", avatar, scope, name, contentType, len(image))
 	putAssetHTTP(t, files, waiting, image, http.StatusNoContent)
-	own := func(method, path, body string) heldWrite { return heldWrite{method, "/api/v0" + path, session.AccessToken, body} }
+	own := func(method, path, body string) heldWrite {
+		return heldWrite{method, "/api/v0" + path, session.AccessToken, body}
+	}
 	return map[string]heldWrite{
 		"register":       {http.MethodPost, "/api/v0/auth/register", "", `{"email":"later@example.com","password":"` + password + `"}`},
 		"login":          {http.MethodPost, "/api/v0/auth/login", "", `{"email":"` + email + `","password":"` + password + `"}`},
