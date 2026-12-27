@@ -16,6 +16,7 @@ import { ArchiveIssueModal } from "../archive-issue-modal";
 import { DeleteIssueModal } from "../delete-issue-modal";
 import { useDetailCommand } from "../issue-detail/use-issue-operations";
 import { CreateUpdateIssueModal } from "../issue-modal/modal";
+import { ISSUE_FORM_FIELDS } from "../issue-modal/types";
 import type { IssueFormData } from "../issue-modal/types";
 import { AddExistingDialog, type AddExistingRequest } from "./add-existing-dialog";
 
@@ -87,20 +88,7 @@ export const useAddExistingRequest = () => useContext(CommandsContext)?.addExist
  * its cycle and modules with them, of which its form keeps those it may join (P7a spec 2.7, R15).
  */
 export const copyOf = (issue: Issue, t: ReturnType<typeof useTranslation>["t"]): IssueFormData =>
-  pick({ ...issue, name: copyName(issue.name, t) }, [
-    "name",
-    "project_id",
-    "state_id",
-    "description_html",
-    "parent_id",
-    "priority",
-    "assignee_ids",
-    "label_ids",
-    "start_date",
-    "target_date",
-    "cycle_id",
-    "module_ids",
-  ]);
+  pick({ ...issue, name: copyName(issue.name, t) }, ISSUE_FORM_FIELDS);
 
 /**
  * The layout owns row command feedback and row dialogs even when a confirmation, or what a check of the work item found,

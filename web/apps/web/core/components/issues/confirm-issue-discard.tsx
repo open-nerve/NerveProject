@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { useRef, useState } from "react";
 // ui
 import { Button } from "@nerve/propel/button";
 import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
@@ -15,34 +14,22 @@ type Props = {
   handleClose: () => void;
   onDiscard: () => void;
   onSaveDraft: () => Promise<void>;
-  canSave?: boolean;
+  canSave: boolean;
+  /** Whether the draft is on its way: nothing closes the question meanwhile. */
+  isSaving: boolean;
 };
 
 export function ConfirmIssueDiscard(props: Props) {
-  const { isOpen, handleClose, onDiscard, onSaveDraft, canSave = true } = props;
+  const { isOpen, handleClose, onDiscard, onSaveDraft, canSave, isSaving } = props;
   const { t } = useTranslation();
 
-  const [isLoading, setIsLoading] = useState(false);
-  const busy = useRef(false);
-
-  const onClose = () => {
-    if (!busy.current) handleClose();
-  };
-
-  const handleSaveDraft = async () => {
-    if (busy.current || !canSave) return;
-    busy.current = true;
-    setIsLoading(true);
-    try {
-      await onSaveDraft();
-    } finally {
-      busy.current = false;
-      setIsLoading(false);
-    }
-  };
-
   return (
-    <ModalCore isOpen={isOpen} handleClose={onClose} position={EModalPosition.TOP} width={EModalWidth.XXL}>
+    <ModalCore
+      isOpen={isOpen}
+      handleClose={isSaving ? undefined : handleClose}
+      position={EModalPosition.TOP}
+      width={EModalWidth.XXL}
+    >
       <div className="px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
         <div className="sm:flex sm:items-start">
           <div className="mt-3 text-center sm:mt-0 sm:text-left">
@@ -57,22 +44,21 @@ export function ConfirmIssueDiscard(props: Props) {
       </div>
       <div className="flex justify-between gap-2 p-4 sm:px-6">
         <div>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              if (!busy.current) onDiscard();
-            }}
-            disabled={isLoading}
-          >
+          <Button variant="secondary" onClick={onDiscard} disabled={isSaving}>
             {t("discard")}
           </Button>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" onClick={onClose} disabled={isLoading}>
+          <Button variant="secondary" onClick={handleClose} disabled={isSaving}>
             {t("cancel")}
           </Button>
-          <Button variant="primary" onClick={handleSaveDraft} loading={isLoading} disabled={isLoading || !canSave}>
-            {isLoading ? t("saving") : t("save_to_drafts")}
+          <Button
+            variant="primary"
+            onClick={() => void onSaveDraft()}
+            loading={isSaving}
+            disabled={isSaving || !canSave}
+          >
+            {isSaving ? t("saving") : t("save_to_drafts")}
           </Button>
         </div>
       </div>

@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { IssueFormData, IssueFormSubmitOptions } from "./types";
+import type { IssueFormCommand, IssueFormData, IssueFormSubmitOptions } from "./types";
 import { useContext, useEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
@@ -61,11 +61,12 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   // ref
   const issueTitleRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<EditorRefApi>(null);
-  const submission = useRef<Promise<void> | undefined>(undefined);
+  /** A command of the form is out: known at once, before the form shows it (pending). */
+  const isOut = useRef(false);
   // states
   const [createMore, setCreateMore] = useState(false);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
-  const [isPending, setIsPending] = useState(false);
+  const [pending, setPending] = useState<IssueFormCommand>();
   // store hooks
   const { t } = useTranslation();
   const refuse = useRefusalToast();
@@ -208,9 +209,9 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     payload: IssueFormData,
     is_draft_issue: boolean,
     options?: IssueFormSubmitOptions
-  ) => {
+  ): Promise<boolean> => {
     if (!workspaceSlug || (!is_draft_issue && !payload.project_id) || !storeType || descriptionLoadState !== "ready")
-      return;
+      return false;
 
     const session = sessionGuard();
     const current = formScope();
@@ -218,10 +219,12 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     if (data?.id && movesProject(payload)) assertSettled();
     if (beforeFormSubmit) await beforeFormSubmit();
     if (!inSession()) throw new SessionChangedError();
-    const response = !data?.id
+    const outcome = !data?.id
       ? await handleCreateIssue(payload, is_draft_issue, options)
       : await handleUpdateIssue(payload, options);
     if (!inSession()) throw new SessionChangedError();
+    if (!outcome.sent) return false;
+    const { response } = outcome;
     // Deliver the confirmed result before our own close retires this form's lifetime.
     if (response && props.onSubmit) {
       try {
@@ -233,30 +236,25 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
         if (inSession()) refuse(error);
       }
     }
-    if (!inSession()) return;
+    if (!inSession()) return true;
     if (data?.id || !createMore || options?.closeAfterSave) {
       // This is the confirmed command's close, not a user dismissal of a pending form.
       finishClose();
     } else issueTitleRef.current?.focus();
+    return true;
   };
-  const withPending = (command: () => Promise<void>) => {
-    if (submission.current) return submission.current;
-    const pending = Promise.resolve()
-      .then(command)
-      .finally(() => {
-        if (submission.current === pending) {
-          submission.current = undefined;
-          setIsPending(false);
-        }
-      });
-    submission.current = pending;
-    setIsPending(true);
-    return pending;
+  /** Runs one command of the form at a time; none, and nothing for its outcome, while another is out. */
+  const runOne = async <T,>(kind: IssueFormCommand, command: () => Promise<T>): Promise<T | undefined> => {
+    if (isOut.current) return undefined;
+    isOut.current = true;
+    setPending(kind);
+    try {
+      return await command();
+    } finally {
+      isOut.current = false;
+      setPending(undefined);
+    }
   };
-  const handleFormSubmit = (payload: IssueFormData, saveDraft = false, options?: IssueFormSubmitOptions) =>
-    withPending(() => executeFormSubmit(payload, saveDraft, options));
-  const handlePublish = (payload: IssueFormData, options?: Pick<IssueFormSubmitOptions, "onRefused">) =>
-    withPending(() => executePublish(payload, options));
 
   // don't open the modal outside a workspace or if there are no projects
   if (
@@ -280,9 +278,12 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       description_html: description,
     },
     onClose: finishClose,
-    onSubmit: (payload, saveDraft = isDraft, options) => handleFormSubmit(payload, saveDraft, options),
-    isPending,
-    onPublish: handlePublish,
+    onSubmit: async (payload, saveDraft = isDraft, options) =>
+      (await runOne((saveDraft && !isDraft) || options?.closeAfterSave ? "save draft" : "save", () =>
+        executeFormSubmit(payload, saveDraft, options)
+      )) ?? false,
+    pending,
+    onPublish: (payload, options) => runOne("publish", () => executePublish(payload, options)),
     workspaceSlug,
     projectId: activeProjectId,
     isCreateMoreToggleEnabled: createMore,
@@ -304,7 +305,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       {...commonIssueModalProps}
       isOpen={isOpen}
       promptToSaveDraft={withDraftIssueWrapper && draftIssues.canRead(workspaceSlug)}
-      isBusy={() => !!submission.current}
+      isBusy={() => isOut.current}
     />
   );
 });

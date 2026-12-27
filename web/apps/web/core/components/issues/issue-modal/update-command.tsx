@@ -7,9 +7,9 @@
 import type { Draft } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
 
-import type { IssueFormData, IssueFormField, IssueFormSubmitOptions } from "./types";
-import { ISSUE_FORM_FIELDS } from "./types";
-import { pick } from "lodash-es";
+import type { IssueFormData, IssueFormSubmitOptions, IssuePlainField } from "./types";
+import { ISSUE_FORM_FIELDS, SETS } from "./types";
+import { omit, pick } from "lodash-es";
 // Nerve imports
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
@@ -22,6 +22,7 @@ import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 import type { IssueActions } from "@/hooks/use-issues-actions";
 // local imports
 import { CreateIssueToastActionItems } from "../create-issue-toast-action-items";
+import type { Outcome } from "./create-command";
 import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 type UpdateCommandInput = {
@@ -51,8 +52,8 @@ export function useUpdateCommand({
   const refusedChange = useRefusedChange();
   const draftIssues = useWorkspaceDraftIssues();
 
-  return async (payload: IssueFormData, options?: IssueFormSubmitOptions): Promise<Draft | undefined> => {
-    if (!workspaceSlug || (!isDraft && !payload.project_id) || !data?.id) return;
+  return async (payload: IssueFormData, options?: IssueFormSubmitOptions): Promise<Outcome<Draft | undefined>> => {
+    if (!workspaceSlug || (!isDraft && !payload.project_id) || !data?.id) return { sent: false };
     const session = sessionGuard();
     const current = formScope();
     const inSession = () => session() && current();
@@ -68,19 +69,15 @@ export function useUpdateCommand({
           if (moving) content.restore();
           throw error;
         }
-      } else if (updateIssue) {
+      } else {
+        if (!updateIssue) throw new Error("The list the form was opened from changes no work item");
         // The project moves apart. The sets go as what the user changed of them, never as the form holds them: another
         // may have changed them since it was opened (P7a spec 2.6, R3).
-        const change: IssueChange = {
-          ...pick(
-            payload,
-            ISSUE_FORM_FIELDS.filter(
-              (field): field is Exclude<IssueFormField, "project_id" | "label_ids" | "assignee_ids" | "module_ids"> =>
-                !["project_id", "label_ids", "assignee_ids", "module_ids"].includes(field)
-            )
-          ),
-          ...options?.sets,
-        };
+        const plain: Pick<IssueChange, IssuePlainField> = omit(pick(payload, ISSUE_FORM_FIELDS), [
+          "project_id",
+          ...Object.values(SETS),
+        ]);
+        const change: IssueChange = { ...plain, ...options?.sets };
         // A form that changed nothing has nothing to send: an acceptance is then its triage alone.
         if (Object.values(change).some((value) => value !== undefined))
           await updateIssue(payload.project_id!, data.id, change);
@@ -95,7 +92,7 @@ export function useUpdateCommand({
             <CreateIssueToastActionItems workspaceSlug={workspaceSlug} issueId={data.id} />
           ) : undefined,
       });
-      return response;
+      return { sent: true, response };
     } catch (error) {
       refused(error);
       throw error;
