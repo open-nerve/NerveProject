@@ -6,12 +6,13 @@
 
 import { observer } from "mobx-react";
 // nerve imports
+import { DATE_AFTER_FILTER_OPTIONS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { PillButton } from "@makeplane/propel/components/pill";
 import { CloseOutline } from "@makeplane/propel/icons";
 import type { CycleFilters } from "@nerve/utils";
 // components
-import { AppliedDateFilters } from "@/components/planning/applied-date-filters";
+import { AppliedDateFilters } from "@/components/common/applied-filters/date";
 // hooks
 import { useCycleFilters } from "@/hooks/store/use-cycle-filters";
 // store
@@ -67,6 +68,8 @@ export const CycleAppliedFiltersList = observer(function CycleAppliedFiltersList
                 />
               ) : (
                 <AppliedDateFilters
+                  className="bg-layer-3"
+                  presets={DATE_AFTER_FILTER_OPTIONS}
                   values={filters[key] ?? []}
                   handleRemove={(day) =>
                     updateFilters(projectId, list, { [key]: filters[key]?.filter((one) => one !== day) })

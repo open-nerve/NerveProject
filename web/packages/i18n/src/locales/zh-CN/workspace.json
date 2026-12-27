@@ -109,8 +109,7 @@
     "created_at_filter": {
       "yesterday": "昨天",
       "last_7_days": "最近 7 天",
-      "last_30_days": "最近 30 天",
-      "custom": "自定义"
+      "last_30_days": "最近 30 天"
     },
     "common": {
       "months_count": "{months, plural, one{# 个月} other{# 个月}}"

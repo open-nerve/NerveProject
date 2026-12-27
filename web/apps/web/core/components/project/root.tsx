@@ -93,7 +93,6 @@ export const ProjectRoot = observer(function ProjectRoot() {
             handleRemoveDisplayFilter={handleRemoveDisplayFilter}
             filteredProjects={filteredProjectIds?.length ?? 0}
             totalProjects={totalProjectIds?.length ?? 0}
-            alwaysAllowEditing
           />
         )}
         <ProjectCardList />

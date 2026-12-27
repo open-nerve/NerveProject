@@ -4,7 +4,7 @@
  */
 
 import { useState } from "react";
-import type { ReactNode } from "react";
+import type { ComponentProps } from "react";
 import { observer } from "mobx-react";
 import { CloseOutline, FilterOutline, SearchOutline } from "@makeplane/propel/icons";
 // nerve imports
@@ -15,7 +15,8 @@ import { toggledOptions } from "@nerve/utils";
 // components
 import { DateFilterModal } from "@/components/core/filters/date-filter-modal";
 import { ButtonAvatars } from "@/components/dropdowns/member/avatar";
-import { FilterHeader, FilterOption, FiltersDropdown } from "@/components/common/filter-menu";
+import type { FilterSectionOption } from "@/components/common/filter-menu";
+import { FilterSection, FiltersDropdown } from "@/components/common/filter-menu";
 // hooks
 import { useLabel } from "@/hooks/store/use-label";
 import { useMember } from "@/hooks/store/use-member";
@@ -26,48 +27,11 @@ import { customRange, customized, presetOf, presetRange, tabStatuses, toggledSta
 // local imports
 import { useIntakePageState } from "../page-state";
 
-/** An option of a filter of the menu: its name, an icon, whether it is chosen, and what choosing it does. */
-type Option = { key: string; label: string; icon?: ReactNode; checked: boolean; pick: () => void };
-
-type SectionProps = {
-  /** The filter's name, in the page's language. */
-  title: string;
-  /** How many of its values are chosen. */
-  chosen: number;
-  options: Option[];
-  /** The menu's search: the options whose name holds it, whatever the case. */
-  search: string;
-  /** Whether more than one option may be chosen; a filter of days takes one range. */
-  multiple?: boolean;
-};
-
-/** A filter of the menu: its name, which hides or shows its options, and the options its search lets through. */
-function Section({ title, chosen, options, search, multiple = true }: SectionProps) {
-  const { t } = useTranslation();
-  const [shown, setShown] = useState(true);
-  const matching = options.filter((option) => option.label.toLowerCase().includes(search.toLowerCase()));
+/** A filter of the menu. */
+function Section(props: ComponentProps<typeof FilterSection>) {
   return (
     <div className="py-2">
-      <FilterHeader
-        title={chosen > 0 ? `${title} (${chosen})` : title}
-        isPreviewEnabled={shown}
-        handleIsPreviewEnabled={() => setShown(!shown)}
-      />
-      {shown &&
-        (matching.length > 0 ? (
-          matching.map((option) => (
-            <FilterOption
-              key={option.key}
-              isChecked={option.checked}
-              onClick={option.pick}
-              icon={option.icon}
-              title={option.label}
-              multiple={multiple}
-            />
-          ))
-        ) : (
-          <p className="text-11 text-placeholder italic">{t("common.search.no_matches_found")}</p>
-        ))}
+      <FilterSection {...props} />
     </div>
   );
 }
@@ -100,9 +64,9 @@ const IntakeFilterSelection = observer(function IntakeFilterSelection({ projectI
     const member = getUserDetails(id);
     return member ? [{ id, name: member.display_name }] : [];
   });
-  const memberOptions = (field: "assignees" | "creators"): Option[] =>
+  const memberOptions = (field: "assignees" | "creators"): FilterSectionOption[] =>
     members.map(
-      ({ id, name }): Option => ({
+      ({ id, name }): FilterSectionOption => ({
         key: id,
         label: name,
         icon: <ButtonAvatars userIds={id} />,
@@ -110,7 +74,7 @@ const IntakeFilterSelection = observer(function IntakeFilterSelection({ projectI
         pick: () => setFilters((current) => ({ ...current, [field]: toggledOptions(current[field], [id]) })),
       })
     );
-  const dayOptions = (field: DayField): Option[] => {
+  const dayOptions = (field: DayField): FilterSectionOption[] => {
     const range: DayRange | undefined = filters[field];
     const preset = presetOf(range, startOfToday());
     // days of the custom dates' dialog: a range no preset names
@@ -174,7 +138,7 @@ const IntakeFilterSelection = observer(function IntakeFilterSelection({ projectI
         <Section
           title={t("intake_issue.filters.status")}
           chosen={filters.statuses.length}
-          search={search}
+          searchQuery={search}
           options={tabStatuses(filters.tab).map((status) => ({
             key: status,
             label: t(INTAKE_STATUS_LABELS[status]),
@@ -189,9 +153,9 @@ const IntakeFilterSelection = observer(function IntakeFilterSelection({ projectI
         <Section
           title={t("common.priority")}
           chosen={filters.priorities.length}
-          search={search}
+          searchQuery={search}
           options={ISSUE_PRIORITIES.map(
-            ({ key }): Option => ({
+            ({ key }): FilterSectionOption => ({
               key,
               label: t(key),
               icon: <PriorityIcon priority={key} className="h-3.5 w-3.5" />,
@@ -204,21 +168,21 @@ const IntakeFilterSelection = observer(function IntakeFilterSelection({ projectI
         <Section
           title={t("common.assignees")}
           chosen={filters.assignees.length}
-          search={search}
+          searchQuery={search}
           options={memberOptions("assignees")}
         />
         <Section
           title={t("common.created_by")}
           chosen={filters.creators.length}
-          search={search}
+          searchQuery={search}
           options={memberOptions("creators")}
         />
         <Section
           title={t("common.labels")}
           chosen={filters.labels.length}
-          search={search}
+          searchQuery={search}
           options={(getProjectLabels(projectId) ?? []).map(
-            (label): Option => ({
+            (label): FilterSectionOption => ({
               key: label.id,
               label: label.name,
               icon: <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: label.color }} />,
@@ -232,7 +196,7 @@ const IntakeFilterSelection = observer(function IntakeFilterSelection({ projectI
             key={field}
             title={dayTitle(field)}
             chosen={filters[field] === undefined ? 0 : 1}
-            search={search}
+            searchQuery={search}
             options={dayOptions(field)}
             multiple={false}
           />
