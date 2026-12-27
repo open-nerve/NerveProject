@@ -65,9 +65,7 @@ function CreateWebhookDialog(props: DialogProps) {
     if (!workspace) return;
     await ask(() => createWebhook(workspace.slug, data), {
       secretOf: (created) => created.secret,
-      failed: (error, open) => {
-        if (open) showRefusal(error, underField);
-      },
+      failed: (error) => showRefusal(error, underField),
     });
   };
 

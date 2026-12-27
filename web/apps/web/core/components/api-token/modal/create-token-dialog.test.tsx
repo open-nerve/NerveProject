@@ -194,6 +194,7 @@ it("opens again with an empty form and no token", async () => {
   await sentOne();
   await answer();
   await press(button("close"));
+  await act(async () => vi.advanceTimersByTimeAsync(1000));
   await open();
   expect([title(), label()!.value, anywhere()]).toEqual([FORM, "", false]);
   expect(dialog()!.querySelector('[role="switch"]')!.getAttribute("aria-checked")).toBe("false");
@@ -206,7 +207,18 @@ it("opens with an empty form and no token while what the last opening showed is 
   await press(button("close"));
   expect(anywhere()).toBe(true);
   await open();
+  await act(async () => vi.advanceTimersByTimeAsync(1000));
   expect([title(), label()!.value, anywhere()]).toEqual([FORM, "", false]);
+});
+
+it("takes the token away a moment after its dialog closes, though the closing never ends", async () => {
+  await sentOne();
+  await answer();
+  leaving = [{ finished: new Promise(() => undefined) }];
+  await press(button("close"));
+  expect(anywhere()).toBe(true);
+  await act(async () => vi.advanceTimersByTimeAsync(300));
+  expect(anywhere()).toBe(false);
 });
 
 it("draws and downloads no token of a create answered after its dialog was closed and opened again", async () => {

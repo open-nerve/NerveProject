@@ -63,7 +63,7 @@ function CreateApiTokenDialog({ onClose }: Pick<Props, "onClose">) {
       done: (token, open) => {
         if (open) downloadSecretKey(token);
       },
-      failed: (error) => refused(error),
+      failed: refused,
     });
 
   if (created) return <GeneratedTokenDetails handleClose={onClose} tokenDetails={created} />;

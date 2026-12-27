@@ -59,9 +59,7 @@ function RegenerateSecretDialog(props: DialogProps) {
     ask(() => regenerateSecret(webhook.id), {
       secretOf: (regenerated) => regenerated.secret,
       done: (regenerated) => tookOver(webhook, regenerated.webhook),
-      failed: (error, open) => {
-        if (open) toastRefusal(error);
-      },
+      failed: toastRefusal,
     });
 
   if (secret !== null)

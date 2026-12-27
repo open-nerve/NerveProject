@@ -3,12 +3,14 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { followInSession } from "@/lib/in-session";
 import { useSending } from "./use-sending";
 
-/** What a dialog does with nerve's answer, each told whether the opening that asked is still there. */
+/** What a dialog does with nerve's answer. */
 type Followers<A, S> = {
   /** What the dialog shows of the answer: the secret, with what is shown beside it. */
   secretOf: (answer: A) => S;
+  /** Told whether the opening that asked is still there. */
   done?: (answer: A, open: boolean) => void;
-  failed: (error: unknown, open: boolean) => void;
+  /** Says why nerve refused it, whether that opening is still there or not. */
+  failed: (error: unknown) => void;
 };
 
 /**
@@ -20,6 +22,8 @@ type Followers<A, S> = {
 export function useSecretOnce<S>(onClose: () => void) {
   const [secret, setSecret] = useState<S | null>(null);
   const { sending, isOut, send } = useSending();
+  /** Whether the secret has come: known at once, before the page shows it, to an Escape that comes with it. */
+  const given = useRef(false);
   const open = useRef(true);
   useLayoutEffect(() => {
     open.current = true;
@@ -33,15 +37,16 @@ export function useSecretOnce<S>(onClose: () => void) {
     send(() =>
       followInSession(request, {
         done: (answer) => {
+          given.current = true;
           setSecret(secretOf(answer));
           done?.(answer, open.current);
         },
-        failed: (error) => failed(error, open.current),
+        failed,
       })
     );
-  /** Closes the dialog where Escape may: not while the request is out, nor once the secret shows. */
+  /** Closes the dialog where Escape may: not while the request is out, nor once the secret has come. */
   const leave = () => {
-    if (secret === null && !isOut()) onClose();
+    if (!given.current && !isOut()) onClose();
   };
   return { secret, busy: sending, ask, leave };
 }

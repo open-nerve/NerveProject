@@ -235,6 +235,7 @@ it("opens again with an empty form and no secret", async () => {
   await sentOne();
   await answer();
   await press(button("close"));
+  await act(async () => vi.advanceTimersByTimeAsync(1000));
   await open();
   expect(title()).toBe("workspace_settings.settings.webhooks.modal.title");
   expect(url()!.value).toBe("");
@@ -248,7 +249,37 @@ it("opens with an empty form and no secret while what the last opening showed is
   await press(button("close"));
   expect(anywhere()).toBe(true);
   await open();
+  await act(async () => vi.advanceTimersByTimeAsync(1000));
   expect([title(), url()?.value, anywhere()]).toEqual(["workspace_settings.settings.webhooks.modal.title", "", false]);
+});
+
+it("takes the secret away a moment after its dialog closes, though the closing never ends", async () => {
+  await sentOne();
+  await answer();
+  leaving = [{ finished: new Promise(() => undefined) }];
+  await press(button("close"));
+  expect(anywhere()).toBe(true);
+  await act(async () => vi.advanceTimersByTimeAsync(300));
+  expect(anywhere()).toBe(false);
+});
+
+it("is not closed by an Escape that comes with the secret, before the page has shown it", async () => {
+  await sentOne();
+  await act(async () => {
+    sent.answer({ webhook: hook, secret: SECRET });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(anywhere()).toBe(false);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  });
+  await settle();
+  expect([close.mock.calls.length, anywhere()]).toEqual([0, true]);
+});
+
+it("says why nerve refused a webhook after its page was left", async () => {
+  await sentOne();
+  await act(async () => root.render(null));
+  await act(async () => sent.refuse(refusal(409, "webhook.limit_reached")));
+  expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.webhook_limit_reached" }]);
 });
 
 it("draws no secret of a create answered after its dialog was closed and opened again", async () => {
