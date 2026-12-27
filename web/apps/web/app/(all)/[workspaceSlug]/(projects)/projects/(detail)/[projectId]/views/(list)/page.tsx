@@ -16,7 +16,7 @@ import { ViewAppliedFiltersList } from "@/components/views/applied-filters/root"
 import { useViewsPageState } from "@/components/views/page-state";
 import { viewFiltersApplied } from "@/components/views/view-list-order";
 import { ProjectViewsList } from "@/components/views/views-list";
-import { ViewsDisabled } from "@/components/views/views-disabled";
+import { FeatureOff } from "@/components/empty-state/feature-off";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useViews } from "@/hooks/store/use-views";
@@ -28,7 +28,7 @@ import type { Route } from "./+types/page";
 
 /**
  * A project's views list (P6a spec 2.2, 2.3, R4, R20), of the route's project. Its views turned off, it says so and reads
- * none (ViewsDisabled). Else, for those the ways into its views are offered
+ * none (FeatureOff). Else, for those the ways into its views are offered
  * to (viewEntryOn), it reads nerve's list of them (the one read of a project's views, ["PROJECT_VIEWS", projectId],
  * which the views store keeps): it waits for nerve's first answer, says why nerve could not give it, with a retry; else
  * the filters applied to the list (the page's, useViewsPageState), while it is filtered (viewFiltersApplied: the
@@ -58,7 +58,7 @@ function ProjectViewsPage({ params }: Route.ComponentProps) {
     return (
       <>
         {pageHead}
-        <ViewsDisabled workspaceSlug={workspaceSlug} projectId={projectId} />
+        <FeatureOff workspaceSlug={workspaceSlug} projectId={projectId} feature="views" />
       </>
     );
 

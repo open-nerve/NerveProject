@@ -16,7 +16,7 @@ import { progressPercent } from "@nerve/utils";
 import darkProgressAsset from "@/app/assets/empty-state/active-cycle/progress-dark.webp?url";
 import lightProgressAsset from "@/app/assets/empty-state/active-cycle/progress-light.webp?url";
 // components
-import { SimpleEmptyState } from "@/components/empty-state/simple-empty-state-root";
+import { SimpleEmptyState } from "@/components/empty-state/simple-empty-state";
 // local imports
 import type { EnterFiltered } from "./use-enter-filtered";
 

@@ -14,7 +14,7 @@ import { cn } from "@nerve/utils";
 // assets
 import emptyModule from "@/app/assets/empty-state/module.svg?url";
 // components
-import { EmptyState } from "@/components/common/empty-state";
+import { NotFoundState } from "@/components/empty-state/not-found-state";
 import { PageHead } from "@/components/core/page-title";
 import { PlanningPageLayoutRoot } from "@/components/issues/issue-layouts/roots/planning-page-layout-root";
 import { ModuleDetailsSidebar } from "@/components/modules/progress-sidebar/root";
@@ -73,7 +73,7 @@ function ModuleDetailPage({ params }: Route.ComponentProps) {
     (module === undefined && read.data !== undefined)
   )
     return (
-      <EmptyState
+      <NotFoundState
         image={emptyModule}
         title={t("project_module.not_found.title")}
         description={t("project_module.not_found.description")}

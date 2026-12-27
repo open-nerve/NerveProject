@@ -5,7 +5,7 @@ import { useParams } from "react-router";
 // nerve imports
 import { EIssueLayoutTypes } from "@nerve/types";
 // components
-import { PlanningDisabled } from "@/components/planning/disabled";
+import { FeatureOff } from "@/components/empty-state/feature-off";
 import { ReadFailure } from "@/components/common/read-failure";
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
 import { FiltersRow } from "@/components/rich-filters/filters-row";
@@ -90,7 +90,7 @@ export const PlanningPageLayoutRoot = observer(function PlanningPageLayoutRoot({
   const retry = () => void preferences.mutate();
 
   if (!workspaceSlug || !projectId || !entityId || !readable) return null;
-  if (!listed) return <PlanningDisabled workspaceSlug={workspaceSlug} projectId={projectId} domain={domain} />;
+  if (!listed) return <FeatureOff workspaceSlug={workspaceSlug} projectId={projectId} feature={domain} />;
   // nerve has not given the page's preferences yet: why its first read failed, or nothing while it is out
   if (!workItemFilters)
     return preferences.error === undefined ? null : <ReadFailure error={preferences.error} onRetry={retry} />;

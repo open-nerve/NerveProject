@@ -8,13 +8,14 @@ import type { ComponentType, ReactNode, SVGProps } from "react";
 import { Link } from "react-router";
 import { ChevronRightOutline } from "@makeplane/propel/icons";
 
-type EmptySpaceProps = {
+type ChoicesProps = {
   title: string;
   description: string;
   children: ReactNode;
 };
 
-function EmptySpace({ title, description, children }: EmptySpaceProps) {
+/** What the invitation's page says, over what the person may do about it. */
+export function Choices({ title, description, children }: ChoicesProps) {
   return (
     <div className="max-w-lg">
       <h2 className="text-16 font-medium text-primary">{title}</h2>
@@ -26,13 +27,13 @@ function EmptySpace({ title, description, children }: EmptySpaceProps) {
   );
 }
 
-/** An item of an EmptySpace's list: a button that does action, or a link to href. */
-type EmptySpaceItemProps = { title: string; Icon: ComponentType<SVGProps<SVGSVGElement>> } & (
+/** One of the Choices: a button that does action, or a link to href. */
+type ChoiceProps = { title: string; Icon: ComponentType<SVGProps<SVGSVGElement>> } & (
   | { action: () => void; href?: undefined }
   | { href: string; action?: undefined }
 );
 
-function EmptySpaceItem({ title, Icon, action, href }: EmptySpaceItemProps) {
+export function Choice({ title, Icon, action, href }: ChoiceProps) {
   // spans laid out as blocks: a button may hold phrasing content alone
   const spaceItem = (
     <span className="group relative flex items-center space-x-3 py-4">
@@ -64,5 +65,3 @@ function EmptySpaceItem({ title, Icon, action, href }: EmptySpaceItemProps) {
     </li>
   );
 }
-
-export { EmptySpace, EmptySpaceItem };

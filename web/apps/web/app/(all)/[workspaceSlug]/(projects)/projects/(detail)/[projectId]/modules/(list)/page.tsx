@@ -14,7 +14,7 @@ import { PageHead } from "@/components/core/page-title";
 import { ModuleAppliedFiltersList } from "@/components/modules/applied-filters/root";
 import { ModulesListView } from "@/components/modules/modules-list-view";
 import { useModuleDisplay } from "@/components/modules/use-module-display";
-import { PlanningDisabled } from "@/components/planning/disabled";
+import { FeatureOff } from "@/components/empty-state/feature-off";
 import { ReadFailure } from "@/components/common/read-failure";
 import { CycleModuleBoardLayoutLoader } from "@/components/ui/loader/cycle-module-board-loader";
 import { CycleModuleListLayoutLoader } from "@/components/ui/loader/cycle-module-list-loader";
@@ -63,7 +63,7 @@ function ProjectModulesPage({ params }: Route.ComponentProps) {
     return (
       <>
         {pageHead}
-        <PlanningDisabled workspaceSlug={workspaceSlug} projectId={projectId} domain="modules" />
+        <FeatureOff workspaceSlug={workspaceSlug} projectId={projectId} feature="modules" />
       </>
     );
 

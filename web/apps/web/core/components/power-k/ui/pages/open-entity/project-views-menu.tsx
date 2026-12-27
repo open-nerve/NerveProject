@@ -33,7 +33,7 @@ type Props = {
  * into the project's views are offered to (viewEntryOn, by the address's workspace and project, never the router's).
  * It reads each time it opens; it waits for nerve's first answer, or says why nerve could not give it. While the gate
  * is closed it reads nothing and says why at once, before any list the store may still hold: the project's views turned
- * off, in the views list's words (ViewsDisabled); else no role in it, as nerve answers the read of its views.
+ * off, in the views list's words (FeatureOff); else no role in it, as nerve answers the read of its views.
  */
 export const PowerKOpenProjectViewsMenu = observer(function PowerKOpenProjectViewsMenu(props: Props) {
   const { context, handleSelect } = props;

@@ -14,7 +14,6 @@ import { Button } from "@nerve/propel/button";
 import type { TSubIssueOperations } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
 // components
-import { SectionEmptyState } from "@/components/empty-state/section-empty-state-root";
 import { getGroupByColumns } from "@/components/issues/issue-layouts/group-columns";
 import { isWorkspaceLevel } from "@/components/issues/issue-layouts/utils";
 // hooks
@@ -97,17 +96,18 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
   return (
     <div className="relative">
       {isRootLevel && filteredSubWorkItemsCount === 0 ? (
-        <SectionEmptyState
-          title={t("sub_work_item.empty_state.sub_list_filters.title")}
-          description={t("sub_work_item.empty_state.sub_list_filters.description")}
-          icon={<FilterOutline />}
-          customClassName="border-none"
-          actionElement={
-            <Button variant="secondary" onClick={() => resetFilters(rootIssueId)}>
-              {t("common.clear_filters")}
-            </Button>
-          }
-        />
+        <div className="flex flex-col items-center justify-center gap-4 p-10">
+          <div className="flex flex-col items-center gap-2">
+            <div className="flex size-8 items-center justify-center rounded-sm bg-layer-1">
+              <FilterOutline />
+            </div>
+            <span className="text-13 font-medium">{t("sub_work_item.empty_state.sub_list_filters.title")}</span>
+            <span className="text-11 text-tertiary">{t("sub_work_item.empty_state.sub_list_filters.description")}</span>
+          </div>
+          <Button variant="secondary" onClick={() => resetFilters(rootIssueId)}>
+            {t("common.clear_filters")}
+          </Button>
+        </div>
       ) : (
         groups?.map((group) => (
           <SubIssuesListGroup
