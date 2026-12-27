@@ -87,7 +87,7 @@ func TestBuiltInProfiles(t *testing.T) {
 					MaxBodyBytes:      1 << 20,
 					TrustedProxies:    []netip.Prefix{}, // none: the client is the connection's peer
 				},
-				Database: config.DatabaseConfig{URL: tt.url, MaxConns: 10, AutoMigrate: tt.autoMigrate, CommitTimeout: 2 * time.Second, LockTimeout: 5 * time.Second},
+				Database: config.DatabaseConfig{URL: tt.url, MaxConns: 24, AutoMigrate: tt.autoMigrate, CommitTimeout: 2 * time.Second, LockTimeout: 5 * time.Second},
 				Auth: config.AuthConfig{
 					SignupEnabled:          tt.signup,
 					AccessTokenTTL:         15 * time.Minute,

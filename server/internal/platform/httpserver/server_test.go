@@ -205,6 +205,16 @@ func TestWriteTimeoutCutsOffALateResponse(t *testing.T) {
 	}
 }
 
+// A proxy takes an idle connection to nerve up again until its own limit; Go's
+// transport, which proxies written in Go start from, has one of 90 s. nerve
+// must not be the one that closes it, nor both at about the same time.
+func TestIdleConnectionsOutliveAProxys(t *testing.T) {
+	proxys := http.DefaultTransport.(*http.Transport).IdleConnTimeout
+	if own := NewServer(config.ServerConfig{}, http.NotFoundHandler(), slog.New(slog.DiscardHandler)).srv.IdleTimeout; own < 2*proxys {
+		t.Errorf("nerve closes an idle connection after %v, want at least twice a proxy's %v", own, proxys)
+	}
+}
+
 func TestListenAndServeReportsListenError(t *testing.T) {
 	taken, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

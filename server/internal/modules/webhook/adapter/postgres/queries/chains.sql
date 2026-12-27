@@ -38,7 +38,7 @@ SET chain_beat_at = sqlc.arg(now)::timestamptz
 WHERE id = sqlc.arg(id) AND chain_id = sqlc.arg(chain_id)::uuid;
 
 -- name: HoldsChain :one
--- Whether chain_id is the webhook's token, without a lock (M8 P2d spec §2.5, R12, re-108 m1).
+-- Whether chain_id is the webhook's token, without a lock (M8 P2d spec §2.5, R12).
 SELECT EXISTS (SELECT 1 FROM webhooks WHERE id = sqlc.arg(id) AND chain_id = sqlc.arg(chain_id)::uuid);
 
 -- name: InsertPing :one
@@ -55,15 +55,15 @@ RETURNING id;
 SELECT id FROM webhook_deliveries WHERE webhook_id = sqlc.arg(webhook_id) AND ping;
 
 -- name: HeadPing :one
--- The head's first probe: the webhook's pending test delivery (M8 P2d spec §2.5, R4, R10, re-107 m3).
+-- The head's first probe: the webhook's pending test delivery (M8 P2d spec §2.5, R4, R10).
 SELECT id, webhook_id, event_id, event_type, occurred_at, actor_id, resource_kind, resource_id, changes, ping, attempts, errors, next_attempt_at
 FROM webhook_deliveries
 WHERE webhook_id = sqlc.arg(webhook_id) AND ping
 LIMIT 1;
 
 -- name: HeadDue :one
--- The head's second probe: the webhook's row due by now earliest, then by id (M8 P2d spec §2.5, R4, re-107 m3). Its
--- own condition, next_attempt_at in the head index's, reads one entry, or none, not the webhook's rows due later.
+-- The head's second probe: the webhook's row due by now earliest, then by id (M8 P2d spec §2.5, R4). Its own
+-- condition, next_attempt_at in the head index's, reads one entry, or none, not the webhook's rows due later.
 SELECT id, webhook_id, event_id, event_type, occurred_at, actor_id, resource_kind, resource_id, changes, ping, attempts, errors, next_attempt_at
 FROM webhook_deliveries
 WHERE webhook_id = sqlc.arg(webhook_id) AND NOT ping AND next_attempt_at <= sqlc.arg(now)::timestamptz
@@ -104,15 +104,14 @@ WHERE d.id = doomed.id;
 -- The end's first step, its fence (M8 P2d spec §2.5, R2): the webhook's row FOR UPDATE while chain_id is its token. It
 -- waits for every write that inserted a row of the webhook, whose foreign key's check holds the row FOR KEY SHARE, and
 -- for a test delivery's write, which holds it FOR UPDATE, until they commit; after the wait the token's condition is
--- evaluated again on the row's newest version, so a token a reclaim took meanwhile reads no row (R12, re-108 I3).
+-- evaluated again on the row's newest version, so a token a reclaim took meanwhile reads no row (R12).
 SELECT id FROM webhooks
 WHERE id = sqlc.arg(id) AND chain_id = sqlc.arg(chain_id)::uuid
 FOR UPDATE;
 
 -- name: EndChain :exec
 -- The end's third step (M8 P2d spec §2.5, R2): the chain and its beat cleared, wake_at the earliest moment of the
--- webhook's rows but the test delivery, read by the head index, or none (re-107 m3 ②). A system's write: the admin's
--- stays.
+-- webhook's rows but the test delivery, read by the head index, or none. A system's write: the admin's stays.
 UPDATE webhooks
 SET chain_id = NULL, chain_beat_at = NULL,
     wake_at = (SELECT p.next_attempt_at FROM webhook_deliveries AS p
@@ -125,7 +124,7 @@ WHERE id = sqlc.arg(id);
 -- A chain for at most batch of the webhooks without one whose wake_at is by now, the earliest first (M8 P2d spec
 -- §2.5, R11): by webhooks_wake_at_idx. A webhook another transaction holds is passed over, for the next run. The rows
 -- are a MATERIALIZED CTE, read once: an IN subquery the plan rescans locks again on each scan, passing over the rows
--- this statement wrote, so it would open past its batch (M7-M8-05, re-108 m4).
+-- this statement wrote, so it would open past its batch (M7-M8-05).
 WITH picked AS MATERIALIZED (
     SELECT h.id FROM webhooks AS h
     WHERE h.chain_id IS NULL AND h.wake_at <= sqlc.arg(now)::timestamptz
@@ -171,8 +170,8 @@ WHERE d.id = doomed.id;
 
 -- name: DisableForBacklog :exec
 -- The webhook, while it is on and undeleted, turned off because its chain's head has fallen behind (M8 P2d spec §2.5,
--- R9, re-108 m10 ②): with the facts the judgement rests on, as the other system's writes of a webhook. The admin's
--- last write stays.
+-- R9): with the facts the judgement rests on, as the other system's writes of a webhook. The admin's last write
+-- stays.
 UPDATE webhooks
 SET is_active = false, disabled_reason = 'backlog'
 WHERE id = sqlc.arg(id) AND is_active AND deleted_at IS NULL;

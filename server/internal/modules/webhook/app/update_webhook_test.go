@@ -20,7 +20,7 @@ func update(t *testing.T, w *world, id uuid.UUID, p domain.Patch) (app.View, err
 }
 
 // keptSecret fails t unless hook's sealed secret and key id are as stored, and no secret was sealed or written: a
-// change never writes them (M8 P2b spec §2.8, re-105 I4); only a new secret does.
+// change never writes them (M8 P2b spec §2.8); only a new secret does.
 func keptSecret(t *testing.T, w *world) {
 	t.Helper()
 	r := w.rows[hook]
@@ -47,8 +47,8 @@ func changeOf(wh domain.Webhook) app.Change {
 // A change reads the webhook by its id without a lock and decides webhook.write on its workspace; then normalizes
 // the URL its body gives and has Addresses admit it, outside any transaction; then, in its transaction, takes the
 // workspace's row FOR SHARE and the webhook's FOR UPDATE, decides again, and only then reads the clock and writes
-// the change's columns, never the sealed secret or its key id (M8 P2b spec §2.8, R3, R11, re-105 I4). Another
-// admin's real change makes him the webhook's owner (M8 design 3.6, R5); the answer is the webhook as written.
+// the change's columns, never the sealed secret or its key id (M8 P2b spec §2.8, R3, R11). Another admin's real
+// change makes him the webhook's owner (M8 design 3.6, R5); the answer is the webhook as written.
 func TestChangingAWebhook(t *testing.T) {
 	w := newWorld()
 	got, err := update(t, w, hook, domain.Patch{URL: new(" HTTPS://Example.ORG/new "), Cycle: new(true)})

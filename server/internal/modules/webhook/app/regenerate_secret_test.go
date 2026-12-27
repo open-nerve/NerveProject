@@ -28,9 +28,9 @@ func newSecretOf(wh domain.Webhook, sealed []byte) app.NewSecret {
 // A new secret reads the webhook by its id without a lock and decides webhook.write on its workspace; then, in its
 // transaction, takes the workspace's row FOR SHARE and the webhook's FOR UPDATE, decides again, and only then reads
 // the clock, seals a new secret with the webhook's id as its additional data and writes it under the sealer's key
-// id: its sealed secret, key id, owner, state and last change, never its URL or kinds (M8 P2b spec §2.8, re-105
-// I4). Another admin's new secret takes the webhook over (M8 design 3.6). It answers the webhook, its secret
-// available, and the new secret, once: the plaintext Seal sealed, which the store never gets.
+// id: its sealed secret, key id, owner, state and last change, never its URL or kinds (M8 P2b spec §2.8). Another
+// admin's new secret takes the webhook over (M8 design 3.6). It answers the webhook, its secret available, and the
+// new secret, once: the plaintext Seal sealed, which the store never gets.
 func TestANewSecret(t *testing.T) {
 	w := newWorld()
 	got, err := regenerate(t, w, hook)

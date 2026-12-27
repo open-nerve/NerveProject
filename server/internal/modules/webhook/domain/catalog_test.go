@@ -72,10 +72,9 @@ func mapped(t *testing.T, events ...shared.Event) []domain.External {
 	return got
 }
 
-// The 23 external types, by Plane's five kinds of resources (M8 design 3.1, M8 P2c spec §2.5), in the catalog's
-// order: issue 5, issue_comment 3, cycle 5, module 5, project 5; each of the kind its switch is. A test delivery
-// and an internal type are of no kind.
-func TestTheCatalogHasTwentyThreeExternalTypes(t *testing.T) {
+// The external types, by Plane's kinds of resources (M8 design 3.1, M8 P2c spec §2.5), in the catalog's order; each
+// of the kind its switch is. A test delivery and an internal type are of no kind.
+func TestTheExternalTypesOfTheCatalog(t *testing.T) {
 	want := []string{
 		"issue.created", "issue.updated", "issue.deleted", "issue.archived", "issue.unarchived",
 		"issue_comment.created", "issue_comment.updated", "issue_comment.deleted",
@@ -101,9 +100,9 @@ func TestTheCatalogHasTwentyThreeExternalTypes(t *testing.T) {
 	}
 }
 
-// The subscriber takes 30 of the 33 internal types (M8 P2c spec §2.5): all but the reactions, which write no
-// activity, and the workspace's deletion, which takes its webhooks along (M8 design 3.1).
-func TestTheSubscriberTakesThirtyInternalTypes(t *testing.T) {
+// The internal types the subscriber takes (M8 P2c spec §2.5): all but the reactions, which write no activity, and the
+// workspace's deletion, which takes its webhooks along (M8 design 3.1).
+func TestTheInternalTypesTheSubscriberTakes(t *testing.T) {
 	want := []string{
 		"issue.created", "issue.updated", "issue.deleted", "issue.archived", "issue.unarchived",
 		"issue.relation_added", "issue.relation_removed", "issue.link_created", "issue.link_updated", "issue.link_deleted",
@@ -118,7 +117,7 @@ func TestTheSubscriberTakesThirtyInternalTypes(t *testing.T) {
 	}
 }
 
-// Each of the 30 internal types, published as its module publishes it, maps to its external events (M8 design
+// Each of the internal types it takes, published as its module publishes it, maps to its external events (M8 design
 // 3.1, M8 P2a spec §2.2): issue.* to the same name, the relations, links and attachments to their work items'
 // issue.updated, the comments to issue_comment.*, planning's to cycle.* and module.*, project.* to the same
 // name; about the resource the event is about, by the event's actor at its moment.

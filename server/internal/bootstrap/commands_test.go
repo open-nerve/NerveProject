@@ -85,7 +85,7 @@ func TestMigrateUpReportsMigrationsAppliedBeforeAFailure(t *testing.T) {
 func TestMigrateOnANewerDatabase(t *testing.T) {
 	t.Parallel()
 	cfg := testConfig(t, newerDatabase(t), false)
-	for name, command := range map[string]migrationCommand{"up": migrateUp, "down": migrateDown} {
+	for name, command := range map[string]migrationCommand{"up": migrateUp, "down": migrateDown, "down in prod": refuseMigrateDown} {
 		var out bytes.Buffer
 		if err := runMigration(t.Context(), cfg, sampleMigrations, &out, command); !errors.Is(err, postgres.ErrDatabaseNewer) || out.Len() != 0 {
 			t.Errorf("migrate %s = %v, printed %q; want it refused, and nothing printed", name, err, out.String())
@@ -139,6 +139,7 @@ func TestMigrateCommandsWithoutMigrations(t *testing.T) {
 		{"status", migrateStatus, "no migrations\n"},
 		{"up", migrateUp, "no pending migrations\n"},
 		{"down", migrateDown, "no applied migrations to roll back\n"},
+		{"down in prod", refuseMigrateDown, "no applied migrations to roll back\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

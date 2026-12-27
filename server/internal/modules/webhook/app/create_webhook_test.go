@@ -216,10 +216,10 @@ func addHooks(w *world, workspace uuid.UUID, n int, deleted bool) {
 	}
 }
 
-// A workspace has at most webhook.max_per_workspace undeleted webhooks, those off among them (M8 P2c spec R23, re-106
-// I2 (c)): a creation in acme with as many is webhook.limit_reached once its URL is checked and before its address is
-// resolved, taking no lock and writing nothing. A role refused, a workspace not seen and a URL refused are answered
-// before the count: only an admin learns of the limit, and the limit's answer never hides a bad URL.
+// A workspace has at most webhook.max_per_workspace undeleted webhooks, those off among them (M8 P2c spec R23): a
+// creation in acme with as many is webhook.limit_reached once its URL is checked and before its address is resolved,
+// taking no lock and writing nothing. A role refused, a workspace not seen and a URL refused are answered before the
+// count: only an admin learns of the limit, and the limit's answer never hides a bad URL.
 func TestACreationAtTheLimit(t *testing.T) {
 	full := func(w *world) { addHooks(w, acme, limit-1, false) }
 	for _, tt := range []struct {

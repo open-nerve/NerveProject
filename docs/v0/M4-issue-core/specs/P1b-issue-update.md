@@ -142,7 +142,7 @@ P1b 是 M4 加锁约定的后一半（设计 12 节约束 3：写闸门和连接
 
 ### 2.14 交错 20：饥饿与连接池（Task 12；3.5，9.3，11.11）
 
-`issue_pool_test.go`：`newPoolWorld`（池 10 个连接，`database.max_conns` 的默认值；闸门是 `testIssueConfig` 的默认值，`configure` 再改它）、`reply`、`replyTo`。
+`issue_pool_test.go`：`newPoolWorld`（池 10 个连接，`database.max_conns` 当时的默认值；闸门是 `testIssueConfig` 的默认值，`configure` 再改它）、`reply`、`replyTo`。
 - `TestChainedWorkItemWritesHoldOffNoWorkspaceWrite`（S5 的回归）：acme 的四个项目各一个工作项、20 个标签，16 串首尾相连的修改（每次换上或去掉 20 个标签）；每串都有一次修改得到回答之后（5 秒为限），alice 改 acme 的名称、把 walt 改为管理员、删除 acme，各在 1 秒之内；每串的修改都答 200，直到 acme 删除之后答 404 `issue.not_found`。
 - `TestAHotProjectHoldsUpNoReadOfAnother`（SP1 的回归）：这个测试的 `max_wait` 是一分钟（它断言闸门的位置和队列的容量，不断言等多久）。别的事务持 Web 的行至少一秒、直到 134 个 503 都答了（3 秒为限），期间 200 个修改同时打到 Web：闸门放两个进数据库（等行），64 个在进程里等，其余 134 个立即 503 `server_busy`（`Retry-After: 1`）；Ops 的工作项和 Web 的这个工作项每 20 毫秒各读一次，至少 20 次，每次 200、不超过 `poolReadBound`（500 毫秒，第 3 节第 13 条；读不进闸门）；行放开之后等着的 66 个都答 200。
 

@@ -38,11 +38,11 @@ func wantDrainCalls(t *testing.T, w *drainWorld, want ...string) {
 	}
 }
 
-// A step of a chain (M8 P2d spec §2.7, R2, R12, re-106 m6) beats with its token, takes a slot, then delivers the
-// chain's rows one after another, each in turn: the recheck and the head in a short write transaction (tx①); once it
-// has committed, the render as the owner in a read-only snapshot of its own; the request outside any transaction; the
-// log in a short write transaction (tx③) that checks the token first. No phase begins inside another. With nothing
-// due, the chain ends under its fence, EndIfIdle in the recheck's transaction; the slot goes back, no attempt slow.
+// A step of a chain (M8 P2d spec §2.7, R2, R12) beats with its token, takes a slot, then delivers the chain's rows
+// one after another, each in turn: the recheck and the head in a short write transaction (tx①); once it has
+// committed, the render as the owner in a read-only snapshot of its own; the request outside any transaction; the log
+// in a short write transaction (tx③) that checks the token first. No phase begins inside another. With nothing due,
+// the chain ends under its fence, EndIfIdle in the recheck's transaction; the slot goes back, no attempt slow.
 func TestADrainDeliversRowAfterRowInItsPhases(t *testing.T) {
 	w := newDrainWorld(2)
 	if outcome, err := w.work(t); outcome != app.DrainDone || err != nil {
@@ -92,8 +92,8 @@ func TestADrainsRequestAndLogAreItsRowsAttempt(t *testing.T) {
 	holdsNoSecret(t, w.logs, []byte(drainSecret))
 }
 
-// A job whose token is no longer its webhook's beats and does nothing more (M8 P2d spec §2.7 step 1, R12, re-108 I3
-// ④): DrainDone, no slot, no read, no request.
+// A job whose token is no longer its webhook's beats and does nothing more (M8 P2d spec §2.7 step 1, R12):
+// DrainDone, no slot, no read, no request.
 func TestAStaleTokenOnlyBeats(t *testing.T) {
 	w := newDrainWorld(2)
 	w.job = uuid.NewV7()
@@ -123,12 +123,12 @@ func TestDeliveriesOffEndTheChainsRowsUnread(t *testing.T) {
 }
 
 // Every row a step ends without a request sends nothing, logs nothing and counts nothing (M8 design 3.3, 3.6, M8 P2d
-// spec §2.7 step 4 a and b, R8, R9, R12, re-106 m5, re-107 I2): its webhook's row purged, or its token another's by the
-// head (reclaimed since the beat), ends the step; deleted ends all its rows, its test delivery too; off, the rows but
-// its test delivery; a kind it does not take, the row; its owner no longer an admin, unseen or refused, or its secret
-// not opening turns it off on the facts read, then ends the rows after it, or a test delivery; a never tried row whose
-// event fell behind by webhook.disable_after turns it off for its backlog and ends its rows; a row that does not read
-// ends; a resource the owner does not read ends the row after the render. Each ending batch is at most 1000 rows.
+// spec §2.7 step 4 a and b, R8, R9, R12): its webhook's row purged, or its token another's by the head (reclaimed since
+// the beat), ends the step; deleted ends all its rows, its test delivery too; off, the rows but its test delivery; a
+// kind it does not take, the row; its owner no longer an admin, unseen or refused, or its secret not opening turns it
+// off on the facts read, then ends the rows after it, or a test delivery; a never tried row whose event fell behind by
+// webhook.disable_after turns it off for its backlog and ends its rows; a row that does not read ends; a resource the
+// owner does not read ends the row after the render. Each ending batch is at most 1000 rows.
 func TestRowsEndedWithoutARequest(t *testing.T) {
 	decided := append(slices.Clone(drainRecheck), "authorize bob webhook.write acme")
 	opened := append(slices.Clone(decided), "open")
@@ -201,8 +201,8 @@ func TestNothingDueEndsTheChainUnderItsFence(t *testing.T) {
 }
 
 // A row a write made due at its own moment while the fence waited is due by the moment the end reads once it holds the
-// lock (M8 P2d spec R2; the whole-branch review's minor 1): the step read the runtime clock before the head's probes,
-// the writer after it, and the step goes on to the writer's row rather than end the chain over it.
+// lock (M8 P2d spec R2): the step read the runtime clock before the head's probes, the writer after it, and the step
+// goes on to the writer's row rather than end the chain over it.
 func TestARowDueAtItsWritersMomentAtTheFenceKeepsTheChain(t *testing.T) {
 	w := newDrainWorld(0)
 	w.atFence = func() {
@@ -216,11 +216,11 @@ func TestARowDueAtItsWritersMomentAtTheFenceKeepsTheChain(t *testing.T) {
 		[]string{"release slow=false"})...)
 }
 
-// What the receiver answered decides the row (M8 design 3.3, M8 P2d spec §2.7 step 4 d, R7, re-107 I5): a 2xx ends it
-// and clears the failures; any other answer fails, counted at the business clock's moment with the window
-// webhook.disable_after, final when the address was blocked or on the row's last attempt, its attempts plus one
-// reaching 1 + the retry delays; a final failure ends the row, any other reschedules it after its delay, give or take
-// 10%, an attempt more. Each is logged first, its status as it came or its kind of error.
+// What the receiver answered decides the row (M8 design 3.3, M8 P2d spec §2.7 step 4 d, R7): a 2xx ends it and clears
+// the failures; any other answer fails, counted at the business clock's moment with the window webhook.disable_after,
+// final when the address was blocked or on the row's last attempt, its attempts plus one reaching 1 + the retry
+// delays; a final failure ends the row, any other reschedules it after its delay, give or take 10%, an attempt more.
+// Each is logged first, its status as it came or its kind of error.
 func TestTheAnswerDecidesTheRow(t *testing.T) {
 	for _, tt := range []struct {
 		name          string
@@ -293,8 +293,8 @@ func TestATestDeliveryGoesOutWhileOffOnceAndCountsNothing(t *testing.T) {
 	}
 }
 
-// The log row is the owner's whose rendering was sent (M8 P2d spec §2.7 step 4 d, re-106 I1): another admin who takes
-// the webhook over while the request is in flight gets neither, as the log's transaction reads the webhook no more.
+// The log row is the owner's whose rendering was sent (M8 P2d spec §2.7 step 4 d): another admin who takes the
+// webhook over while the request is in flight gets neither, as the log's transaction reads the webhook no more.
 func TestTheLogRowIsTheOwnersTheDrainRenderedFor(t *testing.T) {
 	w := newDrainWorld(1)
 	w.inPost = func() { w.hook.OwnerID = alice }
@@ -304,8 +304,8 @@ func TestTheLogRowIsTheOwnersTheDrainRenderedFor(t *testing.T) {
 	wantDrainCalls(t, w, slices.Concat([]string{"beat", "take acme hook"}, drainDelivered("r1"), drainIdle, []string{"release slow=false"})...)
 }
 
-// The log's transaction checks the token first (M8 P2d spec §2.7 step 4 d, R12, re-108 m1): a chain reclaimed while
-// its request was in flight, the process stalled past the lease, logs the request it sent and nothing more; the row
+// The log's transaction checks the token first (M8 P2d spec §2.7 step 4 d, R12): a chain reclaimed while its
+// request was in flight, the process stalled past the lease, logs the request it sent and nothing more; the row
 // stays as it was, nothing counted, nothing cleared, and the step is done.
 func TestALogThatFindsTheTokenGoneLogsAlone(t *testing.T) {
 	w := newDrainWorld(1)
@@ -320,9 +320,9 @@ func TestALogThatFindsTheTokenGoneLogsAlone(t *testing.T) {
 	}
 }
 
-// A row's lag runs from its event's moment or, when later, from this process's start (M8 P2d spec R9, re-108 m9):
-// nerve's own downtime is not the receiver's; so a row from two hours ago is delivered by a process up for half an
-// hour, the window an hour.
+// A row's lag runs from its event's moment or, when later, from this process's start (M8 P2d spec R9): nerve's own
+// downtime is not the receiver's; so a row from two hours ago is delivered by a process up for half an hour, the
+// window an hour.
 func TestABacklogCountsFromTheProcessesStart(t *testing.T) {
 	w := newDrainWorld(1)
 	w.rows[0].OccurredAt, w.started = moment.Add(-2*time.Hour), moment.Add(-30*time.Minute)

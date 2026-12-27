@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"fmt"
 	"log/slog"
 	"math"
 	"strings"
@@ -52,55 +53,41 @@ func TestPurgeConfiguration(t *testing.T) {
 			}
 		}
 	})
-	for _, tt := range []struct {
+	type refusal struct {
 		key    string
+		value  any
 		change func(*Config)
 		valid  bool
-	}{
-		{"cleanup.purge_after", func(c *Config) { c.Cleanup.PurgeAfter = 0 }, false},
-		{"cleanup.purge_after", func(c *Config) { c.Cleanup.PurgeAfter = -time.Second }, false},
-		{"cleanup.purge_interval", func(c *Config) { c.Cleanup.PurgeInterval = 999 * time.Millisecond }, false},
-		{"cleanup.purge_interval", func(c *Config) { c.Cleanup.PurgeInterval = time.Second }, true},
-		{"cleanup.purge_batch", func(c *Config) { c.Cleanup.PurgeBatch = 0 }, false},
-		{"cleanup.purge_batch", func(c *Config) { c.Cleanup.PurgeBatch = 2147483648 }, false},
-		{"cleanup.purge_batch", func(c *Config) { c.Cleanup.PurgeBatch = 1 }, true},
-		{"cleanup.purge_batch", func(c *Config) { c.Cleanup.PurgeBatch = 2147483647 }, true},
-		{"issue.trim_versions_interval", func(c *Config) { c.Issue.TrimVersionsInterval = 999 * time.Millisecond }, false},
-		{"issue.trim_versions_interval", func(c *Config) { c.Issue.TrimVersionsInterval = time.Second }, true},
-		{"issue.delete_batch", func(c *Config) { c.Issue.DeleteBatch = 0 }, false},
-		{"issue.delete_batch", func(c *Config) { c.Issue.DeleteBatch = 2147483648 }, false},
-		{"issue.delete_batch", func(c *Config) { c.Issue.DeleteBatch = 1 }, true},
-		{"issue.delete_batch", func(c *Config) { c.Issue.DeleteBatch = 2147483647 }, true},
-		{"issue.delete_budget", func(c *Config) { c.Issue.DeleteBudget = 0 }, false},
-		{"issue.delete_budget", func(c *Config) { c.Issue.DeleteBudget = -time.Second }, false},
-		{"issue.delete_budget", func(c *Config) { c.Issue.DeleteBudget = math.MaxInt64 }, false},
-		{"issue.delete_budget", func(c *Config) { c.Issue.DeleteBudget = math.MaxInt64 - 5*time.Second }, true},
-		{"planning.delete_batch", func(c *Config) { c.Planning.DeleteBatch = 0 }, false},
-		{"planning.delete_batch", func(c *Config) { c.Planning.DeleteBatch = 2147483648 }, false},
-		{"planning.delete_batch", func(c *Config) { c.Planning.DeleteBatch = 1 }, true},
-		{"planning.delete_batch", func(c *Config) { c.Planning.DeleteBatch = 2147483647 }, true},
-		{"planning.delete_budget", func(c *Config) { c.Planning.DeleteBudget = 0 }, false},
-		{"planning.delete_budget", func(c *Config) { c.Planning.DeleteBudget = -time.Second }, false},
-		{"planning.delete_budget", func(c *Config) { c.Planning.DeleteBudget = math.MaxInt64 }, false},
-		{"planning.delete_budget", func(c *Config) { c.Planning.DeleteBudget = math.MaxInt64 - 5*time.Second }, true},
-		{"notification.delete_batch", func(c *Config) { c.Notification.DeleteBatch = 0 }, false},
-		{"notification.delete_batch", func(c *Config) { c.Notification.DeleteBatch = 2147483648 }, false},
-		{"notification.delete_batch", func(c *Config) { c.Notification.DeleteBatch = 1 }, true},
-		{"notification.delete_batch", func(c *Config) { c.Notification.DeleteBatch = 2147483647 }, true},
-		{"notification.delete_budget", func(c *Config) { c.Notification.DeleteBudget = 0 }, false},
-		{"notification.delete_budget", func(c *Config) { c.Notification.DeleteBudget = -time.Second }, false},
-		{"notification.delete_budget", func(c *Config) { c.Notification.DeleteBudget = math.MaxInt64 }, false},
-		{"notification.delete_budget", func(c *Config) { c.Notification.DeleteBudget = math.MaxInt64 - 5*time.Second }, true},
-		{"navigation.delete_batch", func(c *Config) { c.Navigation.DeleteBatch = 0 }, false},
-		{"navigation.delete_batch", func(c *Config) { c.Navigation.DeleteBatch = 2147483648 }, false},
-		{"navigation.delete_batch", func(c *Config) { c.Navigation.DeleteBatch = 1 }, true},
-		{"navigation.delete_batch", func(c *Config) { c.Navigation.DeleteBatch = 2147483647 }, true},
-		{"navigation.delete_budget", func(c *Config) { c.Navigation.DeleteBudget = 0 }, false},
-		{"navigation.delete_budget", func(c *Config) { c.Navigation.DeleteBudget = -time.Second }, false},
-		{"navigation.delete_budget", func(c *Config) { c.Navigation.DeleteBudget = math.MaxInt64 }, false},
-		{"navigation.delete_budget", func(c *Config) { c.Navigation.DeleteBudget = math.MaxInt64 - 5*time.Second }, true},
+	}
+	tests := []refusal{
+		{"cleanup.purge_interval", 999 * time.Millisecond, func(c *Config) { c.Cleanup.PurgeInterval = 999 * time.Millisecond }, false},
+		{"cleanup.purge_interval", time.Second, func(c *Config) { c.Cleanup.PurgeInterval = time.Second }, true},
+		{"issue.trim_versions_interval", 999 * time.Millisecond, func(c *Config) { c.Issue.TrimVersionsInterval = 999 * time.Millisecond }, false},
+		{"issue.trim_versions_interval", time.Second, func(c *Config) { c.Issue.TrimVersionsInterval = time.Second }, true},
+	}
+	for key, batch := range map[string]func(*Config) *int{
+		"cleanup.purge_batch":       func(c *Config) *int { return &c.Cleanup.PurgeBatch },
+		"issue.delete_batch":        func(c *Config) *int { return &c.Issue.DeleteBatch },
+		"planning.delete_batch":     func(c *Config) *int { return &c.Planning.DeleteBatch },
+		"notification.delete_batch": func(c *Config) *int { return &c.Notification.DeleteBatch },
+		"navigation.delete_batch":   func(c *Config) *int { return &c.Navigation.DeleteBatch },
 	} {
-		t.Run(tt.key, func(t *testing.T) {
+		for value, valid := range map[int]bool{0: false, 1: true, math.MaxInt32: true, math.MaxInt32 + 1: false} {
+			tests = append(tests, refusal{key, value, func(c *Config) { *batch(c) = value }, valid})
+		}
+	}
+	for key, budget := range map[string]func(*Config) *time.Duration{
+		"issue.delete_budget":        func(c *Config) *time.Duration { return &c.Issue.DeleteBudget },
+		"planning.delete_budget":     func(c *Config) *time.Duration { return &c.Planning.DeleteBudget },
+		"notification.delete_budget": func(c *Config) *time.Duration { return &c.Notification.DeleteBudget },
+		"navigation.delete_budget":   func(c *Config) *time.Duration { return &c.Navigation.DeleteBudget },
+	} {
+		for value, valid := range map[time.Duration]bool{-time.Second: false, 0: false, 1: true, 4 * time.Minute: true, 4*time.Minute + 1: false, math.MaxInt64: false} {
+			tests = append(tests, refusal{key, value, func(c *Config) { *budget(c) = value }, valid})
+		}
+	}
+	for _, tt := range tests {
+		t.Run(fmt.Sprintf("%s=%v", tt.key, tt.value), func(t *testing.T) {
 			cfg := load(t)
 			tt.change(&cfg)
 			err := cfg.validate()

@@ -9,8 +9,8 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
 )
 
-// A step delivers row after row for its slice, 2 s on the runtime clock from its slot (M8 P2d spec §2.7 step 4, R3,
-// re-107 I1), then answers DrainMore, its chain kept: neither one row a step, nor the whole backlog.
+// A step delivers row after row for its slice, 2 s on the runtime clock from its slot (M8 P2d spec §2.7 step 4,
+// R3), then answers DrainMore, its chain kept: neither one row a step, nor the whole backlog.
 func TestADrainGoesRowAfterRowForItsSlice(t *testing.T) {
 	w := newDrainWorld(50)
 	outcome, err := w.work(t)
@@ -22,8 +22,8 @@ func TestADrainGoesRowAfterRowForItsSlice(t *testing.T) {
 	}
 }
 
-// The slice is checked before every turn back to the next row, those that send nothing too (M8 P2d spec §2.7 step 4,
-// re-108 m7 ①): many rows of a kind the webhook does not take end one by one until the slice is used up.
+// The slice is checked before every turn back to the next row, those that send nothing too (M8 P2d spec §2.7 step
+// 4): many rows of a kind the webhook does not take end one by one until the slice is used up.
 func TestRowsEndedWithoutARequestUseUpTheSliceToo(t *testing.T) {
 	w := newDrainWorld(1500)
 	w.hook.Issue = false
@@ -51,9 +51,9 @@ func TestASlowAttemptYieldsAndIsSlow(t *testing.T) {
 	}
 }
 
-// A fast failure is not slow and does not yield (M8 P2d spec §2.7 step 4 e, R3, R5, re-108 I2): its row is
-// rescheduled and the step goes on to the next due row, so a receiver failing one row in five keeps its pace for the
-// whole slice, and the slot goes back not slow.
+// A fast failure is not slow and does not yield (M8 P2d spec §2.7 step 4 e, R3, R5): its row is rescheduled and the
+// step goes on to the next due row, so a receiver failing one row in five keeps its pace for the whole slice, and
+// the slot goes back not slow.
 func TestAFastFailureGoesOnToTheNextRow(t *testing.T) {
 	w := newDrainWorld(50)
 	w.answer = func(n int) app.Answer {
@@ -70,8 +70,8 @@ func TestAFastFailureGoesOnToTheNextRow(t *testing.T) {
 	}
 }
 
-// A slice without an attempt is not slow (M8 P2d spec §2.7 step 3, R5, re-108 m5): rows ended without a request, or
-// nothing due, give the slot back not slow, the webhook's mark left as it is.
+// A slice without an attempt is not slow (M8 P2d spec §2.7 step 3, R5): rows ended without a request, or nothing
+// due, give the slot back not slow, the webhook's mark left as it is.
 func TestASliceWithoutAnAttemptIsNotSlow(t *testing.T) {
 	ended := newDrainWorld(3)
 	ended.hook.Issue = false
@@ -98,9 +98,18 @@ func TestARefusedSlotReadsNothing(t *testing.T) {
 	}
 }
 
-// The slot goes back however the step ends (M8 P2d spec §2.7 step 3, re-106 m4): after the Poster or the Renderer
-// panicked, which River recovers, after an error before the head and after a step's error, recorded or not, as after a
-// delivery: once each.
+// A refusal the step does not know is an error, not a slot: it has none to give back.
+func TestAnUnknownRefusalIsAnError(t *testing.T) {
+	w := newDrainWorld(1)
+	w.refusal = app.RefusedSlow + 1
+	if outcome, err := w.work(t); err == nil || outcome != 0 || len(w.released) != 0 || len(w.sent) != 0 || len(w.rows) != 1 {
+		t.Errorf("Work = %v, %v, released %v, sent %d, rows %d; want an error and nothing done", outcome, err, w.released, len(w.sent), len(w.rows))
+	}
+}
+
+// The slot goes back however the step ends (M8 P2d spec §2.7 step 3): after the Poster or the Renderer panicked, which
+// River recovers, after an error before the head and after a step's error, recorded or not, as after a delivery: once
+// each.
 func TestTheSlotGoesBackHoweverTheStepEnds(t *testing.T) {
 	for _, tt := range []struct {
 		name string
