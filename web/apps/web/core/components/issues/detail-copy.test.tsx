@@ -46,7 +46,6 @@ vi.mock("./relations/properties", () => ({ RelationIssueProperty: () => null }))
 vi.mock("./issue-detail-widgets/sub-issues/issues-list/properties", () => ({
   SubIssuesListItemProperties: () => null,
 }));
-vi.mock("./issue-detail-widgets/sub-issues/issues-list/root", () => ({ SubIssuesListRoot: () => null }));
 
 const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 let host: HTMLDivElement;

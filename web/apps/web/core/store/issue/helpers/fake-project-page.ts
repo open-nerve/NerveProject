@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // A project's page, for the tests of its list (base-issues.*.test.ts): a tab's real stores over a fake nerve. A test file
-// that uses it mocks @/lib/auth/api-client and @/hooks/store/store-context, as the stores' own tests do.
+// that uses it mocks @/lib/auth/api-client, as the stores' own tests do.
 import { runInAction } from "mobx";
 import { json } from "@/lib/auth/fake-nerve";
 import { issueStoreTab, listIssue, requestedIssue } from "../fake-issues";

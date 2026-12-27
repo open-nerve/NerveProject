@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
-import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "./use-permission-scope";
 
 const state = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });

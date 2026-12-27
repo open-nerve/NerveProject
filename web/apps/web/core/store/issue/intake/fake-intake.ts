@@ -96,7 +96,7 @@ export const snoozedToo: IntakeFilters = { ...open, statuses: ["pending", "snooz
 
 /**
  * The intake store of a session whose caller, u-me, nerve listed acme and beta as his workspaces; the requests so far
- * forgotten. Its test mocks the tab's session (@/lib/auth/api-client, @/hooks/store/store-context) before it calls this.
+ * forgotten. Its test mocks the tab's session (@/lib/auth/api-client) before it calls this.
  */
 export async function intakeTab() {
   const { RootStore } = await import("@/store/root.store");

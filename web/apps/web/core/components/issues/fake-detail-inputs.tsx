@@ -2,7 +2,7 @@
 
 // What the detail's host keeps of its title and description (IssueDetailHost), for the tests that draw these fields
 // alone, with no store of their own: the real keeping, over a work item read into real stores. A test file that uses
-// it mocks @/lib/auth/api-client and @/hooks/store/store-context, as the stores' own tests do.
+// it mocks @/lib/auth/api-client, as the stores' own tests do.
 
 import type { ReactNode } from "react";
 import { IssueDetailInputContext } from "@/hooks/issue-detail/use-issue-detail-input";

@@ -23,7 +23,7 @@ import { useSignOut } from "./use-sign-out";
 // How a page signs the caller out (M2 design 7.1), with the real user store over a stand-in for the token manager, whose
 // sign-out the test makes succeed or fail; its toasts are fake-toast.ts's, its texts their keys. What the page keeps goes
 // with the session: the guard, the question and its dialog are real. The menus and the palette over real details:
-// ../components/issues/leaving-session.test.tsx.
+// ../issues/leaving-session.test.tsx.
 
 let user: UserStore;
 const session = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>(), state: { loginId: "mine" } }));

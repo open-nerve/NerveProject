@@ -57,7 +57,6 @@ vi.mock("@/components/labels/project-setting-label-item", () => ({
     `${label.name}${isEditable ? " and its controls" : ""}`,
 }));
 vi.mock("@/components/labels/use-label-changes", () => ({ useLabelChanges: () => ({}) }));
-vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/components/project-states/group-list", () => ({
   GroupList: ({
     groupedStates,
