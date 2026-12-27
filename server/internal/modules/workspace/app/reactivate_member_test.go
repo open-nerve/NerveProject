@@ -28,7 +28,7 @@ func newReactivate() (*app.ReactivateMember, *reactivateFixture) {
 	m := newMembers()
 	f := &reactivateFixture{membersFixture: m, tx: &fakeTx{}, accounts: &fakeAccounts{log: m.log, accounts: []app.AccountState{alice, bob, carol}},
 		counts: &fakeCounts{log: m.log, n: 2}, logs: &strings.Builder{}}
-	return app.NewReactivateMember(f.accounts, f.workspaces, f.counts, f.tx, clockAt{clockNow, m.log}, slog.New(slog.NewTextHandler(f.logs, nil))), f
+	return app.NewReactivateMember(app.ReactivateMemberDeps{Accounts: f.accounts, Members: f.workspaces, Counts: f.counts, Tx: f.tx, Clock: clockAt{clockNow, m.log}, Logger: slog.New(slog.NewTextHandler(f.logs, nil))}), f
 }
 
 // reactivationCalls are the calls of user's reactivation in w up to the

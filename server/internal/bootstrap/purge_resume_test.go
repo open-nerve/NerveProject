@@ -71,7 +71,7 @@ func TestPurgeCursorRiverSnoozeAndRestart(t *testing.T) {
 	var logs lockedBuffer
 	start := func(uc *purgeDeleted) *jobs.Runner {
 		t.Helper()
-		runner, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, ShutdownTimeout: 100 * time.Millisecond, Logger: slog.New(slog.NewTextHandler(&logs, nil))}, []jobs.Job{{Worker: jobs.Register(&purgeWorker{uc: uc})}}, []string{purgeArgs{}.Kind()})
+		runner, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, ShutdownTimeout: 100 * time.Millisecond, Logger: slog.New(slog.NewTextHandler(&logs, nil))}, []jobs.Job{{Worker: jobs.Register(&purgeWorker{uc: uc})}}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

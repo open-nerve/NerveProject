@@ -89,19 +89,15 @@ type ExpiringLogs interface {
 	ExpireLogs(ctx context.Context, before time.Time, batch int) (int, error)
 }
 
-// Provide builds, over pool, the webhook module's purge, its one step: no
-// other table references webhooks but the delivery log, whose rows go with
-// them by its cascade, so the module purges after navigation and before
-// the issue module, its parents workspaces and users later still (M8
-// design 4.3, M8 P2b spec R13). The delivery log's expiry (M8 P2c spec
-// §2.7). And the store its two subscribers read and write through in the
-// publishing transaction (Subscribers): the deletion of a deleted
-// workspace's webhooks and the pending rows of a publication's deliveries
-// with their chains (M8 P2d spec §2.8).
+// Provide builds, over pool, the webhook module's purge; the delivery log's
+// expiry (M8 P2c spec §2.7); and the store its two subscribers read and write
+// through in the publishing transaction (Subscribers): the deletion of a
+// deleted workspace's webhooks and the pending rows of a publication's
+// deliveries with their chains (M8 P2d spec §2.8).
 func Provide(pool *pgxpool.Pool) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
-		Purger: purge.New([]purge.Step{{Table: "webhooks", Delete: store.PurgeWebhooks}}),
+		Purger: store.Purger(),
 		Logs:   store,
 		store:  store,
 	}
@@ -210,12 +206,6 @@ func New(d Deps) *Module {
 // starts (§2.6).
 func (m *Module) Jobs() []jobs.Job {
 	return []jobs.Job{riveradapter.DrainJob(m.drain), riveradapter.RelinkJob(m.relink, m.relinkInterval)}
-}
-
-// EnqueuedKinds declares the kinds the module enqueues, each of which needs
-// its worker: the chains' drains.
-func EnqueuedKinds() []string {
-	return []string{riveradapter.DrainKind}
 }
 
 // Register mounts the module's routes on router behind api's middlewares.

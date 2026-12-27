@@ -63,7 +63,7 @@ type IntakeCounter interface {
 }
 
 // IntakeProjects reads which projects have their intake turned on (M7 P2b
-// spec 2.6, DP-20): project.Provide's, converted (bootstrap/ports.go).
+// spec 2.6, DP-20): project.Provide's Directory (bootstrap/issue_ports.go).
 type IntakeProjects interface {
 	// IntakeOn reads which of the projects ids are undeleted, unarchived
 	// and have their intake turned on, in id order, in the read transaction

@@ -16,7 +16,8 @@ type Clock interface {
 }
 
 // ProjectGate is a project's gate of every write on the work-item side (M4
-// design 3.5, 6.5): project.Provide's, converted (bootstrap/ports.go).
+// design 3.5, 6.5): project.Provide's, converted
+// (bootstrap/issue_ports.go).
 type ProjectGate interface {
 	// DeletedAt reads only actual soft-deletion timestamps, without locking projects.
 	DeletedAt(context.Context, []uuid.UUID) (map[uuid.UUID]time.Time, error)
@@ -115,7 +116,7 @@ type ProjectMembers interface {
 }
 
 // PublicProfiles reads accounts' display names (M4 design 6.5): identity's
-// PublicProfiles, converted (bootstrap/ports.go).
+// PublicProfiles, converted (bootstrap/issue_ports.go).
 type PublicProfiles interface {
 	// DisplayNames reads the display name of each of the accounts ids that
 	// exists, by account.
@@ -317,7 +318,7 @@ type IssueArchiver interface {
 
 // WorkspaceDirectory finds a workspace by its slug (M4 design 3.3): the
 // workspace module's directory (workspace.Provide), converted
-// (bootstrap/ports.go).
+// (bootstrap/workspace_ports.go).
 type WorkspaceDirectory interface {
 	// WorkspaceBySlug reads the id of the undeleted workspace slug names,
 	// without a lock; found is false when there is none.
@@ -326,7 +327,7 @@ type WorkspaceDirectory interface {
 
 // ProjectIdentifiers reads the identifiers of a workspace's projects, the
 // projects a work item's identifier may name (M4 design 3.7):
-// project.Provide's, converted (bootstrap/ports.go).
+// project.Provide's, converted (bootstrap/issue_ports.go).
 type ProjectIdentifiers interface {
 	// Identifiers reads the workspace's undeleted projects, archived or
 	// not, each with its identifier, without a lock.

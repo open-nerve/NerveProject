@@ -8,8 +8,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// JoinProject makes the caller a member of a project he sees: POST
-// /api/v0/projects/{project_id}/join (M3 design 3.5).
+// JoinProjectDeps are JoinProject's collaborators.
 type JoinProjectDeps struct {
 	Locks    Locks
 	Projects MemberJoiner
@@ -19,12 +18,15 @@ type JoinProjectDeps struct {
 	Clock    Clock
 }
 
+// JoinProject makes the caller a member of a project he sees: POST
+// /api/v0/projects/{project_id}/join (M3 design 3.5).
 type JoinProject struct{ d JoinProjectDeps }
 
+// NewJoinProject returns the use case.
 func NewJoinProject(d JoinProjectDeps) *JoinProject { return &JoinProject{d: d} }
 
-// Execute, in one transaction, in the order of M3 design 3.6: the
-// project's locks (Locks: its workspace FOR SHARE; the caller's membership
+// Execute, in one transaction, in the order of M3 design 3.6: the caller's
+// credential lock, whose answer's cover it signs; the project's locks (Locks: its workspace FOR SHARE; the caller's membership
 // of the workspace FOR SHARE, which comes before the project in the lock
 // order, convention 3; the project FOR NO KEY UPDATE) and the decision on
 // project.join, which asks only that he see it; his workspace role, admin

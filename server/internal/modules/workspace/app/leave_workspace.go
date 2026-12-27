@@ -7,21 +7,26 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// LeaveWorkspaceDeps are LeaveWorkspace's collaborators.
+type LeaveWorkspaceDeps struct {
+	Workspaces WorkspaceLeaver
+	Profiles   MemberProfiles
+	Projects   ProjectCascade
+	Auth       shared.Authorizer
+	Tx         shared.TxManager
+	Clock      Clock
+}
+
 // LeaveWorkspace ends the caller's own membership of a workspace: POST
 // /api/v0/workspaces/{slug}/leave.
 type LeaveWorkspace struct {
-	workspaces WorkspaceLeaver
-	end        membershipEnd
-	auth       shared.Authorizer
-	tx         shared.TxManager
-	clock      Clock
+	d   LeaveWorkspaceDeps
+	end membershipEnd
 }
 
 // NewLeaveWorkspace returns the use case.
-func NewLeaveWorkspace(workspaces WorkspaceLeaver, profiles MemberProfiles, projects ProjectCascade, auth shared.Authorizer, tx shared.TxManager,
-	clock Clock) *LeaveWorkspace {
-	return &LeaveWorkspace{workspaces: workspaces, end: membershipEnd{members: workspaces, profiles: profiles, projects: projects}, auth: auth,
-		tx: tx, clock: clock}
+func NewLeaveWorkspace(d LeaveWorkspaceDeps) *LeaveWorkspace {
+	return &LeaveWorkspace{d: d, end: membershipEnd{members: d.Workspaces, profiles: d.Profiles, projects: d.Projects}}
 }
 
 // Execute ends the caller's membership of the workspace slug, in one
@@ -40,13 +45,13 @@ func (u *LeaveWorkspace) Execute(ctx context.Context, slug string) error {
 	if err != nil {
 		return err
 	}
-	return u.tx.WithinTx(ctx, func(ctx context.Context) error {
-		id, grant, err := lockAndDecide(ctx, u.workspaces.LockWorkspaceBySlug, u.auth, actor, slug, domain.ActionLeave)
+	return u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		id, grant, err := lockAndDecide(ctx, u.d.Workspaces.LockWorkspaceBySlug, u.d.Auth, actor, slug, domain.ActionLeave)
 		if err != nil {
 			return err
 		}
 		if grant.WorkspaceRole == shared.RoleAdmin {
-			other, err := u.workspaces.HasOtherAdmin(ctx, id, actor.UserID)
+			other, err := u.d.Workspaces.HasOtherAdmin(ctx, id, actor.UserID)
 			switch {
 			case err != nil:
 				return err
@@ -54,6 +59,6 @@ func (u *LeaveWorkspace) Execute(ctx context.Context, slug string) error {
 				return domain.ErrSoleAdmin
 			}
 		}
-		return u.end.run(ctx, id, actor.UserID, actor.UserID, u.clock.Now())
+		return u.end.run(ctx, id, actor.UserID, actor.UserID, u.d.Clock.Now())
 	})
 }

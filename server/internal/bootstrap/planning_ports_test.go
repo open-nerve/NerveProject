@@ -16,42 +16,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// fakePlanningProjects is project's PlanningProjects answering what it holds,
-// recording what it was asked.
-type fakePlanningProjects struct {
-	facts  project.PlanningFacts
-	found  bool
-	roles  map[uuid.UUID]shared.Role
-	states []project.IssueState
-	err    error
-	asked  []string
-}
-
-func (f *fakePlanningProjects) PlanningFacts(_ context.Context, id uuid.UUID) (project.PlanningFacts, bool, error) {
-	f.asked = append(f.asked, "facts "+id.String())
-	return f.facts, f.found, f.err
-}
-
-func (f *fakePlanningProjects) LockPlanning(_ context.Context, id uuid.UUID) (project.PlanningFacts, bool, error) {
-	f.asked = append(f.asked, "lock "+id.String())
-	return f.facts, f.found, f.err
-}
-
-func (f *fakePlanningProjects) SharePlanning(_ context.Context, id uuid.UUID) (project.PlanningFacts, bool, error) {
-	f.asked = append(f.asked, "share "+id.String())
-	return f.facts, f.found, f.err
-}
-
-func (f *fakePlanningProjects) ActiveRoles(_ context.Context, id uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]shared.Role, error) {
-	f.asked = append(f.asked, fmt.Sprint("roles ", id, " ", ids))
-	return f.roles, f.err
-}
-
-func (f *fakePlanningProjects) IssueStates(_ context.Context, id uuid.UUID) ([]project.IssueState, error) {
-	f.asked = append(f.asked, "states "+id.String())
-	return f.states, f.err
-}
-
 // planningProjects hands planning project's answers to the same questions:
 // the facts, read, locked or shared (M6 P3b spec R6), converted, every
 // field; the active roles of the
@@ -60,9 +24,9 @@ func (f *fakePlanningProjects) IssueStates(_ context.Context, id uuid.UUID) ([]p
 func TestPlanningProjectsConvertsProjectsAnswers(t *testing.T) {
 	t.Parallel()
 	web, acme, ann, bob := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	fake := &fakePlanningProjects{facts: project.PlanningFacts{WorkspaceID: acme, Archived: true, Timezone: "Asia/Shanghai", CycleView: true, ModuleView: true},
-		found: true, roles: map[uuid.UUID]shared.Role{ann: shared.RoleAdmin, bob: shared.RoleGuest}}
-	p := planningProjects{projects: fake}
+	fake := &fakeIssueProjects{web: web, locked: project.ProjectFacts{ID: web, WorkspaceID: acme, Archived: true, Timezone: "Asia/Shanghai", CycleView: true, ModuleView: true},
+		roles: map[uuid.UUID]shared.Role{ann: shared.RoleAdmin, bob: shared.RoleGuest}}
+	p := newPlanningProjects(fake.provided())
 	ctx := context.Background()
 	want := planning.ProjectFacts{WorkspaceID: acme, Archived: true, Timezone: "Asia/Shanghai", CycleView: true, ModuleView: true}
 
@@ -78,12 +42,13 @@ func TestPlanningProjectsConvertsProjectsAnswers(t *testing.T) {
 	if roles, err := p.Roles(ctx, web, []uuid.UUID{ann, bob}); err != nil || !maps.Equal(roles, fake.roles) {
 		t.Errorf("Roles() = %v, %v; want %v", roles, err, fake.roles)
 	}
-	if want := []string{"facts " + web.String(), "lock " + web.String(), "share " + web.String(), fmt.Sprint("roles ", web, " ", []uuid.UUID{ann, bob})}; !slices.Equal(fake.asked, want) {
+	if want := []string{fmt.Sprint("find ", []uuid.UUID{web}), fmt.Sprint("lock ", []uuid.UUID{web}), fmt.Sprint("share ", []uuid.UUID{web}),
+		fmt.Sprint("roles ", web, " ", []uuid.UUID{ann, bob})}; !slices.Equal(fake.asked, want) {
 		t.Errorf("asked %q, want %q", fake.asked, want)
 	}
 
 	boom := errors.New("boom")
-	fake.found, fake.err = false, boom
+	fake.web, fake.err = uuid.NewV7(), boom
 	if _, found, err := p.Lock(ctx, web); !errors.Is(err, boom) || found {
 		t.Errorf("Lock() = %v, %v; want the error, not found", found, err)
 	}
@@ -101,9 +66,9 @@ func TestPlanningProjectsConvertsProjectsAnswers(t *testing.T) {
 func TestPlanningProjectsConvertsStateGroups(t *testing.T) {
 	t.Parallel()
 	web, backlog, done, triage := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	fake := &fakePlanningProjects{states: []project.IssueState{{ID: backlog, Name: "Backlog", Group: "backlog", Default: true},
+	fake := &fakeIssueProjects{states: []project.IssueState{{ID: backlog, Name: "Backlog", Group: "backlog", Default: true},
 		{ID: done, Name: "Done", Group: "completed"}, {ID: triage, Name: "Triage", Group: "triage"}}}
-	p := planningProjects{projects: fake}
+	p := newPlanningProjects(fake.provided())
 	ctx := context.Background()
 
 	want := map[uuid.UUID]planning.StateGroup{backlog: "backlog", done: "completed", triage: "triage"}
@@ -164,7 +129,7 @@ func TestIssuePlanningConvertsPlanningsAnswers(t *testing.T) {
 			Modules: []planning.IssueTarget{{ID: m1, Name: "Core", Archived: true}}},
 		completed: true, open: []uuid.UUID{c1, c2}, openMod: []uuid.UUID{m2},
 	}
-	var p issue.PlanningPorts = issuePlanning{targets: fake}
+	var p issue.PlanningPorts = issuePlanning{IssueTargets: fake}
 	ctx := context.Background()
 
 	got, err := p.Targets(ctx, web, []uuid.UUID{c1, c2}, []uuid.UUID{m1})

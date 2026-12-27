@@ -8,21 +8,26 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// RemoveMemberDeps are RemoveWorkspaceMember's collaborators.
+type RemoveMemberDeps struct {
+	Members  MemberRemover
+	Profiles MemberProfiles
+	Projects ProjectCascade
+	Auth     shared.Authorizer
+	Tx       shared.TxManager
+	Clock    Clock
+}
+
 // RemoveWorkspaceMember removes a member from a workspace: DELETE
 // /api/v0/workspace-members/{workspace_member_id}.
 type RemoveWorkspaceMember struct {
-	members MemberLocker
-	end     membershipEnd
-	auth    shared.Authorizer
-	tx      shared.TxManager
-	clock   Clock
+	d   RemoveMemberDeps
+	end membershipEnd
 }
 
 // NewRemoveWorkspaceMember returns the use case.
-func NewRemoveWorkspaceMember(members MemberRemover, profiles MemberProfiles, projects ProjectCascade, auth shared.Authorizer,
-	tx shared.TxManager, clock Clock) *RemoveWorkspaceMember {
-	return &RemoveWorkspaceMember{members: members, end: membershipEnd{members: members, profiles: profiles, projects: projects}, auth: auth,
-		tx: tx, clock: clock}
+func NewRemoveWorkspaceMember(d RemoveMemberDeps) *RemoveWorkspaceMember {
+	return &RemoveWorkspaceMember{d: d, end: membershipEnd{members: d.Members, profiles: d.Profiles, projects: d.Projects}}
 }
 
 // Execute removes the membership id, in one transaction (M3 design 3.6's
@@ -42,12 +47,12 @@ func (u *RemoveWorkspaceMember) Execute(ctx context.Context, id uuid.UUID) error
 	if err != nil {
 		return err
 	}
-	return u.tx.WithinTx(ctx, func(ctx context.Context) error {
-		m, err := lockedMember(ctx, u.members, id)
+	return u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		m, err := lockedMember(ctx, u.d.Members, id)
 		if err != nil {
 			return err
 		}
-		if _, err := decide(ctx, u.auth, actor, domain.ActionMemberRemove, m.WorkspaceID, domain.ErrMemberNotFound); err != nil {
+		if _, err := decide(ctx, u.d.Auth, actor, domain.ActionMemberRemove, m.WorkspaceID, domain.ErrMemberNotFound); err != nil {
 			return err
 		}
 		switch {
@@ -56,6 +61,6 @@ func (u *RemoveWorkspaceMember) Execute(ctx context.Context, id uuid.UUID) error
 		case m.MemberID == actor.UserID:
 			return domain.ErrOwnMembership
 		}
-		return u.end.run(ctx, m.WorkspaceID, m.MemberID, actor.UserID, u.clock.Now())
+		return u.end.run(ctx, m.WorkspaceID, m.MemberID, actor.UserID, u.d.Clock.Now())
 	})
 }

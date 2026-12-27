@@ -12,33 +12,11 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
-	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
 func purgeID(n int) uuid.UUID { return uuid.MustParse(fmt.Sprintf("0199a2b4-0000-7000-8000-%012x", n)) }
-
-func purgeMethods(s *postgresadapter.Store) map[string]func(context.Context, purge.Batch) (purge.Page, error) {
-	return map[string]func(context.Context, purge.Batch) (purge.Page, error){
-		"comment_reactions":          s.PurgeCommentReactions,
-		"issue_reactions":            s.PurgeIssueReactions,
-		"issue_mentions":             s.PurgeIssueMentions,
-		"issue_description_versions": s.PurgeIssueDescriptionVersions,
-		"issue_activities":           s.PurgeIssueActivities,
-		"issue_comments":             s.PurgeIssueComments,
-		"issue_links":                s.PurgeIssueLinks,
-		"issue_relations":            s.PurgeIssueRelations,
-		"issue_assignees":            s.PurgeIssueAssignees,
-		"issue_labels":               s.PurgeIssueLabels,
-		"issue_subscribers":          s.PurgeIssueSubscribers,
-		"draft_issues":               s.PurgeDraftIssues,
-		"module_issues":              s.PurgeModuleIssues,
-		"cycle_issues":               s.PurgeCycleIssues,
-		"intake_issues":              s.PurgeIntakeIssues,
-		"issues":                     s.PurgeIssues,
-	}
-}
 
 // Missing a table binding, cutoff, cursor or limit must lose a direct deletion
 // or a retained row. Controls have live parent chains so CASCADE cannot hide it.
@@ -62,16 +40,15 @@ func TestIssuePurgeAllTables(t *testing.T) {
 					exec(t, pool, "UPDATE "+st.table+" SET deleted_at=$2 WHERE id=$1", purgeID(row.n), *row.at)
 				}
 			}
-			method := purgeMethods(s)[st.table]
 			// Smaller eligible id remains: removing id > After deletes it instead of 30.
-			ids, err := method(ctx, purge.Batch{Cutoff: cutoff, After: purgeID(15), Limit: 1})
-			if err != nil || ids.Deleted != 1 || ids.Scanned != 1 || ids.After != purgeID(30) {
+			ids, err := s.Purger(nil).Page(ctx, cutoff, 1, purge.Cursor{Table: st.table, After: purgeID(15)})
+			if err != nil || ids.Deleted != 1 || ids.Scanned != 1 || ids.Cursor.After != purgeID(30) {
 				t.Fatalf("nonzero cursor batch=%v,%v; want [30] while eligible 10 remains", ids, err)
 			}
 			rollback := errors.New("rollback caller")
 			err = postgres.NewTxManager(pool, time.Second).WithinTx(ctx, func(txctx context.Context) error {
-				ids, e := method(txctx, purge.Batch{Cutoff: cutoff, Limit: 1})
-				if e != nil || ids.Deleted != 1 || ids.Scanned != 1 || ids.After != purgeID(10) {
+				ids, e := s.Purger(nil).Page(txctx, cutoff, 1, purge.Cursor{Table: st.table})
+				if e != nil || ids.Deleted != 1 || ids.Scanned != 1 || ids.Cursor.After != purgeID(10) {
 					t.Fatalf("independent batch=%v,%v; want [10]", ids, e)
 				}
 				return rollback
@@ -197,16 +174,5 @@ func testIssuePurgeGraph(t *testing.T) {
 	// aRelation adds a live peer outside the purged parent chain.
 	if !slices.Contains(remaining, live) || slices.Contains(remaining, mid) || slices.Contains(remaining, leaf) || len(remaining) != 2 {
 		t.Fatalf("cascade survivors=%v; want live and relation peer", remaining)
-	}
-}
-
-// Invalid batches fail before attempting to use a nil pool.
-func TestIssuePurgeRejectsInvalidBatch(t *testing.T) {
-	for table, method := range purgeMethods(postgresadapter.New(nil)) {
-		for _, limit := range []int{-1, 0, 2147483648} {
-			if _, err := method(context.Background(), purge.Batch{Limit: limit}); err == nil {
-				t.Fatalf("%s accepted %d", table, limit)
-			}
-		}
 	}
 }

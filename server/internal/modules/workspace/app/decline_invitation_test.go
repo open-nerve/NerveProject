@@ -14,7 +14,7 @@ import (
 )
 
 func (f *invitationsFixture) decline() *app.DeclineWorkspaceInvitation {
-	return app.NewDeclineWorkspaceInvitation(f.accounts, f.invitations, f.tx, clockAt{at: clockNow}, f.mac)
+	return app.NewDeclineWorkspaceInvitation(app.DeclineInvitationDeps{Accounts: f.accounts, Invitations: f.invitations, Tx: f.tx, Clock: clockAt{at: clockNow}, MAC: f.mac})
 }
 
 // Declining records the answer after the account's lock, the workspace's

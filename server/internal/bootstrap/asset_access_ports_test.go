@@ -36,7 +36,7 @@ func TestAssetProjectLocksPreserveFailure(t *testing.T) {
 	t.Parallel()
 	lost := errors.New("project lock unavailable")
 	f := &fakeIssueProjects{web: uuid.New(), err: lost}
-	ids, err := (assetProjectLocks{f}).LockMany(t.Context(), []uuid.UUID{f.web})
+	ids, err := (assetProjectLocks{askedProjects(f.byID)}).LockMany(t.Context(), []uuid.UUID{f.web})
 	if ids != nil || err != lost || len(f.asked) != 1 {
 		t.Fatalf("failed project lock: ids=%v err=%v calls=%v", ids, err, f.asked)
 	}
@@ -145,7 +145,7 @@ func TestAssetHostRouting(t *testing.T) {
 func TestAssetAndIssueShareWriteGate(t *testing.T) {
 	t.Parallel()
 	gate := newWriteGate(config.WriteGateConfig{PerProject: 1, MaxQueue: 0, MaxWait: time.Second})
-	files := forAssetWrites(gate)
+	files := outermostGate{gate: gate}
 	id := uuid.New()
 	leave, err := gate.Enter(t.Context(), id)
 	if err != nil {

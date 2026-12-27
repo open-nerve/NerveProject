@@ -38,7 +38,7 @@ func newImageStorageWorld(t *testing.T, driver string) (issueWorld, string) {
 // production test switch. stop ends the HTTP server and its actual job workers.
 func startImageAPIWorld(t *testing.T, cfg config.Config, factories appFactories) (issueWorld, func()) {
 	t.Helper()
-	a, err := newAppWithFactories(t.Context(), cfg, slog.New(slog.DiscardHandler), migrations.FS(), testWebUI, factories)
+	a, err := newAppWith(t.Context(), cfg, slog.New(slog.DiscardHandler), migrations.FS(), testWebUI, factories)
 	if err != nil {
 		t.Fatal(err)
 	}

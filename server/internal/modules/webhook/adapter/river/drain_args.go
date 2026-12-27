@@ -41,7 +41,10 @@ type Drains struct{ inserter Inserter }
 var _ app.Drains = (*Drains)(nil)
 
 // NewDrains enqueues through i.
-func NewDrains(i Inserter) *Drains { return &Drains{inserter: i} }
+func NewDrains(i Inserter) *Drains {
+	i.Enqueues(DrainArgs{})
+	return &Drains{inserter: i}
+}
 
 // Enqueue inserts a webhook.drain job for each of chains, in their order, at once, each with its args' own options;
 // none for none, which River's batch insert would refuse.

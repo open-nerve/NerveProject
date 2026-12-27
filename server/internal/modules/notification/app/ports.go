@@ -26,34 +26,11 @@ type IssueNotifications interface {
 	DeleteIssueNotifications(ctx context.Context, workspaceID, issueID uuid.UUID, stamp DeletionStamp) error
 }
 
-// RowBatch is one batch of a deleted project's notifications: at most Limit
-// of its undeleted ones whose ids are greater than After, in id order,
-// soft-deleted at At by By.
-type RowBatch struct {
-	ProjectID, After, By uuid.UUID
-	Limit                int
-	At                   time.Time
-}
-
-// ProjectNotifications soft-deletes a batch of a deleted project's
-// notifications in the transaction ctx carries, locked FOR NO KEY UPDATE in
-// id order before it writes them, and answers their ids (spec 2.8).
-type ProjectNotifications interface {
-	DeleteProjectNotifications(ctx context.Context, b RowBatch) ([]uuid.UUID, error)
-}
-
 // ProjectIssues tells, without a lock, whether a project has an undeleted
 // work item: the issue module's NotificationIssues (spec 2.6), which
 // bootstrap hands over.
 type ProjectIssues interface {
 	ProjectIssuesRemain(ctx context.Context, projectID uuid.UUID) (bool, error)
-}
-
-// RowDeletions inserts the deletion of the notifications of each of the
-// deleted projects in the publishing transaction, ctx's, all at once; none
-// for none.
-type RowDeletions interface {
-	Enqueue(ctx context.Context, projects []uuid.UUID, at time.Time, by uuid.UUID) error
 }
 
 // Fanouts enqueue the fan-outs of events' notifications in the publishing
@@ -174,13 +151,6 @@ type NotificationRow struct {
 	Data           domain.Data
 }
 
-// Grant is a project whose notifications a reader may see (P1c spec 2.5):
-// one he reads the work items of, only those he created when OwnOnly.
-type Grant struct {
-	ProjectID uuid.UUID
-	OwnOnly   bool
-}
-
 // Clock reads the business moment (P1c spec 2.3, 2.7, R6): what is snoozed
 // at it, the moment a change stamps under its lock, and mark-all-read's
 // bound. Bootstrap hands over the business clock, UTC at the microsecond.
@@ -198,14 +168,13 @@ type WorkspaceDirectory interface {
 }
 
 // ReadableProjects are the projects a reader reads in a workspace now
-// (spec 2.5, R1): the access module's ReadableProjects, which bootstrap
-// converts. It decides each by the same rule as Authorize's issue.read: the
+// (spec 2.5, R1): the access module's ReadableProjects. It decides each by the same rule as Authorize's issue.read: the
 // workspace's undeleted projects, archived or not, he is an active member
 // of while he is one of the workspace, each OwnOnly by his project role;
 // none when he is no member of the workspace. It reads without a lock, in
 // the transaction ctx carries or on the pool.
 type ReadableProjects interface {
-	Readable(ctx context.Context, actor shared.Actor, workspaceID uuid.UUID) ([]Grant, error)
+	Readable(ctx context.Context, actor shared.Actor, workspaceID uuid.UUID) ([]shared.ProjectGrant, error)
 }
 
 // IssueRefs name the work items a page of notifications names (spec 2.6,
@@ -218,7 +187,7 @@ type ReadableProjects interface {
 // each, without a lock, in the transaction ctx carries, and not at all for
 // no ids.
 type IssueRefs interface {
-	IssueRefs(ctx context.Context, reader uuid.UUID, grants []Grant, ids []uuid.UUID) (map[uuid.UUID]domain.IssueRef, error)
+	IssueRefs(ctx context.Context, reader uuid.UUID, grants []shared.ProjectGrant, ids []uuid.UUID) (map[uuid.UUID]domain.IssueRef, error)
 }
 
 // Inbox is a receiver's notifications in a workspace that he may see at
@@ -227,7 +196,7 @@ type IssueRefs interface {
 // creator not; Now also decides what is snoozed (R6).
 type Inbox struct {
 	ReceiverID, WorkspaceID uuid.UUID
-	Grants                  []Grant
+	Grants                  []shared.ProjectGrant
 	Now                     time.Time
 }
 

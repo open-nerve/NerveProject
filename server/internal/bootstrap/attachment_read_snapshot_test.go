@@ -138,7 +138,7 @@ func attachmentSnapshotWorld(t *testing.T, trace *attachmentSnapshotTrace) issue
 		pc.ConnConfig.Tracer = trace
 		return pgxpool.NewWithConfig(ctx, pc)
 	}
-	a, err := newAppWithPoolFactory(t.Context(), cfg, slog.New(slog.DiscardHandler), migrations.FS(), testWebUI, factory)
+	a, err := newAppWith(t.Context(), cfg, slog.New(slog.DiscardHandler), migrations.FS(), testWebUI, appFactories{pool: factory, assets: newAssets})
 	if err != nil {
 		t.Fatal(err)
 	}

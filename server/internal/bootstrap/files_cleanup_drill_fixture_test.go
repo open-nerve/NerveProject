@@ -121,7 +121,7 @@ func (d *filesDrill) restart(t *testing.T, shift time.Duration, fault ...assetdo
 	for _, key := range fault {
 		d.fault[key] = true
 	}
-	a, err := newAppWithFactories(t.Context(), d.cfg, slog.New(slog.DiscardHandler), migrations.FS(), testWebUI, d.factories())
+	a, err := newAppWith(t.Context(), d.cfg, slog.New(slog.DiscardHandler), migrations.FS(), testWebUI, d.factories())
 	if err != nil {
 		t.Fatal(err)
 	}

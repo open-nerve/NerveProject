@@ -61,24 +61,27 @@ type ListDisplayFilters struct {
 }
 
 // ListDisplayProperties control presentation only, including link
-// visibility; they do not request additional list-query fields.
+// visibility; they do not request additional list-query fields. The fields are
+// the contract's IssueListDisplayProperties (api/common.yaml), in the order of
+// its generated type, so the HTTP adapters convert the one into the other as a
+// whole: a property one of the two has not does not compile.
 type ListDisplayProperties struct {
-	Assignee      bool `json:"assignee"`
-	StartDate     bool `json:"start_date"`
-	DueDate       bool `json:"due_date"`
-	Labels        bool `json:"labels"`
-	Key           bool `json:"key"`
-	Priority      bool `json:"priority"`
-	State         bool `json:"state"`
-	SubIssueCount bool `json:"sub_issue_count"`
-	Link          bool `json:"link"`
+	Assignee bool `json:"assignee"`
 	// AttachmentCount shows a work item's number of live ordinary attachments.
 	AttachmentCount bool `json:"attachment_count"`
 	CreatedOn       bool `json:"created_on"`
-	UpdatedOn       bool `json:"updated_on"`
 	// Cycle and Modules show a work item's cycle and modules (M6/P3b).
-	Cycle   bool `json:"cycle"`
-	Modules bool `json:"modules"`
+	Cycle         bool `json:"cycle"`
+	DueDate       bool `json:"due_date"`
+	Key           bool `json:"key"`
+	Labels        bool `json:"labels"`
+	Link          bool `json:"link"`
+	Modules       bool `json:"modules"`
+	Priority      bool `json:"priority"`
+	StartDate     bool `json:"start_date"`
+	State         bool `json:"state"`
+	SubIssueCount bool `json:"sub_issue_count"`
+	UpdatedOn     bool `json:"updated_on"`
 }
 
 // DefaultListDisplayFilters are the display filters of a list nobody has

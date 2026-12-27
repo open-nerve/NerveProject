@@ -2,14 +2,12 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
 	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
 	assetdomain "github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 )
 
 type projectImageBindings struct{ bindings asset.ImageBindings }
@@ -44,13 +42,4 @@ func (p projectImageReader) ReadProjectImages(ctx context.Context, viewer uuid.U
 		out[id] = project.ImageURL{URL: image.URL, ExpiresAt: image.ExpiresAt}
 	}
 	return out, nil
-}
-
-type projectImageGate struct{ gate writeGate }
-
-func (g projectImageGate) Enter(ctx context.Context, ids ...uuid.UUID) (func(), error) {
-	if _, nested := postgres.Tx(ctx); nested {
-		return nil, errors.New("project image operation cannot join an existing transaction")
-	}
-	return g.gate.Enter(ctx, ids...)
 }

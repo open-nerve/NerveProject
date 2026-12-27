@@ -10,14 +10,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/postgres"
-	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
-)
-
-var (
-	_ app.ViewDeletions     = (*postgresadapter.Store)(nil)
-	_ app.FavoriteDeletions = (*postgresadapter.Store)(nil)
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 )
 
 // stamps reads each row's deletion of table as text, in the order of ids: its deleted_at, updated_at and
@@ -33,18 +28,42 @@ func stamps(t *testing.T, pool *pgxpool.Pool, table string, ids ...uuid.UUID) []
 	return out
 }
 
+// steps are the deletion of a kind of parent over a store. A project's views go before its favorites and its recent
+// visits; a workspace's own views before its folders, and these before its other favorites (the total order of favorite
+// rows, P3c spec 2.8). The tests below name each step by its place.
+type steps func(*postgresadapter.Store) []rowdeletion.Step
+
+func TestDeletionOrder(t *testing.T) {
+	for name, tt := range map[string]struct {
+		steps steps
+		want  []string
+	}{
+		"project":   {(*postgresadapter.Store).ProjectDeletion, []string{"issue_views", "user_favorites", "user_recent_visits"}},
+		"workspace": {(*postgresadapter.Store).WorkspaceDeletion, []string{"issue_views", "user_favorites", "user_favorites"}},
+	} {
+		var got []string
+		for _, step := range tt.steps(postgresadapter.New(nil)) {
+			got = append(got, step.Table)
+		}
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("%s: the steps %v, want %v", name, got, tt.want)
+		}
+	}
+}
+
 // The deletion of a deleted parent's views soft-deletes them a batch at a time after the cursor, in id order, at the
-// deletion's moment by its deleter, and the batch answers their ids (P3b spec 2.7). A project's batch takes its
+// deletion's moment by its deleter, and the batch answers how far it came (P3b spec 2.7). A project's batch takes its
 // project's views alone; a workspace's, the workspace's own, those without a project, and none of its projects'. A
 // view deleted before, another project's and another workspace's stay as they were.
 func TestDeleteViewsOfADeletedParent(t *testing.T) {
 	for _, tt := range []struct {
-		name   string
-		mine   bool // the deleted parent's views are its project's, not its workspace's own
-		delete func(*postgresadapter.Store, context.Context, app.RowBatch) ([]uuid.UUID, error)
+		name  string
+		mine  bool // the deleted parent's views are its project's, not its workspace's own
+		steps steps
+		step  int
 	}{
-		{"project", true, (*postgresadapter.Store).DeleteProjectViews},
-		{"workspace", false, (*postgresadapter.Store).DeleteWorkspaceViews},
+		{"project", true, (*postgresadapter.Store).ProjectDeletion, 0},
+		{"workspace", false, (*postgresadapter.Store).WorkspaceDeletion, 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s, pool := newStore(t)
@@ -71,10 +90,9 @@ func TestDeleteViewsOfADeletedParent(t *testing.T) {
 			at := now.Add(2 * time.Hour)
 			batch := func(after uuid.UUID, want ...uuid.UUID) {
 				t.Helper()
-				got, err := tt.delete(s, context.Background(), app.RowBatch{ParentID: parent, After: after, By: w.other, At: at, Limit: 2})
-				slices.SortFunc(got, uuid.UUID.Compare)
-				if err != nil || !slices.Equal(got, want) {
-					t.Fatalf("batch after %s=%v,%v; want %v", after, got, err, want)
+				got, err := tt.steps(s)[tt.step].Delete(context.Background(), rowdeletion.Batch{Parent: parent, After: after, By: w.other, At: at, Limit: 2})
+				if err != nil || got != rowdeletion.Took(want...) {
+					t.Fatalf("batch after %s=%+v,%v; want %v", after, got, err, want)
 				}
 			}
 			batch(uuid.UUID{}, numberedID(1), numberedID(3))
@@ -87,11 +105,6 @@ func TestDeleteViewsOfADeletedParent(t *testing.T) {
 			}
 			if got := stamps(t, pool, "issue_views", kept...); !slices.Equal(got, unchanged) {
 				t.Fatalf("deleted before, the other kind's, another project's and another workspace's=%v; want %v", got, unchanged)
-			}
-			for _, limit := range []int{0, 2147483648} {
-				if _, err := tt.delete(s, context.Background(), app.RowBatch{ParentID: parent, By: w.other, At: at, Limit: limit}); err == nil {
-					t.Fatalf("accepted the batch %d", limit)
-				}
 			}
 		})
 	}
@@ -113,7 +126,7 @@ func liveFavorite(t *testing.T, pool *pgxpool.Pool, kind string, id, workspace u
 }
 
 // The deletion of a deleted parent's favorites soft-deletes every account's a batch at a time after the cursor, in id
-// order, at the deletion's moment by its deleter, and the batch answers their ids (P3c spec 2.6, R11). A project's
+// order, at the deletion's moment by its deleter, and the batch answers how far it came (P3c spec 2.6, R11). A project's
 // batch takes the favorites of the project (of its module here), a folder's as well; a workspace's are its own, those
 // without a project, its folders' batch and its other favorites' (a workspace view's here), the folders first (spec
 // 2.8), and none of its projects'. Under the same workspace, each batch leaves the other two kinds, and every batch
@@ -121,11 +134,12 @@ func liveFavorite(t *testing.T, pool *pgxpool.Pool, kind string, id, workspace u
 func TestDeleteFavoritesOfADeletedParent(t *testing.T) {
 	for _, tt := range []struct {
 		name, kind string // the deleted parent's favorites are of kind
-		delete     func(*postgresadapter.Store, context.Context, app.RowBatch) ([]uuid.UUID, error)
+		steps      steps
+		step       int
 	}{
-		{"project", "module", (*postgresadapter.Store).DeleteProjectFavorites},
-		{"workspace folders", "folder", (*postgresadapter.Store).DeleteWorkspaceFavoriteFolders},
-		{"workspace favorite items", "view", (*postgresadapter.Store).DeleteWorkspaceFavoriteItems},
+		{"project", "module", (*postgresadapter.Store).ProjectDeletion, 1},
+		{"workspace folders", "folder", (*postgresadapter.Store).WorkspaceDeletion, 1},
+		{"workspace favorite items", "view", (*postgresadapter.Store).WorkspaceDeletion, 2},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s, pool := newStore(t)
@@ -180,10 +194,9 @@ func TestDeleteFavoritesOfADeletedParent(t *testing.T) {
 			at := now.Add(2 * time.Hour)
 			batch := func(after uuid.UUID, want ...uuid.UUID) {
 				t.Helper()
-				got, err := tt.delete(s, context.Background(), app.RowBatch{ParentID: parent, After: after, By: deleter, At: at, Limit: 2})
-				slices.SortFunc(got, uuid.UUID.Compare)
-				if err != nil || !slices.Equal(got, want) {
-					t.Fatalf("batch after %s=%v,%v; want %v", after, got, err, want)
+				got, err := tt.steps(s)[tt.step].Delete(context.Background(), rowdeletion.Batch{Parent: parent, After: after, By: deleter, At: at, Limit: 2})
+				if err != nil || got != rowdeletion.Took(want...) {
+					t.Fatalf("batch after %s=%+v,%v; want %v", after, got, err, want)
 				}
 			}
 			batch(uuid.UUID{}, numberedID(1), numberedID(3))
@@ -196,11 +209,6 @@ func TestDeleteFavoritesOfADeletedParent(t *testing.T) {
 			}
 			if got := stamps(t, pool, "user_favorites", kept...); !slices.Equal(got, unchanged) {
 				t.Fatalf("deleted before, the other kinds', another project's and another workspace's=%v; want %v", got, unchanged)
-			}
-			for _, limit := range []int{0, 2147483648} {
-				if _, err := tt.delete(s, context.Background(), app.RowBatch{ParentID: parent, By: deleter, At: at, Limit: limit}); err == nil {
-					t.Fatalf("accepted the batch %d", limit)
-				}
 			}
 		})
 	}
@@ -226,19 +234,23 @@ func TestDeletionsLockInIDOrder(t *testing.T) {
 		name, table string
 		mine        bool // the deleted parent is the project, not the workspace
 		row         func(*testing.T, *pgxpool.Pool, world, uuid.UUID)
-		delete      func(*postgresadapter.Store, context.Context, app.RowBatch) ([]uuid.UUID, error)
+		steps       steps
+		step        int
 	}{
-		{"project", "issue_views", true, view(true), (*postgresadapter.Store).DeleteProjectViews},
-		{"workspace", "issue_views", false, view(false), (*postgresadapter.Store).DeleteWorkspaceViews},
-		{"project favorites", "user_favorites", true, favorite("module"), (*postgresadapter.Store).DeleteProjectFavorites},
-		{"workspace folders", "user_favorites", false, favorite("folder"), (*postgresadapter.Store).DeleteWorkspaceFavoriteFolders},
-		{"workspace favorite items", "user_favorites", false, favorite("view"), (*postgresadapter.Store).DeleteWorkspaceFavoriteItems},
+		{"project", "issue_views", true, view(true), (*postgresadapter.Store).ProjectDeletion, 0},
+		{"workspace", "issue_views", false, view(false), (*postgresadapter.Store).WorkspaceDeletion, 0},
+		{"project favorites", "user_favorites", true, favorite("module"), (*postgresadapter.Store).ProjectDeletion, 1},
+		{"workspace folders", "user_favorites", false, favorite("folder"), (*postgresadapter.Store).WorkspaceDeletion, 1},
+		{"workspace favorite items", "user_favorites", false, favorite("view"), (*postgresadapter.Store).WorkspaceDeletion, 2},
 		{"project recent visits", "user_recent_visits", true, func(t *testing.T, pool *pgxpool.Pool, w world, id uuid.UUID) {
 			liveVisit(t, pool, "issue", id, w.workspace, w.project, w.owner)
-		}, (*postgresadapter.Store).DeleteProjectRecentVisits},
+		}, (*postgresadapter.Store).ProjectDeletion, 2},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s, pool := newStore(t)
+			if table := tt.steps(s)[tt.step].Table; table != tt.table {
+				t.Fatalf("the step deletes %s, want %s", table, tt.table)
+			}
 			w := newWorld(t, pool)
 			parent := w.project
 			if !tt.mine {
@@ -258,7 +270,7 @@ func TestDeletionsLockInIDOrder(t *testing.T) {
 			done := make(chan error, 1)
 			go func() {
 				done <- postgres.NewTxManager(pool, 10*time.Second).WithinTx(context.Background(), func(ctx context.Context) error {
-					_, err := tt.delete(s, ctx, app.RowBatch{ParentID: parent, By: w.owner, At: now, Limit: 10})
+					_, err := tt.steps(s)[tt.step].Delete(ctx, rowdeletion.Batch{Parent: parent, By: w.owner, At: now, Limit: 10})
 					return err
 				})
 			}()

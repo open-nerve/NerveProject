@@ -103,12 +103,12 @@ func (a snapshotListAuth) Authorize(ctx context.Context, actor shared.Actor, act
 }
 
 type snapshotListWorkspace struct {
-	issueWorkspaces
+	workspaceIDs
 	p *listSnapshotProbe
 }
 
 func (d snapshotListWorkspace) WorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
-	id, found, err := d.issueWorkspaces.WorkspaceBySlug(ctx, slug)
+	id, found, err := d.workspaceIDs.WorkspaceBySlug(ctx, slug)
 	if err == nil {
 		err = d.p.after(ctx, "workspace")
 	}
@@ -116,12 +116,12 @@ func (d snapshotListWorkspace) WorkspaceBySlug(ctx context.Context, slug string)
 }
 
 type snapshotListMembers struct {
-	issueMembers
+	workspace.WorkspaceMemberDirectory
 	p *listSnapshotProbe
 }
 
 func (d snapshotListMembers) MemberExists(ctx context.Context, wid, id uuid.UUID) (bool, error) {
-	return listObserved(ctx, d.p, "member", func() (bool, error) { return d.issueMembers.MemberExists(ctx, wid, id) })
+	return listObserved(ctx, d.p, "member", func() (bool, error) { return d.WorkspaceMemberDirectory.MemberExists(ctx, wid, id) })
 }
 
 type snapshotListProfiles struct {
@@ -169,13 +169,13 @@ func (s snapshotListRows) List(ctx context.Context, in issueapp.ListRead) ([]iss
 
 func snapshotListUseCases(w issueWorld, p *listSnapshotProbe) (*issueapp.ListIssues, *issueapp.ListMemberIssues) {
 	projects, workspaces := project.Provide(w.pool, nil), workspace.Provide(w.pool, nil)
-	dirs := snapshotListProjects{issueProjects{projects: projects.IssueProjects}, p}
+	dirs := snapshotListProjects{newIssueProjects(projects), p}
 	store := snapshotListRows{issuepg.New(w.pool), p}
 	auth := snapshotListAuth{authorizerOn(w.pool), p}
 	listing := issueapp.NewListing(issueapp.ListingDeps{Answers: issueapp.NewAnswers(store, attachmentCounterOn(w.pool), clock.System{}), Rows: store, States: dirs, Labels: dirs, Assignees: store, Profiles: snapshotListProfiles{issueProfiles{profiles: identity.Provide(w.pool).PublicProfiles}, p}})
 	tx := postgres.NewTxManager(w.pool, 3*time.Second, postgres.ReadOnlySnapshot())
 	return issueapp.NewListIssues(issueapp.ListIssuesDeps{ReadTx: tx, Locks: issueapp.NewLocks(dirs, store, auth, nil, nil), Listing: listing}),
 		issueapp.NewListMemberIssues(issueapp.ListMemberIssuesDeps{ReadTx: tx, Authorizer: auth, Projects: dirs, Listing: listing,
-			Workspaces: snapshotListWorkspace{issueWorkspaces{directory: workspaces.WorkspaceDirectory}, p},
-			Members:    snapshotListMembers{issueMembers{members: workspaces.WorkspaceMemberDirectory}, p}})
+			Workspaces: snapshotListWorkspace{workspaceIDs{directory: workspaces.WorkspaceDirectory}, p},
+			Members:    snapshotListMembers{workspaces.WorkspaceMemberDirectory, p}})
 }

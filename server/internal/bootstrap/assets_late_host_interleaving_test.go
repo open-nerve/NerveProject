@@ -134,7 +134,7 @@ func TestAssetLateHostInterleaving(t *testing.T) {
 	// A real wait (M7 P2c spec 4): alice's decline of bob's submission,
 	// through the issue module's route, holds Web's row past its writes;
 	// bob's preparation of an attachment on it, through the app, past its
-	// Inspect, waits for that row at LockIssueProjects, then reads the item
+	// Inspect, waits for that row at LockProjects, then reads the item
 	// declined under the lock: 409 issue.intake_closed, nothing written.
 	t.Run("intake decline while the write waits", func(t *testing.T) {
 		url := pgtest.NewDatabase(t)
@@ -156,7 +156,7 @@ func TestAssetLateHostInterleaving(t *testing.T) {
 			func() error { prepared = <-sendInBackground(req); return prepared.err },
 			func() {
 				requestBlocked(t, w.pool, probe, requestPID(t, holder), "projects")
-				pgtest.WaitForStatementLockWaitOn(t, w.pool, "projects", 5*time.Second, "LockIssueProjects")
+				pgtest.WaitForStatementLockWaitOn(t, w.pool, "projects", 5*time.Second, "LockProjects")
 			}, nil)
 		if err := errors.Join(declineErr, prepareErr); err != nil {
 			t.Fatal(err)

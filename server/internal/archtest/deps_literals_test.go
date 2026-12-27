@@ -17,8 +17,6 @@ import (
 // reported, so the list holds no exception that is none.
 var partialDeps = map[string]string{
 	"internal/bootstrap/app_modules.go: internal/modules/asset/app.AccessDeps.Assets":                 "asset.New gives its own store",
-	"internal/modules/identity/admin.go: internal/modules/identity/app.DeactivateDeps.Lock":           "ExecuteByEmail, the command line's entry, locks with Accounts",
-	"internal/modules/identity/module.go: internal/modules/identity/app.DeactivateDeps.Accounts":      "Execute, the API's entry, locks with Lock",
 	"internal/modules/workspace/admin.go: internal/modules/workspace/app.CreateWorkspaceDeps.Enabled": "ExecuteForAdmin creates whatever the setting says",
 }
 
@@ -26,8 +24,9 @@ var partialDeps = map[string]string{
 // production code to give all of its fields. Hardly a New checks its
 // dependencies (asset's does), so one left out is a nil that shows at its
 // first use, to whoever makes that request; a dependency added to a module is
-// asked for here at every place that builds it. The rule sees whether a field is written, not whether its
-// value is there yet: a wiring field read before it is filled passes.
+// asked for here at every place that builds it. The parts the composition
+// itself is built from need no rule: their literals are unkeyed (bootstrap's
+// app_ports.go), which the compiler holds to all of them.
 func TestDepsLiteralsGiveEveryField(t *testing.T) {
 	pkgs := typedPackages(t)
 	root, err := filepath.Abs(moduleRoot)

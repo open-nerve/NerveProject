@@ -8,11 +8,12 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/outbound"
 )
 
-// newOutbound constructs the link preview's client and its fixed address
-// policy from validated configuration, outbound.allow_cidrs. Parsing here
-// also rejects invalid directly supplied values.
+// newOutbound constructs the link preview's client, which names version to
+// the sites it reads, and its fixed address policy from validated
+// configuration, outbound.allow_cidrs. Parsing here also rejects invalid
+// directly supplied values.
 func newOutbound(cfg config.Config, version string) (*outbound.Client, error) {
-	return outboundClient("outbound.allow_cidrs", cfg.Outbound.AllowCIDRs, outbound.Options{Version: version})
+	return outboundClient("outbound.allow_cidrs", cfg.Outbound.AllowCIDRs, outbound.Options{UserAgent: "Nerve/" + version + " (+link preview)"})
 }
 
 // newWebhookOutbound constructs the webhook instance of the outbound client
@@ -21,8 +22,8 @@ func newOutbound(cfg config.Config, version string) (*outbound.Client, error) {
 // it only when an allow prefix is exactly that address (ExactLocal). A
 // prefix the fixed deny table overlaps fails it, naming the key and the
 // prefix, so that serve does not start (spec R9, re-105 m6).
-func newWebhookOutbound(cfg config.Config, version string) (*outbound.Client, error) {
-	return outboundClient("webhook.allow_cidrs", cfg.Webhook.AllowCIDRs, outbound.Options{Version: version, ExactLocal: true})
+func newWebhookOutbound(cfg config.Config) (*outbound.Client, error) {
+	return outboundClient("webhook.allow_cidrs", cfg.Webhook.AllowCIDRs, outbound.Options{ExactLocal: true})
 }
 
 // outboundClient constructs a client of options with the prefixes values,

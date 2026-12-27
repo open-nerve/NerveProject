@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // NavigationIssues is what the module tells the navigation module about
@@ -25,7 +26,7 @@ type NavigationIssues interface {
 	// hide from reader by his grant there; another workspace's work item
 	// is in no project of grants. Each tells whether it is in its
 	// project's intake (domain.IntakeFacts.InTriage).
-	NavigationIssues(ctx context.Context, reader uuid.UUID, grants []ProjectGrant, ids []uuid.UUID) (map[uuid.UUID]NavigationIssue, error)
+	NavigationIssues(ctx context.Context, reader uuid.UUID, grants []shared.ProjectGrant, ids []uuid.UUID) (map[uuid.UUID]NavigationIssue, error)
 }
 
 // NavigationIssuePlace, where a work item is, and NavigationIssue, a work

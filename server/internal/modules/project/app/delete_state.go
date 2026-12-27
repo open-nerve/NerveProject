@@ -9,19 +9,24 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// DeleteStateDeps are DeleteState's collaborators.
+type DeleteStateDeps struct {
+	Locks  Locks
+	States StateDeleter
+	Issues IssueCascade
+	Tx     shared.TxManager
+	Clock  Clock
+}
+
 // DeleteState deletes a state: DELETE /api/v0/states/{state_id} (M3
 // design 3.17, M4 design 3.6).
 type DeleteState struct {
-	locks  Locks
-	states StateDeleter
-	issues IssueCascade
-	tx     shared.TxManager
-	clock  Clock
+	d DeleteStateDeps
 }
 
 // NewDeleteState returns the use case.
-func NewDeleteState(locks Locks, states StateDeleter, issues IssueCascade, tx shared.TxManager, clock Clock) *DeleteState {
-	return &DeleteState{locks: locks, states: states, issues: issues, tx: tx, clock: clock}
+func NewDeleteState(d DeleteStateDeps) *DeleteState {
+	return &DeleteState{d: d}
 }
 
 // Execute, in one transaction and in the order of M3 design 3.6 and M4
@@ -42,27 +47,27 @@ func (u *DeleteState) Execute(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	return u.tx.WithinTx(ctx, func(ctx context.Context) error {
-		rw := stateWrite(id, domain.ActionStateDelete, u.states)
-		_, s, err := lockRowAndDecide(ctx, u.locks, actor, rw)
+	return u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		rw := stateWrite(id, domain.ActionStateDelete, u.d.States)
+		_, s, err := lockRowAndDecide(ctx, u.d.Locks, actor, rw)
 		if err != nil {
 			return err
 		}
-		inUse, err := u.issues.StateInUse(ctx, s.ID)
+		inUse, err := u.d.Issues.StateInUse(ctx, s.ID)
 		switch {
 		case err != nil:
 			return err
 		case inUse:
 			return domain.ErrStateInUse
 		}
-		deleted, err := u.states.DeleteState(ctx, s.ID, actor.UserID, u.clock.Now())
+		deleted, err := u.d.States.DeleteState(ctx, s.ID, actor.UserID, u.d.Clock.Now())
 		switch {
 		case err != nil:
 			return err
 		case !deleted:
 			return deletedNothing(ctx, rw)
 		}
-		left, err := u.states.CountGroupStates(ctx, s.ProjectID, s.Group)
+		left, err := u.d.States.CountGroupStates(ctx, s.ProjectID, s.Group)
 		if err != nil {
 			return err
 		}

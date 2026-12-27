@@ -35,11 +35,7 @@ func (u *GetWorkspacePreferences) Execute(ctx context.Context, slug string) (dom
 	case err != nil:
 		return domain.Preferences{}, err
 	}
-	_, err = u.auth.Authorize(ctx, actor, domain.ActionPreferencesRead, shared.Target{WorkspaceID: w.ID})
-	switch {
-	case errors.Is(err, shared.ErrNotVisible):
-		return domain.Preferences{}, domain.ErrNotFound
-	case err != nil:
+	if _, err := decide(ctx, u.auth, actor, domain.ActionPreferencesRead, w.ID, domain.ErrNotFound); err != nil {
 		return domain.Preferences{}, err
 	}
 	p, found, err := u.preferences.Preferences(ctx, w.ID, actor.UserID)

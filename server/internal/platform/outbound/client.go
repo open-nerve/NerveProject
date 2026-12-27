@@ -20,7 +20,8 @@ import (
 // Options configures a client's immutable address policy and user agent.
 type Options struct {
 	AllowCIDRs []netip.Prefix
-	Version    string
+	// UserAgent is what Get calls itself; Post sends its caller's header.
+	UserAgent string
 	// ExactLocal lets an allowed address of this host (an interface address,
 	// loopback or unspecified) pass only when an allow prefix is exactly its
 	// /32 or /128: the webhook instance sets it (M8 P2b spec §2.3, R8).
@@ -86,7 +87,7 @@ func newClient(options Options, deps dependencies) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Client{policy: p, deps: deps, userAgent: "Nerve/" + options.Version + " (+link preview)"}, nil
+	return &Client{policy: p, deps: deps, userAgent: options.UserAgent}, nil
 }
 
 // Get follows at most five redirects with a single deadline and byte budget.

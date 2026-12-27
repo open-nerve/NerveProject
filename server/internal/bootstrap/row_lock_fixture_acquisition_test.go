@@ -119,13 +119,13 @@ func TestRowFixtureAcquisitionWaitsBeforeMemberRecheck(t *testing.T) {
 	}
 	changed := rowJSON(t, other, table, id)
 	req, answered := write.sent(t, w)
-	// Issue background workers use LockIssueProject; the only pending M3
+	// Issue background workers use LockProjects; the only pending M3
 	// LockProject request here is this real removeProjectMember operation.
 	requestEventually(t, "removeProjectMember waits for the acquired fixture", func(ctx context.Context) bool {
 		var waiting bool
 		if err := w.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity
    WHERE datname=current_database() AND wait_event_type='Lock'
-   AND query LIKE '-- name: LockProject :one%' AND $1::int=ANY(pg_blocking_pids(pid)))`, int64(other.Conn().PgConn().PID())).Scan(&waiting); err != nil {
+   AND query LIKE '-- name: LockProjects :many%' AND $1::int=ANY(pg_blocking_pids(pid)))`, int64(other.Conn().PgConn().PID())).Scan(&waiting); err != nil {
 			t.Fatal(err)
 		}
 		return waiting

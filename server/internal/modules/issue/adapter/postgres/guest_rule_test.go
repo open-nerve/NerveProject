@@ -57,14 +57,13 @@ var guestRuleElsewhere = map[string]struct {
 	"ListIntakeIssues": {1, "the page's rows, chosen under the rule above"},
 	"SearchIssues":     {4, "the picker's source, its ancestors and its descendants, which are no answer; and the page's rows, chosen under the rule above"},
 
-	"Ancestry":                     {2, "whether a parent makes a loop, whoever asks"},
-	"AssetIssueFacts":              {1, "a job's"},
-	"GreatestSortOrder":            {1, "a new work item's place"},
-	"IssueSubtree":                 {2, "what a deletion takes with it"},
-	"ProjectDeletionStepRemaining": {2, "a job's"},
-	"ProjectIssuesRemain":          {1, "a job's"},
-	"PurgeIssuesCandidates":        {1, "a job's"},
-	"StateInUse":                   {1, "whether a state may be deleted"},
+	"Ancestry":              {2, "whether a parent makes a loop, whoever asks"},
+	"AssetIssueFacts":       {1, "a job's"},
+	"GreatestSortOrder":     {1, "a new work item's place"},
+	"IssueSubtree":          {2, "what a deletion takes with it"},
+	"ProjectIssuesRemain":   {1, "a job's"},
+	"PurgeIssuesCandidates": {1, "a job's"},
+	"StateInUse":            {1, "whether a state may be deleted"},
 }
 
 var (

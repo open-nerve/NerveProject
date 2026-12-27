@@ -215,7 +215,7 @@ func TestCommentReactionReadSnapshotAndRollback(t *testing.T) {
 	c := w.newComment(t, "alice", id)
 	old := addCommentReaction(t, w, "bob", c.ID, "128077")
 	store := issuepg.New(w.pool)
-	projects := issueProjects{projects: project.Provide(w.pool, nil).IssueProjects}
+	projects := newIssueProjects(project.Provide(w.pool, nil))
 	locks := issueapp.NewLocks(projects, store, authorizerOn(w.pool), newWriteGate(testIssueConfig.WriteGate), postgres.NewTxManager(w.pool, 2*time.Second))
 	ctx := shared.WithActor(pgtest.Soon(t), shared.Actor{UserID: w.ids["alice"]})
 	// A separately committed change after the directory/page read is invisible

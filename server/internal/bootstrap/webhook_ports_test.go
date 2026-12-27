@@ -68,7 +68,7 @@ func TestWebhookAddressesNameTheModulesRefusals(t *testing.T) {
 // module's error: only IP literals, which no resolver answers (spec R16).
 func TestWebhookAddressesOfTheWebhookInstance(t *testing.T) {
 	t.Parallel()
-	client, err := newWebhookOutbound(testConfig(t, unreachableDB, false), "test")
+	client, err := newWebhookOutbound(testConfig(t, unreachableDB, false))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func TestWebhookPortsPostAsTheOutboundClientAnswers(t *testing.T) {
 		}
 	}
 
-	client, err := newWebhookOutbound(testConfig(t, unreachableDB, false), "test")
+	client, err := newWebhookOutbound(testConfig(t, unreachableDB, false))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +266,7 @@ func TestTheWebhookPortsShareTheWorkspaceRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	provided := workspace.Provide(pool, protectedAssetReferences())
-	ports := webhookWorkspaces{directory: provided.WorkspaceDirectory, locks: provided.WorkspaceLocks}
+	ports := webhookWorkspaces{workspaceIDs{directory: provided.WorkspaceDirectory}, provided.WorkspaceLocks}
 	tx := postgres.NewTxManager(pool, 5*time.Second)
 	for _, tt := range []struct {
 		name string

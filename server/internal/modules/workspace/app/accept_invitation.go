@@ -39,9 +39,10 @@ func NewAcceptWorkspaceInvitation(d AcceptInvitationDeps) *AcceptWorkspaceInvita
 		responder: responder{accounts: d.Accounts, invitations: d.Invitations, tokens: invitationTokens{mac: d.MAC}}}
 }
 
-// Execute takes responder's locks, the workspace FOR NO KEY UPDATE, the lock
-// of a write of a membership (M3 design 3.6), then reads the clock and
-// writes (M3 design 3.8). An invitation never changes an active
+// Execute takes the caller's credential lock, whose answer's images it signs,
+// then responder's locks, the workspace FOR NO KEY UPDATE, the lock of a write
+// of a membership (M3 design 3.6), then reads the clock and writes (M3 design
+// 3.8). An invitation never changes an active
 // membership: an active member's invitation is consumed, his role kept. A
 // former member's row is restored with the invitation's role (restore).
 // Anyone else is inserted with it. Then the invitation is accepted, and

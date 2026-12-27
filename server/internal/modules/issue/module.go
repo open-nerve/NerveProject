@@ -27,12 +27,13 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/content"
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres"
+	riveradapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
@@ -76,26 +77,9 @@ type Provided struct {
 }
 
 // Provide builds issue's adapters for the other modules.
-func Provide(pool *pgxpool.Pool, protected []postgres.ProtectedReference) Provided {
-	store := postgresadapter.NewPurgeStore(pool, protected)
-	return Provided{attachmentChanges: store, membershipRemovals: store, AssetParents: store, Purger: purge.New([]purge.Step{
-		{Table: "comment_reactions", Delete: store.PurgeCommentReactions},
-		{Table: "issue_reactions", Delete: store.PurgeIssueReactions},
-		{Table: "issue_mentions", Delete: store.PurgeIssueMentions},
-		{Table: "issue_description_versions", Delete: store.PurgeIssueDescriptionVersions},
-		{Table: "issue_activities", Delete: store.PurgeIssueActivities},
-		{Table: "issue_comments", Protected: true, Delete: store.PurgeIssueComments},
-		{Table: "issue_links", Delete: store.PurgeIssueLinks},
-		{Table: "issue_relations", Delete: store.PurgeIssueRelations},
-		{Table: "issue_assignees", Delete: store.PurgeIssueAssignees},
-		{Table: "issue_labels", Delete: store.PurgeIssueLabels},
-		{Table: "issue_subscribers", Delete: store.PurgeIssueSubscribers},
-		{Table: "draft_issues", Protected: true, Delete: store.PurgeDraftIssues},
-		{Table: "module_issues", Delete: store.PurgeModuleIssues},
-		{Table: "cycle_issues", Delete: store.PurgeCycleIssues},
-		{Table: "intake_issues", Delete: store.PurgeIntakeIssues},
-		{Table: "issues", Protected: true, Delete: store.PurgeIssues},
-	}), IssueCascade: app.NewCascade(store), ListSettings: app.ListSettings{},
+func Provide(pool *pgxpool.Pool, protected []purge.Reference) Provided {
+	store := postgresadapter.New(pool)
+	return Provided{attachmentChanges: store, membershipRemovals: store, AssetParents: store, Purger: store.Purger(protected), IssueCascade: app.NewCascade(store), ListSettings: app.ListSettings{},
 		WorkspaceListSettings: app.WorkspaceListSettings{}, IssueRefs: app.NewIssueRefs(store), NavigationIssues: app.NewNavigationIssues(store),
 		NotificationIssues: notificationIssues{store}, PlanningStats: store}
 }
@@ -106,7 +90,8 @@ func Provide(pool *pgxpool.Pool, protected []postgres.ProtectedReference) Provid
 // ordinary and historical memberships, and complete list state and label
 // catalogs; and which projects have their intake turned on, for the
 // pending counts (M7 P2b spec 2.6).
-// project.Provide's IssueProjects is them, converted (bootstrap/ports.go).
+// project.Provide's Projects, Members, Catalogs, Directory and IssueNumbers
+// are them, converted (bootstrap/issue_ports.go).
 type ProjectPorts interface {
 	app.AssetProjectReader
 	app.RetentionProjects
@@ -129,7 +114,7 @@ type ProjectPorts interface {
 // keep the project's work items from automatic archival; and the names of
 // the listed projects' cycles and modules, in the list's snapshot, which a
 // list ordered by them keys its work items by. planning.Provide's
-// IssueTargets and IssueDirectory are them, converted (bootstrap/ports.go).
+// IssueTargets and IssueDirectory are them, converted (bootstrap/issue_ports.go).
 type PlanningPorts interface {
 	app.PlanningTargets
 	app.OpenPlanning
@@ -185,9 +170,8 @@ type Deps struct {
 	ArchivePolicies      app.ArchivePolicies
 	AutoArchiveInterval  time.Duration
 	TrimVersionsInterval time.Duration
-	DeleteBatch          int
-	DeleteBudget         time.Duration
-	RuntimeNow           func() time.Time
+	// Deletions run the module's deletion job, as every module's.
+	Deletions *rowdeletion.Runner
 	// ReadTx supplies independent, read-only repeatable-read transactions for
 	// issue details and lists. The first target read, authorization, directories
 	// and list queries must all use its context; never call such a list from
@@ -197,27 +181,26 @@ type Deps struct {
 	WriteGate  app.WriteGate
 	Clock      app.Clock
 	Authorizer shared.Authorizer
-	// Projects are project's IssueProjects, converted (bootstrap/ports.go).
+	// Projects are project's ports, converted (bootstrap/issue_ports.go).
 	Projects ProjectPorts
 	// Planning is planning's IssueTargets and IssueDirectory, converted
-	// (bootstrap/ports.go).
+	// (bootstrap/issue_ports.go).
 	Planning PlanningPorts
 	// Workspaces is workspace's WorkspaceDirectory, converted
-	// (bootstrap/ports.go).
+	// (bootstrap/workspace_ports.go).
 	Workspaces interface {
 		app.WorkspaceDirectory
 		app.WorkspaceSharer
 	}
 	Members app.WorkspaceMemberDirectory
-	// Profiles is identity's PublicProfiles, converted (bootstrap/ports.go).
+	// Profiles is identity's PublicProfiles, converted (bootstrap/issue_ports.go).
 	Profiles app.PublicProfiles
 }
 
 // Module is the wired issue module.
 type Module struct {
 	assets               *app.AssetAccess
-	deleteRows           *app.DeleteRows
-	deleteBudget         time.Duration
+	deleteRows           *rowdeletion.Worker[riveradapter.DeleteRowsArgs]
 	uc                   httpadapter.UseCases
 	trimVersions         *app.TrimVersions
 	trimVersionsInterval time.Duration
@@ -248,9 +231,12 @@ func New(d Deps) *Module {
 	update := app.NewIssueUpdate(app.IssueUpdateDeps{Events: d.Events,
 		Answers: answers, Issues: store, States: d.Projects, Labels: d.Projects, Members: d.Projects, Planning: d.Planning, Profiles: d.Profiles, Sanitizer: sanitizer, ContentBindings: d.ContentBindings,
 	})
-	removal := app.NewIssueRemoval(app.IssueRemovalDeps{Events: d.Events, Rows: store, Relations: app.NewRelationDeletions(store, d.Projects)})
+	relations := app.NewRelationDeletions(store, d.Projects)
+	removal := app.NewIssueRemoval(app.IssueRemovalDeps{Events: d.Events, Rows: store, Relations: relations})
 	return &Module{
-		assets: assetAccess, deleteRows: app.NewDeleteRows(app.DeleteRowsDeps{Rows: store, Relations: app.NewRelationDeletions(store, d.Projects), Remaining: store, Tx: d.JobTx, RuntimeNow: d.RuntimeNow, Batch: d.DeleteBatch, Budget: d.DeleteBudget}), deleteBudget: d.DeleteBudget,
+		assets: assetAccess,
+		deleteRows: &rowdeletion.Worker[riveradapter.DeleteRowsArgs]{Runner: d.Deletions, Steps: rowdeletion.Steps{
+			rowdeletion.ProjectScope: store.ProjectDeletion(relations), riveradapter.WorkspaceDraftsScope: store.WorkspaceDraftDeletion()}},
 		trimVersions: app.NewTrimVersions(app.TrimVersionsDeps{Projects: d.Projects, Gate: d.Projects, Rows: store, Tx: d.JobTx}), trimVersionsInterval: d.TrimVersionsInterval,
 		crawlLink: app.NewCrawlLink(app.CrawlLinkDeps{Crawler: d.LinkCrawler, Links: store}), autoArchive: app.NewAutoArchive(app.AutoArchiveDeps{Policies: d.ArchivePolicies, Projects: d.Projects, States: d.Projects, Planning: d.Planning, Issues: store, Tx: d.JobTx, Clock: d.Clock, Events: d.BatchEvents}), autoArchiveInterval: d.AutoArchiveInterval,
 		planningTransfer: app.NewCycleTransfers(store, d.BatchEvents),

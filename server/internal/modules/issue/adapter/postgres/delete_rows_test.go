@@ -15,6 +15,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 )
 
 // inserter inserts the row id of a table under the work item issue of p,
@@ -23,11 +24,44 @@ import (
 type inserter func(t *testing.T, pool *pgxpool.Pool, p project, issue, id, by uuid.UUID, n int)
 
 // batchStatement is one of a deleted project's batch statements: the table
-// it writes, the store's method, and how a row of the table is inserted.
+// it writes, its step's (projectBatch), and how a row of the table is
+// inserted.
 type batchStatement struct {
 	table  string
-	method func(*postgresadapter.Store, context.Context, app.RowBatch) ([]uuid.UUID, error)
 	insert inserter
+}
+
+// projectBatch runs one batch of the step of table in the deletion of a
+// project over s, no other project deleted.
+func projectBatch(ctx context.Context, s *postgresadapter.Store, table string, b rowdeletion.Batch) (rowdeletion.Progress, error) {
+	for _, step := range s.ProjectDeletion(app.NewRelationDeletions(s, relationDeletionProjects{})) {
+		if step.Table == table {
+			return step.Delete(ctx, b)
+		}
+	}
+	return rowdeletion.Progress{}, errors.New("no step deletes " + table)
+}
+
+// A deleted project's tables are deleted in the global order of M4 design
+// 3.5, the drafts and the work items before what hangs from them, and each
+// has a case below.
+func TestProjectDeletionOrder(t *testing.T) {
+	var tables, tested []string
+	for _, step := range postgresadapter.New(nil).ProjectDeletion(nil) {
+		tables = append(tables, step.Table)
+	}
+	want := []string{"draft_issues", "issues", "intake_issues", "issue_assignees", "issue_labels", "cycle_issues", "module_issues", "issue_relations",
+		"issue_links", "issue_subscribers", "issue_mentions", "issue_comments", "issue_reactions", "comment_reactions", "issue_activities",
+		"issue_description_versions"}
+	if !slices.Equal(tables, want) {
+		t.Errorf("the steps %v\nwant      %v", tables, want)
+	}
+	for _, st := range batchStatements {
+		tested = append(tested, st.table)
+	}
+	if slices.Sort(tested); !slices.Equal(tested, slices.Sorted(slices.Values(want))) {
+		t.Errorf("the tables tested %v, want %v", tested, want)
+	}
 }
 
 // child inserts a row of table under the work item, its column the value
@@ -97,36 +131,36 @@ func aRelation(t *testing.T, pool *pgxpool.Pool, p project, issue, id, by uuid.U
 }
 
 var batchStatements = []batchStatement{
-	{"draft_issues", (*postgresadapter.Store).DeleteProjectDraftRows, func(t *testing.T, pool *pgxpool.Pool, p project, _, id, by uuid.UUID, _ int) {
+	{"draft_issues", func(t *testing.T, pool *pgxpool.Pool, p project, _, id, by uuid.UUID, _ int) {
 		exec(t, pool, "INSERT INTO draft_issues(id,workspace_id,project_id,created_by_id,updated_by_id,created_at,updated_at) VALUES($1,$2,$3,$4,$4,$5,$5)", id, p.workspace, p.id, by, now)
 	}},
-	{"issue_mentions", (*postgresadapter.Store).DeleteProjectMentionRows, child("issue_mentions", "mention_id", anAccount)},
-	{"issue_description_versions", (*postgresadapter.Store).DeleteProjectDescriptionVersionRows, func(t *testing.T, pool *pgxpool.Pool, p project, issue, id, by uuid.UUID, _ int) {
+	{"issue_mentions", child("issue_mentions", "mention_id", anAccount)},
+	{"issue_description_versions", func(t *testing.T, pool *pgxpool.Pool, p project, issue, id, by uuid.UUID, _ int) {
 		exec(t, pool, "INSERT INTO issue_description_versions(id,workspace_id,project_id,issue_id,owned_by_id,last_saved_at,created_by_id,updated_by_id,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$5,$5,$6,$6)", id, p.workspace, p.id, issue, by, now)
 	}},
-	{"issues", (*postgresadapter.Store).DeleteProjectIssueRows, func(t *testing.T, pool *pgxpool.Pool, p project, _, id, by uuid.UUID, n int) {
+	{"issues", func(t *testing.T, pool *pgxpool.Pool, p project, _, id, by uuid.UUID, n int) {
 		newIssue(t, pool, p, id, 100+n, by)
 	}},
-	{"intake_issues", (*postgresadapter.Store).DeleteProjectIntakeRows, anIntakeRow},
-	{"issue_assignees", (*postgresadapter.Store).DeleteProjectAssigneeRows, child("issue_assignees", "assignee_id", anAccount)},
-	{"issue_labels", (*postgresadapter.Store).DeleteProjectLabelRows, child("issue_labels", "label_id", aLabel)},
-	{"cycle_issues", (*postgresadapter.Store).DeleteProjectCycleRows, aCycleRow},
-	{"module_issues", (*postgresadapter.Store).DeleteProjectModuleRows, child("module_issues", "module_id", aModule)},
-	{"issue_relations", relationBatch, aRelation},
-	{"issue_links", (*postgresadapter.Store).DeleteProjectLinkRows, func(t *testing.T, pool *pgxpool.Pool, p project, issue, id, by uuid.UUID, n int) {
+	{"intake_issues", anIntakeRow},
+	{"issue_assignees", child("issue_assignees", "assignee_id", anAccount)},
+	{"issue_labels", child("issue_labels", "label_id", aLabel)},
+	{"cycle_issues", aCycleRow},
+	{"module_issues", child("module_issues", "module_id", aModule)},
+	{"issue_relations", aRelation},
+	{"issue_links", func(t *testing.T, pool *pgxpool.Pool, p project, issue, id, by uuid.UUID, n int) {
 		insertLink(t, pool, p, issue, id, by, fmt.Sprintf("http://169.254.169.254/%d", n))
 	}},
-	{"issue_subscribers", (*postgresadapter.Store).DeleteProjectSubscriberRows, child("issue_subscribers", "subscriber_id", anAccount)},
-	{"issue_comments", (*postgresadapter.Store).DeleteProjectCommentRows, child("issue_comments", "actor_id", anAccount)},
-	{"issue_reactions", (*postgresadapter.Store).DeleteProjectReactionRows, func(t *testing.T, pool *pgxpool.Pool, p project, issue, id, by uuid.UUID, n int) {
+	{"issue_subscribers", child("issue_subscribers", "subscriber_id", anAccount)},
+	{"issue_comments", child("issue_comments", "actor_id", anAccount)},
+	{"issue_reactions", func(t *testing.T, pool *pgxpool.Pool, p project, issue, id, by uuid.UUID, n int) {
 		exec(t, pool, "INSERT INTO issue_reactions(id,workspace_id,project_id,issue_id,actor_id,reaction,created_by_id,updated_by_id,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$5,$5,$7,$7)", id, p.workspace, p.id, issue, by, fmt.Sprint(n), now)
 	}},
-	{"comment_reactions", (*postgresadapter.Store).DeleteProjectCommentReactionRows, func(t *testing.T, pool *pgxpool.Pool, p project, issue, id, by uuid.UUID, n int) {
+	{"comment_reactions", func(t *testing.T, pool *pgxpool.Pool, p project, issue, id, by uuid.UUID, n int) {
 		c := uuid.NewV7()
 		exec(t, pool, "INSERT INTO issue_comments(id,workspace_id,project_id,issue_id,actor_id) VALUES($1,$2,$3,$4,$5)", c, p.workspace, p.id, issue, by)
 		exec(t, pool, "INSERT INTO comment_reactions(id,workspace_id,project_id,comment_id,actor_id,reaction,created_by_id,updated_by_id,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$5,$5,$7,$7)", id, p.workspace, p.id, c, by, fmt.Sprint(n), now)
 	}},
-	{"issue_activities", (*postgresadapter.Store).DeleteProjectActivityRows, func(t *testing.T, pool *pgxpool.Pool, p project, issue, id,
+	{"issue_activities", func(t *testing.T, pool *pgxpool.Pool, p project, issue, id,
 		by uuid.UUID, _ int) {
 		exec(t, pool, `INSERT INTO issue_activities (id, workspace_id, project_id, issue_id, actor_id, created_by_id, updated_by_id, created_at,
 			updated_at) VALUES ($1, $2, $3, $4, $5, $5, $5, $6, $6)`, id, p.workspace, p.id, issue, by, now)
@@ -201,9 +235,9 @@ func TestTheBatchStatementsDeleteAProjectsRowsInIDOrder(t *testing.T) {
 
 			rollBack := errors.New("roll back")
 			err := tx.WithinTx(context.Background(), func(ctx context.Context) error {
-				ids, err := st.method(s, ctx, app.RowBatch{ProjectID: web.id, After: c, Limit: 10, By: bob, At: later})
-				if got := slices.SortedFunc(slices.Values(ids), uuid.UUID.Compare); err != nil || fmt.Sprint(got) != fmt.Sprint([]uuid.UUID{d, e}) {
-					t.Errorf("a batch after c = %v, %v; want d and e only", got, err)
+				got, err := projectBatch(ctx, s, st.table, rowdeletion.Batch{Parent: web.id, After: c, Limit: 10, By: bob, At: later})
+				if err != nil || got != rowdeletion.Took(d, e) {
+					t.Errorf("a batch after c = %+v, %v; want d and e only", got, err)
 				}
 				return rollBack
 			})
@@ -211,31 +245,31 @@ func TestTheBatchStatementsDeleteAProjectsRowsInIDOrder(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			var got [][]uuid.UUID
+			var got []rowdeletion.Progress
 			err = tx.WithinTx(context.Background(), func(ctx context.Context) error {
 				for after := (uuid.UUID{}); ; {
-					ids, err := st.method(s, ctx, app.RowBatch{ProjectID: web.id, After: after, Limit: 2, By: bob, At: later})
+					progress, err := projectBatch(ctx, s, st.table, rowdeletion.Batch{Parent: web.id, After: after, Limit: 2, By: bob, At: later})
 					if err != nil {
 						return err
 					}
-					got = append(got, slices.SortedFunc(slices.Values(ids), uuid.UUID.Compare))
-					if len(ids) == 0 || len(got) > 10 {
+					got = append(got, progress)
+					if progress.Candidates == 0 || len(got) > 10 {
 						return nil
 					}
-					after = slices.MaxFunc(ids, uuid.UUID.Compare)
+					after = progress.After
 				}
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
 
-			var want [][]uuid.UUID
+			var want []rowdeletion.Progress
 			for chunk := range slices.Chunk(webRows, 2) {
-				want = append(want, chunk)
+				want = append(want, rowdeletion.Took(chunk...))
 			}
-			want = append(want, nil)
-			if fmt.Sprint(got) != fmt.Sprint(want) {
-				t.Errorf("the batches %v, want %v", got, want)
+			want = append(want, rowdeletion.Took())
+			if !slices.Equal(got, want) {
+				t.Errorf("the batches %+v, want %+v", got, want)
 			}
 			if after := rowsAsText(t, pool, st.table); fmt.Sprint(after) != fmt.Sprint(before) {
 				t.Errorf("the rows but their audit columns:\n%v\nwant them as they were:\n%v", after, before)
@@ -253,9 +287,9 @@ func TestTheBatchStatementsDeleteAProjectsRowsInIDOrder(t *testing.T) {
 
 			cancelled, cancel := context.WithCancel(context.Background())
 			cancel()
-			if ids, err := st.method(s, cancelled, app.RowBatch{ProjectID: ops.id, Limit: 2, By: bob, At: later}); !errors.Is(err, context.Canceled) ||
-				ids != nil {
-				t.Errorf("a batch on a cancelled context = %v, %v; want context.Canceled, not no rows", ids, err)
+			if got, err := projectBatch(cancelled, s, st.table, rowdeletion.Batch{Parent: ops.id, Limit: 2, By: bob, At: later}); !errors.Is(err, context.Canceled) ||
+				got != rowdeletion.Took() {
+				t.Errorf("a batch on a cancelled context = %+v, %v; want context.Canceled, not no rows", got, err)
 			}
 		})
 	}
@@ -296,12 +330,12 @@ func TestABatchPassesOverARowDeletedWhileItWaits(t *testing.T) {
 				alice); err != nil {
 				t.Fatal(err)
 			}
-			var ids []uuid.UUID
+			var got rowdeletion.Progress
 			done := make(chan error, 1)
 			go func() {
 				done <- postgres.NewTxManager(pool, 2*time.Second).WithinTx(soon, func(ctx context.Context) error {
 					var err error
-					ids, err = st.method(s, ctx, app.RowBatch{ProjectID: web.id, After: issue, Limit: 2, By: bob, At: later})
+					got, err = projectBatch(ctx, s, st.table, rowdeletion.Batch{Parent: web.id, After: issue, Limit: 2, By: bob, At: later})
 					return err
 				})
 			}()
@@ -311,19 +345,19 @@ func TestABatchPassesOverARowDeletedWhileItWaits(t *testing.T) {
 			}
 			select {
 			case err := <-done:
-				if got := slices.SortedFunc(slices.Values(ids), uuid.UUID.Compare); err != nil || fmt.Sprint(got) != fmt.Sprint([]uuid.UUID{a, c}) {
-					t.Errorf("the batch = %v, %v; want a and c", got, err)
+				if err != nil || got != rowdeletion.Took(a, c) {
+					t.Errorf("the batch = %+v, %v; want a and c", got, err)
 				}
 			case <-time.After(10 * time.Second):
 				t.Fatal("the batch did not end within 10s")
 			}
-			got := audits(t, pool, st.table)
+			written := audits(t, pool, st.table)
 			for name, row := range map[string]struct {
 				id   uuid.UUID
 				want string
 			}{"a": {a, deletion(later, bob)}, "b": {b, deletion(earlier, alice)}, "c": {c, deletion(later, bob)}} {
-				if got[row.id] != row.want {
-					t.Errorf("%s: %s, want %s", name, got[row.id], row.want)
+				if written[row.id] != row.want {
+					t.Errorf("%s: %s, want %s", name, written[row.id], row.want)
 				}
 			}
 		})
@@ -365,24 +399,4 @@ func audits(t *testing.T, pool *pgxpool.Pool, table string) map[uuid.UUID]string
 		t.Fatal(err)
 	}
 	return out
-}
-
-// Record the actual T7 lock result; an extra fixture lock would hide a missing
-// production lock. The caller supplies the transaction, as for every batch.
-type observedRelationBatch struct {
-	*postgresadapter.Store
-	ids []uuid.UUID
-}
-
-func (r *observedRelationBatch) LockProjectRelationRows(ctx context.Context, b app.RowBatch) ([]app.RelationDeletionRow, error) {
-	rows, err := r.Store.LockProjectRelationRows(ctx, b)
-	for _, row := range rows {
-		r.ids = append(r.ids, row.ID)
-	}
-	return rows, err
-}
-func relationBatch(s *postgresadapter.Store, ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	rows := &observedRelationBatch{Store: s}
-	_, err := app.NewRelationDeletions(rows, relationDeletionProjects{}).ForProject(ctx, b)
-	return rows.ids, err
 }

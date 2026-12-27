@@ -21,7 +21,7 @@ func TestDeleteRowsRiverSnoozeDoesNotSpendAttempts(t *testing.T) {
 		t.Run(offset.String(), func(t *testing.T) {
 			base := time.Now()
 			var calls atomic.Int64
-			f := newDeletionLifecycle(t, func(c *config.Config) { c.Clock.Offset = offset; c.Issue.DeleteBudget = 20 * time.Millisecond }, func() time.Time { return base.Add(time.Duration(calls.Add(1)) * time.Millisecond) }, nil)
+			f := newDeletionLifecycle(t, func(c *config.Config) { c.Clock.Offset = offset; c.Cleanup.DeleteBudget = 20 * time.Millisecond }, func() time.Time { return base.Add(time.Duration(calls.Add(1)) * time.Millisecond) }, nil)
 			w := f.w
 			var ids []uuid.UUID
 			for i := 0; i < 45; i++ {
@@ -58,14 +58,10 @@ func TestDeleteRowsRiverSnoozeDoesNotSpendAttempts(t *testing.T) {
 			if key.asText(t, w.pool, []uuid.UUID{old}) != before {
 				t.Fatal("snooze overwrote old audit")
 			}
-			committed := 0
-			for _, run := range f.execution.snapshot() {
-				if run.Err != nil {
-					t.Fatal(run.Err)
-				}
-				committed += run.Result.Deleted
+			if failures := f.tx.failures(); len(failures) != 0 {
+				t.Fatal(failures)
 			}
-			if committed != len(ids) {
+			if committed := f.tx.committed(); committed != len(ids) {
 				t.Fatalf("committed rows=%d want=%d", committed, len(ids))
 			}
 		})
@@ -119,9 +115,8 @@ func TestDeleteRowsRiverRetriesAndExhausts(t *testing.T) {
 			if !errors.As(failures[0].Outside, &pgerr) || pgerr.Code != "23514" || !strings.Contains(string(got.Errors), pgerr.ConstraintName) {
 				t.Fatal("not original database constraint error", failures, got)
 			}
-			runs := f.execution.snapshot()
-			if len(runs) != 1 || runs[0].Result.Deleted != 1 || runs[0].Err != failures[0].Outside {
-				t.Fatal("partial result or original error lost", runs)
+			if committed := f.tx.committed(); committed != 1 {
+				t.Fatal("partial result lost", committed)
 			}
 			request := deletionWindowRequest{name: "failed deletion remains hidden", actor: "alice", method: "GET", path: "/api/v0/drafts/" + ids[1].String(), want: 404, absentPath: "/api/v0/drafts/" + uuid.NewV7().String()}
 			before := request.checked(t, w)
