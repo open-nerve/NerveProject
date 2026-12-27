@@ -28,7 +28,7 @@ export const ROUTE_FILE_ERROR = "RouteFileError";
 
 /**
  * Whether the error is of a route's file: it is said in place of the page the person goes to, and that page is loaded
- * again. The window's listeners leave it: a load of theirs would be of the page she leaves.
+ * again. The window's listeners leave it: a load of theirs would be of the page they leave.
  */
 export const isRouteFileError = (error: unknown): boolean => error instanceof Error && error.name === ROUTE_FILE_ERROR;
 
