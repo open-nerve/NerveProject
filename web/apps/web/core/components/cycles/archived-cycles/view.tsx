@@ -6,7 +6,7 @@
 
 import { observer } from "mobx-react";
 // components
-import { CyclesList } from "@/components/cycles/list";
+import { CyclesList } from "@/components/cycles/list/root";
 import { CyclesListMap } from "@/components/cycles/list/cycles-list-map";
 // hooks
 import { useCycleFilters } from "@/hooks/store/use-cycle-filters";

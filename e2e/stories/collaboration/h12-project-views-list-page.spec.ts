@@ -165,7 +165,9 @@ test("H12 (page): alice's list of Web's views, the last changed first, searched 
 
   // The order: by name, the last first, then the first first; by creation, the first first.
   const order = async (current: string, item: string) => {
-    await pageMain(page).getByRole("button", { name: current, exact: true }).click();
+    await pageMain(page)
+      .getByRole("button", { name: `Order by: ${current}`, exact: true })
+      .click();
     await page.getByRole("menu").getByRole("menuitem", { name: item, exact: true }).click();
     await expect(page.getByRole("menu")).toHaveCount(0);
   };

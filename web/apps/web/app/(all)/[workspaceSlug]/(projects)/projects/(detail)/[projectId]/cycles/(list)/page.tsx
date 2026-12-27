@@ -12,7 +12,7 @@ import { Header, EHeaderVariant } from "@nerve/ui";
 import { calculateTotalFilters } from "@nerve/utils";
 // components
 import { PageHead } from "@/components/core/page-title";
-import { CycleAppliedFiltersList } from "@/components/cycles/applied-filters";
+import { CycleAppliedFiltersList } from "@/components/cycles/applied-filters/root";
 import { CyclesView } from "@/components/cycles/cycles-view";
 import { PlanningDisabled } from "@/components/planning/disabled";
 import { ReadFailure } from "@/components/common/read-failure";

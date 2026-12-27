@@ -70,7 +70,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
   const workspace = useRouteWorkspace();
   const { allowPermissions } = useUserPermissions();
   const { t } = useTranslation();
-  const refuse = useFormRefusal(FIELDS, {});
+  const refuse = useFormRefusal(FIELDS);
   const nameRule = useWorkspaceNameRule();
   const copyLink = useCopyLink();
 

@@ -3,11 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { orderBy } from "lodash-es";
 // nerve imports
 import type { View } from "@nerve/api-client";
 import type { TViewFiltersSortBy, TViewFiltersSortKey } from "@nerve/types";
-import { satisfiesDateFilter } from "@nerve/utils";
+import { compareNames, satisfiesDateFilter } from "@nerve/utils";
 
 /**
  * The filters of a project's views list (P6a spec 2.3): its views' owners, and their dates of creation; and whether it
@@ -47,10 +46,10 @@ export const FIRST_CHOICES: ViewListChoices = {
 };
 
 /** What the list orders a view by, for each order. */
-const ORDER_OF: Record<TViewFiltersSortKey, (view: View) => string | number> = {
-  name: (view) => view.name.toLowerCase(),
-  created_at: (view) => Date.parse(view.created_at),
-  updated_at: (view) => Date.parse(view.updated_at),
+const ORDER_OF: Record<TViewFiltersSortKey, (a: View, b: View) => number> = {
+  name: (a, b) => compareNames(a.name, b.name),
+  created_at: (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
+  updated_at: (a, b) => Date.parse(a.updated_at) - Date.parse(b.updated_at),
 };
 
 /**
@@ -78,7 +77,8 @@ export function viewsShown(views: View[], choices: ViewListChoices, favored: (vi
       passes(view, choices.filters) &&
       (!choices.filters.favorites || favored(view.id))
   );
-  return orderBy(shown, [ORDER_OF[choices.sortKey]], [choices.sortBy]);
+  const compare = ORDER_OF[choices.sortKey];
+  return shown.toSorted((a, b) => (choices.sortBy === "desc" ? compare(b, a) : compare(a, b)));
 }
 
 /**

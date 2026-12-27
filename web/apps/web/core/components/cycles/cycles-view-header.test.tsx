@@ -4,7 +4,7 @@ import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CycleFilterStore } from "@/store/planning/cycle_filter.store";
-import { CycleAppliedFiltersList } from "./applied-filters";
+import { CycleAppliedFiltersList } from "./applied-filters/root";
 import { CyclesViewHeader } from "./cycles-view-header";
 
 // What a project's cycles list and its archive are searched and filtered by (P5a spec 2.3, 2.5, R4): the search, and

@@ -56,7 +56,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   const [isSubmitting, setSubmitting] = useState(false);
   const [imageFailure, setImageFailure] = useState(false);
   const capture = useDetailScope(workspaceSlug, projectId, `${comment.issue_id}:${comment.id}:${isEditing}`);
-  const refusal = useFormRefusal(["comment_html"], {});
+  const refusal = useFormRefusal(["comment_html"]);
   const errorId = useId();
   const { t } = useTranslation();
   // form info

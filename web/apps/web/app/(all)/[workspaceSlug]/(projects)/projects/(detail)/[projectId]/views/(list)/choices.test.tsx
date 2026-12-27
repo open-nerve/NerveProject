@@ -135,7 +135,10 @@ it("searches the views' names as typed, whatever its case", async () => {
 it("orders the views as chosen, the last changed first as the page opens", async () => {
   await listed(three);
   expect(rows()).toEqual(["Mine", "Triage", "Bugs"]);
+  // the menu's button says what it does, not the order alone
+  expect(named("common.order_by.label: project_view.sort_by.updated_at", header())).toBeDefined();
   await order("project_view.sort_by.name");
+  expect(named("common.order_by.label: project_view.sort_by.name", header())).toBeDefined();
   expect(rows()).toEqual(["Triage", "Mine", "Bugs"]);
   await order("common.order_by.asc");
   expect(rows()).toEqual(["Bugs", "Mine", "Triage"]);

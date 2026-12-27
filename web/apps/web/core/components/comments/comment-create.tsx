@@ -77,7 +77,7 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
   /** The comments sent from here: the next one chooses its files anew. */
   const [sent, setSent] = useState(0);
   const capture = useDetailScope(workspaceSlug, projectId, entityId);
-  const formRefusal = useFormRefusal(["comment_html"], {});
+  const formRefusal = useFormRefusal(["comment_html"]);
   const errorId = useId();
   const { t } = useTranslation();
   // store hooks

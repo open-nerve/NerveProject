@@ -52,7 +52,7 @@ export const CyclePeekOverview = observer(function CyclePeekOverview(props: Prop
   // nerve hooks
   const { t } = useTranslation();
   // store hooks
-  const { fetchCycle, fetchProgress } = useCycles();
+  const { fetchCycle, fetchProgress, getCycleById } = useCycles();
   const [peekCycle, peek] = usePeekCycle();
   const read = useSessionSWR(peekCycle ? ["CYCLE", peekCycle] : null, (id) => fetchCycle(id));
   const progress = useSessionSWR(peekCycle ? ["CYCLE_PROGRESS", peekCycle] : null, (id) => fetchProgress(id));
@@ -60,6 +60,9 @@ export const CyclePeekOverview = observer(function CyclePeekOverview(props: Prop
   if (!peekCycle) return null;
 
   const failed = [read, progress].filter((fetch) => fetch.error !== undefined);
+  // the route's project's cycles alone, as a cycle's own page: one of another project is not found here
+  const held = getCycleById(peekCycle);
+  const isElsewhere = held !== undefined && held.project_id !== projectId;
   const handleClose = () => peek(null);
   return (
     <div
@@ -69,7 +72,7 @@ export const CyclePeekOverview = observer(function CyclePeekOverview(props: Prop
           "0px 1px 4px 0px rgba(0, 0, 0, 0.06), 0px 2px 4px 0px rgba(16, 24, 40, 0.06), 0px 1px 8px -1px rgba(16, 24, 40, 0.06)",
       }}
     >
-      {failed.length > 0 ? (
+      {isElsewhere || failed.length > 0 ? (
         <>
           {/* the sidebar's close, which the panel has without the sidebar */}
           <button
@@ -80,7 +83,13 @@ export const CyclePeekOverview = observer(function CyclePeekOverview(props: Prop
           >
             <ChevronRightOutline className="size-4 text-secondary" aria-hidden="true" />
           </button>
-          <ReadFailure error={failed[0]?.error} onRetry={() => failed.forEach((fetch) => void fetch.mutate())} />
+          {isElsewhere ? (
+            <div role="alert" className="flex size-full items-center justify-center text-13 text-secondary">
+              {t("project_cycles.not_found.title")}
+            </div>
+          ) : (
+            <ReadFailure error={failed[0]?.error} onRetry={() => failed.forEach((fetch) => void fetch.mutate())} />
+          )}
         </>
       ) : (
         // Keyed by the cycle previewed (v0 design 7.7), as a cycle's own page is: the preview of another mounts its
