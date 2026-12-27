@@ -75,6 +75,8 @@ test("G3 (page): a right-click on Beta's row opens its menu, inert while closed,
   db,
   signedInPage,
 }, testInfo) => {
+  // 37 s on CI
+  test.setTimeout(90_000);
   const { admin, mem, nia, gus, wanda, slug, web, token } = await cyclePagesWorld(api, testInfo);
   const path = cyclesPath(slug, web.id);
   // Alpha, mem's, and Beta, the admin's, a month and two months ahead by nerve's clock (a1 to a14, b1 to b14); Done,
