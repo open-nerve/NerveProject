@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"fmt"
 	"log/slog"
 	"math"
 	"strings"
@@ -54,14 +55,15 @@ func TestPurgeConfiguration(t *testing.T) {
 	})
 	type refusal struct {
 		key    string
+		value  any
 		change func(*Config)
 		valid  bool
 	}
 	tests := []refusal{
-		{"cleanup.purge_interval", func(c *Config) { c.Cleanup.PurgeInterval = 999 * time.Millisecond }, false},
-		{"cleanup.purge_interval", func(c *Config) { c.Cleanup.PurgeInterval = time.Second }, true},
-		{"issue.trim_versions_interval", func(c *Config) { c.Issue.TrimVersionsInterval = 999 * time.Millisecond }, false},
-		{"issue.trim_versions_interval", func(c *Config) { c.Issue.TrimVersionsInterval = time.Second }, true},
+		{"cleanup.purge_interval", 999 * time.Millisecond, func(c *Config) { c.Cleanup.PurgeInterval = 999 * time.Millisecond }, false},
+		{"cleanup.purge_interval", time.Second, func(c *Config) { c.Cleanup.PurgeInterval = time.Second }, true},
+		{"issue.trim_versions_interval", 999 * time.Millisecond, func(c *Config) { c.Issue.TrimVersionsInterval = 999 * time.Millisecond }, false},
+		{"issue.trim_versions_interval", time.Second, func(c *Config) { c.Issue.TrimVersionsInterval = time.Second }, true},
 	}
 	for key, batch := range map[string]func(*Config) *int{
 		"cleanup.purge_batch":       func(c *Config) *int { return &c.Cleanup.PurgeBatch },
@@ -71,7 +73,7 @@ func TestPurgeConfiguration(t *testing.T) {
 		"navigation.delete_batch":   func(c *Config) *int { return &c.Navigation.DeleteBatch },
 	} {
 		for value, valid := range map[int]bool{0: false, 1: true, math.MaxInt32: true, math.MaxInt32 + 1: false} {
-			tests = append(tests, refusal{key, func(c *Config) { *batch(c) = value }, valid})
+			tests = append(tests, refusal{key, value, func(c *Config) { *batch(c) = value }, valid})
 		}
 	}
 	for key, budget := range map[string]func(*Config) *time.Duration{
@@ -81,11 +83,11 @@ func TestPurgeConfiguration(t *testing.T) {
 		"navigation.delete_budget":   func(c *Config) *time.Duration { return &c.Navigation.DeleteBudget },
 	} {
 		for value, valid := range map[time.Duration]bool{-time.Second: false, 0: false, 1: true, 4 * time.Minute: true, 4*time.Minute + 1: false, math.MaxInt64: false} {
-			tests = append(tests, refusal{key, func(c *Config) { *budget(c) = value }, valid})
+			tests = append(tests, refusal{key, value, func(c *Config) { *budget(c) = value }, valid})
 		}
 	}
 	for _, tt := range tests {
-		t.Run(tt.key, func(t *testing.T) {
+		t.Run(fmt.Sprintf("%s=%v", tt.key, tt.value), func(t *testing.T) {
 			cfg := load(t)
 			tt.change(&cfg)
 			err := cfg.validate()

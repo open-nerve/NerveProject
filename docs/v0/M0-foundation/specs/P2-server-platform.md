@@ -320,7 +320,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error
 ```go
 func Serve(ctx context.Context, cfg config.Config, logOut io.Writer) error
 func MigrateUp(ctx context.Context, cfg config.Config, out io.Writer) error
-func MigrateDown(ctx context.Context, cfg config.Config, out io.Writer) error
+func MigrateDown(ctx context.Context, cfg config.Config, destroyData bool, out io.Writer) error // destroyData 自 M8 起
 func MigrateStatus(ctx context.Context, cfg config.Config, out io.Writer) error
 ```
 - **`Serve`**：创建 logger（写到 `logOut`，即 stderr）→ 打印生效的配置（打码）→ 创建连接池和迁移执行器 → 注册就绪检查、创建路由（P3 起在这里挂模块）→ `database.auto_migrate=true` 时先执行迁移并逐条记录日志（迁移失败则退出）→ 监听并服务，直到 ctx 结束 → 按"迁移执行器、连接池"的顺序释放资源。

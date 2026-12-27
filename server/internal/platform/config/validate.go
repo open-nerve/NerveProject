@@ -179,9 +179,9 @@ func (a AuthConfig) validate(env string, fail func(key, format string, args ...a
 
 // maxJobBudget bounds the budget of a job that works in batches, after which a
 // run gives its worker back and goes on later. A run may take its budget and 5s
-// more, and this keeps that under the five minutes after which River takes back
-// a run that a killed process left (jobs' rescueAfter): River waits longer than
-// those for a job that may itself run longer.
+// more. River takes back what a killed process left after five minutes (jobs'
+// rescueAfter), or after what a run may take when that is longer: under this
+// bound it never is.
 const maxJobBudget = 4 * time.Minute
 
 func validateJobBudget(key string, budget time.Duration, fail func(key, format string, args ...any)) {
