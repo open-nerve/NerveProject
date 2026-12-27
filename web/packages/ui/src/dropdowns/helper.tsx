@@ -18,7 +18,7 @@ interface IDropdownProps {
   disabled?: boolean;
   input?: boolean;
   label?: string | React.ReactNode;
-  maxHeight?: "sm" | "rg" | "md" | "lg" | "xl" | "2xl";
+  maxHeight?: "sm" | "rg" | "md" | "lg" | "2xl";
   noChevron?: boolean;
   chevronClassName?: string;
   onOpen?: () => void;

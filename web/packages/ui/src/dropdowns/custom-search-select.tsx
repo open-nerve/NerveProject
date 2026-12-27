@@ -208,7 +208,6 @@ export function CustomSearchSelect<T extends string | number>(props: ICustomSear
                   <div
                     className={cn("vertical-scrollbar mt-2 scrollbar-xs space-y-1 overflow-y-scroll px-2", {
                       "max-h-96": maxHeight === "2xl",
-                      "max-h-80": maxHeight === "xl",
                       "max-h-60": maxHeight === "lg",
                       "max-h-48": maxHeight === "md",
                       "max-h-36": maxHeight === "rg",
