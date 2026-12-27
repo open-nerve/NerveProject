@@ -310,6 +310,33 @@ test("C12 (review): creation keeps its drag-disabled editor isolated from the mo
   await expectListPageQuiet(page, watch);
 });
 
+test("C12 (review): the icon of a callout between two blocks is chosen in its panel, and saved", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "Callout icon",
+    description_html:
+      '<p>Before</p><div data-block-type="callout-component" data-logo-in-use="emoji" data-emoji-unicode="128161"><p>Tip</p></div><p>After</p>',
+  });
+  const watch = await openIssueDetail(page, seed, issue);
+  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  // The panel marks the blocks around the callout as it opens. ProseMirror took the marks for changes of the text and
+  // drew the callout again, which closed the panel.
+  await editor.getByRole("button", { name: "Callout icon", exact: true }).click();
+  await page.getByRole("tab", { name: "Icon", exact: true }).click();
+  const saved = await answerTo(page, "PATCH", `/api/v0/issues/${issue.id}`, () =>
+    page.getByRole("button", { name: "Bell", exact: true }).click()
+  );
+  expect(saved.status()).toBe(200);
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await page.reload();
+  await expect(editor.locator(".editor-callout-component svg.lucide-bell")).toBeVisible();
+  await expect(editor.locator("p")).toHaveText(["Before", "Tip", "After"]);
+  await expectListPageQuiet(page, watch);
+});
+
 test("C12 (review): code copy is reachable by native Tab with a named tooltip and copies that code", async ({
   api,
   page,
