@@ -222,7 +222,13 @@
       "select_all": "Select all",
       "deselect_all": "Deselect all"
     },
-    "open_in_full_screen": "Open work item in full screen"
+    "open_in_full_screen": "Open work item in full screen",
+    "move": {
+      "to_top": "Move to top",
+      "up": "Move up",
+      "down": "Move down",
+      "to_bottom": "Move to bottom"
+    }
   },
   "sub_work_item": {
     "update": {

@@ -222,7 +222,13 @@
       "select_all": "全选",
       "deselect_all": "取消全选"
     },
-    "open_in_full_screen": "在全屏中打开工作项"
+    "open_in_full_screen": "在全屏中打开工作项",
+    "move": {
+      "to_top": "移到最前",
+      "up": "上移",
+      "down": "下移",
+      "to_bottom": "移到最后"
+    }
   },
   "sub_work_item": {
     "update": {

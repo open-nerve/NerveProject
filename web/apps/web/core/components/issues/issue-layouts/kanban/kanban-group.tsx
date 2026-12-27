@@ -45,6 +45,7 @@ import { useJoinRefusalWarning } from "@/hooks/use-refusal-toast";
 import { GroupDragOverlay } from "../group-drag-overlay";
 import type { TRenderQuickActions } from "../list/list-view-types";
 import { KanbanQuickAddIssueButton, QuickAddIssueRoot, useGroupQuickAddPrefill } from "../quick-add";
+import { OrderedRows } from "../row-move";
 import { KanbanIssueBlocksList } from "./blocks-list";
 
 interface IKanbanGroup {
@@ -235,18 +236,26 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
         orderBy={orderBy}
         isDraggingOverColumn={isDraggingOverColumn}
       />
-      <KanbanIssueBlocksList
-        sub_group_id={sub_group_id}
+      <OrderedRows
+        ordered={canDragIssuesInCurrentGrouping && !canOverlayBeVisible}
         groupId={groupId}
-        issueIds={issueIds || []}
-        displayProperties={displayProperties}
-        updateIssue={updateIssue}
-        quickActions={quickActions}
-        canEditProperties={canEditProperties}
-        scrollableContainerRef={scrollableContainerRef}
-        canDropOverIssue={!canOverlayBeVisible}
-        canDragIssuesInCurrentGrouping={canDragIssuesInCurrentGrouping}
-      />
+        subGroupId={sub_group_id}
+        issues={"currentList" in issues ? issues : undefined}
+        drop={handleOnDrop}
+      >
+        <KanbanIssueBlocksList
+          sub_group_id={sub_group_id}
+          groupId={groupId}
+          issueIds={issueIds || []}
+          displayProperties={displayProperties}
+          updateIssue={updateIssue}
+          quickActions={quickActions}
+          canEditProperties={canEditProperties}
+          scrollableContainerRef={scrollableContainerRef}
+          canDropOverIssue={!canOverlayBeVisible}
+          canDragIssuesInCurrentGrouping={canDragIssuesInCurrentGrouping}
+        />
+      </OrderedRows>
 
       {shouldLoadMore && (
         <>

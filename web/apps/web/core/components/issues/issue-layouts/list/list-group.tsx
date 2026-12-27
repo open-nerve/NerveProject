@@ -38,6 +38,7 @@ import { GroupDragOverlay } from "../group-drag-overlay";
 import { ListQuickAddIssueButton, QuickAddIssueRoot, useGroupQuickAddPrefill } from "../quick-add";
 import type { GroupDropLocation } from "../group-drop";
 import { dropRefusal, getDestinationFromDropPayload, getSourceFromDropPayload } from "../group-drop";
+import { OrderedRows } from "../row-move";
 import { IssueBlocksList } from "./blocks-list";
 import { HeaderGroupByCard } from "./headers/group-by-card";
 import type { TRenderQuickActions } from "./list-view-types";
@@ -242,17 +243,24 @@ export const ListGroup = observer(function ListGroup(props: Props) {
             isDraggingOverColumn={isDraggingOverColumn}
           />
           {groupIssueIds && (
-            <IssueBlocksList
-              issueIds={groupIssueIds}
+            <OrderedRows
+              ordered={isDragAllowed && !canOverlayBeVisible}
               groupId={group.id}
-              updateIssue={updateIssue}
-              quickActions={quickActions}
-              displayProperties={displayProperties}
-              canEditProperties={canEditProperties}
-              containerRef={containerRef}
-              isDragAllowed={isDragAllowed}
-              canDropOverIssue={!canOverlayBeVisible}
-            />
+              issues={"currentList" in issues ? issues : undefined}
+              drop={handleOnDrop}
+            >
+              <IssueBlocksList
+                issueIds={groupIssueIds}
+                groupId={group.id}
+                updateIssue={updateIssue}
+                quickActions={quickActions}
+                displayProperties={displayProperties}
+                canEditProperties={canEditProperties}
+                containerRef={containerRef}
+                isDragAllowed={isDragAllowed}
+                canDropOverIssue={!canOverlayBeVisible}
+              />
+            </OrderedRows>
           )}
 
           {shouldLoadMore && (
