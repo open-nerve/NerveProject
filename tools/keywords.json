@@ -4003,13 +4003,13 @@
     {
       "id": "untranslated-text",
       "phase": "M8/P7",
-      "why": "web 应用、编辑器与几个共用包里看得到、读屏读得到的字都经翻译：数据里放键（i18n_…），画的时候才翻——组件用 useTranslation，不归 React 画的用 translate 与 onLanguageChange；日期与相对时间用 @nerve/utils 的 datetime.ts，把界面的语言给它。这条挡又写死的英文：会显示或念出来的属性，与写到元素上的同一类属性；名为 name、label、title、description、placeholder、heading、tooltip… 的数据；元素里的文字；任何位置上大写开头、不止一个词的一句（属性值、数据、数组、参数、默认值、变量、return）；数据、return、=>、条件表达式、&& 与 ||、{} 里大写开头的单个词，名字带 label、title、text、message 一类的变量也算。仍认不出：一，小写开头的，除非是带引号的属性值（label=\"…\"）、写到元素上的属性、元素里的文字，或上面那几类数据里不止一个词的；二，全大写的词（HEX、OK），除非在上面那几类属性与数据里；三，以 ${…} 开头的模板；四，单个词作参数、数组的一项、接在 + 后面，或放进名字不像文字的变量；五，会显示给人的 Error 的 message——console 与 Error 的英文算给开发的人看的，显示出来的 message 要给键；六，写死的中文。不算文字的：注释，键盘的键名（Enter、Delete、Mod-e…）、字体名、网址、日期的格式（MMM dd）、拿来比较的值（=== \"…\"）、加引号的属性名，两个图标名录 lucide-icons.tsx、material-icons.tsx，和只在开发时才有的出错页 error/dev.tsx。别的大写单词不是给人看的（状态名一类），放进常量。键有没有定义由 tools/i18n-keys.mjs 查",
+      "why": "web 应用、编辑器与几个共用包里看得到、读屏读得到的字都经翻译：数据里放键（i18n_…），画的时候才翻——组件用 useTranslation，不归 React 画的用 translate 与 onLanguageChange；日期与相对时间用 @nerve/utils 的 datetime.ts，把界面的语言给它。这条挡又写死的英文：会显示或念出来的属性，与写到元素上的同一类属性；名为 name、label、title、description、placeholder、heading、tooltip… 的数据；元素里的文字；任何位置上大写开头、不止一个词的一句（属性值、数据、数组、参数、默认值、变量、return）；数据、return、=>、条件表达式、&& 与 ||、{} 里大写开头的单个词，名字带 label、title、text、message 一类的变量也算。仍认不出：一，小写开头的，除非是带引号的属性值（label=\"…\"）、写到元素上的属性、元素里的文字（{n === 1 ? \"link\" : \"links\"} 这样由 ?、&& 写出来的也算，括号之后的不算），或上面那几类数据里不止一个词的；二，全大写的词（HEX、OK），除非在上面那几类属性与数据里；三，以 ${…} 开头的模板；四，单个词作参数、数组的一项、接在 + 后面，或放进名字不像文字的变量；五，会显示给人的 Error 的 message——console 与 Error 的英文算给开发的人看的，显示出来的 message 要给键；六，写死的中文。不算文字的：注释，键盘的键名（Enter、Delete、Mod-e…）、字体名、网址、日期的格式（MMM dd）、拿来比较的值（=== \"…\"）、加引号的属性名，两个图标名录 lucide-icons.tsx、material-icons.tsx，和只在开发时才有的出错页 error/dev.tsx。别的大写单词不是给人看的（状态名一类），放进常量。键有没有定义由 tools/i18n-keys.mjs 查",
       "files": {
         "source": "^web/(?:apps/web/(?:app|core)|packages/(?:constants|editor|hooks|i18n|propel|shared-state|types|ui|utils)/src)/(?!(?:.*/)?(?:[^/]*\\.(?:test|typecheck)\\.tsx?|fake-[^/]*|editor-test-fixture\\.tsx?|(?:lucide|material)-icons\\.tsx|error/dev\\.tsx)$).*\\.tsx?$",
         "flags": ""
       },
       "content": {
-        "source": "(?<!(?:^[ \\t]*/?\\*|(?<![:\"'`])//).*)(?:\\b(?:aria-(?:label|description|roledescription|valuetext)|ariaLabel|title|alt|placeholder|label|tooltip\\w*)=(?:\"(?!https?://)[^\"]*[A-Za-z]|\\{[^{}]*[\"'`][A-Z])[^\"\\n]*|(?:\\.(?:title|ariaLabel|alt|placeholder|textContent|innerText)\\s*=|\\bsetAttribute\\(\\s*\"(?:aria-(?:label|description|roledescription|valuetext)|title|alt|(?:data-)?placeholder)\",)\\s*[\"'`][^\"'`\\n]*[A-Za-z][^\\n]*|\\b(?:name|label|title|description|placeholder|heading|tooltip\\w*)\\??:\\s*[\"'`](?:[A-Z]|[^\"'`\\n]* )[^\\n]*|(?:\\breturn|=>|(?<![=!]=)=|[:?{(\\[,+]|&&|\\|\\|)\\s*(?<!(?:\\bconsole\\.\\w+|\\b(?:(?:new|throw) \\w*(?:Error|Exception)|super))\\(\\s*|\\b(?:fontF|f)amily:\\s*)[\"'`](?:[A-Z][a-z]+(?:[-/'’][a-z]+)?|(?!MMM)[A-Z]{2,}|A(?= [a-z]))[,.:!?…]*(?: \\S|(?<=[.!?…])[\"'`])(?![^\"'`\\n]*[\"'`]:)[^\\n]*|(?:\\breturn|=>|[:?{]|&&|\\|\\||\\b\\w*(?:[Ll]abel|[Tt]itle|[Pp]laceholder|[Tt]ext|[Mm]essage|[Tt]ooltip|[Hh]eading|[Dd]escription)\\w*\\s*=)\\s*(?<!(?:\\bconsole\\.\\w+|\\b(?:(?:new|throw) \\w*(?:Error|Exception)|super))\\(\\s*|\\b(?:fontF|f)amily:\\s*)[\"'`](?!(?:Enter|Escape|Esc|Tab|Space|Backspace|Delete|Insert|Shift|Control|Ctrl|Alt|Option|Meta|Cmd|Command|Mod|Home|End|Page(?:Up|Down)|Arrow(?:Up|Down|Left|Right))(?:-|[\"'`]))[A-Z][a-z]+(?:[-/][a-z]+)?[\"'`](?!:)[^\\n]*|[>}](?=[^<>{}]*[a-z])(?!\\s*&\\w+;\\s*<)[^<>{}]*</|[>}]\\s*[A-Z][a-z]*\\s[^<>{}=();]*[<{]|<(?:(?:p|span|div|button|label|li|a|h[1-6])(?:\\s[^<>]*)?)?>\\s*[a-z][^<>{}=();]*[<{])",
+        "source": "(?<!(?:^[ \\t]*/?\\*|(?<![:\"'`])//).*)(?:\\b(?:aria-(?:label|description|roledescription|valuetext)|ariaLabel|title|alt|placeholder|label|tooltip\\w*)=(?:\"(?!https?://)[^\"]*[A-Za-z]|\\{[^{}]*[\"'`][A-Z])[^\"\\n]*|(?:\\.(?:title|ariaLabel|alt|placeholder|textContent|innerText)\\s*=|\\bsetAttribute\\(\\s*\"(?:aria-(?:label|description|roledescription|valuetext)|title|alt|(?:data-)?placeholder)\",)\\s*[\"'`][^\"'`\\n]*[A-Za-z][^\\n]*|\\b(?:name|label|title|description|placeholder|heading|tooltip\\w*)\\??:\\s*[\"'`](?:[A-Z]|[^\"'`\\n]* )[^\\n]*|(?:\\breturn|=>|(?<![=!]=)=|[:?{(\\[,+]|&&|\\|\\|)\\s*(?<!(?:\\bconsole\\.\\w+|\\b(?:(?:new|throw) \\w*(?:Error|Exception)|super))\\(\\s*|\\b(?:fontF|f)amily:\\s*)[\"'`](?:[A-Z][a-z]+(?:[-/'’][a-z]+)?|(?!MMM)[A-Z]{2,}|A(?= [a-z]))[,.:!?…]*(?: \\S|(?<=[.!?…])[\"'`])(?![^\"'`\\n]*[\"'`]:)[^\\n]*|(?:\\breturn|=>|[:?{]|&&|\\|\\||\\b\\w*(?:[Ll]abel|[Tt]itle|[Pp]laceholder|[Tt]ext|[Mm]essage|[Tt]ooltip|[Hh]eading|[Dd]escription)\\w*\\s*=)\\s*(?<!(?:\\bconsole\\.\\w+|\\b(?:(?:new|throw) \\w*(?:Error|Exception)|super))\\(\\s*|\\b(?:fontF|f)amily:\\s*)[\"'`](?!(?:Enter|Escape|Esc|Tab|Space|Backspace|Delete|Insert|Shift|Control|Ctrl|Alt|Option|Meta|Cmd|Command|Mod|Home|End|Page(?:Up|Down)|Arrow(?:Up|Down|Left|Right))(?:-|[\"'`]))[A-Z][a-z]+(?:[-/][a-z]+)?[\"'`](?!:)[^\\n]*|[>}](?=[^<>{}]*[a-z])(?!\\s*&\\w+;\\s*<)[^<>{}]*</|[>}]\\s*[A-Z][a-z]*\\s[^<>{}=();]*[<{]|<(?:(?:p|span|div|button|label|li|a|h[1-6])(?:\\s[^<>]*)?)?>\\s*[a-z][^<>{}=();]*[<{]|(?:^[ \\t]*|[>}][ \\t]*)\\{[^{}(\\n]*(?:\\?|&&)\\s*[\"'`][^\"'`$\\n]*[a-z]{2}[^\\n]*)",
         "flags": "m"
       },
       "samples": {
@@ -4050,7 +4050,9 @@
           "    ascendingOrderTitle: \"New\",",
           "      loading: \"Deleting\",",
           "        <h1>Looks like something went wrong!</h1>",
-          "      <a href=\"https://example.com\" title=\"Open link\">"
+          "      <a href=\"https://example.com\" title=\"Open link\">",
+          "      {issue.link_count ?? 0} {issue.link_count === 1 ? \"link\" : \"links\"}",
+          "          {remainingCount > 0 && ` and ${remainingCount} more`}"
         ],
         "miss": [
           "          aria-label={t(\"editor.copy_code\")}",
@@ -4083,7 +4085,9 @@
           "    controller.abort(new DOMException(\"Invitation view ended\", \"AbortError\"));",
           "  onCreated(workspace, values.organization_size === \"Just myself\");",
           "            placeholder=\"https://example.com/hooks/nerve\"",
-          "  day: \"MMM dd, yyyy\","
+          "  day: \"MMM dd, yyyy\",",
+          "            {t(own ? \"leave\" : \"remove\")}",
+          "            {identifier ? `${identifier}-${issue.sequence_id}` : issue.name}"
         ],
         "files": {
           "hit": [
