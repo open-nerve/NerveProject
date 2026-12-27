@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+// oxlint-disable-next-line no-restricted-imports -- what wraps it
 import { Popover as HeadlessReactPopover, Transition } from "@headlessui/react";
 import { MoreVerticalOutline } from "@makeplane/propel/icons";
 import type { Ref } from "react";

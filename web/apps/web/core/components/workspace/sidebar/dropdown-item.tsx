@@ -7,6 +7,7 @@
 import { observer } from "mobx-react";
 import { useParams, Link } from "react-router";
 import { SettingsOutline, TickOutline, UserPlusOutline } from "@makeplane/propel/icons";
+// oxlint-disable-next-line no-restricted-imports -- an entry of the workspaces' menu, with links inside it
 import { Menu } from "@headlessui/react";
 // nerve imports
 import { EUserPermissions, ROLE_DETAILS } from "@nerve/constants";

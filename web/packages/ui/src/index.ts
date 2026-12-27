@@ -5,7 +5,6 @@
  */
 
 export * from "./breadcrumbs";
-export * from "./card";
 export * from "./content-wrapper";
 export * from "./control-link";
 export * from "./drag-handle";

@@ -87,12 +87,19 @@ export type ICustomSearchSelectProps<T extends string | number> = IDropdownProps
   CustomSearchSelectProps<T> &
   (SingleValueProps<T> | MultipleValuesProps<T>);
 
-export interface ICustomMenuItemProps {
+export type ICustomMenuItemProps = {
   children: React.ReactNode;
-  disabled?: boolean;
-  onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   className?: string;
-}
+  /** The item's hint under the pointer, and its name when its content has none (an icon alone). */
+  title?: string;
+} & (
+  | { render?: undefined; disabled?: boolean; onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void }
+  /**
+   * The link the item is, in place of a button: Enter on the item follows it as a click does, and the browser opens it
+   * elsewhere as any link.
+   */
+  | { render: React.ReactElement<Record<string, unknown>>; disabled?: undefined; onClick?: undefined }
+);
 
 export interface ICustomSelectItemProps<T> {
   children: React.ReactNode;

@@ -9,10 +9,10 @@ import { useState, type ComponentType, type SVGProps, type ReactNode } from "rea
 import { useParams } from "react-router";
 import { useTranslation } from "@nerve/i18n";
 import { ProfileAvatar } from "@/components/assets/profile-image";
+import { SuspendedTag } from "@/components/common/suspended-tag";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 import { ChevronDownOutline, DeactivatedUserOutline } from "@makeplane/propel/icons";
 // nerve imports
-import { EPillSize, EPillVariant, Pill } from "@nerve/propel/pill";
 import type { MemberUser } from "@nerve/api-client";
 import type { ICustomSearchSelectOption } from "@nerve/types";
 import { CustomSearchSelect } from "@nerve/ui";
@@ -155,11 +155,7 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
             <span className={cn("flex-grow truncate", suspended ? "text-placeholder" : "")}>
               {currentUser?.id === userId ? t("you") : (userDetails?.display_name ?? "—")}
             </span>
-            {suspended && (
-              <Pill variant={EPillVariant.DEFAULT} size={EPillSize.XS} className="border-none">
-                {t("workspace_settings.settings.members.suspended")}
-              </Pill>
-            )}
+            {suspended && <SuspendedTag className="px-1.5" />}
           </div>
         ),
         // no one suspended is picked, but one who is on it already is taken off it

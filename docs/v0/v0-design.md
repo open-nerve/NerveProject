@@ -689,8 +689,8 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 
 | 库 | 管什么 |
 |---|---|
-| `@nerve/ui`（源码在 `web/packages/ui`，底下是 Headless UI） | 会打开、会选择的：菜单 `CustomMenu`、右键菜单 `ContextMenu`、选择框 `CustomSelect` 与 `CustomSearchSelect`、弹窗 `ModalCore` 与 `AlertModalCore`、自己管开合的浮层 `Popover` 与 `PopoverMenu`；版面：`Header`、`Breadcrumbs`、`Row`、`ContentWrapper`、`Table`、`Card`、`Loader`、`Spinner` |
-| `@nerve/propel/*`（源码在 `web/packages/propel`，底下是 Base UI） | 按钮 `button` 与 `icon-button`、消息 `toast`、空状态 `empty-state`、表情与图标的选择、日历、图表、滚动区、页签；开合由外面管的浮层 `popover`；状态、优先级、迭代、模块的图标 |
+| `@nerve/ui`（源码在 `web/packages/ui`，底下是 Headless UI） | 会打开、会选择的：菜单 `CustomMenu`、右键菜单 `ContextMenu`、选择框 `CustomSelect` 与 `CustomSearchSelect`、弹窗 `ModalCore` 与 `AlertModalCore`、自己管开合的浮层 `Popover` 与 `PopoverMenu`；版面：`Header`、`Breadcrumbs`、`Row`、`ContentWrapper`、`Table`、`Loader`、`Spinner` |
+| `@nerve/propel/*`（源码在 `web/packages/propel`，底下是 Base UI） | 按钮 `button` 与 `icon-button`、消息 `toast`、空状态 `empty-state`、表情与图标的选择、日历、图表、卡片 `card`、滚动区、页签；开合由外面管的浮层 `popover`；状态、优先级、迭代、模块的图标 |
 | `@makeplane/propel`（npm，锁定 0.3.0） | 图标；表单的字段 `field`、`input`、`text-area`、`switch`、`checkbox`；提示 `tooltip`；`pill`（按钮）、`avatar`、`banner`、`collapsible`、两种进度 |
 
 - **菜单、右键菜单、选择框、弹窗只用 `@nerve/ui` 的**：输入法、弹窗里的 Escape、焦点的归还，修正与测试都在这一份上。npm 的 `@makeplane/propel` 里与上面两套同类的组件（它也有按钮、菜单、弹窗、选择框……）不用；应用不直接拿 Headless UI 的 `Menu`、`Listbox`、`Popover`、`Dialog`。`Combobox`、`Disclosure`、`Tab`、`Transition` 没有包装，直接用。

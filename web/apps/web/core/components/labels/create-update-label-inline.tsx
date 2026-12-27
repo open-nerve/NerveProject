@@ -4,10 +4,9 @@
  * See the LICENSE file for details.
  */
 
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { observer } from "mobx-react";
 import { Controller, useForm } from "react-hook-form";
-import { Popover, Transition } from "@headlessui/react";
 // nerve imports
 import { Field, FieldError } from "@makeplane/propel/components/field";
 import { Input, InputGroup } from "@makeplane/propel/components/input";
@@ -15,6 +14,7 @@ import { getRandomLabelColor, LABEL_COLOR_OPTIONS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import type { Label } from "@nerve/api-client";
+import { Popover } from "@nerve/ui";
 // components
 import { ColorPicker } from "@/components/common/color-picker";
 // lib
@@ -77,49 +77,24 @@ export const CreateUpdateLabelInline = observer(function CreateUpdateLabelInline
     <Field name="name" invalid={Boolean(errors.name)}>
       <div ref={formRef} className="flex w-full scroll-m-8 items-center gap-2 bg-surface-1">
         <div className="flex-shrink-0">
-          <Popover className="relative z-10 flex h-full w-full items-center justify-center">
-            {({ open }) => (
-              <>
-                <Popover.Button
-                  aria-label={t("common.color")}
-                  className={`group inline-flex items-center text-14 font-medium ${
-                    open ? "text-primary" : "text-secondary"
-                  }`}
-                >
-                  {/* a label without a colour shown as the list shows it (label-name.tsx) */}
-                  <span
-                    className="h-4 w-4 rounded-full"
-                    style={{
-                      backgroundColor: watch("color") || "#000",
-                    }}
-                  />
-                </Popover.Button>
-
-                <Transition
-                  as={React.Fragment}
-                  enter="transition ease-out duration-200"
-                  enterFrom="opacity-0 translate-y-1"
-                  enterTo="opacity-100 translate-y-0"
-                  leave="transition ease-in duration-150"
-                  leaveFrom="opacity-100 translate-y-0"
-                  leaveTo="opacity-0 translate-y-1"
-                >
-                  <Popover.Panel className="absolute top-full left-0 z-20 mt-3 w-screen max-w-xs px-2 sm:px-0">
-                    <Controller
-                      name="color"
-                      control={control}
-                      render={({ field: { value, onChange } }) => (
-                        <ColorPicker
-                          colors={LABEL_COLOR_OPTIONS}
-                          color={value}
-                          onChange={(picked) => onChange(picked.hex)}
-                        />
-                      )}
-                    />
-                  </Popover.Panel>
-                </Transition>
-              </>
-            )}
+          <Popover
+            popoverClassName="z-10"
+            popperPosition="bottom-start"
+            buttonAriaLabel={t("common.color")}
+            buttonClassName="flex items-center"
+            button={
+              // a label without a colour shown as the list shows it (label-name.tsx)
+              <span className="h-4 w-4 rounded-full" style={{ backgroundColor: watch("color") || "#000" }} />
+            }
+            panelClassName="mt-3 px-2 sm:px-0"
+          >
+            <Controller
+              name="color"
+              control={control}
+              render={({ field: { value, onChange } }) => (
+                <ColorPicker colors={LABEL_COLOR_OPTIONS} color={value} onChange={(picked) => onChange(picked.hex)} />
+              )}
+            />
           </Popover>
         </div>
         <div className="flex flex-1 flex-col justify-center">

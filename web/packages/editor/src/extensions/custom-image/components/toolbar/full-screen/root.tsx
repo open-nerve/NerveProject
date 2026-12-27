@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 // nerve imports
 import type { Editor } from "@tiptap/core";
 import { useTranslation } from "@nerve/i18n";
+// oxlint-disable-next-line no-restricted-imports -- to retire: another look than the app's tooltip
 import { Tooltip } from "@nerve/propel/tooltip";
 // local imports
 import { ImageFullScreenModal } from "./modal";

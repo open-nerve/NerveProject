@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { useOutsideClickDetector } from "@nerve/hooks";
 import { useTranslation } from "@nerve/i18n";
 import { ChevronDownOutline } from "@makeplane/propel/icons";
+// oxlint-disable-next-line no-restricted-imports -- to retire: another look than the app's tooltip
 import { Tooltip } from "@nerve/propel/tooltip";
 // local imports
 import type { TCustomImageAlignment } from "../../types";

@@ -27,11 +27,19 @@ type ContextMenuProps = {
   parentRef: React.RefObject<HTMLElement | null>;
   items: TContextMenuItem[];
   portalContainer?: Element | null;
+  /** The menu's own look, beside or in place of every menu's. */
+  panelClassName?: string;
+  /** Whether a finger held on the parent opens it too: a list's rows, which a finger scrolls and drags, say not. */
+  longPress?: boolean;
 };
+
+/** How long a finger is held for a long press, and how far it may stray meanwhile, in pixels. */
+const LONG_PRESS = { ms: 500, stray: 10 };
+
 function enabledItems(panel: HTMLElement) {
   return Array.from(panel.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)'));
 }
-function ContextMenuWithoutPortal({ parentRef, items }: ContextMenuProps) {
+function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress = false }: ContextMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const contextMenuRef = useRef<HTMLDivElement>(null);
@@ -63,10 +71,24 @@ function ContextMenuWithoutPortal({ parentRef, items }: ContextMenuProps) {
       setIsOpen(true);
     };
     const contextmenu = (event: MouseEvent) => {
-      if (isMobile) return;
+      if (isMobile && !longPress) return;
       event.preventDefault();
       event.stopPropagation();
       open(event.clientX, event.clientY, event.target);
+    };
+    // Safari says nothing of a long press: it has no contextmenu for a finger
+    let held: ReturnType<typeof setTimeout> | undefined;
+    let from = { x: 0, y: 0 };
+    const release = () => clearTimeout(held);
+    const touchstart = (event: TouchEvent) => {
+      release();
+      const [touch] = event.touches;
+      if (!touch || event.touches.length > 1) return;
+      from = { x: touch.clientX, y: touch.clientY };
+      held = setTimeout(() => open(from.x, from.y, event.target), LONG_PRESS.ms);
+    };
+    const touchmove = ({ touches: [touch] }: TouchEvent) => {
+      if (!touch || Math.hypot(touch.clientX - from.x, touch.clientY - from.y) > LONG_PRESS.stray) release();
     };
     const keyboard = (event: KeyboardEvent) => {
       if (isComposing(event) || !(event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) return;
@@ -77,11 +99,22 @@ function ContextMenuWithoutPortal({ parentRef, items }: ContextMenuProps) {
     };
     parent.addEventListener("contextmenu", contextmenu);
     parent.addEventListener("keydown", keyboard);
+    if (longPress) {
+      parent.addEventListener("touchstart", touchstart, { passive: true });
+      parent.addEventListener("touchmove", touchmove, { passive: true });
+      parent.addEventListener("touchend", release);
+      parent.addEventListener("touchcancel", release);
+    }
     return () => {
+      release();
       parent.removeEventListener("contextmenu", contextmenu);
       parent.removeEventListener("keydown", keyboard);
+      parent.removeEventListener("touchstart", touchstart);
+      parent.removeEventListener("touchmove", touchmove);
+      parent.removeEventListener("touchend", release);
+      parent.removeEventListener("touchcancel", release);
     };
-  }, [isMobile, parentRef]);
+  }, [isMobile, longPress, parentRef]);
   useLayoutEffect(() => {
     if (isOpen && contextMenuRef.current) (enabledItems(contextMenuRef.current)[0] ?? contextMenuRef.current).focus();
   }, [isOpen]);
@@ -107,7 +140,10 @@ function ContextMenuWithoutPortal({ parentRef, items }: ContextMenuProps) {
         ref={contextMenuRef}
         role="menu"
         tabIndex={-1}
-        className="vertical-scrollbar fixed scrollbar-sm max-h-72 min-w-[12rem] overflow-y-scroll rounded-md border-[0.5px] border-subtle-1 bg-surface-1 px-2 py-2.5"
+        className={cn(
+          "vertical-scrollbar fixed scrollbar-sm max-h-72 min-w-[12rem] overflow-y-scroll rounded-md border-[0.5px] border-subtle-1 bg-surface-1 px-2 py-2.5",
+          panelClassName
+        )}
         style={{ top: position.y, left: position.x }}
         data-context-menu="true"
         onKeyDown={(event) => {

@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+// oxlint-disable-next-line no-restricted-imports -- what wraps it
 import { Menu } from "@headlessui/react";
 import { ChevronDownOutline, MoreHorizontalOutline } from "@makeplane/propel/icons";
 import * as React from "react";
@@ -84,7 +85,8 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
       role="presentation"
       onClick={(e) => {
         e.stopPropagation();
-        e.preventDefault();
+        // but an item that is a link is the browser's to follow, in another tab say
+        if (!(e.target instanceof Element && e.target.closest("a[role=menuitem]"))) e.preventDefault();
       }}
       onKeyDownCapture={(event) => {
         if (isComposing(event.nativeEvent)) {
@@ -213,31 +215,36 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
 }
 
 function MenuItem(props: ICustomMenuItemProps) {
-  const { children, disabled = false, onClick, className } = props;
+  const { children, disabled = false, onClick, className, render, title } = props;
 
   return (
-    // the item is the button that acts: Enter and Space on the menu click its active item, which chooses it
+    // the item is the button or the link that acts: Enter and Space on the menu click its active item, which chooses it
     <Menu.Item disabled={disabled}>
-      {({ focus, close }) => (
-        <button
-          type="button"
-          className={cn(
-            "w-full truncate rounded-sm px-1 py-1.5 text-left text-secondary select-none",
-            {
-              "bg-layer-transparent-hover": focus && !disabled,
-              "text-placeholder": disabled,
-            },
-            className
-          )}
-          onClick={(e) => {
-            close();
-            onClick?.(e);
-          }}
-          disabled={disabled}
-        >
-          {children}
-        </button>
-      )}
+      {({ focus, close }) => {
+        const classes = cn(
+          "w-full truncate rounded-sm px-1 py-1.5 text-left text-secondary select-none",
+          {
+            "bg-layer-transparent-hover": focus && !disabled,
+            "text-placeholder": disabled,
+          },
+          className
+        );
+        if (render) return React.cloneElement(render, { className: classes, title, onClick: close }, children);
+        return (
+          <button
+            type="button"
+            className={classes}
+            title={title}
+            onClick={(e) => {
+              close();
+              onClick?.(e);
+            }}
+            disabled={disabled}
+          >
+            {children}
+          </button>
+        );
+      }}
     </Menu.Item>
   );
 }

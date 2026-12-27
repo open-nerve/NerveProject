@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+// oxlint-disable-next-line no-restricted-imports -- what wraps it
 import { Combobox, Popover } from "@headlessui/react";
 import { ChevronDownOutline, InfoOutline, SearchOutline, TickOutline } from "@makeplane/propel/icons";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -11,6 +12,7 @@ import { createPortal } from "react-dom";
 import { usePopper } from "react-popper";
 // local imports
 import { useTranslation } from "@nerve/i18n";
+// oxlint-disable-next-line no-restricted-imports -- to retire: another look than the app's tooltip
 import { Tooltip } from "@nerve/propel/tooltip";
 import { isComposing } from "@nerve/utils";
 import { cn } from "../utils";

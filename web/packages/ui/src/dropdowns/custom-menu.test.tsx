@@ -155,3 +155,33 @@ it("a press on the row beside the menu still opens the row", async () => {
   expect(rowClicked).toHaveBeenCalledTimes(1);
   expect(menu()).toBeNull();
 });
+
+it("an item that is a link is followed by Enter, and left to the browser to open elsewhere", async () => {
+  const followed = vi.fn((event: React.MouseEvent) => event.preventDefault());
+  const link = <a href="/cycles">Cycles</a>;
+  await act(async () =>
+    root.render(
+      <div role="presentation" onClick={rowClicked}>
+        <CustomMenu ellipsis ariaLabel="Options">
+          <CustomMenu.MenuItem render={link} title="Cycles">
+            <svg />
+          </CustomMenu.MenuItem>
+          <CustomMenu.MenuItem onClick={chosen}>Edit</CustomMenu.MenuItem>
+        </CustomMenu>
+      </div>
+    )
+  );
+  await press(button(), "mouse");
+  expect([item().tagName, item().getAttribute("href"), item().title]).toEqual(["A", "/cycles", "Cycles"]);
+
+  // the browser's own press on the link, in another tab with Ctrl held say: its default is left to it
+  expect(await press(item(), "mouse")).toBe(true);
+  expect([menu(), rowClicked.mock.calls]).toEqual([null, []]);
+
+  button().focus();
+  await enter();
+  item().addEventListener("click", followed as unknown as EventListener);
+  await enter();
+  expect(followed).toHaveBeenCalledTimes(1);
+  expect([menu(), rowClicked.mock.calls]).toEqual([null, []]);
+});

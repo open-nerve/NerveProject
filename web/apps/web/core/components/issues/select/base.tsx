@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import type { Placement } from "@popperjs/core";
 import { observer } from "mobx-react";
 import { usePopper } from "react-popper";
+// oxlint-disable-next-line no-restricted-imports -- a select of its own: many picks, and one made on the way
 import { Combobox, Popover } from "@headlessui/react";
 import { Field, FieldError } from "@makeplane/propel/components/field";
 import { LabelsOutline, LoadingOutline, SearchOutline, TickOutline } from "@makeplane/propel/icons";
