@@ -193,41 +193,43 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
     // Only caller-owned editable values enter the existing create input contract.
     const { state_id, priority, assignee_ids, label_ids, start_date, target_date, parent_id, cycle_id, module_ids } =
       prePopulatedData ?? {};
-    await followInSession(
-      () =>
-        quickAddCallback(projectId, {
-          ...formData,
-          ...(state_id !== undefined && { state_id }),
-          ...(priority !== undefined && { priority }),
-          ...(assignee_ids !== undefined && { assignee_ids }),
-          ...(label_ids !== undefined && { label_ids }),
-          ...(start_date != null && { start_date }),
-          ...(target_date != null && { target_date }),
-          ...(parent_id != null && { parent_id }),
-          ...(cycle_id != null && { cycle_id }),
-          // a new work item is in no module unless given one: an empty set is as none given (P7b spec 2.5)
-          ...(!!module_ids?.length && { module_ids }),
-        }).then((issue) => {
-          if (!issue) throw new Error(t("common.error.message"));
-          return issue;
-        }),
-      {
-        done: (issue) => {
-          if (!current()) return;
-          setToast({
-            type: TOAST_TYPE.SUCCESS,
-            title: t("common.success"),
-            message: t("issue.create.success"),
-            actionItems: <CreateIssueToastActionItems workspaceSlug={workspaceSlug} issueId={issue.id} />,
-          });
-          reset(defaultValues);
-          focusAfterSuccess.current = current;
-        },
-        failed: (error) => {
-          if (!current() || error instanceof SessionChangedError) return;
-          refuse(error, (field, message) => setError(field, { type: "server", message }, { shouldFocus: false }));
-        },
-      }
+    await send(() =>
+      followInSession(
+        () =>
+          quickAddCallback(projectId, {
+            ...formData,
+            ...(state_id !== undefined && { state_id }),
+            ...(priority !== undefined && { priority }),
+            ...(assignee_ids !== undefined && { assignee_ids }),
+            ...(label_ids !== undefined && { label_ids }),
+            ...(start_date != null && { start_date }),
+            ...(target_date != null && { target_date }),
+            ...(parent_id != null && { parent_id }),
+            ...(cycle_id != null && { cycle_id }),
+            // a new work item is in no module unless given one: an empty set is as none given (P7b spec 2.5)
+            ...(!!module_ids?.length && { module_ids }),
+          }).then((issue) => {
+            if (!issue) throw new Error(t("common.error.message"));
+            return issue;
+          }),
+        {
+          done: (issue) => {
+            if (!current()) return;
+            setToast({
+              type: TOAST_TYPE.SUCCESS,
+              title: t("common.success"),
+              message: t("issue.create.success"),
+              actionItems: <CreateIssueToastActionItems workspaceSlug={workspaceSlug} issueId={issue.id} />,
+            });
+            reset(defaultValues);
+            focusAfterSuccess.current = current;
+          },
+          failed: (error) => {
+            if (!current() || error instanceof SessionChangedError) return;
+            refuse(error, (field, message) => setError(field, { type: "server", message }, { shouldFocus: false }));
+          },
+        }
+      )
     );
   };
 
@@ -242,7 +244,7 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
             ref={formRef}
             error={errors.name?.message}
             register={register}
-            onSubmit={handleSubmit((values) => send(() => onSubmitHandler(values)))}
+            onSubmit={handleSubmit(onSubmitHandler)}
             onClose={() => handleIsOpen(false)}
           />
           {pending && <div role="status">{t("issue.adding")}</div>}

@@ -85,27 +85,25 @@ export function WebhookEditForm(props: Props) {
   const save = async (values: FormValues) => {
     const change = changeOf(opened, values);
     if (Object.keys(change).length === 0) return;
-    await followInSession(() => updateWebhook(webhook.id, change), {
-      done: (answer) => {
-        setOpened(valuesOf(answer));
-        reset(valuesOf(answer));
-        setToast({
-          type: TOAST_TYPE.SUCCESS,
-          title: t("toast.success"),
-          message: t("workspace_settings.settings.webhooks.detail.saved"),
-        });
-        tookOver(webhook, answer);
-      },
-      failed: (error) => showRefusal(error, (field, message) => setError(field, { type: "server", message })),
-    });
+    await send(() =>
+      followInSession(() => updateWebhook(webhook.id, change), {
+        done: (answer) => {
+          setOpened(valuesOf(answer));
+          reset(valuesOf(answer));
+          setToast({
+            type: TOAST_TYPE.SUCCESS,
+            title: t("toast.success"),
+            message: t("workspace_settings.settings.webhooks.detail.saved"),
+          });
+          tookOver(webhook, answer);
+        },
+        failed: (error) => showRefusal(error, (field, message) => setError(field, { type: "server", message })),
+      })
+    );
   };
 
   return (
-    <form
-      ref={formRef}
-      onSubmit={(event) => void handleSubmit((values) => send(() => save(values)))(event)}
-      className="space-y-5"
-    >
+    <form ref={formRef} onSubmit={(event) => void handleSubmit(save)(event)} className="space-y-5">
       <Controller
         control={control}
         name="url"

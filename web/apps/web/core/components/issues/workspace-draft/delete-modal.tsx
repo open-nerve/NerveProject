@@ -31,27 +31,29 @@ export const DeleteDraftModal = observer(function DeleteDraftModal({
   const close = () => {
     if (!isOut()) handleClose();
   };
-  const submit = async () => {
+  const submit = () => {
     const current = scope();
     if (!canRead(workspaceSlug) || !current()) return;
-    try {
-      await onSubmit();
-      if (!current()) return;
-      setToast({
-        type: TOAST_TYPE.SUCCESS,
-        title: t("success"),
-        message: t("workspace_draft_issues.toasts.deleted.success"),
-      });
-      handleClose();
-    } catch (error) {
-      if (current()) refuse(error);
-    }
+    void send(async () => {
+      try {
+        await onSubmit();
+        if (!current()) return;
+        setToast({
+          type: TOAST_TYPE.SUCCESS,
+          title: t("success"),
+          message: t("workspace_draft_issues.toasts.deleted.success"),
+        });
+        handleClose();
+      } catch (error) {
+        if (current()) refuse(error);
+      }
+    });
   };
   if (!canRead(workspaceSlug)) return null;
   return (
     <AlertModalCore
       handleClose={close}
-      handleSubmit={() => void send(submit)}
+      handleSubmit={submit}
       isSubmitting={sending}
       isOpen={isOpen}
       title={t("workspace_draft_issues.delete_modal.title")}

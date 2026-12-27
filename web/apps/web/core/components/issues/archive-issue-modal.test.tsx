@@ -145,6 +145,21 @@ it.each(["item ABA", "open ABA", "permission ABA", "unmount", "retire"] as const
     expect(toasts).toEqual([]);
   }
 );
+it("sends nothing in a project that is the user's no more, and is not busy for it", async () => {
+  const given = issueDetailOf("old");
+  await tab.render(
+    <MemoryRouter>
+      <ArchiveIssueModal data={given} isOpen handleClose={close} onSubmit={async () => void submissions.push("old")} />
+    </MemoryRouter>
+  );
+  await act(async () => loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, []));
+  const changed = vi.fn();
+  const watch = new MutationObserver(changed);
+  watch.observe(dialog()!, { subtree: true, childList: true, characterData: true, attributeFilter: ["disabled"] });
+  await act(async () => button("common.archive").click());
+  watch.disconnect();
+  expect([changed.mock.calls, submissions]).toEqual([[], []]);
+});
 it("can be closed once nerve has answered, though the user's role changed meanwhile", async () => {
   const given = issueDetailOf("old");
   await tab.render(

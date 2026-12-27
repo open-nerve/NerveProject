@@ -4,7 +4,8 @@ import { useCallback, useRef, useState } from "react";
 /**
  * A control, or a dialog, that sends one request at a time: asked to send while the last is out, it sends nothing. (A
  * change that is to be made after the last one waits for its turn instead: oneAtATime.) sending is for the page to
- * show; isOut says it at once, for what may come before the page has shown it, as an Escape or a second press.
+ * show; isOut says it at once, for what may come before the page has shown it, as an Escape or a second press. What
+ * may not be sent is told before send, not in its request: the control shows itself busy from send on.
  */
 export function useSending() {
   const out = useRef(false);

@@ -21,7 +21,6 @@ export function CommentInputFeedback({
   const { sending: reading, send } = useSending();
   const [error, setError] = useState<unknown>();
   const read = async () => {
-    if (!current()) return;
     setError(undefined);
     try {
       await verify();
@@ -36,7 +35,7 @@ export function CommentInputFeedback({
       {value.unknown && (
         <div role="status" className="space-x-2">
           <p>{t("content_files.comment.unknown")}</p>
-          <button type="button" disabled={reading} onClick={() => void send(read)}>
+          <button type="button" disabled={reading} onClick={() => current() && void send(read)}>
             {t("content_files.comment.verify")}
           </button>
           {value.verified && (

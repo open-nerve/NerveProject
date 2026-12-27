@@ -61,7 +61,7 @@ const DuplicateSelection = observer(function DuplicateSelection(props: Props) {
     const issue = root.issues.getIssueById(id);
     return issue && issue.id !== issueId ? [issue] : [];
   });
-  const choose = async (id: string | null) => {
+  const choose = (id: string | null) => {
     if (!id || id === issueId || !search.proof || !search.ids.includes(id)) return;
     const current = capture();
     const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
@@ -75,13 +75,15 @@ const DuplicateSelection = observer(function DuplicateSelection(props: Props) {
       !root.isPermitted(search.proof, [projectId], workspace.id)
     )
       return;
-    try {
-      // the intake's action model marks it, and says a refusal
-      await onSubmit(id);
-    } catch {
-      return;
-    }
-    if (current()) onClose();
+    void send(async () => {
+      try {
+        // the intake's action model marks it, and says a refusal
+        await onSubmit(id);
+      } catch {
+        return;
+      }
+      if (current()) onClose();
+    });
   };
   return (
     <ModalCore
@@ -91,7 +93,7 @@ const DuplicateSelection = observer(function DuplicateSelection(props: Props) {
       width={EModalWidth.XXL}
     >
       <ModalTitle className="px-4 pt-4 text-16 font-medium">{t("intake_issue.actions.mark_as_duplicate")}</ModalTitle>
-      <Combobox as="div" value={value ?? null} onChange={(id: string | null) => void send(() => choose(id))}>
+      <Combobox as="div" value={value ?? null} onChange={choose}>
         <div className="relative m-1">
           <SearchOutline
             className="pointer-events-none absolute top-3.5 left-4 h-5 w-5 text-secondary"

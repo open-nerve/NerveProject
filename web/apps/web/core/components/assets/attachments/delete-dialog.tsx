@@ -51,7 +51,6 @@ export const DeleteAttachmentDialog = observer(function DeleteAttachmentDialog({
     if (gone && view.current) notice.current?.focus({ preventScroll: true });
   }, [gone, view]);
   const perform = async (readOnly: boolean) => {
-    if (gone || !view.current || (!readOnly && uncertain && !verified)) return;
     setError(undefined);
     try {
       if (readOnly) {
@@ -70,6 +69,10 @@ export const DeleteAttachmentDialog = observer(function DeleteAttachmentDialog({
         setError(errorMessageKey(reason));
       }
     }
+  };
+  const ask = (readOnly: boolean) => {
+    if (gone || !view.current || (!readOnly && uncertain && !verified)) return;
+    void send(() => perform(readOnly));
   };
   const close = () => {
     if (!isOut()) onClose();
@@ -101,14 +104,7 @@ export const DeleteAttachmentDialog = observer(function DeleteAttachmentDialog({
             {t(gone ? "close" : "cancel")}
           </Button>
           {!gone && uncertain && verify && (
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={busy}
-              onClick={() => {
-                void send(() => perform(true));
-              }}
-            >
+            <Button type="button" variant="secondary" disabled={busy} onClick={() => ask(true)}>
               {t("content_files.verify")}
             </Button>
           )}
@@ -117,9 +113,7 @@ export const DeleteAttachmentDialog = observer(function DeleteAttachmentDialog({
               type="button"
               variant="error-fill"
               disabled={busy || (uncertain && !verified)}
-              onClick={() => {
-                void send(() => perform(false));
-              }}
+              onClick={() => ask(false)}
             >
               {t(discard ? "content_files.confirm_discard" : "content_files.confirm_delete")}
             </Button>

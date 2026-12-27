@@ -72,7 +72,7 @@ const ParentIssuesListContent = observer(function ParentIssuesListContent({
   const close = () => {
     if (!isOut()) onClose();
   };
-  const choose = async (selected: Issue | null) => {
+  const choose = (selected: Issue | null) => {
     if (!selected || !projectId || !search.proof || !search.ids.includes(selected.id)) return;
     const current = capture();
     const workspace = workspaceSlug ? root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug) : undefined;
@@ -86,23 +86,19 @@ const ParentIssuesListContent = observer(function ParentIssuesListContent({
       !root.isPermitted(search.proof, [projectId], workspace.id)
     )
       return;
-    try {
-      await onChange(issue);
-      if (current()) onClose();
-    } catch {
-      // The command owns its refusal. Keep the input and candidates for an explicit retry.
-    }
+    void send(async () => {
+      try {
+        await onChange(issue);
+        if (current()) onClose();
+      } catch {
+        // The command owns its refusal. Keep the input and candidates for an explicit retry.
+      }
+    });
   };
   return (
     <ModalCore isOpen={isOpen} handleClose={close} position={EModalPosition.CENTER} width={EModalWidth.XXL}>
       <ModalTitle className="px-4 pt-4 text-16 font-medium">{t("issue.add.parent")}</ModalTitle>
-      <Combobox
-        as="div"
-        value={value ?? null}
-        by="id"
-        disabled={sending}
-        onChange={(selected: Issue | null) => void send(() => choose(selected))}
-      >
+      <Combobox as="div" value={value ?? null} by="id" disabled={sending} onChange={choose}>
         <div className="relative m-1">
           <SearchOutline
             className="pointer-events-none absolute top-3.5 left-4 h-5 w-5 text-secondary"

@@ -69,22 +69,24 @@ function ArchiveConfirmation({
   const onClose = () => {
     if (!isOut()) handleClose();
   };
-  const handleArchiveIssue = async () => {
+  const handleArchiveIssue = () => {
     const current = capture();
     if (!isOpen || !current()) return;
-    await followInSession(async () => onSubmit(), {
-      done: () => {
-        if (!current()) return;
-        setToast({
-          type: TOAST_TYPE.SUCCESS,
-          title: t("issue.archive.success.label"),
-          message: t("issue.archive.success.message"),
-        });
-        handleClose();
-        onArchived?.();
-      },
-      failed: refusedChange(snapshot.id, current),
-    });
+    void send(() =>
+      followInSession(async () => onSubmit(), {
+        done: () => {
+          if (!current()) return;
+          setToast({
+            type: TOAST_TYPE.SUCCESS,
+            title: t("issue.archive.success.label"),
+            message: t("issue.archive.success.message"),
+          });
+          handleClose();
+          onArchived?.();
+        },
+        failed: refusedChange(snapshot.id, current),
+      })
+    );
   };
   return (
     <ModalCore
@@ -102,7 +104,7 @@ function ArchiveConfirmation({
           <Button variant="secondary" size="lg" disabled={isArchiving} onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button variant="primary" size="lg" onClick={() => void send(handleArchiveIssue)} loading={isArchiving}>
+          <Button variant="primary" size="lg" onClick={handleArchiveIssue} loading={isArchiving}>
             {isArchiving ? t("common.archiving") : t("common.archive")}
           </Button>
         </div>

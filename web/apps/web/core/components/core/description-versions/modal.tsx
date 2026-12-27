@@ -75,15 +75,17 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
   const close = () => {
     if (!isOut()) handleClose();
   };
-  const restore = async () => {
+  const restore = () => {
     if (isRestoreDisabled || activeVersionDescription === undefined || !!error) return;
     setRefusal(undefined);
-    await followInSession(() => handleRestore(activeVersionDescription), {
-      done: () => {
-        if (active.current) handleClose();
-      },
-      failed: setRefusal,
-    });
+    void send(() =>
+      followInSession(() => handleRestore(activeVersionDescription), {
+        done: () => {
+          if (active.current) handleClose();
+        },
+        failed: setRefusal,
+      })
+    );
   };
   const retryRead = async () => {
     if (!retry || isOut()) return;
@@ -104,10 +106,10 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
   const { t, language } = useTranslation();
   const copyText = useCopyText();
 
-  const handleCopyMarkdown = async () => {
-    if (isOut() || activeVersionDescription === undefined || error || !editorRef.current?.isEditorReadyToDiscard())
-      return;
-    await copyText(editorRef.current.getMarkDown(), t("description_versions.markdown_copied"));
+  const handleCopyMarkdown = () => {
+    const editor = editorRef.current;
+    if (isOut() || activeVersionDescription === undefined || error || !editor?.isEditorReadyToDiscard()) return;
+    void copy.send(() => copyText(editor.getMarkDown(), t("description_versions.markdown_copied")));
   };
 
   if (!workspaceId) return null;
@@ -213,7 +215,7 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
               type="button"
               variant="ghost"
               size="base"
-              onClick={() => void copy.send(handleCopyMarkdown)}
+              onClick={handleCopyMarkdown}
               disabled={pending || copy.sending || activeVersionDescription === undefined || !!error}
               icon={CopyOutline}
               aria-label={t("common.actions.copy_markdown")}
@@ -228,7 +230,7 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
                 variant="primary"
                 size="lg"
                 disabled={pending || activeVersionDescription === undefined || !!error}
-                onClick={() => void send(restore)}
+                onClick={restore}
               >
                 {t("common.actions.restore")}
               </Button>
