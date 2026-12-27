@@ -110,6 +110,8 @@ export class LocalPreferencesFilter {
         this.keep(slug, id, type, "kanbanFilters", next);
         break;
       }
+      default:
+        throw new Error(`Not a part of the preferences: ${type satisfies never}`);
     }
   };
 

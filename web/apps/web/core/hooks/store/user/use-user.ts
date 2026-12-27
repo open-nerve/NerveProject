@@ -10,8 +10,4 @@ import { StoreContext } from "@/hooks/store/store-context";
 // types
 import type { IUserStore } from "@/store/user";
 
-export const useUser = (): IUserStore => {
-  const context = useContext(StoreContext);
-  if (context === undefined) throw new Error("useUser must be used within StoreProvider");
-  return context.user;
-};
+export const useUser = (): IUserStore => useContext(StoreContext).user;

@@ -8,7 +8,7 @@ import { CycleForm } from "./form";
 import { ModuleForm } from "../modules/form";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/hooks/store/user/user-permissions", () => ({
+vi.mock("@/hooks/store/user/use-user-permissions", () => ({
   useUserPermissions: () => ({ canWriteCycles: () => true, canWriteModules: () => true }),
 }));
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));

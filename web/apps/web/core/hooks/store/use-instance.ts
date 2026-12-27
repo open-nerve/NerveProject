@@ -9,8 +9,4 @@ import { useContext } from "react";
 import { StoreContext } from "@/hooks/store/store-context";
 import type { IInstanceStore } from "@/store/instance.store";
 
-export const useInstance = (): IInstanceStore => {
-  const context = useContext(StoreContext);
-  if (context === undefined) throw new Error("useInstance must be used within StoreProvider");
-  return context.instance;
-};
+export const useInstance = (): IInstanceStore => useContext(StoreContext).instance;

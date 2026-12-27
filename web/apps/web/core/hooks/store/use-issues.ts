@@ -89,6 +89,5 @@ export const issueStoresOf = <T extends EIssuesStoreType>(issue: IIssueRootStore
  */
 export const useIssues = <T extends EIssuesStoreType>(storeType: T): TStoreIssues[T] => {
   const context = useContext(StoreContext);
-  if (context === undefined) throw new Error("useIssues must be used within StoreProvider");
   return issueStoresOf(context.issue, storeType);
 };

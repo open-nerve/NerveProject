@@ -10,9 +10,4 @@ import { StoreContext } from "@/hooks/store/store-context";
 // store
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
 
-export const useUserPermissions = (): IUserPermissionStore => {
-  const context = useContext(StoreContext);
-  if (context === undefined) throw new Error("useUserPermissions must be used within StoreProvider");
-
-  return context.user.permission;
-};
+export const useUserPermissions = (): IUserPermissionStore => useContext(StoreContext).user.permission;

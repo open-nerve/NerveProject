@@ -222,7 +222,10 @@ export class PagePreferencesFilter<F extends ListPageFilters> implements IPagePr
         const value = { ...this.filters[id]?.kanbanFilters, ...filters } as TIssueKanbanFilters;
         keptFilters.set(this.owner(workspaceSlug, id), type, value);
         runInAction(() => set(this.filters, [id, "kanbanFilters"], value));
+        return;
       }
+      default:
+        throw new Error(`Not a part of the preferences: ${type satisfies never}`);
     }
   };
 }

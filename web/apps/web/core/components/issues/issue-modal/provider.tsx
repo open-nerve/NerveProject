@@ -7,7 +7,7 @@
 import React from "react";
 import { observer } from "mobx-react";
 // hooks
-import { useUser } from "@/hooks/store/user/user-user";
+import { useUser } from "@/hooks/store/user/use-user";
 // local imports
 import { IssueModalContext } from "./context";
 

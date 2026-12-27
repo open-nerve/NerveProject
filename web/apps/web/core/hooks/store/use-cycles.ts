@@ -9,8 +9,4 @@ import { StoreContext } from "@/hooks/store/store-context";
 import type { ICycleStore } from "@/store/planning/cycle.store";
 
 /** The cycles of the session's stores (RootStore.planning.cycles). */
-export const useCycles = (): ICycleStore => {
-  const context = useContext(StoreContext);
-  if (context === undefined) throw new Error("useCycles must be used within StoreProvider");
-  return context.planning.cycles;
-};
+export const useCycles = (): ICycleStore => useContext(StoreContext).planning.cycles;

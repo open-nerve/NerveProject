@@ -4,8 +4,8 @@
  * See the LICENSE file for details.
  */
 
-export * from "./user-user";
-export * from "./user-user-profile";
-export * from "./user-permissions";
-export * from "./user-api-tokens";
+export * from "./use-user";
+export * from "./use-user-profile";
+export * from "./use-user-permissions";
+export * from "./use-user-api-tokens";
 export * from "./use-api-calls";

@@ -64,7 +64,8 @@ function exactCount(count: number): bigint {
 }
 
 export function issueSortKey(issue: Issue, order: IssueListOrder, catalog: IssueCatalog): SortKey {
-  switch (order.replace(/^-/, "")) {
+  const word = order.replace(/^-/, "") as Exclude<IssueListOrder, `-${string}`>;
+  switch (word) {
     case "created_at":
       timeNanoseconds(issue.created_at);
       return issue.created_at;
@@ -99,7 +100,7 @@ export function issueSortKey(issue: Issue, order: IssueListOrder, catalog: Issue
       if (!Number.isFinite(issue.sort_order)) throw new Error("Invalid issue sort order");
       return issue.sort_order;
     default:
-      throw new Error(`Invalid issue order: ${order}`);
+      throw new Error(`Invalid issue order: ${word satisfies never}`);
   }
 }
 
