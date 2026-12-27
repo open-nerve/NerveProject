@@ -103,8 +103,8 @@ func testMigrationsRoundTrip(t *testing.T, preexisting bool) {
 			t.Errorf("after every Down, %s = %q, want none", query, got)
 		}
 	}
-	if again, err := m.Up(ctx); err != nil || len(again) != 65 {
-		t.Errorf("Up() again = %d migrations, %v; want 65", len(again), err)
+	if again, err := m.Up(ctx); err != nil || len(again) != 66 {
+		t.Errorf("Up() again = %d migrations, %v; want 66", len(again), err)
 	}
 	checkSchema("Up again")
 	assertTrigramIndex(t, pool)
