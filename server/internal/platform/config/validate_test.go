@@ -63,10 +63,12 @@ func validConfig() Config {
 		Notification: NotificationConfig{DeleteBatch: 991, DeleteBudget: 41 * time.Second},
 		Navigation:   NavigationConfig{DeleteBatch: 983, DeleteBudget: 39 * time.Second},
 		Files: FilesConfig{
-			UploadTTL: 15 * time.Minute, OperationTimeout: 10 * time.Second, CleanupInterval: time.Hour, CleanupBatch: 100, CleanupBudget: 10 * time.Second, SizeLimit: 7340032, Driver: "local", Local: LocalFilesConfig{Root: "/private/config-test-files"},
-			MinTransferBytesPerSecond: 262144, TransferGrace: 16 * time.Second, TransferIdleTimeout: 21 * time.Second,
-			MaxTransferDuration: 10 * time.Minute, MaxConcurrentUploads: 9, UploadRate: BucketConfig{PerMinute: 61, Burst: 21},
-			MaxConcurrentReads: 63, ReadRate: BucketConfig{PerMinute: 1201, Burst: 201}},
+			TransferConfig: TransferConfig{SizeLimit: 7340032, MinTransferBytesPerSecond: 262144, TransferGrace: 16 * time.Second,
+				TransferIdleTimeout: 21 * time.Second, MaxTransferDuration: 10 * time.Minute, MaxConcurrentUploads: 9, MaxConcurrentReads: 63},
+			UploadTTL: 15 * time.Minute, OperationTimeout: 10 * time.Second, CleanupInterval: time.Hour, CleanupBatch: 100, CleanupBudget: 10 * time.Second, Driver: "local", Local: LocalFilesConfig{Root: "/private/config-test-files"},
+			UploadRate: BucketConfig{PerMinute: 61, Burst: 21},
+			ReadRate:   BucketConfig{PerMinute: 1201, Burst: 201},
+		},
 		Log: LogConfig{Level: "info", Format: "json"},
 	}
 }

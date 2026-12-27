@@ -35,10 +35,9 @@ func testFilesConfig(t *testing.T) config.FilesConfig {
 	t.Helper()
 	return config.FilesConfig{
 		UploadTTL: 15 * time.Minute, OperationTimeout: 10 * time.Second, CleanupInterval: time.Hour, CleanupBatch: 100, CleanupBudget: 10 * time.Second,
-		SizeLimit: 5 << 20, Driver: "local", Local: config.LocalFilesConfig{Root: t.TempDir()},
-		MinTransferBytesPerSecond: 128 << 10, TransferGrace: 15 * time.Second,
-		TransferIdleTimeout: 30 * time.Second, MaxTransferDuration: 15 * time.Minute,
-		MaxConcurrentUploads: 16, UploadRate: roomy, MaxConcurrentReads: 64, ReadRate: roomy,
+		Driver: "local", Local: config.LocalFilesConfig{Root: t.TempDir()}, UploadRate: roomy, ReadRate: roomy,
+		TransferConfig: config.TransferConfig{SizeLimit: 5 << 20, MinTransferBytesPerSecond: 128 << 10, TransferGrace: 15 * time.Second,
+			TransferIdleTimeout: 30 * time.Second, MaxTransferDuration: 15 * time.Minute, MaxConcurrentUploads: 16, MaxConcurrentReads: 64},
 	}
 }
 

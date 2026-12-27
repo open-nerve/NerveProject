@@ -194,7 +194,10 @@ func (w *wiring) auditModule() *audit.Module {
 // assetModule takes the AssetAccess of workspace, project and issue (w.ws,
 // w.proj, w.issues).
 func (w *wiring) assetModule() (*asset.Module, error) {
-	return asset.New(asset.Deps{Events: w.events, Files: w.cfg.Files, RuntimeNow: w.assets.runtimeNow, Transfer: w.assets.transfer, Sealing: w.assets.sealing, Ports: w.assetPorts, Objects: w.assets.store, Inventory: w.assets.store, Temporary: w.assets.store, JobTx: w.tx.patient,
+	files := w.cfg.Files
+	return asset.New(asset.Deps{Events: w.events, RuntimeNow: w.assets.runtimeNow, Transfer: w.assets.transfer, Sealing: w.assets.sealing, Ports: w.assetPorts, Objects: w.assets.store, Inventory: w.assets.store, Temporary: w.assets.store, JobTx: w.tx.patient,
+		Files: asset.Files{TransferConfig: files.TransferConfig, UploadTTL: files.UploadTTL, OperationTimeout: files.OperationTimeout,
+			CleanupInterval: files.CleanupInterval, CleanupBatch: files.CleanupBatch, CleanupBudget: files.CleanupBudget},
 		PurgeAfter: w.cfg.Cleanup.PurgeAfter,
 		ReadTx:     w.tx.snapshots, CallerCheck: w.identityPorts.CredentialCheck, UploadSigner: w.assets.store, ReadSigner: w.assets.store,
 		Parents: assetParentReader{workspaces: w.workspacePorts.AssetParents, projects: w.projectPorts.AssetParents, issues: w.issuePorts.AssetParents},

@@ -29,8 +29,8 @@ type transferWorld struct {
 	clock  atomic.Int64
 }
 
-func transferTestFiles() config.FilesConfig {
-	return config.FilesConfig{SizeLimit: 5242880, MinTransferBytesPerSecond: 131072, TransferGrace: 15 * time.Second, TransferIdleTimeout: 30 * time.Second, MaxTransferDuration: 15 * time.Minute, MaxConcurrentUploads: 16, MaxConcurrentReads: 64}
+func transferTestFiles() config.TransferConfig {
+	return config.TransferConfig{SizeLimit: 5242880, MinTransferBytesPerSecond: 131072, TransferGrace: 15 * time.Second, TransferIdleTimeout: 30 * time.Second, MaxTransferDuration: 15 * time.Minute, MaxConcurrentUploads: 16, MaxConcurrentReads: 64}
 }
 
 // unlimited stands in for the platform's middleware, whose own tests cover it.

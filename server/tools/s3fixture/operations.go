@@ -81,7 +81,7 @@ func inspect(ctx context.Context, client *s3.Client, r request) (result, error) 
 		return result{}, err
 	}
 	defer func() { _ = object.Body.Close() }()
-	const maxSize = 100 << 20
+	const maxSize = 104857600 // the server's largest file
 	if object.ContentLength == nil || *object.ContentLength < 1 || *object.ContentLength > maxSize {
 		return result{}, errOperation
 	}

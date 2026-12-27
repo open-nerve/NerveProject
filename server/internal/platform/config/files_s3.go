@@ -1,8 +1,6 @@
 package config
 
 import (
-	"errors"
-	"fmt"
 	"log/slog"
 	"net/netip"
 	"net/url"
@@ -34,7 +32,7 @@ type S3FilesConfig struct {
 	SessionTokenFile    string `koanf:"session_token_file"`
 }
 
-func (c S3FilesConfig) validate(fail func(string, string, ...any)) {
+func (c S3FilesConfig) validate(fail failFunc) {
 	if !validS3Endpoint(c.Endpoint) {
 		fail("files.s3.endpoint", "must be an explicit HTTP(S) browser-compatible DNS or canonical IPv4 origin without credentials, path, query or fragment")
 	}
@@ -53,24 +51,14 @@ func (c S3FilesConfig) validate(fail func(string, string, ...any)) {
 // ValidateCredentials also checks the resolved values after bootstrap reads
 // secret files, so file contents and environment values obey the same rule.
 func (c S3FilesConfig) ValidateCredentials() error {
-	var errs []error
-	c.validateCredentials(true, func(key, format string, args ...any) {
-		errs = append(errs, fmt.Errorf("%s: %s", key, fmt.Sprintf(format, args...)))
-	})
-	return errors.Join(errs...)
+	return problems(func(fail failFunc) { c.validateCredentials(true, fail) })
 }
 
 // Validate also serves explicit adapter construction, so it obeys the same
 // format rules as deployment configuration. No I/O occurs.
-func (c S3FilesConfig) Validate() error {
-	var errs []error
-	c.validate(func(key, format string, args ...any) {
-		errs = append(errs, fmt.Errorf("%s: %s", key, fmt.Sprintf(format, args...)))
-	})
-	return errors.Join(errs...)
-}
+func (c S3FilesConfig) Validate() error { return problems(c.validate) }
 
-func (c S3FilesConfig) validateCredentials(required bool, fail func(string, string, ...any)) {
+func (c S3FilesConfig) validateCredentials(required bool, fail failFunc) {
 	for _, s := range []struct {
 		key, value, file string
 		limit            int
