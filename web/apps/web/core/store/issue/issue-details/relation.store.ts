@@ -3,7 +3,8 @@ import type { IssueRelation, IssueRelationType } from "@nerve/api-client";
 import { computedFn } from "mobx-utils";
 import { REVERSE_RELATIONS } from "@nerve/constants";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import type { IssueReadToken, IssueWriteScope } from "../root.store";
+import type { IssueWriteScope } from "../root.store";
+import { readIssuesAgain, type Turn } from "./change";
 import type { IIssueDetail } from "./root.store";
 import { IssueResources } from "./resources";
 
@@ -18,6 +19,7 @@ const rowsOf = (items: IssueRelation[]): RelationRow[] => [
     items.map((item) => [item.id, { relationId: item.id, type: item.relation_type, targetId: item.issue.id }])
   ).values(),
 ];
+const projectsOf = (items: IssueRelation[]) => [...new Set(items.map((item) => item.issue.project_id))];
 const merged = (held: RelationRow[] | undefined, incoming: RelationRow[]) => [
   ...new Map([...(held ?? []), ...incoming].map((row) => [row.relationId, row])).values(),
 ];
@@ -49,7 +51,7 @@ export class IssueRelationStore {
   };
   /** The items' projects, those this tab does not know yet read; assertCurrent refuses once the answer is outdated. */
   private async prove(items: IssueRelation[], scope: IssueWriteScope, assertCurrent: (projects: string[]) => void) {
-    const projects = [...new Set(items.map((item) => item.issue.project_id))];
+    const projects = projectsOf(items);
     const check = () => {
       assertCurrent([scope.projectID, ...projects]);
       if (items.some((item) => item.issue.workspace_id !== scope.workspaceID)) throw new SessionChangedError();
@@ -104,36 +106,35 @@ export class IssueRelationStore {
     if (!answer) throw new SessionChangedError();
     return answer;
   };
-  private async refreshEndpoints(ids: string[], scope: IssueWriteScope, token: IssueReadToken, projects: string[]) {
-    this.root.assertPermitted(token, scope, projects);
-    const results = await Promise.allSettled(
-      [...new Set(ids)].map((id) => this.root.issues.refreshAuthoritative(id, { afterWrite: true }))
-    );
-    this.root.assertPermitted(token, scope, projects);
-    const failed = results.find((result) => result.status === "rejected");
-    if (failed?.status === "rejected") throw failed.reason;
+  private async rereadEnds(ids: string[], turn: Turn<RelationRow[]>, projects: string[]) {
+    await readIssuesAgain(this.root, ids, turn, projects);
     await Promise.all(
       [...new Set(ids)].map(async (id) => {
         const issue = this.root.issues.getIssueById(id);
-        if (issue) await this.rootIssueDetailStore.refreshAfterChange(scope.workspaceSlug, issue.project_id, id);
+        if (issue) await this.rootIssueDetailStore.refreshAfterChange(turn.scope.workspaceSlug, issue.project_id, id);
       })
     );
   }
-  createRelation = (ws: string, project: string, id: string, type: IssueRelationType, ids: string[]): Promise<void> =>
-    this.root.writes.enqueueIssueChanges(
-      [id, ...ids],
-      async (answered) => {
-        const resource = this.resources.entry(ws, project, id);
-        const scope = this.root.scope(ws, project);
-        const token = this.root.captureRead();
-        const answer = await this.root.detailApi
-          .createRelations(id, { relation_type: type, issue_ids: ids })
-          .finally(answered);
-        const projects = [...new Set(answer.data.map((row) => row.issue.project_id))];
-        this.root.assertPermitted(token, scope, projects);
-        let first = true;
-        let confirmed = false;
-        await resource.refreshAfterConfirmation(async () => {
+  createRelation = async (
+    ws: string,
+    project: string,
+    id: string,
+    type: IssueRelationType,
+    ids: string[]
+  ): Promise<void> => {
+    let first = true;
+    let confirmed = false;
+    await this.resources.change(
+      ws,
+      project,
+      id,
+      {
+        send: () => this.root.detailApi.createRelations(id, { relation_type: type, issue_ids: ids }),
+        projects: (answer) => projectsOf(answer.data),
+        // The answer lands here, as a project it names may have to be read first; a retry finds it landed, or reads.
+        reread: async (answer, turn) => {
+          const { resource, scope, token } = turn;
+          const projects = projectsOf(answer.data);
           if (first) {
             first = false;
             await this.prove(answer.data, scope, (involved) => this.root.assertPermitted(token, scope, involved));
@@ -160,34 +161,43 @@ export class IssueRelationStore {
             await this.fetchRelations(ws, project, id);
             confirmed = true;
           }
-          await this.refreshEndpoints([id, ...ids], scope, token, projects);
+          await this.rereadEnds([id, ...ids], turn, projects);
           await this.directories(projects, scope);
-        }, token);
+        },
       },
-      { workspaceSlug: ws, projectID: project }
+      ids
     );
-  removeRelation = (ws: string, project: string, id: string, type: IssueRelationType, target: string): Promise<void> =>
-    this.root.writes.enqueueIssueChanges(
-      [id, target],
-      async (answered) => {
-        const resource = this.resources.entry(ws, project, id);
-        const row = this.getRelationRows(id)?.find((entry) => entry.type === type && entry.targetId === target);
-        if (!row) throw new Error("Relation has not been read");
-        const scope = this.root.scope(ws, project);
-        const token = this.root.captureRead();
-        const targetProject = this.root.issues.held(target)?.project_id;
-        const projects = targetProject ? [project, targetProject] : [project];
-        for (const involved of projects) this.root.assertProjectReadable(ws, involved);
-        await this.root.detailApi.deleteRelation(row.relationId).finally(answered);
-        this.root.assertPermitted(token, scope, projects);
-        const remove = (held: RelationRow[]) => held.filter((entry) => entry.relationId !== row.relationId);
-        resource.confirm(remove, token);
-        this.resources.get(target)?.confirm(remove, token);
-        await resource.refreshAfterConfirmation(
-          () => this.refreshEndpoints([id, target], scope, token, projects),
-          token
-        );
+  };
+  removeRelation = async (
+    ws: string,
+    project: string,
+    id: string,
+    type: IssueRelationType,
+    target: string
+  ): Promise<void> => {
+    await this.resources.change(
+      ws,
+      project,
+      id,
+      {
+        send: async () => {
+          const row = this.getRelationRows(id)?.find((entry) => entry.type === type && entry.targetId === target);
+          if (!row) throw new Error("Relation has not been read");
+          const targetProject = this.root.issues.held(target)?.project_id;
+          const projects = targetProject ? [project, targetProject] : [project];
+          for (const involved of projects) this.root.assertProjectReadable(ws, involved);
+          await this.root.detailApi.deleteRelation(row.relationId);
+          return { relationId: row.relationId, projects };
+        },
+        projects: ({ projects }) => projects,
+        land: ({ relationId }, { resource, token }) => {
+          const remove = (held: RelationRow[]) => held.filter((entry) => entry.relationId !== relationId);
+          resource.confirm(remove, token);
+          this.resources.get(target)?.confirm(remove, token);
+        },
+        reread: ({ projects }, turn) => this.rereadEnds([id, target], turn, projects),
       },
-      { workspaceSlug: ws, projectID: project }
+      [target]
     );
+  };
 }

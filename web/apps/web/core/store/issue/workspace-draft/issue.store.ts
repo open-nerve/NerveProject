@@ -5,10 +5,13 @@ import type { TLoader } from "@nerve/types";
 import { oneAtATime } from "@/lib/one-at-a-time";
 import { compareCodePoints, compareIssueTime } from "@/lib/issue-list/issue-order";
 import { SessionChangedError } from "@/lib/auth/token-manager";
+import { sendInTurn, type Change, type Turn } from "../issue-details/change";
 import { DetailResource } from "../issue-details/resource";
-import type { IssueReadToken, IssueRootStore } from "../root.store";
+import type { IssueReadToken, IssueRootStore, IssueWriteScope } from "../root.store";
 
 type Drafts = { data: Draft[]; total?: number; next_cursor?: string | null; listed: boolean };
+type DraftScope = Pick<IssueWriteScope, "workspaceSlug" | "workspaceID">;
+type DraftTurn = Turn<Drafts, DraftScope>;
 type DraftInput = DraftUpdate | ((held: Draft) => DraftUpdate);
 const empty = (): Drafts => ({ data: [], listed: false });
 function merged(before: Draft[], incoming: Draft[]): Draft[] {
@@ -66,9 +69,6 @@ export class WorkspaceDraftIssues {
       ? "mutation"
       : undefined;
   };
-  private assertCurrent(ws: string, resource: DetailResource<Drafts>, token: IssueReadToken) {
-    this.issueStore.assertPermitted(token, { workspaceSlug: ws, workspaceID: resource.scope.workspaceID });
-  }
   private validate(rows: Draft[], resource: DetailResource<Drafts>, id?: string) {
     if (rows.some((row) => row.workspace_id !== resource.scope.workspaceID || (id !== undefined && row.id !== id)))
       throw new SessionChangedError();
@@ -93,95 +93,109 @@ export class WorkspaceDraftIssues {
     const resource = this.entry(ws);
     if (!(await resource.retryConfirmationRead())) await this.fetchIssues(ws);
   };
-  private async command<T>(
+  /**
+   * Takes its turn among the changes of the draft, or, without id, among the creations of the workspace. It goes on only
+   * under the session and the permissions of when it was asked for.
+   */
+  private async inTurn<T>(
     ws: string,
     id: string | undefined,
-    run: (resource: DetailResource<Drafts>, token: IssueReadToken, answered: () => void) => Promise<T>
+    run: (turn: DraftTurn, answered: () => void) => Promise<T>
   ): Promise<T> {
+    const root = this.issueStore;
     const resource = this.entry(ws);
-    const token = this.issueStore.captureRead(true);
-    const key = id ?? `new:${resource.scope.workspaceID}`;
+    const { workspaceID } = resource.scope;
+    const turn = { resource, scope: { workspaceSlug: ws, workspaceID }, token: root.captureRead(true) };
+    const key = id ?? `new:${workspaceID}`;
     let queue = this.queues.get(key);
     if (!queue) {
       queue = oneAtATime();
       this.queues.set(key, queue);
     }
-    return this.issueStore.unanswered.count((answered) =>
+    return root.unanswered.count((answered) =>
       queue(async () => {
-        this.assertCurrent(ws, resource, token);
+        root.assertPermitted(turn.token, turn.scope);
         const operation = Symbol("draft mutation");
-        runInAction(() => this.mutations.set(operation, { workspaceID: resource.scope.workspaceID, token }));
+        runInAction(() => this.mutations.set(operation, { workspaceID, token: turn.token }));
         try {
-          return await run(resource, token, answered);
+          return await run(turn, answered);
         } finally {
           runInAction(() => this.mutations.delete(operation));
         }
       })
     );
   }
-  private remember(resource: DetailResource<Drafts>, token: IssueReadToken, row: Draft) {
+  private change = <A>(ws: string, id: string | undefined, change: Change<Drafts, A, DraftScope>): Promise<A> =>
+    this.inTurn(ws, id, (turn, answered) => sendInTurn(this.issueStore, turn, change, answered));
+  /** The list again, which alone tells how many there are; not before the user has opened it. */
+  private readonly refreshTotal = async (_: unknown, { resource, scope, token }: DraftTurn): Promise<void> => {
+    if (resource.value?.listed)
+      await resource.refreshAfterConfirmation(() => this.fetchIssues(scope.workspaceSlug), token);
+  };
+  private remember({ resource, token }: DraftTurn, row: Draft) {
     resource.receive(empty(), token, (held) => ({ ...(held ?? empty()), data: merged(held?.data ?? [], [row]) }));
   }
-  private async refreshTotal(ws: string, resource: DetailResource<Drafts>, token: IssueReadToken) {
-    if (resource.value?.listed) await resource.refreshAfterConfirmation(() => this.fetchIssues(ws), token);
-  }
-  createIssue = (ws: string, input: DraftCreate): Promise<Draft> =>
-    this.command(ws, undefined, async (resource, token, answered) => {
-      const row = await this.issueStore.draftApi.create(ws, input).finally(answered);
-      this.assertCurrent(ws, resource, token);
-      this.validate([row], resource);
-      this.remember(resource, token, row);
-      resource.confirm((value) => ({ ...value, total: undefined }), token);
-      await this.refreshTotal(ws, resource, token);
-      return row;
-    });
-  private async save(
-    ws: string,
-    id: string,
-    input: DraftInput,
-    resource: DetailResource<Drafts>,
-    token: IssueReadToken
-  ): Promise<Draft> {
-    const held = this.getIssueById(id, ws);
-    if (!held) throw new Error("Draft has not been read");
-    const body = typeof input === "function" ? input(held) : input;
-    const row = await this.issueStore.draftApi.update(id, body);
-    this.assertCurrent(ws, resource, token);
-    this.validate([row], resource, id);
-    this.remember(resource, token, row);
-    return row;
-  }
-  updateIssue = (ws: string, id: string, input: DraftInput): Promise<Draft> =>
-    this.command(ws, id, (resource, token) => this.save(ws, id, input, resource, token));
-  private remove(resource: DetailResource<Drafts>, token: IssueReadToken, id: string) {
+  private remove({ resource, token }: DraftTurn, id: string) {
     resource.receive(empty(), token, (held) => ({
       ...(held ?? empty()),
       data: (held?.data ?? []).filter((row) => row.id !== id),
       total: undefined,
     }));
   }
-  deleteIssue = (ws: string, id: string): Promise<void> =>
-    this.command(ws, id, async (resource, token, answered) => {
-      if (!this.getIssueById(id, ws)) throw new Error("Draft has not been read");
-      await this.issueStore.draftApi.delete(id).finally(answered);
-      this.assertCurrent(ws, resource, token);
-      this.remove(resource, token, id);
-      await this.refreshTotal(ws, resource, token);
+  private requireDraft(ws: string, id: string): Draft {
+    const held = this.getIssueById(id, ws);
+    if (!held) throw new Error("Draft has not been read");
+    return held;
+  }
+  createIssue = (ws: string, input: DraftCreate): Promise<Draft> =>
+    this.change(ws, undefined, {
+      send: () => this.issueStore.draftApi.create(ws, input),
+      land: (row, turn) => {
+        this.validate([row], turn.resource);
+        this.remember(turn, row);
+        turn.resource.confirm((value) => ({ ...value, total: undefined }), turn.token);
+      },
+      follow: this.refreshTotal,
     });
+  private saving = (id: string, input: DraftInput): Change<Drafts, Draft, DraftScope> => ({
+    send: ({ scope }) => {
+      const held = this.requireDraft(scope.workspaceSlug, id);
+      return this.issueStore.draftApi.update(id, typeof input === "function" ? input(held) : input);
+    },
+    land: (row, turn) => {
+      this.validate([row], turn.resource, id);
+      this.remember(turn, row);
+    },
+  });
+  updateIssue = (ws: string, id: string, input: DraftInput): Promise<Draft> =>
+    this.change(ws, id, this.saving(id, input));
+  deleteIssue = (ws: string, id: string): Promise<void> =>
+    this.change(ws, id, {
+      send: () => {
+        this.requireDraft(ws, id);
+        return this.issueStore.draftApi.delete(id);
+      },
+      land: (_, turn) => this.remove(turn, id),
+      follow: this.refreshTotal,
+    });
+  /** Saves the draft and publishes it, in one turn: nerve is asked twice, and has answered once the second is. */
   moveIssue = (ws: string, id: string, input: DraftInput): Promise<IssueDetail> =>
-    this.command(ws, id, async (resource, token, answered) => {
-      await this.save(ws, id, input, resource, token);
-      const scope = { workspaceSlug: ws, workspaceID: resource.scope.workspaceID };
-      const issue = await this.issueStore.writes.confirmCreation(scope, async () => {
-        this.assertCurrent(ws, resource, token);
-        const answer = await this.issueStore.draftApi.publish(id).finally(answered);
-        this.assertCurrent(ws, resource, token);
-        if (answer.workspace_id !== resource.scope.workspaceID) throw new SessionChangedError();
-        this.remove(resource, token, id);
-        return answer;
-      });
-      this.assertCurrent(ws, resource, token);
-      await this.refreshTotal(ws, resource, token);
+    this.inTurn(ws, id, async (turn, answered) => {
+      const root = this.issueStore;
+      await sendInTurn(root, turn, this.saving(id, input), () => {});
+      const publishing: Change<Drafts, IssueDetail, DraftScope> = {
+        send: () => {
+          root.assertPermitted(turn.token, turn.scope);
+          return root.draftApi.publish(id);
+        },
+        land: (answer) => {
+          if (answer.workspace_id !== turn.scope.workspaceID) throw new SessionChangedError();
+          this.remove(turn, id);
+        },
+      };
+      const issue = await root.writes.confirmCreation(turn.scope, () => sendInTurn(root, turn, publishing, answered));
+      root.assertPermitted(turn.token, turn.scope);
+      await this.refreshTotal(issue, turn);
       return issue;
     });
   // Drafts do not participate in ordinary issue layouts; retain only their common read-only facade.

@@ -1,8 +1,10 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { observable, runInAction } from "mobx";
 import type { IssueDetail } from "@nerve/api-client";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { IIssueDetail } from "./root.store";
+
+/** What a work item's sends (Sends) know the change of its subscription by. */
+const SUBSCRIPTION = "subscription";
 
 /**
  * The caller's subscriptions to work items (M7 design 3.10, P4 spec 2.3, R13, R14). Whether he subscribes to one is
@@ -12,11 +14,11 @@ import type { IIssueDetail } from "./root.store";
  * the work item is read again in that turn (refreshAuthoritative), whose answer says whether he subscribes now; a
  * refusal then fails the change. A failure of that read, nerve having made the change, is the work item's own (its
  * read's error, which its page shows with a retry); the change is made. While a change of a work item is queued, out
- * or being read again, its subscription is pending.
+ * or being read again, its subscription is pending. It holds no value of its own for an answer to land in, and reads
+ * again after a refusal too, so it takes the queue alone, not the steps of a change of what hangs on a work item
+ * (change.ts).
  */
 export class IssueSubscriptionStore {
-  /** The work items a change of whose subscription is pending, by id: how many changes of each. */
-  private readonly pending = observable.map<string, number>();
   constructor(private readonly rootIssueDetailStore: IIssueDetail) {}
   private get root() {
     return this.rootIssueDetailStore.rootIssueStore;
@@ -38,7 +40,7 @@ export class IssueSubscriptionStore {
   };
 
   /** @description whether a change of the work item's subscription is queued, out or being read again */
-  isPending = (id: string): boolean => (this.pending.get(id) ?? 0) > 0;
+  isPending = (id: string): boolean => this.root.sends.of(id).has(SUBSCRIPTION);
 
   /** @description subscribes the caller to the work item; settles once nerve's read of it again has */
   subscribe = (ws: string, project: string, id: string): Promise<void> =>
@@ -49,9 +51,8 @@ export class IssueSubscriptionStore {
     this.change(ws, project, id, () => this.root.detailApi.unsubscribe(id));
 
   private change(ws: string, project: string, id: string, send: () => Promise<void>): Promise<void> {
-    this.count(id, 1);
-    return this.root.writes
-      .enqueueIssueChanges(
+    return this.root.sends.during(id, [SUBSCRIPTION], () =>
+      this.root.writes.enqueueIssueChanges(
         [id],
         async (answered) => {
           const refused = await send()
@@ -67,14 +68,6 @@ export class IssueSubscriptionStore {
         },
         { workspaceSlug: ws, projectID: project }
       )
-      .finally(() => this.count(id, -1));
-  }
-
-  private count(id: string, by: 1 | -1) {
-    runInAction(() => {
-      const left = (this.pending.get(id) ?? 0) + by;
-      if (left > 0) this.pending.set(id, left);
-      else this.pending.delete(id);
-    });
+    );
   }
 }
