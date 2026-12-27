@@ -6,13 +6,29 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 )
+
+// Every field the contract orders a list by has its key in the statement: one
+// without would leave a list in the order of its ids, and say nothing.
+func TestEveryOrderHasItsKeyInTheStatement(t *testing.T) {
+	sql, err := os.ReadFile("queries/list_issues.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, order := range apitest.Load(t).Enum(t, "IssueListDisplayFilters", "order_by") {
+		if key := "WHEN '" + domain.ListOrder(order).Field() + "' THEN"; !strings.Contains(string(sql), key) {
+			t.Errorf("list_issues.sql has no key for the order %q: no %s", order, key)
+		}
+	}
+}
 
 // Consume fixed expected IDs, never derive expected order with a comparator.
 // Astronomical child counts belong to expression probes, not row seeding.

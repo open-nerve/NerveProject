@@ -47,7 +47,7 @@ func TestMemberIssueListEnvelope(t *testing.T) {
 	}{
 		{"flat empty", "", app.IssueListPage{}, `{"total":0,"data":[],"next_cursor":null}`},
 		{"flat rows", "", app.IssueListPage{Total: 2, Data: row, NextCursor: "next"}, `{"total":2,"data":[` + webSevenJSON + `,` + webEightJSON + `],"next_cursor":"next"}`},
-		{"groups empty", "?group_by=priority", app.IssueListPage{}, `{"total":0,"groups":[]}`},
+		{"groups empty", "?group_by=priority", app.IssueListPage{Groups: []app.IssueListGroup{}}, `{"total":0,"groups":[]}`},
 		{"groups", "?group_by=priority", app.IssueListPage{Total: 2, Groups: []app.IssueListGroup{{Key: "high", Total: 2, Data: row}}}, `{"total":2,"groups":[{"key":"high","total":2,"data":[` + webSevenJSON + `,` + webEightJSON + `],"next_cursor":null}]}`},
 		{"group continuation", "?group_by=priority&group_key=high", app.IssueListPage{}, `{"total":0,"data":[],"next_cursor":null}`},
 	} {

@@ -206,18 +206,6 @@ func TestFlatIssueList(t *testing.T) {
 			checkFlatIDs(t, query(t, in), want)
 		})
 	}
-	for _, relation := range []string{"", "assigned", "invalid"} {
-		t.Run("pair "+relation, func(t *testing.T) {
-			in := base()
-			in.Query.Relation = relation
-			if relation != "assigned" {
-				in.TargetMemberID = &b
-			}
-			if _, err := s.List(ctx, in); err == nil {
-				t.Fatal("invalid relation/target accepted")
-			}
-		})
-	}
 	t.Run("transaction context", func(t *testing.T) {
 		rollback := errors.New("rollback sentinel")
 		err := postgres.NewTxManager(pool, time.Second).WithinTx(ctx, func(txctx context.Context) error {

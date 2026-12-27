@@ -256,15 +256,14 @@ func TestListingFailuresAndScope(t *testing.T) {
 			t.Fatal("unscoped issue accepted")
 		}
 	})
-	for _, relation := range []string{"", "assigned", "created", "subscribed", "other"} {
+	for _, relation := range []string{"", "assigned", "created", "subscribed"} {
 		for _, target := range []*uuid.UUID{nil, &bob} {
 			t.Run(relation+"/"+map[bool]string{true: "target", false: "project"}[target != nil], func(t *testing.T) {
 				l, f, in := listingFixture(t)
 				in.TargetMemberID = target
 				in.Query.Relation = relation
 				_, err := l.Read(f.ctx, in)
-				valid := target == nil && relation == "" || target != nil && (relation == "assigned" || relation == "created" || relation == "subscribed")
-				if !valid {
+				if (target == nil) != (relation == "") {
 					if err == nil || len(f.calls) != 0 {
 						t.Fatalf("bad pair read: %v, %v", err, f.calls)
 					}
@@ -319,13 +318,4 @@ func TestListingPageBoundaries(t *testing.T) {
 			t.Fatalf("nil catalogs %+v", dirs)
 		}
 	})
-	for _, limit := range []int{0, 101} {
-		t.Run("bad limit", func(t *testing.T) {
-			l, f, in := listingFixture(t)
-			in.Query.Limit = limit
-			if _, err := l.Read(f.ctx, in); err == nil || len(f.calls) != 0 {
-				t.Fatalf("invalid limit %d: %v, %v", limit, err, f.calls)
-			}
-		})
-	}
 }

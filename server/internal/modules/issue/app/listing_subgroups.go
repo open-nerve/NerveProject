@@ -1,7 +1,6 @@
 package app
 
 import (
-	"cmp"
 	"context"
 	"slices"
 
@@ -53,29 +52,7 @@ func (l *Listing) subgroups(ctx context.Context, input ListingInput, rows []List
 	// The first group may lack an earlier lane, so first-seen order is not
 	// the top-level lane order. Keep the same field order as SQL's cell order.
 	slices.SortFunc(page.SubgroupTotals, func(a, b ListTotal) int {
-		return compareListGroup(input.Query.SubGroupBy, a.Key, b.Key)
+		return domain.CompareListGroupKeys(input.Query.SubGroupBy, a.Key, b.Key)
 	})
 	return page, nil
-}
-
-func compareListGroup(field domain.ListGroup, a, b string) int {
-	if a == b {
-		return 0
-	}
-	if a == "none" {
-		return 1
-	}
-	if b == "none" {
-		return -1
-	}
-	var order []string
-	switch field {
-	case "priority":
-		order = []string{"urgent", "high", "medium", "low"}
-	case "state_group":
-		order = []string{"backlog", "unstarted", "started", "completed", "cancelled"}
-	default:
-		return cmp.Compare(a, b)
-	}
-	return cmp.Compare(slices.Index(order, a), slices.Index(order, b))
 }

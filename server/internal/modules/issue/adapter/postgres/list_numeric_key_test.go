@@ -37,16 +37,10 @@ func TestListNumericCursor(t *testing.T) {
 		for _, count := range []int64{9007199254740991, 9007199254740992, 9007199254740993, math.MaxInt64} {
 			p := gen.ListIssuesParams{OrderKey: strings.TrimPrefix(string(order), "-")}
 			cursor := domain.ListCursor{Order: order, Key: json.RawMessage(strconv.FormatInt(count, 10)), ID: uuid.NewV7()}
-			if err := cursorParameters(&p, cursor, cursor.Order); err != nil || p.CursorNum == nil || *p.CursorNum != count {
+			if err := cursorParameters(&p, cursor); err != nil || p.CursorNum == nil || *p.CursorNum != count {
 				t.Fatalf("count %d cursor %+v, %v", count, p, err)
 			}
-			row := gen.ListIssuesRow{ID: cursor.ID, SubIssuesCount: 47, LinkCount: 31}
-			if strings.TrimPrefix(string(order), "-") == "link_count" {
-				row.LinkCount = count
-			} else {
-				row.SubIssuesCount = count
-			}
-			position, err := listPosition(row, order)
+			position, err := listPosition(gen.ListIssuesRow{ID: cursor.ID, KeyNum: count, SubIssuesCount: 47, LinkCount: 31}, order)
 			if err != nil || string(position.Key) != strconv.FormatInt(count, 10) {
 				t.Fatalf("%s row count %d position %+v %v", order, count, position, err)
 			}

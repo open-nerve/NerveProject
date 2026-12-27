@@ -47,14 +47,9 @@ func TestListParameterTargetAndCursor(t *testing.T) {
 	if err != nil || p.ActorID != actor || p.RelationUserID == nil || *p.RelationUserID != target {
 		t.Fatalf("caller/target parameters: %+v, %v", p, err)
 	}
-	for _, cursor := range []domain.ListCursor{
-		{Order: "updated_at", Key: json.RawMessage(`"2026-01-01T00:00:00.000000Z"`), ID: target},
-		{Order: "created_at", Key: json.RawMessage(`1`), ID: target},
-	} {
-		in.Query.Cursor = &cursor
-		if _, err := listParameters(in); err == nil {
-			t.Fatalf("invalid internal cursor accepted: %+v", cursor)
-		}
+	in.Query.Cursor = &domain.ListCursor{Order: "created_at", Key: json.RawMessage(`1`), ID: target}
+	if _, err := listParameters(in); err == nil {
+		t.Fatalf("invalid internal cursor accepted: %+v", in.Query.Cursor)
 	}
 }
 

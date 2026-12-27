@@ -163,7 +163,7 @@ WITH projects AS (
     -- The limit is for the planner alone: one page, of the list or of a group
     -- or cell, has no more rows.
     SELECT r.id, r.own_only, r.total, r.group_key, r.group_total, r.sub_group_key, r.subgroup_total, r.cell_total,
-           r.k_text, r.child_count, r.link_count, r.attachment_count, r.page_position
+           r.k_num, r.k_text, r.child_count, r.link_count, r.attachment_count, r.page_position
     FROM ranked r WHERE r.page_position <= $53::integer
     LIMIT CASE WHEN $2::text='' OR $45::text IS NOT NULL AND ($3::text='' OR $47::text IS NOT NULL)
           THEN $53::integer END
@@ -173,7 +173,7 @@ SELECT i.id, i.workspace_id, i.project_id, i.sequence_id, i.name, i.state_id, i.
        i.created_by_id, i.updated_by_id, i.created_at, i.updated_at, k.total::bigint AS total,
        coalesce(k.group_key,'')::text AS group_key, coalesce(k.group_total,0)::bigint AS group_total,
        coalesce(k.sub_group_key,'')::text AS sub_group_key, coalesce(k.subgroup_total,0)::bigint AS subgroup_total, coalesce(k.cell_total,0)::bigint AS cell_total,
-       coalesce(k.k_text,'')::text AS name_key, (k.k_text IS NULL)::boolean AS name_null,
+       coalesce(k.k_num,0)::bigint AS key_num, coalesce(k.k_text,'')::text AS key_text, (k.k_num IS NULL AND k.k_text IS NULL)::boolean AS key_null,
        coalesce(k.child_count,(SELECT count(*) FROM issues c WHERE c.parent_id=i.id AND c.deleted_at IS NULL AND c.archived_at IS NULL
                               AND (NOT k.own_only OR c.created_by_id=$1::uuid)))::bigint AS sub_issues_count,
        coalesce(k.link_count,(SELECT count(*) FROM issue_links l WHERE l.issue_id=i.id AND l.deleted_at IS NULL))::bigint AS link_count,
@@ -279,8 +279,9 @@ type ListIssuesRow struct {
 	SubGroupKey     string
 	SubgroupTotal   int64
 	CellTotal       int64
-	NameKey         string
-	NameNull        bool
+	KeyNum          int64
+	KeyText         string
+	KeyNull         bool
 	SubIssuesCount  int64
 	LinkCount       int64
 	AttachmentCount int64
@@ -387,8 +388,9 @@ func (q *Queries) ListIssues(ctx context.Context, arg ListIssuesParams) ([]ListI
 			&i.SubGroupKey,
 			&i.SubgroupTotal,
 			&i.CellTotal,
-			&i.NameKey,
-			&i.NameNull,
+			&i.KeyNum,
+			&i.KeyText,
+			&i.KeyNull,
 			&i.SubIssuesCount,
 			&i.LinkCount,
 			&i.AttachmentCount,

@@ -12,6 +12,5 @@ func (h handler) ListMemberIssues(ctx context.Context, req gen.ListMemberIssuesR
 	if err != nil {
 		return nil, err
 	}
-	grouped := req.Params.GroupBy != nil && req.Params.GroupKey == nil
-	return gen.ListMemberIssues200JSONResponse(listPage(page, grouped, false)), nil
+	return gen.ListMemberIssues200JSONResponse(listPage(page)), nil
 }

@@ -12,20 +12,19 @@ import (
 
 const listTimestampLayout = "2006-01-02T15:04:05.000000Z"
 
+// canonicalListKey is raw, a key of order's kind, in its one public spelling.
 func canonicalListKey(order ListOrder, raw json.RawMessage) (json.RawMessage, error) {
 	if !ListOrderAllowed(order) {
 		return nil, shared.InvalidCursor()
 	}
-	field := strings.TrimPrefix(string(order), "-")
-	nullable := field == "start_date" || field == "target_date" || field == "state_name" || field == "label_name" || field == "assignee_name" || field == "cycle_name" || field == "module_name"
 	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-		if nullable {
+		if listOrders[order.Field()].nullable {
 			return json.RawMessage("null"), nil
 		}
 		return nil, shared.InvalidCursor()
 	}
-	switch field {
-	case "created_at", "updated_at":
+	switch kind := order.Key(); kind {
+	case ListKeyMoment:
 		var value string
 		if err := json.Unmarshal(raw, &value); err != nil {
 			return nil, shared.InvalidCursor()
@@ -35,7 +34,7 @@ func canonicalListKey(order ListOrder, raw json.RawMessage) (json.RawMessage, er
 			return nil, shared.InvalidCursor()
 		}
 		return json.Marshal(at.Format(listTimestampLayout))
-	case "start_date", "target_date":
+	case ListKeyDay:
 		var value string
 		if err := json.Unmarshal(raw, &value); err != nil {
 			return nil, shared.InvalidCursor()
@@ -45,19 +44,19 @@ func canonicalListKey(order ListOrder, raw json.RawMessage) (json.RawMessage, er
 			return nil, shared.InvalidCursor()
 		}
 		return json.Marshal(day.String())
-	case "state_name", "label_name", "assignee_name", "cycle_name", "module_name":
+	case ListKeyName:
 		var value string
 		if err := json.Unmarshal(raw, &value); err != nil || strings.ContainsRune(value, '\x00') {
 			return nil, shared.InvalidCursor()
 		}
 		return json.Marshal(NameOrderKey(value))
-	case "priority", "sub_issues_count", "link_count", "attachment_count":
+	case ListKeyRank, ListKeyCount:
 		var value int64
-		if err := json.Unmarshal(raw, &value); err != nil || value < 0 || (field == "priority" && value > 4) {
+		if err := json.Unmarshal(raw, &value); err != nil || value < 0 || (kind == ListKeyRank && value > 4) {
 			return nil, shared.InvalidCursor()
 		}
 		return json.Marshal(value)
-	case "sort_order":
+	case ListKeyNumber:
 		var value float64
 		if err := json.Unmarshal(raw, &value); err != nil || math.IsNaN(value) || math.IsInf(value, 0) {
 			return nil, shared.InvalidCursor()
