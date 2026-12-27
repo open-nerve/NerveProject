@@ -2,8 +2,8 @@
 import { expect, it } from "vitest";
 import { allows, isOpenTo, levelOf, type Role } from "./permissions";
 
-// What a page asks of nerve's rules by an action's name; that the names and their roles are nerve's own is a table of
-// nerve's to say. Here: a rule of each kind, and who created what is acted on.
+// What a page asks of nerve's rules by an action's name: a rule of each kind, and who created what is acted on. That the
+// table says of each action what nerve does is access-rules.test.ts's.
 
 const ROLES: (Role | undefined)[] = [20, 15, 5, undefined];
 

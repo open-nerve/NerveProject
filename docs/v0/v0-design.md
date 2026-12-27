@@ -502,7 +502,7 @@ modules/issue/
   "workspace.read": {Level: LevelWorkspace, Roles: []shared.Role{shared.RoleAdmin, shared.RoleMember, shared.RoleGuest}}
   ```
   创建者本人的规则（`AllowCreator`）随第一条用到它的规则 `issue.delete`（管理员 + `AllowCreator`）在 M4/P2 加入规则表：判定读目标的创建者（`Target.CreatorID`），调用者是它、仍是项目的有效成员、角色不低于成员时同样允许（锁下再判定，4.2），离开了项目或成了访客的创建者不能再凭它删（Plane 只看工作区成员关系，M4 设计 3.4）。访客的规则是判定交回的 `Grant.OwnOnly`：调用者是项目的访客（按项目角色算，工作区管理员在项目里是访客时同样）、项目没开 `guest_view_all_features` 时为真。同一条访客规则用在工作项的每个读、写和列表上，看不到的工作项和挂在它下面的一切都答 404，先于角色的 403，写在不加锁的预检和锁下的判定中各执行一次（Plane 只在约 6 处执行；单个工作项的读写从 M4/P2 起，列表、子资源随 M4 的各 Phase，M4 设计 3.4）。
-- **前端按同样的动作名问**：`web/apps/web/core/lib/permissions.ts` 有同形的一张表，只写页面用到的动作，动作名与角色照 `rules.go`；页面给不给看、让不让做，用权限 store 的 `can("issue.update", …)` 或拿着角色时的 `allows`，不写角色。规则之外只看角色的（访客看不看得到、管理员改别人的角色）用同一份的 `isAdmin`、`isGuest`、`isMemberOrAdmin`；设置页、侧栏这类自己写着给谁看的项用 `isOpenTo`。关键词守卫的 `role-by-name` 拦住别处再写角色的枚举与数字。服务端仍逐个请求判定，前端的表只决定显示什么。
+- **前端按同样的动作名问**：`web/apps/web/core/lib/permissions.ts` 有同形的一张表，只写页面用到的动作，动作名与角色照 `rules.go`，每一行由 `core/store/user/access-rules.test.ts` 对着 `rules.go` 写出的 `api/testdata/access-rules.json` 核；页面给不给看、让不让做，用权限 store 的 `can("issue.update", …)` 或拿着角色时的 `allows`，不写角色。规则之外只看角色的（访客看不看得到、管理员改别人的角色）用同一份的 `isAdmin`、`isGuest`、`isMemberOrAdmin`；设置页、侧栏这类自己写着给谁看的项用 `isOpenTo`。关键词守卫的 `role-by-name` 拦住别处再写角色的枚举与数字。服务端仍逐个请求判定，前端的表只决定显示什么。
 - **看不到与不能做**：不是有效成员、看不到的项目，判定答 `shared.ErrNotVisible`，用例换成自己资源的 404；看得到而角色不允许，403 `forbidden`。
 - **相对的规则在用例中**：改自己的角色、目标的角色更高、唯一管理员这类要比较两个人的规则，由用例用判定交回的 `Grant` 和读到的目标判断。
 - **判定的时机**：写操作在事务中取得父行（工作区行、项目行）的锁之后判定；普通单资源读直接判定。需要多次读取保持一致的列表，在只读的 `REPEATABLE READ` 事务中从首次目标读取和授权开始，连同目录、分页数据一起读取（M4/P4 的评论、工作项表情、动态、描述版本列表已使用 `ReadOnlySnapshot`，M4 设计 3.16）。每个请求都读角色，不缓存。

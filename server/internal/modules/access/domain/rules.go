@@ -47,8 +47,8 @@ type Rule struct {
 // without a row is refused. Each phase adds the rows of its operations, and
 // bootstrap's completeness test holds the keys equal to the modules'
 // Actions(). What it decides is written out to api/testdata/access-rules.json
-// (make gen-go); the web's access-rules.test.ts says which of its checks by
-// role are held to it.
+// (make gen-go), which the web's access-rules.test.ts holds the web's own table
+// to (core/lib/permissions.ts).
 var rules = map[shared.Action]Rule{
 	"workspace.read":   {Level: LevelWorkspace, Roles: []shared.Role{shared.RoleAdmin, shared.RoleMember, shared.RoleGuest}},
 	"workspace.update": {Level: LevelWorkspace, Roles: []shared.Role{shared.RoleAdmin}},

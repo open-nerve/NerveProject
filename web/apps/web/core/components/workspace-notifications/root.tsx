@@ -129,20 +129,20 @@ const NotificationPreview = observer(function NotificationPreview(props: Preview
 type Judgement = "peek" | "embed";
 
 /**
- * The selected notification's work item (P5b spec 2.5, R16, R17, R27): until its preview has judged how to show it,
- * the judging (NotificationJudgement); then, one in the intake embeds its intake's detail (IntakeContentRoot, the
- * embed's port: its leave and its close the page's landing's), never setting the peek; any other is peeked at
- * (embedded in the page, scoped to the notification; its close the landing's too). Either way it reads the project's
- * labels, which no project's pages around the preview read, for the work item's labels to show (useProjectLabelsRead,
- * P5b T9). The judgement is held here alone: the judging unmounts as it is made, its read leaving the work item's key,
- * so that nothing judges again (the work item accepted in the embed stays embedded, with its unsent input) and the
- * peek's hook, the key's only one, reads it as on every other page (as the browser reconnects, and by its retry). A
- * new generation, NotificationPreview's key for it, judges anew.
+ * The selected notification's work item (P5b spec 2.5, R16, R17, R27): until its preview has judged how to show it, the
+ * judging (NotificationJudgement); then, one in the intake embeds its intake's detail (IntakeContentRoot, the embed's
+ * port: its leave and its close the page's landing's), never setting the peek; any other is peeked at (embedded in the
+ * page, scoped to the notification; its close the landing's too, and so is the deletion of the work item it shows,
+ * which closes it). Either way it reads the project's labels, which no project's pages around the preview read, for the
+ * work item's labels to show (useProjectLabelsRead, P5b T9). The judgement is held here alone: the judging unmounts as
+ * it is made, its read leaving the work item's key, so that nothing judges again (the work item accepted in the embed
+ * stays embedded, with its unsent input) and the peek's hook, the key's only one, reads it as on every other page (as
+ * the browser reconnects, and by its retry). A new generation, NotificationPreview's key for it, judges anew.
  */
 const NotificationWorkItem = observer(function NotificationWorkItem(props: PreviewProps) {
   const { workspace, selected, leave } = props;
   const { notificationId, issueId, projectId } = selected;
-  const { setPeekIssue } = useIssueDetail();
+  const { peekIssue, setPeekIssue, rootIssueStore: root } = useIssueDetail();
   const region = useRef<HTMLElement>(null);
   const [judged, setJudged] = useState<Judgement>();
   const leavePreview = useLeave();
@@ -150,6 +150,13 @@ const NotificationWorkItem = observer(function NotificationWorkItem(props: Previ
   useEffect(() => {
     if (judged === "peek") setPeekIssue({ workspaceSlug: workspace.slug, projectId, issueId });
   }, [judged, workspace.slug, projectId, issueId, setPeekIssue]);
+  // the work item last peeked at here: the notification's, or one opened from it
+  const peeked = useRef<string>(undefined);
+  useEffect(() => {
+    if (judged !== "peek") return;
+    if (peekIssue) peeked.current = peekIssue.issueId;
+    else if (peeked.current !== undefined && root.issues.isGone(peeked.current)) leave();
+  }, [judged, peekIssue, root, leave]);
 
   if (judged === "embed")
     return (
