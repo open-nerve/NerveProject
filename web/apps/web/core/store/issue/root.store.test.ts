@@ -1,10 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { configure, runInAction } from "mobx";
 import { expect, it, vi } from "vitest";
-import { FakeNerve } from "@/lib/auth/fake-nerve";
+import { FakeNerve, json } from "@/lib/auth/fake-nerve";
+import { settle } from "@/lib/auth/fake-time";
 import { RootStore } from "@/store/root.store";
 import { accountOf } from "@/store/member/fake-users";
-import { seedAccount } from "@/store/user/fake-account";
+import { profileOf, seedAccount } from "@/store/user/fake-account";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
@@ -63,24 +64,27 @@ it("retire releases permission observation and does not advance old identities",
   }
 });
 
-it("updates the live calendar preference but stops observing it when the issue root retires", () => {
-  const app = new RootStore(new FakeNerve().client());
+it("updates the live calendar preference but stops observing it when the issue root retires", async () => {
+  vi.useFakeTimers();
+  const nerve = new FakeNerve();
+  nerve.respond = (call) => call.answer(json(200, { ...profileOf(), ...(call.body as object) }));
+  const app = new RootStore(nerve.client());
+  const startWeekOn = (day: 0 | 1) =>
+    settle(app.user.userProfile.updateUserProfile({ start_of_the_week: day }), "the week's first day");
   const calendar = app.issue.issueCalendarView;
   try {
     const before = calendar.calendarPayload;
-    runInAction(() => {
-      app.user.userProfile.data = { start_of_the_week: 1 } as NonNullable<typeof app.user.userProfile.data>;
-    });
+    await startWeekOn(1);
     expect(calendar.calendarPayload).not.toBe(before);
     const start = calendar.getStartAndEndDate("week")!.startDate;
     expect(new Date(`${start}T12:00:00`).getDay()).toBe(1);
     app.issue.retire();
     const retired = calendar.calendarPayload;
-    runInAction(() => {
-      app.user.userProfile.data = { start_of_the_week: 0 } as NonNullable<typeof app.user.userProfile.data>;
-    });
+    await startWeekOn(0);
+    expect(app.user.userProfile.data?.start_of_the_week).toBe(0);
     expect(calendar.calendarPayload).toBe(retired);
   } finally {
     app.dispose();
+    vi.useRealTimers();
   }
 });
