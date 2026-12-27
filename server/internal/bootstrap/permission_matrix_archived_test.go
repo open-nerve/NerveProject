@@ -9,8 +9,8 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 )
 
-// notRefusedArchived are the writes of the issue module that no archived
-// work item refuses, and why.
+// notRefusedArchived are the writes of a work item or of its files that no
+// archived work item refuses, and why.
 var notRefusedArchived = map[string]string{
 	"createIssue":       "it makes a work item",
 	"submitIntakeIssue": "it makes a work item",
@@ -28,11 +28,12 @@ var notRefusedArchived = map[string]string{
 	"deleteIntakeIssue": "of an accepted work item, archived since or not, it deletes the intake row alone (M7 P2b spec 2.5)",
 }
 
-// Each write of the issue module (an operation tagged issue that is not a
-// GET) has a row where an archived work item refuses it, 409 issue.archived,
-// but those notRefusedArchived lists, and each it lists is such a write
-// without one. Each use case checks this by itself, so one that forgets
-// changes what is in the archive; here a new write is asked for its row.
+// Each write of the issue module, or of the asset module, whose files hang
+// from work items too (an operation tagged issue or asset that is not a GET),
+// has a row where an archived work item refuses it, 409 issue.archived, but
+// those notRefusedArchived lists, and each it lists is such a write without
+// one. Each use case checks this by itself, so one that forgets changes what
+// is in the archive; here a new write is asked for its row.
 func TestEachWorkItemWriteHasAnArchivedMatrixRow(t *testing.T) {
 	t.Parallel()
 	refused := map[string]bool{}
@@ -43,7 +44,7 @@ func TestEachWorkItemWriteHasAnArchivedMatrixRow(t *testing.T) {
 	}
 	writes := map[string]bool{}
 	for _, op := range apitest.Load(t).Operations() {
-		if slices.Contains(op.Tags, "issue") && op.Method != http.MethodGet {
+		if (slices.Contains(op.Tags, "issue") || slices.Contains(op.Tags, "asset")) && op.Method != http.MethodGet {
 			writes[op.ID] = true
 		}
 	}
@@ -58,7 +59,7 @@ func TestEachWorkItemWriteHasAnArchivedMatrixRow(t *testing.T) {
 	}
 	for _, id := range slices.Sorted(maps.Keys(notRefusedArchived)) {
 		if !writes[id] {
-			t.Errorf("%s, listed as never refused for an archived work item, is no write of the issue module", id)
+			t.Errorf("%s, listed as never refused for an archived work item, is no write of the issue or the asset module", id)
 		}
 	}
 }
