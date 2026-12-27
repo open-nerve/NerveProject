@@ -65,17 +65,8 @@ type AssetLocker interface {
 }
 type Clock interface{ Now() time.Time }
 
-type ParentKey struct {
-	Kind domain.ScopeKind
-	ID   uuid.UUID
-}
-type DeletionStamp struct {
-	At time.Time
-	By *uuid.UUID
-}
-
 // Only explicitly returned deletion facts are deletions; a missing parent is
 // an error in the owner adapter, never an invented timestamp.
 type ParentDeletionReader interface {
-	Deletions(context.Context, []Host) (map[ParentKey]DeletionStamp, error)
+	Deletions(context.Context, []Host) (map[domain.ParentKey]domain.DeletionStamp, error)
 }

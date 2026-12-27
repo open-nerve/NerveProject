@@ -39,8 +39,7 @@ func (u *Delete) Execute(ctx context.Context, id uuid.UUID) error {
 		if row.BoundAt != nil && !row.IsOrdinaryAttachment() {
 			return domain.ErrAssetBound
 		}
-		row.DeletedAt, row.DeletedByID = &held.At, &actor.UserID
-		row.UpdatedAt, row.UpdatedByID = held.At, &actor.UserID
+		row.MarkDeleted(domain.DeletionStamp{At: held.At, By: &actor.UserID})
 		deleted, err := u.d.Writer.SaveAsset(ctx, row)
 		if err != nil {
 			return err

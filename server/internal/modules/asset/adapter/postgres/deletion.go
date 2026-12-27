@@ -5,11 +5,10 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/postgres/gen"
-	"github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 )
 
-func (s *Store) DeleteScopeRows(ctx context.Context, kind domain.ScopeKind, id uuid.UUID, stamp app.DeletionStamp) error {
+func (s *Store) DeleteScopeRows(ctx context.Context, kind domain.ScopeKind, id uuid.UUID, stamp domain.DeletionStamp) error {
 	if id == uuid.Nil() || stamp.At.IsZero() || (stamp.By != nil && *stamp.By == uuid.Nil()) {
 		return domain.ErrInvalidAsset
 	}

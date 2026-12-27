@@ -10,7 +10,7 @@ import (
 )
 
 type ScopeJobs interface {
-	Enqueue(context.Context, domain.ScopeKind, uuid.UUID, DeletionStamp) error
+	Enqueue(context.Context, domain.ScopeKind, uuid.UUID, domain.DeletionStamp) error
 }
 
 func DeletionSubscribers(rows ScopeDeletions, jobs ScopeJobs) []shared.EventSubscriber {
@@ -20,14 +20,14 @@ func DeletionSubscribers(rows ScopeDeletions, jobs ScopeJobs) []shared.EventSubs
 			if err != nil {
 				return err
 			}
-			return rows.DeleteScopeRows(ctx, kind, e.Entity.ID, DeletionStamp{At: e.OccurredAt, By: e.ActorID})
+			return rows.DeleteScopeRows(ctx, kind, e.Entity.ID, domain.DeletionStamp{At: e.OccurredAt, By: e.ActorID})
 		}},
 		{Name: "asset_scope_on_deletion", Types: []string{"project.deleted", "workspace.deleted"}, Handle: func(ctx context.Context, e shared.Event) error {
 			kind, err := assetDeletionEvent(e)
 			if err != nil {
 				return err
 			}
-			return jobs.Enqueue(ctx, kind, e.Entity.ID, DeletionStamp{At: e.OccurredAt, By: e.ActorID})
+			return jobs.Enqueue(ctx, kind, e.Entity.ID, domain.DeletionStamp{At: e.OccurredAt, By: e.ActorID})
 		}},
 	}
 }

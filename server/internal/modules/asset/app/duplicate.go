@@ -44,7 +44,7 @@ func (u *Duplicate) Execute(ctx context.Context, sourceID uuid.UUID, in domain.D
 		if err := currentPlacement(before, source, held.Hosts[0]); err != nil {
 			return err
 		}
-		if !isPublished(source) {
+		if !source.Published() {
 			return domain.ErrAssetNotUploaded
 		}
 		name := source.Name
@@ -60,7 +60,7 @@ func (u *Duplicate) Execute(ctx context.Context, sourceID uuid.UUID, in domain.D
 			CreatedAt: held.At, UpdatedAt: held.At, CreatedByID: &actor.UserID, UpdatedByID: &actor.UserID,
 			Metadata: domain.StorageMetadata{SchemaVersion: 1, Origin: domain.OriginCopy, Candidates: []domain.Candidate{}},
 		}
-		candidate, err = reserveCandidate(&target, u.d.RuntimeNow())
+		candidate, err = target.ReserveCandidate(u.d.RuntimeNow())
 		if err != nil {
 			return err
 		}
@@ -93,7 +93,7 @@ func (u *Duplicate) finish(ctx context.Context, actor shared.Actor, source, targ
 		if err := currentPlacement(source, currentSource, held.Hosts[0]); err != nil {
 			return err
 		}
-		if !isPublished(currentSource) || currentSource.Metadata.Final.Key != source.Metadata.Final.Key || currentSource.Metadata.Final.SHA256 != source.Metadata.Final.SHA256 || currentSource.Metadata.Final.ETag != source.Metadata.Final.ETag {
+		if !currentSource.Published() || currentSource.Metadata.Final.Key != source.Metadata.Final.Key || currentSource.Metadata.Final.SHA256 != source.Metadata.Final.SHA256 || currentSource.Metadata.Final.ETag != source.Metadata.Final.ETag {
 			return domain.ErrAssetScopeChanged
 		}
 		if err := currentPlacement(target, currentTarget, held.Hosts[1]); err != nil {
@@ -105,7 +105,7 @@ func (u *Duplicate) finish(ctx context.Context, actor shared.Actor, source, targ
 		if currentTarget.Uploaded {
 			return domain.ErrAssetScopeChanged
 		}
-		if err := publishCandidate(&currentTarget, candidate, verified, u.d.RuntimeNow(), held.At, actor.UserID); err != nil {
+		if err := currentTarget.PublishCandidate(candidate, verified.info.ETag, verified.proof, u.d.RuntimeNow(), held.At, actor.UserID); err != nil {
 			return err
 		}
 		var err error

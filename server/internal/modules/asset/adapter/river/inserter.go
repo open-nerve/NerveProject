@@ -8,7 +8,6 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 )
 
@@ -29,6 +28,6 @@ type Inserter interface {
 type ScopeDeletions struct{ inserter Inserter }
 
 func NewScopeDeletions(inserter Inserter) *ScopeDeletions { return &ScopeDeletions{inserter: inserter} }
-func (d *ScopeDeletions) Enqueue(ctx context.Context, kind domain.ScopeKind, id uuid.UUID, stamp app.DeletionStamp) error {
+func (d *ScopeDeletions) Enqueue(ctx context.Context, kind domain.ScopeKind, id uuid.UUID, stamp domain.DeletionStamp) error {
 	return d.inserter.InsertTx(ctx, DeleteScopeArgs{Scope: kind, ID: id, At: stamp.At, By: stamp.By}, &river.InsertOpts{Queue: river.QueueDefault})
 }

@@ -35,7 +35,7 @@ func NewPurger(p Provided, references app.ImageReferenceDetacher, tx shared.TxMa
 type draftAssets struct{ rows app.ScopeDeletions }
 
 func (d draftAssets) DeleteDraftAssets(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error {
-	return d.rows.DeleteScopeRows(ctx, domain.ScopeDraft, id, app.DeletionStamp{At: at, By: &by})
+	return d.rows.DeleteScopeRows(ctx, domain.ScopeDraft, id, domain.DeletionStamp{At: at, By: &by})
 }
 
 type ProtectedParentReference struct{ Schema, Table, Constraint, Column, Parent string }

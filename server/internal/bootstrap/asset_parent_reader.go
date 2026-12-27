@@ -25,7 +25,7 @@ type assetParentFact struct {
 	by *uuid.UUID
 }
 
-func (r assetParentReader) Deletions(ctx context.Context, hosts []assetapp.Host) (map[assetapp.ParentKey]assetapp.DeletionStamp, error) {
+func (r assetParentReader) Deletions(ctx context.Context, hosts []assetapp.Host) (map[assetdomain.ParentKey]assetdomain.DeletionStamp, error) {
 	if len(hosts) > 1000 {
 		return nil, errors.New("asset parent fact batch exceeds limit")
 	}
@@ -37,7 +37,7 @@ func (r assetParentReader) Deletions(ctx context.Context, hosts []assetapp.Host)
 		c = append(c, h.CommentID)
 		d = append(d, h.DraftID)
 	}
-	result := map[assetapp.ParentKey]assetapp.DeletionStamp{}
+	result := map[assetdomain.ParentKey]assetdomain.DeletionStamp{}
 	for _, batch := range []struct {
 		kind assetdomain.ScopeKind
 		ids  []uuid.UUID
@@ -63,7 +63,7 @@ func (r assetParentReader) Deletions(ctx context.Context, hosts []assetapp.Host)
 				if row.at.IsZero() {
 					return nil, errors.New("asset parent has invalid deletion time")
 				}
-				result[assetapp.ParentKey{Kind: batch.kind, ID: row.id}] = assetapp.DeletionStamp{At: *row.at, By: row.by}
+				result[assetdomain.ParentKey{Kind: batch.kind, ID: row.id}] = assetdomain.DeletionStamp{At: *row.at, By: row.by}
 			}
 		}
 		if len(pending) > 0 {

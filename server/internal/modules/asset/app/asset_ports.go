@@ -33,7 +33,7 @@ type ScopeReader interface {
 	ListScope(context.Context, domain.ScopeKind, uuid.UUID, uuid.UUID, int) ([]domain.Asset, error)
 }
 type ScopeDeletions interface {
-	DeleteScopeRows(context.Context, domain.ScopeKind, uuid.UUID, DeletionStamp) error
+	DeleteScopeRows(context.Context, domain.ScopeKind, uuid.UUID, domain.DeletionStamp) error
 }
 type ImageReferenceDetacher interface {
 	DetachAssetReferences(context.Context, []uuid.UUID) error

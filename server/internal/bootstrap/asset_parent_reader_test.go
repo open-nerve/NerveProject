@@ -87,11 +87,11 @@ func TestAssetParentDeletionReader(t *testing.T) {
 		t.Fatalf("facts %+v %v calls %v", got, err, spy.calls)
 	}
 	for _, kind := range []assetdomain.ScopeKind{assetdomain.ScopeWorkspace, assetdomain.ScopeProject, assetdomain.ScopeIssue, assetdomain.ScopeComment, assetdomain.ScopeDraft} {
-		fact, ok := got[assetapp.ParentKey{Kind: kind, ID: first}]
+		fact, ok := got[assetdomain.ParentKey{Kind: kind, ID: first}]
 		if !ok || !fact.At.Equal(spy.at) || fact.By == nil || *fact.By != spy.by {
 			t.Fatalf("original deletion lost for %s: %+v", kind, fact)
 		}
-		if _, ok := got[assetapp.ParentKey{Kind: kind, ID: last}]; ok {
+		if _, ok := got[assetdomain.ParentKey{Kind: kind, ID: last}]; ok {
 			t.Fatal("live parent became a deletion")
 		}
 	}

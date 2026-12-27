@@ -26,7 +26,7 @@ func checkDraftAssetRows(q DraftAssetRequest, rows []domain.Asset) error {
 		}
 	}
 	for _, row := range rows {
-		if (q.Publish || images[row.ID]) && !isPublished(row) {
+		if (q.Publish || images[row.ID]) && !row.Published() {
 			return domain.ErrAssetNotUploaded
 		}
 	}

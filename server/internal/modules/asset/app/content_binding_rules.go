@@ -24,7 +24,7 @@ func checkContentRows(q ContentBindRequest, rows []domain.Asset) error {
 		}
 	}
 	for _, row := range rows {
-		if !isPublished(row) {
+		if !row.Published() {
 			return domain.ErrAssetNotUploaded
 		}
 		if q.NewComment && row.BoundAt != nil {
