@@ -13,6 +13,9 @@ import { useTranslation } from "@nerve/i18n";
 import { Tooltip } from "@nerve/propel/tooltip";
 import { cn, copyTextToClipboard } from "@nerve/utils";
 
+export const CODE_BLOCK_CLASS = "my-2 rounded-lg bg-layer-3 p-4 text-primary";
+export const CODE_BLOCK_CONTENT_CLASS = "whitespace-pre-wrap";
+
 type Props = {
   node: ProseMirrorNode;
 };
@@ -69,8 +72,8 @@ export function CodeBlockComponent({ node }: Props) {
         </span>
       )}
 
-      <pre className="my-2 rounded-lg bg-layer-3 p-4 text-primary">
-        <NodeViewContent as="code" className="whitespace-pre-wrap" />
+      <pre className={CODE_BLOCK_CLASS}>
+        <NodeViewContent as="code" className={CODE_BLOCK_CONTENT_CLASS} />
       </pre>
     </NodeViewWrapper>
   );

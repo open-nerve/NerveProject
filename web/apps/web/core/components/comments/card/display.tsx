@@ -9,12 +9,10 @@ import type { IssueComment } from "@nerve/api-client";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
-import { useLocation } from "react-router";
 // nerve imports
 import { ProfileAvatar } from "@/components/assets/profile-image";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { EditorRefApi } from "@nerve/editor";
-import { useHashScroll } from "@nerve/hooks";
 import { useTranslation } from "@nerve/i18n";
 import type { TCommentsOperations } from "@nerve/types";
 import { calculateTimeAgo, cn, renderFormattedDate, renderFormattedTime } from "@nerve/utils";
@@ -30,6 +28,7 @@ import { CommentCardEditForm } from "./edit-form";
 import { EmojiReactionPicker } from "@nerve/propel/emoji-reaction";
 import { ReactionOutline } from "@makeplane/propel/icons";
 import { useMember } from "@/hooks/store/use-member";
+import { useHashTarget } from "@/hooks/use-hash-target";
 import { useSends } from "@/hooks/use-sends";
 
 export type TCommentCardDisplayProps = {
@@ -75,29 +74,20 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
 
   const userReactions = activityOperations.userReactions(comment.id);
 
-  // navigation
-  const { pathname } = useLocation();
-  // derived values
-  const commentBlockId = `comment-${comment?.id}`;
   // Check if there are any reactions to determine if we should render the footer
   const reactionIds = activityOperations.reactionIds(comment.id);
   const hasReactions = reactionIds && Object.keys(reactionIds).some((key) => reactionIds[key]?.length > 0);
 
-  // scroll to comment
-  const { isHashMatch } = useHashScroll({
-    elementId: commentBlockId,
-    pathname,
-  });
-
+  const isLinkedTo = useHashTarget(`comment-${comment.id}`);
   useEffect(() => {
-    if (!isHashMatch) return;
+    if (!isLinkedTo) return;
     setHighlightClassName("border-accent-strong");
     const timeout = setTimeout(() => {
       setHighlightClassName("");
     }, 8000);
 
     return () => clearTimeout(timeout);
-  }, [isHashMatch]);
+  }, [isLinkedTo]);
 
   const handleEmojiSelect = async (emoji: string) => {
     if (disabled || !userReactions) return;
@@ -165,6 +155,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
           <LiteTextEditor
             images={images}
             editable={false}
+            isBuiltWhenSeen
             ref={editorRef}
             id={comment.id}
             initialValue={comment.comment_html ?? ""}
