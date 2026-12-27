@@ -2,6 +2,7 @@ package httpadapter_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 	"uuid"
@@ -89,3 +90,40 @@ func TestDraftHTTPRefusals(t *testing.T) {
 		}
 	}
 }
+
+// A draft holds the body of a createIssue as it was when it was saved. A
+// field of it that this nerve cannot read is left out of the answer, and the
+// draft's others, and the page's other drafts, are answered as they are:
+// neither may go because one value is not of today's form.
+func TestADraftWithAnUnreadableFieldIsAnsweredWithoutIt(t *testing.T) {
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	draft := func(payload string) domain.Draft {
+		return domain.Draft{ID: webSixID, WorkspaceID: acmeID, CreatedByID: aliceID, Payload: json.RawMessage(payload), CreatedAt: at, UpdatedAt: at}
+	}
+	shown := func(payload string) string {
+		return `{"created_at":"2026-01-02T03:04:05Z","id":"` + webSixID.String() + `","payload":` + payload + `,"project_id":null,"updated_at":"2026-01-02T03:04:05Z","workspace_id":"` +
+			acmeID.String() + `"}`
+	}
+	old := draft(`{"name":"Fix","state_id":7,"assignee_ids":["no one"],"start_date":"tomorrow","priority":"high","description_html":"<p>Steps</p>"}`)
+	const readable = `{"description_html":"\u003cp\u003eSteps\u003c/p\u003e","name":"Fix","priority":"high"}`
+	page := app.DraftPage{Data: []domain.Draft{draft(`{"name":"First"}`), old, draft(`{}`)}, Total: 3}
+	server := newServer(t, httpadapter.UseCases{ListDrafts: draftList{page}, GetDraft: draftGet{old}})
+	for path, want := range map[string]string{
+		"/api/v0/workspaces/acme/drafts":      `{"data":[` + shown(`{"name":"First"}`) + `,` + shown(readable) + `,` + shown(`{}`) + `],"next_cursor":null,"total":3}`,
+		"/api/v0/drafts/" + webSixID.String(): shown(readable),
+	} {
+		if res, got := do(t, server, request("GET", path, "alice", "")); res.StatusCode != 200 || got != want+"\n" {
+			t.Errorf("%s = %d %s\nwant 200 %s", path, res.StatusCode, got, want)
+		}
+	}
+}
+
+type draftList struct{ page app.DraftPage }
+
+func (l draftList) Execute(context.Context, string, *int, *string) (app.DraftPage, error) {
+	return l.page, nil
+}
+
+type draftGet struct{ draft domain.Draft }
+
+func (g draftGet) Execute(context.Context, uuid.UUID) (domain.Draft, error) { return g.draft, nil }
