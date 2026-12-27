@@ -4,10 +4,9 @@
  * See the LICENSE file for details.
  */
 
+/** The caller's, or a member's, role: a workspace and a project have the same three. */
 export enum EUserPermissions {
   ADMIN = 20,
   MEMBER = 15,
   GUEST = 5,
 }
-
-export type TUserPermissions = EUserPermissions.ADMIN | EUserPermissions.MEMBER | EUserPermissions.GUEST;

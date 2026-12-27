@@ -7,7 +7,8 @@
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports

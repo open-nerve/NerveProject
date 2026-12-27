@@ -8,8 +8,8 @@ import { computedFn } from "mobx-utils";
 // nerve imports
 import type { Issue, WorkspaceRole } from "@nerve/api-client";
 import type { TUserPermissionsLevel } from "@nerve/constants";
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
-import { EUserWorkspaceRoles } from "@nerve/types";
+import { EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 // lib
 import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
 import { viewEntryOn } from "@/lib/views/views-entry";
@@ -70,7 +70,7 @@ export class UserPermissionStore implements IUserPermissionStore {
       const workspace = this.store.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
       const project = this.store.projectRoot.project.getProjectById(projectId);
       if (!workspace || project?.workspace_id !== workspace.id || project.member_role === null) return undefined;
-      return workspace.role === EUserWorkspaceRoles.ADMIN ? EUserPermissions.ADMIN : project.member_role;
+      return workspace.role === EUserPermissions.ADMIN ? EUserPermissions.ADMIN : project.member_role;
     }
   );
 
@@ -106,7 +106,7 @@ export class UserPermissionStore implements IUserPermissionStore {
    */
   canCreateProject = (workspaceSlug: string | undefined): boolean => {
     const role = workspaceSlug === undefined ? undefined : this.getWorkspaceRoleByWorkspaceSlug(workspaceSlug);
-    return role === EUserWorkspaceRoles.ADMIN || role === EUserWorkspaceRoles.MEMBER;
+    return role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
   };
 
   /**

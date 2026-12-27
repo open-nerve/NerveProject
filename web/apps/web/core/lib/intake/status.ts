@@ -5,7 +5,7 @@
 
 // nerve imports
 import type { IntakeIssue, IntakeStatus, IssueDetail, IssueIntake, Project } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 // lib
 import { byTheClock } from "@/lib/today";
 

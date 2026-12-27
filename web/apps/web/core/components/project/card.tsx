@@ -18,7 +18,8 @@ import {
   UserPlusOutline,
 } from "@makeplane/propel/icons";
 // nerve imports
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { ProfileAvatar } from "@/components/assets/profile-image";
 import { Button } from "@nerve/propel/button";
 import { Logo } from "@nerve/propel/emoji-icon-picker";

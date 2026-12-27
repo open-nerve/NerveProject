@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { observer } from "mobx-react";
-import { EUserPermissions } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";

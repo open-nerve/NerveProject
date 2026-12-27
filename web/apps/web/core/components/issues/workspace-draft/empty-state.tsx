@@ -10,7 +10,7 @@ import { observer } from "mobx-react";
 import { EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { EmptyStateDetailed } from "@nerve/propel/empty-state";
-import { EIssuesStoreType, EUserWorkspaceRoles } from "@nerve/types";
+import { EIssuesStoreType, EUserPermissions } from "@nerve/types";
 import { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
 // constants
 import { useUserPermissions } from "@/hooks/store/user";
@@ -27,7 +27,7 @@ export const WorkspaceDraftEmptyState = observer(function WorkspaceDraftEmptySta
   const { allowPermissions } = useUserPermissions();
   // derived values
   const canPerformEmptyStateActions = allowPermissions(
-    [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER],
+    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
     EUserPermissionsLevel.WORKSPACE,
     workspaceSlug
   );

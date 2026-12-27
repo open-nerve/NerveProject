@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IntakeStatus, IssueIntake } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { projectOf } from "@/store/project/fake-projects";
 import { acme, detailOf, intakeIssueOf } from "@/store/issue/intake/fake-intake";
 import { effectiveStatus, inIntake, intakeEditableBy, rowOf, snoozeDay, snoozeInstant } from "./status";

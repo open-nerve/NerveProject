@@ -1,5 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import type { PlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { useIssues } from "@/hooks/store/use-issues";
 import { useUserPermissions } from "@/hooks/store/user";

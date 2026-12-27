@@ -8,7 +8,8 @@ import React, { useMemo } from "react";
 import { observer } from "mobx-react";
 import { useParams, useLocation, Link } from "react-router";
 import type { ProjectTab } from "@nerve/api-client";
-import { EUserPermissionsLevel, EUserPermissions } from "@nerve/constants";
+import { EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import { TabNavigationList, TabNavigationItem } from "@nerve/propel/tab-navigation";
 // hooks

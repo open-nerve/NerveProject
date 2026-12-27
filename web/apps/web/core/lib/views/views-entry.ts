@@ -4,8 +4,7 @@
  */
 
 import type { Project, WorkspaceRole } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
-import { EUserWorkspaceRoles } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 
 /**
  * Whether the caller is offered the ways into the project's views (M7 design 3.11; P6a spec 2.2, R14; M6-M7-07): the
@@ -33,7 +32,7 @@ export function viewEntryOn(project: Project | undefined, role: EUserPermissions
  * workspace's (Workspace.role): the same.
  */
 export function workspaceViewsOn(role: WorkspaceRole | undefined): boolean {
-  return role === EUserWorkspaceRoles.ADMIN || role === EUserWorkspaceRoles.MEMBER;
+  return role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
 }
 
 /**
@@ -43,5 +42,5 @@ export function workspaceViewsOn(role: WorkspaceRole | undefined): boolean {
  * decide: as workspaceViewsOn today, kept apart so that a change of who writes is made here alone.
  */
 export function workspaceViewsCreatableBy(role: WorkspaceRole | undefined): boolean {
-  return role === EUserWorkspaceRoles.ADMIN || role === EUserWorkspaceRoles.MEMBER;
+  return role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
 }

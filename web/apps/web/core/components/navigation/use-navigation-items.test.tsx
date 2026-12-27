@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project, ProjectTab } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { projectOf } from "@/store/project/fake-projects";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";

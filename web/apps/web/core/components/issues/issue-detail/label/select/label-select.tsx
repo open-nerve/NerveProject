@@ -3,7 +3,7 @@
 import { observer } from "mobx-react";
 import { AddOutline } from "@makeplane/propel/icons";
 import { EUserPermissionsLevel } from "@nerve/constants";
-import { EUserProjectRoles } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { useTranslation } from "@nerve/i18n";
 import type { IssueLabelCreation } from "@/components/labels/use-label-changes";
@@ -33,12 +33,7 @@ export const IssueLabelSelect = observer(function IssueLabelSelect(props: IIssue
   } = useIssueDetail();
   const { allowPermissions } = useUserPermissions();
   const read = useDirectoryRead(workspaceSlug, projectId, () => fetchProjectLabels(projectId));
-  const canCreate = allowPermissions(
-    [EUserProjectRoles.ADMIN],
-    EUserPermissionsLevel.PROJECT,
-    workspaceSlug,
-    projectId
-  );
+  const canCreate = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, projectId);
   if (!issueId || !values) return null;
   return (
     <WorkItemLabelSelectBase

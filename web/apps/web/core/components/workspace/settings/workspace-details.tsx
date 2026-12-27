@@ -11,12 +11,8 @@ import { useParams } from "react-router";
 // Nerve Imports
 import { Field, FieldError } from "@makeplane/propel/components/field";
 import { Input, InputGroup } from "@makeplane/propel/components/input";
-import {
-  ORGANIZATION_SIZE,
-  ORGANIZATION_SIZE_I18N_LABEL,
-  EUserPermissions,
-  EUserPermissionsLevel,
-} from "@nerve/constants";
+import { ORGANIZATION_SIZE, ORGANIZATION_SIZE_I18N_LABEL, EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";

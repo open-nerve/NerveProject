@@ -9,7 +9,7 @@ import { CreateFolderOutline, CyclesOutline, ModuleOutline, WorkItemsOutline } f
 // nerve imports
 import { EUserPermissionsLevel } from "@nerve/constants";
 // components
-import { EUserProjectRoles } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 // hooks
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
@@ -54,7 +54,7 @@ export const usePowerKCreationCommandsRecord = (): Record<TPowerKCreationCommand
         project?.workspace_id === workspace.id &&
         !project.archived_at &&
         allowPermissions(
-          [EUserProjectRoles.ADMIN, EUserProjectRoles.MEMBER],
+          [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
           EUserPermissionsLevel.PROJECT,
           workspace.slug,
           id

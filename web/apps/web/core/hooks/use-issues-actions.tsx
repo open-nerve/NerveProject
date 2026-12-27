@@ -15,9 +15,8 @@ import { useCallback, useMemo } from "react";
 // types
 import { useParams } from "react-router";
 import type { TSupportedFilterTypeForUpdate } from "@nerve/constants";
-import { EUserPermissions } from "@nerve/constants";
 import type { TProfileViews, TSupportedFilterForUpdate, IssueChange } from "@nerve/types";
-import { EIssuesStoreType } from "@nerve/types";
+import { EIssuesStoreType, EUserPermissions } from "@nerve/types";
 import type { Outcomes } from "@/lib/settle-each";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useIssues } from "./store/use-issues";

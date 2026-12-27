@@ -10,7 +10,8 @@ import { observer } from "mobx-react";
 import { useParams, Link } from "react-router";
 import { CloseOutline, MembersOutline, ProjectsOutline, TickOutline } from "@makeplane/propel/icons";
 // nerve ui
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { useLocalStorage } from "@nerve/hooks";
 import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";

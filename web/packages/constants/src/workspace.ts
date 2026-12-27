@@ -5,7 +5,7 @@
  */
 
 import type { OrganizationSize } from "@nerve/api-client";
-import { EUserWorkspaceRoles } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 
 export const ORGANIZATION_SIZE: OrganizationSize[] = ["Just myself", "2-10", "11-50", "51-200", "201-500", "500+"];
 
@@ -20,13 +20,13 @@ export const ORGANIZATION_SIZE_I18N_LABEL: Record<OrganizationSize, string> = {
 };
 
 export const ROLE_DETAILS = {
-  [EUserWorkspaceRoles.GUEST]: {
+  [EUserPermissions.GUEST]: {
     i18n_title: "role_details.guest.title",
   },
-  [EUserWorkspaceRoles.MEMBER]: {
+  [EUserPermissions.MEMBER]: {
     i18n_title: "role_details.member.title",
   },
-  [EUserWorkspaceRoles.ADMIN]: {
+  [EUserPermissions.ADMIN]: {
     i18n_title: "role_details.admin.title",
   },
 };
@@ -69,7 +69,7 @@ export interface IWorkspaceSidebarNavigationItem {
   key: string;
   labelTranslationKey: string;
   href: string;
-  access: EUserWorkspaceRoles[];
+  access: EUserPermissions[];
   /** Current only on this exact address, not below it. */
   end?: boolean;
 }
@@ -79,20 +79,20 @@ export const WORKSPACE_SIDEBAR_PERSONAL_NAVIGATION_ITEMS: IWorkspaceSidebarNavig
     key: "home",
     labelTranslationKey: "home.title",
     href: "",
-    access: [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER, EUserWorkspaceRoles.GUEST],
+    access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
     end: true,
   },
   {
     key: "your_work",
     labelTranslationKey: "your_work",
     href: "/profile",
-    access: [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER],
+    access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
   },
   {
     key: "drafts",
     labelTranslationKey: "drafts",
     href: "/drafts",
-    access: [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER],
+    access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
   },
 ];
 
@@ -101,20 +101,20 @@ export const WORKSPACE_SIDEBAR_WORKSPACE_NAVIGATION_ITEMS: IWorkspaceSidebarNavi
     key: "projects",
     labelTranslationKey: "projects",
     href: "/projects",
-    access: [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER, EUserWorkspaceRoles.GUEST],
+    access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
     end: true,
   },
   {
     key: "views",
     labelTranslationKey: "views",
     href: "/workspace-views/all-issues",
-    access: [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER, EUserWorkspaceRoles.GUEST],
+    access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
   },
   {
     key: "archives",
     labelTranslationKey: "archives",
     href: "/projects/archives",
-    access: [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER],
+    access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
   },
 ];
 

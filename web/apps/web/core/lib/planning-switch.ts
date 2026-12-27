@@ -4,8 +4,8 @@
  */
 
 import type { Project } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
 import type { IIssueDisplayProperties, TIssueGroupByOptions, TWorkItemFilterProperty } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 
 /** A domain of a project's planning: its cycles, its modules. */
 export type PlanningDomain = "cycles" | "modules";

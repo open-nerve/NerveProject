@@ -5,7 +5,7 @@
 
 import type { SWRResponse } from "swr";
 import type { Webhook } from "@nerve/api-client";
-import { EUserWorkspaceRoles } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 // hooks
 import { useWebhooks } from "@/hooks/store/use-webhooks";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
@@ -22,7 +22,7 @@ export function useWebhooksFetch(): SWRResponse<Webhook[] | undefined> {
   const workspace = useRouteWorkspace();
   const { fetchWebhooks } = useWebhooks();
   return useSessionSWR(
-    workspace?.role === EUserWorkspaceRoles.ADMIN ? ["WEBHOOKS", workspace.id, workspace.slug] : null,
+    workspace?.role === EUserPermissions.ADMIN ? ["WEBHOOKS", workspace.id, workspace.slug] : null,
     (id, slug) => fetchWebhooks({ id, slug })
   );
 }

@@ -8,8 +8,9 @@ import { useLayoutEffect, useMemo, useState } from "react";
 import { observer } from "mobx-react";
 // Nerve imports
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissionsLevel } from "@nerve/constants";
 import type { IWorkItemPeekOverview } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useUserPermissions } from "@/hooks/store/user";

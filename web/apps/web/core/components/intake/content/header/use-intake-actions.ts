@@ -7,7 +7,7 @@ import { useRef, useState, type RefObject } from "react";
 import { useNavigate } from "react-router";
 // nerve imports
 import type { IntakeTriage } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import { generateWorkItemLink } from "@nerve/utils";
 // components

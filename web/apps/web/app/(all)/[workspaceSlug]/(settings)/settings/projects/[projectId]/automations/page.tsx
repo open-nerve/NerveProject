@@ -6,7 +6,8 @@
 
 import { observer } from "mobx-react";
 // nerve imports
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { AutoArchiveAutomation } from "@/components/automation/auto-archive-automation";

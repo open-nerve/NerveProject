@@ -9,11 +9,10 @@ import { observer } from "mobx-react";
 import { useNavigate } from "react-router";
 // nerve imports
 import { ViewsOutline } from "@makeplane/propel/icons";
-import { EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import type { ICustomSearchSelectOption } from "@nerve/types";
-import { EIssuesStoreType } from "@nerve/types";
+import { EIssuesStoreType, EUserPermissions } from "@nerve/types";
 import { Breadcrumbs, Header, BreadcrumbNavigationSearchDropdown } from "@nerve/ui";
 // components
 import { CommonProjectBreadcrumbs } from "@/components/breadcrumbs/common";

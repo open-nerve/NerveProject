@@ -23,7 +23,8 @@ import {
 } from "@makeplane/propel/icons";
 import { Disclosure, Transition } from "@headlessui/react";
 // nerve imports
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { useOutsideClickDetector } from "@nerve/hooks";
 import { useTranslation } from "@nerve/i18n";
 import { Logo } from "@nerve/propel/emoji-icon-picker";

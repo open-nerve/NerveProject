@@ -10,10 +10,3 @@ export enum EUserPermissionsLevel {
 }
 
 export type TUserPermissionsLevel = EUserPermissionsLevel;
-
-export enum EUserPermissions {
-  ADMIN = 20,
-  MEMBER = 15,
-  GUEST = 5,
-}
-export type TUserPermissions = EUserPermissions;

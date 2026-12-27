@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, vi, type Mock } from "vitest";
-import { EUserPermissions } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { projectOf, loadProjects } from "@/store/project/fake-projects";
 import { json } from "@/lib/auth/fake-nerve";

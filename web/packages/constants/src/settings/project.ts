@@ -5,8 +5,8 @@
  */
 
 // nerve imports
-import { EUserProjectRoles } from "@nerve/types";
 import type { TProjectSettingsItem, TProjectSettingsTabs } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 
 enum PROJECT_SETTINGS_CATEGORY {
   GENERAL = "general",
@@ -34,55 +34,55 @@ export const PROJECT_SETTINGS: Record<TProjectSettingsTabs, TProjectSettingsItem
     key: "general",
     i18n_label: "common.general",
     href: ``,
-    access: [EUserProjectRoles.ADMIN, EUserProjectRoles.MEMBER, EUserProjectRoles.GUEST],
+    access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
   },
   members: {
     key: "members",
     i18n_label: "common.members",
     href: `/members`,
-    access: [EUserProjectRoles.ADMIN, EUserProjectRoles.MEMBER, EUserProjectRoles.GUEST],
+    access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
   },
   features_cycles: {
     key: "features_cycles",
     i18n_label: "project_settings.features.cycles.short_title",
     href: `/features/cycles`,
-    access: [EUserProjectRoles.ADMIN],
+    access: [EUserPermissions.ADMIN],
   },
   features_modules: {
     key: "features_modules",
     i18n_label: "project_settings.features.modules.short_title",
     href: `/features/modules`,
-    access: [EUserProjectRoles.ADMIN],
+    access: [EUserPermissions.ADMIN],
   },
   features_views: {
     key: "features_views",
     i18n_label: "project_settings.features.views.short_title",
     href: `/features/views`,
-    access: [EUserProjectRoles.ADMIN],
+    access: [EUserPermissions.ADMIN],
   },
   features_intake: {
     key: "features_intake",
     i18n_label: "project_settings.features.intake.short_title",
     href: `/features/intake`,
-    access: [EUserProjectRoles.ADMIN],
+    access: [EUserPermissions.ADMIN],
   },
   states: {
     key: "states",
     i18n_label: "common.states",
     href: `/states`,
-    access: [EUserProjectRoles.ADMIN, EUserProjectRoles.MEMBER],
+    access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
   },
   labels: {
     key: "labels",
     i18n_label: "common.labels",
     href: `/labels`,
-    access: [EUserProjectRoles.ADMIN, EUserProjectRoles.MEMBER],
+    access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
   },
   automations: {
     key: "automations",
     i18n_label: "project_settings.automations.label",
     href: `/automations`,
-    access: [EUserProjectRoles.ADMIN],
+    access: [EUserPermissions.ADMIN],
   },
 };
 

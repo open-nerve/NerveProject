@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { View, WorkspaceRole } from "@nerve/api-client";
-import { EUserWorkspaceRoles } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 import { answered, json, noContent } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { fakeRoot } from "@/store/fake-root";
@@ -22,7 +22,7 @@ import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 // (workspaceViewsOn), never to its guests, nor once the caller has left the workspace. Each container's creations go
 // one at a time, apart from another's. A project's views are as ever (view.store.test.ts, view-changes.test.ts).
 
-const { ADMIN, MEMBER, GUEST } = EUserWorkspaceRoles;
+const { ADMIN, MEMBER, GUEST } = EUserPermissions;
 /** The caller's workspaces: acme, of the role each test gives him, with its project web; beta, his as a member's. */
 const acme = workspaceOf("acme");
 const beta = workspaceOf("beta");

@@ -11,7 +11,7 @@ import { useParams } from "react-router";
 import { EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { EmptyStateDetailed } from "@nerve/propel/empty-state";
-import { EIssuesStoreType, EUserProjectRoles } from "@nerve/types";
+import { EIssuesStoreType, EUserPermissions } from "@nerve/types";
 // hooks
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -46,7 +46,7 @@ export const ProjectListEmptyState = observer(function ProjectListEmptyState(pro
     !!workspaceSlug &&
     !!projectId &&
     allowPermissions(
-      [EUserProjectRoles.ADMIN, EUserProjectRoles.MEMBER],
+      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
       EUserPermissionsLevel.PROJECT,
       workspaceSlug,
       projectId

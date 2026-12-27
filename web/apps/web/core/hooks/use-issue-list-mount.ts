@@ -2,8 +2,7 @@
 
 import type { TProfileViews } from "@nerve/types";
 import { useParams } from "react-router";
-import { EUserPermissions } from "@nerve/constants";
-import { EIssuesStoreType } from "@nerve/types";
+import { EIssuesStoreType, EUserPermissions } from "@nerve/types";
 import { toMemberFilters, toWorkspaceFilters, type IssueListOptions } from "@/lib/issue-list/issue-filters";
 import type { IssueRootStore } from "@/store/issue/root.store";
 import { workspacePageId } from "@/lib/views/page-id";

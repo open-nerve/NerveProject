@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 import { EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { EmptyStateDetailed } from "@nerve/propel/empty-state";
-import { EIssuesStoreType, EUserProjectRoles } from "@nerve/types";
+import { EIssuesStoreType, EUserPermissions } from "@nerve/types";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 import { useWorkItemFilterInstance } from "@/hooks/store/work-item-filters/use-work-item-filter-instance";
@@ -29,7 +29,7 @@ export const ProjectArchivedEmptyState = observer(function ProjectArchivedEmptyS
     !!workspaceSlug &&
     !!projectId &&
     allowPermissions(
-      [EUserProjectRoles.ADMIN, EUserProjectRoles.MEMBER],
+      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
       EUserPermissionsLevel.PROJECT,
       workspaceSlug,
       projectId

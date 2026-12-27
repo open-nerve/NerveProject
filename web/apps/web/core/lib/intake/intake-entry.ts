@@ -4,7 +4,7 @@
  */
 
 import type { Project } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 
 /**
  * Whether the caller is offered the ways into the project's intake (M7 design 3.11; P5a spec R21; M6-M7-07): the

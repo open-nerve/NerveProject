@@ -15,7 +15,7 @@ import {
 // nerve imports
 import { EUserPermissionsLevel } from "@nerve/constants";
 import type { Cycle, Module, View } from "@nerve/api-client";
-import { EUserProjectRoles } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 // components
 import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import { handlePowerKNavigate } from "@/components/power-k/utils/navigation";
@@ -57,7 +57,7 @@ export const usePowerKProjectNavigationCommandsRecord = (): Record<
   // derived values
   const hasProjectMemberLevelPermissions = (ctx: TPowerKContext) =>
     allowPermissions(
-      [EUserProjectRoles.ADMIN, EUserProjectRoles.MEMBER],
+      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
       EUserPermissionsLevel.PROJECT,
       ctx.params.workspaceSlug,
       ctx.params.projectId

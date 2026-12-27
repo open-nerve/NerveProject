@@ -8,7 +8,8 @@ import { observer } from "mobx-react";
 import { Link } from "react-router";
 
 // nerve imports
-import { EUserPermissions, EUserPermissionsLevel, ROLE_DETAILS } from "@nerve/constants";
+import { EUserPermissionsLevel, ROLE_DETAILS } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import { DeactivatedUserOutline, DeleteOutline } from "@makeplane/propel/icons";
 import type { User, WorkspaceMember, WorkspaceRole } from "@nerve/api-client";

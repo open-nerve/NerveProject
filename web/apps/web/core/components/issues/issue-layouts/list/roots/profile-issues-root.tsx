@@ -5,9 +5,10 @@
  */
 
 import type { TProfileViews } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissionsLevel } from "@nerve/constants";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports

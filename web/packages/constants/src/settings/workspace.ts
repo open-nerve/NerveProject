@@ -6,7 +6,7 @@
 
 // nerve imports
 import type { TWorkspaceSettingsItem, TWorkspaceSettingsTabs } from "@nerve/types";
-import { EUserWorkspaceRoles } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 
 enum WORKSPACE_SETTINGS_CATEGORY {
   ADMINISTRATION = "administration",
@@ -28,19 +28,19 @@ export const WORKSPACE_SETTINGS: Record<TWorkspaceSettingsTabs, TWorkspaceSettin
     key: "general",
     i18n_label: "workspace_settings.settings.general.title",
     href: `/settings`,
-    access: [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER],
+    access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
   },
   members: {
     key: "members",
     i18n_label: "workspace_settings.settings.members.title",
     href: `/settings/members`,
-    access: [EUserWorkspaceRoles.ADMIN, EUserWorkspaceRoles.MEMBER],
+    access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
   },
   webhooks: {
     key: "webhooks",
     i18n_label: "workspace_settings.settings.webhooks.title",
     href: `/settings/webhooks`,
-    access: [EUserWorkspaceRoles.ADMIN],
+    access: [EUserPermissions.ADMIN],
   },
 };
 

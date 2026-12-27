@@ -6,12 +6,12 @@
 
 import { useState } from "react";
 import { observer } from "mobx-react";
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // ui
 import { Button } from "@nerve/propel/button";
 import { DraftsOutline } from "@makeplane/propel/icons";
-import { EIssuesStoreType } from "@nerve/types";
+import { EIssuesStoreType, EUserPermissions } from "@nerve/types";
 import { Breadcrumbs, Header } from "@nerve/ui";
 // components
 import { BreadcrumbLink } from "@/components/common/breadcrumb-link";

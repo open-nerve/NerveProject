@@ -8,7 +8,7 @@ import { omit, sortBy, union, without } from "lodash-es";
 import { action, makeObservable } from "mobx";
 import { computedFn } from "mobx-utils";
 // nerve imports
-import { EUserPermissions } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import type { ApiClient, MemberUser, Project, ProjectMember, ProjectMembersAdd, ProjectRole } from "@nerve/api-client";
 // lib
 import { oneAtATime } from "@/lib/one-at-a-time";

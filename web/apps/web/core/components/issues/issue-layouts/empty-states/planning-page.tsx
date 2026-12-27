@@ -5,7 +5,7 @@ import { useParams } from "react-router";
 import { EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { EmptyStateDetailed } from "@nerve/propel/empty-state";
-import { EUserProjectRoles } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 // hooks
 import { PLANNING_PAGE_DOMAINS, type PlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
@@ -46,7 +46,7 @@ export const PlanningPageEmptyState = observer(function PlanningPageEmptyState(p
     !!workspaceSlug &&
     !!projectId &&
     allowPermissions(
-      [EUserProjectRoles.ADMIN, EUserProjectRoles.MEMBER],
+      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
       EUserPermissionsLevel.PROJECT,
       workspaceSlug,
       projectId

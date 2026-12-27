@@ -6,10 +6,10 @@
 import { useRef } from "react";
 import { observer } from "mobx-react";
 // nerve imports
-import { EUserPermissions } from "@nerve/constants";
 import type { EditorRefApi } from "@nerve/editor";
 import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 // components
 import { DescriptionInput, type DescriptionInputHandle } from "@/components/editor/rich-text/description-input";
 import { descriptionSaves } from "@/components/issues/issue-detail/description-saves";

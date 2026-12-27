@@ -4,7 +4,7 @@
  */
 
 import type { WorkspaceMember } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 
 /**
  * Who the creation's form offers as a new project's lead, of the workspace's members by id, each by its membership

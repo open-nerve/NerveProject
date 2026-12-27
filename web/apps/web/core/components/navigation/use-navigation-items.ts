@@ -6,7 +6,7 @@
 
 import { useMemo } from "react";
 // nerve imports
-import { EUserPermissions } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { CyclesOutline, IntakeOutline, ModuleOutline, ViewsOutline, WorkItemsOutline } from "@makeplane/propel/icons";
 import type { Project, ProjectNavigation } from "@nerve/api-client";
 import type { TNavigationItem } from "@/components/navigation/tab-navigation-root";

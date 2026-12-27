@@ -8,7 +8,8 @@ import { Fragment } from "react";
 import { observer } from "mobx-react";
 import { Outlet } from "react-router";
 // components
-import { PROFILE_TABS, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { PROFILE_TABS, EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import { AppHeader } from "@/components/core/app-header";
 import { PageScrollArea } from "@/components/common/page-scroll-area";

@@ -7,10 +7,10 @@
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
-import { EIssueFilterType, ISSUE_DISPLAY_FILTERS_BY_PAGE, EUserPermissions } from "@nerve/constants";
+import { EIssueFilterType, ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import type { IIssueDisplayFilterOptions, IIssueDisplayProperties } from "@nerve/types";
-import { EIssuesStoreType } from "@nerve/types";
+import { EIssuesStoreType, EUserPermissions } from "@nerve/types";
 import { EHeaderVariant, Header } from "@nerve/ui";
 // components
 import { ArchiveTabsList } from "@/components/archives/archive-tabs-list";

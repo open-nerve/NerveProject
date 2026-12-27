@@ -11,8 +11,9 @@ import { observer } from "mobx-react";
 import { DeleteOutline, EditOutline, LinkOutline, MoreHorizontalOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissionsLevel } from "@nerve/constants";
 import type { TCommentsOperations } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 import { CustomMenu } from "@nerve/ui";
 // hooks
 import { useUser, useUserPermissions } from "@/hooks/store/user";

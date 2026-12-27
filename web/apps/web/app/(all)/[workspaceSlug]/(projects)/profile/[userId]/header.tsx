@@ -8,7 +8,8 @@
 import { observer } from "mobx-react";
 import { useParams, useNavigate } from "react-router";
 import { ChevronDownOutline, RightSidePaneOutline, YourWorkOutline } from "@makeplane/propel/icons";
-import { PROFILE_TABS, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { PROFILE_TABS, EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import { Breadcrumbs, Header, CustomMenu } from "@nerve/ui";
 // components

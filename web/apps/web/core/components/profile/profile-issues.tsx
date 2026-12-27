@@ -9,12 +9,11 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { useUserPermissions } from "@/hooks/store/user";
-import { EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { errorMessageKey } from "@/lib/error-messages";
 // nerve imports
 import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
-import { EIssuesStoreType, type TProfileViews } from "@nerve/types";
+import { EIssuesStoreType, type TProfileViews, EUserPermissions } from "@nerve/types";
 // components
 import { ProfileIssuesKanBanLayout } from "@/components/issues/issue-layouts/kanban/roots/profile-issues-root";
 import { IssueListFrame } from "@/components/issues/issue-layouts/list-frame";

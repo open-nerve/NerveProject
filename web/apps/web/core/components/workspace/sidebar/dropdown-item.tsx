@@ -10,7 +10,8 @@ import { SettingsOutline, TickOutline, UserPlusOutline } from "@makeplane/propel
 // oxlint-disable-next-line no-restricted-imports -- an entry of the workspaces' menu, with links inside it
 import { Menu } from "@headlessui/react";
 // nerve imports
-import { EUserPermissions, ROLE_DETAILS } from "@nerve/constants";
+import { ROLE_DETAILS } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import type { Workspace } from "@nerve/api-client";
 import { cn } from "@nerve/utils";

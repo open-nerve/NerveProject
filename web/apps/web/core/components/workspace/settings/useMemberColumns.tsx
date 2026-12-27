@@ -5,7 +5,8 @@
  */
 
 import { useState } from "react";
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import { renderFormattedDate } from "@nerve/utils";
 import { MemberHeaderColumn } from "@/components/project/member-header-column";

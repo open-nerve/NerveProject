@@ -9,9 +9,9 @@ import { useCallback } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
-import { EIssueFilterType, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { EIssueFilterType, EUserPermissionsLevel } from "@nerve/constants";
 import type { EIssuesStoreType, IIssueDisplayFilterOptions } from "@nerve/types";
-import { EIssueLayoutTypes } from "@nerve/types";
+import { EIssueLayoutTypes, EUserPermissions } from "@nerve/types";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { usePageIssueFilters } from "@/hooks/store/use-page-issue-filters";

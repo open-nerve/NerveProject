@@ -11,12 +11,13 @@ import { useCallback } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
-import { EIssueFilterType, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { EIssueFilterType, EUserPermissionsLevel } from "@nerve/constants";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useRefusedChange } from "@/hooks/use-late-refusal";
 import { useDropHighlight } from "@/hooks/use-drop-highlight";
 
 import type { EIssuesStoreType } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 // hooks
 import { useCalendarView } from "@/hooks/store/use-calendar-view";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";

@@ -8,7 +8,7 @@ import { observer } from "mobx-react";
 import { useNavigate } from "react-router";
 import { useTheme } from "next-themes";
 // nerve imports
-import { EUserPermissions } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 // assets

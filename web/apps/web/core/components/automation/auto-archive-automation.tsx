@@ -9,7 +9,8 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { RestoreOutline } from "@makeplane/propel/icons";
 // nerve imports
-import { PROJECT_AUTOMATION_MONTHS, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { PROJECT_AUTOMATION_MONTHS, EUserPermissionsLevel } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import type { ProjectUpdate } from "@nerve/api-client";
 import { Switch } from "@makeplane/propel/components/switch";

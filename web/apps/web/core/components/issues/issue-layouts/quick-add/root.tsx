@@ -23,9 +23,9 @@ import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { EUserPermissions } from "@nerve/constants";
 import type { Project } from "@nerve/api-client";
 import type { EIssueLayoutTypes, IGroupByColumn } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 import { cn } from "@nerve/utils";
 // local imports
 import { QuickAddIssueFormRoot } from "./form/root";

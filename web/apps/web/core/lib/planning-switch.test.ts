@@ -4,7 +4,7 @@
 // offered only while the project is known and has the domain turned on; every other word always.
 import { describe, expect, it } from "vitest";
 import type { Project } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
 import {
   listWordOn,

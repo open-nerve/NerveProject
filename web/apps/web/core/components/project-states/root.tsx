@@ -7,7 +7,7 @@
 import { observer } from "mobx-react";
 // components
 import { EUserPermissionsLevel } from "@nerve/constants";
-import { EUserProjectRoles } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 // hooks
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -28,7 +28,7 @@ export const ProjectStateRoot = observer(function ProjectStateRoot(props: TProje
   // derived values
   const groupedStates = getGroupedProjectStates(projectId);
   const isEditable = allowPermissions(
-    [EUserProjectRoles.ADMIN],
+    [EUserPermissions.ADMIN],
     EUserPermissionsLevel.PROJECT,
     workspaceSlug,
     projectId

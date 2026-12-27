@@ -5,7 +5,7 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { ChevronDownOutline } from "@makeplane/propel/icons";
 import { EUserPermissionsLevel } from "@nerve/constants";
-import { EUserProjectRoles } from "@nerve/types";
+import { EUserPermissions } from "@nerve/types";
 import { cn } from "@nerve/utils";
 import { useLabel } from "@/hooks/store/use-label";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -72,7 +72,7 @@ const LabelDropdownContent = observer(function LabelDropdownContent(props: ILabe
     projectId ? () => fetchProjectLabels(projectId) : undefined
   );
   const canCreate =
-    !!projectId && allowPermissions([EUserProjectRoles.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, projectId);
+    !!projectId && allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, projectId);
   return (
     <WorkItemLabelSelectBase
       grouped={false}

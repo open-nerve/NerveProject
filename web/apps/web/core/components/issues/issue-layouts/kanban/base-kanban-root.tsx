@@ -12,8 +12,8 @@ import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-sc
 import { xor } from "lodash-es";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
-import { EIssueFilterType, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
-import { EIssueLayoutTypes } from "@nerve/types";
+import { EIssueFilterType, EUserPermissionsLevel } from "@nerve/constants";
+import { EIssueLayoutTypes, EUserPermissions } from "@nerve/types";
 //hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssues } from "@/hooks/store/use-issues";

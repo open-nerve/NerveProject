@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { describe, expect, it } from "vitest";
-import { EUserPermissions } from "@nerve/constants";
+import { EUserPermissions } from "@nerve/types";
 import { projectOf } from "@/store/project/fake-projects";
 import { intakeEntryOn } from "./intake-entry";
 
