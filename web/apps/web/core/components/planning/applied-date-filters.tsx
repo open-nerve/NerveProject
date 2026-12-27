@@ -19,17 +19,18 @@ type Props = {
 /** The options a day of a cycles or a modules list is filtered by, each removable. */
 export const AppliedDateFilters = observer(function AppliedDateFilters(props: Props) {
   const { handleRemove, values } = props;
-  const { t } = useTranslation();
+  const translation = useTranslation();
+  const { t } = translation;
 
   return (
     <>
       {values.map((date) => (
         <div key={date} className="flex items-center gap-1 rounded-sm bg-layer-3 px-1.5 py-1 text-11">
-          <span className="normal-case">{dateFilterName(date, DATE_AFTER_FILTER_OPTIONS, t)}</span>
+          <span className="normal-case">{dateFilterName(date, DATE_AFTER_FILTER_OPTIONS, translation)}</span>
           <button
             type="button"
             className="grid place-items-center text-tertiary hover:text-secondary"
-            aria-label={t("common.remove_item", { name: dateFilterName(date, DATE_AFTER_FILTER_OPTIONS, t) })}
+            aria-label={t("common.remove_item", { name: dateFilterName(date, DATE_AFTER_FILTER_OPTIONS, translation) })}
             onClick={() => handleRemove(date)}
           >
             <CloseOutline height={10} width={10} aria-hidden="true" />

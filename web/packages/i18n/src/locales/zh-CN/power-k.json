@@ -167,6 +167,8 @@
       "miscellaneous": "其他",
       "preferences": "偏好设置",
       "help": "帮助"
-    }
+    },
+    "then": "然后",
+    "clear_context": "清除上下文（Backspace）"
   }
 }

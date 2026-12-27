@@ -166,7 +166,7 @@ it.each(["en", "zh-CN"] as const)(
       initialExpression: { and: [{ start_date__exact: "2026-10-30" }] },
     });
     filter.configManager.registerAll([
-      getStartDateFilterConfig<TWorkItemFilterProperty>("start_date")({ isEnabled: true }),
+      getStartDateFilterConfig<TWorkItemFilterProperty>("start_date")({ label: "Start date", isEnabled: true }),
     ]);
     filter.configManager.setAreConfigsReady(true);
     await act(async () =>

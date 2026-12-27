@@ -167,6 +167,8 @@
       "miscellaneous": "Miscellaneous",
       "preferences": "Preferences",
       "help": "Help"
-    }
+    },
+    "then": "then",
+    "clear_context": "Clear context (Backspace)"
   }
 }

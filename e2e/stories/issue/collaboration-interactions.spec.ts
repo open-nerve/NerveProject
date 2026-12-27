@@ -36,7 +36,7 @@ test("C6: activity filters keep one choice, support Enter and Space, persist sor
   const sort = page.getByRole("button", { name: "Toggle sort order", exact: true });
   const firstRow = page.locator(`[id="comment-${first.id}"]`);
   const timeline = firstRow.locator("..");
-  const updated = page.getByText("set the name to Updated title.", { exact: true });
+  const updated = page.getByText("set the name to Updated title.");
   const commentOrder = () => timeline.locator("xpath=./div[@id]").evaluateAll((rows) => rows.map((row) => row.id));
   await expect(firstRow).toBeVisible();
   await expect(updated).toBeVisible();

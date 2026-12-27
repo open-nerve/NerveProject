@@ -37,9 +37,6 @@ type TDeleteWorkspaceForm = { workspaceName: string; confirmDelete: string };
 
 const defaultValues: TDeleteWorkspaceForm = { workspaceName: "", confirmDelete: "" };
 
-/** The words that confirm the deletion. */
-const CONFIRMATION = "delete my workspace";
-
 export const DeleteWorkspaceModal = observer(function DeleteWorkspaceModal(props: Props) {
   const { isOpen, workspace, onClose } = props;
   // router
@@ -57,8 +54,10 @@ export const DeleteWorkspaceModal = observer(function DeleteWorkspaceModal(props
     watch,
   } = useForm<TDeleteWorkspaceForm>({ defaultValues });
 
+  // the words that confirm the deletion, in the page's language
+  const confirmation = t("workspace_settings.settings.general.delete_modal.confirmation");
   const confirmed = (values: TDeleteWorkspaceForm) =>
-    values.workspaceName === workspace.name && values.confirmDelete === CONFIRMATION;
+    values.workspaceName === workspace.name && values.confirmDelete === confirmation;
 
   useEmptiedOnceClosed(isOpen, reset);
 
@@ -143,7 +142,7 @@ export const DeleteWorkspaceModal = observer(function DeleteWorkspaceModal(props
               <p className="text-body-xs-regular">
                 <Translated
                   i18nKey="workspace_settings.settings.general.delete_modal.type_confirmation"
-                  values={{ confirmation: <span className="text-body-xs-medium text-primary">{CONFIRMATION}</span> }}
+                  values={{ confirmation: <span className="text-body-xs-medium text-primary">{confirmation}</span> }}
                 />
               </p>
               <Controller

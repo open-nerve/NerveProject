@@ -213,6 +213,7 @@
   "workspace_logo": "Workspace logo",
   "your_work": "Your work",
   "drafts": "Drafts",
+  "workspace_draft": "Workspace Draft",
   "projects": "Projects",
   "views": "Views",
   "archives": "Archives",
@@ -496,7 +497,15 @@
       "asc": "Ascending",
       "desc": "Descending",
       "created_on": "Created on",
-      "updated_on": "Updated on"
+      "updated_on": "Updated on",
+      "ends": {
+        "a": "A",
+        "z": "Z",
+        "new": "New",
+        "old": "Old",
+        "most": "Most",
+        "least": "Least"
+      }
     },
     "comments": "Comments",
     "updates": "Updates",
@@ -631,7 +640,8 @@
       "out_of_bounds": "Choose dates within the allowed range",
       "choose": "Choose dates"
     },
-    "suspended_user": "@suspended user"
+    "suspended_user": "@suspended user",
+    "loading_now": "Loading..."
   },
   "date_filter": {
     "before": "{title} before",
@@ -649,6 +659,14 @@
     "one_month_ago": "1 month ago",
     "after_day": "After {day}",
     "before_day": "Before {day}"
+  },
+  "date_picker": {
+    "next_month": "Go to the Next Month",
+    "previous_month": "Go to the Previous Month",
+    "choose_month": "Choose the Month",
+    "choose_year": "Choose the Year",
+    "today": "Today, {day}",
+    "selected": "{day}, selected"
   },
   "form": {
     "title": {
@@ -817,6 +835,11 @@
     "title": "Page not found",
     "description": "Sorry, the page you are looking for cannot be found. It may have been removed, had its name changed, or is temporarily unavailable.",
     "go_home": "Go to Home"
+  },
+  "page_error": {
+    "title": "Looks like something went wrong!",
+    "description": "Try refreshing the page. If the problem persists, contact your administrator.",
+    "go_home": "Go to home"
   },
   "emoji_icon_picker": {
     "emoji": "Emoji",

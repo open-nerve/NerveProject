@@ -87,7 +87,7 @@ describe("DeleteWorkspaceModal", () => {
   });
 
   it("deletes the workspace once its name and the words are typed, then lands at the root and says so", async () => {
-    const onClose = await confirm("Acme", "delete my workspace");
+    const onClose = await confirm("Acme", "workspace_settings.settings.general.delete_modal.confirmation");
     expect(store.deleteWorkspace.mock.calls).toEqual([[acme]]);
     expect([onClose.mock.calls.length, navigate.mock.calls]).toEqual([1, [["/"]]]);
     expect(toasts).toEqual([
@@ -100,7 +100,11 @@ describe("DeleteWorkspaceModal", () => {
   });
 
   it.each([
-    { typed: "another name", name: "Acme Corp", words: "delete my workspace" },
+    {
+      typed: "another name",
+      name: "Acme Corp",
+      words: "workspace_settings.settings.general.delete_modal.confirmation",
+    },
     { typed: "other words", name: "Acme", words: "delete it" },
   ])("deletes nothing when the form has $typed", async ({ name, words }) => {
     const onClose = await confirm(name, words);
@@ -114,7 +118,7 @@ describe("DeleteWorkspaceModal", () => {
 
   it("shows nerve's reason when it refuses, and stays", async () => {
     store.deleteWorkspace.mockRejectedValueOnce(refusal(403, "forbidden"));
-    const onClose = await confirm("Acme", "delete my workspace");
+    const onClose = await confirm("Acme", "workspace_settings.settings.general.delete_modal.confirmation");
     expect([onClose.mock.calls, navigate.mock.calls]).toEqual([[], []]);
     expect(toasts).toEqual([
       {
@@ -130,7 +134,7 @@ describe("DeleteWorkspaceModal", () => {
     async ({ settle }) => {
       const deletion = heldChange<undefined>();
       store.deleteWorkspace.mockReturnValueOnce(deletion.sent);
-      const submitted = confirm("Acme", "delete my workspace");
+      const submitted = confirm("Acme", "workspace_settings.settings.general.delete_modal.confirmation");
       await vi.waitFor(() => expect(store.deleteWorkspace).toHaveBeenCalledTimes(1));
       switchAccount();
       settle(deletion);

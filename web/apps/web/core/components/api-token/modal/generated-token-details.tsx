@@ -28,7 +28,7 @@ type Props = {
 export function GeneratedTokenDetails(props: Props) {
   const { handleClose, tokenDetails, copyButtonRef } = props;
   const { isMobile } = usePlatformOS();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const copyText = useCopyText();
 
   return (
@@ -54,7 +54,7 @@ export function GeneratedTokenDetails(props: Props) {
         <p className="text-11 text-placeholder">
           {tokenDetails.expires_at
             ? t("account_settings.api_tokens.expires_at", {
-                date: renderFormattedDate(tokenDetails.expires_at),
+                date: renderFormattedDate(tokenDetails.expires_at, language),
                 time: renderFormattedTime(tokenDetails.expires_at),
               })
             : t("workspace_settings.settings.api_tokens.never_expires")}

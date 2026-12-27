@@ -225,7 +225,7 @@ it.each(["detail", "peek"] as const)(
     const things = [
       "Its link",
       "its-file.txt",
-      "Its former name",
+      "issue.activity.renamed",
       "Its child",
       "Its grandchild",
       "Blocked",
@@ -279,7 +279,7 @@ it.each(KINDS.flatMap((kind) => (["link", "file"] as const).map((first) => [kind
       else respond(call);
     };
     await tab.click("content_files.title0");
-    const files = document.querySelector<HTMLElement>('input[type="file"]')!.parentElement!;
+    const files = document.querySelector<HTMLElement>('input[type="file"]')!.parentElement!.parentElement!;
     await tab.select([new File(["body"], "note.txt", { type: "text/plain" })], files);
     await tab.click("content_files.upload", files);
     await waitForPickerDOM(() => tab.puts.length === 1, "the file, on its way");

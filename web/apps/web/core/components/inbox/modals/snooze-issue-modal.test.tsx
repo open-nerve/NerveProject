@@ -82,7 +82,7 @@ describe("the snooze modal (R13)", () => {
     expect(document.getElementById(dialog()!.getAttribute("aria-labelledby")!)?.textContent).toBe(
       "inbox_issue.modals.snooze.title"
     );
-    expect(dateButton()?.textContent).toContain(renderFormattedDate(new Date(2026, 10, 26)));
+    expect(dateButton()?.textContent).toContain(renderFormattedDate(new Date(2026, 10, 26), "en"));
     await openCalendar();
     expect(day("2026-11-25")?.disabled).toBe(true);
     expect(day("2026-11-26")?.disabled).toBe(false);
@@ -102,13 +102,13 @@ describe("the snooze modal (R13)", () => {
 
   it("starts at the held snooze's day while it is tomorrow or later, at tomorrow once it is not", async () => {
     await render(new Date(2026, 11, 2, 9, 30).toISOString());
-    expect(dateButton()?.textContent).toContain(renderFormattedDate(new Date(2026, 11, 2)));
+    expect(dateButton()?.textContent).toContain(renderFormattedDate(new Date(2026, 11, 2), "en"));
     await snooze();
     expect(submit).toHaveBeenCalledExactlyOnceWith(new Date(2026, 11, 2).toISOString(), expect.any(Function));
     await act(async () => root.unmount());
     root = createRoot(host);
     await render(new Date(2026, 10, 25, 23, 0).toISOString());
-    expect(dateButton()?.textContent).toContain(renderFormattedDate(new Date(2026, 10, 26)));
+    expect(dateButton()?.textContent).toContain(renderFormattedDate(new Date(2026, 10, 26), "en"));
   });
 
   it("shows nerve's must_be_future under the day, which takes the focus, the dialog open", async () => {

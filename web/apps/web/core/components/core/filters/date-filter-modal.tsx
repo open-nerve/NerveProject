@@ -27,7 +27,7 @@ type TFormValues = {
 };
 
 export function DateFilterModal({ title, handleClose, isOpen, onSelect }: Props) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [defaultValues] = useState<TFormValues>(() => {
     const today = new Date();
     return {
@@ -68,7 +68,9 @@ export function DateFilterModal({ title, handleClose, isOpen, onSelect }: Props)
               <DateFilterSelect title={title} value={value} onChange={onChange} />
             )}
           />
-          <CloseOutline className="h-4 w-4 cursor-pointer" onClick={handleClose} />
+          <button type="button" aria-label={t("close")} onClick={handleClose}>
+            <CloseOutline className="h-4 w-4" />
+          </button>
         </div>
         <div className="flex w-full justify-between gap-4">
           <Controller
@@ -121,9 +123,9 @@ export function DateFilterModal({ title, handleClose, isOpen, onSelect }: Props)
         {watch("filterType") === "range" && (
           <h6 className="flex items-center gap-1 text-11">
             <span className="text-secondary">{t("date_filter.range_after")}</span>
-            <span>{renderFormattedDate(watch("date1"))}</span>
+            <span>{renderFormattedDate(watch("date1"), language)}</span>
             <span className="ml-1 text-secondary">{t("date_filter.range_before")}</span>
-            {!isInvalid && <span>{renderFormattedDate(watch("date2"))}</span>}
+            {!isInvalid && <span>{renderFormattedDate(watch("date2"), language)}</span>}
           </h6>
         )}
         <div className="flex justify-end gap-4">

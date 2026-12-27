@@ -118,7 +118,7 @@ test.describe("New York date boundaries", () => {
       // The shared calendar deliberately offers only +/-30 years. Preserve an API-supplied
       // historic date while editing another field; do not pretend its calendar can choose year 1.
       const title = page.getByRole("textbox", { name: "Work item title", exact: true });
-      await expect(page.getByText("created the work item.", { exact: true })).toBeVisible();
+      await expect(page.getByText("created the work item.")).toBeVisible();
       // Saving refreshes both collaboration collections. Observe those reads before the
       // write, then consume their bodies before reloading this document.
       const refreshed = ["activities", "comments"].map((collection) =>

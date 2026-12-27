@@ -8,6 +8,7 @@ import { Link } from "react-router";
 import type { paths } from "@nerve/api-client";
 import { SITE_NAME } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
+import { PageHead } from "@/components/core/page-title";
 import type { Route } from "./+types/page";
 
 // The API documentation page (M8 P3b spec §2.9, R8): in the app shell, outside any AuthenticationWrapper, so that it
@@ -20,10 +21,7 @@ const ApiDocument = lazy(() => import("./renderer"));
 /** The document's address, the contract's own: tsc fails once the contract drops the operation. */
 const documentPath = "/api/v0/openapi.json" satisfies keyof paths;
 
-export const meta: Route.MetaFunction = () => [
-  { title: `API documentation - ${SITE_NAME}` },
-  { name: "robots", content: "noindex, nofollow" },
-];
+export const meta: Route.MetaFunction = () => [{ title: SITE_NAME }, { name: "robots", content: "noindex, nofollow" }];
 
 export default function ApiDocsPage() {
   const { t } = useTranslation();
@@ -48,6 +46,7 @@ export default function ApiDocsPage() {
 
   return (
     <div className="flex size-full flex-col bg-surface-1">
+      <PageHead title={`${t("api_documentation")} - ${SITE_NAME}`} />
       <header className="flex shrink-0 items-center justify-between gap-4 border-b border-subtle px-4 py-2">
         <h1 className="text-14 font-semibold">{t("api_documentation")}</h1>
         <Link to="/" className="text-13 text-secondary hover:text-primary">

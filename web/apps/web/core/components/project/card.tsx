@@ -63,7 +63,7 @@ export const ProjectCard = observer(function ProjectCard(props: Props) {
   const { allowPermissions } = useUserPermissions();
   // hooks
   const { isMobile } = usePlatformOS();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const copyProjectLink = useCopyProjectLink();
   // derived values
   const projectMembersIds = project.member_ids;
@@ -212,7 +212,7 @@ export const ProjectCard = observer(function ProjectCard(props: Props) {
             <p className="line-clamp-2 text-13 break-words text-tertiary">
               {project.description && project.description.trim() !== ""
                 ? project.description
-                : `${t("common.created_on")} ${renderFormattedDate(project.created_at)}`}
+                : `${t("common.created_on")} ${renderFormattedDate(project.created_at, language)}`}
             </p>
           </div>
         </Link>

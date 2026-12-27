@@ -286,6 +286,7 @@
       "title": "Delete project",
       "body": "Are you sure you want to delete project {name}? All of the data related to the project will be permanently removed. This action cannot be undone",
       "deleted": "Project deleted successfully.",
+      "confirmation": "delete my project",
       "description": "When deleting a project, all of the data and resources within that project will be permanently removed and cannot be recovered."
     },
     "leave": {
@@ -293,6 +294,7 @@
       "body": "Are you sure you want to leave the project {name}? All of the work items associated with you will become inaccessible.",
       "name_placeholder": "Enter project name",
       "name_mismatch": "Please enter the project name as shown in the description.",
+      "confirmation": "Leave Project",
       "confirmation_mismatch": "Please confirm leaving the project by typing “{confirmation}”."
     },
     "join": {

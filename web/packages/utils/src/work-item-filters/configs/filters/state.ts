@@ -20,7 +20,7 @@ import { createFilterConfig, getMultiSelectConfig, createOperatorConfigEntry } f
  */
 type TCreateStateGroupFilterParams = TCreateFilterConfigParams &
   IFilterIconConfig<StateGroup> & {
-    getOptionLabel?: (value: StateGroup) => string;
+    getOptionLabel: (value: StateGroup) => string;
   };
 
 /**
@@ -32,11 +32,11 @@ const getStateGroupMultiSelectConfig = (
   params: TCreateStateGroupFilterParams,
   singleValueOperator: TSupportedOperators
 ) =>
-  getMultiSelectConfig<{ key: StateGroup; label: string }, StateGroup, StateGroup>(
+  getMultiSelectConfig<{ key: StateGroup }, StateGroup, StateGroup>(
     {
       items: Object.values(STATE_GROUPS),
       getId: (state) => state.key,
-      getLabel: (state) => params.getOptionLabel?.(state.key) ?? state.label,
+      getLabel: (state) => params.getOptionLabel(state.key),
       getValue: (state) => state.key,
       getIconData: (state) => state.key,
     },
@@ -60,7 +60,6 @@ export const getStateGroupFilterConfig =
   (params: TCreateStateGroupFilterParams) =>
     createFilterConfig<P>({
       id: key,
-      label: "State Group",
       ...params,
       icon: params.filterIcon,
       supportedOperatorConfigsMap: new Map([
@@ -114,7 +113,6 @@ export const getStateFilterConfig =
   (params: TCreateStateFilterParams) =>
     createFilterConfig<P>({
       id: key,
-      label: "State",
       ...params,
       icon: params.filterIcon,
       supportedOperatorConfigsMap: new Map([

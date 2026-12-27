@@ -7,6 +7,7 @@ import { useRef } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import type { RecentVisit } from "@nerve/api-client";
+import { useTranslation } from "@nerve/i18n";
 import { Logo } from "@nerve/propel/emoji-icon-picker";
 import { calculateTimeAgo } from "@nerve/utils";
 // components
@@ -33,6 +34,7 @@ export const RecentProjectRow = observer(function RecentProjectRow({ workspaceSl
   const ref = useRef<HTMLDivElement>(null);
   // store hooks
   const { getProjectById } = useProject();
+  const { language } = useTranslation();
   // derived values
   const held = getProjectById(project.id);
 
@@ -49,7 +51,9 @@ export const RecentProjectRow = observer(function RecentProjectRow({ workspaceSl
         </div>
       }
       appendTitleElement={
-        <div className="flex-shrink-0 text-11 font-medium text-placeholder">{calculateTimeAgo(visit.visited_at)}</div>
+        <div className="flex-shrink-0 text-11 font-medium text-placeholder">
+          {calculateTimeAgo(visit.visited_at, language)}
+        </div>
       }
       actionableItems={
         held && held.member_ids.length > 0 ? (

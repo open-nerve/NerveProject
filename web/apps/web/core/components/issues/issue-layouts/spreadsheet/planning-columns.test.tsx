@@ -323,12 +323,13 @@ const preferenceWrites = () =>
   tab.nerve.to("/api/v0/me/projects/A/preferences").filter((call) => call.method === "PATCH");
 /** Picks a column's sort from its header's menu, "AZ" (A → Z) or "ZA" (Z → A) by the item's text. */
 async function sortBy(title: string, item: "AZ" | "ZA") {
+  const said = Array.from(item, (end) => `common.sort.ends.${end.toLowerCase()}`).join("");
   const trigger = header(title)?.querySelector("button");
   if (!trigger) throw new Error(`The header ${title} offers no sort`);
   vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(new DOMRect(1, 1, 180, 40));
   await act(async () => trigger.click());
   const option = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-    (node) => node.textContent === item
+    (node) => node.textContent === said
   );
   await act(async () => option!.click());
 }

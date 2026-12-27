@@ -8,6 +8,7 @@ import { formatFileSize } from "@nerve/utils";
 import { FileSelectionError, type UploadSession } from "@/store/asset/upload-session";
 import { UploadFailure } from "@/lib/asset-upload";
 import { errorMessageKey } from "@/lib/error-messages";
+import { FileField } from "../file-field";
 export type AttachmentPickerProps = {
   upload: UploadSession;
   onUploaded(asset: Asset): Promise<void>;
@@ -151,17 +152,13 @@ export const AttachmentPicker = observer(function AttachmentPicker({
       >
         {t("content_files.drop")}
       </div>
-      <label className="block text-13" htmlFor={id}>
-        {t("content_files.choose")}
-      </label>
-      <input
+      <FileField
         ref={input}
         id={id}
-        type="file"
+        label={t("content_files.choose")}
         disabled={disabled}
         aria-invalid={!!error}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="block max-w-full text-13"
         onChange={(event) => {
           if (event.target.files) choose(event.target.files);
           event.target.value = "";

@@ -17,9 +17,8 @@ import type { ICalendarWeek, TCalendarLayouts } from "@nerve/types";
 import { EIssueLayoutTypes } from "@nerve/types";
 // ui
 import { Spinner } from "@nerve/ui";
-import { renderFormattedPayloadDate, cn } from "@nerve/utils";
-// constants
-import { MONTHS_LIST } from "@nerve/constants";
+import { useTranslation } from "@nerve/i18n";
+import { renderFormattedPayloadDate, renderLongDate, cn } from "@nerve/utils";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
@@ -74,6 +73,7 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
     canEditProperties,
     readOnly = false,
   } = props;
+  const { language } = useTranslation();
   // states
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   //refs
@@ -185,11 +185,7 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
 
             {/* mobile view */}
             <div className="md:hidden">
-              <p className="p-4 text-18 font-semibold">
-                {`${selectedDate.getDate()} ${
-                  MONTHS_LIST[selectedDate.getMonth() + 1].title
-                }, ${selectedDate.getFullYear()}`}
-              </p>
+              <p className="p-4 text-18 font-semibold">{renderLongDate(selectedDate, language)}</p>
               <CalendarIssueBlocks
                 date={selectedDate}
                 issueIdList={issueIdList}

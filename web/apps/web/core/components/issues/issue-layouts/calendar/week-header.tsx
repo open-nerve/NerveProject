@@ -5,9 +5,10 @@
  */
 
 import { observer } from "mobx-react";
+// nerve imports
+import { useTranslation } from "@nerve/i18n";
 import { EStartOfTheWeek } from "@nerve/types";
-import { getOrderedDays } from "@nerve/utils";
-import { DAYS_LIST } from "@nerve/constants";
+import { getOrderedDays, renderWeekdayName } from "@nerve/utils";
 // hooks
 import { useUserProfile } from "@/hooks/store/user";
 
@@ -15,14 +16,17 @@ type Props = {
   showWeekends: boolean;
 };
 
+const WEEKDAYS = Array.from({ length: 7 }, (_, weekday) => weekday);
+
 export const CalendarWeekHeader = observer(function CalendarWeekHeader(props: Props) {
   const { showWeekends } = props;
+  const { language } = useTranslation();
   // hooks
   const { data } = useUserProfile();
   const startOfWeek = data?.start_of_the_week;
 
   // derived
-  const orderedDays = getOrderedDays(Object.values(DAYS_LIST), (item) => item.value, startOfWeek);
+  const orderedDays = getOrderedDays(WEEKDAYS, (weekday) => weekday, startOfWeek);
 
   return (
     <div
@@ -31,12 +35,11 @@ export const CalendarWeekHeader = observer(function CalendarWeekHeader(props: Pr
       }`}
     >
       {orderedDays.map((day) => {
-        if (!showWeekends && (day.value === EStartOfTheWeek.SUNDAY || day.value === EStartOfTheWeek.SATURDAY))
-          return null;
+        if (!showWeekends && (day === EStartOfTheWeek.SUNDAY || day === EStartOfTheWeek.SATURDAY)) return null;
 
         return (
-          <div key={day.shortTitle} className="flex h-11 items-center justify-center bg-layer-1 px-4 md:justify-end">
-            {day.shortTitle}
+          <div key={day} className="flex h-11 items-center justify-center bg-layer-1 px-4 md:justify-end">
+            {renderWeekdayName(day, language)}
           </div>
         );
       })}

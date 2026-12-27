@@ -45,7 +45,7 @@ type Props = {
  */
 export const IntakeListItem = observer(function IntakeListItem(props: Props) {
   const { workspaceSlug, projectId, row, selected, onOpen } = props;
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { filters } = useIntakePageState();
   const { getProjectById } = useProject();
   const { getProjectLabels } = useLabel();
@@ -83,7 +83,7 @@ export const IntakeListItem = observer(function IntakeListItem(props: Props) {
         </div>
         <div className="flex items-center justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="text-11 text-secondary">{renderFormattedDate(row.created_at)}</div>
+            <div className="text-11 text-secondary">{renderFormattedDate(row.created_at, language)}</div>
             <div className="rounded-full border-2 border-strong-1" />
             <PriorityIcon priority={row.priority} withContainer className="h-3 w-3" />
             {labels.length > SHOWN_LABELS ? (

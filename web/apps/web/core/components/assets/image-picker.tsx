@@ -7,6 +7,7 @@ import { Button } from "@nerve/propel/button";
 import { FileSelectionError, type UploadSession } from "@/store/asset/upload-session";
 import { UploadFailure } from "@/lib/asset-upload";
 import { errorMessageKey } from "@/lib/error-messages";
+import { FileField } from "./file-field";
 
 export type ImagePickerProps = {
   upload: UploadSession;
@@ -165,18 +166,14 @@ export const ImagePicker = observer(function ImagePicker(props: ImagePickerProps
         )}
       </div>
       <div className="space-y-2">
-        <label htmlFor={id} className="block text-13 font-medium">
-          {t("image_upload.choose")}
-        </label>
-        <input
+        <FileField
           ref={input}
           id={id}
-          type="file"
+          label={t("image_upload.choose")}
           accept="image/jpeg,image/png,image/webp,image/gif"
           disabled={disabled}
           aria-describedby={`${id}-help${error ? ` ${id}-error` : ""}`}
           aria-invalid={!!error}
-          className="block w-full rounded-md text-13 focus-visible:outline-2 focus-visible:outline-accent-strong"
           onChange={(event) => {
             if (event.target.files) choose(event.target.files);
             event.target.value = "";

@@ -51,7 +51,7 @@ export const RecentIssueRow = observer(function RecentIssueRow({ workspaceSlug, 
   // store hooks
   const openIssuePeek = useOpenIssuePeek();
   const { getProjectById } = useProject();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   // derived values
   const link = generateWorkItemLink({
     workspaceSlug,
@@ -85,7 +85,9 @@ export const RecentIssueRow = observer(function RecentIssueRow({ workspaceSlug, 
         </div>
       }
       appendTitleElement={
-        <div className="flex-shrink-0 text-11 font-medium text-placeholder">{calculateTimeAgo(visit.visited_at)}</div>
+        <div className="flex-shrink-0 text-11 font-medium text-placeholder">
+          {calculateTimeAgo(visit.visited_at, language)}
+        </div>
       }
       actionableItems={
         <div className="flex items-center gap-4">

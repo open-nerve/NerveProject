@@ -5,54 +5,89 @@
  */
 
 import { differenceInCalendarDays, format, formatDistanceToNow, isValid, parseISO } from "date-fns";
+import { enUS } from "date-fns/locale/en-US";
+import { zhCN } from "date-fns/locale/zh-CN";
 
-// Format Date Helpers
-/**
- * @returns {string | null} formatted date in the desired format or platform default format (MMM dd, yyyy)
- * @description Returns date in the formatted format
- * @param {Date | string} date
- * @param {string} formatToken (optional) // default MMM dd, yyyy
- * @example renderFormattedDate("2024-01-01", "MM-DD-YYYY") // Jan 01, 2024
- * @example renderFormattedDate("2024-01-01") // Jan 01, 2024
- */
-export const renderFormattedDate = (
-  date: string | Date | undefined | null,
-  formatToken: string = "MMM dd, yyyy"
-): string | undefined => {
-  // Parse the date to check if it is valid
-  const parsedDate = getDate(date);
-  // return if undefined
-  if (!parsedDate) return;
-  // Check if the parsed date is valid before formatting
-  if (!isValid(parsedDate)) return; // Return null for invalid dates
-  let formattedDate;
-  try {
-    // Format the date in the format provided or default format (MMM dd, yyyy)
-    formattedDate = format(parsedDate, formatToken);
-  } catch (_e) {
-    // Format the date in format (MMM dd, yyyy) in case of any error
-    formattedDate = format(parsedDate, "MMM dd, yyyy");
-  }
-  return formattedDate;
-};
+// What people read of a date is in the page's language, which the caller gives (useTranslation's language): what shows
+// it is then drawn again as the language changes. What nerve reads (renderFormattedPayloadDate) is in none.
+
+/** The two sides of a range: its first date's and its last's. */
+type RangeFormat = readonly [first: string, last: string];
 
 /**
- * @returns {string} formatted date in the format of MMM dd
- * @description Returns date in the formatted format
- * @param {string | Date} date
- * @example renderShortDateFormat("2024-01-01") // Jan 01
+ * How a language writes dates, in date-fns's tokens: a day, with its year, as a heading and without its year, and a
+ * month; and the ranges of two days and of two months, by what the two share, which is said once.
  */
-export const renderFormattedDateWithoutYear = (date: string | Date): string => {
-  // Parse the date to check if it is valid
-  const parsedDate = getDate(date);
-  // return if undefined
-  if (!parsedDate) return "";
-  // Check if the parsed date is valid before formatting
-  if (!isValid(parsedDate)) return ""; // Return empty string for invalid dates
-  // Format the date in short format (MMM dd)
-  const formattedDate = format(parsedDate, "MMM dd");
-  return formattedDate;
+interface Writing {
+  readonly locale: typeof enUS;
+  readonly day: string;
+  readonly longDay: string;
+  readonly dayOfYear: string;
+  readonly month: string;
+  readonly days: { readonly sameMonth: RangeFormat; readonly sameYear: RangeFormat };
+  readonly months: { readonly sameYear: RangeFormat; readonly apart: RangeFormat };
+}
+
+const ENGLISH: Writing = {
+  locale: enUS,
+  day: "MMM dd, yyyy",
+  longDay: "d MMMM, yyyy",
+  dayOfYear: "MMM dd",
+  month: "MMMM yyyy",
+  days: { sameMonth: ["MMM dd", "dd, yyyy"], sameYear: ["MMM dd", "MMM dd, yyyy"] },
+  months: { sameYear: ["MMM", "MMM yyyy"], apart: ["MMM yyyy", "MMM yyyy"] },
 };
+const CHINESE: Writing = {
+  locale: zhCN,
+  day: "yyyy年M月d日",
+  longDay: "yyyy年M月d日",
+  dayOfYear: "M月d日",
+  month: "yyyy年M月",
+  days: { sameMonth: ["yyyy年M月d日", "d日"], sameYear: ["yyyy年M月d日", "M月d日"] },
+  months: { sameYear: ["yyyy年M月", "M月"], apart: ["yyyy年M月", "yyyy年M月"] },
+};
+const writingOf = (language: string): Writing => (language === "zh-CN" ? CHINESE : ENGLISH);
+
+const write = (date: Date, tokens: string, { locale }: Writing) => format(date, tokens, { locale });
+const writeRange = (first: Date, last: Date, [from, to]: RangeFormat, writing: Writing) =>
+  `${write(first, from, writing)} - ${write(last, to, writing)}`;
+
+/** A day, "Jan 01, 2024" or "2024年1月1日", of a calendar day or of a moment in the browser's zone; none of no date. */
+export const renderFormattedDate = (date: string | Date | undefined | null, language: string): string | undefined => {
+  const parsedDate = getDate(date);
+  if (!parsedDate || !isValid(parsedDate)) return undefined;
+  const writing = writingOf(language);
+  return write(parsedDate, writing.day, writing);
+};
+
+/** A day without its year, "Jan 01" or "1月1日"; "" of no date. */
+export const renderFormattedDateWithoutYear = (date: string | Date, language: string): string => {
+  const parsedDate = getDate(date);
+  if (!parsedDate || !isValid(parsedDate)) return "";
+  const writing = writingOf(language);
+  return write(parsedDate, writing.dayOfYear, writing);
+};
+
+/** A day as a heading says it, "1 January, 2024" or "2024年1月1日". */
+export const renderLongDate = (date: Date, language: string): string => {
+  const writing = writingOf(language);
+  return write(date, writing.longDay, writing);
+};
+
+/** A month of a year, "December 2026" or "2026年12月". */
+export const renderMonth = (date: Date, language: string): string => {
+  const writing = writingOf(language);
+  return write(date, writing.month, writing);
+};
+
+/** The short name of a month, 0 for January: "Jan" or "1月". */
+export const renderMonthName = (month: number, language: string): string =>
+  write(new Date(2026, month, 1), "MMM", writingOf(language));
+
+/** The short name of a day of the week, 0 for Sunday: "Sun" or "周日". */
+export const renderWeekdayName = (weekday: number, language: string): string =>
+  // 4 January 2026 is a Sunday
+  write(new Date(2026, 0, 4 + weekday), "EEE", writingOf(language));
 
 /**
  * @returns {string | null} formatted date in the format of yyyy-mm-dd to be used in payload
@@ -73,29 +108,10 @@ export const renderFormattedPayloadDate = (date: Date | string | undefined | nul
 };
 
 // Format Time Helpers
-/**
- * @returns {string} formatted date in the format of hh:mm a or HH:mm
- * @description Returns date in 12 hour format if in12HourFormat is true else 24 hour format
- * @param {string | Date} date
- * @param {boolean} timeFormat (optional) // default 24 hour
- * @example renderFormattedTime("2024-01-01 13:00:00") // 13:00
- * @example renderFormattedTime("2024-01-01 13:00:00", "12-hour") // 01:00 PM
- */
-export const renderFormattedTime = (date: string | Date, timeFormat: "12-hour" | "24-hour" = "24-hour"): string => {
-  // Parse the date to check if it is valid
+/** The time of a moment in the browser's zone, "13:00"; "" of no date. */
+export const renderFormattedTime = (date: string | Date): string => {
   const parsedDate = new Date(date);
-  // return if undefined
-  if (!parsedDate) return "";
-  // Check if the parsed date is valid
-  if (!isValid(parsedDate)) return ""; // Return empty string for invalid dates
-  // Format the date in 12 hour format if in12HourFormat is true
-  if (timeFormat === "12-hour") {
-    const formattedTime = format(parsedDate, "hh:mm a");
-    return formattedTime;
-  }
-  // Format the date in 24 hour format
-  const formattedTime = format(parsedDate, "HH:mm");
-  return formattedTime;
+  return isValid(parsedDate) ? format(parsedDate, "HH:mm") : "";
 };
 
 // Date Difference Helpers
@@ -110,21 +126,11 @@ export const findHowManyDaysLeft = (date: Date | string | undefined | null): num
 };
 
 // Time Difference Helpers
-/**
- * @returns {string} formatted date in the form of amount of time passed since the event happened
- * @description Returns time passed since the event happened
- * @param {string | Date} time
- * @example calculateTimeAgo("2023-01-01") // 1 year ago
- */
-export const calculateTimeAgo = (time: string | number | Date | null): string => {
+/** How long ago a moment was, "1 year ago" or "1 年前"; "" of none. */
+export const calculateTimeAgo = (time: string | number | Date | null, language: string): string => {
   if (!time) return "";
-  // Parse the time to check if it is valid
   const parsedTime = typeof time === "string" || typeof time === "number" ? parseISO(String(time)) : time;
-  // return if undefined
-  if (!parsedTime) return ""; // Return empty string for invalid dates
-  // Format the time in the form of amount of time passed since the event happened
-  const distance = formatDistanceToNow(parsedTime, { addSuffix: true });
-  return distance;
+  return formatDistanceToNow(parsedTime, { addSuffix: true, locale: writingOf(language).locale });
 };
 
 // Week Related Helpers
@@ -251,58 +257,32 @@ export const checkDateCriteria = (dateToCheck: Date | null, filterDate: Date, ty
   return type === "after" ? normalizedCheck >= normalizedFilter : normalizedCheck <= normalizedFilter;
 };
 
+const inSameYear = (first: Date, last: Date) => first.getFullYear() === last.getFullYear();
+const inSameMonth = (first: Date, last: Date) => inSameYear(first, last) && first.getMonth() === last.getMonth();
+
 /**
- * Formats merged date range display with smart formatting
- * - Single date: "Jan 24, 2025"
- * - Same year, same month: "Jan 24 - 28, 2025"
- * - Same year, different month: "Jan 24 - Feb 6, 2025"
- * - Different year: "Dec 28, 2024 - Jan 4, 2025"
+ * A range of days, what its two share said once: "Jan 24 - 28, 2025", "Jan 24 - Feb 06, 2025", "Dec 28, 2024 - Jan 04,
+ * 2025"; the one day when the other is not there, "" when neither is.
  */
 export const formatDateRange = (
-  parsedStartDate: Date | null | undefined,
-  parsedEndDate: Date | null | undefined
+  startDate: Date | null | undefined,
+  endDate: Date | null | undefined,
+  language: string
 ): string => {
-  // If no dates are provided
-  if (!parsedStartDate && !parsedEndDate) {
-    return "";
-  }
+  if (!startDate || !endDate) return renderFormattedDate(startDate ?? endDate, language) ?? "";
+  const writing = writingOf(language);
+  const { sameMonth, sameYear } = writing.days;
+  const range: RangeFormat = inSameMonth(startDate, endDate)
+    ? sameMonth
+    : inSameYear(startDate, endDate)
+      ? sameYear
+      : [writing.day, writing.day];
+  return writeRange(startDate, endDate, range, writing);
+};
 
-  // If only start date is provided
-  if (parsedStartDate && !parsedEndDate) {
-    return format(parsedStartDate, "MMM dd, yyyy");
-  }
-
-  // If only end date is provided
-  if (!parsedStartDate && parsedEndDate) {
-    return format(parsedEndDate, "MMM dd, yyyy");
-  }
-
-  // If both dates are provided
-  if (parsedStartDate && parsedEndDate) {
-    const startYear = parsedStartDate.getFullYear();
-    const startMonth = parsedStartDate.getMonth();
-    const endYear = parsedEndDate.getFullYear();
-    const endMonth = parsedEndDate.getMonth();
-
-    // Same year, same month
-    if (startYear === endYear && startMonth === endMonth) {
-      const startDay = format(parsedStartDate, "dd");
-      const endDay = format(parsedEndDate, "dd");
-      return `${format(parsedStartDate, "MMM")} ${startDay} - ${endDay}, ${startYear}`;
-    }
-
-    // Same year, different month
-    if (startYear === endYear) {
-      const startFormatted = format(parsedStartDate, "MMM dd");
-      const endFormatted = format(parsedEndDate, "MMM dd");
-      return `${startFormatted} - ${endFormatted}, ${startYear}`;
-    }
-
-    // Different year
-    const startFormatted = format(parsedStartDate, "MMM dd, yyyy");
-    const endFormatted = format(parsedEndDate, "MMM dd, yyyy");
-    return `${startFormatted} - ${endFormatted}`;
-  }
-
-  return "";
+/** The month of the days from first to last, or the two they are in: "December 2026", "Nov - Dec 2026". */
+export const formatMonthRange = (first: Date, last: Date, language: string): string => {
+  if (inSameMonth(first, last)) return renderMonth(first, language);
+  const writing = writingOf(language);
+  return writeRange(first, last, inSameYear(first, last) ? writing.months.sameYear : writing.months.apart, writing);
 };

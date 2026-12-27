@@ -16,9 +16,7 @@ import { observer } from "mobx-react";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import type { ICalendarDate } from "@nerve/types";
 // components
-import { cn, renderFormattedPayloadDate } from "@nerve/utils";
-// helpers
-import { MONTHS_LIST } from "@nerve/constants";
+import { cn, renderFormattedPayloadDate, renderMonthName } from "@nerve/utils";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { isToday } from "@/lib/today";
@@ -73,7 +71,7 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
 
   const formattedDatePayload = renderFormattedPayloadDate(date.date);
 
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const {
     issue: { getIssueById },
   } = useIssueDetail();
@@ -146,7 +144,7 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
               : "font-medium" // if week layout, highlight all days
           } ${isWeekend ? "bg-layer-1" : "bg-layer-transparent"} `}
         >
-          {date.date.getDate() === 1 && MONTHS_LIST[date.date.getMonth() + 1].shortTitle + " "}
+          {date.date.getDate() === 1 && renderMonthName(date.date.getMonth(), language) + " "}
           {isCurrentDay ? (
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-primary text-on-color">
               {date.date.getDate()}

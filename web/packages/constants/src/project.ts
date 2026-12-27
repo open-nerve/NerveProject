@@ -7,11 +7,10 @@
 // nerve imports
 import type { TProjectAppliedDisplayFilterKeys, TProjectFilters, TProjectOrderByOptions } from "@nerve/types";
 
-export type TNetworkChoiceIconKey = "Lock" | "Globe2";
+export type TNetworkChoiceIconKey = "lock" | "globe";
 
 type TNetworkChoice = {
   key: 0 | 2;
-  labelKey: string;
   i18n_label: string;
   description: string;
   iconKey: TNetworkChoiceIconKey;
@@ -20,17 +19,15 @@ type TNetworkChoice = {
 export const NETWORK_CHOICES: TNetworkChoice[] = [
   {
     key: 0,
-    labelKey: "Private",
     i18n_label: "workspace_projects.network.private.title",
     description: "workspace_projects.network.private.description",
-    iconKey: "Lock",
+    iconKey: "lock",
   },
   {
     key: 2,
-    labelKey: "Public",
     i18n_label: "workspace_projects.network.public.title",
-    description: "workspace_projects.network.public.description", //"Anyone in the workspace except Guests can join",
-    iconKey: "Globe2",
+    description: "workspace_projects.network.public.description",
+    iconKey: "globe",
   },
 ];
 
