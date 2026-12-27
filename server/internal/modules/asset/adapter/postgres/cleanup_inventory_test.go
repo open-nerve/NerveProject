@@ -52,6 +52,56 @@ func assertInventoryObject(t *testing.T, s *local.Store, key domain.ObjectKey, e
 	}
 }
 
+// What a deletion cut short leaves of an object that no row names is taken like
+// any other orphan, a day after the cut, and holds up none of the others. What
+// is left of one that a row does name is not touched.
+func TestAssetCleanupTakesWhatADeletionCutShortLeft(t *testing.T) {
+	w := newAssetWorld(t)
+	physical := w.now.Add(-25 * time.Hour)
+	objects, root := inventoryStore(t, &physical)
+	old := w
+	old.now = physical
+	missingRow := w.asset(domain.ScopeIssue)
+	// half cuts the deletion of an object short at a moment.
+	half := func(key domain.ObjectKey, at time.Time) string {
+		t.Helper()
+		path := filepath.Join(root, "objects", string(key))
+		if err := os.Remove(filepath.Join(path, "data")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	left := half(old.object(t, objects, missingRow, 'o').Key, physical)
+	recent := half(old.object(t, objects, missingRow, 'o').Key, w.now)
+	orphan := old.object(t, objects, missingRow, 'u')
+	a := w.asset(domain.ScopeIssue)
+	a.Uploaded, a.BoundAt = true, &w.now
+	final := old.object(t, objects, a, 'o')
+	a.Metadata.Final = &final
+	if _, err := w.store.CreateAsset(t.Context(), a); err != nil {
+		t.Fatal(err)
+	}
+	named := half(final.Key, physical)
+
+	physical = w.now
+	result, err := w.cleanup(objects, nil, w.now).Execute(t.Context(), app.SweepCursor{})
+	if err != nil || !result.Complete || result.Failed != 0 || result.Removed != 2 {
+		t.Fatalf("Execute() = %+v, %v; want the half and the whole orphan removed and no failure", result, err)
+	}
+	assertInventoryObject(t, objects, orphan.Key, false)
+	if _, err := os.Stat(left); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the half orphan is still there: %v", err)
+	}
+	for what, path := range map[string]string{"cut short just now": recent, "named by a row": named} {
+		if _, err := os.Stat(filepath.Join(path, "meta.json")); err != nil {
+			t.Errorf("the half object %s: %v", what, err)
+		}
+	}
+}
+
 // Removing the inventory stage, using business time for age, or treating a
 // referenced key as an orphan must change the physical bytes observed here.
 func TestAssetCleanupClocksAndLateObjects(t *testing.T) {

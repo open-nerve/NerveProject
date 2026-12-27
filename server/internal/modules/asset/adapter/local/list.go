@@ -35,15 +35,12 @@ func (s *Store) List(ctx context.Context, token string, limit int) (app.ObjectPa
 		if err := ctx.Err(); err != nil {
 			return app.ObjectPage{}, err
 		}
-		if err := validObjectLayout(root, "objects/"+name); err != nil {
+		key := domain.ObjectKey(name)
+		info, err := s.listed(ctx, root, key)
+		if err != nil {
 			// The directory is told by the asset it is of, which its name begins
 			// with: whole object keys stay out of the log.
-			key := domain.ObjectKey(name)
 			return app.ObjectPage{}, fmt.Errorf("objects/%c-%x-*: %w", key.Kind(), [16]byte(key.AssetID()), err)
-		}
-		info, err := s.Inspect(ctx, domain.ObjectKey(name))
-		if err != nil {
-			return app.ObjectPage{}, err
 		}
 		page.Objects = append(page.Objects, info)
 	}
@@ -56,25 +53,36 @@ func (s *Store) List(ctx context.Context, token string, limit int) (app.ObjectPa
 	return page, nil
 }
 
-func validObjectLayout(root *os.Root, path string) error {
-	dir, err := openInventoryDirectory(root, path)
+// listed is the object key as the inventory tells of it. One with both its
+// files is as Inspect says. One that lacks a file or both is what a deletion
+// cut short leaves, for an object is published whole: it is told by its key and
+// the moment its directory last changed, which is all its clean-up goes by.
+func (s *Store) listed(ctx context.Context, root *os.Root, key domain.ObjectKey) (domain.ObjectInfo, error) {
+	dir, err := openInventoryDirectory(root, "objects/"+string(key))
 	if err != nil {
-		return err
+		return domain.ObjectInfo{}, err
 	}
 	defer func() { _ = dir.Close() }()
 	entries, err := dir.ReadDir(3)
 	if err != nil && !errors.Is(err, io.EOF) {
-		return storageError("inspect object layout", err)
+		return domain.ObjectInfo{}, storageError("inspect object layout", err)
 	}
 	for _, entry := range entries { // of three, one at least is not nerve's
 		if entry.Name() != "data" && entry.Name() != "meta.json" {
-			return fmt.Errorf("invalid local object file %.100q", entry.Name())
+			return domain.ObjectInfo{}, fmt.Errorf("invalid local object file %.100q", entry.Name())
+		}
+		if !entry.Type().IsRegular() {
+			return domain.ObjectInfo{}, errors.New("local object data must be a regular file")
 		}
 	}
-	if len(entries) != 2 {
-		return errors.New("invalid local object layout")
+	if len(entries) == 2 {
+		return s.Inspect(ctx, key)
 	}
-	return nil
+	info, err := dir.Stat()
+	if err != nil {
+		return domain.ObjectInfo{}, storageError("inspect object age", err)
+	}
+	return domain.ObjectInfo{Key: key, ModifiedAt: info.ModTime().UTC()}, nil
 }
 
 func objectName(name string) bool {

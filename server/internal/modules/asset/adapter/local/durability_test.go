@@ -135,6 +135,83 @@ func TestLocalObjectsSurviveAPowerCut(t *testing.T) {
 	}
 }
 
+// A rename may be on the disk at any moment after it is made, before any sync
+// has asked for it: what it brings into objects must be whole there already, or
+// a power cut leaves an object without its files.
+func TestLocalObjectsAreWholeFromTheirRename(t *testing.T) {
+	root := t.TempDir()
+	disk := &powerCut{t: t}
+	looked := 0
+	s := durableStore(t, root, func(file *os.File) error {
+		objects, err := os.ReadDir(filepath.Join(root, "objects"))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Fatal(err)
+		}
+		for _, object := range objects {
+			info, err := object.Info()
+			if err != nil {
+				t.Fatal(err)
+			}
+			looked++
+			directory, _ := disk.lastSync(info)
+			for _, name := range []string{"data", "meta.json"} {
+				if entry := directory.entries[name]; entry == nil {
+					t.Errorf("%s is among the objects before the disk has its %s", object.Name(), name)
+				} else if _, ok := disk.lastSync(entry); !ok {
+					t.Errorf("%s is among the objects before the disk has the bytes of its %s", object.Name(), name)
+				}
+			}
+		}
+		return disk.sync(file)
+	})
+	if err := s.Put(t.Context(), uploadGrant(t, s, 6), strings.NewReader("upload")); err != nil {
+		t.Fatal(err)
+	}
+	if looked == 0 {
+		t.Fatal("no sync came after the rename")
+	}
+}
+
+// A deletion answered is on the disk, also when it finds the object gone: one
+// before it may have failed at its sync, or its process been killed before it.
+func TestLocalDeletionDoneAgainSurvivesAPowerCut(t *testing.T) {
+	for name, before := range map[string]func(t *testing.T, s *Store, key domain.ObjectKey, refuse *bool){
+		"its sync failed": func(t *testing.T, s *Store, key domain.ObjectKey, refuse *bool) {
+			*refuse = true
+			if err := s.Delete(t.Context(), key); !errors.Is(err, syscall.EIO) {
+				t.Fatalf("Delete with its sync refused = %v", err)
+			}
+			*refuse = false
+		},
+		"its process was killed": func(t *testing.T, s *Store, key domain.ObjectKey, _ *bool) {
+			if err := os.RemoveAll(filepath.Join(s.cfg.Root, "objects", string(key))); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root, disk, refuse := t.TempDir(), &powerCut{t: t}, false
+			s := durableStore(t, root, func(file *os.File) error {
+				if refuse {
+					return syscall.EIO
+				}
+				return disk.sync(file)
+			})
+			grant := uploadGrant(t, s, 6)
+			if err := s.Put(t.Context(), grant, strings.NewReader("upload")); err != nil {
+				t.Fatal(err)
+			}
+			before(t, s, grant.Key, &refuse)
+			if err := s.Delete(t.Context(), grant.Key); err != nil {
+				t.Fatal(err)
+			}
+			if objects, ok := disk.find(root, "objects"); !ok || len(objects.entries) != 0 {
+				t.Errorf("a power cut after the deletion leaves the objects %v, want none", objects.entries)
+			}
+		})
+	}
+}
+
 // Whichever sync the disk refuses, nothing is confirmed.
 func TestLocalUploadFailsWithAnyOfItsSyncs(t *testing.T) {
 	for failing := 1; ; failing++ {

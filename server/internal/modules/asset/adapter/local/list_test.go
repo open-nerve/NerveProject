@@ -86,8 +86,43 @@ func TestLocalInventoryPages(t *testing.T) {
 	t.Logf("full 10000 object inventory: %s", time.Since(start))
 }
 
+// A deletion cut short leaves an object without one of its files, or without
+// both. The inventory tells of it, with the moment of the cut for its age, and
+// a deletion takes the rest.
+func TestLocalInventoryTellsWhatADeletionCutShortLeft(t *testing.T) {
+	cut := time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC)
+	for _, gone := range [][]string{{"data"}, {"meta.json"}, {"data", "meta.json"}} {
+		t.Run(strings.Join(gone, " and ")+" gone", func(t *testing.T) {
+			s := newStorageTestStore(t, t.TempDir())
+			half, whole := inventoryObject(t, s, 0), inventoryObject(t, s, 1)
+			path := filepath.Join(s.cfg.Root, "objects", string(half))
+			for _, name := range gone {
+				if err := os.Remove(filepath.Join(path, name)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.Chtimes(path, cut, cut); err != nil {
+				t.Fatal(err)
+			}
+			page, err := s.List(t.Context(), "", 2)
+			if err != nil || len(page.Objects) != 2 || page.Next != "" {
+				t.Fatalf("List() = %+v, %v; want both objects", page, err)
+			}
+			if got, want := page.Objects[0], (domain.ObjectInfo{Key: half, ModifiedAt: cut}); got != want {
+				t.Errorf("the half object is told as %+v, want %+v", got, want)
+			}
+			if err := s.Delete(t.Context(), half); err != nil {
+				t.Fatal(err)
+			}
+			if page, err := s.List(t.Context(), "", 2); err != nil || len(page.Objects) != 1 || page.Objects[0].Key != whole {
+				t.Errorf("after its deletion List() = %+v, %v; want the whole object alone", page, err)
+			}
+		})
+	}
+}
+
 func TestLocalInventoryRejectsBadInputsAndLayout(t *testing.T) {
-	for _, tc := range []string{"unknown", "symlink", "empty", "bad metadata", "linked data", "unknown file", "objects symlink"} {
+	for _, tc := range []string{"unknown", "symlink", "data alone, linked", "bad metadata", "linked data", "unknown file", "unknown file alone", "objects symlink"} {
 		t.Run(tc, func(t *testing.T) {
 			s := newStorageTestStore(t, t.TempDir())
 			key := inventoryObject(t, s, 0)
@@ -106,12 +141,15 @@ func TestLocalInventoryRejectsBadInputsAndLayout(t *testing.T) {
 				if err == nil {
 					err = os.Symlink(outside, path)
 				}
-			case "empty":
-				err = os.Remove(filepath.Join(path, "meta.json"))
+			case "data alone, linked":
+				err = errors.Join(os.Remove(filepath.Join(path, "meta.json")), os.Remove(filepath.Join(path, "data")),
+					os.Symlink(marker, filepath.Join(path, "data")))
 			case "bad metadata":
 				err = os.WriteFile(filepath.Join(path, "meta.json"), []byte(`{"schema_version":2}`), 0600)
 			case "unknown file":
 				err = os.WriteFile(filepath.Join(path, "keep"), []byte("unknown"), 0600)
+			case "unknown file alone":
+				err = errors.Join(os.Remove(filepath.Join(path, "meta.json")), os.Rename(filepath.Join(path, "data"), filepath.Join(path, "keep")))
 			case "linked data":
 				err = os.Remove(filepath.Join(path, "data"))
 				if err == nil {
