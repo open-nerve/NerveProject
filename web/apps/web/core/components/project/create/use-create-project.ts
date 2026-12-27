@@ -7,14 +7,14 @@ import type { UseFormSetError } from "react-hook-form";
 import type { Project, ProjectCreate } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
-// components
-import { useProjectRefusal } from "@/components/project/project-refusal";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 // lib
 import { isUnanswered } from "@/lib/api-error";
 import { errorMessageKey } from "@/lib/error-messages";
 import { followInSession } from "@/lib/in-session";
+// local imports
+import { useProjectRefusal } from "../project-refusal";
 
 /** A creation form's values: the fields of ProjectCreate the form asks for, no lead until one is picked. */
 export type ProjectCreationForm = Pick<

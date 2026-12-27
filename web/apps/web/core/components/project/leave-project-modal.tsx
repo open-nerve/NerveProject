@@ -18,7 +18,8 @@ import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
 import { useParams } from "react-router";
 // components
 import { Translated } from "@/components/common/translated";
-import { useProjectMembershipChanges } from "@/components/project/settings/use-project-membership-changes";
+// local imports
+import { useProjectMembershipChanges } from "./settings/use-project-membership-changes";
 
 type FormData = {
   projectName: string;

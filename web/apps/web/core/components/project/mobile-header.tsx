@@ -12,11 +12,12 @@ import { useTranslation } from "@nerve/i18n";
 import { calculateTotalFilters } from "@nerve/utils";
 // components
 import { FiltersDropdown } from "@/components/common/filter-menu";
-import { ProjectFiltersSelection } from "@/components/project/dropdowns/filters";
-import { ProjectOrderByDropdown } from "@/components/project/dropdowns/order-by";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useProjectFilter } from "@/hooks/store/use-project-filter";
+// local imports
+import { ProjectFiltersSelection } from "./dropdowns/filters";
+import { ProjectOrderByDropdown } from "./dropdowns/order-by";
 
 export const ProjectsListMobileHeader = observer(function ProjectsListMobileHeader() {
   // i18n

@@ -12,8 +12,9 @@ import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
 import useKeypress from "@/hooks/use-keypress";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 // components
-import { CreateProjectForm } from "@/components/projects/create/root";
 import { ProjectFeatureUpdate } from "./project-feature-update";
+// local imports
+import { CreateProjectForm } from "./create/root";
 
 type Props = {
   isOpen: boolean;

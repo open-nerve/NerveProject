@@ -9,17 +9,18 @@ import { observer } from "mobx-react";
 import { FormProvider, useForm } from "react-hook-form";
 import { useTranslation } from "@nerve/i18n";
 import { CoverImage } from "@/components/common/cover-image";
-import ProjectCommonAttributes from "@/components/project/create/common-attributes";
-import ProjectCreateHeader from "@/components/project/create/header";
-import ProjectCreateButtons from "@/components/project/create/project-create-buttons";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useProfileUpload } from "@/hooks/use-profile-upload";
 import useKeypress from "@/hooks/use-keypress";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 import { projectCoverURL } from "@/helpers/project-covers";
 import { useRefusedFocus } from "@/lib/refused-focus";
+// local imports
 import { ProjectAttributes } from "./attributes";
+import ProjectCommonAttributes from "./common-attributes";
 import { CreateProjectCover } from "./cover";
+import ProjectCreateHeader from "./header";
+import ProjectCreateButtons from "./project-create-buttons";
 import { useCreateProject, type ProjectCreationForm } from "./use-create-project";
 import { getProjectFormValues } from "./utils";
 

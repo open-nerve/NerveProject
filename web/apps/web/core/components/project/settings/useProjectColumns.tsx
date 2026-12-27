@@ -8,21 +8,16 @@ import { useState } from "react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 import { renderFormattedDate } from "@nerve/utils";
-// components
-import { MemberHeaderColumn } from "@/components/project/member-header-column";
-import {
-  canRemove,
-  roleChoices,
-  type MembershipCaller,
-  type ShownMembership,
-} from "@/components/project/project-roles";
-import { AccountTypeColumn, NameColumn } from "@/components/project/settings/member-columns";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useProject } from "@/hooks/store/use-project";
 import { useUser, useUserPermissions } from "@/hooks/store/user";
 import type { IProjectMemberDetails } from "@/store/member/project/project-member.store";
 import type { IMemberFilters } from "@/store/member/utils";
+// local imports
+import { MemberHeaderColumn } from "../member-header-column";
+import { canRemove, roleChoices, type MembershipCaller, type ShownMembership } from "../project-roles";
+import { AccountTypeColumn, NameColumn } from "./member-columns";
 
 type TUseProjectColumnsProps = {
   projectId: string;

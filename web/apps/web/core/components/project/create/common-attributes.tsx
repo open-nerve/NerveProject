@@ -13,10 +13,11 @@ import { TextArea, TextAreaGroup } from "@makeplane/propel/components/text-area"
 import { InfoOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
-import type { ProjectCreationForm } from "@/components/projects/create/use-create-project";
 // ui
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { projectIdentifierSanitizer } from "@nerve/utils";
+// local imports
+import type { ProjectCreationForm } from "./use-create-project";
 
 type Props = {
   setValue: UseFormSetValue<ProjectCreationForm>;

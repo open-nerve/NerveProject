@@ -6,9 +6,8 @@
 
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
-// components
-import { ProjectRoot } from "@/components/project/root";
 // local imports
+import { ProjectRoot } from "./root";
 import { useArchivedProjectsFetch } from "./use-archived-projects-fetch";
 
 export const ProjectPageRoot = observer(function ProjectPageRoot() {

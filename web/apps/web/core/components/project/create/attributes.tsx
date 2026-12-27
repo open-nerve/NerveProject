@@ -12,10 +12,10 @@ import { useTranslation } from "@nerve/i18n";
 import { CustomSelect } from "@nerve/ui";
 // components
 import { MemberDropdownBase } from "@/components/dropdowns/member/base";
-import { ProjectNetworkIcon } from "@/components/project/project-network-icon";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 // local imports
+import { ProjectNetworkIcon } from "../project-network-icon";
 import { leadCandidates } from "./lead-candidates";
 import type { ProjectCreationForm } from "./use-create-project";
 

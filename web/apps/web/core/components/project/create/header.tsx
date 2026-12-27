@@ -13,8 +13,9 @@ import { CloseOutline } from "@makeplane/propel/icons";
 import { Button } from "@nerve/propel/button";
 // components
 import { CoverImage } from "@/components/common/cover-image";
-import { logoPropsOf } from "@/components/project/logo-props";
-import type { ProjectCreationForm } from "@/components/projects/create/use-create-project";
+// local imports
+import { logoPropsOf } from "../logo-props";
+import type { ProjectCreationForm } from "./use-create-project";
 
 type Props = {
   handleClose: () => void;
