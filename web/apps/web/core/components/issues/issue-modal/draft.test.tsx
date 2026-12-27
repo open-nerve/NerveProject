@@ -34,7 +34,7 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/components/issues/issue-modal/context", () => ({
+vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
   useIssueModal: () => ({
     allowedProjectIds: ui.projects,
   }),

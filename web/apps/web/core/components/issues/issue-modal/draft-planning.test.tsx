@@ -61,7 +61,7 @@ vi.mock("@/hooks/use-issues-actions", () => ({
       (m.tab as Tab).app.issue.projectIssues.createIssue("ws", project, body),
   }),
 }));
-vi.mock("@/components/issues/issue-modal/context", () => ({
+vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
   useIssueModal: () => ({ allowedProjectIds: m.projects }),
 }));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));

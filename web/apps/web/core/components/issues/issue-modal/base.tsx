@@ -23,7 +23,7 @@ import { useDetailScope } from "@/hooks/use-permission-scope";
 import { EIssuesStoreType } from "@nerve/types";
 import type { EditorRefApi } from "@nerve/editor";
 // hooks
-import { useIssueModal } from "./context";
+import { useIssueModal } from "./use-issue-modal";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 import { useProject } from "@/hooks/store/use-project";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";

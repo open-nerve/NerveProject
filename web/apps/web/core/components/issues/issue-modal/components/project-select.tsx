@@ -15,7 +15,7 @@ import { Field, FieldError } from "@makeplane/propel/components/field";
 // components
 import { ProjectDropdown } from "@/components/dropdowns/project/dropdown";
 // hooks
-import { useIssueModal } from "@/components/issues/issue-modal/context";
+import { useIssueModal } from "@/components/issues/issue-modal/use-issue-modal";
 
 type TIssueProjectSelectProps = {
   control: Control<IssueFormValues>;
