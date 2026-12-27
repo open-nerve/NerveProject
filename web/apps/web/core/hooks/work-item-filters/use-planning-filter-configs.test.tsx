@@ -167,7 +167,7 @@ async function options(filter: IWorkItemFilterInstance, property: TWorkItemFilte
 const reads = (path: string) =>
   tab.nerve.calls.filter((call) => call.method === "GET" && call.path === path).map((call) => call.query);
 const remove = () =>
-  act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Remove filter"]')!.click());
+  act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="common.filter_options.remove"]')!.click());
 
 it("offers the project's cycles that are not archived, ended ones too, and its modules, each after None", async () => {
   const { sprint, next, ended, alpha, beta } = await directory();

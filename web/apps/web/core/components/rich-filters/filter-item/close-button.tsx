@@ -8,6 +8,7 @@ import React from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import { CloseOutline } from "@makeplane/propel/icons";
+import { useTranslation } from "@nerve/i18n";
 import type { IFilterInstance } from "@nerve/shared-state";
 import type { TExternalFilter, TFilterProperty } from "@nerve/types";
 
@@ -21,6 +22,7 @@ export const FilterItemCloseButton = observer(function FilterItemCloseButton<
   E extends TExternalFilter,
 >(props: FilterItemCloseButtonProps<P, E>) {
   const { conditionId, filter } = props;
+  const { t } = useTranslation();
 
   const handleRemoveFilter = () => {
     filter.removeCondition(conditionId);
@@ -32,7 +34,7 @@ export const FilterItemCloseButton = observer(function FilterItemCloseButton<
       onClick={handleRemoveFilter}
       className="bg-layer-transparent px-1.5 text-placeholder hover:bg-layer-transparent-hover hover:text-tertiary focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-accent-strong"
       type="button"
-      aria-label="Remove filter"
+      aria-label={t("common.filter_options.remove")}
     >
       <CloseOutline className="size-3.5" />
     </button>

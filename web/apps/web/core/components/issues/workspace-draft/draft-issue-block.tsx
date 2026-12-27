@@ -55,7 +55,7 @@ export const DraftIssueBlock = observer(function DraftIssueBlock(props: Props) {
   const projectIdentifier = (issue && issue.project_id && getProjectIdentifierById(issue.project_id)) || undefined;
   if (!issue) return null;
 
-  const copyPayload = { ...issue.payload, name: `${issue.payload.name ?? ""} (copy)` };
+  const copyPayload = { ...issue.payload, name: t("common.copy_name", { name: issue.payload.name ?? "" }) };
   const name = issue.payload.name || t("workspace_draft_issues.untitled");
 
   const MENU_ITEMS: TContextMenuItem[] = [

@@ -106,7 +106,10 @@ it.each([
   await act(async () => root.render(<FiltersRow filter={filter} disabled={disabled} />));
   await act(async () => vi.advanceTimersByTimeAsync(500));
   const busy = disabled === true;
-  expect(host.querySelector("button[aria-label='Remove filter']") === null, "a condition's controls").toBe(busy);
+  expect(
+    host.querySelector("button[aria-label='common.filter_options.remove']") === null,
+    "a condition's controls"
+  ).toBe(busy);
   expect(
     buttons().some((text) => text?.includes("common.filter_options.add")),
     "Add filter"

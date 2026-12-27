@@ -210,7 +210,7 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
             {buttonLabel ??
               (value.length > 0 ? (
                 <span className={cn("flex h-full items-center gap-2", buttonClassName)}>
-                  <IssueLabelsList labels={value.map((id) => getLabelById(id))} length={3} showLength />
+                  <IssueLabelsList labels={value.map((id) => getLabelById(id))} />
                 </span>
               ) : (
                 <span

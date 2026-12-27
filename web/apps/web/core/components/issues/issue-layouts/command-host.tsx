@@ -85,8 +85,8 @@ export const useAddExistingRequest = () => useContext(CommandsContext)?.addExist
  * A copy of issue, as its copy dialog starts it, a row's or the work item's own menu's: its fields, named as its copy,
  * its cycle and modules with them, of which its form keeps those it may join (P7a spec 2.7, R15).
  */
-export const copyOf = (issue: Issue): IssueFormData =>
-  pick({ ...issue, name: `${issue.name} (copy)` }, [
+export const copyOf = (issue: Issue, t: ReturnType<typeof useTranslation>["t"]): IssueFormData =>
+  pick({ ...issue, name: t("common.copy_name", { name: issue.name }) }, [
     "name",
     "project_id",
     "state_id",
@@ -164,7 +164,7 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
       if (!root.active || !workspace || issue.workspace_id !== workspace.id) return;
       setDialog({
         owner,
-        data: kind === "edit" ? issue : copyOf(issue),
+        data: kind === "edit" ? issue : copyOf(issue, latest.current.t),
         sourceIssueId: kind === "copy" ? issue.id : undefined,
         storeType,
         projects: [issue.project_id],

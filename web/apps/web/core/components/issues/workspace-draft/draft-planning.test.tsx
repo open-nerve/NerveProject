@@ -16,6 +16,7 @@ import { json, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
+import type { IssuesModalProps } from "@/components/issues/issue-modal/modal";
 import { draftOf } from "@/store/issue/fake-issues";
 import { rowOf } from "@/store/planning/fake-cycles";
 import { moduleRowOf } from "@/store/planning/fake-modules";
@@ -38,8 +39,11 @@ vi.mock("react-router", async (original) => ({
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-// The draft's own dialog is the modal's tests' (issue-modal/draft-planning.test.tsx); its rows here.
-vi.mock("@/components/issues/issue-modal/modal", () => ({ CreateUpdateIssueModal: () => null }));
+// The draft's own dialog is the modal's tests' (issue-modal/draft-planning.test.tsx); its rows here, and the name they
+// give a copy.
+vi.mock("@/components/issues/issue-modal/modal", () => ({
+  CreateUpdateIssueModal: ({ isOpen, data }: IssuesModalProps) => isOpen && <div role="dialog">{data?.name}</div>,
+}));
 
 const ARCHIVED = "2026-10-20T00:00:00Z";
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
@@ -146,6 +150,23 @@ async function choose(name: string) {
     await vi.advanceTimersByTimeAsync(20);
   });
 }
+
+it("says what a draft has none of, and names its copy, in the page's language", async () => {
+  await draftsPage([draftIn("bare", "A", { name: "Bare" })]);
+  const row = document.getElementById("issue-bare")!;
+  expect(row.querySelector('button[aria-label="start_date"]')).not.toBeNull();
+  expect(row.querySelector('button[aria-label="due_date"]')).not.toBeNull();
+  expect(row.textContent).toContain("assignees");
+  await act(async () =>
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 1, clientY: 1 }))
+  );
+  await settle();
+  const copy = [...document.querySelectorAll<HTMLElement>("button")].find(
+    (item) => item.textContent === "make_a_copy" && !row.contains(item)
+  );
+  await act(async () => copy!.click());
+  expect(document.querySelector('[role="dialog"]')?.textContent).toBe("common.copy_name");
+});
 
 it("names the drafts' archived cycle and modules with their caption, each project's lists read once for all its drafts", async () => {
   const a = planning(tab.project);
