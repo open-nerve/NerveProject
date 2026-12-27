@@ -13,14 +13,15 @@ import (
 // ListSubIssues lists the work items directly under a work item: GET
 // /api/v0/issues/{issue_id}/sub-issues (M4 design 3.9, 5.1).
 type ListSubIssues struct {
-	locks  Locks
-	issues SubIssueLister
-	readTx shared.TxManager
+	locks   Locks
+	answers Answers
+	issues  SubIssueLister
+	readTx  shared.TxManager
 }
 
 // NewListSubIssues returns the use case.
-func NewListSubIssues(locks Locks, issues SubIssueLister, readTx shared.TxManager) *ListSubIssues {
-	return &ListSubIssues{locks: locks, issues: issues, readTx: readTx}
+func NewListSubIssues(locks Locks, answers Answers, issues SubIssueLister, readTx shared.TxManager) *ListSubIssues {
+	return &ListSubIssues{locks: locks, answers: answers, issues: issues, readTx: readTx}
 }
 
 // Execute reads the work item id and decides issue.read on it for the
@@ -28,7 +29,7 @@ func NewListSubIssues(locks Locks, issues SubIssueLister, readTx shared.TxManage
 // with its refusals; then its undeleted, unarchived direct sub-items that
 // he sees, those he created when the guest rule hides others' from him
 // (Grant.OwnOnly), in the order of their creation, each as he sees it
-// (Locks.seen).
+// (Answers.seen).
 func (u *ListSubIssues) Execute(ctx context.Context, id uuid.UUID) ([]domain.IssueSummary, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
@@ -59,15 +60,16 @@ func (u *ListSubIssues) read(ctx context.Context, actor shared.Actor, id uuid.UU
 	if err != nil {
 		return nil, err
 	}
-	return u.locks.seen(ctx, actor.UserID, grants{i.ProjectID: grant}, subItems...)
+	return u.answers.seen(ctx, actor.UserID, grants{i.ProjectID: grant}, subItems...)
 }
 
 // AddSubIssuesDeps are what addSubIssues reads and writes through.
 type AddSubIssuesDeps struct {
-	Events shared.EventPublisher
-	Locks  Locks
-	Issues SubIssueAdder
-	Clock  Clock
+	Events  shared.EventPublisher
+	Locks   Locks
+	Answers Answers
+	Issues  SubIssueAdder
+	Clock   Clock
 }
 
 // AddSubIssues puts work items under a work item: POST
@@ -98,7 +100,7 @@ func NewAddSubIssues(d AddSubIssuesDeps) *AddSubIssues {
 // them a row of its activity, from its parent before, by its identifier,
 // to this one (row 5 of 3.13). All of it is the caller's at that moment.
 // The answer is those work items as stored, read back in the transaction,
-// in id order, as the caller sees them (Locks.seen); none, and nothing
+// in id order, as the caller sees them (Answers.seen); none, and nothing
 // written, when each is under the parent already.
 func (u *AddSubIssues) Execute(ctx context.Context, id uuid.UUID, ids []uuid.UUID) ([]domain.IssueSummary, error) {
 	actor, err := shared.RequireActor(ctx)
@@ -145,7 +147,7 @@ func (u *AddSubIssues) Execute(ctx context.Context, id uuid.UUID, ids []uuid.UUI
 		case len(stored) != len(movedIDs):
 			return fmt.Errorf("only %d of %d work items are there after their write", len(stored), len(movedIDs))
 		}
-		added, err = u.d.Locks.seen(ctx, actor.UserID, grants{h.issue.ProjectID: h.grant}, stored...)
+		added, err = u.d.Answers.seen(ctx, actor.UserID, grants{h.issue.ProjectID: h.grant}, stored...)
 		if err != nil {
 			return err
 		}

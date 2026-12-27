@@ -15,13 +15,14 @@ import (
 // work item's state through, the intake rows' store, the work items'
 // store, the project's states and the clock.
 type TriageIntakeIssueDeps struct {
-	Events shared.EventPublisher
-	Locks  Locks
-	Update *IssueUpdate
-	Intake IntakeWriter
-	Issues IssueTriager
-	States StateCatalog
-	Clock  Clock
+	Events  shared.EventPublisher
+	Locks   Locks
+	Answers Answers
+	Update  *IssueUpdate
+	Intake  IntakeWriter
+	Issues  IssueTriager
+	States  StateCatalog
+	Clock   Clock
 }
 
 // TriageIntakeIssue triages a work item of a project's intake (M7 P2a
@@ -64,7 +65,7 @@ func NewTriageIntakeIssue(d TriageIntakeIssueDeps) *TriageIntakeIssue {
 // other triage changes no work item and notifies no one: it publishes
 // issue.updated, its one change that of intake, by the caller at the
 // moment (M8 P2a spec 2.8); then the work item is read back and answered as
-// the caller sees it at the triage's moment (Locks.seenAt), as an
+// the caller sees it at the triage's moment (Answers.seenAt), as an
 // accept's is.
 func (u *TriageIntakeIssue) Execute(ctx context.Context, id uuid.UUID, t domain.Triage) (domain.Issue, error) {
 	actor, err := shared.RequireActor(ctx)
@@ -113,7 +114,7 @@ func (u *TriageIntakeIssue) Execute(ctx context.Context, id uuid.UUID, t domain.
 		if err != nil {
 			return err
 		}
-		triaged, err = u.d.Locks.seenAt(ctx, actor.UserID, h.grant, back, moment(now))
+		triaged, err = u.d.Answers.seenAt(ctx, actor.UserID, h.grant, back, moment(now))
 		return err
 	})
 	if err != nil {

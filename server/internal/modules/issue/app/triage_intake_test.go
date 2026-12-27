@@ -50,12 +50,13 @@ func newTriageWith(t *testing.T, locks app.Clock) *triageWorld {
 	w.issues.issue.StateID = triage.ID
 	w.issues.others = map[uuid.UUID]domain.Issue{dup: {IssueSummary: domain.IssueSummary{ID: dup, WorkspaceID: acme, ProjectID: web, SequenceID: 9, CreatedByID: &carol}}}
 	intake := &fakeIntake{fakeIssues: w.issues, facts: map[uuid.UUID]domain.IntakeFacts{id: {Status: domain.IntakePending}}}
-	w.locks = app.NewLocks(w.project, intake, w.auth, fakeGate{}, fakeTx{log: w.log}, noIssueAttachments{}, locks)
+	w.locks = app.NewLocks(w.project, intake, w.auth, fakeGate{}, fakeTx{log: w.log})
+	w.answers = app.NewAnswers(intake, noIssueAttachments{}, locks)
 	events := &recordedEvents{t: t}
 	clock := clockAt{at: clockNow, log: w.log}
-	update := app.NewIssueUpdate(app.IssueUpdateDeps{Events: events, Sanitizer: descriptionSanitizer{}, Locks: w.locks, Issues: intake,
+	update := app.NewIssueUpdate(app.IssueUpdateDeps{Events: events, Sanitizer: descriptionSanitizer{}, Answers: w.answers, Issues: intake,
 		States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles})
-	uc := app.NewTriageIntakeIssue(app.TriageIntakeIssueDeps{Events: events, Locks: w.locks, Update: update, Intake: intake, Issues: intake,
+	uc := app.NewTriageIntakeIssue(app.TriageIntakeIssueDeps{Events: events, Locks: w.locks, Answers: w.answers, Update: update, Intake: intake, Issues: intake,
 		States: w.project, Clock: clock})
 	return &triageWorld{world: w, uc: uc, intake: intake, events: events, id: id}
 }

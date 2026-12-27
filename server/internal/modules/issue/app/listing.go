@@ -45,14 +45,13 @@ type IssueListGroup struct {
 }
 
 type ListingDeps struct {
-	Attachments       AttachmentCounter
+	Answers           Answers
 	AttachmentCatalog AttachmentCountCatalog
 	Rows              ListRows
 	States            ListStateCatalog
 	Labels            ListLabelCatalog
 	Assignees         AssigneeDirectory
 	Profiles          PublicProfiles
-	Issues            IssueReader
 	// Planning names the cycles and modules of a list ordered by them.
 	Planning PlanningDirectory
 }
@@ -160,10 +159,7 @@ func (l *Listing) issues(ctx context.Context, input ListingInput, rows []ListRec
 			guarded = append(guarded, n)
 		}
 	}
-	if err := hideParents(ctx, l.deps.Issues, input.ActorID, items, guarded); err != nil {
-		return nil, err
-	}
-	if err := projectAttachments(ctx, l.deps.Attachments, items); err != nil {
+	if err := l.deps.Answers.listed(ctx, input.ActorID, items, guarded); err != nil {
 		return nil, err
 	}
 	return items, nil

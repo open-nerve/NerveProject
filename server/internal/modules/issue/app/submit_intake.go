@@ -12,6 +12,7 @@ import (
 // core, the intake rows' store and the read of the work item written.
 type SubmitIntakeIssueDeps struct {
 	Locks    Locks
+	Answers  Answers
 	Creation *IssueCreation
 	Intake   IntakeWriter
 	Issues   IssueReader
@@ -42,7 +43,7 @@ func NewSubmitIntakeIssue(d SubmitIntakeIssueDeps) *SubmitIntakeIssue {
 // within the transaction reads an intake row, and what they enqueue runs
 // after the commit, which the work item and its intake row reach together.
 // The answer is the work item read back after its intake row, as the
-// caller sees it at the creation's moment (Locks.seenAt), as every other
+// caller sees it at the creation's moment (Answers.seenAt), as every other
 // answer of a work item in full is (M7 P2a spec 2.8): its intake row, and
 // whether he subscribes to it. The core builds no answer of its own: what
 // it reads back, before the intake row is written, is not it.
@@ -73,7 +74,7 @@ func (u *SubmitIntakeIssue) Execute(ctx context.Context, projectID uuid.UUID, in
 		if err != nil {
 			return err
 		}
-		submitted, err = u.d.Locks.seenAt(ctx, actor.UserID, h.grant, back, moment(at))
+		submitted, err = u.d.Answers.seenAt(ctx, actor.UserID, h.grant, back, moment(at))
 		return err
 	})
 	if err != nil {

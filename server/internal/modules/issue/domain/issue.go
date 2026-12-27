@@ -83,7 +83,7 @@ type IssueSummary struct {
 	// The caller's view (M4 design 3.9): the number of its undeleted,
 	// unarchived direct sub-items that he sees, by his grant on its
 	// project. A list's read counts it. Other reads count it when an
-	// answer is built (the app's Locks.seen); creation answers 0, a new
+	// answer is built (the app's Answers.seen); creation answers 0, a new
 	// work item having none.
 	SubIssuesCount int
 	// Live links, independent of their creator or metadata state.
@@ -100,7 +100,7 @@ type Issue struct {
 	DescriptionStripped *string
 	// The caller's view (M7 P1a spec 2.3, R5): whether he has an undeleted
 	// row among its subscribers, read as an answer is built (the app's
-	// Locks.seenOne, and a creation's answer read back in its transaction).
+	// Answers.seenOne, and a creation's answer read back in its transaction).
 	Subscribed bool
 	// Its undeleted intake row, nil when it has none (M7 P2a spec 2.3, R2).
 	Intake *IntakeFacts

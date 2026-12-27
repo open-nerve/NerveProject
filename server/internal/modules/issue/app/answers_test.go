@@ -14,7 +14,7 @@ import (
 )
 
 // counted is the call that counts the sub-items of the work items ids for
-// alice, whose answer shows them (Locks.seen), as her write's transaction
+// alice, whose answer shows them (Answers.seen), as her write's transaction
 // logs it; a read outside any logs it " outside tx" after.
 func counted(ids ...uuid.UUID) string {
 	return line("SubIssueCounts", alice, ids)

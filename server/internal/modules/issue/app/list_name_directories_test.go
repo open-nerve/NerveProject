@@ -27,8 +27,7 @@ func TestListNameDirectories(t *testing.T) {
 		_, f, in := listingFixture(t)
 		in.Query.Order = order
 		f.assignees = append(f.assignees, dave) // whose account has no name
-		return app.NewListing(app.ListingDeps{Attachments: noIssueAttachments{}, Rows: f, States: f, Labels: f, Assignees: f, Profiles: f, Issues: f,
-			Planning: fakeDirectory{ports: f, cycles: cycles, modules: modules}}), f, in
+		return app.NewListing(app.ListingDeps{Answers: app.NewAnswers(f, noIssueAttachments{}, nil), Rows: f, States: f, Labels: f, Assignees: f, Profiles: f, Planning: fakeDirectory{ports: f, cycles: cycles, modules: modules}}), f, in
 	}
 	names := func(f *listingPorts, order domain.ListOrder) (reads []string, want app.ListDirectories) {
 		switch strings.TrimPrefix(string(order), "-") {

@@ -14,12 +14,12 @@ import (
 
 // listOver is listSubIssues over w's ports.
 func listOver(w *world) *app.ListSubIssues {
-	return app.NewListSubIssues(w.locks, w.issues, fakeTx{log: w.log})
+	return app.NewListSubIssues(w.locks, w.answers, w.issues, fakeTx{log: w.log})
 }
 
 // addOver is addSubIssues over w's ports.
 func addOver(w *world) *app.AddSubIssues {
-	return app.NewAddSubIssues(app.AddSubIssuesDeps{Events: discardEvents{}, Locks: w.locks, Issues: w.issues, Clock: clockAt{at: clockNow, log: w.log}})
+	return app.NewAddSubIssues(app.AddSubIssuesDeps{Events: discardEvents{}, Locks: w.locks, Answers: w.answers, Issues: w.issues, Clock: clockAt{at: clockNow, log: w.log}})
 }
 
 // putUnder stores the work item i of w's store under the work item

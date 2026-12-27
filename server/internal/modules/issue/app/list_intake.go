@@ -22,11 +22,12 @@ type IntakeIssuePage struct {
 // reads Locks make, the intake list's store, the references of the work
 // items a page's duplicates duplicate, and the clock.
 type ListIntakeIssuesDeps struct {
-	ReadTx shared.TxManager
-	Locks  Locks
-	Rows   IntakeLister
-	Refs   *IssueRefs
-	Clock  Clock
+	ReadTx  shared.TxManager
+	Locks   Locks
+	Answers Answers
+	Rows    IntakeLister
+	Refs    *IssueRefs
+	Clock   Clock
 }
 
 // ListIntakeIssues lists a project's intake: GET
@@ -110,9 +111,9 @@ func (u *ListIntakeIssues) page(ctx context.Context, in IntakeListRead) (IntakeI
 // by his grant on the project, which shows him only his own when
 // in.OwnOnly (R10): each as the project list answers its row (Listing),
 // its sub-items as the store counted them, its parent none when the guest
-// rule hides it from him (hideParents), its attachments counted
-// (projectAttachments); and each with its intake row as his detail
-// answers it at in.Now (intakeSeen): its effective status then, the moment
+// rule hides it from him, its attachments counted (Answers.listed); and
+// each with its intake row as his detail answers it at in.Now
+// (Answers.intakeSeen): its effective status then, the moment
 // given and the clock not read again (domain.IntakeFacts.AsOf), and the
 // work item it duplicates only when that is an undeleted work item of the
 // project he sees, the targets of the page read once (IssueRefs, which
@@ -131,10 +132,7 @@ func (u *ListIntakeIssues) issues(ctx context.Context, in IntakeListRead, rows [
 			targets = append(targets, *target)
 		}
 	}
-	if err := hideParents(ctx, u.d.Locks.issues, in.ActorID, items, guarded); err != nil {
-		return nil, err
-	}
-	if err := projectAttachments(ctx, u.d.Locks.attachments, items); err != nil {
+	if err := u.d.Answers.listed(ctx, in.ActorID, items, guarded); err != nil {
 		return nil, err
 	}
 	seen, err := u.d.Refs.IssueRefs(ctx, in.ActorID, []ProjectGrant{{ProjectID: in.ProjectID, OwnOnly: in.OwnOnly}}, ascending(targets))

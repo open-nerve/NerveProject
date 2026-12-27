@@ -84,9 +84,10 @@ func newIntakeList(clock func(*callLog) app.Clock) *intakeListWorld {
 	_, w, _ := newGet()
 	w.issues.others = map[uuid.UUID]domain.Issue{}
 	attachments := loggedAttachments{log: w.log, counts: map[uuid.UUID]int64{}}
-	w.locks = app.NewLocks(w.project, w.issues, w.auth, fakeGate{log: w.log}, fakeTx{log: w.log}, attachments, fixedAt(clockNow))
+	w.locks = app.NewLocks(w.project, w.issues, w.auth, fakeGate{log: w.log}, fakeTx{log: w.log})
+	w.answers = app.NewAnswers(w.issues, attachments, fixedAt(clockNow))
 	rows := &intakeLister{log: w.log}
-	uc := app.NewListIntakeIssues(app.ListIntakeIssuesDeps{ReadTx: fakeTx{log: w.log}, Locks: w.locks, Rows: rows,
+	uc := app.NewListIntakeIssues(app.ListIntakeIssuesDeps{ReadTx: fakeTx{log: w.log}, Locks: w.locks, Answers: w.answers, Rows: rows,
 		Refs: app.NewIssueRefs(w.issues), Clock: clock(w.log)})
 	return &intakeListWorld{world: w, uc: uc, rows: rows, attachments: attachments}
 }

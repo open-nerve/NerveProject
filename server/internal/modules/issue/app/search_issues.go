@@ -17,6 +17,7 @@ type SearchIssuesDeps struct {
 	Identifiers ProjectIdentifiers
 	Issues      IssueReader
 	Locks       Locks
+	Answers     Answers
 	Rows        SearchRows
 }
 
@@ -116,7 +117,7 @@ func (u *SearchIssues) Execute(ctx context.Context, slug string, raw map[string]
 		if err != nil {
 			return err
 		}
-		out, err = u.d.Locks.seen(ctx, actor.UserID, g, rows...)
+		out, err = u.d.Answers.seen(ctx, actor.UserID, g, rows...)
 		return err
 	})
 	if err != nil {

@@ -57,7 +57,7 @@ func newListing() (*app.ListIssueRelations, *world, *fakeRelations, uuid.UUID, l
 	l.projects = &relationProjects{log: w.log, projects: []app.VisibleProject{{ID: ops, Role: shared.RoleGuest, OwnOnly: true}}}
 	w.auth.answers, w.auth.grants = nil, nil
 	w.issues.counts = map[uuid.UUID]app.SubIssueCount{r.near.ID: {All: 2, Own: 1}, l.mine.ID: {All: 4, Own: 3}}
-	return app.NewListIssueRelations(app.ListIssueRelationsDeps{Locks: w.locks, Relations: rel, Projects: l.projects, ReadTx: fakeTx{log: w.log}}), w, rel, id, l
+	return app.NewListIssueRelations(app.ListIssueRelationsDeps{Locks: w.locks, Answers: w.answers, Relations: rel, Projects: l.projects, ReadTx: fakeTx{log: w.log}}), w, rel, id, l
 }
 
 // Ordinary and historical directories deliberately answer differently.
@@ -210,7 +210,7 @@ func TestRelationListUsesVisibleProjects(t *testing.T) {
 		if !reflect.DeepEqual(err, shared.Unauthenticated()) || got != nil || len(w.log.calls) != 0 {
 			t.Fatal(got, err, w.log.calls)
 		}
-		u = app.NewListIssueRelations(app.ListIssueRelationsDeps{Locks: w.locks, Relations: rel, Projects: l.projects, ReadTx: activityReadFailureTx{}})
+		u = app.NewListIssueRelations(app.ListIssueRelationsDeps{Locks: w.locks, Answers: w.answers, Relations: rel, Projects: l.projects, ReadTx: activityReadFailureTx{}})
 		got, err = u.Execute(as(alice), id)
 		if err != errDisk || got != nil || len(w.log.calls) != 0 {
 			t.Fatal(got, err, w.log.calls)

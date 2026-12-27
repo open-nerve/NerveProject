@@ -33,7 +33,7 @@ func (f *fakeIssues) SetArchivedAt(ctx context.Context, a app.IssueArchival) err
 // items and states as they are when it is called, their clock at
 // clockNow: after gated rebuilds w's locks, they are over the gated ones.
 func archiveOver(w *world) (*app.ArchiveIssue, *app.UnarchiveIssue) {
-	d := app.ArchiveIssueDeps{Events: discardEvents{}, Locks: w.locks, Issues: w.issues, States: w.project, Clock: clockAt{at: clockNow, log: w.log}}
+	d := app.ArchiveIssueDeps{Events: discardEvents{}, Locks: w.locks, Answers: w.answers, Issues: w.issues, States: w.project, Clock: clockAt{at: clockNow, log: w.log}}
 	return app.NewArchiveIssue(d), app.NewUnarchiveIssue(d)
 }
 
@@ -60,7 +60,7 @@ func stored(id uuid.UUID, state uuid.UUID, archivedAt *time.Time, by uuid.UUID, 
 // issue.archive (lockedAs); the work item's state read under the lock; the
 // clock; the work item archived at the moment, by alice; its activity's
 // row 14, alice's at the moment; the answer read back, its sub-items
-// counted (Locks.seen). A work item in Cancelled is archived as one in
+// counted (Answers.seen). A work item in Cancelled is archived as one in
 // Done.
 func TestArchiveIssueArchivesTheWorkItem(t *testing.T) {
 	for _, state := range []app.StateRef{done, cancelled} {

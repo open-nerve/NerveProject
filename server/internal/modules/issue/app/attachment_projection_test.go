@@ -28,7 +28,7 @@ func (p *issueCountProbe) CountIssueAttachments(ctx context.Context, ids []uuid.
 	return slices.Clone(p.rows), p.err
 }
 func listingWithCounts(f *listingPorts, counts app.AttachmentCounter) *app.Listing {
-	return app.NewListing(app.ListingDeps{Attachments: counts, Rows: f, States: f, Labels: f, Assignees: f, Profiles: f, Issues: f})
+	return app.NewListing(app.ListingDeps{Answers: app.NewAnswers(f, counts, nil), Rows: f, States: f, Labels: f, Assignees: f, Profiles: f})
 }
 func TestIssueAttachmentProjectionBatch(t *testing.T) {
 	for _, shape := range []string{"flat", "groups", "subgroups", "empty"} {

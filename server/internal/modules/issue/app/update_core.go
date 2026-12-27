@@ -17,7 +17,7 @@ import (
 type IssueUpdateDeps struct {
 	ContentBindings ContentBinding
 	Events          shared.EventPublisher
-	Locks           Locks
+	Answers         Answers
 	Issues          IssueUpdater
 	States          StateCatalog
 	Labels          LabelCatalog
@@ -78,8 +78,8 @@ type named struct {
 // case's clock; a triage's accept, whose patch binds no content, passes
 // the triage's one moment (moment), so that the whole request writes at
 // it. The answer is the work item as stored, read back, as the caller
-// sees it then (Locks.seenAt); when nothing is written, as read, at the
-// moment of Locks' clock (Locks.seenOne).
+// sees it then (Answers.seenAt); when nothing is written, as read, at the
+// moment of Answers' clock (Answers.seenOne).
 func (u *IssueUpdate) updateLocked(ctx context.Context, actorID uuid.UUID, h held, p domain.IssuePatch, clock Clock, lead []shared.Change) (domain.Issue, error) {
 	switch {
 	case h.project.Archived:
@@ -113,7 +113,7 @@ func (u *IssueUpdate) updateLocked(ctx context.Context, actorID uuid.UUID, h hel
 				return domain.Issue{}, err
 			}
 		}
-		return u.d.Locks.seenOne(ctx, actorID, h.grant, h.issue)
+		return u.d.Answers.seenOne(ctx, actorID, h.grant, h.issue)
 	}
 	n, err := u.check(ctx, h, actorID, p, c, old)
 	if err != nil {
@@ -150,7 +150,7 @@ func (u *IssueUpdate) updateLocked(ctx context.Context, actorID uuid.UUID, h hel
 	if err != nil {
 		return domain.Issue{}, err
 	}
-	return u.d.Locks.seenAt(ctx, actorID, h.grant, updated, moment(at))
+	return u.d.Answers.seenAt(ctx, actorID, h.grant, updated, moment(at))
 }
 
 // check checks the dependent rows that c adds to the work item that h, the

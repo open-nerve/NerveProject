@@ -42,7 +42,7 @@ func newUpdate() (*app.UpdateIssue, *world, uuid.UUID) {
 
 // updateOver is updateIssue over w's ports.
 func updateOver(w *world) *app.UpdateIssue {
-	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: discardEvents{}, Sanitizer: descriptionSanitizer{}, Locks: w.locks, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project,
+	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: discardEvents{}, Sanitizer: descriptionSanitizer{}, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project,
 		Profiles: w.profiles})})
 }
 
@@ -79,7 +79,7 @@ func lockedAs(action shared.Action, id uuid.UUID) []string {
 // removed; the activity: the name, the priority, the state by its names,
 // each label added and removed, each account added and removed
 // (domain.UpdateActivity), all of it alice's at the moment; the answer is
-// the work item read back, its sub-items counted (Locks.seen). The name is
+// the work item read back, its sub-items counted (Answers.seen). The name is
 // stored without its surrounding space; in Done the work item is completed
 // at the moment. out, who is no member of web, stays assigned: only the
 // accounts added, carol and dave, are checked, and each of them, not only

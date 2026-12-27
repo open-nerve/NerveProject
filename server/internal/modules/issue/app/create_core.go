@@ -91,7 +91,7 @@ func (p placement) state(states []StateRef, asked *uuid.UUID) (StateRef, bool) {
 // Its returned moment is the sole clock reading used by all of its writes.
 // The work item is put in the state place picks. It returns the work item
 // as read back once every row is written, and that moment; its caller
-// composes its own answer from them (answer, Locks.seenAt), as a draft's
+// composes its own answer from them (answer, Answers.seenAt), as a draft's
 // publication does.
 func (u *IssueCreation) createLocked(ctx context.Context, actorID, projectID uuid.UUID, h held, in domain.NewIssue, place placement) (domain.Issue, time.Time, error) {
 	p, err := u.prepareLocked(ctx, actorID, projectID, h, in, place)

@@ -11,11 +11,12 @@ import (
 // ArchiveIssueDeps are what archiveIssue and unarchiveIssue read and write
 // through.
 type ArchiveIssueDeps struct {
-	Events shared.EventPublisher
-	Locks  Locks
-	Issues IssueArchiver
-	States StateCatalog
-	Clock  Clock
+	Events  shared.EventPublisher
+	Locks   Locks
+	Answers Answers
+	Issues  IssueArchiver
+	States  StateCatalog
+	Clock   Clock
 }
 
 // ArchiveIssue archives a work item: POST
@@ -69,8 +70,8 @@ func (u *UnarchiveIssue) Execute(ctx context.Context, id uuid.UUID) (domain.Issu
 // work item's archived_at, the moment or none, and its last writer and
 // moment, the caller's; its activity's row, 14 or 16. The answer is the
 // work item as stored, read back in the transaction, as the caller sees
-// it at that moment (Locks.seenAt), the work item as read when nothing is
-// written, at the moment Locks' clock answers (Locks.seenOne).
+// it at that moment (Answers.seenAt), the work item as read when nothing is
+// written, at the moment Answers' clock answers (Answers.seenOne).
 func (d ArchiveIssueDeps) archive(ctx context.Context, id uuid.UUID, on bool) (domain.Issue, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
@@ -83,7 +84,7 @@ func (d ArchiveIssueDeps) archive(ctx context.Context, id uuid.UUID, on bool) (d
 		case h.project.Archived:
 			return domain.ErrProjectArchived
 		case (h.issue.ArchivedAt != nil) == on:
-			answer, err = d.Locks.seenOne(ctx, actor.UserID, h.grant, h.issue)
+			answer, err = d.Answers.seenOne(ctx, actor.UserID, h.grant, h.issue)
 			return err
 		}
 		if on {
@@ -105,7 +106,7 @@ func (d ArchiveIssueDeps) archive(ctx context.Context, id uuid.UUID, on bool) (d
 		if answer, err = readBack(ctx, d.Issues, id); err != nil {
 			return err
 		}
-		if answer, err = d.Locks.seenAt(ctx, actor.UserID, h.grant, answer, moment(s.at)); err != nil {
+		if answer, err = d.Answers.seenAt(ctx, actor.UserID, h.grant, answer, moment(s.at)); err != nil {
 			return err
 		}
 		kind := domain.EventIssueUnarchived

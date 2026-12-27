@@ -237,7 +237,7 @@ func TestUpdateIssueComparesTheParentAsItsCallerIsAnswered(t *testing.T) {
 		return uc, w, id, k
 	}
 	// up read under the lock, the parent before, and the answer's read of
-	// its parent (Locks.seen)
+	// its parent (Answers.seen)
 	before := func(k kin) string { return line("IssueRefRows", []uuid.UUID{k.up.ID}) }
 	shown := func(parent uuid.UUID) string { return line("IssueRefRows", []uuid.UUID{parent}) }
 	var refusals []error

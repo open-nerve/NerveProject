@@ -26,6 +26,6 @@ func searchFixture() (*app.SearchIssues, *world, *memberListDirectory, *fakeIden
 	w.issues.others = map[uuid.UUID]domain.Issue{bob: {IssueSummary: domain.IssueSummary{ID: bob, ProjectID: web, CreatedByID: &carol}}}
 	w.issues.counts = map[uuid.UUID]app.SubIssueCount{id: {All: 4, Own: 2}}
 	u := app.NewSearchIssues(app.SearchIssuesDeps{ReadTx: fakeTx{w.log}, Authorizer: w.auth,
-		Workspaces: &fakeWorkspaces{log: w.log, slug: "acme", id: acme}, Projects: d, Identifiers: ids, Issues: w.issues, Locks: w.locks, Rows: rows})
+		Workspaces: &fakeWorkspaces{log: w.log, slug: "acme", id: acme}, Projects: d, Identifiers: ids, Issues: w.issues, Locks: w.locks, Answers: w.answers, Rows: rows})
 	return u, w, d, ids, rows
 }

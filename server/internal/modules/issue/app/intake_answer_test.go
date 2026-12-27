@@ -18,21 +18,21 @@ type fixedAt time.Time
 
 func (c fixedAt) Now() time.Time { return time.Time(c) }
 
-// locksClockAt is Locks' clock at the moment at, each read logged as
-// "Locks.Now", apart from a write's own clock ("Now").
-type locksClockAt struct {
+// answersClockAt is Answers' clock at the moment at, each read logged as
+// "Answers.Now", apart from a write's own clock ("Now").
+type answersClockAt struct {
 	at  time.Time
 	log *callLog
 }
 
-func (c locksClockAt) Now() time.Time {
-	c.log.calls = append(c.log.calls, "Locks.Now")
+func (c answersClockAt) Now() time.Time {
+	c.log.calls = append(c.log.calls, "Answers.Now")
 	return c.at
 }
 
 // newIntakeRead is getIssue over newGet's world, its work item 7, carol's,
 // read through the intake rows' fake, which carries stored when it is not
-// nil; Locks' clock at clockNow, logged. dup, carol's work item 9 of web,
+// nil; Answers' clock at clockNow, logged. dup, carol's work item 9 of web,
 // is in the store.
 func newIntakeRead(stored *domain.IntakeFacts) (*app.GetIssue, *world, *fakeIntake, uuid.UUID) {
 	_, w, id := newGet()
@@ -41,8 +41,9 @@ func newIntakeRead(stored *domain.IntakeFacts) (*app.GetIssue, *world, *fakeInta
 	if stored != nil {
 		intake.facts[id] = *stored
 	}
-	w.locks = app.NewLocks(w.project, intake, w.auth, fakeGate{log: w.log}, fakeTx{log: w.log}, noIssueAttachments{}, locksClockAt{at: clockNow, log: w.log})
-	return app.NewGetIssue(w.locks, fakeTx{log: w.log}), w, intake, id
+	w.locks = app.NewLocks(w.project, intake, w.auth, fakeGate{log: w.log}, fakeTx{log: w.log})
+	w.answers = app.NewAnswers(intake, noIssueAttachments{}, answersClockAt{at: clockNow, log: w.log})
+	return app.NewGetIssue(w.locks, w.answers, fakeTx{log: w.log}), w, intake, id
 }
 
 // intakeOf is an intake row of the status s, snoozed till till, a
@@ -54,7 +55,7 @@ func intakeOf(s domain.IntakeStatus, till *time.Time, target *uuid.UUID) *domain
 // A work item's detail answers its intake row as the caller is answered it
 // at the moment of the answer (M7 P2a spec 2.3, 2.8): none for a work item
 // never submitted; its effective status, pending for a snooze run out, at
-// the moment too, its time then none, Locks' clock read once after the
+// the moment too, its time then none, Answers' clock read once after the
 // count for a snooze and for nothing else; the work item it duplicates,
 // read by its id after the count and only for a duplicate, when it is an
 // undeleted work item of the project the caller sees, else none: one not
@@ -103,7 +104,7 @@ func TestADetailAnswersItsIntakeRowAsOfItsMoment(t *testing.T) {
 			}
 			calls := []string{"Begin", line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web), counted(id)}
 			if tt.stored != nil && tt.stored.Status == domain.IntakeSnoozed {
-				calls = append(calls, "Locks.Now")
+				calls = append(calls, "Answers.Now")
 			}
 			if tt.read != nil {
 				calls = append(calls, line("IssueRefRows", []uuid.UUID{*tt.read}))
@@ -119,9 +120,9 @@ func TestADetailAnswersItsIntakeRowAsOfItsMoment(t *testing.T) {
 }
 
 // A write's answer shows the intake row at the write's own moment, not at
-// a reading of Locks' clock (M7 P2a spec 2.3, R6): a triage that snoozes
+// a reading of Answers' clock (M7 P2a spec 2.3, R6): a triage that snoozes
 // the work item till soon, at clockNow, answers it snoozed, its time as
-// stored, though Locks' clock, never read, is past it; the duplicate a
+// stored, though Answers' clock, never read, is past it; the duplicate a
 // triage names is answered too, read after the count as any detail's.
 func TestAWriteAnswersItsIntakeRowAtItsMoment(t *testing.T) {
 	soonStored := soon.Truncate(time.Microsecond)
@@ -136,7 +137,7 @@ func TestAWriteAnswersItsIntakeRowAtItsMoment(t *testing.T) {
 			[]string{line("IssueRefRows", []uuid.UUID{dup})}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			c := &locksClockAt{at: later.Add(time.Hour)}
+			c := &answersClockAt{at: later.Add(time.Hour)}
 			w := newTriageWith(t, c)
 			c.log = w.log
 			got, err := w.uc.Execute(as(alice), w.id, tt.asked)
@@ -144,8 +145,8 @@ func TestAWriteAnswersItsIntakeRowAtItsMoment(t *testing.T) {
 				t.Fatalf("Execute() = intake %+v, %v; want %+v", got.Intake, err, tt.want)
 			}
 			at := slices.Index(w.log.calls, counted(w.id))
-			if at < 0 || !slices.Equal(w.log.calls[at+1:], tt.after) || slices.Contains(w.log.calls, "Locks.Now") {
-				t.Errorf("calls %q: want %q after the count, and no read of Locks' clock", w.log.calls, tt.after)
+			if at < 0 || !slices.Equal(w.log.calls[at+1:], tt.after) || slices.Contains(w.log.calls, "Answers.Now") {
+				t.Errorf("calls %q: want %q after the count, and no read of Answers' clock", w.log.calls, tt.after)
 			}
 		})
 	}

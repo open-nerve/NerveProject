@@ -12,6 +12,7 @@ import (
 // and one independent read snapshot for the whole relation list.
 type ListIssueRelationsDeps struct {
 	Locks     Locks
+	Answers   Answers
 	Relations RelationLister
 	Projects  VisibleProjects
 	ReadTx    shared.TxManager
@@ -68,7 +69,7 @@ func (u *ListIssueRelations) Execute(ctx context.Context, id uuid.UUID) ([]Issue
 				visible = append(visible, o)
 			}
 		}
-		seen, err := u.d.Locks.seen(ctx, actor.UserID, g, visible...)
+		seen, err := u.d.Answers.seen(ctx, actor.UserID, g, visible...)
 		if err != nil {
 			return err
 		}

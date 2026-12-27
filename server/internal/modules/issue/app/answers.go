@@ -10,6 +10,26 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// Answers makes the work items a use case read, and decided on, into what
+// its caller is answered: as he sees them (seen), and one in full as its
+// detail shows it (seenOne, seenAt). Locks decides whether he sees a work
+// item; Answers shows him no more of it than he may see, in the same
+// transaction or read snapshot. Its clock is the business clock, which an
+// answer that has no moment of its own reads once at most, for a snoozed
+// intake row's effective status (M7 P2a spec 2.3); a write's answer is at
+// the write's own moment.
+type Answers struct {
+	issues      IssueReader
+	attachments AttachmentCounter
+	clock       Clock
+}
+
+// NewAnswers returns the answers over the work items' reads, the attachment
+// counts and the business clock.
+func NewAnswers(issues IssueReader, attachments AttachmentCounter, clock Clock) Answers {
+	return Answers{issues: issues, attachments: attachments, clock: clock}
+}
+
 // grants are the caller's grants on the projects of the work items an
 // answer shows, by project, as their decisions answered them.
 type grants map[uuid.UUID]shared.Grant
@@ -21,7 +41,7 @@ type grants map[uuid.UUID]shared.Grant
 // (Grant.OwnOnly), read in one count; and with its parent only when he
 // sees it (hideParents). A work item of a project without a grant in
 // grants is an error: every answer is decided first.
-func (l Locks) seen(ctx context.Context, actor uuid.UUID, g grants, items ...domain.IssueSummary) ([]domain.IssueSummary, error) {
+func (a Answers) seen(ctx context.Context, actor uuid.UUID, g grants, items ...domain.IssueSummary) ([]domain.IssueSummary, error) {
 	if len(items) == 0 {
 		return nil, nil
 	}
@@ -29,7 +49,7 @@ func (l Locks) seen(ctx context.Context, actor uuid.UUID, g grants, items ...dom
 	for n, i := range items {
 		ids[n] = i.ID
 	}
-	counts, err := l.issues.SubIssueCounts(ctx, actor, ids)
+	counts, err := a.issues.SubIssueCounts(ctx, actor, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -48,13 +68,21 @@ func (l Locks) seen(ctx context.Context, actor uuid.UUID, g grants, items ...dom
 			guarded = append(guarded, n)
 		}
 	}
-	if err := hideParents(ctx, l.issues, actor, out, guarded); err != nil {
-		return nil, err
-	}
-	if err := projectAttachments(ctx, l.attachments, out); err != nil {
+	if err := a.listed(ctx, actor, out, guarded); err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// listed makes items, whose sub-items are counted already, the rows of a list
+// the caller actor is answered, in place: the parents at the places guarded
+// hidden from him (hideParents), then the attachments counted
+// (projectAttachments).
+func (a Answers) listed(ctx context.Context, actor uuid.UUID, items []domain.IssueSummary, guarded []int) error {
+	if err := hideParents(ctx, a.issues, actor, items, guarded); err != nil {
+		return err
+	}
+	return projectAttachments(ctx, a.attachments, items)
 }
 
 // hideParents answers as none (nil) the parent of each work item at the
@@ -90,11 +118,11 @@ func hideParents(ctx context.Context, issues IssueRefReader, actor uuid.UUID, it
 }
 
 // seenOne is the work item i as the caller actor sees it, by his grant on
-// its project, in full, at the moment Locks' clock answers (seenAt, M7 P2a
+// its project, in full, at the moment Answers' clock answers (seenAt, M7 P2a
 // spec 2.3): a read's answer, and that of a write that wrote nothing and
 // so has no moment of its own.
-func (l Locks) seenOne(ctx context.Context, actor uuid.UUID, grant shared.Grant, i domain.Issue) (domain.Issue, error) {
-	return l.seenAt(ctx, actor, grant, i, l.clock)
+func (a Answers) seenOne(ctx context.Context, actor uuid.UUID, grant shared.Grant, i domain.Issue) (domain.Issue, error) {
+	return a.seenAt(ctx, actor, grant, i, a.clock)
 }
 
 // seenAt is the work item i as the caller actor sees it (seen), by his
@@ -105,16 +133,16 @@ func (l Locks) seenOne(ctx context.Context, actor uuid.UUID, grant shared.Grant,
 // (moment), so that its answer shows what it wrote. Every answer of one
 // work item in full but a creation's, which has no intake row, is this
 // one.
-func (l Locks) seenAt(ctx context.Context, actor uuid.UUID, grant shared.Grant, i domain.Issue, clock Clock) (domain.Issue, error) {
-	shown, err := l.seen(ctx, actor, grants{i.ProjectID: grant}, i.IssueSummary)
+func (a Answers) seenAt(ctx context.Context, actor uuid.UUID, grant shared.Grant, i domain.Issue, clock Clock) (domain.Issue, error) {
+	shown, err := a.seen(ctx, actor, grants{i.ProjectID: grant}, i.IssueSummary)
 	if err != nil {
 		return domain.Issue{}, err
 	}
 	i.IssueSummary = shown[0]
-	if i.Intake, err = l.intakeSeen(ctx, actor, grant, i, clock); err != nil {
+	if i.Intake, err = a.intakeSeen(ctx, actor, grant, i, clock); err != nil {
 		return domain.Issue{}, err
 	}
-	if i.Subscribed, err = l.issues.IsSubscribed(ctx, i.ID, actor); err != nil {
+	if i.Subscribed, err = a.issues.IsSubscribed(ctx, i.ID, actor); err != nil {
 		return domain.Issue{}, err
 	}
 	return i, nil
@@ -130,7 +158,7 @@ func (l Locks) seenAt(ctx context.Context, actor uuid.UUID, grant shared.Grant, 
 // its id, for a duplicate alone: one not there, deleted since (design 15
 // D2), of another project or hidden from him is none, so that the answer
 // tells nothing of it.
-func (l Locks) intakeSeen(ctx context.Context, actor uuid.UUID, grant shared.Grant, i domain.Issue, clock Clock) (*domain.IntakeFacts, error) {
+func (a Answers) intakeSeen(ctx context.Context, actor uuid.UUID, grant shared.Grant, i domain.Issue, clock Clock) (*domain.IntakeFacts, error) {
 	if i.Intake == nil {
 		return nil, nil
 	}
@@ -138,7 +166,7 @@ func (l Locks) intakeSeen(ctx context.Context, actor uuid.UUID, grant shared.Gra
 	if f.DuplicateToID == nil {
 		return &f, nil
 	}
-	target, err := l.issues.IssueRefRows(ctx, []uuid.UUID{*f.DuplicateToID})
+	target, err := a.issues.IssueRefRows(ctx, []uuid.UUID{*f.DuplicateToID})
 	if err != nil {
 		return nil, err
 	}

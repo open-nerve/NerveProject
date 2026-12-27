@@ -38,7 +38,7 @@ func parentOf(ctx context.Context, issues IssueReader, h held, actor, projectID,
 }
 
 // asAnswered is the work item h holds as the caller actor is answered it
-// (Locks.seen), which his update p is compared with (domain.ChangesOf; M4
+// (Answers.seen), which his update p is compared with (domain.ChangesOf; M4
 // design 3.4, 3.9, the owner's ruling A of 2026-10-24): when p sets a
 // parent and his grant hides others' work items from him (Grant.OwnOnly),
 // the work item's parent is read under h (parentsOf), and one the guest
