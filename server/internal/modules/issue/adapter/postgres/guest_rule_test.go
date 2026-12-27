@@ -3,9 +3,11 @@ package postgresadapter_test
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"uuid"
@@ -28,7 +30,7 @@ var owns = []string{`\w+\.own_only`, `sqlc\.arg\(own_only\)::boolean`,
 	`\w+\.project_id\s*=\s*ANY\s*\(sqlc\.arg\(own_only_project_ids\)::uuid\[\]\)`, `true`}
 
 // byTheUseCase is why a read that answers its work item's creator does not ask
-// the rule itself.
+// the rule itself. Who calls it, and where he asks, is guestRuleCallers.
 const byTheUseCase = "the use case asks domain.HiddenFrom of the creator it reads"
 
 // guestRuleElsewhere are the reads of issues that do not ask the guest rule
@@ -66,11 +68,29 @@ var guestRuleElsewhere = map[string]struct {
 }
 
 var (
-	readOfIssues   = regexp.MustCompile(`(?i)\b(?:FROM|JOIN)\s+issues\b(?:\s+AS\b)?(?:\s+(\w+))?`)
+	readOfIssues   = regexp.MustCompile(`(?i)(?:\b(?:FROM|JOIN)\s+|,\s*)issues\b(?:\s+AS\b)?(?:\s+(\w+))?`)
+	namesOfIssues  = regexp.MustCompile(`(?i)(\bAS\s+)?\bissues\b`)
+	texts          = regexp.MustCompile(`'(?:[^']|'')*'`)
 	writesOrLocks  = regexp.MustCompile(`(?i)\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\b`)
 	statementNames = regexp.MustCompile(`(?m)^-- name: (\w+).*$`)
 	comments       = regexp.MustCompile(`(?m)--.*$`)
 )
+
+// readsOfIssues are the reads of issues in sql, a statement without its
+// comments, each by the work item's alias; and how many more times sql names
+// the table, in a way no read here is written, a column named so aside.
+func readsOfIssues(sql string) (aliases []string, strange int) {
+	sql = texts.ReplaceAllString(sql, "''")
+	for _, m := range readOfIssues.FindAllStringSubmatch(sql, -1) {
+		aliases = append(aliases, m[1])
+	}
+	for _, m := range namesOfIssues.FindAllStringSubmatch(sql, -1) {
+		if m[1] == "" {
+			strange++
+		}
+	}
+	return aliases, strange - len(aliases)
+}
 
 // asked are the places in sql where the guest rule is asked, each the alias
 // of its work item.
@@ -96,7 +116,7 @@ func TestEveryReadOfWorkItemsAsksTheGuestRule(t *testing.T) {
 	if err != nil || len(files) == 0 {
 		t.Fatalf("the statements: %d files, %v", len(files), err)
 	}
-	registered := 0
+	missing := maps.Clone(guestRuleElsewhere)
 	for _, file := range files {
 		content, err := os.ReadFile(file)
 		if err != nil {
@@ -112,9 +132,13 @@ func TestEveryReadOfWorkItemsAsksTheGuestRule(t *testing.T) {
 			if writesOrLocks.MatchString(sql) {
 				continue
 			}
+			aliases, strange := readsOfIssues(sql)
+			if strange != 0 {
+				t.Errorf("%s: %s names issues in a way this test cannot tell for a read: write it FROM, JOIN or a comma, issues and its alias", file, name)
+			}
 			left := map[string]int{}
-			for _, m := range readOfIssues.FindAllStringSubmatch(sql, -1) {
-				left[m[1]]++
+			for _, alias := range aliases {
+				left[alias]++
 			}
 			for _, alias := range asked(sql) {
 				if left[alias] > 0 {
@@ -125,10 +149,8 @@ func TestEveryReadOfWorkItemsAsksTheGuestRule(t *testing.T) {
 			for _, reads := range left {
 				unasked += reads
 			}
-			elsewhere, ok := guestRuleElsewhere[name]
-			if ok {
-				registered++
-			}
+			elsewhere := guestRuleElsewhere[name]
+			delete(missing, name)
 			if elsewhere.why == byTheUseCase && !strings.Contains(sql, "created_by_id") {
 				t.Errorf("%s: %s reads no creator for the use case to ask of", file, name)
 			}
@@ -137,8 +159,29 @@ func TestEveryReadOfWorkItemsAsksTheGuestRule(t *testing.T) {
 			}
 		}
 	}
-	if registered != len(guestRuleElsewhere) {
-		t.Errorf("%d of the %d statements registered here are there: take the others off", registered, len(guestRuleElsewhere))
+	for _, name := range slices.Sorted(maps.Keys(missing)) {
+		t.Errorf("%s is registered here, and no statement that reads issues is named so any more: take it off", name)
+	}
+}
+
+// Each way to read issues is told, and a way that is not told is said so.
+func TestReadsOfIssues(t *testing.T) {
+	for _, tt := range []struct {
+		sql     string
+		aliases []string
+		strange int
+	}{
+		{"SELECT 1 FROM issues i JOIN issues AS j ON true", []string{"i", "j"}, 0},
+		{"SELECT 1 FROM intake_issues ii, issues i", []string{"i"}, 0},
+		{"SELECT 1 FROM intake_issues ii,issues i", []string{"i"}, 0},
+		{"SELECT count(*) AS issues, 'issues' FROM issues i", []string{"i"}, 0},
+		{"SELECT 1 FROM public.issues i", nil, 1},
+		{"SELECT 1 FROM ONLY issues i", nil, 1},
+		{"SELECT 1 FROM draft_issues d", nil, 0},
+	} {
+		if aliases, strange := readsOfIssues(tt.sql); !slices.Equal(aliases, tt.aliases) || strange != tt.strange {
+			t.Errorf("%s: read %q and %d more, want %q and %d", tt.sql, aliases, strange, tt.aliases, tt.strange)
+		}
 	}
 }
 

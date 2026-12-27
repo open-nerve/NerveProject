@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -23,9 +24,15 @@ func TestEveryOrderHasItsKeyInTheStatement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The two CASEs that make the key, its text and its number: a field's name
+	// is a group's too, elsewhere in the statement.
+	keys := regexp.MustCompile(`(?s)CASE sqlc\.arg\(order_key\)::text\n.*?END AS k_(?:text|num)\b`).FindAllString(string(sql), -1)
+	if len(keys) != 2 {
+		t.Fatalf("list_issues.sql makes its key in %d CASEs, want one for its text and one for its number", len(keys))
+	}
 	for _, order := range apitest.Load(t).Enum(t, "IssueListDisplayFilters", "order_by") {
-		if key := "WHEN '" + domain.ListOrder(order).Field() + "' THEN"; !strings.Contains(string(sql), key) {
-			t.Errorf("list_issues.sql has no key for the order %q: no %s", order, key)
+		if key := "WHEN '" + domain.ListOrder(order).Field() + "' THEN"; strings.Count(keys[0]+keys[1], key) != 1 {
+			t.Errorf("list_issues.sql has %d keys for the order %q, want one: %s", strings.Count(keys[0]+keys[1], key), order, key)
 		}
 	}
 }
