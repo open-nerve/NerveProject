@@ -693,7 +693,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 | 一种布局 | `EIssueLayoutTypes` | `ISSUE_LAYOUT_MAP`（名字、小屏给不给）；`core/lib/issue-list/display-words.ts`（怎么分组）；`issue-layouts` 的 `issue-list-layout.tsx`（根组件）、`layout-icon.tsx`、`issue-layout-HOC.tsx`（等的时候画什么）、`quick-add/form/root.tsx` |
 | 一个显示属性 | `IIssueDisplayProperties` | `DISPLAY_PROPERTY_TITLES`、`SPREADSHEET_PROPERTY_DETAILS`（列的次序、标题与排序）；`issue-layouts/properties/row-properties.tsx`（行与卡片上的控件）、`spreadsheet/spreadsheet-columns.tsx`（表格的格子） |
 | 一个筛选词 | nerve 的接口（`make gen`） | 是筛选的写进 `core/lib/issue-list/filter-words.ts`（怎么核值、怎么判一个工作项合不合）与 `components/work-item-filters/filter-configs.tsx`（筛选栏的控件）；不是筛选的写进 `issue-membership.ts` 的 `OTHER_WORDS` |
-| 一条行命令 | —— | `quick-action-dropdowns/menu-commands.ts` 的 `COMMANDS`（字与图标）；给它的菜单里写上做什么，次序就是写的次序 |
+| 一条行命令 | —— | `quick-action-dropdowns/menu-commands.ts` 的 `COMMANDS`（字与图标）；给它的菜单里写上做什么，次序就是写的次序。菜单给了表里没有的命令编译不过；表里加了却没有菜单给它，类型说不出来，由那份菜单的测试看住 |
 
 - **列表的计数**：哪一次修改让哪个计数加减，规则在 `core/lib/issue-list/paged-groups.*`：`refs` 说有哪几种计数，`counters` 说一次修改动哪几个，`changes` 说怎么放进手上的列表，`paged-groups` 只管读来的页。加一种计数，`refs` 的类型加一个成员，其余三处编译不过。
 - **行的能力**（能不能改、怎么改、显示哪些属性、做得了哪些命令）由 `RowCapabilitiesProvider` 给，行与卡片用 `useRowCapabilities` 读，不经布局一层层传。它包住整个布局，不放在随列表空了就卸载的里层：最后一行离开之后还有要跟进的。交给它的四样没变，就要是同一份，否则每一行都重画（`drawn-again.test.tsx` 看住）。
