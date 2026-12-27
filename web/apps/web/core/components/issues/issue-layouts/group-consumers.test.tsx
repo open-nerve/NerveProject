@@ -372,6 +372,7 @@ it.each([0, 24])(
           spacingLeft={spacingLeft}
           openRowDialog={noop}
           subIssueOperations={{} as TSubIssueOperations}
+          renderSubIssues={() => null}
         />
       )
     );

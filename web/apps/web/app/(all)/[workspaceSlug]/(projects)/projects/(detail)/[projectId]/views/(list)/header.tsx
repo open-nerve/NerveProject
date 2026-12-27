@@ -13,7 +13,7 @@ import { Breadcrumbs, Header } from "@nerve/ui";
 // components
 import { CommonProjectBreadcrumbs } from "@/components/breadcrumbs/common";
 import { BreadcrumbLink } from "@/components/common/breadcrumb-link";
-import { useViewsPage } from "@/components/views/actions-host";
+import { useViewsPage } from "@/components/views/views-page";
 import { ViewListHeader } from "@/components/views/view-list-header";
 // hooks
 import { useProject } from "@/hooks/store/use-project";

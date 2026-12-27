@@ -20,7 +20,7 @@ import { useCopyLink } from "@/hooks/use-copy-link";
 // store
 import type { ViewContainer } from "@/store/views/view-container";
 // local imports
-import { useViewsPage } from "./actions-host";
+import { useViewsPage } from "./views-page";
 import { useViewRights } from "./use-view-rights";
 import { viewPath } from "./view-paths";
 

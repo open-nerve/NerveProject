@@ -105,6 +105,7 @@ function Row() {
       canEdit
       openRowDialog={() => {}}
       subIssueOperations={useSubIssueOperations("ws", "A", "parent")}
+      renderSubIssues={() => null}
     />
   );
 }

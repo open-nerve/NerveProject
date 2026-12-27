@@ -12,7 +12,7 @@ import { Button } from "@nerve/propel/button";
 import { Breadcrumbs, Header } from "@nerve/ui";
 // components
 import { BreadcrumbLink } from "@/components/common/breadcrumb-link";
-import { useViewsPage } from "@/components/views/actions-host";
+import { useViewsPage } from "@/components/views/views-page";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 // lib

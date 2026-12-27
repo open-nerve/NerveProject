@@ -8,14 +8,12 @@ import React from "react";
 import { isEmpty } from "lodash-es";
 import { observer } from "mobx-react";
 import type { IIssueDisplayFilterOptions, IIssueDisplayProperties, ILayoutDisplayFiltersOptions } from "@nerve/types";
-// components
-import {
-  FilterDisplayProperties,
-  FilterExtraOptions,
-  FilterGroupBy,
-  FilterOrderBy,
-  FilterSubGroupBy,
-} from "@/components/issues/issue-layouts/filters";
+// local imports
+import { FilterDisplayProperties } from "./display-properties";
+import { FilterExtraOptions } from "./extra-options";
+import { FilterGroupBy } from "./group-by";
+import { FilterOrderBy } from "./order-by";
+import { FilterSubGroupBy } from "./sub-group-by";
 
 type Props = {
   displayFilters: IIssueDisplayFilterOptions | undefined;

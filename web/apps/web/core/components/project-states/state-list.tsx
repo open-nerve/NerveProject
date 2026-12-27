@@ -6,8 +6,8 @@
 
 import { observer } from "mobx-react";
 import type { State, StateGroup } from "@nerve/api-client";
-// components
-import { StateItem } from "@/components/project-states";
+// local imports
+import { StateItem } from "./state-item";
 
 type TStateList = {
   groupKey: StateGroup;

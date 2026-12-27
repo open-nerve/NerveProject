@@ -14,9 +14,9 @@ import type { TDraggableData } from "@nerve/constants";
 import type { State, StateGroup } from "@nerve/api-client";
 import { DropIndicator } from "@nerve/ui";
 import { cn } from "@nerve/utils";
-// components
-import { StateItemTitle, StateUpdate } from "@/components/project-states";
 // local imports
+import { StateUpdate } from "./create-update/update";
+import { StateItemTitle } from "./state-item-title";
 import { useStateChanges } from "./use-state-changes";
 
 type TStateItem = {

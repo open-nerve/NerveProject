@@ -185,6 +185,7 @@ const menus = [
           parentIssueId="parent"
           rootIssueId="parent"
           issueId={issue.id}
+          renderSubIssues={() => null}
           canEdit
         />
       </IssueDetailHost>

@@ -21,7 +21,7 @@ import { SwitcherIcon, SwitcherLabel } from "@/components/common/switcher-label"
 import { FiltersDropdown } from "@/components/common/filter-menu";
 import { DisplayFiltersSelection } from "@/components/issues/issue-layouts/filters";
 import { usePageDisplay } from "@/components/issues/use-page-display";
-import { useViewsPage } from "@/components/views/actions-host";
+import { useViewsPage } from "@/components/views/views-page";
 import { ViewQuickActions } from "@/components/views/quick-actions";
 import { useShownWorkspaceView } from "@/components/views/use-view-page-read";
 import { WorkItemFiltersToggle } from "@/components/work-item-filters/filters-toggle";

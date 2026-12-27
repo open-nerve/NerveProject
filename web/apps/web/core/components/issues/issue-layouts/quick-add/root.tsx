@@ -28,7 +28,7 @@ import type { Project } from "@nerve/api-client";
 import type { EIssueLayoutTypes, IGroupByColumn } from "@nerve/types";
 import { cn } from "@nerve/utils";
 // local imports
-import { QuickAddIssueFormRoot } from "./form";
+import { QuickAddIssueFormRoot } from "./form/root";
 import { CreateIssueToastActionItems } from "../../create-issue-toast-action-items";
 
 type QuickAddValues = Pick<Issue, "name">;

@@ -110,6 +110,7 @@ function SubItem() {
       canEdit
       openRowDialog={() => {}}
       subIssueOperations={operations}
+      renderSubIssues={() => null}
     />
   );
 }

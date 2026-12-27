@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { getGroupByColumns } from "@/components/issues/issue-layouts/group-columns";
+import { useCallback } from "react";
 import type { Issue } from "@nerve/api-client";
 import { observer } from "mobx-react";
 // nerve imports
@@ -13,12 +13,15 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import type { TSubIssueOperations } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
-// hooks
+// components
 import { SectionEmptyState } from "@/components/empty-state/section-empty-state-root";
+import { getGroupByColumns } from "@/components/issues/issue-layouts/group-columns";
 import { isWorkspaceLevel } from "@/components/issues/issue-layouts/utils";
+// hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-
+// local imports
 import { SubIssuesListGroup } from "./list-group";
+
 type Props = {
   workspaceSlug: string;
   projectId: string;
@@ -51,6 +54,24 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
       filters: { getSubIssueFilters, getGroupedSubWorkItems, getFilteredSubWorkItems, resetFilters },
     },
   } = useIssueDetail();
+
+  // what a work item of the list shows under it once it is expanded: a list of its own sub-work items, further in
+  const renderSubIssues = useCallback(
+    (issue: Issue) => (
+      <SubIssuesListRoot
+        storeType={storeType}
+        workspaceSlug={workspaceSlug}
+        projectId={issue.project_id}
+        parentIssueId={issue.id}
+        rootIssueId={rootIssueId}
+        spacingLeft={spacingLeft + 22}
+        canEdit={canEdit}
+        openRowDialog={openRowDialog}
+        subIssueOperations={subIssueOperations}
+      />
+    ),
+    [storeType, workspaceSlug, rootIssueId, spacingLeft, canEdit, openRowDialog, subIssueOperations]
+  );
 
   // derived values
   const filters = getSubIssueFilters(rootIssueId);
@@ -100,8 +121,8 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
             rootIssueId={rootIssueId}
             openRowDialog={openRowDialog}
             subIssueOperations={subIssueOperations}
-            storeType={storeType}
             spacingLeft={spacingLeft}
+            renderSubIssues={renderSubIssues}
           />
         ))
       )}

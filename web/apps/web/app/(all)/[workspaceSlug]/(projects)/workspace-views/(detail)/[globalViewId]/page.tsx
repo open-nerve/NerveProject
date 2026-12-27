@@ -18,7 +18,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageHead } from "@/components/core/page-title";
 import { WorkspaceViewLayoutRoot } from "@/components/issues/issue-layouts/roots/workspace-view-layout-root";
 import { ReadFailure } from "@/components/common/read-failure";
-import { useViewsPage } from "@/components/views/actions-host";
+import { useViewsPage } from "@/components/views/views-page";
 import { useShownWorkspaceView, useViewPageRead } from "@/components/views/use-view-page-read";
 import { useDefaultViewRead } from "@/components/workspace/views/use-default-view-read";
 // hooks

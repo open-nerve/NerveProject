@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { Issue } from "@nerve/api-client";
 
 import { observer } from "mobx-react";
@@ -20,7 +20,6 @@ import {
 // nerve imports
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { TSubIssueOperations } from "@nerve/types";
-import { EIssuesStoreType } from "@nerve/types";
 import { ControlLink, CustomMenu } from "@nerve/ui";
 import { cn, generateWorkItemLink } from "@nerve/utils";
 // helpers
@@ -35,7 +34,6 @@ import { usePlatformOS } from "@/hooks/use-platform-os";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 // local components
 import { SubIssuesListItemProperties } from "./properties";
-import { SubIssuesListRoot } from "./root";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { DetailResourceError } from "../../resource-error";
 
@@ -49,7 +47,8 @@ type Props = {
   openRowDialog: (kind: "update" | "delete", parentIssueId: string, issue: Issue) => void;
   subIssueOperations: TSubIssueOperations;
   issueId: string;
-  storeType?: EIssuesStoreType;
+  /** What is shown under the work item once it is expanded: the list of its own sub-work items. */
+  renderSubIssues: (issue: Issue) => ReactNode;
 };
 
 export function SubIssuesListItem(props: Props) {
@@ -71,7 +70,7 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
     canEdit,
     openRowDialog,
     subIssueOperations,
-    storeType = EIssuesStoreType.PROJECT,
+    renderSubIssues,
   } = props;
   const { t } = useTranslation();
   const {
@@ -286,19 +285,7 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
             setSubIssueHelpers(parentIssueId, "issue_visibility", issueId);
         }}
       />
-      {expanded && issue.project_id && subIssueCount > 0 && !isCurrentIssueRoot && (
-        <SubIssuesListRoot
-          storeType={storeType}
-          workspaceSlug={workspaceSlug}
-          projectId={issue.project_id}
-          parentIssueId={issue.id}
-          rootIssueId={rootIssueId}
-          spacingLeft={spacingLeft + 22}
-          canEdit={canEdit}
-          openRowDialog={openRowDialog}
-          subIssueOperations={subIssueOperations}
-        />
-      )}
+      {expanded && issue.project_id && subIssueCount > 0 && !isCurrentIssueRoot && renderSubIssues(issue)}
     </div>
   );
 });

@@ -46,7 +46,7 @@ vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/components/views/actions-host", () => ({ useViewsPage: () => ({ openCreate: () => {} }) }));
+vi.mock("@/components/views/views-page", () => ({ useViewsPage: () => ({ openCreate: () => {} }) }));
 vi.mock("@/components/views/view-list-item", () => ({
   ViewListItem: ({ view }: { view: { name: string } }) => <b>{view.name}</b>,
 }));

@@ -11,8 +11,9 @@ import { usePermissionScope } from "@/hooks/use-permission-scope";
 
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-// types
-import { LabelList, IssueLabelSelectRoot } from "./";
+// local imports
+import { LabelList } from "./label-list";
+import { IssueLabelSelectRoot } from "./select/root";
 
 export type TIssueLabel = {
   workspaceSlug: string;

@@ -14,8 +14,9 @@ import { StateGroupIcon } from "@nerve/propel/icons";
 import { AddOutline, ChevronDownOutline } from "@makeplane/propel/icons";
 import type { State, StateGroup } from "@nerve/api-client";
 import { cn } from "@nerve/utils";
-// components
-import { StateList, StateCreate } from "@/components/project-states";
+// local imports
+import { StateCreate } from "./create-update/create";
+import { StateList } from "./state-list";
 
 type TGroupItem = {
   projectId: string;

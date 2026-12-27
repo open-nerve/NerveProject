@@ -27,7 +27,7 @@ type Form = {
 };
 const shown = vi.hoisted((): { forms: Form[] } => ({ forms: [] }));
 const store = vi.hoisted(() => ({ createState: vi.fn(), updateState: vi.fn() }));
-vi.mock("@/components/project-states", () => ({
+vi.mock("./form", () => ({
   StateForm: (props: Form) => {
     shown.forms.push(props);
     return null;
