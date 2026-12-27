@@ -31,6 +31,15 @@ let nerve: FakeNerve, app: RootStore, host: HTMLDivElement, root: Root;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  );
+  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   nerve = new FakeNerve();
   app = new RootStore(nerve.client());
   await loadWorkspaces(nerve, app.workspaceRoot, [acme, beta]);
@@ -45,6 +54,8 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   app.dispose();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -83,6 +94,31 @@ const named = () => ["ann", "bob", "dan", "eve"].filter((name) => host.textConte
 it("waits for the members of the route's workspace, showing none of another's", async () => {
   await show();
   expect(host.textContent).toBe("loading");
+});
+
+it("asks before it removes an invitation, by words of its own, and removes it once confirmed", async () => {
+  await loadWorkspaceMembers(nerve, app.memberRoot, beta, [membershipOf("bob", {}, "beta")]);
+  await invited(beta.slug, "eve");
+  await show();
+  const click = (button: HTMLElement | undefined) => act(async () => button!.click());
+  const saying = (text: string) =>
+    [...document.querySelectorAll<HTMLElement>("button, [role=menuitem]")].find((one) => one.textContent === text);
+  // the invitations' rows come after the members'
+  await click([...host.querySelectorAll<HTMLElement>('[aria-label="common.item_options"]')].at(-1));
+  await click(saying("common.remove"));
+  await act(async () => vi.advanceTimersByTimeAsync(1_000));
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog.textContent).toContain("workspace_settings.settings.members.invitation_remove_title");
+  expect(dialog.textContent).toContain("workspace_settings.settings.members.invitation_remove_body");
+  expect(dialog.textContent).not.toContain("workspace_settings.settings.members.remove_confirmation");
+  const sent = () => nerve.calls.filter((call) => call.method === "DELETE");
+  expect(sent()).toEqual([]);
+  await click(saying("remove"));
+  expect(sent().map((call) => call.path)).toEqual(["/api/v0/workspace-invitations/i-eve"]);
+  await act(async () => sent()[0]!.answer(new Response(null, { status: 204 })));
+  await act(async () => vi.advanceTimersByTimeAsync(1_000));
+  expect(named()).toEqual(["bob"]);
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
 it.each([
