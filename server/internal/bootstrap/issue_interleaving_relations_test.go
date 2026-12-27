@@ -112,6 +112,9 @@ func TestDeletingARelatedWorkItemAndTheOtherEndsProjectSerialize(t *testing.T) {
 			if len(relations) != 2 {
 				t.Fatal("relation fixture", relations)
 			}
+			// The relations' fan-outs share the rows Near's deletion locks first here:
+			// one left would wait for it, and holding for that one.
+			waitForFanouts(t, w.pool)
 			nearProbe := requestTx(w.pool)
 			g := newGate()
 			var nearDeleted, opsDeleted exchange

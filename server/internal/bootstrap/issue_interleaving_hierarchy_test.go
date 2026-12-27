@@ -67,7 +67,7 @@ func (w issueWorld) firstUnderTheOther(t *testing.T, under, over uuid.UUID) {
 // undeleted, under none, without a row of a parent. Added first: the
 // deletion waits for Web's row, then reads Up's subtree under its lock,
 // Part in it, and deletes both with their rows, bob's row of Part's parent
-// among them, seven, by alice, at its one moment, no earlier than the
+// among them, nine, by alice, at its one moment, no earlier than the
 // addition's commit.
 func TestDeletingAWorkItemAndPuttingAnotherUnderItSerialize(t *testing.T) {
 	t.Parallel()
@@ -76,7 +76,7 @@ func TestDeletingAWorkItemAndPuttingAnotherUnderItSerialize(t *testing.T) {
 			w.answered(t, deleted, http.StatusNoContent)
 			if !deletedFirst {
 				w.answered(t, added, http.StatusOK)
-				w.deletedWith(t, "issues", w.workItemNamed(t, "Up"), added.released, 7)
+				w.deletedWith(t, "issues", w.workItemNamed(t, "Up"), added.released, 9)
 				return
 			}
 			w.refused(t, added, http.StatusNotFound, "issue.not_found")
