@@ -8,14 +8,7 @@ import { sortBy } from "lodash-es";
 import { action, computed, makeObservable } from "mobx";
 import { computedFn } from "mobx-utils";
 // nerve imports
-import type {
-  ApiClient,
-  IdentifierAvailability,
-  Project,
-  ProjectCreate,
-  ProjectUpdate,
-  Workspace,
-} from "@nerve/api-client";
+import type { ApiClient, IdentifierAvailability, Project, ProjectCreate, ProjectUpdate } from "@nerve/api-client";
 import type { TLoader } from "@nerve/types";
 import { orderProjects, projectMatches, shouldFilterProject } from "@nerve/utils";
 // lib
@@ -23,6 +16,7 @@ import { oneAtATime } from "@/lib/one-at-a-time";
 import { placeAt } from "@/lib/place-between";
 import type { Change } from "@/lib/reconciled";
 import { startOfToday } from "@/lib/today";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 // services
 import { ProjectPreferencesService } from "@/services/project/project-preferences.service";
 import { ProjectsService } from "@/services/project/projects.service";
@@ -32,8 +26,6 @@ import type { ProjectRef } from "./project-facts";
 import { ProjectFacts } from "./project-facts";
 import type { IProjectFilterStore } from "./project_filter.store";
 
-/** A workspace as the store fetches its projects: by its slug, kept under its id. */
-type WorkspaceRef = Pick<Workspace, "id" | "slug">;
 /** A field of a project that is on or off, as nerve's ProjectUpdate changes it: a feature, the guests' view. */
 export type ProjectToggleField = {
   [K in keyof ProjectUpdate]-?: Exclude<ProjectUpdate[K], undefined> extends boolean ? K : never;

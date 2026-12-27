@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, Workspace } from "@nerve/api-client";
 import { fetchHanded, handed } from "@/lib/fake-session-swr";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 import type { IProjectStore } from "@/store/project/project.store";
 import { permissionsOver } from "@/store/user/fake-permissions";
@@ -28,8 +29,7 @@ vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => held.wo
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => held.projects }));
 vi.mock("@/hooks/store/use-intake", () => ({
   useIntake: () => ({
-    fetchCounts: ({ id, slug }: Pick<Workspace, "id" | "slug">) =>
-      Promise.resolve(held.fetched.push(`the counts of ${slug} (${id})`)),
+    fetchCounts: ({ id, slug }: WorkspaceRef) => Promise.resolve(held.fetched.push(`the counts of ${slug} (${id})`)),
   }),
 }));
 

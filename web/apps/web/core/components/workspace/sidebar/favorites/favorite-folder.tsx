@@ -15,7 +15,7 @@ import { FavoriteFolderIcon } from "@nerve/propel/icons";
 import { CustomMenu, DropIndicator } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // store
-import type { WorkspaceRef } from "@/store/favorites/favorite-changes";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 // lib
 import type { FavoriteBranch } from "@/lib/favorites/favorite-tree";
 import { isTargetFavorite } from "@/lib/favorites/favorite-tree";
