@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { observable, runInAction } from "mobx";
 import type { TLoader } from "@nerve/types";
+import { mayShare } from "@/lib/issue-membership";
 import type { Send } from "@/lib/reconciled";
 import {
   groupAt,
@@ -193,10 +194,19 @@ export class IssueListPages {
       const { starts } = this;
       const sent = list.root.readSerial;
       const request: ReadRequest = { part, first: false, cursor: held.nextCursor, lower: held.cursorBoundary };
-      const value = await list.reconciled.fetchPart(key, () => this.read(request), this.merge);
+      let counted: number | undefined;
+      const read = async () => {
+        const answer = await this.read(request);
+        counted = list.group(part.group, part.subgroup)?.total;
+        return answer;
+      };
+      const value = await list.reconciled.fetchPart(key, read, this.merge);
       if (value === undefined) return this.starts > starts || list.deletedSince(sent) ? send() : undefined;
+      const group = groupAt(value, part);
+      // Somebody else has changed the part: what it holds together with others was counted before that.
+      const recounted = mayShare(list.scope.query) && group?.total !== counted;
       // Read again from its start, which ends there whatever that brings (toWhereItWas).
-      if (!addsUp(groupAt(value, part))) list.markStale(part);
+      if (recounted || !addsUp(group)) list.markStale(part);
       return value;
     };
     try {

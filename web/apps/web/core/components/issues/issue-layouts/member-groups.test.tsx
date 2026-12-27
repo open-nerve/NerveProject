@@ -470,11 +470,9 @@ it("takes a former member's lane away from the board with the last of their work
   expect(lanes()).toEqual(["Ann", "common.none"]);
 });
 
-// A cell of a board's lanes read alone brings its own total, not its column's nor its lane's, which only a read of the
-// whole list does.
-describe("a work item that came to a board of lanes by its cell's own read", () => {
-  /** The page held y archived; a read of it brings it restored, and the page reads anew the one cell it is in. */
-  async function restored(y: Issue, inside: { group_key: string; sub_group_key: string }) {
+describe("a work item that came back to a board of lanes", () => {
+  /** The page held y archived; a read of it brings it restored, and the page reads anew the whole board, now of these. */
+  async function restored(y: Issue, columns: ReturnType<typeof columnOf>[], subgroup_totals: Record<string, number>) {
     const { issue: issues } = tab.app;
     await act(async () => {
       issues.issues.acceptRead({ ...y, archived_at: "2026-10-28T00:00:00Z" }, issues.captureRead());
@@ -483,11 +481,15 @@ describe("a work item that came to a board of lanes by its cell's own read", () 
         tab.nerve,
         () => wholeView(issues.projectIssues.currentList!).refreshStale(),
         ["GET", "/api/v0/projects/A/issues"],
-        { total: 1, data: [y], next_cursor: null },
-        "the cell"
+        {
+          total: columns.reduce((sum, { total }) => sum + total, 0),
+          groups: columns,
+          subgroup_totals: Object.entries(subgroup_totals).map(([key, total]) => ({ key, total })),
+        },
+        "the board"
       );
     });
-    expect(tab.nerve.calls.map(({ query }) => query)).toEqual([expect.objectContaining(inside)]);
+    expect(tab.nerve.calls.map(({ query }) => query.group_key)).toEqual([undefined]);
     tab.nerve.calls.length = 0;
   }
 
@@ -504,16 +506,19 @@ describe("a work item that came to a board of lanes by its cell's own read", () 
     );
     await show({ layout: "lanes", grouping: "assignees", lanes: "priority" });
     await drag("x", ["u-Leo", "none"], ["u-Ann", "none"]);
-    await confirm("x", { assignee_ids: ["u-Ann"], sort_order: 66535 });
+    const moved = { ...x, assignee_ids: ["u-Ann"], sort_order: 66535 };
+    await confirm("x", { assignee_ids: moved.assignee_ids, sort_order: moved.sort_order });
     expect(names()).toEqual(["Ann", "common.none"]);
 
     const y = listIssue("y", 3000, { assignee_ids: ["u-Leo"] });
-    await restored(y, { group_key: "u-Leo", sub_group_key: "none" });
+    await restored(y, [columnOf("u-Ann", [group("none", [a, moved])]), columnOf("u-Leo", [group("none", [y])])], {
+      none: 3,
+    });
     expect(names()).toEqual(["Ann", "Leo", "common.none"]);
     expect(rows()).toContainEqual(["u-Leo none", ["y"]]);
   });
 
-  it("is shown with the empty groups hidden too, whatever its lane's and its column's totals say", async () => {
+  it("is shown with the empty groups hidden too", async () => {
     const w = listIssue("w", 1000, { assignee_ids: ["u-Ann"], priority: "high" });
     const x = listIssue("x", 2000, { assignee_ids: ["u-Ann"], priority: "none" });
     const z = listIssue("z", 3000, { assignee_ids: ["u-Leo"], priority: "none" });
@@ -530,15 +535,17 @@ describe("a work item that came to a board of lanes by its cell's own read", () 
     );
     await show({ layout: "lanes", grouping: "priority", lanes: "assignees", hidesEmpty: true });
     await drag("z", ["none", "u-Leo"], ["none", "u-Ann"]);
-    await confirm("z", { assignee_ids: ["u-Ann"], priority: "none", sort_order: 67535 });
+    const moved = { ...z, assignee_ids: ["u-Ann"], sort_order: 67535 };
+    await confirm("z", { assignee_ids: moved.assignee_ids, priority: "none", sort_order: moved.sort_order });
     expect(lanes()).toEqual(["Ann"]);
 
     const y = listIssue("y", 4000, { assignee_ids: ["u-Leo"], priority: "none" });
-    await restored(y, { group_key: "none", sub_group_key: "u-Leo" });
+    const none = columnOf("none", [group("u-Ann", [x, moved]), group("u-Leo", [y])]);
+    await restored(y, [columnOf("high", [group("u-Ann", [w])]), none], { "u-Ann": 3, "u-Leo": 1 });
     expect(lanes()).toEqual(["Ann", "Leo"]);
     expect(rows()).toContainEqual(["none u-Leo", ["y"]]);
 
-    // the others leave its column, whose total does not count it
+    // the others leave its column
     await drag("x", ["none", "u-Ann"], ["high", "u-Ann"]);
     await confirm("x", { assignee_ids: ["u-Ann"], priority: "high", sort_order: 66535 });
     await drag("z", ["none", "u-Ann"], ["high", "u-Ann"]);
