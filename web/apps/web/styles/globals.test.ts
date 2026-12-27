@@ -38,7 +38,8 @@ function concernsAll(selector: string): boolean {
   };
   let left = selector.replace(/"[^"]*"|'[^']*'/g, "").replace(/\[[^\]]*\]/g, "[]");
   // from the innermost brackets out
-  while (left.includes("("))
+  for (let last = ""; last !== left; ) {
+    last = left;
     left = left.replace(/:([\w-]+)\(([^()]*)\)/g, (_, name: string, list: string) => {
       const place = BY_PLACE.test(list) ? ":nth-" : "";
       if (!["is", "where", "not"].includes(name)) return `:${name}${place}`;
@@ -47,6 +48,7 @@ function concernsAll(selector: string): boolean {
       if (name === "not") return (told === 2 ? ":not" : ":0") + place;
       return `:${told}${place}`;
     });
+  }
   read(left);
   return all;
 }
