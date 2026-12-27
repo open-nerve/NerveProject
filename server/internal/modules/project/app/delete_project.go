@@ -40,9 +40,6 @@ func (u *DeleteProject) Execute(ctx context.Context, id uuid.UUID) error {
 		if err := deleteProjects(ctx, u.projects, Deletion{WorkspaceID: h.project.WorkspaceID, ProjectID: &id, By: actor.UserID, Now: now}); err != nil {
 			return err
 		}
-		return u.events.Publish(ctx, shared.Event{
-			ID: uuid.NewV7(), Type: "project.deleted", Entity: shared.EntityRef{Kind: "project", ID: id},
-			WorkspaceID: h.project.WorkspaceID, ProjectID: id, ActorID: &actor.UserID, OccurredAt: now,
-		})
+		return u.events.Publish(ctx, shared.ProjectDeletion{WorkspaceID: h.project.WorkspaceID, ProjectID: id, By: actor.UserID, At: now}.Event())
 	})
 }

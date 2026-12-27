@@ -73,11 +73,7 @@ func (u *DeleteWorkspace) Execute(ctx context.Context, slug string) error {
 		if err := u.cascade(ctx, id, invitations, actor.UserID, now); err != nil {
 			return err
 		}
-		changes := make([]shared.Change, 0, len(projects))
-		for _, project := range projects {
-			changes = append(changes, shared.Change{Field: "project", OldID: &project})
-		}
-		if err := u.events.Publish(ctx, shared.Event{ID: uuid.NewV7(), Type: "workspace.deleted", Entity: shared.EntityRef{Kind: "workspace", ID: id}, WorkspaceID: id, ActorID: &actor.UserID, OccurredAt: now, Changes: changes}); err != nil {
+		if err := u.events.Publish(ctx, shared.WorkspaceDeletion{WorkspaceID: id, Projects: projects, By: actor.UserID, At: now}.Event()); err != nil {
 			return err
 		}
 		deleted = id
