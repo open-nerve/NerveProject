@@ -12,8 +12,8 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
 import { EIssueFilterType, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
-import { useRefusedChange } from "@/components/issues/use-late-refusal";
+import { useDetailScope } from "@/hooks/use-permission-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 import { useDropHighlight } from "@/hooks/use-drop-highlight";
 
 import type { EIssuesStoreType } from "@nerve/types";

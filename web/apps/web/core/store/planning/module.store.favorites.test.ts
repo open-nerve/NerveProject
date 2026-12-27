@@ -2,7 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
-import { useFavoriteItemDetails } from "@/hooks/use-favorite-item-details";
+import { useFavoriteItemDetails } from "@/components/workspace/sidebar/favorites/use-favorite-item-details";
 import type { Endpoint } from "@/lib/auth/fake-nerve";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { acme, listTab, web } from "@/store/fake-project-lists";

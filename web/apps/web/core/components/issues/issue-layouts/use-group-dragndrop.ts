@@ -7,15 +7,15 @@ import { useParams } from "react-router";
 import { followInSession, sessionGuard } from "@/lib/in-session";
 import { EIssuesStoreType } from "@nerve/types";
 import type { TIssueGroupByOptions, TIssueOrderByOptions } from "@nerve/types";
-import type { GroupDropLocation } from "@/components/issues/issue-layouts/group-drop";
-import { getIssueBlockId } from "@/components/issues/issue-layouts/utils";
-import { handleGroupDragDrop } from "@/components/issues/issue-layouts/group-drop";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
-import { useRefusedChange } from "@/components/issues/use-late-refusal";
-import { useIssueDetail } from "./store/use-issue-detail";
-import { useIssues } from "./store/use-issues";
-import { useIssuesActions } from "./use-issues-actions";
-import { useDropHighlight } from "./use-drop-highlight";
+import type { GroupDropLocation } from "./group-drop";
+import { getIssueBlockId } from "./utils";
+import { handleGroupDragDrop } from "./group-drop";
+import { useDetailScope } from "@/hooks/use-permission-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { useIssues } from "@/hooks/store/use-issues";
+import { useIssuesActions } from "@/hooks/use-issues-actions";
+import { useDropHighlight } from "@/hooks/use-drop-highlight";
 
 type DNDStoreType =
   | EIssuesStoreType.PROJECT

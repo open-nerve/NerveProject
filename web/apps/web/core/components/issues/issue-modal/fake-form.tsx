@@ -29,7 +29,7 @@ vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // The project selector stays real; its decorative logo's browser font polling does not belong to jsdom's form owner.
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws", projectId: "A" }) }));
-vi.mock("@/hooks/context/use-issue-modal", () => ({
+vi.mock("@/components/issues/issue-modal/context", () => ({
   useIssueModal: () => ({ allowedProjectIds: ["A"] }),
 }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));

@@ -2,7 +2,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { ProfileAvatar } from "@/components/assets/profile-image";
 import type { TMentionSection, TMentionScope } from "@nerve/editor";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { IMemberRootStore } from "@/store/member";

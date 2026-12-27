@@ -34,10 +34,10 @@ vi.mock("@nerve/propel/toast", () => ({
   TOAST_TYPE: { ERROR: "error" },
   setToast: (toast: unknown) => state.toasts.push(toast),
 }));
-vi.mock("./store/use-issue-detail", () => ({ useIssueDetail: () => state.tab!.app.issue.issueDetail }));
-vi.mock("./store/user", () => ({ useUserPermissions: () => state.tab!.app.user.permission }));
-vi.mock("./use-project-preferences-follow", () => ({ useProjectPreferencesFollow: () => vi.fn() }));
-vi.mock("./store/use-issues", () => ({
+vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => state.tab!.app.issue.issueDetail }));
+vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => state.tab!.app.user.permission }));
+vi.mock("@/hooks/use-project-preferences-follow", () => ({ useProjectPreferencesFollow: () => vi.fn() }));
+vi.mock("@/hooks/store/use-issues", () => ({
   useIssues: (type: EIssuesStoreType) => {
     const root = state.tab!.app.issue;
     if (type === EIssuesStoreType.WORKSPACE_DRAFT) return { issues: root.workspaceDraftIssues };

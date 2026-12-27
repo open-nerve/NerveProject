@@ -17,7 +17,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssueSearch } from "@/hooks/use-issue-search";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
-import { useRefusedAdditions, useRefusedChange } from "@/components/issues/use-late-refusal";
+import { useRefusedAdditions, useRefusedChange } from "@/hooks/use-late-refusal";
 import type { IssueSearchQuery } from "@/services/issue/issue-search.service";
 import type { IssueReadToken } from "@/store/issue/root.store";
 import { IssueSearchModalEmptyState } from "./issue-search-modal-empty-state";

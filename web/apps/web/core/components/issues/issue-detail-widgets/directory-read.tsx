@@ -5,7 +5,7 @@ import { useTranslation } from "@nerve/i18n";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { useDetailScope } from "./use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 
 /** Only the dropdown's pending/error state. Directory values and permission facts remain in their stores. */
 export function useDirectoryRead(

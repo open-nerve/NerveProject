@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback } from "react";
 import { EIssuesStoreType } from "@nerve/types";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "./use-permission-scope";
 import { useIssues } from "@/hooks/store/use-issues";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { SessionChangedError } from "@/lib/auth/token-manager";

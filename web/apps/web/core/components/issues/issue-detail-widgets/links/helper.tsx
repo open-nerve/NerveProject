@@ -4,8 +4,8 @@ import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import { followInSession } from "@/lib/in-session";
-import { useRefusedChange } from "../../use-late-refusal";
-import { useDetailScope } from "../use-detail-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 import type { TLinkOperations } from "../../issue-detail/links";
 
 export function useLinkOperations(workspaceSlug: string, projectId: string, issueId: string): TLinkOperations {

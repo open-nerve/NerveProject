@@ -13,7 +13,7 @@ import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { trimEmail } from "@nerve/utils";
 // components
-import { invitationRefusal } from "@/components/workspace/invite-modal/refusal";
+import { invitationRefusal } from "./refusal";
 // hooks
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib

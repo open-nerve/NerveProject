@@ -5,9 +5,9 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 import { useIssueImages } from "@/hooks/editor/use-issue-images";
-import { useRefusedChange } from "../use-late-refusal";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 type Props = {
   workspaceSlug: string;

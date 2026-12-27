@@ -20,7 +20,7 @@ import { generateWorkItemLink } from "@nerve/utils";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
-import useIssuePeekOverviewRedirection from "@/hooks/use-issue-peek-overview-redirection";
+import useIssuePeekOverviewRedirection from "@/components/issues/peek-overview/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // components
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
@@ -28,8 +28,8 @@ import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifi
 import { useRelationOperations } from "../issue-detail-widgets/relations/helper";
 import { RelationIssueProperty } from "./properties";
 import { followInSession } from "@/lib/in-session";
-import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
-import { useRefusedChange } from "../use-late-refusal";
+import { useDetailScope } from "@/hooks/use-permission-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 type Props = {
   workspaceSlug: string;

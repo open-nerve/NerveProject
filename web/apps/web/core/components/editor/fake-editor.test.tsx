@@ -13,7 +13,7 @@ import * as realLite from "./lite-text/editor-implementation";
 import * as realRich from "./rich-text/editor-implementation";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/hooks/editor", () => ({
+vi.mock("@/components/editor/use-editor-mention", () => ({
   useEditorMention: () => ({ fetchMentions: async () => ({ sections: [] }), mentionScope: "scope" }),
 }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));

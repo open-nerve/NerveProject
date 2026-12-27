@@ -22,7 +22,7 @@ import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUser, useUserProfile } from "@/hooks/store/user";
 import { useInstance } from "@/hooks/store/use-instance";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
-import { useSignOut } from "@/hooks/use-sign-out";
+import { useSignOut } from "@/components/common/use-sign-out";
 // components
 import { LeaveWorkspaceModal } from "../leave-workspace-modal";
 import { WorkspaceLogo } from "../logo";

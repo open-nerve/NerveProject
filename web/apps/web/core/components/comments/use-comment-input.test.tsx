@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api-error";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { track } from "@/lib/auth/fake-time";
-import { COMPOSER } from "../issues/detail-input-state";
+import { COMPOSER } from "@/hooks/issue-detail/detail-input-state";
 import { detailInputs, Kept } from "../issues/fake-detail-inputs";
 import { useCommentInput } from "./use-comment-input";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));

@@ -3,7 +3,7 @@ import { useTranslation } from "@nerve/i18n";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { followInSession } from "@/lib/in-session";
-import { useDetailScope } from "./use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 
 export function DetailResourceError({
   error,

@@ -17,14 +17,14 @@ import { Button } from "@nerve/propel/button";
 import { followInSession } from "@/lib/in-session";
 import { useFormRefusal } from "@/lib/form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
-import { useDetailScope } from "../../issue-detail-widgets/use-detail-scope";
-import { useRefusedChange } from "../../use-late-refusal";
+import { useDetailScope } from "@/hooks/use-permission-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 // nerve ui
 import { ModalCore, ModalTitle } from "@nerve/ui";
 // hooks
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
-import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
+import { useIssueDetailInput } from "@/hooks/issue-detail/use-issue-detail-input";
 // types
 import type { TLinkOperations } from "./types";
 

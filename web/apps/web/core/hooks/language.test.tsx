@@ -21,7 +21,7 @@ import { useIssueOperations } from "@/components/issues/issue-detail/use-issue-o
 import { useLinkOperations } from "@/components/issues/issue-detail-widgets/links/helper";
 import { useRelationOperations } from "@/components/issues/issue-detail-widgets/relations/helper";
 import { useSubIssueOperations } from "@/components/issues/issue-detail-widgets/sub-issues/helper";
-import { useRefusedChange } from "@/components/issues/use-late-refusal";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 import { useCopyLink } from "./use-copy-link";
 import { useJoinRefusalWarning, useRefusalMessage, useRefusalToast } from "./use-refusal-toast";
 

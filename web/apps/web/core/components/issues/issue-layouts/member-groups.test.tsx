@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue, IssueListPage } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import type { TIssueGroupByOptions } from "@nerve/types";
-import { useGroupIssuesDragNDrop } from "@/hooks/use-group-dragndrop";
+import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
 import { StoreContext } from "@/hooks/store/store-context";
 import { answered, json, noContent } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";

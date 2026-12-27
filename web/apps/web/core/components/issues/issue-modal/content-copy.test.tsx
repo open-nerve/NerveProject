@@ -39,7 +39,7 @@ vi.mock("@/hooks/use-issues-actions", () => ({
       (m.tab as Tab).app.issue.projectIssues.createIssue("ws", project, body),
   }),
 }));
-vi.mock("@/hooks/context/use-issue-modal", () => ({
+vi.mock("@/components/issues/issue-modal/context", () => ({
   useIssueModal: () => ({ allowedProjectIds: m.projects }),
 }));
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ sidebarCollapsed: false }) }));

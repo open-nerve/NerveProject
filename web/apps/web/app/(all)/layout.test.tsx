@@ -32,7 +32,7 @@ vi.mock("@/components/workspace/content-wrapper", () => ({
     </>
   ),
 }));
-vi.mock("@/components/common/modal/global", () => ({ GlobalModals: () => <Mounted what="dialogs" /> }));
+vi.mock("@/components/modals/global", () => ({ GlobalModals: () => <Mounted what="dialogs" /> }));
 
 let mounts = 0;
 /** Says which mount of it this is. */

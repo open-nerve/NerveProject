@@ -19,8 +19,8 @@ import { AlertModalCore } from "@nerve/ui";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 import { followInSession } from "@/lib/in-session";
-import { useDetailScope } from "./issue-detail-widgets/use-detail-scope";
-import { useRefusedChange } from "./use-late-refusal";
+import { useDetailScope } from "@/hooks/use-permission-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 type Props = {
   isOpen: boolean;

@@ -2,7 +2,7 @@
 import { useCallback } from "react";
 import { useParams } from "react-router";
 import { useIssues } from "@/hooks/store/use-issues";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "./use-permission-scope";
 import { PLANNING_PAGE_DOMAINS, type PlanningPageStoreType } from "./planning-page-domains";
 import { usePagePreferencesFollow } from "./use-page-preferences-follow";
 

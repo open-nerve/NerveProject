@@ -32,7 +32,7 @@ vi.mock("@/hooks/store/use-project", () => ({ useProject: () => binding.tab!.app
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: binding.tab!.app.issue.archivedIssues }) }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => binding.tab!.app.user.permission }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/hooks/use-issue-peek-overview-redirection", () => ({
+vi.mock("@/components/issues/peek-overview/use-issue-peek-overview-redirection", () => ({
   default: () => ({ handleRedirection: binding.peek }),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));

@@ -7,7 +7,7 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { AlertModalCore } from "@nerve/ui";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
-import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 
 type Props = {
   isOpen: boolean;

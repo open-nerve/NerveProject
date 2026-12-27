@@ -5,9 +5,9 @@
 // it mocks @/lib/auth/api-client and @/hooks/store/store-context, as the stores' own tests do.
 
 import type { ReactNode } from "react";
-import { IssueDetailInputContext } from "@/hooks/use-issue-detail-input";
+import { IssueDetailInputContext } from "@/hooks/issue-detail/use-issue-detail-input";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
-import { IssueDetailInputState } from "./detail-input-state";
+import { IssueDetailInputState } from "@/hooks/issue-detail/detail-input-state";
 
 /** The keeping of one mounted detail of issueID; another owner has another. */
 export async function detailInputs(issueID = "x") {

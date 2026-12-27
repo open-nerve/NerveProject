@@ -10,8 +10,8 @@ import { useTranslation } from "@nerve/i18n";
 import { useCopyLink } from "@/hooks/use-copy-link";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { followInSession } from "@/lib/in-session";
-import { useRefusedChange } from "../../use-late-refusal";
-import { useDetailScope } from "../use-detail-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 
 export function useSubIssueOperations(workspaceSlug: string, projectId: string, hostId: string): TSubIssueOperations {
   const { t } = useTranslation();

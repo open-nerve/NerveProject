@@ -14,8 +14,8 @@ import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { followInSession } from "@/lib/in-session";
-import { useDetailScope } from "./issue-detail-widgets/use-detail-scope";
-import { useRefusedChange } from "./use-late-refusal";
+import { useDetailScope } from "@/hooks/use-permission-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 type Props = {
   data?: Issue;

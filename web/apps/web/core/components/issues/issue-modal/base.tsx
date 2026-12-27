@@ -19,11 +19,11 @@ import { ContentCopy, CopyNotice } from "./content-copy";
 import { StoreContext } from "@/hooks/store/store-context";
 import { joinUrlPath } from "@nerve/utils";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 import { EIssuesStoreType } from "@nerve/types";
 import type { EditorRefApi } from "@nerve/editor";
 // hooks
-import { useIssueModal } from "@/hooks/context/use-issue-modal";
+import { useIssueModal } from "./context";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 import { useProject } from "@/hooks/store/use-project";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";

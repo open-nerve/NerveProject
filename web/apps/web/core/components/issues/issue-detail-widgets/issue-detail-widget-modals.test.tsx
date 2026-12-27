@@ -3,7 +3,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RootStore } from "@/store/root.store";
-import { IssueDetailModals } from "@/store/issue/issue-details/modals";
+import { IssueDetailModals } from "@/hooks/issue-detail/detail-modals";
 import { IssueDetailModalContext } from "@/hooks/store/use-issue-detail";
 import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { json, problem } from "@/lib/auth/fake-nerve";

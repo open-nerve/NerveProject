@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback } from "react";
 import { useParams } from "react-router";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "./use-permission-scope";
 import { useIssues } from "@/hooks/store/use-issues";
 import { followInSession } from "@/lib/in-session";
 import { PLANNING_PAGE_DOMAINS, type PlanningPageStoreType } from "./planning-page-domains";

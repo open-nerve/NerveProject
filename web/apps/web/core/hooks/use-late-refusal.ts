@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useFailedChangeToast } from "@/hooks/use-refusal-toast";
+import { useFailedChangeToast } from "./use-refusal-toast";
 import { isRefusal, isUnanswered } from "@/lib/api-error";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { sessionGuard } from "@/lib/in-session";

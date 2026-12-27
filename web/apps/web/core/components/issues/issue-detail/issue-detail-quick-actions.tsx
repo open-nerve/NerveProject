@@ -22,7 +22,7 @@ import { useNavigate } from "react-router";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 import { useCopyLink } from "@/hooks/use-copy-link";
 // local imports
-import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useDetailCommand } from "./use-issue-operations";
 import { IssueSubscriptionButton } from "./subscription-button";

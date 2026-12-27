@@ -16,7 +16,7 @@ import type { TCommentsOperations } from "@nerve/types";
 import { cn, isCommentEmpty, isComposing } from "@nerve/utils";
 // components
 import { LiteTextEditor } from "@/components/editor/lite-text";
-import { setValueAfterCommit } from "@/components/editor/set-value-after-commit";
+import { setValueAfterCommit } from "@/hooks/editor/set-value-after-commit";
 import { useCommentView } from "../use-comment-content";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
 import { contentImageIDs, verifyEditorImages } from "@/hooks/editor/verify-images";
@@ -29,7 +29,7 @@ import { followInSession } from "@/lib/in-session";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useFormRefusal } from "@/lib/form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
-import { useDetailScope } from "../../issues/issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 

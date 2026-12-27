@@ -22,7 +22,7 @@ import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 import type { IssueActions } from "@/hooks/use-issues-actions";
 // local imports
 import { CreateIssueToastActionItems } from "../create-issue-toast-action-items";
-import { useRefusedChange } from "../use-late-refusal";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 type UpdateCommandInput = {
   workspaceSlug: string | undefined;

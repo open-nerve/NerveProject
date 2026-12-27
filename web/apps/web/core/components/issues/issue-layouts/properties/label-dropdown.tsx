@@ -11,7 +11,7 @@ import { useLabel } from "@/hooks/store/use-label";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useLabelChanges } from "@/components/labels/use-label-changes";
 import { DirectoryReadError, useDirectoryRead } from "../../issue-detail-widgets/directory-read";
-import { useDetailScope } from "../../issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 import { useIssueLabels } from "../../use-issue-labels";
 import { WorkItemLabelSelectBase } from "../../select/base";
 

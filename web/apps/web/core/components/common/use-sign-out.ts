@@ -7,7 +7,7 @@
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, dismissToast, retitleToast, setToast } from "@nerve/propel/toast";
 // components
-import { useLeaveSession } from "@/components/common/leave-guard";
+import { useLeaveSession } from "./leave-guard";
 // hooks
 import { useUser } from "@/hooks/store/user";
 // lib

@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // components
-import { AppSidebarToggleButton } from "@/components/sidebar/sidebar-toggle-button";
+import { AppSidebarToggleButton } from "./sidebar-toggle-button";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useProjectNavigationPreferences } from "@/hooks/use-navigation-preferences";

@@ -29,14 +29,14 @@ import { WithDisplayPropertiesHOC } from "@/components/issues/issue-layouts/prop
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
-import useIssuePeekOverviewRedirection from "@/hooks/use-issue-peek-overview-redirection";
+import useIssuePeekOverviewRedirection from "@/components/issues/peek-overview/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // components
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 // local components
 import { SubIssuesListItemProperties } from "./properties";
 import { SubIssuesListRoot } from "./root";
-import { useDetailScope } from "../../use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 import { DetailResourceError } from "../../resource-error";
 
 type Props = {

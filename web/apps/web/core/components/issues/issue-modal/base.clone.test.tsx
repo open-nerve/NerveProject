@@ -29,7 +29,7 @@ const modal = await vi.hoisted(async () => {
   const { observable } = await import("mobx");
   return observable({ allowed: ["A", "B"] });
 });
-vi.mock("@/hooks/context/use-issue-modal", () => ({
+vi.mock("@/components/issues/issue-modal/context", () => ({
   useIssueModal: () => ({
     allowedProjectIds: modal.allowed,
   }),

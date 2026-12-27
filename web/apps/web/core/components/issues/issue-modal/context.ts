@@ -4,10 +4,13 @@
  * See the LICENSE file for details.
  */
 
-import { useContext } from "react";
-// components
-import { IssueModalContext } from "@/components/issues/issue-modal/context";
-import type { TIssueModalContext } from "@/components/issues/issue-modal/context";
+import { createContext, useContext } from "react";
+
+type TIssueModalContext = {
+  allowedProjectIds: string[];
+};
+
+export const IssueModalContext = createContext<TIssueModalContext | undefined>(undefined);
 
 export const useIssueModal = (): TIssueModalContext => {
   const context = useContext(IssueModalContext);

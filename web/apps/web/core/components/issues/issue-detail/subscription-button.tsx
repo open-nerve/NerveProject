@@ -4,7 +4,7 @@ import { SubscribeOutline, UnsubscribeOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 import { useSubscriptionToggle } from "./use-subscription-toggle";
 
 type Props = {

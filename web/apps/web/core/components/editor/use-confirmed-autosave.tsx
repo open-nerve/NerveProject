@@ -5,7 +5,7 @@ import type { TNameDescriptionLoader } from "@nerve/types";
 import { isUnanswered } from "@/lib/api-error";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { changeMessageKey } from "@/lib/error-messages";
-import type { AutosaveOutcome, AutosaveRetention, AutosaveWait } from "./autosave-retention";
+import type { AutosaveOutcome, AutosaveRetention, AutosaveWait } from "@/hooks/editor/autosave-retention";
 
 /** Sends a value and answers what nerve stored it as. */
 type Save<T> = (value: T) => Promise<T>;

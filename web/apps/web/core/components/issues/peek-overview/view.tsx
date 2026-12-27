@@ -15,7 +15,7 @@ import { ErrorBoundary } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // hooks
 import { useLeave } from "@/components/common/leave-guard";
-import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import useKeypress from "@/hooks/use-keypress";
 import usePeekOverviewOutsideClickDetector from "@/hooks/use-peek-overview-outside-click";

@@ -6,7 +6,7 @@
 
 // components
 import { FavoriteItemIcon } from "@/components/workspace/sidebar/favorites/favorite-items/common";
-import { favoriteLink } from "@/components/workspace/sidebar/favorites/favorite-link";
+import { favoriteLink } from "./favorite-link";
 // hooks
 import { useCycles } from "@/hooks/store/use-cycles";
 import { useFavorites } from "@/hooks/store/use-favorites";

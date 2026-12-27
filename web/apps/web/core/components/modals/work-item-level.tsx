@@ -8,7 +8,7 @@ import type { Issue } from "@nerve/api-client";
 
 import { useLayoutEffect, useMemo } from "react";
 import type { ICommandPaletteStore } from "@/store/command-palette.store";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 import { observer } from "mobx-react";
 // nerve imports
 

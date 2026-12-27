@@ -5,7 +5,7 @@
  */
 
 import type { Issue } from "@nerve/api-client";
-import { useOpenIssuePeek } from "@/components/issues/peek-overview/selection";
+import { useOpenIssuePeek } from "./selection";
 
 import { useNavigate } from "react-router";
 // types
@@ -13,8 +13,8 @@ import { useNavigate } from "react-router";
 // helpers
 import { generateWorkItemLink } from "@nerve/utils";
 // hooks
-import { useIssueDetail } from "./store/use-issue-detail";
-import { useProject } from "./store/use-project";
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { useProject } from "@/hooks/store/use-project";
 
 const useIssuePeekOverviewRedirection = () => {
   // router

@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { createContext, useContext } from "react";
-import type { AutosaveRetention } from "@/components/editor/autosave-retention";
-import type { IssueDetailInputState } from "@/components/issues/detail-input-state";
+import type { AutosaveRetention } from "@/hooks/editor/autosave-retention";
+import type { IssueDetailInputState } from "./detail-input-state";
 export const IssueDetailInputContext = createContext<IssueDetailInputState | undefined>(undefined);
 /** What the host of a detail keeps of its input: only a detail draws what reads it. */
 export function useIssueDetailInput(): IssueDetailInputState {

@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 import type { TWorkItemFilterCondition } from "@nerve/shared-state";
 import { EIssuesStoreType } from "@nerve/types";
 // components
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { useWorkItemFilters } from "@/hooks/store/work-item-filters/use-work-item-filters";

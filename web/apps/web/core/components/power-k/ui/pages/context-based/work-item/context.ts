@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useParams } from "react-router";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 
 /** UI lifetime and current canonical reads; permissions and the write queue remain on IssueRootStore. */
 export function useWorkItemCommandContext() {

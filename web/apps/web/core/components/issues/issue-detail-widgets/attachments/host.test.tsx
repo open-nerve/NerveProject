@@ -3,7 +3,7 @@
 import { act, StrictMode, type ReactNode } from "react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import { IssueDetailModals } from "@/store/issue/issue-details/modals";
+import { IssueDetailModals } from "@/hooks/issue-detail/detail-modals";
 import type { RootStore } from "@/store/root.store";
 import { StoreContext } from "@/hooks/store/store-context";
 import { attachmentOf, contentAssetTab, watchLegacyFileTraffic } from "@/store/asset/fake-assets";

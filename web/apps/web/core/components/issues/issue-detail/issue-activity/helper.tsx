@@ -10,8 +10,8 @@ import { useUser } from "@/hooks/store/user";
 import { useCopyLink } from "@/hooks/use-copy-link";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { followInSession } from "@/lib/in-session";
-import { useDetailScope } from "../../issue-detail-widgets/use-detail-scope";
-import { useRefusedChange } from "../../use-late-refusal";
+import { useDetailScope } from "@/hooks/use-permission-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 export const useWorkItemCommentOperations = (
   workspaceSlug: string | undefined,

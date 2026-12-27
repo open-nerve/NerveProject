@@ -32,7 +32,7 @@ import { useIssueOperations } from "./issue-detail/use-issue-operations";
 import { useLinkOperations } from "./issue-detail-widgets/links/helper";
 import { useRelationOperations } from "./issue-detail-widgets/relations/helper";
 import { useSubIssueOperations } from "./issue-detail-widgets/sub-issues/helper";
-import { useDetailScope } from "./issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 import { IssueListCommandHost, useRemovalFromViewRequest } from "./issue-layouts/command-host";
 import { IssueProperties } from "./issue-layouts/properties/all-properties";
 import { IssueColumn } from "./issue-layouts/spreadsheet/issue-column";

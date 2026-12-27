@@ -9,7 +9,7 @@ import {
   type AutosaveRetention,
   type AutosaveSnapshot,
   type AutosaveWait,
-} from "@/components/editor/autosave-retention";
+} from "@/hooks/editor/autosave-retention";
 /** The key of the comment being written; an edit's is its comment's ID. */
 export const COMPOSER = "new-comment";
 export type RetainedForm = {

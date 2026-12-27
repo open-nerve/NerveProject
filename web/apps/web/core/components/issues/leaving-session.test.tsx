@@ -64,7 +64,7 @@ vi.mock("@/components/navigation/top-navigation-root", () => ({
   ),
 }));
 // The palette is on the pages below the layout, as these are.
-vi.mock("@/components/common/modal/global", () => ({ GlobalModals: () => <Palette /> }));
+vi.mock("@/components/modals/global", () => ({ GlobalModals: () => <Palette /> }));
 vi.mock("@/components/editor/rich-text", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null, ProfileImage: () => null }));

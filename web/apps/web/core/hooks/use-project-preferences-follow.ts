@@ -3,7 +3,7 @@ import { useCallback } from "react";
 import { useParams } from "react-router";
 import { EIssuesStoreType } from "@nerve/types";
 import { useIssues } from "@/hooks/store/use-issues";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "./use-permission-scope";
 import { usePagePreferencesFollow } from "./use-page-preferences-follow";
 
 /** Follow a confirmed preference change in the same session and project. List reads have their own refusal. */

@@ -70,7 +70,9 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws", projectId: "p-a" }) }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/hooks/context/use-issue-modal", () => ({ useIssueModal: () => ({ allowedProjectIds: ["p-a", "p-b"] }) }));
+vi.mock("@/components/issues/issue-modal/context", () => ({
+  useIssueModal: () => ({ allowedProjectIds: ["p-a", "p-b"] }),
+}));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: {} }) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => app.projectRoot.project }));

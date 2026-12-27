@@ -3,7 +3,7 @@ import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { followInSession } from "@/lib/in-session";
-import { useRefusedChange } from "../use-late-refusal";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 /**
  * Changes the caller's subscription to a work item (P4 spec 2.6, R13), as its detail's button, its peek's and the

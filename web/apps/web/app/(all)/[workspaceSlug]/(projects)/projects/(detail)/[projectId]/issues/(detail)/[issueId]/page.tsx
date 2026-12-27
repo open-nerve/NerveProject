@@ -7,7 +7,7 @@
 import { useTheme } from "next-themes";
 import { observer } from "mobx-react";
 import { DetailResourceError } from "@/components/issues/issue-detail-widgets/resource-error";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useNavigate } from "react-router";

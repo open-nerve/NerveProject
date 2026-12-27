@@ -4,10 +4,10 @@ import { observer } from "mobx-react";
 import { IssueDetailModalContext, useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { ApiError } from "@/lib/api-error";
 import { useLeaveConfirmation, type Leaving } from "@/components/common/leave-guard";
-import { IssueDetailInputContext } from "@/hooks/use-issue-detail-input";
-import { IssueDetailInputState } from "./detail-input-state";
-import { useLateRefusal } from "./use-late-refusal";
-import { IssueDetailModals } from "@/store/issue/issue-details/modals";
+import { IssueDetailInputContext } from "@/hooks/issue-detail/use-issue-detail-input";
+import { IssueDetailInputState } from "@/hooks/issue-detail/detail-input-state";
+import { useLateRefusal } from "@/hooks/use-late-refusal";
+import { IssueDetailModals } from "@/hooks/issue-detail/detail-modals";
 
 let nextHost = 0;
 

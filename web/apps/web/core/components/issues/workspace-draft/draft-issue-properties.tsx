@@ -11,7 +11,7 @@ import { usePlanningNames } from "@/hooks/use-planning-names";
 import { setAfter } from "@/lib/set-change";
 import { planningOn } from "@/lib/planning-switch";
 import { isDue } from "@/lib/today";
-import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 // icons

@@ -20,7 +20,7 @@ import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/iss
 import type { RootStore } from "@/store/root.store";
 import { viewOf } from "@/store/views/fake-views";
 import { usePageIssueFilters } from "./store/use-page-issue-filters";
-import { useGroupIssuesDragNDrop } from "./use-group-dragndrop";
+import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
 import { useIssueListMount } from "./use-issue-list-mount";
 import { useIssuesActions } from "./use-issues-actions";
 

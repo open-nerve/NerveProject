@@ -15,7 +15,7 @@ import { useTranslation } from "@nerve/i18n";
 import { RegionErrorBoundary } from "@/components/common/region-error-boundary";
 import { isInOverlay } from "@/lib/power-k/shortcut-handler";
 import { ResizableSidebar } from "@/components/sidebar/resizable-sidebar";
-import { focusSidebarToggle } from "@/components/sidebar/sidebar-toggle-button";
+import { focusSidebarToggle } from "@/components/common/sidebar-toggle-button";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import useKeypress from "@/hooks/use-keypress";

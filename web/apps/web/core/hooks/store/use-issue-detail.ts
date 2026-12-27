@@ -5,7 +5,7 @@
  */
 
 import { createContext, useContext } from "react";
-// mobx store
+// hooks
 import { StoreContext } from "@/hooks/store/store-context";
 // types
 import type { IIssueDetail } from "@/store/issue/issue-details/root.store";
@@ -18,7 +18,7 @@ export const useIssueDetail = (): IIssueDetail => {
 
 /** Each actual detail/peek host supplies its own UI state; there is no global fallback. */
 export const IssueDetailModalContext = createContext<
-  import("@/store/issue/issue-details/modals").IssueDetailModals | undefined
+  import("@/hooks/issue-detail/detail-modals").IssueDetailModals | undefined
 >(undefined);
 export function useIssueDetailModals() {
   const modals = useContext(IssueDetailModalContext);

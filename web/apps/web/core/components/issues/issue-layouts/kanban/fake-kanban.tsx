@@ -15,7 +15,7 @@ import { answered } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueStoreTab, listIssue } from "@/store/issue/fake-issues";
 import { stateOf } from "@/store/project/fake-projects";
-import { useGroupIssuesDragNDrop } from "@/hooks/use-group-dragndrop";
+import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
 import { KanBan } from "./default";
 import { KanBanSwimLanes } from "./swimlanes";
 

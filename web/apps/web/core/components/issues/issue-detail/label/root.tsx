@@ -7,7 +7,7 @@
 import { observer } from "mobx-react";
 import { useLabelChanges, type IssueLabelCreation } from "@/components/labels/use-label-changes";
 import { useDetailCommand } from "../use-issue-operations";
-import { useDetailScope } from "../../issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";

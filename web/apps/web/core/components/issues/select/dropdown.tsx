@@ -10,7 +10,7 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { EUserPermissionsLevel } from "@nerve/constants";
 import { useLabelChanges, type IssueLabelCreation } from "@/components/labels/use-label-changes";
-import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
+import { useDetailScope } from "@/hooks/use-permission-scope";
 import { useIssueLabels } from "../use-issue-labels";
 import { EUserPermissions } from "@nerve/types";
 // hooks
