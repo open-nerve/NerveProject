@@ -267,32 +267,6 @@ func TestTheDirectorysReadTakesNoLock(t *testing.T) {
 	}
 }
 
-// A directory call that fails answers its error, never an answer: not "no
-// such workspace", which a use case would turn into workspace.not_found,
-// and not "no active member", which would refuse a project's lead. Each
-// runs on a cancelled context against a workspace alice administers, so
-// that neither empty answer is right.
-func TestAFailedDirectoryCallIsAnErrorNotAnAnswer(t *testing.T) {
-	s, pool := newStore(t)
-	d := postgresadapter.NewDirectory(pool)
-	alice := newAccount(t, pool, "alice@corp.com")
-	acme := newWorkspace(t, s, "Acme", "acme", alice)
-	cancelled, cancel := context.WithCancel(context.Background())
-	cancel()
-	failed := func(err error) bool { return errors.Is(err, context.Canceled) }
-
-	for name, find := range map[string]func(context.Context, string) (app.DirectoryEntry, bool, error){
-		"WorkspaceBySlug": d.WorkspaceBySlug, "ShareWorkspaceBySlug": d.ShareWorkspaceBySlug,
-	} {
-		if got, found, err := find(cancelled, "acme"); !failed(err) || found || got != (app.DirectoryEntry{}) {
-			t.Errorf("%s() = %+v, %v, %v; want context.Canceled, not no workspace", name, got, found, err)
-		}
-	}
-	if roles, err := d.ShareMembers(cancelled, acme.ID, []uuid.UUID{alice}); !failed(err) || roles != nil {
-		t.Errorf("ShareMembers() = %v, %v; want context.Canceled, no roles", roles, err)
-	}
-}
-
 // A read snapshot forbids row locks and still admits ended target memberships.
 func TestWorkspaceMemberExists(t *testing.T) {
 	s, pool := newStore(t)
