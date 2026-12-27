@@ -39,7 +39,7 @@ func Handler(files fs.FS, options Options) (http.Handler, error) {
 	}
 	index, err := fs.ReadFile(files, indexFile)
 	if err != nil {
-		return &handler{files: files}, nil
+		return &handler{files: files}, nil //nolint:nilerr // without index.html every request answers 404 with a hint
 	}
 	return &handler{files: files, built: true, csp: contentSecurityPolicy(index, options.StorageOrigin)}, nil
 }

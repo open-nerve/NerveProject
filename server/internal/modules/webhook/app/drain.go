@@ -168,7 +168,7 @@ func (u *Drain) turn(ctx context.Context, c Chain) (pass, error) {
 	case v.poison != nil:
 		u.d.Logger.ErrorContext(ctx, "webhook delivery ended: its pending row does not read", "webhook", c.WebhookID, "delivery", v.head.ID,
 			"error", v.poison)
-		return pass{}, nil
+		return pass{}, nil //nolint:nilerr // logged above; the row is ended, and the chain goes on
 	case v.done || !v.deliver:
 		return pass{done: v.done}, nil
 	}

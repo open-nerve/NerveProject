@@ -57,35 +57,13 @@ linters:
             # 末尾的 $ 表示精确匹配：只禁止 log，不影响 log/slog
             - pkg: log$
               desc: 用 log/slog
+  # 生产代码里有意的写法，在那一行上写 //nolint:<规则> // <理由>
   exclusions:
     rules:
       # 测试里：响应由测试服务器随测试一起关；httptest 的请求不带 context；断言与错误的比较写错了，测试自己就红；
       # 把回调收到的 context 存下来，是为了比它是不是同一个
       - path: _test\.go$|internal/platform/httpserver/apitest/
         linters: [bodyclose, noctx, errorlint, forcetypeassert, fatcontext]
-      # recover() 得到的值，net/http 规定的就是这一个
-      - path: internal/platform/httpserver/middleware\.go
-        source: v == http\.ErrAbortHandler
-        linters: [errorlint]
-      # 事务里的错误只留文字，免得领域的回答盖住回滚失败
-      - path: internal/platform/postgres/tx\.go
-        source: roll back transaction after %v
-        linters: [errorlint]
-      # 没有 index.html 不是错误：照样启动，每个页面答 404 与一句提示
-      - path: internal/platform/webui/handler\.go
-        source: return &handler\{files. files\}, nil
-        linters: [nilerr]
-      # 读不懂的一行投递：记一行日志，这一行就算结束
-      - path: internal/modules/webhook/app/drain\.go
-        source: return pass\{\}, nil
-        linters: [nilerr]
-      # container/heap 只把自己收到的交回来；ed25519 写明公钥就是这个类型
-      - path: internal/modules/asset/adapter/local/inventory\.go
-        source: func \(h \*nameWindow\) Push
-        linters: [forcetypeassert]
-      - path: internal/modules/identity/adapter/signing/keys\.go
-        source: private\.Public\(\)
-        linters: [forcetypeassert]
 
 formatters:
   enable:
