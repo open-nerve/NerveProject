@@ -13,6 +13,8 @@ import (
 	"time"
 )
 
+// Whatever stage a GET is in when its time is up, it ends as a timeout and
+// what it had begun is told to end.
 func TestOutboundDeadlines(t *testing.T) {
 	for _, stage := range []string{"resolve", "dial", "headers", "body", "tls", "tls_connect"} {
 		t.Run(stage, func(t *testing.T) {
@@ -105,111 +107,119 @@ func TestOutboundDeadlines(t *testing.T) {
 			awaitSignal(t, done)
 		})
 	}
-	t.Run("parent_cancel_body", func(t *testing.T) {
-		entered := make(chan struct{})
-		done := make(chan struct{})
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.WriteHeader(200)
-			w.(http.Flusher).Flush()
-			close(entered)
-			<-r.Context().Done()
-			close(done)
-		}))
-		defer server.Close()
-		ctx, cancel := context.WithCancel(t.Context())
-		defer cancel()
-		c := fixtureClient(t, fixtureDeps(t, server.Listener.Addr().String()))
-		result := make(chan error, 1)
-		go func() { _, err := c.Get(ctx, "http://preview.test/", testLimits()); result <- err }()
-		awaitSignal(t, entered)
-		cancel()
-		select {
-		case err := <-result:
-			if !errors.Is(err, ErrTimeout) || !errors.Is(err, context.Canceled) {
-				t.Fatalf("cancellation chain: %v", err)
-			}
-		case <-time.After(time.Second):
-			t.Fatal("caller cancellation ignored")
+}
+
+// A caller that gives up while the body is read ends the GET.
+func TestOutboundEndsWithItsCaller(t *testing.T) {
+	entered := make(chan struct{})
+	done := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+		w.(http.Flusher).Flush()
+		close(entered)
+		<-r.Context().Done()
+		close(done)
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	c := fixtureClient(t, fixtureDeps(t, server.Listener.Addr().String()))
+	result := make(chan error, 1)
+	go func() { _, err := c.Get(ctx, "http://preview.test/", testLimits()); result <- err }()
+	awaitSignal(t, entered)
+	cancel()
+	select {
+	case err := <-result:
+		if !errors.Is(err, ErrTimeout) || !errors.Is(err, context.Canceled) {
+			t.Fatalf("cancellation chain: %v", err)
 		}
-		awaitSignal(t, done)
+	case <-time.After(time.Second):
+		t.Fatal("caller cancellation ignored")
+	}
+	awaitSignal(t, done)
+}
+
+// A caller's deadline that is sooner than the GET's own is the one that holds.
+func TestOutboundKeepsAShorterDeadline(t *testing.T) {
+	deps := fixtureDeps(t, "")
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	expected, _ := ctx.Deadline()
+	deps.resolver = resolverFunc(func(ctx context.Context, _, _ string) ([]netip.Addr, error) {
+		got, _ := ctx.Deadline()
+		if !got.Equal(expected) {
+			t.Errorf("parent deadline replaced: got=%v want=%v", got, expected)
+		}
+		<-ctx.Done()
+		return nil, ctx.Err()
 	})
-	t.Run("parent_shorter_than_total", func(t *testing.T) {
-		deps := fixtureDeps(t, "")
-		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
-		defer cancel()
-		expected, _ := ctx.Deadline()
-		deps.resolver = resolverFunc(func(ctx context.Context, _, _ string) ([]netip.Addr, error) {
-			got, _ := ctx.Deadline()
-			if !got.Equal(expected) {
-				t.Errorf("parent deadline replaced: got=%v want=%v", got, expected)
-			}
-			<-ctx.Done()
-			return nil, ctx.Err()
-		})
-		_, err := fixtureClient(t, deps).Get(ctx, "http://preview.test/", testLimits())
-		if !errors.Is(err, ErrTimeout) || !errors.Is(err, context.DeadlineExceeded) {
-			t.Fatal(err)
-		}
+	_, err := fixtureClient(t, deps).Get(ctx, "http://preview.test/", testLimits())
+	if !errors.Is(err, ErrTimeout) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("past the caller's deadline: %v, want %v", err, ErrTimeout)
+	}
+}
+
+// Connecting has a shorter deadline than the whole GET.
+func TestOutboundConnectsWithinItsOwnBudget(t *testing.T) {
+	deps := fixtureDeps(t, "")
+	limits := testLimits()
+	limits.ConnectTimeout = 80 * time.Millisecond
+	var total time.Time
+	deps.resolver = resolverFunc(func(ctx context.Context, _, _ string) ([]netip.Addr, error) {
+		total, _ = ctx.Deadline()
+		return []netip.Addr{netip.MustParseAddr("8.8.8.8")}, nil
 	})
-	t.Run("connect_budget", func(t *testing.T) {
-		deps := fixtureDeps(t, "")
-		limits := testLimits()
-		limits.ConnectTimeout = 80 * time.Millisecond
-		var total time.Time
-		deps.resolver = resolverFunc(func(ctx context.Context, _, _ string) ([]netip.Addr, error) {
-			total, _ = ctx.Deadline()
-			return []netip.Addr{netip.MustParseAddr("8.8.8.8")}, nil
-		})
-		deps.dial = func(ctx context.Context, _, _ string) (net.Conn, error) {
-			deadline, ok := ctx.Deadline()
-			if !ok || !deadline.Before(total) {
-				t.Error("connect has no shorter deadline")
-			}
-			<-ctx.Done()
-			return nil, ctx.Err()
+	deps.dial = func(ctx context.Context, _, _ string) (net.Conn, error) {
+		deadline, ok := ctx.Deadline()
+		if !ok || !deadline.Before(total) {
+			t.Error("connect has no shorter deadline")
 		}
-		_, err := fixtureClient(t, deps).Get(t.Context(), "http://preview.test/", limits)
-		if !errors.Is(err, ErrTimeout) {
-			t.Fatal(err)
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	_, err := fixtureClient(t, deps).Get(t.Context(), "http://preview.test/", limits)
+	if !errors.Is(err, ErrTimeout) {
+		t.Fatalf("past the budget to connect: %v, want %v", err, ErrTimeout)
+	}
+}
+
+// Every request of a chain of redirects ends at the first one's deadline.
+func TestOutboundRedirectsShareTheDeadline(t *testing.T) {
+	finalDone := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			w.Header().Set("Location", "/next")
+			w.WriteHeader(302)
+			return
 		}
+		w.WriteHeader(200)
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+		close(finalDone)
+	}))
+	defer server.Close()
+	deps := fixtureDeps(t, server.Listener.Addr().String())
+	var first time.Time
+	var calls atomic.Int32
+	deps.resolver = resolverFunc(func(ctx context.Context, _, _ string) ([]netip.Addr, error) {
+		deadline, ok := ctx.Deadline()
+		if !ok {
+			t.Error("missing GET deadline")
+		}
+		if calls.Add(1) == 1 {
+			first = deadline
+		} else if !deadline.Equal(first) {
+			t.Errorf("redirect reset deadline: first=%v second=%v", first, deadline)
+		}
+		return []netip.Addr{netip.MustParseAddr("8.8.8.8")}, nil
 	})
-	t.Run("redirect_shares_deadline", func(t *testing.T) {
-		finalDone := make(chan struct{})
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path == "/" {
-				w.Header().Set("Location", "/next")
-				w.WriteHeader(302)
-				return
-			}
-			w.WriteHeader(200)
-			w.(http.Flusher).Flush()
-			<-r.Context().Done()
-			close(finalDone)
-		}))
-		defer server.Close()
-		deps := fixtureDeps(t, server.Listener.Addr().String())
-		var first time.Time
-		var calls atomic.Int32
-		deps.resolver = resolverFunc(func(ctx context.Context, _, _ string) ([]netip.Addr, error) {
-			deadline, ok := ctx.Deadline()
-			if !ok {
-				t.Error("missing GET deadline")
-			}
-			if calls.Add(1) == 1 {
-				first = deadline
-			} else if !deadline.Equal(first) {
-				t.Errorf("redirect reset deadline: first=%v second=%v", first, deadline)
-			}
-			return []netip.Addr{netip.MustParseAddr("8.8.8.8")}, nil
-		})
-		limits := testLimits()
-		limits.Timeout = 200 * time.Millisecond
-		_, err := fixtureClient(t, deps).Get(t.Context(), "http://preview.test/", limits)
-		if !errors.Is(err, ErrTimeout) || calls.Load() != 2 {
-			t.Fatalf("redirect deadline: %v calls=%d", err, calls.Load())
-		}
-		awaitSignal(t, finalDone)
-	})
+	limits := testLimits()
+	limits.Timeout = 200 * time.Millisecond
+	_, err := fixtureClient(t, deps).Get(t.Context(), "http://preview.test/", limits)
+	if !errors.Is(err, ErrTimeout) || calls.Load() != 2 {
+		t.Fatalf("redirect deadline: %v calls=%d", err, calls.Load())
+	}
+	awaitSignal(t, finalDone)
 }
 
 func TestOutboundLateDialClose(t *testing.T) {

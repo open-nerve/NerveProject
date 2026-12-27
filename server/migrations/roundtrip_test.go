@@ -2,6 +2,7 @@ package migrations_test
 
 import (
 	"context"
+	"io/fs"
 	"slices"
 	"testing"
 
@@ -12,6 +13,13 @@ import (
 	"github.com/open-nerve/NerveProject/server/migrations"
 )
 
+// trigramVersion is 00029_issue_issues_name_trgm.sql, whose Down drops its
+// index and leaves the extension, which may have been there before nerve.
+const trigramVersion = 29
+
+// Every migration can go up, down and up again (M2 design 4.1), River's too:
+// goose runs each of its halves as one statement (M2 design 3.15). An
+// extension that was there before stays the one it was.
 func TestMigrationsGoUpDownAndUpAgain(t *testing.T) {
 	for _, preexisting := range []bool{false, true} {
 		name := "absent"
@@ -22,10 +30,13 @@ func TestMigrationsGoUpDownAndUpAgain(t *testing.T) {
 	}
 }
 
-// Every migration can go up, down and up again (M2 design 4.1), River's
-// too: goose runs each of its halves as one statement (M2 design 3.15).
 func testMigrationsRoundTrip(t *testing.T, preexisting bool) {
 	ctx := context.Background()
+	files, err := fs.ReadDir(migrations.FS(), ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := len(files) // versions 1 to all, which the Downs below take in turn
 	pool := newPool(t, pgtest.NewEmptyDatabase(t))
 	var before uint32
 	if preexisting {
@@ -41,8 +52,8 @@ func testMigrationsRoundTrip(t *testing.T, preexisting bool) {
 	t.Cleanup(func() { _ = m.Close() })
 
 	up, err := m.Up(ctx)
-	if err != nil || len(up) != 68 {
-		t.Fatalf("Up() = %d migrations, %v; want 68", len(up), err)
+	if err != nil || len(up) != all {
+		t.Fatalf("Up() = %d migrations, %v; want %d", len(up), err, all)
 	}
 	wantSchema := []struct {
 		query string
@@ -80,22 +91,19 @@ func testMigrationsRoundTrip(t *testing.T, preexisting bool) {
 	if _, err := pool.Exec(ctx, "DROP FUNCTION public.similarity(integer)"); err != nil {
 		t.Fatal(err)
 	}
-	// Roll back the later migrations before checking migration 29.
-	for version := int64(68); version >= 29; version-- {
+	for version := int64(all); version > 0; version-- {
 		down, err := m.Down(ctx)
 		if err != nil || down == nil || down.Version != version {
 			t.Fatalf("Down version %d = %+v, %v", version, down, err)
 		}
-	}
-	if got := names(t, pool, "SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace AND relname='issues_name_trgm_idx'"); len(got) != 0 {
-		t.Fatalf("00029 Down left index: %v", got)
-	}
-	if got := trigramOID(t, pool); got != oid {
-		t.Fatalf("00029 Down changed extension OID: %d -> %d", oid, got)
-	}
-	for range 28 {
-		if _, err := m.Down(ctx); err != nil {
-			t.Fatalf("Down() error = %v", err)
+		if version != trigramVersion {
+			continue
+		}
+		if got := names(t, pool, "SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace AND relname='issues_name_trgm_idx'"); len(got) != 0 {
+			t.Fatalf("its Down left the trigram index: %v", got)
+		}
+		if got := trigramOID(t, pool); got != oid {
+			t.Fatalf("its Down changed pg_trgm's OID: %d -> %d", oid, got)
 		}
 	}
 	for _, query := range []string{tablesQuery, enumsQuery, functionsQuery} {
@@ -103,8 +111,8 @@ func testMigrationsRoundTrip(t *testing.T, preexisting bool) {
 			t.Errorf("after every Down, %s = %q, want none", query, got)
 		}
 	}
-	if again, err := m.Up(ctx); err != nil || len(again) != 68 {
-		t.Errorf("Up() again = %d migrations, %v; want 68", len(again), err)
+	if again, err := m.Up(ctx); err != nil || len(again) != all {
+		t.Errorf("Up() again = %d migrations, %v; want %d", len(again), err, all)
 	}
 	checkSchema("Up again")
 	assertTrigramIndex(t, pool)
