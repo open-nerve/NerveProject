@@ -37,12 +37,18 @@ export const ImagePicker = observer(function ImagePicker(props: ImagePickerProps
   const error = !upload.current
     ? "errors.asset_scope_changed"
     : (failure ?? (upload.error ? message(upload.error) : undefined));
+  const report = useRef(onBusyChange);
+  useLayoutEffect(() => {
+    report.current = onBusyChange;
+  }, [onBusyChange]);
   useEffect(() => {
     const lifetime = life.current;
     lifetime.mounted = true;
     return () => {
       lifetime.mounted = false;
       ++lifetime.operation;
+      // Its operation, still out, reports nothing more: a dialog whose content crashed would wait for its end for good.
+      if (pending.current) report.current?.(false);
     };
   }, []);
   useLayoutEffect(() => {
