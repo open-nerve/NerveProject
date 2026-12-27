@@ -942,6 +942,9 @@ importers:
       '@nerve/constants':
         specifier: workspace:*
         version: link:../constants
+      '@nerve/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@nerve/propel':
         specifier: workspace:*
         version: link:../propel

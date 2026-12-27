@@ -31,7 +31,7 @@ export const CreateProjectModal = observer(function CreateProjectModal(props: Pr
   const { t } = useTranslation();
   const workspace = useWorkspace().getWorkspaceBySlug(workspaceSlug);
   return (
-    <ModalCore isOpen={isOpen} position={EModalPosition.TOP} width={EModalWidth.XXXXL}>
+    <ModalCore isOpen={isOpen} dismiss={onClose} position={EModalPosition.TOP} width={EModalWidth.XXXXL}>
       <ModalTitle className="sr-only">{t("create_project")}</ModalTitle>
       {isOpen && <CreationSteps key={workspace?.id ?? workspaceSlug} workspaceSlug={workspaceSlug} onClose={onClose} />}
     </ModalCore>

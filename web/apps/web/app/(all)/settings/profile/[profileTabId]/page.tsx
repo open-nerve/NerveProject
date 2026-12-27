@@ -11,6 +11,7 @@ import { useTranslation } from "@nerve/i18n";
 // components
 import PageNotFound from "@/app/not-found";
 import { LogoSpinner } from "@/components/common/logo-spinner";
+import { RegionErrorBoundary } from "@/components/common/region-error-boundary";
 import { PageHead } from "@/components/core/page-title";
 import { ProfileSettingsContent } from "@/components/settings/profile/content";
 import { ProfileSettingsSidebarRoot } from "@/components/settings/profile/sidebar";
@@ -46,12 +47,16 @@ function ProfileSettingsPage(props: Route.ComponentProps) {
       <PageHead title={`${t("profile.label")} - ${t("general_settings")}`} />
       <div className="relative size-full">
         <div className="flex size-full">
-          <ProfileSettingsSidebarRoot
-            activeTab={activeTab}
-            className="w-[250px]"
-            updateActiveTab={(tab) => navigate(`/settings/profile/${tab}`)}
-          />
-          <ProfileSettingsContent activeTab={activeTab} className="mx-auto w-fit max-w-225 grow px-page-x py-20" />
+          <RegionErrorBoundary>
+            <ProfileSettingsSidebarRoot
+              activeTab={activeTab}
+              className="w-[250px]"
+              updateActiveTab={(tab) => navigate(`/settings/profile/${tab}`)}
+            />
+          </RegionErrorBoundary>
+          <RegionErrorBoundary>
+            <ProfileSettingsContent activeTab={activeTab} className="mx-auto w-fit max-w-225 grow px-page-x py-20" />
+          </RegionErrorBoundary>
         </div>
       </div>
     </>

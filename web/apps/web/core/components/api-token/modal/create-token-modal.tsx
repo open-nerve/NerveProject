@@ -104,7 +104,7 @@ export function CreateApiTokenModal(props: Props) {
   };
 
   return (
-    <ModalCore isOpen={isOpen} position={EModalPosition.TOP} width={EModalWidth.XXL}>
+    <ModalCore isOpen={isOpen} dismiss={handleClose} position={EModalPosition.TOP} width={EModalWidth.XXL}>
       {generatedToken ? (
         <GeneratedTokenDetails handleClose={handleClose} tokenDetails={generatedToken} copyButtonRef={copyButton} />
       ) : (

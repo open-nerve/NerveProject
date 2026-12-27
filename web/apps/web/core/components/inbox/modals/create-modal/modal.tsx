@@ -31,6 +31,7 @@ export function InboxIssueCreateModalRoot(props: TInboxIssueCreateModalRoot) {
     <ModalCore
       isOpen={modalState}
       handleClose={submitting ? undefined : () => form.current?.requestClose()}
+      dismiss={handleModalClose}
       position={EModalPosition.TOP}
       width={EModalWidth.XXXXL}
       className="rounded-lg !bg-transparent shadow-none transition-[width] ease-linear"
