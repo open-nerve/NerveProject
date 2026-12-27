@@ -6,7 +6,7 @@
 // anyone of the workspace; a saved row's is its view's (quick-actions.tsx, by the workspace as its container): what
 // nerve lets the caller do with the view, by his role in the workspace. The stores, the layout, SWR and HTTP are real
 // (fake-list-page.tsx), at the app's routes; the app's header a frame that shows the header.
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { WorkspaceRole } from "@nerve/api-client";
 import type { RootStore } from "@/store/root.store";

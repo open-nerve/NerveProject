@@ -4,7 +4,7 @@
 // named by the view, for its admins and members once their favorites there are held; the four default views, which are
 // no view nerve keeps, have none. The stores, the layout, SWR and HTTP are real (fake-list-page.tsx), at the app's
 // routes; the app's header a frame that shows the header.
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { WorkspaceRole } from "@nerve/api-client";
 import { answered } from "@/lib/auth/fake-nerve";

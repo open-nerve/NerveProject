@@ -680,9 +680,9 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 | `app` | 路由与页面 | 同 `layouts`，加上 `layouts` |
 
 - **组件目录之间**：任何功能都用的目录（`tools/web-layers.mjs` 的 `SHARED`，例如 `common`、`dropdowns`、`editor`）只互相导入，不认识某一个功能的目录；几个功能都要的部件放进这些目录，不留在先写它的那个功能里。只有一个功能用的 hook 与它的组件放在一起。
-- **没有循环导入**（只为类型的不算）。同一个目录里直接从兄弟文件导入，用相对路径；`index.ts` 只转出目录外面用的，目录里面不经过它。React 的上下文与它的类型单独一个文件，提供它的组件与读它的 hook 都从那里取。
-- `app/assets` 里的图片谁都可以导入。测试与替身（`*.test.*`、`fake-*`、`*.fixture.ts`）导入它们要查的，不论哪一层。
-- 分层与组件目录由 `tools/web-layers.mjs` 看住，循环由 oxlint 的 `import/no-cycle` 看住（全部包），都在 `make lint-web` 里。两样都没有例外名单：下层要用上层的一段，就把那一段搬下来。
+- **没有循环导入**（只为类型的不算）。只为类型的写 `import type { A }`，不写 `import { type A }`：后一种在运行时仍载入那个文件，照样成环。同一个目录里直接从兄弟文件导入，用相对路径；`index.ts` 只转出目录外面用的，目录里面（下级目录也算）不从它取值。React 的上下文与它的类型单独一个文件，提供它的组件与读它的 hook 都从那里取。
+- `app/assets` 里的图片与 `styles/` 的样式谁都可以导入。测试与替身（`*.test.*`、`fake-*`）导入它们要查的，不论哪一层。应用根目录的配置与构建插件、`scripts/` 不属于哪一层，也没有哪一层导入它们。
+- 分层、组件目录与 `index.ts` 由 `tools/web-layers.mjs` 看住；循环由 oxlint 的 `import/no-cycle` 看住，类型的写法由 `typescript/no-import-type-side-effects` 看住（全部包）。都在 `make lint-web` 里。都没有例外名单：下层要用上层的一段，就把那一段搬下来。
 
 ---
 

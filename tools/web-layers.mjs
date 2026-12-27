@@ -1,9 +1,10 @@
 // The web app's layers (v0 design 7.8): fails when a file of web/apps/web imports what its layer may not know (LAYERS),
-// or a directory of shared components imports a feature's (SHARED), type imports included. LAYERS and SHARED are the
-// rules themselves; there is no list of exceptions: what a layer needs from one above it moves down.
-// An import is read as the app's files write it: a static import or export from a string, on lines of its own, and an
-// import("…"); its place is by the path alone, @/ or relative. Tests and their stand-ins (*.test.*, fake-*,
-// *.fixture.ts) import what they check, whatever its layer. Cycles are oxlint's (import/no-cycle in .oxlintrc.json).
+// when a directory of shared components imports a feature's (SHARED), type imports included, or when a file takes a
+// value from the index of a directory it is in, which is for those outside. LAYERS and SHARED are the rules themselves;
+// there is no list of exceptions: what a layer needs from one above it moves down.
+// An import is read as the app's files write it: a static import or export from a string, at the start of a line, and an
+// import("…"); its place is the path it comes to, by @/ or relative. Tests and their stand-ins (*.test.*, fake-*) import
+// what they check, whatever its layer. Cycles are oxlint's (import/no-cycle in .oxlintrc.json).
 // Like the keyword guard, the tool first checks its reading against its own samples (SAMPLES).
 // usage: node tools/web-layers.mjs   (from anywhere)
 import { execFileSync } from "node:child_process";
@@ -39,6 +40,15 @@ const SHARED = [
   "ui",
 ];
 
+/** What any layer may import, being of none: the pictures and the styles. */
+const ANYONES = /^(?:app\/assets|styles)\//;
+
+/** The files that are of no layer, which none imports: the app's configuration and the build's plugins at its root. */
+const BESIDE = /^(?:[^/]+$|(?:public|scripts|styles)\/)/;
+
+/** Tests and their stand-ins. */
+const TESTS = /(?:^|\/)fake-|\.test\./;
+
 /** The paths the app's tsconfig.json names, the longest first. */
 const ALIASES = [
   ["@/app/", "app/"],
@@ -48,7 +58,8 @@ const ALIASES = [
 ];
 
 // Files with a line of theirs, and whether the rules refuse it: each way of reading an import and each rule has a sample
-// that fails once the tool takes it otherwise.
+// that fails once the tool takes it otherwise. Theirs is an app of one index, INDEXED's.
+const INDEXED = new Set(["core/components/cycles"]);
 const SAMPLES = {
   hit: [
     ["core/lib/today.ts", 'import { RootStore } from "@/store/root.store";'],
@@ -66,6 +77,15 @@ const SAMPLES = {
     ["core/layouts/wrappers/store-wrapper.tsx", 'import Page from "@/app/page";'],
     ["app/page.tsx", 'import { inIntake } from "@/store/issue";'],
     ["helpers/covers.ts", 'import { useUser } from "@/hooks/store/user";'],
+    ["core/lib/today.ts", 'import { rootStore } from "@/lib/../hooks/store/store-context";'],
+    ["core/lib/today.ts", "import { useUser } from '@/hooks/store/user';"],
+    ["core/lib/today.ts", 'import { feature } from "../../features/feature";'],
+    ["core/lib/today.fixture.ts", 'import { useUser } from "@/hooks/store/user";'],
+    ["core/newlayer/today.ts", 'import { clone } from "lodash-es";'],
+    ["features/feature.ts", 'import { clone } from "lodash-es";'],
+    ["core/components/cycles/form.tsx", 'import { type ICycle } from "@/store/cycles";'],
+    ["core/components/cycles/form.tsx", 'import { CycleList } from "@/components/cycles";'],
+    ["core/components/cycles/modals/delete.tsx", 'import { CycleList } from "../index";'],
   ],
   miss: [
     ["core/lib/today.ts", 'import { apiFor } from "./auth/api-client";'],
@@ -75,14 +95,19 @@ const SAMPLES = {
     ["core/hooks/editor/use-images.ts", 'import { useUser } from "../store/user";'],
     ["core/hooks/use-drop.ts", 'import { ALL } from "@/store/drops";'],
     ["core/components/cycles/form.tsx", 'import type { ICycle } from "@/store/cycles";'],
-    ["core/components/cycles/form.tsx", 'import {\n  type ICycle,\n  type IModule,\n} from "@/store/cycles";'],
     ["core/components/cycles/form.tsx", 'type Store = import("@/store/cycles").CycleStore;'],
     ["core/components/cycles/form.tsx", 'import { IssueList } from "@/components/issues/list";'],
     ["core/components/cycles/form.tsx", 'import empty from "@/app/assets/empty-state/cycle.svg?url";'],
+    ["core/components/cycles/form.tsx", 'import type { CycleProps } from "@/components/cycles";'],
+    ["core/components/issues/list.tsx", 'import { CycleList } from "@/components/cycles";'],
     ["core/components/common/logo.tsx", 'import { Button } from "../ui/button";'],
     ["core/components/common/logo.tsx", ' * import { CycleForm } from "../cycles/form";'],
     ["core/layouts/wrappers/store-wrapper.tsx", 'import { Logo } from "@/components/common/logo";'],
     ["app/page.tsx", 'import StoreWrapper from "@/layouts/wrappers/store-wrapper";'],
+    ["app/root.tsx", 'import styles from "@/styles/globals.css?url";'],
+    ["core/lib/fake-today.ts", 'import { useUser } from "@/hooks/store/user";'],
+    ["core/lib/today.test.ts", 'import { useUser } from "@/hooks/store/user";'],
+    ["vite.config.ts", 'import { emojibase } from "./emojibase";'],
   ],
 };
 
@@ -91,12 +116,11 @@ function fail(message) {
   process.exit(1);
 }
 
-/** The layer of a path of the app, helpers/ being lib's; none for what is no layer's: a style, a picture. */
+/** The layer of a path of the app, helpers/ being lib's; the name of what is there, where that is no layer. */
 function layerOf(file) {
   const [top, second] = file.split("/");
   if (top === "helpers") return "lib";
-  if (top === "app") return second === "assets" ? undefined : "app";
-  return top === "core" ? second : undefined;
+  return top === "core" ? second : top;
 }
 
 /** The directory of core/components a path is under. */
@@ -106,27 +130,28 @@ const componentsOf = (file) => /^core\/components\/([^/]+)/.exec(file)?.[1];
 function targetOf(file, specifier) {
   if (specifier.startsWith(".")) return path.posix.join(path.posix.dirname(file), specifier);
   const [alias, folder] = ALIASES.find(([prefix]) => specifier.startsWith(prefix)) ?? [];
-  return alias && folder + specifier.slice(alias.length);
+  return alias && path.posix.join(folder, specifier.slice(alias.length));
 }
 
-/** A text's imports: each one's specifier, where it is, and whether it takes types alone. */
+/**
+ * A text's imports: each one's specifier, where it is, and whether it is of types alone, which leaves nothing at runtime.
+ * import { type A } is not: its module is still loaded, and oxlint refuses it (typescript/no-import-type-side-effects).
+ */
 function* importsOf(text) {
-  for (const { 1: type, 2: names, 3: specifier, index } of text.matchAll(
-    /^(?:import|export)\s+(type\s+(?!from\b))?(?:([^"';]*?)\s*\bfrom\s+)?"([^"]+)"/gm
-  )) {
-    const listed = /^\{([^}]*)\}$/.exec(names?.trim() ?? "")?.[1].split(",");
-    const named = listed?.map((name) => name.trim()).filter(Boolean);
-    yield { specifier, index, type: !!type || (!!named?.length && named.every((name) => name.startsWith("type "))) };
-  }
+  for (const { 1: type, 2: specifier, index } of text.matchAll(
+    /^(?:import|export)\s+(type\s+(?!from\b))?(?:[^"';]*?\s*\bfrom\s+)?["']([^"']+)["']/gm
+  ))
+    yield { specifier, index, type: !!type };
   // a type's import("…").Name, whose names have a capital, unlike a promise's then
   for (const { 1: query, 2: specifier, 3: name, index } of text.matchAll(
-    /(\btypeof\s+)?\bimport\(\s*"([^"]+)"\s*\)(\.[A-Z])?/g
+    /(\btypeof\s+)?\bimport\(\s*["']([^"']+)["']\s*\)(\.[A-Z])?/g
   ))
     yield { specifier, index, type: !!query || !!name };
 }
 
-/** Why each of a file's imports that the rules refuse is refused. */
-function refusals(file, text) {
+/** Why a file's imports are refused, each that is; indexed, the directories with an index. */
+function refusals(file, text, indexed) {
+  if (BESIDE.test(file) || TESTS.test(file)) return [];
   const layer = layerOf(file);
   if (!Object.hasOwn(LAYERS, layer))
     return [`${file}: ${layer} is no layer; name it in LAYERS, or put the file in one`];
@@ -135,42 +160,42 @@ function refusals(file, text) {
   const refused = [];
   for (const { specifier, index, type } of importsOf(text)) {
     const target = targetOf(file, specifier);
-    const from = target && layerOf(target);
-    if (!from) continue;
+    if (!target || ANYONES.test(target)) continue;
+    const from = layerOf(target);
     const at = `${file}:${text.slice(0, index).split("\n").length}  "${specifier}"`;
     if (from !== layer && !values.includes(from) && !(type && types.includes(from)))
       refused.push(`${at}: ${layer} may not import ${types.includes(from) ? "a value from" : "from"} ${from}`);
     const directory = componentsOf(target);
     if (shared && directory && !SHARED.includes(directory))
       refused.push(`${at}: components/${componentsOf(file)} is shared, and may not know components/${directory}`);
+    const folder = target.replace(/\/index$/, "");
+    if (!type && indexed.has(folder) && file.startsWith(`${folder}/`))
+      refused.push(`${at}: the index of a directory the file is in; import the file that has it`);
   }
   return refused;
 }
 
 for (const [file, text] of SAMPLES.hit)
-  if (refusals(file, text).length === 0) fail(`does not refuse its hit sample of ${file}: ${text}`);
+  if (refusals(file, text, INDEXED).length === 0) fail(`does not refuse its hit sample of ${file}: ${text}`);
 for (const [file, text] of SAMPLES.miss)
-  if (refusals(file, text).length > 0) fail(`refuses its miss sample of ${file}: ${text}`);
+  if (refusals(file, text, INDEXED).length > 0) fail(`refuses its miss sample of ${file}: ${text}`);
 
-const files = execFileSync(
-  "git",
-  ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "app", "core", "helpers"],
-  {
-    cwd: path.join(ROOT, APP),
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  }
-)
+const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
+  cwd: path.join(ROOT, APP),
+  encoding: "utf8",
+  maxBuffer: 64 * 1024 * 1024,
+})
   .split("\0")
-  .filter((file) => /\.tsx?$/.test(file) && !/(?:^|\/)fake-|\.test\.|\.fixture\.ts$/.test(file))
+  .filter((file) => /\.[cm]?[jt]sx?$/.test(file) && !BESIDE.test(file) && !TESTS.test(file))
   .filter((file) => fs.existsSync(path.join(ROOT, APP, file)));
+const indexed = new Set(files.filter((file) => /\/index\.tsx?$/.test(file)).map((file) => path.posix.dirname(file)));
 const gone = [
   ...Object.keys(LAYERS).filter((layer) => !files.some((file) => layerOf(file) === layer)),
   ...SHARED.filter((directory) => !files.some((file) => componentsOf(file) === directory)),
 ];
 if (gone.length > 0) fail(`LAYERS or SHARED names what is not there: ${gone.join(", ")}`);
 
-const refused = files.flatMap((file) => refusals(file, fs.readFileSync(path.join(ROOT, APP, file), "utf8")));
+const refused = files.flatMap((file) => refusals(file, fs.readFileSync(path.join(ROOT, APP, file), "utf8"), indexed));
 if (refused.length > 0) {
   console.error(refused.join("\n"));
   fail(`${refused.length} imports against the layers of ${APP} (LAYERS and SHARED in tools/web-layers.mjs)`);

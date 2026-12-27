@@ -45,6 +45,7 @@
     "unicorn/no-null": "off",
     "unicorn/prevent-abbreviations": "off",
     "import/no-cycle": ["error", { "ignoreTypes": true }],
+    "typescript/no-import-type-side-effects": "error",
     "no-restricted-globals": [
       "error",
       "addEventListener",
