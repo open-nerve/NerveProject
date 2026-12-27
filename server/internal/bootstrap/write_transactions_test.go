@@ -23,9 +23,8 @@ import (
 //
 // All of nerve's tables are held in EXCLUSIVE mode, which lets every plain
 // read through and no row lock and no write. Each operation sends a request the
-// permission matrix, or writesOutsideTheMatrix, has it do, one after another, so
-// that none waits at the write gate; as none is done, they share a database but
-// for those whose rows are prepared.
+// permission matrix, or writesOutsideTheMatrix, has it do; as none is done, they
+// share a database but for those whose rows are prepared.
 func TestEveryWriteThatMayBeBusyRunsInARequestsTransaction(t *testing.T) {
 	t.Parallel()
 	d := prepareMatrix(t)
@@ -57,11 +56,11 @@ func TestEveryWriteThatMayBeBusyRunsInARequestsTransaction(t *testing.T) {
 			continue
 		}
 		t.Run(op.ID, func(t *testing.T) {
+			t.Parallel()
 			app := shared
 			if inMatrix {
 				c, _ := r.done()
 				if r.ownCopy() {
-					t.Parallel()
 					app = heldApp(t, d, r, c)
 					app.hold(t)
 				}
@@ -96,8 +95,10 @@ type heldWorld struct {
 	pool *pgxpool.Pool
 }
 
-// heldApp starts an app on a copy prepared for the cell of r at c, whose locks
-// wait a fifth of a second, once its startup jobs are done.
+// heldApp starts an app on a copy prepared for the cell of r at c, once its
+// startup jobs are done. Of its limits only the lock timeout ends a wait in it:
+// its requests are patient, and its write gate, which answers server_busy too,
+// lets them all through.
 func heldApp(t *testing.T, d matrixData, r matrixRow, c caller) heldWorld {
 	t.Helper()
 	url := pgtest.NewDatabaseFrom(t, d.url)
@@ -108,7 +109,9 @@ func heldApp(t *testing.T, d matrixData, r matrixRow, c caller) heldWorld {
 		if r.config != nil {
 			r.config(cfg)
 		}
-		cfg.Database.LockTimeout = 200 * time.Millisecond
+		patientRequests(cfg)
+		cfg.Database.LockTimeout = 1500 * time.Millisecond
+		cfg.Issue.WriteGate.PerProject = 1000
 		cfg.Database.MaxConns = 30 // the jobs wait for the tables too, each on a connection
 	}), migrations.FS())
 	w := heldWorld{base: base, pool: openPool(t, url)}
