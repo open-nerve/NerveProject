@@ -8,12 +8,16 @@ import type {
   EIssuesStoreType,
   IIssueDisplayFilterOptions,
   IIssueFilters,
+  TIssueGroupByOptions,
   TIssueKanbanFilters,
   TSupportedFilterForUpdate,
   TWorkItemFilterExpression,
 } from "@nerve/types";
+import { EIssueLayoutTypes } from "@nerve/types";
 import { oneAtATime } from "@/lib/one-at-a-time";
-import { projectListQuery, toFilterExpression, type ListPageFilters } from "@/lib/issue-list/issue-filters";
+import { groupField, groupingOf, isLayout, listOrder, orderWord } from "@/lib/issue-list/display-words";
+import type { ListPageFilters } from "@/lib/issue-list/filter-words";
+import { toFilterExpression } from "@/lib/issue-list/issue-filters";
 import type { IIssueRootStore } from "../root.store";
 import { IssueFilterHelperStore } from "./issue-filter-helper.store";
 
@@ -49,70 +53,13 @@ export interface IPagePreferencesFilter {
   ) => Promise<void>;
 }
 
-const groupWire: Record<string, IssueListGroupField> = {
-  state: "state_id",
-  "state_detail.group": "state_group",
-  priority: "priority",
-  labels: "label_id",
-  assignees: "assignee_id",
-  created_by: "created_by_id",
-  target_date: "target_date",
-  cycle: "cycle_id",
-  module: "module_id",
-};
-const orderWire: Record<string, string> = {
-  state__name: "state_name",
-  labels__name: "label_name",
-  assignees__first_name: "assignee_name",
-};
-const groupValues: NonNullable<IIssueDisplayFilterOptions["group_by"]>[] = [
-  "state",
-  "priority",
-  "labels",
-  "created_by",
-  "state_detail.group",
-  "project",
-  "assignees",
-  "target_date",
-  "cycle",
-  "module",
-];
-const orderValues: NonNullable<IIssueDisplayFilterOptions["order_by"]>[] = [
-  "-created_at",
-  "created_at",
-  "updated_at",
-  "-updated_at",
-  "priority",
-  "-priority",
-  "sort_order",
-  "state__name",
-  "-state__name",
-  "assignees__first_name",
-  "-assignees__first_name",
-  "labels__name",
-  "-labels__name",
-  "cycle_name",
-  "-cycle_name",
-  "module_name",
-  "-module_name",
-  "target_date",
-  "-target_date",
-  "start_date",
-  "-start_date",
-  "link_count",
-  "-link_count",
-  "attachment_count",
-  "-attachment_count",
-  "sub_issues_count",
-  "-sub_issues_count",
-];
 const fields: PagePreferenceField[] = ["filters", "display_filters", "display_properties"];
 
-function controlOrder(value: string): string {
-  const minus = value.startsWith("-") ? "-" : "";
-  const bare = minus ? value.slice(1) : value;
-  return minus + (Object.entries(orderWire).find(([, wire]) => wire === bare)?.[0] ?? bare);
-}
+/** nerve's field for a page's grouping; none for the project, which nerve groups no page's saved list by. */
+const pageGroup = (word: TIssueGroupByOptions): IssueListGroupField | null => {
+  const field = groupField(word);
+  return field === undefined || field === "project_id" ? null : field;
+};
 
 /**
  * One list page's preferences per page id (v0 design 7.7): reads in order, one queue of whole-field changes per field,
@@ -161,10 +108,10 @@ export class PagePreferencesFilter<F extends ListPageFilters>
     const d = value.display_filters;
     const display: IIssueDisplayFilterOptions = {
       ...d,
-      group_by: groupValues.find((v) => groupWire[v] === d.group_by) ?? null,
-      sub_group_by: groupValues.find((v) => groupWire[v] === d.sub_group_by) ?? null,
-      order_by: orderValues.find((v) => v === controlOrder(d.order_by)) ?? "-created_at",
-      layout: ["list", "kanban", "calendar", "spreadsheet"].includes(d.layout) ? d.layout : "list",
+      group_by: groupingOf(d.group_by) ?? null,
+      sub_group_by: groupingOf(d.sub_group_by) ?? null,
+      order_by: orderWord(listOrder(d.order_by)),
+      layout: isLayout(d.layout) ? d.layout : EIssueLayoutTypes.LIST,
       calendar: { ...d.calendar, layout: d.calendar.layout === "week" ? "week" : "month" },
     };
     runInAction(() => {
@@ -263,9 +210,9 @@ export class PagePreferencesFilter<F extends ListPageFilters>
             ...update,
             calendar: { ...held.calendar, ...calendar },
           };
-          if (group_by !== undefined) result.group_by = group_by ? (groupWire[group_by] ?? null) : null;
-          if (sub_group_by !== undefined) result.sub_group_by = sub_group_by ? (groupWire[sub_group_by] ?? null) : null;
-          if (order_by !== undefined) result.order_by = projectListQuery({}, { order_by }).order_by ?? "-created_at";
+          if (group_by !== undefined) result.group_by = pageGroup(group_by);
+          if (sub_group_by !== undefined) result.sub_group_by = pageGroup(sub_group_by);
+          if (order_by !== undefined) result.order_by = listOrder(order_by);
           if (result.group_by === null) result.sub_group_by = null;
           if (result.layout === "kanban" && result.group_by === result.sub_group_by) result.sub_group_by = null;
           if (result.layout === "kanban" && result.group_by === null) result.group_by = "state_id";

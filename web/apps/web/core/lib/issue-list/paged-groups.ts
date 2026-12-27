@@ -3,7 +3,8 @@ import type { Issue, IssueListPage } from "@nerve/api-client";
 import type { MemberIssueQuery, ProjectIssueQuery, WorkspaceIssueQuery } from "./queries";
 import { compareIssueTime, compareRows, issueSortKey, type IssueCatalog } from "./issue-order";
 
-import { beforeIssue, issueMembership, issueParts, samePlace, type Membership } from "./issue-membership";
+import type { Membership } from "./filter-words";
+import { beforeIssue, issueMembership, issueParts, samePlace } from "./issue-membership";
 
 import { emptyGroup, GroupsDraft } from "./paged-groups.draft";
 import {

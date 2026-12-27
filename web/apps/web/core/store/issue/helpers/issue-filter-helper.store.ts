@@ -18,6 +18,7 @@ import type {
 // helpers
 import { getComputedDisplayFilters, getComputedDisplayProperties } from "@nerve/utils";
 // lib
+import { isGrouping, isLayout, isOrderWord } from "@/lib/issue-list/display-words";
 import { storage } from "@/lib/local-storage";
 
 const strings = (value: unknown): string[] =>
@@ -25,45 +26,6 @@ const strings = (value: unknown): string[] =>
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
-// The groupings the browser keeps for the two pages whose preferences it holds: the archive's, by a work item's cycle
-// and module among them (P8 spec 2.4); the member view narrows them to its own (profileDisplayFilters, P7b R22).
-const displayGroups = new Set([
-  "state",
-  "priority",
-  "labels",
-  "created_by",
-  "state_detail.group",
-  "project",
-  "assignees",
-  "target_date",
-  "cycle",
-  "module",
-]);
-const displayOrders = new Set([
-  "-created_at",
-  "created_at",
-  "updated_at",
-  "-updated_at",
-  "priority",
-  "-priority",
-  "sort_order",
-  "state__name",
-  "-state__name",
-  "assignees__first_name",
-  "-assignees__first_name",
-  "labels__name",
-  "-labels__name",
-  "target_date",
-  "-target_date",
-  "start_date",
-  "-start_date",
-  "link_count",
-  "-link_count",
-  "attachment_count",
-  "-attachment_count",
-  "sub_issues_count",
-  "-sub_issues_count",
-]);
 const displayPropertyNames = [
   "assignee",
   "start_date",
@@ -84,14 +46,11 @@ const displayPropertyNames = [
 function localDisplayFilters(value: unknown): IIssueDisplayFilterOptions {
   if (!isRecord(value)) return {};
   const result: IIssueDisplayFilterOptions = {};
-  if (typeof value.layout === "string" && ["list", "kanban", "calendar", "spreadsheet"].includes(value.layout))
-    result.layout = value.layout;
-  if (typeof value.order_by === "string" && displayOrders.has(value.order_by))
-    result.order_by = value.order_by as IIssueDisplayFilterOptions["order_by"];
+  if (isLayout(value.layout)) result.layout = value.layout;
+  if (isOrderWord(value.order_by)) result.order_by = value.order_by;
   for (const field of ["group_by", "sub_group_by"] as const) {
     const group = value[field];
-    if (group === null || (typeof group === "string" && displayGroups.has(group)))
-      result[field] = group as IIssueDisplayFilterOptions[typeof field];
+    if (group === null || isGrouping(group)) result[field] = group;
   }
   for (const field of ["show_empty_groups", "sub_issue"] as const)
     if (typeof value[field] === "boolean") result[field] = value[field];

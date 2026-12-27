@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { View, ViewFilters } from "@nerve/api-client";
-import type { ListPageFilters } from "@/lib/issue-list/issue-filters";
+import type { ListPageFilters } from "@/lib/issue-list/filter-words";
 import { NoViewDraftError } from "@/lib/views/no-view-draft-error";
 import type { PagePreferences, PagePreferencesService } from "./page-preferences-filter.store";
 

@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Issue } from "@nerve/api-client";
-import { beforeIssue, issueMembership, issueParts, type Membership } from "./issue-membership";
+import type { Membership } from "./filter-words";
+import { beforeIssue, issueMembership, issueParts } from "./issue-membership";
 import { compareIssueTime, compareRows, issueSortKey } from "./issue-order";
 import type {
   PageAnswer,
