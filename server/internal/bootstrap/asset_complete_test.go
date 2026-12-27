@@ -9,14 +9,17 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	assetpg "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/postgres"
@@ -159,12 +162,17 @@ func TestAssetCompleteRefusalsPreserveRecovery(t *testing.T) {
 				}
 				seen[candidate.Key] = true
 			}
+			// The wait is till the first of them can be reclaimed, in whole seconds from some moment of the request.
+			first := slices.MinFunc(row.Metadata.Candidates, func(a, b domain.Candidate) int { return a.SafeAfter.Compare(b.SafeAfter) }).SafeAfter
+			until := func(from time.Time) int { return int(math.Ceil(first.Sub(from).Seconds())) }
 			req := newRequest(t, "POST", w.base+completeAssetPath(row.ID), w.tokens["alice"], []byte(`{}`))
+			most := until(time.Now())
 			res, body := send(t, req)
+			least := until(time.Now())
 			w.contract.CheckResponse(t, req, res)
 			wait, _ := strconv.Atoi(res.Header.Get("Retry-After"))
-			if res.StatusCode != 503 || wait < 50 || wait > 60 || problemCode(t, body) != "asset.busy" {
-				t.Fatalf("full candidate set: %d %s %v", res.StatusCode, body, res.Header)
+			if res.StatusCode != 503 || wait < least || wait > most || most > 60 || problemCode(t, body) != "asset.busy" {
+				t.Fatalf("full candidate set: %d %s %v; want a wait from %d to %d s", res.StatusCode, body, res.Header, least, most)
 			}
 			if refusal := assetAPICall(t, w, "bob", "POST", completeAssetPath(row.ID), `{}`, 404); problemCode(t, []byte(refusal)) != "asset.not_found" {
 				t.Fatal(refusal)

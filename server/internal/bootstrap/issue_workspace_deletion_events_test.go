@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -238,12 +239,15 @@ func TestWorkspaceDeletionSubscriberRollsBackFullCatalog(t *testing.T) {
 }
 
 // A workspace's deletion holds all of its projects while it enqueues the jobs
-// that delete their rows: each module enqueues its own at once, so the
-// deletion takes as many statements with seven projects as with one.
+// that delete their rows: each of the four modules enqueues its own at once,
+// with one COPY, so the deletion sends the same statements with seven projects
+// as with one. River's word to its workers that there are jobs is not one of
+// them: it goes out when none did in the 100 ms before (its FetchCooldown),
+// whichever deletion that was for.
 func TestAWorkspaceDeletionTakesAsManyStatementsHoweverManyProjects(t *testing.T) {
 	t.Parallel()
 	w := newObservedIssueWorld(t)
-	statements := map[int]uint64{}
+	sent := map[int]map[string]int{}
 	for _, projects := range []int{1, 7} {
 		slug := fmt.Sprintf("with-%d", projects)
 		var made struct {
@@ -259,8 +263,9 @@ func TestAWorkspaceDeletionTakesAsManyStatementsHoweverManyProjects(t *testing.T
 			t.Fatalf("delete %s = %d %s", slug, res.StatusCode, body)
 		}
 		probe.mu.Lock()
-		statements[projects] = probe.sequence
+		sent[projects] = maps.Clone(probe.statements)
 		probe.mu.Unlock()
+		delete(sent[projects], "PGNotifyMany")
 		for kind, want := range map[string]int{"issue.delete_rows": projects + 1, "planning.delete_rows": projects, "notification.delete_rows": projects, "navigation.delete_rows": projects + 1} {
 			var jobs int
 			if err := w.pool.QueryRow(pgtest.Soon(t), `SELECT count(*) FROM river_job WHERE kind = $1 AND (args->>'id' = $2 OR coalesce(args->>'id', args->>'project_id') IN
@@ -269,7 +274,7 @@ func TestAWorkspaceDeletionTakesAsManyStatementsHoweverManyProjects(t *testing.T
 			}
 		}
 	}
-	if statements[1] == 0 || statements[7] != statements[1] {
-		t.Errorf("the deletion took %d statements with one project and %d with seven; want as many", statements[1], statements[7])
+	if sent[1]["COPY river_job"] != 4 || !maps.Equal(sent[1], sent[7]) {
+		t.Errorf("the deletion sent %v with one project and %v with seven; want the same, 4 of them a COPY of jobs", sent[1], sent[7])
 	}
 }

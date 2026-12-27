@@ -23,8 +23,9 @@ import (
 	"github.com/open-nerve/NerveProject/server/migrations"
 )
 
-// Only explicitly registered request IDs are observed. No SQL, parameters or
-// credentials are retained by the tracer; background queries have no identity.
+// Only explicitly registered request IDs are observed. The tracer retains the
+// statements' names, but no parameters or credentials; background queries have
+// no identity.
 type requestQueries struct {
 	appPool *pgxpool.Pool
 	mu      sync.Mutex

@@ -28,7 +28,17 @@ func TestEachReadOfALongInboxGoesByItsIndex(t *testing.T) {
 			jsonb_build_object('issue', jsonb_build_object('name', repeat('Name ', 100)), 'change', '{}'::jsonb), gen_random_uuid(), 0, CASE WHEN n BETWEEN $5 + 1 AND 2 * $5 THEN $4::timestamptz END,
 			CASE WHEN n BETWEEN 2 * $5 + 1 AND 3 * $5 THEN $4::timestamptz + interval '1 day' END, $4::timestamptz - make_interval(mins => 5000 - n), $4
 		FROM generate_series(1, 5000) AS n, unnest($3::uuid[]) AS receiver`, w.workspace, w.project, []uuid.UUID{w.receiver, w.alice, w.carol}, now, oldest)
-	exec(t, pool, "VACUUM (ANALYZE) notifications")
+	// The counts pass by the table where its pages are marked visible to all, which VACUUM leaves for the next one while an
+	// autovacuum's ANALYZE of the database is older than the rows.
+	for start, marked := time.Now(), false; !marked; {
+		exec(t, pool, "VACUUM (ANALYZE) notifications")
+		if err := pool.QueryRow(context.Background(), "SELECT relallvisible = relpages FROM pg_class WHERE oid = 'notifications'::regclass").Scan(&marked); err != nil {
+			t.Fatal(err)
+		}
+		if !marked && time.Since(start) > 30*time.Second {
+			t.Fatal("the table's pages are not all visible after 30 s of VACUUMs")
+		}
+	}
 
 	list := func(f domain.Filter) func(context.Context) error {
 		return func(ctx context.Context) error {
