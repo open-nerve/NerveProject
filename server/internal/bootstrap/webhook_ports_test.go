@@ -68,7 +68,7 @@ func TestWebhookAddressesNameTheModulesRefusals(t *testing.T) {
 // module's error: only IP literals, which no resolver answers (spec R16).
 func TestWebhookAddressesOfTheWebhookInstance(t *testing.T) {
 	t.Parallel()
-	client, err := newWebhookOutbound(testConfig(t, unreachableDB, false), "test")
+	client, err := newWebhookOutbound(testConfig(t, unreachableDB, false))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func TestWebhookPortsPostAsTheOutboundClientAnswers(t *testing.T) {
 		}
 	}
 
-	client, err := newWebhookOutbound(testConfig(t, unreachableDB, false), "test")
+	client, err := newWebhookOutbound(testConfig(t, unreachableDB, false))
 	if err != nil {
 		t.Fatal(err)
 	}

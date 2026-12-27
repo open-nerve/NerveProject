@@ -61,7 +61,7 @@ func appRenderer(t *testing.T, cfg config.Config) (webhookRenderer, shared.TxMan
 	})
 	previews, err := newOutbound(cfg, "test")
 	must(err)
-	hooks, err := newWebhookOutbound(cfg, "test")
+	hooks, err := newWebhookOutbound(cfg)
 	must(err)
 	w := &wiring{cfg: cfg, logger: logger, pool: pool, keys: keys, invitations: invitations, assets: assets, limiter: ratelimit.New(time.Now),
 		businessClock: newClock(cfg), tx: newTransactions(pool, cfg.Database), webhookSealer: sealer, webhookOutbound: hooks}

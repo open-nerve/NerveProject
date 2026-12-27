@@ -1,9 +1,28 @@
 # sqlc 配置（M2 设计 3.14）：每个模块一个条目，由 make gen-go 在 server/ 下执行
 #   CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc generate
 # schema 只列本模块的迁移：查询碰到别的模块的表，生成时就报错。archtest 的 TestSQLCSchemaScope 核对这份配置。
-# 类型覆盖：uuid 用标准库的 uuid.UUID，timestamptz 用 time.Time（db_type 写 timestamptz，写 pg_catalog.timestamptz 不匹配）；
-# issue 与 planning 的 date 也用 time.Time（UTC 的零点），适配器换成 shared.Date（M4 设计 6.1，M6 P1 spec 2.1）。
+# 类型覆盖对每个模块一样，写在最上面的 overrides：uuid 用标准库的 uuid.UUID，timestamptz 用 time.Time（db_type 写
+# timestamptz，写 pg_catalog.timestamptz 不匹配）；date 也用 time.Time（UTC 的零点），适配器换成 shared.Date（M4 设计 6.1，
+# M6 P1 spec 2.1）。
 version: "2"
+overrides:
+  go:
+    overrides:
+      - db_type: uuid
+        go_type: {import: uuid, type: UUID}
+      - db_type: uuid
+        nullable: true
+        go_type: {import: uuid, type: UUID, pointer: true}
+      - db_type: timestamptz
+        go_type: {import: time, type: Time}
+      - db_type: timestamptz
+        nullable: true
+        go_type: {import: time, type: Time, pointer: true}
+      - db_type: date
+        go_type: {import: time, type: Time}
+      - db_type: date
+        nullable: true
+        go_type: {import: time, type: Time, pointer: true}
 sql:
   - engine: postgresql
     schema:
@@ -21,17 +40,6 @@ sql:
         out: internal/modules/identity/adapter/postgres/gen
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
-        overrides:
-          - db_type: uuid
-            go_type: {import: uuid, type: UUID}
-          - db_type: uuid
-            nullable: true
-            go_type: {import: uuid, type: UUID, pointer: true}
-          - db_type: timestamptz
-            go_type: {import: time, type: Time}
-          - db_type: timestamptz
-            nullable: true
-            go_type: {import: time, type: Time, pointer: true}
   - engine: postgresql
     schema:
       - migrations/sql/00006_workspace_workspaces.sql
@@ -48,17 +56,6 @@ sql:
         out: internal/modules/workspace/adapter/postgres/gen
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
-        overrides:
-          - db_type: uuid
-            go_type: {import: uuid, type: UUID}
-          - db_type: uuid
-            nullable: true
-            go_type: {import: uuid, type: UUID, pointer: true}
-          - db_type: timestamptz
-            go_type: {import: time, type: Time}
-          - db_type: timestamptz
-            nullable: true
-            go_type: {import: time, type: Time, pointer: true}
   - engine: postgresql
     schema:
       - migrations/sql/00010_project_projects.sql
@@ -80,17 +77,6 @@ sql:
         out: internal/modules/project/adapter/postgres/gen
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
-        overrides:
-          - db_type: uuid
-            go_type: {import: uuid, type: UUID}
-          - db_type: uuid
-            nullable: true
-            go_type: {import: uuid, type: UUID, pointer: true}
-          - db_type: timestamptz
-            go_type: {import: time, type: Time}
-          - db_type: timestamptz
-            nullable: true
-            go_type: {import: time, type: Time, pointer: true}
   - engine: postgresql
     schema:
       - migrations/sql/00015_issue_issues.sql
@@ -121,22 +107,6 @@ sql:
         out: internal/modules/issue/adapter/postgres/gen
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
-        overrides:
-          - db_type: uuid
-            go_type: {import: uuid, type: UUID}
-          - db_type: uuid
-            nullable: true
-            go_type: {import: uuid, type: UUID, pointer: true}
-          - db_type: timestamptz
-            go_type: {import: time, type: Time}
-          - db_type: timestamptz
-            nullable: true
-            go_type: {import: time, type: Time, pointer: true}
-          - db_type: date
-            go_type: {import: time, type: Time}
-          - db_type: date
-            nullable: true
-            go_type: {import: time, type: Time, pointer: true}
   - engine: postgresql
     schema:
       - migrations/sql/00034_asset_file_assets.sql
@@ -148,17 +118,6 @@ sql:
         out: internal/modules/asset/adapter/postgres/gen
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
-        overrides:
-          - db_type: uuid
-            go_type: {import: uuid, type: UUID}
-          - db_type: uuid
-            nullable: true
-            go_type: {import: uuid, type: UUID, pointer: true}
-          - db_type: timestamptz
-            go_type: {import: time, type: Time}
-          - db_type: timestamptz
-            nullable: true
-            go_type: {import: time, type: Time, pointer: true}
   - engine: postgresql
     schema:
       - migrations/sql/00039_planning_cycles.sql
@@ -175,22 +134,6 @@ sql:
         out: internal/modules/planning/adapter/postgres/gen
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
-        overrides:
-          - db_type: uuid
-            go_type: {import: uuid, type: UUID}
-          - db_type: uuid
-            nullable: true
-            go_type: {import: uuid, type: UUID, pointer: true}
-          - db_type: timestamptz
-            go_type: {import: time, type: Time}
-          - db_type: timestamptz
-            nullable: true
-            go_type: {import: time, type: Time, pointer: true}
-          - db_type: date
-            go_type: {import: time, type: Time}
-          - db_type: date
-            nullable: true
-            go_type: {import: time, type: Time, pointer: true}
   - engine: postgresql
     schema:
       - migrations/sql/00049_notification_notifications.sql
@@ -202,17 +145,6 @@ sql:
         out: internal/modules/notification/adapter/postgres/gen
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
-        overrides:
-          - db_type: uuid
-            go_type: {import: uuid, type: UUID}
-          - db_type: uuid
-            nullable: true
-            go_type: {import: uuid, type: UUID, pointer: true}
-          - db_type: timestamptz
-            go_type: {import: time, type: Time}
-          - db_type: timestamptz
-            nullable: true
-            go_type: {import: time, type: Time, pointer: true}
   - engine: postgresql
     schema:
       - migrations/sql/00052_navigation_issue_views.sql
@@ -226,17 +158,6 @@ sql:
         out: internal/modules/navigation/adapter/postgres/gen
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
-        overrides:
-          - db_type: uuid
-            go_type: {import: uuid, type: UUID}
-          - db_type: uuid
-            nullable: true
-            go_type: {import: uuid, type: UUID, pointer: true}
-          - db_type: timestamptz
-            go_type: {import: time, type: Time}
-          - db_type: timestamptz
-            nullable: true
-            go_type: {import: time, type: Time, pointer: true}
   - engine: postgresql
     schema:
       - migrations/sql/00055_webhook_webhooks.sql
@@ -250,17 +171,6 @@ sql:
         out: internal/modules/webhook/adapter/postgres/gen
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
-        overrides:
-          - db_type: uuid
-            go_type: {import: uuid, type: UUID}
-          - db_type: uuid
-            nullable: true
-            go_type: {import: uuid, type: UUID, pointer: true}
-          - db_type: timestamptz
-            go_type: {import: time, type: Time}
-          - db_type: timestamptz
-            nullable: true
-            go_type: {import: time, type: Time, pointer: true}
   - engine: postgresql
     schema:
       - migrations/sql/00059_audit_api_activity_logs.sql
@@ -271,14 +181,3 @@ sql:
         out: internal/modules/audit/adapter/postgres/gen
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
-        overrides:
-          - db_type: uuid
-            go_type: {import: uuid, type: UUID}
-          - db_type: uuid
-            nullable: true
-            go_type: {import: uuid, type: UUID, pointer: true}
-          - db_type: timestamptz
-            go_type: {import: time, type: Time}
-          - db_type: timestamptz
-            nullable: true
-            go_type: {import: time, type: Time, pointer: true}

@@ -217,7 +217,7 @@ func newAppWithFactories(ctx context.Context, cfg config.Config, logger *slog.Lo
 	// The webhook instance, from its own allow list, beside the link
 	// preview's (M8 P2b spec §2.10): one the fixed deny table overlaps
 	// stops the app here.
-	webhookOutbound, err := newWebhookOutbound(cfg, buildinfo.Get().Version)
+	webhookOutbound, err := newWebhookOutbound(cfg)
 	if err != nil {
 		a.close()
 		return nil, err

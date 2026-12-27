@@ -14,7 +14,7 @@ import (
 // connects (M8 P2b spec §2.3).
 func admitClient(t *testing.T, options Options, resolve resolverFunc) *Client {
 	t.Helper()
-	options.Version = "test-version"
+	options.UserAgent = "Nerve/test-version"
 	c, err := newClient(options, dependencies{
 		resolver: resolve,
 		dial: func(_ context.Context, _, address string) (net.Conn, error) {
@@ -177,7 +177,7 @@ func TestAdmitCallerContext(t *testing.T) {
 
 func TestAdmitNeverDials(t *testing.T) {
 	var lookups, dials atomic.Int32
-	c, err := newClient(Options{Version: "test-version"}, dependencies{
+	c, err := newClient(Options{UserAgent: "Nerve/test-version"}, dependencies{
 		resolver: answer(t, &lookups, "8.8.8.8", "2001:4860:4860::8888"),
 		dial: func(context.Context, string, string) (net.Conn, error) {
 			dials.Add(1)

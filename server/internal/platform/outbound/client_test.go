@@ -104,7 +104,7 @@ func TestOutboundLimitsAndHeaders(t *testing.T) {
 					t.Errorf("credential header %s=%q", key, got)
 				}
 			}
-			if r.Method != "GET" || r.UserAgent() != "Nerve/test-version (+link preview)" || r.URL.IsAbs() {
+			if r.Method != "GET" || r.UserAgent() != "Nerve/test-version" || r.URL.IsAbs() {
 				t.Errorf("origin request method=%s UA=%q URI=%q", r.Method, r.UserAgent(), r.RequestURI)
 			}
 			if r.URL.Path == "/" {

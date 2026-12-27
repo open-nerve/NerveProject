@@ -109,7 +109,7 @@ func TestWebhookAllowCIDRsAreTheWebhookInstancesOwn(t *testing.T) {
 	t.Run("10.0.0.1/33", func(t *testing.T) {
 		cfg := testConfig(t, unreachableDB, false)
 		cfg.Webhook.AllowCIDRs = []string{"10.0.0.1/33"}
-		if client, err := newWebhookOutbound(cfg, "test"); client != nil || err == nil || !strings.Contains(err.Error(), "webhook.allow_cidrs") {
+		if client, err := newWebhookOutbound(cfg); client != nil || err == nil || !strings.Contains(err.Error(), "webhook.allow_cidrs") {
 			t.Errorf("newWebhookOutbound = %v, %v; want an error naming webhook.allow_cidrs", client, err)
 		}
 	})
