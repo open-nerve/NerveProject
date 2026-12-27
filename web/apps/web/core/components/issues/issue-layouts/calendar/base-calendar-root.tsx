@@ -5,15 +5,15 @@
  */
 
 import { followInSession, sessionGuard } from "@/lib/in-session";
-import type { Group } from "@/lib/paged-groups";
+import type { Group } from "@/lib/issue-list/paged-groups";
 import type { FC } from "react";
 import { useCallback } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
 import { EIssueFilterType, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
-import { useRefusedChange } from "@/components/issues/use-late-refusal";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 import { useDropHighlight } from "@/hooks/use-drop-highlight";
 
 import type { EIssuesStoreType } from "@nerve/types";
@@ -98,7 +98,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
   const showWeekends = calendar?.show_weekends ?? false;
   const { startDate, endDate } = issueCalendarView.getStartAndEndDate(layout) ?? {};
   const host = JSON.stringify([workspaceSlug, projectId, layout, startDate, endDate]);
-  const capture = useDetailScope(workspaceSlug ?? "", projectId, host, true);
+  const capture = usePermissionScope(workspaceSlug ?? "", projectId, host, true);
   const highlight = useDropHighlight(host);
   const refusedChange = useRefusedChange();
   const staleRefresh = useIssueListRefresh(

@@ -6,8 +6,8 @@
 import { expect, it } from "vitest";
 import type { ApiClient, ProjectIssueFilters } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import type { CyclePageFilters, ModulePageFilters } from "@/lib/issue-filters";
-import { toCycleFilters, toModuleFilters, toProjectFilters } from "@/lib/issue-filters";
+import type { CyclePageFilters, ModulePageFilters } from "@/lib/issue-list/issue-filters";
+import { toCycleFilters, toModuleFilters, toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { CyclePreferencesService } from "@/services/planning/cycle-preferences.service";
 import { ModulePreferencesService } from "@/services/planning/module-preferences.service";
 import type { IIssueRootStore } from "../root.store";

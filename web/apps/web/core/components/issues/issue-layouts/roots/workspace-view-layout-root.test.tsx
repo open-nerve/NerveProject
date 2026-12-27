@@ -13,7 +13,7 @@ import { EIssuesStoreType } from "@nerve/types";
 import { workspaceViewPageTab } from "@/components/workspace/views/fake-view-page";
 import { until } from "@/lib/auth/fake-time";
 import { issueOf } from "@/store/issue/fake-issues";
-import { workspacePageId } from "@/store/issue/workspace/page-id";
+import { workspacePageId } from "@/lib/views/page-id";
 import type { RootStore } from "@/store/root.store";
 import { WorkspaceViewLayoutRoot } from "./workspace-view-layout-root";
 
@@ -21,7 +21,7 @@ const bound = vi.hoisted(() => ({
   app: undefined as RootStore | undefined,
   peek: undefined as { hostScope: string; store: unknown } | undefined,
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

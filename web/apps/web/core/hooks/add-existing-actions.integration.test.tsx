@@ -13,7 +13,7 @@ import type { Issue } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { answered, json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { track } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { cycleRequests, loadCycle } from "@/store/planning/fake-cycles";
 import { loadModule, loadModules, moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
@@ -35,7 +35,7 @@ const fixture = vi.hoisted(() => ({
   storeType: undefined as EIssuesStoreType | undefined,
   actions: undefined as IssueActions | undefined,
 }));
-vi.mock("@/lib/store-context", async () => {
+vi.mock("@/hooks/store/store-context", async () => {
   const { createContext } = await import("react");
   return {
     StoreContext: createContext(undefined),

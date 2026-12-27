@@ -13,12 +13,12 @@ import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { issueReactionOf } from "@/store/issue/fake-issues";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/rich-text/editor-implementation"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));

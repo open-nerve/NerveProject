@@ -3,7 +3,7 @@ import { useTranslation } from "@nerve/i18n";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { followInSession } from "@/lib/in-session";
-import { useDetailScope } from "./use-detail-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 
 export function DetailResourceError({
   error,
@@ -20,7 +20,7 @@ export function DetailResourceError({
 }) {
   const { t } = useTranslation();
   const message = useRefusalMessage();
-  const scope = useDetailScope(workspaceSlug, projectId, issueId);
+  const scope = usePermissionScope(workspaceSlug, projectId, issueId);
   if (!error || error instanceof SessionChangedError) return null;
   const reread = async () => {
     const current = scope();

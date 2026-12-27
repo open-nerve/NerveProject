@@ -2,7 +2,7 @@
 import { useContext, useLayoutEffect, useState } from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { useIssueDetail, useOptionalIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import type { ContentView } from "@/store/asset/content-view";
 import type { AttachmentResource } from "@/store/asset/attachment-resource";

@@ -30,7 +30,7 @@ vi.mock("./use-list-read", () => ({
   },
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 beforeEach(() => {
   vi.useFakeTimers();
   f.params = { workspaceSlug: "ws", projectId: "A", userId: "actor" };

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type { TargetFavorite } from "@/store/favorites/favorite-tree";
+import type { TargetFavorite } from "@/lib/favorites/favorite-tree";
 
 /** Where a project's cycles, modules and views are, under its address. */
 const UNDER_PROJECT = { cycle: "cycles", module: "modules", view: "views" } as const;

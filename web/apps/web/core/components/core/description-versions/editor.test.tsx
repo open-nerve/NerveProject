@@ -12,9 +12,9 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({}));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/rich-text/editor-implementation"));
-vi.mock("@/hooks/editor", () => ({
+vi.mock("@/hooks/store/store-context", () => ({}));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
+vi.mock("@/components/editor/use-editor-mention", () => ({
   useEditorMention: () => ({ fetchMentions: async () => ({ sections: [] }), mentionScope: "scope" }),
 }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));

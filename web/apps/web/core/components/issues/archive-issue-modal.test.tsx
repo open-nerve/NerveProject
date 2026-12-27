@@ -18,7 +18,7 @@ import { ArchiveIssueModal } from "./archive-issue-modal";
 import { IssueListCommandHost, useArchiveRequest } from "./issue-layouts/command-host";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, navigate: vi.fn() }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

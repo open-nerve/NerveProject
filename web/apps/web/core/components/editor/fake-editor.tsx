@@ -3,7 +3,7 @@
  * The one stand-in for the editors of this folder, lite-text and rich-text, for tests that are not about what an editor
  * makes of a document: a text field that shows the stored HTML itself.
  *
- *   vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+ *   vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
  *
  * It keeps to the real ones in what a host can tell, and fake-editor.test.tsx runs one table over both:
  * - An editor is built in an effect after the first commit, from the initialValue of the last render, and built again,

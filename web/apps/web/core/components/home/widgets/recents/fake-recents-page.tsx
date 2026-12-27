@@ -9,7 +9,7 @@
 // home's and the pages a row's link leads to, under a layout that writes the route's params into the router store
 // after the render, as StoreWrapper does, so that what reads the router store follows a move one commit late. A test
 // file that uses it mocks the session (@/lib/auth/api-client, @/lib/auth/use-session) and the store context
-// (@/lib/store-context), as project-visit.test.tsx does.
+// (@/hooks/store/store-context), as project-visit.test.tsx does.
 
 import { act, type ReactNode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -20,7 +20,7 @@ import type { Project, RecentVisit, RecentVisitIssue, Workspace } from "@nerve/a
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 

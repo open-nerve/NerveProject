@@ -41,7 +41,7 @@ const bound = vi.hoisted(() => ({
   navigate: undefined as ((to: string) => void) | undefined,
   auth: { state: { loginId: "one" } },
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

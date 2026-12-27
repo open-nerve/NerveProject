@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -15,7 +15,7 @@ import ProjectSettingsLayout from "./layout";
 // workspace, not of the one the router store still names, which follows the route one commit late. The layout, the
 // router and the stores are real, over a fake nerve.
 
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));

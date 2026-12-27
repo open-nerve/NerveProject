@@ -25,7 +25,7 @@ const bound = vi.hoisted(() => ({ params: {} as Record<string, string>, opened: 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   rootStore: undefined,
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));

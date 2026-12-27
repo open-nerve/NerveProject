@@ -22,6 +22,7 @@ import {
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // local imports
+import { DEFAULT_COLUMN_WIDTH } from "../column-widths";
 import { TableDragStatePlugin } from "../plugins/drag-state";
 import { TableColumnDragHandlePlugin, TableRowDragHandlePlugin } from "../plugins/drag-handles/plugin";
 import { TableInsertPlugin } from "../plugins/insert-handlers/plugin";
@@ -31,7 +32,6 @@ import { createTable } from "./utilities/create-table";
 import { deleteColumnOrTable } from "./utilities/delete-column";
 import { handleDeleteKeyOnTable } from "./utilities/delete-key-shortcut";
 import { deleteRowOrTable } from "./utilities/delete-row";
-import { DEFAULT_COLUMN_WIDTH } from ".";
 
 type TableOptions = {
   HTMLAttributes: Record<string, unknown>;

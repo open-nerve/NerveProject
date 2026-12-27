@@ -34,7 +34,7 @@ import {
 } from "./fake-planning-page";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -59,7 +59,7 @@ vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
   ...(await import("@/components/issues/issue-modal/fake-dialog")).modal,
 }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 vi.mock("@/components/issues/issue-modal/components/default-properties", () => ({
   IssueDefaultProperties: () => null,
 }));

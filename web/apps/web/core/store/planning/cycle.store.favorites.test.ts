@@ -2,13 +2,13 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Cycle } from "@nerve/api-client";
-import { useFavoriteItemDetails } from "@/hooks/use-favorite-item-details";
+import { useFavoriteItemDetails } from "@/components/workspace/sidebar/favorites/use-favorite-item-details";
 import type { Endpoint } from "@/lib/auth/fake-nerve";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { acme, listTab, web } from "@/store/fake-project-lists";
 import { sent } from "@/store/fake-queue";
 import { favoriteFolder, favoriteOfTarget, loadFavorites } from "@/store/favorites/fake-favorites";
-import { isTargetFavorite } from "@/store/favorites/favorite-tree";
+import { isTargetFavorite } from "@/lib/favorites/favorite-tree";
 import type { FavoriteStore } from "@/store/favorites/favorite.store";
 import { CycleStore } from "@/store/planning/cycle.store";
 import { cycleRequests, loadArchivedCycles, loadCycles, rowOf } from "@/store/planning/fake-cycles";

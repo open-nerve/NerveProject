@@ -2,8 +2,8 @@
 import { useCallback, useLayoutEffect, useMemo } from "react";
 import { isRefusal } from "@/lib/api-error";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { useIssueDetailForm } from "@/hooks/use-issue-detail-input";
-import { isEdited, type RetainedForm } from "../issues/detail-input-state";
+import { useIssueDetailForm } from "@/hooks/issue-detail/use-issue-detail-input";
+import { isEdited, type RetainedForm } from "@/hooks/issue-detail/detail-input-state";
 /** An input the user has not changed goes over to a new base; a changed one keeps its own, for the user to settle. */
 const rebased = (value: RetainedForm | undefined, baseHTML: string): RetainedForm =>
   value && isEdited(value) ? value : { ...(value ?? { attachmentIDs: [], revision: 0 }), html: baseHTML, baseHTML };

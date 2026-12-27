@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 import type { TWorkItemFilterCondition } from "@nerve/shared-state";
 import { EIssuesStoreType } from "@nerve/types";
 // components
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { useWorkItemFilters } from "@/hooks/store/work-item-filters/use-work-item-filters";
@@ -27,7 +27,7 @@ export type EnterFiltered = (condition: TWorkItemFilterCondition, issueId?: stri
  * nothing read (one PATCH, P5b spec 2.4, re-66 M1). Once nerve confirms it the page is entered, with the work item to
  * preview there (peekOnEntry); a refusal is said, and the list page stays. One change at a time: a click while one is
  * out does nothing. The follow-ups are those of the session the change was sent in (followInSession) and of the card's
- * page while it shows the cycle (useDetailScope: the card, the caller's permission): late, nerve's answer reaches the
+ * page while it shows the cycle (usePermissionScope: the card, the caller's permission): late, nerve's answer reaches the
  * store alone.
  */
 export function useEnterFiltered(workspaceSlug: string, projectId: string, cycleId: string): EnterFiltered {
@@ -35,7 +35,7 @@ export function useEnterFiltered(workspaceSlug: string, projectId: string, cycle
   const { issuesFilter } = useIssues(EIssuesStoreType.CYCLE);
   const { updateFilterExpressionFromConditions } = useWorkItemFilters();
   const refusal = useRefusalToast();
-  const scope = useDetailScope(workspaceSlug, projectId, JSON.stringify(["cycle-row-filter", cycleId]));
+  const scope = usePermissionScope(workspaceSlug, projectId, JSON.stringify(["cycle-row-filter", cycleId]));
   const out = useRef(false);
   return useCallback(
     (condition, issueId) => {

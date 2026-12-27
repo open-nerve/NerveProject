@@ -8,10 +8,12 @@ import { observer } from "mobx-react";
 // components
 import { EUserPermissionsLevel } from "@nerve/constants";
 import { EUserProjectRoles } from "@nerve/types";
-import { ProjectStateLoader, GroupList } from "@/components/project-states";
 // hooks
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useUserPermissions } from "@/hooks/store/user";
+// local imports
+import { GroupList } from "./group-list";
+import { ProjectStateLoader } from "./loader";
 
 type TProjectState = {
   workspaceSlug: string;

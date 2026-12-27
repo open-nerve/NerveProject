@@ -12,7 +12,7 @@ import { PROJECT_FILTER_I18N_LABEL } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import type { TProjectDisplayFilters, TProjectFilters } from "@nerve/types";
 // components
-import { FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterOption } from "@/components/common/filter-menu";
 // hooks
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // local imports

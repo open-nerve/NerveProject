@@ -19,9 +19,8 @@ import { useUserPermissions } from "@/hooks/store/user";
 import { useWorkItemFilterInstance } from "@/hooks/store/work-item-filters/use-work-item-filter-instance";
 // lib
 import { joinedAndUnarchived } from "@/lib/project-scope";
-import { workspaceViewsCreatableBy } from "@/lib/views-entry";
-// store
-import { workspacePageId } from "@/store/issue/workspace/page-id";
+import { workspaceViewsCreatableBy } from "@/lib/views/views-entry";
+import { workspacePageId } from "@/lib/views/page-id";
 // local imports
 import { DraftBusyContext } from "../draft-busy";
 

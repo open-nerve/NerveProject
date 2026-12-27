@@ -13,12 +13,6 @@ import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } fr
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 /** The page's module, another module, and an archived module of the project. */
 const MA = "019a0000-0000-7000-8000-0000000000d1";
 const MB = "019a0000-0000-7000-8000-0000000000d2";
@@ -29,7 +23,6 @@ let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  binding.app = tab.app;
   // The project page's own preferences differ, so a query that borrowed them would show it.
   runInAction(() => {
     tab.app.issue.projectIssuesFilter.filters.A = {

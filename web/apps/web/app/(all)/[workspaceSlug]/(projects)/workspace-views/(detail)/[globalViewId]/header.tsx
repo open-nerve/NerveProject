@@ -18,9 +18,10 @@ import { Breadcrumbs, Header, BreadcrumbNavigationSearchDropdown } from "@nerve/
 // components
 import { BreadcrumbLink } from "@/components/common/breadcrumb-link";
 import { SwitcherIcon, SwitcherLabel } from "@/components/common/switcher-label";
-import { DisplayFiltersSelection, FiltersDropdown } from "@/components/issues/issue-layouts/filters";
+import { FiltersDropdown } from "@/components/common/filter-menu";
+import { DisplayFiltersSelection } from "@/components/issues/issue-layouts/filters";
 import { usePageDisplay } from "@/components/issues/use-page-display";
-import { useViewsPage } from "@/components/views/actions-host";
+import { useViewsPage } from "@/components/views/views-page";
 import { ViewQuickActions } from "@/components/views/quick-actions";
 import { useShownWorkspaceView } from "@/components/views/use-view-page-read";
 import { WorkItemFiltersToggle } from "@/components/work-item-filters/filters-toggle";
@@ -32,9 +33,8 @@ import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
 import { useSessionSWR } from "@/lib/use-session-swr";
-import { workspaceViewsCreatableBy, workspaceViewsOn } from "@/lib/views-entry";
-// store
-import { workspacePageId } from "@/store/issue/workspace/page-id";
+import { workspaceViewsCreatableBy, workspaceViewsOn } from "@/lib/views/views-entry";
+import { workspacePageId } from "@/lib/views/page-id";
 
 type TProps = {
   workspaceSlug: string;

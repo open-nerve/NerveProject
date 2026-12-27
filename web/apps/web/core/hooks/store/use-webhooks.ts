@@ -5,7 +5,7 @@
 
 import { useContext } from "react";
 // mobx store
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 // types
 import type { IWebhooksStore } from "@/store/workspace/webhooks.store";
 

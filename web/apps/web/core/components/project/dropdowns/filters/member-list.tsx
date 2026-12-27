@@ -14,7 +14,7 @@ import { ChevronDownOutline } from "@makeplane/propel/icons";
 import { EUserWorkspaceRoles } from "@nerve/types";
 import { cn } from "@nerve/utils";
 // components
-import { FilterHeader, FilterOption, FiltersDropdown } from "@/components/issues/issue-layouts/filters";
+import { FilterHeader, FilterOption, FiltersDropdown } from "@/components/common/filter-menu";
 
 /** A role the members are filtered by: its value in the filter, and the key of its name. */
 interface IRoleOption {

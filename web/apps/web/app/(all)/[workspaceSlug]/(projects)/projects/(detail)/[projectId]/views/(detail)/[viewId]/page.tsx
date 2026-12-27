@@ -17,7 +17,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageHead } from "@/components/core/page-title";
 import { ProjectViewLayoutRoot } from "@/components/issues/issue-layouts/roots/project-view-layout-root";
 import { ReadFailure } from "@/components/common/read-failure";
-import { useViewsPage } from "@/components/views/actions-host";
+import { useViewsPage } from "@/components/views/views-page";
 import { useViewPageRead } from "@/components/views/use-view-page-read";
 import { ViewsDisabled } from "@/components/views/views-disabled";
 // hooks
@@ -26,7 +26,7 @@ import { useViews } from "@/hooks/store/use-views";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
 import { useSession } from "@/lib/auth/use-session";
-import { viewEntryOn } from "@/lib/views-entry";
+import { viewEntryOn } from "@/lib/views/views-entry";
 import type { Route } from "./+types/page";
 
 /**

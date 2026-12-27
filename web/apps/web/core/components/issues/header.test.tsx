@@ -19,7 +19,7 @@ import { ProjectLayoutRoot } from "./issue-layouts/roots/project-layout-root";
 import { IssuesHeader } from "./header";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

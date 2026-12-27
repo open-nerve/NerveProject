@@ -8,7 +8,7 @@ import type { ApiClient, ProjectIssueFilters } from "@nerve/api-client";
 import { computed, makeObservable } from "mobx";
 import type { IIssueFilters } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
-import { toProjectFilters } from "@/lib/issue-filters";
+import { toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { ProjectPreferencesService } from "@/services/project/project-preferences.service";
 import type { IPagePreferencesFilter } from "../helpers/page-preferences-filter.store";
 import { PagePreferencesFilter } from "../helpers/page-preferences-filter.store";

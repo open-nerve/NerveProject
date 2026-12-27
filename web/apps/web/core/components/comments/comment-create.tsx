@@ -15,27 +15,28 @@ import type { TCommentsOperations } from "@nerve/types";
 import { cn, isCommentEmpty, isComposing } from "@nerve/utils";
 // components
 import { LiteTextEditor } from "@/components/editor/lite-text";
-import { setValueAfterCommit } from "@/components/editor/set-value-after-commit";
+import { setValueAfterCommit } from "@/hooks/editor/set-value-after-commit";
 // hooks
 import { useWorkspace } from "@/hooks/store/use-workspace";
-// services
-import { useCommentView, useCommentPreparations } from "./use-comment-content";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
 import { contentImageIDs, verifyEditorImages } from "@/hooks/editor/verify-images";
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { useIssueDetailInput } from "@/hooks/issue-detail/use-issue-detail-input";
+import { COMPOSER } from "@/hooks/issue-detail/detail-input-state";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
+// services
+import { useCommentView, useCommentPreparations } from "./use-comment-content";
 import { useCommentFieldError } from "./use-comment-field-error";
 import { useAwaitedFiles, useCommentInput } from "./use-comment-input";
 import { PreparedCommentFiles } from "./prepared-files";
 import { CommentInputFeedback } from "./input-feedback";
-import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
-import { followInSession } from "@/lib/in-session";
-import { SessionChangedError } from "@/lib/auth/token-manager";
-import { useFormRefusal } from "@/lib/form-refusal";
-import { useRefusedFocus } from "@/lib/refused-focus";
-import { COMPOSER } from "../issues/detail-input-state";
-import { useDetailScope } from "../issues/issue-detail-widgets/use-detail-scope";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
+// lib
+import { followInSession } from "@/lib/in-session";
+import { SessionChangedError } from "@/lib/auth/token-manager";
+import { useFormRefusal } from "@/hooks/use-form-refusal";
+import { useRefusedFocus } from "@/lib/refused-focus";
 
 type TCommentCreate = {
   entityId: string;
@@ -76,7 +77,7 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
   const [imageFailure, setImageFailure] = useState(false);
   /** The comments sent from here: the next one chooses its files anew. */
   const [sent, setSent] = useState(0);
-  const capture = useDetailScope(workspaceSlug, projectId, entityId);
+  const capture = usePermissionScope(workspaceSlug, projectId, entityId);
   const formRefusal = useFormRefusal(["comment_html"]);
   const errorId = useId();
   const { t } = useTranslation();

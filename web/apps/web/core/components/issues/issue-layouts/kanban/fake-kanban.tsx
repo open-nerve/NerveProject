@@ -10,12 +10,12 @@ import { EIssuesStoreType } from "@nerve/types";
 import type { TIssueGroupByOptions } from "@nerve/types";
 import { useIssueListRefresh, IssueListRetry } from "@/hooks/use-issue-list-refresh";
 import type { Issue } from "@nerve/api-client";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { answered } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueStoreTab, listIssue } from "@/store/issue/fake-issues";
 import { stateOf } from "@/store/project/fake-projects";
-import { useGroupIssuesDragNDrop } from "@/hooks/use-group-dragndrop";
+import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
 import { KanBan } from "./default";
 import { KanBanSwimLanes } from "./swimlanes";
 
@@ -26,7 +26,7 @@ const fixture = vi.hoisted(() => ({
   drops: new Map<Element, Drop>(),
   drags: new Map<Element, Drag>(),
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext(undefined),
   get rootStore() {
     return fixture.app;

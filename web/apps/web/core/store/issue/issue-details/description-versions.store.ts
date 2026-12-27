@@ -2,7 +2,7 @@
 import type { DescriptionVersion, DescriptionVersionDetail, DescriptionVersionPage } from "@nerve/api-client";
 import { observable, runInAction } from "mobx";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { compareCodePoints, compareIssueTime } from "@/lib/issue-order";
+import { compareCodePoints, compareIssueTime } from "@/lib/issue-list/issue-order";
 import type { IIssueDetail } from "./root.store";
 import { IssueResources } from "./resources";
 import { DetailResource } from "./resource";

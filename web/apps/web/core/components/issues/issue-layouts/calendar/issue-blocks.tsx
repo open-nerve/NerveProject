@@ -5,7 +5,7 @@
  */
 
 import type { Issue, IssueCreate } from "@nerve/api-client";
-import type { Group } from "@/lib/paged-groups";
+import type { Group } from "@/lib/issue-list/paged-groups";
 import { useMemo } from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";

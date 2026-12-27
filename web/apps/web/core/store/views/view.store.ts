@@ -9,7 +9,7 @@ import { computedFn } from "mobx-utils";
 import type { ApiClient, Project, View, Workspace } from "@nerve/api-client";
 // lib
 import { ReconciledByKey } from "@/lib/reconciled";
-import { workspaceViewsOn } from "@/lib/views-entry";
+import { workspaceViewsOn } from "@/lib/views/views-entry";
 // services
 import { ViewsService } from "@/services/views/views.service";
 // store

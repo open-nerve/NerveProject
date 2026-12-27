@@ -11,7 +11,7 @@ import { useTranslation } from "@nerve/i18n";
 import { DATE_AFTER_FILTER_OPTIONS } from "@nerve/constants";
 // components
 import { DateFilterModal } from "@/components/core/filters/date-filter-modal";
-import { FilterHeader, FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterHeader, FilterOption } from "@/components/common/filter-menu";
 
 type Props = {
   appliedFilters: string[] | null;

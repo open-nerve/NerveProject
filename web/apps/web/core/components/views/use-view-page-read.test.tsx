@@ -14,13 +14,13 @@ import { EIssuesStoreType } from "@nerve/types";
 import { viewReadTab } from "@/components/views/fake-view-page";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { toProjectFilters } from "@/lib/issue-filters";
+import { toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { toasts } from "@/lib/fake-toast";
 import type { RootStore } from "@/store/root.store";
 import { useViewPageRead } from "./use-view-page-read";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

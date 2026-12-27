@@ -1,6 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-// local imports
-import { DEFAULT_COLUMN_WIDTH } from "./table";
+export const DEFAULT_COLUMN_WIDTH = 150;
 
 /** The width of each column that a cell spans, and 0 for one without a width of its own. */
 export const columnWidthsAttribute = {

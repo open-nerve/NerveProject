@@ -6,7 +6,7 @@
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 // layouts
-import DefaultLayout from "@/layouts/default-layout";
+import DefaultLayout from "@/components/common/default-layout";
 
 type Props = {
   /** Tries again at once. */

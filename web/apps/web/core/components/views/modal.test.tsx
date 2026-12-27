@@ -36,7 +36,6 @@ const ui = vi.hoisted(() => ({ views: new Map<string, View>(), create: vi.fn(), 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@/lib/store-context", () => ({ rootStore: { powerK: {} } }));
 vi.mock("@/hooks/store/use-views", () => ({
   useViews: () => ({ getViewById: (id: string) => ui.views.get(id), create: ui.create, update: ui.update }),
 }));

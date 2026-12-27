@@ -2,7 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RootStore } from "@/store/root.store";
 import { issuePageOf, requestedIssue, issueStoreTab } from "@/store/issue/fake-issues";
@@ -11,7 +11,7 @@ import { heldChange } from "@/lib/auth/fake-tab";
 import { json } from "@/lib/auth/fake-nerve";
 import { useLocalIssueFilterUpdate } from "./use-local-issue-filter-update";
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, failures: [] as unknown[] }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

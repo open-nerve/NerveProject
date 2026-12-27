@@ -16,8 +16,9 @@ import { CustomMenu, DropIndicator } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // store
 import type { WorkspaceRef } from "@/store/favorites/favorite-changes";
-import type { FavoriteBranch } from "@/store/favorites/favorite-tree";
-import { isTargetFavorite } from "@/store/favorites/favorite-tree";
+// lib
+import type { FavoriteBranch } from "@/lib/favorites/favorite-tree";
+import { isTargetFavorite } from "@/lib/favorites/favorite-tree";
 // local imports
 import { FavoriteFolderForm } from "./favorite-folder-form";
 import { FavoriteItemDragHandle, FavoriteRoot } from "./favorite-items";

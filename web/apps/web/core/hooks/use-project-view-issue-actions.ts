@@ -6,7 +6,7 @@ import type { TSupportedFilterTypeForUpdate } from "@nerve/constants";
 import { EIssuesStoreType } from "@nerve/types";
 import type { IssueChange, TSupportedFilterForUpdate } from "@nerve/types";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import type { IssueListOptions } from "@/lib/issue-filters";
+import type { IssueListOptions } from "@/lib/issue-list/issue-filters";
 import type { IssueDrop } from "@/store/issue/issue-writes";
 import { useIssues } from "./store/use-issues";
 import { useUserPermissions } from "./store/user";

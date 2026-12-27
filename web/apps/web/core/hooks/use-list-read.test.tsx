@@ -11,11 +11,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueListOrder } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
 import { EIssuesStoreType } from "@nerve/types";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
-import { workspacePageId } from "@/store/issue/workspace/page-id";
+import { workspacePageId } from "@/lib/views/page-id";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
 import { useIssues } from "./store/use-issues";
@@ -28,7 +28,7 @@ vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
   get rootStore() {
     return fixture.app;

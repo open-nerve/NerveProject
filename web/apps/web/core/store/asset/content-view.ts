@@ -2,7 +2,7 @@
 import { makeObservable, observable, reaction, runInAction } from "mobx";
 import type { RootStore } from "@/store/root.store";
 import type { DetailRegistration } from "@/store/issue/issue-details/resource";
-import { inIntake, intakeEditableBy } from "@/store/issue/intake/status";
+import { inIntake, intakeEditableBy } from "@/lib/intake/status";
 export type ContentHost =
   | { kind: "issue" | "new_comment"; workspaceID: string; projectID: string; issueID: string }
   | { kind: "comment"; workspaceID: string; projectID: string; issueID: string; commentID: string }

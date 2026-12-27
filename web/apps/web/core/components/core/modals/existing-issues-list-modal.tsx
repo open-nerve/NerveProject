@@ -17,23 +17,19 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssueSearch } from "@/hooks/use-issue-search";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
-import { useRefusedAdditions, useRefusedChange } from "@/components/issues/use-late-refusal";
+import { useRefusedAdditions, useRefusedChange } from "@/hooks/use-late-refusal";
 import type { IssueSearchQuery } from "@/services/issue/issue-search.service";
 import type { IssueReadToken } from "@/store/issue/root.store";
 import { IssueSearchModalEmptyState } from "./issue-search-modal-empty-state";
+import type { Outcomes } from "@/lib/settle-each";
 
-/** The result of one selection command; only failed/unconfirmed IDs may be resubmitted. */
-export type SelectionSubmitResult = {
-  confirmedIds: readonly string[];
-  failures: readonly { id: string; error: unknown }[];
-};
 type Props = {
   workspaceSlug: string | undefined;
   projectId?: string;
   isOpen: boolean;
   handleClose: () => void;
   searchParams: Omit<IssueSearchQuery, "project_id" | "q">;
-  handleOnSubmit: (ids: readonly string[]) => Promise<SelectionSubmitResult>;
+  handleOnSubmit: (ids: readonly string[]) => Promise<Outcomes>;
   workspaceLevelToggle?: boolean;
   shouldHideIssue?: (issue: Issue) => boolean;
   /**

@@ -21,7 +21,7 @@ import { isEmptyHtmlString } from "@nerve/utils";
 import { useIntake } from "@/hooks/store/use-intake";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 // lib
-import { useFormRefusal } from "@/lib/form-refusal";
+import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { followInSession } from "@/lib/in-session";
 import { useRefusedFocus } from "@/lib/refused-focus";
 // local imports

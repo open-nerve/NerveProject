@@ -18,7 +18,6 @@ import Page from "./page";
 // are stand-ins. @nerve/i18n's text is its key, then the values it was given.
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));

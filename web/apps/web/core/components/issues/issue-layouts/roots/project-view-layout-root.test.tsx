@@ -14,7 +14,7 @@ import type { View } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { viewPageTab } from "@/components/views/fake-view-page";
 import { until } from "@/lib/auth/fake-time";
-import { toProjectFilters } from "@/lib/issue-filters";
+import { toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { accountOf } from "@/store/member/fake-users";
 import type { RootStore } from "@/store/root.store";
 import { seedAccount } from "@/store/user/fake-account";
@@ -25,7 +25,7 @@ const bound = vi.hoisted(() => ({
   params: {} as Record<string, string>,
   peek: undefined as { hostScope: string; store: unknown } | undefined,
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

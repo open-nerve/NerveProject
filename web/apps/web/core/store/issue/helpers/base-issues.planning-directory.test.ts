@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue, Project } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
-import type { IssueCatalog } from "@/lib/issue-order";
+import type { IssueCatalog } from "@/lib/issue-list/issue-order";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";
@@ -14,12 +14,6 @@ import { projectPageTab } from "./fake-project-page";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 let app: Awaited<ReturnType<typeof projectPageTab>>["app"];
 let nerve: Awaited<ReturnType<typeof projectPageTab>>["nerve"];
 const ws = workspaceOf("ws");
@@ -27,7 +21,6 @@ const project = projectOf("A", ws.id, { id: "A" });
 beforeEach(async () => {
   vi.useFakeTimers();
   ({ app, nerve } = await projectPageTab());
-  binding.app = app;
 });
 afterEach(() => {
   app.dispose();

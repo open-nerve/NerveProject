@@ -10,7 +10,8 @@ import type { IssueLabelCreation } from "@/components/labels/use-label-changes";
 import { useLabel } from "@/hooks/store/use-label";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { DirectoryReadError, useDirectoryRead } from "@/components/issues/issue-detail-widgets/directory-read";
+import { DirectoryReadError } from "@/components/common/directory-read-error";
+import { useDirectoryRead } from "@/hooks/use-directory-read";
 import { WorkItemLabelSelectBase } from "@/components/issues/select/base";
 
 export interface IIssueLabelSelect {

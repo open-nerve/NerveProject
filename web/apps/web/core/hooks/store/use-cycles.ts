@@ -5,7 +5,7 @@
 
 import { useContext } from "react";
 // mobx store
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { ICycleStore } from "@/store/planning/cycle.store";
 
 /** The cycles of the session's stores (RootStore.planning.cycles). */

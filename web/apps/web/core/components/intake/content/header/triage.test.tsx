@@ -45,7 +45,7 @@ import {
 // error. The page's session is the fixture's (fake-intake-page.tsx).
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   rootStore: {},
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));

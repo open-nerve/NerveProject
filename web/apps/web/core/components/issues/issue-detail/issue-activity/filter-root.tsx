@@ -7,8 +7,8 @@
 // nerve imports
 import type { TActivityFilters, TActivityFilterOption } from "@nerve/constants";
 import { ACTIVITY_FILTER_TYPE_OPTIONS } from "@nerve/constants";
-// components
-import { ActivityFilter } from "@/components/issues/issue-detail/issue-activity";
+// local imports
+import { ActivityFilter } from "./activity-filter";
 
 export type TActivityFilterRoot = {
   selectedFilters: TActivityFilters[];

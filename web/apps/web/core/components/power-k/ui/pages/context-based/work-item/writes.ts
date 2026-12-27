@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { IssueChange } from "@nerve/types";
-import { useRefusedChange } from "@/components/issues/use-late-refusal";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 import type { WorkItemCommandContext } from "./context";
 
 /**

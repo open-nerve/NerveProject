@@ -5,7 +5,7 @@
  */
 
 import type { Issue, IssueCreate } from "@nerve/api-client";
-import type { Group } from "@/lib/paged-groups";
+import type { Group } from "@/lib/issue-list/paged-groups";
 import { observer } from "mobx-react";
 // nerve imports
 import type { ICalendarDate, ICalendarWeek, TCalendarLayouts } from "@nerve/types";

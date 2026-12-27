@@ -22,7 +22,7 @@ import { useNavigate } from "react-router";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 import { useCopyLink } from "@/hooks/use-copy-link";
 // local imports
-import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useDetailCommand } from "./use-issue-operations";
 import { IssueSubscriptionButton } from "./subscription-button";
@@ -45,7 +45,7 @@ export const IssueDetailQuickActions = observer(function IssueDetailQuickActions
   // router
   const navigate = useNavigate();
   const run = useDetailCommand(workspaceSlug, projectId, issueId);
-  const capture = useDetailScope(workspaceSlug, projectId, issueId);
+  const capture = usePermissionScope(workspaceSlug, projectId, issueId);
 
   // hooks
   const { isMobile } = usePlatformOS();

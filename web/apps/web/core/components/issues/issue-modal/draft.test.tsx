@@ -10,7 +10,7 @@ import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { draftOf, issueDetailOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import { toasts } from "@/lib/fake-toast";
 import { EIssuesStoreType } from "@nerve/types";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { RootStore } from "@/store/root.store";
 import { CreateUpdateIssueModalBase } from "./base";
 import { DraftIssueBlock } from "../workspace-draft/draft-issue-block";
@@ -26,7 +26,7 @@ const ui = vi.hoisted(() => ({
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "draft-login" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "draft-login" }) }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   rootStore: undefined,
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
@@ -34,7 +34,7 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/hooks/context/use-issue-modal", () => ({
+vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
   useIssueModal: () => ({
     allowedProjectIds: ui.projects,
   }),
@@ -73,7 +73,7 @@ vi.mock("@/components/dropdowns/project/dropdown", () => ({
     </select>
   ),
 }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ sidebarCollapsed: false }) }));
 vi.mock("../workspace-draft/draft-issue-properties", () => ({ DraftIssueProperties: () => null }));
 vi.mock("../workspace-draft/quick-action", () => ({

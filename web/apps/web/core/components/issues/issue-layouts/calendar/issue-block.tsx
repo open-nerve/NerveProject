@@ -21,7 +21,7 @@ import { usePageIssueFilters } from "@/hooks/store/use-page-issue-filters";
 import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
-import useIssuePeekOverviewRedirection from "@/hooks/use-issue-peek-overview-redirection";
+import useIssuePeekOverviewRedirection from "@/components/issues/peek-overview/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // components
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";

@@ -15,7 +15,7 @@ import { EPageTypes } from "@/helpers/authentication.helper";
 // hooks
 import { useUser } from "@/hooks/store/user";
 // wrappers
-import { AuthenticationWrapper } from "@/lib/wrappers/authentication-wrapper";
+import { AuthenticationWrapper } from "@/layouts/wrappers/authentication-wrapper";
 
 // The onboarding lists the caller's workspaces, which decide its steps (OnboardingRoot, M3 design 7.4).
 function OnboardingPage() {

@@ -16,7 +16,8 @@ import { useTranslation } from "@nerve/i18n";
 import type { IIssueDisplayFilterOptions, IIssueDisplayProperties } from "@nerve/types";
 import { EIssuesStoreType, EIssueLayoutTypes } from "@nerve/types";
 // components
-import { DisplayFiltersSelection, FiltersDropdown, LayoutSelection } from "@/components/issues/issue-layouts/filters";
+import { FiltersDropdown } from "@/components/common/filter-menu";
+import { DisplayFiltersSelection, LayoutSelection } from "@/components/issues/issue-layouts/filters";
 import { WorkItemFiltersToggle } from "@/components/work-item-filters/filters-toggle";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";

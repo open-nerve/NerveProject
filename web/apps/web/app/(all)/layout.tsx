@@ -8,7 +8,7 @@ import { useContext } from "react";
 import { Outlet } from "react-router";
 import { LeaveGuardProvider } from "@/components/common/leave-guard";
 import { UnansweredChangesGuard } from "@/components/issues/unanswered-changes-guard";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { Route } from "./+types/layout";
 
 export const meta: Route.MetaFunction = () => [

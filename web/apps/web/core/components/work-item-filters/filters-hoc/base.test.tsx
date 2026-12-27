@@ -9,7 +9,9 @@ import { EIssuesStoreType } from "@nerve/types";
 import { WorkItemFiltersHOC } from "./base";
 const config = { areAllConfigsInitialized: true, configs: [] };
 vi.mock("@/hooks/store/work-item-filters/use-work-item-filters", () => ({ useWorkItemFilters: () => store }));
-vi.mock("@/hooks/work-item-filters/use-work-item-filters-config", () => ({ useWorkItemFiltersConfig: () => config }));
+vi.mock("@/components/work-item-filters/use-work-item-filters-config", () => ({
+  useWorkItemFiltersConfig: () => config,
+}));
 let store: WorkItemFilterStore;
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;

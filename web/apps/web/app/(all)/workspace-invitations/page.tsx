@@ -21,11 +21,11 @@ import { EPageTypes } from "@/helpers/authentication.helper";
 // hooks
 import { useUser } from "@/hooks/store/user";
 import { useInvitationPreview } from "@/hooks/use-invitation-preview";
-import { useSignOut } from "@/hooks/use-sign-out";
+import { useSignOut } from "@/components/common/use-sign-out";
 // lib
 import { invitationAuthPath } from "@/lib/invitation-link";
 // wrappers
-import { AuthenticationWrapper } from "@/lib/wrappers/authentication-wrapper";
+import { AuthenticationWrapper } from "@/layouts/wrappers/authentication-wrapper";
 
 /**
  * The page an invitation's link opens (M3 design 7.4, W5): what invitationView decides, from the link, its invitation

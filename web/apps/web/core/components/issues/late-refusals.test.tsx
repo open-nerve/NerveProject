@@ -15,7 +15,7 @@ import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { deletedIssue, issueCommentOf, issueDetailOf, issueLinkOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { labelOf, loadProjects } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
@@ -32,7 +32,7 @@ import { useIssueOperations } from "./issue-detail/use-issue-operations";
 import { useLinkOperations } from "./issue-detail-widgets/links/helper";
 import { useRelationOperations } from "./issue-detail-widgets/relations/helper";
 import { useSubIssueOperations } from "./issue-detail-widgets/sub-issues/helper";
-import { useDetailScope } from "./issue-detail-widgets/use-detail-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { IssueListCommandHost, useRemovalFromViewRequest } from "./issue-layouts/command-host";
 import { IssueProperties } from "./issue-layouts/properties/all-properties";
 import { IssueColumn } from "./issue-layouts/spreadsheet/issue-column";
@@ -41,7 +41,7 @@ import { RelationIssueListItem } from "./relations/issue-list-item";
 
 const session = vi.hoisted(() => ({ state: { loginId: "one" } }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: session, publicClient: {} }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
@@ -192,7 +192,7 @@ function EditDialog() {
     workspaceSlug: "ws",
     isDraft: false,
     data: X,
-    formScope: useDetailScope("ws", "A", "x"),
+    formScope: usePermissionScope("ws", "A", "x"),
     movesProject: () => false,
     content: draft,
     updateIssue: (project, id, body) => tab.app.issue.projectIssues.updateIssue("ws", project!, id, body),

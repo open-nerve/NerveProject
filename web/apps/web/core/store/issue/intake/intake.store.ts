@@ -17,11 +17,11 @@ import type {
 // lib
 import type { Change } from "@/lib/reconciled";
 import { ReconciledByKey, dropped, followedPage, replaced } from "@/lib/reconciled";
+import type { IntakeFilters } from "@/lib/intake/filters";
+import { filterKey, listQuery, matches } from "@/lib/intake/filters";
+import { rowOf } from "@/lib/intake/status";
 // store
 import type { IssueRootStore, IssueWriteScope } from "@/store/issue/root.store";
-import type { IntakeFilters } from "./filters";
-import { filterKey, listQuery, matches } from "./filters";
-import { rowOf } from "./status";
 
 /** A workspace as the store fetches its counts: by its slug, kept under its id. */
 type WorkspaceRef = Pick<Workspace, "id" | "slug">;

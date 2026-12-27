@@ -19,7 +19,7 @@ import { followInSession } from "@/lib/in-session";
 // store
 import type { ViewContainer } from "@/store/views/view-container";
 // local imports
-import { useViewsPage } from "./actions-host";
+import { useViewsPage } from "./views-page";
 import { pageViewParam, viewsPath } from "./view-paths";
 
 /**

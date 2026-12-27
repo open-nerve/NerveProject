@@ -5,7 +5,7 @@
 
 import { useContext } from "react";
 // mobx store
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { IIntakeStore } from "@/store/issue/intake/intake.store";
 
 /** The intake of the session's stores (the issue root's, RootStore.issue.intake; P5a spec 2.3). */

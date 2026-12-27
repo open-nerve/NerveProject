@@ -12,7 +12,6 @@ import { useProjectIssueMenuItems } from "./issue-layouts/quick-action-dropdowns
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 const session = vi.hoisted(() => ({ loginId: "copy" }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: session }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));

@@ -19,8 +19,8 @@ import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { followInSession, sessionGuard } from "@/lib/in-session";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProjectState } from "@/hooks/store/use-project-state";
-import { useDetailScope } from "../../issue-detail-widgets/use-detail-scope";
-import { useFormRefusal } from "@/lib/form-refusal";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { EUserPermissions } from "@nerve/constants";
@@ -28,7 +28,7 @@ import type { Project } from "@nerve/api-client";
 import type { EIssueLayoutTypes, IGroupByColumn } from "@nerve/types";
 import { cn } from "@nerve/utils";
 // local imports
-import { QuickAddIssueFormRoot } from "./form";
+import { QuickAddIssueFormRoot } from "./form/root";
 import { CreateIssueToastActionItems } from "../../create-issue-toast-action-items";
 
 type QuickAddValues = Pick<Issue, "name">;
@@ -145,7 +145,7 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
   const [isOpen, setIsOpen] = useState(isQuickAddOpen ?? false);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
-  const capture = useDetailScope(workspaceSlug, projectId, JSON.stringify([isOpen, prePopulatedData]));
+  const capture = usePermissionScope(workspaceSlug, projectId, JSON.stringify([isOpen, prePopulatedData]));
   const refuse = useFormRefusal(["name"]);
   const focusAfterSuccess = useRef<(() => boolean) | null>(null);
   const mounted = useRef(true);

@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { runInAction } from "mobx";
-import { groupAt, rowParts } from "@/lib/paged-groups";
+import { groupAt, rowParts } from "@/lib/issue-list/paged-groups";
 import type { IssueRootStore } from "./root.store";
 
 /** So many more are read before the next look at who needs them, and the latest so many are held whoever does. */

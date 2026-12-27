@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "@nerve/i18n";
 import { errorMessageKey } from "@/lib/error-messages";
-import type { RetainedForm } from "../issues/detail-input-state";
+import type { RetainedForm } from "@/hooks/issue-detail/detail-input-state";
 export function CommentInputFeedback({
   value,
   current,

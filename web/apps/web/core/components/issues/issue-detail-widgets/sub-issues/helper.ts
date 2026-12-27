@@ -10,14 +10,14 @@ import { useTranslation } from "@nerve/i18n";
 import { useCopyLink } from "@/hooks/use-copy-link";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { followInSession } from "@/lib/in-session";
-import { useRefusedChange } from "../../use-late-refusal";
-import { useDetailScope } from "../use-detail-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 
 export function useSubIssueOperations(workspaceSlug: string, projectId: string, hostId: string): TSubIssueOperations {
   const { t } = useTranslation();
   const copyLink = useCopyLink();
   const detail = useIssueDetail();
-  const capture = useDetailScope(workspaceSlug, projectId, hostId);
+  const capture = usePermissionScope(workspaceSlug, projectId, hostId);
   const refusedChange = useRefusedChange();
   const owner = useMemo(
     () => ({ detail, workspaceSlug, projectId, hostId, removing: new Set<string>() }),

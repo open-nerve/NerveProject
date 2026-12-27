@@ -23,7 +23,7 @@ const binding = vi.hoisted(() => ({
   session: { loginId: "copy" },
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: binding.session }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
   useIssueDetail: () => binding.tab!.app.issue.issueDetail,
@@ -32,7 +32,7 @@ vi.mock("@/hooks/store/use-project", () => ({ useProject: () => binding.tab!.app
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: binding.tab!.app.issue.archivedIssues }) }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => binding.tab!.app.user.permission }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/hooks/use-issue-peek-overview-redirection", () => ({
+vi.mock("@/components/issues/peek-overview/use-issue-peek-overview-redirection", () => ({
   default: () => ({ handleRedirection: binding.peek }),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
@@ -46,7 +46,6 @@ vi.mock("./relations/properties", () => ({ RelationIssueProperty: () => null }))
 vi.mock("./issue-detail-widgets/sub-issues/issues-list/properties", () => ({
   SubIssuesListItemProperties: () => null,
 }));
-vi.mock("./issue-detail-widgets/sub-issues/issues-list/root", () => ({ SubIssuesListRoot: () => null }));
 
 const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 let host: HTMLDivElement;
@@ -110,6 +109,7 @@ function SubItem() {
       canEdit
       openRowDialog={() => {}}
       subIssueOperations={operations}
+      renderSubIssues={() => null}
     />
   );
 }

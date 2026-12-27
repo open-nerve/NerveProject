@@ -15,16 +15,16 @@ import { useTranslation } from "@nerve/i18n";
 // nerve types
 import { Button } from "@nerve/propel/button";
 import { followInSession } from "@/lib/in-session";
-import { useFormRefusal } from "@/lib/form-refusal";
+import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
-import { useDetailScope } from "../../issue-detail-widgets/use-detail-scope";
-import { useRefusedChange } from "../../use-late-refusal";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 // nerve ui
 import { ModalCore, ModalTitle } from "@nerve/ui";
 // hooks
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
-import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
+import { useIssueDetailInput } from "@/hooks/issue-detail/use-issue-detail-input";
 // types
 import type { TLinkOperations } from "./types";
 
@@ -96,7 +96,7 @@ function LinkForm({
   }, [url, title, getValues, setValue]);
   // store hooks
   const { setIssueLinkData } = useIssueDetailModals();
-  const capture = useDetailScope(workspaceSlug, projectId, issueId, true);
+  const capture = usePermissionScope(workspaceSlug, projectId, issueId, true);
   const host = useIssueDetailInput();
   const sending = useRef(false);
   const [isSubmitting, setSubmitting] = useState(false);

@@ -2,7 +2,7 @@
 import { remove, runInAction } from "mobx";
 import type { View, ViewFilters } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import { toWorkspaceFilters, type WorkspacePageFilters } from "@/lib/issue-filters";
+import { toWorkspaceFilters, type WorkspacePageFilters } from "@/lib/issue-list/issue-filters";
 import {
   PagePreferencesFilter,
   type PagePreferences,
@@ -11,7 +11,7 @@ import {
 import type { IIssueRootStore } from "../root.store";
 import { ViewDraftService } from "../helpers/view-draft.service";
 import { DefaultViewPreferences } from "./default-view-preferences";
-import { defaultViewOfPage } from "./page-id";
+import { defaultViewOfPage } from "@/lib/views/page-id";
 
 /** A workspace's view's filters as its page holds them: a valid one never has a cycle or a module (M7/P6b spec 2.4). */
 const workspaceViewFilters = ({

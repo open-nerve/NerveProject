@@ -7,14 +7,14 @@ import { runInAction } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import { preferencesOf } from "@/store/project/fake-projects";
 import { useProjectPreferencesFollow } from "./use-project-preferences-follow";
 import { IssueListRetry, useIssueListRefresh } from "./use-issue-list-refresh";
 
 const fixture = vi.hoisted(() => ({ app: undefined as unknown, session: { loginId: "A" }, toast: vi.fn() }));
-vi.mock("@/lib/store-context", async () => {
+vi.mock("@/hooks/store/store-context", async () => {
   const { createContext } = await import("react");
   return {
     StoreContext: createContext(undefined),

@@ -27,7 +27,6 @@ const route = createContext({ workspaceSlug: "ws", workItem: "A-1" });
 const auth = vi.hoisted(() => ({ state: { loginId: "subscription-login" } }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: auth, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => useContext(route) }));

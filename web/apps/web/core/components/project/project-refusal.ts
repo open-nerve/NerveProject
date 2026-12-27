@@ -4,7 +4,8 @@
  */
 
 // lib
-import { formRefusal, useFormRefusal, type FormRefusal } from "@/lib/form-refusal";
+import { useFormRefusal } from "@/hooks/use-form-refusal";
+import { formRefusal, type FormRefusal } from "@/lib/form-refusal";
 
 /** The fields of a project's forms (its creation, its general settings) under which nerve's refusals show. */
 export type ProjectFormField = "name" | "identifier";

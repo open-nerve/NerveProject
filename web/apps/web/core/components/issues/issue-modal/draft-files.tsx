@@ -3,7 +3,7 @@ import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
 import type { EditorImages } from "@nerve/editor";
 import { useTranslation } from "@nerve/i18n";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { useContentView } from "@/hooks/use-content-assets";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
 import { useWorkspace } from "@/hooks/store/use-workspace";

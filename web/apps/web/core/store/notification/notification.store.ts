@@ -8,12 +8,12 @@ import { computedFn } from "mobx-utils";
 import type { ApiClient, NotificationPage, NotificationUnreadCount, Workspace } from "@nerve/api-client";
 // lib
 import { ReconciledByKey, followedPage } from "@/lib/reconciled";
+import type { NotificationFilters } from "@/lib/notification/filters";
+import { filterKey, filtersOf, listQuery } from "@/lib/notification/filters";
 // services
 import { NotificationService } from "@/services/notification.service";
 // store
 import type { RootStore } from "@/store/root.store";
-import type { NotificationFilters } from "./filters";
-import { filterKey, filtersOf, listQuery } from "./filters";
 import type { FetchedList, INotificationChanges, WorkspaceRef } from "./notification-changes";
 import { NotificationChanges } from "./notification-changes";
 

@@ -15,10 +15,10 @@ import {
   type PagePart,
   type PagedGroups,
   type Group,
-} from "@/lib/paged-groups";
-import { replayGroups } from "@/lib/paged-groups.replay";
-import { listTotal } from "@/lib/paged-groups.totals";
-import { issueMembership, issuePlaces, mayShare, movedPlaces, samePlace } from "@/lib/issue-membership";
+} from "@/lib/issue-list/paged-groups";
+import { replayGroups } from "@/lib/issue-list/paged-groups.replay";
+import { listTotal } from "@/lib/issue-list/paged-groups.totals";
+import { issueMembership, issuePlaces, mayShare, movedPlaces, samePlace } from "@/lib/issue-list/issue-membership";
 import type { IIssueRootStore, IssueWriteScope } from "../root.store";
 import { prepareListCatalog } from "./issue-list-catalog";
 import { IssueListPages, pageAnswer } from "./issue-list-pages";

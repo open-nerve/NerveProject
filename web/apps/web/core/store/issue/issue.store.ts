@@ -2,9 +2,9 @@
 import type { Issue, IssueDetail } from "@nerve/api-client";
 import { makeObservable, observable, runInAction } from "mobx";
 import { ReconciledByKey } from "@/lib/reconciled";
-import { compareIssueTime } from "@/lib/issue-order";
-import type { ConfirmedIssueChange } from "@/lib/paged-groups";
-import { inIntake } from "./intake/status";
+import { compareIssueTime } from "@/lib/issue-list/issue-order";
+import type { ConfirmedIssueChange } from "@/lib/issue-list/paged-groups";
+import { inIntake } from "@/lib/intake/status";
 import type { IssueReadToken, IssueRootStore, ListPageRead } from "./root.store";
 
 type Entity = Issue | IssueDetail | null;

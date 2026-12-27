@@ -10,7 +10,7 @@ import { issueDetailOf } from "@/store/issue/fake-issues";
 import { loadProjects, stateOf } from "@/store/project/fake-projects";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { settle, until } from "@/lib/auth/fake-time";
-import { FiltersDropdown } from "@/components/issues/issue-layouts/filters";
+import { FiltersDropdown } from "@/components/common/filter-menu";
 import Layout from "@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/layout";
 import Page from "@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/page";
 import IdEntry from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/issues/(detail)/[issueId]/page";
@@ -19,7 +19,7 @@ const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
 // Every mount of the route's body, so that one committed with an earlier visit's answer shows even when it is replaced
 // before a later check.
 const bodies = vi.hoisted(() => ({ mounted: [] as string[] }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

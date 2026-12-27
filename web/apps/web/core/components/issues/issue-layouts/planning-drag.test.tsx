@@ -15,8 +15,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Issue, IssueListPage, IssueUpdate } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import type { TIssueGroupByOptions } from "@nerve/types";
-import { useGroupIssuesDragNDrop } from "@/hooks/use-group-dragndrop";
-import { StoreContext } from "@/lib/store-context";
+import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
+import { StoreContext } from "@/hooks/store/store-context";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -36,7 +36,7 @@ const fixture = vi.hoisted(() => ({
   drops: new Map<Element, Drop>(),
   drags: new Map<Element, Drag>(),
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext(undefined),
   get rootStore() {
     return fixture.app;

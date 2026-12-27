@@ -10,10 +10,10 @@ import { ApiError } from "@/lib/api-error";
 import { toasts } from "@/lib/fake-toast";
 import { issueOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { IssueDescriptionEditor } from "./components/description-editor";
 import { CreateUpdateIssueModalBase } from "./base";
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   rootStore: {},
   StoreContext: (await import("react")).createContext(undefined),
 }));
@@ -29,7 +29,7 @@ const modal = await vi.hoisted(async () => {
   const { observable } = await import("mobx");
   return observable({ allowed: ["A", "B"] });
 });
-vi.mock("@/hooks/context/use-issue-modal", () => ({
+vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
   useIssueModal: () => ({
     allowedProjectIds: modal.allowed,
   }),

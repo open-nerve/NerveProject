@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssueFilterType } from "@nerve/constants";
 import type { TSubIssueOperations } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { issueDetailOf, issueOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
@@ -16,7 +16,7 @@ import { loadProjectMembers, projectMemberOf, stateOf } from "@/store/project/fa
 import { SubIssuesListRoot } from "./root";
 
 const bound = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext(undefined),
   get rootStore() {
     return bound.app;

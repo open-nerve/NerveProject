@@ -27,16 +27,16 @@ import { ProjectViewsList } from "@/components/views/views-list";
 import { NotificationPageStateProvider } from "@/components/workspace-notifications/page-state";
 import { NotificationSnoozeModal } from "@/components/workspace-notifications/card/snooze-modal";
 import { issueDetailOf } from "@/store/issue/fake-issues";
-import { presetRange } from "@/store/issue/intake/filters";
+import { presetRange } from "@/lib/intake/filters";
 import { notificationOf } from "@/store/notification/fake-notifications";
-import { isSnoozed } from "@/store/notification/filters";
+import { isSnoozed } from "@/lib/notification/filters";
 import { rowOf } from "@/store/planning/fake-cycles";
 import { moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadArchivedProjects, loadProjects, moduleOf, projectOf } from "@/store/project/fake-projects";
 import { viewOf } from "@/store/views/fake-views";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -46,7 +46,7 @@ vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/components/views/actions-host", () => ({ useViewsPage: () => ({ openCreate: () => {} }) }));
+vi.mock("@/components/views/views-page", () => ({ useViewsPage: () => ({ openCreate: () => {} }) }));
 vi.mock("@/components/views/view-list-item", () => ({
   ViewListItem: ({ view }: { view: { name: string } }) => <b>{view.name}</b>,
 }));

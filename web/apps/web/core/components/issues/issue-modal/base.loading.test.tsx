@@ -27,14 +27,14 @@ vi.mock("@/lib/auth/use-session", () => ({
   useSession: () => ({ status: "signed-in", loginId: "issue-modal-session" }),
 }));
 const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return binding.app;
   },
   StoreContext: (await import("react")).createContext<unknown>(undefined),
 }));
 const { RootStore } = await import("@/store/root.store");
-const { StoreContext } = await import("@/lib/store-context");
+const { StoreContext } = await import("@/hooks/store/store-context");
 let app: InstanceType<typeof RootStore>;
 let nerve: FakeNerve;
 const ws = workspaceOf("ws");
@@ -70,7 +70,9 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws", projectId: "p-a" }) }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/hooks/context/use-issue-modal", () => ({ useIssueModal: () => ({ allowedProjectIds: ["p-a", "p-b"] }) }));
+vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
+  useIssueModal: () => ({ allowedProjectIds: ["p-a", "p-b"] }),
+}));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: {} }) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => app.projectRoot.project }));
@@ -98,7 +100,7 @@ vi.mock("@/components/dropdowns/project/dropdown", () => ({
     </select>
   ),
 }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 vi.mock("@nerve/ui", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@nerve/ui")>()),
   ModalTitle: ({ children }: React.PropsWithChildren) => <h3>{children}</h3>,

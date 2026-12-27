@@ -4,7 +4,7 @@
 // items it holds.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
-import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
+import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { json } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { FakeIssueLists } from "../fake-issue-lists";
@@ -12,19 +12,12 @@ import { changedElsewhere, issueDetailOf, issueStoreTab, listIssue, requestedIss
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let nerve: FakeIssueLists;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  binding.app = tab.app;
   tab.nerve.respond = (call) => {
     if (call.path === "/api/v0/projects/A/issues") nerve.answer(call);
   };

@@ -20,7 +20,7 @@ import { getGroupByColumns } from "./group-columns";
 import { SubIssuesListGroup } from "../issue-detail-widgets/sub-issues/issues-list/list-group";
 
 const bound = vi.hoisted(() => ({ app: undefined as unknown, session: { loginId: "A" } }));
-vi.mock("@/lib/store-context", () => ({
+vi.mock("@/hooks/store/store-context", () => ({
   get rootStore() {
     return bound.app;
   },
@@ -372,6 +372,7 @@ it.each([0, 24])(
           spacingLeft={spacingLeft}
           openRowDialog={noop}
           subIssueOperations={{} as TSubIssueOperations}
+          renderSubIssues={() => null}
         />
       )
     );

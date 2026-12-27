@@ -35,7 +35,7 @@ import {
 } from "./fake-planning-page";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },
@@ -60,7 +60,7 @@ vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
   ...(await import("@/components/issues/issue-modal/fake-dialog")).modal,
 }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 // The form's default properties are out, but for the test that looks under the form's cycle field (P7a spec 2.6, R17):
 // the real cycle and modules fields alone.
 const properties = vi.hoisted(() => ({ planning: false }));

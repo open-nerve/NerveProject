@@ -12,10 +12,10 @@ import { EIssuesStoreType } from "@nerve/types";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
-import { toProjectFilters } from "@/lib/issue-filters";
+import { toProjectFilters } from "@/lib/issue-list/issue-filters";
+import type { ViewContent } from "@/lib/views/view-content";
 // store
 import type { IPagePreferencesFilter } from "@/store/issue/helpers/page-preferences-filter.store";
-import type { ViewContent } from "@/store/views/view-content";
 // local imports
 import { useViewUpdate } from "./use-view-update";
 

@@ -11,8 +11,8 @@ import { EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { generateWorkItemLink } from "@nerve/utils";
 // components
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
-import { useRefusedChange } from "@/components/issues/use-late-refusal";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
@@ -23,8 +23,7 @@ import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { problemCode } from "@/lib/api-error";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { sessionGuard } from "@/lib/in-session";
-// store
-import { inIntake } from "@/store/issue/intake/status";
+import { inIntake } from "@/lib/intake/status";
 // local imports
 import { intakeAddress } from "../../address";
 import type { IntakeSelectionPort } from "../selection-port";
@@ -59,7 +58,7 @@ export function useIntakeActions(
   const copyLink = useCopyLink();
   const refusalToast = useRefusalToast();
   const refusedChange = useRefusedChange();
-  const capture = useDetailScope(workspaceSlug, projectId, issueId, true);
+  const capture = usePermissionScope(workspaceSlug, projectId, issueId, true);
   const {
     rootIssueStore: root,
     issue: { getIssueDetailById },

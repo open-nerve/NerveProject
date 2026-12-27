@@ -10,7 +10,7 @@ import type { Project, View } from "@nerve/api-client";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { type FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { ME, viewOf } from "@/store/views/fake-views";
 

@@ -9,7 +9,7 @@ import {
   type PageAnswer,
   type PagePart,
   type Boundary,
-} from "@/lib/paged-groups";
+} from "@/lib/issue-list/paged-groups";
 import type { IIssueRootStore } from "../root.store";
 import type { IssueListBinding } from "./issue-list-binding";
 
@@ -21,21 +21,21 @@ export type IssueListScope =
       workspaceSlug: string;
       workspaceID: string;
       projectID: string;
-      query: import("@/services/issue/issue-list.service").ProjectIssueQuery;
+      query: import("@/lib/issue-list/queries").ProjectIssueQuery;
     }
   | {
       scope: "member";
       workspaceSlug: string;
       workspaceID: string;
       userID: string;
-      query: import("@/services/issue/issue-list.service").MemberIssueQuery;
+      query: import("@/lib/issue-list/queries").MemberIssueQuery;
     }
   | {
       /** The workspace's list (M7/P6b spec 2.3, R1): the work items of the projects the caller is a member of; flat. */
       scope: "workspace";
       workspaceSlug: string;
       workspaceID: string;
-      query: import("@/services/issue/issue-list.service").WorkspaceIssueQuery;
+      query: import("@/lib/issue-list/queries").WorkspaceIssueQuery;
     };
 
 export type ReadRequest = Readonly<{

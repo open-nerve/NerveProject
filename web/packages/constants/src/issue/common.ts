@@ -97,6 +97,17 @@ export const SUB_ISSUES_DISPLAY_PROPERTIES_KEYS: (keyof IIssueDisplayProperties)
   "state",
 ];
 
+/** What a work item's sub-work items show until the user chooses otherwise. */
+export const SUB_ISSUES_DEFAULT_DISPLAY_PROPERTIES = {
+  key: true,
+  assignee: true,
+  start_date: true,
+  due_date: true,
+  labels: true,
+  priority: true,
+  state: true,
+};
+
 export const ISSUE_DISPLAY_PROPERTIES: {
   key: keyof IIssueDisplayProperties;
   titleTranslationKey: string;

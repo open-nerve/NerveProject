@@ -16,7 +16,7 @@ import { InvitationFields } from "@/components/workspace/invite-modal/fields";
 import { InvitationForm } from "@/components/workspace/invite-modal/form";
 // hooks
 import { useEmptiedOnceClosed } from "@/hooks/use-emptied-once-closed";
-import { useWorkspaceInvitationActions } from "@/hooks/use-workspace-invitation";
+import { useWorkspaceInvitationActions } from "@/components/workspace/invite-modal/use-workspace-invitation";
 
 export type TSendWorkspaceInvitationModalProps = {
   isOpen: boolean;

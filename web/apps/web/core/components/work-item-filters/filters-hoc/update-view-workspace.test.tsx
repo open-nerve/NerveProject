@@ -18,14 +18,14 @@ import { settle } from "@/components/common/fake-quick-actions";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { toFilterExpression } from "@/lib/issue-filters";
+import { toFilterExpression } from "@/lib/issue-list/issue-filters";
 import type { RootStore } from "@/store/root.store";
 import { refreshWorkspacesWhileMounted, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { clickUpdate, rowAddFilter, updateButton } from "./fake-view-saving";
 import { workspaceSavingTab } from "./fake-workspace-view-saving";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

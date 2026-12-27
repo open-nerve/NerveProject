@@ -5,13 +5,13 @@
  */
 
 import type { Draft, IssueDraftPayload, Project } from "@nerve/api-client";
-import type { DraftEdits } from "@/services/issue/draft-input";
+import type { DraftEdits } from "@/lib/draft-input";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { usePlanningNames } from "@/hooks/use-planning-names";
 import { setAfter } from "@/lib/set-change";
 import { planningOn } from "@/lib/planning-switch";
 import { isDue } from "@/lib/today";
-import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 // icons
@@ -108,7 +108,7 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
   const { getStateById } = useProjectState();
   const { getProjectById } = useProject();
   const { isMobile } = usePlatformOS();
-  const scope = useDetailScope(workspaceSlug, undefined, draft.id, true);
+  const scope = usePermissionScope(workspaceSlug, undefined, draft.id, true);
   const refuse = useRefusalToast();
   const stateDetails = issue.state_id ? getStateById(issue.state_id) : undefined;
   const project = getProjectById(draft.project_id ?? undefined);

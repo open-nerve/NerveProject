@@ -16,7 +16,7 @@ import {
   pageOf,
   snoozedToo,
 } from "@/store/issue/intake/fake-intake";
-import { filterKey } from "@/store/issue/intake/filters";
+import { filterKey } from "@/lib/intake/filters";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 
 // The read of a project's intake list the intake page's filters select (P5a spec 2.5), with fake-session-swr.ts's
@@ -29,7 +29,6 @@ import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/f
 
 const held = vi.hoisted(() => ({ workspace: null as Workspace | null }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 vi.mock("@/lib/use-session-swr", () => import("@/lib/fake-session-swr"));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => held.workspace }));
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => tab.store }));

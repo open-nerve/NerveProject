@@ -23,7 +23,7 @@ import { RecentsWidget } from ".";
 // project's row: its icon, identifier, name and how long ago, its members when the store gives the project; its link
 // the project's work items, which a click follows.
 
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));

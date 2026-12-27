@@ -25,7 +25,7 @@ configure({ safeDescriptors: false });
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
@@ -40,7 +40,9 @@ vi.mock("../issue-detail/sidebar", () => ({ IssueDetailsSidebar: () => null }));
 vi.mock("../peek-overview", () => ({ IssuePeekOverview: () => null }));
 vi.mock("@/components/common/empty-state", () => ({ EmptyState: () => <div data-empty>Missing issue</div> }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/hooks/use-issue-peek-overview-redirection", () => ({ default: () => ({ handleRedirection: () => {} }) }));
+vi.mock("@/components/issues/peek-overview/use-issue-peek-overview-redirection", () => ({
+  default: () => ({ handleRedirection: () => {} }),
+}));
 vi.mock("../issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
 vi.mock("./properties", () => ({ RelationIssueProperty: () => null }));
 vi.mock("../issue-detail-widgets/sub-issues/issues-list/root", () => ({
@@ -392,6 +394,7 @@ function ChildRow() {
       canEdit
       openRowDialog={() => {}}
       subIssueOperations={operations}
+      renderSubIssues={() => null}
     />
   );
 }

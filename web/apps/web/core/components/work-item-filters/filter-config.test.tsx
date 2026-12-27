@@ -8,12 +8,11 @@ import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
 import { WorkItemFilterStore, type IWorkItemFilterInstance } from "@nerve/shared-state";
 import { COLLECTION_OPERATOR, EIssuesStoreType, FILTER_FIELD_TYPE, type TWorkItemFilterExpression } from "@nerve/types";
 import { issueStoreTab } from "@/store/issue/fake-issues";
-import { toFilterExpression, toMemberFilters, toProjectFilters } from "@/lib/issue-filters";
+import { toFilterExpression, toMemberFilters, toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { FilterItem } from "@/components/rich-filters/filter-item/root";
 import { WorkItemFiltersHOC } from "./filters-hoc/base";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "filters" } }, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/work-item-filters/use-work-item-filters", () => ({ useWorkItemFilters: () => filters }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));

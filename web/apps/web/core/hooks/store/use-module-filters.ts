@@ -5,7 +5,7 @@
 
 import { useContext } from "react";
 // mobx store
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { IModuleFilterStore } from "@/store/planning/module_filter.store";
 
 /** What each project's modules list and archive are filtered and searched by (RootStore.planning.moduleFilters). */

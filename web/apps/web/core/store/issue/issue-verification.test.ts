@@ -4,14 +4,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
-import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
+import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { FakeIssueLists } from "./fake-issue-lists";
 import { IssueListBinding } from "./helpers/issue-list-binding";
 import { deletedIssue, issueDetailOf, issueOf, issueStoreTab, wholeView } from "./fake-issues";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 
 const X = "/api/v0/issues/x";
 const EARLIER = "2026-10-27T00:00:00Z";

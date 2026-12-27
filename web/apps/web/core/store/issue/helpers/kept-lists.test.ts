@@ -13,12 +13,6 @@ import type { IssueListBinding } from "./issue-list-binding";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let root: IssueRootStore;
@@ -30,7 +24,6 @@ beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
   root = tab.app.issue;
-  binding.app = tab.app;
   nerve = new FakeIssueLists([listIssue("x", 1000), listIssue("y", 2000), listIssue("z", 3000)]);
   held = [];
   holding = false;

@@ -7,10 +7,8 @@
 import React from "react";
 import { observer } from "mobx-react";
 // components
-import {
-  ExistingIssuesListModal,
-  type SelectionSubmitResult,
-} from "@/components/core/modals/existing-issues-list-modal";
+import { ExistingIssuesListModal } from "@/components/core/modals/existing-issues-list-modal";
+import type { Outcomes } from "@/lib/settle-each";
 // hooks
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 // local imports
@@ -49,7 +47,7 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
   const handleLinkOperations = useLinkOperations(workspaceSlug, projectId, issueId);
 
   // handlers
-  const addSubIssues = async (parentIssueId: string, ids: readonly string[]): Promise<SelectionSubmitResult> => {
+  const addSubIssues = async (parentIssueId: string, ids: readonly string[]): Promise<Outcomes> => {
     await subIssueOperations.addSubIssue(workspaceSlug, projectId, parentIssueId, [...ids]);
     openWidget("sub-work-items");
     return { confirmedIds: ids, failures: [] };
@@ -65,7 +63,7 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
     toggleRelationModal(null, null);
   };
 
-  const handleExistingIssueModalOnSubmit = async (ids: readonly string[]): Promise<SelectionSubmitResult> => {
+  const handleExistingIssueModalOnSubmit = async (ids: readonly string[]): Promise<Outcomes> => {
     if (!relationKey) throw new SessionChangedError();
     await createRelation(workspaceSlug, projectId, issueId, relationKey, [...ids]);
     openWidget("relations");

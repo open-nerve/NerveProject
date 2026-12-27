@@ -10,7 +10,7 @@ import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { ProfileAvatar } from "@/components/assets/profile-image";
-import { FilterHeader, FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterHeader, FilterOption } from "@/components/common/filter-menu";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useUser } from "@/hooks/store/user";

@@ -10,7 +10,7 @@ import { EUserWorkspaceRoles } from "@nerve/types";
 // hooks
 import { useUser, useUserPermissions } from "@/hooks/store/user";
 // lib
-import { workspaceViewsCreatableBy } from "@/lib/views-entry";
+import { workspaceViewsCreatableBy } from "@/lib/views/views-entry";
 // store
 import type { ViewContainer } from "@/store/views/view-container";
 

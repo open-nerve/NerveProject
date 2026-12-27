@@ -8,7 +8,7 @@ import type { Issue } from "@nerve/api-client";
 
 import { useLayoutEffect, useMemo } from "react";
 import type { ICommandPaletteStore } from "@/store/command-palette.store";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { observer } from "mobx-react";
 // nerve imports
 
@@ -63,7 +63,7 @@ export const WorkItemLevelModals = observer(function WorkItemLevelModals(props: 
   const owner = useMemo(() => ({ active: false, scope, commands, root }), [commands, root, scope]);
   // The numbered route survives a confirmed deletion even though its canonical issue is gone.
   // Scope this host by its route and root-owned permission watermark, not by the entity's presence.
-  const capture = useDetailScope(workspaceSlug ?? "", routerProjectId, workItemIdentifier ?? "commands", true);
+  const capture = usePermissionScope(workspaceSlug ?? "", routerProjectId, workItemIdentifier ?? "commands", true);
   useLayoutEffect(() => {
     if (commandOwners.has(commands)) {
       toggleCreateIssueModal(false);

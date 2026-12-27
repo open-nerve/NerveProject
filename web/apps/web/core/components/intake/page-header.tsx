@@ -20,7 +20,7 @@ import { IntakeIssueCreateModalRoot } from "@/components/intake/modals/create-mo
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
-import { intakeEntryOn } from "@/lib/intake-entry";
+import { intakeEntryOn } from "@/lib/intake/intake-entry";
 
 /**
  * The intake page's header (P5a spec 2.7, R21, R27; HO/M3-closeout.md:64): the route's project's breadcrumbs, the

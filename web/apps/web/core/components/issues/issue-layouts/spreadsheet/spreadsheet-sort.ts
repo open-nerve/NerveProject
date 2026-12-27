@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { SPREADSHEET_PROPERTY_DETAILS } from "@nerve/constants";
 import type { IIssueDisplayFilterOptions, IIssueDisplayProperties } from "@nerve/types";
-import { projectListQuery } from "@/lib/issue-filters";
+import { projectListQuery } from "@/lib/issue-list/issue-filters";
 
 /** Both the menu and the accessible column state project the confirmed preference. */
 export function spreadsheetSort(property: keyof IIssueDisplayProperties, display: IIssueDisplayFilterOptions) {

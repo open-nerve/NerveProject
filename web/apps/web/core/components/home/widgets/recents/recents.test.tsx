@@ -22,7 +22,7 @@ import { RecentsWidget } from ".";
 // show under the new one. The title is an h3 (the greeting is the page's one h2); the filter's button is named by the
 // title and the filter it shows.
 
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));

@@ -6,7 +6,7 @@
 
 import { useContext } from "react";
 // mobx store
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 // store
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
 

@@ -9,7 +9,7 @@ import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { Command } from "cmdk";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
 import { loadModule } from "@/store/planning/fake-modules";
@@ -21,7 +21,7 @@ import { PowerKWorkItemContextBasedPages } from "../ui/pages/context-based/work-
 const M = "019a0000-0000-7000-8000-0000000000d1";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "people" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "people" }) }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));

@@ -3,8 +3,8 @@ import { useCallback } from "react";
 import { useParams } from "react-router";
 import { EIssuesStoreType } from "@nerve/types";
 import { useIssues } from "@/hooks/store/use-issues";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
-import { workspacePageId } from "@/store/issue/workspace/page-id";
+import { usePermissionScope } from "./use-permission-scope";
+import { workspacePageId } from "@/lib/views/page-id";
 import { usePagePreferencesFollow } from "./use-page-preferences-follow";
 
 /**
@@ -14,7 +14,7 @@ import { usePagePreferencesFollow } from "./use-page-preferences-follow";
  */
 export function useGlobalPreferencesFollow() {
   const { workspaceSlug, globalViewId } = useParams();
-  const scope = useDetailScope(
+  const scope = usePermissionScope(
     workspaceSlug ?? "",
     undefined,
     JSON.stringify(["workspace-view-preferences", globalViewId])

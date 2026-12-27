@@ -17,7 +17,7 @@ import { EditorMentionsError } from "@/components/editor/mentions-error";
 import { IssueCommentToolbar } from "@/components/editor/lite-text/toolbar";
 import { commandOf } from "@/components/editor/lite-text/toolbar-command";
 // hooks
-import { useEditorMention } from "@/hooks/editor";
+import { useEditorMention } from "@/components/editor/use-editor-mention";
 import { useMember } from "@/hooks/store/use-member";
 import { useParseEditorContent } from "@/hooks/use-parse-editor-content";
 

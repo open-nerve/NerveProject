@@ -15,7 +15,7 @@ import { Toast } from "@nerve/propel/toast";
 // helpers
 import { resolveGeneralTheme } from "@nerve/utils";
 // mobx store provider
-import { StoreProvider } from "@/lib/store-context";
+import { StoreProvider } from "@/hooks/store/store-context";
 
 // lazy imports
 const AppProgressBar = lazy(function AppProgressBar() {
@@ -23,11 +23,11 @@ const AppProgressBar = lazy(function AppProgressBar() {
 });
 
 const StoreWrapper = lazy(function StoreWrapper() {
-  return import("@/lib/wrappers/store-wrapper");
+  return import("@/layouts/wrappers/store-wrapper");
 });
 
 const InstanceWrapper = lazy(function InstanceWrapper() {
-  return import("@/lib/wrappers/instance-wrapper");
+  return import("@/layouts/wrappers/instance-wrapper");
 });
 
 /** The toasts, their region named in the user's language: the translation's provider holds it. */

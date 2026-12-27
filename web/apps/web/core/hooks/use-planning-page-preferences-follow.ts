@@ -2,7 +2,7 @@
 import { useCallback } from "react";
 import { useParams } from "react-router";
 import { useIssues } from "@/hooks/store/use-issues";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { usePermissionScope } from "./use-permission-scope";
 import { PLANNING_PAGE_DOMAINS, type PlanningPageStoreType } from "./planning-page-domains";
 import { usePagePreferencesFollow } from "./use-page-preferences-follow";
 
@@ -17,7 +17,7 @@ export function usePlanningPagePreferencesFollow(storeType: PlanningPageStoreTyp
   const params = useParams();
   const { workspaceSlug, projectId } = params;
   const entityId = params[domain.param];
-  const scope = useDetailScope(
+  const scope = usePermissionScope(
     workspaceSlug ?? "",
     projectId,
     JSON.stringify([`${domain.name}-preferences`, entityId])

@@ -12,7 +12,9 @@ import { draftOf, issueStoreTab } from "@/store/issue/fake-issues";
 
 import { WorkspaceDraftIssuesRoot } from "./root";
 
-vi.mock("@/lib/store-context", async () => ({ StoreContext: (await import("react")).createContext(undefined) }));
+vi.mock("@/hooks/store/store-context", async () => ({
+  StoreContext: (await import("react")).createContext(undefined),
+}));
 vi.mock("@nerve/i18n", async (original) => ({
   ...(await original()),
   useTranslation: () => ({ t: (s: string) => s }),
@@ -32,7 +34,7 @@ vi.mock("./draft-issue-block", () => ({
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 it("renders unassigned native drafts with no project directory and no preference access", async () => {
   vi.useFakeTimers();
-  const { StoreContext } = await import("@/lib/store-context");
+  const { StoreContext } = await import("@/hooks/store/store-context");
   const read = vi.spyOn(Storage.prototype, "getItem");
   const write = vi.spyOn(Storage.prototype, "setItem");
   const { nerve, app } = await issueStoreTab();

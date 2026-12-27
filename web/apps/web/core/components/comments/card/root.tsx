@@ -6,7 +6,7 @@
 
 import type { IssueComment } from "@nerve/api-client";
 
-import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
+import { useIssueDetailInput } from "@/hooks/issue-detail/use-issue-detail-input";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { observer } from "mobx-react";
 // nerve imports

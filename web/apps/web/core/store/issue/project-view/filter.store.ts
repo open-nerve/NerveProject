@@ -2,7 +2,7 @@
 import { remove, runInAction } from "mobx";
 import type { ProjectIssueFilters, View } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import { toProjectFilters } from "@/lib/issue-filters";
+import { toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { PagePreferencesFilter } from "../helpers/page-preferences-filter.store";
 import type { IIssueRootStore } from "../root.store";
 import type { ViewDraftService } from "../helpers/view-draft.service";

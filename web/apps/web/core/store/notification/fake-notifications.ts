@@ -10,7 +10,7 @@
 import type { Notification, NotificationPage, NotificationUnreadCount, Workspace } from "@nerve/api-client";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
 import { fakeRoot, withoutImageObservation } from "@/store/fake-root";
-import type { NotificationFilters } from "@/store/notification/filters";
+import type { NotificationFilters } from "@/lib/notification/filters";
 import type { INotificationStore } from "@/store/notification/notification.store";
 import { NotificationStore } from "@/store/notification/notification.store";
 import { RouterStore } from "@/store/router.store";

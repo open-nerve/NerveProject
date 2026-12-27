@@ -1,6 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { intersectTargetDates, projectListQuery, toProjectFilters, type IssueListOptions } from "@/lib/issue-filters";
-import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
+import {
+  intersectTargetDates,
+  projectListQuery,
+  toProjectFilters,
+  type IssueListOptions,
+} from "@/lib/issue-list/issue-filters";
+import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { BaseIssuesStore } from "./base-issues.store";
 import type { IssueListBinding } from "./issue-list-binding";
 import type { IPagePreferencesFilter } from "./page-preferences-filter.store";

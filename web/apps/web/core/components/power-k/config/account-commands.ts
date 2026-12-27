@@ -8,7 +8,7 @@ import { LogOutOutline } from "@makeplane/propel/icons";
 // components
 import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 // hooks
-import { useSignOut } from "@/hooks/use-sign-out";
+import { useSignOut } from "@/components/common/use-sign-out";
 
 /**
  * Account commands - Account related commands

@@ -14,7 +14,6 @@ vi.mock("smooth-scroll-into-view-if-needed", () => ({
   },
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let view: ReturnType<typeof createRoot>;
 let host: HTMLDivElement;

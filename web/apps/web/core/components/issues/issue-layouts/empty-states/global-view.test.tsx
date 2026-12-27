@@ -13,13 +13,13 @@ import type { WorkspaceRole } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { workspaceViewPageTab } from "@/components/workspace/views/fake-view-page";
 import { until } from "@/lib/auth/fake-time";
-import { workspacePageId } from "@/store/issue/workspace/page-id";
+import { workspacePageId } from "@/lib/views/page-id";
 import { loadProjects } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
 import { WorkspaceViewLayoutRoot } from "../roots/workspace-view-layout-root";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

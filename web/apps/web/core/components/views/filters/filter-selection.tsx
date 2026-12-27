@@ -13,7 +13,7 @@ import { useTranslation } from "@nerve/i18n";
 // components
 import { FilterCreatedDate } from "@/components/common/filters/created-at";
 import { FilterCreatedBy } from "@/components/common/filters/created-by";
-import { FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterOption } from "@/components/common/filter-menu";
 // hooks
 import { useFavoritesOffered } from "@/hooks/use-favorites-offered";
 import { usePlatformOS } from "@/hooks/use-platform-os";

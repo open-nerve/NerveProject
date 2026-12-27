@@ -19,8 +19,7 @@ import { useActorName } from "@/hooks/use-actor-name";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // lib
 import { followInSession } from "@/lib/in-session";
-// store
-import { isSnoozed } from "@/store/notification/filters";
+import { isSnoozed } from "@/lib/notification/filters";
 // local imports
 import { useNotificationPageState } from "../page-state";
 import { NotificationActions } from "./actions";

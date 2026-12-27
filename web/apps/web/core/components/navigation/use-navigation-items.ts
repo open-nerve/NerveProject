@@ -13,8 +13,8 @@ import type { TNavigationItem } from "@/components/navigation/tab-navigation-roo
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
-import { intakeEntryOn } from "@/lib/intake-entry";
-import { viewEntryOn } from "@/lib/views-entry";
+import { intakeEntryOn } from "@/lib/intake/intake-entry";
+import { viewEntryOn } from "@/lib/views/views-entry";
 
 /**
  * The tabs a project offers a caller of role in it (undefined: he has none), in their order: those it has turned on and

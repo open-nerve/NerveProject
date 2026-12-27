@@ -82,6 +82,9 @@ export class RootStore {
    * would fetch the instance's information again until the next page load.
    */
   constructor(api: ApiClient, before?: Pick<RootStore, "instance" | "router" | "theme">) {
+    // The order counts: as it is made, a store reads some of those made before it. The members read the user and the
+    // workspaces; the planning, the views, the states and the labels the projects; the work items the views and the
+    // planning. One made too early would keep an undefined.
     this.router = before?.router ?? new RouterStore();
     this.commandPalette = new CommandPaletteStore();
     this.instance = before?.instance ?? new InstanceStore();

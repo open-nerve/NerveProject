@@ -19,7 +19,7 @@ import { settle } from "@/components/common/fake-quick-actions";
 import { type Call, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { toFilterExpression } from "@/lib/issue-filters";
+import { toFilterExpression } from "@/lib/issue-list/issue-filters";
 import type { IPagePreferencesFilter } from "@/store/issue/helpers/page-preferences-filter.store";
 import type { RootStore } from "@/store/root.store";
 import { clickUpdate, updateButton, viewSavingTab } from "./fake-view-saving";
@@ -27,7 +27,7 @@ import { workspaceSavingTab } from "./fake-workspace-view-saving";
 import { useViewUpdate } from "./use-view-update";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

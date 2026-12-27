@@ -12,7 +12,7 @@ import { EIconSize } from "@nerve/constants";
 import { StateGroupIcon } from "@nerve/propel/icons";
 import type { State } from "@nerve/api-client";
 // components
-import { FilterHeader, FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterHeader, FilterOption } from "@/components/common/filter-menu";
 import { useProjectState } from "@/hooks/store/use-project-state";
 
 type Props = {

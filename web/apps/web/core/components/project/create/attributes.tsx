@@ -1,0 +1,98 @@
+/**
+ * Copyright (c) 2023-present Plane Software, Inc. and contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * See the LICENSE file for details.
+ */
+
+import { observer } from "mobx-react";
+import { Controller, useFormContext } from "react-hook-form";
+// nerve imports
+import { NETWORK_CHOICES } from "@nerve/constants";
+import { useTranslation } from "@nerve/i18n";
+import { CustomSelect } from "@nerve/ui";
+// components
+import { MemberDropdownBase } from "@/components/dropdowns/member/base";
+// hooks
+import { useMember } from "@/hooks/store/use-member";
+// local imports
+import { ProjectNetworkIcon } from "../project-network-icon";
+import { leadCandidates } from "./lead-candidates";
+import type { ProjectCreationForm } from "./use-create-project";
+
+const ProjectAttributes = observer(function ProjectAttributes({ workspaceSlug }: { workspaceSlug: string }) {
+  const { t } = useTranslation();
+  const { control } = useFormContext<ProjectCreationForm>();
+  const {
+    getUserDetails,
+    workspace: { getWorkspaceMemberIds, getMemberships },
+  } = useMember();
+  const memberships = getMemberships(workspaceSlug);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Controller
+        name="network"
+        control={control}
+        render={({ field: { onChange, value } }) => {
+          const currentNetwork = NETWORK_CHOICES.find((n) => n.key === value);
+
+          return (
+            <div className="h-7 flex-shrink-0">
+              <CustomSelect
+                value={value}
+                onChange={onChange}
+                label={
+                  <div className="flex h-full items-center gap-1">
+                    {currentNetwork ? (
+                      <>
+                        <ProjectNetworkIcon iconKey={currentNetwork.iconKey} />
+                        {t(currentNetwork.i18n_label)}
+                      </>
+                    ) : (
+                      <span className="text-placeholder">{t("select_network")}</span>
+                    )}
+                  </div>
+                }
+                placement="bottom-start"
+                className="h-full"
+                buttonClassName="h-full"
+                noChevron
+              >
+                {NETWORK_CHOICES.map((network) => (
+                  <CustomSelect.Option key={network.key} value={network.key}>
+                    <div className="flex items-start gap-2">
+                      <ProjectNetworkIcon iconKey={network.iconKey} className="h-3.5 w-3.5" />
+                      <div className="-mt-1">
+                        <p>{t(network.i18n_label)}</p>
+                        <p className="text-11 text-placeholder">{t(network.description)}</p>
+                      </div>
+                    </div>
+                  </CustomSelect.Option>
+                ))}
+              </CustomSelect>
+            </div>
+          );
+        }}
+      />
+      <Controller
+        name="project_lead_id"
+        control={control}
+        render={({ field: { value, onChange } }) => (
+          <div className="h-7 flex-shrink-0">
+            <MemberDropdownBase
+              getUserDetails={getUserDetails}
+              memberIds={leadCandidates(getWorkspaceMemberIds(workspaceSlug), (id) => memberships?.[id])}
+              value={value}
+              // the lead picked again is no lead
+              onChange={(lead) => onChange(lead === value ? null : lead)}
+              placeholder={t("lead")}
+              multiple={false}
+              buttonVariant="border-with-text"
+            />
+          </div>
+        )}
+      />
+    </div>
+  );
+});
+
+export { ProjectAttributes };

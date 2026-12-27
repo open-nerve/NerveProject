@@ -14,7 +14,7 @@ import { EModalPosition, EModalWidth, ModalCore } from "@nerve/ui";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
 // lib
-import { useFormRefusal } from "@/lib/form-refusal";
+import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { followInSession } from "@/lib/in-session";
 // local imports
 import { ModuleForm, type ModuleFormField, type ModuleFormValues, type ModuleUnderField } from "./form";

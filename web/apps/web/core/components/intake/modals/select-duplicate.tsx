@@ -14,7 +14,7 @@ import { useIssueSearch } from "@/hooks/use-issue-search";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 import { IssueSearchModalEmptyState } from "@/components/core/modals/issue-search-modal-empty-state";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 
 type Props = {
   /** The work item marked, and its project's: the intake detail's, never the address's (P5a spec 2.8). */
@@ -55,7 +55,7 @@ const DuplicateSelection = observer(function DuplicateSelection(props: Props) {
   const [marking, setMarking] = useState(false);
   // An intake item is not an Issue source. Its duplicate picker reads the project's candidates only.
   const search = useIssueSearch(root, workspaceSlug, { project_id: projectId, ...(term ? { q: term } : {}) }, isOpen);
-  const capture = useDetailScope(workspaceSlug, projectId, issueId, true);
+  const capture = usePermissionScope(workspaceSlug, projectId, issueId, true);
   const message = useRefusalMessage();
   const submitted = useRef(false);
   const issues = search.ids.flatMap((id) => {

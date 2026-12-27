@@ -16,14 +16,14 @@ import { sessionGuard } from "@/lib/in-session";
 import { draftFormData } from "./draft-form";
 import { TransferPendingError, useDraftContent } from "./draft-files";
 import { ContentCopy, CopyNotice } from "./content-copy";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { joinUrlPath } from "@nerve/utils";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { EIssuesStoreType } from "@nerve/types";
 import type { EditorRefApi } from "@nerve/editor";
 // hooks
-import { useIssueModal } from "@/hooks/context/use-issue-modal";
+import { useIssueModal } from "./use-issue-modal";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 import { useProject } from "@/hooks/store/use-project";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
@@ -89,7 +89,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const routerProjectIdentifier = workItem?.toString().split("-")[0];
   const projectIdFromRouter = routerProjectIdentifier ? getProjectByIdentifier(routerProjectIdentifier)?.id : undefined;
   const projectId = isDraft ? (data?.project_id ?? null) : (data?.project_id ?? routerProjectId ?? projectIdFromRouter);
-  const formScope = useDetailScope(
+  const formScope = usePermissionScope(
     workspaceSlug ?? "",
     isDraft ? undefined : (activeProjectId ?? projectId ?? undefined),
     JSON.stringify([isOpen, isDraft, data?.id, sourceIssueId]),

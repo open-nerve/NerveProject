@@ -14,7 +14,8 @@ import { StateGroupIcon } from "@nerve/propel/icons";
 import type { State } from "@nerve/api-client";
 // local imports
 import { useProjectState } from "@/hooks/store/use-project-state";
-import { StateDelete, StateMarksAsDefault } from "./options";
+import { StateDelete } from "./options/delete";
+import { StateMarksAsDefault } from "./options/mark-as-default";
 
 type TStateItemTitleProps = {
   stateCount: number;

@@ -44,7 +44,7 @@ import { useProjectNavigationPreferences } from "@/hooks/use-navigation-preferen
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // local imports
 import { useDropHighlight } from "@/hooks/use-drop-highlight";
-import { HIGHLIGHT_CLASS } from "../../issues/issue-layouts/utils";
+import { HIGHLIGHT_CLASS } from "@/hooks/use-drop-highlight";
 import { ProjectNavigation } from "./project-navigation";
 
 type Props = {

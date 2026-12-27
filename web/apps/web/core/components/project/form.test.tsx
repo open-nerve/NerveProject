@@ -23,7 +23,7 @@ vi.mock("@/lib/auth/api-client", () => ({
   },
   publicClient: { GET: async () => ({ data: { data: [] }, response: new Response(null, { status: 200 }) }) },
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));

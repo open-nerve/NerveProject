@@ -2,10 +2,10 @@
 import type { Issue, IssueCreate, IssueDetail } from "@nerve/api-client";
 import { makeObservable, observable, runInAction } from "mobx";
 import type { TLoader, IssueChange } from "@nerve/types";
-import type { Group } from "@/lib/paged-groups";
-import { groupTotal, laneTotal } from "@/lib/paged-groups.totals";
-import type { IssueListOptions } from "@/lib/issue-filters";
-import { issueMembership } from "@/lib/issue-membership";
+import type { Group } from "@/lib/issue-list/paged-groups";
+import { groupTotal, laneTotal } from "@/lib/issue-list/paged-groups.totals";
+import type { IssueListOptions } from "@/lib/issue-list/issue-filters";
+import { issueMembership } from "@/lib/issue-list/issue-membership";
 import type { Outcomes } from "@/lib/settle-each";
 import type { IssueDrop } from "../issue-writes";
 import type { IIssueRootStore } from "../root.store";

@@ -5,7 +5,7 @@
 
 import { useContext } from "react";
 // mobx store
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { IProjectPreferencesStore } from "@/store/project/preferences.store";
 
 export const useProjectPreferences = (): IProjectPreferencesStore => {

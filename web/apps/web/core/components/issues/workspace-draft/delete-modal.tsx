@@ -7,7 +7,7 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { AlertModalCore } from "@nerve/ui";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
-import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 
 type Props = {
   isOpen: boolean;
@@ -26,7 +26,7 @@ export const DeleteDraftModal = observer(function DeleteDraftModal({
   const [isDeleting, setIsDeleting] = useState(false);
   const busy = useRef(false);
   const { canRead } = useWorkspaceDraftIssues();
-  const scope = useDetailScope(workspaceSlug, undefined, data.id, true);
+  const scope = usePermissionScope(workspaceSlug, undefined, data.id, true);
   const { t } = useTranslation();
   const refuse = useRefusalToast();
   const close = () => {

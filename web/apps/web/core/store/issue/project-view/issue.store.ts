@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { IssueListOptions } from "@/lib/issue-filters";
+import type { IssueListOptions } from "@/lib/issue-list/issue-filters";
 import type { IssueListBinding } from "../helpers/issue-list-binding";
 import { PagePreferencesIssues } from "../helpers/page-preferences-issues.store";
 import type { ProjectViewIssuesFilter } from "./filter.store";

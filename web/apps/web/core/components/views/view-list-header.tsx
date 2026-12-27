@@ -12,7 +12,7 @@ import { PlanningListSearch } from "@/components/planning/list-search";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 // local imports
-import { FiltersDropdown } from "../issues/issue-layouts/filters";
+import { FiltersDropdown } from "@/components/common/filter-menu";
 import { ViewFiltersSelection } from "./filters/filter-selection";
 import { ViewOrderByDropdown } from "./filters/order-by";
 import { useViewsPageState } from "./page-state";

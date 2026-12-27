@@ -21,7 +21,7 @@ import { openIssuePeek } from "./selection";
 // archived. The other properties have their own tests; here they are absent.
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

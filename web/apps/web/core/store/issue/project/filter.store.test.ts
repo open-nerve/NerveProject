@@ -3,7 +3,7 @@ import { seedAccount } from "@/store/user/fake-account";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectPreferences } from "@nerve/api-client";
 import { workItemFiltersAdapter } from "@nerve/shared-state";
-import { toProjectFilters } from "@/lib/issue-filters";
+import { toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { EIssueFilterType } from "@nerve/constants";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -12,18 +12,11 @@ import { accountOf } from "@/store/member/fake-users";
 import { issueStoreTab, requestedIssue } from "../fake-issues";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  binding.app = tab.app;
 });
 afterEach(() => {
   tab.app.dispose();

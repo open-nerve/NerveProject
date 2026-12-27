@@ -13,17 +13,15 @@ import { Button } from "@nerve/propel/button";
 import { EmptyStateCompact } from "@nerve/propel/empty-state";
 import type { Label } from "@nerve/api-client";
 import { Loader } from "@nerve/ui";
-import {
-  CreateUpdateLabelInline,
-  DeleteLabelModal,
-  ProjectSettingLabelGroup,
-  ProjectSettingLabelItem,
-} from "@/components/labels";
 // hooks
 import { useLabel } from "@/hooks/store/use-label";
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
 import { SettingsHeading } from "../settings/heading";
+import { CreateUpdateLabelInline } from "./create-update-label-inline";
+import { DeleteLabelModal } from "./delete-label-modal";
+import { ProjectSettingLabelGroup } from "./project-setting-label-group";
+import { ProjectSettingLabelItem } from "./project-setting-label-item";
 import { useLabelChanges } from "./use-label-changes";
 
 type TProjectSettingsLabelList = {

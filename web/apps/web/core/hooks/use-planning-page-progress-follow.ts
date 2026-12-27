@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback } from "react";
 import { useParams } from "react-router";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { usePermissionScope } from "./use-permission-scope";
 import { useIssues } from "@/hooks/store/use-issues";
 import { followInSession } from "@/lib/in-session";
 import { PLANNING_PAGE_DOMAINS, type PlanningPageStoreType } from "./planning-page-domains";
@@ -21,7 +21,11 @@ export function usePlanningPageProgressFollow(storeType: PlanningPageStoreType) 
   const params = useParams();
   const { workspaceSlug, projectId } = params;
   const entityId = params[domain.param];
-  const scope = useDetailScope(workspaceSlug ?? "", projectId, JSON.stringify([`${domain.name}-progress`, entityId]));
+  const scope = usePermissionScope(
+    workspaceSlug ?? "",
+    projectId,
+    JSON.stringify([`${domain.name}-progress`, entityId])
+  );
   const { issues } = useIssues(storeType);
   return useCallback(
     <T>(write: () => Promise<T>, concerns: (answer: T) => boolean = () => true): Promise<T> => {

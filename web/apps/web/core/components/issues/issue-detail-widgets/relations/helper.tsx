@@ -10,8 +10,8 @@ import { useTranslation } from "@nerve/i18n";
 import { useCopyLink } from "@/hooks/use-copy-link";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { followInSession } from "@/lib/in-session";
-import { useRefusedChange } from "../../use-late-refusal";
-import { useDetailScope } from "../use-detail-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 
 export type TRelationIssueOperations = {
   copyLink: (path: string) => Promise<void>;
@@ -23,7 +23,7 @@ export function useRelationOperations(workspaceSlug: string, hostId: string): TR
   const copyLink = useCopyLink();
   const detail = useIssueDetail();
   const project = detail.relation.getProjectId(hostId) ?? detail.issue.getIssueById(hostId)?.project_id;
-  const capture = useDetailScope(workspaceSlug, project, hostId);
+  const capture = usePermissionScope(workspaceSlug, project, hostId);
   const refusedChange = useRefusedChange();
   return useMemo(
     () => ({

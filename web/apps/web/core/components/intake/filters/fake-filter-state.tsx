@@ -12,7 +12,7 @@ import { act } from "react";
 import type { ReactNode } from "react";
 import type { Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
-import type { IntakeFilters } from "@/store/issue/intake/filters";
+import type { IntakeFilters } from "@/lib/intake/filters";
 import { IntakePageStateProvider, useIntakePageState } from "../page-state";
 
 /** The page's state as the page last rendered it. */

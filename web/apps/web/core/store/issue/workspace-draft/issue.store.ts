@@ -3,7 +3,7 @@ import type { Draft, DraftCreate, DraftUpdate, IssueDetail } from "@nerve/api-cl
 import { observable, runInAction } from "mobx";
 import type { TLoader } from "@nerve/types";
 import { oneAtATime } from "@/lib/one-at-a-time";
-import { compareCodePoints, compareIssueTime } from "@/lib/issue-order";
+import { compareCodePoints, compareIssueTime } from "@/lib/issue-list/issue-order";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { DetailResource } from "../issue-details/resource";
 import type { IssueReadToken, IssueRootStore } from "../root.store";

@@ -10,8 +10,8 @@ import { useUser } from "@/hooks/store/user";
 import { useCopyLink } from "@/hooks/use-copy-link";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { followInSession } from "@/lib/in-session";
-import { useDetailScope } from "../../issue-detail-widgets/use-detail-scope";
-import { useRefusedChange } from "../../use-late-refusal";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 export const useWorkItemCommentOperations = (
   workspaceSlug: string | undefined,
@@ -25,7 +25,7 @@ export const useWorkItemCommentOperations = (
   const { t } = useTranslation();
   const refusedChange = useRefusedChange();
   const copyLink = useCopyLink();
-  const capture = useDetailScope(workspaceSlug ?? "", projectId, issueId ?? "");
+  const capture = usePermissionScope(workspaceSlug ?? "", projectId, issueId ?? "");
   const scope = () => {
     if (!workspaceSlug || !projectId || !issueId || !capture()()) throw new SessionChangedError();
     return { ws: workspaceSlug, project: projectId, id: issueId };

@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { WEB_SWR_CONFIG } from "@nerve/constants";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import { useIntake } from "@/hooks/store/use-intake";
 import { acme, countsOf } from "@/store/issue/intake/fake-intake";
 import { accountOf } from "@/store/member/fake-users";
@@ -31,7 +31,7 @@ vi.mock("@/lib/auth/api-client", () => ({
   tokenManager: { start: async () => {}, state: { status: "signed-in", loginId: "one" }, subscribe: () => () => {} },
   publicClient: {},
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 

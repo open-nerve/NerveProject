@@ -9,11 +9,9 @@ import { STATE_GROUPS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import type { StateGroup } from "@nerve/api-client";
-// components
-import { StateForm } from "@/components/project-states";
 // local imports
 import { useStateChanges, type StateUnderField } from "../use-state-changes";
-import type { TStateFormData } from "./form";
+import { StateForm, type TStateFormData } from "./form";
 
 type TStateCreate = {
   projectId: string;

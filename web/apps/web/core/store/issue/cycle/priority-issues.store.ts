@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { PagedGroups } from "@/lib/paged-groups";
-import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
+import type { PagedGroups } from "@/lib/issue-list/paged-groups";
+import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { IssueListBinding } from "../helpers/issue-list-binding";
 import { KeptLists } from "../helpers/kept-lists";
 import type { IIssueRootStore } from "../root.store";

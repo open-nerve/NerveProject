@@ -25,7 +25,7 @@ import { issueStoreTab } from "@/store/issue/fake-issues";
 import { getGroupByColumns } from "./group-columns";
 
 const bound = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/lib/store-context", () => ({
+vi.mock("@/hooks/store/store-context", () => ({
   get rootStore() {
     return bound.app;
   },

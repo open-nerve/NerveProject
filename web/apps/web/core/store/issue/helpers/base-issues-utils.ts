@@ -18,7 +18,7 @@ import type {
   TIssueOrderByOptions,
 } from "@nerve/types";
 import { checkDateCriteria, convertToISODateString, getDate, parseDateFilter } from "@nerve/utils";
-import { issueFieldForGroup } from "@/lib/issue-filters";
+import { issueFieldForGroup } from "@/lib/issue-list/issue-filters";
 
 const getSortOrderToFilterEmptyValues = (key: string, object: any) => {
   const value = object?.[key];

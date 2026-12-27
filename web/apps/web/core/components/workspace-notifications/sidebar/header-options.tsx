@@ -18,8 +18,7 @@ import { useNotifications } from "@/hooks/store/use-notifications";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
 import { followInSession } from "@/lib/in-session";
-// store
-import { filterKey } from "@/store/notification/filters";
+import { filterKey } from "@/lib/notification/filters";
 // local imports
 import { useNotificationPageState } from "../page-state";
 import { useNotificationList } from "../use-notification-list";

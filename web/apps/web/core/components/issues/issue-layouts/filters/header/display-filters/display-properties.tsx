@@ -15,7 +15,7 @@ import type { IIssueDisplayProperties } from "@nerve/types";
 // hooks
 import { useRouteListWords } from "@/hooks/use-route-list-words";
 // components
-import { FilterHeader } from "../helpers/filter-header";
+import { FilterHeader } from "@/components/common/filter-menu/filter-header";
 
 type Props = {
   displayProperties: IIssueDisplayProperties;

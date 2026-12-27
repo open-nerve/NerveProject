@@ -11,7 +11,7 @@ import { useTranslation } from "@nerve/i18n";
 // ui
 import { Logo } from "@nerve/propel/emoji-icon-picker";
 // components
-import { FilterHeader, FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterHeader, FilterOption } from "@/components/common/filter-menu";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 

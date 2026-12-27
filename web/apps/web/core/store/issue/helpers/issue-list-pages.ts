@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { observable, runInAction } from "mobx";
 import type { TLoader } from "@nerve/types";
-import { mayShare } from "@/lib/issue-membership";
+import { mayShare } from "@/lib/issue-list/issue-membership";
 import type { Send } from "@/lib/reconciled";
 import {
   groupAt,
@@ -12,7 +12,7 @@ import {
   type PageAnswer,
   type PagePart,
   type PagedGroups,
-} from "@/lib/paged-groups";
+} from "@/lib/issue-list/paged-groups";
 import type { IssueListBinding } from "./issue-list-binding";
 import { PageOvertaken, readPage, type ReadRequest } from "./issue-list-read";
 

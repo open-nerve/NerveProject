@@ -7,7 +7,7 @@ import type { IIssueDisplayFilterOptions, IIssueDisplayProperties, TIssueOrderBy
 import { SpreadsheetHeaderColumn } from "../spreadsheet-header-column";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let view: ReturnType<typeof createRoot>;
 let host: HTMLDivElement;

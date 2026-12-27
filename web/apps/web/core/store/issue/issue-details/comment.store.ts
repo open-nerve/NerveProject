@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { CommentReaction, IssueComment, IssueCommentCreate, IssueCommentUpdate } from "@nerve/api-client";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { compareIssueTime } from "@/lib/issue-order";
+import { compareIssueTime } from "@/lib/issue-list/issue-order";
 import { upserted } from "@/lib/reconciled";
 import type { IIssueDetail } from "./root.store";
 import { compareActivityOrder } from "./activity-order";

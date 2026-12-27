@@ -5,8 +5,8 @@
 
 // nerve imports
 import type { IssueIntake } from "@nerve/api-client";
-// store
-import type { IntakeTab } from "@/store/issue/intake/filters";
+// lib
+import type { IntakeTab } from "@/lib/intake/filters";
 
 /**
  * @description the address of a project's intake page with one of its work items selected (P5b spec 2.4, R14, R25),

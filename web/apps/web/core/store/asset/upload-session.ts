@@ -3,6 +3,7 @@ import { makeObservable, observable, runInAction } from "mobx";
 import type { Asset, NewAsset, PreparedAsset } from "@nerve/api-client";
 import { problemCode } from "@/lib/api-error";
 import { putAsset } from "@/lib/asset-upload";
+import { FileSelectionError } from "@/lib/upload-errors";
 import type { AssetService } from "@/services/asset.service";
 
 /** The protocol consumes a purpose-specific policy; it does not decide host permissions. */
@@ -233,12 +234,5 @@ export class UploadSession {
     this.clear("disposed");
     this.unsubscribe();
     this.onDispose();
-  }
-}
-
-export class FileSelectionError extends Error {
-  constructor(readonly kind: "type" | "size" | "name" | "unavailable") {
-    super(`File selection ${kind}`);
-    this.name = "FileSelectionError";
   }
 }

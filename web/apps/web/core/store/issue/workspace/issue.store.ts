@@ -1,10 +1,10 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { toWorkspaceFilters, workspaceListQuery, type IssueListOptions } from "@/lib/issue-filters";
-import type { WorkspaceIssueQuery } from "@/services/issue/issue-list.service";
+import { toWorkspaceFilters, workspaceListQuery, type IssueListOptions } from "@/lib/issue-list/issue-filters";
+import type { WorkspaceIssueQuery } from "@/lib/issue-list/queries";
 import { BaseIssuesStore } from "../helpers/base-issues.store";
 import type { IssueListBinding } from "../helpers/issue-list-binding";
 import type { GlobalIssuesFilter } from "./filter.store";
-import { ownTerm, workspacePageId } from "./page-id";
+import { ownTerm, workspacePageId } from "@/lib/views/page-id";
 
 /**
  * A workspace's view's page's list (M7/P6b spec 2.3, R1): the workspace's list, of the projects the caller is a member

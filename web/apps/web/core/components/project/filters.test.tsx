@@ -7,7 +7,7 @@ import { act } from "react";
 import { Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { profilePage } from "@/components/assets/fake-profile-page";
-import { ProjectsListMobileHeader } from "@/components/projects/mobile-header";
+import { ProjectsListMobileHeader } from "@/components/project/mobile-header";
 import { json } from "@/lib/auth/fake-nerve";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import type { RootStore } from "@/store/root.store";
@@ -21,7 +21,7 @@ vi.mock("@/lib/auth/api-client", () => ({
   },
   publicClient: {},
 }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));

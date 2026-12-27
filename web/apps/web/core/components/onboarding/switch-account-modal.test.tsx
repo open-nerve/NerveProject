@@ -14,7 +14,7 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { email: "bob@example.com" } }) }));
-vi.mock("@/hooks/use-sign-out", () => ({ useSignOut: () => vi.fn() }));
+vi.mock("@/components/common/use-sign-out", () => ({ useSignOut: () => vi.fn() }));
 
 describe("the account switch", () => {
   it("says its sentence as one key, the address set apart within it", () => {

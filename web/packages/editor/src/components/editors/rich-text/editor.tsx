@@ -6,7 +6,7 @@
 
 import { forwardRef, useMemo } from "react";
 // components
-import { EditorWrapper } from "@/components/editors";
+import { EditorWrapper } from "@/components/editors/editor-wrapper";
 import { BlockMenu, EditorBubbleMenu } from "@/components/menus";
 // extensions
 import { SideMenuExtension, SlashCommands } from "@/extensions";

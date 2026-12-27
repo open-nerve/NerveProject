@@ -11,7 +11,7 @@ import { CloseOutline, SearchOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { toggledOptions } from "@nerve/utils";
 // components
-import { FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterOption } from "@/components/common/filter-menu";
 import { FilterDate } from "@/components/planning/filter-date";
 // hooks
 import { useMember } from "@/hooks/store/use-member";

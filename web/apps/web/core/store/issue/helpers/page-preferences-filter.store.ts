@@ -13,7 +13,7 @@ import type {
   TWorkItemFilterExpression,
 } from "@nerve/types";
 import { oneAtATime } from "@/lib/one-at-a-time";
-import { projectListQuery, toFilterExpression, type ListPageFilters } from "@/lib/issue-filters";
+import { projectListQuery, toFilterExpression, type ListPageFilters } from "@/lib/issue-list/issue-filters";
 import type { IIssueRootStore } from "../root.store";
 import { IssueFilterHelperStore } from "./issue-filter-helper.store";
 

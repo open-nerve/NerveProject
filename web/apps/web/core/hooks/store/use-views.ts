@@ -5,7 +5,7 @@
 
 import { useContext } from "react";
 // mobx store
-import { StoreContext } from "@/lib/store-context";
+import { StoreContext } from "@/hooks/store/store-context";
 import type { IViewStore } from "@/store/views/view.store";
 
 /** The views of the session's stores (RootStore.views, P6a spec 2.1). */

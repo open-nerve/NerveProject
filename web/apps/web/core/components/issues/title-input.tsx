@@ -16,7 +16,7 @@ import { cn } from "@nerve/utils";
 import type { TIssueOperations } from "./issue-detail/use-issue-operations";
 import { fieldErrorKeys } from "@/lib/error-messages";
 import { useRefusedFocus } from "@/lib/refused-focus";
-import { useIssueDetailText } from "@/hooks/use-issue-detail-input";
+import { useIssueDetailText } from "@/hooks/issue-detail/use-issue-detail-input";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 
 type IssueTitleInputProps = {

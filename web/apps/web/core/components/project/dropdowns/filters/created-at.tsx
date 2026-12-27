@@ -12,7 +12,7 @@ import { useTranslation } from "@nerve/i18n";
 // components
 import { isInDateFormat } from "@nerve/utils";
 import { DateFilterModal } from "@/components/core/filters/date-filter-modal";
-import { FilterHeader, FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterHeader, FilterOption } from "@/components/common/filter-menu";
 
 type Props = {
   appliedFilters: string[] | null;

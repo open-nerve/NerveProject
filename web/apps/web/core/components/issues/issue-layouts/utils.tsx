@@ -7,6 +7,8 @@
 import type { Issue } from "@nerve/api-client";
 
 import { clone } from "lodash-es";
+// nerve imports
+import { SUB_ISSUES_DEFAULT_DISPLAY_PROPERTIES } from "@nerve/constants";
 // nerve types
 import type {
   IIssueDisplayProperties,
@@ -15,11 +17,6 @@ import type {
   IIssueDisplayFilterOptions,
 } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
-
-// store
-import { DEFAULT_DISPLAY_PROPERTIES } from "@/store/issue/issue-details/sub_issues_filter.store";
-
-export const HIGHLIGHT_CLASS = "highlight";
 
 export const isWorkspaceLevel = (type: EIssuesStoreType) =>
   [EIssuesStoreType.PROFILE, EIssuesStoreType.WORKSPACE_DRAFT].includes(type);
@@ -97,7 +94,7 @@ export function getApproximateCardHeight(displayProperties: IIssueDisplayPropert
  * @returns
  */
 export const isDisplayFiltersApplied = (filters: Partial<IIssueFilters>): boolean => {
-  const isDisplayPropertiesApplied = Object.keys(DEFAULT_DISPLAY_PROPERTIES).some(
+  const isDisplayPropertiesApplied = Object.keys(SUB_ISSUES_DEFAULT_DISPLAY_PROPERTIES).some(
     (key) => !filters.displayProperties?.[key as keyof IIssueDisplayProperties]
   );
 

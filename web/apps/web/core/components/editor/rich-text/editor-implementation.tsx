@@ -14,7 +14,7 @@ import { cn } from "@nerve/utils";
 import { EditorMentionsRoot } from "@/components/editor/embeds/mentions";
 import { EditorMentionsError } from "@/components/editor/mentions-error";
 // hooks
-import { useEditorMention } from "@/hooks/editor";
+import { useEditorMention } from "@/components/editor/use-editor-mention";
 import { useMember } from "@/hooks/store/use-member";
 import { useParseEditorContent } from "@/hooks/use-parse-editor-content";
 

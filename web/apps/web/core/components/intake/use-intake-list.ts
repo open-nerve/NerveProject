@@ -11,11 +11,10 @@ import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // lib
-import { intakeEntryOn } from "@/lib/intake-entry";
+import { intakeEntryOn } from "@/lib/intake/intake-entry";
 import { useSessionSWR } from "@/lib/use-session-swr";
-// store
-import type { IntakeFilters } from "@/store/issue/intake/filters";
-import { filterKey, filtersOf } from "@/store/issue/intake/filters";
+import type { IntakeFilters } from "@/lib/intake/filters";
+import { filterKey, filtersOf } from "@/lib/intake/filters";
 
 /** The intake page's list: the pages the store holds of it, and SWR's read of it. */
 export type IntakeList = {

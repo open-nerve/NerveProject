@@ -25,7 +25,7 @@ import Page from "./page";
 // the fake, which answers each read as it holds the cycle then.
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@/lib/store-context", async () => ({
+vi.mock("@/hooks/store/store-context", async () => ({
   get rootStore() {
     return bound.app;
   },

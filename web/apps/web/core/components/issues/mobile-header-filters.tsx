@@ -10,7 +10,8 @@ import { ChevronDownOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { EIssueLayoutTypes } from "@nerve/types";
 // local imports
-import { DisplayFiltersSelection, FiltersDropdown, MobileLayoutSelection } from "./issue-layouts/filters";
+import { FiltersDropdown } from "@/components/common/filter-menu";
+import { DisplayFiltersSelection, MobileLayoutSelection } from "./issue-layouts/filters";
 import type { PageDisplayStoreType } from "./use-page-display";
 import { usePageDisplay } from "./use-page-display";
 

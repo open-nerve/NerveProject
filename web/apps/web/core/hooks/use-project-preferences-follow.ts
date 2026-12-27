@@ -3,13 +3,13 @@ import { useCallback } from "react";
 import { useParams } from "react-router";
 import { EIssuesStoreType } from "@nerve/types";
 import { useIssues } from "@/hooks/store/use-issues";
-import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { usePermissionScope } from "./use-permission-scope";
 import { usePagePreferencesFollow } from "./use-page-preferences-follow";
 
 /** Follow a confirmed preference change in the same session and project. List reads have their own refusal. */
 export function useProjectPreferencesFollow() {
   const { workspaceSlug, projectId } = useParams();
-  const scope = useDetailScope(workspaceSlug ?? "", projectId, "project-preferences");
+  const scope = usePermissionScope(workspaceSlug ?? "", projectId, "project-preferences");
   const { issues } = useIssues(EIssuesStoreType.PROJECT);
   const capture = useCallback(
     (slug: string, id: string) => {

@@ -27,10 +27,12 @@ vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", () => ({
 // the same function at every render: the row cannot count on a new one
 const changes = vi.hoisted(() => ({ move: vi.fn() }));
 vi.mock("./use-state-changes", () => ({ useStateChanges: () => changes }));
-vi.mock("@/components/project-states", () => ({
+vi.mock("./state-item-title", () => ({
   StateItemTitle: ({ setUpdateStateModal }: { setUpdateStateModal: (open: boolean) => void }) => (
     <button onClick={() => setUpdateStateModal(true)}>edit</button>
   ),
+}));
+vi.mock("./create-update/update", () => ({
   StateUpdate: ({ handleClose }: { handleClose: () => void }) => <button onClick={handleClose}>cancel</button>,
 }));
 

@@ -23,7 +23,7 @@ import { useViews } from "@/hooks/store/use-views";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
 import { useSessionSWR } from "@/lib/use-session-swr";
-import { viewEntryOn } from "@/lib/views-entry";
+import { viewEntryOn } from "@/lib/views/views-entry";
 import type { Route } from "./+types/page";
 
 /**
