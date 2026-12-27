@@ -2,14 +2,17 @@ package postgresadapter
 
 import (
 	"encoding/json"
+	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // This is the production Store mapper, not a fake Rows receiver. Dropping
@@ -78,6 +81,104 @@ func TestListParametersOfManyDateConditions(t *testing.T) {
 	}
 }
 
+// The grouped and the subgrouped list select as the ungrouped one does: each
+// takes every parameter of its, as listParameters gives it, and beside them
+// its own grouping alone. A filter forgotten in one of the copies is a board
+// that quietly shows what the list leaves out. Between them the three reads
+// give every parameter a value, a cursor's key being a text, a number or
+// none; a new parameter that none of them gives is reported, for its value
+// belongs here.
+func TestEachGroupingTakesEveryListParameter(t *testing.T) {
+	id, none, day := uuid.NewV7(), "none", shared.DateOf(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC))
+	ids, names := []uuid.UUID{id}, []app.ListName{{ID: id, Key: "k"}}
+	either, on := domain.IDFilter{IDs: ids, None: true}, &domain.DateFilter{None: true, From: &day, To: &day}
+	in := app.ListRead{ActorID: id, TargetMemberID: &id,
+		Query: domain.ListQuery{Limit: 1, Relation: "assigned", Filters: domain.ListFilters{StateIDs: ids, CreatorIDs: ids, MentionIDs: ids,
+			SubscriberIDs: ids, ProjectIDs: ids, StateGroups: []domain.StateGroup{"started"}, Priorities: []domain.Priority{domain.PriorityHigh},
+			Labels: either, Assignees: either, Cycles: either, Modules: either, Start: on, Target: on, SubIssues: true, Archived: true}},
+		Directories: app.ListDirectories{Projects: []app.VisibleProject{{ID: id, OwnOnly: true}}, States: []app.ListState{{ID: id, Group: "started", Key: "k"}},
+			Labels: names, Assignees: names, Cycles: names, Modules: names, AttachmentCounts: []app.AttachmentCount{{IssueID: id, Count: 1}}}}
+	given := map[string]bool{}
+	for _, c := range []domain.ListCursor{{Order: "label_name", Key: []byte(`"k"`), ID: id}, {Order: "-sub_issues_count", Key: []byte("1"), ID: id},
+		{Order: "label_name", Key: []byte("null"), ID: id}} {
+		in.Query.Order, in.Query.Cursor = c.Order, &c
+		flat, err := listParameters(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		grouped := in
+		grouped.Query.GroupBy, grouped.Query.GroupKey = "label_id", &none
+		groups, err := groupParameters(grouped)
+		if err != nil {
+			t.Fatal(err)
+		}
+		grouped.Query.SubGroupBy, grouped.Query.SubGroupKey = "assignee_id", &none
+		subgroups, err := subgroupParameters(grouped)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := reflect.ValueOf(flat)
+		for _, copied := range []struct {
+			params any
+			own    []string
+		}{{groups, []string{"GroupBy", "GroupKey"}}, {subgroups, []string{"GroupBy", "GroupKey", "SubGroupBy", "SubGroupKey"}}} {
+			got := reflect.ValueOf(copied.params)
+			for n := range got.NumField() {
+				name := got.Type().Field(n).Name
+				if from := want.FieldByName(name); from.IsValid() {
+					if !reflect.DeepEqual(got.Field(n).Interface(), from.Interface()) {
+						t.Errorf("%s.%s = %v; want the ungrouped list's, %v", got.Type().Name(), name, got.Field(n), from)
+					}
+				} else if !slices.Contains(copied.own, name) || got.Field(n).IsZero() {
+					t.Errorf("%s.%s = %v is no parameter of the ungrouped list, nor the grouping given", got.Type().Name(), name, got.Field(n))
+				}
+			}
+			for n := range want.NumField() {
+				if name := want.Type().Field(n).Name; !got.FieldByName(name).IsValid() {
+					t.Errorf("%s has no %s, which the ungrouped list has", got.Type().Name(), name)
+				}
+			}
+		}
+		for n := range want.NumField() {
+			given[want.Type().Field(n).Name] = given[want.Type().Field(n).Name] || !want.Field(n).IsZero()
+		}
+	}
+	for name, ok := range given {
+		if !ok {
+			t.Errorf("no read here gives FlatIssuesParams.%s a value: give it one, and check listParameters sets it", name)
+		}
+	}
+}
+
+// The three statements of a list hold the directories they read and the
+// condition on a work item each in full: written alike, so that a filter
+// changed in one is changed in all three.
+func TestTheListStatementsFilterAlike(t *testing.T) {
+	sections := func(file string) []string {
+		t.Helper()
+		data, err := os.ReadFile("queries/" + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, sql, _ := strings.Cut(string(data), "\nWITH projects AS (\n")
+		directories, filtered, first := strings.Cut(sql, "\n), filtered AS MATERIALIZED (\n")
+		_, filtered, second := strings.Cut(filtered, "\n    FROM ")
+		filter, _, third := strings.Cut(filtered, "\n), ")
+		if !first || !second || !third {
+			t.Fatalf("%s no longer reads its directories, then filters its work items in filtered", file)
+		}
+		return []string{directories, filter}
+	}
+	want := sections("list_issues.sql")
+	for _, file := range []string{"list_issue_groups.sql", "list_issue_subgroups.sql"} {
+		for n, got := range sections(file) {
+			if name := []string{"directories", "filter"}[n]; got != want[n] {
+				t.Errorf("the %s of %s are not those of list_issues.sql:\n%s\nwant\n%s", name, file, got, want[n])
+			}
+		}
+	}
+}
+
 func TestIssueGroupParameters(t *testing.T) {
 	actor, target := uuid.NewV7(), uuid.NewV7()
 	key := "none"
@@ -88,12 +189,6 @@ func TestIssueGroupParameters(t *testing.T) {
 	}
 	if p.ActorID != actor || p.RelationUserID == nil || *p.RelationUserID != target || p.GroupKey == nil || *p.GroupKey != key || p.GroupBy != "label_id" {
 		t.Fatalf("group parameters %+v", p)
-	}
-	value := reflect.ValueOf(p)
-	for n := 0; n < value.NumField(); n++ {
-		if f := value.Field(n); f.Kind() == reflect.Slice && f.IsNil() {
-			t.Errorf("nil group sqlc array %s", value.Type().Field(n).Name)
-		}
 	}
 	for _, bad := range []domain.ListQuery{
 		{Order: "sort_order", Limit: 1},
@@ -120,17 +215,6 @@ func TestIssueSubgroupsParameters(t *testing.T) {
 	}
 	if p.ActorID != actor || p.RelationUserID == nil || *p.RelationUserID != target || p.GroupBy != "label_id" || p.SubGroupBy != "assignee_id" || p.GroupKey == nil || *p.GroupKey != key || p.SubGroupKey == nil || *p.SubGroupKey != key || !p.HasCursor || p.CursorNum == nil || *p.CursorNum != 4607182418800017408 || p.PageSize != 2 {
 		t.Fatalf("cell parameters %+v", p)
-	}
-	for name, isNil := range map[string]bool{
-		"projects": p.ProjectIds == nil, "own": p.ProjectOwn == nil, "states": p.StateIds == nil, "state groups": p.StateGroups == nil, "state keys": p.StateKeys == nil,
-		"labels": p.LabelIds == nil, "label keys": p.LabelKeys == nil, "assignees": p.AssigneeIds == nil, "assignee keys": p.AssigneeKeys == nil,
-		"filter projects": p.FilterProjects == nil, "filter states": p.FilterStates == nil, "filter groups": p.FilterGroups == nil, "priorities": p.FilterPriorities == nil,
-		"creators": p.FilterCreators == nil, "mentions": p.FilterMentions == nil, "subscribers": p.FilterSubscribers == nil, "filter labels": p.FilterLabels == nil, "filter assignees": p.FilterAssignees == nil,
-		"filter cycles": p.FilterCycles == nil, "filter modules": p.FilterModules == nil,
-	} {
-		if isNil {
-			t.Errorf("nil cell sqlc array: %s", name)
-		}
 	}
 	for _, bad := range []domain.ListQuery{
 		{GroupBy: "label_id"}, {SubGroupBy: "assignee_id"}, {GroupBy: "priority", SubGroupBy: "priority"},
