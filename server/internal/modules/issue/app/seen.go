@@ -126,7 +126,7 @@ func (l Locks) seenAt(ctx context.Context, actor uuid.UUID, grant shared.Grant, 
 // (domain.IntakeFacts.AsOf), its effective status, the clock read once and
 // for a snooze alone, so that an answer that does not need the moment
 // reads none; and the work item it duplicates only when that is an
-// undeleted work item of i's project he sees (Issue.HiddenFrom), read by
+// undeleted work item of i's project he sees (IssueRefRow.hiddenFrom), read by
 // its id, for a duplicate alone: one not there, deleted since (design 15
 // D2), of another project or hidden from him is none, so that the answer
 // tells nothing of it.
@@ -138,11 +138,11 @@ func (l Locks) intakeSeen(ctx context.Context, actor uuid.UUID, grant shared.Gra
 	if f.DuplicateToID == nil {
 		return &f, nil
 	}
-	target, found, err := l.issues.GetIssue(ctx, *f.DuplicateToID)
+	target, err := l.issues.IssueRefRows(ctx, []uuid.UUID{*f.DuplicateToID})
 	if err != nil {
 		return nil, err
 	}
-	if !found || target.ProjectID != i.ProjectID || target.HiddenFrom(actor, grant.OwnOnly) {
+	if len(target) == 0 || target[0].ProjectID != i.ProjectID || target[0].hiddenFrom(actor, grant.OwnOnly) {
 		f.DuplicateToID = nil
 	}
 	return &f, nil

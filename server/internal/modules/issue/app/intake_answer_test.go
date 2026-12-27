@@ -106,7 +106,7 @@ func TestADetailAnswersItsIntakeRowAsOfItsMoment(t *testing.T) {
 				calls = append(calls, "Locks.Now")
 			}
 			if tt.read != nil {
-				calls = append(calls, line("GetIssue", *tt.read))
+				calls = append(calls, line("IssueRefRows", []uuid.UUID{*tt.read}))
 			}
 			if !slices.Equal(w.log.calls, calls) {
 				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
@@ -133,7 +133,7 @@ func TestAWriteAnswersItsIntakeRowAtItsMoment(t *testing.T) {
 	}{
 		{"snoozed", domain.Triage{Status: domain.IntakeSnoozed, SnoozedTill: &soon}, intakeOf(domain.IntakeSnoozed, &soonStored, nil), nil},
 		{"a duplicate", domain.Triage{Status: domain.IntakeDuplicate, DuplicateToID: &dup}, intakeOf(domain.IntakeDuplicate, nil, &dup),
-			[]string{line("GetIssue", dup)}},
+			[]string{line("IssueRefRows", []uuid.UUID{dup})}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			c := &locksClockAt{at: later.Add(time.Hour)}

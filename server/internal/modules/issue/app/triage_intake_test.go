@@ -305,7 +305,7 @@ func TestTriageIntakeIssueMovesItsRow(t *testing.T) {
 			}
 			calls = append(calls, line("TriageIntake", id, tt.asked.Status), line("InsertActivities", 1), line("GetIssue", id), counted(id))
 			if tt.asked.DuplicateToID != nil {
-				calls = append(calls, line("GetIssue", dup)) // the answer's target, read as any detail's (M7 P2a spec 2.8)
+				calls = append(calls, line("IssueRefRows", []uuid.UUID{dup})) // the answer's target, read as any detail's (M7 P2a spec 2.8)
 			}
 			if !slices.Equal(w.log.calls, calls) {
 				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
