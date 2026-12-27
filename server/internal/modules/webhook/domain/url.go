@@ -110,6 +110,10 @@ func normalHost(name string, asciiHost func(string) (string, error)) (string, bo
 		return "", false
 	}
 	ascii = strings.ToLower(ascii)
+	// Full-width digits and stops come out as those of an IPv4 literal.
+	if ip, err := netip.ParseAddr(ascii); err == nil && ip.Is4() {
+		return ascii, true
+	}
 	return ascii, isHostName(ascii) && !endsInNumber(ascii)
 }
 
