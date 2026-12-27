@@ -125,6 +125,11 @@ it("has the handles in the table that the caret goes to", async () => {
 
 const sum = (sizes: number[], from: number, to: number) => sizes.slice(from, to).reduce((all, size) => all + size, 0);
 
+/** The line, and what is dragged of a column and of a row, that belong to this table and not to one in its cells. */
+const markersOf = (element: Element) => [
+  ...element.querySelectorAll<HTMLElement>(":scope > .table-drag-marker-container > *"),
+];
+
 describe("while a row or a column is dragged", () => {
   /** jsdom lays nothing out. The table is measured as if each row were as high, and each column as wide, as it says. */
   const layOut = (heights: number[], widths: number[]) => {
@@ -191,6 +196,25 @@ describe("while a row or a column is dragged", () => {
     layOut([20, 20, 20, 20], [50, 50, 50]);
     await drag("row", 0, by, line, left);
   });
+
+  it.each(["row", "column"] as const)(
+    "has the line over the table whose %s it is, not over one in a cell",
+    async (kind) => {
+      const inner = table(row(td("x"), td("y")), row(td("z"), td("w")));
+      await show(table(row(td("a|"), `<td>${inner}</td>`), row(td("c"), td("d"))));
+      layOut([60, 20], [50, 90]);
+      const [outer, nested] = editor.view.dom.querySelectorAll("table");
+      await mouse("mousedown", 0, handles(kind)[0]!);
+      await mouse("mousemove", 100);
+      const [drop, column, rowDrag] = markersOf(outer!);
+      const [line, dragged] = kind === "row" ? [drop!.style.top, rowDrag!] : [drop!.style.left, column!];
+      expect(line).toBe(kind === "row" ? "79px" : "138px");
+      expect(dragged.classList).not.toContain("hidden");
+      expect(markersOf(nested!).map(({ style }) => style.length)).toEqual([0, 0, 0]);
+      await mouse("mouseup", 100);
+      expect(markersOf(outer!).every(({ classList }) => classList.contains("hidden"))).toBe(true);
+    }
+  );
 
   it.each(["row", "column"] as const)("leaves nothing to undo where a merged %s is put back", async (kind) => {
     const merged = td("a|", " colspan='2' rowspan='2'");
