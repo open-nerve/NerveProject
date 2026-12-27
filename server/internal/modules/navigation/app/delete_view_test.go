@@ -42,6 +42,7 @@ type change struct {
 	writers func(*world) []uuid.UUID
 }
 
+// changes are the update, then the deletion.
 var changes = []change{
 	{"update", func(t *testing.T, w *world, id uuid.UUID) error {
 		project, workspace := noWords(w)
@@ -137,7 +138,8 @@ func TestWhoChangesAndDeletesAView(t *testing.T) {
 		{"the workspace's guest, another's", false, false, workspaceGuest, refused, want403, want403},
 		{"the workspace's member, his own", false, true, workspaceMember, nil, nil, nil},
 	} {
-		for _, c := range changes {
+		for i, want := range []func(*testing.T, error){tt.update, tt.delete} {
+			c := changes[i]
 			t.Run(c.name+"/"+tt.name, func(t *testing.T) {
 				w := newWorld()
 				v := acmeView(w)
@@ -149,10 +151,6 @@ func TestWhoChangesAndDeletesAView(t *testing.T) {
 				}
 				decides(tt.grant, tt.rule)(w)
 				err := c.run(t, w, v.ID)
-				want := tt.update
-				if c.name == "delete" {
-					want = tt.delete
-				}
 				if want == nil {
 					c.wantDone(t, w, err)
 					return

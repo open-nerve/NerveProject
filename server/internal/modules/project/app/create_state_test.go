@@ -129,7 +129,7 @@ func TestCreateStateRefuses(t *testing.T) {
 			before := maps.Clone(s.states)
 			_, err := uc.Execute(tt.ctx, tt.project, tt.in)
 			outcome{tt.name, tt.want, tt.calls}.check(t, err, f)
-			if tt.name != "the state answered for another id" && !maps.Equal(s.states, before) {
+			if s.changedAs == (uuid.UUID{}) && !maps.Equal(s.states, before) {
 				t.Errorf("the states after the refusal: %v; want them as they were, %v", s.states, before)
 			}
 		})

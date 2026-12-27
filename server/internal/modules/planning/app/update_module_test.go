@@ -192,18 +192,19 @@ func TestUpdateModuleRefusals(t *testing.T) {
 		p      domain.ModulePatch
 		want   string   // the error's code
 		fields []string // a 422's fields, as "field code"
+		unread bool     // refused by the values given, before anything is read
 	}{
 		{"a blank name, archived", archived, domain.ModulePatch{Name: str(" "), MemberIDs: &[]uuid.UUID{changeNew, changeNew}}, "validation_failed",
-			[]string{"name too_short", "member_ids[1] duplicate"}},
-		{"archived, nothing given", archived, domain.ModulePatch{}, "planning.archived", nil},
-		{"archived, a guest added", archived, domain.ModulePatch{MemberIDs: &[]uuid.UUID{changeGuest}}, "planning.archived", nil},
+			[]string{"name too_short", "member_ids[1] duplicate"}, true},
+		{"archived, nothing given", archived, domain.ModulePatch{}, "planning.archived", nil, false},
+		{"archived, a guest added", archived, domain.ModulePatch{MemberIDs: &[]uuid.UUID{changeGuest}}, "planning.archived", nil, false},
 		{"the start alone after the target", nil, domain.ModulePatch{SetStartDate: true, StartDate: date(t, "2026-11-14")}, "validation_failed",
-			[]string{"start_date not_allowed"}},
+			[]string{"start_date not_allowed"}, false},
 		{"every problem under the lock", nil, domain.ModulePatch{SetTargetDate: true, TargetDate: date(t, "2026-11-01"), SetLeadID: true,
 			LeadID: &changeGuest, MemberIDs: &[]uuid.UUID{changeKept, changeLeft, uuid.NewV7(), changeAdmin}}, "validation_failed",
-			[]string{"target_date not_allowed", "lead_id not_allowed", "member_ids[2] not_allowed"}},
+			[]string{"target_date not_allowed", "lead_id not_allowed", "member_ids[2] not_allowed"}, false},
 		{"a name taken", func(w *lockWorld) { w.updateRefusal = domain.ErrModuleNameTaken },
-			domain.ModulePatch{Name: str("Billing"), MemberIDs: &[]uuid.UUID{changeNew}}, "planning.module_name_taken", nil},
+			domain.ModulePatch{Name: str("Billing"), MemberIDs: &[]uuid.UUID{changeNew}}, "planning.module_name_taken", nil, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := changeWorld(t)
@@ -227,9 +228,8 @@ func TestUpdateModuleRefusals(t *testing.T) {
 			}
 			switch tt.want {
 			case shared.CodeValidationFailed:
-				if decided := slices.Index(w.calls, "Authorize module.write"); tt.name == "a blank name, archived" && len(w.calls) != 0 ||
-					tt.name != "a blank name, archived" && decided < 0 {
-					t.Fatalf("calls %q", w.calls)
+				if decided := slices.Index(w.calls, "Authorize module.write"); tt.unread && len(w.calls) != 0 || !tt.unread && decided < 0 {
+					t.Fatalf("calls %q; want the refusal before any read %v, else after the decision", w.calls, tt.unread)
 				}
 			case "planning.archived":
 				if slices.Contains(w.calls, "Roles") || !slices.Contains(w.calls, "Authorize module.write") {

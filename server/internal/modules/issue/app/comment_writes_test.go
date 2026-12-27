@@ -69,37 +69,38 @@ func noCommentResources(t *testing.T, w *world) {
 	}
 }
 func TestCommentWritePermissions(t *testing.T) {
-	for _, edit := range []bool{true, false} {
-		for _, tt := range []struct {
-			name   string
-			author uuid.UUID
-			grant  shared.Grant
-			own    bool
-			want   error
-		}{
-			{"author", alice, shared.Grant{}, false, nil}, {"admin other author", bob, shared.Grant{ProjectAdmin: true}, false, shared.NewError(shared.KindForbidden, "issue.not_author", "Only the author can edit a comment; only the author or a project administrator can delete it.")},
-			{"creator is not author", bob, shared.Grant{}, true, shared.NewError(shared.KindForbidden, "issue.not_author", "Only the author can edit a comment; only the author or a project administrator can delete it.")},
-			{"admin guest own", bob, adminGuest, true, nil}, {"admin guest hidden", alice, adminGuest, false, shared.NewError(shared.KindNotFound, "issue.comment_not_found", "The comment does not exist, or you cannot see it.")},
-		} {
-			t.Run(line("edit", edit, tt.name), func(t *testing.T) {
+	notAuthor := shared.NewError(shared.KindForbidden, "issue.not_author", "Only the author can edit a comment; only the author or a project administrator can delete it.")
+	hidden := shared.NewError(shared.KindNotFound, "issue.comment_not_found", "The comment does not exist, or you cannot see it.")
+	for _, tt := range []struct {
+		name         string
+		author       uuid.UUID
+		grant        shared.Grant
+		own          bool
+		edit, delete error // nil: done
+	}{
+		{"author", alice, shared.Grant{}, false, nil, nil},
+		{"admin other author", bob, shared.Grant{ProjectAdmin: true}, false, notAuthor, nil},
+		{"creator is not author", bob, shared.Grant{}, true, notAuthor, notAuthor},
+		{"admin guest own", bob, adminGuest, true, notAuthor, nil},
+		{"admin guest hidden", alice, adminGuest, false, hidden, hidden},
+	} {
+		for _, write := range []struct {
+			name string
+			edit bool
+			want error
+		}{{"edit", true, tt.edit}, {"delete", false, tt.delete}} {
+			t.Run(write.name+", "+tt.name, func(t *testing.T) {
 				u, d, w, f := newCommentWrites()
 				f.current.ActorID = tt.author
 				w.auth.grants = []shared.Grant{tt.grant, tt.grant}
 				if tt.own {
 					w.issues.issue.By = alice
 				}
-				want := tt.want
-				if tt.name == "admin other author" && !edit {
-					want = nil
-				}
-				if tt.name == "admin guest own" && edit {
-					want = shared.NewError(shared.KindForbidden, "issue.not_author", "Only the author can edit a comment; only the author or a project administrator can delete it.")
-				}
-				err := executeCommentWrite(edit, u, d, f.current.ID)
-				if want != nil {
-					wantRefused(t, err, want)
+				err := executeCommentWrite(write.edit, u, d, f.current.ID)
+				if write.want != nil {
+					wantRefused(t, err, write.want)
 					noCommentResources(t, w)
-				} else if err != nil || edit && f.updated == nil || !edit && f.deleted == nil {
+				} else if err != nil || write.edit && f.updated == nil || !write.edit && f.deleted == nil {
 					t.Fatalf("answered %v, having updated %+v and deleted %+v; want the write", err, f.updated, f.deleted)
 				}
 			})

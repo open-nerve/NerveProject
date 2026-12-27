@@ -16,6 +16,28 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
+// assetState makes a prepared asset one that a writer's guard is tried with.
+type assetState func(t *testing.T, w assetWorld, a *domain.Asset)
+
+func pending(_ *testing.T, _ assetWorld, a *domain.Asset) { a.Uploaded = false }
+func deleted(_ *testing.T, w assetWorld, a *domain.Asset) {
+	a.DeletedAt, a.DeletedByID = &w.now, &w.user
+}
+func bound(_ *testing.T, w assetWorld, a *domain.Asset)        { a.BoundAt = &w.now }
+func missingFinal(_ *testing.T, _ assetWorld, a *domain.Asset) { a.Metadata.Final = nil }
+func reclaiming(_ *testing.T, _ assetWorld, a *domain.Asset) {
+	a.Metadata.Final.Phase = domain.ObjectReclaiming
+}
+func unchanged(*testing.T, assetWorld, *domain.Asset) {}
+
+// preparedAs is another prepared asset in its place, of the scope and purpose.
+func preparedAs(scope domain.ScopeKind, purpose domain.Purpose) assetState {
+	return func(t *testing.T, w assetWorld, a *domain.Asset) {
+		t.Helper()
+		*a = w.preparedImage(t, scope, purpose)
+	}
+}
+
 type assetWorld struct {
 	pool          *pgxpool.Pool
 	store         *Store

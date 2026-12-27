@@ -229,10 +229,8 @@ func TestTheLockPathsRefusalsInOrder(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newLockWorld()
-			// Every later condition holds too: the project archived and its cycles off.
-			if tt.name != "cycles off" {
-				w.facts[lockProject] = ProjectFacts{WorkspaceID: lockWorkspace, Archived: true}
-			}
+			// Every later condition holds too, unless the case sets the facts itself: the project archived and its cycles off.
+			w.facts[lockProject] = ProjectFacts{WorkspaceID: lockWorkspace, Archived: true}
 			tt.set(w)
 			_, err := w.run(tt.write)
 			if !sameRefusal(err, tt.want) {

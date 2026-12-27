@@ -147,7 +147,7 @@ func TestUpdateLabelRefuses(t *testing.T) {
 			before := maps.Clone(l.labels)
 			_, err := uc.Execute(tt.ctx, tt.id, tt.p)
 			outcome{tt.name, tt.want, tt.calls}.check(t, err, f)
-			if tt.name != "the change answered for another label" && !maps.Equal(l.labels, before) {
+			if l.changedAs == (uuid.UUID{}) && !maps.Equal(l.labels, before) {
 				t.Errorf("the labels after the refusal: %v; want them as they were, %v", l.labels, before)
 			}
 		})

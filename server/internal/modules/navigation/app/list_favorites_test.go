@@ -153,15 +153,17 @@ func TestListFavoritesSheSees(t *testing.T) {
 // not see, also when her role would be refused; a role refused on one she sees is the Authorizer's 403. Neither reads a
 // favorite.
 func TestListFavoritesRefusals(t *testing.T) {
+	notFound := wantErr(domain.ErrWorkspaceNotFound)
 	for _, tt := range []struct {
 		name   string
 		slug   string
 		decide func(shared.Action, shared.Target, bool) (shared.Grant, error)
+		want   func(*testing.T, error)
 		calls  []string
 	}{
-		{"no workspace", "nowhere", nil, []string{"begin read", "slug nowhere", "end read"}},
-		{"a workspace she does not see", "acme", refuse(shared.ErrNotVisible), []string{"begin read", "slug acme", "authorize alice favorite.read acme/-", "end read"}},
-		{"a guest", "acme", refuse(shared.Forbidden()), []string{"begin read", "slug acme", "authorize alice favorite.read acme/-", "end read"}},
+		{"no workspace", "nowhere", nil, notFound, []string{"begin read", "slug nowhere", "end read"}},
+		{"a workspace she does not see", "acme", refuse(shared.ErrNotVisible), notFound, []string{"begin read", "slug acme", "authorize alice favorite.read acme/-", "end read"}},
+		{"a guest", "acme", refuse(shared.Forbidden()), want403, []string{"begin read", "slug acme", "authorize alice favorite.read acme/-", "end read"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newShelf()
@@ -169,11 +171,7 @@ func TestListFavoritesRefusals(t *testing.T) {
 				s.decide = tt.decide
 			}
 			_, err := s.listFavorites().Execute(as(t), tt.slug)
-			if tt.name == "a guest" {
-				wantForbidden(t, err)
-			} else {
-				wantSame(t, err, domain.ErrWorkspaceNotFound)
-			}
+			tt.want(t, err)
 			wantCalls(t, s.world, tt.calls...)
 		})
 	}

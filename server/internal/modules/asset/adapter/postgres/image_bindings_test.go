@@ -182,28 +182,24 @@ func TestImageBindingsProjectInsertThenBind(t *testing.T) {
 	}
 }
 func TestImageBindingsWriterRejectsInvalidState(t *testing.T) {
-	for _, name := range []string{"pending", "deleted", "bound", "wrong revision", "non-image", "missing final", "reclaiming"} {
-		t.Run(name, func(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		set   assetState
+		stale bool // the write's revision is not the row's
+	}{
+		{"pending", pending, false}, {"deleted", deleted, false}, {"bound", bound, false}, {"wrong revision", unchanged, true},
+		{"non-image", func(_ *testing.T, w assetWorld, a *domain.Asset) {
+			*a = w.preparedImage(t, domain.ScopeIssue, domain.IssueAttachment)
+		}, false},
+		{"missing final", missingFinal, false}, {"reclaiming", reclaiming, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
 			w := newAssetWorld(t)
 			a := w.preparedImage(t, domain.ScopeUser, domain.UserAvatar)
-			switch name {
-			case "pending":
-				a.Uploaded = false
-			case "deleted":
-				a.DeletedAt = &w.now
-				a.DeletedByID = &w.user
-			case "bound":
-				a.BoundAt = &w.now
-			case "non-image":
-				a = w.preparedImage(t, domain.ScopeIssue, domain.IssueAttachment)
-			case "missing final":
-				a.Metadata.Final = nil
-			case "reclaiming":
-				a.Metadata.Final.Phase = domain.ObjectReclaiming
-			}
+			tt.set(t, w, &a)
 			a = w.putImage(t, a)
 			revision := a.StorageRevision
-			if name == "wrong revision" {
+			if tt.stale {
 				revision++
 			}
 			err := postgres.NewTxManager(w.pool, time.Second).WithinTx(t.Context(), func(ctx context.Context) error {

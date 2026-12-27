@@ -132,16 +132,17 @@ func TestUpdateCycleRefusals(t *testing.T) {
 		change func(w *lockWorld)
 		p      domain.CyclePatch
 		want   string // the error's code, "" for none
+		unread bool   // refused by the values given, before anything is read
 	}{
-		{"an empty name, completed", shanghai, domain.CyclePatch{Name: str(" ")}, "validation_failed"},
-		{"archived, nothing given", archived, domain.CyclePatch{}, "planning.archived"},
-		{"archived and completed", func(w *lockWorld) { archived(w); shanghai(w) }, domain.CyclePatch{Name: str("x")}, "planning.archived"},
-		{"completed in Shanghai, a name", shanghai, domain.CyclePatch{Name: str("x")}, "planning.cycle_completed"},
-		{"completed, its own name", shanghai, domain.CyclePatch{Name: str("Sprint")}, "planning.cycle_completed"},
-		{"completed, its sort order", shanghai, domain.CyclePatch{SortOrder: ptrTo(1.0)}, ""},
-		{"completed, nothing given", shanghai, domain.CyclePatch{}, ""},
-		{"current in Los Angeles, a name", losAngeles, domain.CyclePatch{Name: str("x")}, ""},
-		{"the start alone after the end", nil, domain.CyclePatch{SetStart: true, Start: date(t, "2026-11-14")}, "validation_failed"},
+		{"an empty name, completed", shanghai, domain.CyclePatch{Name: str(" ")}, "validation_failed", true},
+		{"archived, nothing given", archived, domain.CyclePatch{}, "planning.archived", false},
+		{"archived and completed", func(w *lockWorld) { archived(w); shanghai(w) }, domain.CyclePatch{Name: str("x")}, "planning.archived", false},
+		{"completed in Shanghai, a name", shanghai, domain.CyclePatch{Name: str("x")}, "planning.cycle_completed", false},
+		{"completed, its own name", shanghai, domain.CyclePatch{Name: str("Sprint")}, "planning.cycle_completed", false},
+		{"completed, its sort order", shanghai, domain.CyclePatch{SortOrder: ptrTo(1.0)}, "", false},
+		{"completed, nothing given", shanghai, domain.CyclePatch{}, "", false},
+		{"current in Los Angeles, a name", losAngeles, domain.CyclePatch{Name: str("x")}, "", false},
+		{"the start alone after the end", nil, domain.CyclePatch{SetStart: true, Start: date(t, "2026-11-14")}, "validation_failed", false},
 	} {
 		w := sprintWorld(t)
 		if tt.change != nil {
@@ -157,7 +158,7 @@ func TestUpdateCycleRefusals(t *testing.T) {
 		case tt.want != "" && len(w.updated) != 0:
 			t.Errorf("%s: stored %v", tt.name, w.updated)
 		}
-		if tt.name == "an empty name, completed" && len(w.calls) != 0 {
+		if tt.unread && len(w.calls) != 0 {
 			t.Errorf("a value's problem read %q", w.calls)
 		}
 	}

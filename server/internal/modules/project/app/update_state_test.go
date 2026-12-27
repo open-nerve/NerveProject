@@ -134,7 +134,7 @@ func TestUpdateStateRefuses(t *testing.T) {
 			before := maps.Clone(s.states)
 			_, err := uc.Execute(tt.ctx, tt.id, tt.p)
 			outcome{tt.name, tt.want, tt.calls}.check(t, err, f)
-			if tt.name != "the change answered for another state" && !maps.Equal(s.states, before) {
+			if f.store.changedAs == (uuid.UUID{}) && !maps.Equal(s.states, before) {
 				t.Errorf("the states after the refusal: %v; want them as they were, %v", s.states, before)
 			}
 		})

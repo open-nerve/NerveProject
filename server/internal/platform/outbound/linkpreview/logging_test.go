@@ -18,82 +18,74 @@ import (
 )
 
 func TestCrawlerLogsRedacted(t *testing.T) {
-	for _, tc := range []struct{ name, stage, category, reason string }{
-		{"page_connection", "page", "unreachable", ""}, {"page_timeout", "page", "timeout", ""},
-		{"page_too_large", "page", "too_large", ""}, {"page_status", "page", "http_status", ""},
-		{"page_type", "page", "non_html", ""}, {"page_userinfo", "page", "blocked", ""},
-		{"redirect_blocked", "page", "blocked", ""}, {"redirect_malformed", "page", "blocked", ""},
-		{"redirect_limit", "page", "unreachable", "redirect_limit"},
-		{"icon_blocked", "icon", "blocked", ""}, {"icon_too_large", "icon", "too_large", ""},
-		{"icon_mime", "icon", "invalid_icon_type", ""}, {"icon_status", "icon", "http_status", ""},
-		{"icon_timeout", "icon", "timeout", ""}, {"icon_connection", "icon", "unreachable", ""},
-		{"icon_redirect_limit", "icon", "unreachable", "redirect_limit"},
-		{"icon_redirect_blocked", "icon", "blocked", ""},
+	for _, tc := range []struct {
+		name, stage, category, reason string
+		// at is where the stage's page or icon is: the server, unless "blocked" or "closed".
+		at string
+		// answer is the server's at the stage, blocked the address a redirect must not reach; nil for a server asked
+		// for none.
+		answer func(w http.ResponseWriter, r *http.Request, blocked string)
+		// requests is how many reach the server, the page's before its icon's among them.
+		requests int32
+		// slow has the crawl end at a deadline of its own; malformed has the client itself follow the redirect first,
+		// for the error it gives.
+		slow, malformed bool
+	}{
+		{name: "page_connection", stage: "page", category: "unreachable", at: "closed"},
+		{name: "page_timeout", stage: "page", category: "timeout", answer: neverAnswers, requests: 1, slow: true},
+		{name: "page_too_large", stage: "page", category: "too_large", answer: answers(200, "text/html", 1<<20), requests: 1},
+		{name: "page_status", stage: "page", category: "http_status", answer: answers(503, "text/html", 0), requests: 1},
+		{name: "page_type", stage: "page", category: "non_html", answer: answers(200, "text/plain", 0), requests: 1},
+		{name: "page_userinfo", stage: "page", category: "blocked", at: "blocked"},
+		{name: "redirect_blocked", stage: "page", category: "blocked", answer: redirectsToBlocked, requests: 1},
+		{name: "redirect_malformed", stage: "page", category: "blocked", answer: redirectsTo("/%zz"), requests: 2, malformed: true},
+		{name: "redirect_limit", stage: "page", category: "unreachable", reason: "redirect_limit", answer: redirectsTo("/loop"), requests: 6},
+		{name: "icon_blocked", stage: "icon", category: "blocked", at: "blocked", requests: 1},
+		{name: "icon_too_large", stage: "icon", category: "too_large", answer: answers(200, "image/png", 64<<10), requests: 2},
+		{name: "icon_mime", stage: "icon", category: "invalid_icon_type", answer: answers(200, "image/svg+xml", 0), requests: 2},
+		{name: "icon_status", stage: "icon", category: "http_status", answer: answers(503, "text/html", 0), requests: 2},
+		{name: "icon_timeout", stage: "icon", category: "timeout", answer: neverAnswers, requests: 2, slow: true},
+		{name: "icon_connection", stage: "icon", category: "unreachable", at: "closed", requests: 1},
+		{name: "icon_redirect_limit", stage: "icon", category: "unreachable", reason: "redirect_limit", answer: redirectsTo("/loop"), requests: 7},
+		{name: "icon_redirect_blocked", stage: "icon", category: "blocked", answer: redirectsToBlocked, requests: 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			const query = "QUERY_SENTINEL"
-			const body = "BODY_SENTINEL"
-			const location = "LOCATION_SENTINEL"
 			const href = "HREF_SENTINEL"
 			danger, listener, hits := dangerousFixture(t)
 			blocked := strings.Replace(danger.URL, "http://", "http://USER_SENTINEL:PASS_SENTINEL@", 1)
 			// A closed local listener produces a genuine connection failure without DNS or external traffic.
 			closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 			closed.Close()
+			at := map[string]string{"blocked": blocked, "closed": closed.URL}
 			var requests atomic.Int32
 			s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				requests.Add(1)
 				if tc.stage == "icon" && r.URL.Path == "/page" {
 					icon := "/icon?" + href
-					if tc.name == "icon_blocked" {
-						icon = blocked + "?" + href
+					if tc.at != "" {
+						icon = at[tc.at] + "?" + href
 					}
-					if tc.name == "icon_connection" {
-						icon = closed.URL + "?" + href
-					}
-					response(w, 200, "text/html", `<title>kept</title><link rel="icon" href="`+icon+`">`+body)
+					response(w, 200, "text/html", `<title>kept</title><link rel="icon" href="`+icon+`">`+sentBody)
 					return
 				}
-				switch tc.name {
-				case "page_timeout", "icon_timeout":
-					<-r.Context().Done()
-				case "page_too_large":
-					response(w, 200, "text/html", body+strings.Repeat("x", 1<<20))
-				case "icon_too_large":
-					response(w, 200, "image/png", body+strings.Repeat("x", 64<<10))
-				case "page_status", "icon_status":
-					response(w, 503, "text/html", body)
-				case "page_type":
-					response(w, 200, "text/plain", body)
-				case "icon_mime":
-					response(w, 200, "image/svg+xml", body)
-				case "redirect_blocked", "icon_redirect_blocked":
-					w.Header().Set("Location", blocked+"?"+location)
-					response(w, 302, "text/html", body)
-				case "redirect_malformed":
-					w.Header().Set("Location", "/%zz?"+location)
-					response(w, 302, "text/html", body)
-				case "redirect_limit", "icon_redirect_limit":
-					w.Header().Set("Location", "/loop?"+location)
-					response(w, 302, "text/html", body)
-				default:
-					t.Errorf("unexpected real request for %s", tc.name)
+				if tc.answer == nil {
+					t.Errorf("GET %s; want the server asked for nothing more", r.URL)
 					w.WriteHeader(500)
+					return
 				}
+				tc.answer(w, r, blocked)
 			}))
 			defer s.Close()
 			target := s.URL + "/page?" + query
-			if tc.name == "page_userinfo" {
-				target = blocked + "?" + query
-			}
-			if tc.name == "page_connection" {
-				target = closed.URL + "?" + query
+			if tc.stage == "page" && tc.at != "" {
+				target = at[tc.at] + "?" + query
 			}
 			client := localClient(t)
 			var rawError string
-			if tc.name == "redirect_malformed" {
+			if tc.malformed {
 				_, err := client.Get(t.Context(), target, outbound.Limits{ConnectTimeout: time.Second, Timeout: time.Second, MaxBytes: 1024})
-				if err == nil || !strings.Contains(err.Error(), location) {
+				if err == nil || !strings.Contains(err.Error(), sentLocation) {
 					t.Fatalf("real wrapped error must contain URL sentinel: %v", err)
 				}
 				rawError = err.Error()
@@ -101,7 +93,7 @@ func TestCrawlerLogsRedacted(t *testing.T) {
 			var logs bytes.Buffer
 			logger := slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.Level(math.MinInt)}))
 			ctx := t.Context()
-			if strings.HasSuffix(tc.name, "timeout") {
+			if tc.slow {
 				var cancel context.CancelFunc
 				ctx, cancel = context.WithTimeout(ctx, 200*time.Millisecond)
 				defer cancel()
@@ -117,7 +109,7 @@ func TestCrawlerLogsRedacted(t *testing.T) {
 				wantMetadata(t, got, success(target, value("kept")))
 			}
 			raw := logs.Bytes()
-			secrets := []string{query, "USER_SENTINEL", "PASS_SENTINEL", body, location, href, target, blocked}
+			secrets := []string{query, "USER_SENTINEL", "PASS_SENTINEL", sentBody, sentLocation, href, target, blocked}
 			if rawError != "" {
 				secrets = append(secrets, rawError)
 			}
@@ -155,24 +147,35 @@ func TestCrawlerLogsRedacted(t *testing.T) {
 			if listener.accepted.Load() != 1 || hits.Load() != 1 {
 				t.Errorf("blocked destination got real socket/request: sockets=%d requests=%d (control=1)", listener.accepted.Load(), hits.Load())
 			}
-			wantRequests := int32(1)
-			switch tc.name {
-			case "page_connection", "page_userinfo":
-				wantRequests = 0
-			case "redirect_limit":
-				wantRequests = 6
-			case "redirect_malformed":
-				wantRequests = 2 // One independent error-chain probe, one crawl.
-			case "icon_redirect_limit":
-				wantRequests = 7
-			default:
-				if tc.stage == "icon" && tc.name != "icon_blocked" && tc.name != "icon_connection" {
-					wantRequests = 2
-				}
-			}
-			if requests.Load() != wantRequests {
-				t.Errorf("request count=%d want=%d", requests.Load(), wantRequests)
+			if requests.Load() != tc.requests {
+				t.Errorf("request count=%d want=%d", requests.Load(), tc.requests)
 			}
 		})
 	}
+}
+
+// What the server's answers carry, for the logs not to.
+const (
+	sentBody     = "BODY_SENTINEL"
+	sentLocation = "LOCATION_SENTINEL"
+)
+
+func neverAnswers(_ http.ResponseWriter, r *http.Request, _ string) { <-r.Context().Done() }
+
+// answers is an answer of the type typ, its body the sentinel and size bytes after it.
+func answers(status int, typ string, size int) func(http.ResponseWriter, *http.Request, string) {
+	return func(w http.ResponseWriter, _ *http.Request, _ string) {
+		response(w, status, typ, sentBody+strings.Repeat("x", size))
+	}
+}
+
+func redirectsTo(path string) func(http.ResponseWriter, *http.Request, string) {
+	return func(w http.ResponseWriter, _ *http.Request, _ string) {
+		w.Header().Set("Location", path+"?"+sentLocation)
+		response(w, 302, "text/html", sentBody)
+	}
+}
+
+func redirectsToBlocked(w http.ResponseWriter, r *http.Request, blocked string) {
+	redirectsTo(blocked)(w, r, blocked)
 }

@@ -248,25 +248,27 @@ func pagePreferencesRefusalsInOrder[F domain.PageFilters](t *testing.T, p page[F
 		name string
 		set  func(*lockWorld)
 		want error
+		// fields are a 422's, of the words given: a change's alone, refused before anything is read.
+		fields []shared.FieldError
 	}{
-		{"words", func(w *lockWorld) { w.refusedWords = words; p.remove(w); w.refusal = forbidden }, shared.Invalid(words...)},
-		{"no page", func(w *lockWorld) { p.remove(w); w.refusal = forbidden }, p.notFound},
-		{"project gone", func(w *lockWorld) { delete(w.facts, lockProject); w.refusal = forbidden }, p.notFound},
-		{"project not seen", func(w *lockWorld) { w.refusal = shared.ErrNotVisible }, p.notFound},
-		{"role refused", func(w *lockWorld) { w.refusal = forbidden }, forbidden},
+		{"words", func(w *lockWorld) { w.refusedWords = words; p.remove(w); w.refusal = forbidden }, shared.Invalid(words...), words},
+		{"no page", func(w *lockWorld) { p.remove(w); w.refusal = forbidden }, p.notFound, nil},
+		{"project gone", func(w *lockWorld) { delete(w.facts, lockProject); w.refusal = forbidden }, p.notFound, nil},
+		{"project not seen", func(w *lockWorld) { w.refusal = shared.ErrNotVisible }, p.notFound, nil},
+		{"role refused", func(w *lockWorld) { w.refusal = forbidden }, forbidden, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := p.world()
 			tt.set(w)
 			_, err := p.update(asPrefsCaller(), w, domain.PreferencesPatch[F]{Filters: &p.filters})
 			var got *shared.Error
-			if !sameRefusal(err, tt.want) || (tt.name == "words" && (!errors.As(err, &got) || !reflect.DeepEqual(got.Fields, words))) {
+			if !sameRefusal(err, tt.want) || (tt.fields != nil && (!errors.As(err, &got) || !reflect.DeepEqual(got.Fields, tt.fields))) {
 				t.Fatalf("got %v; want %v", err, tt.want)
 			}
-			if slices.Contains(w.calls, "Share") || len(w.pageChanges) != 0 || (tt.name == "words" && slices.Contains(w.calls, "Begin")) {
+			if slices.Contains(w.calls, "Share") || len(w.pageChanges) != 0 || (tt.fields != nil && slices.Contains(w.calls, "Begin")) {
 				t.Fatalf("calls %q: a refusal took the lock or wrote, or the words' read on", w.calls)
 			}
-			if tt.name == "words" {
+			if tt.fields != nil {
 				return
 			}
 			w = p.world()
