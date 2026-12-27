@@ -30,7 +30,7 @@ import { CommentCardEditForm } from "./edit-form";
 import { EmojiReactionPicker } from "@nerve/propel/emoji-reaction";
 import { ReactionOutline } from "@makeplane/propel/icons";
 import { useMember } from "@/hooks/store/use-member";
-import { useSends } from "@/hooks/use-sends";
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 
 export type TCommentCardDisplayProps = {
   activityOperations: TCommentsOperations;
@@ -65,8 +65,9 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
   const [highlightClassName, setHighlightClassName] = useState("");
   // state
   const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const { sends } = useIssueDetail().rootIssueStore;
   // of the header's picker and the footer's reactions alike
-  const { sending, send } = useSends();
+  const sending = sends.of(comment.id);
   // store hooks
   const { getUserDetails } = useMember();
   // derived values
@@ -102,7 +103,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
   const handleEmojiSelect = async (emoji: string) => {
     if (disabled || !userReactions) return;
     // Operations own scope and refusal feedback.
-    await send(emoji, () => activityOperations.react(comment.id, emoji, userReactions));
+    await sends.send(comment.id, emoji, () => activityOperations.react(comment.id, emoji, userReactions));
   };
 
   return (

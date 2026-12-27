@@ -11,7 +11,6 @@ import { useDetailScope } from "../../issue-detail-widgets/use-detail-scope";
 
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useSends } from "@/hooks/use-sends";
 // types
 import { LabelList, IssueLabelSelectRoot } from "./";
 
@@ -38,7 +37,6 @@ export function IssueLabel(props: TIssueLabel) {
 }
 const IssueLabelContent = observer(function IssueLabelContent(props: TIssueLabel) {
   const { workspaceSlug, projectId, issueId, disabled = false } = props;
-  const { sending, send } = useSends();
   const capture = useDetailScope(workspaceSlug, projectId, issueId, true);
   const { create } = useLabelChanges(capture);
   const run = useDetailCommand(workspaceSlug, projectId, issueId);
@@ -52,7 +50,7 @@ const IssueLabelContent = observer(function IssueLabelContent(props: TIssueLabel
 
   const labelOperations: TLabelOperations = {
     change: (labelId, on) =>
-      send(labelId, () =>
+      root.sends.send(issueId, labelId, () =>
         run(() =>
           root.writes.updateIssue(
             issueId,
@@ -64,7 +62,7 @@ const IssueLabelContent = observer(function IssueLabelContent(props: TIssueLabel
           )
         )
       ),
-    changing: sending,
+    changing: root.sends.of(issueId),
     create: (data, underField, done) => create(projectId, data, underField, done),
   };
 

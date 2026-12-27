@@ -273,9 +273,7 @@ test("C12 (leaving): a file on its way to a work item, which storage does not ta
   await expect(page).toHaveURL(signInPath(pathname));
   await expect(toast(page, "plan.txt did not finish uploading")).toBeVisible();
   await expect(toast(page, "Storage refused the upload. Check its status before uploading again.")).toBeVisible();
-  await expectListPageQuiet(page, watch, {
-    errors: browserName === "firefox" ? [] : [expect.stringContaining("the server responded with a status of 500")],
-  });
+  await expectListPageQuiet(page, watch, { errors: failedLoads(browserName, 500) });
 });
 
 test("C12 (leaving): a description typed as the tab is closed, which the user confirms, is saved: it goes before the pause in typing that would send it", async ({

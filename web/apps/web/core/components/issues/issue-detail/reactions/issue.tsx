@@ -14,7 +14,6 @@ import type { EmojiReactionType } from "@nerve/propel/emoji-reaction";
 import { cn } from "@nerve/utils";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
-import { useSends } from "@/hooks/use-sends";
 import { followInSession } from "@/lib/in-session";
 import { DetailResourceError } from "@/components/issues/issue-detail-widgets/resource-error";
 import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
@@ -42,10 +41,12 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
   const { workspaceSlug, projectId, issueId, currentUser, disabled = false, className = "" } = props;
   const { t } = useTranslation();
   const [isPickerOpen, setIsPickerOpen] = useState(false);
-  // Of this keyed host, whose busy state ends even if its permission proof expired meanwhile.
-  const { sending, send } = useSends();
   const detail = useIssueDetail();
-  const { reaction } = detail;
+  const {
+    reaction,
+    rootIssueStore: { sends },
+  } = detail;
+  const sending = sends.of(issueId);
   const { getUserDetails } = useMember();
   const refusedChange = useRefusedChange();
   const scope = useDetailScope(workspaceSlug, projectId, issueId);
@@ -55,7 +56,7 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
   const react = async (value: string) => {
     const current = scope();
     if (disabled || !current()) return;
-    await send(value, () =>
+    await sends.send(issueId, value, () =>
       followInSession(
         async () =>
           userReactions.has(value)

@@ -112,7 +112,10 @@ async function loaded(reactions = [mine, theirs], disabled = false) {
   read.call.answer(json(200, { data: [{ ...comment, reactions }], next_cursor: null }));
   await read.promise;
   tab.nerve.calls.length = 0;
-  await act(async () =>
+  await drawn(disabled);
+}
+const drawn = (disabled = false) =>
+  act(async () =>
     root.render(
       <StoreContext.Provider value={binding.tab!.app}>
         <MemoryRouter>
@@ -123,7 +126,6 @@ async function loaded(reactions = [mine, theirs], disabled = false) {
       </StoreContext.Provider>
     )
   );
-}
 const button = () =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find(
     (b) => !b.querySelector("button") && b.textContent?.startsWith(emoji)
@@ -157,6 +159,20 @@ it("removesOnlyMineAfterConfirmation, in use but busy meanwhile, and both named 
   await act(async () => binding.tab!.nerve.to(route + "/" + code)[0]!.answer(noContent()));
   expect(rows()).toEqual([theirs]);
   expect(marks()).toEqual(["false", null]);
+  expect(binding.tab!.nerve.calls.map((call) => call.method)).toEqual(["DELETE"]);
+});
+it("still knows what is on its way once its card is drawn again, as a peek closed and opened: no second goes", async () => {
+  await loaded();
+  await act(async () => button().click());
+  const sent = () => binding.tab!.nerve.to(route + "/" + code);
+  await act(async () => until(() => sent().length === 1, "one reaction removal"));
+  await act(async () => root.render(null));
+  await drawn();
+  expect(marks()).toEqual(["true", "true"]);
+  await act(async () => button().click());
+  expect(sent()).toHaveLength(1);
+  await act(async () => sent()[0]!.answer(noContent()));
+  expect([marks(), rows()]).toEqual([["false", null], [theirs]]);
   expect(binding.tab!.nerve.calls.map((call) => call.method)).toEqual(["DELETE"]);
 });
 it.each([403, 409])("keepsCountsOnConflictOrRefusal (%s) and sends combinedEmojiIsOneReaction", async (status) => {
