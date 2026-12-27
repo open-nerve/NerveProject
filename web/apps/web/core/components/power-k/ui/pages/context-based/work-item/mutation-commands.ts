@@ -17,12 +17,13 @@ import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
 import type { WorkItemCommandContext } from "./context";
 import { useWorkItemWrites } from "./writes";
 
-const toggled = (ids: string[], id: string) => (ids.includes(id) ? ids.filter((held) => held !== id) : [...ids, id]);
+/** Where a work item holds each of the sets a press puts something in or takes it out of. */
+const HELD = { labels: "label_ids", assignees: "assignee_ids", modules: "module_ids" } as const;
 
 export function useWorkItemMutationCommands(context: WorkItemCommandContext): TPowerKCommandConfig[] {
   const { root, read, capture } = context;
   const { toggleDeleteIssueModal } = useCommandPalette();
-  const { update, change } = useWorkItemWrites(context);
+  const change = useWorkItemWrites(context);
   const editable = () => !!read()?.canEdit;
   const deletable = () => !!read()?.canDelete;
   const assigned = !!read()?.issue.assignee_ids.includes(root.rootStore.user.data?.id ?? "");
@@ -33,14 +34,15 @@ export function useWorkItemMutationCommands(context: WorkItemCommandContext): TP
   };
   const cyclesEditable = planningEditable("cycles");
   const modulesEditable = planningEditable("modules");
-  // A press assigns the person, or takes off one it is assigned to as nerve confirmed it (the page's ticks): a second
-  // press before nerve answers does not ask back someone taken off, whom nerve may assign no more. The set it makes is
-  // worked out in the work item's turn (change).
-  const assign = (value: unknown) => {
-    const held = read()?.issue.assignee_ids;
+  // A press puts the label, the person or the module on the work item, or takes off one it has as nerve confirmed it
+  // (the page's ticks): a second press before nerve answers does not ask back someone taken off, whom nerve may assign
+  // no more.
+  const toggle = (set: keyof typeof HELD) => (value: unknown) => {
+    const held = read()?.issue[HELD[set]];
     if (typeof value !== "string" || !value || !held) return;
-    return change({ assignees: held.includes(value) ? { remove: [value] } : { add: [value] } });
+    return change({ [set]: held.includes(value) ? { remove: [value] } : { add: [value] } });
   };
+  const assign = toggle("assignees");
   return [
     {
       id: "change_work_item_state",
@@ -54,7 +56,7 @@ export function useWorkItemMutationCommands(context: WorkItemCommandContext): TP
       closeOnSelect: true,
       isEnabled: editable,
       isVisible: editable,
-      onSelect: (value) => (typeof value === "string" && value ? update(() => ({ state_id: value })) : undefined),
+      onSelect: (value) => (typeof value === "string" && value ? change({ state_id: value }) : undefined),
     },
     {
       id: "change_work_item_priority",
@@ -70,7 +72,7 @@ export function useWorkItemMutationCommands(context: WorkItemCommandContext): TP
       isVisible: editable,
       onSelect: (value) => {
         const priority = ISSUE_PRIORITIES.find((item) => item.key === value);
-        if (priority) return update(() => ({ priority: priority.key }));
+        if (priority) return change({ priority: priority.key });
       },
     },
     {
@@ -123,8 +125,7 @@ export function useWorkItemMutationCommands(context: WorkItemCommandContext): TP
     },
     {
       // P7c spec 2.5: its page offers the modules it may join and the archived ones it is in, and stays open. A pick
-      // adds it to one module, or takes it out of one it is in as nerve confirmed it (the page's ticks); the set it
-      // makes is worked out in the work item's turn, of the set it then holds (change).
+      // adds it to one module, or takes it out of one it is in (toggle).
       id: "add_work_item_to_modules",
       i18n_title: "power_k.contextual_actions.work_item.add_to_modules",
       icon: ModuleOutline,
@@ -136,11 +137,7 @@ export function useWorkItemMutationCommands(context: WorkItemCommandContext): TP
       closeOnSelect: false,
       isEnabled: modulesEditable,
       isVisible: modulesEditable,
-      onSelect: (value) => {
-        const held = read()?.issue.module_ids;
-        if (typeof value !== "string" || !value || !held) return;
-        return change({ modules: held.includes(value) ? { remove: [value] } : { add: [value] } });
-      },
+      onSelect: toggle("modules"),
     },
     {
       id: "add_work_item_labels",
@@ -155,16 +152,8 @@ export function useWorkItemMutationCommands(context: WorkItemCommandContext): TP
       isEnabled: editable,
       isVisible: editable,
       onSelect: (value) => {
-        if (
-          typeof value !== "object" ||
-          value === null ||
-          !("id" in value) ||
-          typeof value.id !== "string" ||
-          !value.id
-        )
-          return;
-        const id = value.id;
-        return update((held) => ({ label_ids: toggled(held.label_ids, id) }));
+        if (typeof value !== "object" || value === null || !("id" in value)) return;
+        return toggle("labels")(value.id);
       },
     },
     {

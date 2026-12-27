@@ -172,7 +172,7 @@ it("reads no progress for a batch nerve refuses whole", async () => {
   expect(cycleProgressReads()).toEqual([]);
 });
 
-it("joins the module, its set worked out in the write's turn from the set then held, archived and new ones kept", async () => {
+it("joins the module, in its turn, and names no other it is in", async () => {
   await loadModule(tab.nerve, tab.app.planning.modules, moduleOf(tab.project, "Core", { id: M1 }));
   await loadModules(
     tab.nerve,
@@ -185,7 +185,7 @@ it("joins the module, its set worked out in the write's turn from the set then h
   const elsewhere = track(tab.app.issue.projectIssues.updateIssue("ws", "A", "old", { modules: { add: [DELTA] } }));
   await act(async () => vi.advanceTimersByTimeAsync(100));
   const { promise } = await added(["old"]);
-  expect(writes().map((call) => call.body)).toEqual([{ module_ids: [BETA, GAMMA, DELTA] }]);
+  expect(writes().map((call) => call.body)).toEqual([{ add_module_ids: [DELTA] }]);
   const answer = (call: Call, module_ids: string[], updated_at: string) =>
     act(async () => {
       call.answer(json(200, { ...issueDetailOf("old"), module_ids, updated_at }));
@@ -193,7 +193,7 @@ it("joins the module, its set worked out in the write's turn from the set then h
     });
   await answer(writes()[0]!, [BETA, GAMMA, DELTA], LATER);
   expect(elsewhere.settled).toBe(true);
-  expect(writes()[1]?.body, "the batch's write, in its turn").toEqual({ module_ids: [BETA, GAMMA, DELTA, M1] });
+  expect(writes()[1]?.body, "the batch's write, in its turn").toEqual({ add_module_ids: [M1] });
   await answer(writes()[1]!, [BETA, GAMMA, DELTA, M1], LATEST);
   expect(await promise).toEqual({ confirmedIds: ["old"], failures: [] });
   expect(moduleProgressReads()).toHaveLength(1);

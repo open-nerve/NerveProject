@@ -56,7 +56,7 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
   const react = async (value: string) => {
     const current = scope();
     if (disabled || !current()) return;
-    await sends.send(issueId, value, () =>
+    await sends.press(issueId, value, () =>
       followInSession(
         async () =>
           userReactions.has(value)

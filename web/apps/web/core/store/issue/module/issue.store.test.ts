@@ -305,7 +305,7 @@ async function modulesKnown() {
   nerve.calls.length = 0;
 }
 
-it("removes a work item from the page's module with the modules it holds but that one, worked out in its turn", async () => {
+it("removes a work item from the page's module and from no other, each removal in its turn", async () => {
   const { app, nerve } = tab;
   await modulesKnown();
   const store = app.issue.moduleIssues;
@@ -316,15 +316,19 @@ it("removes a work item from the page's module with the modules it holds but tha
     "PATCH",
     "/api/v0/issues/x",
   ]);
-  expect(fromA.call.body, "the other module and the archived one stay").toEqual({ module_ids: [MB, MC] });
-  // A second removal, from the other module's page, waits for the first: its body is worked out from nerve's answer.
+  expect(fromA.call.body).toEqual({ remove_module_ids: [MA] });
+  // A second removal, from the other module's page, waits for the first.
   const fromB = track(store.removeIssueFromModule("ws", pageOf(MB), "x"));
   await vi.advanceTimersByTimeAsync(1_000);
   expect(nerve.calls).toHaveLength(1);
   fromA.call.answer(json(200, answerOf("x", MB, MC)));
   await fromA.promise;
   await until(() => nerve.calls.length === 2, "the second removal");
-  expect(nerve.calls[1]).toMatchObject({ method: "PATCH", path: "/api/v0/issues/x", body: { module_ids: [MC] } });
+  expect(nerve.calls[1]).toMatchObject({
+    method: "PATCH",
+    path: "/api/v0/issues/x",
+    body: { remove_module_ids: [MB] },
+  });
   expect(rowsOf(pageA), "left the page's module once nerve confirmed it").toEqual(["y"]);
   expect(rowsOf(pageB), "still in the other module").toEqual(["x"]);
   nerve.calls[1]?.answer(json(200, { ...answerOf("x", MC), updated_at: "2026-10-30T00:00:00Z" }));
@@ -344,7 +348,7 @@ it("keeps the modules a work item holds when nerve refuses its removal, and hand
     "PATCH",
     "/api/v0/issues/x",
   ]);
-  expect(refused.call.body).toEqual({ module_ids: [MB, MC] });
+  expect(refused.call.body).toEqual({ remove_module_ids: [MA] });
   refused.call.answer(problem(409, "planning.modules_disabled"));
   await expect(refused.promise).rejects.toMatchObject({ problem: { code: "planning.modules_disabled" } });
   expect(app.issue.issues.getIssueById("x")?.module_ids).toEqual([MA, MB, MC]);

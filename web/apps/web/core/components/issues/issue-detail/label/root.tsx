@@ -23,8 +23,7 @@ export type TIssueLabel = {
 
 export type TLabelOperations = {
   /**
-   * Puts the label on the work item, or takes it off. The request names all its labels, so it is made in its turn, of
-   * those it then has: not of those shown as the user pressed, which would undo a change still out before it.
+   * Puts the label on the work item, or takes it off; nothing while its last change is on its way.
    */
   change: (labelId: string, on: boolean) => Promise<void>;
   /** The labels whose change is on its way. */
@@ -49,19 +48,11 @@ const IssueLabelContent = observer(function IssueLabelContent(props: TIssueLabel
   const issue = getIssueById(issueId);
 
   const labelOperations: TLabelOperations = {
-    change: (labelId, on) =>
-      root.sends.send(issueId, labelId, () =>
-        run(() =>
-          root.writes.updateIssue(
-            issueId,
-            ({ label_ids }) => ({
-              label_ids: on ? [...new Set([...label_ids, labelId])] : label_ids.filter((id) => id !== labelId),
-            }),
-            undefined,
-            root.scope(workspaceSlug, projectId)
-          )
-        )
-      ),
+    change: async (labelId, on) => {
+      if (root.sends.of(issueId).has(labelId)) return;
+      const labels = on ? { add: [labelId] } : { remove: [labelId] };
+      await run(() => root.writes.changeIssue(issueId, { labels }, root.scope(workspaceSlug, projectId)));
+    },
     changing: root.sends.of(issueId),
     create: (data, underField, done) => create(projectId, data, underField, done),
   };

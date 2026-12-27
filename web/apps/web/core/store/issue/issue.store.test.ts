@@ -389,7 +389,12 @@ it("parallelPartsShareOneVerificationRound", async () => {
   const writing = await requestedIssue(
     tab.nerve,
     () =>
-      tab.app.issue.writes.updateIssue("x", () => ({ label_ids: ["C"] }), undefined, tab.app.issue.scope("ws", "A")),
+      tab.app.issue.writes.updateIssue(
+        "x",
+        () => ({ labels: { add: ["C"] } }),
+        undefined,
+        tab.app.issue.scope("ws", "A")
+      ),
     ["PATCH", "/api/v0/issues/x"]
   );
   const refreshing = binding.refreshStale([{ group: "A" }, { group: "B" }]);

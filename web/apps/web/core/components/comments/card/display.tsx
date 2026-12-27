@@ -103,7 +103,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
   const handleEmojiSelect = async (emoji: string) => {
     if (disabled || !userReactions) return;
     // Operations own scope and refusal feedback.
-    await sends.send(comment.id, emoji, () => activityOperations.react(comment.id, emoji, userReactions));
+    await sends.press(comment.id, emoji, () => activityOperations.react(comment.id, emoji, userReactions));
   };
 
   return (

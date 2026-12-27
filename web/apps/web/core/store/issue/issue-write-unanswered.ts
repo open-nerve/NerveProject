@@ -1,5 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { Issue, IssueDetail, IssueUpdate } from "@nerve/api-client";
+import type { Issue, IssueDetail } from "@nerve/api-client";
+import type { IssueChange } from "@nerve/types";
 import { isUnanswered, NotMadeError } from "@/lib/api-error";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { isMade } from "./issue-write-fields";
@@ -13,7 +14,7 @@ import type { WritesRoot } from "./issue-write-confirm";
 export async function answerOrRead(
   root: WritesRoot,
   held: Issue,
-  body: IssueUpdate,
+  change: IssueChange,
   request: () => Promise<IssueDetail>
 ): Promise<IssueDetail> {
   try {
@@ -24,7 +25,7 @@ export async function answerOrRead(
     const read = await root.api.get(held.id).catch((again: unknown) => {
       throw again instanceof SessionChangedError ? again : error;
     });
-    if (isMade(body, held, read)) return read;
+    if (isMade(change, held, read)) return read;
     root.issues.acceptRead(read, token);
     throw new NotMadeError(error);
   }

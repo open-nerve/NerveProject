@@ -165,7 +165,7 @@ function CommentReactions() {
 }
 function Palette() {
   const writes = useWorkItemWrites(useWorkItemCommandContext());
-  change = () => writes.change(HIGH);
+  change = () => writes(HIGH);
   return null;
 }
 function Subscription() {

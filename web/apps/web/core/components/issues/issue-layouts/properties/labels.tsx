@@ -23,6 +23,8 @@ export interface IIssuePropertyLabels {
   projectId: string | null;
   issueName?: string;
   value: string[];
+  /** The labels whose change is on its way (WorkItemLabelSelectBase). */
+  changing?: ReadonlySet<string>;
   onChange: (data: string[]) => void | Promise<void>;
   disabled?: boolean;
   hideDropdownArrow?: boolean;
@@ -139,6 +141,7 @@ export const IssuePropertyLabels = observer(function IssuePropertyLabels(props: 
     projectId,
     issueName,
     value,
+    changing,
     onChange,
     onClose,
     disabled,
@@ -157,84 +160,62 @@ export const IssuePropertyLabels = observer(function IssuePropertyLabels(props: 
   const storeLabels = useIssueLabels(workspaceSlug, projectId);
 
   const projectLabels = storeLabels ?? [];
+  const shown = projectLabels.filter((label) => value.includes(label.id));
 
+  // One picker whatever it shows: what the user picks in it changes that, and the picker stays open for the next.
   return (
-    <>
-      {value.length > 0 ? (
-        value.length <= maxRender ? (
-          projectLabels
-            ?.filter((l) => value.includes(l?.id))
-            .map((label) => (
-              <LabelDropdown
-                issueName={issueName}
-                onClose={onClose}
-                disabled={disabled}
-                key={label.id}
-                projectId={projectId}
-                value={value}
-                onChange={onChange}
-                buttonClassName={buttonClassName}
-                hideDropdownArrow={hideDropdownArrow}
-                fullWidth={fullWidth}
-                fullHeight={fullHeight}
-                label={
-                  <LabelItem
-                    label={label}
-                    isMobile={isMobile}
-                    renderByDefault={renderByDefault}
-                    disabled={disabled}
-                    fullWidth={fullWidth}
-                    noLabelBorder={noLabelBorder}
-                  />
-                }
-              />
-            ))
-        ) : (
-          <LabelDropdown
-            issueName={issueName}
-            onClose={onClose}
-            disabled={disabled}
-            projectId={projectId}
-            value={value}
-            onChange={onChange}
-            hideDropdownArrow={hideDropdownArrow}
-            buttonClassName={buttonClassName}
+    <LabelDropdown
+      issueName={issueName}
+      onClose={onClose}
+      disabled={disabled}
+      projectId={projectId}
+      value={value}
+      changing={changing}
+      onChange={onChange}
+      hideDropdownArrow={hideDropdownArrow}
+      className={cn("max-w-full shrink", !fullHeight && "h-auto min-h-5")}
+      buttonClassName={buttonClassName}
+      fullWidth={fullWidth}
+      fullHeight={fullHeight}
+      label={
+        value.length === 0 ? (
+          <NoLabel
+            isMobile={isMobile}
+            noLabelBorder={noLabelBorder}
             fullWidth={fullWidth}
-            fullHeight={fullHeight}
-            label={
-              <LabelSummary
+            placeholderText={placeholderText}
+          />
+        ) : value.length > maxRender ? (
+          <LabelSummary
+            isMobile={isMobile}
+            fullWidth={fullWidth}
+            noLabelBorder={noLabelBorder}
+            disabled={disabled}
+            projectLabels={projectLabels}
+            value={value}
+          />
+        ) : (
+          <span
+            className={cn(
+              "flex max-w-full flex-wrap items-center gap-2",
+              fullWidth && "w-full",
+              fullHeight && "h-full"
+            )}
+          >
+            {shown.map((label) => (
+              <LabelItem
+                key={label.id}
+                label={label}
                 isMobile={isMobile}
+                renderByDefault={renderByDefault}
+                disabled={disabled}
                 fullWidth={fullWidth}
                 noLabelBorder={noLabelBorder}
-                disabled={disabled}
-                projectLabels={projectLabels}
-                value={value}
               />
-            }
-          />
+            ))}
+          </span>
         )
-      ) : (
-        <LabelDropdown
-          issueName={issueName}
-          onClose={onClose}
-          disabled={disabled}
-          projectId={projectId}
-          value={value}
-          onChange={onChange}
-          hideDropdownArrow={hideDropdownArrow}
-          buttonClassName={buttonClassName}
-          fullWidth={fullWidth}
-          fullHeight={fullHeight}
-          label={
-            <NoLabel
-              isMobile={isMobile}
-              noLabelBorder={noLabelBorder}
-              fullWidth={fullWidth}
-              placeholderText={placeholderText}
-            />
-          }
-        />
-      )}
-    </>
+      }
+    />
   );
 });

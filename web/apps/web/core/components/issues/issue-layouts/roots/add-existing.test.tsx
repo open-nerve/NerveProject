@@ -338,7 +338,7 @@ describe("what nerve does not add once the dialog is closed", () => {
   );
 });
 
-it("lists the project's work items but the module's, and joins one to the module, keeping its other modules", async () => {
+it("lists the project's work items but the module's, and joins one to the module", async () => {
   await emptyPage("module");
   await searched("module", [item("x", 1, { module_ids: [BETA, GAMMA] }), item("z", 2, { module_ids: [M1] })]);
   expect(page.searches()[0]!.query).toEqual({ project_id: "A", limit: "100" });
@@ -346,7 +346,7 @@ it("lists the project's work items but the module's, and joins one to the module
   await act(async () => selectionButton("issue.select.select_all").click());
   await act(async () => selectionButton("issue.select.add_selected").click());
   await until(() => writes().length === 1, "the write");
-  expect(writes()[0]!.body).toEqual({ module_ids: [BETA, GAMMA, M1] });
+  expect(writes()[0]!.body).toEqual({ add_module_ids: [M1] });
   await act(async () => {
     writes()[0]!.answer(json(200, { ...issueDetailOf("x"), module_ids: [BETA, GAMMA, M1], updated_at: LATER }));
     await vi.advanceTimersByTimeAsync(400);

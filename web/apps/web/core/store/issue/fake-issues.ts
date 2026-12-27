@@ -4,6 +4,7 @@ import type {
   IssueDetail,
   IssueListPage,
   IssueLink,
+  IssueUpdate,
   IssueComment,
   IssueReaction,
   IssueActivity,
@@ -14,6 +15,7 @@ import { expect } from "vitest";
 import { rowParts, type Group } from "@/lib/paged-groups";
 import type { Endpoint, FakeNerve } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
+import { setAfter } from "@/lib/set-change";
 import type { IssueListBinding } from "./helpers/issue-list-binding";
 
 /** A complete service response fixture, never used to fill a production create request. */
@@ -51,6 +53,19 @@ export const issueDetailOf = (id: string, projectId = "A"): IssueDetail => ({
   is_subscribed: false,
   intake: null,
 });
+
+/** The work item as nerve makes it of an update's request: its fields as given, its sets by what goes in and out. */
+export function updatedBy(issue: IssueDetail, body: unknown): IssueDetail {
+  const { add_label_ids, remove_label_ids, add_assignee_ids, remove_assignee_ids, ...rest } = body as IssueUpdate;
+  const { add_module_ids, remove_module_ids, ...fields } = rest;
+  return {
+    ...issue,
+    ...(fields as Partial<IssueDetail>),
+    label_ids: setAfter(issue.label_ids, { add: add_label_ids, remove: remove_label_ids }),
+    assignee_ids: setAfter(issue.assignee_ids, { add: add_assignee_ids, remove: remove_assignee_ids }),
+    module_ids: setAfter(issue.module_ids, { add: add_module_ids, remove: remove_module_ids }),
+  };
+}
 
 /** A flat server page; opaque continuation tokens are copied, never interpreted. */
 export const issuePageOf = (data: Issue[], nextCursor: string | null = null): IssueListPage => ({

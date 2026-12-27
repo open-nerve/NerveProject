@@ -12,7 +12,8 @@ import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { MemberDropdown } from "@/components/dropdowns/member/dropdown";
-import { assigneeSetChange } from "@/lib/assignee-set";
+import { setChange } from "@/lib/set-change";
+import { useSetChangesOut } from "@/components/issues/use-set-changes-out";
 
 type Props = {
   issue: Issue;
@@ -24,13 +25,15 @@ type Props = {
 export const SpreadsheetAssigneeColumn = observer(function SpreadsheetAssigneeColumn(props: Props) {
   const { issue, onChange, disabled, onClose } = props;
   const { t } = useTranslation();
+  const changing = useSetChangesOut(issue.id);
 
   return (
     <div className="h-11 border-b-[0.5px] border-subtle">
       <MemberDropdown
         value={issue?.assignee_ids ?? []}
+        changing={changing}
         onChange={(data) => {
-          onChange(issue, { assignees: assigneeSetChange(issue.assignee_ids, data) });
+          onChange(issue, { assignees: setChange(issue.assignee_ids, data) });
         }}
         projectId={issue?.project_id ?? undefined}
         disabled={disabled}

@@ -49,6 +49,7 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
     buttonContainerClassName,
     buttonVariant,
     busy,
+    changing,
     className = "",
     disabled = false,
     dropdownArrow = false,
@@ -162,7 +163,7 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
           </div>
         ),
         // no one suspended is picked, but one who is on it already is taken off it
-        disabled: takenOff.includes(userId) || (suspended && !several.includes(userId)),
+        disabled: takenOff.includes(userId) || (suspended && !several.includes(userId)) || changing?.has(userId),
       };
     }),
     former.concat(value ?? []),

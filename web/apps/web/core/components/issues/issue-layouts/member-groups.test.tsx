@@ -324,7 +324,9 @@ it.each(layouts)(
     await show({ layout, grouping: "assignees" });
     await drag("x", ["u-Ann"], ["u-Leo"]);
     expect(toasts).toEqual([]);
-    expect(tab.nerve.calls.map(({ body }) => body)).toEqual([{ assignee_ids: ["u-Leo"], sort_order: 65535 }]);
+    expect(tab.nerve.calls.map(({ body }) => body)).toEqual([
+      { remove_assignee_ids: ["u-Ann"], add_assignee_ids: ["u-Leo"], sort_order: 65535 },
+    ]);
   }
 );
 
@@ -344,13 +346,19 @@ it("lets it be dragged into their lane of a board too", async () => {
   await show({ layout: "lanes", grouping: "priority", lanes: "assignees" });
   await drag("x", ["none", "u-Ann"], ["none", "u-Leo"]);
   expect(toasts).toEqual([]);
-  expect(tab.nerve.calls.map(({ body }) => body)).toEqual([{ assignee_ids: ["u-Leo"], sort_order: 65535 }]);
+  expect(tab.nerve.calls.map(({ body }) => body)).toEqual([
+    { remove_assignee_ids: ["u-Ann"], add_assignee_ids: ["u-Leo"], sort_order: 65535 },
+  ]);
 });
 
 describe.each(layouts)("a former member's group in the %s", (layout) => {
   it.each([
     { to: "u-Leo", what: "reorders its work items", sends: { sort_order: 65555 } },
-    { to: "u-Ann", what: "hands them to a member", sends: { assignee_ids: ["u-Ann"], sort_order: 65535 } },
+    {
+      to: "u-Ann",
+      what: "hands them to a member",
+      sends: { remove_assignee_ids: ["u-Leo"], add_assignee_ids: ["u-Ann"], sort_order: 65535 },
+    },
   ])("$what by drag", async ({ to, sends }) => {
     const leos = ["x", "y"].map((id, at) => listIssue(id, 10 * (at + 1), { assignee_ids: ["u-Leo"] }));
     await list({ group_by: "assignee_id" }, { total: 2, groups: [group("u-Leo", leos)] });

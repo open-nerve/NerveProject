@@ -1,4 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import type { IssueChange } from "@nerve/types";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { issueDetailOf, issueOf, issueStoreTab, requestedIssue } from "./fake-issues";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
@@ -98,7 +99,7 @@ it("group consumer passes neighbor IDs and computes legal none values from held 
   expect(typeof body).toBe("function");
   expect(body({ ...issueOf("x"), priority: "high", assignee_ids: ["u"] })).toEqual({
     priority: "none",
-    assignee_ids: [],
+    assignees: { remove: ["u"] },
   });
   expect(drop).toEqual({ group: "none", subgroup: "none", beforeId: "neighbor", afterId: undefined });
 });
@@ -207,7 +208,7 @@ it("update whitelist never sends a full entity", async () => {
     () =>
       tab.app.issue.writes.updateIssue(
         "x",
-        (held) => ({ ...held, sort_order: 2000 }),
+        (held) => ({ ...held, sort_order: 2000 }) as unknown as IssueChange,
         { group: "" },
         tab.app.issue.scope("ws", "A")
       ),
@@ -282,7 +283,7 @@ it.each(["labels", "assignees"] as const)(
         ),
       ["PATCH", "/api/v0/issues/x"]
     );
-    expect(update.call.body).toEqual({ priority: "none", [key]: [], sort_order: 65535 });
+    expect(update.call.body).toEqual({ priority: "none", [`remove_${key}`]: ["old"], sort_order: 65535 });
     update.call.answer(json(200, issueDetailOf("x")));
     await update.promise;
   }
@@ -500,43 +501,50 @@ it("a drag waiting for another issue preserves its initiating permission lifetim
   await expect(next).rejects.toBeInstanceOf(SessionChangedError);
 });
 
-it.each(["labels", "assignees"] as const)("moving one %s group preserves the latest other values", async (field) => {
-  const root = tab.app.issue;
-  const binding = await loadBinding(1, []);
-  runInAction(() => {
-    root.projectIssues.currentList = binding;
-  });
-  const key = field === "labels" ? "label_ids" : "assignee_ids";
-  root.acceptListIssues(
-    [{ ...issueOf("x"), [key]: ["source", "other", "destination"], updated_at: "2026-10-29T00:00:00Z" }],
-    root.captureRead()
-  );
-  const update = await requestedIssue(
-    tab.nerve,
-    () =>
-      handleGroupDragDrop(
-        { id: "x", groupId: "source" },
-        { id: undefined, groupId: "destination" },
-        root.issues.getIssueById,
-        root.projectIssues.getIssueIds,
-        (project, id, body, drop) => root.projectIssues.dropIssue("ws", project, id, body, drop),
-        field,
-        undefined
-      ),
-    ["PATCH", "/api/v0/issues/x"]
-  );
-  expect(update.call.body).toEqual({ [key]: ["other", "destination"], sort_order: 65535 });
-  update.call.answer(
-    json(200, {
-      ...issueDetailOf("x"),
-      [key]: ["other", "destination"],
+it.each(["labels", "assignees"] as const)(
+  "moving one %s group leaves the source for the destination, and names no other",
+  async (field) => {
+    const root = tab.app.issue;
+    const binding = await loadBinding(1, []);
+    runInAction(() => {
+      root.projectIssues.currentList = binding;
+    });
+    const key = field === "labels" ? "label_ids" : "assignee_ids";
+    root.acceptListIssues(
+      [{ ...issueOf("x"), [key]: ["source", "other", "destination"], updated_at: "2026-10-29T00:00:00Z" }],
+      root.captureRead()
+    );
+    const update = await requestedIssue(
+      tab.nerve,
+      () =>
+        handleGroupDragDrop(
+          { id: "x", groupId: "source" },
+          { id: undefined, groupId: "destination" },
+          root.issues.getIssueById,
+          root.projectIssues.getIssueIds,
+          (project, id, body, drop) => root.projectIssues.dropIssue("ws", project, id, body, drop),
+          field,
+          undefined
+        ),
+      ["PATCH", "/api/v0/issues/x"]
+    );
+    expect(update.call.body).toEqual({
+      [`remove_${key}`]: ["source"],
+      [`add_${key}`]: ["destination"],
       sort_order: 65535,
-      updated_at: "2026-10-30T00:00:00Z",
-    })
-  );
-  await update.promise;
-  expect(root.issues.getIssueById("x")![key]).toEqual(["other", "destination"]);
-});
+    });
+    update.call.answer(
+      json(200, {
+        ...issueDetailOf("x"),
+        [key]: ["other", "destination"],
+        sort_order: 65535,
+        updated_at: "2026-10-30T00:00:00Z",
+      })
+    );
+    await update.promise;
+    expect(root.issues.getIssueById("x")![key]).toEqual(["other", "destination"]);
+  }
+);
 
 it.each([
   { lower: 8e307, upper: 1.6e308, midpoint: 1.2e308 },

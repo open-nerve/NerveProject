@@ -124,7 +124,7 @@ it("a cycle page's list follows confirmed moves and creations by the answered cy
   expect(project.value?.total).toBe(5);
 });
 
-// M6 P6b spec 2.5, R5, R6: the writes pass the caller's modules through, the whole set; nerve alone decides on them.
+// M6 P6b spec 2.5, R5, R6: the writes pass the caller's modules through; nerve alone decides on them.
 it("a creation sends the modules it is created in", async () => {
   const { app, nerve } = tab;
   const request = await requestedIssue(
@@ -138,7 +138,7 @@ it("a creation sends the modules it is created in", async () => {
   expect(app.issue.issues.getIssueById("R1")?.module_ids).toEqual([M1, M2]);
 });
 
-it.each([[[M2]], [[]]])("an update sends the modules %j it is in afterwards", async (module_ids) => {
+it.each([[[M2]], [[]]])("an update sends the modules it leaves and those it joins, %j", async (module_ids) => {
   await listed({}, [listIssue("a", 1, { module_ids: [M1] })]);
   const { app, nerve } = tab;
   const request = await requestedIssue(
@@ -146,7 +146,8 @@ it.each([[[M2]], [[]]])("an update sends the modules %j it is in afterwards", as
     () => app.issue.projectIssues.updateIssue("ws", "A", "a", { modules: { remove: [M1], add: module_ids } }),
     ["PATCH", "/api/v0/issues/a"]
   );
-  expect(request.call.body).toEqual({ module_ids });
+  const joined = module_ids.length > 0 ? { add_module_ids: module_ids } : {};
+  expect(request.call.body).toEqual({ remove_module_ids: [M1], ...joined });
   request.call.answer(json(200, { ...issueDetailOf("a"), sort_order: 1, module_ids, updated_at: LATER }));
   await request.promise;
   expect(app.issue.issues.getIssueById("a")?.module_ids).toEqual(module_ids);

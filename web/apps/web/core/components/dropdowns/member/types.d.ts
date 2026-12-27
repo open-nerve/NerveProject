@@ -3,6 +3,8 @@ import type { TDropdownProps } from "../types";
 export type MemberDropdownProps = TDropdownProps & {
   /** What was picked in it is on its way: it takes no other pick until that is over, and keeps the focus. */
   busy?: boolean;
+  /** The members whose pick, of several, is on its way: each waits, and no other does. */
+  changing?: ReadonlySet<string>;
   dropdownArrow?: boolean;
   dropdownArrowClassName?: string;
   placeholder?: string;

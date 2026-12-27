@@ -3,7 +3,8 @@
 // A change of a work item whose request brought no answer: nerve may have made it. The work item read again, once,
 // says; the change is refused as not made only when it is not there.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { IssueDetail, IssueUpdate } from "@nerve/api-client";
+import type { IssueDetail } from "@nerve/api-client";
+import type { IssueChange } from "@nerve/types";
 import { isUnanswered, NotMadeError } from "@/lib/api-error";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
@@ -43,8 +44,8 @@ const nth = async (n: number): Promise<Call> => {
   await until(() => tab.nerve.calls.length >= n, `request ${n}`);
   return tab.nerve.calls[n - 1]!;
 };
-const change = (body: IssueUpdate) =>
-  track(tab.app.issue.writes.updateIssue("x", () => body, undefined, tab.app.issue.scope("ws", "A")));
+const change = (made: IssueChange) =>
+  track(tab.app.issue.writes.updateIssue("x", () => made, undefined, tab.app.issue.scope("ws", "A")));
 const silences: [string, (call: Call) => void][] = [
   ["the network gives none", (call) => call.fail()],
   ["a proxy answers in its place", (call) => call.answer(new Response("Gateway timeout", { status: 504 }))],
@@ -100,7 +101,7 @@ it("the change after it waits for what the read says, and the user's changes cou
   expect([first.error, second.error, sent()]).toEqual([undefined, undefined, ["PATCH", "GET", "PATCH"]]);
 });
 
-it.each<[string, IssueUpdate, Partial<IssueDetail>, boolean]>([
+it.each<[string, IssueChange, Partial<IssueDetail>, boolean]>([
   [
     "a text in nerve's own writing",
     { description_html: "<p>Mine</p>" },
@@ -109,11 +110,10 @@ it.each<[string, IssueUpdate, Partial<IssueDetail>, boolean]>([
   ],
   ["another's text", { description_html: "<p>Mine</p>" }, { description_html: "<p>Theirs</p>" }, false],
   ["no mark on the same words", { description_html: "<p><b>Before</b></p>" }, {}, false],
-  ["the labels, in another order", { label_ids: ["a", "b"] }, { label_ids: ["b", "a"] }, true],
-  ["another set of labels", { label_ids: ["a", "b"] }, { label_ids: ["a", "b", "c"] }, false],
-  ["a label added beside another's", { add_label_ids: ["a"] }, { label_ids: ["l-old", "theirs", "a"] }, true],
-  ["no label added", { add_label_ids: ["a"] }, { label_ids: ["l-old", "theirs"] }, false],
-  ["no label taken off", { remove_label_ids: ["l-old"] }, {}, false],
+  ["a label added beside another's", { labels: { add: ["a"] } }, { label_ids: ["l-old", "theirs", "a"] }, true],
+  ["no label added", { labels: { add: ["a"] } }, { label_ids: ["l-old", "theirs"] }, false],
+  ["no label taken off", { labels: { remove: ["l-old"] } }, {}, false],
+  ["the assignee, no module", { assignees: { add: ["u"] }, modules: { add: ["m"] } }, { assignee_ids: ["u"] }, false],
   ["a field cleared", { target_date: null }, { target_date: null }, true],
   [
     "one field of the two",

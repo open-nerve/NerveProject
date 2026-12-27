@@ -5,7 +5,7 @@ import { act, createContext, useContext, useMemo, type ReactElement } from "reac
 import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { IssueDetail, ProjectRole, WorkspaceRole } from "@nerve/api-client";
+import type { Issue, IssueDetail, IssueUpdate, ProjectRole, WorkspaceRole } from "@nerve/api-client";
 import { AlertModalCore, CustomMenu, CustomSelect } from "@nerve/ui";
 import { PowerKCommandRegistry } from "@/components/power-k/core/registry";
 import { ShortcutHandler } from "@/components/power-k/core/shortcut-handler";
@@ -138,29 +138,34 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-it.each([
+it.each<[string, unknown, IssueUpdate, Partial<Issue>?]>([
   ["change_work_item_state", "state-next", { state_id: "state-next" }],
   ["change_work_item_priority", "high", { priority: "high" }],
-  ["change_work_item_assignees", "member-next", { assignee_ids: ["member-next"] }],
-  ["assign_work_item_to_me", undefined, { assignee_ids: ["u-actor"] }],
-  ["add_work_item_labels", { id: "label-next" }, { label_ids: ["label-next"] }],
+  [
+    "change_work_item_assignees",
+    "member-next",
+    { add_assignee_ids: ["member-next"] },
+    { assignee_ids: ["member-next"] },
+  ],
+  ["assign_work_item_to_me", undefined, { add_assignee_ids: ["u-actor"] }, { assignee_ids: ["u-actor"] }],
+  ["add_work_item_labels", { id: "label-next" }, { add_label_ids: ["label-next"] }, { label_ids: ["label-next"] }],
   ["add_work_item_to_cycle", "c-A-Sprint", { cycle_id: "c-A-Sprint" }],
-  ["add_work_item_to_modules", "m-A-Alpha", { module_ids: ["m-A-Alpha"] }],
-])("commandWritesOnlyNativeFieldsInCurrentScope: %s waits for confirmation", async (id, value, body) => {
+  ["add_work_item_to_modules", "m-A-Alpha", { add_module_ids: ["m-A-Alpha"] }, { module_ids: ["m-A-Alpha"] }],
+])("commandWritesOnlyNativeFieldsInCurrentScope: %s waits for confirmation", async (id, value, body, after = body) => {
   await setup();
   await start(id, value);
   await act(async () => until(() => patches().length === 1, "native command"));
   expect(patches()[0]).toMatchObject({ path: "/api/v0/issues/x", body });
   expect(patches()[0]!.body).toEqual(body);
   expect(tab.app.issue.issues.getIssueById("x")).toEqual(issue);
-  await act(async () => patches()[0]!.answer(json(200, { ...issue, ...body, updated_at: "2026-10-30T01:00:00Z" })));
-  expect(tab.app.issue.issues.getIssueById("x")).toMatchObject(body);
+  await act(async () => patches()[0]!.answer(json(200, { ...issue, ...after, updated_at: "2026-10-30T01:00:00Z" })));
+  expect(tab.app.issue.issues.getIssueById("x")).toMatchObject(after);
 });
 
 it.each([
   ["change_work_item_assignees", "first", "second", "assignee_ids"],
   ["add_work_item_labels", { id: "first" }, { id: "second" }, "label_ids"],
-])("%s derives each queued toggle from the preceding confirmed value", async (id, first, second, field) => {
+])("%s sends each queued toggle in its turn, what it puts on alone", async (id, first, second, field) => {
   await setup();
   await start(id, first);
   await act(async () => until(() => patches().length === 1, "first toggle"));
@@ -170,7 +175,7 @@ it.each([
     patches()[0]!.answer(json(200, { ...issue, [field]: ["first"], updated_at: "2026-10-30T01:00:00Z" }))
   );
   await act(async () => until(() => patches().length === 2, "queued toggle"));
-  expect(patches()[1]!.body).toEqual({ [field]: ["first", "second"] });
+  expect(patches()[1]!.body).toEqual({ [`add_${field}`]: ["second"] });
   await act(async () =>
     patches()[1]!.answer(json(200, { ...issue, [field]: ["first", "second"], updated_at: "2026-10-30T02:00:00Z" }))
   );
@@ -178,21 +183,24 @@ it.each([
 });
 
 it.each([
-  { who: "on it", on: ["first", "second"], after: ["second"] },
-  { who: "not on it", on: ["second"], after: ["second", "first"] },
-])("two presses of one $who, before nerve answers, ask for the same as its list shows them", async ({ on, after }) => {
-  await setup();
-  issue = { ...issue, assignee_ids: on, updated_at: "2026-10-30T01:00:00Z" };
-  await act(async () => tab.app.issue.issues.acceptRead(issue, tab.app.issue.captureRead()));
-  await start("change_work_item_assignees", "first");
-  await act(async () => until(() => patches().length === 1, "the first press"));
-  await start("change_work_item_assignees", "first");
-  await act(async () =>
-    patches()[0]!.answer(json(200, { ...issue, assignee_ids: after, updated_at: "2026-10-30T02:00:00Z" }))
-  );
-  await act(async () => until(() => patches().length === 2, "the second press"));
-  expect(patches().map((call) => call.body)).toEqual([{ assignee_ids: after }, { assignee_ids: after }]);
-});
+  { who: "on it", on: ["first", "second"], after: ["second"], sends: { remove_assignee_ids: ["first"] } },
+  { who: "not on it", on: ["second"], after: ["second", "first"], sends: { add_assignee_ids: ["first"] } },
+])(
+  "two presses of one $who, before nerve answers, ask for the same as its list shows them",
+  async ({ on, after, sends }) => {
+    await setup();
+    issue = { ...issue, assignee_ids: on, updated_at: "2026-10-30T01:00:00Z" };
+    await act(async () => tab.app.issue.issues.acceptRead(issue, tab.app.issue.captureRead()));
+    await start("change_work_item_assignees", "first");
+    await act(async () => until(() => patches().length === 1, "the first press"));
+    await start("change_work_item_assignees", "first");
+    await act(async () =>
+      patches()[0]!.answer(json(200, { ...issue, assignee_ids: after, updated_at: "2026-10-30T02:00:00Z" }))
+    );
+    await act(async () => until(() => patches().length === 2, "the second press"));
+    expect(patches().map((call) => call.body)).toEqual([sends, sends]);
+  }
+);
 
 it.each([
   [15, 15, true, false, true, true, true],
@@ -400,7 +408,7 @@ describe("a toggle that waits for its turn", () => {
   const sent = async (response: Response) => {
     await act(async () => patches()[0]!.answer(response));
     await act(async () => until(() => patches().length === 2, "the second toggle"));
-    expect(patches()[1]).toMatchObject({ path: "/api/v0/issues/x", body: { assignee_ids: ["first", "second"] } });
+    expect(patches()[1]).toMatchObject({ path: "/api/v0/issues/x", body: { add_assignee_ids: ["second"] } });
   };
 
   it.each<[string, () => Promise<unknown>]>([

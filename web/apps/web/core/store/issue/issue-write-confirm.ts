@@ -36,6 +36,7 @@ export type WritesRoot = Pick<
   | "intakeApi"
   | "verification"
   | "unanswered"
+  | "sends"
 >;
 
 /**

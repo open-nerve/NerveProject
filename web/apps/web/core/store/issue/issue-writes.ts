@@ -1,11 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type {
-  IntakeTriage,
-  Issue,
-  IssueCreate,
-  IssueDetail as IssueDetailAnswer,
-  IssueUpdate,
-} from "@nerve/api-client";
+import type { IntakeTriage, Issue, IssueCreate, IssueDetail as IssueDetailAnswer } from "@nerve/api-client";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { oneAtATime } from "@/lib/one-at-a-time";
 import type { ConfirmedIssueChange } from "@/lib/paged-groups";
@@ -13,7 +7,7 @@ import { settleEach, WRITES_PER_PROJECT, type Outcomes } from "@/lib/settle-each
 import type { IssueListBinding } from "./helpers/issue-list-binding";
 import type { IssueChange } from "@nerve/types";
 import { inIntake } from "./intake/status";
-import { changeBody, createBody, intakeUpdateBody, updateBody } from "./issue-write-fields";
+import { changeBody, createBody, intakeUpdateBody } from "./issue-write-fields";
 import { IssueWriteConfirmation, type WritesRoot } from "./issue-write-confirm";
 import { IssueWriteIntake } from "./issue-write-intake";
 import { answerOrRead } from "./issue-write-unanswered";
@@ -111,9 +105,10 @@ export class IssueWrites {
   ): Promise<IssueDetailAnswer> {
     return this.confirmation.write(undefined, scope, send).then((answer) => answer!);
   }
+  /** Sends a change of the work item, made in its turn of what it is then held as. */
   updateIssue(
     id: string,
-    makeBody: (held: Issue) => IssueUpdate,
+    makeChange: (held: Issue) => IssueChange,
     drop: IssueDrop | undefined,
     operationScope: IssueWriteScope
   ): Promise<IssueDetailAnswer> {
@@ -131,16 +126,17 @@ export class IssueWrites {
         const detail = root.issues.getIssueDetailById(id);
         if (detail && inIntake(detail))
           return this.intakeRoute.edit(id, operationScope, () => {
-            const body = intakeUpdateBody(updateBody(makeBody(detail)));
-            return answerOrRead(root, detail, body, () => root.intakeApi.update(id, body)).finally(answered);
+            const change = makeChange(detail);
+            const body = intakeUpdateBody(changeBody(change));
+            return answerOrRead(root, detail, change, () => root.intakeApi.update(id, body)).finally(answered);
           });
         return (await this.confirmation.write(
           id,
           operationScope,
           (held) => {
             if (!held) throw new Error("Issue has not been read");
-            const body = updateBody(makeBody(held));
-            return answerOrRead(root, held, body, () => root.api.update(id, body)).finally(answered);
+            const change = makeChange(held);
+            return answerOrRead(root, held, change, () => root.api.update(id, changeBody(change))).finally(answered);
           },
           drop
         ))!;
@@ -148,14 +144,12 @@ export class IssueWrites {
     // A drop is counted from now on, though another has to be in its place before it takes its turn.
     return root.unanswered.count((answered) => (drop ? this.dragQueue(() => update(answered)) : update(answered)));
   }
-  /**
-   * Sends a change of the work item (P7a spec 2.2, R3; P5b R20): its modules' and assignees' additions and removals
-   * made, in its turn, into the whole sets from the sets it then holds, so after a change still out it is that change's
-   * answer, and after a refusal the set as it was; ids no page knows, archived modules too, stay. Its other fields go as
-   * given.
-   */
+  /** Sends a change of the work item (P7a spec 2.2, R3); what it puts on and takes off is told of meanwhile (Sends). */
   changeIssue(id: string, change: IssueChange, scope: IssueWriteScope): Promise<IssueDetailAnswer> {
-    return this.updateIssue(id, (held) => changeBody(change, held), undefined, scope);
+    const sets = [change.labels, change.assignees, change.modules];
+    const targets = sets.flatMap((set) => (set?.add ?? []).concat(set?.remove ?? []));
+    const request = () => this.updateIssue(id, () => change, undefined, scope);
+    return targets.length > 0 ? this.root.sends.during(id, targets, request) : request();
   }
   /**
    * Sends the change of each of the work items, no more at once than nerve takes of a project (P7b spec 2.9, R6); each
