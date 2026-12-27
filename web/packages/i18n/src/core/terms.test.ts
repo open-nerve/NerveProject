@@ -15,7 +15,7 @@ const TERMS = [
 
 type Texts = { [key: string]: string | Texts };
 
-const files = import.meta.glob<Texts>("./*/*.json", { eager: true, import: "default" });
+const files = import.meta.glob<Texts>("../locales/*/*.json", { eager: true, import: "default" });
 
 /** The texts of a locale by namespace and key. */
 function textsOf(locale: string): Map<string, string> {
@@ -25,7 +25,7 @@ function textsOf(locale: string): Map<string, string> {
     else for (const [part, held] of Object.entries(value)) add(held, `${key}.${part}`);
   };
   for (const [path, held] of Object.entries(files)) {
-    if (path.startsWith(`./${locale}/`)) add(held, path.slice(`./${locale}/`.length, -".json".length));
+    if (path.startsWith(`../locales/${locale}/`)) add(held, path.split("/").at(-1)!.replace(".json", ""));
   }
   return texts;
 }
