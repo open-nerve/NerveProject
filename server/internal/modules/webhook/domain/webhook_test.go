@@ -1,7 +1,10 @@
 package domain_test
 
 import (
+	"maps"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -165,23 +168,35 @@ func TestSecretAvailableComparesTheKeyID(t *testing.T) {
 	}
 }
 
-// A webhook takes the events of each kind whose switch is on, Plane's five (M8 design 3.1, M8 P2c spec §2.5):
-// each switch alone takes its kind alone; a test delivery's type is of no kind, which no switch takes.
+// A webhook takes the events of each kind whose switch is on (M8 design 3.1, M8 P2c spec §2.5): each switch alone takes
+// one kind, and each kind of the catalog's events is taken by one switch, so an event of a new kind is not delivered to
+// no one; a test delivery's type is of no kind, which no switch takes. The switches are Webhook's bools but Active.
 func TestSubscribesReadsTheKindsSwitch(t *testing.T) {
-	kinds := []domain.Kind{domain.KindProject, domain.KindIssue, domain.KindCycle, domain.KindModule, domain.KindIssueComment}
-	for i, on := range []func(*domain.Webhook){
-		func(w *domain.Webhook) { w.Project = true }, func(w *domain.Webhook) { w.Issue = true }, func(w *domain.Webhook) { w.Cycle = true },
-		func(w *domain.Webhook) { w.Module = true }, func(w *domain.Webhook) { w.IssueComment = true },
-	} {
+	takenBy := map[domain.Kind][]string{}
+	for _, typ := range domain.ExternalTypes() {
+		takenBy[domain.KindOf(typ)] = nil
+	}
+	kinds := slices.Sorted(maps.Keys(takenBy))
+	for _, field := range reflect.VisibleFields(reflect.TypeFor[domain.Webhook]()) {
+		if field.Type.Kind() != reflect.Bool || field.Name == "Active" {
+			continue
+		}
 		var w domain.Webhook
-		on(&w)
-		for j, kind := range kinds {
-			if got := w.Subscribes(kind); got != (i == j) {
-				t.Errorf("a webhook taking %s alone: Subscribes(%s) = %v, want %v", kinds[i], kind, got, i == j)
-			}
+		reflect.ValueOf(&w).Elem().FieldByIndex(field.Index).SetBool(true)
+		takes := slices.DeleteFunc(slices.Clone(kinds), func(k domain.Kind) bool { return !w.Subscribes(k) })
+		if len(takes) != 1 || strings.ReplaceAll(string(takes[0]), "_", "") != strings.ToLower(field.Name) {
+			t.Errorf("a webhook taking %s alone takes the kinds %q; want its own alone", field.Name, takes)
+		}
+		for _, kind := range takes {
+			takenBy[kind] = append(takenBy[kind], field.Name)
 		}
 		if w.Subscribes(domain.KindOf(domain.TypePing)) {
-			t.Errorf("a webhook taking %s alone: Subscribes(the test delivery's kind) = true, want false", kinds[i])
+			t.Errorf("a webhook taking %s alone: Subscribes(the test delivery's kind) = true, want false", field.Name)
+		}
+	}
+	for _, kind := range kinds {
+		if len(takenBy[kind]) != 1 {
+			t.Errorf("the events of the kind %q are taken by the switches %q; want one", kind, takenBy[kind])
 		}
 	}
 }
