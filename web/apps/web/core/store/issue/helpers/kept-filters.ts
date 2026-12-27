@@ -13,6 +13,7 @@ import type {
   IIssueFilters,
   IIssueFiltersResponse,
   TIssueKanbanFilters,
+  TIssueOrderByOptions,
 } from "@nerve/types";
 import { isGrouping, isLayout, isOrderWord } from "@/lib/issue-list/display-words";
 import { storage } from "@/lib/local-storage";
@@ -22,11 +23,18 @@ const strings = (value: unknown): string[] =>
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
+/** The orders that neither page kept here gives: its rows are never ordered by the name of a cycle or a module. */
+const NOT_KEPT: ReadonlySet<TIssueOrderByOptions> = new Set([
+  "cycle_name",
+  "-cycle_name",
+  "module_name",
+  "-module_name",
+]);
 function localDisplayFilters(value: unknown): IIssueDisplayFilterOptions {
   if (!isRecord(value)) return {};
   const result: IIssueDisplayFilterOptions = {};
   if (isLayout(value.layout)) result.layout = value.layout;
-  if (isOrderWord(value.order_by)) result.order_by = value.order_by;
+  if (isOrderWord(value.order_by) && !NOT_KEPT.has(value.order_by)) result.order_by = value.order_by;
   for (const field of ["group_by", "sub_group_by"] as const) {
     const group = value[field];
     if (group === null || isGrouping(group)) result[field] = group;

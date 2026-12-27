@@ -172,6 +172,30 @@ it("defaults malformed nested kanban data before consumers use it", async () => 
   expect(store.getIssueFilters("A", "ws")?.kanbanFilters).toEqual({ group_by: [], sub_group_by: [] });
 });
 
+it.each(["cycle_name", "-cycle_name", "module_name", "-module_name"])(
+  "does not order the archive by %s, which it never offers, though the browser has it",
+  async (order_by) => {
+    data.set(
+      "issue_local_filters",
+      JSON.stringify([
+        {
+          key: EIssuesStoreType.ARCHIVED,
+          workspaceSlug: "ws",
+          viewId: "A",
+          userId: "alice",
+          filters: { display_filters: { order_by, group_by: "priority" } },
+        },
+      ])
+    );
+    const store = (await archiveTab()).app.issue.archivedIssuesFilter;
+    await store.fetchFilters("ws", "A");
+    expect(store.getIssueFilters("A", "ws")?.displayFilters).toMatchObject({
+      order_by: "sort_order",
+      group_by: "priority",
+    });
+  }
+);
+
 it("defaults malformed display fields while preserving valid values and false", async () => {
   data.set(
     "issue_local_filters",
