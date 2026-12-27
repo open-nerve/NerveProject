@@ -35,14 +35,20 @@ func (q *Queries) Beat(ctx context.Context, arg BeatParams) (int64, error) {
 }
 
 const disableForBacklog = `-- name: DisableForBacklog :exec
-UPDATE webhooks
+WITH held AS MATERIALIZED (
+    SELECT h.id FROM webhooks AS h
+    WHERE h.id = $1 AND h.is_active AND h.deleted_at IS NULL
+    FOR UPDATE
+)
+UPDATE webhooks AS w
 SET is_active = false, disabled_reason = 'backlog'
-WHERE id = $1 AND is_active AND deleted_at IS NULL
+FROM held
+WHERE w.id = held.id
 `
 
 // The webhook, while it is on and undeleted, turned off because its chain's head has fallen behind (M8 P2d spec §2.5,
 // R9): with the facts the judgement rests on, as the other system's writes of a webhook. The admin's last write
-// stays.
+// stays. FOR UPDATE, as DisableForOwner.
 func (q *Queries) DisableForBacklog(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, disableForBacklog, id)
 	return err

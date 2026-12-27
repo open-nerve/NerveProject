@@ -72,9 +72,15 @@ func (q *Queries) ClearFailures(ctx context.Context, id uuid.UUID) error {
 }
 
 const disableForOwner = `-- name: DisableForOwner :execrows
-UPDATE webhooks
+WITH held AS MATERIALIZED (
+    SELECT h.id FROM webhooks AS h
+    WHERE h.id = $1 AND h.deleted_at IS NULL AND h.is_active AND h.owner_id = $2
+    FOR UPDATE
+)
+UPDATE webhooks AS w
 SET is_active = false, disabled_reason = 'owner_not_admin'
-WHERE id = $1 AND deleted_at IS NULL AND is_active AND owner_id = $2
+FROM held
+WHERE w.id = held.id
 `
 
 type DisableForOwnerParams struct {
@@ -84,7 +90,10 @@ type DisableForOwnerParams struct {
 
 // The undeleted webhook id, on, turned off because its owner, as the attempt read him, is no longer an admin (M8 P2c
 // spec §2.7): only while he still owns it, as the attempt read the row without a lock; the rows it wrote tell
-// whether it did (M8 P2d spec §2.3). The admin's last write stays (R9).
+// whether it did (M8 P2d spec §2.3). The admin's last write stays (R9). The row is locked FOR UPDATE, as the end's
+// fence locks it (LockChain), before the chain's rows, which the same transaction then ends: a request's record, of a
+// chain this one took over, goes from the webhook's row, FOR KEY SHARE by its log's foreign key, to its pending row
+// and back to change the webhook's. FOR NO KEY UPDATE, the change's own lock, would let it by, to wait in a cycle.
 func (q *Queries) DisableForOwner(ctx context.Context, arg DisableForOwnerParams) (int64, error) {
 	result, err := q.db.Exec(ctx, disableForOwner, arg.ID, arg.OwnerID)
 	if err != nil {
@@ -94,9 +103,15 @@ func (q *Queries) DisableForOwner(ctx context.Context, arg DisableForOwnerParams
 }
 
 const disableForSecret = `-- name: DisableForSecret :execrows
-UPDATE webhooks
+WITH held AS MATERIALIZED (
+    SELECT h.id FROM webhooks AS h
+    WHERE h.id = $1 AND h.deleted_at IS NULL AND h.is_active AND h.secret_key_id = $2
+    FOR UPDATE
+)
+UPDATE webhooks AS w
 SET is_active = false, disabled_reason = 'secret_unavailable'
-WHERE id = $1 AND deleted_at IS NULL AND is_active AND secret_key_id = $2
+FROM held
+WHERE w.id = held.id
 `
 
 type DisableForSecretParams struct {
@@ -106,7 +121,7 @@ type DisableForSecretParams struct {
 
 // The undeleted webhook id, on, turned off because its secret, sealed under the key id the attempt read, no longer
 // opens (M8 P2c spec §2.7): only while it is still sealed under that key; the rows it wrote tell whether it did (M8
-// P2d spec §2.3). The admin's last write stays (R9).
+// P2d spec §2.3). The admin's last write stays (R9). FOR UPDATE, as DisableForOwner.
 func (q *Queries) DisableForSecret(ctx context.Context, arg DisableForSecretParams) (int64, error) {
 	result, err := q.db.Exec(ctx, disableForSecret, arg.ID, arg.SecretKeyID)
 	if err != nil {
