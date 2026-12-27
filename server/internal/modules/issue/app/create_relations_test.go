@@ -103,7 +103,7 @@ func TestCreateIssueRelationsRelatesTheWorkItemToOthers(t *testing.T) {
 			}
 			others := []uuid.UUID{r.near.ID, r.far.ID}
 			calls := slices.Concat(reaching(id, r), []string{line("Related", id, others), "Now", line("InsertRelations", 2),
-				line("MarkChanged", sorted([]uuid.UUID{id, r.near.ID, r.far.ID})), line("InsertActivities", 4), line("IssueSummaries", others),
+				line("MarkChanged", sorted([]uuid.UUID{id, r.near.ID, r.far.ID})), line("InsertActivities", 4), line("UnfilteredIssueSummaries", others),
 				counted(others...)})
 			if !slices.Equal(w.log.calls, calls) {
 				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
@@ -269,7 +269,7 @@ type relateCase struct {
 // again under the locks (reachUnder), after reaching's calls up to it.
 func TestCreateIssueRelationsStopsAtAFailingPort(t *testing.T) {
 	for _, port := range []string{"GetIssue", "Authorize", line("GetIssue", farID), line("Authorize", alice, domain.ActionRead, acme, ops),
-		"LockMany", "Related", "InsertRelations", "MarkChanged", "InsertActivities", "IssueSummaries", "SubIssueCounts"} {
+		"LockMany", "Related", "InsertRelations", "MarkChanged", "InsertActivities", "UnfilteredIssueSummaries", "SubIssueCounts"} {
 		t.Run(port, func(t *testing.T) {
 			uc, w, _, id, _ := newRelate()
 			w.log.fail = port

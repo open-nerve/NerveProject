@@ -458,7 +458,7 @@ func (q *Queries) IssueByNumber(ctx context.Context, arg IssueByNumberParams) (u
 	return id, err
 }
 
-const issueSummaries = `-- name: IssueSummaries :many
+const unfilteredIssueSummaries = `-- name: UnfilteredIssueSummaries :many
 SELECT i.id, i.workspace_id, i.project_id, i.sequence_id, i.name, i.state_id, i.priority, i.start_date, i.target_date, i.parent_id,
        i.sort_order, i.completed_at, i.archived_at, i.created_by_id, i.updated_by_id, i.created_at, i.updated_at,
        (SELECT array_agg(a.assignee_id ORDER BY a.assignee_id) FROM issue_assignees a
@@ -474,7 +474,7 @@ WHERE i.id = ANY ($1::uuid[]) AND i.deleted_at IS NULL
 ORDER BY i.id
 `
 
-type IssueSummariesRow struct {
+type UnfilteredIssueSummariesRow struct {
 	ID          uuid.UUID
 	WorkspaceID uuid.UUID
 	ProjectID   uuid.UUID
@@ -501,17 +501,17 @@ type IssueSummariesRow struct {
 
 // The undeleted work items among ids, archived or not, as a list shows them, in id order: GetIssues without the
 // description, up to half a million characters a work item, and the intake row, which no list shows. A relation's other
-// ends, and the sub-items and relations a write answers. SubIssues reads the same columns, so its rows convert to this
-// one's.
-func (q *Queries) IssueSummaries(ctx context.Context, ids []uuid.UUID) ([]IssueSummariesRow, error) {
-	rows, err := q.db.Query(ctx, issueSummaries, ids)
+// ends, and the sub-items and relations a write answers. Unfiltered: another's work items too, whoever asks; the use
+// case asks the guest rule of each. SubIssues reads the same columns, so its rows convert to this one's.
+func (q *Queries) UnfilteredIssueSummaries(ctx context.Context, ids []uuid.UUID) ([]UnfilteredIssueSummariesRow, error) {
+	rows, err := q.db.Query(ctx, unfilteredIssueSummaries, ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []IssueSummariesRow
+	var items []UnfilteredIssueSummariesRow
 	for rows.Next() {
-		var i IssueSummariesRow
+		var i UnfilteredIssueSummariesRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.WorkspaceID,

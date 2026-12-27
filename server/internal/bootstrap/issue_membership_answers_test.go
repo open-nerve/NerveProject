@@ -111,7 +111,7 @@ func TestIssueMembershipsAcrossRepresentations(t *testing.T) {
 	} {
 		checkIssueMemberships(t, w.send(t, "walt", q.method, q.path, q.body, http.StatusOK), only(a.ID))
 	}
-	// Relation writes and nested relation reads read through IssueSummaries; the
+	// Relation writes and nested relation reads read through UnfilteredIssueSummaries; the
 	// sub-items' write too, their read through SubIssues.
 	checkIssueMemberships(t, w.send(t, "alice", http.MethodPost, relationsOf(b), relating("relates_to", a.ID, c), http.StatusCreated), only(a.ID, c))
 	checkIssueMemberships(t, w.send(t, "alice", http.MethodPost, subIssues(b), subIssueIDs(a.ID, c), http.StatusOK), only(a.ID, c))

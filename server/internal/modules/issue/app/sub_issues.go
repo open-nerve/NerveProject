@@ -140,7 +140,7 @@ func (u *AddSubIssues) Execute(ctx context.Context, id uuid.UUID, ids []uuid.UUI
 		if err := u.d.Issues.InsertActivities(ctx, rows); err != nil {
 			return err
 		}
-		stored, err := u.d.Issues.IssueSummaries(ctx, movedIDs)
+		stored, err := u.d.Issues.UnfilteredIssueSummaries(ctx, movedIDs)
 		switch {
 		case err != nil:
 			return err

@@ -10,9 +10,9 @@ WHERE c.parent_id = ANY (sqlc.arg(ids)::uuid[]) AND c.deleted_at IS NULL AND c.a
 GROUP BY c.parent_id;
 
 -- name: SubIssues :many
--- The undeleted, unarchived work items directly under the work item parent_id, each as IssueSummaries reads it, those the
--- caller created alone when he sees only his own, in the order of their creation (M4 design 3.4, 3.9): listSubIssues',
--- read without a lock. issues_parent_id_idx serves it.
+-- The undeleted, unarchived work items directly under the work item parent_id, each as UnfilteredIssueSummaries reads
+-- it, those the caller created alone when he sees only his own, in the order of their creation (M4 design 3.4, 3.9):
+-- listSubIssues', read without a lock. issues_parent_id_idx serves it.
 SELECT i.id, i.workspace_id, i.project_id, i.sequence_id, i.name, i.state_id, i.priority, i.start_date, i.target_date, i.parent_id,
        i.sort_order, i.completed_at, i.archived_at, i.created_by_id, i.updated_by_id, i.created_at, i.updated_at,
        (SELECT array_agg(a.assignee_id ORDER BY a.assignee_id) FROM issue_assignees a

@@ -112,11 +112,11 @@ FROM issues i LEFT JOIN cycle_issues ci ON ci.issue_id = i.id AND ci.deleted_at 
 WHERE i.id = ANY (sqlc.arg(ids)::uuid[]) AND i.deleted_at IS NULL
 ORDER BY i.id;
 
--- name: IssueSummaries :many
+-- name: UnfilteredIssueSummaries :many
 -- The undeleted work items among ids, archived or not, as a list shows them, in id order: GetIssues without the
 -- description, up to half a million characters a work item, and the intake row, which no list shows. A relation's other
--- ends, and the sub-items and relations a write answers. SubIssues reads the same columns, so its rows convert to this
--- one's.
+-- ends, and the sub-items and relations a write answers. Unfiltered: another's work items too, whoever asks; the use
+-- case asks the guest rule of each. SubIssues reads the same columns, so its rows convert to this one's.
 SELECT i.id, i.workspace_id, i.project_id, i.sequence_id, i.name, i.state_id, i.priority, i.start_date, i.target_date, i.parent_id,
        i.sort_order, i.completed_at, i.archived_at, i.created_by_id, i.updated_by_id, i.created_at, i.updated_at,
        (SELECT array_agg(a.assignee_id ORDER BY a.assignee_id) FROM issue_assignees a

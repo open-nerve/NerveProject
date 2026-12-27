@@ -47,7 +47,7 @@ func (u *ListIssueRelations) Execute(ctx context.Context, id uuid.UUID) ([]Issue
 		for n, r := range relations {
 			ids[n] = r.Other(i.ID)
 		}
-		others, err := u.d.Relations.IssueSummaries(ctx, ids)
+		others, err := u.d.Relations.UnfilteredIssueSummaries(ctx, ids)
 		if err != nil {
 			return err
 		}

@@ -38,15 +38,15 @@ var guestRuleElsewhere = map[string]struct {
 	reads int
 	why   string
 }{
-	"GetIssue":            {1, byTheUseCase},
-	"GetIssues":           {1, byTheUseCase},
-	"IssueSummaries":      {1, byTheUseCase},
-	"IssueRefRows":        {1, byTheUseCase},
-	"NavigationIssueRows": {1, byTheUseCase},
-	"NotificationIssue":   {1, byTheUseCase},
-	"ShareIssue":          {1, byTheUseCase},
-	"WebhookIssueRow":     {1, byTheUseCase},
-	"WebhookCommentRow":   {1, byTheUseCase},
+	"GetIssue":                 {1, byTheUseCase},
+	"GetIssues":                {1, byTheUseCase},
+	"UnfilteredIssueSummaries": {1, byTheUseCase},
+	"IssueRefRows":             {1, byTheUseCase},
+	"NavigationIssueRows":      {1, byTheUseCase},
+	"NotificationIssue":        {1, byTheUseCase},
+	"ShareIssue":               {1, byTheUseCase},
+	"WebhookIssueRow":          {1, byTheUseCase},
+	"WebhookCommentRow":        {1, byTheUseCase},
 
 	"IssueByNumber":         {1, "an id, whose work item GetIssue then reads"},
 	"NavigationIssuePlaces": {1, "where to decide, before the work item is read for its answer"},

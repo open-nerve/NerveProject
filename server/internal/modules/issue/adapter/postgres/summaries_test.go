@@ -12,7 +12,7 @@ import (
 // million characters a work item, which no list shows: a page of a hundred
 // long ones is not read to be dropped.
 func TestNoListReadsADescription(t *testing.T) {
-	for _, row := range []any{gen.IssueSummariesRow{}, gen.SubIssuesRow{}, gen.ListIssuesRow{}, gen.SearchIssuesRow{}, gen.ListIntakeIssuesRow{}} {
+	for _, row := range []any{gen.UnfilteredIssueSummariesRow{}, gen.SubIssuesRow{}, gen.ListIssuesRow{}, gen.SearchIssuesRow{}, gen.ListIntakeIssuesRow{}} {
 		for f := range reflect.TypeOf(row).Fields() {
 			if strings.HasPrefix(f.Name, "Description") {
 				t.Errorf("%T has %s, which its answer does not show", row, f.Name)

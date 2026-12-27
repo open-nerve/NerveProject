@@ -132,9 +132,9 @@ type SubIssuesRow struct {
 	LinkCount   int64
 }
 
-// The undeleted, unarchived work items directly under the work item parent_id, each as IssueSummaries reads it, those the
-// caller created alone when he sees only his own, in the order of their creation (M4 design 3.4, 3.9): listSubIssues',
-// read without a lock. issues_parent_id_idx serves it.
+// The undeleted, unarchived work items directly under the work item parent_id, each as UnfilteredIssueSummaries reads
+// it, those the caller created alone when he sees only his own, in the order of their creation (M4 design 3.4, 3.9):
+// listSubIssues', read without a lock. issues_parent_id_idx serves it.
 func (q *Queries) SubIssues(ctx context.Context, arg SubIssuesParams) ([]SubIssuesRow, error) {
 	rows, err := q.db.Query(ctx, subIssues, arg.ParentID, arg.OwnOnly, arg.ActorID)
 	if err != nil {

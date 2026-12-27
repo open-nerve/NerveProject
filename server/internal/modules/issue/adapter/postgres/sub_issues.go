@@ -36,7 +36,7 @@ func (s *Store) SubIssues(ctx context.Context, parent uuid.UUID, by *uuid.UUID) 
 	}
 	issues := make([]domain.IssueSummary, len(rows))
 	for n, r := range rows {
-		issues[n] = summaryOf(gen.IssueSummariesRow(r))
+		issues[n] = summaryOf(gen.UnfilteredIssueSummariesRow(r))
 	}
 	return issues, nil
 }

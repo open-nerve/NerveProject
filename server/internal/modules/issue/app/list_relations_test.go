@@ -77,7 +77,7 @@ func (p *relationProjects) Historical(ctx context.Context, wid, actor uuid.UUID)
 // share the independent read transaction. Only the source is authorized directly.
 func listed(id uuid.UUID, l listing) []string {
 	return []string{"Begin", line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web), line("Relations", id),
-		line("IssueSummaries", []uuid.UUID{l.far.ID, l.mine.ID, l.shelved.ID, l.near.ID, l.hidden.ID, l.boxed.ID, l.unseen.ID}),
+		line("UnfilteredIssueSummaries", []uuid.UUID{l.far.ID, l.mine.ID, l.shelved.ID, l.near.ID, l.hidden.ID, l.boxed.ID, l.unseen.ID}),
 		line("Visible", acme, alice), counted(l.near.ID, l.mine.ID)}
 }
 
@@ -143,7 +143,10 @@ func TestListIssueRelationsRefusals(t *testing.T) {
 		{"the source read fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "GetIssue"; return id }, errDisk, 2},
 		{"the source decision fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "Authorize"; return id }, errDisk, 3},
 		{"the relations' read fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "Relations"; return id }, errDisk, 4},
-		{"the others' read fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "IssueSummaries"; return id }, errDisk, 5},
+		{"the others' read fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID {
+			w.log.fail = "UnfilteredIssueSummaries"
+			return id
+		}, errDisk, 5},
 		{"the projects' read fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "Visible"; return id }, errDisk, 6},
 		{"the count fails", func(w *world, _ *fakeRelations, id uuid.UUID) uuid.UUID { w.log.fail = "SubIssueCounts"; return id }, errDisk, 7},
 		{"no relations", func(_ *world, rel *fakeRelations, id uuid.UUID) uuid.UUID { rel.relations = nil; return id }, nil, 4},

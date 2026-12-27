@@ -53,10 +53,10 @@ func (f *fakeIssues) GetIssues(ctx context.Context, ids []uuid.UUID) ([]domain.I
 	return out, nil
 }
 
-// IssueSummaries logs the read and answers the work items among ids that the
-// fake has (read), as a list shows them, in id order.
-func (f *fakeIssues) IssueSummaries(ctx context.Context, ids []uuid.UUID) ([]domain.IssueSummary, error) {
-	if err := f.log.add(ctx, "IssueSummaries", ids); err != nil {
+// UnfilteredIssueSummaries logs the read and answers the work items among
+// ids that the fake has (read), as a list shows them, in id order.
+func (f *fakeIssues) UnfilteredIssueSummaries(ctx context.Context, ids []uuid.UUID) ([]domain.IssueSummary, error) {
+	if err := f.log.add(ctx, "UnfilteredIssueSummaries", ids); err != nil {
 		return nil, err
 	}
 	var out []domain.IssueSummary

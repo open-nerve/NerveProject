@@ -165,7 +165,7 @@ func TestAddSubIssuesPutsTheWorkItemsUnderIt(t *testing.T) {
 		}
 	}
 	calls := append(lockedAs(domain.ActionUpdate, id), line("GetIssues", sorted(asked)), line("Ancestry", id),
-		line("IssueRefRows", []uuid.UUID{k.up.ID}), "Now", line("SetParents", moved, id), line("InsertActivities", 2), line("IssueSummaries", moved),
+		line("IssueRefRows", []uuid.UUID{k.up.ID}), "Now", line("SetParents", moved, id), line("InsertActivities", 2), line("UnfilteredIssueSummaries", moved),
 		counted(moved...))
 	if !slices.Equal(w.log.calls, calls) {
 		t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
@@ -287,7 +287,7 @@ func TestAddSubIssuesStopsAtAFailingPort(t *testing.T) {
 			asked := []uuid.UUID{k.top.ID, k.mine.ID}
 			w.log.fail = map[string]string{"asked": line("GetIssues", sorted(asked)), "Ancestry": line("Ancestry", id),
 				"before": line("IssueRefRows", []uuid.UUID{k.up.ID}), "SetParents": line("SetParents", []uuid.UUID{k.top.ID}, id),
-				"InsertActivities": line("InsertActivities", 1), "read back": line("IssueSummaries", []uuid.UUID{k.top.ID}),
+				"InsertActivities": line("InsertActivities", 1), "read back": line("UnfilteredIssueSummaries", []uuid.UUID{k.top.ID}),
 				"SubIssueCounts": counted(k.top.ID)}[at]
 			_, err := addOver(w).Execute(as(alice), id, asked)
 			wantStoppedOn(t, w, err, w.log.fail)

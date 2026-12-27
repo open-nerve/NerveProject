@@ -192,7 +192,7 @@ func (u *CreateIssueRelations) answer(ctx context.Context, actor uuid.UUID, h he
 	for n, o := range others {
 		ids[n], g[o.issue.ProjectID] = o.issue.ID, o.grant
 	}
-	stored, err := u.d.Relations.IssueSummaries(ctx, ids)
+	stored, err := u.d.Relations.UnfilteredIssueSummaries(ctx, ids)
 	switch {
 	case err != nil:
 		return nil, err

@@ -234,9 +234,10 @@ type IssueTriager interface {
 // IssueSummaryReader reads work items as a list shows them, in the
 // transaction ctx carries, or without one.
 type IssueSummaryReader interface {
-	// IssueSummaries reads the undeleted work items among ids, archived or
-	// not, in id order.
-	IssueSummaries(ctx context.Context, ids []uuid.UUID) ([]domain.IssueSummary, error)
+	// UnfilteredIssueSummaries reads the undeleted work items among ids,
+	// archived or not, in id order, whoever asks: the use case asks the guest
+	// rule of each (domain.HiddenFrom).
+	UnfilteredIssueSummaries(ctx context.Context, ids []uuid.UUID) ([]domain.IssueSummary, error)
 }
 
 // SubIssueLister reads the sub-items of a work item (M4 design 3.9).

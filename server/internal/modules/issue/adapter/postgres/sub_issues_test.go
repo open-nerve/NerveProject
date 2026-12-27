@@ -169,7 +169,7 @@ func TestSubIssues(t *testing.T) {
 	}
 }
 
-// The work items GetIssues reads (M4 design 3.9), and IssueSummaries as a
+// The work items GetIssues reads (M4 design 3.9), and UnfilteredIssueSummaries as a
 // list shows them: the undeleted ones among the ids given, archived ones
 // too, each as GetIssue reads it, in id
 // order, whatever the order given or stored; none for none. a, the first
@@ -199,8 +199,8 @@ func TestGetIssues(t *testing.T) {
 		for n, i := range tt.want {
 			want[n] = i.IssueSummary
 		}
-		if got, err := s.IssueSummaries(ctx, tt.ids); err != nil || !reflect.DeepEqual(got, want) {
-			t.Errorf("IssueSummaries(%s) = %+v, %v; want %+v", tt.name, got, err, want)
+		if got, err := s.UnfilteredIssueSummaries(ctx, tt.ids); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("UnfilteredIssueSummaries(%s) = %+v, %v; want %+v", tt.name, got, err, want)
 		}
 	}
 	cancelled, stop := context.WithCancel(ctx)
@@ -208,8 +208,8 @@ func TestGetIssues(t *testing.T) {
 	if got, err := s.GetIssues(cancelled, []uuid.UUID{f.a}); !errors.Is(err, context.Canceled) || got != nil {
 		t.Errorf("GetIssues() on a cancelled context = %+v, %v; want context.Canceled", got, err)
 	}
-	if got, err := s.IssueSummaries(cancelled, []uuid.UUID{f.a}); !errors.Is(err, context.Canceled) || got != nil {
-		t.Errorf("IssueSummaries() on a cancelled context = %+v, %v; want context.Canceled", got, err)
+	if got, err := s.UnfilteredIssueSummaries(cancelled, []uuid.UUID{f.a}); !errors.Is(err, context.Canceled) || got != nil {
+		t.Errorf("UnfilteredIssueSummaries() on a cancelled context = %+v, %v; want context.Canceled", got, err)
 	}
 }
 

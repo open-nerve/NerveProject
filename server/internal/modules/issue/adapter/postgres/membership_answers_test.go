@@ -113,10 +113,10 @@ func TestEveryReadAnswersTheMemberships(t *testing.T) {
 		issues[n] = i.IssueSummary
 	}
 	check(t, "GetIssues", issues, 4)
-	if issues, err = s.IssueSummaries(ctx, []uuid.UUID{c, b, a, p}); err != nil {
+	if issues, err = s.UnfilteredIssueSummaries(ctx, []uuid.UUID{c, b, a, p}); err != nil {
 		t.Fatal(err)
 	}
-	check(t, "IssueSummaries", issues, 4)
+	check(t, "UnfilteredIssueSummaries", issues, 4)
 	if issues, err = s.SubIssues(ctx, p, nil); err != nil {
 		t.Fatal(err)
 	}
