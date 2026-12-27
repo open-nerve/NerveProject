@@ -11,7 +11,7 @@ import { ChevronDownOutline, FilterOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { Row } from "@nerve/ui";
 // components
-import { FiltersDropdown } from "@/components/issues/issue-layouts/filters";
+import { FiltersDropdown } from "@/components/common/filter-menu";
 import { ViewFiltersSelection } from "@/components/views/filters/filter-selection";
 import { ViewOrderByDropdown } from "@/components/views/filters/order-by";
 import { useViewsPageState } from "@/components/views/page-state";

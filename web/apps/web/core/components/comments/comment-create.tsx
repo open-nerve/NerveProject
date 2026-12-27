@@ -23,7 +23,7 @@ import { contentImageIDs, verifyEditorImages } from "@/hooks/editor/verify-image
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssueDetailInput } from "@/hooks/issue-detail/use-issue-detail-input";
 import { COMPOSER } from "@/hooks/issue-detail/detail-input-state";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 // services
 import { useCommentView, useCommentPreparations } from "./use-comment-content";
 import { useCommentFieldError } from "./use-comment-field-error";
@@ -77,7 +77,7 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
   const [imageFailure, setImageFailure] = useState(false);
   /** The comments sent from here: the next one chooses its files anew. */
   const [sent, setSent] = useState(0);
-  const capture = useDetailScope(workspaceSlug, projectId, entityId);
+  const capture = usePermissionScope(workspaceSlug, projectId, entityId);
   const formRefusal = useFormRefusal(["comment_html"]);
   const errorId = useId();
   const { t } = useTranslation();

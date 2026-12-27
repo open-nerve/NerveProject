@@ -10,7 +10,7 @@ import { observer } from "mobx-react";
 import { NETWORK_CHOICES, PROJECT_FILTER_I18N_LABEL } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // components
-import { FilterHeader, FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterHeader, FilterOption } from "@/components/common/filter-menu";
 // local imports
 import { ProjectNetworkIcon } from "../../project-network-icon";
 

@@ -10,7 +10,7 @@ import { issueDetailOf } from "@/store/issue/fake-issues";
 import { loadProjects, stateOf } from "@/store/project/fake-projects";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { settle, until } from "@/lib/auth/fake-time";
-import { FiltersDropdown } from "@/components/issues/issue-layouts/filters";
+import { FiltersDropdown } from "@/components/common/filter-menu";
 import Layout from "@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/layout";
 import Page from "@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/page";
 import IdEntry from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/issues/(detail)/[issueId]/page";

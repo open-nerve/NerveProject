@@ -11,7 +11,7 @@ import { useTranslation } from "@nerve/i18n";
 import { STATE_GROUPS } from "@nerve/constants";
 import { StateGroupIcon } from "@nerve/propel/icons";
 // components
-import { FilterHeader, FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterHeader, FilterOption } from "@/components/common/filter-menu";
 
 type Props = {
   appliedFilters: string[] | null;

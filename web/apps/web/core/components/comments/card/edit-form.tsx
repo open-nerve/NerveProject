@@ -29,7 +29,7 @@ import { followInSession } from "@/lib/in-session";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useFormRefusal } from "@/lib/form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 
@@ -55,7 +55,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   const sending = useRef(false);
   const [isSubmitting, setSubmitting] = useState(false);
   const [imageFailure, setImageFailure] = useState(false);
-  const capture = useDetailScope(workspaceSlug, projectId, `${comment.issue_id}:${comment.id}:${isEditing}`);
+  const capture = usePermissionScope(workspaceSlug, projectId, `${comment.issue_id}:${comment.id}:${isEditing}`);
   const refusal = useFormRefusal(["comment_html"]);
   const errorId = useId();
   const { t } = useTranslation();

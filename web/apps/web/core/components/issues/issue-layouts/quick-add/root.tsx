@@ -19,7 +19,7 @@ import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { followInSession, sessionGuard } from "@/lib/in-session";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProjectState } from "@/hooks/store/use-project-state";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useFormRefusal } from "@/lib/form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import { SessionChangedError } from "@/lib/auth/token-manager";
@@ -145,7 +145,7 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
   const [isOpen, setIsOpen] = useState(isQuickAddOpen ?? false);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
-  const capture = useDetailScope(workspaceSlug, projectId, JSON.stringify([isOpen, prePopulatedData]));
+  const capture = usePermissionScope(workspaceSlug, projectId, JSON.stringify([isOpen, prePopulatedData]));
   const refuse = useFormRefusal(["name"]);
   const focusAfterSuccess = useRef<(() => boolean) | null>(null);
   const mounted = useRef(true);

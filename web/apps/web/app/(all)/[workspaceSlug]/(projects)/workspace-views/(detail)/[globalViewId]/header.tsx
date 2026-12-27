@@ -18,7 +18,8 @@ import { Breadcrumbs, Header, BreadcrumbNavigationSearchDropdown } from "@nerve/
 // components
 import { BreadcrumbLink } from "@/components/common/breadcrumb-link";
 import { SwitcherIcon, SwitcherLabel } from "@/components/common/switcher-label";
-import { DisplayFiltersSelection, FiltersDropdown } from "@/components/issues/issue-layouts/filters";
+import { FiltersDropdown } from "@/components/common/filter-menu";
+import { DisplayFiltersSelection } from "@/components/issues/issue-layouts/filters";
 import { usePageDisplay } from "@/components/issues/use-page-display";
 import { useViewsPage } from "@/components/views/actions-host";
 import { ViewQuickActions } from "@/components/views/quick-actions";

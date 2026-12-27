@@ -16,7 +16,7 @@ import { useIssueSearch } from "@/hooks/use-issue-search";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 import { IssueSearchModalEmptyState } from "@/components/core/modals/issue-search-modal-empty-state";
 import { IssueIdentifier } from "./issue-detail/issue-identifier";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 
 type Props = {
   isOpen: boolean;
@@ -62,7 +62,7 @@ const ParentIssuesListContent = observer(function ParentIssuesListContent({
     },
     isOpen && !!projectId
   );
-  const capture = useDetailScope(workspaceSlug ?? "", projectId, issueId ?? "new", true);
+  const capture = usePermissionScope(workspaceSlug ?? "", projectId, issueId ?? "new", true);
   const message = useRefusalMessage();
   const busy = useRef(false);
   const [pending, setPending] = useState(false);

@@ -19,7 +19,7 @@ import { AlertModalCore } from "@nerve/ui";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 import { followInSession } from "@/lib/in-session";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 type Props = {
@@ -41,7 +41,11 @@ export const DeleteIssueModal = observer(function DeleteIssueModal(props: Props)
   const { getProjectById } = useProject();
   const { canDeleteIssue } = useUserPermissions();
   const { t } = useTranslation();
-  const capture = useDetailScope(workspaceSlug ?? "", issue?.project_id ?? undefined, `${issue?.id ?? ""}:${isOpen}`);
+  const capture = usePermissionScope(
+    workspaceSlug ?? "",
+    issue?.project_id ?? undefined,
+    `${issue?.id ?? ""}:${isOpen}`
+  );
   const refusedChange = useRefusedChange();
 
   useEffect(() => {

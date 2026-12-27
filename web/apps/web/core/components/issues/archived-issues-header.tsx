@@ -14,7 +14,8 @@ import { EIssuesStoreType } from "@nerve/types";
 import { EHeaderVariant, Header } from "@nerve/ui";
 // components
 import { ArchiveTabsList } from "@/components/archives/archive-tabs-list";
-import { DisplayFiltersSelection, FiltersDropdown } from "@/components/issues/issue-layouts/filters";
+import { FiltersDropdown } from "@/components/common/filter-menu";
+import { DisplayFiltersSelection } from "@/components/issues/issue-layouts/filters";
 import { WorkItemFiltersToggle } from "@/components/work-item-filters/filters-toggle";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";

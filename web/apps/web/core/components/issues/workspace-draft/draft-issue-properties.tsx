@@ -11,7 +11,7 @@ import { usePlanningNames } from "@/hooks/use-planning-names";
 import { setAfter } from "@/lib/set-change";
 import { planningOn } from "@/lib/planning-switch";
 import { isDue } from "@/lib/today";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 // icons
@@ -108,7 +108,7 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
   const { getStateById } = useProjectState();
   const { getProjectById } = useProject();
   const { isMobile } = usePlatformOS();
-  const scope = useDetailScope(workspaceSlug, undefined, draft.id, true);
+  const scope = usePermissionScope(workspaceSlug, undefined, draft.id, true);
   const refuse = useRefusalToast();
   const stateDetails = issue.state_id ? getStateById(issue.state_id) : undefined;
   const project = getProjectById(draft.project_id ?? undefined);

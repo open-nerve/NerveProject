@@ -12,7 +12,7 @@ import { useTranslation } from "@nerve/i18n";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 import { ProfileAvatar } from "@/components/assets/profile-image";
 // components
-import { FilterHeader, FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterHeader, FilterOption } from "@/components/common/filter-menu";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useUser } from "@/hooks/store/user";

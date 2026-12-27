@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
-import { DirectoryReadError } from "@/components/issues/issue-detail-widgets/directory-read";
+import { DirectoryReadError } from "@/components/common/directory-read-error";
 import { useCycles } from "@/hooks/store/use-cycles";
 import { useCycleOptions } from "@/hooks/use-planning-options";
 import type { TCycleDropdownBaseProps } from "./base";

@@ -10,8 +10,9 @@ import { cn } from "@nerve/utils";
 import { useLabel } from "@/hooks/store/use-label";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useLabelChanges } from "@/components/labels/use-label-changes";
-import { DirectoryReadError, useDirectoryRead } from "../../issue-detail-widgets/directory-read";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { DirectoryReadError } from "@/components/common/directory-read-error";
+import { useDirectoryRead } from "@/hooks/use-directory-read";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useIssueLabels } from "../../use-issue-labels";
 import { WorkItemLabelSelectBase } from "../../select/base";
 
@@ -64,7 +65,7 @@ const LabelDropdownContent = observer(function LabelDropdownContent(props: ILabe
   const { fetchProjectLabels, getLabelById } = useLabel();
   const labels = useIssueLabels(workspaceSlug, projectId);
   const { allowPermissions } = useUserPermissions();
-  const capture = useDetailScope(workspaceSlug ?? "", projectId ?? undefined, "label-create", true);
+  const capture = usePermissionScope(workspaceSlug ?? "", projectId ?? undefined, "label-create", true);
   const { create } = useLabelChanges(capture);
   const read = useDirectoryRead(
     workspaceSlug,

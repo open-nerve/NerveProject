@@ -37,7 +37,8 @@ vi.mock("@/components/dropdowns/project/dropdown", () => import("./fake-module-d
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 vi.mock("@/components/dropdowns/member/base", () => import("./fake-module-dialog"));
 vi.mock("@/hooks/store/use-member", () => import("./fake-module-dialog"));
-vi.mock("@/components/issues/issue-detail-widgets/directory-read", () => import("./fake-module-dialog"));
+vi.mock("@/components/common/directory-read-error", () => import("./fake-module-dialog"));
+vi.mock("@/hooks/use-directory-read", () => import("./fake-module-dialog"));
 
 let a: Project;
 let auth: Module;

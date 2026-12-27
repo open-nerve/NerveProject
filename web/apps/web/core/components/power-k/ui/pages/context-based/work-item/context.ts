@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useParams } from "react-router";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 
 /** UI lifetime and current canonical reads; permissions and the write queue remain on IssueRootStore. */
 export function useWorkItemCommandContext() {
@@ -12,7 +12,7 @@ export function useWorkItemCommandContext() {
   const issue = id ? root.issues.getIssueById(id) : undefined;
   const projectId = issue?.project_id;
   const identity = root.permissionReads.identity(workspace?.id, projectId ? [projectId] : [], true);
-  const capture = useDetailScope(workspaceSlug, projectId, JSON.stringify([workItem, id, identity]), true);
+  const capture = usePermissionScope(workspaceSlug, projectId, JSON.stringify([workItem, id, identity]), true);
   const read = () => {
     if (!workspace || !id) return undefined;
     const held = root.issues.getIssueById(id);

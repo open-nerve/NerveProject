@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback } from "react";
 import { EIssuesStoreType } from "@nerve/types";
-import { useDetailScope } from "./use-permission-scope";
+import { usePermissionScope } from "./use-permission-scope";
 import { useIssues } from "@/hooks/store/use-issues";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { SessionChangedError } from "@/lib/auth/token-manager";
@@ -15,7 +15,7 @@ export function useLocalIssueFilterUpdate(
   targetId: string,
   member = false
 ) {
-  const capture = useDetailScope(workspaceSlug, projectId, targetId, member);
+  const capture = usePermissionScope(workspaceSlug, projectId, targetId, member);
   const { issues } = useIssues(member ? EIssuesStoreType.PROFILE : EIssuesStoreType.ARCHIVED);
   const refusal = useRefusalToast();
   return useCallback(

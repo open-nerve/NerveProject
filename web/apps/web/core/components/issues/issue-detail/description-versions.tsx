@@ -5,7 +5,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useIssueImages } from "@/hooks/editor/use-issue-images";
 import { useRefusedChange } from "@/hooks/use-late-refusal";
 
@@ -21,7 +21,7 @@ export const IssueDescriptionVersions = observer(function IssueDescriptionVersio
   const { rootIssueStore: root, versions, issue } = useIssueDetail();
   const { getUserDetails } = useMember();
   const { images } = useIssueImages(ws, project, id, true);
-  const scope = useDetailScope(ws, project, id, true);
+  const scope = usePermissionScope(ws, project, id, true);
   const refusedChange = useRefusedChange();
   const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(ws);
   const item = issue.getIssueDetailById(id);

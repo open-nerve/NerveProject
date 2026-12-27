@@ -28,7 +28,7 @@ import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifi
 import { useRelationOperations } from "../issue-detail-widgets/relations/helper";
 import { RelationIssueProperty } from "./properties";
 import { followInSession } from "@/lib/in-session";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 type Props = {
@@ -61,7 +61,7 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
   const projectDetail = (issue && issue.project_id && project.getProjectById(issue.project_id)) || undefined;
   const projectId = issue?.project_id;
   const sourceProject = getProjectId(issueId);
-  const capture = useDetailScope(workspaceSlug, sourceProject, issueId);
+  const capture = usePermissionScope(workspaceSlug, sourceProject, issueId);
   const refusedChange = useRefusedChange();
 
   if (!issue || !projectId) return <></>;

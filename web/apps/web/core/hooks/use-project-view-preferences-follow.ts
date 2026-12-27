@@ -3,7 +3,7 @@ import { useCallback } from "react";
 import { useParams } from "react-router";
 import { EIssuesStoreType } from "@nerve/types";
 import { useIssues } from "@/hooks/store/use-issues";
-import { useDetailScope } from "./use-permission-scope";
+import { usePermissionScope } from "./use-permission-scope";
 import { usePagePreferencesFollow } from "./use-page-preferences-follow";
 
 /**
@@ -13,7 +13,11 @@ import { usePagePreferencesFollow } from "./use-page-preferences-follow";
  */
 export function useProjectViewPreferencesFollow() {
   const { workspaceSlug, projectId, viewId } = useParams();
-  const scope = useDetailScope(workspaceSlug ?? "", projectId, JSON.stringify(["project-view-preferences", viewId]));
+  const scope = usePermissionScope(
+    workspaceSlug ?? "",
+    projectId,
+    JSON.stringify(["project-view-preferences", viewId])
+  );
   const { issues } = useIssues(EIssuesStoreType.PROJECT_VIEW);
   const capture = useCallback(
     (slug: string, id: string) => {

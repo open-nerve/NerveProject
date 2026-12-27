@@ -36,7 +36,7 @@ import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifi
 // local components
 import { SubIssuesListItemProperties } from "./properties";
 import { SubIssuesListRoot } from "./root";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { DetailResourceError } from "../../resource-error";
 
 type Props = {
@@ -85,7 +85,7 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
       filters: { getSubIssueFilters },
     },
   } = useIssueDetail();
-  const capture = useDetailScope(workspaceSlug, projectId, issueId);
+  const capture = usePermissionScope(workspaceSlug, projectId, issueId);
   const pending = useRef(false);
   const [loading, setLoading] = useState(false);
   const project = useProject();

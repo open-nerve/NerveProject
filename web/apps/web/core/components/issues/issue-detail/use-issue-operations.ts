@@ -8,7 +8,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useFailedChangeToast } from "@/hooks/use-refusal-toast";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { sessionGuard } from "@/lib/in-session";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 export type TIssueOperations<TUpdate = IssueChange> = {
@@ -26,7 +26,7 @@ export type TIssueOperations<TUpdate = IssueChange> = {
  * waiting for confirmation.
  */
 export function useDetailCommand(workspaceSlug: string, projectId: string | undefined, scope: string) {
-  const capture = useDetailScope(workspaceSlug, projectId, scope, true);
+  const capture = usePermissionScope(workspaceSlug, projectId, scope, true);
   const refusedChange = useRefusedChange();
   return useCallback(
     async <T>(command: () => Promise<T>, listedId?: string): Promise<T> => {
@@ -55,7 +55,7 @@ export function useIssueOperations(
 ): TIssueOperations {
   const detail = useIssueDetail();
   const run = useDetailCommand(workspaceSlug, projectId, issueId);
-  const capture = useDetailScope(workspaceSlug, projectId, issueId, true);
+  const capture = usePermissionScope(workspaceSlug, projectId, issueId, true);
   const refuse = useFailedChangeToast();
   const { t } = useTranslation();
   return useMemo(

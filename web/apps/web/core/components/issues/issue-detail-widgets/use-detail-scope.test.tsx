@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 
 const state = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
@@ -16,7 +16,7 @@ let renderer: Root;
 let container: HTMLElement;
 const capture: Record<string, () => () => boolean> = {};
 function Host({ id }: { id: string }) {
-  capture[id] = useDetailScope("ws", "A", id);
+  capture[id] = usePermissionScope("ws", "A", id);
   return <span>{id}</span>;
 }
 beforeEach(async () => {
@@ -69,7 +69,7 @@ it("permission loss and recovery invalidates outstanding followups", async () =>
 it("StrictMode reacquisition does not revive a captured followup from its first mount", async () => {
   const snapshots: (() => boolean)[] = [];
   function EffectHost() {
-    const take = useDetailScope("ws", "A", "one");
+    const take = usePermissionScope("ws", "A", "one");
     useLayoutEffect(() => {
       snapshots.push(take());
     }, [take]);

@@ -12,7 +12,7 @@ import { useTranslation } from "@nerve/i18n";
 import { isInDateFormat } from "@nerve/utils";
 // components
 import { DateFilterModal } from "@/components/core/filters/date-filter-modal";
-import { FilterHeader, FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterHeader, FilterOption } from "@/components/common/filter-menu";
 
 type Props = {
   /** What the days filtered are, in the page's language: the day a cycle or a module starts, or ends. */

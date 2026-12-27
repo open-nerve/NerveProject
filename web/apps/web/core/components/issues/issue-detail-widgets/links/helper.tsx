@@ -5,13 +5,13 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import { followInSession } from "@/lib/in-session";
 import { useRefusedChange } from "@/hooks/use-late-refusal";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import type { TLinkOperations } from "../../issue-detail/links";
 
 export function useLinkOperations(workspaceSlug: string, projectId: string, issueId: string): TLinkOperations {
   const { createLink, updateLink, removeLink } = useIssueDetail();
   const { openWidget } = useIssueDetailModals();
-  const capture = useDetailScope(workspaceSlug, projectId, issueId);
+  const capture = usePermissionScope(workspaceSlug, projectId, issueId);
   const refusedChange = useRefusedChange();
   const { t } = useTranslation();
   return useMemo(

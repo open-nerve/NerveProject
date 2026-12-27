@@ -11,7 +11,7 @@ import { useTranslation } from "@nerve/i18n";
 import type { TIssueOrderByOptions } from "@nerve/types";
 
 // components
-import { FilterHeader, FilterOption } from "@/components/issues/issue-layouts/filters";
+import { FilterHeader, FilterOption } from "@/components/common/filter-menu";
 
 type Props = {
   selectedOrderBy: TIssueOrderByOptions | undefined;

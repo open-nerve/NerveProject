@@ -19,7 +19,7 @@ import { ContentCopy, CopyNotice } from "./content-copy";
 import { StoreContext } from "@/hooks/store/store-context";
 import { joinUrlPath } from "@nerve/utils";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { EIssuesStoreType } from "@nerve/types";
 import type { EditorRefApi } from "@nerve/editor";
 // hooks
@@ -89,7 +89,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const routerProjectIdentifier = workItem?.toString().split("-")[0];
   const projectIdFromRouter = routerProjectIdentifier ? getProjectByIdentifier(routerProjectIdentifier)?.id : undefined;
   const projectId = isDraft ? (data?.project_id ?? null) : (data?.project_id ?? routerProjectId ?? projectIdFromRouter);
-  const formScope = useDetailScope(
+  const formScope = usePermissionScope(
     workspaceSlug ?? "",
     isDraft ? undefined : (activeProjectId ?? projectId ?? undefined),
     JSON.stringify([isOpen, isDraft, data?.id, sourceIssueId]),

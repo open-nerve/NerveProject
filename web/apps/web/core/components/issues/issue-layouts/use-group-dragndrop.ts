@@ -10,7 +10,7 @@ import type { TIssueGroupByOptions, TIssueOrderByOptions } from "@nerve/types";
 import type { GroupDropLocation } from "./group-drop";
 import { getIssueBlockId } from "./utils";
 import { handleGroupDragDrop } from "./group-drop";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useRefusedChange } from "@/hooks/use-late-refusal";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssues } from "@/hooks/store/use-issues";
@@ -40,7 +40,7 @@ export const useGroupIssuesDragNDrop = (
   const dropIssue = useIssuesActions(storeType === EIssuesStoreType.WORKSPACE_DRAFT ? undefined : storeType)?.dropIssue;
   const { issues } = useIssues(storeType);
   const scope = JSON.stringify([storeType, orderBy, groupBy, subGroupBy]);
-  const capture = useDetailScope(workspaceSlug ?? "", projectId, scope, true);
+  const capture = usePermissionScope(workspaceSlug ?? "", projectId, scope, true);
   const highlight = useDropHighlight(JSON.stringify([workspaceSlug, projectId, scope]));
   const refusedChange = useRefusedChange();
 

@@ -2,17 +2,21 @@
 import { useCallback, useLayoutEffect, useMemo } from "react";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 
-/** Local UI lifetime only. Permission facts and their ABA watermark still belong to IssueRootStore. */
-export function useDetailScope(
+/**
+ * Asked before a read or a change, gives what tells afterwards whether what the caller draws is still there, for the
+ * same key, and the user's permission in the workspace and the project still the one it was. It owns the lifetime of the
+ * UI alone: permission facts and their ABA watermark belong to IssueRootStore.
+ */
+export function usePermissionScope(
   workspaceSlug: string,
   project: string | undefined,
-  issue: string,
+  key: string,
   member = false
 ): () => () => boolean {
   const { rootIssueStore: root } = useIssueDetail();
   const owner = useMemo(
-    () => ({ active: false, epoch: 0, root, workspaceSlug, project, issue, member }),
-    [root, workspaceSlug, project, issue, member]
+    () => ({ active: false, epoch: 0, root, workspaceSlug, project, key, member }),
+    [root, workspaceSlug, project, key, member]
   );
   useLayoutEffect(() => {
     owner.active = true;

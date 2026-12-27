@@ -17,7 +17,7 @@ import { Button } from "@nerve/propel/button";
 import { followInSession } from "@/lib/in-session";
 import { useFormRefusal } from "@/lib/form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useRefusedChange } from "@/hooks/use-late-refusal";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 // nerve ui
@@ -96,7 +96,7 @@ function LinkForm({
   }, [url, title, getValues, setValue]);
   // store hooks
   const { setIssueLinkData } = useIssueDetailModals();
-  const capture = useDetailScope(workspaceSlug, projectId, issueId, true);
+  const capture = usePermissionScope(workspaceSlug, projectId, issueId, true);
   const host = useIssueDetailInput();
   const sending = useRef(false);
   const [isSubmitting, setSubmitting] = useState(false);

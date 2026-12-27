@@ -2,7 +2,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { ProfileAvatar } from "@/components/assets/profile-image";
 import type { TMentionSection, TMentionScope } from "@nerve/editor";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { IMemberRootStore } from "@/store/member";
@@ -12,7 +12,7 @@ type Args = { workspaceSlug: string; projectId?: string; editable: boolean; memb
 /** Suggestions read native directories; the editor's captured callback follows the current host. */
 export function useEditorMention({ workspaceSlug, projectId, editable, members }: Args) {
   const { rootIssueStore: root } = useIssueDetail();
-  const scope = useDetailScope(workspaceSlug, projectId, "editor-mentions", !projectId);
+  const scope = usePermissionScope(workspaceSlug, projectId, "editor-mentions", !projectId);
   const workspaceID = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug)?.id;
   const permissionIdentity = root.permissionReads.identity(workspaceID, projectId ? [projectId] : [], !projectId);
   const latestScope = useRef(scope);

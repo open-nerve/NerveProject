@@ -11,12 +11,8 @@ import { useTranslation } from "@nerve/i18n";
 import { EIssueLayoutTypes } from "@nerve/types";
 // local imports
 import { WorkItemFiltersToggle } from "../work-item-filters/filters-toggle";
-import {
-  DisplayFiltersSelection,
-  FiltersDropdown,
-  LayoutSelection,
-  MobileLayoutSelection,
-} from "./issue-layouts/filters";
+import { FiltersDropdown } from "@/components/common/filter-menu";
+import { DisplayFiltersSelection, LayoutSelection, MobileLayoutSelection } from "./issue-layouts/filters";
 import type { PageDisplayStoreType } from "./use-page-display";
 import { usePageDisplay } from "./use-page-display";
 

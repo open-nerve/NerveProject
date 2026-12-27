@@ -11,7 +11,7 @@ import { EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { generateWorkItemLink } from "@nerve/utils";
 // components
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useRefusedChange } from "@/hooks/use-late-refusal";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -58,7 +58,7 @@ export function useIntakeActions(
   const copyLink = useCopyLink();
   const refusalToast = useRefusalToast();
   const refusedChange = useRefusedChange();
-  const capture = useDetailScope(workspaceSlug, projectId, issueId, true);
+  const capture = usePermissionScope(workspaceSlug, projectId, issueId, true);
   const {
     rootIssueStore: root,
     issue: { getIssueDetailById },

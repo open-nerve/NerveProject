@@ -10,7 +10,7 @@ import { FilterOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { calculateTotalFilters } from "@nerve/utils";
 // components
-import { FiltersDropdown } from "@/components/issues/issue-layouts/filters";
+import { FiltersDropdown } from "@/components/common/filter-menu";
 import { PlanningListSearch } from "@/components/planning/list-search";
 // hooks
 import { useCycleFilters } from "@/hooks/store/use-cycle-filters";

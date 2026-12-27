@@ -15,7 +15,7 @@ import { toggledOptions } from "@nerve/utils";
 // components
 import { DateFilterModal } from "@/components/core/filters/date-filter-modal";
 import { ButtonAvatars } from "@/components/dropdowns/member/avatar";
-import { FilterHeader, FilterOption, FiltersDropdown } from "@/components/issues/issue-layouts/filters";
+import { FilterHeader, FilterOption, FiltersDropdown } from "@/components/common/filter-menu";
 // hooks
 import { useLabel } from "@/hooks/store/use-label";
 import { useMember } from "@/hooks/store/use-member";

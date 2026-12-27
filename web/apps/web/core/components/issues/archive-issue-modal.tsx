@@ -14,7 +14,7 @@ import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { followInSession } from "@/lib/in-session";
-import { useDetailScope } from "@/hooks/use-permission-scope";
+import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 type Props = {
@@ -63,7 +63,7 @@ function ArchiveConfirmation({
   const [snapshot] = useState(issue);
   const [isArchiving, setIsArchiving] = useState(false);
   const sending = useRef(false);
-  const capture = useDetailScope(workspaceSlug, snapshot.projectId, snapshot.id);
+  const capture = usePermissionScope(workspaceSlug, snapshot.projectId, snapshot.id);
   const refusedChange = useRefusedChange();
   const { t } = useTranslation();
   const onClose = () => {
