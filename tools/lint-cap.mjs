@@ -13,7 +13,10 @@ if (args.length !== 1 || !/^\d+$/.test(args[0])) {
 const cap = Number(args[0]);
 const { name } = JSON.parse(readFileSync("package.json", "utf8"));
 
-const oxlint = spawnSync("oxlint", ["--format=json", "."], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+// named, though it has the usual name: without it oxlint follows no alias (@/), and import/no-cycle says nothing of a
+// cycle through one (oxlint-files.mjs holds it to that)
+const oxlintArgs = ["--format=json", "--tsconfig=tsconfig.json", "."];
+const oxlint = spawnSync("oxlint", oxlintArgs, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
 if (oxlint.error) throw oxlint.error;
 
 let diagnostics;

@@ -44,6 +44,7 @@
     "unicorn/filename-case": "off",
     "unicorn/no-null": "off",
     "unicorn/prevent-abbreviations": "off",
+    "import/no-cycle": ["error", { "ignoreTypes": true }],
     "no-restricted-globals": [
       "error",
       "addEventListener",

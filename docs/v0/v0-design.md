@@ -666,6 +666,24 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - **属于一个工作区或项目的界面状态在以它的 id 为 key 的布局之下**（负责人 2026-10-13 选 B："B 在根上一次修"；M3 收尾 spec 2.7、3.2 第 4 条）：浏览器的后退、前进不受弹窗的约束，布局不以工作区、项目为 key 时，开着的确认框会留着、作用于路由新指向的那一个。所以 `web/apps/web/app/(all)/[workspaceSlug]/layout.tsx` 的 `WorkspaceContentWrapper` 以路由的 `workspaceSlug` 为 key，项目的两个布局 `app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/layout.tsx`、`app/(all)/[workspaceSlug]/(settings)/settings/projects/[projectId]/layout.tsx` 返回的内容以路由的 `projectId` 为 key。换到别的工作区或项目时（后退、前进也是），其下的子树重新挂载，开着的弹窗和组件的状态随之结束。store 持有的弹窗开关不随 key 结束，由渲染它的宿主在卸载时关上（`useLayoutEffect` 的清理）：`core/components/modals/workspace-level.tsx` 的 `WorkspaceLevelModals`（创建项目）、`core/components/power-k/projects-app-provider.tsx` 的 `ProjectsAppPowerKProvider`（命令面板和它的页）、`core/components/power-k/global-shortcuts.tsx` 的 `GlobalShortcutsProvider`（快捷键列表）。一个页面在更深一层的 id 之下（工作项、迭代、模块、视图等）时，以那个 id 给自己的子树 key。之后的 M 把属于工作区、项目的界面状态放在这些 key 之下，store 持有的开关照样由宿主关上。
 - 代码在 `web/apps/web/core/hooks/store/store-context.tsx`、`core/store/root.store.ts`、`core/lib/session-key.ts`、`core/lib/use-session-swr.ts`、`core/lib/in-session.ts`（`sessionGuard`、`followInSession`）、`core/lib/auth/api-client.ts`、`core/lib/auth/auth-middleware.ts`（`SessionChangedError`）和 `core/layouts/wrappers/store-wrapper.tsx`；照这些规则写的 store 可以看 `core/lib/reconciled.ts` 和用它的 `core/store/user/api-token.store.ts`、`core/store/workspace/index.ts`；测试和变异见 M2/P4 spec 2.8、M2/P5 spec 2.4、M3/P8a spec 2.4。
 
+### 7.8 web 应用的分层（长期有效）
+`web/apps/web` 的代码分七层，一个文件只从自己这一层和下面的层导入，只导入类型也算：
+
+| 层 | 放什么 | 可以导入 |
+|---|---|---|
+| `core/lib`（`helpers/` 算在内） | 不碰 store 的函数、类型与 hook：换算、比较、文案的键、会话与取数的底子 | 本层 |
+| `core/services` | 接口的调用，回答原样给出 | `lib` |
+| `core/store` | 一个会话的数据与它的修改 | `services`、`lib` |
+| `core/hooks` | 组件拿 store 的入口（`hooks/store`），与几个功能都用的 hook | 以上全部 |
+| `core/components` | 界面，按功能分目录 | `hooks`、`lib`；`store`、`services` 只许类型 |
+| `core/layouts` | 页面的外壳与各级包装层 | 同 `components`，加上 `components` |
+| `app` | 路由与页面 | 同 `layouts`，加上 `layouts` |
+
+- **组件目录之间**：任何功能都用的目录（`tools/web-layers.mjs` 的 `SHARED`，例如 `common`、`dropdowns`、`editor`）只互相导入，不认识某一个功能的目录；几个功能都要的部件放进这些目录，不留在先写它的那个功能里。只有一个功能用的 hook 与它的组件放在一起。
+- **没有循环导入**（只为类型的不算）。同一个目录里直接从兄弟文件导入，用相对路径；`index.ts` 只转出目录外面用的，目录里面不经过它。React 的上下文与它的类型单独一个文件，提供它的组件与读它的 hook 都从那里取。
+- `app/assets` 里的图片谁都可以导入。测试与替身（`*.test.*`、`fake-*`、`*.fixture.ts`）导入它们要查的，不论哪一层。
+- 分层与组件目录由 `tools/web-layers.mjs` 看住，循环由 oxlint 的 `import/no-cycle` 看住（全部包），都在 `make lint-web` 里。两样都没有例外名单：下层要用上层的一段，就把那一段搬下来。
+
 ---
 
 ## 8. 测试策略
