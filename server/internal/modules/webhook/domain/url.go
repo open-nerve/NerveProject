@@ -36,7 +36,7 @@ var defaultPorts = map[string]string{"http": "80", "https": "443"}
 // checks and P2c dials. Surrounding white space trimmed; an http or https
 // URL, its scheme lower case; no credentials, no fragment, not even an
 // empty one; a host name in the lower-case ASCII asciiHost gives it (IDNA,
-// punycode for its Unicode labels), an IPv6 literal in its canonical form
+// punycode for its Unicode labels) and no number at its end, an IPv6 literal in its canonical form
 // and in brackets, an IPv4 literal as it is, never a zone; a port of 1 to
 // 65535 as a plain number, none for the scheme's default; the path and the
 // query byte for byte, never decoded, re-cased or sorted. A host's
@@ -110,7 +110,21 @@ func normalHost(name string, asciiHost func(string) (string, error)) (string, bo
 		return "", false
 	}
 	ascii = strings.ToLower(ascii)
-	return ascii, isHostName(ascii)
+	return ascii, isHostName(ascii) && !endsInNumber(ascii)
+}
+
+// endsInNumber tells whether the last label of the host name s, a trailing dot
+// aside, is a number, decimal or hexadecimal. No domain's is: the browsers read
+// such a host as an IPv4 address, one written in octal or in fewer than four
+// numbers too (0177.0.0.1, 127.1, 2130706433), each system's resolver by rules
+// of its own, and none of them the one that netip.ParseAddr takes.
+func endsInNumber(s string) bool {
+	s = strings.TrimSuffix(s, ".")
+	last := s[strings.LastIndexByte(s, '.')+1:]
+	if hex, ok := strings.CutPrefix(last, "0x"); ok {
+		return strings.Trim(hex, "0123456789abcdef") == ""
+	}
+	return last != "" && strings.Trim(last, "0123456789") == ""
 }
 
 // isHostName tells whether s is a host name as the IDNA adapter answers
