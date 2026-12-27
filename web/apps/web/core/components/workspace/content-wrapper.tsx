@@ -18,7 +18,12 @@ export const WorkspaceContentWrapper = observer(function WorkspaceContentWrapper
     <div className="relative flex size-full flex-col overflow-hidden bg-canvas transition-all duration-300 ease-in-out">
       <TopNavigationRoot />
       <div className="relative flex size-full overflow-hidden">
-        <div className="relative size-full flex-grow overflow-hidden pr-2 pb-2 pl-2 transition-all duration-300 ease-in-out">
+        {/* the page under the top bar, which is drawn over what reaches it: the filters' panels keep within this
+            (FiltersDropdown) */}
+        <div
+          id="app-page"
+          className="relative size-full flex-grow overflow-hidden pr-2 pb-2 pl-2 transition-all duration-300 ease-in-out"
+        >
           {children}
         </div>
       </div>

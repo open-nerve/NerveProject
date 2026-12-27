@@ -5,7 +5,7 @@
  */
 
 import React, { Fragment, cloneElement, useState } from "react";
-import { detectOverflow, type Modifier, type Placement } from "@popperjs/core";
+import { detectOverflow, type Boundary, type Modifier, type Placement } from "@popperjs/core";
 import { usePopper } from "react-popper";
 // headless ui
 import { Popover, Transition } from "@headlessui/react";
@@ -60,15 +60,33 @@ const followReference: Modifier<"followReference", Record<string, unknown>> = {
   },
 };
 
+// Popper's flip keeps to the side asked for when the panel fits on neither: take the one with more room.
+const roomierSide: Modifier<"roomierSide", { boundary?: Boundary }> = {
+  name: "roomierSide",
+  enabled: true,
+  phase: "main",
+  requires: ["flip"],
+  fn: ({ state, options }) => {
+    const [side, alignment] = state.placement.split("-");
+    if (side !== "top" && side !== "bottom") return;
+    const other = side === "top" ? "bottom" : "top";
+    const placement = (alignment ? `${other}-${alignment}` : other) as Placement;
+    const here = detectOverflow(state, { ...options, padding: 8 })[side];
+    if (here <= 0 || detectOverflow(state, { ...options, padding: 8, placement })[other] >= here) return;
+    state.placement = placement;
+    state.reset = true;
+  },
+};
+
 // Flipping alone cannot fit a tall panel when neither side of the trigger has enough room.
 // Keep its anchor and give the existing scrollable content the space in the chosen clipping boundary.
-const fitAvailableHeight: Modifier<"fitAvailableHeight", Record<string, unknown>> = {
+const fitAvailableHeight: Modifier<"fitAvailableHeight", { boundary?: Boundary }> = {
   name: "fitAvailableHeight",
   enabled: true,
   phase: "beforeWrite",
   requires: ["computeStyles"],
-  fn: ({ state }) => {
-    const overflow = detectOverflow(state, { padding: 8 });
+  fn: ({ state, options }) => {
+    const overflow = detectOverflow(state, { ...options, padding: 8 });
     const side = state.placement.split("-")[0];
     const available =
       state.rects.popper.height -
@@ -105,10 +123,18 @@ export function FiltersDropdown(props: Props) {
   const [referenceElement, setReferenceElement] = useState<HTMLButtonElement | null>(null);
   const [popperElement, setPopperElement] = useState<HTMLElement | null>(null);
 
+  // The panel is fixed, so to Popper only the window bounds it; the app's top bar is drawn over a part that reaches it.
+  const boundary = referenceElement?.ownerDocument.getElementById("app-page") ?? undefined;
   const { styles, attributes } = usePopper(referenceElement, popperElement, {
     placement: placement ?? "auto",
     strategy: "fixed",
-    modifiers: [followReference, fitAvailableHeight],
+    modifiers: [
+      { name: "flip", options: { boundary } },
+      { ...roomierSide, options: { boundary } },
+      { name: "preventOverflow", options: { boundary } },
+      { ...fitAvailableHeight, options: { boundary } },
+      followReference,
+    ],
   });
 
   return (

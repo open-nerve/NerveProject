@@ -216,6 +216,13 @@ test("C2: a parent's real custom display and filter buttons anchor their panels 
           { message: `${name}: the whole panel must fit inside the viewport` }
         )
         .toBe(true);
+      // And its first control must be seen: what reaches the app's top bar is drawn under it.
+      const first = panel.locator("input, button").first();
+      const seen = await first.evaluate((element) => {
+        const { x, y, width, height: high } = element.getBoundingClientRect();
+        return element.contains(document.elementFromPoint(x + width / 2, y + high / 2));
+      });
+      expect(seen, `${name} at ${height}: its first control under nothing`).toBe(true);
       await expect(trigger.locator("button")).toHaveCount(0);
       const controls = panel.getByRole("button");
       const lastControl = controls.last();

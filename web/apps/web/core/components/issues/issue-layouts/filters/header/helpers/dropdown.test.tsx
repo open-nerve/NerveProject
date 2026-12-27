@@ -144,4 +144,37 @@ describe("FiltersDropdown's actual button and panel", () => {
       expect(host.textContent).not.toContain("Panel");
     });
   }
+
+  it("opens a panel no higher than the page under the app's top bar, which is drawn over what reaches it", async () => {
+    // the page fills the window but the bar's 40px; the panel, 360 high, has no room under its button, nor all of it over
+    const page = document.createElement("div");
+    page.id = "app-page";
+    document.body.append(page);
+    vi.spyOn(page, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 40, 1280, 680));
+    vi.spyOn(page, "clientWidth", "get").mockReturnValue(1280);
+    vi.spyOn(page, "clientHeight", "get").mockReturnValue(680);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(360);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(302);
+    try {
+      await act(async () =>
+        root.render(
+          <FiltersDropdown title="Display" placement="bottom-end" menuButton={<svg />}>
+            <button>Panel option</button>
+          </FiltersDropdown>
+        )
+      );
+      const button = host.querySelector<HTMLButtonElement>("button")!;
+      vi.spyOn(button, "getBoundingClientRect").mockReturnValue(new DOMRect(1180, 380, 22, 22));
+      await act(async () => {
+        button.click();
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      const panel = document.getElementById(button.getAttribute("aria-controls")!)!;
+      expect(panel.getAttribute("data-popper-placement")).toBe("top-end");
+      // from 8px under the bar to the button, less the shell's margins and borders
+      expect(panel.style.getPropertyValue("--filter-content-height")).toBe("322px");
+    } finally {
+      page.remove();
+    }
+  });
 });
