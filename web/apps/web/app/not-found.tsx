@@ -23,7 +23,7 @@ function PageNotFound() {
 
   return (
     <div className="h-full w-full overflow-hidden bg-surface-1">
-      <PageHead title={`404 - ${t("page_not_found.title")}`} />
+      <PageHead title={t("page_not_found.tab_title")} />
       <div className="grid h-full place-items-center p-4">
         <div className="space-y-8 text-center">
           <div className="relative mx-auto h-60 w-60 lg:h-80 lg:w-80">

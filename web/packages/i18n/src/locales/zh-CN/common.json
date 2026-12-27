@@ -844,12 +844,15 @@
   },
   "page_not_found": {
     "title": "找不到页面",
+    "tab_title": "404 - 找不到页面",
     "description": "找不到您要的页面：它可能已被删除、改名，或暂时无法访问。",
     "go_home": "回到首页"
   },
   "page_error": {
     "title": "页面出错了",
     "description": "请刷新页面重试。如果问题仍然存在，请联系管理员。",
+    "unloaded_description": "应用没有从服务器取到这个页面要用的文件。请检查网络后重试。如果问题仍然存在，请联系管理员。",
+    "unloaded_title": "页面没有加载出来",
     "go_home": "返回首页"
   },
   "emoji_icon_picker": {

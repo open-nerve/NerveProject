@@ -125,7 +125,7 @@ export const WorkItemQuickActions = observer(function WorkItemQuickActions(
         portalElement={portalElement}
         ariaLabel={`${t("common.options")}: ${issue.name}`}
         menuItemsClassName="z-20"
-        maxHeight="xl"
+        maxHeight="2xl"
         closeOnSelect
       >
         {MENU_ITEMS.map((item) => {

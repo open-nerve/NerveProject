@@ -74,13 +74,14 @@ export function CreateApiTokenModal(props: Props) {
   };
 
   const downloadSecretKey = (data: ApiTokenCreated) => {
+    const column = (name: string) => t(`workspace_settings.settings.api_tokens.csv.${name}`);
     const csvData = {
-      Title: data.label,
-      Description: data.description,
-      Expiry: data.expires_at
+      [column("title")]: data.label,
+      [column("description")]: data.description,
+      [column("expiry")]: data.expires_at
         ? (renderFormattedDate(data.expires_at, language) ?? "")
         : t("workspace_settings.settings.api_tokens.never_expires"),
-      "Secret key": data.token,
+      [column("secret_key")]: data.token,
     };
 
     csvDownload(csvData, `secret-key-${Date.now()}`);
