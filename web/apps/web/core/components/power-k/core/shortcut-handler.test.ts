@@ -203,7 +203,7 @@ describe("the shortcuts of the commands", () => {
   );
 
   it("runs a command by the key pressed right after a wrong one: by itself, and in a row begun anew", () => {
-    const runs = (...keys: string[]) => keys.map((key) => press({ key }).ran).flat();
+    const runs = (...keys: string[]) => keys.flatMap((key) => press({ key }).ran);
     expect(runs("x", "i")).toEqual(["assign to me"]);
     expect(runs("g", "x", "i")).toEqual(["assign to me"]);
     expect(runs("g", "x", "g", "h")).toEqual(["go home"]);

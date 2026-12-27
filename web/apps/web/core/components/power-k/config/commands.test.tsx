@@ -105,6 +105,7 @@ it("runs one command alone by the keys pressed on any page", async () => {
   const { commandRegistry } = tab.app.powerK;
   const offered = new Set<string>();
   for (const page of Object.keys(pages) as (keyof typeof pages)[]) {
+    // oxlint-disable-next-line no-await-in-loop -- one page after the other, in the one store
     const context = await on(page);
     expect(commandRegistry.getSharedKeys(context), page).toEqual([]);
     for (const command of commandRegistry.getVisibleCommands(context)) offered.add(command.id);
