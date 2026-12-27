@@ -9,11 +9,14 @@ import { projectOf, stateOf } from "@/store/project/fake-projects";
 import { json } from "@/lib/auth/fake-nerve";
 import { ModalCore } from "@nerve/ui";
 import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
+import type { TPowerKContext } from "@/lib/power-k/types";
 import { TopNavPowerK } from "./top-nav-power-k";
 
 const ui = vi.hoisted(() => ({
   params: { workspaceSlug: "ws", projectId: "A" },
   navigate: vi.fn(),
+  /** What the box gives the list of the commands. */
+  list: undefined as { context: TPowerKContext } | undefined,
 }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "search" } }, publicClient: {} }));
@@ -23,7 +26,12 @@ vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectR
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 vi.mock("@/hooks/store/use-power-k", () => ({ usePowerK: () => tab.app.powerK }));
 // The unrelated command categories are not part of this search-host contract.
-vi.mock("@/components/power-k/ui/pages", () => ({ PowerKModalPagesList: () => null }));
+vi.mock("@/components/power-k/ui/pages", () => ({
+  PowerKModalPagesList: (props: NonNullable<typeof ui.list>) => {
+    ui.list = props;
+    return null;
+  },
+}));
 vi.mock("@/components/power-k/ui/pages/context-based", () => ({ PowerKContextBasedPagesList: () => null }));
 vi.mock("react-router", async (original) => {
   const { useSyncExternalStore } = await import("react");
@@ -255,3 +263,30 @@ it.each(["Escape", "a command picked with the arrow keys"])(
     expect(document.activeElement).not.toBe(input());
   }
 );
+
+it("Escape empties the search and closes the box at once", async () => {
+  await type("held");
+  await key("Escape", { isComposing: true });
+  expect(input().value).toBe("held");
+  await key("Escape");
+  expect([input().value, host.querySelector("[cmdk-list]")]).toEqual(["", null]);
+});
+
+it("Backspace in the empty box takes the page's own commands away, until it opens again", async () => {
+  const shown = () => ui.list?.context.shouldShowContextBasedActions;
+  await act(async () => tab.app.powerK.openTopNavSearch!());
+  await key("Backspace", { isComposing: true });
+  expect(shown()).toBe(true);
+  await key("Backspace");
+  expect(shown()).toBe(false);
+  await key("Escape");
+  await act(async () => tab.app.powerK.openTopNavSearch!());
+  expect(shown()).toBe(true);
+});
+
+it("Backspace on a command's page goes back to the commands, the page's own among them", async () => {
+  await act(async () => tab.app.powerK.openTopNavSearch!());
+  await act(async () => tab.app.powerK.setActivePage("open-project"));
+  await key("Backspace");
+  expect([tab.app.powerK.activePage, ui.list?.context.shouldShowContextBasedActions]).toEqual([null, true]);
+});

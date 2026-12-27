@@ -4,14 +4,11 @@
  * See the LICENSE file for details.
  */
 
-import { useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect } from "react";
 import { observer } from "mobx-react";
 // hooks
-import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { usePowerK } from "@/hooks/store/use-power-k";
-import { useParams, useNavigate } from "react-router";
-// lib
-import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
+import { useParams } from "react-router";
 // components
 import { ProjectLevelModals } from "@/components/modals/project-level";
 import { WorkItemLevelModals } from "@/components/modals/work-item-level";
@@ -21,6 +18,7 @@ import { RegisteredCommands } from "./config/registered-commands";
 import { GlobalShortcutsProvider } from "./global-shortcuts";
 import { ProjectsAppPowerKCommandsList } from "./ui/modal/commands-list";
 import { ProjectsAppPowerKModalWrapper } from "./ui/modal/wrapper";
+import { usePaletteContext } from "./use-palette-context";
 
 type Props = {
   /** Whether the page has the app's sidebar, which a command, and its shortcut, opens and closes. */
@@ -32,14 +30,12 @@ type Props = {
  */
 export const ProjectsAppPowerKProvider = observer(function ProjectsAppPowerKProvider({ hasSidebar = false }: Props) {
   // router
-  const navigate = useNavigate();
-  const params = useParams();
-  const { workspaceSlug, projectId: routerProjectId, workItem: workItemIdentifier } = params;
-  // states
-  const [activeCommand, setActiveCommand] = useState<TPowerKCommandConfig | null>(null);
-  const [shouldShowContextBasedActions, setShouldShowContextBasedActions] = useState(true);
+  const { workspaceSlug, projectId: routerProjectId, workItem: workItemIdentifier } = useParams();
   // store hooks
-  const { activeContext, isPowerKModalOpen, togglePowerKModal, setActivePage } = usePowerK();
+  const { isPowerKModalOpen, togglePowerKModal, setActivePage } = usePowerK();
+  const closePalette = useCallback(() => togglePowerKModal(false), [togglePowerKModal]);
+  const context = usePaletteContext(closePalette);
+  const { projectId } = context.params;
   // The store outlives this host and the host survives project/item route changes. Retire its palette before the
   // new route paints, including Back to the previous route. Use route identity, not asynchronously loaded detail.
   useLayoutEffect(
@@ -48,41 +44,6 @@ export const ProjectsAppPowerKProvider = observer(function ProjectsAppPowerKProv
       setActivePage(null);
     },
     [workspaceSlug, routerProjectId, workItemIdentifier, togglePowerKModal, setActivePage]
-  );
-  // derived values
-  const {
-    issue: { getIssueById, getIssueIdByIdentifier },
-  } = useIssueDetail();
-  // derived values
-  const workItemId = workItemIdentifier ? getIssueIdByIdentifier(workItemIdentifier) : undefined;
-  const workItemDetails = workItemId ? getIssueById(workItemId) : undefined;
-  const projectId = routerProjectId ?? workItemDetails?.project_id ?? undefined;
-  // Build command context from props and store
-  const context: TPowerKContext = useMemo(
-    () => ({
-      activeCommand,
-      activeContext,
-      shouldShowContextBasedActions,
-      setShouldShowContextBasedActions,
-      params: {
-        ...params,
-        projectId,
-      },
-      navigate,
-      closePalette: () => togglePowerKModal(false),
-      setActiveCommand,
-      setActivePage,
-    }),
-    [
-      activeCommand,
-      activeContext,
-      shouldShowContextBasedActions,
-      params,
-      projectId,
-      navigate,
-      togglePowerKModal,
-      setActivePage,
-    ]
   );
 
   return (
@@ -99,7 +60,7 @@ export const ProjectsAppPowerKProvider = observer(function ProjectsAppPowerKProv
         commandsListComponent={ProjectsAppPowerKCommandsList}
         context={context}
         isOpen={isPowerKModalOpen}
-        onClose={() => togglePowerKModal(false)}
+        onClose={closePalette}
       />
     </>
   );

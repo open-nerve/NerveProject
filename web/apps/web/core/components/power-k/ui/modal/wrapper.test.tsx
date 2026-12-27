@@ -14,8 +14,9 @@ const ui = vi.hoisted(() => ({
   context: vi.fn(),
   close: vi.fn(),
   retainExit: false,
+  page: null as string | null,
 }));
-vi.mock("@/hooks/store/use-power-k", () => ({ usePowerK: () => ({ activePage: null, setActivePage: ui.setPage }) }));
+vi.mock("@/hooks/store/use-power-k", () => ({ usePowerK: () => ({ activePage: ui.page, setActivePage: ui.setPage }) }));
 vi.mock("@nerve/ui", () => ({
   EModalPosition: {},
   EModalWidth: {},
@@ -65,6 +66,7 @@ beforeEach(() => {
   );
   vi.clearAllMocks();
   ui.retainExit = false;
+  ui.page = null;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -183,3 +185,39 @@ it.each(["ctrlKey", "metaKey"] as const)(
     }
   }
 );
+
+const press = (key: string, init: KeyboardEventInit = {}) =>
+  act(async () =>
+    host
+      .querySelector("button")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }))
+  );
+it("Escape empties the search first, and closes the palette once it is empty", async () => {
+  await render(true);
+  await act(async () => host.querySelector("button")!.click());
+  await press("Escape", { isComposing: true });
+  expect(host.textContent).toBe("fresh query");
+  await press("Escape");
+  expect([host.textContent, ui.close.mock.calls.length]).toEqual(["empty", 0]);
+  await press("Escape");
+  expect(ui.close).toHaveBeenCalledOnce();
+});
+it("Backspace takes the page's own commands away once the search is empty, and nothing before", async () => {
+  await render(true);
+  await act(async () => host.querySelector("button")!.click());
+  ui.context.mockClear();
+  await press("Backspace");
+  expect(ui.context).not.toHaveBeenCalled();
+  await press("Escape");
+  await press("Backspace", { isComposing: true });
+  expect(ui.context).not.toHaveBeenCalled();
+  await press("Backspace");
+  expect(ui.context.mock.calls).toEqual([[false]]);
+});
+it("Backspace on a command's page goes back to the commands, the page's own among them", async () => {
+  ui.page = "open-project";
+  await render(true);
+  vi.clearAllMocks();
+  await press("Backspace");
+  expect([ui.setPage.mock.calls, ui.command.mock.calls, ui.context.mock.calls]).toEqual([[[null]], [[null]], []]);
+});
