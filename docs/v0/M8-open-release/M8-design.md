@@ -320,7 +320,7 @@ README“部署”一节由规则清单改为安装、升级、备份与恢复�
 
 - **安装**：生成签名密钥 → compose 或单文件起库与迁移 → `nerve users create` 建第一个账户 → 登录、建工作区（F18 的路径，M5-M8-01）。写明：PostgreSQL 18、UTF-8 locale、`pg_trgm` 不需要超级用户、迁移与服务分用两个角色时的授权（M4-03、M2-3）；存储只宣称本地与已实测的 SeaweedFS 4.52（M5-M8-01）；反向代理负责 HTTPS 与压缩、`server.trusted_proxies`；Webhook 的出站与 `webhook.allow_cidrs`（按 §15 F）、网络层的出口约束（M4-02）；只支持一个 nerve 进程连一个库（§3.3 的在途上限以它为前提）；通知表不设保留期与它的增长估计（M7-M8-01.1，照 Plane 维持）；调用日志存每个账户写请求的 IP 与 UA 30 天与它的增长估计（§3.8）；dev、test 的签名密钥是临时的（§3.4）。
 - **配置参考**：`server/configs/config.yaml` 就是全部配置项与默认值的清单（总体设计 §6.8）；README 给环境变量的命名与核对“启动日志的生效配置”一法，写明 `cleanup.*` 与 `files.cleanup_budget` 的命名（不改名，M5-M8-02）。README 另有一张按节的键表（不抄默认值）；结构体、`config.yaml`、启动日志与这张表逐项相同由机械检查守（Go 的 `server/configs/reference_test.go` 与 `make lint-web` 的 `tools/deploy-docs.mjs`，P7b spec §2.3、§2.4）。
-- **升级**：先备份 → 停 → 换程序或镜像 → `migrate up` → 启动 → 刷新开着的网页（旧页面的脚本块已不在新程序里，M5-06f 留在 v0 之后）。不支持降级，回退靠恢复备份：goose 自己看不出库比程序新（发布调研 §2.1），nerve 比两边最高的迁移，库更高时 `serve`、`migrate up`、`migrate down`、`users`、`workspaces` 都拒绝、什么也不写，`migrate status` 多印一行，`/readyz` 不就绪，错误里写明怎么办；启动时没核成的记一条 WARN（2026-12-25 起）。
+- **升级**：先备份 → 停 → 换程序或镜像 → `migrate up` → 启动 → 刷新开着的网页（旧页面的脚本块已不在新程序里，M5-06f 留在 v0 之后）。不支持降级，回退靠恢复备份：goose 自己看不出库比程序新（发布调研 §2.1），nerve 比两边最高的迁移，库更高时 `serve`、`migrate up`、`migrate down`、`users`、`workspaces` 都拒绝、什么也不写，`migrate status` 多印一行，`/readyz` 不就绪，错误里写明怎么办；启动时没核成的记一条 WARN（2026-12-25 起）。`prod` 档的 `migrate down` 不带 `--destroy-data` 就拒绝，错误里写明会连数据撤掉哪一个迁移、该恢复备份（负责人 2026-12-27 定）。
 
 ### 8.4 备份与恢复演练
 

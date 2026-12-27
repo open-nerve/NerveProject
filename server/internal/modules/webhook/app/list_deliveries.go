@@ -25,8 +25,8 @@ func NewListDeliveries(d Deps, logs DeliveryLogs) *ListDeliveries {
 // Execute answers the page of the webhook id's log that limit and cursor
 // ask for, from the newest when cursor is nil: the rows rendered for the
 // caller alone, whoever owns the webhook now, as each holds what its owner
-// reads (M8 design 3.7, re-101 S2 ②). A cursor that shared.DecodeCursor
-// refuses for this list is 400 bad_request and a limit outside 1–100 422
+// reads (M8 design 3.7). A cursor that shared.DecodeCursor refuses for
+// this list is 400 bad_request and a limit outside 1–100 422
 // validation_failed, the request's structure first, before anything is
 // read. Then, in one read-only snapshot, the webhook read and webhook.read
 // decided as a read of it is (Deps.read): webhook.not_found, 403; then the

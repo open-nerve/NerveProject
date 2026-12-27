@@ -62,12 +62,12 @@ func logIDs(ls []app.DeliveryLog) []uuid.UUID {
 }
 
 // InsertLog stores whatever the receiver answered once the domain
-// normalized it (M8 P2c spec §2.5, §2.7, R15, re-106 I3): any status
-// net/http hands back, 0, 99, 600 and 999 too, each a failure the log
-// still keeps; a body with NUL, with a byte that is not UTF-8, or cut in a
-// character at its 4096th byte; the three kinds of error with no status
-// and no body; and a request's body cut at 64 KiB. Every column reads back
-// as written, newest first.
+// normalized it (M8 P2c spec §2.5, §2.7, R15): any status net/http hands
+// back, 0, 99, 600 and 999 too, each a failure the log still keeps; a body
+// with NUL, with a byte that is not UTF-8, or cut in a character at its
+// 4096th byte; the three kinds of error with no status and no body; and a
+// request's body cut at 64 KiB. Every column reads back as written, newest
+// first.
 func TestInsertLogKeepsWhatTheReceiverAnswered(t *testing.T) {
 	s, pool := newStore(t)
 	ctx := context.Background()

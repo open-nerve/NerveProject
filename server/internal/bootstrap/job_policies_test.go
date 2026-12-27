@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/open-nerve/NerveProject/server/configs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
@@ -140,6 +141,36 @@ func TestEachJobIsInsertedAsItsPolicySays(t *testing.T) {
 	compareJobs(t, got, want)
 }
 
+// What a killed process left of a job is taken back after River's rescue time,
+// or after what a run of it may take when that is longer (jobs' rescueAfter).
+// The configuration refuses each budget from the one on that would make it so.
+func TestNoBudgetDelaysTheRescueOfItsJob(t *testing.T) {
+	t.Parallel()
+	cfg := testConfig(t, pgtest.NewEmptyDatabase(t), false)
+	a := buildApp(t, cfg, migrations.FS())
+	rescue := time.Duration(fieldOf(t, riverConfig(t, a), "RescueStuckJobsAfter").Int())
+	workers := workersOf(t, a)
+	for kind, budget := range map[string]struct {
+		key string
+		is  time.Duration
+	}{
+		"asset.cleanup":            {"files.cleanup_budget", cfg.Files.CleanupBudget},
+		"cleanup.expire_logs":      {"cleanup.expire_logs_budget", cfg.Cleanup.ExpireLogsBudget},
+		"issue.delete_rows":        {"issue.delete_budget", cfg.Issue.DeleteBudget},
+		"navigation.delete_rows":   {"navigation.delete_budget", cfg.Navigation.DeleteBudget},
+		"notification.delete_rows": {"notification.delete_budget", cfg.Notification.DeleteBudget},
+		"planning.delete_rows":     {"planning.delete_budget", cfg.Planning.DeleteBudget},
+	} {
+		tooLong := rescue - (timeoutOf(workers[kind]) - budget.is)
+		variable := "NERVE_" + strings.ToUpper(strings.ReplaceAll(budget.key, ".", "__"))
+		_, err := config.Load(config.Sources{Embedded: configs.FS(), Environ: []string{"NERVE_ENV=test", "NERVE_DATABASE__URL=" + unreachableDB,
+			variable + "=" + tooLong.String()}})
+		if err == nil || !strings.Contains(err.Error(), budget.key+":") {
+			t.Errorf("%s=%s is taken (error %v): a run of %s may then take %s, as long as River waits before it rescues one", budget.key, tooLong, err, kind, rescue)
+		}
+	}
+}
+
 func compareJobs(t *testing.T, got, want map[string]string) {
 	t.Helper()
 	kinds := maps.Clone(got)
@@ -156,23 +187,30 @@ func compareJobs(t *testing.T, got, want map[string]string) {
 // out. Each is a pointer.
 func workersOf(t *testing.T, a *app) map[string]reflect.Value {
 	t.Helper()
-	field := func(v reflect.Value, name string) reflect.Value {
-		t.Helper()
-		for v.Kind() == reflect.Interface || v.Kind() == reflect.Pointer {
-			v = v.Elem()
-		}
-		f := v.FieldByName(name)
-		if !f.IsValid() {
-			t.Fatalf("%s has no field %s: the workers are kept elsewhere now", v.Type(), name)
-		}
-		return f
-	}
 	workers := map[string]reflect.Value{}
-	for each := field(field(field(field(reflect.ValueOf(a.jobs), "client"), "config"), "Workers"), "workersMap").MapRange(); each.Next(); {
-		worker := field(field(each.Value(), "workUnitFactory"), "worker").Elem()
+	for each := fieldOf(t, fieldOf(t, riverConfig(t, a), "Workers"), "workersMap").MapRange(); each.Next(); {
+		worker := fieldOf(t, fieldOf(t, each.Value(), "workUnitFactory"), "worker").Elem()
 		workers[each.Key().String()] = reflect.NewAt(worker.Type().Elem(), worker.UnsafePointer())
 	}
 	return workers
+}
+
+// riverConfig is the configuration a gave River.
+func riverConfig(t *testing.T, a *app) reflect.Value {
+	t.Helper()
+	return fieldOf(t, fieldOf(t, reflect.ValueOf(a.jobs), "client"), "config")
+}
+
+func fieldOf(t *testing.T, v reflect.Value, name string) reflect.Value {
+	t.Helper()
+	for v.Kind() == reflect.Interface || v.Kind() == reflect.Pointer {
+		v = v.Elem()
+	}
+	f := v.FieldByName(name)
+	if !f.IsValid() {
+		t.Fatalf("%s has no field %s: River keeps it elsewhere now", v.Type(), name)
+	}
+	return f
 }
 
 // timeoutOf is what the worker says one attempt may take.

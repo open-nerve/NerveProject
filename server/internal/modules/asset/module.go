@@ -2,10 +2,12 @@ package asset
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
+	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/ratelimit"
@@ -42,8 +44,10 @@ type Module struct {
 }
 
 func New(d Deps) (*Module, error) {
-	if d.PurgeAfter <= 0 {
-		return nil, errors.New("asset retention must be positive")
+	// An address handed out just before a file's deletion must lead to it for
+	// as long as the address lives.
+	if d.PurgeAfter < domain.MaxReadTTL {
+		return nil, fmt.Errorf("cleanup.purge_after: must be at least %s, the longest a signed file address lives, got %s", domain.MaxReadTTL, d.PurgeAfter)
 	}
 	if d.Events == nil || d.Ports.store == nil || d.Parents == nil || d.Objects == nil || d.Inventory == nil || d.Temporary == nil || d.JobTx == nil || d.ReadTx == nil || d.CallerCheck == nil || d.UploadSigner == nil || d.ReadSigner == nil || d.Sealing.Inspector == nil || d.Sealing.Reader == nil || d.Sealing.Sealer == nil || d.Sealing.Validator == nil {
 		return nil, errors.New("asset module lacks lifecycle dependencies")

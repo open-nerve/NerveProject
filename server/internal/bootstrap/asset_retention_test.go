@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -86,5 +87,26 @@ func TestAssetConfiguredRetentionWired(t *testing.T) {
 				return assetPresent == !tc.removed && issuePresent == !tc.removed
 			})
 		})
+	}
+}
+
+// A deleted file outlives every address handed out for it before its
+// deletion, so a retention shorter than the longest of them stops the app.
+func TestARetentionShorterThanAFilesAddressStopsTheApp(t *testing.T) {
+	t.Parallel()
+	for retention, want := range map[time.Duration]string{
+		0:                     "cleanup.purge_after: must be at least 1h5m0s, the longest a signed file address lives, got 0s",
+		domain.MaxReadTTL - 1: "cleanup.purge_after: must be at least 1h5m0s, the longest a signed file address lives, got 1h4m59.999999999s",
+		domain.MaxReadTTL:     "",
+	} {
+		cfg := testConfig(t, unreachableDB, false)
+		cfg.Cleanup.PurgeAfter = retention
+		a, err := newApp(t.Context(), cfg, slog.New(slog.DiscardHandler), sampleMigrations, testWebUI)
+		if a != nil {
+			a.close()
+		}
+		if got := fmt.Sprint(err); (want == "" && err != nil) || (want != "" && got != want) {
+			t.Errorf("a retention of %s: newApp() error = %v, want %q", retention, err, want)
+		}
 	}
 }

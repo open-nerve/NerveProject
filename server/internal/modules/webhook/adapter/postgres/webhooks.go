@@ -79,8 +79,8 @@ func (s *Store) InsertWebhook(ctx context.Context, w domain.Webhook, sealed []by
 }
 
 // UpdateWebhook writes c's columns of the undeleted webhook c.ID, never its
-// sealed secret or its key id (webhooks.sql, app.Store, re-105 I4). A URL
-// another undeleted webhook of the workspace has is domain.ErrURLTaken.
+// sealed secret or its key id (webhooks.sql, app.Store). A URL another
+// undeleted webhook of the workspace has is domain.ErrURLTaken.
 func (s *Store) UpdateWebhook(ctx context.Context, c app.Change) error {
 	err := s.queries(ctx).UpdateWebhook(ctx, gen.UpdateWebhookParams{ID: c.ID, Url: c.URL, Project: c.Project, Issue: c.Issue, Cycle: c.Cycle,
 		Module: c.Module, IssueComment: c.IssueComment, IsActive: c.Active, DisabledReason: reasonColumn(c.DisabledReason),
@@ -94,7 +94,7 @@ func (s *Store) UpdateWebhook(ctx context.Context, c app.Change) error {
 
 // RegenerateSecret writes n's columns of the undeleted webhook n.ID: its
 // new sealed secret and key id, never its URL or its kinds (webhooks.sql,
-// app.Store, re-105 I4).
+// app.Store).
 func (s *Store) RegenerateSecret(ctx context.Context, n app.NewSecret) error {
 	err := s.queries(ctx).RegenerateWebhookSecret(ctx, gen.RegenerateWebhookSecretParams{ID: n.ID, SecretCiphertext: n.Sealed,
 		SecretKeyID: n.KeyID[:], OwnerID: n.OwnerID, IsActive: n.Active, DisabledReason: reasonColumn(n.DisabledReason),

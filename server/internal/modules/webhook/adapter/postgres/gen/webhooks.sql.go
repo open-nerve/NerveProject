@@ -318,9 +318,9 @@ type RegenerateWebhookSecretParams struct {
 	ID                  uuid.UUID
 }
 
-// A new secret of the undeleted webhook id (M8 P2b spec §2.9, re-105 I4): its sealed secret and the key id it is sealed
-// under, its owner, whether it is on, why not and its failures and their moment (M8 P2d spec §2.3), and its last
-// change. Never its URL or its kinds.
+// A new secret of the undeleted webhook id (M8 P2b spec §2.9): its sealed secret and the key id it is sealed under, its
+// owner, whether it is on, why not and its failures and their moment (M8 P2d spec §2.3), and its last change. Never its
+// URL or its kinds.
 func (q *Queries) RegenerateWebhookSecret(ctx context.Context, arg RegenerateWebhookSecretParams) error {
 	_, err := q.db.Exec(ctx, regenerateWebhookSecret,
 		arg.SecretCiphertext,
@@ -372,9 +372,9 @@ type UpdateWebhookParams struct {
 	ID                  uuid.UUID
 }
 
-// A change of the undeleted webhook id (M8 P2b spec §2.9, re-105 I4): its URL, its five kinds, whether it is on, why not
-// and its failures and their moment (M8 P2d spec §2.3), its owner and its last change. Never its sealed secret or its
-// key id, which only a new secret writes.
+// A change of the undeleted webhook id (M8 P2b spec §2.9): its URL, its five kinds, whether it is on, why not and its
+// failures and their moment (M8 P2d spec §2.3), its owner and its last change. Never its sealed secret or its key id,
+// which only a new secret writes.
 func (q *Queries) UpdateWebhook(ctx context.Context, arg UpdateWebhookParams) error {
 	_, err := q.db.Exec(ctx, updateWebhook,
 		arg.Url,

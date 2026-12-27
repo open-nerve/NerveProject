@@ -21,6 +21,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/open-nerve/NerveProject/server/configs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
@@ -300,6 +301,45 @@ func TestWarnIfExposed(t *testing.T) {
 
 		if got := strings.Contains(logs.String(), "level=WARN msg=\"not running as prod but listening beyond this machine"); got != tt.warn {
 			t.Errorf("%s on %s: warned = %v, want %v\n%s", tt.env, tt.addr, got, tt.warn, logs.String())
+		}
+	}
+}
+
+// A pool that the background jobs can take whole, or nearly, is warned about
+// once at startup, with what it is, what they can take and the keys of both.
+func TestWarnIfPoolSmall(t *testing.T) {
+	t.Parallel()
+	workers := config.JobsConfig{DefaultWorkers: 7, PeriodicWorkers: 3, WebhookWorkers: 2}
+	for conns, want := range map[int32]string{
+		4:  "max_conns=4 job_workers=12 at_least=17",
+		16: "max_conns=16 job_workers=12 at_least=17",
+		17: "",
+	} {
+		var logs bytes.Buffer
+		warnIfPoolSmall(t.Context(), slog.New(slog.NewTextHandler(&logs, nil)), config.Config{Database: config.DatabaseConfig{MaxConns: conns}, Jobs: workers})
+		if out := logs.String(); (want == "") != (out == "") {
+			t.Errorf("a pool of %d beside %+v logs %q, want %q", conns, workers, out, want)
+		} else if want != "" && (!strings.Contains(out, "level=WARN") || !strings.Contains(out, "raise database.max_conns") ||
+			!strings.Contains(out, "jobs.default_workers") || !strings.Contains(out, want)) {
+			t.Errorf("a pool of %d beside %+v logs %q, want a warning with %q and the keys", conns, workers, out, want)
+		}
+	}
+}
+
+// Each profile as it ships has a pool that warnIfPoolSmall has nothing to say
+// of: a default of jobs.* raised without database.max_conns' fails here.
+func TestTheShippedPoolIsNotSmall(t *testing.T) {
+	t.Parallel()
+	for _, env := range []string{config.EnvDev, config.EnvTest, config.EnvProd} {
+		cfg, err := config.Load(config.Sources{Embedded: configs.FS(), Environ: []string{"NERVE_ENV=" + env,
+			"NERVE_DATABASE__URL=" + unreachableDB, "NERVE_AUTH__JWT__PRIVATE_KEY_FILE=/unused/key"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var logs bytes.Buffer
+		warnIfPoolSmall(t.Context(), slog.New(slog.NewTextHandler(&logs, nil)), cfg)
+		if logs.Len() != 0 {
+			t.Errorf("%s: %s", env, logs.String())
 		}
 	}
 }

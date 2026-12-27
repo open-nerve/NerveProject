@@ -18,8 +18,8 @@ import (
 
 // The configuration as the composition hands it to the modules and the
 // platform: the signing key, the invitation MAC, the password hashing, the
-// rate-limit buckets, and the warning of a non-prod nerve listening beyond
-// this machine.
+// rate-limit buckets, and the warnings of a non-prod nerve listening beyond
+// this machine and of a pool too small for the jobs.
 
 // readSigningKey returns the content of auth.jwt.private_key_file, or nil
 // when it is not set. Errors name the key, never the path (M0-P2 handoff 4).
@@ -71,6 +71,24 @@ func warnIfExposed(ctx context.Context, logger *slog.Logger, cfg config.Config) 
 	logger.WarnContext(ctx, "not running as prod but listening beyond this machine: sign-up is open by default, "+
 		"and without auth.jwt.private_key_file the signing key is ephemeral; set NERVE_ENV=prod to deploy",
 		slog.String("env", cfg.Env), slog.String("addr", cfg.Server.Addr))
+}
+
+// requestConns are the connections of the pool that warnIfPoolSmall wants left
+// for the requests when every job worker holds one. A request holds one only
+// while a statement or a transaction of its runs, so a few serve many.
+const requestConns = 5
+
+// warnIfPoolSmall warns once when the jobs' workers, each of which holds one
+// connection while a transaction of its job runs, could leave the requests
+// fewer than requestConns of the pool.
+func warnIfPoolSmall(ctx context.Context, logger *slog.Logger, cfg config.Config) {
+	workers := cfg.Jobs.DefaultWorkers + cfg.Jobs.PeriodicWorkers + cfg.Jobs.WebhookWorkers
+	if int(cfg.Database.MaxConns) >= workers+requestConns {
+		return
+	}
+	logger.WarnContext(ctx, "database pool small for the background jobs: when they are all at work, requests wait for a connection; "+
+		"raise database.max_conns, or lower jobs.default_workers, jobs.periodic_workers or jobs.webhook_workers",
+		slog.Int("max_conns", int(cfg.Database.MaxConns)), slog.Int("job_workers", workers), slog.Int("at_least", workers+requestConns))
 }
 
 func loopback(addr string) bool {

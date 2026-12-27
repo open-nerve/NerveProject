@@ -87,7 +87,7 @@ func (c S3FilesConfig) validateCredentials(required bool, fail func(string, stri
 		if required && s.required && s.value == "" && s.file == "" {
 			fail(key, "requires an explicit value or _file source")
 		}
-		if s.value != "" && (len(s.value) > s.limit || !utf8.ValidString(s.value) || strings.ContainsFunc(s.value, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) })) {
+		if s.value != "" && !validS3Credential(s.value, s.limit) {
 			fail(key, "must contain at most %d bytes without whitespace or control characters", s.limit)
 		}
 		if s.file != "" && (strings.TrimSpace(s.file) == "" || !utf8.ValidString(s.file) || strings.ContainsFunc(s.file, unicode.IsControl)) {
@@ -96,13 +96,20 @@ func (c S3FilesConfig) validateCredentials(required bool, fail func(string, stri
 	}
 }
 
+func validS3Credential(value string, limit int) bool {
+	blank := strings.ContainsFunc(value, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) })
+	return len(value) <= limit && utf8.ValidString(value) && !blank
+}
+
 func validS3Endpoint(raw string) bool {
 	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.Opaque != "" ||
-		(u.Path != "" && u.Path != "/") || u.RawPath != "" || strings.ContainsAny(raw, "?#") || strings.ContainsFunc(raw, unicode.IsControl) {
+	if err != nil || strings.ContainsFunc(raw, unicode.IsControl) {
 		return false
 	}
-	if strings.HasSuffix(u.Host, ":") {
+	addressed := (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" && u.Opaque == ""
+	rooted := (u.Path == "" || u.Path == "/") && u.RawPath == ""
+	bare := u.User == nil && !strings.ContainsAny(raw, "?#")
+	if !addressed || !rooted || !bare || strings.HasSuffix(u.Host, ":") {
 		return false
 	}
 	if port := u.Port(); port != "" {

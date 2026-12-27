@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 	"uuid"
@@ -75,10 +76,10 @@ type pass struct {
 }
 
 // Work makes a step of the chain chainID of the webhook webhookID, of the workspace workspaceID (M8 P2d spec §2.7).
-// It beats first: a token no longer the webhook's is DrainDone, nothing read, nothing sent (re-108 I3 ④). With
-// deliveries off it ends the chain's rows unread (drop). Otherwise it takes a slot, or answers DrainLaterWorkspace or
-// DrainLaterSlow before it reads anything, and gives it back however it ends, telling whether the slice ended on a
-// slow attempt; then it makes the slice.
+// It beats first: a token no longer the webhook's is DrainDone, nothing read, nothing sent. With deliveries off it
+// ends the chain's rows unread (drop). Otherwise it takes a slot, or answers DrainLaterWorkspace or DrainLaterSlow
+// before it reads anything, and gives it back however it ends, telling whether the slice ended on a slow attempt;
+// then it makes the slice.
 func (u *Drain) Work(ctx context.Context, webhookID, workspaceID, chainID uuid.UUID) (DrainOutcome, error) {
 	c := Chain{WebhookID: webhookID, WorkspaceID: workspaceID, ChainID: chainID}
 	held, err := u.d.Store.Beat(ctx, webhookID, chainID, u.d.RuntimeNow())
@@ -92,10 +93,13 @@ func (u *Drain) Work(ctx context.Context, webhookID, workspaceID, chainID uuid.U
 	}
 	release, refusal := u.d.Slots.Take(workspaceID, webhookID)
 	switch refusal {
+	case NotRefused:
 	case RefusedWorkspace:
 		return DrainLaterWorkspace, nil
 	case RefusedSlow:
 		return DrainLaterSlow, nil
+	default:
+		return 0, fmt.Errorf("the chain of webhook %s got no slot, for a reason %d the drain does not know", webhookID, refusal)
 	}
 	var slow bool
 	defer func() { release(slow) }()
@@ -126,11 +130,11 @@ func (u *Drain) drop(ctx context.Context, c Chain) (DrainOutcome, error) {
 	return DrainDone, nil
 }
 
-// slice turns the chain's rows one after another for at most Slice on the runtime clock (M8 P2d spec §2.7 step 4, R3,
-// re-107 I1): before each turn back to the next row, those that sent nothing too, it looks whether the slice is used
-// up (re-108 m7 ①), and answers DrainMore then. An attempt of SlowAttempt or more yields at once, and slow tells the
-// slot so (R5); a fast one, failed or not, goes on to the next row, the failed one rescheduled (re-108 I2). The first
-// row is always turned: each step makes progress.
+// slice turns the chain's rows one after another for at most Slice on the runtime clock (M8 P2d spec §2.7 step 4,
+// R3): before each turn back to the next row, those that sent nothing too, it looks whether the slice is used up, and
+// answers DrainMore then. An attempt of SlowAttempt or more yields at once, and slow tells the slot so (R5); a fast
+// one, failed or not, goes on to the next row, the failed one rescheduled. The first row is always turned: each step
+// makes progress.
 func (u *Drain) slice(ctx context.Context, c Chain, slow *bool) (DrainOutcome, error) {
 	until := u.d.RuntimeNow().Add(u.d.Slice)
 	for {
@@ -190,10 +194,10 @@ func (u *Drain) turn(ctx context.Context, c Chain) (pass, error) {
 }
 
 // stepFailed records err, a step's error after the row head was taken, on the row, in a short write transaction of
-// its own (M8 P2d spec §2.7 step 5, R12, re-107 I3): an error more, the row due again after 2^errors seconds, at most
-// a minute; at its stepErrorLimit-th, the row ends, the delivery given up with an ERROR line and no log row (re-108
-// m6). Nothing is counted, failing_since stays, and the chain goes on: the step yields. Only when that transaction
-// fails too is err the caller's, River's. sent is the request the turn sent, nil for none.
+// its own (M8 P2d spec §2.7 step 5, R12): an error more, the row due again after 2^errors seconds, at most a minute;
+// at its stepErrorLimit-th, the row ends, the delivery given up with an ERROR line and no log row. Nothing is
+// counted, failing_since stays, and the chain goes on: the step yields. Only when that transaction fails too is err
+// the caller's, River's, with why it did. sent is the request the turn sent, nil for none.
 func (u *Drain) stepFailed(ctx context.Context, c Chain, head HeadRow, err error, sent *posting) (pass, error) {
 	var errs int
 	recorded := u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
@@ -204,7 +208,7 @@ func (u *Drain) stepFailed(ctx context.Context, c Chain, head HeadRow, err error
 		return u.d.Store.Finish(ctx, head.ID)
 	})
 	if recorded != nil {
-		return pass{sent: sent}, err
+		return pass{sent: sent}, fmt.Errorf("%w; recording that on delivery %s failed too: %w", err, head.ID, recorded)
 	}
 	if errs >= stepErrorLimit {
 		u.d.Logger.ErrorContext(ctx, "webhook delivery given up: a step failed on it again and again", "webhook", c.WebhookID, "delivery", head.ID,

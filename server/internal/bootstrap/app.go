@@ -263,6 +263,7 @@ func newAppWithFactories(ctx context.Context, cfg config.Config, logger *slog.Lo
 // without the Start too, writing the buffer itself.
 func (a *app) run(ctx context.Context) error {
 	warnIfExposed(ctx, a.logger, a.cfg)
+	warnIfPoolSmall(ctx, a.logger, a.cfg)
 	if a.cfg.Database.AutoMigrate {
 		applied, err := a.migrator.Up(ctx)
 		// Log what was applied even when a later migration failed.

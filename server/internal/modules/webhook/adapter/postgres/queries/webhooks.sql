@@ -36,9 +36,9 @@ VALUES (sqlc.arg(id), sqlc.arg(workspace_id), sqlc.arg(url), sqlc.arg(secret_cip
         sqlc.narg(created_by_id), sqlc.narg(updated_by_id), sqlc.arg(created_at), sqlc.arg(updated_at));
 
 -- name: UpdateWebhook :exec
--- A change of the undeleted webhook id (M8 P2b spec §2.9, re-105 I4): its URL, its five kinds, whether it is on, why not
--- and its failures and their moment (M8 P2d spec §2.3), its owner and its last change. Never its sealed secret or its
--- key id, which only a new secret writes.
+-- A change of the undeleted webhook id (M8 P2b spec §2.9): its URL, its five kinds, whether it is on, why not and its
+-- failures and their moment (M8 P2d spec §2.3), its owner and its last change. Never its sealed secret or its key id,
+-- which only a new secret writes.
 UPDATE webhooks
 SET url                  = sqlc.arg(url),
     project              = sqlc.arg(project),
@@ -56,9 +56,9 @@ SET url                  = sqlc.arg(url),
 WHERE id = sqlc.arg(id) AND deleted_at IS NULL;
 
 -- name: RegenerateWebhookSecret :exec
--- A new secret of the undeleted webhook id (M8 P2b spec §2.9, re-105 I4): its sealed secret and the key id it is sealed
--- under, its owner, whether it is on, why not and its failures and their moment (M8 P2d spec §2.3), and its last
--- change. Never its URL or its kinds.
+-- A new secret of the undeleted webhook id (M8 P2b spec §2.9): its sealed secret and the key id it is sealed under, its
+-- owner, whether it is on, why not and its failures and their moment (M8 P2d spec §2.3), and its last change. Never its
+-- URL or its kinds.
 UPDATE webhooks
 SET secret_ciphertext    = sqlc.arg(secret_ciphertext),
     secret_key_id        = sqlc.arg(secret_key_id),

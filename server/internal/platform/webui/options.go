@@ -20,10 +20,12 @@ func (o Options) validate() error {
 	}
 	u, err := url.Parse(o.StorageOrigin)
 	invalid := errors.New("web storage origin must be one exact HTTP(S) DNS or IPv4 origin")
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.Path != "" || u.RawPath != "" || u.Opaque != "" || u.Scheme+"://"+u.Host != o.StorageOrigin || strings.ContainsAny(o.StorageOrigin, "?#") {
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 		return invalid
 	}
-	if strings.HasSuffix(u.Host, ":") {
+	// Nothing beside the host: no credentials, path, query or fragment.
+	alone := u.Scheme+"://"+u.Host == o.StorageOrigin
+	if u.Host == "" || !alone || strings.HasSuffix(u.Host, ":") {
 		return invalid
 	}
 	if port := u.Port(); port != "" {
