@@ -4,6 +4,7 @@ import { observer } from "mobx-react";
 // nerve imports
 import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
 import type { TWorkItemFilterExpression } from "@nerve/types";
+import type { TIssueLayout } from "@nerve/types";
 import { EIssueLayoutTypes, EIssuesStoreType } from "@nerve/types";
 // components
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
@@ -22,7 +23,7 @@ import { IssueListFrame } from "../list-frame";
 import { ListLayout } from "../list/roots/project-root";
 import { ProjectSpreadsheetLayout } from "../spreadsheet/roots/project-root";
 
-function ProjectViewIssueLayout(props: { activeLayout: EIssueLayoutTypes | undefined }) {
+function ProjectViewIssueLayout(props: { activeLayout: TIssueLayout | undefined }) {
   switch (props.activeLayout) {
     case EIssueLayoutTypes.LIST:
       return <ListLayout />;

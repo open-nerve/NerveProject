@@ -4,8 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import * as React from "react";
-
 import type { ISvgIcons } from "./type";
 
 export function CalendarAfterIcon({ className = "fill-current", ...rest }: ISvgIcons) {

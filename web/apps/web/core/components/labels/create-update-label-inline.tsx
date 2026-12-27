@@ -10,7 +10,7 @@ import { Controller, useForm } from "react-hook-form";
 // nerve imports
 import { Field, FieldError } from "@makeplane/propel/components/field";
 import { Input, InputGroup } from "@makeplane/propel/components/input";
-import { getRandomLabelColor, LABEL_COLOR_OPTIONS } from "@nerve/constants";
+import { LABEL_COLOR_OPTIONS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import type { Label } from "@nerve/api-client";
@@ -18,6 +18,7 @@ import { Popover } from "@nerve/ui";
 // components
 import { ColorPicker } from "@/components/common/color-picker";
 // lib
+import { randomLabelColor } from "@/lib/random-label-color";
 import { useRefusedFocus } from "@/lib/refused-focus";
 // local imports
 import { useLabelChanges, type LabelUnderField } from "./use-label-changes";
@@ -49,7 +50,7 @@ export const CreateUpdateLabelInline = observer(function CreateUpdateLabelInline
     // creation from no name and a colour at random
     defaultValues: labelToUpdate
       ? { name: labelToUpdate.name, color: labelToUpdate.color }
-      : { name: "", color: getRandomLabelColor() },
+      : { name: "", color: randomLabelColor() },
     shouldFocusError: false,
   });
   // the first field refused takes the focus once its message shows (useRefusedFocus), not react-hook-form's before

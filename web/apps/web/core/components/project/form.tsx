@@ -140,7 +140,6 @@ export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IP
                     closeOnSelect={false}
                     isOpen={isOpen}
                     handleToggle={(val: boolean) => setIsOpen(val)}
-                    className="flex items-center justify-center"
                     buttonClassName="flex h-[52px] w-[52px] flex-shrink-0 items-center justify-center rounded-lg bg-white/10"
                     label={<Logo logo={value} size={28} />}
                     onChange={(picked) => {

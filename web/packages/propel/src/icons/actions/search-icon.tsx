@@ -4,8 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import * as React from "react";
-
 import { IconWrapper } from "../icon-wrapper";
 import type { ISvgIcons } from "../type";
 

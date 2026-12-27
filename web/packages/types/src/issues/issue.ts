@@ -11,6 +11,9 @@ export enum EIssueLayoutTypes {
   SPREADSHEET = "spreadsheet",
 }
 
+/** A layout as the preferences and the views name it. */
+export type TIssueLayout = `${EIssueLayoutTypes}`;
+
 export enum EIssuesStoreType {
   PROFILE = "PROFILE",
   PROJECT = "PROJECT",

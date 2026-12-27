@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import * as React from "react";
 import { AlertCircle, Ban, SignalHigh, SignalLow, SignalMedium } from "lucide-react";
 import type { TIssuePriorities } from "@nerve/types";
 import { cn } from "@nerve/utils";

@@ -12,7 +12,6 @@ import { EHeaderVariant, getHeaderStyle } from "./helper";
 
 interface HeaderProps {
   variant?: THeaderVariant;
-  setHeight?: boolean;
   className?: string;
   children: React.ReactNode;
   showOnMobile?: boolean;
@@ -21,16 +20,9 @@ interface HeaderProps {
 const HeaderContext = React.createContext<THeaderVariant | null>(null);
 
 function Header(props: HeaderProps) {
-  const {
-    variant = EHeaderVariant.PRIMARY,
-    className = "",
-    showOnMobile = true,
-    setHeight = true,
-    children,
-    ...rest
-  } = props;
+  const { variant = EHeaderVariant.PRIMARY, className = "", showOnMobile = true, children, ...rest } = props;
 
-  const style = getHeaderStyle(variant, setHeight, showOnMobile);
+  const style = getHeaderStyle(variant, showOnMobile);
   return (
     <HeaderContext.Provider value={variant}>
       <Row
@@ -59,7 +51,6 @@ function LeftItem(props: HeaderProps) {
 
 function RightItem(props: HeaderProps) {
   const variant = React.useContext(HeaderContext);
-  if (variant === undefined) throw new Error("RightItem must be used within Header");
   return (
     <div
       className={cn(

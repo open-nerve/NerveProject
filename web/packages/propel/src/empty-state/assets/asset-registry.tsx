@@ -78,29 +78,16 @@ const ILLUSTRATION_ASSETS: Record<IllustrationAssetType, React.ComponentType<{ c
   search: SearchIllustration,
 };
 
+const COMPACT_ASSETS = { ...ILLUSTRATION_ASSETS, ...HORIZONTAL_STACK_ASSETS };
+const DETAILED_ASSETS = { ...ILLUSTRATION_ASSETS, ...VERTICAL_STACK_ASSETS };
+
 // Helper functions to get assets
 export const getCompactAsset = (assetKey: CompactAssetType, className?: string): React.ReactNode => {
-  const AssetComponent =
-    (HORIZONTAL_STACK_ASSETS[assetKey as HorizontalStackAssetType] as React.ComponentType<{ className?: string }>) ||
-    ILLUSTRATION_ASSETS[assetKey as IllustrationAssetType];
-
-  if (!AssetComponent) {
-    console.warn(`Asset "${assetKey}" not found in compact asset registry`);
-    return null;
-  }
-
+  const AssetComponent = COMPACT_ASSETS[assetKey];
   return <AssetComponent className={className} />;
 };
 
 export const getDetailedAsset = (assetKey: DetailedAssetType, className?: string): React.ReactNode => {
-  const AssetComponent =
-    (VERTICAL_STACK_ASSETS[assetKey as VerticalStackAssetType] as React.ComponentType<{ className?: string }>) ||
-    ILLUSTRATION_ASSETS[assetKey as IllustrationAssetType];
-
-  if (!AssetComponent) {
-    console.warn(`Asset "${assetKey}" not found in detailed asset registry`);
-    return null;
-  }
-
+  const AssetComponent = DETAILED_ASSETS[assetKey];
   return <AssetComponent className={className} />;
 };

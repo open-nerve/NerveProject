@@ -8,12 +8,12 @@ import { usePopper } from "react-popper";
 import { Combobox, Popover } from "@headlessui/react";
 import { Field, FieldError } from "@makeplane/propel/components/field";
 import { LabelsOutline, LoadingOutline, SearchOutline, TickOutline } from "@makeplane/propel/icons";
-import { getRandomLabelColor } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import type { Label } from "@nerve/api-client";
 import { cn, isComposing, sortBySelectedFirst } from "@nerve/utils";
 import { IssueLabelsList } from "@/components/ui/labels-list";
 import { usePlatformOS } from "@/hooks/use-platform-os";
+import { randomLabelColor } from "@/lib/random-label-color";
 import type { IssueLabelCreation } from "@/components/labels/use-label-changes";
 
 export type TWorkItemLabelSelectBaseProps = {
@@ -146,7 +146,7 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
     setNameError(undefined);
     try {
       await onCreateLabel(
-        { name, color: getRandomLabelColor() },
+        { name, color: randomLabelColor() },
         (_field, message) => {
           if (owner.current === current) setNameError(message);
         },

@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { InfoIcon } from "lucide-react";
 import { useTranslation } from "@nerve/i18n";
 import { SearchIcon } from "../../icons";

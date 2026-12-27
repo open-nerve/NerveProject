@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
+import type { TIssueLayout } from "@nerve/types";
 import { EIssueLayoutTypes } from "@nerve/types";
 // components
 import { FeatureOff } from "@/components/empty-state/feature-off";
@@ -28,10 +29,7 @@ import { PLANNING_PAGE_LAYOUTS } from "../planning-page-layouts";
 import { PreferencesRereadFailure } from "../preferences-reread-failure";
 import { PlanningPageSpreadsheetLayout } from "../spreadsheet/roots/planning-page-root";
 
-function PlanningPageIssueLayout(props: {
-  storeType: PlanningPageStoreType;
-  activeLayout: EIssueLayoutTypes | undefined;
-}) {
+function PlanningPageIssueLayout(props: { storeType: PlanningPageStoreType; activeLayout: TIssueLayout | undefined }) {
   switch (props.activeLayout) {
     case EIssueLayoutTypes.LIST:
       return <PlanningPageListLayout storeType={props.storeType} />;

@@ -9,6 +9,7 @@ import type { Issue, IssueListOrder } from "@nerve/api-client";
 import type { FC } from "react";
 
 import type { TSupportedOperators } from "./rich-filters";
+import type { TIssueLayout } from "./issues/issue";
 import type { IssueChange } from "./issues/issue-change";
 import type { CompleteOrEmpty } from "./utils";
 
@@ -95,7 +96,7 @@ export interface IIssueDisplayFilterOptions {
   };
   group_by?: TIssueGroupByOptions;
   sub_group_by?: TIssueGroupByOptions;
-  layout?: any; // TODO: Need to fix this and set it to enum EIssueLayoutTypes
+  layout?: TIssueLayout;
   order_by?: TIssueOrderByOptions;
   show_empty_groups?: boolean;
   sub_issue?: boolean;

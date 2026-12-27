@@ -15,6 +15,7 @@ import type {
   IIssueFiltersResponse,
   TIssueKanbanFilters,
 } from "@nerve/types";
+import { EIssueLayoutTypes } from "@nerve/types";
 // helpers
 import { getComputedDisplayFilters, getComputedDisplayProperties } from "@nerve/utils";
 // lib
@@ -84,8 +85,8 @@ const displayPropertyNames = [
 function localDisplayFilters(value: unknown): IIssueDisplayFilterOptions {
   if (!isRecord(value)) return {};
   const result: IIssueDisplayFilterOptions = {};
-  if (typeof value.layout === "string" && ["list", "kanban", "calendar", "spreadsheet"].includes(value.layout))
-    result.layout = value.layout;
+  const layout = Object.values(EIssueLayoutTypes).find((one) => one === value.layout);
+  if (layout) result.layout = layout;
   if (typeof value.order_by === "string" && displayOrders.has(value.order_by))
     result.order_by = value.order_by as IIssueDisplayFilterOptions["order_by"];
   for (const field of ["group_by", "sub_group_by"] as const) {

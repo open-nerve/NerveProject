@@ -48,19 +48,9 @@ function Breadcrumbs({ className, children, onBack, isLoading = false }: Breadcr
       {!isSmallScreen && (
         <>
           {childrenArray.map((child, index) => {
-            if (isLoading) {
-              return (
-                <>
-                  <BreadcrumbItemLoader />
-                </>
-              );
-            }
-            if (React.isValidElement<BreadcrumbItemProps>(child)) {
-              return React.cloneElement(child, {
-                isLast: index === childrenArray.length - 1,
-              });
-            }
-            return child;
+            if (!React.isValidElement<BreadcrumbItemProps>(child)) return child;
+            if (isLoading) return <BreadcrumbItemLoader key={child.key} />;
+            return React.cloneElement(child, { isLast: index === childrenArray.length - 1 });
           })}
         </>
       )}

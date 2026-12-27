@@ -47,7 +47,6 @@ export function CustomSearchSelect<T extends string | number>(props: ICustomSear
     customButtonClassName = "",
     buttonClassName = "",
     className = "",
-    chevronClassName = "",
     customButton,
     placement,
     busy = false,
@@ -150,9 +149,7 @@ export function CustomSearchSelect<T extends string | number>(props: ICustomSear
               )}
             >
               {label}
-              {!noChevron && !disabled && (
-                <ChevronDownOutline className={cn("h-3 w-3 flex-shrink-0", chevronClassName)} aria-hidden="true" />
-              )}
+              {!noChevron && !disabled && <ChevronDownOutline className="h-3 w-3 flex-shrink-0" aria-hidden="true" />}
             </Popover.Button>
           )}
           {open && (

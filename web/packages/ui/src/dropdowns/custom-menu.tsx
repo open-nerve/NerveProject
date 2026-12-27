@@ -42,7 +42,6 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
     ariaLabel,
     buttonClassName = "",
     customButtonClassName = "",
-    customButtonTabIndex = 0,
     placement,
     children,
     className = "",
@@ -56,11 +55,10 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
     noChevron = false,
     optionsClassName = "",
     menuItemsClassName = "",
-    verticalEllipsis = false,
     portalElement,
     menuButtonOnClick,
     onMenuClose,
-    tabIndex,
+    tabIndex = 0,
     closeOnSelect,
   } = props;
 
@@ -71,9 +69,6 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
     placement: placement ?? "auto",
     strategy: "fixed",
   });
-
-  // the menu's place in the Tab order, where its caller gives one, is its button's: the button is the menu's one stop
-  const buttonTabIndex = tabIndex ?? customButtonTabIndex;
 
   return (
     // A click on the menu's button or items is the menu's alone, not the row's or the link's around it. The element that
@@ -148,7 +143,7 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
                     ref={setReferenceElement}
                     type="button"
                     className={busy ? cn(customButtonClassName, "cursor-progress") : customButtonClassName}
-                    tabIndex={buttonTabIndex}
+                    tabIndex={tabIndex}
                     disabled={disabled}
                     aria-label={ariaLabel}
                     {...busyButtonProps(busy)}
@@ -158,7 +153,7 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
                 </Menu.Button>
               ) : (
                 <>
-                  {ellipsis || verticalEllipsis ? (
+                  {ellipsis ? (
                     <Menu.Button as={React.Fragment} disabled={disabled}>
                       <button
                         ref={setReferenceElement}
@@ -171,11 +166,11 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
                               ? "cursor-progress"
                               : "cursor-pointer hover:bg-layer-transparent-hover"
                         } ${buttonClassName}`}
-                        tabIndex={buttonTabIndex}
+                        tabIndex={tabIndex}
                         aria-label={ariaLabel}
                         {...busyButtonProps(busy)}
                       >
-                        <MoreHorizontalOutline className={`h-3.5 w-3.5 ${verticalEllipsis ? "rotate-90" : ""}`} />
+                        <MoreHorizontalOutline className="h-3.5 w-3.5" />
                       </button>
                     </Menu.Button>
                   ) : (
@@ -192,7 +187,7 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
                               ? "cursor-progress"
                               : "cursor-pointer hover:bg-layer-transparent-hover"
                         } ${buttonClassName}`}
-                        tabIndex={buttonTabIndex}
+                        tabIndex={tabIndex}
                         disabled={disabled}
                         aria-label={ariaLabel}
                         {...busyButtonProps(busy)}
