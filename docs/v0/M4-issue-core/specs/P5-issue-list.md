@@ -63,7 +63,7 @@ P3 `ListIssueRelations` 改用普通目录过滤跨项目目标，替换逐项�
 | sub_issue | 是 | 是 | true 默认；false 排除有 parent_id 的行 |
 | archived | 是 | 否 | true/false，默认 false |
 
-CSV 内 OR，字段间 AND；none 与 UUID 可并列。日期范围闭合，缺日期仅满足 none，none 不与其他日期条件并存。非法日期、反向单个区间、空 CSV 项、错误 UUID/词、重复非日期参数均 422，field 为参数名，code=not_allowed。两个各自合法但交集为空的日期区间返回空列表，不额外判非法。me 按调用者解析。已删除/外项目但语法合法的筛选 ID 只影响结果，不产生对象存在性泄漏。
+CSV 内 OR，字段间 AND；none 与 UUID 可并列。日期范围闭合，缺日期仅满足 none，none 不与其他日期条件并存。空 CSV 项、错误 UUID/词、重复非日期参数均 422，field 为参数名，code=not_allowed；非法日期、反向单个区间也是 422，field 指到第几个条件（如 `start_date[1]`），code=invalid_format，none 与别的日期并存仍是 not_allowed（2026-12-28 改）。两个各自合法但交集为空的日期区间返回空列表，不额外判非法。me 按调用者解析。已删除/外项目但语法合法的筛选 ID 只影响结果，不产生对象存在性泄漏。
 
 未知参数（包括 cycle_id/module_id/link_count 相关参数）422 not_allowed；个人主页不接受项目专用参数。`limit` 沿 shared.PageSize：整数越界 422/out_of_range；非整数保留既有绑定的 400；非法 cursor 400/bad_request。必填 relation 缺失沿生成必填参数 400；给出未知 relation 422。HTTP 参数 schema 按下表固定，UUID/date/bool 的业务词值仍在领域解析。
 
