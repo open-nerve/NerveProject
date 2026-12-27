@@ -57,10 +57,10 @@ it.each([
   ["state", "zh-CN", "状态 (1)", ["查看全部"]],
   ["stateGroup", "en", "State group (1)", ["Backlog", "Canceled"]],
   ["stateGroup", "zh-CN", "状态组 (1)", ["待规划", "已取消"]],
-  ["startDate", "en", "Start date (1)", ["Custom"]],
-  ["startDate", "zh-CN", "开始日期 (1)", ["自定义"]],
-  ["dueDate", "en", "Due date (1)", ["Custom"]],
-  ["dueDate", "zh-CN", "截止日期 (1)", ["自定义"]],
+  ["startDate", "en", "Start date (1)", ["1 week from now", "2 months from now", "Custom"]],
+  ["startDate", "zh-CN", "开始日期 (1)", ["1 周后", "2 个月后", "自定义"]],
+  ["dueDate", "en", "Due date (1)", ["1 week from now", "2 months from now", "Custom"]],
+  ["dueDate", "zh-CN", "截止日期 (1)", ["1 周后", "2 个月后", "自定义"]],
 ] as const)("the %s section, in %s", async (of, language, title, words) => {
   const listed = await saidIn(language, sections[of]!(""), read);
   expect([listed.startsWith(title), words.filter((word) => !listed.includes(word))]).toEqual([true, []]);
@@ -68,7 +68,9 @@ it.each([
   expect(none).toBe(`${title}${language === "en" ? "No matches found" : "未找到匹配项"}`);
 });
 
-it("finds a group of states by its name in the page's language", async () => {
-  const found = await saidIn("zh-CN", sections.stateGroup!("已完成"), read);
-  expect(found).toBe("状态组 (1)已完成");
+it.each([
+  ["a group of states", "stateGroup", "已完成", "状态组 (1)已完成"],
+  ["a time from now", "dueDate", "2 周", "截止日期 (1)2 周后自定义"],
+] as const)("finds %s by its name in the page's language", async (_what, of, search, says) => {
+  expect(await saidIn("zh-CN", sections[of]!(search), read)).toBe(says);
 });

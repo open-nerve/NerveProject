@@ -158,9 +158,9 @@ it("filters the views by their owners, the project's guests among them, applied 
   // six members: five shown, then all
   await click(named("common.view_all", header()));
   expect(options().map((one) => one.textContent)).toEqual([
-    "1 week ago",
-    "2 weeks ago",
-    "1 month ago",
+    "date_filter.one_week_ago",
+    "date_filter.two_weeks_ago",
+    "date_filter.one_month_ago",
     "common.filter_options.custom",
     "you",
     "Ann",
@@ -182,7 +182,7 @@ it("filters the views by their owners, the project's guests among them, applied 
 it("filters the views by the dates of their creation", async () => {
   await listed(three);
   await click(named("common.filters", header()));
-  await click(option("1 week ago"));
+  await click(option("date_filter.one_week_ago"));
   expect(rows()).toEqual(["Mine", "Bugs"]);
   expect(appliedNames()).toEqual(["inbox_issue.filters.created_at"]);
 });
@@ -227,12 +227,12 @@ it("names each button of its search, its filters' panel and its applied filters 
   expect(iconButtonNames(panel?.parentElement)).toEqual(["common.search.clear"]);
   await type(panel, "");
   await click(option("Ann"));
-  await click(option("1 week ago"));
+  await click(option("date_filter.one_week_ago"));
   // the filters applied above the list: each value's removal, then its filter's, the owners' and the dates'
   expect(iconButtonNames(named("common.clear_all")?.closest(".flex-wrap"))).toEqual([
     "common.remove_item Ann",
     "common.remove_item common.created_by",
-    "common.remove_item 1 week ago",
+    "common.remove_item date_filter.one_week_ago",
     "common.remove_item inbox_issue.filters.created_at",
   ]);
   // the search fields, by the page's language, not by their placeholders alone

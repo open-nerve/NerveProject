@@ -639,7 +639,16 @@
     "range": "{title}范围",
     "range_after": "晚于：",
     "range_before": "早于：",
-    "apply": "应用"
+    "apply": "应用",
+    "one_week_from_now": "1 周后",
+    "two_weeks_from_now": "2 周后",
+    "one_month_from_now": "1 个月后",
+    "two_months_from_now": "2 个月后",
+    "one_week_ago": "1 周前",
+    "two_weeks_ago": "2 周前",
+    "one_month_ago": "1 个月前",
+    "after_day": "晚于 {day}",
+    "before_day": "早于 {day}"
   },
   "form": {
     "title": {

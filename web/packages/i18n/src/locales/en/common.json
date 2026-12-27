@@ -639,7 +639,16 @@
     "range": "{title} range",
     "range_after": "After:",
     "range_before": "Before:",
-    "apply": "Apply"
+    "apply": "Apply",
+    "one_week_from_now": "1 week from now",
+    "two_weeks_from_now": "2 weeks from now",
+    "one_month_from_now": "1 month from now",
+    "two_months_from_now": "2 months from now",
+    "one_week_ago": "1 week ago",
+    "two_weeks_ago": "2 weeks ago",
+    "one_month_ago": "1 month ago",
+    "after_day": "After {day}",
+    "before_day": "Before {day}"
   },
   "form": {
     "title": {
