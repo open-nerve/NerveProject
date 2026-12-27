@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 
 /** A mounted link widget schedules bounded reads; the resource remains the only owner of link data. */
@@ -17,8 +18,7 @@ export function useLinkMetadataRefresh({
 }) {
   const { link, rootIssueStore: root } = useIssueDetail();
   const capture = usePermissionScope(workspaceSlug, projectId, issueId);
-  const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
-  const permission = root.permissionReads.identity(workspace?.id, [projectId]);
+  const permission = usePermissionIdentity(workspaceSlug, projectId);
   const links = useCallback(
     () =>
       (link.getLinksByIssueId(issueId) ?? []).flatMap((id) => {

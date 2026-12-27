@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { IssueDescriptionLoadState } from "./types";
+import type { IssueDescriptionLoadState, IssueFormCommand } from "./types";
 // i18n
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
@@ -26,9 +26,8 @@ type IssueFormFooterProps = {
   listsLoading: boolean;
   isCreateMoreToggleEnabled: boolean;
   onCreateMoreToggleChange: (value: boolean) => void;
-  isSubmitting: boolean;
-  isPending: boolean;
-  isMoving: boolean;
+  /** The command of the form that is out, which its button shows; all of them wait for it. */
+  pending: IssueFormCommand | undefined;
   moveToIssue: boolean;
   primaryButtonText: {
     default: string;
@@ -50,9 +49,7 @@ export function IssueFormFooter(props: IssueFormFooterProps) {
     listsLoading,
     isCreateMoreToggleEnabled,
     onCreateMoreToggleChange,
-    isSubmitting,
-    isPending,
-    isMoving,
+    pending,
     moveToIssue,
     primaryButtonText,
     onClose,
@@ -68,7 +65,7 @@ export function IssueFormFooter(props: IssueFormFooterProps) {
             size="sm"
             checked={isCreateMoreToggleEnabled}
             onCheckedChange={onCreateMoreToggleChange}
-            disabled={isSubmitting || isPending}
+            disabled={!!pending}
             aria-label={t("create_more")}
           />
           <span className="text-caption-sm-regular">{t("create_more")}</span>
@@ -76,7 +73,7 @@ export function IssueFormFooter(props: IssueFormFooterProps) {
       )}
       <div className="flex items-center gap-2">
         <div>
-          <Button variant="secondary" size="lg" disabled={isSubmitting || isPending || isMoving} onClick={onClose}>
+          <Button variant="secondary" size="lg" disabled={!!pending} onClick={onClose}>
             {t("discard")}
           </Button>
         </div>
@@ -85,10 +82,10 @@ export function IssueFormFooter(props: IssueFormFooterProps) {
             variant={moveToIssue ? "secondary" : "primary"}
             size="lg"
             type="submit"
-            loading={isSubmitting}
-            disabled={isSubmitting || isPending || isMoving || descriptionLoadState !== "ready" || listsLoading}
+            loading={pending === "save"}
+            disabled={!!pending || descriptionLoadState !== "ready" || listsLoading}
           >
-            {isSubmitting ? primaryButtonText.loading : primaryButtonText.default}
+            {pending === "save" ? primaryButtonText.loading : primaryButtonText.default}
           </Button>
         </div>
 
@@ -97,7 +94,7 @@ export function IssueFormFooter(props: IssueFormFooterProps) {
             variant="secondary"
             type="button"
             size="lg"
-            disabled={isSubmitting || isPending || descriptionLoadState !== "ready"}
+            disabled={!!pending || descriptionLoadState !== "ready"}
             onClick={onSaveDraft}
           >
             {t("save_to_drafts")}
@@ -108,9 +105,9 @@ export function IssueFormFooter(props: IssueFormFooterProps) {
           <Button
             variant="primary"
             type="button"
-            loading={isMoving}
+            loading={pending === "publish"}
             onClick={onMoveToProjects}
-            disabled={isMoving || isSubmitting || isPending || descriptionLoadState !== "ready" || listsLoading}
+            disabled={!!pending || descriptionLoadState !== "ready" || listsLoading}
             size="lg"
           >
             {t("add_to_project")}

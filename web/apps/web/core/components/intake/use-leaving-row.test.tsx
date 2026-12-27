@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, useState } from "react";
+import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -15,9 +15,18 @@ import { useLeavingRow } from "./use-leaving-row";
 // stand-in: the list's rows, which the test changes, beside the detail's region and a button outside the list, under a
 // data router in memory (the landing reads the router's state, M8 P5 spec §2.11), disposed of after each test.
 
-const held = { list: true, setRows: undefined as ((rows: string[]) => void) | undefined };
+const held = {
+  list: true,
+  setRows: undefined as ((rows: string[]) => void) | undefined,
+  dialogOf: undefined as string | undefined,
+};
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
+/** A dialog a row opened: as it goes with its row, it gives the focus back to the filters, as Headless UI does. */
+function Dialog() {
+  useEffect(() => () => queueMicrotask(() => element("filters").focus()), []);
+  return null;
+}
 function Page() {
   const [rows, setRows] = useState(["i-a", "i-b", "i-c"]);
   held.setRows = setRows;
@@ -31,6 +40,7 @@ function Page() {
           {rows.map((id) => (
             <a key={id} href={`#${id}`} aria-label={id} data-intake-row={id}>
               {id}
+              {held.dialogOf === id && <Dialog />}
             </a>
           ))}
         </section>
@@ -43,6 +53,7 @@ function Page() {
 let host: HTMLDivElement, root: Root, router: ReturnType<typeof createMemoryRouter>;
 beforeEach(async () => {
   held.list = true;
+  held.dialogOf = undefined;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -103,6 +114,22 @@ describe("useLeavingRow, the list on the screen", () => {
     await focus("detail");
     await show(["i-a", "i-c"]);
     expect(focused()).toBe("detail");
+  });
+
+  it("a row that lost the focus to something outside the list, which lost it to nothing in turn, leaves: no row takes it", async () => {
+    await focus("i-b");
+    await focus("detail");
+    await act(async () => element("detail").blur());
+    await show(["i-a", "i-c"]);
+    expect(focused()).toBe("body");
+  });
+
+  it("a row leaves with its dialog, which gives the focus back elsewhere: the next row has it", async () => {
+    held.dialogOf = "i-b";
+    await show(["i-a", "i-b", "i-c"]);
+    await focus("i-b");
+    await show(["i-a", "i-c"]);
+    expect(focused()).toBe("i-c");
   });
 
   it("a row without the focus leaves: the focus stays on its row", async () => {

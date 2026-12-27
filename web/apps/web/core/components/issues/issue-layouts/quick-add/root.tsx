@@ -19,7 +19,9 @@ import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { followInSession, sessionGuard } from "@/lib/in-session";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProjectState } from "@/hooks/store/use-project-state";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { useSending } from "@/hooks/use-sending";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { allows } from "@/lib/permissions";
 import { useRefusedFocus } from "@/lib/refused-focus";
@@ -97,8 +99,7 @@ export const QuickAddIssueRoot = observer(function QuickAddIssueRoot(props: TQui
     workspaceSlug && projectId
       ? root.rootStore.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId)
       : undefined;
-  const workspace = workspaceSlug ? root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug) : undefined;
-  const identity = root.permissionReads.identity(workspace?.id, projectId ? [projectId] : []);
+  const identity = usePermissionIdentity(workspaceSlug, projectId);
   if (!workspaceSlug || !projectId || !root.active || !allows("issue.create", role)) return null;
   return (
     <QuickAddIssueScope
@@ -137,18 +138,10 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
   const { t } = useTranslation();
   // states
   const [isOpen, setIsOpen] = useState(isQuickAddOpen ?? false);
-  const [pending, setPending] = useState(false);
-  const busy = useRef(false);
+  const { sending: pending, isOut, send } = useSending();
   const capture = usePermissionScope(workspaceSlug, projectId, JSON.stringify([isOpen, prePopulatedData]));
   const refuse = useFormRefusal(["name"]);
   const focusAfterSuccess = useRef<(() => boolean) | null>(null);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
   // form info
   const {
     reset,
@@ -174,11 +167,11 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
   }, [isQuickAddOpen]);
 
   useEffect(() => {
-    if (!isOpen && !busy.current) reset({ ...defaultValues });
-  }, [isOpen, reset]);
+    if (!isOpen && !isOut()) reset({ ...defaultValues });
+  }, [isOpen, isOut, reset]);
 
   const handleIsOpen = (nextOpen: boolean) => {
-    if (!nextOpen && (busy.current || pending)) return;
+    if (!nextOpen && isOut()) return;
     if (isQuickAddOpen !== undefined && setIsQuickAddOpen) {
       setIsQuickAddOpen(nextOpen);
     } else {
@@ -190,14 +183,12 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
     const sameScope = capture();
     const sameSession = sessionGuard();
     const current = () => sameScope() && sameSession();
-    if (busy.current || !quickAddCallback || !current()) return;
-    busy.current = true;
-    setPending(true);
-    try {
-      // Only caller-owned editable values enter the existing create input contract.
-      const { state_id, priority, assignee_ids, label_ids, start_date, target_date, parent_id, cycle_id, module_ids } =
-        prePopulatedData ?? {};
-      await followInSession(
+    if (!quickAddCallback || !current()) return;
+    // Only caller-owned editable values enter the existing create input contract.
+    const { state_id, priority, assignee_ids, label_ids, start_date, target_date, parent_id, cycle_id, module_ids } =
+      prePopulatedData ?? {};
+    await send(() =>
+      followInSession(
         () =>
           quickAddCallback(projectId, {
             ...formData,
@@ -232,11 +223,8 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
             refuse(error, (field, message) => setError(field, { type: "server", message }, { shouldFocus: false }));
           },
         }
-      );
-    } finally {
-      busy.current = false;
-      if (mounted.current) setPending(false);
-    }
+      )
+    );
   };
 
   return (

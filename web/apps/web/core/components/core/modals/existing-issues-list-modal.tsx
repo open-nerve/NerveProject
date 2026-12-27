@@ -14,6 +14,7 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { useIssueSearch } from "@/hooks/use-issue-search";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
@@ -43,11 +44,7 @@ type Props = {
 type Choice = { id: string; proof: IssueReadToken };
 
 export const ExistingIssuesListModal = observer(function ExistingIssuesListModal(props: Props) {
-  const { rootIssueStore: root } = useIssueDetail();
-  const workspace = props.workspaceSlug
-    ? root.rootStore.workspaceRoot.getWorkspaceBySlug(props.workspaceSlug)
-    : undefined;
-  const identity = root.permissionReads.identity(workspace?.id, props.projectId ? [props.projectId] : []);
+  const identity = usePermissionIdentity(props.workspaceSlug, props.projectId);
   const scope = JSON.stringify([props.workspaceSlug, props.projectId, props.searchParams, props.isOpen, identity]);
   return <ExistingIssuesScope key={scope} {...props} />;
 });
@@ -90,7 +87,7 @@ const ExistingIssuesSelection = observer(function ExistingIssuesSelection({
   const search = useIssueSearch(root, workspaceSlug, query, isOpen);
   const workspaceID = workspaceSlug ? root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug)?.id : undefined;
   const projectIDs = query.project_id ? [query.project_id] : [];
-  const permission = root.permissionReads.identity(workspaceID, projectIDs);
+  const permission = usePermissionIdentity(workspaceSlug, query.project_id);
   const owner = useMemo(() => ({ root, permission, active: false, submitting: false }), [root, permission]);
   const [selection, setSelection] = useState<{ owner: typeof owner; choices: Choice[] }>({ owner, choices: [] });
   const [pendingOwner, setPendingOwner] = useState<typeof owner>();

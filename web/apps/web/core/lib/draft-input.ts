@@ -3,34 +3,27 @@ import type { DraftCreate, IssueDraftPayload } from "@nerve/api-client";
 /** Form clears are instructions to omit a payload key; only the top-level project accepts wire null. */
 type PayloadEdits = { [K in keyof IssueDraftPayload]?: IssueDraftPayload[K] | null };
 export type DraftEdits = PayloadEdits & { project_id?: string | null };
-const keys = [
-  "name",
-  "description_html",
-  "state_id",
-  "priority",
-  "assignee_ids",
-  "label_ids",
-  "parent_id",
-  "start_date",
-  "target_date",
-  "cycle_id",
-  "module_ids",
-] as const;
-/** Empty reference/date controls mean clear, not a UUID/date wire value. */
-const clearedByEmpty = new Set<keyof IssueDraftPayload>([
-  "state_id",
-  "parent_id",
-  "cycle_id",
-  "start_date",
-  "target_date",
-]);
+/** Each key of a payload, by whether an empty control clears it: a reference or a date, whose "" is no wire value. */
+const CLEARED_BY_EMPTY: Record<keyof IssueDraftPayload, boolean> = {
+  name: false,
+  description_html: false,
+  state_id: true,
+  priority: false,
+  assignee_ids: false,
+  label_ids: false,
+  parent_id: true,
+  start_date: true,
+  target_date: true,
+  cycle_id: true,
+  module_ids: false,
+};
 export function draftPayload(before: IssueDraftPayload, edits: PayloadEdits = {}): IssueDraftPayload {
   const payload: IssueDraftPayload = {};
   const carry = <K extends keyof IssueDraftPayload>(key: K) => {
     const value = Object.hasOwn(edits, key) ? edits[key] : before[key];
-    if (value !== null && value !== undefined && !(value === "" && clearedByEmpty.has(key))) payload[key] = value;
+    if (value !== null && value !== undefined && !(value === "" && CLEARED_BY_EMPTY[key])) payload[key] = value;
   };
-  for (const key of keys) carry(key);
+  for (const key of Object.keys(CLEARED_BY_EMPTY) as (keyof IssueDraftPayload)[]) carry(key);
   return payload;
 }
 export function draftInput(edits: DraftEdits, before: IssueDraftPayload = {}): DraftCreate {

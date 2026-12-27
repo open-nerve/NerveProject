@@ -88,3 +88,29 @@ it("PC1 retains guest restriction changes and workspace retirement", async () =>
   app.dispose();
   expect(app.issue.isReadCurrent(fresh, [project.id], workspace.id)).toBe(false);
 });
+
+it("since tells of a permission lost, though it came back, and of the role in the workspace for a member's alone", async () => {
+  const { app, nerve, workspace, project } = await fixture();
+  const peer = projectOf("peer", workspace.id);
+  await loadProjects(nerve, app.projectRoot.project, workspace, [project, peer]);
+  const reads = app.issue.permissionReads;
+  const ask = () => [
+    reads.since(workspace.id, [project.id]),
+    reads.since(workspace.id, []),
+    reads.since(workspace.id, [project.id], true),
+  ];
+
+  const first = ask();
+  expect(first.map((since) => since())).toEqual([true, true, true]);
+  await loadProjects(nerve, app.projectRoot.project, workspace, [project]);
+  expect(first.map((since) => since())).toEqual([true, false, true]);
+  await loadProjects(nerve, app.projectRoot.project, workspace, []);
+  await loadProjects(nerve, app.projectRoot.project, workspace, [project]);
+  expect(first.map((since) => since())).toEqual([false, false, false]);
+
+  // an admin of the project is one whatever his role in the workspace
+  await loadProjects(nerve, app.projectRoot.project, workspace, [{ ...project, member_role: 20 }]);
+  const second = ask();
+  await loadWorkspaces(nerve, app.workspaceRoot, [{ ...workspace, role: 20 }]);
+  expect(second.map((since) => since())).toEqual([true, true, false]);
+});

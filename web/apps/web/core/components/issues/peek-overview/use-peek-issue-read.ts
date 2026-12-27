@@ -5,7 +5,7 @@
 
 import type { SWRResponse } from "swr";
 // hooks
-import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 // lib
 import { useSessionSWR } from "@/lib/use-session-swr";
 // store
@@ -27,9 +27,7 @@ export function usePeekIssueRead(
   fetch: TIssueOperations["fetch"],
   config?: Parameters<typeof useSessionSWR>[2]
 ): SWRResponse<void> {
-  const { rootIssueStore: root } = useIssueDetail();
-  const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(peek.workspaceSlug);
-  const identity = root.permissionReads.identity(workspace?.id, [peek.projectId]);
+  const identity = usePermissionIdentity(peek.workspaceSlug, peek.projectId);
   return useSessionSWR(
     ["peek-issue", identity, peek.workspaceSlug, peek.projectId, peek.issueId],
     (_identity, ws, project, id) => fetch(ws, project, id),

@@ -7,7 +7,7 @@
 import { action, computed, makeObservable } from "mobx";
 import { computedFn } from "mobx-utils";
 // nerve imports
-import type { ApiClient, State, StateCreate, StateGroup, StateUpdate, Workspace } from "@nerve/api-client";
+import type { ApiClient, State, StateCreate, StateGroup, StateUpdate } from "@nerve/api-client";
 import { STATE_GROUPS } from "@nerve/constants";
 import { sortStates } from "@nerve/utils";
 // lib
@@ -16,13 +16,12 @@ import { placeAt } from "@/lib/place-between";
 import { ProjectCopies } from "@/lib/project-copies";
 import type { Change } from "@/lib/reconciled";
 import { ReconciledByKey, dropped, replaced, upserted } from "@/lib/reconciled";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 // services
 import { StatesService } from "@/services/project/states.service";
 // store
 import type { RootStore } from "@/store/root.store";
 
-/** A workspace as the store fetches its states: by its slug, kept under its id. */
-type WorkspaceRef = Pick<Workspace, "id" | "slug">;
 /** nerve's gap between a project's last state and a new one (M3 design 3.17). */
 const SEQUENCE_STEP = 15000;
 

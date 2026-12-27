@@ -2,7 +2,7 @@
 import { computed, makeObservable, observable, reaction, runInAction } from "mobx";
 import { isCommentEmpty } from "@nerve/utils";
 import { contentImageIDs, withoutContentImages } from "@/hooks/editor/verify-images";
-import { ApiError } from "@/lib/api-error";
+import { isUnavailable } from "@/lib/api-error";
 import type { IssueRootStore } from "@/store/issue/root.store";
 import {
   AutosaveWrites,
@@ -196,11 +196,7 @@ export class IssueDetailInputState {
   private ownerInvalid(): boolean {
     if (!this.root.active) return true;
     const error = this.root.verification.getError(this.issueID);
-    if (
-      this.root.verification.isMissing(this.issueID) ||
-      (error instanceof ApiError && [401, 403, 404].includes(error.status))
-    )
-      return true;
+    if (this.root.verification.isMissing(this.issueID) || isUnavailable(error)) return true;
     const issue = this.root.issues.getIssueById(this.issueID);
     if (issue) return issue.workspace_id !== this.workspaceID || issue.project_id !== this.projectID;
     return this.seen && !this.root.verification.isUnsettled(this.issueID);

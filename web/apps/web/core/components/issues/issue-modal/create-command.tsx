@@ -4,11 +4,11 @@
  * See the LICENSE file for details.
  */
 
-import type { Issue, Draft, IssueDraftPayload } from "@nerve/api-client";
+import type { Issue, IssueCreate, Draft, IssueDraftPayload } from "@nerve/api-client";
 
-import type { IssueFormData, IssueDescriptionLoadState, IssueFormSubmitOptions } from "./types";
+import type { IssueFormData, IssueFormField, IssueDescriptionLoadState, IssueFormSubmitOptions } from "./types";
 import { useContext } from "react";
-import { pick } from "lodash-es";
+import { isUndefined, omitBy, pick } from "lodash-es";
 import { useParams } from "react-router";
 // Nerve imports
 import { useTranslation } from "@nerve/i18n";
@@ -104,6 +104,9 @@ export function useCreateStart({ workspaceSlug, storeType, isDraft, projectId, d
   return { ...start, data: { ...start.data, ...domain.start(kept, page) } };
 }
 
+/** What came of a command of the form: sent, with nerve's answer to a creation; or not, something it needs missing. */
+export type Outcome<T> = { sent: true; response: T } | { sent: false };
+
 /** The modal's create: a work item, or a draft when the form saves one. */
 export function useCreateCommand({
   workspaceSlug,
@@ -122,8 +125,9 @@ export function useCreateCommand({
     payload: IssueFormData,
     is_draft_issue: boolean = false,
     options?: IssueFormSubmitOptions
-  ): Promise<Issue | Draft | undefined> => {
-    if (!workspaceSlug || (!is_draft_issue && !payload.project_id) || descriptionLoadState !== "ready") return;
+  ): Promise<Outcome<Issue | Draft>> => {
+    if (!workspaceSlug || (!is_draft_issue && !payload.project_id) || descriptionLoadState !== "ready")
+      return { sent: false };
     // A seeded draft form submits only its edits; the seed holds the rest, images included.
     const input = draftInput(payload, draftSeed);
     const copying =
@@ -138,28 +142,30 @@ export function useCreateCommand({
     try {
       let response: Issue | Draft | undefined;
       if (copying) {
-        if (!is_draft_issue && !payload.name?.trim()) return;
+        if (!is_draft_issue && !payload.name?.trim()) return { sent: false };
         response = await copying.run(input, !is_draft_issue);
       } else if (is_draft_issue) {
         response = await draftIssues.createIssue(workspaceSlug, input);
       } else if (createIssue) {
-        if (!payload.name?.trim()) return;
+        if (!payload.name?.trim()) return { sent: false };
         // The form's cycle and modules go as it shows them: none while empty, or while its project's switch hides them.
         const project = getProjectById(payload.project_id ?? undefined);
         const shows = (domain: PlanningDomain) => !!project && planningOn(project, domain);
-        response = await createIssue(payload.project_id!, {
+        // Each field as the creation sends it; one left undefined is not sent, and nerve fills it in. The project is in the address.
+        const fields: { [F in Exclude<IssueFormField, "project_id">]: IssueCreate[F] } = {
           name: payload.name,
           description_html: payload.description_html,
-          ...(payload.state_id ? { state_id: payload.state_id } : {}),
+          state_id: payload.state_id || undefined,
           priority: payload.priority,
           assignee_ids: payload.assignee_ids,
           label_ids: payload.label_ids,
-          ...(payload.start_date != null ? { start_date: payload.start_date } : {}),
-          ...(payload.target_date != null ? { target_date: payload.target_date } : {}),
-          ...(payload.parent_id != null ? { parent_id: payload.parent_id } : {}),
-          ...(payload.cycle_id && shows("cycles") ? { cycle_id: payload.cycle_id } : {}),
-          ...(payload.module_ids?.length && shows("modules") ? { module_ids: payload.module_ids } : {}),
-        });
+          start_date: payload.start_date ?? undefined,
+          target_date: payload.target_date ?? undefined,
+          parent_id: payload.parent_id ?? undefined,
+          cycle_id: (shows("cycles") && payload.cycle_id) || undefined,
+          module_ids: shows("modules") && payload.module_ids?.length ? payload.module_ids : undefined,
+        };
+        response = await createIssue(payload.project_id!, { ...omitBy(fields, isUndefined), name: payload.name });
       }
 
       if (!inSession()) throw new SessionChangedError();
@@ -172,7 +178,7 @@ export function useCreateCommand({
           <CreateIssueToastActionItems workspaceSlug={workspaceSlug} issueId={response.id} />
         ),
       });
-      return response;
+      return { sent: true, response };
     } catch (error) {
       if (inSession()) (options?.onRefused ?? refuse)(error);
       throw error;

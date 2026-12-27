@@ -2,6 +2,7 @@
 import { observable, runInAction } from "mobx";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { IssueRootStore } from "../root.store";
+import { sendInTurn, type Change } from "./change";
 import { DetailResource, type DetailScope } from "./resource";
 
 /** Issue IDs are globally unique; each resource still binds its original workspace/project proof. */
@@ -38,5 +39,23 @@ export class IssueResources<V> {
     );
     runInAction(() => this.entries.set(id, created));
     return created;
+  }
+  /** Sends a change of what hangs on the work item, in its turn after the changes of it and of the others it concerns. */
+  change<A>(
+    workspaceSlug: string,
+    projectID: string,
+    id: string,
+    change: Change<V, A>,
+    others: readonly string[] = []
+  ): Promise<A> {
+    return this.root.writes.enqueueIssueChanges(
+      [id, ...others],
+      async (answered) => {
+        const resource = this.entry(workspaceSlug, projectID, id);
+        const turn = { resource, scope: this.root.scope(workspaceSlug, projectID), token: this.root.captureRead() };
+        return sendInTurn(this.root, turn, change, answered);
+      },
+      { workspaceSlug, projectID }
+    );
   }
 }

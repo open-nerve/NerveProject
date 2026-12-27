@@ -14,7 +14,8 @@ import { favoriteIn, favoriteTree } from "@/lib/favorites/favorite-tree";
 // services
 import { FavoritesService } from "@/services/favorites/favorites.service";
 // store
-import type { IFavoriteChanges, WorkspaceRef } from "./favorite-changes";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
+import type { IFavoriteChanges } from "./favorite-changes";
 import { FavoriteChanges } from "./favorite-changes";
 
 /** What a target shows as nerve confirmed it changed: its name, and a project's or a view's icon. */

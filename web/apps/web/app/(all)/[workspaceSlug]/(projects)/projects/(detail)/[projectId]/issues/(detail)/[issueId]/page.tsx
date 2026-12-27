@@ -7,6 +7,7 @@
 import { useTheme } from "next-themes";
 import { observer } from "mobx-react";
 import { DetailResourceError } from "@/components/issues/issue-detail-widgets/resource-error";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -26,8 +27,7 @@ const IssueDetailsPage = observer(function IssueDetailsPage({ params }: Pick<Rou
   const navigate = useNavigate();
   const capture = usePermissionScope(workspaceSlug, projectId, issueId);
   const issueRoot = detail.rootIssueStore;
-  const workspaceID = issueRoot.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug)?.id;
-  const identity = issueRoot.permissionReads.identity(workspaceID, [projectId]);
+  const identity = usePermissionIdentity(workspaceSlug, projectId);
   const { data, error, isLoading, isValidating, mutate } = useSessionSWR(
     ["issue-id-entry", workspaceSlug, projectId, issueId, identity],
     async (slug, project, id) => {

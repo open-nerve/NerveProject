@@ -1,11 +1,14 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Draft, IssueDraftPayload } from "@nerve/api-client";
-import type { IssueFormData } from "./types";
+import type { IssueFormData, IssueFormField } from "./types";
 /** Editable display values, not an Issue DTO. */
 export function draftFormData(draft: Draft): IssueFormData {
   return { ...draftPayloadFields(draft.payload), id: draft.id, project_id: draft.project_id };
 }
-export function draftPayloadFields(payload: IssueDraftPayload): IssueFormData {
+/** Each of the form's fields but the project, which a draft holds beside its payload. */
+export function draftPayloadFields(payload: IssueDraftPayload): {
+  [F in Exclude<IssueFormField, "project_id">]: IssueFormData[F];
+} {
   return {
     name: payload.name,
     description_html: payload.description_html,

@@ -82,37 +82,33 @@ export class IssueCommentStore {
     if (rows.some((row) => row.issue_id !== id || row.reactions.some((reaction) => reaction.comment_id !== row.id)))
       throw new SessionChangedError();
   }
-  private requireComment(id: string, commentId: string) {
-    if (!this.getCommentById(id, commentId)) throw new Error("Comment has not been read");
-  }
-  private write<T>(
+  private change<T>(
     ws: string,
     project: string,
     id: string,
     send: () => Promise<T>,
     confirm: (answer: T, value: Comments) => Comments,
-    commentId?: string,
-    changesIssue = true,
-    onConfirmed?: (answer: T) => void
+    {
+      commentId,
+      changesIssue = true,
+      onConfirmed,
+    }: { commentId?: string; changesIssue?: boolean; onConfirmed?: (answer: T) => void } = {}
   ): Promise<T> {
-    return this.root.writes.enqueueIssueChanges(
-      [id],
-      async (answered) => {
-        const resource = this.resources.entry(ws, project, id);
-        if (commentId) this.requireComment(id, commentId);
-        const scope = this.root.scope(ws, project);
-        const token = this.root.captureRead();
-        const answer = await send().finally(answered);
-        this.root.assertPermitted(token, scope);
+    return this.resources.change(ws, project, id, {
+      send: () => {
+        if (commentId && !this.getCommentById(id, commentId)) throw new Error("Comment has not been read");
+        return send();
+      },
+      land: (answer, { resource, token }) => {
         const initial: Comments = { data: [], complete: false };
         resource.receive(initial, token, (held) => confirm(answer, held ?? initial));
         onConfirmed?.(answer);
+      },
+      follow: async () => {
         await this.refreshAfterChange(ws, project, id, changesIssue);
         await this.rootIssueDetail.activity.refreshAfterChange(ws, project, id);
-        return answer;
       },
-      { workspaceSlug: ws, projectID: project }
-    );
+    });
   }
   createComment = (
     ws: string,
@@ -121,7 +117,7 @@ export class IssueCommentStore {
     body: IssueCommentCreate,
     onConfirmed?: (answer: IssueComment) => void
   ): Promise<IssueComment> =>
-    this.write(
+    this.change(
       ws,
       project,
       id,
@@ -134,9 +130,7 @@ export class IssueCommentStore {
         this.validate([answer], id);
         return { ...held, data: merged(held.data, [answer]) };
       },
-      undefined,
-      true,
-      onConfirmed
+      { onConfirmed }
     );
   updateComment = (
     ws: string,
@@ -146,7 +140,7 @@ export class IssueCommentStore {
     body: IssueCommentUpdate,
     onConfirmed?: (answer: IssueComment) => void
   ): Promise<IssueComment> =>
-    this.write(
+    this.change(
       ws,
       project,
       id,
@@ -156,9 +150,7 @@ export class IssueCommentStore {
         if (answer.id !== commentId) throw new SessionChangedError();
         return { ...held, data: merged(held.data, held.data.some((row) => row.id === commentId) ? [answer] : []) };
       },
-      commentId,
-      true,
-      onConfirmed
+      { commentId, onConfirmed }
     );
   removeComment = (
     ws: string,
@@ -167,15 +159,13 @@ export class IssueCommentStore {
     commentId: string,
     onConfirmed?: () => void
   ): Promise<void> =>
-    this.write(
+    this.change(
       ws,
       project,
       id,
       () => this.root.commentApi.deleteIssueComment(commentId),
       (_, held) => ({ ...held, data: held.data.filter((row) => row.id !== commentId) }),
-      commentId,
-      true,
-      onConfirmed
+      { commentId, onConfirmed }
     );
   createReaction = (
     ws: string,
@@ -184,7 +174,7 @@ export class IssueCommentStore {
     commentId: string,
     reaction: string
   ): Promise<CommentReaction> =>
-    this.write(
+    this.change(
       ws,
       project,
       id,
@@ -203,13 +193,12 @@ export class IssueCommentStore {
           ),
         };
       },
-      commentId,
-      false
+      { commentId, changesIssue: false }
     );
   removeReaction = (ws: string, project: string, id: string, commentId: string, reaction: string): Promise<void> => {
     const actor = this.root.currentUserId;
     if (!actor) return Promise.reject(new SessionChangedError());
-    return this.write(
+    return this.change(
       ws,
       project,
       id,
@@ -225,8 +214,7 @@ export class IssueCommentStore {
             : row
         ),
       }),
-      commentId,
-      false
+      { commentId, changesIssue: false }
     );
   };
 }

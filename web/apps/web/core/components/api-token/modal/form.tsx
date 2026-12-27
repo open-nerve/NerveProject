@@ -34,8 +34,8 @@ import { EXPIRY_PERIODS, expiryDate } from "./expiry";
 
 type Props = {
   handleClose: () => void;
-  neverExpires: boolean;
-  toggleNeverExpires: () => void;
+  /** Whether the create is out: the form is not cancelled until the page has followed nerve's answer (M3 design 7.1). */
+  busy: boolean;
   /** Creates the token, and says nerve's refusal by refused, the form's; settles once the page has followed it. */
   onSubmit: (data: ApiTokenCreate, refused: (error: unknown) => void) => Promise<void>;
 };
@@ -56,13 +56,14 @@ const defaultValues: TFormValues = {
 const FIELDS = ["label", "expires_at"] as const;
 
 export const CreateApiTokenForm = observer(function CreateApiTokenForm(props: Props) {
-  const { handleClose, neverExpires, toggleNeverExpires, onSubmit } = props;
+  const { handleClose, busy, onSubmit } = props;
   // states
+  const [neverExpires, setNeverExpires] = useState(false);
   const [customDate, setCustomDate] = useState<Date | null>(null);
   // form
   const {
     control,
-    formState: { errors, isSubmitting, submitCount },
+    formState: { errors, submitCount },
     handleSubmit,
     setError,
     watch,
@@ -84,7 +85,6 @@ export const CreateApiTokenForm = observer(function CreateApiTokenForm(props: Pr
     if (needsErrorBanner(error, FIELDS)) toastRefusal(error);
   };
 
-  // Busy, Cancel too, until the page has followed nerve's answer (M3 design 7.1).
   const handleFormSubmit = async (data: TFormValues) => {
     const expiresAt = data.expiry === null ? undefined : expiryDate(data.expiry, new Date(), customDate);
     if (!neverExpires && expiresAt === undefined) {
@@ -233,15 +233,15 @@ export const CreateApiTokenForm = observer(function CreateApiTokenForm(props: Pr
       </div>
       <div className="flex items-center justify-between gap-2 border-t-[0.5px] border-subtle px-5 py-4">
         <label className="flex cursor-pointer items-center gap-1.5">
-          <Switch size="sm" checked={neverExpires} onCheckedChange={toggleNeverExpires} />
+          <Switch size="sm" checked={neverExpires} onCheckedChange={setNeverExpires} />
           <span className="text-11">{t("workspace_settings.settings.api_tokens.never_expires")}</span>
         </label>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" onClick={handleClose} disabled={isSubmitting}>
+          <Button variant="secondary" onClick={handleClose} disabled={busy}>
             {t("cancel")}
           </Button>
-          <Button variant="primary" type="submit" loading={isSubmitting}>
-            {isSubmitting
+          <Button variant="primary" type="submit" loading={busy}>
+            {busy
               ? t("workspace_settings.settings.api_tokens.generating")
               : t("workspace_settings.settings.api_tokens.generate_token")}
           </Button>

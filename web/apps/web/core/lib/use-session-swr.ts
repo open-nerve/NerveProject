@@ -23,8 +23,7 @@ export type SessionFetch = readonly [name: string, ...args: (string | undefined)
  * expiry, preserving the explicit retry budget; the images read by that lifetime alone, so they turn off SWR's mount
  * read and its read of a changed key too, and read with mutate. A read each of whose mounts makes its own (the browse
  * detail's route, the intake's selection: each owns the detail host and the input it keeps, M5 design §9) disables it
- * too, and SWR's mount read as well, and makes that read with mutate, so that an answer SWR keeps from an earlier mount
- * is never taken for its own. The two counts of FOCUS_READS alone may ask to be fetched again as the tab regains focus.
+ * too, and SWR's mount read as well (OWN_READ), and is made by useOwnRead. The two counts of FOCUS_READS alone may ask to be fetched again as the tab regains focus.
  */
 const SESSION_FETCH: SWRConfiguration = { revalidateOnFocus: false, shouldRetryOnError: false };
 

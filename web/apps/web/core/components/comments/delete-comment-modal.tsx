@@ -1,11 +1,12 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import type { IssueComment } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import type { TCommentsOperations } from "@nerve/types";
 import { AlertModalCore } from "@nerve/ui";
 import { useIssueDetail, useOptionalIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import { useIssueDetailInput } from "@/hooks/issue-detail/use-issue-detail-input";
+import { useSending } from "@/hooks/use-sending";
 
 type Props = {
   comment: IssueComment;
@@ -26,32 +27,22 @@ export function DeleteCommentModal({ comment, isOpen, onClose, remove }: Props) 
   const { getCommentById } = useIssueDetail().comment;
   const detail = useIssueDetailInput();
   const modals = useOptionalIssueDetailModals();
-  const sending = useRef(false);
-  const [busy, setBusy] = useState(false);
+  const { sending, isOut, send } = useSending();
   const { id, issue_id: issueId } = comment;
   // A peek leaves an Escape, and a press outside it, to the dialogs its modals hold.
   useLayoutEffect(() => (isOpen ? modals?.retainContentDialog() : undefined), [isOpen, modals]);
   useEffect(
     () => () => {
-      if (sending.current && !getCommentById(issueId, id)) detail.commentDeleted();
+      if (isOut() && !getCommentById(issueId, id)) detail.commentDeleted();
     },
-    [detail, getCommentById, issueId, id]
+    [isOut, detail, getCommentById, issueId, id]
   );
-
-  const submit = async () => {
-    if (sending.current) return;
-    sending.current = true;
-    setBusy(true);
-    await remove(id);
-    sending.current = false;
-    setBusy(false);
-  };
 
   return (
     <AlertModalCore
       handleClose={onClose}
-      handleSubmit={() => void submit()}
-      isSubmitting={busy}
+      handleSubmit={() => void send(() => remove(id))}
+      isSubmitting={sending}
       isOpen={isOpen}
       title={t("issue.comments.remove.title")}
       content={t("issue.comments.remove.body")}

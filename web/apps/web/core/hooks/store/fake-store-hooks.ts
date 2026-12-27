@@ -10,6 +10,7 @@
 // with fake-session-swr.ts. How the stores fetch is their own tests'.
 
 import type { Profile, Project, ProjectNavigation, Workspace, WorkspaceMember } from "@nerve/api-client";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 
 /** What the stores hold, and the fetches they were asked for, in order; a test resets it before each case. */
 export const stores: {
@@ -51,7 +52,7 @@ export function emptyStores() {
 const fetching = (what: string) => Promise.resolve(stores.fetched.push(what));
 
 /** A workspace as a fetch names it: its slug, and its id. */
-const named = ({ id, slug }: Pick<Workspace, "id" | "slug">) => `${slug} (${id})`;
+const named = ({ id, slug }: WorkspaceRef) => `${slug} (${id})`;
 
 export function useWorkspace() {
   return {
@@ -60,7 +61,7 @@ export function useWorkspace() {
     getWorkspaceBySlug: (slug: string) => stores.workspaces?.find((workspace) => workspace.slug === slug) ?? null,
     fetchWorkspaces: () => fetching("the workspaces"),
     preferences: {
-      fetchPreferences: (workspace: Pick<Workspace, "id" | "slug">) => fetching(`the settings in ${named(workspace)}`),
+      fetchPreferences: (workspace: WorkspaceRef) => fetching(`the settings in ${named(workspace)}`),
     },
   };
 }
@@ -68,10 +69,8 @@ export function useWorkspace() {
 export function useMember() {
   return {
     workspace: {
-      fetchWorkspaceMembers: (workspace: Pick<Workspace, "id" | "slug">) =>
-        fetching(`the members of ${named(workspace)}`),
-      fetchWorkspaceMemberInvitations: (workspace: Pick<Workspace, "id" | "slug">) =>
-        fetching(`the invitations of ${named(workspace)}`),
+      fetchWorkspaceMembers: (workspace: WorkspaceRef) => fetching(`the members of ${named(workspace)}`),
+      fetchWorkspaceMemberInvitations: (workspace: WorkspaceRef) => fetching(`the invitations of ${named(workspace)}`),
       getMemberships: (slug: string) => stores.members[slug],
     },
     project: {
@@ -83,9 +82,8 @@ export function useMember() {
 export function useProject() {
   return {
     getProjectById: (projectId: string) => stores.projects.find((project) => project.id === projectId),
-    fetchProjects: (workspace: Pick<Workspace, "id" | "slug">) => fetching(`the projects of ${named(workspace)}`),
-    fetchArchivedProjects: (workspace: Pick<Workspace, "id" | "slug">) =>
-      fetching(`the archived projects of ${named(workspace)}`),
+    fetchProjects: (workspace: WorkspaceRef) => fetching(`the projects of ${named(workspace)}`),
+    fetchArchivedProjects: (workspace: WorkspaceRef) => fetching(`the archived projects of ${named(workspace)}`),
     fetchProject: (projectId: string) => fetching(`the project ${projectId}`),
   };
 }
@@ -100,7 +98,7 @@ export function useProjectPreferences() {
 export function useLabel() {
   return {
     fetchProjectLabels: (projectId: string) => fetching(`the labels of ${projectId}`),
-    fetchWorkspaceLabels: (workspace: Pick<Workspace, "id" | "slug">) => fetching(`the labels of ${named(workspace)}`),
+    fetchWorkspaceLabels: (workspace: WorkspaceRef) => fetching(`the labels of ${named(workspace)}`),
   };
 }
 
@@ -118,7 +116,7 @@ export function useModules() {
 
 export function useProjectState() {
   return {
-    fetchWorkspaceStates: (workspace: Pick<Workspace, "id" | "slug">) => fetching(`the states of ${named(workspace)}`),
+    fetchWorkspaceStates: (workspace: WorkspaceRef) => fetching(`the states of ${named(workspace)}`),
     fetchProjectStates: (projectId: string) => fetching(`the states of ${projectId}`),
   };
 }

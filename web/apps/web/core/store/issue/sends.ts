@@ -3,9 +3,10 @@ import { observable, runInAction } from "mobx";
 
 /**
  * What is on its way by the controls of an owner, a work item or a comment, by its target: the emoji of its reactions,
- * the labels, the people and the modules of its dropdowns. A control says so of its target (of) and takes no other
- * press of it meanwhile; a press of any other is taken as it comes, and has its turn from the queue it is sent through.
- * It is kept here, not by the controls: they go as a peek closes, and those drawn as it opens again are to know.
+ * the labels, the people and the modules of its dropdowns, its subscription. A control says so of its target (of) and
+ * takes no other press of it meanwhile; a press of any other is taken as it comes, and has its turn from the queue it
+ * is sent through. It is kept here, not by the controls: they go as a peek closes, and those drawn as it opens again
+ * are to know.
  */
 export class Sends {
   /** A target is in it once for each request of it. */

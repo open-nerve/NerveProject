@@ -2,6 +2,7 @@
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 import { useWorkspaceLabelCatalog } from "@/hooks/use-workspace-label-catalog";
 import { isGuest } from "@/lib/permissions";
@@ -20,7 +21,7 @@ export const WorkspaceDraftIssuesRoot = observer(function WorkspaceDraftIssuesRo
   const drafts = useWorkspaceDraftIssues();
   const { rootIssueStore: root } = useIssueDetail();
   const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(ws);
-  const identity = root.permissionReads.identity(workspace?.id, [], true);
+  const identity = usePermissionIdentity(ws, undefined, { member: true });
   const { error, isLoading, mutate } = useSessionSWR(
     drafts.canRead(ws) ? ["WORKSPACE_DRAFTS", identity, ws] : null,
     (_identity, slug) => drafts.fetchIssues(slug),

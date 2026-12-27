@@ -13,6 +13,7 @@ import { DetailResourceError } from "../../issue-detail-widgets/resource-error";
 
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 // types
 import { IssueParentSiblingItem } from "./sibling-item";
 
@@ -34,8 +35,7 @@ export const IssueParentSiblings = observer(function IssueParentSiblings(props: 
     subIssues: { subIssuesByIssueId },
   } = useIssueDetail();
 
-  const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
-  const identity = root.permissionReads.identity(workspace?.id, [projectId]);
+  const identity = usePermissionIdentity(workspaceSlug, projectId);
   const canRead =
     root.active &&
     root.rootStore.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId) !== undefined;

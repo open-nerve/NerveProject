@@ -130,7 +130,13 @@ function storeOf() {
     rootIssueStore: {
       active: true,
       rootStore: { workspaceRoot, user: { permission: { getProjectRoleByWorkspaceSlugAndProjectId: () => 15 } } },
-      permissionReads: { identity: () => fixture.session.identity },
+      permissionReads: {
+        identity: () => fixture.session.identity,
+        since: () => {
+          const now = fixture.session.identity;
+          return () => fixture.session.identity === now;
+        },
+      },
       issues: { getIssueDetailById: (id: string) => canonical.get(id) },
     },
   };

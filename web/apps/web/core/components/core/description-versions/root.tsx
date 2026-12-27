@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { cn } from "@nerve/utils";
@@ -7,6 +7,7 @@ import { useTranslation } from "@nerve/i18n";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { followInSession } from "@/lib/in-session";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
+import { useSending } from "@/hooks/use-sending";
 import { DescriptionVersionsDropdown } from "./dropdown";
 import { DescriptionVersionsModal } from "./modal";
 import type { EditorImages } from "@nerve/editor";
@@ -59,16 +60,8 @@ const DescriptionVersionsContent = observer(function DescriptionVersionsContent(
   const { t } = useTranslation();
   const message = useRefusalMessage();
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const { sending: pending, send } = useSending();
   const [readError, setReadError] = useState<unknown>();
-  const active = useRef(false);
-  const reading = useRef(false);
-  useLayoutEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
   const {
     data: html,
     error,
@@ -82,19 +75,11 @@ const DescriptionVersionsContent = observer(function DescriptionVersionsContent(
   );
   const index = versions?.findIndex((row) => row.id === activeId) ?? -1;
   const selected = index >= 0 ? versions?.[index] : undefined;
-  const readList = async (read: () => Promise<unknown>) => {
-    if (reading.current) return;
-    reading.current = true;
-    setPending(true);
-    setReadError(undefined);
-    await followInSession(read, {
-      failed: (reason) => {
-        if (active.current) setReadError(reason);
-      },
+  const readList = (read: () => Promise<unknown>) =>
+    send(() => {
+      setReadError(undefined);
+      return followInSession(read, { failed: setReadError });
     });
-    reading.current = false;
-    if (active.current) setPending(false);
-  };
   return (
     <>
       {activeId && (

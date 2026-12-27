@@ -5,7 +5,7 @@
 
 import { observable, runInAction } from "mobx";
 // nerve imports
-import type { Favorite, FavoriteUpdate, Workspace } from "@nerve/api-client";
+import type { Favorite, FavoriteUpdate } from "@nerve/api-client";
 // lib
 import { problemCode } from "@/lib/api-error";
 import { oneAtATime } from "@/lib/one-at-a-time";
@@ -13,14 +13,12 @@ import type { Change, ReconciledByKey } from "@/lib/reconciled";
 import { replaced, upserted } from "@/lib/reconciled";
 import type { TargetKind } from "@/lib/favorites/favorite-tree";
 import { favoriteIn, targetKey } from "@/lib/favorites/favorite-tree";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 // services
 import type { FavoritesService } from "@/services/favorites/favorites.service";
 // store
 import type { FavoriteDrop } from "./favorite-place";
 import { moveOf } from "./favorite-place";
-
-/** A workspace as the caller's list gives it: its id holds its favorites, its slug names it to nerve. */
-export type WorkspaceRef = Pick<Workspace, "id" | "slug">;
 
 export interface IFavoriteChanges {
   // changes
