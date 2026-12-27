@@ -6,7 +6,6 @@ import {
   __pastedCells as pastedCells,
   cellAround,
   CellSelection,
-  isInTable,
   removeColSpan,
   TableMap,
   tableNodeTypes,
@@ -14,7 +13,7 @@ import {
 import type { __Area as Area } from "@tiptap/pm/tables";
 import { Transform } from "@tiptap/pm/transform";
 // local imports
-import { emptyCells, findTable, getCellsAcross, getSelectedRect, isCellSelection } from "../table/utilities/helpers";
+import { emptyCells, getCellsAcross, getSelectedRect, isCellSelection } from "../table/utilities/helpers";
 import type { Axis } from "../table/utilities/helpers";
 
 type CellAttrs = Parameters<typeof removeColSpan>[0];
@@ -93,6 +92,7 @@ const partAt = (tr: Transaction, pos: number, axis: Axis, line: number, from: nu
 
 /**
  * Pastes cells over those from that of the caret on, or anything over the selected cells, and selects what it has pasted.
+ * A selection that goes out of the cell it begins in is any text, and not for it.
  * prosemirror-tables does the same but for its mistakes: it puts the lower part of a merged cell at a wrong place, or
  * forgets it, when an edge of what is pasted goes through that cell, cuts merged cells that are pasted too short, and
  * fails where there is none that ends in the last row and column.
@@ -100,19 +100,20 @@ const partAt = (tr: Transaction, pos: number, axis: Axis, line: number, from: nu
 export const pasteCells =
   (slice: Slice): Command =>
   (state, dispatch) => {
-    if (!isInTable(state) || !slice.size) return false;
     const { selection, tr } = state;
-    const { node: table, pos, start } = findTable(selection)!;
-    const map = TableMap.get(table);
-    let cells: Area | null = pastedCells(slice);
+    const $cell = isCellSelection(selection) ? selection.$anchorCell : cellAround(selection.$anchor);
+    if (!$cell || !slice.size) return false;
+    const start = $cell.start(-1);
+    const pos = start - 1;
+    const map = TableMap.get($cell.node(-1));
+    let cells = pastedCells(slice);
     let at: { top: number; left: number };
     if (isCellSelection(selection)) {
       const rect = getSelectedRect(selection, map);
       cells = fitted(cells ?? asCell(slice), rect.right - rect.left, rect.bottom - rect.top);
       at = rect;
     } else {
-      const $cell = cellAround(selection.$head);
-      if (!cells || !$cell) return false;
+      if (!cells || cellAround(selection.$head)?.pos !== $cell.pos) return false;
       at = map.findCell($cell.pos - start);
     }
     if (!dispatch) return true;
