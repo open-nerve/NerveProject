@@ -60,6 +60,9 @@ function option(text: string) {
   if (!found) throw new Error(`Missing option: ${text}`);
   return found;
 }
+function popup() {
+  return document.querySelector('[role="listbox"], [role="menu"]');
+}
 function list() {
   return document.querySelector('[role="listbox"]');
 }
@@ -328,7 +331,6 @@ describe("while busy", () => {
       </CustomMenu>
     ),
   };
-  const popup = () => document.querySelector('[role="listbox"], [role="menu"]');
   /** What the button says of itself to a screen reader, and by the pointer. */
   const says = () => {
     const button = trigger();

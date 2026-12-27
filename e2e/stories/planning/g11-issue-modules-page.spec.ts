@@ -98,10 +98,7 @@ test("G11 (page): Write the guide's preview on Web's list shows its modules Alph
   await page.getByRole("option", { name: "Alpha", exact: true }).click();
   await release();
   await expect.poll(() => changes.length, "the second change sent once the first is answered").toBe(2);
-  expect(changes).toEqual([
-    { add_module_ids: [beta.id] },
-    { remove_module_ids: [alpha.id] },
-  ]);
+  expect(changes).toEqual([{ add_module_ids: [beta.id] }, { remove_module_ids: [alpha.id] }]);
   await expect(modules(shelved, beta)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("listbox")).toHaveCount(0);
