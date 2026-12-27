@@ -4,48 +4,13 @@
  * See the LICENSE file for details.
  */
 
-// components
+// lib
 import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 // local imports
-import { usePowerKProjectNavigationCommandsRecord } from "./project-commands";
-import { usePowerKWorkspaceNavigationCommandsRecord } from "./workspace-commands";
+import { usePowerKGoCommands } from "./go-commands";
+import { usePowerKOpenCommands } from "./open-commands";
 
-export const usePowerKNavigationCommands = (): TPowerKCommandConfig[] => {
-  const workspaceCommands = usePowerKWorkspaceNavigationCommandsRecord();
-  const projectCommands = usePowerKProjectNavigationCommandsRecord();
-  const optionsList = { ...workspaceCommands, ...projectCommands };
-
-  return [
-    // Open actions from lowest to highest scope
-    optionsList["open_project_cycle"],
-    optionsList["open_project_module"],
-    optionsList["open_project_view"],
-    optionsList["open_project_setting"],
-    optionsList["open_project"],
-    optionsList["open_workspace_setting"],
-    optionsList["open_workspace"],
-    // User-Level Navigation
-    optionsList["nav_home"],
-    optionsList["nav_inbox"],
-    optionsList["nav_your_work"],
-    // Project-Level Navigation (Only visible in project context)
-    optionsList["nav_project_work_items"],
-    optionsList["nav_project_cycles"],
-    optionsList["nav_project_modules"],
-    optionsList["nav_project_views"],
-    optionsList["nav_project_intake"],
-    optionsList["nav_project_settings"],
-    optionsList["nav_project_archives"],
-    // Navigate to workspace-level pages
-    optionsList["nav_all_workspace_work_items"],
-    optionsList["nav_assigned_workspace_work_items"],
-    optionsList["nav_created_workspace_work_items"],
-    optionsList["nav_subscribed_workspace_work_items"],
-    optionsList["nav_workspace_settings"],
-    optionsList["nav_workspace_drafts"],
-    optionsList["nav_workspace_archives"],
-    optionsList["nav_projects_list"],
-    // Account-Level Navigation
-    optionsList["nav_account_settings"],
-  ];
-};
+export const usePowerKNavigationCommands = (): TPowerKCommandConfig[] => [
+  ...usePowerKOpenCommands(),
+  ...usePowerKGoCommands(),
+];

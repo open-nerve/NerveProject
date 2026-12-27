@@ -18,18 +18,10 @@ import { useUser } from "@/hooks/store/user";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useInstance } from "@/hooks/store/use-instance";
 
-export type TPowerKCreationCommandKeys =
-  | "create_work_item"
-  | "create_view"
-  | "create_cycle"
-  | "create_module"
-  | "create_project"
-  | "create_workspace";
-
 /**
- * Creation commands - Create any entity in the app
+ * Creation commands - Create any entity in the app, in the palette's order
  */
-export const usePowerKCreationCommandsRecord = (): Record<TPowerKCreationCommandKeys, TPowerKCommandConfig> => {
+export const usePowerKCreationCommands = (): TPowerKCommandConfig[] => {
   // store
   const { config } = useInstance();
   const {
@@ -69,8 +61,8 @@ export const usePowerKCreationCommandsRecord = (): Record<TPowerKCreationCommand
     may(ctx.params.workspaceSlug ?? "", ctx.params.projectId);
   const isWorkspaceCreationDisabled = config?.workspace_creation_enabled === false;
 
-  return {
-    create_work_item: {
+  return [
+    {
       id: "create_work_item",
       type: "action",
       group: "create",
@@ -86,7 +78,7 @@ export const usePowerKCreationCommandsRecord = (): Record<TPowerKCreationCommand
       isVisible: canCreateWorkItem,
       closeOnSelect: true,
     },
-    create_view: {
+    {
       id: "create_view",
       type: "action",
       group: "create",
@@ -98,7 +90,7 @@ export const usePowerKCreationCommandsRecord = (): Record<TPowerKCreationCommand
       isVisible: inProject(canCreateView),
       closeOnSelect: true,
     },
-    create_cycle: {
+    {
       id: "create_cycle",
       type: "action",
       group: "create",
@@ -110,7 +102,7 @@ export const usePowerKCreationCommandsRecord = (): Record<TPowerKCreationCommand
       isVisible: inProject(canWriteCycles),
       closeOnSelect: true,
     },
-    create_module: {
+    {
       id: "create_module",
       type: "action",
       group: "create",
@@ -122,7 +114,7 @@ export const usePowerKCreationCommandsRecord = (): Record<TPowerKCreationCommand
       isVisible: inProject(canWriteModules),
       closeOnSelect: true,
     },
-    create_project: {
+    {
       id: "create_project",
       type: "action",
       group: "create",
@@ -134,7 +126,7 @@ export const usePowerKCreationCommandsRecord = (): Record<TPowerKCreationCommand
       isVisible: (ctx) => canCreateProject(ctx.params.workspaceSlug),
       closeOnSelect: true,
     },
-    create_workspace: {
+    {
       id: "create_workspace",
       type: "action",
       group: "create",
@@ -145,5 +137,5 @@ export const usePowerKCreationCommandsRecord = (): Record<TPowerKCreationCommand
       isVisible: () => Boolean(!isWorkspaceCreationDisabled),
       closeOnSelect: true,
     },
-  };
+  ];
 };

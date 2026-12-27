@@ -7,7 +7,7 @@ import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import type { IProjectStore } from "@/store/project/project.store";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
-import { usePowerKCreationCommandsRecord } from "./command";
+import { usePowerKCreationCommands } from "./creation-commands";
 
 // The command palette's new view ("nv", P6a spec 2.2, 2.8, R4, R13): offered by canCreateView, so on a project's
 // page to its admin and its member while its views are on, as nerve's view.create decides; not to its guest, whom the
@@ -27,7 +27,7 @@ vi.mock("@/hooks/store/use-instance", () => ({ useInstance: () => ({ config: {} 
 
 let createView: TPowerKCommandConfig;
 function Consumer() {
-  createView = usePowerKCreationCommandsRecord().create_view;
+  createView = usePowerKCreationCommands().find((command) => command.id === "create_view")!;
   return null;
 }
 beforeEach(() => vi.useFakeTimers());
