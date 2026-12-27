@@ -82,7 +82,6 @@ function RowLabels() {
       displayProperties={{ labels: true }}
       isReadOnly={false}
       className=""
-      activeLayout="list"
       updateIssue={updateRow}
     />
   );

@@ -1,11 +1,11 @@
-import { followInSession, sessionGuard } from "@/lib/in-session";
-import type { Group } from "@/lib/paged-groups";
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
 
+import { followInSession, sessionGuard } from "@/lib/in-session";
+import type { Group } from "@/lib/paged-groups";
 import type { FC } from "react";
 import { useCallback } from "react";
 import { observer } from "mobx-react";
@@ -129,34 +129,37 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
     layout
   );
 
-  const handleDragAndDrop = async (
-    issueId: string | undefined,
-    issueProjectId: string | undefined,
-    sourceDate: string | undefined,
-    destinationDate: string | undefined
-  ) => {
-    if (!issueId || !destinationDate || !sourceDate || !issueProjectId || !dropIssue || isCalendarReadOnly) return;
-    if (
-      sourceDate === destinationDate ||
-      issueProjectId !== projectId ||
-      getIssueById(issueId)?.target_date !== sourceDate
-    )
-      return;
-    const binding = issues.currentList;
-    const sameHost = capture();
-    const sameSession = sessionGuard();
-    const current = () => sameHost() && sameSession() && issues.currentList === binding;
-    if (!binding || !current()) return;
-    await followInSession(
-      () => handleDragDrop(issueId, sourceDate, destinationDate, workspaceSlug, issueProjectId, dropIssue),
-      {
-        done: () => {
-          if (current()) highlight(`issue-${issueId}`, false, current);
-        },
-        failed: refusedChange(issueId),
-      }
-    );
-  };
+  const handleDragAndDrop = useCallback(
+    async (
+      issueId: string | undefined,
+      issueProjectId: string | undefined,
+      sourceDate: string | undefined,
+      destinationDate: string | undefined
+    ) => {
+      if (!issueId || !destinationDate || !sourceDate || !issueProjectId || !dropIssue || isCalendarReadOnly) return;
+      if (
+        sourceDate === destinationDate ||
+        issueProjectId !== projectId ||
+        getIssueById(issueId)?.target_date !== sourceDate
+      )
+        return;
+      const binding = issues.currentList;
+      const sameHost = capture();
+      const sameSession = sessionGuard();
+      const current = () => sameHost() && sameSession() && issues.currentList === binding;
+      if (!binding || !current()) return;
+      await followInSession(
+        () => handleDragDrop(issueId, sourceDate, destinationDate, workspaceSlug, issueProjectId, dropIssue),
+        {
+          done: () => {
+            if (current()) highlight(`issue-${issueId}`, false, current);
+          },
+          failed: refusedChange(issueId),
+        }
+      );
+    },
+    [capture, dropIssue, getIssueById, highlight, isCalendarReadOnly, issues, projectId, refusedChange, workspaceSlug]
+  );
 
   const loadMoreIssues = useCallback(
     (dateString: string) => {
@@ -176,11 +179,13 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
   );
 
   // A change of the page's calendar display keeps the rest of it; the page's own preferences take it.
-  const updateCalendar: TUpdateCalendarDisplay | undefined = projectId
-    ? (change) => {
+  const updateCalendar: TUpdateCalendarDisplay = useCallback(
+    (change) => {
+      if (projectId)
         void updateFilters(projectId, EIssueFilterType.DISPLAY_FILTERS, { calendar: { ...calendar, ...change } });
-      }
-    : undefined;
+    },
+    [calendar, projectId, updateFilters]
+  );
 
   const canEditProperties = useCallback(
     (targetProjectId: string | undefined) => {

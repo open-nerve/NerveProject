@@ -10,7 +10,6 @@ import { useParams } from "react-router";
 import { useTranslation } from "@nerve/i18n";
 import { EmptyStateDetailed } from "@nerve/propel/empty-state";
 
-// TODO: If projectViewId changes, everything breaks. Figure out a better way to handle this.
 export const ProfileViewEmptyState = observer(function ProfileViewEmptyState() {
   // nerve hooks
   const { t } = useTranslation();

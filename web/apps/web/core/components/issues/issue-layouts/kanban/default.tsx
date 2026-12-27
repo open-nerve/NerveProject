@@ -1,15 +1,13 @@
-import { useParams } from "react-router";
-import { getGroupByColumns, usePlanningGroupNames } from "../group-columns";
-import type { IssueCreate } from "@nerve/api-client";
-import { nonEmptyGroups, type Group } from "@/lib/paged-groups";
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
 
-import type { Issue } from "@nerve/api-client";
-
+import { useParams } from "react-router";
+import { getGroupByColumns, usePlanningGroupNames } from "../group-columns";
+import type { Issue, IssueCreate } from "@nerve/api-client";
+import { nonEmptyGroups, type Group } from "@/lib/paged-groups";
 import type { MutableRefObject } from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
@@ -158,7 +156,7 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
                 groupByVisibilityToggle.showIssues ? `w-[350px]` : ``
               } `}
             >
-              {sub_group_by === null && (
+              {!sub_group_by && (
                 <div className="sticky top-0 z-[2] w-full flex-shrink-0 bg-surface-2 py-1">
                   <HeaderGroupByCard
                     sub_group_by={sub_group_by}

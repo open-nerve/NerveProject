@@ -88,7 +88,8 @@
       "refused": {
         "title": "Cannot move work item",
         "not_allowed": "You are not allowed to move this work item",
-        "grouping": "Drag and drop is disabled for the current grouping"
+        "grouping": "Drag and drop is disabled for the current grouping",
+        "sub_work_item": "A sub-work item shown under its parent cannot be dragged"
       }
     },
     "comments": {

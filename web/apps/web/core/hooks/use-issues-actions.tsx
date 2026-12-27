@@ -1,13 +1,13 @@
-import type { IssueDrop } from "@/store/issue/issue-writes";
-import type { PagedGroups } from "@/lib/paged-groups";
-import type { IssueListOptions } from "@/lib/issue-filters";
-import type { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
 
+import type { IssueDrop } from "@/store/issue/issue-writes";
+import type { PagedGroups } from "@/lib/paged-groups";
+import type { IssueListOptions } from "@/lib/issue-filters";
+import type { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
 import type { Issue, IssueCreate } from "@nerve/api-client";
 
 /* eslint-disable react-hooks/exhaustive-deps */

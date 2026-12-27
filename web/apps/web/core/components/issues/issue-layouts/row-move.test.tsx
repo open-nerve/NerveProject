@@ -11,6 +11,7 @@ import type { Issue, IssueListDisplayFilters } from "@nerve/api-client";
 import type { RootStore } from "@/store/root.store";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
+import { toasts } from "@/lib/fake-toast";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { listIssue } from "@/store/issue/fake-issues";
 import { preferencesOf } from "@/store/project/fake-projects";
@@ -32,6 +33,7 @@ vi.mock("react-router", async (original) => ({
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
 vi.mock("@/components/core/render-if-visible-HOC", () => ({
   default: ({ children, as }: { children: ReactNode; as?: string }) =>
@@ -61,6 +63,7 @@ beforeEach(async () => {
     }
   );
   scrolledTo.length = 0;
+  toasts.length = 0;
   Object.assign(HTMLElement.prototype, {
     scrollIntoView(this: HTMLElement) {
       scrolledTo.push(this.id);
@@ -174,6 +177,11 @@ it("a work item's row under its parent's offers no move, though the group has a 
   const items = await open("b");
   expect(items.length).toBeGreaterThan(0);
   expect(moves(items)).toEqual([]);
+  // nor does the pointer drag it
+  await act(async () => menuOf("b").dispatchEvent(new Event("dragstart", { bubbles: true })));
+  expect(toasts).toEqual([
+    { type: "warning", title: "issue.drag.refused.title", message: "issue.drag.refused.sub_work_item" },
+  ]);
 });
 
 it.each(BOTH)("%s: a row at an end of its group goes no further", async (layout) => {

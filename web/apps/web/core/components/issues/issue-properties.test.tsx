@@ -128,7 +128,6 @@ it.each([
         displayProperties={LABELS}
         isReadOnly={false}
         className=""
-        activeLayout="list"
         updateIssue={update}
       />
     ),

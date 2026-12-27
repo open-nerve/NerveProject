@@ -108,7 +108,6 @@ const KanbanIssueDetailsBlock = observer(function KanbanIssueDetailsBlock(props:
         className="flex flex-wrap items-center gap-2 pt-1.5 whitespace-nowrap text-tertiary"
         issue={issue}
         displayProperties={displayProperties}
-        activeLayout="Kanban"
         updateIssue={updateIssue}
         isReadOnly={isReadOnly}
       />

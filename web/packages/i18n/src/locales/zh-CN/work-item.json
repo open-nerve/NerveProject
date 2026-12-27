@@ -88,7 +88,8 @@
       "refused": {
         "title": "无法移动工作项",
         "not_allowed": "您没有权限移动此工作项",
-        "grouping": "当前的分组方式不支持拖放"
+        "grouping": "当前的分组方式不支持拖放",
+        "sub_work_item": "列在父工作项下面的子工作项不能拖动"
       }
     },
     "comments": {
