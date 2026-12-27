@@ -27,8 +27,9 @@ export const ArchivedIssuesHeader = observer(function ArchivedIssuesHeader() {
   const { workspaceSlug, projectId } = useParams();
   // store hooks
   const {
-    issuesFilter: { issueFilters, updateFilters },
+    issuesFilter: { getIssueFilters, updateFilters },
   } = useIssues(EIssuesStoreType.ARCHIVED);
+  const issueFilters = projectId ? getIssueFilters(projectId, workspaceSlug) : undefined;
   const update = useLocalIssueFilterUpdate(workspaceSlug ?? "", projectId, projectId ?? "");
   const permission = useUserPermissions();
   const role =

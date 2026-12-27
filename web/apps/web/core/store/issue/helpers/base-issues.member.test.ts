@@ -39,10 +39,11 @@ it("memberInitialAndNextPagesKeepRelationAndExplicitProjectScope", async () => {
     };
   });
   const store = app.issue.profileIssues;
-  const first = await requestedIssue(nerve, () => store.fetchIssues("ws", "actor", { limit: 15 }, "created"), [
-    "GET",
-    "/api/v0/workspaces/ws/members/actor/issues",
-  ]);
+  const first = await requestedIssue(
+    nerve,
+    () => store.fetchIssues("ws", { userID: "actor", view: "created" }, { limit: 15 }),
+    ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
+  );
   expect(first.call.query).toEqual({
     relation: "created",
     project_id: "019a0000-0000-7000-8000-000000000001,019a0000-0000-7000-8000-000000000002",
@@ -65,10 +66,11 @@ it("memberInitialAndNextPagesKeepRelationAndExplicitProjectScope", async () => {
     })
   );
   await first.promise;
-  const next = await requestedIssue(nerve, () => store.fetchNextIssues("ws", "actor", scopedProject), [
-    "GET",
-    "/api/v0/workspaces/ws/members/actor/issues",
-  ]);
+  const next = await requestedIssue(
+    nerve,
+    () => store.fetchNextIssues("ws", { userID: "actor", view: "created" }, scopedProject),
+    ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
+  );
   expect(next.call.query).toEqual({ ...first.call.query, cursor: "member:next", group_key: scopedProject });
   next.call.answer(
     json(200, { total: 3, data: [listIssue("b", 20, { project_id: scopedProject })], next_cursor: null })
@@ -97,7 +99,7 @@ it.each([
   });
   const request = await requestedIssue(
     nerve,
-    () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 15 }, "assigned"),
+    () => app.issue.profileIssues.fetchIssues("ws", { userID: "actor", view: "assigned" }, { limit: 15 }),
     ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
   );
   expect(request.call.query).toEqual({ relation: "assigned", order_by: "-created_at", sub_issue: "true", limit: "15" });
@@ -135,7 +137,7 @@ it.each([
     });
     const request = await requestedIssue(
       nerve,
-      () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 15 }, "assigned"),
+      () => app.issue.profileIssues.fetchIssues("ws", { userID: "actor", view: "assigned" }, { limit: 15 }),
       ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
     );
     expect(request.call.query).toEqual({
@@ -168,12 +170,12 @@ it("sends the confirmed member fields after local preference save and reload", a
       and: [{ priority__in: "high" }, { project_id__in: id }],
     });
     await app.issue.profileIssuesFilter.fetchFilters("ws", "actor");
-    expect(app.issue.profileIssuesFilter.getIssueFilters("actor")?.richFilters).toEqual({
+    expect(app.issue.profileIssuesFilter.getIssueFilters("actor", "ws")?.richFilters).toEqual({
       and: [{ priority__in: "high" }, { project_id__in: id }],
     });
     const request = await requestedIssue(
       nerve,
-      () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 15 }, "assigned"),
+      () => app.issue.profileIssues.fetchIssues("ws", { userID: "actor", view: "assigned" }, { limit: 15 }),
       ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
     );
     expect(request.call.query).toMatchObject({ project_id: id, priority: "high" });
@@ -191,7 +193,7 @@ it.each([403, 404])(
   async (status) => {
     const read = await requestedIssue(
       nerve,
-      () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 10 }, "assigned"),
+      () => app.issue.profileIssues.fetchIssues("ws", { userID: "actor", view: "assigned" }, { limit: 10 }),
       ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
     );
     read.call.answer(json(200, issuePageOf([listIssue("unknown", 1, { project_id: "not-loaded" })])));
@@ -214,7 +216,7 @@ it.each([403, 404])(
 it("a member page with a newly loaded project publishes only after its permission directory answers", async () => {
   const read = await requestedIssue(
     nerve,
-    () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 10 }, "assigned"),
+    () => app.issue.profileIssues.fetchIssues("ws", { userID: "actor", view: "assigned" }, { limit: 10 }),
     ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
   );
   read.call.answer(json(200, issuePageOf([listIssue("visible", 1, { project_id: "B" })])));
@@ -228,7 +230,7 @@ it("a member page with a newly loaded project publishes only after its permissio
 it("a project directory that still reports no membership rejects the whole member page", async () => {
   const read = await requestedIssue(
     nerve,
-    () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 10 }, "assigned"),
+    () => app.issue.profileIssues.fetchIssues("ws", { userID: "actor", view: "assigned" }, { limit: 10 }),
     ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
   );
   read.call.answer(json(200, issuePageOf([listIssue("unknown", 1, { project_id: "B" })])));
@@ -248,7 +250,7 @@ it("a permission loss while awaiting a missing project directory invalidates the
   const b = projectOf("B", ws.id, { id: "B" });
   const read = await requestedIssue(
     nerve,
-    () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 10 }, "assigned"),
+    () => app.issue.profileIssues.fetchIssues("ws", { userID: "actor", view: "assigned" }, { limit: 10 }),
     ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
   );
   read.call.answer(json(200, issuePageOf([listIssue("old", 1, { project_id: "B" })])));
@@ -262,7 +264,7 @@ it("a permission loss while awaiting a missing project directory invalidates the
   expect(app.issue.issues.held("old")).toBeUndefined();
   const fresh = await requestedIssue(
     nerve,
-    () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 10 }, "assigned"),
+    () => app.issue.profileIssues.fetchIssues("ws", { userID: "actor", view: "assigned" }, { limit: 10 }),
     ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
   );
   fresh.call.answer(json(200, issuePageOf([])));

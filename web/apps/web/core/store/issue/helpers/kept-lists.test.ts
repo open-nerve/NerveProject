@@ -44,9 +44,10 @@ const STORES: Record<string, (n: number) => Promise<unknown>> = {
     root.projectIssues.fetchIssues("ws", "A", { limit: 10 + n, query: { order_by: "sort_order" } }),
   "a cycle's page": (n) => root.cycleIssues.fetchIssues("ws", { projectID: "A", entityID: `c-${n}` }, { limit: 10 }),
   "a module's page": (n) => root.moduleIssues.fetchIssues("ws", { projectID: "A", entityID: `m-${n}` }, { limit: 10 }),
-  "a view's page": (n) => root.projectViewIssues.fetchIssues("ws", "A", "view", { limit: 10 + n }),
+  "a view's page": (n) =>
+    root.projectViewIssues.fetchIssues("ws", { projectID: "A", viewID: "view" }, { limit: 10 + n }),
   "the archive": (n) => root.archivedIssues.fetchIssues("ws", "A", { limit: 10 + n }),
-  "a person's page": (n) => root.profileIssues.fetchIssues("ws", "u", { limit: 10 + n }, "assigned"),
+  "a person's page": (n) => root.profileIssues.fetchIssues("ws", { userID: "u", view: "assigned" }, { limit: 10 + n }),
   "a workspace's view's page": (n) => root.globalIssues.fetchIssues("ws", "all-issues", { limit: 10 + n }),
   "the card of the cycle in progress": (n) =>
     root.cyclePriorityIssues.select("ws", { projectID: "A", cycleID: `c-${n}` }).fetchFirst(),

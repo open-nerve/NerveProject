@@ -44,7 +44,7 @@ export const IssuesHeader = observer(function IssuesHeader() {
   const { isMobile } = usePlatformOS();
 
   // the project's work items as nerve counts them, grouped or not, while the current list is the project's (P7c R10)
-  const issuesCount = projectId ? issues.pageTotal(projectId) : undefined;
+  const issuesCount = workspaceSlug && projectId ? issues.pageTotal(workspaceSlug, projectId) : undefined;
   // the page's layouts, filters and display once nerve has given its preferences, as its work items show them: not
   // before its first answer, nor while that first read failed (P6b spec 2.8, R3)
   const preferencesShown = !!projectId && issuesFilter.getIssueFilters(projectId) !== undefined;

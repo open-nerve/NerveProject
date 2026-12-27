@@ -33,16 +33,16 @@ export function useProjectViewIssueActions() {
   const selectIssues = useCallback(
     (options: IssueListOptions) => {
       if (!workspaceSlug || !routeProjectId || !viewId || role === undefined) return undefined;
-      return issues.selectIssues(workspaceSlug, routeProjectId, viewId, options);
+      return issues.selectIssues(workspaceSlug, { projectID: routeProjectId, viewID: viewId }, options);
     },
     [issues, workspaceSlug, routeProjectId, viewId, role]
   );
   const fetchNextIssues = useCallback(
     async (groupId?: string, subGroupId?: string) => {
-      if (!workspaceSlug || !routeProjectId || role === undefined) return;
-      return issues.fetchNextIssues(workspaceSlug, routeProjectId, groupId, subGroupId);
+      if (!workspaceSlug || !routeProjectId || !viewId || role === undefined) return;
+      return issues.fetchNextIssues(workspaceSlug, { projectID: routeProjectId, viewID: viewId }, groupId, subGroupId);
     },
-    [issues, workspaceSlug, routeProjectId, role]
+    [issues, workspaceSlug, routeProjectId, viewId, role]
   );
   const createIssue = useCallback(
     async (projectId: string | undefined | null, data: IssueCreate) => {

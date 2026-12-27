@@ -8,7 +8,7 @@ type PreferencesPage = {
   /** Takes the page as a change of the preferences of `id` in `slug` is sent; the check says it is still that page. */
   capture: (slug: string, id: string) => () => boolean;
   /** Whether the page's list was last read with the preferences of `id` as they are now. */
-  listed: (id: string) => boolean;
+  listed: (slug: string, id: string) => boolean;
   /** Reads the page's list again, with the pages it has. */
   relist: (slug: string, id: string) => Promise<unknown>;
 };
@@ -28,7 +28,7 @@ export function usePagePreferencesFollow({ capture, listed, relist }: Preference
           if (current()) refusal(error);
         },
         done: async () => {
-          if (!current() || listed(id)) return;
+          if (!current() || listed(slug, id)) return;
           // The binding retains read failures; the visible list owns its one refusal and GET-only retry.
           await followInSession(() => relist(slug, id), { failed: () => undefined });
         },

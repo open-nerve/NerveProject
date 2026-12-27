@@ -19,7 +19,7 @@ import { groupField, groupingOf, isLayout, listOrder, orderWord } from "@/lib/is
 import type { ListPageFilters } from "@/lib/issue-list/filter-words";
 import { toFilterExpression } from "@/lib/issue-list/issue-filters";
 import type { IIssueRootStore } from "../root.store";
-import { IssueFilterHelperStore } from "./issue-filter-helper.store";
+import { keptFilters, shownFilters } from "./kept-filters";
 
 /** The fields every list page's own preferences hold on nerve: the project's page and a cycle's page alike. */
 type PagePreferenceField = "filters" | "display_filters" | "display_properties";
@@ -67,10 +67,7 @@ const pageGroup = (word: TIssueGroupByOptions): IssueListGroupField | null => {
  * store type. A page gives its service, its filters' converter and its store type and passes its id on each call; the
  * base reads no route. The page's filters `F` are its converter's; its service must take them.
  */
-export class PagePreferencesFilter<F extends ListPageFilters>
-  extends IssueFilterHelperStore
-  implements IPagePreferencesFilter
-{
+export class PagePreferencesFilter<F extends ListPageFilters> implements IPagePreferencesFilter {
   filters: Record<string, IIssueFilters> = {};
   private readonly values = new Map<string, PagePreferences<F>>();
   private readonly queues = new Map<string, ReturnType<typeof oneAtATime>>();
@@ -83,7 +80,6 @@ export class PagePreferencesFilter<F extends ListPageFilters>
     private readonly toFilters: (expression: TWorkItemFilterExpression) => F,
     private readonly storeType: EIssuesStoreType
   ) {
-    super();
     makeObservable(this, {
       filters: observable,
       fetchFilters: action,
@@ -96,7 +92,7 @@ export class PagePreferencesFilter<F extends ListPageFilters>
     const displayFilters = this.filters[id] || undefined;
     if (isEmpty(displayFilters)) return undefined;
 
-    return this.computedIssueFilters(displayFilters);
+    return shownFilters(displayFilters);
   }
 
   /** A copy of the page's preferences nerve last confirmed (P6a R8), in its words; not observable: follow filters[id]. */
@@ -121,6 +117,11 @@ export class PagePreferencesFilter<F extends ListPageFilters>
     });
   }
 
+  /** Whose collapse of a board's groups the browser keeps. */
+  private owner(slug: string, id: string) {
+    return { type: this.storeType, slug, id, userID: this.rootIssueStore.currentUserId };
+  }
+
   private version(id: string, field: PagePreferenceField): number {
     return this.versions.get(`${id}:${field}`) ?? 0;
   }
@@ -143,10 +144,7 @@ export class PagePreferencesFilter<F extends ListPageFilters>
     this.show(id, value);
     // The server owns three preference fields; group collapse is already saved in this session.
     if (this.filters[id]?.kanbanFilters) return;
-    const currentUserId = this.rootIssueStore.currentUserId;
-    const local = currentUserId
-      ? this.handleIssuesLocalFilters.get(this.storeType, workspaceSlug, id, currentUserId)
-      : undefined;
+    const local = keptFilters.get(this.owner(workspaceSlug, id));
     runInAction(() =>
       set(this.filters, [id, "kanbanFilters"], local?.kanban_filters ?? { group_by: [], sub_group_by: [] })
     );
@@ -222,11 +220,7 @@ export class PagePreferencesFilter<F extends ListPageFilters>
         return this.merge(id, "display_properties", (held) => ({ ...held, ...filters }));
       case EIssueFilterType.KANBAN_FILTERS: {
         const value = { ...this.filters[id]?.kanbanFilters, ...filters } as TIssueKanbanFilters;
-        const userId = this.rootIssueStore.currentUserId;
-        if (userId)
-          this.handleIssuesLocalFilters.set(this.storeType, type, workspaceSlug, id, userId, {
-            kanban_filters: value,
-          });
+        keptFilters.set(this.owner(workspaceSlug, id), type, value);
         runInAction(() => set(this.filters, [id, "kanbanFilters"], value));
       }
     }

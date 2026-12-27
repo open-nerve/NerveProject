@@ -44,7 +44,8 @@ it("gates actual list fetches for unknown, nonmember, and guest scopes", async (
   const tab = await issueStoreTab();
   const project: Select = (options) => tab.app.issue.projectIssues.selectIssues("ws", "A", options);
   const archived: Select = (options) => tab.app.issue.archivedIssues.selectIssues("ws", "A", options);
-  const profile: Select = (options) => tab.app.issue.profileIssues.selectIssues("ws", "actor", options, "assigned");
+  const profile: Select = (options) =>
+    tab.app.issue.profileIssues.selectIssues("ws", { userID: "actor", view: "assigned" }, options);
   const selects = [project, archived, profile];
   const types = [EIssuesStoreType.PROJECT, EIssuesStoreType.ARCHIVED, EIssuesStoreType.PROFILE];
   for (const role of [undefined, 5, 15, 20]) {

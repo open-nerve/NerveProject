@@ -38,7 +38,7 @@ type Tab = Awaited<ReturnType<typeof issueStoreTab>>;
 function Layout({ tab, type }: { tab: Tab; type: EIssuesStoreType }) {
   const selectIssues: IssueActions["selectIssues"] = (options) =>
     type === EIssuesStoreType.PROFILE
-      ? tab.app.issue.profileIssues.selectIssues("ws", "actor", options, "assigned")
+      ? tab.app.issue.profileIssues.selectIssues("ws", { userID: "actor", view: "assigned" }, options)
       : type === EIssuesStoreType.ARCHIVED
         ? tab.app.issue.archivedIssues.selectIssues("ws", "A", options)
         : tab.app.issue.projectIssues.selectIssues("ws", "A", options);

@@ -9,7 +9,6 @@ import { issueMembership } from "@/lib/issue-list/issue-membership";
 import type { Outcomes } from "@/lib/settle-each";
 import type { IssueDrop } from "../issue-writes";
 import type { IIssueRootStore } from "../root.store";
-import type { IBaseIssueFilterStore } from "./issue-filter-helper.store";
 import { IssueListBinding } from "./issue-list-binding";
 import type { IssueListScope } from "./issue-list-read";
 import { KeptLists } from "./kept-lists";
@@ -24,7 +23,7 @@ const sortMidpoint = (a: number, b: number): number => {
  * The layout's selection; each query has its own registered reconciliation value, kept while it is of late use
  * (KeptLists). The page's filter store is held for the page's own queries; the base reads nothing of it.
  */
-export class BaseIssuesStore<TFilter = IBaseIssueFilterStore> {
+export class BaseIssuesStore<TFilter> {
   private readonly lists = new KeptLists();
   currentList: IssueListBinding | undefined;
   protected options: IssueListOptions | undefined;

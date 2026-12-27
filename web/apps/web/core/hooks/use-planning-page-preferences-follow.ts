@@ -31,7 +31,8 @@ export function usePlanningPagePreferencesFollow(storeType: PlanningPageStoreTyp
     [scope, issues, workspaceSlug, entityId]
   );
   const listed = useCallback(
-    (id: string) => !projectId || issues.isPreferenceQueryCurrent({ projectID: projectId, entityID: id }),
+    (slug: string, id: string) =>
+      !projectId || issues.isPreferenceQueryCurrent(slug, { projectID: projectId, entityID: id }),
     [issues, projectId]
   );
   const relist = useCallback(

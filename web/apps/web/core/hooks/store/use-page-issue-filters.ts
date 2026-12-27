@@ -26,15 +26,15 @@ type PageStoreType =
 export function usePageIssueFilters(storeType: PageStoreType): IIssueFilters | undefined {
   const context = useContext(StoreContext);
   if (context === undefined) throw new Error("usePageIssueFilters must be used within StoreProvider");
-  const { workspaceSlug, userId, cycleId, moduleId, viewId, globalViewId } = useParams();
+  const { workspaceSlug, projectId, userId, cycleId, moduleId, viewId, globalViewId } = useParams();
   const root = context.issue;
   switch (storeType) {
     case EIssuesStoreType.PROJECT:
-      return root.projectIssuesFilter.issueFilters;
+      return projectId ? root.projectIssuesFilter.getIssueFilters(projectId) : undefined;
     case EIssuesStoreType.PROFILE:
       return root.profileIssuesFilter.getIssueFilters(userId ?? "", workspaceSlug);
     case EIssuesStoreType.ARCHIVED:
-      return root.archivedIssuesFilter.issueFilters;
+      return projectId ? root.archivedIssuesFilter.getIssueFilters(projectId, workspaceSlug) : undefined;
     case EIssuesStoreType.CYCLE:
       return cycleId ? root.cycleIssuesFilter.getIssueFilters(cycleId) : undefined;
     case EIssuesStoreType.MODULE:

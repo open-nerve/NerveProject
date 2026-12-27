@@ -35,10 +35,10 @@ export function useGlobalIssueActions() {
   );
   const fetchNextIssues = useCallback(
     async (groupId?: string) => {
-      if (!workspaceSlug || role === undefined) return;
-      return issues.fetchNextIssues(workspaceSlug, groupId);
+      if (!workspaceSlug || !globalViewId || role === undefined) return;
+      return issues.fetchNextIssues(workspaceSlug, globalViewId, groupId);
     },
-    [issues, workspaceSlug, role]
+    [issues, workspaceSlug, globalViewId, role]
   );
   const createIssue = useCallback(
     async (projectId: string | undefined | null, data: IssueCreate) => {

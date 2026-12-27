@@ -229,7 +229,7 @@ it("shares display settings across views of one target but isolates another targ
   await mount();
   await click("common.display", document.querySelector("[data-desktop]")!);
   await click("common.state");
-  expect(tab.app.issue.profileIssuesFilter.getIssueFilters("u-bob")?.displayProperties?.state).toBe(false);
+  expect(tab.app.issue.profileIssuesFilter.getIssueFilters("u-bob", "ws")?.displayProperties?.state).toBe(false);
   respondList = undefined;
   await act(async () => router!.navigate("/ws/profile/u-bob/created"));
   const old = reads().at(-1)!;
@@ -243,11 +243,11 @@ it("shares display settings across views of one target but isolates another targ
   await act(async () => old.answer(json(200, issuePageOf([issueOf("old")]))));
   expect(document.querySelector("#issue-old")).toBeNull();
   expect(document.querySelector("#issue-current")).not.toBeNull();
-  expect(tab.app.issue.profileIssuesFilter.getIssueFilters("u-alice")?.displayProperties?.state).toBe(true);
+  expect(tab.app.issue.profileIssuesFilter.getIssueFilters("u-alice", "ws")?.displayProperties?.state).toBe(true);
   respondList = (call) => call.answer(json(200, issuePageOf([issueOf("shared")])));
   await act(async () => router!.navigate("/ws/profile/u-bob/subscribed"));
   expect(reads().at(-1)?.query.relation).toBe("subscribed");
-  expect(tab.app.issue.profileIssuesFilter.getIssueFilters("u-bob")?.displayProperties?.state).toBe(false);
+  expect(tab.app.issue.profileIssuesFilter.getIssueFilters("u-bob", "ws")?.displayProperties?.state).toBe(false);
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
 });
 it.each(["desktop", "mobile"])(
@@ -259,7 +259,9 @@ it.each(["desktop", "mobile"])(
     respondList = (call) => call.answer(problem(503, "unavailable"));
     await click("common.display", document.querySelector(`[data-${owner}]`)!);
     await click("common.order_by.last_updated");
-    expect(tab.app.issue.profileIssuesFilter.getIssueFilters("u-bob")?.displayFilters?.order_by).toBe("-updated_at");
+    expect(tab.app.issue.profileIssuesFilter.getIssueFilters("u-bob", "ws")?.displayFilters?.order_by).toBe(
+      "-updated_at"
+    );
     expect(toasts.filter((toast) => toast.type === "error")).toHaveLength(1);
     expect(button("common.retry")).toBeDefined();
     respondList = (call) => call.answer(json(200, issuePageOf([issueOf("retried")])));

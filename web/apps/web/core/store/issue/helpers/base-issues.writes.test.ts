@@ -84,7 +84,7 @@ it("archiveAndRestoreConfirmEveryFetchedCopyOnceAndLeaveUnrelatedScopeAlone", as
   );
   await answered(
     nerve,
-    () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 20 }, "assigned"),
+    () => app.issue.profileIssues.fetchIssues("ws", { userID: "actor", view: "assigned" }, { limit: 20 }),
     ["GET", "/api/v0/workspaces/ws/members/actor/issues"],
     issuePageOf([source]),
     "profile list"

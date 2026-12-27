@@ -24,7 +24,7 @@ export function useProjectPreferencesFollow() {
     },
     [scope, issues, workspaceSlug, projectId]
   );
-  const listed = useCallback((id: string) => issues.isPreferenceQueryCurrent(id), [issues]);
+  const listed = useCallback((slug: string, id: string) => issues.isPreferenceQueryCurrent(slug, id), [issues]);
   const relist = useCallback(
     (slug: string, id: string) => issues.fetchIssuesWithExistingPagination(slug, id),
     [issues]

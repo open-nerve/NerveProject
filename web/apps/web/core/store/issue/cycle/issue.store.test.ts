@@ -100,8 +100,8 @@ it("keeps one binding per cycle, so a late answer for the cycle left does not en
   one.call.answer(json(200, issuePageOf([inCycle("a")])));
   await one.promise;
   expect(ids()).toEqual(["b"]);
-  expect(store.isPreferenceQueryCurrent(pageOf(C2))).toBe(true);
-  expect(store.isPreferenceQueryCurrent(pageOf(C1))).toBe(false);
+  expect(store.isPreferenceQueryCurrent("ws", pageOf(C2))).toBe(true);
+  expect(store.isPreferenceQueryCurrent("ws", pageOf(C1))).toBe(false);
   await answered(
     nerve,
     () => store.fetchIssues("ws", pageOf(C1), { limit: 20 }),
@@ -116,7 +116,7 @@ it("keeps one binding per cycle, so a late answer for the cycle left does not en
 it("counts a cycle page's work items as nerve does, only while the current list is that page's", async () => {
   const { nerve } = tab;
   const store = tab.app.issue.cycleIssues;
-  expect(store.pageTotal(pageOf(C1)), "nothing read").toBeUndefined();
+  expect(store.pageTotal("ws", pageOf(C1)), "nothing read").toBeUndefined();
   await answered(
     nerve,
     () => store.fetchIssues("ws", pageOf(C1), { limit: 20 }),
@@ -124,18 +124,18 @@ it("counts a cycle page's work items as nerve does, only while the current list 
     { ...issuePageOf([inCycle("a")]), total: 7 },
     "the first cycle's list"
   );
-  expect(store.pageTotal(pageOf(C1)), "nerve's count, though it sent one row").toBe(7);
-  expect(store.pageTotal(pageOf(C2)), "another cycle's page").toBeUndefined();
-  expect(store.pageTotal({ projectID: "B", entityID: C1 }), "the cycle under another project").toBeUndefined();
+  expect(store.pageTotal("ws", pageOf(C1)), "nerve's count, though it sent one row").toBe(7);
+  expect(store.pageTotal("ws", pageOf(C2)), "another cycle's page").toBeUndefined();
+  expect(store.pageTotal("ws", { projectID: "B", entityID: C1 }), "the cycle under another project").toBeUndefined();
   const two = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(C2), { limit: 20 }), [
     "GET",
     "/api/v0/projects/A/issues",
   ]);
-  expect(store.pageTotal(pageOf(C1)), "the first cycle's, its list no longer current").toBeUndefined();
-  expect(store.pageTotal(pageOf(C2)), "the second cycle's, not answered yet").toBeUndefined();
+  expect(store.pageTotal("ws", pageOf(C1)), "the first cycle's, its list no longer current").toBeUndefined();
+  expect(store.pageTotal("ws", pageOf(C2)), "the second cycle's, not answered yet").toBeUndefined();
   two.call.answer(json(200, { ...issuePageOf([inCycle("b", C2)]), total: 1 }));
   await two.promise;
-  expect(store.pageTotal(pageOf(C2))).toBe(1);
+  expect(store.pageTotal("ws", pageOf(C2))).toBe(1);
 });
 
 it("reads the next page only for the cycle page whose list is current", async () => {
@@ -173,7 +173,7 @@ it("knows when a confirmed change of the cycle page's preferences leaves its lis
     issuePageOf([inCycle("a")]),
     "list"
   );
-  expect(store.isPreferenceQueryCurrent(pageOf(C1))).toBe(true);
+  expect(store.isPreferenceQueryCurrent("ws", pageOf(C1))).toBe(true);
   await answered(
     nerve,
     () => app.issue.cycleIssuesFilter.updateFilterExpression("ws", C1, { and: [{ priority__in: "urgent" }] }),
@@ -181,7 +181,7 @@ it("knows when a confirmed change of the cycle page's preferences leaves its lis
     cyclePreferencesOf({ filters: { priority: ["urgent"] } }),
     "filters"
   );
-  expect(store.isPreferenceQueryCurrent(pageOf(C1))).toBe(false);
+  expect(store.isPreferenceQueryCurrent("ws", pageOf(C1))).toBe(false);
   const again = await requestedIssue(nerve, () => store.fetchIssuesWithExistingPagination("ws", pageOf(C1)), [
     "GET",
     "/api/v0/projects/A/issues",
@@ -189,7 +189,7 @@ it("knows when a confirmed change of the cycle page's preferences leaves its lis
   expect(again.call.query).toMatchObject({ priority: "urgent", limit: "20", cycle_id: C1 });
   again.call.answer(json(200, issuePageOf([])));
   await again.promise;
-  expect(store.isPreferenceQueryCurrent(pageOf(C1))).toBe(true);
+  expect(store.isPreferenceQueryCurrent("ws", pageOf(C1))).toBe(true);
 });
 
 it("creates in the cycle's project with the cycle in the one request, and elsewhere without it", async () => {

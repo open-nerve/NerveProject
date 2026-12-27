@@ -13,7 +13,6 @@ import type { IIssueDetail } from "@/store/issue/issue-details/root.store";
 import { IssueDetail } from "@/store/issue/issue-details/root.store";
 import type { RootStore } from "@/store/root.store";
 // issues data store
-import type { IArchivedIssuesFilter, IArchivedIssues } from "./archived";
 import { ArchivedIssuesFilter, ArchivedIssues } from "./archived";
 import type { IIssueStore } from "./issue.store";
 import { IssueStore } from "./issue.store";
@@ -22,13 +21,11 @@ import type { ICalendarStore } from "./issue_calendar_view.store";
 import { CalendarStore } from "./issue_calendar_view.store";
 import type { IIssueKanBanViewStore } from "./issue_kanban_view.store";
 import { IssueKanBanViewStore } from "./issue_kanban_view.store";
-import type { IProfileIssuesFilter, IProfileIssues } from "./profile";
 import { ProfileIssuesFilter, ProfileIssues } from "./profile";
-import type { IProjectIssuesFilter, IProjectIssues } from "./project";
 import { ProjectIssuesFilter, ProjectIssues } from "./project";
-import { CycleIssues, type ICycleIssues } from "./cycle/issue.store";
+import { CycleIssues } from "./cycle/issue.store";
 import { CyclePriorityIssues } from "./cycle/priority-issues.store";
-import { ModuleIssues, type IModuleIssues } from "./module/issue.store";
+import { ModuleIssues } from "./module/issue.store";
 import { ProjectViewIssues } from "./project-view/issue.store";
 import { ProjectViewIssuesFilter } from "./project-view/filter.store";
 import { ViewDraftService } from "./helpers/view-draft.service";
@@ -103,11 +100,11 @@ export class IssueRootStore {
 
   workspaceDraftIssues: IWorkspaceDraftIssues;
 
-  profileIssuesFilter: IProfileIssuesFilter;
-  profileIssues: IProfileIssues;
+  profileIssuesFilter: ProfileIssuesFilter;
+  profileIssues: ProfileIssues;
 
-  projectIssuesFilter: IProjectIssuesFilter;
-  projectIssues: IProjectIssues;
+  projectIssuesFilter: ProjectIssuesFilter;
+  projectIssues: ProjectIssues;
 
   /**
    * The cycle page's preferences (`/me/cycles/{id}/preferences`), by cycle id (P5b spec 2.4, P6b spec 2.2): no route
@@ -116,7 +113,7 @@ export class IssueRootStore {
    */
   cycleIssuesFilter: IPagePreferencesFilter;
   /** The cycle page's list, one binding per cycle, registered in this generation as every list is. */
-  cycleIssues: ICycleIssues;
+  cycleIssues: CycleIssues;
   /**
    * The cycles' priority work items of the card of the cycle in progress: their own list store, never the cycle
    * page's (P5b R7), the one of this generation (re-66 M4).
@@ -129,7 +126,7 @@ export class IssueRootStore {
    */
   moduleIssuesFilter: IPagePreferencesFilter;
   /** The module page's list, one binding per module, with the module's creation and removal (P6b spec 2.5). */
-  moduleIssues: IModuleIssues;
+  moduleIssues: ModuleIssues;
   /** A project's view's page's draft of the view, by view id, and its list (P6a spec 2.5, 2.6); no route followed. */
   projectViewIssuesFilter: ProjectViewIssuesFilter;
   projectViewIssues: ProjectViewIssues;
@@ -137,8 +134,8 @@ export class IssueRootStore {
   globalIssuesFilter: GlobalIssuesFilter;
   globalIssues: GlobalIssues;
 
-  archivedIssuesFilter: IArchivedIssuesFilter;
-  archivedIssues: IArchivedIssues;
+  archivedIssuesFilter: ArchivedIssuesFilter;
+  archivedIssues: ArchivedIssues;
 
   issueKanBanView: IIssueKanBanViewStore;
   issueCalendarView: ICalendarStore;

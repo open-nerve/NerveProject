@@ -66,9 +66,9 @@ async function archived(id: string) {
 
 it("a list still has the work item its group was read again with, once the one it had before is archived", async () => {
   const issues = await another({ group_by: "state_id" });
-  expect([issues.total, issues.pageTotal("A"), issues.getGroupIssueCount("A")]).toEqual([2, 2, 2]);
+  expect([issues.total, issues.pageTotal("ws", "A"), issues.getGroupIssueCount("A")]).toEqual([2, 2, 2]);
   await archived("a");
-  expect([issues.total, issues.pageTotal("A"), issues.getGroupIssueCount("A")]).toEqual([1, 1, 1]);
+  expect([issues.total, issues.pageTotal("ws", "A"), issues.getGroupIssueCount("A")]).toEqual([1, 1, 1]);
 });
 
 it("a board's column and lane count the cell that was read again", async () => {
@@ -282,9 +282,9 @@ describe("once the user has read on to the end", () => {
 
   it.each(pages)("one of the %s page of a list without groups is counted out of it, archived", async (_, id) => {
     const issues = await toItsEnd({ state_id: ["A"] });
-    expect([issues.total, issues.pageTotal("A")]).toEqual([4, 4]);
+    expect([issues.total, issues.pageTotal("ws", "A")]).toEqual([4, 4]);
     await archived(id);
-    expect([issues.total, issues.pageTotal("A")]).toEqual([3, 3]);
+    expect([issues.total, issues.pageTotal("ws", "A")]).toEqual([3, 3]);
     expect(issues.getIssueIds()).toHaveLength(3);
   });
 });

@@ -217,14 +217,14 @@ const useProfileIssueActions = () => {
   const selectIssues = useCallback(
     (options: IssueListOptions, viewId?: TProfileViews) => {
       if (!workspaceSlug || !userId || !viewId || !allowed) return undefined;
-      return issues.selectIssues(workspaceSlug, userId, options, viewId);
+      return issues.selectIssues(workspaceSlug, { userID: userId, view: viewId }, options);
     },
     [issues.selectIssues, workspaceSlug, userId, allowed]
   );
   const fetchNextIssues = useCallback(
     async (groupId?: string) => {
       if (!workspaceSlug || !userId || !allowed) return;
-      return issues.fetchNextIssues(workspaceSlug, userId, groupId);
+      return issues.fetchNextIssues(workspaceSlug, { userID: userId, view: issues.currentView }, groupId);
     },
     [issues.fetchNextIssues, workspaceSlug, userId, allowed]
   );
@@ -266,9 +266,9 @@ const useProfileIssueActions = () => {
   );
 
   const updateFilters = useCallback(
-    async (projectId: string, filterType: TSupportedFilterTypeForUpdate, filters: TSupportedFilterForUpdate) => {
+    async (_projectId: string, filterType: TSupportedFilterTypeForUpdate, filters: TSupportedFilterForUpdate) => {
       if (!userId || !workspaceSlug) return;
-      return await issuesFilter.updateFilters(workspaceSlug, projectId, filterType, filters, userId);
+      return await issuesFilter.updateFilters(workspaceSlug, userId, filterType, filters);
     },
     [issuesFilter.updateFilters, userId, workspaceSlug]
   );

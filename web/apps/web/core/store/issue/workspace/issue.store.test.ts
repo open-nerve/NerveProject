@@ -87,8 +87,8 @@ it("says whether its list was read with the page's preferences as they are now, 
   await read.promise;
   expect(issues().isPreferenceQueryCurrent("ws", "created")).toBe(true);
   expect(issues().isPreferenceQueryCurrent("beta", "created")).toBe(false);
-  await expect(issues().fetchNextIssues("beta")).resolves.toBeUndefined();
-  const next = await requestedIssue(tab.nerve, () => issues().fetchNextIssues("ws"), LIST);
+  await expect(issues().fetchNextIssues("beta", "created")).resolves.toBeUndefined();
+  const next = await requestedIssue(tab.nerve, () => issues().fetchNextIssues("ws", "created"), LIST);
   expect(next.call.query).toMatchObject({ created_by_id: "me", cursor: "c1" });
   next.call.answer(json(200, issuePageOf([])));
   await next.promise;

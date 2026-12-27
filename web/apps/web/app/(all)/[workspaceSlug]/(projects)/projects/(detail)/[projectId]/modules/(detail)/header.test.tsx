@@ -187,9 +187,10 @@ it("hides the list's controls, its count and the new work item once the project'
   await act(async () =>
     page.app.projectRoot.project.confirmProject(page.project, (project) => ({ ...project, module_view: false }))
   );
-  expect(page.app.issue.moduleIssues.pageTotal({ projectID: "A", entityID: M1 }), "its list, still the store's").toBe(
-    7
-  );
+  expect(
+    page.app.issue.moduleIssues.pageTotal("ws", { projectID: "A", entityID: M1 }),
+    "its list, still the store's"
+  ).toBe(7);
   expect(offered()).toEqual({ count: undefined, layouts: [], filters: false, display: false, create: false });
 });
 

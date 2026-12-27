@@ -39,10 +39,10 @@ it("archiveFiltersSurviveFreshStore and isolate accounts", async () => {
   await first.updateFilterExpression("ws", "A", { and: [{ priority__in: "high" }] });
   const fresh = (await archiveTab()).app.issue.archivedIssuesFilter;
   await fresh.fetchFilters("ws", "A");
-  expect(fresh.getIssueFilters("A")?.richFilters).toEqual({ and: [{ priority__in: "high" }] });
+  expect(fresh.getIssueFilters("A", "ws")?.richFilters).toEqual({ and: [{ priority__in: "high" }] });
   const other = (await archiveTab("bob")).app.issue.archivedIssuesFilter;
   await other.fetchFilters("ws", "A");
-  expect(other.getIssueFilters("A")?.richFilters).toEqual({});
+  expect(other.getIssueFilters("A", "ws")?.richFilters).toEqual({});
 });
 
 it("legacyArchiveKeyMigratesOnce only for its known account", async () => {
@@ -66,19 +66,19 @@ it("legacyArchiveKeyMigratesOnce only for its known account", async () => {
   );
   const store = (await archiveTab()).app.issue.archivedIssuesFilter;
   await store.fetchFilters("ws", "A");
-  expect(store.getIssueFilters("A")?.richFilters).toEqual({ and: [{ priority__in: "low" }] });
+  expect(store.getIssueFilters("A", "ws")?.richFilters).toEqual({ and: [{ priority__in: "low" }] });
   const entries = JSON.parse(data.get("issue_local_filters")!);
   expect(entries[0].filters.richFilters).toBeUndefined();
   expect(entries[0].filters.rich_filters).toEqual({ and: [{ priority__in: "low" }] });
   await store.fetchFilters("ws", "other");
-  expect(store.getIssueFilters("other")?.richFilters).toEqual({});
+  expect(store.getIssueFilters("other", "ws")?.richFilters).toEqual({});
 });
 
 it.each(["{", "{}", '[null, 1, {"filters":null}]'])("invalidStorageDefaultsWithoutLeakingScope: %s", async (value) => {
   data.set("issue_local_filters", value);
   const store = (await archiveTab()).app.issue.archivedIssuesFilter;
   await store.fetchFilters("ws", "A");
-  expect(store.getIssueFilters("A")?.richFilters).toEqual({});
+  expect(store.getIssueFilters("A", "ws")?.richFilters).toEqual({});
 });
 
 it("uses defaults and accepts updates when browser storage throws", async () => {
@@ -95,7 +95,7 @@ it("uses defaults and accepts updates when browser storage throws", async () => 
   const store = (await archiveTab()).app.issue.archivedIssuesFilter;
   await expect(store.fetchFilters("ws", "A")).resolves.toBeUndefined();
   await expect(store.updateFilterExpression("ws", "A", { priority__in: "high" })).resolves.toBeUndefined();
-  expect(store.getIssueFilters("A")?.richFilters).toEqual({ and: [{ priority__in: "high" }] });
+  expect(store.getIssueFilters("A", "ws")?.richFilters).toEqual({ and: [{ priority__in: "high" }] });
 });
 
 it.each(["blocked reads", "stale stored values"])(
@@ -124,13 +124,13 @@ it.each(["blocked reads", "stale stored values"])(
     // The route's session SWR revalidates local settings on every mount.
     await store.fetchFilters("ws", "B");
     await store.fetchFilters("ws", "A");
-    expect(store.getIssueFilters("A")).toMatchObject({
+    expect(store.getIssueFilters("A", "ws")).toMatchObject({
       richFilters: { and: [{ priority__in: "high" }] },
       displayFilters: { order_by: "-priority", group_by: "state", sub_issue: false },
       displayProperties: { state: false },
       kanbanFilters: { group_by: ["done"], sub_group_by: [] },
     });
-    expect(store.getIssueFilters("B")?.richFilters).toEqual({});
+    expect(store.getIssueFilters("B", "ws")?.richFilters).toEqual({});
   }
 );
 
@@ -169,7 +169,7 @@ it("defaults malformed nested kanban data before consumers use it", async () => 
   );
   const store = (await archiveTab()).app.issue.archivedIssuesFilter;
   await store.fetchFilters("ws", "A");
-  expect(store.getIssueFilters("A")?.kanbanFilters).toEqual({ group_by: [], sub_group_by: [] });
+  expect(store.getIssueFilters("A", "ws")?.kanbanFilters).toEqual({ group_by: [], sub_group_by: [] });
 });
 
 it("defaults malformed display fields while preserving valid values and false", async () => {
@@ -198,7 +198,7 @@ it("defaults malformed display fields while preserving valid values and false", 
   );
   const store = (await archiveTab()).app.issue.archivedIssuesFilter;
   await store.fetchFilters("ws", "A");
-  expect(store.getIssueFilters("A")?.displayFilters).toMatchObject({
+  expect(store.getIssueFilters("A", "ws")?.displayFilters).toMatchObject({
     layout: "list",
     order_by: "sort_order",
     group_by: null,
@@ -207,7 +207,7 @@ it("defaults malformed display fields while preserving valid values and false", 
     sub_issue: false,
     calendar: { layout: "month", show_weekends: false },
   });
-  expect(store.getIssueFilters("A")?.displayProperties).toMatchObject({
+  expect(store.getIssueFilters("A", "ws")?.displayProperties).toMatchObject({
     priority: true,
     labels: true,
     state: false,
@@ -241,7 +241,7 @@ it("normalizes archive layout while retaining valid sort, group and booleans whe
   );
   const store = (await archiveTab()).app.issue.archivedIssuesFilter;
   await store.fetchFilters("ws", "A");
-  expect(store.getIssueFilters("A")?.displayFilters).toMatchObject({
+  expect(store.getIssueFilters("A", "ws")?.displayFilters).toMatchObject({
     layout: "list",
     order_by: "-priority",
     group_by: "state",
@@ -250,7 +250,7 @@ it("normalizes archive layout while retaining valid sort, group and booleans whe
     sub_issue: false,
     calendar: { layout: "month", show_weekends: false },
   });
-  expect(store.getIssueFilters("A")?.displayProperties?.priority).toBe(false);
+  expect(store.getIssueFilters("A", "ws")?.displayProperties?.priority).toBe(false);
 });
 
 it("returns a real list refusal without rolling back locally saved values when storage is blocked", async () => {
@@ -275,7 +275,7 @@ it("returns a real list refusal without rolling back locally saved values when s
   expect(sent.result.settled).toBe(false);
   sent.call.answer(problem(503, "unavailable"));
   await expect(sent.promise).rejects.toMatchObject({ status: 503, problem: { code: "unavailable" } });
-  expect(store.getIssueFilters("A")?.displayFilters).toMatchObject({ order_by: "-priority", sub_issue: false });
+  expect(store.getIssueFilters("A", "ws")?.displayFilters).toMatchObject({ order_by: "-priority", sub_issue: false });
   expect(tab.app.issue.archivedIssues.currentList?.error).toBeDefined();
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
 });
@@ -286,7 +286,7 @@ it("restores independent workspace/project values and always selects archived ro
   await store.updateFilterExpression("other", "A", { priority__in: "low" });
   await store.updateFilterExpression("ws", "B", { priority__in: "medium" });
   await store.fetchFilters("ws", "A");
-  expect(store.getIssueFilters("A")?.richFilters).toEqual({ and: [{ priority__in: "high" }] });
+  expect(store.getIssueFilters("A", "ws")?.richFilters).toEqual({ and: [{ priority__in: "high" }] });
   const first = await requestedIssue(
     tab.nerve,
     () => tab.app.issue.archivedIssues.fetchIssues("ws", "A", { limit: 20, query: { archived: false } }),
@@ -298,7 +298,7 @@ it("restores independent workspace/project values and always selects archived ro
   await store.fetchFilters("other", "A");
   expect(store.getIssueFilters("A", "other")?.richFilters).toEqual({ and: [{ priority__in: "low" }] });
   await store.fetchFilters("ws", "B");
-  expect(store.getIssueFilters("B")?.richFilters).toEqual({ and: [{ priority__in: "medium" }] });
+  expect(store.getIssueFilters("B", "ws")?.richFilters).toEqual({ and: [{ priority__in: "medium" }] });
 });
 it("normalizes updates to archive capabilities without losing group collapse or false", async () => {
   const store = (await archiveTab()).app.issue.archivedIssuesFilter;
@@ -315,13 +315,13 @@ it("normalizes updates to archive capabilities without losing group collapse or 
   });
   const again = (await archiveTab()).app.issue.archivedIssuesFilter;
   await again.fetchFilters("ws", "A");
-  expect(again.getIssueFilters("A")?.displayFilters).toMatchObject({
+  expect(again.getIssueFilters("A", "ws")?.displayFilters).toMatchObject({
     layout: "list",
     group_by: "state",
     sub_group_by: null,
     show_empty_groups: false,
   });
-  expect(again.getIssueFilters("A")?.kanbanFilters).toEqual({ group_by: ["state"], sub_group_by: [] });
+  expect(again.getIssueFilters("A", "ws")?.kanbanFilters).toEqual({ group_by: ["state"], sub_group_by: [] });
 });
 it("does not let a retired root overwrite local settings", async () => {
   const tab = await archiveTab();
@@ -348,8 +348,8 @@ it.each(["cycle", "module"] as const)(
     await first.updateFilterExpression("ws", "A", { and: [{ cycle_id__in: cycleId }, { module_id__in: moduleId }] });
     const fresh = (await archiveTab()).app.issue.archivedIssuesFilter;
     await fresh.fetchFilters("ws", "A");
-    expect(fresh.getIssueFilters("A")?.displayFilters?.group_by).toBe(group_by);
-    expect(toProjectFilters(fresh.getIssueFilters("A")!.richFilters)).toEqual({
+    expect(fresh.getIssueFilters("A", "ws")?.displayFilters?.group_by).toBe(group_by);
+    expect(toProjectFilters(fresh.getIssueFilters("A", "ws")!.richFilters)).toEqual({
       cycle_id: [cycleId],
       module_id: [moduleId],
     });
@@ -361,10 +361,10 @@ it.each(["cycle", "module"] as const)(
 it("shows the cycle and the modules by default and keeps both hidden in a fresh archive", async () => {
   const first = (await archiveTab()).app.issue.archivedIssuesFilter;
   await first.fetchFilters("ws", "A");
-  expect(first.getIssueFilters("A")?.displayProperties).toMatchObject({ cycle: true, modules: true });
+  expect(first.getIssueFilters("A", "ws")?.displayProperties).toMatchObject({ cycle: true, modules: true });
   const hidden = { cycle: false, modules: false };
   await first.updateFilters("ws", "A", EIssueFilterType.DISPLAY_PROPERTIES, hidden);
   const fresh = (await archiveTab()).app.issue.archivedIssuesFilter;
   await fresh.fetchFilters("ws", "A");
-  expect(fresh.getIssueFilters("A")?.displayProperties).toMatchObject({ ...hidden, link: true });
+  expect(fresh.getIssueFilters("A", "ws")?.displayProperties).toMatchObject({ ...hidden, link: true });
 });

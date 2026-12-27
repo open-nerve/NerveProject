@@ -27,12 +27,13 @@ export function useProjectViewPreferencesFollow() {
     [scope, issues, workspaceSlug, viewId]
   );
   const listed = useCallback(
-    (id: string) => !projectId || issues.isPreferenceQueryCurrent(projectId, id),
+    (slug: string, id: string) =>
+      !projectId || issues.isPreferenceQueryCurrent(slug, { projectID: projectId, viewID: id }),
     [issues, projectId]
   );
   const relist = useCallback(
     async (slug: string, id: string) => {
-      if (projectId) await issues.fetchIssuesWithExistingPagination(slug, projectId, id);
+      if (projectId) await issues.fetchIssuesWithExistingPagination(slug, { projectID: projectId, viewID: id });
     },
     [issues, projectId]
   );

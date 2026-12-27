@@ -123,7 +123,7 @@ it("restores local archive filters and renders properties read-only without a pr
   expect(document.querySelector('[aria-label="Add work item"]')).toBeNull();
   await click("common.display");
   await click("common.state");
-  expect(tab.app.issue.archivedIssuesFilter.getIssueFilters("A")?.displayProperties?.state).toBe(false);
+  expect(tab.app.issue.archivedIssuesFilter.getIssueFilters("A", "ws")?.displayProperties?.state).toBe(false);
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
 });
 it("shows a first-read refusal and retries only the archive GET", async () => {

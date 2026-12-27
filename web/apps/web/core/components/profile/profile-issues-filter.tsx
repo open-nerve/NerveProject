@@ -39,9 +39,7 @@ export const ProfileIssuesFilter = observer(function ProfileIssuesFilter() {
   const handleLayoutChange = useCallback(
     (layout: EIssueLayoutTypes) => {
       if (!workspaceSlug || !userId) return;
-      return follow(() =>
-        updateFilters(workspaceSlug, undefined, EIssueFilterType.DISPLAY_FILTERS, { layout }, userId)
-      );
+      return follow(() => updateFilters(workspaceSlug, userId, EIssueFilterType.DISPLAY_FILTERS, { layout }));
     },
     [workspaceSlug, updateFilters, userId, follow]
   );
@@ -49,9 +47,7 @@ export const ProfileIssuesFilter = observer(function ProfileIssuesFilter() {
   const handleDisplayFilters = useCallback(
     (updatedDisplayFilter: Partial<IIssueDisplayFilterOptions>) => {
       if (!workspaceSlug || !userId) return;
-      return follow(() =>
-        updateFilters(workspaceSlug, undefined, EIssueFilterType.DISPLAY_FILTERS, updatedDisplayFilter, userId)
-      );
+      return follow(() => updateFilters(workspaceSlug, userId, EIssueFilterType.DISPLAY_FILTERS, updatedDisplayFilter));
     },
     [workspaceSlug, updateFilters, userId, follow]
   );
@@ -59,9 +55,7 @@ export const ProfileIssuesFilter = observer(function ProfileIssuesFilter() {
   const handleDisplayProperties = useCallback(
     (property: Partial<IIssueDisplayProperties>) => {
       if (!workspaceSlug || !userId) return;
-      return follow(() =>
-        updateFilters(workspaceSlug, undefined, EIssueFilterType.DISPLAY_PROPERTIES, property, userId)
-      );
+      return follow(() => updateFilters(workspaceSlug, userId, EIssueFilterType.DISPLAY_PROPERTIES, property));
     },
     [workspaceSlug, updateFilters, userId, follow]
   );
