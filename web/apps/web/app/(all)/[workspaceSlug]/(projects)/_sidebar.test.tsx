@@ -415,16 +415,17 @@ it.each([
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, row.query);
     search.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  const names = [...search.closest("[id]")!.querySelectorAll("a, button")].map((control) => control.textContent);
-  expect([web, docs].filter(({ name }) => names.includes(name))).toEqual(row.found);
+  const controls = [...search.closest("[id]")!.querySelectorAll("a, button")];
+  const names = new Set(controls.map((control) => control.textContent));
+  expect([web, docs].filter(({ name }) => names.has(name))).toEqual(row.found);
 });
 
 it("scrolls the list a project is dragged in, near its edges: the sidebar's own scroll area, and the extended one's", async () => {
   await open(WIDE, { more: true });
   await act(async () => app.theme.toggleExtendedProjectSidebar(true));
   const scrolls = (dragged: object) =>
-    [...scrolling].filter(([, canScroll]) => canScroll({ source: { data: dragged } })).map(([element]) => element);
-  const lists = scrolls({ dragInstanceId: "PROJECTS" });
+    [...scrolling].filter(([, canScroll]) => canScroll({ source: { data: dragged } }));
+  const lists = scrolls({ dragInstanceId: "PROJECTS" }).map(([element]) => element);
   expect(lists.map((list) => list.closest("[id]")!.id)).toEqual(["main-sidebar", "extended-project-sidebar"]);
   for (const list of lists) {
     expect(list.classList.contains("overflow-y-auto")).toBe(true);

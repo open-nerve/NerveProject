@@ -93,13 +93,15 @@ it("waits for the members of the route's workspace, showing none of another's", 
   expect(host.textContent).toBe("loading");
 });
 
+const click = (button: HTMLElement | undefined) => act(async () => button?.click());
+/** The button or the menu's item that says text. */
+const saying = (text: string) =>
+  [...document.querySelectorAll<HTMLElement>("button, [role=menuitem]")].find((one) => one.textContent === text);
+
 it("asks before it removes an invitation, by words of its own, and removes it once confirmed", async () => {
   await loadWorkspaceMembers(nerve, app.memberRoot, beta, [membershipOf("bob", {}, "beta")]);
   await invited(beta.slug, "eve");
   await show();
-  const click = (button: HTMLElement | undefined) => act(async () => button?.click());
-  const saying = (text: string) =>
-    [...document.querySelectorAll<HTMLElement>("button, [role=menuitem]")].find((one) => one.textContent === text);
   // the invitations' rows come after the members'
   await click([...host.querySelectorAll<HTMLElement>('[aria-label="common.item_options"]')].at(-1));
   await click(saying("common.remove"));
