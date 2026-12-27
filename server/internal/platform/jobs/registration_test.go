@@ -63,17 +63,19 @@ func TestJobRegistration(t *testing.T) {
 	var nilInterface river.Worker[probeArgs]
 	var nilArgs *probeArgs
 	type registrationCase struct {
-		name   string
-		jobs   []Job
-		kinds  []string
-		change func(*Config)
-		want   string
+		name string
+		jobs []Job
+		// enqueued are the kinds the program's inserter was told of.
+		enqueued []river.JobArgs
+		change   func(*Config)
+		want     string
 	}
 	tests := []registrationCase{
-		{name: "valid", jobs: []Job{valid()}, kinds: []string{"jobs_test.probe"}},
-		{name: "enqueued only", jobs: []Job{{Worker: Register(&otherWorker{})}}, kinds: []string{"jobs_test.other"}},
+		{name: "valid", jobs: []Job{valid()}, enqueued: []river.JobArgs{probeArgs{}}},
+		{name: "enqueued only", jobs: []Job{{Worker: Register(&otherWorker{})}}, enqueued: []river.JobArgs{otherArgs{}, otherArgs{}}},
+		{name: "enqueued worker removed", jobs: []Job{{Worker: Register(&otherWorker{})}}, enqueued: []river.JobArgs{otherArgs{}, probeArgs{}},
+			want: "enqueued kind jobs_test.probe has no worker"},
 		{name: "periodic worker removed", jobs: []Job{{Worker: Register(&otherWorker{})}, {Periodic: periodic(probeArgs{})}}, want: "periodic kind jobs_test.probe has no worker"},
-		{name: "enqueued worker removed", jobs: []Job{{Worker: Register(&otherWorker{})}}, kinds: []string{"jobs_test.probe"}, want: "enqueued kind jobs_test.probe has no worker"},
 		{name: "wrong register", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: periodic(probeArgs{})}}, want: "periodic kind jobs_test.probe has no worker"},
 		{name: "duplicate worker", jobs: []Job{valid(), valid()}, want: "register a job"},
 		{name: "duplicate periodic ID", jobs: []Job{valid(), {Periodic: valid().Periodic}}, want: "duplicate periodic ID"},
@@ -116,9 +118,9 @@ func TestJobRegistration(t *testing.T) {
 		registrationCase{name: "empty queues", jobs: []Job{valid()}, change: func(c *Config) { c.Queues = map[string]int{} }, want: "no queues"},
 		registrationCase{name: "webhook_0", jobs: []Job{valid()}, change: func(c *Config) { c.Queues["webhook"] = 0 }, want: "queue webhook workers must be positive"},
 		registrationCase{name: "webhook_-1", jobs: []Job{valid()}, change: func(c *Config) { c.Queues["webhook"] = -1 }, want: "queue webhook workers must be positive"},
-		registrationCase{name: "worker queue not given", jobs: []Job{{Worker: Register(&queuedWorker{})}}, kinds: []string{"jobs_test.queued"},
+		registrationCase{name: "worker queue not given", jobs: []Job{{Worker: Register(&queuedWorker{})}},
 			want: "kind jobs_test.queued works in queue webhook, which the config does not give"},
-		registrationCase{name: "worker queue given", jobs: []Job{{Worker: Register(&queuedWorker{})}}, kinds: []string{"jobs_test.queued"}, change: withWebhook},
+		registrationCase{name: "worker queue given", jobs: []Job{{Worker: Register(&queuedWorker{})}}, change: withWebhook},
 		registrationCase{name: "periodic queue not given", jobs: []Job{{Worker: Register(&queuedWorker{}), Periodic: periodic(queuedArgs{})}},
 			change: func(c *Config) { c.Queues = map[string]int{river.QueueDefault: 1, "webhook": 1} }, want: "periodic kind jobs_test.queued works in queue periodic, which the config does not give"},
 	)
@@ -128,7 +130,14 @@ func TestJobRegistration(t *testing.T) {
 			if tt.change != nil {
 				tt.change(&cfg)
 			}
-			_, err := New(pool, cfg, tt.jobs, tt.kinds)
+			inserter, err := NewInserter(pool)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, args := range tt.enqueued {
+				inserter.Enqueues(args)
+			}
+			_, err = New(pool, cfg, tt.jobs, inserter)
 			if tt.want == "" {
 				if err != nil {
 					t.Fatal(err)

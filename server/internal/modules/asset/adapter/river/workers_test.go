@@ -32,10 +32,10 @@ type scopeCall struct {
 	cleanupCall
 	kind  domain.ScopeKind
 	id    uuid.UUID
-	stamp app.DeletionStamp
+	stamp domain.DeletionStamp
 }
 
-func (f *scopeCall) Execute(ctx context.Context, k domain.ScopeKind, id uuid.UUID, s app.DeletionStamp, c app.SweepCursor) (app.SweepResult, error) {
+func (f *scopeCall) Execute(ctx context.Context, k domain.ScopeKind, id uuid.UUID, s domain.DeletionStamp, c app.SweepCursor) (app.SweepResult, error) {
 	f.kind, f.id, f.stamp = k, id, s
 	return f.cleanupCall.Execute(ctx, c)
 }

@@ -52,8 +52,8 @@ func TestDeleteIssueDeletesTheWorkItemsSubtreeAndItsRows(t *testing.T) {
 		"an archived work item": func(w *world, _ []uuid.UUID) { w.issues.archivedAt = &earlier },
 		"an admin who is a guest's own work item": func(w *world, subtree []uuid.UUID) {
 			w.issues.issue.By, w.auth.grants = alice, []shared.Grant{adminGuest, adminGuest}
-			w.issues.others = map[uuid.UUID]domain.Issue{subtree[0]: {ID: subtree[0], WorkspaceID: acme, ProjectID: web, CreatedByID: &carol},
-				subtree[2]: {ID: subtree[2], WorkspaceID: acme, ProjectID: web, CreatedByID: &alice}}
+			w.issues.others = map[uuid.UUID]domain.Issue{subtree[0]: {IssueSummary: domain.IssueSummary{ID: subtree[0], WorkspaceID: acme, ProjectID: web, CreatedByID: &carol}},
+				subtree[2]: {IssueSummary: domain.IssueSummary{ID: subtree[2], WorkspaceID: acme, ProjectID: web, CreatedByID: &alice}}}
 		},
 	} {
 		t.Run(what, func(t *testing.T) {

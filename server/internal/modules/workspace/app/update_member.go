@@ -22,6 +22,7 @@ type UpdateWorkspaceMember struct {
 	clock    Clock
 }
 
+// UpdateMemberDeps are UpdateWorkspaceMember's collaborators.
 type UpdateMemberDeps struct {
 	Members  MemberUpdater
 	Projects ProjectCascade
@@ -33,12 +34,14 @@ type UpdateMemberDeps struct {
 	Clock    Clock
 }
 
+// NewUpdateWorkspaceMember returns the use case.
 func NewUpdateWorkspaceMember(d UpdateMemberDeps) *UpdateWorkspaceMember {
 	return &UpdateWorkspaceMember{members: d.Members, projects: d.Projects, profiles: d.Profiles, auth: d.Auth, caller: d.Caller, images: d.Images, tx: d.Tx, clock: d.Clock}
 }
 
-// Execute checks role, then in one transaction (M3 design 3.6): the
-// membership read for its workspace, the workspace row FOR NO KEY UPDATE,
+// Execute checks role, then in one transaction (M3 design 3.6): the caller's
+// credential lock, whose answer's avatar it signs; the membership read for its
+// workspace, the workspace row FOR NO KEY UPDATE,
 // the membership read again under the lock, the decision on
 // workspace_member.update, then the checks on the target, which only a
 // caller allowed to change roles gets to see: an ended membership is

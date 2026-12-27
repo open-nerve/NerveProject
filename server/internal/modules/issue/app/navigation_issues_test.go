@@ -53,7 +53,7 @@ func (f *navigationIssueRows) NavigationIssueRows(_ context.Context, ids []uuid.
 // grants he is given: of web's, which gail reads as a guest who sees only her own, hers but not alice's, nor one whose
 // creator is not known; every one of web's to bob, its member; none of ops', which neither reads, nor of another
 // workspace's project, which is among no grant. Each is answered as its row has it, its priority as written, and in
-// triage while its undeleted intake row is not accepted (domain.Issue.InTriage): pending and declined are, accepted and
+// triage while its undeleted intake row is not accepted (domain.IntakeFacts.InTriage): pending and declined are, accepted and
 // none are not. The ids it is asked are the reader's, in one read.
 func TestNavigationIssuesAnswerWhatTheReaderSees(t *testing.T) {
 	gail, alice, bob := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()

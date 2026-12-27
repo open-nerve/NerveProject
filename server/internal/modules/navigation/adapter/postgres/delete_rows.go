@@ -1,104 +1,30 @@
 package postgresadapter
 
 import (
-	"context"
-	"fmt"
-	"math"
-	"uuid"
-
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/postgres/gen"
-	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 )
 
-// DeleteProjectViews soft-deletes a batch of a deleted project's views in
-// the transaction ctx carries and answers their ids (app.ViewDeletions,
-// delete_rows.sql).
-func (s *Store) DeleteProjectViews(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	if err := checkBatch(b); err != nil {
-		return nil, err
+// ProjectDeletion soft-deletes a deleted project's views, every account's
+// favorites of it and of what is in it, and every account's recent visits of
+// it and of its work items (delete_rows.sql; P3b spec 2.7, P3c spec 2.6, R11,
+// P3d spec 2.6). A row deleted before keeps its deletion.
+func (s *Store) ProjectDeletion() []rowdeletion.Step {
+	return []rowdeletion.Step{
+		rowdeletion.Rows("issue_views", s.queries, (*gen.Queries).DeleteProjectViews),
+		rowdeletion.Rows("user_favorites", s.queries, (*gen.Queries).DeleteProjectFavorites),
+		rowdeletion.Rows("user_recent_visits", s.queries, (*gen.Queries).DeleteProjectRecentVisits),
 	}
-	ids, err := s.queries(ctx).DeleteProjectViews(ctx, gen.DeleteProjectViewsParams{At: b.At, DeletedBy: b.By, ProjectID: b.ParentID, After: b.After, Batch: int32(b.Limit)})
-	if err != nil {
-		return nil, fmt.Errorf("delete a batch of the project's views: %w", err)
-	}
-	return ids, nil
 }
 
-// DeleteWorkspaceViews soft-deletes a batch of a deleted workspace's own
-// views, those without a project, in the transaction ctx carries and
-// answers their ids.
-func (s *Store) DeleteWorkspaceViews(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	if err := checkBatch(b); err != nil {
-		return nil, err
+// WorkspaceDeletion soft-deletes a deleted workspace's own views and
+// favorites, those without a project; its projects' are their own deletions'.
+// Of the favorites the folders come first, the total order of favorite rows
+// (P3c spec 2.8). No recent visit is outside a project.
+func (s *Store) WorkspaceDeletion() []rowdeletion.Step {
+	return []rowdeletion.Step{
+		rowdeletion.Rows("issue_views", s.queries, (*gen.Queries).DeleteWorkspaceViews),
+		rowdeletion.Rows("user_favorites", s.queries, (*gen.Queries).DeleteWorkspaceFavoriteFolders),
+		rowdeletion.Rows("user_favorites", s.queries, (*gen.Queries).DeleteWorkspaceFavoriteItems),
 	}
-	ids, err := s.queries(ctx).DeleteWorkspaceViews(ctx, gen.DeleteWorkspaceViewsParams{At: b.At, DeletedBy: b.By, WorkspaceID: b.ParentID, After: b.After, Batch: int32(b.Limit)})
-	if err != nil {
-		return nil, fmt.Errorf("delete a batch of the workspace's views: %w", err)
-	}
-	return ids, nil
-}
-
-// DeleteProjectFavorites soft-deletes a batch of a deleted project's
-// favorites, every account's, in the transaction ctx carries and answers
-// their ids (app.FavoriteDeletions).
-func (s *Store) DeleteProjectFavorites(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	if err := checkBatch(b); err != nil {
-		return nil, err
-	}
-	ids, err := s.queries(ctx).DeleteProjectFavorites(ctx, gen.DeleteProjectFavoritesParams{At: b.At, DeletedBy: b.By, ProjectID: b.ParentID, After: b.After, Batch: int32(b.Limit)})
-	if err != nil {
-		return nil, fmt.Errorf("delete a batch of the project's favorites: %w", err)
-	}
-	return ids, nil
-}
-
-// DeleteProjectRecentVisits soft-deletes a batch of a deleted project's
-// recent visits, every account's, in the transaction ctx carries and
-// answers their ids (app.RecentVisitDeletions).
-func (s *Store) DeleteProjectRecentVisits(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	if err := checkBatch(b); err != nil {
-		return nil, err
-	}
-	ids, err := s.queries(ctx).DeleteProjectRecentVisits(ctx, gen.DeleteProjectRecentVisitsParams{At: b.At, DeletedBy: b.By, ProjectID: b.ParentID, After: b.After,
-		Batch: int32(b.Limit)})
-	if err != nil {
-		return nil, fmt.Errorf("delete a batch of the project's recent visits: %w", err)
-	}
-	return ids, nil
-}
-
-// DeleteWorkspaceFavoriteFolders soft-deletes a batch of a deleted
-// workspace's folders in the transaction ctx carries and answers their ids.
-func (s *Store) DeleteWorkspaceFavoriteFolders(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	if err := checkBatch(b); err != nil {
-		return nil, err
-	}
-	ids, err := s.queries(ctx).DeleteWorkspaceFavoriteFolders(ctx, gen.DeleteWorkspaceFavoriteFoldersParams{At: b.At, DeletedBy: b.By, WorkspaceID: b.ParentID, After: b.After,
-		Batch: int32(b.Limit)})
-	if err != nil {
-		return nil, fmt.Errorf("delete a batch of the workspace's folders: %w", err)
-	}
-	return ids, nil
-}
-
-// DeleteWorkspaceFavoriteItems soft-deletes a batch of a deleted
-// workspace's own favorites that are no folders, those without a project,
-// in the transaction ctx carries and answers their ids.
-func (s *Store) DeleteWorkspaceFavoriteItems(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	if err := checkBatch(b); err != nil {
-		return nil, err
-	}
-	ids, err := s.queries(ctx).DeleteWorkspaceFavoriteItems(ctx, gen.DeleteWorkspaceFavoriteItemsParams{At: b.At, DeletedBy: b.By, WorkspaceID: b.ParentID, After: b.After,
-		Batch: int32(b.Limit)})
-	if err != nil {
-		return nil, fmt.Errorf("delete a batch of the workspace's favorites: %w", err)
-	}
-	return ids, nil
-}
-
-func checkBatch(b app.RowBatch) error {
-	if b.Limit < 1 || b.Limit > math.MaxInt32 {
-		return fmt.Errorf("deletion batch must be from 1 to 2147483647, got %d", b.Limit)
-	}
-	return nil
 }

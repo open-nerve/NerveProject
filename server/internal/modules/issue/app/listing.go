@@ -7,7 +7,6 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
-	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // ListingInput contains the authorized project scope and validated query.
@@ -19,11 +18,15 @@ type ListingInput struct {
 	Query          domain.ListQuery
 }
 
-// IssueListPage contains either Data or Groups, selected by the query.
-// An empty NextCursor represents the last page.
+// IssueListPage contains either Data or Groups, selected by the query: Groups
+// is nil on a page that is not in groups, and SubgroupTotals on one that is
+// not in lanes, empty for none. An empty NextCursor represents the last page.
+// Total is of what the page is of, the list or the one group or cell its query
+// names; WholeTotal is then the whole list's, nil on any other page.
 type IssueListPage struct {
 	Total          int64
-	Data           []domain.Issue
+	WholeTotal     *int64
+	Data           []domain.IssueSummary
 	NextCursor     string
 	Groups         []IssueListGroup
 	SubgroupTotals []ListTotal
@@ -39,20 +42,19 @@ type ListTotal struct {
 type IssueListGroup struct {
 	Key        string
 	Total      int64
-	Data       []domain.Issue
+	Data       []domain.IssueSummary
 	NextCursor string
 	Subgroups  []IssueListGroup
 }
 
 type ListingDeps struct {
-	Attachments       AttachmentCounter
+	Answers           Answers
 	AttachmentCatalog AttachmentCountCatalog
 	Rows              ListRows
 	States            ListStateCatalog
 	Labels            ListLabelCatalog
 	Assignees         AssigneeDirectory
 	Profiles          PublicProfiles
-	Issues            IssueReader
 	// Planning names the cycles and modules of a list ordered by them.
 	Planning PlanningDirectory
 }
@@ -65,22 +67,20 @@ func NewListing(d ListingDeps) *Listing { return &Listing{deps: d} }
 
 func (l *Listing) Read(ctx context.Context, input ListingInput) (IssueListPage, error) {
 	q := input.Query
-	relation := q.Relation == "assigned" || q.Relation == "created" || q.Relation == "subscribed"
-	if input.TargetMemberID == nil && q.Relation != "" || input.TargetMemberID != nil && !relation {
+	// The member is the use case's and the relation to him the query's: only
+	// here are the two together.
+	if (input.TargetMemberID == nil) != (q.Relation == "") {
 		return IssueListPage{}, fmt.Errorf("list relation and target member do not match")
 	}
-	if q.Limit < 1 || q.Limit > shared.MaxPageSize {
-		return IssueListPage{}, fmt.Errorf("invalid list page size")
-	}
-	if q.SubGroupKey != nil && q.SubGroupBy == "" || q.SubGroupBy != "" && (q.GroupBy == "" || q.GroupBy == q.SubGroupBy || (q.GroupKey == nil) != (q.SubGroupKey == nil)) {
-		return IssueListPage{}, fmt.Errorf("invalid list subgroup")
-	}
-	page := IssueListPage{Data: make([]domain.Issue, 0)}
-	if q.GroupBy != "" && q.GroupKey == nil {
+	page := IssueListPage{Data: make([]domain.IssueSummary, 0)}
+	if q.InGroups() {
 		page = IssueListPage{Groups: make([]IssueListGroup, 0)}
-		if q.SubGroupBy != "" {
-			page.SubgroupTotals = make([]ListTotal, 0)
-		}
+	}
+	if q.InLanes() {
+		page.SubgroupTotals = make([]ListTotal, 0)
+	}
+	if q.GroupKey != nil {
+		page.WholeTotal = new(int64)
 	}
 	if len(input.Projects) == 0 {
 		return page, nil
@@ -90,38 +90,20 @@ func (l *Listing) Read(ctx context.Context, input ListingInput) (IssueListPage, 
 		return IssueListPage{}, err
 	}
 	read := ListRead{ActorID: input.ActorID, TargetMemberID: input.TargetMemberID, Query: q, Directories: directories}
-	fetch := l.deps.Rows.Flat
-	if q.GroupBy != "" {
-		fetch = l.deps.Rows.Groups
-	}
-	if q.SubGroupBy != "" {
-		fetch = l.deps.Rows.Subgroups
-	}
-	rows, err := fetch(ctx, read)
+	rows, err := l.deps.Rows.List(ctx, read)
 	if err != nil {
 		return IssueListPage{}, err
 	}
 	if len(rows) == 0 {
-		if q.Cursor != nil {
-			read.Query.Cursor = nil
-			read.Query.Limit = 1
-			totals, err := fetch(ctx, read)
-			if err != nil {
-				return IssueListPage{}, err
-			}
-			if len(totals) > 0 {
-				page.Total = selectedTotal(q, totals[0])
-			}
-		}
-		return page, nil
+		return l.withoutRows(ctx, read, page)
 	}
-	if q.GroupBy != "" && q.GroupKey == nil {
-		if q.SubGroupBy != "" {
-			return l.subgroups(ctx, input, rows)
-		}
+	if q.InLanes() {
+		return l.subgroups(ctx, input, rows)
+	}
+	if q.InGroups() {
 		return l.groups(ctx, input, rows)
 	}
-	page.Total = selectedTotal(q, rows[0])
+	page.count(q, rows[0])
 	size := min(len(rows), q.Limit)
 	page.Data, err = l.issues(ctx, input, rows[:size])
 	if err != nil {
@@ -134,14 +116,46 @@ func (l *Listing) Read(ctx context.Context, input ListingInput) (IssueListPage, 
 	return page, nil
 }
 
-func selectedTotal(q domain.ListQuery, r ListRecord) int64 {
-	if q.SubGroupKey != nil {
-		return r.CellTotal
+// withoutRows is page, which has none, with its totals, which came with none:
+// past the end, those of the first row; and of a group or a cell that holds
+// nothing, the whole list's alone, which another statement counts.
+func (l *Listing) withoutRows(ctx context.Context, read ListRead, page IssueListPage) (IssueListPage, error) {
+	q := read.Query
+	read.Query.Cursor, read.Query.Limit = nil, 1
+	if q.Cursor != nil {
+		first, err := l.deps.Rows.List(ctx, read)
+		if err != nil {
+			return IssueListPage{}, err
+		}
+		if len(first) > 0 {
+			page.count(q, first[0])
+			return page, nil
+		}
 	}
-	if q.GroupKey != nil {
-		return r.GroupTotal
+	if q.GroupKey == nil {
+		return page, nil
 	}
-	return r.Total
+	read.Query.GroupBy, read.Query.GroupKey, read.Query.SubGroupBy, read.Query.SubGroupKey = "", nil, "", nil
+	first, err := l.deps.Rows.List(ctx, read)
+	if err != nil {
+		return IssueListPage{}, err
+	}
+	if len(first) > 0 {
+		page.WholeTotal = &first[0].Total
+	}
+	return page, nil
+}
+
+// count takes the totals of a flat page of q from r, one of its rows.
+func (p *IssueListPage) count(q domain.ListQuery, r ListRecord) {
+	switch {
+	case q.SubGroupKey != nil:
+		p.Total, p.WholeTotal = r.CellTotal, &r.Total
+	case q.GroupKey != nil:
+		p.Total, p.WholeTotal = r.GroupTotal, &r.Total
+	default:
+		p.Total = r.Total
+	}
 }
 func pageCursor(rows []ListRecord, limit int) (string, error) {
 	if len(rows) > limit {
@@ -152,8 +166,8 @@ func pageCursor(rows []ListRecord, limit int) (string, error) {
 
 // issues copies and prunes only emitted rows; SQL child counts are retained.
 // Group pages use one batch so shared hidden parents are read only once.
-func (l *Listing) issues(ctx context.Context, input ListingInput, rows []ListRecord) ([]domain.Issue, error) {
-	items := make([]domain.Issue, len(rows))
+func (l *Listing) issues(ctx context.Context, input ListingInput, rows []ListRecord) ([]domain.IssueSummary, error) {
+	items := make([]domain.IssueSummary, len(rows))
 	own := make(map[uuid.UUID]bool, len(input.Projects))
 	for _, p := range input.Projects {
 		own[p.ID] = p.OwnOnly
@@ -172,10 +186,7 @@ func (l *Listing) issues(ctx context.Context, input ListingInput, rows []ListRec
 			guarded = append(guarded, n)
 		}
 	}
-	if err := hideParents(ctx, l.deps.Issues, input.ActorID, items, guarded); err != nil {
-		return nil, err
-	}
-	if err := projectAttachments(ctx, l.deps.Attachments, items); err != nil {
+	if err := l.deps.Answers.listed(ctx, input.ActorID, items, guarded); err != nil {
 		return nil, err
 	}
 	return items, nil
@@ -226,16 +237,16 @@ func (l *Listing) directories(ctx context.Context, projects []VisibleProject, or
 	for n, s := range states {
 		dirs.States[n] = ListState{ID: s.ID, Group: s.Group, Key: domain.NameOrderKey(s.Name)}
 	}
-	switch order {
-	case "label_name", "-label_name":
+	switch order.Catalog() {
+	case domain.ListLabelNames:
 		dirs.Labels, err = l.labels(ctx, ids)
-	case "assignee_name", "-assignee_name":
+	case domain.ListAssigneeNames:
 		dirs.Assignees, err = l.assignees(ctx, ids)
-	case "attachment_count", "-attachment_count":
+	case domain.ListAttachmentCounts:
 		dirs.AttachmentCounts, err = l.attachmentCounts(ctx, projects)
-	case "cycle_name", "-cycle_name":
+	case domain.ListCycleNames:
 		dirs.Cycles, err = planningNames(ctx, l.deps.Planning.CycleNames, ids)
-	case "module_name", "-module_name":
+	case domain.ListModuleNames:
 		dirs.Modules, err = planningNames(ctx, l.deps.Planning.ModuleNames, ids)
 	}
 	if err != nil {

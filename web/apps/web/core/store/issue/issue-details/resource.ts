@@ -54,9 +54,11 @@ export class DetailResource<V> implements DetailRegistration {
   private readable(projects: readonly string[]): boolean {
     const stores = this.root.rootStore;
     const workspace = stores.workspaceRoot.workspaces?.find((value) => value.id === this.scope.workspaceID);
+    // A member's: of projects, by the role in each, as below; of the workspace alone, by the one in it.
+    const ofProjects = this.scope.projectIDs.length > 0;
     return (
       !!workspace &&
-      (!this.scope.member || workspace.role !== 5) &&
+      (!this.scope.member || ofProjects || workspace.role !== 5) &&
       projects.every((projectID) => {
         const role = stores.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspace.slug, projectID);
         return role !== undefined && (!this.scope.member || role === 15 || role === 20);

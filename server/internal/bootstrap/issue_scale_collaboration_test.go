@@ -21,8 +21,8 @@ import (
 // first Cap work items. A project's notifications go by
 // notification.delete_rows once its work items are deleted; its views,
 // favorites and recent visits by navigation.delete_rows, a step each
-// (navigation/app/delete_rows.go); its intake rows by issue.delete_rows
-// (DeletionRowSteps). A workspace's own views, folders and favorites
+// (navigation/adapter/postgres/delete_rows.go); its intake rows by
+// issue.delete_rows. A workspace's own views, folders and favorites
 // without a project go by its own navigation.delete_rows, a step each. Each
 // step of a deleted parent's job takes two or more of the test app's
 // batches of 1000 (testConfig); the neighbour's one work item is the probe.
@@ -189,8 +189,8 @@ type scaleCollaborationJob struct {
 // scaleCollaborationJobs finds, as the deletion answers and without a wait,
 // each deleted project's notification.delete_rows and navigation.delete_rows
 // and, for a workspace's deletion, the workspace's own navigation.delete_rows:
-// the deletion's transaction enqueued them (notification/app/
-// deletion_events.go, navigation/app/delete_rows_on_deletion.go).
+// the deletion's transaction enqueued them (EnqueueDeleteRows of each
+// module's adapter/river).
 func (w issueWorld) scaleCollaborationJobs(t *testing.T, projects []scaleProject, workspace bool) []scaleCollaborationJob {
 	t.Helper()
 	jobs := make([]scaleCollaborationJob, 0, 2*len(projects)+1)

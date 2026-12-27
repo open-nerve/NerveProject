@@ -69,7 +69,7 @@ func TestFlatIssueList(t *testing.T) {
 	}
 	query := func(t *testing.T, in app.ListRead) []app.ListRecord {
 		t.Helper()
-		got, err := s.Flat(ctx, in)
+		got, err := s.List(ctx, in)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -78,7 +78,7 @@ func TestFlatIssueList(t *testing.T) {
 	wantAll := []uuid.UUID{ids[1], ids[0], ids[2], ids[3], ids[7], ids[8]}
 	rows := query(t, base())
 	checkFlatIDs(t, rows, wantAll)
-	if rows[1].Issue.SubIssuesCount != 3 || len(rows[1].Issue.AssigneeIDs) != 2 || len(rows[1].Issue.LabelIDs) != 2 || rows[1].Issue.DescriptionHTML != "" {
+	if rows[1].Issue.SubIssuesCount != 3 || len(rows[1].Issue.AssigneeIDs) != 2 || len(rows[1].Issue.LabelIDs) != 2 {
 		t.Fatalf("projection/count/complete arrays: %+v", rows[1])
 	}
 	for _, row := range rows {
@@ -206,18 +206,6 @@ func TestFlatIssueList(t *testing.T) {
 			checkFlatIDs(t, query(t, in), want)
 		})
 	}
-	for _, relation := range []string{"", "assigned", "invalid"} {
-		t.Run("pair "+relation, func(t *testing.T) {
-			in := base()
-			in.Query.Relation = relation
-			if relation != "assigned" {
-				in.TargetMemberID = &b
-			}
-			if _, err := s.Flat(ctx, in); err == nil {
-				t.Fatal("invalid relation/target accepted")
-			}
-		})
-	}
 	t.Run("transaction context", func(t *testing.T) {
 		rollback := errors.New("rollback sentinel")
 		err := postgres.NewTxManager(pool, time.Second).WithinTx(ctx, func(txctx context.Context) error {
@@ -227,7 +215,7 @@ func TestFlatIssueList(t *testing.T) {
 			}
 			in := base()
 			in.Query.Filters.Priorities = []domain.Priority{"low"}
-			got, err := s.Flat(txctx, in)
+			got, err := s.List(txctx, in)
 			if err != nil {
 				return err
 			}
@@ -241,7 +229,7 @@ func TestFlatIssueList(t *testing.T) {
 	t.Run("cancelled", func(t *testing.T) {
 		cancelled, cancel := context.WithCancel(ctx)
 		cancel()
-		_, err := s.Flat(cancelled, base())
+		_, err := s.List(cancelled, base())
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("error %v", err)
 		}
@@ -268,7 +256,7 @@ func TestListArrayParameters(t *testing.T) {
 	p := newProject(t, pool, wid, "ARRAY")
 	id := uuid.NewV7()
 	newIssue(t, pool, p, id, 1, a)
-	base := gen.FlatIssuesParams{ActorID: a, ProjectIds: []uuid.UUID{p.id}, ProjectOwn: []bool{false}, StateIds: []uuid.UUID{p.state}, StateGroups: []string{"backlog"}, StateKeys: []string{"backlog"}, PageSize: 2, OrderKey: "sort_order", SubIssues: true}
+	base := gen.ListIssuesParams{ActorID: a, ProjectIds: []uuid.UUID{p.id}, ProjectOwn: []bool{false}, StateIds: []uuid.UUID{p.state}, StateGroups: []string{"backlog"}, StateKeys: []string{"backlog"}, PageSize: 2, OrderKey: "sort_order", SubIssues: true}
 	v := reflect.ValueOf(&base).Elem()
 	for n := 0; n < v.NumField(); n++ {
 		if f := v.Field(n); f.Kind() == reflect.Slice && f.IsNil() {
@@ -284,11 +272,11 @@ func TestListArrayParameters(t *testing.T) {
 			reflect.ValueOf(&null).Elem().Field(n).SetZero()
 			field := reflect.ValueOf(&empty).Elem().Field(n)
 			field.Set(reflect.MakeSlice(field.Type(), 0, 0))
-			left, err := gen.New(pool).FlatIssues(context.Background(), null)
+			left, err := gen.New(pool).ListIssues(context.Background(), null)
 			if err != nil {
 				t.Fatal(err)
 			}
-			right, err := gen.New(pool).FlatIssues(context.Background(), empty)
+			right, err := gen.New(pool).ListIssues(context.Background(), empty)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -299,7 +287,7 @@ func TestListArrayParameters(t *testing.T) {
 	}
 	in := app.ListRead{ActorID: a, Directories: app.ListDirectories{Projects: []app.VisibleProject{{ID: p.id}}, States: []app.ListState{{ID: p.state, Group: "backlog", Key: "backlog"}}}, Query: domain.ListQuery{Order: "sort_order", Limit: 1, Filters: domain.ListFilters{SubIssues: true}}}
 	checkFlatIDs(t, func() []app.ListRecord {
-		rows, err := s.Flat(context.Background(), in)
+		rows, err := s.List(context.Background(), in)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1,7 +1,10 @@
 package bootstrap
 
 import (
+	"log/slog"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/access"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
@@ -14,82 +17,136 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
+	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
+	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/outbound"
+	"github.com/open-nerve/NerveProject/server/internal/platform/ratelimit"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// wire runs the two steps (M3 design 6.6) in their order, the first of
-// newAppWithFactories': every module's Provide (provide), the dispatcher
-// on their subscribers (dispatchEvents) and what more than one module
-// takes (share), then each module's New (modules). The first failure
-// stops it; nothing after it is built.
-func (w *wiring) wire(outboundClient *outbound.Client) error {
-	w.provide()
-	if err := w.dispatchEvents(); err != nil {
-		return err
-	}
-	w.share(outboundClient)
-	return w.modules()
+// The modules are composed in two steps (M3 design 6.6): what each offers the
+// others (provide) and what more than one takes (share), then the modules
+// themselves (composition.modules). Each step takes what the ones before it
+// answered, and the structs they answer with are written without field names:
+// a step out of order, and a part left out, do not compile.
+
+// composition is what the modules are built from.
+type composition struct {
+	base
+	ports
+	common
 }
 
-// provide is the first of the two steps (M3 design 6.6): every module's
-// Provide, from the pool alone, then what is built from their ports and
-// the pool before any module's New: the image bindings and reader, the
-// files' purger and access's three rules.
-func (w *wiring) provide() {
-	w.identityPorts = identity.Provide(w.pool)
-	w.assetPorts = asset.Provide(w.pool)
+// base is what the composition starts from.
+type base struct {
+	cfg           config.Config
+	logger        *slog.Logger
+	pool          *pgxpool.Pool
+	keys          *identity.Keys
+	invitations   identity.MAC
+	storage       assetComponents
+	limiter       *ratelimit.Limiter
+	businessClock clock.Offset
+	tx            transactions
+	// previews crawl the links of the work items and of the modules alike
+	// (M6 P2 spec R12).
+	previews linkPreviews
+	// The webhook module's sealer of its secrets and its own instance of the
+	// outbound client, which the link preview never gets (M8 P2b spec §2.10).
+	webhookSealer   identity.Sealer
+	webhookOutbound *outbound.Client
+}
+
+// ports are the adapters each module offers the others.
+type ports struct {
+	identity     identity.Provided
+	asset        asset.Provided
+	workspace    workspace.Provided
+	project      project.Provided
+	issue        issue.Provided
+	planning     planning.Provided
+	notification notification.Provided
+	navigation   navigation.Provided
+	webhook      webhook.Provided
+	audit        audit.Provided
+}
+
+// common is what more than one module takes, built from their ports.
+type common struct {
+	authorizer    shared.Authorizer
+	readable      *access.ReadableProjects
+	imageBindings asset.ImageBindings
+	imageReader   asset.ImageReader
+	inserter      jobInserter
+	events        *dispatcher
+	// projectWrites is the projects' write gate.
+	projectWrites writeGate
+	deletions     *rowdeletion.Runner
+}
+
+// compose runs the first step.
+func compose(b base) (composition, error) {
+	// The runtime clock is the wall clock: the business clock may be shifted,
+	// and a delivery waits in real time (M8 P2d spec R13).
+	p := provide(b.pool, webhook.Scheduling{Enabled: b.cfg.Webhook.DeliveryEnabled, RuntimeNow: time.Now})
+	c, err := share(b, p)
+	return composition{b, p, c}, err
+}
+
+// provide is every module's Provide: its adapters over pool, on nothing but
+// the ports of the ones before it; the webhooks' go by deliveries.
+func provide(pool *pgxpool.Pool, deliveries webhook.Scheduling) ports {
 	protected := protectedAssetReferences()
-	w.workspacePorts = workspace.Provide(w.pool, protected)
-	w.projectPorts = project.Provide(w.pool, protected)
-	w.issuePorts = issue.Provide(w.pool, protected)
-	w.planningPorts = planning.Provide(w.pool, planningProjects{projects: w.projectPorts.PlanningProjects})
-	w.notificationPorts = notification.Provide(w.pool)
-	w.navigationPorts = navigation.Provide(w.pool)
-	w.webhookPorts = webhook.Provide(w.pool)
-	w.auditPorts = audit.Provide(w.pool)
-	w.imageBindings = asset.NewImageBindings(w.assetPorts, w.businessClock)
-	w.imageReader = asset.NewImageReader(w.assetPorts, w.assets.store, w.assets.runtimeNow)
-	w.assetPurger = asset.NewPurger(w.assetPorts, assetImageReferences{w.identityPorts.ImageReferences, w.workspacePorts.ImageReferences, w.projectPorts.ImageReferences}, w.tx.patient)
-	w.authorizer = access.New(access.Deps{
-		WorkspaceRoles: w.workspacePorts.WorkspaceRoles,
-		ProjectAccess:  accessProjects{projects: w.projectPorts.ProjectAccess},
-	})
-	// The recheck of a notification's recipients, Authorize's rule for many
-	// accounts at once (M7 P1b spec 2.7).
-	w.decider = access.NewDecider(access.DeciderDeps{
-		WorkspaceRoles: w.workspacePorts.WorkspaceRolesMany,
-		ProjectAccess:  accessProjectsMany{projects: w.projectPorts.ProjectAccessMany},
-	})
-	// The projects a notification's reader reads now, Authorize's rule of
-	// issue.read for each (M7 P1c spec 2.5).
-	w.readable = access.NewReadableProjects(access.ReadableDeps{
-		WorkspaceRoles: w.workspacePorts.WorkspaceRoles,
-		Projects:       accessMemberProjects{projects: w.projectPorts.MemberProjectAccess},
-	})
-}
-
-// dispatchEvents builds the job inserter, then on it the dispatcher every
-// module publishes to, with every module's subscribers (eventSubscribers):
-// the webhooks' deliveries inserted, and their chains started, while
-// webhook.delivery_enabled is on, on the runtime clock (M8 P2d spec §2.8,
-// R13).
-func (w *wiring) dispatchEvents() error {
-	client, err := jobs.NewInserter(w.pool)
-	if err != nil {
-		return err
+	projects := project.Provide(pool, protected)
+	return ports{
+		identity.Provide(pool),
+		asset.Provide(pool),
+		workspace.Provide(pool, protected),
+		projects,
+		issue.Provide(pool, protected),
+		planning.Provide(pool, newPlanningProjects(projects)),
+		notification.Provide(pool),
+		navigation.Provide(pool),
+		webhook.Provide(pool, deliveries),
+		audit.Provide(pool),
 	}
-	w.inserter = jobInserter{client: client}
-	enqueueing := webhook.Enqueueing{Enabled: w.cfg.Webhook.DeliveryEnabled, RuntimeNow: time.Now}
-	w.events, err = newDispatcher(eventTypes(), eventSubscribers(w.issuePorts, w.assetPorts, w.notificationPorts, w.navigationPorts, w.webhookPorts,
-		w.inserter, enqueueing))
-	return err
 }
 
-// share builds what more than one module takes: the projects' write gate
-// and the link-preview crawler on the outbound client.
-func (w *wiring) share(outboundClient *outbound.Client) {
-	w.projectWrites = newWriteGate(w.cfg.Issue.WriteGate)
-	// One link-preview crawler for the links of the work items and of the modules (M6 P2 spec R12).
-	w.previews = newLinkPreviews(outboundClient, w.logger)
+// share builds the common parts.
+func share(b base, p ports) (common, error) {
+	client, err := jobs.NewInserter(b.pool)
+	if err != nil {
+		return common{}, err
+	}
+	inserter := jobInserter{client: client}
+	events, err := newDispatcher(eventTypes(), eventSubscribers(p, inserter))
+	if err != nil {
+		return common{}, err
+	}
+	return common{
+		access.New(access.Deps{
+			WorkspaceRoles: p.workspace.WorkspaceRoles,
+			ProjectAccess:  accessProjects{projects: p.project.ProjectAccess},
+		}),
+		// The projects a reader reads now, Authorize's rule of issue.read for
+		// each (M7 P1c spec 2.5).
+		access.NewReadableProjects(access.ReadableDeps{
+			WorkspaceRoles: p.workspace.WorkspaceRoles,
+			Projects:       accessMemberProjects{projects: p.project.MemberProjectAccess},
+		}),
+		asset.NewImageBindings(p.asset, b.businessClock),
+		asset.NewImageReader(p.asset, b.storage.store, b.storage.runtimeNow),
+		inserter,
+		events,
+		newWriteGate(b.cfg.Issue.WriteGate),
+		newDeletions(b.tx, b.cfg.Cleanup),
+	}, nil
+}
+
+// newDeletions runs the modules' deletions of rows, in the jobs'
+// transactions and on the runtime clock.
+func newDeletions(tx transactions, c config.CleanupConfig) *rowdeletion.Runner {
+	return rowdeletion.NewRunner(tx.jobs, time.Now, c.DeleteBatch, c.DeleteBudget)
 }

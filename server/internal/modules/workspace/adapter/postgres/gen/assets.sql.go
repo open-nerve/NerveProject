@@ -13,7 +13,9 @@ import (
 )
 
 const assetWorkspaceFacts = `-- name: AssetWorkspaceFacts :many
-SELECT id,deleted_at,updated_by_id AS deleted_by_id FROM workspaces WHERE id=ANY($1::uuid[]) ORDER BY id
+SELECT id, deleted_at, updated_by_id AS deleted_by_id FROM workspaces
+WHERE id = ANY ($1::uuid[])
+ORDER BY id
 `
 
 type AssetWorkspaceFactsRow struct {
@@ -22,6 +24,8 @@ type AssetWorkspaceFactsRow struct {
 	DeletedByID *uuid.UUID
 }
 
+// Whether, when and by whom each of ids was deleted, live ones too, without a lock: deleting is a workspace's last
+// change, so its last changer is the account that deleted it.
 func (q *Queries) AssetWorkspaceFacts(ctx context.Context, ids []uuid.UUID) ([]AssetWorkspaceFactsRow, error) {
 	rows, err := q.db.Query(ctx, assetWorkspaceFacts, ids)
 	if err != nil {
@@ -43,9 +47,14 @@ func (q *Queries) AssetWorkspaceFacts(ctx context.Context, ids []uuid.UUID) ([]A
 }
 
 const shareAssetWorkspaces = `-- name: ShareAssetWorkspaces :many
-SELECT id FROM workspaces WHERE id=ANY($1::uuid[]) AND deleted_at IS NULL ORDER BY id FOR SHARE
+SELECT id FROM workspaces
+WHERE id = ANY ($1::uuid[]) AND deleted_at IS NULL
+ORDER BY id
+FOR SHARE
 `
 
+// The undeleted workspaces among ids, FOR SHARE in id order: the workspaces' lock of a write of assets they host. After
+// a wait, Postgres evaluates deleted_at IS NULL again on the row's newest version: one deleted meanwhile is left out.
 func (q *Queries) ShareAssetWorkspaces(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, shareAssetWorkspaces, ids)
 	if err != nil {

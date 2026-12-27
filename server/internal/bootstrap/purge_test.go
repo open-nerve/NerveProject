@@ -136,7 +136,7 @@ func drainPurge(p *purgeDeleted, ctx context.Context) (int, error) {
 	}
 	return total, errors.New("test purge did not converge")
 }
-func drainPurgeModule(p Purger, ctx context.Context, cutoff time.Time, batch int) (int, error) {
+func drainPurgeModule(p purger, ctx context.Context, cutoff time.Time, batch int) (int, error) {
 	total := 0
 	var cursor purge.Cursor
 	for attempts := 0; attempts < 10000; attempts++ {

@@ -72,7 +72,7 @@ func newGetByIdentifier() (*app.GetIssueByIdentifier, byIdentifier, uuid.UUID) {
 	_, w, id := newGet()
 	b := byIdentifier{world: w, projects: &fakeIdentifiers{log: w.log, projects: []app.ProjectIdentifier{{ID: ops, Identifier: "OPS"},
 		{ID: web, Identifier: "WEB"}}}}
-	uc := app.NewGetIssueByIdentifier(app.GetIssueByIdentifierDeps{ReadTx: fakeTx{log: w.log}, Locks: w.locks, Workspaces: &fakeWorkspaces{log: w.log, slug: "acme", id: acme},
+	uc := app.NewGetIssueByIdentifier(app.GetIssueByIdentifierDeps{ReadTx: fakeTx{log: w.log}, Locks: w.locks, Answers: w.answers, Workspaces: &fakeWorkspaces{log: w.log, slug: "acme", id: acme},
 		Projects: b.projects, Issues: &fakeNumbers{log: w.log, project: web, number: 7, id: id}})
 	return uc, b, id
 }

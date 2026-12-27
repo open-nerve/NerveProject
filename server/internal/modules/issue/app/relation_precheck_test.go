@@ -57,7 +57,7 @@ func TestDeleteRelationDeletedEndpointPrecheck(t *testing.T) {
 	}
 }
 
-// Removing eitherUnder's map check lets a project disappearing after Find reach authorization.
+// Removing eitherWrite.lockAndDecide's map check lets a project disappearing after Find reach authorization.
 func TestDeleteRelationChecksBothLockedProjects(t *testing.T) {
 	for _, deleted := range []uuid.UUID{web, ops} {
 		t.Run(deleted.String(), func(t *testing.T) {

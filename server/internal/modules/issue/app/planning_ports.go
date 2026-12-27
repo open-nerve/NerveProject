@@ -32,7 +32,8 @@ type PlanningFacts struct {
 // under the project's row lock the write holds, which every write on the
 // project's cycles and modules takes first, so what is read stays as read
 // until the write commits. The toggles and a cycle's end are planning's
-// rules: planning.Provide's IssueTargets, converted (bootstrap/ports.go).
+// rules: planning.Provide's IssueTargets, converted
+// (bootstrap/issue_ports.go).
 type PlanningTargets interface {
 	// Targets reads the project's toggles and, among cycles and modules,
 	// its undeleted ones (PlanningFacts).
@@ -51,8 +52,8 @@ type PlanningTargets interface {
 // undeleted cycles that have not ended, without dates or ending on that day
 // or later, and its undeleted modules whose target day has not passed,
 // without one or on that day or later; archived or not, a module in any
-// status (as Plane). Each in id order. planning.Provide's IssueTargets,
-// converted (bootstrap/ports.go).
+// status (as Plane). Each in id order. planning.Provide's IssueTargets
+// (bootstrap/issue_ports.go).
 type OpenPlanning interface {
 	OpenTargets(ctx context.Context, projectID uuid.UUID, now time.Time) (cycles, modules []uuid.UUID, err error)
 }
@@ -73,7 +74,7 @@ type PlanningName struct {
 // project is asked about. The projects' toggles do not matter, reading is
 // not held to them (M6 design 3.8); the projects are those the list may
 // read, whose cycles and modules any member, a guest too, may read.
-// planning.Provide's IssueDirectory, converted (bootstrap/ports.go).
+// planning.Provide's IssueDirectory, converted (bootstrap/issue_ports.go).
 type PlanningDirectory interface {
 	CycleNames(ctx context.Context, projectIDs []uuid.UUID) ([]PlanningName, error)
 	ModuleNames(ctx context.Context, projectIDs []uuid.UUID) ([]PlanningName, error)

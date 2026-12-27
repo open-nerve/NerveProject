@@ -8,6 +8,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/postgres/gen"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // The steps of deleting projects (app.ProjectsDeleter): each soft-deletes
@@ -92,7 +93,7 @@ func (s *Store) LockMemberProjects(ctx context.Context, workspaceID, userID uuid
 // DemoteMemberships makes userID's undeleted memberships of projectIDs,
 // active or not, a guest's, at now, by the account by (app.MemberDemoter).
 func (s *Store) DemoteMemberships(ctx context.Context, projectIDs []uuid.UUID, userID, by uuid.UUID, now time.Time) error {
-	err := s.queries(ctx).DemoteMemberships(ctx, gen.DemoteMembershipsParams{
+	err := s.queries(ctx).DemoteMemberships(ctx, gen.DemoteMembershipsParams{Guest: int16(shared.RoleGuest),
 		ProjectIds: projectIDs, MemberID: userID, UpdatedBy: by, Now: now,
 	})
 	if err != nil {
@@ -115,7 +116,7 @@ func (s *Store) LockActiveMemberProjects(ctx context.Context, workspaceIDs []uui
 // SoleAdmin reports whether userID is the only active admin of one of
 // projectIDs that has another active member (app.MembershipEnder).
 func (s *Store) SoleAdmin(ctx context.Context, projectIDs []uuid.UUID, userID uuid.UUID) (bool, error) {
-	sole, err := s.queries(ctx).SoleAdmin(ctx, gen.SoleAdminParams{ProjectIds: projectIDs, MemberID: userID})
+	sole, err := s.queries(ctx).SoleAdmin(ctx, gen.SoleAdminParams{ProjectIds: projectIDs, MemberID: userID, Admin: int16(shared.RoleAdmin)})
 	if err != nil {
 		return false, fmt.Errorf("look for a project he is the only admin of: %w", err)
 	}

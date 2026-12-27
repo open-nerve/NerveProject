@@ -235,7 +235,7 @@ func TestAccessProjectsConvertsProjectsAnswer(t *testing.T) {
 	}
 }
 
-// fakeIssueProjects answers project's IssueProjects of one project, web,
+// fakeIssueProjects answers the ports of project issue uses, of one project, web,
 // and records each question; err, when set, is every answer's failure.
 type fakeIssueProjects struct {
 	deleted        map[uuid.UUID]time.Time
@@ -250,7 +250,9 @@ type fakeIssueProjects struct {
 	mentionIDs          []uuid.UUID
 	mentionMembers      []project.IssueMemberVisibility
 	web                 uuid.UUID
-	locked              project.IssueProject
+	locked              project.ProjectFacts
+	askedContext        context.Context
+	intakeOn, intakeIDs []uuid.UUID
 	states              []project.IssueState
 	labels              []project.IssueLabel
 	roles               map[uuid.UUID]shared.Role
@@ -259,19 +261,17 @@ type fakeIssueProjects struct {
 	asked               []string
 }
 
-func (f *fakeIssueProjects) ProjectWorkspace(_ context.Context, id uuid.UUID) (uuid.UUID, bool, error) {
-	f.asked = append(f.asked, "workspace")
-	return f.locked.WorkspaceID, id == f.web, f.err
+// provided is project's Provide, every port of it this fake.
+func (f *fakeIssueProjects) provided() project.Provided {
+	return project.Provided{Projects: askedProjects(f.byID), Members: f, Catalogs: f, Directory: f, IssueNumbers: f}
 }
 
-func (f *fakeIssueProjects) LockIssueProject(_ context.Context, id uuid.UUID) (project.IssueProject, bool, error) {
-	f.asked = append(f.asked, "lock")
-	return f.locked, id == f.web, f.err
-}
-
-func (f *fakeIssueProjects) LockIssueProjects(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]project.IssueProject, error) {
-	f.asked = append(f.asked, fmt.Sprint("lock ", ids))
-	return map[uuid.UUID]project.IssueProject{f.web: f.locked}, f.err
+func (f *fakeIssueProjects) byID(ctx context.Context, what string, ids []uuid.UUID) (map[uuid.UUID]project.ProjectFacts, error) {
+	f.asked, f.askedContext = append(f.asked, fmt.Sprint(what, " ", ids)), ctx
+	if !slices.Contains(ids, f.web) {
+		return nil, f.err
+	}
+	return map[uuid.UUID]project.ProjectFacts{f.web: f.locked}, f.err
 }
 
 func (f *fakeIssueProjects) NextIssueSequence(context.Context, uuid.UUID) (int, error) {
@@ -279,8 +279,8 @@ func (f *fakeIssueProjects) NextIssueSequence(context.Context, uuid.UUID) (int, 
 	return 7, f.err
 }
 
-func (f *fakeIssueProjects) IssueStates(context.Context, uuid.UUID) ([]project.IssueState, error) {
-	f.asked = append(f.asked, "states")
+func (f *fakeIssueProjects) IssueStates(_ context.Context, id uuid.UUID) ([]project.IssueState, error) {
+	f.asked = append(f.asked, "states "+id.String())
 	return f.states, f.err
 }
 
@@ -289,23 +289,9 @@ func (f *fakeIssueProjects) IssueLabels(_ context.Context, _ uuid.UUID, ids []uu
 	return f.labels, f.err
 }
 
-func (f *fakeIssueProjects) ActiveRoles(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]shared.Role, error) {
-	f.asked = append(f.asked, fmt.Sprint("roles ", ids))
+func (f *fakeIssueProjects) Roles(_ context.Context, id uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]shared.Role, error) {
+	f.asked = append(f.asked, fmt.Sprint("roles ", id, " ", ids))
 	return f.roles, f.err
-}
-
-// assetProjectFake answers project's AssetProject with answer for the
-// project web alone, or its error, and records the context it was asked
-// in; every other question as fakeIssueProjects.
-type assetProjectFake struct {
-	*fakeIssueProjects
-	answer project.AssetProject
-	ctx    context.Context
-}
-
-func (f *assetProjectFake) AssetProject(ctx context.Context, id uuid.UUID) (project.AssetProject, bool, error) {
-	f.ctx = ctx
-	return f.answer, id == f.web, f.err
 }
 
 // issueProjects hands issue project's answers to the same questions: the
@@ -319,24 +305,25 @@ func TestIssueProjectsConvertsProjectsAnswers(t *testing.T) {
 	web, acme, ann, bug, ui := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	backlog := project.IssueState{ID: uuid.NewV7(), Name: "Backlog", Group: "backlog", Default: true}
 	done := project.IssueState{ID: uuid.NewV7(), Name: "Done", Group: "completed"}
-	fake := &fakeIssueProjects{web: web, locked: project.IssueProject{WorkspaceID: acme, Archived: true, DefaultAssigneeID: &ann, Identifier: "WEB", ArchiveIn: 9},
+	fake := &fakeIssueProjects{web: web, locked: project.ProjectFacts{ID: web, WorkspaceID: acme, Archived: true, DefaultAssigneeID: &ann, Identifier: "WEB", ArchiveIn: 9, IntakeView: true},
 		states: []project.IssueState{backlog, done}, labels: []project.IssueLabel{{ID: bug, Name: "Bug"}, {ID: ui, Name: "UI"}},
 		roles: map[uuid.UUID]shared.Role{ann: shared.RoleMember}}
-	p := issueProjects{projects: fake}
+	p := newIssueProjects(fake.provided())
 	ctx := context.Background()
 
 	if w, found, err := p.Find(ctx, web); err != nil || !found || w != acme {
 		t.Errorf("Find() = %s, %v, %v; want acme, found", w, found, err)
 	}
 	if l, found, err := p.Lock(ctx, web); err != nil || !found ||
-		l != (issue.LockedProject{WorkspaceID: acme, Archived: true, DefaultAssigneeID: &ann, Identifier: "WEB", ArchiveIn: 9}) {
+		l != (issue.LockedProject{WorkspaceID: acme, Archived: true, DefaultAssigneeID: &ann, Identifier: "WEB", ArchiveIn: 9, IntakeView: true}) {
 		t.Errorf("Lock() = %+v, %v, %v; want web as locked, found", l, found, err)
 	}
-	if _, found, _ := p.Lock(ctx, uuid.NewV7()); found {
+	other := uuid.NewV7()
+	if _, found, _ := p.Lock(ctx, other); found {
 		t.Error("Lock() of another project found it")
 	}
 	if l, err := p.LockMany(ctx, []uuid.UUID{acme, web}); err != nil || !maps.Equal(l, map[uuid.UUID]issue.LockedProject{web: {WorkspaceID: acme,
-		Archived: true, DefaultAssigneeID: &ann, Identifier: "WEB", ArchiveIn: 9}}) {
+		Archived: true, DefaultAssigneeID: &ann, Identifier: "WEB", ArchiveIn: 9, IntakeView: true}}) {
 		t.Errorf("LockMany() = %+v, %v; want web as locked", l, err)
 	}
 	if n, err := p.Next(ctx, web); err != nil || n != 7 {
@@ -352,8 +339,9 @@ func TestIssueProjectsConvertsProjectsAnswers(t *testing.T) {
 	if got, err := p.Roles(ctx, web, []uuid.UUID{ann}); err != nil || !maps.Equal(got, fake.roles) {
 		t.Errorf("Roles() = %v, %v; want ann's", got, err)
 	}
-	if want := []string{"workspace", "lock", "lock", fmt.Sprint("lock ", []uuid.UUID{acme, web}), "next", "states",
-		fmt.Sprint("labels ", []uuid.UUID{bug, ui}), fmt.Sprint("roles ", []uuid.UUID{ann})}; !slices.Equal(fake.asked, want) {
+	if want := []string{fmt.Sprint("find ", []uuid.UUID{web}), fmt.Sprint("lock ", []uuid.UUID{web}), fmt.Sprint("lock ", []uuid.UUID{other}),
+		fmt.Sprint("lock ", []uuid.UUID{acme, web}), "next", "states " + web.String(),
+		fmt.Sprint("labels ", []uuid.UUID{bug, ui}), fmt.Sprint("roles ", web, " ", []uuid.UUID{ann})}; !slices.Equal(fake.asked, want) {
 		t.Errorf("project was asked %q, want %q", fake.asked, want)
 	}
 
@@ -382,19 +370,19 @@ func TestIssueProjectsConvertsProjectsAnswers(t *testing.T) {
 	t.Run("the asset path's project", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		for _, answer := range []project.AssetProject{{Archived: true}, {IntakeView: true}} {
-			f := &assetProjectFake{fakeIssueProjects: &fakeIssueProjects{web: web}, answer: answer}
-			p := issueProjects{projects: f}
+		for _, answer := range []project.ProjectFacts{{Archived: true}, {IntakeView: true}} {
+			f := &fakeIssueProjects{web: web, locked: answer}
+			p := newIssueProjects(f.provided())
 			want := issue.AssetProject{Archived: answer.Archived, IntakeView: answer.IntakeView}
-			if got, found, err := p.AssetProject(ctx, web); err != nil || !found || got != want || f.ctx != ctx {
-				t.Errorf("AssetProject() = %+v, %v, %v in %v; want %+v, found", got, found, err, f.ctx, want)
+			if got, found, err := p.AssetProject(ctx, web); err != nil || !found || got != want || f.askedContext != ctx {
+				t.Errorf("AssetProject() = %+v, %v, %v in %v; want %+v, found", got, found, err, f.askedContext, want)
 			}
 			if _, found, err := p.AssetProject(ctx, acme); err != nil || found {
 				t.Errorf("AssetProject() of another project = %v, %v; want not found", found, err)
 			}
 		}
-		f := &assetProjectFake{fakeIssueProjects: &fakeIssueProjects{web: web, err: failure}}
-		if _, _, err := (issueProjects{projects: f}).AssetProject(ctx, web); !errors.Is(err, failure) {
+		f := &fakeIssueProjects{web: web, err: failure}
+		if _, _, err := newIssueProjects(f.provided()).AssetProject(ctx, web); !errors.Is(err, failure) {
 			t.Errorf("AssetProject() = %v, want %v", err, failure)
 		}
 	})
@@ -433,7 +421,7 @@ func TestIssueMentionMembersConversion(t *testing.T) {
 	t.Parallel()
 	projectID, memberID := uuid.NewV7(), uuid.NewV7()
 	f := &fakeIssueProjects{mentionMembers: []project.IssueMemberVisibility{{ID: memberID, Role: shared.RoleGuest, OwnOnly: true}}}
-	p := issueProjects{projects: f}
+	p := newIssueProjects(f.provided())
 	got, err := p.MentionMembers(context.Background(), projectID, []uuid.UUID{memberID})
 	if err != nil || !slices.Equal(got, []issue.MemberVisibility{{ID: memberID, Role: shared.RoleGuest, OwnOnly: true}}) || f.mentionProject != projectID || !slices.Equal(f.mentionIDs, []uuid.UUID{memberID}) {
 		t.Fatal(got, err, f.mentionProject, f.mentionIDs)
@@ -450,13 +438,9 @@ func (f *fakeIssueProjects) HistoricalIssueProjects(ctx context.Context, workspa
 	return f.historical, f.err
 }
 
-func (f *fakeIssueProjects) UndeletedIssueProjectIDs(ctx context.Context, wid uuid.UUID) ([]uuid.UUID, error) {
+func (f *fakeIssueProjects) UndeletedIDs(ctx context.Context, wid uuid.UUID) ([]uuid.UUID, error) {
 	f.asked = append(f.asked, fmt.Sprint("undeleted ", wid))
 	return []uuid.UUID{f.web}, f.err
-}
-func (f *fakeIssueProjects) ShareIssueProjects(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	f.asked = append(f.asked, fmt.Sprint("share ", ids))
-	return map[uuid.UUID]uuid.UUID{f.web: f.locked.WorkspaceID}, f.err
 }
 
 // Wrong directory selection or altered ids
@@ -464,8 +448,8 @@ func (f *fakeIssueProjects) ShareIssueProjects(ctx context.Context, ids []uuid.U
 func TestIssueDraftDirectoryPorts(t *testing.T) {
 	t.Parallel()
 	wid, pid := uuid.NewV7(), uuid.NewV7()
-	f := &fakeIssueProjects{web: pid, locked: project.IssueProject{WorkspaceID: wid}}
-	p := issueProjects{projects: f}
+	f := &fakeIssueProjects{web: pid, locked: project.ProjectFacts{WorkspaceID: wid}}
+	p := newIssueProjects(f.provided())
 	ctx := context.Background()
 	ids, err := p.UndeletedIDs(ctx, wid)
 	if err != nil || !slices.Equal(ids, []uuid.UUID{pid}) {
@@ -486,7 +470,7 @@ func TestIssueDraftDirectoryPorts(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := &fakeWorkspaceDirectory{names: map[uuid.UUID]string{wid: "acme"}, workspaces: map[string]workspace.DirectoryEntry{"acme": {ID: wid}}}
-	w := issueWorkspaces{directory: dir}
+	w := workspaceIDs{directory: dir}
 	found, err := w.ShareWorkspaceByID(ctx, wid)
 	if err != nil || !found || !slices.Equal(dir.asked, []string{"share by id acme"}) {
 		t.Fatalf("found=%v err=%v calls=%v", found, err, dir.asked)
@@ -501,12 +485,12 @@ func TestIssueDraftDirectoryPorts(t *testing.T) {
 	}
 }
 
-func (f *fakeIssueProjects) AllUndeletedIssueProjectIDs(ctx context.Context) ([]uuid.UUID, error) {
+func (f *fakeIssueProjects) UndeletedProjectIDs(ctx context.Context) ([]uuid.UUID, error) {
 	f.asked = append(f.asked, "all undeleted")
 	return []uuid.UUID{f.web}, f.err
 }
 
-func (f *fakeIssueProjects) DeletedIssueProjects(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]time.Time, error) {
+func (f *fakeIssueProjects) DeletedAt(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]time.Time, error) {
 	f.deletedIDs, f.deletedContext = ids, ctx
 	return f.deleted, f.err
 }
@@ -520,12 +504,12 @@ func TestIssueProjectsDeletedAt(t *testing.T) {
 	f := &fakeIssueProjects{deleted: map[uuid.UUID]time.Time{id: at}}
 	type deletionContextKey struct{}
 	ctx := context.WithValue(context.Background(), deletionContextKey{}, "transaction")
-	got, err := (issueProjects{projects: f}).DeletedAt(ctx, []uuid.UUID{id})
+	got, err := newIssueProjects(f.provided()).DeletedAt(ctx, []uuid.UUID{id})
 	if err != nil || !maps.Equal(got, f.deleted) || f.deletedContext != ctx || !slices.Equal(f.deletedIDs, []uuid.UUID{id}) {
 		t.Fatal(got, err, f.deletedIDs)
 	}
 	f.err = errors.New("deletion directory unavailable")
-	if _, err := (issueProjects{projects: f}).DeletedAt(ctx, nil); err != f.err {
+	if _, err := newIssueProjects(f.provided()).DeletedAt(ctx, nil); err != f.err {
 		t.Fatal("original error lost", err)
 	}
 }

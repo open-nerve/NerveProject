@@ -43,7 +43,7 @@ func TestReadableIsAuthorizeOnTheMatrixSeed(t *testing.T) {
 		keys[s.project(p.key)] = p.key
 	}
 	projects := slices.SortedFunc(maps.Keys(keys), uuid.UUID.Compare)
-	named := func(grants []access.Grant) []string {
+	named := func(grants []shared.ProjectGrant) []string {
 		var out []string
 		for _, g := range grants {
 			name, ok := keys[g.ProjectID]
@@ -67,7 +67,7 @@ func TestReadableIsAuthorizeOnTheMatrixSeed(t *testing.T) {
 				if err != nil {
 					t.Fatalf("%s: Readable(%s, %s) = %v", pass, c, slug, err)
 				}
-				var want []access.Grant
+				var want []shared.ProjectGrant
 				for _, p := range projects {
 					grant, err := auth.Authorize(ctx, actor, "issue.read", shared.Target{WorkspaceID: s.workspace(slug), ProjectID: p})
 					switch {
@@ -81,7 +81,7 @@ func TestReadableIsAuthorizeOnTheMatrixSeed(t *testing.T) {
 					default:
 						t.Fatalf("%s: Authorize(%s, %s, %s) = %v", pass, c, slug, keys[p], err)
 					}
-					want = append(want, access.Grant{ProjectID: p, OwnOnly: grant.OwnOnly})
+					want = append(want, shared.ProjectGrant{ProjectID: p, OwnOnly: grant.OwnOnly})
 				}
 				if !slices.Equal(got, want) {
 					t.Errorf("%s: %s in %s: Readable %q, Authorize allows %q", pass, c, slug, named(got), named(want))

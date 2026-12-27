@@ -28,8 +28,8 @@ type relating struct {
 func newRelate() (*app.CreateIssueRelations, *world, *fakeRelations, uuid.UUID, relating) {
 	_, w, id := newUpdate()
 	r := relating{
-		near: domain.Issue{ID: nearID, WorkspaceID: acme, ProjectID: web, SequenceID: 8, Name: "Near", StateID: backlog.ID, CreatedByID: &bob},
-		far:  domain.Issue{ID: farID, WorkspaceID: acme, ProjectID: ops, SequenceID: 3, Name: "Far", CreatedByID: &carol},
+		near: domain.Issue{IssueSummary: domain.IssueSummary{ID: nearID, WorkspaceID: acme, ProjectID: web, SequenceID: 8, Name: "Near", StateID: backlog.ID, CreatedByID: &bob}},
+		far:  domain.Issue{IssueSummary: domain.IssueSummary{ID: farID, WorkspaceID: acme, ProjectID: ops, SequenceID: 3, Name: "Far", CreatedByID: &carol}},
 	}
 	w.issues.others = map[uuid.UUID]domain.Issue{r.near.ID: r.near, r.far.ID: r.far}
 	w.project.across = map[uuid.UUID]app.LockedProject{ops: {WorkspaceID: acme, Identifier: "OPS"}}
@@ -40,7 +40,7 @@ func newRelate() (*app.CreateIssueRelations, *world, *fakeRelations, uuid.UUID, 
 
 // relateOver is createIssueRelations over w's locks and rel.
 func relateOver(w *world, rel *fakeRelations) *app.CreateIssueRelations {
-	return app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: discardEvents{}, Locks: w.locks, Relations: rel, Clock: clockAt{at: clockNow, log: w.log}})
+	return app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: discardEvents{}, Locks: w.locks, Answers: w.answers, Relations: rel, Clock: clockAt{at: clockNow, log: w.log}})
 }
 
 // reaching are the calls of alice's addition of relations from the work
@@ -103,7 +103,7 @@ func TestCreateIssueRelationsRelatesTheWorkItemToOthers(t *testing.T) {
 			}
 			others := []uuid.UUID{r.near.ID, r.far.ID}
 			calls := slices.Concat(reaching(id, r), []string{line("Related", id, others), "Now", line("InsertRelations", 2),
-				line("MarkChanged", sorted([]uuid.UUID{id, r.near.ID, r.far.ID})), line("InsertActivities", 4), line("GetIssues", others),
+				line("MarkChanged", sorted([]uuid.UUID{id, r.near.ID, r.far.ID})), line("InsertActivities", 4), line("UnfilteredIssueSummaries", others),
 				counted(others...)})
 			if !slices.Equal(w.log.calls, calls) {
 				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
@@ -133,7 +133,7 @@ func TestCreateIssueRelationsRelatesTheWorkItemToOthers(t *testing.T) {
 			var want []app.IssueRelation
 			for n, o := range []domain.Issue{r.near, r.far} {
 				o.UpdatedByID, o.UpdatedAt, o.SubIssuesCount = &alice, clockNow, []int{2, 0}[n]
-				want = append(want, app.IssueRelation{ID: rel.inserted[n].ID, Type: tt.kind, Issue: o, CreatedAt: clockNow})
+				want = append(want, app.IssueRelation{ID: rel.inserted[n].ID, Type: tt.kind, Issue: o.IssueSummary, CreatedAt: clockNow})
 			}
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("Execute() = %+v, want %+v", got, want)
@@ -269,7 +269,7 @@ type relateCase struct {
 // again under the locks (reachUnder), after reaching's calls up to it.
 func TestCreateIssueRelationsStopsAtAFailingPort(t *testing.T) {
 	for _, port := range []string{"GetIssue", "Authorize", line("GetIssue", farID), line("Authorize", alice, domain.ActionRead, acme, ops),
-		"LockMany", "Related", "InsertRelations", "MarkChanged", "InsertActivities", "GetIssues", "SubIssueCounts"} {
+		"LockMany", "Related", "InsertRelations", "MarkChanged", "InsertActivities", "UnfilteredIssueSummaries", "SubIssueCounts"} {
 		t.Run(port, func(t *testing.T) {
 			uc, w, _, id, _ := newRelate()
 			w.log.fail = port

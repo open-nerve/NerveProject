@@ -20,10 +20,12 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/notification/adapter/http"
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/notification/adapter/postgres"
+	riveradapter "github.com/open-nerve/NerveProject/server/internal/modules/notification/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -33,14 +35,12 @@ type Provided struct {
 	store  *postgresadapter.Store
 }
 
-// Provide builds, over pool, the notification module's purge: its one
-// table, which no other table references, so the module purges before the
-// issue module (M7 design 4.3); and the store its subscribers write through
-// in the publishing transaction.
+// Provide builds, over pool, the notification module's purge, and the store
+// its subscribers write through in the publishing transaction.
 func Provide(pool *pgxpool.Pool) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
-		Purger: purge.New([]purge.Step{{Table: "notifications", Delete: store.PurgeNotifications}}),
+		Purger: store.Purger(),
 		store:  store,
 	}
 }
@@ -56,7 +56,7 @@ type Issues interface {
 	app.GuestRule
 }
 
-// LockedIssue, IssueColumns, StateName, Decision, Grant and IssueRef are
+// LockedIssue, IssueColumns, StateName, Decision and IssueRef are
 // the values the module's ports answer or take, which bootstrap converts
 // the issue, the project and the access modules' into and out of.
 type (
@@ -64,7 +64,6 @@ type (
 	IssueColumns = app.IssueColumns
 	StateName    = app.StateName
 	Decision     = domain.Decision
-	Grant        = app.Grant
 	IssueRef     = domain.IssueRef
 )
 
@@ -80,10 +79,9 @@ type Deps struct {
 	// Readers is the access module's Decider, converted: the recheck of
 	// the recipients (spec 2.7).
 	Readers app.Readers
-	// JobTx runs the jobs' transactions, the deletion's short ones and the
-	// fan-out's: each lock wait at most database.lock_timeout, no write
-	// gate, and a lock failure kept as PostgreSQL's for River's retry
-	// (bootstrap/transactions.go).
+	// JobTx runs the fan-out's transactions: each lock wait at most
+	// database.lock_timeout, no write gate, and a lock failure kept as
+	// PostgreSQL's for River's retry (bootstrap/transactions.go).
 	JobTx shared.TxManager
 	// Workspaces is the workspace module's directory, converted: a
 	// workspace by its slug (P1c spec 2.2).
@@ -106,20 +104,19 @@ type Deps struct {
 	// LOCKED, R5): each lock wait at most database.lock_timeout, answered
 	// server_busy past it (bootstrap/transactions.go, spec 2.7 step 4).
 	Tx shared.TxManager
-	// RuntimeNow is the monotonic clock of the deletion job's budget and of
-	// its wait for the project's work items.
-	RuntimeNow   func() time.Time
-	DeleteBatch  int
-	DeleteBudget time.Duration
-	Logger       *slog.Logger
+	// Deletions run the module's deletion job, as every module's.
+	Deletions *rowdeletion.Runner
+	// RuntimeNow is the clock of the deletion job's wait for the project's
+	// work items.
+	RuntimeNow func() time.Time
+	Logger     *slog.Logger
 }
 
 // Module is the notification module.
 type Module struct {
-	uc           httpadapter.UseCases
-	fanout       *app.Fanout
-	deleteRows   *app.DeleteRows
-	deleteBudget time.Duration
+	uc         httpadapter.UseCases
+	fanout     *app.Fanout
+	deleteRows *rowdeletion.Worker[riveradapter.DeleteRowsArgs]
 }
 
 // New builds the module from d.
@@ -136,9 +133,9 @@ func New(d Deps) *Module {
 		},
 		fanout: app.NewFanout(app.FanoutDeps{Lock: d.Issues, Issues: d.Issues, Projects: d.Projects, Readers: d.Readers,
 			GuestRule: d.Issues, Rows: store, Tx: d.JobTx, Logger: d.Logger}),
-		deleteRows: app.NewDeleteRows(app.DeleteRowsDeps{Issues: d.Issues, Rows: store, Tx: d.JobTx, RuntimeNow: d.RuntimeNow,
-			Batch: d.DeleteBatch, Budget: d.DeleteBudget}),
-		deleteBudget: d.DeleteBudget,
+		deleteRows: &rowdeletion.Worker[riveradapter.DeleteRowsArgs]{Runner: d.Deletions,
+			Steps: rowdeletion.Steps{rowdeletion.ProjectScope: store.ProjectDeletion()},
+			Hold:  app.NewIssueWait(d.Issues, d.RuntimeNow).Remain},
 	}
 }
 

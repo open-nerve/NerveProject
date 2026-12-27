@@ -44,7 +44,7 @@ func newAssetCompleteWorldLogging(t *testing.T, logger *slog.Logger, configure f
 		}
 		return components, err
 	}
-	a, err := newAppWithFactories(t.Context(), cfg, logger, migrations.FS(), testWebUI, appFactories{pool: requests.pool, assets: factory})
+	a, err := newAppWith(t.Context(), cfg, logger, migrations.FS(), testWebUI, appFactories{pool: requests.pool, assets: factory})
 	if err != nil {
 		t.Fatal(err)
 	}

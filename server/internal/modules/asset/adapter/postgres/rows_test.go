@@ -11,7 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
@@ -128,11 +127,11 @@ func TestAssetRevisionAndDeletionStamp(t *testing.T) {
 	if _, err := w.store.SaveAsset(t.Context(), a); !errors.Is(err, domain.ErrAssetScopeChanged) {
 		t.Fatalf("stale overwrite=%v", err)
 	}
-	stamp := app.DeletionStamp{At: w.now.Add(time.Hour), By: &w.remover}
+	stamp := domain.DeletionStamp{At: w.now.Add(time.Hour), By: &w.remover}
 	if err := w.store.DeleteScopeRows(t.Context(), domain.ScopeIssue, w.issue, stamp); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.store.DeleteScopeRows(t.Context(), domain.ScopeIssue, w.issue, app.DeletionStamp{At: stamp.At.Add(time.Hour), By: &w.user}); err != nil {
+	if err := w.store.DeleteScopeRows(t.Context(), domain.ScopeIssue, w.issue, domain.DeletionStamp{At: stamp.At.Add(time.Hour), By: &w.user}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := w.store.FindAsset(t.Context(), a.ID)

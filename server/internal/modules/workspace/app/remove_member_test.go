@@ -19,7 +19,7 @@ import (
 func newRemoveMember() (*app.RemoveWorkspaceMember, *membersFixture, *fakeTx) {
 	f := newMembers()
 	tx := &fakeTx{}
-	return app.NewRemoveWorkspaceMember(f.workspaces, f.profiles, f.projects, f.auth, tx, clockAt{at: clockNow}), f, tx
+	return app.NewRemoveWorkspaceMember(app.RemoveMemberDeps{Members: f.workspaces, Profiles: f.profiles, Projects: f.projects, Auth: f.auth, Tx: tx, Clock: clockAt{at: clockNow}}), f, tx
 }
 
 // removalCalls are the calls up to the decision on removing the membership
@@ -202,7 +202,7 @@ func TestRemoveWorkspaceMemberRefusals(t *testing.T) {
 	for _, tt := range tests {
 		f := newMembers()
 		tx := &fakeTx{}
-		uc := app.NewRemoveWorkspaceMember(f.workspaces, f.profiles, f.projects, f.auth, tx, clockAt{clockNow, f.log})
+		uc := app.NewRemoveWorkspaceMember(app.RemoveMemberDeps{Members: f.workspaces, Profiles: f.profiles, Projects: f.projects, Auth: f.auth, Tx: tx, Clock: clockAt{clockNow, f.log}})
 		if tt.set != nil {
 			tt.set(f)
 		}

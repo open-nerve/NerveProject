@@ -182,16 +182,21 @@ type DeliveryStore interface {
 	// sealed and its deletion; found is false only when its row is gone,
 	// purged, which ends the attempt.
 	HookForDelivery(ctx context.Context, id uuid.UUID) (h DeliveryHook, found bool, err error)
-	// Disable turns the undeleted webhook id that is on off for reason only
-	// while the fact the attempt judged on stands: for
-	// domain.DisabledOwnerNotAdmin it is still owner's, for
-	// domain.DisabledSecretUnavailable its secret still sealed under keyID.
-	// Otherwise it writes nothing, and the next attempt judges again: the
-	// attempt read the row without a lock, and an admin may have taken it
-	// over or given it a new secret since. written tells whether it wrote:
+	// DisableForOwner turns the undeleted webhook id that is on off for
+	// domain.DisabledOwnerNotAdmin only while the fact the attempt judged on
+	// stands: it is still owner's. Otherwise it writes nothing, and the next
+	// attempt judges again: the attempt read the row without a lock, and an
+	// admin may have taken it over since. written tells whether it wrote:
 	// not when the fact changed, it is off already or deleted (M8 P2d spec
-	// §2.3). Another reason is an error.
-	Disable(ctx context.Context, id uuid.UUID, reason domain.DisabledReason, owner uuid.UUID, keyID [16]byte) (written bool, err error)
+	// §2.3).
+	DisableForOwner(ctx context.Context, id, owner uuid.UUID) (written bool, err error)
+	// DisableForSecret is DisableForOwner for
+	// domain.DisabledSecretUnavailable, whose fact is that the webhook's
+	// secret is still sealed under keyID.
+	DisableForSecret(ctx context.Context, id uuid.UUID, keyID [16]byte) (written bool, err error)
+	// DisableForBacklog turns the webhook id, while it is on and undeleted,
+	// off for domain.DisabledBacklog.
+	DisableForBacklog(ctx context.Context, id uuid.UUID) error
 	// RecordFailure counts a failed request of the undeleted webhook id at
 	// at, on the business clock, in its failures in a row, the first of them
 	// keeping its moment (failing_since). Only when final, the delivery's

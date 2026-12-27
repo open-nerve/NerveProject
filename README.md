@@ -104,7 +104,7 @@ make          # 查看所有命令
 
 - `api/openapi.yaml` 是入口，列出所有路径；各模块的描述在 `api/modules/<模块>.yaml`，公共组件在 `api/common.yaml`。
 - 改完描述后执行 `make gen`，把生成的文件和描述一起提交：
-  - `make gen-go`：只需要 Go。生成 Go 接口层（`server/internal/modules/<模块>/adapter/http/gen/server.gen.go`、`server/internal/platform/httpserver/apigen/`）；每个模块的请求体结构表与查询参数表（同一目录的 `bodyshape.gen.go`、`paramshape.gen.go`，由 `server/tools/bodyshapegen` 读同一份接口描述生成，服务端据此在 handler 之前拒绝不合契约的请求体与查询参数）；sqlc 按 `server/sqlc.yaml` 从 `server/internal/modules/<模块>/adapter/postgres/queries/*.sql` 生成的查询代码（`adapter/postgres/gen/`；sqlc 以 `CGO_ENABLED=0` 运行，不需要 C 编译器）；以及从源码导出的 `api/problem-codes.json`：每个错误码的 HTTP 状态，与模块的码在 `detail` 里说的话。平时由 `archtest` 的同一个测试核它与源码相等，改了错误码的定义要重新生成。
+  - `make gen-go`：只需要 Go。生成 Go 接口层（`server/internal/modules/<模块>/adapter/http/gen/server.gen.go`、`server/internal/platform/httpserver/apigen/`）；每个模块的请求体结构表与查询参数表（同一目录的 `bodyshape.gen.go`、`paramshape.gen.go`，由 `server/tools/bodyshapegen` 读同一份接口描述生成，服务端据此在 handler 之前拒绝不合契约的请求体与查询参数）；sqlc 按 `server/sqlc.yaml` 从 `server/internal/modules/<模块>/adapter/postgres/queries/*.sql` 生成的查询代码（`adapter/postgres/gen/`；sqlc 以 `CGO_ENABLED=0` 运行，不需要 C 编译器）；以及从源码导出的两份：`api/problem-codes.json` 是每个错误码的 HTTP 状态，与模块的码在 `detail` 里说的话；`api/testdata/access-rules.json` 是授权规则表判给每种角色的结果，前端的 `core/store/user/access-rules.test.ts` 拿它核按角色显隐的判断。平时由写出它们的同一个测试核与源码相等，改了错误码的定义或授权规则要重新生成；规则改了而前端没跟上，前端那一条会红，但只限它表里列着的那些判断（store 与 `core/lib` 里的函数）：组件与钩子自己列角色的（`allowPermissions`）、后来新写而没有加进表的，都不在内，要自己去找。没有判断对着核的动作写在那条测试的末尾，新加的动作不在表里也不在那里就红。
   - `make gen-web`：打包好的 `api/dist/openapi.yaml`，以及 TS 客户端 `web/packages/api-client` 的类型，需要 Node（先执行 `pnpm install`）。它还由 `tools/public-api.mjs` 从 `api/dist/openapi.yaml` 写出 `server/internal/platform/apidoc/openapi.json`：这是给外人看的那一份，nerve 以 `go:embed` 编进程序，字节入库，`make gen-check` 一并核对。它与 dist 说同样的话，只有两处不同。一是把文档页不显示的错误码写成文字：每个操作的说明末尾是它的码与状态，总说明末尾是全部码的目录（状态、一句话，本地存储的地址答的码也在内）；那句话取自 Go 的错误定义，没有现成一句的码写在 `api/openapi.yaml` 的 `x-problem-code-notes`，多了少了脚本都会停。二是凡是回答或 Webhook 负载里有的对象，都不写 `additionalProperties: false`，只在请求里出现的才写：nerve 以后加属性，照这一份生成的客户端与接收端不该因此失败；请求与回答共用的对象因此也不写，可请求里多出来的属性照样被拒绝，总说明的 Compatibility 一节写明了。自己的测试仍用全部封闭的 dist，多出来的属性照样会红。`platform/apidoc` 的测试核这两样，手改在 server 的测试里也会红。
 - 生成的文件不要手改。`make gen-check` 会重新生成一遍，检查生成物已经提交、没有差异；持续集成也执行这项检查。
 - `make gen-check` 的 web 一半（`make gen-check-web`）先执行 `make lint-api`：以 `api/redocly.yaml` 的规则 lint 打包后的 `api/dist/openapi.yaml`。规则以 `all` 起、全开，与惯例冲突的逐条关掉，理由写在那个文件的注释里；redocly 升级时新加的规则会在这里显出来，当场决定开或关。`make lint-api` 不先打包：改了接口描述，先 `make gen-web`。它报的位置是 dist 的行列与 JSON 指针（如 `#/paths/~1api~1v0~1me/get`）：路径在 `api/openapi.yaml` 的 `paths` 里查到它所在的模块文件（`modules/<模块>.yaml#/paths/…`），`#/components/…` 是模块文件或 `api/common.yaml` 里同名的组件，`#/webhooks/…` 与根的各项在 `api/openapi.yaml` 本身。Makefile 调 redocly 的两处（打包、lint）都带 `REDOCLY_TELEMETRY=off`（与 turbo 的 `TURBO_TELEMETRY_DISABLED=1` 同一种写法）：`api/redocly.yaml` 的 `telemetry: off` 只在配置载得进来时生效，配置写坏或找不到时 redocly 照样上报使用数据。
@@ -112,7 +112,7 @@ make          # 查看所有命令
 - 查询参数只写在描述里：一个操作只收它声明的，每个至多一次（声明为数组、`explode` 不是 `false` 的可以重复），值要合它声明的类型（布尔只收 `true`、`false`，整数，UUID）；不合的由 `platform/httpserver` 一处按生成的表回答 422。400 只给读不出来的请求：路径参数不合它的类型、带空字节或不是 UTF-8，必给的查询参数没给，查询串或 `cursor` 解不开。查询参数只能是文字、布尔、整数、UUID，或若干段文字：写了别的，`make gen` 会停。模块的代码不写参数名单，`bootstrap` 的整程序测试按描述逐个操作核对。
 - 每个操作都写明 `security`（需要令牌的写 `[{bearer: []}]`，公开的写 `[]`）和 `x-problem-codes`（它可能返回的错误码；所有操作都可能返回的写在 `api/openapi.yaml` 顶层）；`webhooks:` 的项（nerve 发给接收端的请求）一律写 `security: []`：根有默认的 `bearer`，不写即是说投递要令牌。`apitest` 的测试核对这些写法，模块的 handler 测试要把声明的每个错误码都返回一次，状态与 `api/problem-codes.json` 不同也会红；声明了 `forbidden` 的，`bootstrap` 的权限矩阵里还要有角色真的得到它。
 - 名字：集合的 schema 叫 `…List`，带 `next_cursor` 的一页叫 `…Page`，`PATCH` 的请求体叫 `…Update`，回答一页的 `GET` 的 `operationId` 叫 `list…`，路径参数写明是谁的 id（`{asset_id}`，不写 `{id}`），装着时刻的属性以 `_at` 结尾（例外只有 `failing_since` 与 `snoozed_till`，写在测试里）。它们是生成的客户端里的类型名、方法名与字段名，`apitest` 核对。
-- 说明写给照接口写程序的人看：平实的英文，不写设计文档的章节、Go 的包与类型、权限动作的名字（谁可以做，用话说）；提到操作用它的 `operationId`。一个字段的词是固定的就给枚举，以后会增加的在说明里用反引号列全。`apitest`、`access` 与拿得到这些词的模块的测试核对。
+- 说明写给照接口写程序的人看：平实的英文，不写设计文档的章节、Go 的包与类型、权限动作的名字（谁可以做，用话说），也不写 nerve 锁了什么（只说调用方得到什么），泛指调用方用 they；说明长的，先一句“发什么、得到什么”，拒绝按先后编号排在最后；提到操作用它的 `operationId`。一个字段的词是固定的就给枚举，以后会增加的在说明里用反引号列全。`apitest`、`access` 与拿得到这些词的模块的测试核对。
 - `make lint` 依次执行 `make lint-go`（golangci-lint）和 `make lint-web`（关键词守卫，每条页面故事都在某一份三浏览器配置里或在 `tools/browsers.mjs` 写明理由，`.oxlintrc.json` 按文件生效的规则列的每一项都还对得上文件，前端的类型检查、oxlint 警告数核对、格式检查、中英文翻译键一致性检查，以及 `tools/` 下脚本的 lint、`tools/` 和根目录配置文件的格式检查）。
 
 ## 前端
@@ -215,7 +215,7 @@ M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filt
    docker compose logs nerve
    ```
 7. 打开 `http://127.0.0.1:8080`（地址与端口由 `NERVE_BIND`、`NERVE_PORT` 改；放在公网上要在前面加反向代理与 HTTPS，“运维”的“反向代理”“HTTPS”），登录，照新手引导填资料、建工作区。
-8. 停与起：`stop` 至多等 45 秒（`stop_grace_period`；停机最坏约 41 秒，“运维”的“停机”），库与文件留在两个卷里。`docker compose down -v` 会删掉这两个卷，要留的部署上不要用；它按项目名找、不按目录（`compose.yaml` 把项目名写死为 `nerve`，在别的目录里执行删的也是这一个部署）。
+8. 停与起：`stop` 至多等 45 秒（`stop_grace_period`；停机最坏约 41 秒，“运维”的“停机”），库与文件留在两个卷里。`docker compose down -v` 会删掉这两个卷，要留的部署上不要用；它按项目名找、不按目录（`compose.yaml` 把项目名写死为 `nerve`，在别的目录里执行删的也是这一个部署）。两行紧接着执行时，28.3 之前的 Docker 偶尔来不及把容器记成停了，`up` 说 `db` `exited (0)`：再执行一次 `up` 即可。
    ```bash
    docker compose stop
    docker compose up -d --wait
@@ -359,11 +359,9 @@ rm compose.override.yaml && docker compose up -d --wait
 | `jobs` | `default_workers`、`periodic_workers`、`webhook_workers`、`shutdown_timeout` | 后台任务（River）各队列的 worker 数、停机时等任务的时长 | “后台任务与自动归档”“数据库的连接数”“停机” |
 | `workspace` | `creation_enabled` | 能否经接口建工作区 | “建工作区” |
 | `instance` | `source_url` | 运行的构建的源码地址：帮助菜单的“源代码”与 `GET /api/v0/instance` 的 `source_url` | “源码地址” |
-| `cleanup` | `purge_after`、`purge_interval`、`purge_batch`、`expire_logs_interval`、`expire_logs_batch`、`expire_logs_budget` | 软删的行的物理清理、过期记录的清理 | “后台删除、保留与冻结”“接口调用日志” |
-| `issue` | `trim_versions_interval`、`delete_batch`、`delete_budget`、`auto_archive_interval`、`write_gate.per_project`、`write_gate.max_wait`、`write_gate.max_queue` | 工作项的维护任务与写闸门 | “后台删除、保留与冻结”“工作项的写闸门” |
-| `planning` | `delete_batch`、`delete_budget`、`freeze_interval` | 迭代与模块的删除行、已结束迭代的冻结 | “后台删除、保留与冻结” |
-| `notification` | `delete_batch`、`delete_budget` | 通知的删除行 | “后台删除、保留与冻结”“通知表不设保留期” |
-| `navigation` | `delete_batch`、`delete_budget` | 视图、收藏与最近访问的删除行 | “后台删除、保留与冻结” |
+| `cleanup` | `purge_after`、`purge_interval`、`purge_batch`、`delete_batch`、`delete_budget`、`expire_logs_interval`、`expire_logs_batch`、`expire_logs_budget` | 已删除的项目与工作区名下的行的软删、软删的行的物理清理、过期记录的清理 | “后台删除、保留与冻结”“接口调用日志” |
+| `issue` | `trim_versions_interval`、`auto_archive_interval`、`write_gate.per_project`、`write_gate.max_wait`、`write_gate.max_queue` | 工作项的维护任务与写闸门 | “后台删除、保留与冻结”“工作项的写闸门” |
+| `planning` | `freeze_interval` | 已结束迭代的冻结 | “后台删除、保留与冻结” |
 | `files` | `upload_ttl`、`operation_timeout`、`cleanup_interval`、`cleanup_batch`、`cleanup_budget`、`size_limit`、`driver`、`local.root`、`s3.endpoint`、`s3.region`、`s3.bucket`、`s3.prefix`、`s3.path_style`、`s3.access_key_id`、`s3.access_key_id_file`、`s3.secret_access_key`、`s3.secret_access_key_file`、`s3.session_token`、`s3.session_token_file`、`min_transfer_bytes_per_second`、`transfer_grace`、`transfer_idle_timeout`、`max_transfer_duration`、`max_concurrent_uploads`、`upload_rate`、`max_concurrent_reads`、`read_rate` | 上传与清理、文件大小的上限、存储（本地或 S3）、传输的速率与期限、上传与读取各自的并发与限流 | “本地文件存储”“S3 存储” |
 | `log` | `level`、`format` | 日志的级别与格式 | “日志” |
 <!-- config-reference:end -->
@@ -378,23 +376,17 @@ rm compose.override.yaml && docker compose up -d --wait
 
 - **后台任务的失败**：每次失败记一条日志，还会再试的是 WARN `job failed; trying again`，放弃了的是 ERROR `job failed; given up`（任务里出了 panic 时是 `job panicked`，带调用栈）。都写明任务的种类（`kind`）、编号（`job_id`，即 `river_job` 的 `id`，参数在那一行的 `args` 里）、第几次、上限与原因。周期任务不与自己重叠：默认每天一次的三个（自动归档、描述版本保留、物理清理）失败之后约 6 分钟内一共试 5 次，别的只试一次；次数用完就等下一个间隔，从头再来。进程被强杀时没跑完的任务不记日志：River 之后把它们救回，次数用完的就放弃（“停机”），`river_job` 那一行的 `errors` 里写着 `Stuck job rescued by JobRescuer`。
 
-- **后台删除、保留与冻结（M4/P9、M6/P1、M6/P4、M7/P1b、M7/P3b）**：以下十三项支持同名环境覆盖；test的三个周期间隔（`cleanup.purge_interval`、`issue.trim_versions_interval`、`planning.freeze_interval`）为2s，其他默认值与基础配置相同。启动会记录有效配置，非法值启动失败。
+- **后台删除、保留与冻结（M4/P9、M6/P1、M6/P4、M7/P1b、M7/P3b）**：以下七项支持同名环境覆盖；test的三个周期间隔（`cleanup.purge_interval`、`issue.trim_versions_interval`、`planning.freeze_interval`）为2s，其他默认值与基础配置相同。启动会记录有效配置，非法值启动失败。
 
   | 配置 | 默认 | 环境变量 | 合法值 |
   |---|---|---|---|
   | `cleanup.purge_after` | `1440h`（60天） | `NERVE_CLEANUP__PURGE_AFTER` | `≥1h5m`（签出的文件地址最长的期限） |
   | `cleanup.purge_interval` | `24h` | `NERVE_CLEANUP__PURGE_INTERVAL` | `≥1s` |
   | `cleanup.purge_batch` | `1000` | `NERVE_CLEANUP__PURGE_BATCH` | `1..2147483647` |
+  | `cleanup.delete_batch` | `1000` | `NERVE_CLEANUP__DELETE_BATCH` | `1..2147483647` |
+  | `cleanup.delete_budget` | `45s` | `NERVE_CLEANUP__DELETE_BUDGET` | `>0`且`≤4m` |
   | `issue.trim_versions_interval` | `24h` | `NERVE_ISSUE__TRIM_VERSIONS_INTERVAL` | `≥1s` |
-  | `issue.delete_batch` | `1000` | `NERVE_ISSUE__DELETE_BATCH` | `1..2147483647` |
-  | `issue.delete_budget` | `45s` | `NERVE_ISSUE__DELETE_BUDGET` | `>0`且`≤4m` |
-  | `planning.delete_batch` | `1000` | `NERVE_PLANNING__DELETE_BATCH` | `1..2147483647` |
-  | `planning.delete_budget` | `45s` | `NERVE_PLANNING__DELETE_BUDGET` | `>0`且`≤4m` |
   | `planning.freeze_interval` | `1h` | `NERVE_PLANNING__FREEZE_INTERVAL` | `≥1s` |
-  | `notification.delete_batch` | `1000` | `NERVE_NOTIFICATION__DELETE_BATCH` | `1..2147483647` |
-  | `notification.delete_budget` | `45s` | `NERVE_NOTIFICATION__DELETE_BUDGET` | `>0`且`≤4m` |
-  | `navigation.delete_batch` | `1000` | `NERVE_NAVIGATION__DELETE_BATCH` | `1..2147483647` |
-  | `navigation.delete_budget` | `45s` | `NERVE_NAVIGATION__DELETE_BUDGET` | `>0`且`≤4m` |
 
   `cleanup.purge_deleted` 是一个无参周期任务，一次读取业务时钟固定截止点，依次调用asset→notification→navigation→issue→planning→project→workspace→identity。每表按id键集分批、每批独立提交，只选择 `deleted_at < cutoff`；精确截止点和较新的直接候选保留。父行的CASCADE可带走仍活或较新的子行。不物理删除账户；会话仍由原会话清理任务负责。
 
@@ -402,13 +394,13 @@ rm compose.override.yaml && docker compose up -d --wait
 
   `issue.trim_description_versions` 对每个未删除项目分别加N锁、开事务；已归档项目和工作项仍参与。只保留活工作项的活版本按 `last_saved_at DESC,id DESC` 排序的最新20条，不产生审计改写、动态或事件。软删版本由purge回收。
 
-  项目/工作区DELETE在原事务同步完成M3行，并投递 `issue.delete_rows`；每个本次删除项目一条project任务，工作区另投一条workspace_drafts任务（零项目也投，更早删除的项目不重归属）。提交后即使issue行尚未分批软删，相关API已不可见；204不表示后台任务全部完成。任务始终沿用原请求At/By。同一事务里还为每个本次删除项目投递一条 `planning.delete_rows`（参数为项目id与原At/By），按 `planning.delete_batch` 分批软删该项目的迭代、模块、模块成员、模块链接与迭代页、模块页的个人偏好（`cycles → modules → module_members → module_links → cycle_user_properties → module_user_properties`，父先于子），不取项目锁，超出 `planning.delete_budget` 时由River续跑；工作项在迭代、模块里的归属（`cycle_issues`、`module_issues`）是issue的表，随 `issue.delete_rows` 软删。
+  项目/工作区DELETE在原事务同步完成M3行，并投递 `issue.delete_rows`；每个本次删除项目一条project任务，工作区另投一条workspace_drafts任务（零项目也投，更早删除的项目不重归属）。提交后即使issue行尚未分批软删，相关API已不可见；204不表示后台任务全部完成。任务始终沿用原请求At/By。同一事务里还为每个本次删除项目投递一条 `planning.delete_rows`（参数为项目id与原At/By），按 `cleanup.delete_batch` 分批软删该项目的迭代、模块、模块成员、模块链接与迭代页、模块页的个人偏好（`cycles → modules → module_members → module_links → cycle_user_properties → module_user_properties`，父先于子），不取项目锁，超出 `cleanup.delete_budget` 时由River续跑；工作项在迭代、模块里的归属（`cycle_issues`、`module_issues`）是issue的表，随 `issue.delete_rows` 软删。
 
-  `notification.fanout`（M7/P1b）在 `default` 队列：工作项、评论、链接、关联、附件的写与自动归档有可通知的变化时，订阅者在写的同一事务里投递（一次发布的一批事件一次批量插入），参数是事件本身，描述与评论的 HTML 置空；nerve 自己的写（自动归档）的任务以最低优先级插入，几万个的积压在后台排空（每 100 毫秒至多取 `jobs.default_workers` 个）时，人的写的通知与别的任务排在它前面；别的任务持续到得比排空快时它们一直等，之后照常发出。任务先以 `FOR SHARE` 锁工作项行（已删除则什么都不写），之后只做不加锁的读，按此刻的 `issue.read` 与只看自己复核收件人，一条 `INSERT … ON CONFLICT DO NOTHING` 写出 `notifications`，重试不多写；超时30秒、最多5次；等锁超过 `database.lock_timeout` 时出错交River重试。工作项删除在原事务软删它的通知；项目/工作区删除为每个项目投一条 `notification.delete_rows`：先等该项目的工作项都被 `issue.delete_rows` 软删（每500毫秒snooze一次，以任务的创建时刻计满1小时仍未删完就报错交River退避），再按 `notification.delete_batch` 分批软删，超出 `notification.delete_budget` 时续跑。见 [P1b spec](docs/v0/M7-collaboration/specs/P1b-notification-core.md) §2.8、§2.9。
+  `notification.fanout`（M7/P1b）在 `default` 队列：工作项、评论、链接、关联、附件的写与自动归档有可通知的变化时，订阅者在写的同一事务里投递（一次发布的一批事件一次批量插入），参数是事件本身，描述与评论的 HTML 置空；nerve 自己的写（自动归档）的任务以最低优先级插入，几万个的积压在后台排空（每 100 毫秒至多取 `jobs.default_workers` 个）时，人的写的通知与别的任务排在它前面；别的任务持续到得比排空快时它们一直等，之后照常发出。任务先以 `FOR SHARE` 锁工作项行（已删除则什么都不写），之后只做不加锁的读，按此刻的 `issue.read` 与只看自己复核收件人，一条 `INSERT … ON CONFLICT DO NOTHING` 写出 `notifications`，重试不多写；超时30秒、最多5次；等锁超过 `database.lock_timeout` 时出错交River重试。工作项删除在原事务软删它的通知；项目/工作区删除为每个项目投一条 `notification.delete_rows`：先等该项目的工作项都被 `issue.delete_rows` 软删（每500毫秒snooze一次，以任务的创建时刻计满1小时仍未删完就报错交River退避），再按 `cleanup.delete_batch` 分批软删，超出 `cleanup.delete_budget` 时续跑。见 [P1b spec](docs/v0/M7-collaboration/specs/P1b-notification-core.md) §2.8、§2.9。
 
-  已存视图、收藏与最近访问（M7/P3b、P3c、P3d）：项目/工作区删除在同一事务为每个本次删除项目投一条 `navigation.delete_rows`（参数为范围 `project`、项目id与原At/By），工作区另投一条范围 `workspace` 的（只删不属于项目的行：工作区视图、文件夹与工作区视图的收藏，零项目也投）；任务按表的步骤删，项目范围依次为视图、收藏、最近访问，工作区那一步先文件夹、后条目；不等工作项、不取项目或工作区的锁，按 `navigation.delete_batch` 以id升序分批加锁软删（已被连带软删的行不改写），超出 `navigation.delete_budget` 时续跑。迭代、模块的删除与归档、项目的归档、视图的删除在原事务里软删所有人对目标的收藏；工作项删除在原事务里软删所有人指向它的最近访问。见 [P3b spec](docs/v0/M7-collaboration/specs/P3b-views.md) §2.7、[P3c spec](docs/v0/M7-collaboration/specs/P3c-favorites.md) §2.6、[P3d spec](docs/v0/M7-collaboration/specs/P3d-recents.md) §2.6。
+  已存视图、收藏与最近访问（M7/P3b、P3c、P3d）：项目/工作区删除在同一事务为每个本次删除项目投一条 `navigation.delete_rows`（参数为范围 `project`、项目id与原At/By），工作区另投一条范围 `workspace` 的（只删不属于项目的行：工作区视图、文件夹与工作区视图的收藏，零项目也投）；任务按表的步骤删，项目范围依次为视图、收藏、最近访问，工作区那一步先文件夹、后条目；不等工作项、不取项目或工作区的锁，按 `cleanup.delete_batch` 以id升序分批加锁软删（已被连带软删的行不改写），超出 `cleanup.delete_budget` 时续跑。迭代、模块的删除与归档、项目的归档、视图的删除在原事务里软删所有人对目标的收藏；工作项删除在原事务里软删所有人指向它的最近访问。见 [P3b spec](docs/v0/M7-collaboration/specs/P3b-views.md) §2.7、[P3c spec](docs/v0/M7-collaboration/specs/P3c-favorites.md) §2.6、[P3d spec](docs/v0/M7-collaboration/specs/P3d-recents.md) §2.6。
 
-  删除预算采用monotonic运行时钟；还有候选时以 `JobSnooze(0)` 继续，不消耗真实失败attempt。worker超时为预算+5s，真实错误按River默认最多25次尝试。数据库阻塞不承诺必在额外5s内结束。任务失败/耗尽后窗口仍隐藏；超过保留期的父project/workspace物理清理可通过CASCADE回收子链，迟到任务无害。迟到软删与父purge恰好交叠允许原40P01交River重试收敛，不承诺全系统无死锁。
+  删除预算采用monotonic运行时钟；到预算就停在下一批之前，不先问还有没有剩余，以 `JobSnooze(0)` 让下一次运行接着做，不消耗真实失败attempt。worker超时为预算+5s，真实错误按River默认最多25次尝试。数据库阻塞不承诺必在额外5s内结束。任务失败/耗尽后窗口仍隐藏；超过保留期的父project/workspace物理清理可通过CASCADE回收子链，迟到任务无害。迟到软删与父purge恰好交叠允许原40P01交River重试收敛，不承诺全系统无死锁。
 
   六配置、runtime角色、失败/窗口及实测入口见 [P9 review](docs/v0/M4-issue-core/reviews/P9-purge-review.md)。六项目各660000行的规模原件和全部160个存活邻居读写样本见 [P9 spec附录B](docs/v0/M4-issue-core/specs/P9-purge.md)；数据只代表记录的机器/数据库/池/缓存与observer条件，M8继续承担部署与超目标规模评估。
 

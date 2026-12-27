@@ -13,6 +13,13 @@ import (
 // word too few one he never learns of.
 func TestTheContractNamesTheOrdersAndTheGroups(t *testing.T) {
 	contract := apitest.Load(t)
+	var orders []ListOrder
+	for field, order := range listOrders {
+		orders = append(orders, ListOrder(field))
+		if !order.ascendingOnly {
+			orders = append(orders, ListOrder("-"+field))
+		}
+	}
 	var groups []ListGroup
 	for scope := range maps.Keys(listGroups) {
 		groups = append(groups, listGroups[scope]...)
@@ -21,7 +28,7 @@ func TestTheContractNamesTheOrdersAndTheGroups(t *testing.T) {
 		field string
 		takes []string
 	}{
-		{"order_by", inOrder(listOrders)}, {"group_by", inOrder(groups)}, {"sub_group_by", inOrder(groups)},
+		{"order_by", inOrder(orders)}, {"group_by", inOrder(groups)}, {"sub_group_by", inOrder(groups)},
 	} {
 		if got := slices.Sorted(slices.Values(contract.Enum(t, "IssueListDisplayFilters", tt.field))); !slices.Equal(got, tt.takes) {
 			t.Errorf("the contract's words of %s are %q; the lists take %q", tt.field, got, tt.takes)

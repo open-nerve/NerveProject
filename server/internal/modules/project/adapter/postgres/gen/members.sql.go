@@ -91,19 +91,21 @@ func (q *Queries) EndMember(ctx context.Context, arg EndMemberParams) (int64, er
 
 const hasOtherAdmin = `-- name: HasOtherAdmin :one
 SELECT EXISTS (SELECT 1 FROM project_members
-               WHERE project_id = $1 AND member_id <> $2 AND role = 20 AND is_active
+               WHERE project_id = $1 AND member_id <> $2 AND role = $3::smallint
+                 AND is_active
                  AND deleted_at IS NULL)
 `
 
 type HasOtherAdminParams struct {
 	ProjectID uuid.UUID
 	MemberID  uuid.UUID
+	Admin     int16
 }
 
 // leaveProject, under the project's FOR NO KEY UPDATE (M3 design 3.7 rule 1): whether the project has an active admin
 // other than the account.
 func (q *Queries) HasOtherAdmin(ctx context.Context, arg HasOtherAdminParams) (bool, error) {
-	row := q.db.QueryRow(ctx, hasOtherAdmin, arg.ProjectID, arg.MemberID)
+	row := q.db.QueryRow(ctx, hasOtherAdmin, arg.ProjectID, arg.MemberID, arg.Admin)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err

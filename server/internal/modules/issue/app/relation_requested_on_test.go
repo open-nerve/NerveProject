@@ -18,7 +18,7 @@ func TestRelationEventsNameTheEndTheyWereRequestedOn(t *testing.T) {
 	t.Run("blocking asked on the work item, stored as the other's blocked_by", func(t *testing.T) {
 		_, w, rel, id, r := newRelate()
 		p := &recordedEvents{t: t}
-		uc := app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: p, Locks: w.locks, Relations: rel, Clock: clockAt{at: clockNow, log: w.log}})
+		uc := app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: p, Locks: w.locks, Answers: w.answers, Relations: rel, Clock: clockAt{at: clockNow, log: w.log}})
 		if _, err := uc.Execute(as(alice), id, domain.Blocking, []uuid.UUID{r.far.ID}); err != nil {
 			t.Fatal(err)
 		}

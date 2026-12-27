@@ -19,7 +19,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 )
 
-// The store keeps the webhooks' chains of pending deliveries (chains.sql, app.Chains, M8 P2d spec §2.5): the rows of
+// The store keeps the webhooks' chains of pending deliveries (chains.sql, app/chain_ports.go, M8 P2d spec §2.5): the rows of
 // webhook_deliveries and the chain's three columns of webhooks, chain_id, chain_beat_at and wake_at (00058).
 
 // chainStarts is a write transaction's set of webhooks whose chains start just before it commits, and the start its
@@ -49,7 +49,7 @@ func (s *Store) StartAtCommit(ctx context.Context, webhookIDs []uuid.UUID, start
 	return nil
 }
 
-// InsertDeliveries inserts ds in one statement, none a test delivery (app.Chains): never tried, no step error, first
+// InsertDeliveries inserts ds in one statement, none a test delivery (app.DeliveryChains): never tried, no step error, first
 // due at its Due, its changes JSON, an empty list for none. The foreign key's check holds each webhook's row FOR KEY
 // SHARE until the transaction ends (R2).
 func (s *Store) InsertDeliveries(ctx context.Context, ds []app.PendingDelivery) error {
@@ -79,7 +79,7 @@ func (s *Store) InsertDeliveries(ctx context.Context, ds []app.PendingDelivery) 
 }
 
 // StartChains opens a chain for each of webhookIDs without one, in id order, and answers those it opened, each with
-// its workspace and new token (app.Chains, R2, R17).
+// its workspace and new token (app.ChainStarter, R2, R17).
 func (s *Store) StartChains(ctx context.Context, webhookIDs []uuid.UUID, now time.Time) ([]app.Chain, error) {
 	rows, err := s.queries(ctx).StartChains(ctx, gen.StartChainsParams{Ids: webhookIDs, Now: now})
 	if err != nil {
@@ -99,7 +99,7 @@ func chainsOf[Row gen.StartChainsRow | gen.WakeChainsRow | gen.ReclaimChainsRow]
 	return out
 }
 
-// Beat records the chain's check-in at now while chainID is the webhook's token (app.Chains, R12).
+// Beat records the chain's check-in at now while chainID is the webhook's token (app.DrainedChain, R12).
 func (s *Store) Beat(ctx context.Context, webhookID, chainID uuid.UUID, now time.Time) (bool, error) {
 	n, err := s.queries(ctx).Beat(ctx, gen.BeatParams{ID: webhookID, ChainID: chainID, Now: now})
 	if err != nil {
@@ -108,7 +108,7 @@ func (s *Store) Beat(ctx context.Context, webhookID, chainID uuid.UUID, now time
 	return n > 0, nil
 }
 
-// HoldsChain tells, without a lock, whether chainID is the webhook's token (app.Chains, R12).
+// HoldsChain tells, without a lock, whether chainID is the webhook's token (app.DrainedChain, R12).
 func (s *Store) HoldsChain(ctx context.Context, webhookID, chainID uuid.UUID) (bool, error) {
 	held, err := s.queries(ctx).HoldsChain(ctx, gen.HoldsChainParams{ID: webhookID, ChainID: chainID})
 	if err != nil {
@@ -118,7 +118,7 @@ func (s *Store) HoldsChain(ctx context.Context, webhookID, chainID uuid.UUID) (b
 }
 
 // EnqueuePing inserts the test delivery d at the head of its webhook's chain, or coalesces it into the pending one
-// (app.Chains, R10).
+// (app.PingChains, R10).
 func (s *Store) EnqueuePing(ctx context.Context, d app.PendingDelivery) (uuid.UUID, error) {
 	return enqueuePing(ctx, s.queries(ctx), d)
 }
@@ -153,7 +153,7 @@ func enqueuePing(ctx context.Context, q pingQueries, d app.PendingDelivery) (uui
 	return uuid.UUID{}, fmt.Errorf("enqueue a test delivery of webhook %s: the pending one ended twice before it was read", d.WebhookID)
 }
 
-// Head reads the chain's head while chainID is the webhook's token (app.Chains, R4, R12): its pending test delivery,
+// Head reads the chain's head while chainID is the webhook's token (app.DrainedChain, R4, R12): its pending test delivery,
 // else its row due by now earliest.
 func (s *Store) Head(ctx context.Context, webhookID, chainID uuid.UUID, now time.Time) (app.HeadRow, app.HeadState, error) {
 	q := s.queries(ctx)
@@ -193,7 +193,7 @@ func pending(ctx context.Context, q *gen.Queries, webhookID uuid.UUID, now time.
 	return head, true, nil
 }
 
-// Finish deletes the row id (app.Chains).
+// Finish deletes the row id (app.DrainedChain).
 func (s *Store) Finish(ctx context.Context, id uuid.UUID) error {
 	if err := s.queries(ctx).FinishDelivery(ctx, id); err != nil {
 		return fmt.Errorf("end pending delivery %s: %w", id, err)
@@ -201,7 +201,7 @@ func (s *Store) Finish(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-// Reschedule counts an attempt of the row id and makes it due at at (app.Chains).
+// Reschedule counts an attempt of the row id and makes it due at at (app.DrainedChain).
 func (s *Store) Reschedule(ctx context.Context, id uuid.UUID, at time.Time) error {
 	if err := s.queries(ctx).RescheduleDelivery(ctx, gen.RescheduleDeliveryParams{ID: id, At: at}); err != nil {
 		return fmt.Errorf("reschedule pending delivery %s: %w", id, err)
@@ -210,7 +210,7 @@ func (s *Store) Reschedule(ctx context.Context, id uuid.UUID, at time.Time) erro
 }
 
 // RecordStepError counts a step's error on the row id, makes it due at at and answers how many it has had; 0 for a
-// row that is gone (app.Chains, R12).
+// row that is gone (app.DrainedChain, R12).
 func (s *Store) RecordStepError(ctx context.Context, id uuid.UUID, at time.Time) (int, error) {
 	n, err := s.queries(ctx).RecordStepError(ctx, gen.RecordStepErrorParams{ID: id, At: at})
 	switch {
@@ -223,7 +223,7 @@ func (s *Store) RecordStepError(ctx context.Context, id uuid.UUID, at time.Time)
 }
 
 // EndDeliveries deletes at most batch of the webhook's rows, its pending test delivery only when withPing, and
-// answers how many (app.Chains, R8).
+// answers how many (app.DrainedChain, R8).
 func (s *Store) EndDeliveries(ctx context.Context, webhookID uuid.UUID, withPing bool, batch int) (int, error) {
 	limit, err := batchOf(batch)
 	if err != nil {
@@ -236,7 +236,7 @@ func (s *Store) EndDeliveries(ctx context.Context, webhookID uuid.UUID, withPing
 	return int(n), nil
 }
 
-// EndIfIdle ends the chain chainID of the webhook unless something is due, in the transaction ctx carries (app.Chains,
+// EndIfIdle ends the chain chainID of the webhook unless something is due, in the transaction ctx carries (app.DrainedChain,
 // R2): ① the fence, the webhook's row FOR UPDATE; ② a statement after, the head's two probes, by now read once the
 // lock is held: a write the fence waited for made its row due at a moment it read before it committed, so no later
 // than this one as long as both moments come from one clock that never goes back, this process's runtime clock; ③ the
@@ -264,7 +264,7 @@ func (s *Store) EndIfIdle(ctx context.Context, webhookID, chainID uuid.UUID, now
 	return false, false, nil
 }
 
-// WakeChains opens a chain for at most batch of the webhooks without one whose wake_at is by now (app.Chains, R11).
+// WakeChains opens a chain for at most batch of the webhooks without one whose wake_at is by now (app.RelinkChains, R11).
 func (s *Store) WakeChains(ctx context.Context, now time.Time, batch int) ([]app.Chain, error) {
 	limit, err := batchOf(batch)
 	if err != nil {
@@ -278,7 +278,7 @@ func (s *Store) WakeChains(ctx context.Context, now time.Time, batch int) ([]app
 }
 
 // ReclaimChains gives at most batch of the chains whose beat is before cutoff a new token and a beat at now
-// (app.Chains, R12).
+// (app.RelinkChains, R12).
 func (s *Store) ReclaimChains(ctx context.Context, now, cutoff time.Time, batch int) ([]app.Chain, error) {
 	limit, err := batchOf(batch)
 	if err != nil {
@@ -291,7 +291,7 @@ func (s *Store) ReclaimChains(ctx context.Context, now, cutoff time.Time, batch 
 	return chainsOf(rows), nil
 }
 
-// DropDeliveries deletes at most batch of all the pending rows and answers how many (app.Chains, R11).
+// DropDeliveries deletes at most batch of all the pending rows and answers how many (app.RelinkChains, R11).
 func (s *Store) DropDeliveries(ctx context.Context, batch int) (int, error) {
 	limit, err := batchOf(batch)
 	if err != nil {
@@ -302,14 +302,6 @@ func (s *Store) DropDeliveries(ctx context.Context, batch int) (int, error) {
 		return 0, fmt.Errorf("drop the pending deliveries: %w", err)
 	}
 	return int(n), nil
-}
-
-// DisableForBacklog turns the webhook, while on and undeleted, off for backlog (app.Chains, R9).
-func (s *Store) DisableForBacklog(ctx context.Context, webhookID uuid.UUID) error {
-	if err := s.queries(ctx).DisableForBacklog(ctx, webhookID); err != nil {
-		return fmt.Errorf("turn webhook %s off for its backlog: %w", webhookID, err)
-	}
-	return nil
 }
 
 // batchOf is batch as the statements' LIMIT takes it, from 1 to 2147483647.

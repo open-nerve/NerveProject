@@ -8,7 +8,7 @@ import {
   inviteAndAccept,
   slugFor,
 } from "../../fixtures/api";
-import { byId, expectIssuePage } from "../../fixtures/assert/issue";
+import { byId, expectGroupPage, expectIssuePage } from "../../fixtures/assert/issue";
 import { bearer, newAccount } from "../../fixtures/auth";
 import { createIssue, issuesListed, listIssues, updateIssue, type IssueQuery } from "../../fixtures/issues";
 import { stateIds } from "../../fixtures/states";
@@ -85,7 +85,7 @@ test("I3 (API): state groups and priority-label lanes count unique issues; compl
       await previous;
       if (!cursor) throw new Error("group omitted a real cursor");
       const page = await read({ group_by: "state_id", group_key: key, cursor });
-      expectIssuePage(page, [id], ids.length, index < ids.length - 2);
+      expectGroupPage(page, [id], ids.length, 5, index < ids.length - 2);
       cursor = page.next_cursor;
     }, Promise.resolve());
   }, Promise.resolve());
@@ -139,7 +139,7 @@ test("I3 (API): state groups and priority-label lanes count unique issues; compl
           sub_group_key: key,
           cursor,
         });
-        expectIssuePage(page, [id], ids.length, index < ids.length - 2);
+        expectGroupPage(page, [id], ids.length, 5, index < ids.length - 2);
         cursor = page.next_cursor;
       }, Promise.resolve());
     }, Promise.resolve());
@@ -164,7 +164,7 @@ test("I3 (API): state groups and priority-label lanes count unique issues; compl
   expect(cGroup).toMatchObject({ total: 2, data: [{ id: p1.id }] });
   if (!cGroup?.next_cursor) throw new Error("C group needs second page");
   const second = await read({ label_id: [a.id], group_by: "label_id", group_key: c.id, cursor: cGroup.next_cursor });
-  expectIssuePage(second, [p2.id], 2);
+  expectGroupPage(second, [p2.id], 2, 3);
   expect(second.data?.[0]).toMatchObject({ label_ids: both, assignee_ids: [x.id] });
   // Use the public client directly: CSV alternatives and repeated dates must
   // work without a fixture-only query serializer.

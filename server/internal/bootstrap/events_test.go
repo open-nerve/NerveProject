@@ -270,7 +270,7 @@ func TestPlanningEventDirectory(t *testing.T) {
 	if !reflect.DeepEqual(planning.EventTypes(), want) {
 		t.Error("caller mutation changed module directory")
 	}
-	all, err := newDispatcher(eventTypes(), slices.Concat(issue.Subscribers(issue.Provide(nil, nil), nil), navigation.Subscribers(navigation.Provide(nil), nil)))
+	all, err := newDispatcher(eventTypes(), slices.Concat(issue.Subscribers(issue.Provide(nil, nil), noInserts{}), navigation.Subscribers(navigation.Provide(nil), noInserts{})))
 	if err != nil {
 		t.Fatal(err)
 	}

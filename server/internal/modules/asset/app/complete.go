@@ -53,7 +53,7 @@ func (u *Complete) Execute(ctx context.Context, id uuid.UUID) (domain.Asset, err
 		budget -= time.Since(started)
 		reclaimed = expired
 	}
-	if isPublished(reserved) {
+	if reserved.Published() {
 		return reserved, nil
 	}
 	var verified verifiedObject
@@ -85,7 +85,7 @@ func (u *Complete) reserve(ctx context.Context, actor shared.Actor, before domai
 		if err := completionPlacement(before, row, held.Hosts[0]); err != nil {
 			return err
 		}
-		if isPublished(row) {
+		if row.Published() {
 			var err error
 			reserved, err = u.d.Publication.Bind(ctx, row, actor.UserID, held.At)
 			return err
@@ -97,13 +97,13 @@ func (u *Complete) reserve(ctx context.Context, actor shared.Actor, before domai
 			return domain.ErrAssetTooLarge
 		}
 		for _, key := range reclaimed {
-			removeReclaimed(&row.Metadata, key)
+			row.Metadata.RemoveReclaimed(key)
 		}
 		now := u.d.RuntimeNow()
 		var err error
 		if len(row.Metadata.Candidates) < domain.MaxCandidates {
-			candidate, err = reserveCandidate(&row, now)
-		} else if expired, _ = claim(candidateRecords(&row.Metadata), now); len(expired) == 0 {
+			candidate, err = row.ReserveCandidate(now)
+		} else if expired = row.Metadata.ClaimAttempts(now); len(expired) == 0 {
 			err = domain.AssetBusy(firstSafe(row.Metadata.Candidates).Sub(now))
 		}
 		if err != nil {
@@ -144,7 +144,7 @@ func (u *Complete) finish(ctx context.Context, actor shared.Actor, before domain
 		if err := completionPlacement(before, row, held.Hosts[0]); err != nil {
 			return err
 		}
-		if isPublished(row) {
+		if row.Published() {
 			var err error
 			result, err = u.d.Publication.Bind(ctx, row, actor.UserID, held.At)
 			return err
@@ -152,7 +152,7 @@ func (u *Complete) finish(ctx context.Context, actor shared.Actor, before domain
 		if externalErr != nil {
 			return externalErr
 		}
-		if err := publishCandidate(&row, candidate, verified, u.d.RuntimeNow(), held.At, actor.UserID); err != nil {
+		if err := row.PublishCandidate(candidate, verified.info.ETag, verified.proof, u.d.RuntimeNow(), held.At, actor.UserID); err != nil {
 			return err
 		}
 		var err error
@@ -167,18 +167,4 @@ func (u *Complete) finish(ctx context.Context, actor shared.Actor, before domain
 		return domain.Asset{}, err
 	}
 	return result, nil
-}
-
-func reserveCandidate(row *domain.Asset, now time.Time) (domain.Candidate, error) {
-	key, err := domain.NewObjectKey('o', row.ID, uuid.New())
-	if err != nil {
-		return domain.Candidate{}, err
-	}
-	lease := now.UTC().Add(domain.CandidateLease)
-	candidate := domain.Candidate{ObjectRecord: domain.ObjectRecord{Key: key, Phase: domain.ObjectActive, SafeAfter: lease.Add(domain.CandidateSettleGrace), Size: row.Size, ContentType: row.ContentType}, LeaseUntil: lease}
-	row.Metadata.Candidates = append(row.Metadata.Candidates, candidate)
-	return candidate, nil
-}
-func isPublished(row domain.Asset) bool {
-	return row.Uploaded && row.Metadata.Final != nil && row.Metadata.Final.Phase == domain.ObjectActive
 }

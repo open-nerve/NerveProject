@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"testing"
 	"time"
@@ -224,12 +225,12 @@ func newPlanningRouteWithSubscribers(t *testing.T, pool *pgxpool.Pool, tx shared
 	if err != nil {
 		t.Fatal(err)
 	}
-	return newRoute(t, planning.New(planning.Deps{Pool: pool, Tx: tx, ReadTx: postgres.NewTxManager(pool, 2*time.Second, postgres.ReadOnlySnapshot()), JobTx: tx, RuntimeNow: time.Now,
+	return newRoute(t, planning.New(planning.Deps{Pool: pool, Tx: tx, ReadTx: postgres.NewTxManager(pool, 2*time.Second, postgres.ReadOnlySnapshot()), JobTx: tx,
 		LinkCrawls: inserter, Events: events,
-		DeleteBatch: 1000, DeleteBudget: 45 * time.Second, WriteGate: newWriteGate(testIssueConfig.WriteGate), Clock: c,
-		Authorizer: authorizerOn(pool), Projects: planningProjects{projects: project.Provide(pool, nil).PlanningProjects},
+		WriteGate: newWriteGate(testIssueConfig.WriteGate), Clock: c,
+		Authorizer: authorizerOn(pool), Projects: newPlanningProjects(project.Provide(pool, nil)),
 		IssueStats:    planningIssues{stats: issue.Provide(pool, nil).PlanningStats},
-		IssueTransfer: planningTransfer{transfer: issue.New(issue.Deps{Pool: pool, BatchEvents: events}).PlanningTransfer()}, ListSettings: issue.Provide(pool, nil).ListSettings}).Register)
+		IssueTransfer: planningTransfer{transfer: issue.New(issue.Deps{Pool: pool, BatchEvents: events, Logger: slog.New(slog.DiscardHandler)}).PlanningTransfer()}, ListSettings: issue.Provide(pool, nil).ListSettings}).Register)
 }
 
 // createsCycle is name's creation of a cycle in Web with the body body

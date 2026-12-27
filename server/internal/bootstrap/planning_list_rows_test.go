@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"reflect"
 	"slices"
@@ -275,12 +276,11 @@ func TestPlanningListsReadEachPageOnceInOneSnapshot(t *testing.T) {
 	}
 	probe := &progressProbe{pool: w.pool}
 	route := newRoute(t, planning.New(planning.Deps{Pool: w.pool, Tx: postgres.NewTxManager(w.pool, 2*time.Second),
-		ReadTx: postgres.NewTxManager(w.pool, 2*time.Second, postgres.ReadOnlySnapshot()), JobTx: postgres.NewTxManager(w.pool, 2*time.Second),
-		RuntimeNow: time.Now, DeleteBatch: 1000, DeleteBudget: 45 * time.Second,
+		ReadTx: postgres.NewTxManager(w.pool, 2*time.Second, postgres.ReadOnlySnapshot()), JobTx: postgres.NewTxManager(w.pool, 2*time.Second), LinkCrawls: noInserts{},
 		WriteGate: newWriteGate(testIssueConfig.WriteGate), Clock: clock.System{}, Authorizer: authorizerOn(w.pool),
-		Projects:      probedProjects{planningProjects: planningProjects{projects: project.Provide(w.pool, nil).PlanningProjects}, p: probe},
+		Projects:      probedProjects{planningProjects: newPlanningProjects(project.Provide(w.pool, nil)), p: probe},
 		IssueStats:    probedStats{planningIssues: planningIssues{stats: issue.Provide(w.pool, nil).PlanningStats}, p: probe},
-		IssueTransfer: planningTransfer{transfer: issue.New(issue.Deps{Pool: w.pool, BatchEvents: discardIssueEvents{}}).PlanningTransfer()},
+		IssueTransfer: planningTransfer{transfer: issue.New(issue.Deps{Pool: w.pool, BatchEvents: discardIssueEvents{}, Logger: slog.New(slog.DiscardHandler)}).PlanningTransfer()},
 		ListSettings:  issue.Provide(w.pool, nil).ListSettings}).Register)
 	for path, want := range map[string][]string{
 		"/api/v0/projects/" + w.web.String() + "/cycles":  {"facts", "groups", "counts", "assignees"},

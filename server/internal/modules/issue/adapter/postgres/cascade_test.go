@@ -48,12 +48,12 @@ func TestStateInUse(t *testing.T) {
 	}
 }
 
-// DetachLabels, asked for Bug and UI, soft-deletes their undeleted rows on
+// DetachLabel, asked for Bug and UI, soft-deletes their undeleted rows on
 // every work item, Bug's on one and UI's on two, at the moment and by the
 // account given, and keeps every other column of them; Feature's rows, and
 // Bug's row on one deleted before, keep every column (M4 design 3.6). A
 // failed write is its failure and changes nothing.
-func TestDetachLabels(t *testing.T) {
+func TestDetachLabel(t *testing.T) {
 	s, pool := newStore(t)
 	alice, bob := newAccount(t, pool, "alice@corp.com"), newAccount(t, pool, "bob@corp.com")
 	web := newProject(t, pool, newWorkspace(t, pool, "acme"), "WEB")
@@ -74,7 +74,7 @@ func TestDetachLabels(t *testing.T) {
 	}
 	rows, auditsBefore := rowsAsText(t, pool, "issue_labels"), audits(t, pool, "issue_labels")
 	at := now.Add(time.Hour)
-	if err := s.DetachLabels(ctx, []uuid.UUID{bug, ui}, bob, at); err != nil {
+	if err := s.DetachLabel(ctx, []uuid.UUID{bug, ui}, bob, at); err != nil {
 		t.Fatal(err)
 	}
 	detached := []uuid.UUID{onOne.IDs[0], onTwo.IDs[0]} // Bug's row on one, UI's on two
@@ -94,10 +94,10 @@ func TestDetachLabels(t *testing.T) {
 
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
-	if err := s.DetachLabels(cancelled, []uuid.UUID{feature}, bob, at); !errors.Is(err, context.Canceled) {
-		t.Errorf("DetachLabels() = %v; want context.Canceled", err)
+	if err := s.DetachLabel(cancelled, []uuid.UUID{feature}, bob, at); !errors.Is(err, context.Canceled) {
+		t.Errorf("DetachLabel() = %v; want context.Canceled", err)
 	}
 	if !maps.Equal(rowsAsText(t, pool, "issue_labels"), rows) || !maps.Equal(audits(t, pool, "issue_labels"), auditsAfter) {
-		t.Error("a failed DetachLabels() changed issue_labels")
+		t.Error("a failed DetachLabel() changed issue_labels")
 	}
 }

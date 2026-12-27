@@ -186,7 +186,7 @@ func TestRequestLockProbeWaitsForItsFixtureAfterUpstreamProject(t *testing.T) {
 		if sawUpstream || !slices.Contains(sample.blockers, int32(upstreamPID)) {
 			return
 		}
-		if !strings.Contains(sample.query, "LockIssueProject") || sample.locktype != "transactionid" || sample.xact == "" || sample.queryStart == "" {
+		if !strings.Contains(sample.query, "LockProjects") || sample.locktype != "transactionid" || sample.xact == "" || sample.queryStart == "" {
 			t.Fatalf("controlled upstream sample=%+v", sample)
 		}
 		sawUpstream = true

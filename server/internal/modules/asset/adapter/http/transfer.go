@@ -4,6 +4,7 @@ package httpadapter
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"net"
@@ -43,7 +44,7 @@ type Deps struct {
 	ReadVerifier   ReadVerifier
 	Uploader       Uploader
 	Reader         TransferReader
-	Files          config.FilesConfig
+	Files          config.TransferConfig
 	RuntimeNow     func() time.Time
 	Errors         ErrorWriter
 }
@@ -67,22 +68,18 @@ func NewTransfer(deps Deps) (*Transfer, error) {
 			}
 		}
 	}
-	if deps.RuntimeNow == nil || deps.Files.SizeLimit < 1 || deps.Files.SizeLimit > domain.MaxObjectSize {
-		return nil, errors.New("invalid asset transfer configuration")
+	if deps.RuntimeNow == nil {
+		return nil, errors.New("asset transfer lacks its runtime clock")
 	}
-	if _, err := deps.Files.TransferBudget(deps.Files.SizeLimit); err != nil || deps.Files.TransferIdleTimeout <= 0 || deps.Files.TransferIdleTimeout > time.Minute {
-		return nil, errors.New("invalid asset transfer budget configuration")
-	}
-	uploads, reads := deps.Files.MaxConcurrentUploads, deps.Files.MaxConcurrentReads
-	if min(uploads, reads) < 1 || max(uploads, reads) > 256 {
-		return nil, errors.New("invalid asset transfer slots configuration")
+	if err := deps.Files.ValidateTransfers(); err != nil {
+		return nil, fmt.Errorf("asset transfer: %w", err)
 	}
 	return &Transfer{
 		deps: deps,
 		// No queue: one upload too many is refused at once. The web app sends two at a time.
-		uploads: newSlots("upload", uploads, gate.Limits{}),
+		uploads: newSlots("upload", deps.Files.MaxConcurrentUploads, gate.Limits{}),
 		// The queues need no bound of their own: files.read_rate bounds what a client sends.
-		reads: newSlots("read", reads, gate.Limits{MaxQueue: math.MaxInt, MaxWait: readSlotWait}),
+		reads: newSlots("read", deps.Files.MaxConcurrentReads, gate.Limits{MaxQueue: math.MaxInt, MaxWait: readSlotWait}),
 	}, nil
 }
 

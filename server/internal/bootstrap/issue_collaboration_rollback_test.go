@@ -112,8 +112,8 @@ func TestCollaborationRollsBackPortFailures(t *testing.T) {
 				addCommentReaction(t, w, "bob", comment.ID, "128077")
 			}
 			store := issuepg.New(w.pool)
-			projects := issueProjects{projects: project.Provide(w.pool, nil).IssueProjects}
-			locks := issueapp.NewLocks(projects, store, authorizerOn(w.pool), newWriteGate(testIssueConfig.WriteGate), postgres.NewTxManager(w.pool, 2*time.Second), attachmentCounterOn(w.pool), clock.System{})
+			projects := newIssueProjects(project.Provide(w.pool, nil))
+			locks := issueapp.NewLocks(projects, store, authorizerOn(w.pool), newWriteGate(testIssueConfig.WriteGate), postgres.NewTxManager(w.pool, 2*time.Second))
 			ctx := shared.WithActor(pgtest.Soon(t), shared.Actor{UserID: w.ids["bob"]})
 			for _, port := range operation.ports {
 				t.Run(port, func(t *testing.T) {

@@ -76,7 +76,7 @@ func TestExactLocalOption(t *testing.T) {
 					return []net.Addr{&net.IPNet{IP: net.ParseIP("10.1.2.3"), Mask: net.CIDRMask(16, 32)}}, nil
 				},
 			}
-			c, err := newClient(Options{AllowCIDRs: []netip.Prefix{netip.MustParsePrefix("10.1.0.0/16")}, Version: "test-version", ExactLocal: exact}, deps)
+			c, err := newClient(Options{AllowCIDRs: []netip.Prefix{netip.MustParsePrefix("10.1.0.0/16")}, UserAgent: "Nerve/test-version", ExactLocal: exact}, deps)
 			if err != nil {
 				t.Fatal(err)
 			}

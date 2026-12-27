@@ -37,7 +37,7 @@ func joinCreate(w *world, p *fakePlanning, events shared.EventPublisher) *app.Cr
 }
 
 func joinUpdate(w *world, p *fakePlanning, events shared.EventPublisher) *app.UpdateIssue {
-	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: events, Sanitizer: descriptionSanitizer{}, Locks: w.locks, Issues: w.issues,
+	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: events, Sanitizer: descriptionSanitizer{}, Answers: w.answers, Issues: w.issues,
 		States: w.project, Labels: w.project, Members: w.project, Planning: p, Profiles: w.profiles})})
 }
 

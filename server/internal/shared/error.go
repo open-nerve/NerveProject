@@ -1,14 +1,33 @@
-// Package shared is the shared kernel: the few values that cross module
-// boundaries (M2 design 3.3). Every module returns its errors as *Error, the
-// authentication puts the Actor in the context, TxManager carries one
-// transaction through the repositories of several modules, and the
-// Authorizer decides what a caller may do in a workspace or a project (M3
-// design 3.4). It also holds the pure value rules that modules must apply
-// alike: e-mail addresses, web addresses in names, and time zones (M3 design
-// 3.13), and a link's URL, title and preview metadata (M6 design 3.2). It
-// imports only the standard library, and the platform does not import it:
-// the platform declares the small interfaces these types satisfy by
-// structure.
+// Package shared is the shared kernel: what the modules must agree on to work
+// with each other (M2 design 3.3). It holds three kinds of things.
+//
+// What passes between modules, in one shape for all: the error every module
+// returns (error.go), the caller (actor.go), the question of what they may do
+// and its answer (authorize.go), the transaction that spans several modules'
+// repositories (tx.go), and the events they publish and take (events.go), a
+// project's and a workspace's deletion built and read in one place
+// (parent_deletion.go).
+//
+// Values one module defines and others carry as they are: how a work item list
+// is shown, issue's, which project, planning and navigation keep
+// (list_settings.go), and a resource as its reader sees it, which issue,
+// planning and project render and webhook sends (rendering.go).
+//
+// Pure rules the modules must judge alike: cursors and page sizes (cursor.go,
+// page.go), days (date.go), text a database takes (text.go), e-mail addresses,
+// web addresses in names and time zones (email.go, url.go, timezone.go, M3
+// design 3.13), a link's URL, title and preview (link.go, M6 design 3.2), and
+// logos (logo.go).
+//
+// Something goes in here when two or more modules use it, it needs only the
+// standard library, and it is a value, an interface between modules or a pure
+// rule. A mechanism goes into the platform instead, in a package of its own; a
+// module's need of another is a port of its own app, though two ports look
+// alike. EachProject (each_project.go) is the one exception, a loop that opens
+// transactions: the next one belongs in the platform.
+//
+// The platform does not import this package: it declares the small interfaces
+// these types satisfy by structure.
 package shared
 
 import "time"

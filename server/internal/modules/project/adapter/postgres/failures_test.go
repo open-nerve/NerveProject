@@ -91,12 +91,6 @@ func TestAFailedReadIsAnErrorNotAnAnswer(t *testing.T) {
 	if list, err := s.ListProjects(cancelled, acme, alice, domain.Visibility{}, false); !failed(err) || list != nil {
 		t.Errorf("ListProjects() = %+v, %v; want context.Canceled, not an empty list", list, err)
 	}
-	if p, found, err := s.LockProject(cancelled, web); !failed(err) || found || p != (app.LockedProject{}) {
-		t.Errorf("LockProject() = %+v, %v, %v; want context.Canceled, not no project", p, found, err)
-	}
-	if w, found, err := s.ProjectWorkspace(cancelled, web); !failed(err) || found || w != (uuid.UUID{}) {
-		t.Errorf("ProjectWorkspace() = %s, %v, %v; want context.Canceled, not no project", w, found, err)
-	}
 	if m, err := s.Memberships(cancelled, web, []uuid.UUID{alice}); !failed(err) || m != nil {
 		t.Errorf("Memberships() = %v, %v; want context.Canceled, not none", m, err)
 	}
@@ -151,20 +145,14 @@ func TestAFailedReadIsAnErrorNotAnAnswer(t *testing.T) {
 	if has, err := s.HasChildren(cancelled, bug); !failed(err) || has {
 		t.Errorf("HasChildren() = %v, %v; want context.Canceled, not an answer", has, err)
 	}
-	if p, found, err := s.LockIssueProject(cancelled, web); !failed(err) || found || p != (app.IssueProject{}) {
-		t.Errorf("LockIssueProject() = %+v, %v, %v; want context.Canceled, not no project", p, found, err)
-	}
-	if locked, err := s.LockIssueProjects(cancelled, []uuid.UUID{web}); !failed(err) || locked != nil {
-		t.Errorf("LockIssueProjects() = %+v, %v; want context.Canceled, not no project", locked, err)
-	}
 	if list, err := s.IssueStates(cancelled, web); !failed(err) || list != nil {
 		t.Errorf("IssueStates() = %+v, %v; want context.Canceled, not none", list, err)
 	}
 	if list, err := s.IssueLabels(cancelled, web, []uuid.UUID{bug}); !failed(err) || list != nil {
 		t.Errorf("IssueLabels() = %v, %v; want context.Canceled, not none", list, err)
 	}
-	if roles, err := s.ActiveRoles(cancelled, web, []uuid.UUID{alice, bob}); !failed(err) || roles != nil {
-		t.Errorf("ActiveRoles() = %v, %v; want context.Canceled, not no member", roles, err)
+	if roles, err := s.Roles(cancelled, web, []uuid.UUID{alice, bob}); !failed(err) || roles != nil {
+		t.Errorf("Roles() = %v, %v; want context.Canceled, not no member", roles, err)
 	}
 	if list, err := s.ProjectIdentifiers(cancelled, acme); !failed(err) || list != nil {
 		t.Errorf("ProjectIdentifiers() = %+v, %v; want context.Canceled, not none", list, err)
@@ -240,9 +228,6 @@ func TestAFailedWriteIsAnError(t *testing.T) {
 	}
 	if m, err := s.ListMembers(cancelled, web); !failed(err) || m != nil {
 		t.Errorf("ListMembers() = %v, %v; want context.Canceled, not none", m, err)
-	}
-	if p, found, err := s.ShareProject(cancelled, web); !failed(err) || found || p != (app.LockedProject{}) {
-		t.Errorf("ShareProject() = %+v, %v, %v; want context.Canceled, not no project", p, found, err)
 	}
 	if p, found, err := s.Preferences(cancelled, web, alice); !failed(err) || found {
 		t.Errorf("Preferences() = %+v, %v, %v; want context.Canceled, not none", p, found, err)

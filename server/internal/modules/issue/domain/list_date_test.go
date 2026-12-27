@@ -1,9 +1,12 @@
 package domain
 
 import (
+	"maps"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // Catch dropped range bounds, reversed bounds, treating none as a date,
@@ -120,4 +123,50 @@ func shownDates(f *DateFilter) string {
 		to = f.To.String()
 	}
 	return from + ".." + to
+}
+
+// A query's conditions on a date are each checked on their own, and refused at
+// their place, alike in every list and in the search.
+func TestAWrongConditionOnADateIsRefusedAtItsPlace(t *testing.T) {
+	list := func(scope ListScope, more map[string][]string) func(string, []string) error {
+		return func(field string, values []string) error {
+			raw := map[string][]string{field: values}
+			maps.Copy(raw, more)
+			_, err := ParseListQuery(raw, scope, uuid.NewV7())
+			return err
+		}
+	}
+	const unreadable, alone = "must be a date, date range, or none", "must not be combined with another date condition"
+	for query, parse := range map[string]func(field string, values []string) error{
+		"a project's list":  list(ProjectList, nil),
+		"a member's list":   list(MemberList, map[string][]string{"relation": {"assigned"}}),
+		"a workspace's one": list(WorkspaceList, nil),
+		"the search": func(field string, values []string) error {
+			_, err := ParseSearchQuery(map[string][]string{field: values})
+			return err
+		},
+	} {
+		for _, field := range []string{"start_date", "target_date"} {
+			for _, tc := range []struct {
+				name   string
+				values []string
+				want   []shared.FieldError
+			}{
+				{"none, a date", []string{"none", "2026-10-27"}, []shared.FieldError{{Field: field + "[0]", Code: "not_allowed", Message: alone}}},
+				{"a date, none", []string{"2026-10-27", "none"}, []shared.FieldError{{Field: field + "[1]", Code: "not_allowed", Message: alone}}},
+				{"none twice", []string{"none", "none"}, []shared.FieldError{{Field: field + "[0]", Code: "not_allowed", Message: alone}}},
+				{"a word, none", []string{"bad", "none"}, []shared.FieldError{{Field: field + "[1]", Code: "not_allowed", Message: alone}}},
+				{"no such day", []string{"2026-10-27", "2026-02-30"}, []shared.FieldError{{Field: field + "[1]", Code: "invalid_format", Message: unreadable}}},
+				{"nothing", []string{""}, []shared.FieldError{{Field: field + "[0]", Code: "invalid_format", Message: unreadable}}},
+				{"no end", []string{".."}, []shared.FieldError{{Field: field + "[0]", Code: "invalid_format", Message: unreadable}}},
+				{"two days in one", []string{"2026-01-01,2026-01-02"}, []shared.FieldError{{Field: field + "[0]", Code: "invalid_format", Message: unreadable}}},
+				{"reversed, a date, a word", []string{"2026-10-28..2026-10-27", "2026-10-27", "bad"},
+					[]shared.FieldError{{Field: field + "[0]", Code: "invalid_format", Message: unreadable}, {Field: field + "[2]", Code: "invalid_format", Message: unreadable}}},
+			} {
+				t.Run(query+"/"+field+"/"+tc.name, func(t *testing.T) {
+					assertFieldErrors(t, parse(field, tc.values), tc.want)
+				})
+			}
+		}
+	}
 }

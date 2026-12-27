@@ -6,6 +6,7 @@ package httpadapter
 
 import (
 	"context"
+	"log/slog"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http/gen"
@@ -76,12 +77,12 @@ type ArchiveIssueUseCase interface {
 
 // ListSubIssuesUseCase is app.ListSubIssues.
 type ListSubIssuesUseCase interface {
-	Execute(ctx context.Context, id uuid.UUID) ([]domain.Issue, error)
+	Execute(ctx context.Context, id uuid.UUID) ([]domain.IssueSummary, error)
 }
 
 // AddSubIssuesUseCase is app.AddSubIssues.
 type AddSubIssuesUseCase interface {
-	Execute(ctx context.Context, id uuid.UUID, ids []uuid.UUID) ([]domain.Issue, error)
+	Execute(ctx context.Context, id uuid.UUID, ids []uuid.UUID) ([]domain.IssueSummary, error)
 }
 
 // ListIssueRelationsUseCase is app.ListIssueRelations.
@@ -171,7 +172,7 @@ type ListIssuesUseCase interface {
 
 // SearchIssuesUseCase searches the caller's ordinary visible projects.
 type SearchIssuesUseCase interface {
-	Execute(context.Context, string, map[string][]string) ([]domain.Issue, error)
+	Execute(context.Context, string, map[string][]string) ([]domain.IssueSummary, error)
 }
 
 // UseCases are the use cases behind the module's operations.
@@ -230,8 +231,8 @@ type UseCases struct {
 // Register mounts the module's routes on router behind api's per-route
 // middlewares; api.Errors answers binding, decoding and handler errors.
 // Every operation needs a token.
-func Register(router *httpserver.Router, api *httpserver.API, uc UseCases) {
-	strict := gen.NewStrictHandlerWithOptions(handler{uc: uc}, nil, gen.StrictHTTPServerOptions{
+func Register(router *httpserver.Router, api *httpserver.API, uc UseCases, logger *slog.Logger) {
+	strict := gen.NewStrictHandlerWithOptions(handler{uc: uc, logger: logger}, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  api.Errors.BodyError,
 		ResponseErrorHandlerFunc: api.Errors.Write,
 	})
@@ -248,5 +249,6 @@ func Register(router *httpserver.Router, api *httpserver.API, uc UseCases) {
 
 // handler implements gen.StrictServerInterface.
 type handler struct {
-	uc UseCases
+	uc     UseCases
+	logger *slog.Logger
 }

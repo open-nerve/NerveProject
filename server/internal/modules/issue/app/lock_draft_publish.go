@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
@@ -15,8 +14,9 @@ type publishHeld struct {
 }
 
 // publish enters the project gate without a connection, then holds W(S),
-// the initially observed P(N), and D(U) in one transaction. A changed project
-// is a conflict, never a reason to chase a second project under D(U).
+// the initially observed P(N), and D(U) in one transaction. It decides on the
+// project, before the gate and under its lock, as every creation in it does
+// (projectWrite).
 func (l DraftLocks) publish(ctx context.Context, actor shared.Actor, id uuid.UUID, fn func(context.Context, publishHeld) error) error {
 	before, err := l.read(ctx, actor, id)
 	if err != nil {
@@ -25,62 +25,24 @@ func (l DraftLocks) publish(ctx context.Context, actor shared.Actor, id uuid.UUI
 	if before.ProjectID == nil {
 		return shared.Invalid(shared.FieldError{Field: "project_id", Code: shared.FieldRequired, Message: "is required"})
 	}
-	projectID := *before.ProjectID
-	workspaceID, found, err := l.base.projects.Find(ctx, projectID)
-	if err != nil {
-		return err
-	}
 	// Resource disappearance conceals the draft; authorization invisibility
-	// retains create's project404. A shared notFound cannot represent both.
-	if !found || workspaceID != before.WorkspaceID {
-		return domain.ErrDraftNotFound
-	}
-	if _, err = l.base.decide(ctx, actor, domain.ActionCreate, workspaceID, projectID, nil, domain.ErrProjectNotFound); err != nil {
-		return err
-	}
-	leave, err := l.base.gate.Enter(ctx, projectID)
+	// retains create's project404.
+	create := projectWrite{project: *before.ProjectID, action: domain.ActionCreate, gone: domain.ErrDraftNotFound, unseen: domain.ErrProjectNotFound}
+	s, err := create.precheck(ctx, l.base, actor)
 	if err != nil {
 		return err
 	}
-	defer leave()
-	return l.base.tx.WithinTx(ctx, func(ctx context.Context) error {
-		found, err := l.workspaces.ShareWorkspaceByID(ctx, before.WorkspaceID)
+	return l.base.within(ctx, s, func(ctx context.Context) error {
+		if err := l.shareWorkspace(ctx, actor, before.WorkspaceID, &before); err != nil {
+			return err
+		}
+		h, err := create.lockAndDecide(ctx, l.base, actor, s)
 		if err != nil {
 			return err
 		}
-		if !found {
-			return domain.ErrDraftNotFound
-		}
-		if _, err = l.resource(ctx, id); err != nil {
-			return err
-		}
-		if err = l.seeWorkspace(ctx, actor, before.WorkspaceID); err != nil {
-			if errors.Is(err, domain.ErrWorkspaceNotFound) {
-				return domain.ErrDraftNotFound
-			}
-			return err
-		}
-		p, found, err := l.base.projects.Lock(ctx, projectID)
+		d, err := l.lockDraft(ctx, actor, before)
 		if err != nil {
 			return err
-		}
-		if !found || p.WorkspaceID != before.WorkspaceID {
-			return domain.ErrDraftNotFound
-		}
-		h := held{project: p}
-		h.grant, err = l.base.decide(ctx, actor, domain.ActionCreate, p.WorkspaceID, projectID, nil, domain.ErrProjectNotFound)
-		if err != nil {
-			return err
-		}
-		d, found, err := l.drafts.LockDraft(ctx, id)
-		if err != nil {
-			return err
-		}
-		if !found || d.WorkspaceID != before.WorkspaceID || d.CreatedByID != actor.UserID {
-			return domain.ErrDraftNotFound
-		}
-		if !sameDraftProject(before.ProjectID, d.ProjectID) {
-			return domain.ErrDraftChanged
 		}
 		return fn(ctx, publishHeld{Draft: d, Issue: h})
 	})

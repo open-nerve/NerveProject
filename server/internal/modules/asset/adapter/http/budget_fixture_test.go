@@ -109,11 +109,11 @@ func (r *enteredBodyReader) Read(p []byte) (int, error) {
 // This wrapper deliberately makes ResponseController unsupported on one request.
 type opaqueResponseWriter struct{ http.ResponseWriter }
 
-func budgetTestFiles() config.FilesConfig {
-	return config.FilesConfig{SizeLimit: 1 << 20, MinTransferBytesPerSecond: 1 << 30, TransferGrace: 2 * time.Second, TransferIdleTimeout: 500 * time.Millisecond, MaxTransferDuration: 3 * time.Second, MaxConcurrentUploads: 1, MaxConcurrentReads: 1}
+func budgetTestFiles() config.TransferConfig {
+	return config.TransferConfig{SizeLimit: 1 << 20, MinTransferBytesPerSecond: 1 << 30, TransferGrace: 2 * time.Second, TransferIdleTimeout: 500 * time.Millisecond, MaxTransferDuration: 3 * time.Second, MaxConcurrentUploads: 1, MaxConcurrentReads: 1}
 }
 
-func newBudgetWorld(t *testing.T, files config.FilesConfig, globalRead, globalWrite time.Duration) *budgetWorld {
+func newBudgetWorld(t *testing.T, files config.TransferConfig, globalRead, globalWrite time.Duration) *budgetWorld {
 	t.Helper()
 	w := &budgetWorld{root: t.TempDir(), client: &http.Client{Timeout: 5 * time.Second}, started: make(chan struct{}, 32), finished: make(chan string, 32), cancellations: make(chan context.CancelFunc, 32), accepted: make(chan *budgetConnection, 32), logs: &transferLogs{}}
 	s, err := local.New(local.Config{Root: w.root, SizeLimit: domain.MaxObjectSize}, local.Deps{UploadMAC: storagetest.MAC("budget-upload"), ReadMAC: storagetest.MAC("budget-read"), RuntimeNow: time.Now})

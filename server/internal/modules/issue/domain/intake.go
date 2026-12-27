@@ -86,6 +86,14 @@ type IntakeFacts struct {
 	DuplicateToID *uuid.UUID
 }
 
+// InTriage reports whether the work item whose undeleted intake row is f is
+// in its project's intake (M7 P2a spec 2.3, R2): it has one, of any status
+// but accepted, which alone takes it out. Such a work item is in the
+// project's triage state. f is nil for a work item without one.
+func (f *IntakeFacts) InTriage() bool {
+	return f != nil && f.Status != IntakeAccepted
+}
+
 // AsOf is f as a work item's detail answers it at the moment now gives
 // (spec 2.8), which it asks once, and only of a snooze, the one status
 // whose answer the moment changes: its effective status; till when it is

@@ -80,7 +80,7 @@ func assetLifetimeFollowsApp(t *testing.T, configure func(*config.Config)) {
 					return components, nil
 				},
 			}
-			a, err := newAppWithFactories(t.Context(), cfg, logger, migrations.FS(), testWebUI, factories)
+			a, err := newAppWith(t.Context(), cfg, logger, migrations.FS(), testWebUI, factories)
 			if pool == nil {
 				t.Fatal("pool was not constructed")
 			}

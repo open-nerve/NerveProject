@@ -176,7 +176,7 @@ GET   /api/v0/issues/{issue_id}/comments
 ### 3.3 筛选
 - 用普通查询参数：`?state_id=a,b&assignee_id=me&priority=urgent,high&target_date=2026-09-01..2026-09-30`。
 - 不同参数之间是 AND 关系；CSV 内是 OR；`me` 表示当前账户。工作项列表的 `label_id`、`assignee_id` 可用 `none` 表示没有值，`priority=none` 是优先级枚举；`none` 可与合格 UUID 并列。
-- 工作项的 `start_date`、`target_date` 接受单日、闭区间 `a..b`、`..b`、`a..` 和 `none`；日期参数可重复，全部条件 AND。`none` 不与其他日期条件并存；两个合法范围交集为空返回空列表。非法日期、反向区间、空 CSV 项、错误 UUID/词值均 422 `validation_failed`，字段错误 `not_allowed`；没有声明的参数、给了两次的参数同样，这一条是全部操作的规则（2026-12-25 起，由契约生成名单，`platform/httpserver` 一处核对）；值不合参数声明的类型（布尔只收 `true`、`false`，整数，UUID）答 422 `invalid_format`；400 只剩读不出来的：路径参数不合类型、带空字节或不是 UTF-8，缺了必给的参数，查询串或 `cursor` 解不开。同一个日期上的几条没有条数的上限，服务端合成一段再查；具体页面允许的参数见 [M4/P5 spec §2.3](M4-issue-core/specs/P5-issue-list.md#23-查询语言与错误)。
+- 工作项的 `start_date`、`target_date` 接受单日、闭区间 `a..b`、`..b`、`a..` 和 `none`；日期参数可重复，全部条件 AND。`none` 不与其他日期条件并存；两个合法范围交集为空返回空列表。空 CSV 项、错误 UUID/词值均 422 `validation_failed`，字段错误 `not_allowed`；读不出来的日期条件（没有这一天、反向区间、两头都空）答 `invalid_format`，指到第几个（`start_date[1]`），列表、搜索与存下的筛选（`filters.start_date[1]`）都这样，收集箱的 `created_at`、`updated_at` 只收一个，指着名字；没有声明的参数、给了两次的参数同样，这一条是全部操作的规则（2026-12-25 起，由契约生成名单，`platform/httpserver` 一处核对）；值不合参数声明的类型（布尔只收 `true`、`false`，整数，UUID）答 422 `invalid_format`；400 只剩读不出来的：路径参数不合类型、带空字节或不是 UTF-8，缺了必给的参数，查询串或 `cursor` 解不开。同一个日期上的几条没有条数的上限，服务端合成一段再查；具体页面允许的参数见 [M4/P5 spec §2.3](M4-issue-core/specs/P5-issue-list.md#23-查询语言与错误)。
 - **归档**：列表默认不包含已归档的对象；传 `?archived=true` 只返回已归档的对象。
 - 依据：Plane 社区版前端的筛选器只会生成"多个条件全部满足"的组合，每个条件只有"等于 / 属于 / 范围"三种判断，上面的格式能完整表达。
 
@@ -332,7 +332,7 @@ draft_issues(id, workspace_id, project_id NULL, payload jsonb,
              created_by_id, updated_by_id NULL, created_at, updated_at, deleted_at NULL)
 ```
 - **payload**：`IssueDraftPayload` 使用创建工作项的全部字段（十一个）及类型，但全部可省略，出现时不可 null；不含 `project_id`、`sort_order`。`project_id` 单独存列且可空。创建要求 payload 是对象；PATCH 省略 payload 保留原值，提供则整体替换，`{}` 清空；省略 project 保留，null 清空。JSONB 等值修改不推进审计。
-- **改 `IssueCreate` 要想到存着的草稿**：payload 照发来的样子落库，所以创建工作项的请求体也是已经落库的格式。加一个可省略的字段不影响旧草稿；改名、改类型、收窄取值这类不兼容的改动，同一次改动里要带 `draft_issues.payload` 的数据迁移。测试里存着一份第一版的草稿，漏了迁移当场红。真漏到线上时，草稿页照常打开，但三种改法不一样：改了类型的字段与改了名的旧键都不返回，作者下一次保存，它们的原值就没了，没有重新保存就发布答 400；收窄了取值的，旧值照样返回，发布答 422。别的字段与同一页别的草稿不受影响。
+- **改 `IssueCreate` 要想到存着的草稿**：payload 照发来的样子落库，所以创建工作项的请求体也是已经落库的格式。加一个可省略的字段不影响旧草稿；改名、改类型、收窄取值这类不兼容的改动，同一次改动里要带 `draft_issues.payload` 的数据迁移。测试里存着一份第一版的草稿，漏了迁移当场红。真漏到线上时，草稿页照常打开，但三种改法不一样：改了类型的字段与改了名的旧键都不返回，作者下一次保存，它们的原值就没了，没有重新保存就发布答 400；收窄了取值的，旧值照样返回，发布答 422。不返回的字段，每次回答这份草稿时记一条 WARN，写明草稿的 id 与字段名，不写内容。别的字段与同一页别的草稿不受影响。
 - **保存草稿**：检查封闭结构、UUID/date 类型及 `name`、`description_html`、`priority` 三个自由字符串的 NUL 可存性（422 `payload.<字段>/invalid_format`），不执行标题长度、优先级取值、引用有效性等创建语义，不清洗 HTML、不产生工作项事件或其他创建副作用。显式非空项目须为同工作区未删除、经 `project.read` 可见的项目，可归档；无效新参数422，旧关联项目已删除则草稿404。
 - **发布**：先 PATCH 保存，再 `POST /api/v0/drafts/{draft_id}/publish`；只能零字节请求体，任意非空正文含空白均400。发布读取锁下存储 payload，要求 `issue_draft.write` 和目标项目 `issue.create`，无项目422、等待后项目改变409 `issue.draft_changed`、归档项目409。经直接创建的同一结构检查与唯一创建核心；结构400按规范存储字节比较，业务422保持同路径。创建工作项及其全部副作用、软删草稿使用同一事务/actor/At，任一步失败全部回滚；成功201 `IssueDetail`，重复发布404。附件在同事务移交的实现仍归 M5。
 - **可见范围**：六操作统一工作区 `issue_draft.write`，管理员/成员只操作自己的草稿，别人404；工作区访客403。列表为 `(created_at DESC,id DESC)` 游标及独立 total，仅保留无项目或旧项目未删除的个人草稿，退出/归档项目不抹掉草稿。已交付与证据见 [P8 review](M4-issue-core/reviews/P8-drafts-search-review.md)。
@@ -431,7 +431,7 @@ modules/issue/
     postgres/        仓储实现（基于 sqlc）；列表引擎这类复杂读取写成专门的查询
     content/         HTML 清洗，顺带取出文字、提及与图片，实现 app 声明的小接口；domain 保持纯规则
     http/            handler：把 oapi-codegen 生成的请求类型转成用例的输入，再把结果转成响应
-  module.go          模块入口：给别的模块提供只依赖连接池的适配器的模块有 Provide(pool)，返回这些适配器（6.3 第 4 条）；New(依赖)；(*Module).Register(router, api) 把模块生成的路由挂到 bootstrap 的根路由上，
+  module.go          模块入口：给别的模块提供适配器的模块有 Provide(pool, …)，返回这些适配器（6.3 第 4 条）；New(依赖)；(*Module).Register(router, api) 把模块生成的路由挂到 bootstrap 的根路由上，
                      api（httpserver.API）提供错误映射和按路由的中间件；PublicOperations() 列出不需要令牌的操作；
                      其他模块或 bootstrap 要用的能力由访问方法导出，例如 Authenticator()（M2 设计 3.3、3.6）
 ```
@@ -447,18 +447,24 @@ modules/issue/
    - M4/P6 的工作项模块发布已声明的 `issue.*` 事件，不知道谁在监听；P6当时12种类型与精确payload见 [P6 review](M4-issue-core/reviews/P6-issue-events-review.md#5-最终实现与-plan-的差异)。
    - 订阅者由 `bootstrap` 注册；P6时生产订阅为空；P7新增3种link事件（共15种），首个`crawl_on_link_change`用原事务InsertTx投`issue.crawl_link`，default worker已接通，见[P7 review](M4-issue-core/reviews/P7-issue-links-review.md)。通知已由 M7/P1b 接入：订阅者 `notify_on_issue_events` 在写的事务里投 `notification.fanout`（见 6.6）；M7 另让 planning 发布 `planning.cycle_archived`、`planning.module_archived`，project 发布 `project.archived`，供收藏的连带（M7 设计 §6.1、§15 D1）。Webhook 仍按后续阶段接入。
    - 订阅者在同一个事务内被调用，通常只做一件事：往 River 里投递任务。所以事务是原子的，同时各模块之间解耦。
-    - M4/P9已接入 `project.deleted`、`workspace.deleted` 与 `delete_rows_on_deletion`：原事务InsertTx投 `issue.delete_rows`，投递失败整体回滚；workspace Changes仅含本次锁住的活项目，另投workspace_drafts。邀请/M3行仍同步，更早删除项目保留自己的审计；未增加outbox或事件持久化。同一事务里另有 M6 的订阅者投 `planning.delete_rows`、M7 的两个订阅者投 `notification.delete_rows`（每个项目一个，等该项目的工作项删完再删通知）与 `navigation.delete_rows`（每个项目一个，工作区的删除另投工作区自己的一个）（M7 设计 §4.3）；Webhook 的责任不变。
+    - M4/P9已接入 `project.deleted`、`workspace.deleted` 与 `issue_delete_rows_on_deletion`：原事务InsertTx投 `issue.delete_rows`，投递失败整体回滚；workspace Changes仅含本次锁住的活项目，另投workspace_drafts。邀请/M3行仍同步，更早删除项目保留自己的审计；未增加outbox或事件持久化。同一事务里另有 M6 的订阅者投 `planning.delete_rows`、M7 的两个订阅者投 `notification.delete_rows`（每个项目一个，等该项目的工作项删完再删通知）与 `navigation.delete_rows`（每个项目一个，工作区的删除另投工作区自己的一个）（M7 设计 §4.3）；Webhook 的责任不变。
 4. **只在组合根接线**：禁止全局可变状态，禁止 `init()` 副作用，禁止服务定位器。所有依赖都通过构造函数显式传入。
-   - 模块之间的端口可以是双向的，所以给别的模块提供只依赖连接池的适配器的模块分两段构造（M3 设计 6.6）：`Provide(pool)` 只返回只依赖连接池、给别的模块用的适配器，不建用例；`New(Deps)` 建出全部用例和 HTTP 的一侧，`Deps` 是它要的全部端口，构造之后不再登记、不再注入任何东西。组合根先调这些模块的 `Provide`，再按依赖的顺序调各模块的 `New`，没有构造的环。
+   - 模块之间的端口可以是双向的，所以给别的模块提供适配器的模块分两段构造（M3 设计 6.6）：`Provide` 只返回给别的模块用的适配器，不建用例，只依赖连接池，与另一个模块在同一段里交出的端口（今天只有 planning 要 project 的）；`New(Deps)` 建出全部用例和 HTTP 的一侧，`Deps` 是它要的全部端口，构造之后不再登记、不再注入任何东西。组合根先调这些模块的 `Provide`，再按依赖的顺序调各模块的 `New`，没有构造的环。每一步的结果是下一步的参数，装它们的结构体按位置写、不写字段名：次序错了、漏了一个模块，编译不过。
+   - 一个模块交给组合根的路由、任务与不要令牌的操作在一张表里各占一行（`bootstrap/app_modules.go` 的 `served`），路由、任务与公开操作都由它得出；事件的订阅与清理各有一张有次序的表，次序由各自的测试守住。架构测试核对每个模块交出的东西都有人用。投递端口建出来的时候说它投哪一种任务，说过的种类缺了 worker，程序起不来。
 5. **不写大文件、不建大杂烩包**：
    - 一个文件只做一件事；超过约 400 行的文件在评审时必须说明理由或者拆分。接口描述按模块一个文件（3.1），不受这一条的限制（M2/P3a 评审）。
    - 禁止 `utils`、`common`、`helpers` 这类大杂烩包。
 6. **强制手段**：
    - Go 编译器本身禁止包之间的循环依赖。
-   - **架构测试**（写法类似 Java 的 ArchUnit，随 `go test` 一起运行）检查：依赖只能向内；`domain` 和 `app` 只能依赖标准库（不含 `net/http`、`database/sql`）、本模块的内层包和 `shared`；模块内的包只能放在 `domain`、`app`、`adapter` 和模块根；`shared` 本身也只能依赖标准库（不含 `net/http`、`database/sql`）；这几层连间接依赖也不能碰到 `net/http`、`database/sql` 和第三方库；模块之间不能互相导入；`platform` 不依赖模块、`bootstrap` 和 `shared`（平台声明自己需要的小接口，`shared` 的类型按结构满足它们，`bootstrap` 用编译期断言对上），`platform` 的各个包之间也不互相依赖；只有组合根能导入各个模块；`adapter/<技术>/gen` 下生成的代码只能被同一个适配器导入；测试工具只能被测试代码导入。
+   - **架构测试**（写法类似 Java 的 ArchUnit，随 `go test` 一起运行）检查：依赖只能向内；`domain` 和 `app` 只能依赖标准库（不含 `net/http`、`database/sql`）、本模块的内层包和 `shared`；模块内的包只能放在 `domain`、`app`、`adapter` 和模块根；`shared` 本身也只能依赖标准库（不含 `net/http`、`database/sql`）；这几层连间接依赖也不能碰到 `net/http`、`database/sql` 和第三方库；模块之间不能互相导入；`platform` 不依赖模块、`bootstrap` 和 `shared`（平台声明自己需要的小接口，`shared` 的类型按结构满足它们，`bootstrap` 用编译期断言对上），`platform` 的各个包之间也不互相依赖（`config` 除外，谁都可以用）；只有组合根能导入各个模块；`adapter/<技术>/gen` 下生成的代码只能被同一个适配器导入；测试工具只能被测试代码导入。
    - **sqlc 按模块限定**：`server/sqlc.yaml` 中每个模块的 `schema` 只列这个模块的迁移，一个模块的查询只能碰本模块的表（跨模块的读取在 `app` 层声明端口）；给别的模块的表加列、加约束的迁移归被改表的模块。架构测试 `TestSQLCSchemaScope` 核对这份配置（M2 设计 3.14）。
    - golangci-lint 的 depguard 只负责禁止使用某些库（比如第三方 uuid 库、viper、标准库 `log`）。
    - 以上都作为持续集成的门禁。
+
+**几个模块都要用的东西放哪里**（三句话，依次问）：
+1. **机制放 `platform/<包>`**：只用标准库、pgx 或 River 就写得出来、不认识任何一张表与任何一种业务的，例如到期行的物理清理（`platform/purge`）、父对象删除之后的分批软删（`platform/rowdeletion`）。它要开事务时，自己声明一个只有 `WithinTx` 的小接口，`shared.TxManager` 按结构满足它。各模块只写自己的 SQL，在自己的入口登记。
+2. **约定放 `shared`**：发布方与订阅方都要认的事件（名字、载荷的形状，构造与解码各一个函数，两边用同一对）、从一个模块原样转手到另一个模块的值、各模块必须判得一样的纯规则。
+3. **端口各模块自己留一份**：自己要别人的什么，由用的一方在 `app` 里声明小接口与它的值，`bootstrap` 转换对上；两个模块的值长得一样，不是合并的理由。名字与类型都对得上的直接赋值，不为改名写转发。
 
 **明确不做的事（避免过度设计）**：
 - 不做 CQRS 和事件溯源，不引入依赖注入框架（接线是手写的构造函数调用）。

@@ -2,10 +2,16 @@ package bootstrap
 
 import (
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/access"
@@ -162,6 +168,73 @@ func TestEveryActionHasARuleAndEveryRuleAnAction(t *testing.T) {
 	}
 	for _, v := range actionViolations(moduleActions(), access.RuleKeys()) {
 		t.Error(v)
+	}
+}
+
+// namedActions are the actions the source names by a literal, each with where:
+// a constant or a variable of type shared.Action, and a conversion to it.
+func namedActions(file *ast.File) map[shared.Action]token.Pos {
+	named := map[shared.Action]token.Pos{}
+	isAction := func(e ast.Expr) bool {
+		s, ok := e.(*ast.SelectorExpr)
+		if !ok {
+			return false
+		}
+		pkg, ok := s.X.(*ast.Ident)
+		return ok && pkg.Name == "shared" && s.Sel.Name == "Action"
+	}
+	literals := func(values []ast.Expr) {
+		for _, v := range values {
+			if lit, ok := v.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+				if action, err := strconv.Unquote(lit.Value); err == nil {
+					named[shared.Action(action)] = lit.Pos()
+				}
+			}
+		}
+	}
+	ast.Inspect(file, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.ValueSpec:
+			if n.Type != nil && isAction(n.Type) {
+				literals(n.Values)
+			}
+		case *ast.CallExpr:
+			if isAction(n.Fun) {
+				literals(n.Args)
+			}
+		}
+		return true
+	})
+	return named
+}
+
+// Every action a module's source names has a row in the rule table, its own
+// or another module's: Actions() lists a module's own alone, so one that asks
+// by another's name would otherwise learn of its renaming at run time.
+func TestEveryActionNamedHasARule(t *testing.T) {
+	t.Parallel()
+	fset, named := token.NewFileSet(), 0
+	err := filepath.WalkDir(filepath.Join("..", "modules"), func(path string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			return err
+		}
+		for action, at := range namedActions(file) {
+			named++
+			if !slices.Contains(access.RuleKeys(), action) {
+				t.Errorf("%s: action %q has no row in the rule table", fset.Position(at), action)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if named < len(access.RuleKeys()) {
+		t.Errorf("read %d named actions, fewer than the %d rules: the wrong files were read", named, len(access.RuleKeys()))
 	}
 }
 

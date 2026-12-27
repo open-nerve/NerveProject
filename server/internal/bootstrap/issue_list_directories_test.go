@@ -48,7 +48,7 @@ func TestVisibleIssueProjectsConversion(t *testing.T) {
 	t.Parallel()
 	wid, actor, first, second := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	f := &fakeIssueProjects{listProjectAnswers: listProjectAnswers{visible: []project.VisibleIssueProject{{ID: second, Role: shared.RoleGuest, OwnOnly: true}, {ID: first, Role: shared.RoleMember}}}}
-	var p issue.ProjectPorts = issueProjects{projects: f}
+	var p issue.ProjectPorts = newIssueProjects(f.provided())
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	got, err := p.Visible(ctx, wid, actor)
@@ -74,7 +74,7 @@ func TestListDirectoriesConversion(t *testing.T) {
 		listStates: []project.IssueState{{ID: second, Name: "Zed", Group: "started", Default: true}, {ID: first, Name: "Alpha", Group: "completed"}},
 		listLabels: []project.IssueLabel{{ID: second, Name: "Zed"}, {ID: first, Name: "Alpha"}},
 	}}
-	var p issue.ProjectPorts = issueProjects{projects: f}
+	var p issue.ProjectPorts = newIssueProjects(f.provided())
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	states, err := p.ListStates(ctx, pids)
@@ -139,7 +139,7 @@ func TestListDirectoriesComposition(t *testing.T) {
 	// One borrowed connection is occupied by the transaction. Any directory
 	// escaping its ctx would wait for another and hit the deadline.
 	one := poolOfOne(t, w.pool.Config().ConnString())
-	projects := issueProjects{projects: project.Provide(one, nil).IssueProjects}
+	projects := newIssueProjects(project.Provide(one, nil))
 	var assignees issueapp.AssigneeDirectory = issuepostgres.New(one)
 	profiles := issueProfiles{profiles: identity.Provide(one).PublicProfiles}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

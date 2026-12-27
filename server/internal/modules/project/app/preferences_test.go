@@ -55,10 +55,10 @@ type readRefusal struct {
 func readRefusals(calls func(user, project uuid.UUID) []string, what, port string) []readRefusal {
 	return []readRefusal{
 		{"no caller", context.Background(), webID, nil, shared.Unauthenticated(), nil},
-		{"no project", as(bob), uuid.Nil(), nil, domain.ErrNotFound, []string{"ProjectWorkspace " + uuid.Nil().String() + " outside tx"}},
+		{"no project", as(bob), uuid.Nil(), nil, domain.ErrNotFound, []string{"FindProject " + uuid.Nil().String() + " outside tx"}},
 		{"not seen", as(erin), webID, nil, domain.ErrNotFound, calls(erin, webID)[:2]},
 		{"forbidden", as(alice), webID, nil, shared.Forbidden(), calls(alice, webID)[:2]},
-		{"the project failing", as(bob), webID, func(f *writeFixture) { f.store.errs = map[string]error{"ProjectWorkspace": errDisk} }, errDisk,
+		{"the project failing", as(bob), webID, func(f *writeFixture) { f.store.errs = map[string]error{"FindProject": errDisk} }, errDisk,
 			calls(bob, webID)[:1]},
 		{"the decision failing", as(bob), webID, func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, errDisk,
 			calls(bob, webID)[:2]},
@@ -69,7 +69,7 @@ func readRefusals(calls func(user, project uuid.UUID) []string, what, port strin
 // read are the calls of user's read of his display settings in project: the
 // project's workspace, the decision, his settings; none in a transaction.
 func read(user, project uuid.UUID) []string {
-	return []string{"ProjectWorkspace " + project.String() + " outside tx",
+	return []string{"FindProject " + project.String() + " outside tx",
 		fmt.Sprintf("Authorize %s %s on %s/%s outside tx", user, domain.ActionPreferencesRead, acme.ID, project),
 		fmt.Sprintf("Preferences %s for %s outside tx", project, user)}
 }
@@ -112,7 +112,7 @@ func TestGetProjectPreferencesRefuses(t *testing.T) {
 // fakes, its clock logged.
 func newUpdatePreferences() (*app.UpdateProjectPreferences, *writeFixture) {
 	f := newPreferences()
-	return app.NewUpdateProjectPreferences(f.store, f.locks(), f.tx, clockAt{clockNow, f.log}, &capturedSettings{}), f
+	return app.NewUpdateProjectPreferences(app.UpdatePreferencesDeps{Preferences: f.store, Locks: f.locks(), Tx: f.tx, Clock: clockAt{clockNow, f.log}, Settings: &capturedSettings{}}), f
 }
 
 // changed are the calls of user's change p of his display settings in

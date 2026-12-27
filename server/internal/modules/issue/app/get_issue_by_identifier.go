@@ -18,6 +18,7 @@ type GetIssueByIdentifier struct {
 type GetIssueByIdentifierDeps struct {
 	ReadTx     shared.TxManager
 	Locks      Locks
+	Answers    Answers
 	Workspaces WorkspaceDirectory
 	Projects   ProjectIdentifiers
 	Issues     IssueNumbers
@@ -39,7 +40,7 @@ func NewGetIssueByIdentifier(d GetIssueByIdentifierDeps) *GetIssueByIdentifier {
 // issue.not_found as one whose project the caller does not see, or that
 // the guest rule hides from him, with the same answer; a role that may
 // not read it, forbidden. An archived work item is read as any other. The
-// answer is the work item as he sees it (Locks.seen).
+// answer is the work item as he sees it (Answers.seen).
 func (u *GetIssueByIdentifier) Execute(ctx context.Context, slug, identifier string) (domain.Issue, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
@@ -76,7 +77,7 @@ func (u *GetIssueByIdentifier) read(ctx context.Context, actor shared.Actor, slu
 	if err != nil {
 		return domain.Issue{}, err
 	}
-	return u.d.Locks.seenOne(ctx, actor.UserID, grant, i)
+	return u.d.Answers.seenOne(ctx, actor.UserID, grant, i)
 }
 
 // find is the id of the undeleted work item identifier names among the

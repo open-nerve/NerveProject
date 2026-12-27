@@ -1,3 +1,5 @@
+// Package app holds the issue module's use cases and the ports they need
+// (M4 design 6.2).
 package app
 
 import (
@@ -5,6 +7,16 @@ import (
 	"time"
 	"uuid"
 )
+
+// RowBatch is one batch of a deleted project's relations: at most Limit of
+// its undeleted rows whose ids are greater than After, in id order,
+// soft-deleted at At by By (M4 design 3.6).
+type RowBatch struct {
+	ProjectID, After uuid.UUID
+	Limit            int
+	By               uuid.UUID
+	At               time.Time
+}
 
 // RelationDeletionRow identifies a locked relation and both endpoint projects.
 // Endpoint issues can already be deleted by the preceding issue-row step.

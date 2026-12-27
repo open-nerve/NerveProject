@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"strconv"
 	"unicode/utf8"
 
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -19,10 +20,15 @@ func checkDescription(html *string) *shared.FieldError {
 	return checkRichText("description_html", *html)
 }
 
+// atMostCharacters is what a text longer than limit is told.
+func atMostCharacters(limit int) string {
+	return "must be at most " + strconv.Itoa(limit) + " characters"
+}
+
 // checkRichText checks the HTML a request gives, before it is cleaned.
 func checkRichText(field, html string) *shared.FieldError {
 	if utf8.RuneCountInString(html) > maxRichText {
-		return &shared.FieldError{Field: field, Code: shared.FieldTooLong, Message: "must be at most 500000 characters"}
+		return &shared.FieldError{Field: field, Code: shared.FieldTooLong, Message: atMostCharacters(maxRichText)}
 	}
 	return shared.CheckText(field, html)
 }

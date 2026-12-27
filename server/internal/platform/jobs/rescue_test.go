@@ -23,7 +23,7 @@ func TestAJobLeftRunningIsRescuedPastItsTimeout(t *testing.T) {
 	r, err := New(pool, runnerConfig(), []Job{
 		{Worker: Register(&probeWorker{work: func(context.Context, *river.Job[probeArgs]) error { return nil }})},
 		{Worker: Register(&otherWorker{})},
-	}, []string{"jobs_test.probe", "jobs_test.other"})
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

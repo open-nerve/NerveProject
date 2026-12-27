@@ -65,7 +65,7 @@ func NewMembershipRemovals(rows MembershipRemovals) shared.EventSubscriber {
 
 // deletedTarget is the cycle or the module e tells the deletion of, by its
 // id and its name before the deletion, read strictly before any write
-// (precedents deletedProjects, attachmentIssue): the entity of its type's
+// (precedents shared.ReadParentDeletion, attachmentIssue): the entity of its type's
 // kind, the event's, its workspace's, its project's, its actor's ids and
 // its moment set, and its one change the name, old and not empty, nothing
 // else. Any other shape is an error, which fails the deletion.

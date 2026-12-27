@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // NavigationIssues is what the module tells the navigation module about
@@ -21,11 +22,11 @@ type NavigationIssues interface {
 	NavigationIssuePlaces(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]NavigationIssuePlace, error)
 	// NavigationIssues answers, by id, those of the work items ids that
 	// are undeleted, archived or not, in a project among grants, archived
-	// or not, and that the guest rule, domain.Issue.HiddenFrom, does not
+	// or not, and that the guest rule, domain.HiddenFrom, does not
 	// hide from reader by his grant there; another workspace's work item
 	// is in no project of grants. Each tells whether it is in its
-	// project's intake (domain.Issue.InTriage).
-	NavigationIssues(ctx context.Context, reader uuid.UUID, grants []ProjectGrant, ids []uuid.UUID) (map[uuid.UUID]NavigationIssue, error)
+	// project's intake (domain.IntakeFacts.InTriage).
+	NavigationIssues(ctx context.Context, reader uuid.UUID, grants []shared.ProjectGrant, ids []uuid.UUID) (map[uuid.UUID]NavigationIssue, error)
 }
 
 // NavigationIssuePlace, where a work item is, and NavigationIssue, a work

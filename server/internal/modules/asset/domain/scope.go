@@ -1,6 +1,9 @@
 package domain
 
-import "uuid"
+import (
+	"slices"
+	"uuid"
+)
 
 // Purpose fixes both the authorized host category and the image requirement.
 type Purpose string
@@ -37,79 +40,152 @@ type Scope struct {
 	ID   uuid.UUID
 }
 
+// sharing is who sees a file besides its applicant, by the kind of its host.
+type sharing uint8
+
+const (
+	// applicantOnly: nobody. A profile image is shown by the host that names
+	// it, by a signed address; a file for a host that is yet to be made has no
+	// readers, and moves to the host's own kind once it is.
+	applicantOnly sharing = iota + 1
+	// hostReaders: the host's readers, once the file is bound to it. An
+	// attachment is bound as soon as it is published.
+	hostReaders
+)
+
+// scopeRule is all that the kind of a file's host decides.
+type scopeRule struct {
+	// images and attachments are the purposes such a host has, by whether the
+	// content must be an image.
+	images, attachments []Purpose
+	// parents are the hosts such a file names, in the order of
+	// Placement.Parents: these and no other, but for optional, which it may or
+	// may not. The scope's ID is the last one's.
+	parents  []ScopeKind
+	optional ScopeKind
+	sharing  sharing
+}
+
+// scopes has one row to every ScopeKind, and every Purpose in one of them at
+// least (TestEveryScopeHasItsRow).
+var scopes = map[ScopeKind]scopeRule{
+	ScopeUser: {
+		images:  []Purpose{UserAvatar, UserCover},
+		sharing: applicantOnly,
+	},
+	ScopeWorkspace: {
+		images:  []Purpose{WorkspaceLogo},
+		parents: []ScopeKind{ScopeWorkspace},
+		sharing: applicantOnly,
+	},
+	ScopeProject: {
+		images:  []Purpose{ProjectCover},
+		parents: []ScopeKind{ScopeWorkspace, ScopeProject},
+		sharing: applicantOnly,
+	},
+	ScopeNewProject: {
+		images:  []Purpose{ProjectCover},
+		parents: []ScopeKind{ScopeWorkspace},
+		sharing: applicantOnly,
+	},
+	ScopeIssue: {
+		images:      []Purpose{IssueDescription},
+		attachments: []Purpose{IssueAttachment},
+		parents:     []ScopeKind{ScopeWorkspace, ScopeProject, ScopeIssue},
+		sharing:     hostReaders,
+	},
+	ScopeComment: {
+		images:      []Purpose{CommentDescription},
+		attachments: []Purpose{CommentAttachment},
+		parents:     []ScopeKind{ScopeWorkspace, ScopeProject, ScopeIssue, ScopeComment},
+		sharing:     hostReaders,
+	},
+	ScopeNewComment: {
+		images:      []Purpose{CommentDescription},
+		attachments: []Purpose{CommentAttachment},
+		parents:     []ScopeKind{ScopeWorkspace, ScopeProject, ScopeIssue},
+		sharing:     applicantOnly,
+	},
+	ScopeDraft: {
+		images:      []Purpose{DraftIssueDescription},
+		attachments: []Purpose{DraftIssueAttachment},
+		parents:     []ScopeKind{ScopeWorkspace, ScopeDraft},
+		optional:    ScopeProject,
+		sharing:     hostReaders,
+	},
+}
+
+func (r scopeRule) has(p Purpose) bool {
+	return slices.Contains(r.images, p) || slices.Contains(r.attachments, p)
+}
+
+// Valid is whether some host has files of purpose p.
+func (p Purpose) Valid() bool {
+	for _, rule := range scopes {
+		if rule.has(p) {
+			return true
+		}
+	}
+	return false
+}
+
+func (p Purpose) ImageRequired() bool {
+	for _, rule := range scopes {
+		if slices.Contains(rule.images, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// ValidFor is whether s names a host that has files of purpose p: by an ID,
+// unless it is the applicant.
+func (s Scope) ValidFor(p Purpose) bool {
+	rule := scopes[s.Kind]
+	return rule.has(p) && (len(rule.parents) == 0) == (s.ID == uuid.Nil())
+}
+
 // Placement contains owner-resolved parents, never independently trusted client IDs.
 type Placement struct {
 	Scope                                                       Scope
 	UserID, WorkspaceID, ProjectID, IssueID, CommentID, DraftID uuid.UUID
 }
 
-func (p Purpose) Valid() bool {
-	switch p {
-	case UserAvatar, UserCover, WorkspaceLogo, ProjectCover, IssueAttachment, IssueDescription,
-		CommentDescription, CommentAttachment, DraftIssueDescription, DraftIssueAttachment:
-		return true
-	default:
-		return false
-	}
+// Parents are the hosts p names, the outer ones first.
+func (p Placement) Parents() []ParentKey {
+	return slices.DeleteFunc([]ParentKey{
+		{ScopeWorkspace, p.WorkspaceID}, {ScopeProject, p.ProjectID}, {ScopeIssue, p.IssueID}, {ScopeComment, p.CommentID}, {ScopeDraft, p.DraftID},
+	}, func(parent ParentKey) bool { return parent.ID == uuid.Nil() })
 }
 
-func (p Purpose) ImageRequired() bool {
-	switch p {
-	case UserAvatar, UserCover, WorkspaceLogo, ProjectCover, IssueDescription, CommentDescription, DraftIssueDescription:
-		return true
-	default:
-		return false
+// ScopeID is the ID that p's scope must have, by its kind: its host's among
+// p's parents. It is zero when p lacks it.
+func (p Placement) ScopeID() uuid.UUID {
+	parents := scopes[p.Scope.Kind].parents
+	if len(parents) == 0 {
+		return uuid.Nil()
 	}
-}
-
-func (s Scope) ValidFor(p Purpose) bool {
-	if (s.Kind == ScopeUser) != (s.ID == uuid.Nil()) {
-		return false
+	for _, parent := range p.Parents() {
+		if parent.Kind == parents[len(parents)-1] {
+			return parent.ID
+		}
 	}
-	switch p {
-	case UserAvatar, UserCover:
-		return s.Kind == ScopeUser
-	case WorkspaceLogo:
-		return s.Kind == ScopeWorkspace
-	case ProjectCover:
-		return s.Kind == ScopeProject || s.Kind == ScopeNewProject
-	case IssueAttachment, IssueDescription:
-		return s.Kind == ScopeIssue
-	case CommentDescription, CommentAttachment:
-		return s.Kind == ScopeComment || s.Kind == ScopeNewComment
-	case DraftIssueDescription, DraftIssueAttachment:
-		return s.Kind == ScopeDraft
-	default:
-		return false
-	}
+	return uuid.Nil()
 }
 
 func (p Placement) Validate(purpose Purpose) error {
-	if p.UserID == uuid.Nil() || !p.Scope.ValidFor(purpose) {
+	if p.UserID == uuid.Nil() || !p.Scope.ValidFor(purpose) || p.Scope.ID != p.ScopeID() {
 		return ErrInvalidAsset
 	}
-	var match bool
-	switch p.Scope.Kind {
-	case ScopeUser:
-		match = p.parents(false, false, false, false, false)
-	case ScopeWorkspace, ScopeNewProject:
-		match = p.parents(true, false, false, false, false) && p.Scope.ID == p.WorkspaceID
-	case ScopeProject:
-		match = p.parents(true, true, false, false, false) && p.Scope.ID == p.ProjectID
-	case ScopeIssue, ScopeNewComment:
-		match = p.parents(true, true, true, false, false) && p.Scope.ID == p.IssueID
-	case ScopeComment:
-		match = p.parents(true, true, true, true, false) && p.Scope.ID == p.CommentID
-	case ScopeDraft:
-		match = p.parents(true, p.ProjectID != uuid.Nil(), false, false, true) && p.Scope.ID == p.DraftID
+	rule := scopes[p.Scope.Kind]
+	var parents []ScopeKind
+	for _, parent := range p.Parents() {
+		if parent.Kind != rule.optional {
+			parents = append(parents, parent.Kind)
+		}
 	}
-	if !match {
+	if !slices.Equal(parents, rule.parents) {
 		return ErrInvalidAsset
 	}
 	return nil
-}
-
-func (p Placement) parents(workspace, project, issue, comment, draft bool) bool {
-	return (p.WorkspaceID != uuid.Nil()) == workspace && (p.ProjectID != uuid.Nil()) == project &&
-		(p.IssueID != uuid.Nil()) == issue && (p.CommentID != uuid.Nil()) == comment && (p.DraftID != uuid.Nil()) == draft
 }

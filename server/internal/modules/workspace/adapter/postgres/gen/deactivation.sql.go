@@ -151,11 +151,11 @@ func (q *Queries) LockMemberWorkspaces(ctx context.Context, memberID uuid.UUID) 
 const soleAdmin = `-- name: SoleAdmin :one
 SELECT EXISTS (
     SELECT 1 FROM workspace_members m
-    WHERE m.workspace_id = ANY ($1::uuid[]) AND m.member_id = $2 AND m.role = 20
+    WHERE m.workspace_id = ANY ($1::uuid[]) AND m.member_id = $2 AND m.role = $3::smallint
       AND m.is_active AND m.deleted_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM workspace_members a
-                      WHERE a.workspace_id = m.workspace_id AND a.member_id <> m.member_id AND a.role = 20 AND a.is_active
-                        AND a.deleted_at IS NULL)
+                      WHERE a.workspace_id = m.workspace_id AND a.member_id <> m.member_id AND a.role = $3::smallint
+                        AND a.is_active AND a.deleted_at IS NULL)
       AND EXISTS (SELECT 1 FROM workspace_members o
                   WHERE o.workspace_id = m.workspace_id AND o.member_id <> m.member_id AND o.is_active
                     AND o.deleted_at IS NULL))
@@ -164,13 +164,14 @@ SELECT EXISTS (
 type SoleAdminParams struct {
 	WorkspaceIds []uuid.UUID
 	MemberID     uuid.UUID
+	Admin        int16
 }
 
 // The second step, under the workspaces' locks: whether the account is the only active admin of one of the workspaces
 // that has another active member, whom ending his membership would leave without an admin (M3 design 3.7 rule 2). A
 // workspace where he is alone, or that has another active admin, does not count.
 func (q *Queries) SoleAdmin(ctx context.Context, arg SoleAdminParams) (bool, error) {
-	row := q.db.QueryRow(ctx, soleAdmin, arg.WorkspaceIds, arg.MemberID)
+	row := q.db.QueryRow(ctx, soleAdmin, arg.WorkspaceIds, arg.MemberID, arg.Admin)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err

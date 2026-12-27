@@ -8,9 +8,8 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// UpdateProject changes a project: PATCH /api/v0/projects/{project_id} (M3
-// design 3.19). Events publishes the change in its transaction (M8 P2a spec
-// 2.6).
+// UpdateProjectDeps are UpdateProject's collaborators: Gate is entered before
+// the transaction, and Events publishes the change in it (M8 P2a spec 2.6).
 type UpdateProjectDeps struct {
 	Projects ProjectUpdater
 	Locks    Locks
@@ -22,14 +21,20 @@ type UpdateProjectDeps struct {
 	Clock    Clock
 	Events   shared.EventPublisher
 }
+
+// UpdateProject changes a project: PATCH /api/v0/projects/{project_id} (M3
+// design 3.19).
 type UpdateProject struct{ d UpdateProjectDeps }
 
+// NewUpdateProject returns the use case.
 func NewUpdateProject(d UpdateProjectDeps) *UpdateProject { return &UpdateProject{d: d} }
 
-// Execute checks p (domain.CheckProjectPatch), then, in one transaction, in
-// the order of M3 design 3.6: the project's locks (Locks: its workspace FOR
-// SHARE, then the project FOR NO KEY UPDATE) and the decision on
-// project.update; an archived project refused (409 project.archived,
+// Execute checks p (domain.CheckProjectPatch), decides project.update without
+// a lock, so that a caller who may not is refused before he waits, and enters
+// the project's write gate. Then, in one transaction, in the order of M3
+// design 3.6: the caller's credential lock, whose answer's cover it signs; the
+// project's locks (Locks: its workspace FOR SHARE, then the project FOR NO KEY
+// UPDATE) and the decision again; an archived project refused (409 project.archived,
 // 3.19); the lead and the default assignee p names checked, after the
 // decision, so that a caller who may not change the project learns nothing
 // of them (422 not_allowed unless an active member of the project who is
@@ -49,7 +54,7 @@ func (u *UpdateProject) Execute(ctx context.Context, id uuid.UUID, p domain.Proj
 	if p, err = domain.CheckProjectPatch(p); err != nil {
 		return domain.Project{}, err
 	}
-	if err := findAndDecide(ctx, u.d.Locks.projects, u.d.Locks.auth, actor, id, domain.ActionUpdate); err != nil {
+	if err := u.d.Locks.precheck(ctx, actor, id, domain.ActionUpdate); err != nil {
 		return domain.Project{}, err
 	}
 	leave, err := u.d.Gate.Enter(ctx, id)

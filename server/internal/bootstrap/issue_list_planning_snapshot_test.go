@@ -33,7 +33,7 @@ var planningNameOrders = []planningNameOrder{
 func TestListPlanningNamesSnapshot(t *testing.T) {
 	t.Parallel()
 	for _, kind := range planningNameOrders {
-		for _, shape := range []string{"FlatIssues", "GroupIssues", "SubgroupIssues"} {
+		for _, shape := range []string{"flat", "groups", "lanes"} {
 			t.Run(kind.order+"/"+shape, func(t *testing.T) {
 				trace := &attachmentSnapshotTrace{gate: newGate(), pauseSQL: kind.statement}
 				w := attachmentSnapshotWorld(t, trace)
@@ -72,7 +72,7 @@ func TestListPlanningNamesSnapshot(t *testing.T) {
 				begin := strings.Index(strings.ToLower(queries), "begin isolation level repeatable read read only")
 				directories := strings.Index(queries, "-- name: IssueListStates :many")
 				names := strings.Index(queries, "-- name: "+kind.statement+" :many")
-				rows := strings.Index(queries, "-- name: "+shape+" :many")
+				rows := strings.Index(queries, "-- name: ListIssues :many")
 				if traceErr != nil || multiple || begin < 0 || directories < begin || names < directories || rows < names || strings.Contains(strings.ToLower(queries), "for update") {
 					t.Fatalf("mixed transaction or order of reads: %v %s", traceErr, queries)
 				}
@@ -110,13 +110,13 @@ func TestAListReadsOnlyTheNamesItIsOrderedBy(t *testing.T) {
 		"state_name -state_name label_name -label_name assignee_name -assignee_name sub_issues_count -sub_issues_count link_count -link_count " +
 		"attachment_count -attachment_count cycle_name -cycle_name module_name -module_name")
 	for _, order := range orders {
-		for _, shape := range []string{"FlatIssues", "GroupIssues", "SubgroupIssues", "member"} {
-			path, rows := "/api/v0/projects/"+w.web.String()+"/issues?order_by="+order+planningShapeQuery(shape), shape
+		for _, shape := range []string{"flat", "groups", "lanes", "member"} {
+			path := "/api/v0/projects/" + w.web.String() + "/issues?order_by=" + order + planningShapeQuery(shape)
 			if shape == "member" {
-				path, rows = memberIssuesPath(w, "bob")+"?relation=assigned&order_by="+order, "FlatIssues"
+				path = memberIssuesPath(w, "bob") + "?relation=assigned&order_by=" + order
 			}
 			queries := statements(t, path)
-			if !strings.Contains(queries, "-- name: "+rows+" :many") {
+			if !strings.Contains(queries, "-- name: ListIssues :many") {
 				t.Fatalf("%s: the probe saw no rows read: %s", path, queries)
 			}
 			for statement, needs := range map[string]string{"IssueListLabels": "label_name", "ListAssigneeIDs": "assignee_name", "PublicProfiles": "assignee_name",
@@ -134,9 +134,9 @@ func TestAListReadsOnlyTheNamesItIsOrderedBy(t *testing.T) {
 // and in its lanes by assignee, where all the world's work items are.
 func planningShapeQuery(shape string) string {
 	switch shape {
-	case "GroupIssues":
+	case "groups":
 		return "&group_by=label_id"
-	case "SubgroupIssues":
+	case "lanes":
 		return "&group_by=label_id&sub_group_by=assignee_id"
 	}
 	return ""
@@ -145,17 +145,17 @@ func planningShapeQuery(shape string) string {
 // planningShapeCell is the flat page, or the only group's, or its only cell's.
 func planningShapeCell(t *testing.T, raw, shape string) issueListHTTP {
 	t.Helper()
-	p := checkListEnvelope(t, raw, shape != "FlatIssues", shape == "SubgroupIssues")
+	p := checkListEnvelope(t, raw, shape != "flat", shape == "lanes")
 	if p.Total != 3 {
 		t.Fatal("total", p)
 	}
-	if shape != "FlatIssues" {
+	if shape != "flat" {
 		if len(p.Groups) != 1 {
 			t.Fatal(p)
 		}
 		p = p.Groups[0]
 	}
-	if shape == "SubgroupIssues" {
+	if shape == "lanes" {
 		if len(p.Subgroups) != 1 {
 			t.Fatal(p)
 		}

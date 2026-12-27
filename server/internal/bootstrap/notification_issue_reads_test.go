@@ -19,7 +19,7 @@ import (
 // issue.Provide's NotificationIssues, after the module's own writes through the API: its row FOR SHARE (IssueRowLock,
 // Locks.share's lock, the fan-out's), as its row has it; its subscribers, the creation's automatic ones less one who
 // unsubscribed; its own columns, its current assignees less one an update removed; a comment's plain text, none once the
-// comment is deleted; and its guest rule, Issue.HiddenFrom: hidden from one who sees only his own unless he created it,
+// comment is deleted; and its guest rule, domain.HiddenFrom: hidden from one who sees only his own unless he created it,
 // a creator not known included, from no one else. Once the work item is deleted, it is neither locked nor read.
 func TestIssueTellsTheNotificationModuleAboutAWorkItem(t *testing.T) {
 	t.Parallel()

@@ -56,27 +56,34 @@ func (s *Store) HookForDelivery(ctx context.Context, id uuid.UUID) (app.Delivery
 	return app.DeliveryHook{Webhook: w, Sealed: r.SecretCiphertext, DeletedAt: r.DeletedAt}, true, nil
 }
 
-// Disable turns the undeleted webhook id that is on off for reason while
-// the fact the attempt judged on stands: its owner owner for
-// domain.DisabledOwnerNotAdmin, its key id keyID for
-// domain.DisabledSecretUnavailable; otherwise it writes nothing
-// (app.DeliveryStore). written is whether it wrote, by the rows the
-// statement wrote (M8 P2d spec §2.3). Another reason is an error.
-func (s *Store) Disable(ctx context.Context, id uuid.UUID, reason domain.DisabledReason, owner uuid.UUID, keyID [16]byte) (bool, error) {
-	var n int64
-	var err error
-	switch reason {
-	case domain.DisabledOwnerNotAdmin:
-		n, err = s.queries(ctx).DisableForOwner(ctx, gen.DisableForOwnerParams{ID: id, OwnerID: owner})
-	case domain.DisabledSecretUnavailable:
-		n, err = s.queries(ctx).DisableForSecret(ctx, gen.DisableForSecretParams{ID: id, SecretKeyID: keyID[:]})
-	default:
-		return false, fmt.Errorf("turn webhook %s off: an attempt turns a webhook off for its owner or its secret, not for %q", id, reason)
-	}
+// DisableForOwner turns the undeleted webhook id that is on off for
+// domain.DisabledOwnerNotAdmin while its owner is owner, otherwise it
+// writes nothing (app.DeliveryStore). written is whether it wrote, by the
+// rows the statement wrote (M8 P2d spec §2.3).
+func (s *Store) DisableForOwner(ctx context.Context, id, owner uuid.UUID) (bool, error) {
+	n, err := s.queries(ctx).DisableForOwner(ctx, gen.DisableForOwnerParams{ID: id, OwnerID: owner})
 	if err != nil {
-		return false, fmt.Errorf("turn webhook %s off for %s: %w", id, reason, err)
+		return false, fmt.Errorf("turn webhook %s off for %s: %w", id, domain.DisabledOwnerNotAdmin, err)
 	}
 	return n > 0, nil
+}
+
+// DisableForSecret is DisableForOwner for domain.DisabledSecretUnavailable,
+// while the webhook's key id is keyID.
+func (s *Store) DisableForSecret(ctx context.Context, id uuid.UUID, keyID [16]byte) (bool, error) {
+	n, err := s.queries(ctx).DisableForSecret(ctx, gen.DisableForSecretParams{ID: id, SecretKeyID: keyID[:]})
+	if err != nil {
+		return false, fmt.Errorf("turn webhook %s off for %s: %w", id, domain.DisabledSecretUnavailable, err)
+	}
+	return n > 0, nil
+}
+
+// DisableForBacklog turns the webhook, while on and undeleted, off for backlog (app.DeliveryStore, R9).
+func (s *Store) DisableForBacklog(ctx context.Context, webhookID uuid.UUID) error {
+	if err := s.queries(ctx).DisableForBacklog(ctx, webhookID); err != nil {
+		return fmt.Errorf("turn webhook %s off for its backlog: %w", webhookID, err)
+	}
+	return nil
 }
 
 // RecordFailure counts a failed request of the undeleted webhook id at at,

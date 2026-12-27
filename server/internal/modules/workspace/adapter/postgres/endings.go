@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/adapter/postgres/gen"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // The statements of an ended membership (M3 design 3.6, 3.7, 3.8):
@@ -16,7 +17,7 @@ import (
 // HasOtherAdmin reports whether the workspace has an active admin other
 // than userID.
 func (s *Store) HasOtherAdmin(ctx context.Context, workspaceID, userID uuid.UUID) (bool, error) {
-	other, err := s.queries(ctx).HasOtherAdmin(ctx, gen.HasOtherAdminParams{WorkspaceID: workspaceID, MemberID: userID})
+	other, err := s.queries(ctx).HasOtherAdmin(ctx, gen.HasOtherAdminParams{WorkspaceID: workspaceID, MemberID: userID, Admin: int16(shared.RoleAdmin)})
 	if err != nil {
 		return false, fmt.Errorf("look for another admin: %w", err)
 	}

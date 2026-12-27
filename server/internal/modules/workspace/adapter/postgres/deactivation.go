@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/adapter/postgres/gen"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // The statements of a deactivated account's ending (M3 design 3.6
@@ -29,7 +30,7 @@ func (s *Store) LockMemberWorkspaces(ctx context.Context, userID uuid.UUID) ([]u
 // SoleAdmin reports whether userID is the only active admin of one of the
 // workspaces that has another active member.
 func (s *Store) SoleAdmin(ctx context.Context, workspaceIDs []uuid.UUID, userID uuid.UUID) (bool, error) {
-	sole, err := s.queries(ctx).SoleAdmin(ctx, gen.SoleAdminParams{WorkspaceIds: workspaceIDs, MemberID: userID})
+	sole, err := s.queries(ctx).SoleAdmin(ctx, gen.SoleAdminParams{WorkspaceIds: workspaceIDs, MemberID: userID, Admin: int16(shared.RoleAdmin)})
 	if err != nil {
 		return false, fmt.Errorf("look for a workspace he is the only admin of: %w", err)
 	}

@@ -15,8 +15,7 @@ import (
 // memberships, locked in id order, each deleted and last changed by by at
 // at, and answers their work items in id order (M6 P3a spec 2.5, R6). It
 // runs in the deletion's transaction, which ctx must carry: the cycle's
-// deletion and the memberships' removal commit or roll back as one
-// (precedent RecordAttachmentChange).
+// deletion and the memberships' removal commit or roll back as one.
 func (s *Store) RemoveCycleMemberships(ctx context.Context, cycle uuid.UUID, at time.Time, by uuid.UUID) ([]uuid.UUID, error) {
 	if _, ok := postgres.Tx(ctx); !ok {
 		return nil, errors.New("a deleted cycle's memberships require its deletion's transaction")

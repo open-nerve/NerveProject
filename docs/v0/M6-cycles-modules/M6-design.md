@@ -144,7 +144,7 @@ users ─────── cycles.owned_by_id、modules.lead_id                
 软删除与清理：
 - 删迭代/模块：软删本行，在同一事务发布 `planning.cycle_deleted` / `planning.module_deleted`；`issue` 订阅，软删归属并写动态（§3.3）。
 - 删工作项：`issue` 在 `issueRowSteps` 里软删本模块的两张归属表。
-- 删项目、工作区：`planning` 订阅 `project.deleted`/`workspace.deleted`，在原事务投递 `planning.delete_rows`（沿用请求的 At/By，先例 `issue/app/delete_rows_on_deletion.go`）；父范围立即隐藏。
+- 删项目、工作区：`planning` 订阅 `project.deleted`/`workspace.deleted`，在原事务投递 `planning.delete_rows`（沿用请求的 At/By，各模块同一份 `shared.OnParentDeletion` 与 `platform/rowdeletion`）；父范围立即隐藏。
 - 60 天物理清理：`planning` 加入 `cleanup.purge_deleted` 的模块顺序（asset → issue → planning → project → workspace → identity），每条语句有界并合 `TestPurgeScale` 的三种形状（M5-M6-03）；`purge_catalog_test` 的表数、删除目录守卫、`furnishIssueRows` 随每张表同步扩展。
 
 ## 5. 接口
@@ -206,7 +206,7 @@ M2 交接第 1 节要求列出每个跨模块的写入与查询；全部走端�
 ## 9. 运行与观察
 
 - 周期任务 `planning.freeze_cycles`（§3.5）：配置 `planning.freeze_interval`，默认 1h（测试环境 2s，bootstrap 测试 1h、只有启动时的一次），`RunOnStart`；进入 `all_periodic_jobs_test` 与其余五处周期种类清单；不进写闸门，每项目一个事务、先锁后读时钟（[P4 spec](specs/P4-progress-transfer.md) §2.5）。
-- 请求触发的任务：`planning.delete_rows`（项目/工作区删除）、`planning.crawl_link`（模块链接元数据），登记 `EnqueuedKinds` 并各有 worker。
+- 请求触发的任务：`planning.delete_rows`（项目/工作区删除）、`planning.crawl_link`（模块链接元数据），各有 worker。
 - 启动时运行的任务可能插到持锁的测试后面（M5 P8 的教训）：新的周期任务进入 `waitForStartupRuns`。
 
 ## 10. 验证策略

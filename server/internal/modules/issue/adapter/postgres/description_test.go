@@ -11,7 +11,7 @@ import (
 )
 
 // The description an update writes, its HTML and its text, comes with every
-// read of the work item: on its own, among others and as a sub-item.
+// read of the work item in full: on its own and among others.
 func TestReadsCarryTheDescription(t *testing.T) {
 	s, pool := newStore(t)
 	ctx := context.Background()
@@ -31,8 +31,5 @@ func TestReadsCarryTheDescription(t *testing.T) {
 	}
 	if many, err := s.GetIssues(ctx, []uuid.UUID{id}); err != nil || !reflect.DeepEqual(many, []domain.Issue{one}) {
 		t.Errorf("GetIssues() = %+v, %v; want %+v", many, err, one)
-	}
-	if subs, err := s.SubIssues(ctx, parent, nil); err != nil || !reflect.DeepEqual(subs, []domain.Issue{one}) {
-		t.Errorf("SubIssues() = %+v, %v; want %+v", subs, err, one)
 	}
 }

@@ -8,10 +8,13 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// UpdateMeUsers is updateMe's repository.
 type UpdateMeUsers interface {
 	UserReader
 	UserUpdater
 }
+
+// UpdateMeDeps are UpdateMe's collaborators.
 type UpdateMeDeps struct {
 	Users    UpdateMeUsers
 	Bindings ImageBindings
@@ -21,10 +24,18 @@ type UpdateMeDeps struct {
 	Clock    Clock
 }
 
-// UpdateMe atomically updates account fields and its two image bindings.
+// UpdateMe changes the caller's account, its two images with it: PATCH
+// /api/v0/me.
 type UpdateMe struct{ d UpdateMeDeps }
 
+// NewUpdateMe returns the use case.
 func NewUpdateMe(d UpdateMeDeps) *UpdateMe { return &UpdateMe{d: d} }
+
+// Execute checks p, then, in one transaction: the credential lock, the
+// account read under it, the locks of the images' rows; then the account and
+// the bindings written at the one moment those locks gave. The answer is the
+// account as stored, its images signed before the commit, so a failure there
+// changes nothing.
 func (u *UpdateMe) Execute(ctx context.Context, p domain.UserPatch) (domain.User, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {

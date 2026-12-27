@@ -17,8 +17,8 @@ import (
 // transaction, the removal soft-deletes the target's undeleted rows, each deleted and last changed by bob at later,
 // every other column kept, and answers their work items in id order, not in the rows' order (the work item made last
 // joined first); a row of the target deleted before keeps its deletion, another target's row is untouched. A target
-// no work item is in answers none. Outside a transaction it refuses and writes nothing (precedent
-// RecordAttachmentChange). A cancelled context is its error.
+// no work item is in answers none. Outside a transaction it refuses and writes nothing. A cancelled context is its
+// error.
 func TestRemovingADeletedTargetsMemberships(t *testing.T) {
 	for _, tc := range []struct {
 		table, column string

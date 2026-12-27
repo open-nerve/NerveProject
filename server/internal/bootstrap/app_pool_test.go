@@ -25,10 +25,10 @@ func TestAppPoolFactoryOrderAndOwnership(t *testing.T) {
 	fail := func(context.Context, config.DatabaseConfig) (*pgxpool.Pool, error) { called++; return nil, sentinel }
 	bad := cfg
 	bad.Auth.JWT.PrivateKeyFile = t.TempDir() + "/missing"
-	if _, err := newAppWithPoolFactory(t.Context(), bad, logger, migrations.FS(), testWebUI, fail); err == nil || called != 0 {
+	if _, err := newAppWith(t.Context(), bad, logger, migrations.FS(), testWebUI, appFactories{pool: fail, assets: newAssets}); err == nil || called != 0 {
 		t.Fatalf("key failure=%v factory calls=%d", err, called)
 	}
-	if a, err := newAppWithPoolFactory(t.Context(), cfg, logger, migrations.FS(), testWebUI, fail); !errors.Is(err, sentinel) || a != nil || called != 1 {
+	if a, err := newAppWith(t.Context(), cfg, logger, migrations.FS(), testWebUI, appFactories{pool: fail, assets: newAssets}); !errors.Is(err, sentinel) || a != nil || called != 1 {
 		if a != nil {
 			a.close()
 		}
@@ -54,7 +54,7 @@ func TestAppPoolFactoryOrderAndOwnership(t *testing.T) {
 				made, err = postgres.NewPool(ctx, db)
 				return made, err
 			}
-			a, err := newAppWithPoolFactory(t.Context(), c, logger, test.migrations, testWebUI, factory)
+			a, err := newAppWith(t.Context(), c, logger, test.migrations, testWebUI, appFactories{pool: factory, assets: newAssets})
 			if made == nil {
 				t.Fatal("pool factory was not called")
 			}

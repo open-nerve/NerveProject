@@ -31,14 +31,14 @@ func p5ReadsOnSnapshotConnection(t *testing.T) {
 	}
 	project := "/api/v0/projects/" + w.web.String() + "/issues"
 	for _, tt := range []struct {
-		name, path, query, sql string
-		grouped, lanes, empty  bool
+		name, path, query     string
+		grouped, lanes, empty bool
 	}{
-		{"flat", project, "", "FlatIssues", false, false, false},
-		{"groups", project, "group_by=label_id", "GroupIssues", true, false, false},
-		{"lanes", project, "group_by=label_id&sub_group_by=assignee_id", "SubgroupIssues", true, true, false},
-		{"member", memberIssuesPath(w, "bob"), "relation=assigned", "FlatIssues", false, false, false},
-		{"fallback", project, "label_id=" + w.bug.String() + "&order_by=sort_order&cursor=" + url.QueryEscape(cursor), "FlatIssues", false, false, true},
+		{"flat", project, "", false, false, false},
+		{"groups", project, "group_by=label_id", true, false, false},
+		{"lanes", project, "group_by=label_id&sub_group_by=assignee_id", true, true, false},
+		{"member", memberIssuesPath(w, "bob"), "relation=assigned", false, false, false},
+		{"fallback", project, "label_id=" + w.bug.String() + "&order_by=sort_order&cursor=" + url.QueryEscape(cursor), false, false, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := context.WithValue(context.Background(), listRequestKey{}, tt.name)
@@ -87,7 +87,7 @@ func p5ReadsOnSnapshotConnection(t *testing.T) {
 				if strings.Contains(strings.ToUpper(r.SQL), "FOR UPDATE") || strings.Contains(strings.ToUpper(r.SQL), "FOR SHARE") || strings.Contains(strings.ToUpper(r.SQL), "FOR NO KEY UPDATE") || strings.Contains(strings.ToUpper(r.SQL), "FOR KEY SHARE") {
 					t.Fatal("read acquired row lock", r.SQL)
 				}
-				if listStatementName(r.SQL) == tt.sql {
+				if listStatementName(r.SQL) == "ListIssues" {
 					reads++
 				}
 			}

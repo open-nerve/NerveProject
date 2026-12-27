@@ -137,8 +137,26 @@ func TestRelationDeletionOwnership(t *testing.T) {
 	}
 }
 
-// Written=0 must not stop the actual production batch scanner: the first two
-// low IDs belong to the earlier project; the high ID still belongs to this one.
+// scan runs the relations' batches as the deletion of rows does: each after
+// the cursor of the one before, until one has no candidate.
+func scan(u *RelationDeletions, b RowBatch) ([]BatchProgress, error) {
+	var all []BatchProgress
+	for {
+		progress, err := u.ForProject(context.Background(), b)
+		if err != nil {
+			return all, err
+		}
+		all = append(all, progress)
+		if progress.Candidates == 0 {
+			return all, nil
+		}
+		b.After = progress.After
+	}
+}
+
+// A batch that writes nothing still moves the cursor past its candidates: the
+// first two low IDs belong to the earlier project; the high ID still belongs
+// to this one.
 func TestRelationDeletionCursorUsesCandidates(t *testing.T) {
 	at := time.Date(2026, 10, 28, 0, 0, 0, 0, time.UTC)
 	for _, mode := range []string{"skip then owned", "all skipped", "mixed", "empty"} {
@@ -157,14 +175,9 @@ func TestRelationDeletionCursorUsesCandidates(t *testing.T) {
 			}
 			r := &ownershipRows{rows: rows, written: map[uuid.UUID]IssueDeletion{}}
 			u := NewRelationDeletions(r, &ownershipProjects{rows: r, deleted: map[uuid.UUID]time.Time{old: at.Add(-time.Hour)}})
-			var progress []BatchProgress
-			step := func(ctx context.Context, b RowBatch) (BatchProgress, error) {
-				p, err := u.ForProject(ctx, b)
-				progress = append(progress, p)
-				return p, err
-			}
 			batch := RowBatch{ProjectID: p, Limit: 2, At: at, By: uuid.NewV7()}
-			if err := deleteRowBatches(context.Background(), step, batch); err != nil {
+			progress, err := scan(u, batch)
+			if err != nil {
 				t.Fatal(err)
 			}
 			want := []BatchProgress{{b, 2, 0}, {c, 1, 1}, {Candidates: 0}}
@@ -178,7 +191,7 @@ func TestRelationDeletionCursorUsesCandidates(t *testing.T) {
 				want = []BatchProgress{{}}
 			}
 			if !reflect.DeepEqual(progress, want) {
-				t.Fatalf("production scan progress %+v want %+v", progress, want)
+				t.Fatalf("scan progress %+v want %+v", progress, want)
 			}
 			expected := 0
 			if mode == "skip then owned" {
@@ -191,7 +204,7 @@ func TestRelationDeletionCursorUsesCandidates(t *testing.T) {
 				t.Fatalf("wrote %d want %d", len(r.written), expected)
 			}
 			before := len(r.written)
-			if err := deleteRowBatches(context.Background(), u.ForProject, batch); err != nil || len(r.written) != before {
+			if _, err := scan(u, batch); err != nil || len(r.written) != before {
 				t.Fatal("retry changed audit", err, r.written)
 			}
 		})

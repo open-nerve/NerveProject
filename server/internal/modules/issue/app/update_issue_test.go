@@ -42,7 +42,7 @@ func newUpdate() (*app.UpdateIssue, *world, uuid.UUID) {
 
 // updateOver is updateIssue over w's ports.
 func updateOver(w *world) *app.UpdateIssue {
-	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: discardEvents{}, Sanitizer: descriptionSanitizer{}, Locks: w.locks, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project,
+	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: discardEvents{}, Sanitizer: descriptionSanitizer{}, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project,
 		Profiles: w.profiles})})
 }
 
@@ -79,7 +79,7 @@ func lockedAs(action shared.Action, id uuid.UUID) []string {
 // removed; the activity: the name, the priority, the state by its names,
 // each label added and removed, each account added and removed
 // (domain.UpdateActivity), all of it alice's at the moment; the answer is
-// the work item read back, its sub-items counted (Locks.seen). The name is
+// the work item read back, its sub-items counted (Answers.seen). The name is
 // stored without its surrounding space; in Done the work item is completed
 // at the moment. out, who is no member of web, stays assigned: only the
 // accounts added, carol and dave, are checked, and each of them, not only
@@ -93,9 +93,9 @@ func TestUpdateIssueWritesTheChangesAndTheirRows(t *testing.T) {
 	low := domain.PriorityLow
 	got, err := uc.Execute(as(alice), id, domain.IssuePatch{Name: name(" Mend "), StateID: &done.ID, Priority: &low,
 		AssigneeIDs: set(out, dave, carol), LabelIDs: set(docs, ui)})
-	want := domain.Issue{ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Mend", StateID: done.ID, Priority: low,
+	want := domain.Issue{IssueSummary: domain.IssueSummary{ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Mend", StateID: done.ID, Priority: low,
 		SortOrder: 65535, CompletedAt: &clockNow, AssigneeIDs: []uuid.UUID{carol, out, dave}, LabelIDs: []uuid.UUID{ui, docs}, CreatedByID: &carol,
-		UpdatedByID: &alice, CreatedAt: earlier, UpdatedAt: clockNow}
+		UpdatedByID: &alice, CreatedAt: earlier, UpdatedAt: clockNow}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("Execute() = %+v, %v; want %+v", got, err, want)
 	}
@@ -135,9 +135,9 @@ func TestUpdateIssueThatChangesNothingWritesNothing(t *testing.T) {
 		t.Run(what, func(t *testing.T) {
 			uc, w, id := newUpdate()
 			got, err := uc.Execute(as(alice), id, p)
-			want := domain.Issue{ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Fix", StateID: backlog.ID, Priority: high,
+			want := domain.Issue{IssueSummary: domain.IssueSummary{ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Fix", StateID: backlog.ID, Priority: high,
 				SortOrder: 65535, AssigneeIDs: []uuid.UUID{bob, out}, LabelIDs: []uuid.UUID{bug}, CreatedByID: &carol, UpdatedByID: &carol,
-				CreatedAt: earlier, UpdatedAt: earlier}
+				CreatedAt: earlier, UpdatedAt: earlier}}
 			if err != nil || !reflect.DeepEqual(got, want) {
 				t.Errorf("Execute() = %+v, %v; want %+v", got, err, want)
 			}

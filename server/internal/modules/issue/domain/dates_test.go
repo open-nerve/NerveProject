@@ -23,7 +23,7 @@ func october(d int) *shared.Date {
 func TestDatesOutOfOrder(t *testing.T) {
 	start := &shared.FieldError{Field: "start_date", Code: "not_allowed", Message: "must not be after the target date"}
 	target := &shared.FieldError{Field: "target_date", Code: "not_allowed", Message: "must not be before the start date"}
-	from12To19 := Issue{StartDate: october(12), TargetDate: october(19)}
+	from12To19 := Issue{IssueSummary: IssueSummary{StartDate: october(12), TargetDate: october(19)}}
 	tests := []struct {
 		name string
 		i    Issue
@@ -43,7 +43,7 @@ func TestDatesOutOfOrder(t *testing.T) {
 		{"the start date cleared, a target date before it", from12To19, IssuePatch{SetStartDate: true, SetTargetDate: true, TargetDate: october(1)},
 			nil},
 		{"a start date alone, no target date", Issue{}, IssuePatch{SetStartDate: true, StartDate: october(30)}, nil},
-		{"a target date alone, no start date", Issue{TargetDate: october(19)}, IssuePatch{SetTargetDate: true, TargetDate: october(1)}, nil},
+		{"a target date alone, no start date", Issue{IssueSummary: IssueSummary{TargetDate: october(19)}}, IssuePatch{SetTargetDate: true, TargetDate: october(1)}, nil},
 	}
 	for _, tt := range tests {
 		if got := DatesOutOfOrder(tt.i, tt.p); !reflect.DeepEqual(got, tt.want) {

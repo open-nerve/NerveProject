@@ -180,7 +180,7 @@ type CycleList struct {
 	Data []CycleListItem `json:"data"`
 }
 
-// CycleListItem A cycle of a project as its list shows it: every field of Cycle, and the numbers of its work items that the caller sees, those in it by an undeleted membership, undeleted and not archived, sub-items too; his own alone for a caller who sees only his own work items. A cycle without any has every count 0 and no assignee.
+// CycleListItem A cycle of a project as its list shows it: every field of Cycle, and the numbers of its work items that the caller sees, those in it by an undeleted membership, undeleted and not archived, sub-items too; their own alone for a caller who sees only their own work items. A cycle without any has every count 0 and no assignee.
 type CycleListItem struct {
 	// ArchivedAt When it was archived; null while it is not.
 	ArchivedAt nullable.Nullable[time.Time] `json:"archived_at"`
@@ -210,7 +210,7 @@ type CycleListItem struct {
 	// OwnedByID The account that created it; null once that account is gone.
 	OwnedByID nullable.Nullable[uuid.UUID] `json:"owned_by_id"`
 
-	// ProgressSnapshot The counts of the cycle's progress as it was frozen once after it ended, of every work item, and when (CycleProgress's progress_snapshot). null while it is not frozen, and always for a caller who sees only his own work items.
+	// ProgressSnapshot The counts of the cycle's progress as it was frozen once after it ended, of every work item, and when (CycleProgress's progress_snapshot). null while it is not frozen, and always for a caller who sees only their own work items.
 	ProgressSnapshot nullable.Nullable[FrozenCounts] `json:"progress_snapshot"`
 	ProjectID        uuid.UUID                       `json:"project_id"`
 
@@ -258,10 +258,10 @@ type CyclePreferencesUpdate struct {
 
 // CycleProgress A cycle's status and progress, live and as frozen.
 type CycleProgress struct {
-	// Live The numbers of a cycle's or a module's work items: those in it by an undeleted membership, undeleted and not archived, sub-items too, that the caller sees; his own alone for a caller who sees only his own work items.
+	// Live The numbers of a cycle's or a module's work items: those in it by an undeleted membership, undeleted and not archived, sub-items too, that the caller sees; their own alone for a caller who sees only their own work items.
 	Live Progress `json:"live"`
 
-	// ProgressSnapshot The cycle's progress as it was frozen once after it ended, by the periodic freeze or a transfer of its work items, whichever came first, then never rewritten; of every work item, whoever reads it. null while it is not frozen, and always for a caller who sees only his own work items, whom it would show others'. A reader shows it only while status is completed.
+	// ProgressSnapshot The cycle's progress as it was frozen once after it ended, by the periodic freeze or a transfer of its work items, whichever came first, then never rewritten; of every work item, whoever reads it. null while it is not frozen, and always for a caller who sees only their own work items, whom it would show others'. A reader shows it only while status is completed.
 	ProgressSnapshot nullable.Nullable[FrozenProgress] `json:"progress_snapshot"`
 
 	// Status Read from the cycle's dates on the project's calendar day, never stored: draft without dates, upcoming before the start, current from the start to the end, completed after the end.
@@ -493,7 +493,7 @@ type ModuleList struct {
 	Data []ModuleListItem `json:"data"`
 }
 
-// ModuleListItem A module of a project as its list shows it: every field of Module, and the counts of its work items that the caller sees, those in it by an undeleted membership, undeleted and not archived, sub-items too; his own alone for a caller who sees only his own work items. A work item in several modules counts in each; a module without any has every count 0.
+// ModuleListItem A module of a project as its list shows it: every field of Module, and the counts of its work items that the caller sees, those in it by an undeleted membership, undeleted and not archived, sub-items too; their own alone for a caller who sees only their own work items. A work item in several modules counts in each; a module without any has every count 0.
 type ModuleListItem struct {
 	// ArchivedAt When it was archived; null while it is not.
 	ArchivedAt nullable.Nullable[time.Time] `json:"archived_at"`
@@ -596,7 +596,7 @@ type ModuleUpdate struct {
 	TargetDate nullable.Nullable[shared.Date] `json:"target_date,omitempty"`
 }
 
-// Progress The numbers of a cycle's or a module's work items: those in it by an undeleted membership, undeleted and not archived, sub-items too, that the caller sees; his own alone for a caller who sees only his own work items.
+// Progress The numbers of a cycle's or a module's work items: those in it by an undeleted membership, undeleted and not archived, sub-items too, that the caller sees; their own alone for a caller who sees only their own work items.
 type Progress struct {
 	// Assignees The work items not cancelled by assignee: one counts under each of its assignees, or under null without any. Only the rows of a work item at least, by assignee_id ascending, the null row last.
 	Assignees []AssigneeDistribution `json:"assignees"`
