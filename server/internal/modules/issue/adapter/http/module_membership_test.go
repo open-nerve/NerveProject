@@ -52,7 +52,9 @@ func TestUpdateIssueTakesTheModules(t *testing.T) {
 	for body, want := range map[string]domain.IssuePatch{
 		`{"module_ids":` + modulesJSON + `}`: {ModuleIDs: &[]uuid.UUID{moduleIDs[1], moduleIDs[0]}},
 		`{"module_ids":[]}`:                  {ModuleIDs: &[]uuid.UUID{}},
-		`{"name":"Fix"}`:                     {Name: new("Fix")},
+		`{"add_module_ids":["` + moduleIDs[1].String() + `"],"remove_module_ids":["` + moduleIDs[0].String() + `"]}`: {
+			AddModuleIDs: &[]uuid.UUID{moduleIDs[1]}, RemoveModuleIDs: &[]uuid.UUID{moduleIDs[0]}},
+		`{"name":"Fix"}`: {Name: new("Fix")},
 	} {
 		update := &fakeUpdate{answer: webSeven}
 		if res, got := do(t, newServer(t, httpadapter.UseCases{UpdateIssue: update}), request(http.MethodPatch, path, "alice", body)); res.StatusCode != http.StatusOK ||

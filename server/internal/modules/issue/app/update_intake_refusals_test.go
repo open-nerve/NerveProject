@@ -117,7 +117,7 @@ func TestUpdateIntakeIssueAnswersTheCoresRefusalsLast(t *testing.T) {
 	w := newIntakeEdit(t)
 	unknown := uuid.NewV7()
 	_, err := w.edit.Execute(as(alice), w.id, domain.IntakeIssueUpdate{LabelIDs: set(bug, unknown)})
-	wantRefusal(t, w.world, err, shared.Invalid(domain.UnknownLabel(1)), append(edited(w.id), line("Labels", web, []uuid.UUID{unknown})))
+	wantRefusal(t, w.world, err, shared.Invalid(domain.UnknownLabel("label_ids", 1)), append(edited(w.id), line("Labels", web, []uuid.UUID{unknown})))
 	untouched(t, w)
 }
 

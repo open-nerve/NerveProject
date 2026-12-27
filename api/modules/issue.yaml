@@ -1120,7 +1120,9 @@ paths:
         the work item, which he created (created_by_id): one of no known
         creator has no submitter. A guest changes its name and its
         description alone. The fields given change and the others stay; a
-        list given is the work item's new list, empty for none. The values
+        list given is the work item's new list, empty for none, and
+        add_label_ids, remove_label_ids and their like for the assignees
+        change the list as it is when the change is made. The values
         follow updateIssue's rules (validation_failed), checked before the
         work item is looked at. A work item that does not exist,
         is deleted, whose project the caller does not see, or that he did
@@ -1263,9 +1265,13 @@ paths:
       description: >-
         For the admins and members of its project. The fields given change and
         the others stay; a list given is the work item's new list, empty for
-        none. The values follow createIssue's rules, but for the order of the
-        dates (validation_failed), checked before the work item is looked at. A
-        work item that does not exist, is deleted, whose project the caller does
+        none, whatever someone else has changed in it meanwhile. To add to a
+        list or take from it, and leave the rest of it alone, give
+        add_label_ids and remove_label_ids, or their like for the assignees and
+        the modules, instead of the list: they change it as it is when the
+        change is made. The values follow createIssue's rules, but for the order
+        of the dates (validation_failed), checked before the work item is
+        looked at. A work item that does not exist, is deleted, whose project the caller does
         not see, or that he did not create as a guest who sees only his own
         (getIssue) answers issue.not_found, whatever his role may do; one whose
         project he sees but whose work items he may not change, forbidden; both
@@ -2831,10 +2837,48 @@ components:
           items:
             type: string
             format: uuid
+        add_assignee_ids:
+          description: >-
+            Accounts to assign besides those it is assigned to when the change
+            is made; not with assignee_ids. At most 100, each named once; each
+            it is not assigned to yet an active member of the project who is not
+            its guest. The work item then has at most 100 assignees. One it is
+            assigned to already changes nothing.
+          type: array
+          items:
+            type: string
+            format: uuid
+        remove_assignee_ids:
+          description: >-
+            Accounts to unassign; not with assignee_ids. At most 100, each named
+            once and none in add_assignee_ids. They are not checked, and one it
+            is not assigned to changes nothing.
+          type: array
+          items:
+            type: string
+            format: uuid
         label_ids:
           description: >-
             The work item's new labels, empty for none: at most 100 of the
             project's labels, each named once.
+          type: array
+          items:
+            type: string
+            format: uuid
+        add_label_ids:
+          description: >-
+            Labels to add to those it has when the change is made; not with
+            label_ids. At most 100 of the project's labels, each named once. The
+            work item then has at most 100. One it has already changes nothing.
+          type: array
+          items:
+            type: string
+            format: uuid
+        remove_label_ids:
+          description: >-
+            Labels to take off it; not with label_ids. At most 100, each named
+            once and none in add_label_ids. They are not checked, and one it
+            does not have changes nothing.
           type: array
           items:
             type: string
@@ -3221,10 +3265,48 @@ components:
           items:
             type: string
             format: uuid
+        add_assignee_ids:
+          description: >-
+            Accounts to assign besides those it is assigned to when the change
+            is made; not with assignee_ids. At most 100, each named once; each
+            it is not assigned to yet an active member of the project who is not
+            its guest. The work item then has at most 100 assignees. One it is
+            assigned to already changes nothing.
+          type: array
+          items:
+            type: string
+            format: uuid
+        remove_assignee_ids:
+          description: >-
+            Accounts to unassign; not with assignee_ids. At most 100, each named
+            once and none in add_assignee_ids. They are not checked, and one it
+            is not assigned to changes nothing.
+          type: array
+          items:
+            type: string
+            format: uuid
         label_ids:
           description: >-
             The work item's new labels, empty for none: at most 100 of the
             project's labels, each named once.
+          type: array
+          items:
+            type: string
+            format: uuid
+        add_label_ids:
+          description: >-
+            Labels to add to those it has when the change is made; not with
+            label_ids. At most 100 of the project's labels, each named once. The
+            work item then has at most 100. One it has already changes nothing.
+          type: array
+          items:
+            type: string
+            format: uuid
+        remove_label_ids:
+          description: >-
+            Labels to take off it; not with label_ids. At most 100, each named
+            once and none in add_label_ids. They are not checked, and one it
+            does not have changes nothing.
           type: array
           items:
             type: string
@@ -3266,6 +3348,27 @@ components:
             modules are turned on: at most 100, each named once; each it is
             not in yet one of the project's, not archived. Those it keeps and
             leaves are not checked.
+          type: array
+          items:
+            type: string
+            format: uuid
+        add_module_ids:
+          description: >-
+            Modules to put it in besides those it is in when the change is made,
+            while the project's modules are turned on; not with module_ids. At
+            most 100, each named once; each it is not in yet one of the
+            project's, not archived. The work item is then in at most 100. One
+            it is in already changes nothing.
+          type: array
+          items:
+            type: string
+            format: uuid
+        remove_module_ids:
+          description: >-
+            Modules to take it out of, while the project's modules are turned
+            on; not with module_ids. At most 100, each named once and none in
+            add_module_ids. They are not checked, archived ones too, and one it
+            is not in changes nothing.
           type: array
           items:
             type: string

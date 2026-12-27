@@ -165,7 +165,7 @@ GET   /api/v0/workspaces/{slug}/issues               跨项目列表（供工作
 GET   /api/v0/issues/{issue_id}/comments
 ```
 - **为什么不需要层级 ID**：项目、工作项等资源的 UUID 全局唯一，服务端能自己查出归属并校验权限，调用方不需要凑齐多层 ID。
-- **关联字段放在工作项本身**：负责人、标签、迭代、模块都是工作项自己的字段（`assignee_ids`、`label_ids`、`cycle_id`、`module_ids`），一次 PATCH 就能改完。
+- **关联字段放在工作项本身**：负责人、标签、迭代、模块都是工作项自己的字段（`assignee_ids`、`label_ids`、`cycle_id`、`module_ids`），一次 PATCH 就能改完。负责人、标签、模块有两种改法：给整份新名单，或给“加哪些、减哪些”（`add_label_ids`、`remove_label_ids`，另两样同式；2026-12-27 起）。后一种在锁住工作项所在的项目之后对着当时的名单做，两个人同时各加一个，两个都在；整份的后写盖掉先写的。
 - **少数业务动作**：用 `POST /资源/{id}/动作名`，例如：
   - `POST /issues/{id}/archive`、`POST /issues/{id}/unarchive`（迭代、模块、项目同理）
   - `POST /cycles/{id}/transfer-issues`

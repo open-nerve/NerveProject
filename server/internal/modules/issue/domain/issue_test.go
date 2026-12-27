@@ -202,7 +202,7 @@ func TestDependentRowProblems(t *testing.T) {
 		Message: "must be a state of the project that is not its triage state"}); got != want {
 		t.Errorf("StateNotAllowed() = %+v, want %+v", got, want)
 	}
-	if got, want := UnknownLabel(3), (shared.FieldError{Field: "label_ids[3]", Code: "not_allowed", Message: "must be a label of the project"}); got != want {
+	if got, want := UnknownLabel("label_ids", 3), (shared.FieldError{Field: "label_ids[3]", Code: "not_allowed", Message: "must be a label of the project"}); got != want {
 		t.Errorf("UnknownLabel(3) = %+v, want %+v", got, want)
 	}
 }
