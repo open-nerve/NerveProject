@@ -85,9 +85,11 @@ func draftResponse(d domain.Draft) gen.Draft {
 
 // draftPayload is what a draft holds, raw, as the API shows it. It is stored
 // as it was sent, so one saved before a change of IssueCreate that did not
-// migrate the drafts may have a field that is not of today's form: it is
-// left out, and the rest shown, for its author to fill in again. The draft
-// keeps it until he saves; publishing refuses it.
+// migrate the drafts may have a field whose type is not today's, or a key
+// that is no field today: each is left out, and the rest shown, for its
+// author to fill in again. The draft keeps it until he saves; publishing
+// refuses it. A value today's type holds is shown even when it is no longer
+// one that is taken: that too publishing refuses.
 func draftPayload(raw json.RawMessage) gen.IssueDraftPayload {
 	var whole gen.IssueDraftPayload
 	if json.Unmarshal(raw, &whole) == nil {
