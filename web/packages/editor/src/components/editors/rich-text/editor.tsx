@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { forwardRef, useCallback } from "react";
+import { forwardRef, useMemo } from "react";
 // components
 import { EditorWrapper } from "@/components/editors";
 import { BlockMenu, EditorBubbleMenu } from "@/components/menus";
@@ -14,22 +14,21 @@ import { SideMenuExtension, SlashCommands } from "@/extensions";
 import type { EditorRefApi, IRichTextEditorProps } from "@/types";
 
 function RichTextEditor(props: IRichTextEditorProps) {
-  const { bubbleMenuEnabled = true, disabledExtensions, dragDropEnabled, extensions: externalExtensions = [] } = props;
+  const { bubbleMenuEnabled = true, disabledExtensions, dragDropEnabled, extensions: externalExtensions } = props;
 
-  const getExtensions = useCallback(() => {
-    const extensions = [
-      ...externalExtensions,
+  const extensions = useMemo(
+    () => [
+      ...(externalExtensions ?? []),
       SideMenuExtension({
         dragDropEnabled: !!dragDropEnabled,
       }),
       ...(disabledExtensions.includes("slash-commands") ? [] : [SlashCommands({ disabledExtensions })]),
-    ];
-
-    return extensions;
-  }, [dragDropEnabled, disabledExtensions, externalExtensions]);
+    ],
+    [dragDropEnabled, disabledExtensions, externalExtensions]
+  );
 
   return (
-    <EditorWrapper {...props} extensions={getExtensions()}>
+    <EditorWrapper {...props} extensions={extensions}>
       {(editor) => (
         <>
           {editor && bubbleMenuEnabled && <EditorBubbleMenu editor={editor} />}

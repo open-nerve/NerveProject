@@ -53,6 +53,28 @@ export const useEditor = (props: TEditorHookProps) => {
     latestPlaceholder.current = placeholder;
   }, [placeholder]);
 
+  // The editor is built anew for these alone, and the extensions, of which it keeps those it was built with, with it.
+  const signal = images?.signal;
+  const editorExtensions = useMemo(
+    () => [
+      ...CoreEditorExtensions({
+        disabledExtensions,
+        editable,
+        enableHistory,
+        images,
+        getEditorMetaData,
+        isTouchDevice,
+        mentionHandler,
+        placeholder: latestPlaceholder,
+        showPlaceholderOnEmpty,
+        tabIndex,
+      }),
+      ...extensions,
+    ],
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the rest is read as an editor is built, and by it alone
+    [editable, signal]
+  );
+
   const editor = useTiptapEditor(
     {
       editable,
@@ -63,21 +85,7 @@ export const useEditor = (props: TEditorHookProps) => {
       // run afterwards, so mark paste rules cannot reinterpret the resulting literal text.
       enablePasteRules: [CORE_EXTENSIONS.CUSTOM_LINK, CORE_EXTENSIONS.EMOJI],
       editorProps: mergedEditorProps,
-      extensions: [
-        ...CoreEditorExtensions({
-          disabledExtensions,
-          editable,
-          enableHistory,
-          images,
-          getEditorMetaData,
-          isTouchDevice,
-          mentionHandler,
-          placeholder: latestPlaceholder,
-          showPlaceholderOnEmpty,
-          tabIndex,
-        }),
-        ...extensions,
-      ],
+      extensions: editorExtensions,
       content: initialValue,
       onCreate: () => handleEditorReady?.(true),
       onTransaction: () => {
@@ -89,7 +97,7 @@ export const useEditor = (props: TEditorHookProps) => {
       onDestroy: () => handleEditorReady?.(false),
       onFocus: onEditorFocus,
     },
-    [editable, images?.signal]
+    [editable, signal]
   );
 
   // With explicit recreation dependencies TipTap does not synchronize options on an ordinary render.

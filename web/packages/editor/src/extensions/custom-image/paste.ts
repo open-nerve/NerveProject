@@ -176,9 +176,14 @@ export function imagePaste(editor: Editor, storage: CustomImageExtensionStorage)
       },
     },
     view() {
+      // Here, not where the storage is made: TipTap makes several of an extension, and only its editor's ends.
+      const signal = storage.images?.signal;
+      const end = () => storage.transfers.destroy();
+      signal?.addEventListener("abort", end, { once: true });
       return {
         destroy() {
-          storage.transfers.destroy();
+          signal?.removeEventListener("abort", end);
+          end();
           for (const id of storage.fileMap.keys()) storage.images?.write?.cancel(id);
           storage.fileMap.clear();
           storage.completed.clear();
