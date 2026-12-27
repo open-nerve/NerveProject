@@ -5,6 +5,7 @@ import type { EditorImages, ImageOperation, ImageTransferPhase } from "@nerve/ed
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { downloadAsset } from "@/lib/asset-download";
 import { errorMessageKey } from "@/lib/error-messages";
+import { uploadErrorKey } from "@/components/assets/use-upload-command";
 import type { RootStore } from "@/store/root.store";
 import type { ContentView } from "@/store/asset/content-view";
 import type { UploadSession } from "@/store/asset/upload-session";
@@ -168,7 +169,7 @@ export class EditorAssets {
           runInAction(() => this.coming.delete(id));
           if (!node.upload) this.nodes.delete(id);
         }
-        throw error instanceof SessionChangedError ? error : new Error(errorMessageKey(error));
+        throw error instanceof SessionChangedError ? error : new Error(uploadErrorKey("image_upload", error));
       })
       .finally(() => {
         stop?.();

@@ -120,7 +120,7 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
                 className={cn(
                   "shadow-md my-1 min-w-[12rem] overflow-y-scroll rounded-md border border-strong-1 bg-surface-1 px-2 py-2.5 text-11 whitespace-nowrap ring-1 ring-strong-1/15 outline-none focus:outline-none",
                   {
-                    "max-h-80": maxHeight === "xl",
+                    "max-h-96": maxHeight === "2xl",
                     "max-h-60": maxHeight === "lg",
                     "max-h-48": maxHeight === "md",
                     "max-h-36": maxHeight === "rg",

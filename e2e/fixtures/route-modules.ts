@@ -67,3 +67,14 @@ export async function holdRouteModule(page: Page, path: string) {
   );
   return { module, held, release: released.resolve };
 }
+
+/**
+ * Has nerve answer 500 to page's requests of the module of the route of path (routeModule) from now on, until mend is
+ * called: the file of a page that cannot be had, though the rest can.
+ */
+export async function failRouteModule(page: Page, path: string): Promise<{ mend: () => Promise<void> }> {
+  const module = await routeModule(path);
+  const matches = (url: URL) => url.pathname === module;
+  await page.route(matches, (route) => route.fulfill({ status: 500, body: "" }));
+  return { mend: () => page.unroute(matches) };
+}

@@ -13,6 +13,7 @@ import {
   renderFormattedTime,
   renderLongDate,
   renderMonth,
+  renderMoment,
   renderMonthName,
   renderMonthStart,
   renderWeekdayName,
@@ -133,6 +134,13 @@ describe("a date in the page's language", () => {
     expect(formatMonthRange(day("2026-12-06"), day("2026-12-12"), language)).toBe(month);
     expect(formatMonthRange(day("2026-11-29"), day("2026-12-05"), language)).toBe(year);
     expect(formatMonthRange(day("2026-12-27"), day("2027-01-02"), language)).toBe(apart);
+  });
+
+  it("writes a moment in Chinese by its day and time, and in English as the browser does", () => {
+    const moment = new Date(2026, 11, 27, 19, 30);
+    expect(renderMoment(moment.toISOString(), "zh-CN")).toBe("2026年12月27日 19:30");
+    expect(renderMoment(moment.toISOString(), "en")).toBe(moment.toLocaleString());
+    expect(renderMoment("", "en")).toBe("");
   });
 
   it.each([

@@ -38,7 +38,7 @@ type Props = {
   /** The page's calendar display, resolved from its display filters, and how to change it (P5b spec 2.5). */
   layout: TCalendarLayouts;
   showWeekends: boolean;
-  updateCalendar?: TUpdateCalendarDisplay;
+  updateCalendar: TUpdateCalendarDisplay;
   issueCalendarView: ICalendarStore;
   loadMoreIssues: (dateString: string) => void;
   getPaginationData: (groupId: string | undefined) => Group | undefined;

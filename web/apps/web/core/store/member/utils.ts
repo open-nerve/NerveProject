@@ -29,7 +29,7 @@ function sortKey(field: MemberField, user: MemberUser, membership: Membership): 
     case "joining_date":
       return new Date(membership.created_at).toISOString();
     case "role":
-      return String(membership.role);
+      return String(membership.role).padStart(2, "0");
   }
 }
 

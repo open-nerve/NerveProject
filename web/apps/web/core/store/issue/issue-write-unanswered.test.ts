@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
-import { isUnanswered, NotMadeError } from "@/lib/api-error";
+import { isUnanswered, NotMadeError, problemCode } from "@/lib/api-error";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { issueDetailOf, issueStoreTab } from "./fake-issues";
@@ -78,6 +78,19 @@ it("nobody knows if that read brings none either: it is asked once, and the work
   await until(() => saving.settled, "the change");
   expect([isUnanswered(saving.error), sent()]).toEqual([true, ["PATCH", "GET"]]);
   expect(issue()).toMatchObject({ name: "Before" });
+});
+
+it.each([
+  ["it is gone, or not the user's to see any more", 404, "issue.not_found", false],
+  ["the user may not read it any more", 403, "forbidden", false],
+  ["they have asked too often", 429, "rate_limited", true],
+])("when nerve answers that read that %s, that is what is said", async (_what, status, code, unknown) => {
+  const saving = change({ name: "Mine" });
+  (await nth(1)).fail();
+  (await nth(2)).answer(problem(status, code));
+  await until(() => saving.settled, "the change");
+  expect([isUnanswered(saving.error), problemCode(saving.error)]).toEqual(unknown ? [true, undefined] : [false, code]);
+  expect(issue(), "what the user sees and has written stays").toMatchObject({ name: "Before" });
 });
 
 it("one that nerve refuses is refused, and nothing is read again", async () => {

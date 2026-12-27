@@ -160,6 +160,27 @@ it("explicit retry of an uncertain PUT confirms the same preparation without PUT
   expect(tab.puts).toHaveLength(1);
   expect(tab.nerve.to("/api/v0/assets")).toHaveLength(1);
 });
+it.each<[string, (put: (typeof tab.puts)[number]) => void, string]>([
+  ["the connection was lost", (put) => put.fail(), "network"],
+  ["storage refused it", (put) => put.answer(new Response(null, { status: 403 })), "http"],
+])("an image that did not come says why: %s", async (_why, end, said) => {
+  await start();
+  const upload = track(images!.write!.upload("one", imageFile(), operation().options));
+  await until(() => tab.puts.length === 1, "PUT");
+  end(tab.puts[0]!);
+  await until(() => upload.settled, "the failure");
+  expect(upload.error).toEqual(new Error(`image_upload.errors.${said}`));
+});
+it("an image nerve takes no file for says why, and one of no use as a file too", async () => {
+  await start();
+  const useless = track(images!.write!.upload("one", imageFile("a/b.png"), operation().options));
+  await until(() => useless.settled, "the refused name");
+  expect(useless.error).toEqual(new Error("image_upload.errors.name"));
+  tab.nerve.respond = (call) => call.answer(problem(403, "forbidden"));
+  const refused = track(images!.write!.upload("two", imageFile(), operation().options));
+  await until(() => refused.settled, "nerve's refusal");
+  expect(refused.error).toEqual(new Error("errors.forbidden"));
+});
 it.each([403, 404, 502, 0])(
   "copy refusal/unknown %i never retries itself or falls back to the source ID",
   async (status) => {
