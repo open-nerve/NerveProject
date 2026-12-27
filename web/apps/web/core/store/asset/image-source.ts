@@ -1,4 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { EUserPermissions } from "@nerve/constants";
 import type { RootStore } from "@/store/root.store";
 import type { AssetReadScope } from "./scope-lifetime";
 import { imageOwnerKey } from "./image-owner-read";
@@ -11,6 +12,34 @@ export type ProfileImageSource =
 
 /** What an owner says of its image; asset is the file's id, null with no image. */
 export type ImageFact = { url: string | null; expiresAt: string | null; asset: string | null };
+
+/** How the source is kept: with what owner's read it comes, where in that owner's answer, and by whose permission. */
+function kept(source: ProfileImageSource): { group: string; projection: string; scope: AssetReadScope } {
+  switch (source.kind) {
+    case "self":
+      return { group: imageOwnerKey({ kind: "self" }), projection: source.image, scope: {} };
+    case "workspace":
+      return {
+        group: imageOwnerKey({ kind: "workspace" }),
+        projection: "image",
+        scope: { workspaceID: source.workspaceID, member: false },
+      };
+    case "project":
+      return {
+        group: imageOwnerKey({ kind: "project", id: source.projectID }),
+        projection: "image",
+        scope: { workspaceID: source.workspaceID, projectID: source.projectID, member: false },
+      };
+    case "member":
+      return {
+        group: imageOwnerKey({ kind: "member", id: source.workspaceID }),
+        projection: source.memberID,
+        scope: { workspaceID: source.workspaceID, member: true },
+      };
+    default:
+      return source satisfies never;
+  }
+}
 
 /** A projection of canonical owners, never a second entity cache or a permission observer. */
 export class ImageSource {
@@ -28,24 +57,11 @@ export class ImageSource {
         ? { kind: "self", image: "avatar" }
         : { ...source }
     );
-    const current = this.source;
-    this.group = imageOwnerKey(
-      current.kind === "project"
-        ? { kind: "project", id: current.projectID }
-        : current.kind === "member"
-          ? { kind: "member", id: current.workspaceID }
-          : current
-    );
-    this.entry = JSON.stringify([this.group, current.kind === "self" ? null : current.workspaceID]);
-    this.projection = current.kind === "self" ? current.image : current.kind === "member" ? current.memberID : "image";
-    this.scope =
-      current.kind === "self"
-        ? {}
-        : {
-            workspaceID: current.workspaceID,
-            ...(current.kind === "project" ? { projectID: current.projectID } : {}),
-            member: current.kind === "member",
-          };
+    const { group, projection, scope } = kept(this.source);
+    this.group = group;
+    this.projection = projection;
+    this.scope = scope;
+    this.entry = JSON.stringify([group, scope.workspaceID ?? null]);
   }
   get workspace() {
     const source = this.source;
@@ -55,63 +71,83 @@ export class ImageSource {
   }
   get allowed(): boolean {
     if (!this.root.issue.active) return false;
-    const source = this.source;
-    if (source.kind === "self") return !!this.root.user.data;
-    const workspace = this.workspace;
-    if (!workspace) return false;
-    if (source.kind === "member") return workspace.role === 15 || workspace.role === 20;
-    if (source.kind === "project")
-      return this.root.projectRoot.project.getProjectById(source.projectID)?.workspace_id === workspace.id;
-    return true;
+    const { source, workspace } = this;
+    switch (source.kind) {
+      case "self":
+        return !!this.root.user.data;
+      case "workspace":
+        return !!workspace;
+      case "project":
+        return (
+          !!workspace && this.root.projectRoot.project.getProjectById(source.projectID)?.workspace_id === workspace.id
+        );
+      case "member":
+        return workspace?.role === EUserPermissions.MEMBER || workspace?.role === EUserPermissions.ADMIN;
+      default:
+        return source satisfies never;
+    }
   }
   get fact(): ImageFact | undefined {
     if (!this.allowed) return undefined;
-    const source = this.source;
-    if (source.kind === "self") {
-      const user = this.root.user.data;
-      return (
-        user &&
-        (source.image === "avatar"
-          ? { url: user.avatar_url, expiresAt: user.avatar_url_expires_at, asset: user.avatar_asset_id }
-          : {
-              url: user.cover_image_url,
-              expiresAt: user.cover_image_url_expires_at,
-              asset: user.cover_image_asset_id,
-            })
-      );
-    }
-    if (source.kind === "workspace") {
-      const workspace = this.workspace;
-      return (
-        workspace && {
-          url: workspace.logo_url,
-          expiresAt: workspace.logo_url_expires_at,
-          asset: workspace.logo_asset_id,
-        }
-      );
-    }
-    if (source.kind === "project") {
-      const project = this.root.projectRoot.project.getProjectById(source.projectID);
-      return project && !project.cover_builtin_id
-        ? {
-            url: project.cover_image_url,
-            expiresAt: project.cover_image_url_expires_at,
-            asset: project.cover_image_asset_id,
+    const { source, workspace } = this;
+    switch (source.kind) {
+      case "self": {
+        const user = this.root.user.data;
+        return (
+          user &&
+          (source.image === "avatar"
+            ? { url: user.avatar_url, expiresAt: user.avatar_url_expires_at, asset: user.avatar_asset_id }
+            : {
+                url: user.cover_image_url,
+                expiresAt: user.cover_image_url_expires_at,
+                asset: user.cover_image_asset_id,
+              })
+        );
+      }
+      case "workspace":
+        return (
+          workspace && {
+            url: workspace.logo_url,
+            expiresAt: workspace.logo_url_expires_at,
+            asset: workspace.logo_asset_id,
           }
-        : undefined;
+        );
+      case "project": {
+        const project = this.root.projectRoot.project.getProjectById(source.projectID);
+        return project && !project.cover_builtin_id
+          ? {
+              url: project.cover_image_url,
+              expiresAt: project.cover_image_url_expires_at,
+              asset: project.cover_image_asset_id,
+            }
+          : undefined;
+      }
+      case "member": {
+        const member =
+          workspace && this.root.memberRoot.workspace.getMemberships(workspace.slug)?.[source.memberID]?.member;
+        return (
+          member && { url: member.avatar_url, expiresAt: member.avatar_url_expires_at, asset: member.avatar_asset_id }
+        );
+      }
+      default:
+        return source satisfies never;
     }
-    const workspace = this.workspace;
-    const member =
-      workspace && this.root.memberRoot.workspace.getMemberships(workspace.slug)?.[source.memberID]?.member;
-    return member && { url: member.avatar_url, expiresAt: member.avatar_url_expires_at, asset: member.avatar_asset_id };
   }
   currentAt(serial: number): boolean {
     if (!this.allowed) return false;
     const source = this.source;
-    if (source.kind === "self") return true;
     const permissions = this.root.issue.permissionReads;
-    if (source.kind === "workspace") return permissions.currentWorkspaceIdentity(serial, source.workspaceID);
-    if (source.kind === "member") return permissions.currentWorkspace(serial, source.workspaceID);
-    return permissions.current(serial, source.workspaceID, [source.projectID]);
+    switch (source.kind) {
+      case "self":
+        return true;
+      case "workspace":
+        return permissions.currentWorkspaceIdentity(serial, source.workspaceID);
+      case "project":
+        return permissions.current(serial, source.workspaceID, [source.projectID]);
+      case "member":
+        return permissions.currentWorkspace(serial, source.workspaceID);
+      default:
+        return source satisfies never;
+    }
   }
 }

@@ -237,6 +237,24 @@ it.each([403, 500])("failed owner response %i leaves placeholder until manual re
   expect(nerve.calls).toHaveLength(1);
 });
 
+it.each([
+  [15, 1, "/static/bob"],
+  [5, 0, undefined],
+] as const)("with role %i in the workspace, another member's image is asked for %i times", async (role, asked, url) => {
+  const { app, nerve, workspace, images } = await fixture();
+  const bob = { ...userOf("bob"), avatar_url: "/static/bob", avatar_url_expires_at: expiry() };
+  nerve.respond = (call) => {
+    if (call.path.endsWith("/members")) call.answer(json(200, { data: [membershipOf("bob", { member: bob })] }));
+  };
+  await app.memberRoot.workspace.fetchWorkspaceMembers(workspace);
+  await loadWorkspaces(nerve, app.workspaceRoot, [{ ...workspace, role }]);
+  nerve.calls.length = 0;
+  const image = images.acquire({ kind: "member", workspaceID: workspace.id, memberID: "u-bob" });
+  const read = track(image.read(() => app.memberRoot.workspace.fetchWorkspaceMembers(workspace)));
+  await until(() => read.settled, "the members' read");
+  expect([nerve.calls.length, image.url]).toEqual([asked, url]);
+});
+
 it("the same member in two workspaces uses each membership's URL, never the global profile cache", async () => {
   const { app, nerve, workspace, images } = await fixture();
   const other = workspaceOf("other");
