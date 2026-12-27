@@ -35,15 +35,23 @@ const OutsideTx = " outside tx"
 // before it does not count.
 func WantOrder(t testing.TB, calls []string, steps ...string) {
 	t.Helper()
+	follow(t, calls, steps)
+}
+
+// follow is WantOrder; it answers how many of calls came after the last step,
+// and whether steps were there.
+func follow(t testing.TB, calls, steps []string) (after int, ok bool) {
+	t.Helper()
 	next := 0
 	for i, step := range steps {
 		at := indexOf(calls[next:], step)
 		if at < 0 {
-			t.Errorf("no %q%s; the calls were%s", step, after(steps[:i]), listed(calls))
-			return
+			t.Errorf("no %q%s; the calls were%s", step, afterEach(steps[:i]), listed(calls))
+			return 0, false
 		}
 		next += at + 1
 	}
+	return len(calls) - next, true
 }
 
 // WantWrites checks the calls of a use case that writes: steps, in this order
@@ -72,16 +80,23 @@ func WantNone(t testing.TB, calls []string, steps ...string) {
 	}
 }
 
-// WantStoppedAt checks that the use case called step and nothing after it:
-// calls ends at the first of its calls.
-func WantStoppedAt(t testing.TB, calls []string, step string) {
+// WantStoppedAt checks that calls has steps in this order (WantOrder) and
+// nothing after the last of them: of one step, its first call is the last call.
+func WantStoppedAt(t testing.TB, calls []string, steps ...string) {
 	t.Helper()
-	switch at := indexOf(calls, step); {
-	case at < 0:
-		t.Errorf("no %q; the calls were%s", step, listed(calls))
-	case at < len(calls)-1:
-		t.Errorf("%d calls after the first %q; want none, the calls were%s", len(calls)-1-at, step, listed(calls))
+	if after, ok := follow(t, calls, steps); ok && after > 0 {
+		t.Errorf("%d calls after %s; want none, the calls were%s", after, strings.Join(steps, ", "), listed(calls))
 	}
+}
+
+// Through are the steps of a use case up to its first call of step: those of
+// one that stopped there.
+func Through(steps []string, step string) []string {
+	at := indexOf(steps, step)
+	if at < 0 {
+		panic("sharedtest: no " + step + " among the steps" + listed(steps))
+	}
+	return steps[:at+1]
 }
 
 // writeVerbs begin the names of the port calls that change something: rows, a
@@ -126,8 +141,8 @@ func indexOf(calls []string, step string) int {
 	return slices.IndexFunc(calls, func(call string) bool { return isStep(call, step) })
 }
 
-// after says which step the one missed was looked for after.
-func after(steps []string) string {
+// afterEach says which steps the one missed was looked for after.
+func afterEach(steps []string) string {
 	if len(steps) == 0 {
 		return ""
 	}

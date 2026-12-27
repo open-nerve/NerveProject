@@ -26,8 +26,8 @@ func TestTheAssertionsTellTheCallsApart(t *testing.T) {
 	writes := func(steps ...string) func(testing.TB, []string) {
 		return func(t testing.TB, calls []string) { sharedtest.WantWrites(t, calls, steps...) }
 	}
-	stopped := func(step string) func(testing.TB, []string) {
-		return func(t testing.TB, calls []string) { sharedtest.WantStoppedAt(t, calls, step) }
+	stopped := func(steps ...string) func(testing.TB, []string) {
+		return func(t testing.TB, calls []string) { sharedtest.WantStoppedAt(t, calls, steps...) }
 	}
 	for _, tt := range []struct {
 		name  string
@@ -67,9 +67,11 @@ func TestTheAssertionsTellTheCallsApart(t *testing.T) {
 
 		{"stopped at its last call", stopped("Publish"), written, nil},
 		{"stopped outside the transaction", stopped("Authorize outside tx"), written[:2], nil},
-		{"went on", stopped("Now"), written, []string{`2 calls after the first "Now"`}},
-		{"called again at the end", stopped("Now"), slices.Concat(written, []string{"Now"}), []string{`3 calls after the first "Now"`}},
+		{"went on", stopped("Now"), written, []string{"2 calls after Now"}},
+		{"called again at the end", stopped("Now"), slices.Concat(written, []string{"Now"}), []string{"3 calls after Now"}},
 		{"never got there", stopped("Insert"), written, []string{`no "Insert"`}},
+		{"stopped at its second call", stopped("Begin", "Lock", "Find"), written[:5], nil},
+		{"went on after its second call", stopped("Begin", "Lock", "Find"), written[:6], []string{"1 calls after Begin, Lock, Find"}},
 		{"stopped before the transaction instead", stopped("Authorize"), written[:2], []string{`no "Authorize"`}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -85,6 +87,19 @@ func TestTheAssertionsTellTheCallsApart(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Through ends at the first call of its step.
+func TestThrough(t *testing.T) {
+	if got, want := sharedtest.Through(written, "Find"), written[:5]; !slices.Equal(got, want) {
+		t.Errorf("Through(Find) = %q, want %q", got, want)
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("Through() of a step that is not there answered, want a panic")
+		}
+	}()
+	sharedtest.Through(written, "Insert")
 }
 
 // A failure lists the calls one a line, in full.

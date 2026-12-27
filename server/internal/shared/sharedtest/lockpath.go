@@ -24,29 +24,33 @@ type LockPath []string
 
 // WantGotTo checks how far a use case that logged calls got: through steps to
 // the last of them, its last call, with no write and no reading of the clock
-// but those among them (WantWrites, WantStoppedAt); or as the constants above
-// say. A write that entered its write gate has left it, last of all, unless it
-// stopped at the gate.
+// but those among them (WantStoppedAt, WantWrites); with none, or AtItsInput,
+// it called no port. Before UnderTheLock, steps are all the write's own calls
+// in the transaction, such as a check of its caller before the lock path's
+// first lock. A write that entered its write gate has left it, last of all,
+// unless it stopped at the gate.
 func (p LockPath) WantGotTo(t testing.TB, calls []string, steps ...string) {
 	t.Helper()
 	calls = p.ended(t, calls)
-	switch last := steps[len(steps)-1]; last {
-	case AtItsInput:
+	if len(steps) == 0 || steps[0] == AtItsInput {
 		if len(calls) != 0 {
 			t.Errorf("the calls were%s\nwant none", listed(calls))
 		}
-	case UnderTheLock:
-		begun := indexOf(calls, "Begin")
-		if begun < 0 {
-			t.Errorf("no transaction begun; the calls were%s", listed(calls))
-			return
-		}
-		if own := slices.DeleteFunc(slices.Clone(calls[begun+1:]), p.holds); len(own) > 0 {
-			t.Errorf("the write's own calls under the lock were%s\nwant none", listed(own))
-		}
-	default:
+		return
+	}
+	before, last := steps[:len(steps)-1], steps[len(steps)-1]
+	if last != UnderTheLock {
 		WantWrites(t, calls, steps...)
-		WantStoppedAt(t, calls, last)
+		WantStoppedAt(t, calls, steps...)
+		return
+	}
+	begun := indexOf(calls, "Begin")
+	if begun < 0 {
+		t.Errorf("no transaction begun; the calls were%s", listed(calls))
+		return
+	}
+	if own := slices.DeleteFunc(slices.Clone(calls[begun+1:]), p.holds); !slices.EqualFunc(own, before, isStep) {
+		t.Errorf("the write's own calls under the lock were%s\nwant%s", listed(own), listed(before))
 	}
 }
 
