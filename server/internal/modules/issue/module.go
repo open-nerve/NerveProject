@@ -62,7 +62,7 @@ type ListSettings interface {
 
 // Provided are the adapters bootstrap builds before wiring consuming modules.
 type Provided struct {
-	attachmentChanges     app.AttachmentEventStore
+	attachmentChanges     app.AttachmentChangeStore
 	membershipRemovals    app.MembershipRemovals
 	AssetParents          AssetParents
 	IssueCascade          Cascade
@@ -95,7 +95,7 @@ func Provide(pool *pgxpool.Pool, protected []postgres.ProtectedReference) Provid
 		{Table: "cycle_issues", Delete: store.PurgeCycleIssues},
 		{Table: "intake_issues", Delete: store.PurgeIntakeIssues},
 		{Table: "issues", Protected: true, Delete: store.PurgeIssues},
-	}), IssueCascade: app.NewCascade(store), ListSettings: app.ListSettings{},
+	}), IssueCascade: store, ListSettings: app.ListSettings{},
 		WorkspaceListSettings: app.WorkspaceListSettings{}, IssueRefs: app.NewIssueRefs(store), NavigationIssues: app.NewNavigationIssues(store),
 		NotificationIssues: notificationIssues{store}, PlanningStats: store}
 }
@@ -256,9 +256,9 @@ func New(d Deps) *Module {
 		webhookRenderer: httpadapter.NewWebhookRenderer(app.NewWebhookRender(app.WebhookRenderDeps{Rows: store, Issues: store, Comments: store,
 			Attachments: d.AttachmentCounter, Auth: d.Authorizer, Clock: d.Clock})),
 		uc: httpadapter.UseCases{
-			ListIssueAttachments:    app.NewListAttachments("issue", attachments),
-			ListCommentAttachments:  app.NewListAttachments("comment", attachments),
-			ListDraftAttachments:    app.NewListAttachments("draft", attachments),
+			ListIssueAttachments:    app.NewListIssueAttachments(attachments),
+			ListCommentAttachments:  app.NewListCommentAttachments(attachments),
+			ListDraftAttachments:    app.NewListDraftAttachments(attachments),
 			SearchIssues:            app.NewSearchIssues(app.SearchIssuesDeps{ReadTx: d.ReadTx, Authorizer: d.Authorizer, Workspaces: d.Workspaces, Projects: d.Projects, Identifiers: d.Projects, Issues: store, Locks: locks, Rows: store}),
 			PublishDraft:            app.NewPublishDraft(app.PublishDraftDeps{Locks: draftLocks, Decoder: httpadapter.IssueCreatePayloadDecoder{}, Creation: creation, Drafts: store, Transfer: d.DraftAssetTransfer}),
 			ListDrafts:              app.NewListDrafts(app.ListDraftsDeps{ReadTx: d.ReadTx, Locks: draftLocks, Workspaces: d.Workspaces, Projects: d.Projects, Drafts: store}),

@@ -12,10 +12,35 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-type attachmentChangeCall func(context.Context, ActivityRow) error
+// attachmentChanges is the store with the one work item item, nil for none:
+// insert is called with each activity it is given, and changed is the last
+// change it is told of.
+type attachmentChanges struct {
+	item    *domain.Issue
+	failure error // GetIssue's
+	insert  func(context.Context, ActivityRow) error
+	changed *ChangedRows
+}
 
-func (f attachmentChangeCall) RecordAttachmentChange(ctx context.Context, row ActivityRow) error {
-	return f(ctx, row)
+func (f *attachmentChanges) GetIssue(_ context.Context, id uuid.UUID) (domain.Issue, bool, error) {
+	if f.failure != nil || f.item == nil || f.item.ID != id {
+		return domain.Issue{}, false, f.failure
+	}
+	return *f.item, true, nil
+}
+
+func (f *attachmentChanges) InsertActivities(ctx context.Context, rows []ActivityRow) error {
+	for _, row := range rows {
+		if err := f.insert(ctx, row); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (f *attachmentChanges) MarkChanged(_ context.Context, r ChangedRows) error {
+	f.changed = &r
+	return nil
 }
 
 func attachmentEventFixture() shared.Event {
@@ -34,7 +59,8 @@ func TestAttachmentEventsPayload(t *testing.T) {
 		failure := errors.New("activity write rejected")
 		calls := 0
 		ctx := t.Context()
-		s := NewAttachmentChanges(attachmentChangeCall(func(got context.Context, row ActivityRow) error {
+		item := domain.Issue{ID: id, WorkspaceID: e.WorkspaceID, ProjectID: e.ProjectID}
+		store := &attachmentChanges{item: &item, insert: func(got context.Context, row ActivityRow) error {
 			calls++
 			if got != ctx || row.ID == uuid.Nil() || row.WorkspaceID != e.WorkspaceID || row.ProjectID != e.ProjectID || row.IssueID != id || row.ActorID == nil || *row.ActorID != *e.ActorID || !row.At.Equal(e.OccurredAt) {
 				t.Errorf("lost context/stamp/host: %+v", row)
@@ -50,9 +76,43 @@ func TestAttachmentEventsPayload(t *testing.T) {
 				t.Errorf("wrong deleted identity: %+v", a)
 			}
 			return failure
-		}))
-		if err := s.Handle(ctx, e); !errors.Is(err, failure) || calls != 1 {
+		}}
+		s := NewAttachmentChanges(store)
+		if err := s.Handle(ctx, e); !errors.Is(err, failure) || calls != 1 || store.changed != nil {
+			t.Fatalf("delivery=%d %v; changed %v", calls, err, store.changed)
+		}
+		failure = nil
+		if err := s.Handle(ctx, e); err != nil || calls != 2 {
 			t.Fatalf("delivery=%d %v", calls, err)
+		}
+		if want := (ChangedRows{IDs: []uuid.UUID{id}, By: *e.ActorID, At: e.OccurredAt}); store.changed == nil || !reflect.DeepEqual(*store.changed, want) {
+			t.Errorf("last changed %v; want %v", store.changed, want)
+		}
+	}
+}
+
+// An attachment's change is written on the work item it names, of the
+// project and the workspace it names, or not at all.
+func TestAttachmentEventsMatchTheirIssue(t *testing.T) {
+	e := attachmentEventFixture()
+	item := domain.Issue{ID: *e.Changes[0].NewID, WorkspaceID: e.WorkspaceID, ProjectID: e.ProjectID}
+	elsewhere, moved := item, item
+	elsewhere.WorkspaceID, moved.ProjectID = uuid.NewV7(), uuid.NewV7()
+	unread := errors.New("the work item was not read")
+	for _, tt := range []struct {
+		name    string
+		item    *domain.Issue
+		failure error
+	}{
+		{"not there", nil, nil}, {"of another workspace", &elsewhere, nil}, {"of another project", &moved, nil}, {"unread", &item, unread},
+	} {
+		store := &attachmentChanges{item: tt.item, failure: tt.failure, insert: func(context.Context, ActivityRow) error {
+			t.Errorf("%s: an activity is written", tt.name)
+			return nil
+		}}
+		err := NewAttachmentChanges(store).Handle(t.Context(), e)
+		if err == nil || !errors.Is(err, tt.failure) && tt.failure != nil || store.changed != nil {
+			t.Errorf("%s: %v, changed %v; want an error and nothing written", tt.name, err, store.changed)
 		}
 	}
 }
@@ -92,7 +152,11 @@ func TestAttachmentEventsRejectMalformed(t *testing.T) {
 			e := attachmentEventFixture()
 			tc.alter(&e)
 			called := false
-			s := NewAttachmentChanges(attachmentChangeCall(func(context.Context, ActivityRow) error { called = true; return nil }))
+			item := domain.Issue{WorkspaceID: e.WorkspaceID, ProjectID: e.ProjectID}
+			if len(e.Changes) > 0 && e.Changes[0].NewID != nil {
+				item.ID = *e.Changes[0].NewID
+			}
+			s := NewAttachmentChanges(&attachmentChanges{item: &item, insert: func(context.Context, ActivityRow) error { called = true; return nil }})
 			if err := s.Handle(t.Context(), e); err == nil || called {
 				t.Fatalf("malformed event reached storage: %v %t", err, called)
 			}

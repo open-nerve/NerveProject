@@ -17,17 +17,30 @@ type ListAttachmentsDeps struct {
 	Rows   AttachmentReader
 	ReadTx shared.TxManager
 }
+
+// ListAttachments lists the attachments of one kind of host: its kind for
+// AttachmentAccess, the word its cursors name it by, and its 404.
 type ListAttachments struct {
-	kind string
-	d    ListAttachmentsDeps
+	host    AssetHostKind
+	cursor  string
+	missing error
+	d       ListAttachmentsDeps
 }
 type AttachmentPage struct {
 	Data       []Attachment
 	NextCursor string
 }
 
-func NewListAttachments(kind string, d ListAttachmentsDeps) *ListAttachments {
-	return &ListAttachments{kind: kind, d: d}
+func NewListIssueAttachments(d ListAttachmentsDeps) *ListAttachments {
+	return &ListAttachments{host: AssetIssue, cursor: "issue", missing: domain.ErrIssueNotFound, d: d}
+}
+
+func NewListCommentAttachments(d ListAttachmentsDeps) *ListAttachments {
+	return &ListAttachments{host: AssetComment, cursor: "comment", missing: domain.ErrCommentNotFound, d: d}
+}
+
+func NewListDraftAttachments(d ListAttachmentsDeps) *ListAttachments {
+	return &ListAttachments{host: AssetDraft, cursor: "draft", missing: domain.ErrDraftNotFound, d: d}
 }
 
 func (u *ListAttachments) Execute(ctx context.Context, id uuid.UUID, limit *int, cursor *string) (AttachmentPage, error) {
@@ -41,29 +54,17 @@ func (u *ListAttachments) Execute(ctx context.Context, id uuid.UUID, limit *int,
 	}
 	after := uuid.Nil()
 	if cursor != nil {
-		after, err = domain.DecodeAttachmentCursor(*cursor, u.kind, id)
+		after, err = domain.DecodeAttachmentCursor(*cursor, u.cursor, id)
 		if err != nil {
 			return AttachmentPage{}, err
 		}
 	}
-	var kind AssetHostKind
-	var missing error
-	switch u.kind {
-	case "issue":
-		kind, missing = AssetIssue, domain.ErrIssueNotFound
-	case "comment":
-		kind, missing = AssetComment, domain.ErrCommentNotFound
-	case "draft":
-		kind, missing = AssetDraft, domain.ErrDraftNotFound
-	default:
-		return AttachmentPage{}, errors.New("invalid attachment host kind")
-	}
 	if id == uuid.Nil() {
-		return AttachmentPage{}, missing
+		return AttachmentPage{}, u.missing
 	}
 	page := AttachmentPage{Data: []Attachment{}}
 	err = u.d.ReadTx.WithinTx(ctx, func(ctx context.Context) error {
-		h, err := u.d.Access.Inspect(ctx, actor, AssetRequest{ID: id, Kind: kind, Intent: AssetRead})
+		h, err := u.d.Access.Inspect(ctx, actor, AssetRequest{ID: id, Kind: u.host, Intent: AssetRead})
 		if err != nil {
 			return err
 		}
@@ -83,7 +84,7 @@ func (u *ListAttachments) Execute(ctx context.Context, id uuid.UUID, limit *int,
 		}
 		if len(rows) > size {
 			rows = rows[:size]
-			page.NextCursor, err = domain.EncodeAttachmentCursor(u.kind, id, rows[len(rows)-1].ID)
+			page.NextCursor, err = domain.EncodeAttachmentCursor(u.cursor, id, rows[len(rows)-1].ID)
 			if err != nil {
 				return err
 			}
