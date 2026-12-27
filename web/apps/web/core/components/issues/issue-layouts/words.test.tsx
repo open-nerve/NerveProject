@@ -83,7 +83,7 @@ it.each<{ of: string; node: ReactNode; en: string; zh: string }>([
     en: "Sub-group by",
     zh: "子分组方式",
   },
-  { of: "an archive filtered to none", node: <ProjectArchivedEmptyState />, en: "Clear filters", zh: "清除过滤器" },
+  { of: "an archive filtered to none", node: <ProjectArchivedEmptyState />, en: "Clear filters", zh: "清除筛选条件" },
   {
     of: "the sub-work items' progress",
     node: <SubIssuesCollapsibleTitle parentIssueId="x" />,

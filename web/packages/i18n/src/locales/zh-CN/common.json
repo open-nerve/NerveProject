@@ -439,7 +439,7 @@
     },
     "group_by": "分组方式",
     "sub_group_by": "子分组方式",
-    "clear_filters": "清除过滤器",
+    "clear_filters": "清除筛选条件",
     "work_item": "工作项",
     "sub_work_item": "子工作项",
     "add": "添加",

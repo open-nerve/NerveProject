@@ -11,6 +11,7 @@ import { isPlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
 import { SessionChangedError } from "@/lib/auth/token-manager";
+import { copyName } from "@/lib/copy-name";
 import { ArchiveIssueModal } from "../archive-issue-modal";
 import { DeleteIssueModal } from "../delete-issue-modal";
 import { useDetailCommand } from "../issue-detail/use-issue-operations";
@@ -86,7 +87,7 @@ export const useAddExistingRequest = () => useContext(CommandsContext)?.addExist
  * its cycle and modules with them, of which its form keeps those it may join (P7a spec 2.7, R15).
  */
 export const copyOf = (issue: Issue, t: ReturnType<typeof useTranslation>["t"]): IssueFormData =>
-  pick({ ...issue, name: t("common.copy_name", { name: issue.name }) }, [
+  pick({ ...issue, name: copyName(issue.name, t) }, [
     "name",
     "project_id",
     "state_id",

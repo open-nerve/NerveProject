@@ -23,6 +23,7 @@ import { cn } from "@nerve/utils";
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useProject } from "@/hooks/store/use-project";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
+import { copyName } from "@/lib/copy-name";
 // local imports
 import { IdentifierText } from "../issue-detail/identifier-text";
 import { CreateUpdateIssueModal } from "../issue-modal/modal";
@@ -55,7 +56,7 @@ export const DraftIssueBlock = observer(function DraftIssueBlock(props: Props) {
   const projectIdentifier = (issue && issue.project_id && getProjectIdentifierById(issue.project_id)) || undefined;
   if (!issue) return null;
 
-  const copyPayload = { ...issue.payload, name: t("common.copy_name", { name: issue.payload.name ?? "" }) };
+  const copyPayload = { ...issue.payload, name: copyName(issue.payload.name ?? "", t) };
   const name = issue.payload.name || t("workspace_draft_issues.untitled");
 
   const MENU_ITEMS: TContextMenuItem[] = [
