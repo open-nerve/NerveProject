@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
@@ -78,8 +78,8 @@ export function useConfirmedAutosave<T>({
       failure: input?.failure,
       prepared: undefined as Save<T> | undefined,
       timer: undefined as ReturnType<typeof setTimeout> | undefined,
-      /** Whether an input method composes in the value: it has begun to, and the browser has told of no end. */
-      composing: false,
+      /** What the value was as an input method began to compose in it, while the browser has told of no end. */
+      composing: undefined as { from: T; revision: number } | undefined,
     };
   });
   const [value, setValue] = useState(owner.value);
@@ -174,6 +174,7 @@ export function useConfirmedAutosave<T>({
   const adopt = useCallback(
     (base: T) => {
       owner.value = base;
+      if (owner.composing) owner.composing = { from: base, revision: owner.revision };
       setValue(base);
       latest.current.view?.show(base);
       rest(base);
@@ -256,6 +257,17 @@ export function useConfirmedAutosave<T>({
     remember();
   }, [owner, initial, retention, judge, remember]);
 
+  const transmit = useCallback(
+    (input: T, revision: number) => {
+      owner.attempted = revision;
+      fail(undefined);
+      latest.current.status("submitting");
+      const request = owner.prepared ?? latest.current.save;
+      void latest.current.retention.writes.send(input, revision, () => request(input));
+      remember();
+    },
+    [owner, fail, remember]
+  );
   const send = useCallback(() => {
     clearTimeout(owner.timer);
     if (
@@ -268,25 +280,21 @@ export function useConfirmedAutosave<T>({
       owner.attempted === owner.revision
     )
       return;
-    owner.attempted = owner.revision;
     if (owner.unsendable) {
+      owner.attempted = owner.revision;
       fail({ error: owner.unsendable.error });
       latest.current.status("failed");
       remember();
       return;
     }
-    fail(undefined);
-    latest.current.status("submitting");
-    const { value: input, revision } = owner;
-    const request = owner.prepared ?? latest.current.save;
-    void latest.current.retention.writes.send(input, revision, () => request(input));
-    remember();
-  }, [owner, fail, remember]);
+    transmit(owner.value, owner.revision);
+  }, [owner, fail, remember, transmit]);
   /**
    * Sends the value after the debounce, counted from now, if it is unsaved and does not wait for the user. The debounce
    * is longer while an input method composes: the value is then how a word is spelled ("ni hao" for "你好"), which its
    * user may take a while to choose. It is not without end: some keyboards compose whatever is typed until the word ends
-   * (Android's), and a browser tells of no end in a field that is taken away. The end of the body sends it too (flushes).
+   * (Android's), and a browser tells of no end in a field that is taken away. The end of the body sends it too (flushes),
+   * and a page that is hidden what stood before it (below).
    */
   const schedule = useCallback(() => {
     clearTimeout(owner.timer);
@@ -296,15 +304,37 @@ export function useConfirmedAutosave<T>({
   const composition = useMemo(
     () => ({
       onCompositionStart: () => {
-        owner.composing = true;
+        owner.composing = { from: owner.value, revision: owner.revision };
       },
       onCompositionEnd: () => {
-        owner.composing = false;
+        owner.composing = undefined;
         schedule();
       },
     }),
     [owner, schedule]
   );
+  // A page out of sight may end with no other word: a phone closes it, or drops it for want of memory, and asks nothing.
+  // It may as well be shown again, so what an input method composes is left to it, and what stood before that is sent.
+  useEffect(() => {
+    const flush = () => {
+      if (!flushes()) return;
+      const { composing } = owner;
+      if (!composing) return send();
+      const { from, revision } = composing;
+      const sent = owner.attempted >= revision;
+      const held = !latest.current.retention.writes.out && holds(owner.confirmed, from);
+      if (!sent && !held && !latest.current.unsendable?.(from)) transmit(from, revision);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, [owner, flushes, holds, send, transmit]);
   // Turned read-only, the body saves the last edit neither after its debounce nor as it ends, and has nothing under
   // way. Turned editable again, it saves that edit like one made just now.
   useLayoutEffect(() => {

@@ -237,3 +237,22 @@ test("C12 (leaving): a label picked on a work item, which nerve refuses as the u
     errors: failedLoads(browserName, 409),
   });
 });
+
+test("C12 (leaving): a description typed as the tab is closed, which the user confirms, is saved: it goes before the pause in typing that would send it", async ({
+  api,
+  db,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Closed", description_html: "" });
+  await openIssueDetail(page, seed, issue);
+  await descriptionEditorMounted(page, issue);
+  await page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`).click();
+  await page.keyboard.type("Typed last");
+  const [question] = await Promise.all([page.waitForEvent("dialog"), page.close({ runBeforeUnload: true })]);
+  expect(question.type()).toBe("beforeunload");
+  await Promise.all([page.waitForEvent("close"), question.accept()]);
+  await expect
+    .poll(() => db.query("SELECT description_html AS html FROM issues WHERE id=$1", [issue.id]))
+    .toEqual([{ html: expect.stringContaining("Typed last") }]);
+});
