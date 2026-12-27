@@ -12,7 +12,7 @@ import { CloseOutline, SearchOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { cn, isComposing } from "@nerve/utils";
 // power-k
-import type { TPowerKCommandConfig, TPowerKContext } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import { ProjectsAppPowerKCommandsList } from "@/components/power-k/ui/modal/commands-list";
 import { powerKFilter } from "@/components/power-k/ui/modal/filter";
 import { PowerKModalFooter } from "@/components/power-k/ui/modal/footer";

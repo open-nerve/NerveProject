@@ -7,7 +7,7 @@
 import { DocumentationOutline, Github, RocketOutline } from "@makeplane/propel/icons";
 import { REPOSITORY_URL } from "@nerve/constants";
 // components
-import type { TPowerKCommandConfig } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 // hooks
 import { usePowerK } from "@/hooks/store/use-power-k";
 

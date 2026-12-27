@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { PowerKStore } from "@/store/power-k.store";
-import type { TPowerKCommandConfig } from "./core/types";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import { ProjectsAppPowerKProvider } from "./projects-app-provider";
 
 // The commands of a page as its hosts have them: the open palette and the open list of shortcuts follow a command that

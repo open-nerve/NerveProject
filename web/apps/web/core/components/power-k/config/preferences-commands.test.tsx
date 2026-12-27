@@ -10,7 +10,7 @@ import { ProfileStore } from "@/store/user/profile.store";
 import { UserStore } from "@/store/user";
 import { fakeRoot, withoutImageObservation } from "@/store/fake-root";
 import { accountOf } from "@/store/member/fake-users";
-import type { TPowerKCommandConfig, TPowerKContext } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import { usePowerKPreferencesCommands } from "./preferences-commands";
 const confirmedProfile: Profile = {
   theme: "dark",

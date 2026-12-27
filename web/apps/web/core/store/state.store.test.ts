@@ -58,7 +58,6 @@ describe("StateStore, the states", () => {
     const fetched = await loadStates(nerve, store, [doing, done, review, backlog, todo]);
     expect(fetched.value).toEqual([doing, done, review, backlog, todo]);
     expect(store.getProjectStates(web.id)).toEqual(listed);
-    expect(store.projectStates).toEqual(listed);
     expect(store.getProjectStateIds(web.id)).toEqual(ids(listed));
     expect(store.getGroupedProjectStates(web.id)).toEqual({
       backlog: [backlog],

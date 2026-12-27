@@ -8,7 +8,7 @@ import { issueOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { projectOf, stateOf } from "@/store/project/fake-projects";
 import { json } from "@/lib/auth/fake-nerve";
 import { ModalCore } from "@nerve/ui";
-import { ShortcutHandler } from "@/components/power-k/core/shortcut-handler";
+import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
 import { TopNavPowerK } from "./top-nav-power-k";
 
 const ui = vi.hoisted(() => ({

@@ -19,7 +19,7 @@ import { StoreContext } from "@/lib/store-context";
 import { deletedIssue, issueCommentOf, issueDetailOf, issueLinkOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { labelOf, loadProjects } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
-import type { TPowerKContext } from "../power-k/core/types";
+import type { TPowerKContext } from "@/lib/power-k/types";
 import { useWorkItemCommandContext } from "../power-k/ui/pages/context-based/work-item/context";
 import { useWorkItemSubscriptionCommand } from "../power-k/ui/pages/context-based/work-item/subscription-command";
 import { useWorkItemWrites } from "../power-k/ui/pages/context-based/work-item/writes";

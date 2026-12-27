@@ -11,7 +11,7 @@ import {
   UserMinusOutline,
   UserPlusOutline,
 } from "@makeplane/propel/icons";
-import type { TPowerKCommandConfig } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
 import type { WorkItemCommandContext } from "./context";

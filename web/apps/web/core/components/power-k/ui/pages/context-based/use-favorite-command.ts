@@ -8,7 +8,7 @@ import { StarOff } from "lucide-react";
 import { StarOutline } from "@makeplane/propel/icons";
 // components
 import { useFavoriteToggle } from "@/components/favorites/use-favorite-toggle";
-import type { TPowerKCommandConfig } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 // hooks
 import { useCycles } from "@/hooks/store/use-cycles";
 import { useModules } from "@/hooks/store/use-modules";

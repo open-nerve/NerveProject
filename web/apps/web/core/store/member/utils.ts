@@ -61,13 +61,15 @@ export function filteredProjectMembers(
   return sortMembers(shown, users, (member) => member.member_id, order_by);
 }
 
-/** As filteredProjectMembers, of a workspace: one whose membership has ended is of "suspended", not of his role. */
+/** What a member of a workspace is filtered by: "suspended", whatever his role, once his membership has ended. */
+const workspaceRoleOf = (member: WorkspaceMember) => (member.is_active ? String(member.role) : "suspended");
+
+/** As filteredProjectMembers, of a workspace (workspaceRoleOf). */
 export function filteredWorkspaceMembers(
   members: WorkspaceMember[],
   users: Record<string, MemberUser>,
   { roles, order_by }: IMemberFilters = {}
 ): WorkspaceMember[] {
-  const roleOf = (member: WorkspaceMember) => (member.is_active ? String(member.role) : "suspended");
-  const shown = roles?.length ? members.filter((member) => roles.includes(roleOf(member))) : members;
+  const shown = roles?.length ? members.filter((member) => roles.includes(workspaceRoleOf(member))) : members;
   return sortMembers(shown, users, (member) => member.member.id, order_by);
 }

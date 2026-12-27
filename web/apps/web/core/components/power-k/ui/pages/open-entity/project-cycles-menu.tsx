@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 import type { Cycle } from "@nerve/api-client";
 import { Spinner } from "@nerve/ui";
 // components
-import type { TPowerKContext } from "@/components/power-k/core/types";
+import type { TPowerKContext } from "@/lib/power-k/types";
 import { PowerKCyclesMenu } from "@/components/power-k/menus/cycles";
 import { PowerKMenuEmptyState } from "@/components/power-k/menus/empty-state";
 import { PowerKPlanningListRefusal } from "@/components/power-k/menus/planning-list-refusal";

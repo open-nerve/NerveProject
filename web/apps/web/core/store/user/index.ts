@@ -70,8 +70,8 @@ export class UserStore implements IUserStore {
   apiTokens: IApiTokenStore;
   apiCalls: IApiCallStore;
   // service
-  userService: UserService;
-  authService: AuthService;
+  private readonly userService: UserService;
+  private readonly authService: AuthService;
   /** The account's changes, sent one at a time (updateCurrentUser). */
   private readonly changes = oneAtATime();
 

@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { TPowerKCommandConfig, TPowerKContext, TPowerKPageType } from "../../core/types";
+import type { TPowerKCommandConfig, TPowerKContext, TPowerKPageType } from "@/lib/power-k/types";
 import { PowerKModalPagesList } from "../pages";
 import { PowerKContextBasedPagesList } from "../pages/context-based";
 import { PowerKModalSearchMenu } from "./search-menu";

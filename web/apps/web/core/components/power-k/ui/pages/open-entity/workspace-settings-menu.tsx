@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 import { EUserPermissionsLevel, WORKSPACE_SETTINGS } from "@nerve/constants";
 // components
 import { useTranslation } from "@nerve/i18n";
-import type { TPowerKContext } from "@/components/power-k/core/types";
+import type { TPowerKContext } from "@/lib/power-k/types";
 import { PowerKSettingsMenu } from "@/components/power-k/menus/settings";
 import { WORKSPACE_SETTINGS_ICONS } from "@/components/settings/workspace/sidebar/item-icon";
 // hooks

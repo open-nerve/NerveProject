@@ -168,7 +168,7 @@ it("orders the members of a workspace as he asked there, and those of another as
     );
   await invited(beta.slug, "eve");
   const order = () => {
-    const at = (name: string) => host.textContent!.indexOf(`${name}@example.com`);
+    const at = (name: string) => `${host.textContent}`.indexOf(`${name}@example.com`);
     return ["ann", "bob"].toSorted((one, other) => at(one) - at(other));
   };
   await show("", acme.slug);

@@ -20,7 +20,6 @@ import { ReconciledByKey, dropped, replaced, upserted } from "@/lib/reconciled";
 import { StatesService } from "@/services/project/states.service";
 // store
 import type { RootStore } from "@/store/root.store";
-import type { IRouterStore } from "@/store/router.store";
 
 /** A workspace as the store fetches its states: by its slug, kept under its id. */
 type WorkspaceRef = Pick<Workspace, "id" | "slug">;
@@ -31,8 +30,6 @@ export interface IStateStore {
   // computed
   /** Every state the store shows, by id, which the work items' stores look up. */
   stateMap: Record<string, State>;
-  /** The address's project's states, by group, then sequence; undefined until fetched. */
-  projectStates: State[] | undefined;
   // computed actions
   getStateById: (stateId: string | null | undefined) => State | undefined;
   getProjectStates: (projectId: string | null | undefined) => State[] | undefined;
@@ -71,7 +68,6 @@ export class StateStore implements IStateStore {
   /** The changes of the states, sent one at a time. */
   private readonly changes = oneAtATime();
   // stores
-  private readonly router: IRouterStore;
   /** Each project's two lists, of which it shows the one nerve answered last (project-copies.ts). */
   private readonly copies: ProjectCopies<State>;
 
@@ -79,7 +75,6 @@ export class StateStore implements IStateStore {
     makeObservable(this, {
       // computed
       stateMap: computed,
-      projectStates: computed,
       // actions
       fetchProjectStates: action,
       fetchWorkspaceStates: action,
@@ -90,17 +85,12 @@ export class StateStore implements IStateStore {
       markStateAsDefault: action,
     });
     this.service = new StatesService(api);
-    this.router = _rootStore.router;
     this.copies = new ProjectCopies(this.projects, this.workspaces, _rootStore.projectRoot.project.getProjectById);
   }
 
   get stateMap() {
     // a state in both of its project's lists shows as the one nerve answered last has it, as getProjectStates gives it
     return this.copies.byId();
-  }
-
-  get projectStates() {
-    return this.getProjectStates(this.router.projectId);
   }
 
   /** @description the state, of a project the caller sees, as the store last had it from nerve */
