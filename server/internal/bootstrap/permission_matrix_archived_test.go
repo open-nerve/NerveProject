@@ -23,8 +23,8 @@ var notRefusedArchived = map[string]string{
 	"deleteIssue":       "an archived work item is deleted as any other (M4 design 3.8)",
 	"subscribeIssue":    "the subscription is the caller's, not the work item's (M7 P1a spec R3)",
 	"unsubscribeIssue":  "the subscription is the caller's, not the work item's (M7 P1a spec R3)",
-	"triageIntakeIssue": "only an accepted work item leaves the triage state, and may be archived; its triage is refused as closed",
-	"updateIntakeIssue": "only an accepted work item leaves the triage state, and may be archived; its edit is refused as closed",
+	"triageIntakeIssue": "only an accepted work item leaves the triage state, and may be archived; it is triaged no more",
+	"updateIntakeIssue": "only an accepted work item leaves the triage state, and may be archived; its edit is refused, 409 issue.intake_closed",
 	"deleteIntakeIssue": "of an accepted work item, archived since or not, it deletes the intake row alone (M7 P2b spec 2.5)",
 }
 
