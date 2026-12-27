@@ -74,21 +74,17 @@ export const coreRoutes: RouteConfigEntry[] = [
           route(":workspaceSlug/workspace-views", "./(all)/[workspaceSlug]/(projects)/workspace-views/(list)/page.tsx"),
         ]),
 
-        // Archived Projects
-        layout("./(all)/[workspaceSlug]/(projects)/projects/(detail)/archives/layout.tsx", [
-          route(
-            ":workspaceSlug/projects/archives",
-            "./(all)/[workspaceSlug]/(projects)/projects/(detail)/archives/page.tsx"
-          ),
-        ]),
-
         // --------------------------------------------------------------------
         // PROJECT LEVEL ROUTES
         // --------------------------------------------------------------------
 
-        // Project List
+        // Project List and Archived Projects
         layout("./(all)/[workspaceSlug]/(projects)/projects/(list)/layout.tsx", [
           route(":workspaceSlug/projects", "./(all)/[workspaceSlug]/(projects)/projects/(list)/page.tsx"),
+          route(
+            ":workspaceSlug/projects/archives",
+            "./(all)/[workspaceSlug]/(projects)/projects/(list)/archives/page.tsx"
+          ),
         ]),
 
         // Project Detail

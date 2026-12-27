@@ -60,6 +60,8 @@ export interface IProjectStore {
   filteredProjectIds: string[] | undefined;
   /** The current workspace's projects the caller is a member of, not archived, by their place in his sidebar. */
   joinedProjectIds: string[];
+  /** The projects of the workspace that the caller is a member of, not archived, in his sidebar's order. */
+  joinedProjectIdsOf: (workspaceId: string | undefined) => string[];
   // computed actions
   getProjectById: (projectId: string | undefined | null) => Project | undefined;
   answeredAtOf: (projectId: string) => number;
@@ -196,8 +198,10 @@ export class ProjectStore implements IProjectStore {
   }
 
   get joinedProjectIds() {
-    return this.joinedIn(this.rootStore.workspaceRoot.currentWorkspace?.id).map((project) => project.id);
+    return this.joinedProjectIdsOf(this.rootStore.workspaceRoot.currentWorkspace?.id);
   }
+
+  joinedProjectIdsOf = (workspaceId: string | undefined) => this.joinedIn(workspaceId).map((project) => project.id);
 
   /**
    * The project as nerve last answered it, of the copies the store holds: its own read's and its workspace's lists'
