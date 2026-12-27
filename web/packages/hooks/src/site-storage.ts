@@ -3,6 +3,15 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/** Whether area is what the browser keeps for the site; closed to the site, it keeps nothing. */
+function isKept(area: Storage | null): boolean {
+  try {
+    return area === window.localStorage;
+  } catch {
+    return false;
+  }
+}
+
 /** What the browser refused to keep, for as long as the page lives. */
 const unkept = new Map<string, string>();
 
@@ -40,6 +49,18 @@ export const siteStorage: Pick<Storage, "getItem" | "setItem" | "removeItem"> = 
     }
   },
 };
+
+/**
+ * Calls listener with the key of every change another tab makes to what the browser keeps for the site (a null key: it
+ * was cleared), until the function returned is called.
+ */
+export function onSiteStorageChange(listener: (key: string | null) => void): () => void {
+  const handle = (event: StorageEvent) => {
+    if (isKept(event.storageArea)) listener(event.key);
+  };
+  window.addEventListener("storage", handle);
+  return () => window.removeEventListener("storage", handle);
+}
 
 /** Whether the browser keeps what this site stores past a reload, and shows it to the site's other tabs. */
 export function keepsSiteData(): boolean {

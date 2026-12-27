@@ -77,11 +77,11 @@ type Read = { data?: unknown; error?: unknown; isValidating: boolean; mutate: ()
 
 /**
  * The decision, in this order: nerve's refusal of the read (the project not found, else nerve not reached, unless it
- * gave the project before and the store has it still, which decides as below); no answer yet, out or overtaken: a read that another read of the project overtook settles
- * with nothing (the store gives it none, Reconciled), which SWR keeps as no error and no data, its read over (not
- * validating, which loading implies), and the wrapper reads again, its read then the newest; the project as the store
- * now gives it (none once deleted or left, or of another workspace than the address's), archived whatever his role,
- * else member_role says whether he is a member.
+ * gave the project before and the store has it still, which decides as below); no answer yet, out or overtaken: a read
+ * that another read of the project overtook settles with nothing (the store gives it none, Reconciled), which SWR keeps
+ * as no error and no data, its read over (not validating, which loading implies), and the wrapper reads again, its read
+ * then the newest; the project as the store now gives it (none once deleted or left, or of another workspace than the
+ * address's), archived whatever his role, else member_role says whether he is a member.
  */
 function decide(read: Read, project: Project | undefined): ProjectAccess {
   if (problemCode(read.error) === "project.not_found") return { kind: "not-found" };

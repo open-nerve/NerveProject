@@ -5,7 +5,7 @@
 
 import { createClient } from "@nerve/api-client";
 import type { ApiClient } from "@nerve/api-client";
-import { keepsSiteData, siteStorage } from "@nerve/hooks";
+import { keepsSiteData, onSiteStorageChange, siteStorage } from "@nerve/hooks";
 import { answerOf } from "@/lib/api-error";
 import { authMiddleware } from "./auth-middleware";
 import { leaseLock, webLock } from "./refresh-lock";
@@ -26,15 +26,6 @@ function randomHex(bytes: number): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Calls listener with the key of every change another tab makes to localStorage (a null key: it was cleared). */
-function onStorage(listener: (key: string | null) => void): () => void {
-  const handle = (event: StorageEvent) => {
-    if (event.storageArea === localStorage) listener(event.key);
-  };
-  window.addEventListener("storage", handle);
-  return () => window.removeEventListener("storage", handle);
-}
-
 /**
  * navigator.locks where the page has it (HTTPS, localhost); else, as on plain HTTP at a LAN address, the
  * lease in localStorage. A browser that keeps nothing for the site refuses it the locks too: the session is then this
@@ -42,7 +33,7 @@ function onStorage(listener: (key: string | null) => void): () => void {
  */
 function refreshLock(): RefreshLock {
   if ("locks" in navigator && keepsSiteData()) return webLock(navigator.locks);
-  return leaseLock({ storage: siteStorage, onStorage, now: Date.now, tabId: randomHex(16) });
+  return leaseLock({ storage: siteStorage, onStorage: onSiteStorageChange, now: Date.now, tabId: randomHex(16) });
 }
 
 export const tokenManager = new TokenManager({
@@ -54,7 +45,7 @@ export const tokenManager = new TokenManager({
 });
 
 // Another tab signed in, signed out or refreshed: the token manager reads the record there now.
-onStorage((key) => {
+onSiteStorageChange((key) => {
   if (key === AUTH_KEY || key === null) tokenManager.handleStorageChange();
 });
 

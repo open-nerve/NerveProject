@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { keepsSiteData, siteStorage } from "./site-storage";
+import { keepsSiteData, onSiteStorageChange, siteStorage } from "./site-storage";
 
 /** A browser's localStorage; full, it takes no new value but gives and removes those it has. */
 class Browser {
@@ -19,9 +19,11 @@ class Browser {
 }
 
 let browser: Browser;
+let page: EventTarget;
 beforeEach(() => {
   browser = new Browser();
-  vi.stubGlobal("window", { localStorage: browser });
+  page = new EventTarget();
+  vi.stubGlobal("window", Object.assign(page, { localStorage: browser }));
 });
 afterEach(() => {
   siteStorage.removeItem("key");
@@ -30,8 +32,8 @@ afterEach(() => {
 
 /** The property itself throws, as Chromium's does where the person blocked the site's data. */
 const close = () =>
-  vi.stubGlobal("window", {
-    get localStorage() {
+  Object.defineProperty(page, "localStorage", {
+    get() {
       throw new DOMException("Access is denied for this document.", "SecurityError");
     },
   });
@@ -67,4 +69,26 @@ it("leaves no older value in a full browser, and returns to the browser once it 
   siteStorage.setItem("key", "newest");
   expect(browser.values.get("key")).toBe("newest");
   expect(siteStorage.getItem("key")).toBe("newest");
+});
+
+it("tells what another tab changes in the browser's keeping of the site, until it is asked no more", () => {
+  const heard: (string | null)[] = [];
+  const stop = onSiteStorageChange((key) => heard.push(key));
+  const change = (key: string | null, storageArea: unknown) =>
+    page.dispatchEvent(Object.assign(new Event("storage"), { key, storageArea }));
+  change("key", browser);
+  change(null, browser);
+  change("key", new Browser());
+  stop();
+  change("key", browser);
+  expect(heard).toEqual(["key", null]);
+});
+
+it("hears nothing, and throws nothing, where the browser is closed to the site", () => {
+  const heard: (string | null)[] = [];
+  close();
+  const stop = onSiteStorageChange((key) => heard.push(key));
+  page.dispatchEvent(Object.assign(new Event("storage"), { key: "key", storageArea: null }));
+  stop();
+  expect(heard).toEqual([]);
 });
