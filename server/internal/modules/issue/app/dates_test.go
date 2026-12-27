@@ -92,7 +92,7 @@ func TestUpdateIssueHoldsTheMergedDatesInOrder(t *testing.T) {
 			nil},
 		{"a label not the project's, and a start date alone after the target date",
 			domain.IssuePatch{LabelIDs: set(bug, other), SetStartDate: true, StartDate: october(20)},
-			[]shared.FieldError{domain.UnknownLabel(1), start}, []string{line("Labels", web, []uuid.UUID{other})}},
+			[]shared.FieldError{domain.UnknownLabel("label_ids", 1), start}, []string{line("Labels", web, []uuid.UUID{other})}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, w, id := newUpdate()

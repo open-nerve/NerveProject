@@ -9,7 +9,11 @@ vi.hoisted(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 9, 30, 12));
 });
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+const page = vi.hoisted(() => ({ language: "en", startOfWeek: 0 }));
+vi.mock("@nerve/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key, language: page.language }) }));
+vi.mock("@/hooks/store/user", () => ({
+  useUserProfile: () => ({ data: { start_of_the_week: page.startOfWeek } }),
+}));
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const selected = vi.fn(),
   closed = vi.fn();
@@ -66,6 +70,20 @@ async function december() {
     months.dispatchEvent(new Event("change", { bubbles: true }));
   });
 }
+it.each([
+  ["en", 0, ["Su", "Mo"]],
+  ["en", 1, ["Mo", "Tu"]],
+  ["zh-CN", 0, ["日", "一"]],
+  ["zh-CN", 1, ["一", "二"]],
+] as const)("both calendars begin the week, in %s, on the day the account does: %i", async (language, start, first) => {
+  Object.assign(page, { language, startOfWeek: start });
+  await render();
+  const weeks = [...document.querySelectorAll(".rdp-weekdays")].map((week) =>
+    [...week.children].slice(0, 2).map((name) => name.textContent)
+  );
+  expect(weeks).toEqual([first, first]);
+  Object.assign(page, { language: "en", startOfWeek: 0 });
+});
 it.each(["before", "after"] as const)("single %s can select beyond the hidden range end", async (value) => {
   await render();
   await mode(value);

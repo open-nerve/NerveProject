@@ -1,18 +1,18 @@
-import type { TProfileViews } from "@nerve/types";
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
 
+import type { EIssuesStoreType, TIssueKanbanFilters, TProfileViews } from "@nerve/types";
 import type { FC } from "react";
 import { useCallback } from "react";
+import { xor } from "lodash-es";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve constants
 import { EIssueFilterType, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 // types
-import type { EIssuesStoreType, TIssueKanbanFilters } from "@nerve/types";
 import { EIssueLayoutTypes } from "@nerve/types";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
@@ -150,14 +150,8 @@ export const BaseListRoot = observer(function BaseListRoot(props: IBaseListRoot)
   const handleCollapsedGroups = useCallback(
     (value: string) => {
       if (workspaceSlug) {
-        let nextCollapsedGroups = localFilters?.kanbanFilters?.group_by || [];
-        if (nextCollapsedGroups.includes(value)) {
-          nextCollapsedGroups = nextCollapsedGroups.filter((_value) => _value != value);
-        } else {
-          nextCollapsedGroups.push(value);
-        }
         updateFilters(projectId ?? "", EIssueFilterType.KANBAN_FILTERS, {
-          group_by: nextCollapsedGroups,
+          group_by: xor(localFilters?.kanbanFilters?.group_by, [value]),
         } as TIssueKanbanFilters);
       }
     },

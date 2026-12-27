@@ -269,14 +269,14 @@ it("keeps the modules read-only while the work item cannot be edited", async () 
   expect(tab.nerve.calls).toEqual([]);
 });
 
-it("sends two picks while the first PATCH is out as two changes, each worked out from the set the work item then holds", async () => {
+it("sends two picks while the first PATCH is out as two changes, each in its turn", async () => {
   await inModules([alpha.id, gamma.id]);
   await show();
   await openModules();
   await pickModule("Beta");
   await pickModule("Alpha");
   expect(patches(), "the second waits for the first").toHaveLength(1);
-  expect(patches()[0]!.body).toEqual({ module_ids: [alpha.id, gamma.id, beta.id] });
+  expect(patches()[0]!.body).toEqual({ add_module_ids: [beta.id] });
   expect(moduleButton()?.textContent, "nerve's modules until it answers").toBe(
     "common.modules: module.count: Alpha; Gamma, common.archived"
   );
@@ -284,7 +284,7 @@ it("sends two picks while the first PATCH is out as two changes, each worked out
     patches()[0]!.answer(json(200, workItem(now.id, "2026-10-30T00:00:00Z", [alpha.id, gamma.id, beta.id])));
     await until(() => patches().length === 2, "the second pick");
   });
-  expect(patches()[1]!.body, "worked out from the first one's answer").toEqual({ module_ids: [gamma.id, beta.id] });
+  expect(patches()[1]!.body).toEqual({ remove_module_ids: [alpha.id] });
   await act(async () => {
     patches()[1]!.answer(json(200, workItem(now.id, "2026-10-31T00:00:00Z", [gamma.id, beta.id])));
     await vi.advanceTimersByTimeAsync(20);
@@ -300,7 +300,9 @@ it("takes the work item out of an archived module through the list, which then n
   await openModules();
   expect(options()).toEqual(["Delta", "Alpha", "Beta", "Gamma, common.archived"]);
   await pickModule("Gamma, common.archived");
-  expect(patches().map((call) => [call.path, call.body])).toEqual([["/api/v0/issues/x", { module_ids: [alpha.id] }]]);
+  expect(patches().map((call) => [call.path, call.body])).toEqual([
+    ["/api/v0/issues/x", { remove_module_ids: [gamma.id] }],
+  ]);
   await act(async () => {
     patches()[0]!.answer(json(200, workItem(now.id, "2026-10-30T00:00:00Z", [alpha.id])));
     await vi.advanceTimersByTimeAsync(20);

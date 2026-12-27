@@ -4,14 +4,19 @@
  * See the LICENSE file for details.
  */
 
+export const MARKER_CONTAINER_CLASS = "table-drag-marker-container";
 export const DROP_MARKER_CLASS = "table-drop-marker";
 export const COL_DRAG_MARKER_CLASS = "table-col-drag-marker";
 export const ROW_DRAG_MARKER_CLASS = "table-row-drag-marker";
 
 export const DROP_MARKER_THICKNESS = 2;
 
+/** A marker of the table in this frame. A table in one of its cells has markers of its own, which come first in the page. */
+const getMarker = (tableElement: HTMLElement, markerClass: string): HTMLElement | null =>
+  tableElement.querySelector(`:scope > table > .${MARKER_CONTAINER_CLASS} > .${markerClass}`);
+
 export const getDropMarker = (tableElement: HTMLElement): HTMLElement | null =>
-  tableElement.querySelector(`.${DROP_MARKER_CLASS}`);
+  getMarker(tableElement, DROP_MARKER_CLASS);
 
 export const hideDropMarker = (element: HTMLElement): void => {
   if (!element.classList.contains("hidden")) {
@@ -52,10 +57,10 @@ export const updateRowDropMarker = ({
 };
 
 export const getColDragMarker = (tableElement: HTMLElement): HTMLElement | null =>
-  tableElement.querySelector(`.${COL_DRAG_MARKER_CLASS}`);
+  getMarker(tableElement, COL_DRAG_MARKER_CLASS);
 
 export const getRowDragMarker = (tableElement: HTMLElement): HTMLElement | null =>
-  tableElement.querySelector(`.${ROW_DRAG_MARKER_CLASS}`);
+  getMarker(tableElement, ROW_DRAG_MARKER_CLASS);
 
 export const hideDragMarker = (element: HTMLElement): void => {
   if (!element.classList.contains("hidden")) {

@@ -61,7 +61,7 @@ func TestIssueSubgroupsListing(t *testing.T) {
 			t.Fatalf("independent cursor %+v %v", c, err)
 		}
 	}
-	if page.Groups[1].Subgroups[1].NextCursor != "" || !slices.Equal(f.parentIDs, []uuid.UUID{parent}) || !slices.Equal(f.calls, []string{"states", "labels", "assignees", "profiles", "subgroups", "parents"}) {
+	if page.Groups[1].Subgroups[1].NextCursor != "" || !slices.Equal(f.parentIDs, []uuid.UUID{parent}) || !slices.Equal(f.calls, []string{"states", "subgroups", "parents"}) {
 		t.Fatalf("output-only parent read / cursors: %+v %v", page, f.calls)
 	}
 	page.Groups[0].Subgroups[0].Data[0].AssigneeIDs[0] = carol

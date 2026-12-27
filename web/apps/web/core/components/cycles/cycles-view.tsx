@@ -19,6 +19,8 @@ import { CycleListSection, CyclesList } from "@/components/cycles/list/root";
 // hooks
 import { useCycleFilters } from "@/hooks/store/use-cycle-filters";
 import { useCycles } from "@/hooks/store/use-cycles";
+// lib
+import { startOfToday } from "@/lib/today";
 
 /**
  * The rows of cycleIds the store gives that pass filters and whose names hold query, whatever its case, in the order
@@ -31,9 +33,10 @@ export function filterCycleRows(
   query: string
 ): CycleListItem[] {
   const searched = query.trim().toLowerCase();
+  const today = startOfToday();
   return cycleIds.flatMap((cycleId) => {
     const row = rowOf(cycleId);
-    return row && matchesCycleFilters(row, filters) && row.name.toLowerCase().includes(searched) ? [row] : [];
+    return row && matchesCycleFilters(row, filters, today) && row.name.toLowerCase().includes(searched) ? [row] : [];
   });
 }
 

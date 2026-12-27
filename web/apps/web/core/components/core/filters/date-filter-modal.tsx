@@ -5,6 +5,7 @@
  */
 
 import { useState } from "react";
+import { observer } from "mobx-react";
 import { Controller, useForm } from "react-hook-form";
 import { Button } from "@nerve/propel/button";
 import { Calendar } from "@nerve/propel/calendar";
@@ -12,7 +13,11 @@ import { CloseOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
 import { renderFormattedPayloadDate, renderFormattedDate, getDate } from "@nerve/utils";
+// hooks
+import { useUserProfile } from "@/hooks/store/user";
+// local
 import { DateFilterSelect } from "./date-filter-select";
+
 type Props = {
   title: string;
   handleClose: () => void;
@@ -26,8 +31,9 @@ type TFormValues = {
   date2: Date;
 };
 
-export function DateFilterModal({ title, handleClose, isOpen, onSelect }: Props) {
-  const { t } = useTranslation();
+export const DateFilterModal = observer(function DateFilterModal({ title, handleClose, isOpen, onSelect }: Props) {
+  const { t, language } = useTranslation();
+  const weekStartsOn = useUserProfile().data?.start_of_the_week;
   const [defaultValues] = useState<TFormValues>(() => {
     const today = new Date();
     return {
@@ -68,7 +74,9 @@ export function DateFilterModal({ title, handleClose, isOpen, onSelect }: Props)
               <DateFilterSelect title={title} value={value} onChange={onChange} />
             )}
           />
-          <CloseOutline className="h-4 w-4 cursor-pointer" onClick={handleClose} />
+          <button type="button" aria-label={t("close")} onClick={handleClose}>
+            <CloseOutline className="h-4 w-4" />
+          </button>
         </div>
         <div className="flex w-full justify-between gap-4">
           <Controller
@@ -88,6 +96,7 @@ export function DateFilterModal({ title, handleClose, isOpen, onSelect }: Props)
                     onChange(date);
                   }}
                   mode="single"
+                  weekStartsOn={weekStartsOn}
                   disabled={watch("filterType") === "range" && date2Value ? [{ after: date2Value }] : undefined}
                 />
               );
@@ -111,6 +120,7 @@ export function DateFilterModal({ title, handleClose, isOpen, onSelect }: Props)
                       onChange(date);
                     }}
                     mode="single"
+                    weekStartsOn={weekStartsOn}
                     disabled={date1Value ? [{ before: date1Value }] : undefined}
                   />
                 );
@@ -121,9 +131,9 @@ export function DateFilterModal({ title, handleClose, isOpen, onSelect }: Props)
         {watch("filterType") === "range" && (
           <h6 className="flex items-center gap-1 text-11">
             <span className="text-secondary">{t("date_filter.range_after")}</span>
-            <span>{renderFormattedDate(watch("date1"))}</span>
+            <span>{renderFormattedDate(watch("date1"), language)}</span>
             <span className="ml-1 text-secondary">{t("date_filter.range_before")}</span>
-            {!isInvalid && <span>{renderFormattedDate(watch("date2"))}</span>}
+            {!isInvalid && <span>{renderFormattedDate(watch("date2"), language)}</span>}
           </h6>
         )}
         <div className="flex justify-end gap-4">
@@ -143,4 +153,4 @@ export function DateFilterModal({ title, handleClose, isOpen, onSelect }: Props)
       </form>
     </ModalCore>
   );
-}
+});

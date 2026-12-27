@@ -7,8 +7,9 @@
 import { observer } from "mobx-react";
 // hooks
 import { usePowerK } from "@/hooks/store/use-power-k";
+// lib
+import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 // local imports
-import type { TPowerKCommandConfig, TPowerKContext } from "../../core/types";
 import { CommandRenderer } from "../renderer/command";
 
 type Props = {

@@ -13,7 +13,6 @@ import {
 } from "../../fixtures/assert/issue-planning";
 import { dayFromToday, failedLoads, recordApi, toast } from "../../fixtures/cycle-pages";
 import { announced, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
-import { ascendingIds } from "../../fixtures/issue-planning";
 import { issueArchived, issueRead } from "../../fixtures/issues";
 import { expectListPageQuiet, listGroup } from "../../fixtures/issue-list-page";
 import { changeModulePreferences, modulePreferencesRead } from "../../fixtures/modules";
@@ -226,7 +225,7 @@ test("G11 (page): Alpha's page grouped by state adds existing work items from it
   );
   expect(joined.status()).toBe(200);
   await expect(dialog).toHaveCount(0);
-  expect(toM).toEqual([{ module_ids: [...ascendingIds(beta, gamma), alpha.id] }]);
+  expect(toM).toEqual([{ add_module_ids: [alpha.id] }]);
   await expect.poll(() => shownItems(page)).toEqual(["M", "Plan"]);
   await expect(listGroup(page, "Done").locator(`[id^="issue_${m.id}_"]`)).toHaveCount(1);
 

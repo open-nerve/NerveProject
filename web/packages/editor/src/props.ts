@@ -12,13 +12,18 @@ import { blankImages } from "@/extensions/image";
 // helpers
 import { processAssetDuplication } from "@/helpers/paste-asset";
 
+/** How the text of every editor looks. */
+export const TEXT_CLASS = "prose-brand prose-headings:font-display font-default max-w-full prose focus:outline-none";
+
 type TArgs = {
+  editable: boolean;
   editorClassName: string;
   attributes?: EditorProps["attributes"];
+  label: string;
 };
 
 export const CoreEditorProps = (props: TArgs): EditorProps & Pick<DirectEditorProps, "plugins"> => {
-  const { editorClassName, attributes } = props;
+  const { editable, editorClassName, attributes, label } = props;
 
   return {
     // the same list every time: with another one the view builds the views of all its plugins again
@@ -29,12 +34,11 @@ export const CoreEditorProps = (props: TArgs): EditorProps & Pick<DirectEditorPr
         ? attributes
         : {
             role: "textbox",
+            "aria-label": label,
+            // a missing value would be written out, as "undefined"
+            ...(!editable && { "aria-readonly": "true" }),
             ...attributes,
-            class: cn(
-              "prose-brand prose-headings:font-display font-default max-w-full prose focus:outline-none",
-              editorClassName,
-              attributes?.class
-            ),
+            class: cn(TEXT_CLASS, editorClassName, attributes?.class),
           },
     handleDOMEvents: {
       // Leave IME keys to the browser before suggestion/keymap handlers run. Returning true here

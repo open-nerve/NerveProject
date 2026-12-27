@@ -54,12 +54,12 @@ func jobPolicies(c config.Config) []jobPolicy {
 		{"asset.cleanup", "periodic", 1, files, "patient"},
 		{"cleanup.expire_logs", "periodic", 1, c.Cleanup.ExpireLogsBudget + rest, ""},
 		{"identity.cleanup_expired_sessions", "periodic", 1, time.Minute, ""},
-		{"planning.freeze_cycles", "periodic", 1, 15 * time.Minute, "jobs"},
+		{"planning.freeze_cycles", "periodic", 1, 15*time.Minute + rest, "jobs"},
 		{"webhook.relink", "periodic", 1, 30 * time.Second, "patient"},
 		// Periodic, daily: a run that fails does not wait for the next day's.
 		{"cleanup.purge_deleted", "periodic", 5, files, "patient"},
-		{"issue.auto_archive", "periodic", 5, 15 * time.Minute, "jobs"},
-		{"issue.trim_description_versions", "periodic", 5, 15 * time.Minute, "jobs"},
+		{"issue.auto_archive", "periodic", 5, 15*time.Minute + rest, "jobs"},
+		{"issue.trim_description_versions", "periodic", 5, 15*time.Minute + rest, "jobs"},
 		// What a request left to delete: given up only after River's 25 attempts,
 		// over three weeks.
 		{"asset.delete_scope", "default", 25, files, "patient"},
@@ -276,7 +276,7 @@ func ofNerve(t reflect.Type) bool {
 // of a transaction begun with it.
 func kindOfTransaction(t *testing.T, a *app, tx shared.TxManager) string {
 	t.Helper()
-	if _, ok := tx.(busyTx); ok {
+	if _, ok := tx.(answeredTx); ok {
 		return "requests"
 	}
 	var lockTimeout, readOnly string

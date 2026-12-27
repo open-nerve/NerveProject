@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
-	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -88,7 +87,7 @@ func TestAssetBusinessProblemMapping(t *testing.T) {
 		{domain.ErrAssetObjectMissing, "asset.object_missing", 409, []string{"complete", "duplicate"}},
 		{domain.ErrAssetObjectChanged, "asset.object_changed", 409, []string{"complete", "duplicate"}},
 		{domain.ErrAssetContentInvalid, "asset.content_invalid", 422, []string{"complete", "duplicate"}},
-		{domain.AssetBusy(), "asset.busy", 503, []string{"complete"}},
+		{domain.AssetBusy(time.Minute), "asset.busy", 503, []string{"complete"}},
 		{domain.AssetStorageUnavailable(), "asset.storage_unavailable", 503, []string{"complete", "duplicate"}},
 		{domain.ErrAssetBound, "asset.bound", 409, []string{"delete"}},
 	} {
@@ -138,8 +137,9 @@ func TestAssetBusinessProblemMapping(t *testing.T) {
 				if rec.Code != tc.status || problem.Code != tc.code {
 					t.Fatalf("status=%d problem=%s", rec.Code, rec.Body)
 				}
-				if tc.status == http.StatusServiceUnavailable && res.Header.Get("Retry-After") != "1" {
-					t.Fatal("missing retry delay")
+				wait := map[string]string{"asset.busy": "60", "asset.storage_unavailable": "1", "server_busy": "1"}[tc.code]
+				if got := res.Header.Get("Retry-After"); got != wait {
+					t.Fatalf("Retry-After %q, want %q", got, wait)
 				}
 			})
 		}

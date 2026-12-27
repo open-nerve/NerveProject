@@ -27,9 +27,9 @@ export function ApiTokenListItem(props: Props) {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   // hooks
   const { isMobile } = usePlatformOS();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const expired = token.expires_at !== null && new Date(token.expires_at).getTime() <= Date.now();
-  const at = (time: string) => ({ date: renderFormattedDate(time), time: renderFormattedTime(time) });
+  const at = (time: string) => ({ date: renderFormattedDate(time, language), time: renderFormattedTime(time) });
 
   return (
     <>
@@ -66,7 +66,7 @@ export function ApiTokenListItem(props: Props) {
               : t(`account_settings.api_tokens.${expired ? "expired_at" : "expires_at"}`, at(token.expires_at))}
           </p>
           <p className="text-11 leading-6 text-placeholder">
-            {t("account_settings.api_tokens.created_at", { date: renderFormattedDate(token.created_at) })}
+            {t("account_settings.api_tokens.created_at", { date: renderFormattedDate(token.created_at, language) })}
             {" · "}
             {token.last_used_at === null
               ? t("account_settings.api_tokens.never_used")

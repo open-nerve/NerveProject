@@ -80,6 +80,7 @@ for (const kind of ["rich", "lite"] as const) {
         workspaceSlug="ws"
         workspaceId="workspace"
         id="description"
+        label="Text"
         initialValue={initialValue}
         ref={ref}
         handleEditorReady={ready}
@@ -120,6 +121,7 @@ for (const kind of ["rich", "lite"] as const) {
             workspaceSlug="ws"
             workspaceId="workspace"
             id="description"
+            label="Text"
             initialValue="Saved"
             handleEditorReady={ready}
           />
@@ -151,6 +153,7 @@ for (const kind of ["rich", "lite"] as const) {
           workspaceSlug="ws"
           workspaceId="workspace"
           id="old"
+          label="Text"
           initialValue="Old"
           ref={ref}
           handleEditorReady={ready}

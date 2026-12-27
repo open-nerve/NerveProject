@@ -85,7 +85,7 @@ describe("AppSidebarItem's props", () => {
   it("take a wrapper's on the link alone: the button, a menu's, has no place for them (re-review m2)", () => {
     const linkItem = <AppSidebarItem variant="link" item={{ href: "/acme/notifications" }} onFocus={() => {}} />;
     // @ts-expect-error a button item takes no wrapper's handler, which it would drop
-    const buttonItem = <AppSidebarItem variant="button" item={{ label: "Help" }} onFocus={() => {}} />;
+    const buttonItem = <AppSidebarItem variant="button" item={{ isActive: true }} onFocus={() => {}} />;
     expect([linkItem.props.variant, buttonItem.props.variant]).toEqual(["link", "button"]);
   });
 });

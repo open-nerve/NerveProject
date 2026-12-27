@@ -48,6 +48,8 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
     buttonClassName,
     buttonContainerClassName,
     buttonVariant,
+    busy,
+    changing,
     className = "",
     disabled = false,
     dropdownArrow = false,
@@ -161,7 +163,7 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
           </div>
         ),
         // no one suspended is picked, but one who is on it already is taken off it
-        disabled: takenOff.includes(userId) || (suspended && !several.includes(userId)),
+        disabled: takenOff.includes(userId) || (suspended && !several.includes(userId)) || changing?.has(userId),
       };
     }),
     former.concat(value ?? []),
@@ -181,6 +183,7 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
         setIsOpen(false);
         onClose?.();
       }}
+      busy={busy}
       disabled={disabled}
       // as one of a form's fields, its button is refused and described by the field's message
       invalid={invalid}
@@ -188,7 +191,7 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
       // Tab stops at the select's native trigger once; DropdownButton is its presentation content.
       tabIndex={tabIndex}
       placement={placement}
-      // As before the select was under it: the dropdown shrinks in its row (an inbox row's assignees), and its
+      // As before the select was under it: the dropdown shrinks in its row (an intake row's assignees), and its
       // button has no hover tint of its own behind the DropdownButton's (several callers turn that one off).
       className={cn("h-full shrink", className)}
       customButtonClassName={cn(

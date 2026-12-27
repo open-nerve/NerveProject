@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { PowerKStore } from "@/store/power-k.store";
-import type { TPowerKCommandConfig } from "../core/types";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import { usePowerKMiscellaneousCommands } from "./miscellaneous-commands";
 
 const powerK = vi.hoisted(() => ({ store: undefined as PowerKStore | undefined }));

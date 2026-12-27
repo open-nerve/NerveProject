@@ -126,7 +126,7 @@ const PriorityIssueRow = observer(function PriorityIssueRow(
 ) {
   const { issueId, projectId, openIssue } = props;
   // nerve hooks
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   // store hooks
   const {
     issue: { getIssueById },
@@ -163,10 +163,10 @@ const PriorityIssueRow = observer(function PriorityIssueRow(
             <span className="truncate">{state?.name}</span>
           </span>
           {issue.target_date && (
-            <Tooltip label={`${t("target_date")}: ${renderFormattedDate(issue.target_date) ?? ""}`}>
+            <Tooltip label={`${t("target_date")}: ${renderFormattedDate(issue.target_date, language) ?? ""}`}>
               <span className="flex h-full items-center gap-1.5 truncate rounded-sm bg-layer-1 px-2 py-0.5 text-11 group-hover:bg-surface-1">
                 <CompletedAtOutline className="h-3 w-3 flex-shrink-0" />
-                <span className="truncate text-11">{renderFormattedDateWithoutYear(issue.target_date)}</span>
+                <span className="truncate text-11">{renderFormattedDateWithoutYear(issue.target_date, language)}</span>
               </span>
             </Tooltip>
           )}

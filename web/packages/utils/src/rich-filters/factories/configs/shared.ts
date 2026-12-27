@@ -32,7 +32,8 @@ export const createFilterConfig = <P extends TFilterProperty>(config: TFilterCon
  */
 export type TCreateFilterConfigParams = Omit<TBaseFilterFieldConfig, "isOperatorEnabled"> & {
   isEnabled: boolean;
-  label?: string; // presentation label supplied by the caller, e.g. its current language
+  /** The filter's name, in the page's language. */
+  label: string;
 };
 
 /**

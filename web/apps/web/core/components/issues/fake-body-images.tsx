@@ -1,4 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { updatedBy } from "@/store/issue/fake-issues";
 import { act, useState, type ReactNode } from "react";
 import { observer } from "mobx-react";
 import { MemoryRouter } from "react-router";
@@ -25,8 +26,8 @@ import { contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { loadProjects } from "@/store/project/fake-projects";
-import { InboxContentRoot } from "@/components/inbox/content/root";
-import type { IntakeSelectionPort } from "@/components/inbox/content/selection-port";
+import { IntakeContentRoot } from "@/components/intake/content/root";
+import type { IntakeSelectionPort } from "@/components/intake/content/selection-port";
 import { IssueDetailRoot } from "./issue-detail/root";
 import { IssuePeekOverview } from "./peek-overview/root";
 /**
@@ -59,7 +60,7 @@ export async function bodyImagesTab() {
     core: (call: Call) => call.answer(json(200, issue)),
     patch: (call: Call) => {
       const change = control.rewrites ? asNerveStores(call.body as IssueUpdate) : (call.body as IssueUpdate);
-      issue = { ...issue, ...change, updated_at: new Date().toISOString() } as IssueDetail;
+      issue = { ...updatedBy(issue, change), updated_at: new Date().toISOString() };
       call.answer(json(200, issue));
     },
     asset: (call: Call, row: Asset | undefined) => call.answer(row ? json(200, row) : problem(404, "asset.not_found")),
@@ -212,7 +213,7 @@ export async function bodyImagesTab() {
               ) : kind === "peek" ? (
                 <IssuePeekOverview hostScope="body-images" />
               ) : kind === "intake" ? (
-                <InboxContentRoot workspaceSlug="ws" projectId="A" inboxIssueId={issue.id} selection={intakePage} />
+                <IntakeContentRoot workspaceSlug="ws" projectId="A" intakeIssueId={issue.id} selection={intakePage} />
               ) : kind === "history" ? (
                 <History />
               ) : (

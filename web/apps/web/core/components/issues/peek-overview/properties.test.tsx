@@ -282,7 +282,7 @@ it("keeps the modules read-only while the preview is", async () => {
   expect(tab.nerve.calls).toEqual([]);
 });
 
-it("sends a module picked as one PATCH of the set the work item holds with it added", async () => {
+it("sends a module picked as one PATCH that adds it", async () => {
   await showInModules([alpha.id, gamma.id]);
   await act(async () => {
     moduleButton()!.click();
@@ -300,7 +300,7 @@ it("sends a module picked as one PATCH of the set the work item holds with it ad
     await vi.advanceTimersByTimeAsync(20);
   });
   expect(patches().map((call) => [call.path, call.body])).toEqual([
-    ["/api/v0/issues/x", { module_ids: [alpha.id, gamma.id, beta.id] }],
+    ["/api/v0/issues/x", { add_module_ids: [beta.id] }],
   ]);
   await act(async () => {
     patches()[0]!.answer(json(200, workItem(null, "2026-10-30T00:00:00Z", [alpha.id, gamma.id, beta.id])));

@@ -2,13 +2,15 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { initPromise, setLanguage } from "@nerve/i18n";
 import { Toast, dismissToast, retitleToast, setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { EmojiReactionGroup } from "@nerve/propel/emoji-reaction";
 import { Tooltip } from "@nerve/propel/tooltip";
 
 let root: Root;
 let host: HTMLElement;
+beforeAll(() => initPromise);
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   host = document.createElement("div");
@@ -75,7 +77,48 @@ it("has the toast of what is going on say another thing where it is, and stay as
   expect(dialog.textContent).toBe("Done");
 });
 
-it("a reaction reports users beyond the display limit", async () => {
+/** What the toasts not leaving say, the newest first. */
+const says = () =>
+  [...document.querySelectorAll('[role="dialog"]:not([data-ending-style])')].map((toast) => toast.textContent);
+it("says the same thing once at a time: at once, or again as the one before still says it", async () => {
+  vi.useFakeTimers();
+  await act(async () => root.render(<Toast theme="light" label="Notifications" closeLabel="Close" />));
+  const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  const busy = { type: TOAST_TYPE.ERROR, title: "Error", message: "Busy" } as const;
+  await act(async () => {
+    setToast(busy);
+    setToast(busy);
+    setToast({ ...busy, message: "Gone" });
+    setToast({ ...busy, type: TOAST_TYPE.WARNING });
+    setToast(busy);
+  });
+  expect(says()).toEqual(["ErrorBusy", "ErrorGone", "ErrorBusy"]);
+  await pass(4_000);
+  const [, , first] = document.querySelectorAll('[role="dialog"]');
+  await act(async () => void setToast(busy));
+  expect([says(), first!.hasAttribute("data-ending-style")]).toEqual([["ErrorBusy", "ErrorBusy", "ErrorGone"], true]);
+  await pass(4_000);
+  expect(says(), "for as long as any other, from the last time").toEqual(["ErrorBusy"]);
+  await pass(2_000);
+  expect(says()).toEqual([]);
+  await act(async () => void setToast(busy));
+  expect(says()).toEqual(["ErrorBusy"]);
+});
+
+it("keeps two that say the same thing, and lead to different places", async () => {
+  await act(async () => root.render(<Toast theme="light" label="Notifications" closeLabel="Close" />));
+  await act(async () => {
+    for (const to of ["one", "other"])
+      setToast({ type: TOAST_TYPE.SUCCESS, title: "Created", actionItems: <a href={to}>{to}</a> });
+  });
+  expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(2);
+});
+
+it.each([
+  ["en", "Ada, Bo and 4 more"],
+  ["zh-CN", "Ada, Bo 和另外 4 人"],
+] as const)("a reaction reports users beyond the display limit, in %s", async (language, said) => {
+  await setLanguage(language);
   await act(async () =>
     root.render(
       <EmojiReactionGroup
@@ -93,7 +136,8 @@ it("a reaction reports users beyond the display limit", async () => {
     button.focus();
   });
   await vi.waitFor(() => expect(document.body.textContent).toContain("Ada, Bo"));
-  expect(document.body.textContent).toContain("Ada, Bo and 4 more");
+  expect(document.body.textContent).toContain(said);
+  await setLanguage("en");
 });
 
 it.each([false, true])("a reaction exposes reacted=%s as its selected state", async (reacted) => {

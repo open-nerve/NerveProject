@@ -34,7 +34,8 @@ var shapes = []shape{
 	// name too; what a draft holds is a createIssue's body all the same.
 	{name: "IssueDraftPayload", is: "IssueCreate", optional: true},
 	{name: "IntakeIssueCreate", is: "IssueCreate", less: []string{"state_id", "start_date", "parent_id", "cycle_id", "module_ids"}},
-	{name: "IntakeIssueUpdate", is: "IssueUpdate", less: []string{"sort_order", "state_id", "start_date", "parent_id", "cycle_id", "module_ids"}},
+	{name: "IntakeIssueUpdate", is: "IssueUpdate", less: []string{"sort_order", "state_id", "start_date", "parent_id", "cycle_id", "module_ids",
+		"add_module_ids", "remove_module_ids"}},
 	{name: "CycleListItem", is: "Cycle", plus: []string{"total_issues", "backlog_issues", "unstarted_issues", "started_issues", "completed_issues",
 		"cancelled_issues", "assignee_ids", "progress_snapshot"}},
 	{name: "ModuleListItem", is: "Module", plus: []string{"total_issues", "backlog_issues", "unstarted_issues", "started_issues", "completed_issues",

@@ -85,19 +85,7 @@ func (l *Listing) Read(ctx context.Context, input ListingInput) (IssueListPage, 
 	if len(input.Projects) == 0 {
 		return page, nil
 	}
-	directories, err := l.directories(ctx, input.Projects)
-	if err != nil {
-		return IssueListPage{}, err
-	}
-	// The directories only an order needs are read for it alone, in the same snapshot.
-	switch q.Order {
-	case "attachment_count", "-attachment_count":
-		directories.AttachmentCounts, err = l.attachmentCounts(ctx, input.Projects)
-	case "cycle_name", "-cycle_name":
-		directories.Cycles, err = planningNames(ctx, l.deps.Planning.CycleNames, input.Projects)
-	case "module_name", "-module_name":
-		directories.Modules, err = planningNames(ctx, l.deps.Planning.ModuleNames, input.Projects)
-	}
+	directories, err := l.directories(ctx, input.Projects, q.Order)
 	if err != nil {
 		return IssueListPage{}, err
 	}
@@ -224,44 +212,75 @@ func (l *Listing) groups(ctx context.Context, input ListingInput, rows []ListRec
 	return page, nil
 }
 
-func (l *Listing) directories(ctx context.Context, projects []VisibleProject) (ListDirectories, error) {
+// directories reads the states, which every list filters by, and what order
+// sorts by, if it is one of the others: a catalog of the whole projects,
+// which a list in any other order does without, whatever it is grouped by. In
+// the read snapshot of ctx, as the rows are read.
+func (l *Listing) directories(ctx context.Context, projects []VisibleProject, order domain.ListOrder) (ListDirectories, error) {
 	ids := projectIDs(projects)
 	states, err := l.deps.States.ListStates(ctx, ids)
 	if err != nil {
 		return ListDirectories{}, err
 	}
-	labels, err := l.deps.Labels.ListLabels(ctx, ids)
+	dirs := ListDirectories{Projects: slices.Clone(projects), States: make([]ListState, len(states))}
+	for n, s := range states {
+		dirs.States[n] = ListState{ID: s.ID, Group: s.Group, Key: domain.NameOrderKey(s.Name)}
+	}
+	switch order {
+	case "label_name", "-label_name":
+		dirs.Labels, err = l.labels(ctx, ids)
+	case "assignee_name", "-assignee_name":
+		dirs.Assignees, err = l.assignees(ctx, ids)
+	case "attachment_count", "-attachment_count":
+		dirs.AttachmentCounts, err = l.attachmentCounts(ctx, projects)
+	case "cycle_name", "-cycle_name":
+		dirs.Cycles, err = planningNames(ctx, l.deps.Planning.CycleNames, ids)
+	case "module_name", "-module_name":
+		dirs.Modules, err = planningNames(ctx, l.deps.Planning.ModuleNames, ids)
+	}
 	if err != nil {
 		return ListDirectories{}, err
-	}
-	assignees, err := l.deps.Assignees.AssigneeIDs(ctx, ids)
-	if err != nil {
-		return ListDirectories{}, err
-	}
-	names, err := l.deps.Profiles.DisplayNames(ctx, assignees)
-	if err != nil {
-		return ListDirectories{}, err
-	}
-	dirs := ListDirectories{Projects: slices.Clone(projects), States: make([]ListState, 0, len(states)), Labels: make([]ListName, 0, len(labels)), Assignees: make([]ListName, 0, len(assignees))}
-	for _, s := range states {
-		dirs.States = append(dirs.States, ListState{ID: s.ID, Group: s.Group, Key: domain.NameOrderKey(s.Name)})
-	}
-	for _, v := range labels {
-		dirs.Labels = append(dirs.Labels, ListName{ID: v.ID, Key: domain.NameOrderKey(v.Name)})
-	}
-	for _, id := range assignees {
-		if name, ok := names[id]; ok {
-			dirs.Assignees = append(dirs.Assignees, ListName{ID: id, Key: domain.NameOrderKey(name)})
-		}
 	}
 	return dirs, nil
+}
+
+func (l *Listing) labels(ctx context.Context, projectIDs []uuid.UUID) ([]ListName, error) {
+	labels, err := l.deps.Labels.ListLabels(ctx, projectIDs)
+	if err != nil {
+		return nil, err
+	}
+	keyed := make([]ListName, len(labels))
+	for n, v := range labels {
+		keyed[n] = ListName{ID: v.ID, Key: domain.NameOrderKey(v.Name)}
+	}
+	return keyed, nil
+}
+
+// assignees are the accounts assigned to any work item of the projects, but
+// for one that no longer has a name.
+func (l *Listing) assignees(ctx context.Context, projectIDs []uuid.UUID) ([]ListName, error) {
+	ids, err := l.deps.Assignees.AssigneeIDs(ctx, projectIDs)
+	if err != nil {
+		return nil, err
+	}
+	names, err := l.deps.Profiles.DisplayNames(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	keyed := make([]ListName, 0, len(ids))
+	for _, id := range ids {
+		if name, ok := names[id]; ok {
+			keyed = append(keyed, ListName{ID: id, Key: domain.NameOrderKey(name)})
+		}
+	}
+	return keyed, nil
 }
 
 // planningNames reads with read the cycles' or the modules' names of the
 // listed projects, those the other directories are of, and keys them as
 // those are, in Go (NameOrderKey, M6 P3b spec R2).
-func planningNames(ctx context.Context, read func(context.Context, []uuid.UUID) ([]PlanningName, error), projects []VisibleProject) ([]ListName, error) {
-	names, err := read(ctx, projectIDs(projects))
+func planningNames(ctx context.Context, read func(context.Context, []uuid.UUID) ([]PlanningName, error), projectIDs []uuid.UUID) ([]ListName, error) {
+	names, err := read(ctx, projectIDs)
 	if err != nil {
 		return nil, err
 	}

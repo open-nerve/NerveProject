@@ -8,6 +8,7 @@ import type { ApiClient } from "@nerve/api-client";
 import { keepsSiteData, onSiteStorageChange, siteStorage } from "@nerve/hooks";
 import { answerOf } from "@/lib/api-error";
 import { authMiddleware } from "./auth-middleware";
+import { MeasuredRequest, sendBeyondPage } from "./beyond-page";
 import { leaseLock, webLock } from "./refresh-lock";
 import type { RefreshLock } from "./refresh-lock";
 import { AUTH_KEY, TokenManager } from "./token-manager";
@@ -15,8 +16,12 @@ import { AUTH_KEY, TokenManager } from "./token-manager";
 // The web app's clients of nerve's API and its token manager (M2 design 7.1). The clients send to the
 // page's own origin, where nerve serves both the app and the API.
 
-/** A client whose requests that bring no answer fail as such (UnansweredError). */
-const newClient = () => createClient({ fetch: (request) => answerOf(fetch(request)) });
+/**
+ * A client whose requests that bring no answer fail as such (UnansweredError), and whose writes go on without the page
+ * (sendBeyondPage).
+ */
+const newClient = () =>
+  createClient({ Request: MeasuredRequest, fetch: (request) => answerOf(sendBeyondPage(request)) });
 
 /** The client of the operations that need no token: the instance, sign-in and sign-up, and the token manager's own. */
 export const publicClient = newClient();

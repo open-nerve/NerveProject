@@ -47,14 +47,15 @@ export function ImageFullScreenActionRoot(props: Props) {
 
   return (
     <>
-      <ImageFullScreenModal
-        aspectRatio={aspectRatio}
-        download={download}
-        isFullScreenEnabled={isFullScreenEnabled}
-        src={src}
-        width={width}
-        toggleFullScreenMode={setIsFullScreenEnabled}
-      />
+      {isFullScreenEnabled && (
+        <ImageFullScreenModal
+          aspectRatio={aspectRatio}
+          download={download}
+          src={src}
+          width={width}
+          close={() => setIsFullScreenEnabled(false)}
+        />
+      )}
       <Tooltip tooltipContent={t("editor.image.full_screen")} disabled={isTouchDevice}>
         <button
           type="button"

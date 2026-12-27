@@ -31,8 +31,8 @@ vi.mock("@/components/issues/issue-detail/sidebar", () => ({ IssueDetailsSidebar
 vi.mock("@/components/issues/issue-detail-widgets", () => ({ IssueDetailWidgets: () => null }));
 vi.mock("@/components/issues/peek-overview/properties", () => ({ PeekOverviewProperties: () => null }));
 vi.mock("@/components/issues/peek-overview/header", () => ({ IssuePeekOverviewHeader: () => null }));
-vi.mock("@/components/inbox/content/issue-properties", () => ({ InboxIssueContentProperties: () => null }));
-vi.mock("@/components/inbox/content/widgets", () => ({ IntakeWidgets: () => null }));
+vi.mock("@/components/intake/content/issue-properties", () => ({ IntakeIssueContentProperties: () => null }));
+vi.mock("@/components/intake/content/widgets", () => ({ IntakeWidgets: () => null }));
 
 let tab: Awaited<ReturnType<typeof bodyImagesTab>>;
 beforeEach(async () => {

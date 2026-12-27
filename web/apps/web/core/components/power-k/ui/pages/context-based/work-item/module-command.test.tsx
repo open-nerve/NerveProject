@@ -15,9 +15,9 @@ import { observer } from "mobx-react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail, Module, Project } from "@nerve/api-client";
-import { PowerKCommandRegistry } from "@/components/power-k/core/registry";
-import { ShortcutHandler } from "@/components/power-k/core/shortcut-handler";
-import type { TPowerKCommandConfig, TPowerKContext, TPowerKPageType } from "@/components/power-k/core/types";
+import { PowerKCommandRegistry } from "@/lib/power-k/registry";
+import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
+import type { TPowerKCommandConfig, TPowerKContext, TPowerKPageType } from "@/lib/power-k/types";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -282,21 +282,21 @@ it("lists an archived module the work item is in after the options, by its name,
   await pick("Old, common.archived");
   await act(async () => until(() => patches().length === 1, "the module's removal"));
   expect(patches()[0]).toMatchObject({ path: "/api/v0/issues/x" });
-  expect(patches()[0]!.body).toEqual({ module_ids: [beta.id] });
+  expect(patches()[0]!.body).toEqual({ remove_module_ids: ["m-A-Old"] });
   await confirm(0, [beta.id]);
   expect(rows().map((row) => row.text)).toEqual(["Alpha", "Beta", "Gamma", "Delta"]);
 });
 
 it.each([
-  ["adds it to a module it is not in, after those it is in", ["m-A-Gamma"], false, ["m-A-Gamma", "m-A-Alpha"]],
-  ["takes it out of a module it is in", ["m-A-Alpha", "m-A-Gamma"], true, ["m-A-Gamma"]],
-] as const)("a pick of Alpha %s, the page staying open, its tick nerve's", async (_, held, ticked, after) => {
+  ["adds it to a module it is not in", ["m-A-Gamma"], false, ["m-A-Gamma", "m-A-Alpha"], "add_module_ids"],
+  ["takes it out of a module it is in", ["m-A-Alpha", "m-A-Gamma"], true, ["m-A-Gamma"], "remove_module_ids"],
+] as const)("a pick of Alpha %s, the page staying open, its tick nerve's", async (_, held, ticked, after, field) => {
   await opening([...held]);
   expect(moduleCommand().closeOnSelect).toBe(false);
   expect(tickedOf("Alpha")).toBe(ticked);
   await pick("Alpha");
   await act(async () => until(() => patches().length === 1, "the module's change"));
-  expect(patches()[0]!.body).toEqual({ module_ids: after });
+  expect(patches()[0]!.body).toEqual({ [field]: ["m-A-Alpha"] });
   expect(tickedOf("Alpha")).toBe(ticked);
   await confirm(0, [...after]);
   expect(tab.app.issue.issues.getIssueById("x")?.module_ids).toEqual(after);
@@ -304,7 +304,7 @@ it.each([
   expect(options()).toHaveLength(4);
 });
 
-it("a pick queued behind another is made in its turn into the set the first one left", async () => {
+it("a pick queued behind another is sent in its turn", async () => {
   await opening(["m-A-Gamma"]);
   await pick("Alpha");
   await act(async () => until(() => patches().length === 1, "the first change"));
@@ -312,7 +312,7 @@ it("a pick queued behind another is made in its turn into the set the first one 
   expect(patches()).toHaveLength(1);
   await confirm(0, ["m-A-Gamma", "m-A-Alpha"]);
   await act(async () => until(() => patches().length === 2, "the queued change"));
-  expect(patches()[1]!.body).toEqual({ module_ids: ["m-A-Gamma", "m-A-Alpha", "m-A-Beta"] });
+  expect(patches()[1]!.body).toEqual({ add_module_ids: ["m-A-Beta"] });
 });
 
 it("a pick is decided by the ticks nerve confirmed: one not ticked yet is added again, not taken out", async () => {
@@ -322,7 +322,7 @@ it("a pick is decided by the ticks nerve confirmed: one not ticked yet is added 
   await pick("Alpha");
   await confirm(0, ["m-A-Alpha"]);
   await act(async () => until(() => patches().length === 2, "the second addition"));
-  expect(patches()[1]!.body).toEqual({ module_ids: ["m-A-Alpha"] });
+  expect(patches()[1]!.body).toEqual({ add_module_ids: ["m-A-Alpha"] });
 });
 
 it("says why once the project's modules are turned off while its page is open, waiting no more", async () => {
@@ -352,7 +352,7 @@ it("an old work item's command cannot change the modules of the one now at its a
   expect(patches()).toEqual([]);
 });
 
-it("a queued module change goes on in its turn, into the set then held, though the user is on another work item", async () => {
+it("a queued module change goes on in its turn, though the user is on another work item", async () => {
   await opening([]);
   await pick("Alpha");
   await act(async () => until(() => patches().length === 1, "the first change"));
@@ -361,8 +361,8 @@ it("a queued module change goes on in its turn, into the set then held, though t
   await confirm(0, ["m-A-Alpha"]);
   await settle();
   expect(patches().map(({ path, body }) => [path, body])).toEqual([
-    ["/api/v0/issues/x", { module_ids: ["m-A-Alpha"] }],
-    ["/api/v0/issues/x", { module_ids: ["m-A-Alpha", "m-A-Beta"] }],
+    ["/api/v0/issues/x", { add_module_ids: ["m-A-Alpha"] }],
+    ["/api/v0/issues/x", { add_module_ids: ["m-A-Beta"] }],
   ]);
   expect(toasts).toEqual([]);
 });
@@ -380,11 +380,11 @@ it("says nerve's refusal of a module change, the work item still in none", async
 function changes(write: ReturnType<typeof useWorkItemWrites>, held: Issue) {
   return [
     // @ts-expect-error the command's change cannot give the modules as a whole set
-    write.change({ module_ids: [...held.module_ids, "m-A-Alpha"] }),
+    write({ module_ids: [...held.module_ids, "m-A-Alpha"] }),
     // @ts-expect-error nor as the work item's fields, which carry it
-    write.change(held),
-    write.change({ modules: { add: ["m-A-Alpha"] } }),
-    write.change({ modules: { remove: held.module_ids.slice(0, 1) } }),
+    write(held),
+    write({ modules: { add: ["m-A-Alpha"] } }),
+    write({ modules: { remove: held.module_ids.slice(0, 1) } }),
   ];
 }
 

@@ -25,7 +25,7 @@ export type TUpdateCalendarDisplay = (change: NonNullable<IIssueDisplayFilterOpt
 interface ICalendarOptionsDropdown {
   calendarLayout: TCalendarLayouts;
   showWeekends: boolean;
-  updateCalendar?: TUpdateCalendarDisplay;
+  updateCalendar: TUpdateCalendarDisplay;
 }
 
 export const CalendarOptionsDropdown = observer(function CalendarOptionsDropdown(props: ICalendarOptionsDropdown) {
@@ -54,8 +54,6 @@ export const CalendarOptionsDropdown = observer(function CalendarOptionsDropdown
   });
 
   const handleLayoutChange = (layout: TCalendarLayouts, closePopover: () => void) => {
-    if (!updateCalendar) return;
-
     updateCalendar({ layout });
 
     issueCalendarView.updateCalendarPayload(
@@ -67,8 +65,6 @@ export const CalendarOptionsDropdown = observer(function CalendarOptionsDropdown
   };
 
   const handleWeekendsChange = (shown: boolean, closePopover: () => void) => {
-    if (!updateCalendar) return;
-
     updateCalendar({ show_weekends: shown });
     if (windowWidth <= 768) closePopover(); // close the popover on mobile
   };

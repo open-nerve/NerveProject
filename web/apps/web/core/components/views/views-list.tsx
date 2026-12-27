@@ -15,6 +15,8 @@ import { ListLayout } from "@/components/core/list";
 import { useFavorites } from "@/hooks/store/use-favorites";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUserPermissions } from "@/hooks/store/user";
+// lib
+import { startOfToday } from "@/lib/today";
 // local imports
 import { useViewsPage } from "./actions-host";
 import { useViewsPageState } from "./page-state";
@@ -67,7 +69,7 @@ export const ProjectViewsList = observer(function ProjectViewsList(props: Props)
 
   const workspace = getWorkspaceBySlug(workspaceSlug);
   const favored = (viewId: string) => !!workspace && favoriteOf(workspace.id, "view", viewId) !== undefined;
-  const shown = viewsShown(views, choices, favored);
+  const shown = viewsShown(views, choices, favored, startOfToday());
   if (shown.length === 0)
     return (
       <EmptyStateDetailed

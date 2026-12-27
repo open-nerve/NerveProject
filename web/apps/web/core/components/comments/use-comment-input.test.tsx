@@ -17,10 +17,20 @@ vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 
 const [NOTHING, MINE] = ["<p></p>", "<p>Mine</p>"];
 let input: ReturnType<typeof useCommentInput>;
-const Form = observer(function Form() {
-  input = useCommentInput(COMPOSER, NOTHING);
+/** The input of a comment being written; or of the edit of one, given as nerve has it: a key is a key. */
+const Form = observer(function Form({ comment = NOTHING }: { comment?: string }) {
+  input = useCommentInput(COMPOSER, comment);
   return null;
 });
+/** nerve has the comment so now, as the page draws it. */
+const edits = (comment: string) =>
+  act(async () =>
+    root.render(
+      <Kept by={kept.inputs}>
+        <Form comment={comment} />
+      </Kept>
+    )
+  );
 let root: Root;
 let kept: Awaited<ReturnType<typeof detailInputs>>;
 beforeEach(async () => {
@@ -65,7 +75,7 @@ async function send() {
   });
   return {
     outcome,
-    arrives: () => act(async () => confirm(NOTHING)),
+    arrives: (comment = NOTHING) => act(async () => confirm(comment)),
     ends: () => act(async () => answer()),
     fails: (error: unknown) => act(async () => refuse(error)),
   };
@@ -160,4 +170,42 @@ it("a comment that nerve has after all, as the user is about to send it again, i
   expect(holds()).toEqual({ html: MINE, files: [], ...free });
   await comment.arrives();
   expect(holds()).toEqual({ html: NOTHING, files: [], ...free });
+});
+
+describe("an edit begun as the save of the one before, given up since, is still out", () => {
+  const [OLD, FIRST, SECOND, THEIRS] = ["<p>Old</p>", "<p>First</p>", "<p>Second</p>", "<p>Theirs</p>"];
+  /** The user saves the comment as FIRST, cancels and edits it again, as yet the old one. */
+  async function editedAgain() {
+    await edits(OLD);
+    await write(FIRST);
+    const first = await send();
+    await act(async () => input.end(OLD));
+    return first;
+  }
+  it("is in no conflict with it: that change is the user's own", async () => {
+    const first = await editedAgain();
+    await write(SECOND);
+    expect(input.conflict).toBe(false);
+    await edits(FIRST);
+    await first.arrives(FIRST);
+    expect([input.conflict, input.value.html, input.edited()]).toEqual([false, SECOND, true]);
+    const second = await send();
+    await first.ends();
+    await edits(SECOND);
+    await second.arrives(SECOND);
+    expect([input.conflict, input.edited(), holds()]).toEqual([false, false, { html: SECOND, files: [], ...free }]);
+  });
+  it("is in conflict with what another has written over it since", async () => {
+    const first = await editedAgain();
+    await write(SECOND);
+    await edits(THEIRS);
+    await first.arrives(FIRST);
+    expect([input.conflict, input.value.html]).toEqual([true, SECOND]);
+  });
+  it("takes it over, with nothing typed yet", async () => {
+    const first = await editedAgain();
+    await first.arrives(FIRST);
+    await edits(FIRST);
+    expect([input.edited(), input.value.html]).toEqual([false, FIRST]);
+  });
 });

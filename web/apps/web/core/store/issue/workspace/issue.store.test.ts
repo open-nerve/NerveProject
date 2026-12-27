@@ -98,8 +98,11 @@ it("says whether its list was read with the page's preferences as they are now, 
 });
 
 it.each([
-  ["its own write", () => issues().updateIssue("ws", "A", "x", { assignee_ids: ["other"] })],
-  ["the project page's", () => tab.app.issue.projectIssues.updateIssue("ws", "A", "x", { assignee_ids: ["other"] })],
+  ["its own write", () => issues().updateIssue("ws", "A", "x", { assignees: { add: ["other"], remove: ["actor"] } })],
+  [
+    "the project page's",
+    () => tab.app.issue.projectIssues.updateIssue("ws", "A", "x", { assignees: { add: ["other"], remove: ["actor"] } }),
+  ],
 ])("drops a row of 'Assigned to me' once %s gives it to another, the total one less", async (_who, write) => {
   await page("assigned");
   await listed("assigned", [

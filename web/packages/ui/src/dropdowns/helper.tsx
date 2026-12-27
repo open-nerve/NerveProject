@@ -13,10 +13,12 @@ interface IDropdownProps {
   buttonClassName?: string;
   className?: string;
   customButton?: React.ReactNode;
+  /** A change made by it is on its way: it takes no other until that is over, and keeps the focus (busyButtonProps). */
+  busy?: boolean;
   disabled?: boolean;
   input?: boolean;
   label?: string | React.ReactNode;
-  maxHeight?: "sm" | "rg" | "md" | "lg" | "xl" | "2xl";
+  maxHeight?: "sm" | "rg" | "md" | "lg" | "2xl";
   noChevron?: boolean;
   chevronClassName?: string;
   onOpen?: () => void;

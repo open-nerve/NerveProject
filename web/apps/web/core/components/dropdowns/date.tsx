@@ -36,13 +36,12 @@ type Props = TDropdownProps & {
   onClose?: () => void;
   value: Date | string | null;
   closeOnSelect?: boolean;
-  formatToken?: string;
   renderByDefault?: boolean;
   labelClassName?: string;
 };
 
 export const DateDropdown = observer(function DateDropdown(props: Props) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const {
     buttonClassName = "",
     buttonContainerClassName,
@@ -65,7 +64,6 @@ export const DateDropdown = observer(function DateDropdown(props: Props) {
     showTooltip = false,
     tabIndex,
     value,
-    formatToken,
     renderByDefault = true,
     labelClassName = "",
   } = props;
@@ -112,7 +110,7 @@ export const DateDropdown = observer(function DateDropdown(props: Props) {
         className={buttonClassName}
         isActive={isOpen}
         tooltipHeading={placeholder}
-        tooltipContent={value ? renderFormattedDate(value, formatToken) : t("common.none")}
+        tooltipContent={value ? renderFormattedDate(value, language) : t("common.none")}
         showTooltip={showTooltip}
         variant={buttonVariant}
         renderToolTipByDefault={renderByDefault}
@@ -120,7 +118,7 @@ export const DateDropdown = observer(function DateDropdown(props: Props) {
         {!hideIcon && icon}
         {BUTTON_VARIANTS_WITH_TEXT.includes(buttonVariant) && (
           <span className={cn("flex-grow truncate text-left text-body-xs-medium", labelClassName)}>
-            {value ? renderFormattedDate(value, formatToken) : placeholder}
+            {value ? renderFormattedDate(value, language) : placeholder}
           </span>
         )}
       </DropdownButton>

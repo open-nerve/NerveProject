@@ -7,7 +7,13 @@
 import type { Issue } from "@nerve/api-client";
 
 import { extractClosestEdge } from "@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge";
-import type { GroupJoinRefusal, IPragmaticDropPayload, IssueChange, TIssueGroupByOptions } from "@nerve/types";
+import type {
+  GroupJoinRefusal,
+  IPragmaticDropPayload,
+  IssueChange,
+  SetChange,
+  TIssueGroupByOptions,
+} from "@nerve/types";
 
 // store
 import type { IssueDrop } from "@/store/issue/issue-writes";
@@ -126,11 +132,17 @@ export const dropRefusal = (
   );
 };
 
+/** The change of a set by a drop: the source left and the target joined; into None, all left that are given. */
+const moved = (from: string | undefined, to: string, all?: readonly string[]): SetChange => {
+  const left = from === undefined || from === "none" ? [] : [from];
+  return to === "none" ? { remove: all ?? left } : { remove: left, add: [to] };
+};
+
 /**
  * Sends a drop as the change of the target's values (P7b spec 2.7, 2.11; R3), worked out in the write's turn from the
- * work item then held: a cycle as one value, None's null; the modules as the source left and the target joined, applied
- * to the set held then (changeBody), so a module the page does not show, archived too, stays and None leaves the source
- * only; labels and assignees as the set held with the source replaced, None's empty.
+ * work item then held: a cycle as one value, None's null; the modules, the labels and the assignees as the source left
+ * and the target joined. None leaves the source alone of the modules, as one the page does not show, archived too, is to
+ * stay; of the labels and the assignees it leaves all.
  */
 export const handleGroupDragDrop = async (
   source: GroupDropLocation,
@@ -175,19 +187,16 @@ export const handleGroupDragDrop = async (
           change.state_id = to;
           break;
         case "assignees":
-        case "labels": {
-          const key = field === "assignees" ? "assignee_ids" : "label_ids";
-          change[key] = to === "none" ? [] : [...new Set([...held[key].filter((id) => id !== from), to])];
+          change.assignees = moved(from, to, held.assignee_ids);
           break;
-        }
+        case "labels":
+          change.labels = moved(from, to, held.label_ids);
+          break;
         case "cycle":
           change.cycle_id = to === "none" ? null : to;
           break;
         case "module":
-          change.modules = {
-            remove: from === undefined || from === "none" ? [] : [from],
-            add: to === "none" ? [] : [to],
-          };
+          change.modules = moved(from, to);
           break;
         default:
           throw new Error("Unsupported drop group");

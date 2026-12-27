@@ -29,16 +29,18 @@ import type { IUserStore } from "@/store/user";
 import type { IWorkspaceRootStore } from "@/store/workspace";
 // store
 import type { IMemberRootStore } from "../index.ts";
-import type { IWorkspaceMemberFiltersStore } from "./workspace-member-filters.store";
-import { WorkspaceMemberFiltersStore } from "./workspace-member-filters.store";
+import { MemberFiltersStore } from "../member-filters.store";
+import type { IMemberFilters } from "../utils";
+import { filteredWorkspaceMembers } from "../utils";
 import type { RootStore } from "@/store/root.store";
 
 /** A workspace's memberships by the member's account id, those that ended too (is_active false). */
 type Memberships = Record<string, WorkspaceMember>;
 
 export interface IWorkspaceMemberStore {
-  // filters store
-  filtersStore: IWorkspaceMemberFiltersStore;
+  // the members page's filters
+  getFilters: (workspaceSlug: string) => IMemberFilters | undefined;
+  updateFilters: (workspaceSlug: string, filters: Partial<IMemberFilters>) => void;
   // computed actions
   getMemberships: (workspaceSlug: string) => Memberships | undefined;
   getWorkspaceMemberIds: (workspaceSlug: string) => string[];
@@ -88,13 +90,13 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
   private readonly members = new ReconciledByKey<Memberships>();
   /** Each workspace's invitations, pending and declined, newest first: an admin's to fetch, whom nerve shows them. */
   private readonly invitations = new ReconciledByKey<WorkspaceInvitation[]>();
-  // filters store
-  filtersStore: IWorkspaceMemberFiltersStore;
+  /** The members page's filters, each workspace's under its id. */
+  private readonly filters = new MemberFiltersStore();
   // stores
-  userStore: IUserStore;
-  workspaceRoot: Pick<IWorkspaceRootStore, "getWorkspaceBySlug">;
+  private readonly userStore: IUserStore;
+  private readonly workspaceRoot: Pick<IWorkspaceRootStore, "getWorkspaceBySlug">;
   /** The users the stores read, which the members' profiles join. */
-  memberRoot: Pick<IMemberRootStore, "memberMap">;
+  private readonly memberRoot: Pick<IMemberRootStore, "memberMap">;
   // services
   private readonly service: WorkspaceMembersService;
   private readonly invitationsService: WorkspaceInvitationsService;
@@ -116,8 +118,6 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
       updateMemberInvitation: action,
       deleteMemberInvitation: action,
     });
-    // initialize filters store
-    this.filtersStore = new WorkspaceMemberFiltersStore();
     // root store
     this.userStore = _rootStore.user;
     this.workspaceRoot = _rootStore.workspaceRoot;
@@ -154,12 +154,23 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
    * @param workspaceSlug
    */
   getFilteredWorkspaceMemberIds = computedFn((workspaceSlug: string) =>
-    this.filtersStore.getFilteredMemberIds(
+    filteredWorkspaceMembers(
       Object.values(this.getMemberships(workspaceSlug) ?? {}),
-      this.memberRoot?.memberMap || {},
-      (member) => member.member.id
-    )
+      this.memberRoot.memberMap,
+      this.getFilters(workspaceSlug)
+    ).map((member) => member.member.id)
   );
+
+  /** What the members page of the caller's workspace slug names is filtered and ordered by; undefined by nothing. */
+  getFilters = (workspaceSlug: string): IMemberFilters | undefined => {
+    const id = this.workspaceIdOf(workspaceSlug);
+    return id === undefined ? undefined : this.filters.getFilters(id);
+  };
+
+  updateFilters = (workspaceSlug: string, filters: Partial<IMemberFilters>): void => {
+    const id = this.workspaceIdOf(workspaceSlug);
+    if (id !== undefined) this.filters.updateFilters(id, filters);
+  };
 
   /**
    * The ids of the members getFilteredWorkspaceMemberIds gives of the workspace, in its order, whose names or address

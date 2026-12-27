@@ -87,7 +87,7 @@ export const HeaderGroupByCard = observer(function HeaderGroupByCard(props: IHea
         </div>
       </div>
 
-      {sub_group_by === null && (
+      {!sub_group_by && (
         <button
           type="button"
           aria-label={label}

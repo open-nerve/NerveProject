@@ -32,13 +32,13 @@ type membership struct {
 // One joined that is not the project's undeleted cycle or module is
 // unknown: the problems answered, for the write's one 422 after its other
 // problems, are the cycle's at cycle_id (domain.CycleNotAllowed), then
-// each module's at its index in listed, the module_ids the request gives
+// each module's at its place in listed, the modules the request asks for
 // (domain.ModuleNotAllowed). Those left are not checked (R3), only named;
 // each is the project's undeleted cycle or module, else an error: a
 // deletion takes its work items out of it. Modules kept are not asked
 // about.
 func readMembership(ctx context.Context, planning PlanningTargets, projectID uuid.UUID, cycle *domain.CycleChange, modules domain.Diff,
-	listed []uuid.UUID) (membership, []shared.FieldError, error) {
+	listed domain.Asked) (membership, []shared.FieldError, error) {
 	changesModules := len(modules.Added) > 0 || len(modules.Removed) > 0
 	if cycle == nil && !changesModules {
 		return membership{}, nil, nil
@@ -75,12 +75,12 @@ func readMembership(ctx context.Context, planning PlanningTargets, projectID uui
 			problems = append(problems, domain.CycleNotAllowed())
 		}
 	}
-	for at, id := range listed {
+	for at, id := range listed.IDs {
 		joined, found := targetOf(facts.Modules, id)
 		switch {
 		case !slices.Contains(modules.Added, id):
 		case !found:
-			problems = append(problems, domain.ModuleNotAllowed(at))
+			problems = append(problems, domain.ModuleNotAllowed(listed.Field, at))
 		case joined.Archived:
 			return membership{}, nil, domain.ErrPlanningArchived
 		}

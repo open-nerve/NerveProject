@@ -12,6 +12,8 @@ import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { IssuePropertyLabels } from "../../properties";
+import { useSetChangesOut } from "@/components/issues/use-set-changes-out";
+import { setChange } from "@/lib/set-change";
 
 type Props = {
   issue: Issue;
@@ -23,6 +25,7 @@ type Props = {
 export const SpreadsheetLabelColumn = observer(function SpreadsheetLabelColumn(props: Props) {
   const { issue, onChange, disabled, onClose } = props;
   const { t } = useTranslation();
+  const changing = useSetChangesOut(issue.id);
 
   return (
     <div className="h-11 w-full border-b-[0.5px] border-subtle">
@@ -30,7 +33,8 @@ export const SpreadsheetLabelColumn = observer(function SpreadsheetLabelColumn(p
         issueName={issue.name}
         projectId={issue.project_id ?? null}
         value={issue.label_ids || []}
-        onChange={(data) => onChange(issue, { label_ids: data })}
+        changing={changing}
+        onChange={(data) => onChange(issue, { labels: setChange(issue.label_ids, data) })}
         className="h-full w-full"
         buttonClassName="px-page-x w-full h-full rounded-none"
         hideDropdownArrow

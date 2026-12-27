@@ -482,6 +482,19 @@ test("I18 (page): / opens the top navigation's search, and the list of shortcuts
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
 
+  // The box had the focus last. The palette, opened and closed since, gives it none back: the key is a shortcut still.
+  await openCommands(page);
+  await page.keyboard.press("Escape");
+  await expect(modalDialog(page)).toHaveCount(0);
+  await expect(input).not.toBeFocused();
+  await page.evaluate(() => delete document.documentElement.dataset.lastKey);
+  await page.keyboard.press("/");
+  await expect(lastKey).toHaveAttribute("data-last-key", "/ taken");
+  await expect(panel).toBeVisible();
+  await expect(input).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+
   await moveWithinApp(page, "/settings/profile/general");
   await expect(page.getByRole("button", { name: "Save changes", exact: true })).toBeVisible();
   await page.evaluate(() => delete document.documentElement.dataset.lastKey);

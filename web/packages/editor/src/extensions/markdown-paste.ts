@@ -47,6 +47,12 @@ export const MarkdownPasteExtension = Markdown.extend({
             for (const { previousSibling } of content.querySelectorAll("li > *"))
               if (previousSibling?.nodeType === Node.TEXT_NODE)
                 previousSibling.nodeValue = previousSibling.nodeValue!.replace(/\n$/, "");
+            // The space behind the brackets of a task is no part of its text.
+            for (const item of content.querySelectorAll(".task-list-item")) {
+              let first: Node = item;
+              while (first.firstChild) first = first.firstChild;
+              first.nodeValue = first.nodeValue?.replace(/^ /, "") ?? null;
+            }
             return DOMParser.fromSchema(schema).parseSlice(content, { preserveWhitespace: true, context });
           },
         },

@@ -215,7 +215,10 @@ it.each([200, 403])("listCreatedDuringWrite prepares directories; %s preserves t
   accept([listIssue("x", 20, { label_ids: ["before-label"] })]);
   const patch = await requestedIssue(
     nerve,
-    () => app.issue.projectIssues.updateIssue("ws", "A", "x", { label_ids: ["after-label"] }),
+    () =>
+      app.issue.projectIssues.updateIssue("ws", "A", "x", {
+        labels: { add: ["after-label"], remove: ["before-label"] },
+      }),
     ["PATCH", "/api/v0/issues/x"]
   );
   await answered(

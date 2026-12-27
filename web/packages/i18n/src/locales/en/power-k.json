@@ -149,6 +149,7 @@
       "no_cycles": "No cycles found",
       "no_modules": "No modules found",
       "no_labels": "No labels found",
+      "no_members": "No members found",
       "no_views": "No views found",
       "no_projects": "No projects found",
       "no_settings": "No settings found",
@@ -167,6 +168,8 @@
       "miscellaneous": "Miscellaneous",
       "preferences": "Preferences",
       "help": "Help"
-    }
+    },
+    "then": "then",
+    "clear_context": "Clear context (Backspace)"
   }
 }

@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, createElement, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
+import { EditorContent } from "@tiptap/react";
 import { expect, it, vi } from "vitest";
 import type { EditorRefApi, TExtensions } from "@/types";
 import { getEditorMetaData } from "../editor-test-fixture";
@@ -21,6 +22,7 @@ it("exposes the ref only once its editor exists", async () => {
       editable: true,
       enableHistory: true,
       forwardedRef: ref,
+      label: "Text",
       getEditorMetaData,
       initialValue: "<p></p>",
       mentionHandler: { getMentionedEntityDetails: () => undefined, renderComponent: () => null },
@@ -42,6 +44,32 @@ it("exposes the ref only once its editor exists", async () => {
   expect(ref.current).toBeNull();
 });
 
+it("says whether its text is only read, as that changes", async () => {
+  const ref: { current: EditorRefApi | null } = { current: null };
+  function Host({ editable }: { editable: boolean }) {
+    return createElement(EditorContent, {
+      editor: useEditor({
+        disabledExtensions: [],
+        editable,
+        enableHistory: true,
+        forwardedRef: ref,
+        label: "Text",
+        getEditorMetaData,
+        initialValue: "<p></p>",
+        mentionHandler: { getMentionedEntityDetails: () => undefined, renderComponent: () => null },
+      }),
+    });
+  }
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const readOnly = async (editable: boolean) => {
+    await act(async () => root.render(createElement(Host, { editable })));
+    return host.querySelector('[role="textbox"]')!.getAttribute("aria-readonly");
+  };
+  expect([await readOnly(false), await readOnly(true), await readOnly(false)]).toEqual(["true", null, "true"]);
+  await act(async () => root.unmount());
+});
+
 it("listens to the end of the images' capability once, however often its host renders, and no more once it is gone", async () => {
   const { images } = fakeEditorImages();
   const listeners = new Set<unknown>();
@@ -61,6 +89,7 @@ it("listens to the end of the images' capability once, however often its host re
         disabledExtensions: [],
         editable,
         enableHistory: true,
+        label: "Text",
         getEditorMetaData,
         images,
         initialValue: "<p></p>",
@@ -98,6 +127,7 @@ it("builds the extensions for an editor it builds, not at each render of its hos
       disabledExtensions,
       editable,
       enableHistory: true,
+      label: "Text",
       getEditorMetaData,
       images,
       initialValue: "<p></p>",

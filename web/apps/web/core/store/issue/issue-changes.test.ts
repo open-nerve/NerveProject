@@ -250,7 +250,7 @@ it.each(["own", "third-party"] as const)(
       () =>
         tab.app.issue.writes.updateIssue(
           "x",
-          () => ({ state_id: "B", label_ids: ["new"] }),
+          () => ({ state_id: "B", labels: { add: ["new"], remove: ["old"] } }),
           undefined,
           tab.app.issue.scope("ws", "A")
         ),

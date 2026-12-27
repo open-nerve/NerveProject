@@ -17,6 +17,7 @@ import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { cn } from "@nerve/utils";
 import type { ToolbarMenuItem } from "@nerve/editor";
 import { TOOLBAR_ITEMS } from "@nerve/editor";
+import { commandOf } from "./toolbar-command";
 
 type Props = {
   executeCommand: (item: ToolbarMenuItem) => void;
@@ -51,12 +52,7 @@ export function IssueCommentToolbar(props: Props) {
     Object.values(TOOLBAR_ITEMS)
       .flat()
       .forEach((item) => {
-        // TODO: update this while toolbar homogenization
-        // @ts-expect-error type mismatch here
-        newActiveStates[item.renderKey] = editorRef.isMenuItemActive({
-          itemKey: item.itemKey,
-          ...item.extraProps,
-        });
+        newActiveStates[item.renderKey] = editorRef.isMenuItemActive(commandOf(item));
       });
     setActiveStates(newActiveStates);
   }, [editorRef]);

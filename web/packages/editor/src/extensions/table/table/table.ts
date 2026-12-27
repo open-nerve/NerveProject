@@ -26,7 +26,7 @@ import { TableDragStatePlugin } from "../plugins/drag-state";
 import { TableColumnDragHandlePlugin, TableRowDragHandlePlugin } from "../plugins/drag-handles/plugin";
 import { TableInsertPlugin } from "../plugins/insert-handlers/plugin";
 import { inWholeTable, TableEditingPlugin } from "../plugins/table-editing";
-import { TableView } from "./table-view";
+import { CELL_MIN_WIDTH, TableView } from "./table-view";
 import { createTable } from "./utilities/create-table";
 import { deleteColumnOrTable } from "./utilities/delete-column";
 import { handleDeleteKeyOnTable } from "./utilities/delete-key-shortcut";
@@ -87,7 +87,7 @@ export const Table = Node.create<TableOptions>({
       HTMLAttributes: {},
       resizable: true,
       handleWidth: 5,
-      cellMinWidth: 100,
+      cellMinWidth: CELL_MIN_WIDTH,
       lastColumnResizable: true,
       allowTableNodeSelection: true,
     };

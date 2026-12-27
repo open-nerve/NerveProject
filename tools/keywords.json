@@ -2340,7 +2340,7 @@
       "phase": "M3/P10",
       "why": "项目页面从路由参数读地址（项目、工作区），不从 router store 读：member store 的 projectMemberIds 原先读 router store 的 projectId（M7/P6a 删去了这个 getter、不得再加回，模式里的这一式只防它回来），project store 的 currentProjectDetails 原先也这样读（M7/P5a 删去了这个 getter、不得再加回，模式里的这一式只防它回来），workspace store 的 currentWorkspace 读它的 workspaceSlug，allowPermissions 不传 slug 和项目时也退回 router store（permissions.store.ts）。router store 由 StoreWrapper 的 effect 在渲染之后写入，同一路由换了项目时晚一次提交，那一次页面按上一个项目显示、按上一个项目判断权限（M3/P10 修复轮，裁定 F-2；P10 规格 §5）。本规则只管 P10、P11 已经改过来的文件：常规设置页和它的控制区、四个功能页与它们共用的 settings/project/content/feature-page、自动化页、成员页、成员列表、成员选择、项目设置侧栏的头部（P10），状态设置页和它的根组件、标签设置页、标签列表和它的拖放组件（P11）；后面的阶段（M4、M6、M7 各自的页面）改它们的读法时，把那些文件加进本规则的 files。测试不算；M4/P12 扩至原22列表路径（已删除路径仍阻止复活）、显式分组目录及调用点。目录 getter 不借 router 隐式范围，缺少地址先拒绝，不触发 allowPermissions 的旧回退。M7/P6b 的 T7 纳入视图的权利 views/use-view-rights（按容器取项目或工作区的角色，一律经两个按路由的 getter，不用 allowPermissions；M7/P6b spec 2.13，预检 o3）。T9 纳入工作区视图页的表格根 spreadsheet/roots/workspace-root（每行按它的项目判可编辑，项目角色经 getProjectRoleByWorkspaceSlugAndProjectId 按路由的 slug 取，M7/P6b spec 2.8、R7）。M7/P7 的 T8 纳入进入项目的记录点 recent-visits/project-visit（项目布局把路由的 projectId 交给它，M7/P7 spec 2.8、R11）；它用的 recent-visits/use-record-visit 只收调用方给的目标、不读地址，不收；工作项页的 browse 布局读地址的方式没变，不收。",
       "files": {
-        "source": "(?:^web/apps/web/(?:app/\\(all\\)/\\[workspaceSlug\\]/\\(settings\\)/settings/projects/\\[projectId\\]/(?:page|members/page|states/page|labels/page|automations/page|features/(?:cycles|intake|modules|views)/page)|core/components/(?:project/(?:settings/control-section|member-list|member-select)|project-states/root|labels/(?:project-setting-label-list|label-drag-n-drop-HOC)|settings/project/(?:content/feature-page|sidebar/header)))\\.tsx$|^(?:web/apps/web/app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/projects/\\(detail\\)/\\[projectId\\]/issues/\\(list\\)/(?:mobile\\-header|layout)\\.tsx|web/apps/web/app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/projects/\\(detail\\)/\\[projectId\\]/archives/(?:issues/\\(detail\\)/)?header\\.tsx|web/apps/web/core/components/issues/header\\.tsx|web/apps/web/core/components/issues/archived\\-issues\\-header\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/spreadsheet/spreadsheet\\-view\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/utils\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/calendar/base\\-calendar\\-root\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/empty\\-states/archived\\-issues\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/empty\\-states/(?:cycle|planning\\-page|index)\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/empty\\-states/module\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/empty\\-states/project\\-issues\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/empty\\-states/project\\-view\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/kanban/base\\-kanban\\-root\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/kanban/roots/(?:cycle|planning\\-page)\\-root\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/list/base\\-list\\-root\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/list/roots/(?:cycle|planning\\-page)\\-root\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/quick\\-action\\-dropdowns/archived\\-issue\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/quick\\-action\\-dropdowns/(?:cycle|planning\\-page)\\-issue\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/quick\\-action\\-dropdowns/module\\-issue\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/spreadsheet/base\\-spreadsheet\\-root\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/spreadsheet/roots/(?:cycle|planning\\-page|workspace)\\-root\\.tsx|web/apps/web/core/components/issues/workspace\\-draft/delete\\-modal\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/group\\-columns\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/list/default\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/kanban/default\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/kanban/swimlanes\\.tsx|web/apps/web/core/components/issues/issue\\-detail\\-widgets/sub\\-issues/issues\\-list/root\\.tsx|web/apps/web/core/components/cycles/(?:actions\\-host|delete\\-modal|disabled|quick\\-actions|read\\-failure|cycles\\-view|cycles\\-view\\-header|cycle\\-peek\\-overview|archived\\-cycles/(?:modal|root|header|view)|list/(?:root|cycles\\-list\\-item|cycle\\-list\\-item\\-action|cycles\\-list\\-map|cycle\\-list\\-group\\-header)|applied\\-filters/(?:root|status|date)|dropdowns/filters/(?:root|status|date)|progress\\-sidebar/(?:root|sidebar\\-header|sidebar\\-details|issue\\-progress|progress\\-stats)|active\\-cycle/(?:root|progress|productivity|cycle\\-stats|priority\\-issues)|distribution\\-stats|peek\\-on\\-entry|transfer\\-issues(?:\\-modal)?)\\.tsx|web/apps/web/core/components/cycles/active\\-cycle/use\\-enter\\-filtered\\.ts|web/apps/web/core/components/core/sidebar/(?:single\\-progress\\-stats\\.tsx|progress\\-stats/shared\\.ts|distribution\\-stats\\.tsx|progress\\-tabs\\.tsx|use\\-page\\-row\\-choices\\.ts)|web/apps/web/core/components/planning/(?:read\\-failure|disabled|filter\\-date|applied\\-date\\-filters|list\\-search)\\.tsx|web/apps/web/core/components/common/read\\-failure\\.tsx|web/apps/web/core/components/modules/(?:actions\\-host|modal|form|select/status|quick\\-actions|delete\\-module\\-modal|archived\\-modules/(?:modal|root|header|view)|module\\-status\\-dropdown|progress\\-sidebar/(?:root|sidebar\\-header|sidebar\\-details|issue\\-progress|sidebar\\-links)|links/(?:list|list\\-item|create\\-update\\-modal)|modules\\-list\\-view|module\\-list\\-item(?:\\-action)?|module\\-card\\-item|module\\-view\\-header|module\\-peek\\-overview|module\\-dates|lead\\-avatar|applied\\-filters/(?:root|status|members)|dropdowns/filters/(?:root|status|members))\\.tsx|web/apps/web/core/components/modules/(?:use\\-module\\-change|links/use\\-metadata\\-refresh)\\.ts|web/apps/web/core/hooks/use\\-planning\\-reads\\.ts|web/apps/web/app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/projects/\\(detail\\)/\\[projectId\\]/(?:cycles/\\(detail\\)/(?:layout|header|\\[cycleId\\]/page)|cycles/\\(list\\)/(?:layout|header|page)|archives/cycles/(?:layout|page)|modules/\\((?:list|detail)\\)/layout|modules/\\(list\\)/(?:header|mobile\\-header|page)|modules/\\(detail\\)/(?:header|\\[moduleId\\]/page)|archives/modules/(?:layout|page))\\.tsx|web/apps/web/core/components/power-k/(?:ui/pages/open-entity/project-(?:cycles|modules|views)-menu\\.tsx|ui/pages/context-based/cycle/commands\\.ts|ui/pages/context-based/module/(?:commands|root|status-menu)\\.tsx|ui/pages/context-based/work-item/(?:(?:root|cycles-menu|modules-menu)\\.tsx|writes\\.ts)|ui/modal/(?:search-(?:menu|results)\\.tsx|use-(?:planning|view)-search\\.ts)|hooks/use-context-indicator\\.ts|config/navigation/project-commands\\.ts|menus/(?:cycles|modules|planning-list-refusal)\\.tsx)|web/apps/web/core/store/issue/helpers/page\\-preferences\\-filter\\.store\\.ts|web/apps/web/core/store/issue/cycle/filter\\.store\\.ts|web/apps/web/core/store/issue/helpers/page\\-preferences\\-issues\\.store\\.ts|web/apps/web/core/store/issue/helpers/planning\\-page\\-issues\\.store\\.ts|web/apps/web/core/store/issue/helpers/issue\\-list\\-(?:binding|read|catalog)\\.ts|web/apps/web/core/store/issue/helpers/base\\-issues\\.store\\.ts|web/apps/web/core/hooks/use\\-refusal\\-toast\\.ts|web/apps/web/core/store/issue/cycle/(?:issue|priority\\-issues)\\.store\\.ts|web/apps/web/core/store/issue/module/issue\\.store\\.ts|web/apps/web/core/store/issue/project\\-view/issue\\.store\\.ts|web/apps/web/core/store/issue/issue\\-write(?:s|\\-confirm|\\-intake)\\.ts|web/apps/web/core/components/inbox/content/(?:root|detail|duplicate\\-of|widgets|header/(?:root|mobile))\\.tsx|web/apps/web/core/components/inbox/content/header/use\\-intake\\-actions\\.ts|web/apps/web/core/components/issues/peek\\-overview/use\\-peek\\-issue\\-read\\.ts|web/apps/web/core/components/inbox/(?:root|page\\-header|sidebar/(?:root|tabs|list|list\\-item)|content/header/navigation|filters/(?:menu|applied)|modals/(?:accept|select\\-duplicate))\\.tsx|web/apps/web/core/components/inbox/use\\-intake\\-list\\.ts|web/apps/web/app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/projects/\\(detail\\)/\\[projectId\\]/intake/(?:layout|page)\\.tsx|web/apps/web/core/hooks/store/use\\-cycle\\-priority\\-issues\\.ts|web/apps/web/core/hooks/use\\-cycle\\-issue\\-actions\\.ts|web/apps/web/core/hooks/use\\-issue\\-layout\\-store\\.ts|web/apps/web/core/hooks/use\\-issue\\-list\\-mount\\.ts|web/apps/web/core/hooks/store/use\\-page\\-issue\\-filters\\.ts|web/apps/web/core/components/issues/issue\\-layouts/calendar/(?:calendar|week\\-days|header|day\\-tile|issue\\-block|quick\\-add\\-issue\\-actions|dropdowns/(?:months|options)\\-dropdown)\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/roots/(?:cycle|project|project\\-view|planning\\-page)\\-layout\\-root\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/calendar/roots/(?:cycle|planning\\-page)\\-root\\.tsx|web/apps/web/core/hooks/use\\-(?:page\\-preferences\\-follow|cycle\\-preferences\\-follow|page\\-filter\\-expression|cycle\\-list\\-state|module\\-list\\-state|group\\-dragndrop|cycle\\-progress\\-follow|planning\\-page\\-(?:issue\\-actions|preferences\\-follow|progress\\-follow)|project\\-view\\-(?:issue\\-actions|preferences\\-follow))\\.ts|web/apps/web/core/hooks/planning\\-page\\-(?:domains|entity)\\.ts|web/apps/web/core/components/issues/issue\\-layouts/(?:planning\\-page\\-layouts|use\\-planning\\-page\\-header)\\.ts|web/apps/web/core/hooks/use\\-issues\\-actions\\.tsx|web/apps/web/core/components/core/modals/existing\\-issues\\-list\\-modal\\.tsx|web/apps/web/core/components/issues/(?:filters|mobile\\-header\\-filters|issue\\-modal/(?:base|form|form\\-footer|create\\-command|update\\-command)|issue\\-layouts/command\\-host|issue\\-layouts/planning\\-page\\-mobile\\-header|issue\\-layouts/add\\-existing\\-dialog|issue\\-layouts/current\\-cycle\\-caption|issue\\-layouts/group\\-add\\-existing|issue\\-layouts/quick\\-action\\-dropdowns/project\\-issue|issue\\-layouts/preferences\\-reread\\-failure|issue\\-layouts/spreadsheet/spreadsheet\\-columns)\\.tsx|web/apps/web/core/components/issues/(?:use\\-page\\-display|issue\\-modal/(?:description\\-read|publish\\-command|form\\-submission)|issue\\-layouts/group\\-drop|issue\\-layouts/spreadsheet/spreadsheet\\-sort)\\.ts|web/apps/web/core/components/(?:dropdowns/(?:cycle|module)/(?:base|dropdown)|issues/(?:issue\\-detail/(?:sidebar|planning\\-properties)|issue\\-modal/components/(?:default\\-properties|planning\\-fields)|peek\\-overview/properties|issue\\-layouts/(?:list|kanban)/headers/group\\-by\\-card|issue\\-layouts/(?:list/list|kanban/kanban)\\-group|issue\\-layouts/quick\\-add/root|issue\\-layouts/properties/(?:all|row\\-planning)\\-properties|workspace\\-draft/draft\\-issue\\-(?:properties|block)|issue\\-layouts/filters/header/display\\-filters/(?:display\\-properties|group\\-by|sub\\-group\\-by)|issue\\-layouts/spreadsheet/(?:spreadsheet\\-header\\-column|columns/(?:cycle|module|header)\\-column)))\\.tsx|web/apps/web/core/hooks/use\\-(?:planning\\-(?:options|names)|route\\-list\\-words)\\.ts|web/apps/web/core/hooks/work\\-item\\-filters/use\\-(?:work\\-item\\-filters\\-config|planning\\-filter\\-configs)\\.tsx|web/apps/web/core/components/work\\-item\\-filters/filters\\-hoc/base\\.tsx|web/apps/web/core/components/work\\-item\\-filters/filters\\-hoc/use\\-project\\-view\\-saving\\.ts|web/apps/web/app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/projects/\\(detail\\)/\\[projectId\\]/views/(?:\\(list\\)/(?:layout|header|mobile\\-header|page)|\\(detail\\)/(?:layout|\\[viewId\\]/(?:header|mobile\\-header|page)))\\.tsx|web/apps/web/core/components/views/(?:views\\-(?:list|disabled)|view\\-list\\-(?:item(?:\\-action)?|header)|modal|delete\\-view\\-modal|actions\\-host|page\\-state|quick\\-actions)\\.tsx|web/apps/web/core/components/views/use\\-view\\-(?:page\\-read|rights)\\.ts|web/apps/web/core/components/recent\\-visits/project\\-visit\\.tsx)$)",
+        "source": "(?:^web/apps/web/(?:app/\\(all\\)/\\[workspaceSlug\\]/\\(settings\\)/settings/projects/\\[projectId\\]/(?:page|members/page|states/page|labels/page|automations/page|features/(?:cycles|intake|modules|views)/page)|core/components/(?:project/(?:settings/control-section|member-list|member-select)|project-states/root|labels/(?:project-setting-label-list|label-drag-n-drop-HOC)|settings/project/(?:content/feature-page|sidebar/header)))\\.tsx$|^(?:web/apps/web/app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/projects/\\(detail\\)/\\[projectId\\]/issues/\\(list\\)/(?:mobile\\-header|layout)\\.tsx|web/apps/web/app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/projects/\\(detail\\)/\\[projectId\\]/archives/(?:issues/\\(detail\\)/)?header\\.tsx|web/apps/web/core/components/issues/header\\.tsx|web/apps/web/core/components/issues/archived\\-issues\\-header\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/spreadsheet/spreadsheet\\-view\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/utils\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/calendar/base\\-calendar\\-root\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/empty\\-states/archived\\-issues\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/empty\\-states/(?:cycle|planning\\-page|index)\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/empty\\-states/module\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/empty\\-states/project\\-issues\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/empty\\-states/project\\-view\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/kanban/base\\-kanban\\-root\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/kanban/roots/(?:cycle|planning\\-page)\\-root\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/list/base\\-list\\-root\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/list/roots/(?:cycle|planning\\-page)\\-root\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/quick\\-action\\-dropdowns/archived\\-issue\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/quick\\-action\\-dropdowns/(?:cycle|planning\\-page)\\-issue\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/quick\\-action\\-dropdowns/module\\-issue\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/spreadsheet/base\\-spreadsheet\\-root\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/spreadsheet/roots/(?:cycle|planning\\-page|workspace)\\-root\\.tsx|web/apps/web/core/components/issues/workspace\\-draft/delete\\-modal\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/group\\-columns\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/list/default\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/kanban/default\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/kanban/swimlanes\\.tsx|web/apps/web/core/components/issues/issue\\-detail\\-widgets/sub\\-issues/issues\\-list/root\\.tsx|web/apps/web/core/components/cycles/(?:actions\\-host|delete\\-modal|disabled|quick\\-actions|read\\-failure|cycles\\-view|cycles\\-view\\-header|cycle\\-peek\\-overview|archived\\-cycles/(?:modal|root|header|view)|list/(?:root|cycles\\-list\\-item|cycle\\-list\\-item\\-action|cycles\\-list\\-map|cycle\\-list\\-group\\-header)|applied\\-filters/(?:root|status|date)|dropdowns/filters/(?:root|status|date)|progress\\-sidebar/(?:root|sidebar\\-header|sidebar\\-details|issue\\-progress|progress\\-stats)|active\\-cycle/(?:root|progress|productivity|cycle\\-stats|priority\\-issues)|distribution\\-stats|peek\\-on\\-entry|transfer\\-issues(?:\\-modal)?)\\.tsx|web/apps/web/core/components/cycles/active\\-cycle/use\\-enter\\-filtered\\.ts|web/apps/web/core/components/core/sidebar/(?:single\\-progress\\-stats\\.tsx|progress\\-stats/shared\\.ts|distribution\\-stats\\.tsx|progress\\-tabs\\.tsx|use\\-page\\-row\\-choices\\.ts)|web/apps/web/core/components/planning/(?:read\\-failure|disabled|filter\\-date|applied\\-date\\-filters|list\\-search)\\.tsx|web/apps/web/core/components/common/read\\-failure\\.tsx|web/apps/web/core/components/modules/(?:actions\\-host|modal|form|select/status|quick\\-actions|delete\\-module\\-modal|archived\\-modules/(?:modal|root|header|view)|module\\-status\\-dropdown|progress\\-sidebar/(?:root|sidebar\\-header|sidebar\\-details|issue\\-progress|sidebar\\-links)|links/(?:list|list\\-item|create\\-update\\-modal)|modules\\-list\\-view|module\\-list\\-item(?:\\-action)?|module\\-card\\-item|module\\-view\\-header|module\\-peek\\-overview|module\\-dates|lead\\-avatar|applied\\-filters/(?:root|status|members)|dropdowns/filters/(?:root|status|members))\\.tsx|web/apps/web/core/components/modules/(?:use\\-module\\-change|links/use\\-metadata\\-refresh)\\.ts|web/apps/web/core/hooks/use\\-planning\\-reads\\.ts|web/apps/web/app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/projects/\\(detail\\)/\\[projectId\\]/(?:cycles/\\(detail\\)/(?:layout|header|\\[cycleId\\]/page)|cycles/\\(list\\)/(?:layout|header|page)|archives/cycles/(?:layout|page)|modules/\\((?:list|detail)\\)/layout|modules/\\(list\\)/(?:header|mobile\\-header|page)|modules/\\(detail\\)/(?:header|\\[moduleId\\]/page)|archives/modules/(?:layout|page))\\.tsx|web/apps/web/core/components/power-k/(?:ui/pages/open-entity/project-(?:cycles|modules|views)-menu\\.tsx|ui/pages/context-based/cycle/commands\\.ts|ui/pages/context-based/module/(?:commands|root|status-menu)\\.tsx|ui/pages/context-based/work-item/(?:(?:root|cycles-menu|modules-menu)\\.tsx|writes\\.ts)|ui/modal/(?:search-(?:menu|results)\\.tsx|use-(?:planning|view)-search\\.ts)|hooks/use-context-indicator\\.ts|config/navigation/project-commands\\.ts|menus/(?:cycles|modules|planning-list-refusal)\\.tsx)|web/apps/web/core/store/issue/helpers/page\\-preferences\\-filter\\.store\\.ts|web/apps/web/core/store/issue/cycle/filter\\.store\\.ts|web/apps/web/core/store/issue/helpers/page\\-preferences\\-issues\\.store\\.ts|web/apps/web/core/store/issue/helpers/planning\\-page\\-issues\\.store\\.ts|web/apps/web/core/store/issue/helpers/issue\\-list\\-(?:binding|read|catalog)\\.ts|web/apps/web/core/store/issue/helpers/base\\-issues\\.store\\.ts|web/apps/web/core/hooks/use\\-refusal\\-toast\\.ts|web/apps/web/core/store/issue/cycle/(?:issue|priority\\-issues)\\.store\\.ts|web/apps/web/core/store/issue/module/issue\\.store\\.ts|web/apps/web/core/store/issue/project\\-view/issue\\.store\\.ts|web/apps/web/core/store/issue/issue\\-write(?:s|\\-confirm|\\-intake)\\.ts|web/apps/web/core/components/intake/content/(?:root|detail|duplicate\\-of|widgets|header/(?:root|mobile))\\.tsx|web/apps/web/core/components/intake/content/header/use\\-intake\\-actions\\.ts|web/apps/web/core/components/issues/peek\\-overview/use\\-peek\\-issue\\-read\\.ts|web/apps/web/core/components/intake/(?:root|page\\-header|sidebar/(?:root|tabs|list|list\\-item)|content/header/navigation|filters/(?:menu|applied)|modals/(?:accept|select\\-duplicate))\\.tsx|web/apps/web/core/components/intake/use\\-intake\\-list\\.ts|web/apps/web/app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/projects/\\(detail\\)/\\[projectId\\]/intake/(?:layout|page)\\.tsx|web/apps/web/core/hooks/store/use\\-cycle\\-priority\\-issues\\.ts|web/apps/web/core/hooks/use\\-cycle\\-issue\\-actions\\.ts|web/apps/web/core/hooks/use\\-issue\\-layout\\-store\\.ts|web/apps/web/core/hooks/use\\-issue\\-list\\-mount\\.ts|web/apps/web/core/hooks/store/use\\-page\\-issue\\-filters\\.ts|web/apps/web/core/components/issues/issue\\-layouts/calendar/(?:calendar|week\\-days|header|day\\-tile|issue\\-block|quick\\-add\\-issue\\-actions|dropdowns/(?:months|options)\\-dropdown)\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/roots/(?:cycle|project|project\\-view|planning\\-page)\\-layout\\-root\\.tsx|web/apps/web/core/components/issues/issue\\-layouts/calendar/roots/(?:cycle|planning\\-page)\\-root\\.tsx|web/apps/web/core/hooks/use\\-(?:page\\-preferences\\-follow|cycle\\-preferences\\-follow|page\\-filter\\-expression|cycle\\-list\\-state|module\\-list\\-state|group\\-dragndrop|cycle\\-progress\\-follow|planning\\-page\\-(?:issue\\-actions|preferences\\-follow|progress\\-follow)|project\\-view\\-(?:issue\\-actions|preferences\\-follow))\\.ts|web/apps/web/core/hooks/planning\\-page\\-(?:domains|entity)\\.ts|web/apps/web/core/components/issues/issue\\-layouts/(?:planning\\-page\\-layouts|use\\-planning\\-page\\-header)\\.ts|web/apps/web/core/hooks/use\\-issues\\-actions\\.tsx|web/apps/web/core/components/core/modals/existing\\-issues\\-list\\-modal\\.tsx|web/apps/web/core/components/issues/(?:filters|mobile\\-header\\-filters|issue\\-modal/(?:base|form|form\\-footer|create\\-command|update\\-command)|issue\\-layouts/command\\-host|issue\\-layouts/planning\\-page\\-mobile\\-header|issue\\-layouts/add\\-existing\\-dialog|issue\\-layouts/current\\-cycle\\-caption|issue\\-layouts/group\\-add\\-existing|issue\\-layouts/quick\\-action\\-dropdowns/project\\-issue|issue\\-layouts/preferences\\-reread\\-failure|issue\\-layouts/spreadsheet/spreadsheet\\-columns)\\.tsx|web/apps/web/core/components/issues/(?:use\\-page\\-display|issue\\-modal/(?:description\\-read|publish\\-command|form\\-submission)|issue\\-layouts/group\\-drop|issue\\-layouts/spreadsheet/spreadsheet\\-sort)\\.ts|web/apps/web/core/components/(?:dropdowns/(?:cycle|module)/(?:base|dropdown)|issues/(?:issue\\-detail/(?:sidebar|planning\\-properties)|issue\\-modal/components/(?:default\\-properties|planning\\-fields)|peek\\-overview/properties|issue\\-layouts/(?:list|kanban)/headers/group\\-by\\-card|issue\\-layouts/(?:list/list|kanban/kanban)\\-group|issue\\-layouts/quick\\-add/root|issue\\-layouts/properties/(?:all|row\\-planning)\\-properties|workspace\\-draft/draft\\-issue\\-(?:properties|block)|issue\\-layouts/filters/header/display\\-filters/(?:display\\-properties|group\\-by|sub\\-group\\-by)|issue\\-layouts/spreadsheet/(?:spreadsheet\\-header\\-column|columns/(?:cycle|module|header)\\-column)))\\.tsx|web/apps/web/core/hooks/use\\-(?:planning\\-(?:options|names)|route\\-list\\-words)\\.ts|web/apps/web/core/hooks/work\\-item\\-filters/use\\-(?:work\\-item\\-filters\\-config|planning\\-filter\\-configs)\\.tsx|web/apps/web/core/components/work\\-item\\-filters/filters\\-hoc/base\\.tsx|web/apps/web/core/components/work\\-item\\-filters/filters\\-hoc/use\\-project\\-view\\-saving\\.ts|web/apps/web/app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/projects/\\(detail\\)/\\[projectId\\]/views/(?:\\(list\\)/(?:layout|header|mobile\\-header|page)|\\(detail\\)/(?:layout|\\[viewId\\]/(?:header|mobile\\-header|page)))\\.tsx|web/apps/web/core/components/views/(?:views\\-(?:list|disabled)|view\\-list\\-(?:item(?:\\-action)?|header)|modal|delete\\-view\\-modal|actions\\-host|page\\-state|quick\\-actions)\\.tsx|web/apps/web/core/components/views/use\\-view\\-(?:page\\-read|rights)\\.ts|web/apps/web/core/components/recent\\-visits/project\\-visit\\.tsx)$)",
         "flags": ""
       },
       "content": {
@@ -2555,25 +2555,25 @@
             "web/apps/web/core/store/issue/issue-writes.ts",
             "web/apps/web/core/store/issue/issue-write-confirm.ts",
             "web/apps/web/core/store/issue/issue-write-intake.ts",
-            "web/apps/web/core/components/inbox/content/root.tsx",
-            "web/apps/web/core/components/inbox/content/detail.tsx",
-            "web/apps/web/core/components/inbox/content/header/root.tsx",
-            "web/apps/web/core/components/inbox/content/header/mobile.tsx",
-            "web/apps/web/core/components/inbox/content/header/use-intake-actions.ts",
-            "web/apps/web/core/components/inbox/root.tsx",
-            "web/apps/web/core/components/inbox/page-header.tsx",
-            "web/apps/web/core/components/inbox/use-intake-list.ts",
-            "web/apps/web/core/components/inbox/sidebar/root.tsx",
-            "web/apps/web/core/components/inbox/sidebar/tabs.tsx",
-            "web/apps/web/core/components/inbox/sidebar/list.tsx",
-            "web/apps/web/core/components/inbox/sidebar/list-item.tsx",
-            "web/apps/web/core/components/inbox/content/header/navigation.tsx",
-            "web/apps/web/core/components/inbox/filters/menu.tsx",
-            "web/apps/web/core/components/inbox/filters/applied.tsx",
-            "web/apps/web/core/components/inbox/modals/accept.tsx",
-            "web/apps/web/core/components/inbox/modals/select-duplicate.tsx",
-            "web/apps/web/core/components/inbox/content/duplicate-of.tsx",
-            "web/apps/web/core/components/inbox/content/widgets.tsx",
+            "web/apps/web/core/components/intake/content/root.tsx",
+            "web/apps/web/core/components/intake/content/detail.tsx",
+            "web/apps/web/core/components/intake/content/header/root.tsx",
+            "web/apps/web/core/components/intake/content/header/mobile.tsx",
+            "web/apps/web/core/components/intake/content/header/use-intake-actions.ts",
+            "web/apps/web/core/components/intake/root.tsx",
+            "web/apps/web/core/components/intake/page-header.tsx",
+            "web/apps/web/core/components/intake/use-intake-list.ts",
+            "web/apps/web/core/components/intake/sidebar/root.tsx",
+            "web/apps/web/core/components/intake/sidebar/tabs.tsx",
+            "web/apps/web/core/components/intake/sidebar/list.tsx",
+            "web/apps/web/core/components/intake/sidebar/list-item.tsx",
+            "web/apps/web/core/components/intake/content/header/navigation.tsx",
+            "web/apps/web/core/components/intake/filters/menu.tsx",
+            "web/apps/web/core/components/intake/filters/applied.tsx",
+            "web/apps/web/core/components/intake/modals/accept.tsx",
+            "web/apps/web/core/components/intake/modals/select-duplicate.tsx",
+            "web/apps/web/core/components/intake/content/duplicate-of.tsx",
+            "web/apps/web/core/components/intake/content/widgets.tsx",
             "web/apps/web/core/components/issues/peek-overview/use-peek-issue-read.ts",
             "web/apps/web/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/intake/layout.tsx",
             "web/apps/web/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/intake/page.tsx",
@@ -2841,15 +2841,15 @@
             "web/apps/web/core/components/views/view-list-order.ts",
             "web/apps/web/core/components/views/view-paths.ts",
             "web/apps/web/core/components/views/form.tsx",
-            "web/apps/web/core/components/inbox/content/root.test.tsx",
-            "web/apps/web/core/components/inbox/content/header/status-chip.tsx",
-            "web/apps/web/core/components/inbox/page-state.tsx",
-            "web/apps/web/core/components/inbox/root.test.tsx",
-            "web/apps/web/core/components/inbox/modals/accept.test.tsx",
-            "web/apps/web/core/components/inbox/modals/snooze-issue-modal.tsx",
-            "web/apps/web/core/components/inbox/content/duplicate-of.test.tsx",
-            "web/apps/web/core/components/inbox/content/widgets.test.tsx",
-            "web/apps/web/core/components/inbox/content/issue-properties.tsx",
+            "web/apps/web/core/components/intake/content/root.test.tsx",
+            "web/apps/web/core/components/intake/content/header/status-chip.tsx",
+            "web/apps/web/core/components/intake/page-state.tsx",
+            "web/apps/web/core/components/intake/root.test.tsx",
+            "web/apps/web/core/components/intake/modals/accept.test.tsx",
+            "web/apps/web/core/components/intake/modals/snooze-issue-modal.tsx",
+            "web/apps/web/core/components/intake/content/duplicate-of.test.tsx",
+            "web/apps/web/core/components/intake/content/widgets.test.tsx",
+            "web/apps/web/core/components/intake/content/issue-properties.tsx",
             "web/apps/web/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/intake/page.test.tsx"
           ]
         }
@@ -2860,7 +2860,7 @@
       "phase": "M3/closeout",
       "why": "工作区的页面从路由读工作区，不从 router store 读：workspace store 的 currentWorkspace 读 router store 的 workspaceSlug，工作区级的 allowPermissions 不传 slug 时也退回 router store（permissions.store.ts）。router store 由 StoreWrapper 的 effect 在渲染之后写入，换了工作区时晚一次提交，那一次页面按上一个工作区显示名称、判断权限（与 project-address-route 同理；M3 收尾，K12）。页面要的工作区是 useRouteWorkspace（web/apps/web/core/hooks/use-route-workspace.ts），工作区级的 allowPermissions 传路由的 slug。本规则只管收尾改过来的 20 个文件：工作区首页、个人主页的页头和布局、侧栏、项目列表页、工作区的常规和成员设置页、没有项目时的设置页、设置侧栏的头部；M4、M7、M8 的页面改它们的读法时，把那些文件加进本规则的 files。store 自己的 getter（如 joinedProjectIds）仍按 router store，同 project-address-route 留给 store 的那些。测试不算。M4/P15 将草稿 header/empty-state/root 与创建命令 command.ts 四处纳入，后缀同时覆盖 .ts/.tsx，content 不变。M7/P4 将通知页 page、预览 root、列表的读 use-notification-list、卡片 card/item 与顶栏 top-navigation-root、未读数 use-unread-notification-count 纳入（M3 交接 :53 的通知两个文件，P4 spec 2.10），T7 再纳入页头的全部已读与刷新 sidebar/header-options，T8 再纳入卡片的动作 card/actions，T9 再纳入自定义暂缓的弹窗 card/snooze-modal。M7/P5a 的 T2 纳入侧栏的收集箱待处理数 use-intake-counts（P5a spec 2.11），T6b 纳入收集箱页的页头 page-header、列表的读 use-intake-list 与路由的 intake/page。M7/P6b 的 T4 纳入工作区标签目录的读 use-workspace-label-catalog（P6b spec 2.2：工作区按路由的 slug 取），T7 纳入视图的权利 views/use-view-rights（M7/P6b spec 2.11、2.13：工作区的角色按路由的 slug 取，同时在 project-address-route），T8 纳入工作区视图页的列表命令 use-global-issue-actions 与偏好的跟随 use-global-preferences-follow（M7/P6b spec 2.3：工作区与视图按路由的 workspaceSlug、globalViewId 取），T9 纳入工作区视图页的两个布局与页头、视图页（workspace-views 的 (list)/{layout,header}、(detail)/{layout,[globalViewId]/{header,page}}）、布局根 workspace-view-layout-root、空态 global-view 与视图页的读 views/use-view-page-read（M7/P6b spec 2.8、2.13：工作区按路由的 slug 取；后者同时在 project-address-route）；(list)/page 是原样移过去的旧列表页，还读 currentWorkspace，T11 重写之后再收（预检 m5）。T10 纳入工作区的筛选 HOC filters-hoc/workspace-level 与工作区页的另存 filters-hoc/use-workspace-view-saving（M7/P6b spec 2.9、2.13：工作区与调用者在其中的角色按路由的 slug 取）；共用的“更新视图” use-view-update 不读工作区、不收。T11 重写列表页之后纳入 (list)/page（M7/P6b spec 2.10、2.13：工作区与调用者在其中的角色按路由的 slug 取，不再读 currentWorkspace；预检 m5 的窗口到此关上）；列表页的默认行 workspace/views/default-view-row 与页面状态 workspace/views/page-state 不读工作区、不收。M7/P7 的 T3 纳入侧栏收藏的读 use-favorites-read（工作区与调用者在其中的角色按路由的 slug 取，M7/P7 spec 2.2）与改写的收藏区 favorites/{favorites-menu,favorite-folder,favorite-folder-form,favorite-items/root}（工作区由侧栏按路由给，M7/P7 spec 2.3、2.12）；链接 favorite-link 与行的名字 use-favorite-item-details 只收调用方给的 slug 与收藏，不读工作区、不收。T5 纳入星的门 use-favorites-offered（调用者在路由的工作区里的角色按 slug 取、工作区按 slug 取，M7/P7 spec 2.2、2.5）与星 favorites/favorite-star（工作区取路由的 workspaceSlug）；星与命令共用的 favorites/use-favorite-toggle 只收调用方给的工作区，不读工作区、不收；项目卡片 project/card 读地址的方式没变（星自己按路由取工作区），不收。T6 纳入命令面板的收藏命令 power-k/ui/pages/context-based/use-favorite-command（工作区取路由的 workspaceSlug，M7/P7 spec 2.5）；迭代与模块的命令表 cycle/commands、module/commands，迭代行、模块行与卡片，模块筛选的菜单、已应用的一行、列表、页面与页头都已在 project-address-route，读地址的方式没变，不收。T7 纳入项目视图列表的筛选面板 views/filters/filter-selection（“收藏”选项的门按路由的 workspaceSlug 取，M7/P7 spec 2.6）；视图行的星在共用的 view-list-item-action（星自己按路由取工作区）、列表 views-list 与页面都已在 project-address-route，读地址的方式没变，不收；已应用的一行 views/applied-filters/root 与 view-list-order 不读地址，不收。T9 纳入首页的“最近” home/widgets/recents/{index,use-recents-read}（工作区取路由的 workspaceSlug，经 useRouteWorkspace，不看项目的 loader，M7/P7 spec 2.9、re-98 m5）；两种行 issue-row、project-row 与预览的宿主 home-peek 只收调用方给的 slug，筛选 filters 不读工作区，不收；首页的正文 home-body 只多画一个小部件，loader 是项目 store 自己的 getter（同上，留给 store），不收。M8/P4 加 Webhook 的页面（M3 交接 §1，M8/P4 spec 2.4–2.7）：工作区都经 useRouteWorkspace 取路由的——列表页 webhooks/page、详情页 [webhookId]/page、投递记录页 [webhookId]/deliveries/page、新建弹窗 web-hooks/create-webhook-modal、列表的读 use-webhooks-fetch、单个的读 use-route-webhook、详情 detail/webhook-detail 与投递记录 deliveries/deliveries-list；列表 webhooks-list、列表项 webhooks-list-item、删除弹窗 delete-webhook-modal 与所有者一行 detail/webhook-owner 只收调用方给的 slug，不读工作区、不收。成员 store 原来的 workspaceMemberIds、getWorkspaceMemberDetails、workspaceMemberInvitationIds 都读 router store（从一个工作区的成员页直接到另一个的，那一次提交里列的是上一个工作区的人与邀请），已删去，content 加上这三个名字，不得再加回；改用收 slug 的 getMemberships、getWorkspaceMemberIds、getSearchedWorkspaceMemberIds、getSearchedWorkspaceInvitationIds。随之纳入成员设置的列表 workspace/settings/{members-list,invitations-list-item}、负责人一类筛选的已应用一行 common/applied-filters/members、项目列表的窄页头 projects/mobile-header、新建项目的属性 projects/create/attributes 与项目成员的列 projects/settings/useProjectColumns。",
       "files": {
-        "source": "^web/apps/web/(?:app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/(?:page|sidebar|extended-project-sidebar|notifications/page|profile/\\[userId\\]/(?:header|layout))|app/\\(all\\)/\\[workspaceSlug\\]/\\(settings\\)/settings/(?:\\(workspace\\)/(?:page|members/page)|projects/page)|core/components/(?:home/widgets/(?:empty-states/no-projects|recents/(?:index|use-recents-read))|workspace-notifications/(?:root|use-notification-list|card/(?:item|actions|snooze-modal)|sidebar/header-options)|navigation/top-navigation-root|profile/sidebar|project/(?:card-list|header|root)|settings/workspace/sidebar/header|workspace/settings/(?:member-columns|useMemberColumns|workspace-details|members-list|invitations-list-item)|common/applied-filters/members|projects/(?:mobile-header|create/attributes|settings/useProjectColumns)|workspace/sidebar/(?:projects-list|quick-actions|workspace-menu-root|favorites/(?:favorites-menu|favorite-folder(?:-form)?|favorite-items/root)))|app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/drafts/header|core/components/(?:issues/workspace-draft/(?:empty-state|root)|power-k/config/creation/command|power-k/ui/pages/context-based/use-favorite-command|favorites/favorite-star)|core/hooks/use-(?:unread-notification-count|intake-counts|workspace-label-catalog|global-issue-actions|global-preferences-follow|favorites-(?:read|offered))|core/components/views/(?:use-view-(?:rights|page-read)|filters/filter-selection)|core/components/inbox/(?:page-header|use-intake-list)|app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/projects/\\(detail\\)/\\[projectId\\]/intake/page|app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/workspace-views/(?:\\(list\\)/(?:layout|header|page)|\\(detail\\)/(?:layout|\\[globalViewId\\]/(?:header|page)))|core/components/issues/issue-layouts/(?:roots/workspace-view-layout-root|empty-states/global-view)|core/components/work-item-filters/filters-hoc/(?:workspace-level|use-workspace-view-saving)|app/\\(all\\)/\\[workspaceSlug\\]/\\(settings\\)/settings/\\(workspace\\)/webhooks/(?:page|\\[webhookId\\]/(?:deliveries/)?page)|core/components/web-hooks/(?:create-webhook-modal|use-webhooks-fetch|use-route-webhook|detail/webhook-detail|deliveries/deliveries-list))\\.tsx?$",
+        "source": "^web/apps/web/(?:app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/(?:page|sidebar|extended-project-sidebar|notifications/page|profile/\\[userId\\]/(?:header|layout))|app/\\(all\\)/\\[workspaceSlug\\]/\\(settings\\)/settings/(?:\\(workspace\\)/(?:page|members/page)|projects/page)|core/components/(?:home/widgets/(?:empty-states/no-projects|recents/(?:index|use-recents-read))|workspace-notifications/(?:root|use-notification-list|card/(?:item|actions|snooze-modal)|sidebar/header-options)|navigation/top-navigation-root|profile/sidebar|project/(?:card-list|header|root)|settings/workspace/sidebar/header|workspace/settings/(?:member-columns|useMemberColumns|workspace-details|members-list|invitations-list-item)|common/applied-filters/members|projects/(?:mobile-header|create/attributes|settings/useProjectColumns)|workspace/sidebar/(?:projects-list|quick-actions|workspace-menu-root|favorites/(?:favorites-menu|favorite-folder(?:-form)?|favorite-items/root)))|app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/drafts/header|core/components/(?:issues/workspace-draft/(?:empty-state|root)|power-k/config/creation/command|power-k/ui/pages/context-based/use-favorite-command|favorites/favorite-star)|core/hooks/use-(?:unread-notification-count|intake-counts|workspace-label-catalog|global-issue-actions|global-preferences-follow|favorites-(?:read|offered))|core/components/views/(?:use-view-(?:rights|page-read)|filters/filter-selection)|core/components/intake/(?:page-header|use-intake-list)|app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/projects/\\(detail\\)/\\[projectId\\]/intake/page|app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/workspace-views/(?:\\(list\\)/(?:layout|header|page)|\\(detail\\)/(?:layout|\\[globalViewId\\]/(?:header|page)))|core/components/issues/issue-layouts/(?:roots/workspace-view-layout-root|empty-states/global-view)|core/components/work-item-filters/filters-hoc/(?:workspace-level|use-workspace-view-saving)|app/\\(all\\)/\\[workspaceSlug\\]/\\(settings\\)/settings/\\(workspace\\)/webhooks/(?:page|\\[webhookId\\]/(?:deliveries/)?page)|core/components/web-hooks/(?:create-webhook-modal|use-webhooks-fetch|use-route-webhook|detail/webhook-detail|deliveries/deliveries-list))\\.tsx?$",
         "flags": ""
       },
       "content": {
@@ -2905,8 +2905,8 @@
             "web/apps/web/core/components/navigation/top-navigation-root.tsx",
             "web/apps/web/core/hooks/use-unread-notification-count.ts",
             "web/apps/web/core/hooks/use-intake-counts.ts",
-            "web/apps/web/core/components/inbox/page-header.tsx",
-            "web/apps/web/core/components/inbox/use-intake-list.ts",
+            "web/apps/web/core/components/intake/page-header.tsx",
+            "web/apps/web/core/components/intake/use-intake-list.ts",
             "web/apps/web/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/intake/page.tsx",
             "web/apps/web/core/hooks/use-workspace-label-catalog.ts",
             "web/apps/web/core/components/views/use-view-rights.ts",
@@ -2955,13 +2955,13 @@
             "web/apps/web/core/hooks/use-workspace-label-catalog.test.ts",
             "web/apps/web/core/hooks/use-issue-list-mount-global.test.ts",
             "web/apps/web/core/components/views/view-paths.ts",
-            "web/apps/web/core/components/inbox/use-intake-list.test.ts",
-            "web/apps/web/core/components/inbox/page-header.test.tsx",
+            "web/apps/web/core/components/intake/use-intake-list.test.ts",
+            "web/apps/web/core/components/intake/page-header.test.tsx",
             "web/apps/web/core/components/workspace-notifications/root.test.tsx",
             "web/apps/web/app/(all)/[workspaceSlug]/(projects)/notifications/page.test.tsx",
             "web/apps/web/core/components/workspace/settings/members-list-item.tsx",
             "web/apps/web/core/components/power-k/config/creation/command.test.tsx",
-            "web/apps/web/core/components/inbox/content/issue-root.tsx",
+            "web/apps/web/core/components/intake/content/issue-root.tsx",
             "web/apps/web/app/(all)/[workspaceSlug]/(projects)/workspace-views/(list)/page.test.tsx",
             "web/apps/web/app/(all)/[workspaceSlug]/(projects)/workspace-views/(detail)/[globalViewId]/header.test.tsx",
             "web/apps/web/core/components/workspace/views/default-view-menu.tsx",
@@ -3297,7 +3297,7 @@
     {
       "id": "old-intake-urls",
       "phase": "M7/P5",
-      "why": "M7 的网页收集箱改调 /api/v0（P5a spec 2.1、2.10、2.11；设计 §15 A：收集箱放进 issue 模块）：Plane 的收集箱地址（inbox-issues 的列表、单条、新建、修改与删除，intake-issues，intake-work-items 的描述版本，inboxes）nerve 都不提供，旧 service、旧 store 与它们的 hook 已删除，web 的源文件（测试也算）不得再出现。无尾段的（…/inbox-issues 后接引号、查询或结尾）也算，这四个名字之后不接字母、数字、下划线或连字符；照 old-notification-urls 以 /api/workspaces/ 前缀锚定：/api/v0 的地址（/api/v0/projects/{project_id}/intake-issues、/api/v0/intake-issues/{issue_id} 与它的 /triage、/api/v0/workspaces/{slug}/intake-counts）、网页内的链接（/${workspaceSlug}/projects/${projectId}/intake）与组件目录的导入（@/components/inbox）都不碰；项目的分诊状态（…/intake-state/）是 plane-workspace-urls 的",
+      "why": "M7 的网页收集箱改调 /api/v0（P5a spec 2.1、2.10、2.11；设计 §15 A：收集箱放进 issue 模块）：Plane 的收集箱地址（inbox-issues 的列表、单条、新建、修改与删除，intake-issues，intake-work-items 的描述版本，inboxes）nerve 都不提供，旧 service、旧 store 与它们的 hook 已删除，web 的源文件（测试也算）不得再出现。无尾段的（…/inbox-issues 后接引号、查询或结尾）也算，这四个名字之后不接字母、数字、下划线或连字符；照 old-notification-urls 以 /api/workspaces/ 前缀锚定：/api/v0 的地址（/api/v0/projects/{project_id}/intake-issues、/api/v0/intake-issues/{issue_id} 与它的 /triage、/api/v0/workspaces/{slug}/intake-counts）、网页内的链接（/${workspaceSlug}/projects/${projectId}/intake）与组件目录的导入（@/components/intake）都不碰；项目的分诊状态（…/intake-state/）是 plane-workspace-urls 的",
       "files": {
         "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
         "flags": ""
@@ -3323,14 +3323,14 @@
           "/api/v0/intake-issues/{issue_id}/triage",
           "/api/v0/workspaces/{slug}/intake-counts",
           "`/${workspaceSlug}/projects/${projectId}/intake`",
-          "import { InboxContentRoot } from \"@/components/inbox/content\";",
+          "import { IntakeContentRoot } from \"@/components/intake/content\";",
           "/api/workspaces/${workspaceSlug}/projects/${projectId}/intake-state/",
           "/api/workspaces/${workspaceSlug}/projects/${projectId}/inbox-issues-archive/"
         ],
         "files": {
           "hit": [
             "web/apps/web/core/services/inbox/inbox-issue.service.ts",
-            "web/apps/web/core/components/inbox/modals/create-modal/create-root.request.test.tsx"
+            "web/apps/web/core/components/intake/modals/create-modal/create-root.request.test.tsx"
           ],
           "miss": [
             "docs/v0/M7-collaboration/specs/P5a-web-intake.md",
@@ -4001,16 +4001,16 @@
       }
     },
     {
-      "id": "editor-untranslated-text",
+      "id": "untranslated-text",
       "phase": "M8/P7",
-      "why": "编辑器与表情图标面板里看得到、读屏读得到的字都经翻译：数据里放键（i18n_…），画的时候才翻——组件用 useTranslation，不归 React 画的用 translate 与 onLanguageChange。这条挡又写死的英文：会显示或念出来的属性，与写到元素上的同一类属性；名为 name、label、title、description、placeholder、heading、tooltip… 的数据；元素里的文字；任何位置上大写开头、不止一个词的一句（属性值、数据、数组、参数、默认值、变量、return）；数据、return、=>、条件表达式、&& 与 ||、{} 里大写开头的单个词，名字带 label、title、text、message 一类的变量也算。仍认不出：一，小写开头的，除非是带引号的属性值（label=\"…\"）、写到元素上的属性、元素里的文字，或上面那几类数据里不止一个词的；二，全大写的词（HEX、OK），除非在上面那几类属性与数据里；三，以 ${…} 开头的模板；四，单个词作参数、数组的一项、接在 + 后面，或放进名字不像文字的变量；五，会显示给人的 Error 的 message——console 与 Error 的英文算给开发的人看的，编辑器显示的 message 要给键；六，写死的中文。不算文字的：键盘的键名（Enter、Delete、Mod-e…）、字体名、加引号的属性名，和两个图标名录 lucide-icons.tsx、material-icons.tsx。别的大写单词不是给人看的（状态名一类），放进常量；注释里要照抄一句的，换个说法。键有没有定义由 tools/i18n-keys.mjs 查",
+      "why": "web 应用、编辑器与几个共用包里看得到、读屏读得到的字都经翻译：数据里放键（i18n_…），画的时候才翻——组件用 useTranslation，不归 React 画的用 translate 与 onLanguageChange；日期与相对时间用 @nerve/utils 的 datetime.ts，把界面的语言给它。这条挡又写死的英文：会显示或念出来的属性，与写到元素上的同一类属性；名为 name、label、title、description、placeholder、heading、tooltip… 的数据；元素里的文字；任何位置上大写开头、不止一个词的一句（属性值、数据、数组、参数、默认值、变量、return）；数据、return、=>、条件表达式、&& 与 ||、{} 里大写开头的单个词，名字带 label、title、text、message 一类的变量也算。仍认不出：一，小写开头的，除非是带引号的属性值（label=\"…\"）、写到元素上的属性、元素里的文字（{n === 1 ? \"link\" : \"links\"} 这样由 ?、&& 写出来的也算；括号、冒号之后的不算，不然数据里的 { order: asc ? \"asc\" : \"desc\" } 也中），或上面那几类数据里不止一个词的；二，全大写的词（HEX、OK），除非在上面那几类属性与数据里；三，以 ${…} 开头的模板；四，单个词作参数、数组的一项、接在 + 后面，或放进名字不像文字的变量；五，会显示给人的 Error 的 message——console 与 Error 的英文算给开发的人看的，显示出来的 message 要给键；六，写死的中文。不算文字的：注释，键盘的键名（Enter、Delete、Mod-e…）、字体名、网址、日期的格式（MMM dd）、拿来比较的值（=== \"…\"）、加引号的属性名，两个图标名录 lucide-icons.tsx、material-icons.tsx，和只在开发时才有的出错页 error/dev.tsx。别的大写单词不是给人看的（状态名一类），放进常量。键有没有定义由 tools/i18n-keys.mjs 查",
       "files": {
-        "source": "^web/packages/(?:editor/src|propel/src/emoji-icon-picker)/(?!.*(?:\\.test\\.tsx?|/fake-[^/]*\\.ts)$)(?!(?:editor-test-fixture|fake-[^/]*|lucide-icons|material-icons)\\.tsx?$).*\\.tsx?$",
+        "source": "^web/(?:apps/web/(?:app|core)|packages/(?:constants|editor|hooks|i18n|propel|shared-state|types|ui|utils)/src)/(?!(?:.*/)?(?:[^/]*\\.(?:test|typecheck)\\.tsx?|fake-[^/]*|editor-test-fixture\\.tsx?|(?:lucide|material)-icons\\.tsx|error/dev\\.tsx)$).*\\.tsx?$",
         "flags": ""
       },
       "content": {
-        "source": "\\b(?:aria-(?:label|description|roledescription|valuetext)|ariaLabel|title|alt|placeholder|label|tooltip\\w*)=(?:\"[^\"]*[A-Za-z]|\\{[^{}]*[\"'`][A-Z])[^\"\\n]*|(?:\\.(?:title|ariaLabel|alt|placeholder|textContent|innerText)\\s*=|\\bsetAttribute\\(\\s*\"(?:aria-(?:label|description|roledescription|valuetext)|title|alt|(?:data-)?placeholder)\",)\\s*[\"'`][^\"'`\\n]*[A-Za-z][^\\n]*|\\b(?:name|label|title|description|placeholder|heading|tooltip\\w*)\\??:\\s*[\"'`](?:[A-Z]|[^\"'`\\n]* )[^\\n]*|(?:\\breturn|=>|[=:?{(\\[,+]|&&|\\|\\|)\\s*(?<!(?:\\bconsole\\.\\w+|\\b(?:new|throw) \\w*Error)\\(\\s*|\\b(?:fontF|f)amily:\\s*)[\"'`](?:[A-Z][a-z]+(?:[-/'’][a-z]+)?|[A-Z]{2,}|A(?= [a-z]))[,.:!?…]*(?: \\S|(?<=[.!?…])[\"'`])(?![^\"'`\\n]*[\"'`]:)[^\\n]*|(?:\\breturn|=>|[:?{]|&&|\\|\\||\\b\\w*(?:[Ll]abel|[Tt]itle|[Pp]laceholder|[Tt]ext|[Mm]essage|[Tt]ooltip|[Hh]eading|[Dd]escription)\\w*\\s*=)\\s*(?<!(?:\\bconsole\\.\\w+|\\b(?:new|throw) \\w*Error)\\(\\s*|\\b(?:fontF|f)amily:\\s*)[\"'`](?!(?:Enter|Escape|Esc|Tab|Space|Backspace|Delete|Insert|Shift|Control|Ctrl|Alt|Option|Meta|Cmd|Command|Mod|Home|End|Page(?:Up|Down)|Arrow(?:Up|Down|Left|Right))(?:-|[\"'`]))[A-Z][a-z]+(?:[-/][a-z]+)?[\"'`](?!:)[^\\n]*|[>}](?=[^<>{}]*[a-z])(?!\\s*&\\w+;\\s*<)[^<>{}]*</|[>}]\\s*[A-Z][a-z]*\\s[^<>{}=();]*[<{]|<(?:(?:p|span|div|button|label|li|a|h[1-6])(?:\\s[^<>]*)?)?>\\s*[a-z][^<>{}=();]*[<{]",
-        "flags": ""
+        "source": "(?<!(?:^[ \\t]*/?\\*|(?<![:\"'`])//).*)(?:\\b(?:aria-(?:label|description|roledescription|valuetext)|ariaLabel|title|alt|placeholder|label|tooltip\\w*)=(?:\"(?!https?://)[^\"]*[A-Za-z]|\\{[^{}]*[\"'`][A-Z])[^\"\\n]*|(?:\\.(?:title|ariaLabel|alt|placeholder|textContent|innerText)\\s*=|\\bsetAttribute\\(\\s*\"(?:aria-(?:label|description|roledescription|valuetext)|title|alt|(?:data-)?placeholder)\",)\\s*[\"'`][^\"'`\\n]*[A-Za-z][^\\n]*|\\b(?:name|label|title|description|placeholder|heading|tooltip\\w*)\\??:\\s*[\"'`](?:[A-Z]|[^\"'`\\n]* )[^\\n]*|(?:\\breturn|=>|(?<![=!]=)=|[:?{(\\[,+]|&&|\\|\\|)\\s*(?<!(?:\\bconsole\\.\\w+|\\b(?:(?:new|throw) \\w*(?:Error|Exception)|super))\\(\\s*|\\b(?:fontF|f)amily:\\s*)[\"'`](?:[A-Z][a-z]+(?:[-/'’][a-z]+)?|(?!MMM)[A-Z]{2,}|A(?= [a-z]))[,.:!?…]*(?: \\S|(?<=[.!?…])[\"'`])(?![^\"'`\\n]*[\"'`]:)[^\\n]*|(?:\\breturn|=>|[:?{]|&&|\\|\\||\\b\\w*(?:[Ll]abel|[Tt]itle|[Pp]laceholder|[Tt]ext|[Mm]essage|[Tt]ooltip|[Hh]eading|[Dd]escription)\\w*\\s*=)\\s*(?<!(?:\\bconsole\\.\\w+|\\b(?:(?:new|throw) \\w*(?:Error|Exception)|super))\\(\\s*|\\b(?:fontF|f)amily:\\s*)[\"'`](?!(?:Enter|Escape|Esc|Tab|Space|Backspace|Delete|Insert|Shift|Control|Ctrl|Alt|Option|Meta|Cmd|Command|Mod|Home|End|Page(?:Up|Down)|Arrow(?:Up|Down|Left|Right))(?:-|[\"'`]))[A-Z][a-z]+(?:[-/][a-z]+)?[\"'`](?!:)[^\\n]*|[>}](?=[^<>{}]*[a-z])(?!\\s*&\\w+;\\s*<)[^<>{}]*</|[>}]\\s*[A-Z][a-z]*\\s[^<>{}=();]*[<{]|<(?:(?:p|span|div|button|label|li|a|h[1-6])(?:\\s[^<>]*)?)?>\\s*[a-z][^<>{}=();]*[<{]|(?:^[ \\t]*|[>}][ \\t]*)\\{[^{}(:\\n]*(?:\\?|&&)\\s*[\"'`][^\"'`$\\n]*[a-z]{2}[^\\n]*)",
+        "flags": "m"
       },
       "samples": {
         "hit": [
@@ -4045,7 +4045,14 @@
           "        <span>{count} files</span>",
           "        <button type=\"button\" onClick={removeLink}>\n          Remove Link\n        </button>",
           "          {icon}\n          Link\n          <LinkOutline className=\"size-3 shrink-0\" />",
-          "        <p>page {page}</p>"
+          "        <p>page {page}</p>",
+          "  const pageTitle = \"Workspace Draft\";",
+          "    ascendingOrderTitle: \"New\",",
+          "      loading: \"Deleting\",",
+          "        <h1>Looks like something went wrong!</h1>",
+          "      <a href=\"https://example.com\" title=\"Open link\">",
+          "      {issue.link_count ?? 0} {issue.link_count === 1 ? \"link\" : \"links\"}",
+          "          {remainingCount > 0 && ` and ${remainingCount} more`}"
         ],
         "miss": [
           "          aria-label={t(\"editor.copy_code\")}",
@@ -4071,21 +4078,81 @@
           "const HeadingItem = <T extends SupportedHeadingLevels>(",
           "            throw new Error(\"The insertion position is invalid or outside the document.\");",
           "    throw Error(\"You should provide an instance of lowlight\");",
-          "        console.error(\"Error handling link hover:\", error);"
+          "        console.error(\"Error handling link hover:\", error);",
+          "  // which says \"Add view\" of an empty list",
+          " * (\"Recents All\"): its words alone would not say what it filters",
+          "    super(\"The request brought no answer\", { cause });",
+          "    controller.abort(new DOMException(\"Invitation view ended\", \"AbortError\"));",
+          "  onCreated(workspace, values.organization_size === \"Just myself\");",
+          "            placeholder=\"https://example.com/hooks/nerve\"",
+          "  day: \"MMM dd, yyyy\",",
+          "            {t(own ? \"leave\" : \"remove\")}",
+          "        { class: CALLOUT_CLASS, style: color ? `background-color: ${color}` : null },",
+          "    { id: \"a\", order: asc ? \"asc\" : \"desc\" },",
+          "            {identifier ? `${identifier}-${issue.sequence_id}` : issue.name}"
         ],
         "files": {
           "hit": [
             "web/packages/editor/src/extensions/placeholder.ts",
             "web/packages/editor/src/components/menus/bubble-menu/root.tsx",
-            "web/packages/propel/src/emoji-icon-picker/emoji/emoji.tsx"
+            "web/packages/propel/src/emoji-icon-picker/emoji/emoji.tsx",
+            "web/apps/web/core/components/editor/lite-text/toolbar.tsx",
+            "web/packages/ui/src/modals/alert-modal.tsx",
+            "web/packages/constants/src/state.ts"
           ],
           "miss": [
             "web/packages/editor/src/editor-language.test.tsx",
             "web/packages/editor/src/editor-test-fixture.ts",
             "web/packages/editor/src/fake-editor-images.ts",
             "web/packages/propel/src/emoji-icon-picker/material-icons.tsx",
-            "web/packages/propel/src/charts/components/legend.tsx",
-            "web/apps/web/core/components/editor/lite-text/toolbar.tsx"
+            "web/packages/ui/src/dropdowns/select-contract.typecheck.tsx",
+            "web/apps/web/app/error/dev.tsx",
+            "web/apps/web/core/lib/fake-i18n.ts",
+            "web/apps/web/build/client/assets/page.js"
+          ]
+        }
+      }
+    },
+    {
+      "id": "date-writing",
+      "phase": "M8/P7",
+      "why": "给人看的日期与时刻只由 @nerve/utils 的 datetime.ts 写：它按界面的语言写，语言是必填的参数。别处直接用 date-fns 的 format、formatDistance、formatRelative，或 toLocaleString 一类、Intl.DateTimeFormat，写出来的是英文，或跟着浏览器而不是界面。只给 nerve 读的 yyyy-MM-dd 不算，写在同一行。数字的千分位用 Intl.NumberFormat，不用 toLocaleString，免得与日期分不清",
+      "files": {
+        "source": "^web/(?!packages/utils/src/datetime\\.ts$)(?:apps/web/(?:app|core)|packages/[^/]+/src)/(?!(?:.*/)?(?:[^/]*\\.test\\.tsx?|fake-[^/]*)$).*\\.tsx?$",
+        "flags": ""
+      },
+      "content": {
+        "source": "(?<!^[ \\t]*(?:\\*|//|/\\*).*)(?:\\btoLocale(?:Date|Time)?String\\(|\\bIntl\\.(?:DateTimeFormat|RelativeTimeFormat)\\(|(?<![.\\w])format(?:Distance\\w*|Relative\\w*)?\\((?![^\\n]*\"yyyy-MM-dd\"))",
+        "flags": "m"
+      },
+      "samples": {
+        "hit": [
+          "                  {new Date(asset.created_at).toLocaleString(language)}",
+          "  const day = date.toLocaleDateString();",
+          "  new Intl.DateTimeFormat(locale, { hour: \"numeric\" }).format(moment);",
+          "      <span>{format(new Date(cycle.end_date), \"MMM dd\")}</span>",
+          "  const ago = formatDistanceToNow(parsed, { addSuffix: true });"
+        ],
+        "miss": [
+          "  const day = format(subDays(now, daysBefore), \"yyyy-MM-dd\");",
+          "      {renderFormattedDate(asset.created_at, language)}",
+          "  const inZone = (options: Intl.DateTimeFormatOptions) => write(options);",
+          "  return formatter.format(count);",
+          "// date.toLocaleString() is the browser's language, not the page's",
+          "  const said = query.toLocaleLowerCase();",
+          "  formatFileSize(asset.size)"
+        ],
+        "files": {
+          "hit": [
+            "web/apps/web/core/components/assets/attachments/preparations.tsx",
+            "web/packages/propel/src/calendar/root.tsx",
+            "web/packages/utils/src/string.ts"
+          ],
+          "miss": [
+            "web/packages/utils/src/datetime.ts",
+            "web/packages/utils/src/datetime.test.ts",
+            "web/apps/web/core/lib/fake-toast.ts",
+            "e2e/fixtures/instant.ts"
           ]
         }
       }
@@ -4231,6 +4298,102 @@
       "match": "sessionStorage",
       "count": 2,
       "reason": "发版后旧页面取不到新资源时只重载一次：记号要活过这次重载、只属于这个标签页，页面的内存与 localStorage 都不合；两处各自接住异常，存不了就不重载，免得重载个不停",
+      "until": "M9"
+    },
+    {
+      "rule": "date-writing",
+      "path": "web/apps/web/core/components/home/user-greetings.tsx",
+      "match": "Intl.DateTimeFormat(",
+      "count": 1,
+      "reason": "首页的问候按账户的时区写此刻的日子与钟点，datetime.ts 只写浏览器的时区；语言由它自己给。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "date-writing",
+      "path": "web/apps/web/core/components/workspace-notifications/card/snooze-time.ts",
+      "match": "Intl.DateTimeFormat(",
+      "count": 1,
+      "reason": "暂缓到的钟点按语言写成 12 或 24 小时制，datetime.ts 只有 24 小时制；语言由调用处给。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/core/components/issues/peek-overview/view.tsx",
+      "match": "title: \"Not found\" }) : undefined);",
+      "count": 1,
+      "reason": "页面自己造的一个 problem 的 title，契约要它有；页面按 code 说话，不显示它。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/core/hooks/use-timezone.tsx",
+      "match": "label: `${existing.label}, ${timezone.label}` } : timezone);",
+      "count": 1,
+      "reason": "同一时区的几个地名以逗号接起来，字都是 nerve 给的。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/core/lib/api-error.ts",
+      "match": "? `HTTP ${status}`);",
+      "count": 1,
+      "reason": "Error 的 message，给开发的人看；页面按 code 与状态说话。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/core/lib/auth/auth-middleware.ts",
+      "match": ", `Bearer ${token}`);",
+      "count": 2,
+      "reason": "请求头 Authorization 的写法，不是文字。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/core/lib/stale-asset-error.ts",
+      "match": "[\n  \"Failed to fetch dynamically imported module\", // Chromium",
+      "count": 1,
+      "reason": "浏览器报错的原话，拿来认出是哪种错，不显示。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/packages/constants/src/metadata.ts",
+      "match": "=\n  \"Open-source project management tool to manage work items, cycles, and product roadmaps easily\";",
+      "count": 1,
+      "reason": "写进 index.html 的网站说明，给搜索引擎与链接预览，构建时就定了，没有界面语言。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/packages/constants/src/workspace.ts",
+      "match": "[\"Just myself\", \"2-10\", \"11-50\", \"51-200\", \"201-500\", \"500+\"];",
+      "count": 1,
+      "reason": "契约里工作区规模的值，存的就是它；页面显示的是 ORGANIZATION_SIZE_I18N_LABEL 的译文。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/packages/i18n/src/constants/language.ts",
+      "match": "label: \"English\", value: \"en\" },",
+      "count": 1,
+      "reason": "语言名一律用它自己的文字写，在哪种界面里都一样。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/packages/utils/src/editor/markdown-parser/custom-components-handler.ts",
+      "match": "|| \"Image\", url: src };",
+      "count": 1,
+      "reason": "写进复制出去的 Markdown，内容不随界面语言变。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/packages/utils/src/editor/markdown-parser/custom-components-handler.ts",
+      "match": "|| \"Unknown user\"}` };",
+      "count": 1,
+      "reason": "写进复制出去的 Markdown，内容不随界面语言变。M9 收尾复核",
       "until": "M9"
     }
   ]

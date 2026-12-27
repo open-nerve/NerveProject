@@ -97,6 +97,7 @@ const mount = async (initialValue: string) => {
         dragDropEnabled
         bubbleMenuEnabled={false}
         disabledExtensions={[]}
+        label="Text"
         getEditorMetaData={getEditorMetaData}
         initialValue={initialValue}
         mentionHandler={{ renderComponent: () => null }}

@@ -126,6 +126,7 @@ const three = (web: Parameters<typeof viewOf>[0]) => [
 
 it("searches the views' names as typed, whatever its case", async () => {
   await listed(three);
+  await click(named("common.search.label", header()));
   await type(header()?.querySelector("input") ?? null, "bUG");
   expect(rows()).toEqual(["Bugs"]);
   await type(header()?.querySelector("input") ?? null, "");
@@ -184,16 +185,15 @@ it("filters the views by the dates of their creation", async () => {
   await click(named("common.filters", header()));
   await click(option("date_filter.one_week_ago"));
   expect(rows()).toEqual(["Mine", "Bugs"]);
-  expect(appliedNames()).toEqual(["inbox_issue.filters.created_at"]);
+  expect(appliedNames()).toEqual(["intake_issue.filters.created_at"]);
 });
 
 it("speaks the page's language in the filters' panel", async () => {
   await listed(three);
-  expect(header()?.querySelector("input")?.getAttribute("placeholder")).toBe("common.search.label");
   await click(named("common.filters", header()));
   const panel = header()?.querySelector<HTMLInputElement>("input[type='text']");
   expect(panel?.getAttribute("placeholder")).toBe("common.search.label");
-  expect(named("inbox_issue.filters.created_at", header())).toBeDefined();
+  expect(named("intake_issue.filters.created_at", header())).toBeDefined();
   expect(named("common.created_by", header())).toBeDefined();
   await type(panel ?? null, "zzz");
   expect(header()?.textContent?.match(/common\.search\.no_matches_found/g)).toHaveLength(2);
@@ -233,7 +233,7 @@ it("names each button of its search, its filters' panel and its applied filters 
     "common.remove_item Ann",
     "common.remove_item common.created_by",
     "common.remove_item date_filter.one_week_ago",
-    "common.remove_item inbox_issue.filters.created_at",
+    "common.remove_item intake_issue.filters.created_at",
   ]);
   // the search fields, by the page's language, not by their placeholders alone
   expect([search, panel].map((field) => field?.getAttribute("aria-label"))).toEqual([

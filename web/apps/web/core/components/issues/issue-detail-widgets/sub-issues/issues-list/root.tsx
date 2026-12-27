@@ -1,12 +1,11 @@
-import { getGroupByColumns } from "@/components/issues/issue-layouts/group-columns";
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
 
+import { getGroupByColumns } from "@/components/issues/issue-layouts/group-columns";
 import type { Issue } from "@nerve/api-client";
-
 import { observer } from "mobx-react";
 // nerve imports
 import { FilterOutline } from "@makeplane/propel/icons";

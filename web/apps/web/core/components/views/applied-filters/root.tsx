@@ -24,7 +24,7 @@ type Props = {
 /** The filters of the list, in the order they show, each by the name its panel gives it (ViewFiltersSelection). */
 const FILTERS = [
   { key: "owned_by", i18n_title: "common.created_by" },
-  { key: "created_at", i18n_title: "inbox_issue.filters.created_at" },
+  { key: "created_at", i18n_title: "intake_issue.filters.created_at" },
 ] as const satisfies { key: ViewListValuesKey; i18n_title: string }[];
 
 /**

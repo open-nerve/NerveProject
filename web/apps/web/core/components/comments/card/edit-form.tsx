@@ -37,7 +37,7 @@ type Props = {
   activityOperations: TCommentsOperations;
   comment: IssueComment;
   isEditing: boolean;
-  projectId?: string;
+  projectId: string;
   setIsEditing: (isEditing: boolean) => void;
   workspaceId: string;
   workspaceSlug: string;
@@ -84,15 +84,9 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   }, [html, getValues, setValue]);
 
   const isEmpty = isCommentEmpty(commentHTML);
-  const isEditorReadyToDiscard = editorRef.current?.isEditorReadyToDiscard();
-  const isSubmitButtonDisabled = isSubmitting || !isEditorReadyToDiscard;
+  const isUnfinished = contentImageIDs(input.value.html).incomplete;
   const isDisabled =
-    isSubmitting ||
-    isEmpty ||
-    isSubmitButtonDisabled ||
-    input.conflict ||
-    input.value.unknown ||
-    !view?.canWrite("description");
+    isSubmitting || isEmpty || isUnfinished || input.conflict || input.value.unknown || !view?.canWrite("description");
 
   /** Ends the edit, its input settled as nerve has the comment. */
   const finish = () => {
@@ -167,7 +161,6 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
             attributes: {
               role: "textbox",
               "aria-multiline": "true",
-              "aria-label": t("common.comment"),
               "aria-invalid": String(!!errors.comment_html),
               "aria-describedby": errors.comment_html ? errorId : "",
             },
@@ -177,6 +170,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
           workspaceSlug={workspaceSlug}
           ref={editorRef}
           id={comment.id}
+          label={t("common.comment")}
           initialValue={commentHTML ?? ""}
           onChange={(_json, comment_html) => {
             input.change(comment_html);
@@ -198,7 +192,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
           </p>
         )}
       </div>
-      {contentImageIDs(input.value.html).incomplete && <p role="status">{t("content_files.image.unfinished")}</p>}
+      {isUnfinished && <p role="status">{t("content_files.image.unfinished")}</p>}
       {imageFailure && <p role="alert">{t("content_files.image.unavailable")}</p>}
       {input.conflict && (
         <PreservedInput
@@ -215,7 +209,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
         <CommentInputFeedback
           value={input.value}
           current={() => capture()() && !!view?.current}
-          verify={() => detail.comment.fetchComments(workspaceSlug, projectId!, comment.issue_id)}
+          verify={() => detail.comment.fetchComments(workspaceSlug, projectId, comment.issue_id)}
           verified={input.verify}
           allowResend={input.allowResend}
         />

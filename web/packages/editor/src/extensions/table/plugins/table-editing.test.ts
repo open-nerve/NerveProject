@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getDocumentHTML } from "@/extensions/stored-html";
 import { replaceDocument } from "@/helpers/replace-document";
 import { createEditor, destroyEditors, pasteText, tableRows, typeText } from "../../../editor-test-fixture";
+import { selectRow } from "../table/utilities/helpers";
+import { selectByHandle } from "./drag-handles/utils";
 
 afterEach(() => {
   destroyEditors();
@@ -349,11 +351,12 @@ const cellOf = (editor: Editor, text: string) => {
   return at;
 };
 
+const selectCells = (editor: Editor, from: string, to: string) => {
+  const { doc, tr } = editor.state;
+  editor.view.dispatch(tr.setSelection(CellSelection.create(doc, cellOf(editor, from), cellOf(editor, to))));
+};
+
 describe("a selection of cells with a missing one among them", () => {
-  const select = (editor: Editor, from: string, to: string) => {
-    const { doc, tr } = editor.state;
-    editor.view.dispatch(tr.setSelection(CellSelection.create(doc, cellOf(editor, from), cellOf(editor, to))));
-  };
   const selected = (editor: Editor) => {
     const texts: string[] = [];
     (editor.state.selection as CellSelection).forEachCell((cell) => texts.push(cell.textContent || "_"));
@@ -364,7 +367,7 @@ describe("a selection of cells with a missing one among them", () => {
     const editor = await createEditor({ content: rows("a b c", "d e", "f g h") });
     const onUpdate = vi.fn();
     editor.on("update", onUpdate);
-    select(editor, "h", "c");
+    selectCells(editor, "h", "c");
     expect(selected(editor)).toBe("c _ h");
     // nothing that the user has done to the text
     expect(onUpdate).not.toHaveBeenCalled();
@@ -375,7 +378,7 @@ describe("a selection of cells with a missing one among them", () => {
 
   it("is one of a single cell when a key leads to the missing one, which is there then", async () => {
     const editor = await createEditor({ content: rows("a b c", "d e", "f g h") });
-    select(editor, "e", "e");
+    selectCells(editor, "e", "e");
     key(editor, "ArrowRight", true);
     expect(selected(editor)).toBe("e");
     key(editor, "ArrowRight", true);
@@ -388,7 +391,7 @@ describe("a selection of cells with a missing one among them", () => {
   ])("does not fill a table for cells that are all there: $all", async ({ from, to, all }) => {
     const editor = await createEditor({ content: rows("a b c", "d e", "f g h") });
     const { doc } = editor.state;
-    select(editor, from, to);
+    selectCells(editor, from, to);
     expect(selected(editor)).toBe(all);
     expect(editor.state.doc.eq(doc)).toBe(true);
   });
@@ -396,9 +399,9 @@ describe("a selection of cells with a missing one among them", () => {
   it("changes nothing in a text that is only read, and is one of a single cell there", async () => {
     const editor = await createEditor({ content: rows("a b c", "d e", "f g h"), editable: false });
     const { doc } = editor.state;
-    select(editor, "c", "h");
+    selectCells(editor, "c", "h");
     expect(selected(editor)).toBe("c");
-    select(editor, "b", "g");
+    selectCells(editor, "b", "g");
     expect(selected(editor)).toBe("b e g");
     expect(editor.state.doc).toBe(doc);
   });
@@ -406,11 +409,114 @@ describe("a selection of cells with a missing one among them", () => {
   it("is one of a single cell where too many are missing", async () => {
     const editor = await createEditor({ content: rows("a b c", ...Array.from({ length: 301 }, () => "x y"), "f g h") });
     const { doc } = editor.state;
-    select(editor, "c", "h");
+    selectCells(editor, "c", "h");
     expect(selected(editor)).toBe("c");
     key(editor, "Backspace");
     expect(tableRows(editor).filter((row) => row !== "x y")).toEqual(["a b _", "f g h"]);
     expect(editor.state.doc.firstChild!.childCount).toBe(doc.firstChild!.childCount);
+  });
+});
+
+describe("a table that is made whole after an undo, by something that is no step of the history", () => {
+  const SHORT = ["a b", "c d e"];
+  const FILLS: { by: string; fill: (editor: Editor) => void }[] = [
+    { by: "a selection of cells", fill: (editor) => void selectCells(editor, "b", "e") },
+    {
+      by: "the handle of a row",
+      fill: (editor) => void selectByHandle(editor, selectRow, 0),
+    },
+    {
+      by: "a change that is not to be undone",
+      fill: (editor) => editor.view.dispatch(editor.state.tr.insertText("z", 4).setMeta("addToHistory", false)),
+    },
+  ];
+  const REDOS: { by: string; run: (editor: Editor) => void }[] = [
+    { by: "the key", run: (editor) => void editor.commands.redo() },
+    {
+      by: "the menu of the browser",
+      run: (editor) => {
+        const event = new Event("beforeinput", { bubbles: true, cancelable: true });
+        editor.view.dom.dispatchEvent(Object.assign(event, { inputType: "historyRedo" }));
+      },
+    },
+  ];
+  const bare = (editor: Editor) => tableRows(editor).map((row) => row.replace("z", ""));
+
+  describe.each(REDOS)("gets each cell once when a redo by $by brings them, too", ({ run }) => {
+    it.each(FILLS)("after $by", async ({ fill }) => {
+      const editor = await createEditor({ content: rows(...SHORT) });
+      caretIn(editor, "c");
+      typeText(editor, "x");
+      editor.view.dispatch(closeHistory(editor.state.tr));
+      typeText(editor, "y");
+      editor.commands.undo();
+      editor.commands.undo();
+      expect(tableRows(editor)).toEqual(SHORT);
+      fill(editor);
+      expect(bare(editor)).toEqual(["a b _", "c d e"]);
+
+      run(editor);
+      expect(bare(editor)).toEqual(["a b _", "cx d e"]);
+      run(editor);
+      expect(bare(editor)).toEqual(["a b _", "cxy d e"]);
+      editor.commands.undo();
+      editor.commands.undo();
+      expect(bare(editor)).toEqual(SHORT);
+      run(editor);
+      run(editor);
+      expect(bare(editor)).toEqual(["a b _", "cxy d e"]);
+      expect(editor.can().redo()).toBe(false);
+    });
+  });
+
+  // Taking the cells back leaves a table that lacks some, in which prosemirror-tables cannot follow whole rows or columns.
+  it.each(REDOS)("is done again by $by with all cells selected, where merged ones overlap", async ({ run }) => {
+    const content =
+      '<table><tbody><tr><td><p>a</p></td><td rowspan="2"><p>b</p></td></tr>' +
+      '<tr><td colspan="2"><p>c</p></td><td><p>d</p></td></tr></tbody></table>';
+    const editor = await createEditor({ content });
+    caretIn(editor, "a");
+    typeText(editor, "x");
+    const done = tableRows(editor);
+    editor.commands.undo();
+    selectCells(editor, "d", "a");
+    run(editor);
+    expect(tableRows(editor)).toEqual(done);
+    expect(done[0]).toContain("ax");
+    editor.commands.undo();
+    run(editor);
+    expect(tableRows(editor)).toEqual(done);
+  });
+
+  it("keeps the cells when an earlier change is undone and done again, and what comes then", async () => {
+    const editor = await createEditor({ content: `<p>text</p>${rows(...SHORT)}` });
+    editor.commands.insertContentAt(1, "1");
+    editor.view.dispatch(closeHistory(editor.state.tr));
+    caretIn(editor, "c");
+    typeText(editor, "x");
+    editor.commands.undo();
+    selectCells(editor, "b", "e");
+    editor.commands.undo();
+    expect(editor.state.doc.firstChild!.textContent).toBe("text");
+    editor.commands.redo();
+    expect(editor.state.doc.firstChild!.textContent).toBe("1text");
+    editor.commands.redo();
+    expect(tableRows(editor)).toEqual(["a b _", "cx d e"]);
+    editor.state.doc.check();
+  });
+
+  it("keeps the cells when the user goes on with something else", async () => {
+    const editor = await createEditor({ content: rows(...SHORT) });
+    caretIn(editor, "c");
+    typeText(editor, "x");
+    editor.commands.undo();
+    selectCells(editor, "b", "e");
+    caretIn(editor, "a");
+    typeText(editor, "x");
+    expect(editor.can().redo()).toBe(false);
+    editor.commands.undo();
+    expect(editor.commands.redo()).toBe(true);
+    expect(tableRows(editor)).toEqual(["ax b _", "c d e"]);
   });
 });
 

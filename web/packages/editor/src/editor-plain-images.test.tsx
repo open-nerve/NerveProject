@@ -57,6 +57,7 @@ describe.each(["description", "comment"])("the plain images of a %s", (kind) => 
       id: "editor",
       editable,
       disabledExtensions: noExtensionsDisabled,
+      label: "Text",
       getEditorMetaData,
       initialValue,
       mentionHandler,

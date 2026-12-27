@@ -5,6 +5,8 @@
 
 // nerve imports
 import type { Notification, NotificationMarkAllRead, NotificationTab, NotificationType } from "@nerve/api-client";
+// lib
+import { byTheClock } from "@/lib/today";
 // services
 import type { NotificationListQuery } from "@/services/notification.service";
 
@@ -88,6 +90,11 @@ export function listQuery(filters: NotificationFilters, cursor?: string): Notifi
  */
 export const snoozedNow = (notification: Pick<Notification, "snoozed_till">, now: Date): boolean =>
   notification.snoozed_till !== null && new Date(notification.snoozed_till).getTime() > now.getTime();
+
+/** @description snoozedNow for what is drawn, which is drawn again as the snooze ends (today.ts) */
+export const isSnoozed = byTheClock((now, notification: Pick<Notification, "snoozed_till">) =>
+  snoozedNow(notification, now)
+);
 
 /**
  * @description whether a list of the filters lists the notification at now, as nerve would: its tab (the mentions are

@@ -68,7 +68,6 @@ async function render(archived = false, sequence = 42) {
                   displayProperties={{ sub_issue_count: true }}
                   isReadOnly
                   className=""
-                  activeLayout="list"
                 />
                 <Location />
               </>
@@ -114,7 +113,7 @@ it.each([0, -1, Number.NaN, Number.MAX_SAFE_INTEGER + 1])(
     expect(host.querySelector("a")).toBeNull();
   }
 );
-async function renderAttachments(attachment_count: number, shown: boolean | undefined, activeLayout: string) {
+async function renderAttachments(attachment_count: number, shown: boolean | undefined) {
   await act(async () =>
     root.render(
       <MemoryRouter initialEntries={["/ws/projects/A/issues"]}>
@@ -128,7 +127,6 @@ async function renderAttachments(attachment_count: number, shown: boolean | unde
                 displayProperties={{ attachment_count: shown }}
                 isReadOnly
                 className=""
-                activeLayout={activeLayout}
               />
             }
           />
@@ -139,13 +137,8 @@ async function renderAttachments(attachment_count: number, shown: boolean | unde
 }
 const attachmentChip = () =>
   [...host.querySelectorAll(".sr-only")].find((node) => node.textContent === "content_files.title")?.parentElement;
-it.each([
-  [1, "list"],
-  [51, "list"],
-  [1, "kanban"],
-  [51, "kanban"],
-] as const)("shows the real attachment count %i on a %s row with a spoken name", async (count, layout) => {
-  await renderAttachments(count, true, layout);
+it.each([1, 51])("shows the real attachment count %i on a row with a spoken name", async (count) => {
+  await renderAttachments(count, true);
   const chip = attachmentChip()!;
   expect(chip.textContent).toBe(`content_files.title${count}`);
   expect(chip.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
@@ -158,7 +151,7 @@ it.each([
   [51, false],
   [51, undefined],
 ] as const)("shows no attachment count for %i when the property is %s", async (count, shown) => {
-  await renderAttachments(count, shown, "list");
+  await renderAttachments(count, shown);
   expect(attachmentChip()).toBeUndefined();
   expect(host.textContent).not.toContain(String(count || "content_files"));
 });

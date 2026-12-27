@@ -112,6 +112,8 @@ export type IEditorProps = {
   id: string;
   initialValue: string;
   isTouchDevice?: boolean;
+  /** What the text is, for who does not see where it stands: a screen reader says it. */
+  label: string;
   mentionHandler: TMentionHandler;
   onEditorFocus?: () => void;
   /** The html of a document that is again the one that was opened is the HTML it was opened from, to the letter. */
@@ -123,6 +125,8 @@ export type IEditorProps = {
 };
 
 export type ILiteTextEditorProps = IEditorProps & {
+  /** Builds the editor of a text that is only read once it is seen. Until then its text is there without one, as high as it. */
+  isBuiltWhenSeen?: boolean;
   /** What Enter does in this editor, where Shift+Enter makes the new line. */
   onEnterKeyPress?: (e?: any) => void;
 };

@@ -59,6 +59,11 @@ it.each(["month", "week"] as const)(
     expect(cards(destinationDate)).toEqual([]);
   }
 );
+it("marks each day by its number, the first of a month by its month too", async () => {
+  await mount("week");
+  const marks = ["2026-12-31", "2027-01-01", "2027-01-02"].map((day) => tile(day).element.firstChild?.textContent);
+  expect(marks).toEqual(["31", "Jan 1", "2"]);
+});
 it("the mobile selected-day section is mounted once", async () => {
   await mount();
   expect([...document.querySelectorAll("p")].filter((node) => node.textContent === "31 December, 2026")).toHaveLength(

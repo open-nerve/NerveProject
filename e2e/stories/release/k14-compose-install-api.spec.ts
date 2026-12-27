@@ -7,7 +7,7 @@ import { createApi, createWorkspace } from "../../fixtures/api";
 import { expectInstalled } from "../../fixtures/assert/deployment";
 import { bearer, login } from "../../fixtures/auth";
 import { composeTest as test } from "../../fixtures/compose";
-import { logConfigs } from "../../fixtures/compose-project";
+import { hostConfigs } from "../../fixtures/compose-project";
 import { readmeSteps } from "../../fixtures/readme";
 
 // K14's API version (M8 design §2 K14; M8 P7b spec §2.6): README's install steps on the example compose take an empty
@@ -49,12 +49,16 @@ test("K14 (API): following README, the example compose takes an empty database t
   });
 
   // README's 日志: at most five files of 10 MB for each container, so an installation left running does not fill its disk.
-  // Docker adds the log options of the host's daemon.json to them, if it has any.
-  const kept = { Type: "json-file", Config: expect.objectContaining({ "max-size": "10m", "max-file": "5" }) };
-  expect(await logConfigs(installed.project), "how much of each container's log Docker keeps").toEqual({
+  // Docker adds the log options of the host's daemon.json to them, if it has any. nerve's own two containers write to
+  // the files' volume only, and have no capability nor a way to one: whoever takes nerve over has no more than it.
+  const kept = {
+    LogConfig: { Type: "json-file", Config: expect.objectContaining({ "max-size": "10m", "max-file": "5" }) },
+  };
+  const limited = { ReadonlyRootfs: true, CapDrop: ["ALL"], SecurityOpt: ["no-new-privileges:true"] };
+  expect(await hostConfigs(installed.project), "each container's log and rights").toMatchObject({
     db: kept,
-    migrate: kept,
-    nerve: kept,
+    migrate: { ...kept, ...limited },
+    nerve: { ...kept, ...limited },
   });
 
   // The password nerve has opens the role nerve only: whoever takes nerve over cannot sign in as the superuser with it.

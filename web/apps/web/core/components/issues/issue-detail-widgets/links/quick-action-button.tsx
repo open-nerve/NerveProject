@@ -6,6 +6,7 @@
 
 import React from "react";
 import { observer } from "mobx-react";
+import { useTranslation } from "@nerve/i18n";
 import { AddOutline } from "@makeplane/propel/icons";
 // hooks
 import { useIssueDetailModals } from "@/hooks/store/use-issue-detail";
@@ -17,6 +18,7 @@ type Props = {
 
 export const IssueLinksActionButton = observer(function IssueLinksActionButton(props: Props) {
   const { customButton, disabled = false } = props;
+  const { t } = useTranslation();
   // store hooks
   const { toggleIssueLinkModal } = useIssueDetailModals();
 
@@ -28,7 +30,7 @@ export const IssueLinksActionButton = observer(function IssueLinksActionButton(p
   };
 
   return (
-    <button type="button" onClick={handleOnClick} disabled={disabled}>
+    <button type="button" aria-label={t("issue.add.link")} onClick={handleOnClick} disabled={disabled}>
       {customButton ? customButton : <AddOutline className="h-4 w-4" />}
     </button>
   );

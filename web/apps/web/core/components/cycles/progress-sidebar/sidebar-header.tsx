@@ -22,6 +22,7 @@ import { useUserPermissions } from "@/hooks/store/user";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
 import { followInSession } from "@/lib/in-session";
+import { startOfToday } from "@/lib/today";
 
 type Props = {
   cycle: Cycle;
@@ -132,7 +133,7 @@ const CycleDates = observer(function CycleDates({ cycle, editable }: { cycle: Cy
       <DateRangeDropdown
         className="h-7"
         buttonVariant="border-with-text"
-        minDate={new Date()}
+        minDate={startOfToday()}
         value={{ from: shown.from, to: shown.to }}
         onSelect={(range) => void select(range)}
         placeholder={{

@@ -49,7 +49,7 @@ type Api = Pick<
 >;
 
 function Field({ kind, ...props }: Props & { kind: "lite" | "rich" }) {
-  const { ref, id, editable = true, images, editorProps, autofocus } = props;
+  const { ref, id, editable = true, images, editorProps, autofocus, label } = props;
   const latest = useRef(props);
   useLayoutEffect(() => {
     latest.current = props;
@@ -122,7 +122,7 @@ function Field({ kind, ...props }: Props & { kind: "lite" | "rich" }) {
     <textarea
       key={built}
       ref={field}
-      aria-label={kind === "rich" ? "description" : undefined}
+      aria-label={label}
       {...(editorProps?.attributes as Record<string, string> | undefined)}
       id={id}
       readOnly={!editable}

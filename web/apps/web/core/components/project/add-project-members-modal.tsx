@@ -241,6 +241,7 @@ export const AddProjectMembersModal = observer(function AddProjectMembersModal(p
                     <div className="flex-item flex w-6">
                       <button
                         type="button"
+                        aria-label={t("remove")}
                         className="place-items-center self-center rounded-sm"
                         onClick={() => remove(index)}
                       >

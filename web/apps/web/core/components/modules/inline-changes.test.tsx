@@ -139,7 +139,11 @@ async function pickStatus(label: string) {
 /** The person presses days of November 2026, one after the other, in the calendar of the days. */
 const pick = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
 const shownDays = () => datesButton().textContent;
-const enabled = () => ({ status: statusSelect()?.disabled === false, days: takesDays() });
+const takesStatus = () => {
+  const select = statusSelect();
+  return select?.disabled === false && select.getAttribute("aria-disabled") !== "true";
+};
+const enabled = () => ({ status: takesStatus(), days: takesDays() });
 const both = (on: boolean) => ({ status: on, days: on });
 
 const callers = [
@@ -183,7 +187,7 @@ describe.each(KINDS)("in its $kind", ({ Item, days }) => {
     expect(statusSelect()?.textContent).toBe("project_modules.status.in_progress");
     expect(enabled()).toEqual({ status: false, days: true });
     await settle();
-    expect(toasts).toEqual([]);
+    expect([document.activeElement, statusSelect()?.disabled, toasts]).toEqual([statusSelect(), false, []]);
     await answer({ ...auth, status: "paused" });
     expect(toasts).toEqual([success]);
     expect(statusSelect()?.textContent).toBe("project_modules.status.paused");

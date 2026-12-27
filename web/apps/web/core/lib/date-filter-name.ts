@@ -13,12 +13,12 @@ import { renderFormattedDate } from "@nerve/utils";
 export function dateFilterName(
   value: string,
   presets: readonly { i18n_name: string; value: string }[],
-  t: ReturnType<typeof useTranslation>["t"]
+  { t, language }: ReturnType<typeof useTranslation>
 ): string {
   const preset = presets.find((option) => option.value === value);
   if (preset) return t(preset.i18n_name);
   const [day, operator] = value.split(";");
-  if (operator === "after") return t("date_filter.after_day", { day: renderFormattedDate(day) });
-  if (operator === "before") return t("date_filter.before_day", { day: renderFormattedDate(day) });
+  if (operator === "after") return t("date_filter.after_day", { day: renderFormattedDate(day, language) });
+  if (operator === "before") return t("date_filter.before_day", { day: renderFormattedDate(day, language) });
   return "";
 }

@@ -45,18 +45,18 @@ export const orderCycleRows = <T extends Cycle>(rows: readonly T[]): T[] =>
   );
 
 /** Whether a day of the project's calendar, if the cycle has it, satisfies every date option chosen. */
-const matchesDays = (day: string | null, options: readonly string[] | undefined): boolean => {
+const matchesDays = (day: string | null, options: readonly string[] | undefined, today: Date): boolean => {
   if (!options?.length) return true;
-  // getDate reads "YYYY-MM-DD" as that day's local midnight; satisfiesDateFilter counts days from the local today.
+  // getDate reads "YYYY-MM-DD" as that day's local midnight; satisfiesDateFilter counts days from today.
   const date = getDate(day);
-  return !!date && options.every((option) => satisfiesDateFilter(date, option));
+  return !!date && options.every((option) => satisfiesDateFilter(date, option, today));
 };
 
-/** Whether a cycle (or its row) passes a cycles list's filters (P5a spec 2.3). */
-export const matchesCycleFilters = (cycle: Cycle, filters: CycleFilters): boolean =>
+/** Whether a cycle (or its row) passes a cycles list's filters (P5a spec 2.3) on the day of the moment today. */
+export const matchesCycleFilters = (cycle: Cycle, filters: CycleFilters, today: Date): boolean =>
   (!filters.status?.length || filters.status.includes(cycle.status)) &&
-  matchesDays(cycle.start_date, filters.start_date) &&
-  matchesDays(cycle.end_date, filters.end_date);
+  matchesDays(cycle.start_date, filters.start_date, today) &&
+  matchesDays(cycle.end_date, filters.end_date, today);
 
 /**
  * The counts a cycle shows (P5a spec 2.3, R7; M6 design 3.5): those it was frozen with once it has ended and been
@@ -94,13 +94,13 @@ export type ModuleFilters = {
   readonly target_date?: readonly string[];
 };
 
-/** Whether a module (or its row) passes a modules list's filters (P6a spec 2.4). */
-export const matchesModuleFilters = (module: Module, filters: ModuleFilters): boolean =>
+/** Whether a module (or its row) passes a modules list's filters (P6a spec 2.4) on the day of the moment today. */
+export const matchesModuleFilters = (module: Module, filters: ModuleFilters, today: Date): boolean =>
   (!filters.status?.length || filters.status.includes(module.status)) &&
   (!filters.lead?.length || (module.lead_id !== null && filters.lead.includes(module.lead_id))) &&
   (!filters.members?.length || filters.members.some((member) => module.member_ids.includes(member))) &&
-  matchesDays(module.start_date, filters.start_date) &&
-  matchesDays(module.target_date, filters.target_date);
+  matchesDays(module.start_date, filters.start_date, today) &&
+  matchesDays(module.target_date, filters.target_date, today);
 
 /**
  * The options chosen of a list's filter (CycleFilters, ModuleFilters) once options are picked in its menu: each turned

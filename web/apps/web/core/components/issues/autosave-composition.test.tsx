@@ -37,8 +37,8 @@ vi.mock("@/components/issues/issue-detail/reactions", () => ({ IssueReaction: ()
 vi.mock("@/components/issues/issue-detail/sidebar", () => ({ IssueDetailsSidebar: () => null }));
 vi.mock("@/components/issues/issue-detail-widgets", () => ({ IssueDetailWidgets: () => null }));
 vi.mock("@/components/issues/peek-overview/properties", () => ({ PeekOverviewProperties: () => null }));
-vi.mock("@/components/inbox/content/issue-properties", () => ({ InboxIssueContentProperties: () => null }));
-vi.mock("@/components/inbox/content/widgets", () => ({ IntakeWidgets: () => null }));
+vi.mock("@/components/intake/content/issue-properties", () => ({ IntakeIssueContentProperties: () => null }));
+vi.mock("@/components/intake/content/widgets", () => ({ IntakeWidgets: () => null }));
 
 let tab: LeavingTab;
 beforeEach(async () => {
@@ -83,6 +83,12 @@ async function spell(kind: Kind) {
   expect(fields[kind].shown()).toContain(SPELT);
 }
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+/** The browser tells that the page goes out of sight, by either of its events. */
+function pageHidden(event: "visibilitychange" | "pagehide") {
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  (event === "pagehide" ? window : document).dispatchEvent(new Event(event));
+  visibility.mockRestore();
+}
 /** Every save of a title or a description so far, by what it saved. */
 const saved = () =>
   tab.patches().map(({ body }) => {
@@ -224,6 +230,54 @@ describe("what is seen is saved at once, spelled halfway though it be, and nothi
     await settled();
     expect(tab.app.issue.issueDetail.peekIssue?.issueId).toBe("another");
     expect(saved()).toEqual([expect.stringContaining(SPELT)]);
+  });
+});
+
+// A phone may end a page that is hidden without a word, and nothing is asked there.
+describe.each(["visibilitychange", "pagehide"] as const)("as the page goes out of sight (%s)", (event) => {
+  const hide = () => act(async () => pageHidden(event));
+  it.each(everywhere)("%s, %s: what the user typed is saved at once, and only then", async (host, kind) => {
+    await open(host);
+    await fields[kind].write("Mine");
+    await hide();
+    expect(saved()).toEqual([expect.stringContaining("Mine")]);
+    await settled();
+    expect([saving(), reloadAsks()]).toEqual([false, false]);
+    await hide();
+    await pass(10_000);
+    expect(saved(), "saved once").toHaveLength(1);
+  });
+
+  it.each(everywhere)(
+    "%s, %s: what was there before the spelling is saved, the spelling is not, and what it ends in is later",
+    async (host, kind) => {
+      const { write, erase, shown } = fields[kind];
+      await open(host);
+      await write("Mine ");
+      await spell(kind);
+      await hide();
+      expect(saved()).toEqual([expect.stringContaining("Mine")]);
+      expect(saved()[0]).not.toContain("ni");
+      await settled();
+      expect([shown()?.includes(SPELT), saving(), reloadAsks()], "it goes on").toEqual([true, true, true]);
+      await hide();
+      expect(saved(), "saved once").toHaveLength(1);
+
+      await erase(SPELT.length);
+      await write("你好");
+      await compose(kind, "compositionend");
+      await hide();
+      await settled();
+      expect(saved()).toEqual([expect.anything(), expect.stringContaining("Mine 你好")]);
+      expect([saving(), reloadAsks()]).toEqual([false, false]);
+    }
+  );
+
+  it.each(KINDS)("%s: spelling with nothing typed before it saves nothing", async (kind) => {
+    await open("detail");
+    await spell(kind);
+    await hide();
+    expect(saved()).toEqual([]);
   });
 });
 

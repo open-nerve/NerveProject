@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import type { Element, ElementContent, Parents } from "hast";
 import type { Handle } from "hast-util-to-mdast";
 // local imports
 import { createTextNode } from "./common";
@@ -33,21 +34,28 @@ export const parseCustomComponents = (args: TArgs): Record<string, Handle> => {
       if (!src) return createTextNode("");
       return { type: "image", alt: alt || "Image", url: src };
     },
-    "mention-component": (_state, node) => {
-      const properties = node.properties || {};
-      const mentionType = String(properties.entity_name);
-
-      let url: string = "";
-      let tag: string = "@";
-      if (mentionType === "user_mention") {
-        const userId = String(properties.entity_identifier);
-        const userDetails = metaData.user_mentions.find((user) => user.id === userId);
-        if (!userDetails) return createTextNode("");
-        url = userDetails.url || "";
-        tag = `@${userDetails.display_name || "Unknown user"}`;
-      }
-
-      return [{ type: "link", url, children: [createTextNode(tag)] }, createTextNode(" ")];
-    },
   };
+};
+
+/**
+ * Puts in place of each mention the link to its person, or the bare name within another link, which cannot have one in
+ * it. This comes before the conversion: a mention is an empty element, and white space between it and the end of a line
+ * would be taken for some that is not seen.
+ */
+export const mentionsAsLinks = ({ user_mentions }: TCustomComponentsMetaData) => {
+  const written = ({ properties }: Element, isInLink: boolean): ElementContent[] => {
+    const user = user_mentions.find(({ id }) => id === properties.entity_identifier);
+    if (!user) return [];
+    const name: ElementContent = { type: "text", value: `@${user.display_name || "Unknown user"}` };
+    return [isInLink ? name : { type: "element", tagName: "a", properties: { href: user.url }, children: [name] }];
+  };
+  const replaceIn = (parent: Parents, isInLink: boolean) => {
+    parent.children = (parent.children as ElementContent[]).flatMap((node) => {
+      if (node.type !== "element") return [node];
+      if (node.tagName === "mention-component") return written(node, isInLink);
+      replaceIn(node, isInLink || node.tagName === "a");
+      return [node];
+    });
+  };
+  return (tree: Parents) => replaceIn(tree, false);
 };

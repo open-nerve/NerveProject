@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import useFontFaceObserver from "use-font-face-observer";
+import { useIconFont } from "../icon-font";
 import { MATERIAL_ICONS_LIST } from "../material-icons";
 
 type MaterialIconListProps = {
@@ -18,14 +18,7 @@ export function MaterialIconList(props: MaterialIconListProps) {
 
   const filteredArray = MATERIAL_ICONS_LIST.filter((icon) => icon.name.toLowerCase().includes(query.toLowerCase()));
 
-  const isMaterialSymbolsFontLoaded = useFontFaceObserver([
-    {
-      family: `Material Symbols Rounded`,
-      style: `normal`,
-      weight: `normal`,
-      stretch: `condensed`,
-    },
-  ]);
+  const hasIconFont = useIconFont();
 
   return (
     <>
@@ -42,7 +35,7 @@ export function MaterialIconList(props: MaterialIconListProps) {
             });
           }}
         >
-          {isMaterialSymbolsFontLoaded ? (
+          {hasIconFont ? (
             <span style={{ color: activeColor }} className="material-symbols-rounded text-20! leading-5!">
               {icon.name}
             </span>

@@ -33,12 +33,16 @@ type Props = {
  */
 export function WebhookStatus(props: Props) {
   const { webhook, onRegenerate } = props;
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const since = webhook.failing_since;
   const failing =
     since === null
       ? undefined
-      : { date: renderFormattedDate(since), time: renderFormattedTime(since), count: webhook.consecutive_failures };
+      : {
+          date: renderFormattedDate(since, language),
+          time: renderFormattedTime(since),
+          count: webhook.consecutive_failures,
+        };
 
   return (
     <section className="space-y-2">

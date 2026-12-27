@@ -75,6 +75,7 @@ export class IssueStore {
     this.root.verification.accept(answer.id, token);
     const identifier = this.root.rootStore.projectRoot.project.getProjectIdentifierById(answer.project_id);
     if (identifier) this.addIssueIdentifier(`${identifier}-${answer.sequence_id}`, answer.id);
+    this.root.retention.read();
   }
   confirmChange(change: ConfirmedIssueChange, permission: number): void {
     if (!this.root.active) return;
@@ -110,6 +111,30 @@ export class IssueStore {
   /** Internal proof only: accessors below additionally enforce visibility and verification. */
   held(issueId: string): Entity | undefined {
     return this.canonical.get(issueId);
+  }
+  /** How many are held. */
+  get size(): number {
+    return this.canonical.size;
+  }
+  /** Those held, the one answered last first, without those deleted in this session, which are never let go of. */
+  latest(): string[] {
+    return this.canonical.latest().filter((id) => this.canonical.get(id) !== null);
+  }
+  /** Whether what is shown now follows the work item. */
+  isFollowed(issueId: string): boolean {
+    return this.canonical.isFollowed(issueId);
+  }
+  /** The work items are as ones never read. */
+  forget(ids: ReadonlySet<string>): void {
+    runInAction(() => {
+      for (const id of ids) {
+        this.canonical.forget(id);
+        this.permissionProof.delete(id);
+        this.withdrawn.delete(id);
+      }
+      for (const [identifier, id] of Object.entries(this.issuesIdentifierMap))
+        if (ids.has(id)) delete this.issuesIdentifierMap[identifier];
+    });
   }
   knownDescendants(parentID: string): Issue[] {
     const ids = new Set([parentID]);

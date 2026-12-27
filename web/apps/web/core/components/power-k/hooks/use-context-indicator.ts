@@ -8,8 +8,8 @@ import { useParams } from "react-router";
 // hooks
 import { useCycles } from "@/hooks/store/use-cycles";
 import { useModules } from "@/hooks/store/use-modules";
-// local imports
-import type { TPowerKContextType } from "../core/types";
+// lib
+import type { TPowerKContextType } from "@/lib/power-k/types";
 
 type TArgs = {
   activeContext: TPowerKContextType | null;

@@ -8,8 +8,9 @@ import React from "react";
 import { Command } from "cmdk";
 import { CloseOutline, SearchOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
+// lib
+import type { TPowerKContext, TPowerKPageType } from "@/lib/power-k/types";
 // local imports
-import type { TPowerKContext, TPowerKPageType } from "../../core/types";
 import { POWER_K_MODAL_PAGE_DETAILS } from "./constants";
 import { PowerKModalContextIndicator } from "./context-indicator";
 
@@ -51,6 +52,8 @@ export function PowerKModalHeader(props: Props) {
         />
         {searchTerm && (
           <button
+            type="button"
+            aria-label={t("common.search.clear")}
             onClick={() => onSearchChange("")}
             className="flex-shrink-0 rounded-sm p-1 text-placeholder hover:bg-layer-1 hover:text-secondary"
           >

@@ -52,7 +52,12 @@ export const SubIssuesActionButton = observer(function SubIssuesActionButton(pro
   const customButtonElement = customButton ? <>{customButton}</> : <AddOutline className="h-4 w-4" />;
 
   return (
-    <CustomMenu customButton={customButtonElement} placement="bottom-start" closeOnSelect>
+    <CustomMenu
+      ariaLabel={t("issue.add.sub_issue")}
+      customButton={customButtonElement}
+      placement="bottom-start"
+      closeOnSelect
+    >
       {optionItems.map((item) => (
         <CustomMenu.MenuItem
           key={item.i18n_label}

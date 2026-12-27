@@ -33,6 +33,7 @@ export const useEditor = (props: TEditorHookProps) => {
     handleEditorReady,
     initialValue,
     isTouchDevice,
+    label,
     mentionHandler,
     onChange,
     onEditorFocus,
@@ -44,8 +45,8 @@ export const useEditor = (props: TEditorHookProps) => {
 
   const mergedEditorProps = useMemo(() => {
     const { attributes, ...customEditorProps } = editorProps;
-    return { ...CoreEditorProps({ editorClassName, attributes }), ...customEditorProps };
-  }, [editorClassName, editorProps]);
+    return { ...CoreEditorProps({ editable, editorClassName, attributes, label }), ...customEditorProps };
+  }, [editable, editorClassName, editorProps, label]);
 
   // The editor keeps the extensions it was built with, so what a host may change for them is read through a ref.
   const latestPlaceholder = useRef(placeholder);

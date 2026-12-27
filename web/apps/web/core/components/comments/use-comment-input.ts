@@ -37,28 +37,36 @@ export function useCommentInput(key: string, baseHTML: string) {
    * Sends the input by request, which calls confirm, with what the input is to be then, once nerve has it: what was
    * sent goes, its words unless the user has written on, its files. What the user has added since stays, on what nerve
    * has now. Told once how that went, the input hears no more of it, nor does one begun in its place, or sent again: a
-   * failure of what follows, the read again, is not of what was sent.
+   * failure of what follows, the read again, is not of what was sent. That nerve has it, the one begun in its place
+   * hears all the same: it stands on it from then on, as on no change of another's.
    */
   const send = async (request: (confirm: (html: string) => void) => Promise<unknown>): Promise<void> => {
     const sent = {};
     let confirmed = false;
     update((previous) => ({ ...previous, sent, unknown: true, verified: false, error: undefined }));
     const { html: words, attachmentIDs: files } = read();
-    const settle = (outcome: (now: RetainedForm) => Partial<RetainedForm>) =>
-      update((now) =>
-        now.sent === sent ? { ...now, sent: undefined, unknown: false, verified: false, ...outcome(now) } : now
-      );
+    const settle = (
+      outcome: (now: RetainedForm) => Partial<RetainedForm>,
+      another?: (now: RetainedForm) => Partial<RetainedForm>
+    ) =>
+      update((now) => ({
+        ...now,
+        ...(now.sent === sent ? { sent: undefined, unknown: false, verified: false, ...outcome(now) } : another?.(now)),
+      }));
     try {
       await kept.send((arrived) =>
         request((html) => {
           confirmed = true;
-          settle((now) => ({
-            html: now.html === words ? html : now.html,
-            baseHTML: html,
-            attachmentIDs: now.attachmentIDs.filter((id) => !files.includes(id)),
-            revision: now.revision + 1,
-            editing: now.editing && now.html !== words,
-          }));
+          settle(
+            (now) => ({
+              html: now.html === words ? html : now.html,
+              baseHTML: html,
+              attachmentIDs: now.attachmentIDs.filter((id) => !files.includes(id)),
+              revision: now.revision + 1,
+              editing: now.editing && now.html !== words,
+            }),
+            (now) => ({ html: isEdited(now) ? now.html : html, baseHTML: html })
+          );
           arrived();
         })
       );

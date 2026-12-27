@@ -77,9 +77,9 @@ describe("presetRange", () => {
       days: {
         today: { from: "2026-11-23", to: "2026-11-23" },
         yesterday: { from: "2026-11-22", to: "2026-11-22" },
-        last_7_days: { from: "2026-11-16", to: "2026-11-23" },
+        last_7_days: { from: "2026-11-17", to: "2026-11-23" },
         // across the end of daylight saving time (1 November)
-        last_30_days: { from: "2026-10-24", to: "2026-11-23" },
+        last_30_days: { from: "2026-10-25", to: "2026-11-23" },
       },
     },
     {
@@ -88,8 +88,8 @@ describe("presetRange", () => {
       days: {
         today: { from: "2026-11-24", to: "2026-11-24" },
         yesterday: { from: "2026-11-23", to: "2026-11-23" },
-        last_7_days: { from: "2026-11-17", to: "2026-11-24" },
-        last_30_days: { from: "2026-10-25", to: "2026-11-24" },
+        last_7_days: { from: "2026-11-18", to: "2026-11-24" },
+        last_30_days: { from: "2026-10-26", to: "2026-11-24" },
       },
     },
   ])("names days of the caller's calendar at now, as nerve takes days ($zone, R10)", ({ zone, now, days }) => {

@@ -8,9 +8,12 @@ import { useTranslation } from "@nerve/i18n";
 import type { CustomImageExtensionType, TCustomImageAttributes } from "../types";
 import { isImageID } from "../input";
 import { CustomImageBlock } from "./block";
+import { getImageFrameClass, getKnownImageSize, IMAGE_PLACE_CLASS } from "../utils";
 import { CustomImageUploader } from "./uploader";
 import { useImageRead } from "./use-image-read";
 import { useImageTransfer } from "./use-image-transfer";
+export const IMAGE_NODE_CLASS = "mx-0 my-2 p-0";
+
 export type CustomImageNodeViewProps = Omit<NodeViewProps, "extension" | "updateAttributes"> & {
   extension: CustomImageExtensionType;
   node: NodeViewProps["node"] & { attrs: TCustomImageAttributes };
@@ -22,10 +25,11 @@ export function CustomImageNodeView(props: CustomImageNodeViewProps) {
   const images = extension.options.images;
   const { read, snapshot, available } = useImageRead(images, node.attrs.src);
   const transfer = useImageTransfer(props);
+  const size = getKnownImageSize(node.attrs);
   const current = () => !!images && !images.signal.aborted && read.getSnapshot() === snapshot;
   return (
     <NodeViewWrapper>
-      <div className="mx-0 my-2 p-0" data-drag-handle>
+      <div className={IMAGE_NODE_CLASS} data-drag-handle>
         {available && snapshot.phase === "ready" ? (
           <CustomImageBlock
             key={snapshot.url}
@@ -39,6 +43,12 @@ export function CustomImageNodeView(props: CustomImageNodeViewProps) {
             }}
             download={(signal) => images!.download(node.attrs.src!, signal)}
           />
+        ) : isImageID(node.attrs.src) && snapshot.phase === "loading" && size ? (
+          <div contentEditable={false} role="status" className={getImageFrameClass(node.attrs.alignment)}>
+            <div className={IMAGE_PLACE_CLASS} style={size}>
+              {t("editor.image.loading")}
+            </div>
+          </div>
         ) : isImageID(node.attrs.src) ? (
           <div contentEditable={false} role={snapshot.phase === "error" ? "alert" : "status"}>
             {snapshot.phase === "error"

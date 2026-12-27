@@ -253,7 +253,7 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
     await expect(page).toHaveURL(`/${seed.slug}/browse/WEB-${old.sequence_id}`);
     await expect(page.getByText(old.name, { exact: true })).toBeVisible();
     await expect(page.locator('textarea, [contenteditable="true"]')).toHaveCount(0);
-    const archived = page.getByText("archived the work item.", { exact: true }).locator("..");
+    const archived = page.getByText("archived the work item.");
     await expect(archived.getByText("Nerve", { exact: true })).toBeVisible();
     await expect(archived.getByRole("link")).toHaveCount(0);
     await expect(archived.getByText("Deactivated user", { exact: true })).toHaveCount(0);
@@ -267,7 +267,7 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
       ).status()
     ).toBe(200);
     await expect(page).toHaveURL(`/${seed.slug}/browse/WEB-${old.sequence_id}`);
-    const restored = page.getByText("restored the work item.", { exact: true }).locator("..");
+    const restored = page.getByText("restored the work item.");
     await expect(restored.getByRole("link", { name: shownNameOf(seed.member.email), exact: true })).toBeVisible();
     await expect(restored.getByText("Nerve", { exact: true })).toHaveCount(0);
     const rows = await world.db.query<{ actor_id: string | null; new_value: string }>(

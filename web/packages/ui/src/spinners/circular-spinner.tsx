@@ -5,6 +5,7 @@
  */
 
 import * as React from "react";
+import { useTranslation } from "@nerve/i18n";
 // helpers
 import { cn } from "../utils";
 
@@ -15,6 +16,7 @@ interface ISpinner extends React.SVGAttributes<SVGElement> {
 }
 
 export function Spinner({ height = "32px", width = "32px", className = "" }: ISpinner) {
+  const { t } = useTranslation();
   return (
     <div role="status">
       <svg
@@ -35,7 +37,7 @@ export function Spinner({ height = "32px", width = "32px", className = "" }: ISp
           fill="currentFill"
         />
       </svg>
-      <span className="sr-only">Loading...</span>
+      <span className="sr-only">{t("common.loading_now")}</span>
     </div>
   );
 }

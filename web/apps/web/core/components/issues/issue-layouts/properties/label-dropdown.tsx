@@ -19,6 +19,8 @@ export interface ILabelDropdownProps {
   projectId: string | null;
   issueName?: string;
   value: string[];
+  /** The labels whose change is on its way (WorkItemLabelSelectBase). */
+  changing?: ReadonlySet<string>;
   /** Says itself why its change was refused, if it was. */
   onChange: (data: string[]) => void | Promise<void>;
   onClose?: () => void;
@@ -44,6 +46,7 @@ const LabelDropdownContent = observer(function LabelDropdownContent(props: ILabe
     projectId,
     issueName,
     value,
+    changing,
     onChange,
     onClose,
     disabled,
@@ -75,6 +78,7 @@ const LabelDropdownContent = observer(function LabelDropdownContent(props: ILabe
       grouped={false}
       issueName={issueName}
       value={value}
+      changing={changing}
       onChange={onChange}
       onClose={onClose}
       disabled={disabled}

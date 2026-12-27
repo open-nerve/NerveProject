@@ -377,6 +377,12 @@ type IntakeIssuePage struct {
 
 // IntakeIssueUpdate Changes the content of a work item of a project's intake: the fields it names, a field left out keeping its value. Its state, its start date, its parent, its cycle and its modules stay as the submission left them, until a triage accepts it. A guest who submitted it gives name and description_html alone.
 type IntakeIssueUpdate struct {
+	// AddAssigneeIds Accounts to assign besides those it is assigned to when the change is made; not with assignee_ids. At most 100, each named once; each it is not assigned to yet an active member of the project who is not its guest. The work item then has at most 100 assignees. One it is assigned to already changes nothing.
+	AddAssigneeIds *[]uuid.UUID `json:"add_assignee_ids,omitempty"`
+
+	// AddLabelIds Labels to add to those it has when the change is made; not with label_ids. At most 100 of the project's labels, each named once. The work item then has at most 100. One it has already changes nothing.
+	AddLabelIds *[]uuid.UUID `json:"add_label_ids,omitempty"`
+
 	// AssigneeIds The work item's new assignees, empty for none: at most 100 accounts, each named once; each it is not assigned to yet an active member of the project who is not its guest.
 	AssigneeIds *[]uuid.UUID `json:"assignee_ids,omitempty"`
 
@@ -391,6 +397,12 @@ type IntakeIssueUpdate struct {
 
 	// Priority A work item's priority, from the most to the least urgent.
 	Priority *externalRef0.IssuePriority `json:"priority,omitempty"`
+
+	// RemoveAssigneeIds Accounts to unassign; not with assignee_ids. At most 100, each named once and none in add_assignee_ids. They are not checked, and one it is not assigned to changes nothing.
+	RemoveAssigneeIds *[]uuid.UUID `json:"remove_assignee_ids,omitempty"`
+
+	// RemoveLabelIds Labels to take off it; not with label_ids. At most 100, each named once and none in add_label_ids. They are not checked, and one it does not have changes nothing.
+	RemoveLabelIds *[]uuid.UUID `json:"remove_label_ids,omitempty"`
 
 	// TargetDate The day it is due, as YYYY-MM-DD; null for none.
 	TargetDate nullable.Nullable[shared.Date] `json:"target_date,omitempty"`
@@ -804,6 +816,15 @@ type IssueRelationsCreate struct {
 
 // IssueUpdate Changes the fields it names; a field left out keeps its value.
 type IssueUpdate struct {
+	// AddAssigneeIds Accounts to assign besides those it is assigned to when the change is made; not with assignee_ids. At most 100, each named once; each it is not assigned to yet an active member of the project who is not its guest. The work item then has at most 100 assignees. One it is assigned to already changes nothing.
+	AddAssigneeIds *[]uuid.UUID `json:"add_assignee_ids,omitempty"`
+
+	// AddLabelIds Labels to add to those it has when the change is made; not with label_ids. At most 100 of the project's labels, each named once. The work item then has at most 100. One it has already changes nothing.
+	AddLabelIds *[]uuid.UUID `json:"add_label_ids,omitempty"`
+
+	// AddModuleIds Modules to put it in besides those it is in when the change is made, while the project's modules are turned on; not with module_ids. At most 100, each named once; each it is not in yet one of the project's, not archived. The work item is then in at most 100. One it is in already changes nothing.
+	AddModuleIds *[]uuid.UUID `json:"add_module_ids,omitempty"`
+
 	// AssigneeIds The work item's new assignees, empty for none: at most 100 accounts, each named once; each it is not assigned to yet an active member of the project who is not its guest.
 	AssigneeIds *[]uuid.UUID `json:"assignee_ids,omitempty"`
 
@@ -828,6 +849,15 @@ type IssueUpdate struct {
 	// Priority A work item's priority, from the most to the least urgent.
 	Priority *externalRef0.IssuePriority `json:"priority,omitempty"`
 
+	// RemoveAssigneeIds Accounts to unassign; not with assignee_ids. At most 100, each named once and none in add_assignee_ids. They are not checked, and one it is not assigned to changes nothing.
+	RemoveAssigneeIds *[]uuid.UUID `json:"remove_assignee_ids,omitempty"`
+
+	// RemoveLabelIds Labels to take off it; not with label_ids. At most 100, each named once and none in add_label_ids. They are not checked, and one it does not have changes nothing.
+	RemoveLabelIds *[]uuid.UUID `json:"remove_label_ids,omitempty"`
+
+	// RemoveModuleIds Modules to take it out of, while the project's modules are turned on; not with module_ids. At most 100, each named once and none in add_module_ids. They are not checked, archived ones too, and one it is not in changes nothing.
+	RemoveModuleIds *[]uuid.UUID `json:"remove_module_ids,omitempty"`
+
 	// SortOrder Finite sort order; zero allowed, omitted keeps the stored value.
 	SortOrder *float64 `json:"sort_order,omitempty"`
 
@@ -843,7 +873,7 @@ type IssueUpdate struct {
 
 // ReactionCreate defines model for ReactionCreate.
 type ReactionCreate struct {
-	// Reaction The emoji: its Unicode code points in decimal, joined by hyphens. 128077 is a thumbs up, 128077-127997 the same with a skin tone.
+	// Reaction The emoji: its Unicode code points in decimal, joined by hyphens. 128077 is a thumbs up, 128077-127997 the same with a skin tone. The variation selector, 65039, can be left out: it is put where the web app's picker writes it, and the answer has it, as 128077-65039.
 	Reaction string `json:"reaction"`
 }
 

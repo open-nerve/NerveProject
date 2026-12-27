@@ -8,6 +8,7 @@ import { observer } from "mobx-react";
 import { CalendarOutline, DueDateOutline, StartDateOutline } from "@makeplane/propel/icons";
 // nerve imports
 import type { StateGroup } from "@nerve/api-client";
+import { useTranslation } from "@nerve/i18n";
 import { cn, renderFormattedDate } from "@nerve/utils";
 import { isDue } from "@/lib/today";
 
@@ -19,6 +20,7 @@ type Props = {
 
 export const WorkItemPreviewCardDate = observer(function WorkItemPreviewCardDate(props: Props) {
   const { startDate, stateGroup, targetDate } = props;
+  const { language } = useTranslation();
   // derived values
   const isDateRangeEnabled = Boolean(startDate && targetDate);
   const shouldHighlightDate = isDue(targetDate, stateGroup);
@@ -35,13 +37,13 @@ export const WorkItemPreviewCardDate = observer(function WorkItemPreviewCardDate
         >
           <CalendarOutline className="size-3 shrink-0" />
           <span>
-            {renderFormattedDate(startDate)} - {renderFormattedDate(targetDate)}
+            {renderFormattedDate(startDate, language)} - {renderFormattedDate(targetDate, language)}
           </span>
         </div>
       ) : startDate ? (
         <div className="flex h-full items-center gap-1">
           <StartDateOutline className="size-3 shrink-0" />
-          <span>{renderFormattedDate(startDate)}</span>
+          <span>{renderFormattedDate(startDate, language)}</span>
         </div>
       ) : (
         <div
@@ -50,7 +52,7 @@ export const WorkItemPreviewCardDate = observer(function WorkItemPreviewCardDate
           })}
         >
           <DueDateOutline className="size-3 shrink-0" />
-          <span>{renderFormattedDate(targetDate)}</span>
+          <span>{renderFormattedDate(targetDate, language)}</span>
         </div>
       )}
     </div>

@@ -101,7 +101,14 @@
         "title": "The title of {name} was not saved",
         "description": "The description of {name} was not saved",
         "comment": "A comment on {name} was not saved",
-        "change": "The change to {name} was not saved"
+        "change": "The change to {name} was not saved",
+        "upload": "{name} did not finish uploading",
+        "removal": "{name} was not deleted"
+      },
+      "not_known": {
+        "title": "The title of {name} may not have been saved",
+        "description": "The description of {name} may not have been saved",
+        "change": "The change to {name} may not have been saved"
       }
     },
     "comment": {
@@ -187,6 +194,7 @@
   "saving": "Saving",
   "saved": "Saved",
   "save_failed": "Not saved",
+  "save_unknown": "May not be saved",
   "save_changes": "Save changes",
   "deactivate_account": "Deactivate account",
   "deactivate_account_description": "Signs you out everywhere; your password and personal access tokens stop working until an administrator of this server reactivates the account. Nothing is deleted.",
@@ -213,6 +221,7 @@
   "workspace_logo": "Workspace logo",
   "your_work": "Your work",
   "drafts": "Drafts",
+  "workspace_draft": "Workspace Draft",
   "projects": "Projects",
   "views": "Views",
   "archives": "Archives",
@@ -477,6 +486,9 @@
     "done": "Done",
     "sub_work_items": "Sub-work items",
     "sub_work_item_count": "{count, plural, one {# sub-work item} other {# sub-work items}}",
+    "link_count": "{count, plural, one {# link} other {# links}}",
+    "names_and_more": "{names} and {count} more",
+    "hex_color": "Hex color",
     "sub_work_item_progress": "Sub-work-item progress",
     "no_sibling_work_items": "No sibling work items",
     "project_count": "{count, plural, one {# project} other {# projects}}",
@@ -496,7 +508,15 @@
       "asc": "Ascending",
       "desc": "Descending",
       "created_on": "Created on",
-      "updated_on": "Updated on"
+      "updated_on": "Updated on",
+      "ends": {
+        "a": "A",
+        "z": "Z",
+        "new": "New",
+        "old": "Old",
+        "most": "Most",
+        "least": "Least"
+      }
     },
     "comments": "Comments",
     "updates": "Updates",
@@ -631,7 +651,8 @@
       "out_of_bounds": "Choose dates within the allowed range",
       "choose": "Choose dates"
     },
-    "suspended_user": "@suspended user"
+    "suspended_user": "@suspended user",
+    "loading_now": "Loading..."
   },
   "date_filter": {
     "before": "{title} before",
@@ -649,6 +670,14 @@
     "one_month_ago": "1 month ago",
     "after_day": "After {day}",
     "before_day": "Before {day}"
+  },
+  "date_picker": {
+    "next_month": "Go to the Next Month",
+    "previous_month": "Go to the Previous Month",
+    "choose_month": "Choose the Month",
+    "choose_year": "Choose the Year",
+    "today": "Today, {day}",
+    "selected": "{day}, selected"
   },
   "form": {
     "title": {
@@ -815,8 +844,16 @@
   },
   "page_not_found": {
     "title": "Page not found",
+    "tab_title": "404 - Page Not Found",
     "description": "Sorry, the page you are looking for cannot be found. It may have been removed, had its name changed, or is temporarily unavailable.",
     "go_home": "Go to Home"
+  },
+  "page_error": {
+    "title": "Looks like something went wrong!",
+    "description": "Try refreshing the page. If the problem persists, contact your administrator.",
+    "unloaded_description": "The app could not get some of this page's files from the server. Check your connection and retry. If the problem persists, contact your administrator.",
+    "unloaded_title": "This page could not be loaded",
+    "go_home": "Go to home"
   },
   "emoji_icon_picker": {
     "emoji": "Emoji",

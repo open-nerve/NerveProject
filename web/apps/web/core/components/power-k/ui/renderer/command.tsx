@@ -8,8 +8,9 @@ import React from "react";
 import { Command } from "cmdk";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
+// lib
+import type { TPowerKCommandConfig, TPowerKCommandGroup, TPowerKContext } from "@/lib/power-k/types";
 // local imports
-import type { TPowerKCommandConfig, TPowerKCommandGroup, TPowerKContext } from "../../core/types";
 import { PowerKModalCommandItem } from "../modal/command-item";
 import { CONTEXT_ENTITY_MAP } from "../pages/context-based";
 import { POWER_K_GROUP_PRIORITY, POWER_K_GROUP_I18N_TITLES } from "./shared";

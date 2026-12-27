@@ -21,7 +21,7 @@ const createEditor = async (content: string | JSONContent, editable = false) => 
   const editor = new Editor({
     element,
     editable,
-    editorProps: CoreEditorProps({ editorClassName: "" }),
+    editorProps: CoreEditorProps({ editable, editorClassName: "", label: "Text" }),
     extensions: CoreEditorExtensions({
       disabledExtensions: [],
       editable,

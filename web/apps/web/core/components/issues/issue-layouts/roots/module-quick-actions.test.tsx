@@ -119,7 +119,7 @@ const first = (changes: Partial<IssueDetail> = {}): IssueDetail => ({
 async function removal() {
   await choose(REMOVE);
   await until(() => writesOf("first").length === 1, "the removal");
-  expect(writesOf("first")[0]!.body).toEqual({ module_ids: [M2, M3] });
+  expect(writesOf("first")[0]!.body).toEqual({ remove_module_ids: [M1] });
   return writesOf("first")[0]!;
 }
 
@@ -146,7 +146,7 @@ it.each([
   expect(offered()).toEqual(["common.actions.open_in_new_tab", "common.actions.copy_link"]);
 });
 
-it("removes a work item from the module in one change of the modules it holds but the page's; once nerve confirms, the row leaves, the page says so and reads the progress again", async () => {
+it("removes a work item from the module in one change that names no other; once nerve confirms, the row leaves, the page says so and reads the progress again", async () => {
   await shown();
   const change = await removal();
   await act(async () => vi.advanceTimersByTimeAsync(100));
@@ -164,7 +164,7 @@ it("removes a work item from the module in one change of the modules it holds bu
   expect(writesOf("first")).toHaveLength(1);
 });
 
-it("works the removal out as it is sent, from the modules nerve gave the work item in its answer to the change before it", async () => {
+it("sends the removal in its turn, after the change before it", async () => {
   await shown();
   // a change of the work item, sent elsewhere on the page, is out as the removal is chosen
   const change = page.app.issue.moduleIssues.updateIssue("ws", "A", "first", { priority: "low" });
@@ -173,10 +173,9 @@ it("works the removal out as it is sent, from the modules nerve gave the work it
   await choose(REMOVE);
   await act(async () => vi.advanceTimersByTimeAsync(100));
   expect(writesOf("first"), "the removal waits for the change before it").toHaveLength(1);
-  // meanwhile the work item left the archived module elsewhere: nerve's answer says so
   await act(async () => writesOf("first")[0]!.answer(json(200, first({ priority: "low", module_ids: [M1, M2] }))));
   await until(() => writesOf("first").length === 2, "the removal");
-  expect(writesOf("first")[1]!.body).toEqual({ module_ids: [M2] });
+  expect(writesOf("first")[1]!.body).toEqual({ remove_module_ids: [M1] });
 });
 
 it("sends nothing for the row's removal again while its removal is out", async () => {

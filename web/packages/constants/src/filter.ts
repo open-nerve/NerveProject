@@ -42,6 +42,19 @@ export const DATE_BEFORE_FILTER_OPTIONS = [
   },
 ];
 
+/**
+ * The first and the last day of each preset a list is filtered by, as days before today: the last 7 are today and the 6
+ * before it.
+ */
+export const DATE_PRESET_DAYS = {
+  today: [0, 0],
+  yesterday: [1, 1],
+  last_7_days: [6, 0],
+  last_30_days: [29, 0],
+} as const;
+
+export type TDatePreset = keyof typeof DATE_PRESET_DAYS;
+
 export const PROJECT_CREATED_AT_FILTER_OPTIONS = [
   {
     i18n_name: "common.today",

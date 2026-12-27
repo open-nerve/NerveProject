@@ -7,17 +7,14 @@
 import { computedFn } from "mobx-utils";
 // nerve imports
 import type { Issue, WorkspaceRole } from "@nerve/api-client";
-import type { TUserPermissions, TUserPermissionsLevel } from "@nerve/constants";
+import type { TUserPermissionsLevel } from "@nerve/constants";
 import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
-import type { EUserProjectRoles } from "@nerve/types";
 import { EUserWorkspaceRoles } from "@nerve/types";
 // lib
 import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
 import { viewEntryOn } from "@/lib/views-entry";
 // store
 import type { RootStore } from "@/store/root.store";
-
-type ETempUserRole = TUserPermissions | EUserWorkspaceRoles | EUserProjectRoles; // TODO: Remove this once user permissions are enums in @nerve/constants
 
 export interface IUserPermissionStore {
   getWorkspaceRoleByWorkspaceSlug: (workspaceSlug: string) => WorkspaceRole | undefined;
@@ -26,11 +23,10 @@ export interface IUserPermissionStore {
     projectId?: string
   ) => EUserPermissions | undefined;
   allowPermissions: (
-    allowPermissions: ETempUserRole[],
+    roles: WorkspaceRole[],
     level: TUserPermissionsLevel,
     workspaceSlug?: string,
-    projectId?: string,
-    onPermissionAllowed?: () => boolean
+    projectId?: string
   ) => boolean;
   canCreateProject: (workspaceSlug: string | undefined) => boolean;
   canWriteCycles: (workspaceSlug: string, projectId: string | undefined) => boolean;
@@ -49,7 +45,7 @@ export interface IUserPermissionStore {
  * no longer give a workspace he left, or its projects (v0 design 7.7).
  */
 export class UserPermissionStore implements IUserPermissionStore {
-  constructor(protected store: RootStore) {}
+  constructor(private readonly store: RootStore) {}
 
   /**
    * @description Returns the caller's role in the workspace, from the caller's workspaces; undefined while they are
@@ -78,52 +74,27 @@ export class UserPermissionStore implements IUserPermissionStore {
     }
   );
 
-  // action helpers
   /**
-   * @description Returns whether the user has the permission to perform an action
-   * @param { TUserPermissions[] } allowPermissions
+   * @description Whether the caller has one of the roles, in the workspace or in the project: of those the address names,
+   * for one not given
+   * @param { WorkspaceRole[] } roles
    * @param { TUserPermissionsLevel } level
    * @param { string } workspaceSlug
    * @param { string } projectId
-   * @param { () => boolean } onPermissionAllowed
    * @returns { boolean }
    */
   allowPermissions = (
-    allowPermissions: ETempUserRole[],
+    roles: WorkspaceRole[],
     level: TUserPermissionsLevel,
-    workspaceSlug?: string,
-    projectId?: string,
-    onPermissionAllowed?: () => boolean
+    workspaceSlug: string | undefined = this.store.router.workspaceSlug,
+    projectId: string | undefined = this.store.router.projectId
   ): boolean => {
-    const { workspaceSlug: currentWorkspaceSlug, projectId: currentProjectId } = this.store.router;
-    if (!workspaceSlug) workspaceSlug = currentWorkspaceSlug;
-    if (!projectId) projectId = currentProjectId;
-
-    let currentUserRole: TUserPermissions | undefined = undefined;
-
-    if (level === EUserPermissionsLevel.WORKSPACE) {
-      currentUserRole = workspaceSlug ? this.getWorkspaceRoleByWorkspaceSlug(workspaceSlug) : undefined;
-    }
-
-    if (level === EUserPermissionsLevel.PROJECT) {
-      currentUserRole = (workspaceSlug &&
-        projectId &&
-        this.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId)) as EUserPermissions | undefined;
-    }
-
-    if (typeof currentUserRole === "string") {
-      currentUserRole = parseInt(currentUserRole);
-    }
-
-    if (currentUserRole && typeof currentUserRole === "number" && allowPermissions.includes(currentUserRole)) {
-      if (onPermissionAllowed) {
-        return onPermissionAllowed();
-      } else {
-        return true;
-      }
-    }
-
-    return false;
+    if (!workspaceSlug) return false;
+    const role =
+      level === EUserPermissionsLevel.WORKSPACE
+        ? this.getWorkspaceRoleByWorkspaceSlug(workspaceSlug)
+        : this.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
+    return role !== undefined && roles.includes(role);
   };
 
   /**

@@ -1,29 +1,24 @@
-import type { IssueCreate } from "@nerve/api-client";
-import type { Group } from "@/lib/paged-groups";
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
 
-import type { Issue } from "@nerve/api-client";
-
+import type { Issue, IssueCreate } from "@nerve/api-client";
+import type { Group } from "@/lib/paged-groups";
 import { useEffect, useRef, useState } from "react";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { useTranslation } from "@nerve/i18n";
 import { observer } from "mobx-react";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
-import type { ICalendarDate } from "@nerve/types";
+import type { ICalendarDate, TCalendarLayouts } from "@nerve/types";
 // components
-import { cn, renderFormattedPayloadDate } from "@nerve/utils";
-// helpers
-import { MONTHS_LIST } from "@nerve/constants";
+import { cn, renderFormattedPayloadDate, renderMonthName, renderMonthStart } from "@nerve/utils";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { isToday } from "@/lib/today";
 // types
-import type { TCalendarLayouts } from "@nerve/types";
 import type { TRenderQuickActions } from "../list/list-view-types";
 import { CalendarIssueBlocks } from "./issue-blocks";
 
@@ -73,7 +68,7 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
 
   const formattedDatePayload = renderFormattedPayloadDate(date.date);
 
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const {
     issue: { getIssueById },
   } = useIssueDetail();
@@ -125,6 +120,7 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
   const issueIds = groups?.get(formattedDatePayload)?.rows.map((row) => row.id) ?? [];
 
   const isCurrentDay = isToday(formattedDatePayload);
+  const isMonthStart = date.date.getDate() === 1;
   const isSelectedDate = date.date.toDateString() == selectedDate.toDateString();
 
   const isWeekend = [0, 6].includes(date.date.getDay());
@@ -146,13 +142,17 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
               : "font-medium" // if week layout, highlight all days
           } ${isWeekend ? "bg-layer-1" : "bg-layer-transparent"} `}
         >
-          {date.date.getDate() === 1 && MONTHS_LIST[date.date.getMonth() + 1].shortTitle + " "}
           {isCurrentDay ? (
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-primary text-on-color">
-              {date.date.getDate()}
-            </span>
+            <>
+              {isMonthStart && renderMonthName(date.date.getMonth(), language) + " "}
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-primary text-on-color">
+                {date.date.getDate()}
+              </span>
+            </>
+          ) : isMonthStart ? (
+            renderMonthStart(date.date, language)
           ) : (
-            <>{date.date.getDate()}</>
+            date.date.getDate()
           )}
         </div>
 

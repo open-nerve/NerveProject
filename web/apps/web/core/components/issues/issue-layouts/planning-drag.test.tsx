@@ -12,7 +12,7 @@ import { observer } from "mobx-react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Cycle, Issue, IssueListPage } from "@nerve/api-client";
+import type { Cycle, Issue, IssueListPage, IssueUpdate } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import type { TIssueGroupByOptions } from "@nerve/types";
 import { useGroupIssuesDragNDrop } from "@/hooks/use-group-dragndrop";
@@ -273,13 +273,17 @@ it.each(layouts)(
 
 /** Each drag of x between modules, x in Alpha and the archived Gamma unless it comes from None: from, to, sent. */
 const moduleDrags = ["to another, its archived one kept", "to None, out of the source only", "from None"] as const;
-const moduleDrag = (ids: Ids): Record<(typeof moduleDrags)[number], [string, string, string[]]> => ({
-  "to another, its archived one kept": [ids.alpha, ids.beta, [ids.gamma, ids.beta]],
-  "to None, out of the source only": [ids.alpha, "none", [ids.gamma]],
-  "from None": ["none", ids.beta, [ids.beta]],
+const moduleDrag = (ids: Ids): Record<(typeof moduleDrags)[number], [string, string, IssueUpdate]> => ({
+  "to another, its archived one kept": [
+    ids.alpha,
+    ids.beta,
+    { remove_module_ids: [ids.alpha], add_module_ids: [ids.beta] },
+  ],
+  "to None, out of the source only": [ids.alpha, "none", { remove_module_ids: [ids.alpha] }],
+  "from None": ["none", ids.beta, { add_module_ids: [ids.beta] }],
 });
 it.each(layouts.flatMap((layout) => moduleDrags.map((name) => ({ layout, name }))))(
-  "sends the modules x holds in its turn when dragged between modules $name in the $layout",
+  "sends the module x leaves and the one it joins when dragged between modules $name in the $layout",
   async ({ layout, name }) => {
     const ids = await directory();
     const [from, to, sends] = moduleDrag(ids)[name];
@@ -288,11 +292,11 @@ it.each(layouts.flatMap((layout) => moduleDrags.map((name) => ({ layout, name })
     await list({ group_by: "module_id" }, answer(...groups));
     await show({ layout, grouping: "module" });
     await drag("x", [from], [to]);
-    expect(sentDrag("x").body).toEqual({ module_ids: sends, sort_order: 65535 });
+    expect(sentDrag("x").body).toEqual({ ...sends, sort_order: 65535 });
   }
 );
 
-it("works the modules out when the drag's turn comes, from the answer to the change before it", async () => {
+it("sends a drag's modules in its turn, after the change before it", async () => {
   const ids = await directory();
   const x = listIssue("x", 1000, { module_ids: [ids.alpha, ids.gamma] });
   await list({ group_by: "module_id" }, answer(group(ids.alpha, [x]), group(ids.gamma, [x])));
@@ -301,12 +305,16 @@ it("works the modules out when the drag's turn comes, from the answer to the cha
   const before = track(tab.app.issue.writes.changeIssue("x", { modules: { add: [ids.delta] } }, scope));
   await act(async () => until(() => tab.nerve.calls.length === 1, "the change before"));
   const first = tab.nerve.calls[0]!;
-  expect(first.body).toEqual({ module_ids: [ids.alpha, ids.gamma, ids.delta] });
+  expect(first.body).toEqual({ add_module_ids: [ids.delta] });
   await drag("x", [ids.alpha], [ids.beta]);
   expect(tab.nerve.calls, "the drag waits for its turn").toHaveLength(1);
   await confirm(first, "x", { module_ids: [ids.alpha, ids.gamma, ids.delta] });
   await act(async () => until(() => before.settled && tab.nerve.calls.length === 2, "the drag's turn"));
-  expect(tab.nerve.calls[1]!.body).toEqual({ module_ids: [ids.gamma, ids.delta, ids.beta], sort_order: 65535 });
+  expect(tab.nerve.calls[1]!.body).toEqual({
+    remove_module_ids: [ids.alpha],
+    add_module_ids: [ids.beta],
+    sort_order: 65535,
+  });
 });
 
 const byCycleAndModule = { group_by: "cycle_id", sub_group_by: "module_id" };
@@ -316,7 +324,12 @@ it("moves a board's cell's work item to another cycle and module in one request"
   await list(byCycleAndModule, lanes(ids.sprint, { [ids.alpha]: [x], [ids.gamma]: [x] }));
   await show({ layout: "lanes", grouping: "cycle", lanes: "module" });
   await drag("x", [ids.sprint, ids.alpha], [ids.next, ids.beta]);
-  expect(sentDrag("x").body).toEqual({ cycle_id: ids.next, module_ids: [ids.gamma, ids.beta], sort_order: 65535 });
+  expect(sentDrag("x").body).toEqual({
+    cycle_id: ids.next,
+    remove_module_ids: [ids.alpha],
+    add_module_ids: [ids.beta],
+    sort_order: 65535,
+  });
 });
 
 /** Each column nerve refuses a work item's joining: its grouping, its key, nerve's sentence, whether the domains are off. */
@@ -368,7 +381,11 @@ it.each(layouts.flatMap((layout) => [false, true].map((off) => ({ layout, off })
       expect(toasts).toEqual(warning("errors.planning_modules_disabled"));
     } else {
       expect(toasts).toEqual([]);
-      expect(sentDrag("x").body).toEqual({ module_ids: [ids.gamma], sort_order: 65535 });
+      expect(sentDrag("x").body).toEqual({
+        remove_module_ids: [ids.alpha],
+        add_module_ids: [ids.gamma],
+        sort_order: 65535,
+      });
     }
   }
 );
@@ -417,7 +434,7 @@ it("reads a cycle page's progress again, once, when nerve confirms a drag betwee
   await show({ layout: "list", grouping: "module", page: true });
   await drag("x", [ids.alpha], [ids.beta]);
   const call = sentDrag("x");
-  expect(call.body).toEqual({ module_ids: [ids.gamma, ids.beta], sort_order: 65535 });
+  expect(call.body).toEqual({ remove_module_ids: [ids.alpha], add_module_ids: [ids.beta], sort_order: 65535 });
   const progress = () => tab.nerve.to(cycleRequests.progress({ id: ids.sprint }));
   expect(progress()).toEqual([]);
   await confirm(call, "x", { cycle_id: ids.sprint, module_ids: [ids.gamma, ids.beta] });

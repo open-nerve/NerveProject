@@ -362,12 +362,12 @@ describe("a rich-text editor built like the kept ones", () => {
 it("a caller describes an invalid editor without losing its shared typography, including changed refusal attributes", async () => {
   const editor = await createEditor({
     attributes: {
-      "aria-label": "Comment",
       "aria-invalid": "true",
       "aria-describedby": "comment-error",
       class: "caller-class",
     },
   });
+  expect(editor.view.dom.ariaLabel).toBe("Text");
   expect(editor.view.dom.getAttribute("aria-invalid")).toBe("true");
   expect(editor.view.dom.getAttribute("aria-describedby")).toBe("comment-error");
   expect(editor.view.dom.classList.contains("prose-brand")).toBe(true);
@@ -375,10 +375,13 @@ it("a caller describes an invalid editor without losing its shared typography, i
   expect(editor.view.dom.classList.contains("caller-class")).toBe(true);
   editor.setOptions({
     editorProps: CoreEditorProps({
+      editable: true,
       editorClassName: "consumer-editor",
       attributes: { "aria-invalid": "false", "aria-describedby": "" },
+      label: "Another",
     }),
   });
+  expect(editor.view.dom.ariaLabel).toBe("Another");
   expect(editor.view.dom.getAttribute("aria-invalid")).toBe("false");
   expect(editor.view.dom.getAttribute("role")).toBe("textbox");
   expect(editor.view.dom.getAttribute("aria-describedby")).toBe("");

@@ -10,24 +10,31 @@ import { hydrateRoot } from "react-dom/client";
 import { HydratedRouter } from "react-router/dom";
 
 import polyfills from "@/lib/polyfills";
-import { isStaleAssetErrorMessage, recoverFromStaleAsset } from "@/lib/stale-asset-error";
+import {
+  isRouteFileError,
+  isStaleAssetError,
+  isStaleAssetErrorMessage,
+  recoverFromStaleAsset,
+} from "@/lib/stale-asset-error";
 
 void polyfills;
 
 // Production-only: in dev these errors come from the dev server itself (restarts,
 // stale optimized deps) and auto-reloading would mask them.
 if (import.meta.env.PROD) {
-  window.addEventListener("vite:preloadError", (event) => {
-    if (recoverFromStaleAsset()) event.preventDefault();
+  window.addEventListener("vite:preloadError", ({ payload }) => {
+    // React Router names the error of a route's file as it gets it, which is after this event and before a timer
+    setTimeout(() => {
+      if (!isRouteFileError(payload)) recoverFromStaleAsset();
+    });
   });
 
   window.addEventListener("error", (event) => {
     if (isStaleAssetErrorMessage(event.message || "")) recoverFromStaleAsset();
   });
 
-  window.addEventListener("unhandledrejection", (event) => {
-    const reason = event.reason instanceof Error ? event.reason.message : String(event.reason ?? "");
-    if (isStaleAssetErrorMessage(reason)) recoverFromStaleAsset();
+  window.addEventListener("unhandledrejection", ({ reason }) => {
+    if (isStaleAssetError(reason) && !isRouteFileError(reason)) recoverFromStaleAsset();
   });
 }
 

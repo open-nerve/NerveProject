@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 
 import type { IssueDetail } from "@nerve/api-client";
-import type { ModuleSetChange } from "@nerve/types";
+import type { IssueSetChanges } from "@nerve/types";
 
 /** Actual editable fields; resource relations and clone identity are separate context. */
 export type IssueFormValues = Pick<
@@ -54,7 +54,7 @@ export type IssueDescriptionLoadState = "loading" | "ready" | "error";
 /** What the form says of a submission beside its values, for its command; never part of a draft's payload. */
 export type IssueFormSubmitOptions = {
   closeAfterSave?: boolean;
-  /** A work item's edit's modules: the change from the form's start to the set it holds (P7a spec 2.6, R3). */
-  modules?: ModuleSetChange;
+  /** A work item's edit's sets: what the user has put in each and taken out since the form's start (P7a 2.6, R3). */
+  sets?: IssueSetChanges;
   onRefused?: (error: unknown) => void;
 };

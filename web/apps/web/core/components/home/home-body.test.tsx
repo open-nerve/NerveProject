@@ -29,7 +29,7 @@ vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));
 vi.mock("./widgets", () => ({
   HomeLoader: () => <p>the projects are loading</p>,
-  NoProjectsEmptyState: () => <p>the quick start</p>,
+  QuickstartGuide: () => <p>the quick start</p>,
 }));
 
 const web = projectOf("WEB", acme.id);

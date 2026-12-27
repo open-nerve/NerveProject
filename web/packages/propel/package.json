@@ -51,8 +51,7 @@
     "react-day-picker": "catalog:",
     "react-dom": "catalog:",
     "recharts": "catalog:",
-    "tailwind-merge": "catalog:",
-    "use-font-face-observer": "catalog:"
+    "tailwind-merge": "catalog:"
   },
   "devDependencies": {
     "@nerve/typescript-config": "workspace:*",

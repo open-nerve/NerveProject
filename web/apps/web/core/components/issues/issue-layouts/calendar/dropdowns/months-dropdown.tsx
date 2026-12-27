@@ -10,11 +10,11 @@ import { usePopper } from "react-popper";
 import { Popover, Transition } from "@headlessui/react";
 import { ChevronLeftOutline, ChevronRightOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
-// constants
-import { getDate } from "@nerve/utils";
-import { MONTHS_LIST } from "@nerve/constants";
+import { formatMonthRange, getDate, renderMonth, renderMonthName } from "@nerve/utils";
 import type { TCalendarLayouts } from "@nerve/types";
 import { useCalendarView } from "@/hooks/store/use-calendar-view";
+
+const MONTHS = Array.from({ length: 12 }, (_, month) => month);
 
 interface Props {
   calendarLayout: TCalendarLayouts;
@@ -22,7 +22,7 @@ interface Props {
 export const CalendarMonthsDropdown = observer(function CalendarMonthsDropdown(props: Props) {
   const { calendarLayout } = props;
 
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const issueCalendarView = useCalendarView();
 
   const [referenceElement, setReferenceElement] = useState<HTMLButtonElement | null>(null);
@@ -54,17 +54,7 @@ export const CalendarMonthsDropdown = observer(function CalendarMonthsDropdown(p
 
     if (!firstDay || !lastDay) return t("issue.calendar.week_view");
 
-    if (firstDay.getMonth() === lastDay.getMonth() && firstDay.getFullYear() === lastDay.getFullYear())
-      return `${MONTHS_LIST[firstDay.getMonth() + 1].title} ${firstDay.getFullYear()}`;
-
-    if (firstDay.getFullYear() !== lastDay.getFullYear()) {
-      return `${MONTHS_LIST[firstDay.getMonth() + 1].shortTitle} ${firstDay.getFullYear()} - ${
-        MONTHS_LIST[lastDay.getMonth() + 1].shortTitle
-      } ${lastDay.getFullYear()}`;
-    } else
-      return `${MONTHS_LIST[firstDay.getMonth() + 1].shortTitle} - ${
-        MONTHS_LIST[lastDay.getMonth() + 1].shortTitle
-      } ${lastDay.getFullYear()}`;
+    return formatMonthRange(firstDay, lastDay, language);
   };
 
   const handleDateChange = (date: Date) => {
@@ -82,9 +72,7 @@ export const CalendarMonthsDropdown = observer(function CalendarMonthsDropdown(p
           className="text-18 font-semibold outline-none"
           disabled={calendarLayout === "week"}
         >
-          {calendarLayout === "month"
-            ? `${MONTHS_LIST[activeMonthDate.getMonth() + 1].title} ${activeMonthDate.getFullYear()}`
-            : getWeekLayoutHeader()}
+          {calendarLayout === "month" ? renderMonth(activeMonthDate, language) : getWeekLayoutHeader()}
         </button>
       </Popover.Button>
       <Transition
@@ -129,17 +117,17 @@ export const CalendarMonthsDropdown = observer(function CalendarMonthsDropdown(p
               </button>
             </div>
             <div className="grid grid-cols-4 items-stretch justify-items-stretch gap-4 pt-3">
-              {Object.values(MONTHS_LIST).map((month, index) => (
+              {MONTHS.map((month) => (
                 <button
-                  key={month.shortTitle}
+                  key={month}
                   type="button"
                   className="rounded-sm py-0.5 text-11 hover:bg-layer-1"
                   onClick={() => {
-                    const newDate = new Date(activeMonthDate.getFullYear(), index, 1);
+                    const newDate = new Date(activeMonthDate.getFullYear(), month, 1);
                     handleDateChange(newDate);
                   }}
                 >
-                  {month.shortTitle}
+                  {renderMonthName(month, language)}
                 </button>
               ))}
             </div>

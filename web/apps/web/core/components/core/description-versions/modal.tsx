@@ -108,7 +108,7 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
   const workspaceId = getWorkspaceBySlug(workspaceSlug)?.id;
   const versionCreator = activeVersionDetails?.ownerId ? getUserDetails(activeVersionDetails.ownerId) : null;
   // translation
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const copyText = useCopyText();
 
   const handleCopyMarkdown = async () => {
@@ -150,7 +150,9 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
                 />
               </span>
             </p>
-            <p className="flex-shrink-0 text-secondary">{calculateTimeAgo(activeVersionDetails?.lastSavedAt ?? "")}</p>
+            <p className="flex-shrink-0 text-secondary">
+              {calculateTimeAgo(activeVersionDetails?.lastSavedAt ?? "", language)}
+            </p>
           </div>
           <div className="flex flex-shrink-0 items-center">
             <button
@@ -198,6 +200,7 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
               containerClassName="p-0 !pl-0 border-none"
               editorClassName="pl-0"
               id={activeVersionId}
+              label={t("description")}
               initialValue={activeVersionDescription}
               projectId={projectId}
               ref={editorRef}

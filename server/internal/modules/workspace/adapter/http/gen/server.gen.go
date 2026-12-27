@@ -143,6 +143,9 @@ type InvitationResponse struct {
 
 // MemberUser What the members of a workspace see of one another's accounts.
 type MemberUser struct {
+	// AvatarAssetID The avatar's file, null when there is none. While it is the same, so is the image, though avatar_url is another in every answer.
+	AvatarAssetID nullable.Nullable[uuid.UUID] `json:"avatar_asset_id"`
+
 	// AvatarURL Where to read the member's avatar until avatar_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no avatar.
 	AvatarURL          nullable.Nullable[string]    `json:"avatar_url"`
 	AvatarURLExpiresAt nullable.Nullable[time.Time] `json:"avatar_url_expires_at"`

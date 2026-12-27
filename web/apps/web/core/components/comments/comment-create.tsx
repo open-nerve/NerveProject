@@ -213,13 +213,13 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
                 attributes: {
                   role: "textbox",
                   "aria-multiline": "true",
-                  "aria-label": t("common.comment"),
                   "aria-invalid": String(!!errors.comment_html),
                   "aria-describedby": errors.comment_html ? errorId : "",
                 },
               }}
               workspaceId={workspaceId}
               id={"add_comment_" + entityId + "_" + errorId}
+              label={t("aria_labels.new_comment")}
               workspaceSlug={workspaceSlug}
               projectId={projectId}
               onEnterKeyPress={(e) => void handleSubmit(onSubmit)(e)}
