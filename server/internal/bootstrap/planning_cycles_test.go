@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"testing"
 	"time"
@@ -13,11 +12,8 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
-	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
-	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -143,27 +139,19 @@ func newPlanningRouteWith(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager,
 }
 
 // newPlanningRouteWithSubscribers is newPlanningRoute whose business clock is
-// c and whose dispatcher hands the events of the app's directory to
-// subscribers too, after the issue module's: each in the request's context,
-// so in its transaction, and its error the write's (M8 P2a spec 2.5).
-func newPlanningRouteWithSubscribers(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, c interface{ Now() time.Time },
+// at and whose dispatcher hands the events of the app's directory to
+// subscribers too, after the modules': each in the request's context, so in its
+// transaction, and its error the write's (M8 P2a spec 2.5).
+func newPlanningRouteWithSubscribers(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, at interface{ Now() time.Time },
 	subscribers ...shared.EventSubscriber) moduleRoute {
 	t.Helper()
-	client, err := jobs.NewInserter(pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-	inserter := jobInserter{client: client}
-	events, err := newDispatcher(eventTypes(), append(issue.Subscribers(issue.Provide(pool, nil), inserter), subscribers...))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return newRoute(t, planning.New(planning.Deps{Pool: pool, Tx: tx, ReadTx: postgres.NewTxManager(pool, 2*time.Second, postgres.ReadOnlySnapshot()), JobTx: tx,
-		LinkCrawls: inserter, Events: events,
-		WriteGate: newWriteGate(testIssueConfig.WriteGate), Clock: c,
-		Authorizer: authorizerOn(pool), Projects: newPlanningProjects(project.Provide(pool, nil)),
-		IssueStats:    planningIssues{stats: issue.Provide(pool, nil).PlanningStats},
-		IssueTransfer: planningTransfer{transfer: issue.New(issue.Deps{Pool: pool, BatchEvents: events, Logger: slog.New(slog.DiscardHandler)}).PlanningTransfer()}, ListSettings: issue.Provide(pool, nil).ListSettings}).Register)
+	events := projectDeletionPublisher(t, pool, subscribers...)
+	c := composedOn(pool, moduleConfig)
+	issues := c.issueDeps()
+	issues.BatchEvents = events
+	d := c.planningDeps(issue.New(issues))
+	d.Tx, d.JobTx, d.Clock, d.Events = tx, tx, at, events
+	return newRoute(t, planning.New(d).Register)
 }
 
 // createsCycle is name's creation of a cycle in Web with the body body

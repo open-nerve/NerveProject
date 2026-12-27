@@ -13,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/access"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	identitypg "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/postgres"
 	identityapp "github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
@@ -194,10 +193,9 @@ func newGrowthRace(t *testing.T, ended bool) growthRace {
 	return r
 }
 
-// authorizerOn is access's Authorizer as bootstrap wires it, on pool.
+// authorizerOn is access's Authorizer as nerve serve wires it, on pool.
 func authorizerOn(pool *pgxpool.Pool) shared.Authorizer {
-	return access.New(access.Deps{WorkspaceRoles: workspace.Provide(pool, nil).WorkspaceRoles,
-		ProjectAccess: accessProjects{projects: project.Provide(pool, nil).ProjectAccess}})
+	return composedOn(pool, moduleConfig).authorizer
 }
 
 // cascadeOn is project's cascade as bootstrap wires it, on pool, over

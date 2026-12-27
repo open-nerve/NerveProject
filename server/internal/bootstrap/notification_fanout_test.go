@@ -18,15 +18,14 @@ import (
 	notificationapp "github.com/open-nerve/NerveProject/server/internal/modules/notification/app"
 	notificationdomain "github.com/open-nerve/NerveProject/server/internal/modules/notification/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// newTestFanout is the notification module's fan-out over pool as New builds it from notificationDeps, its
+// newTestFanout is the notification module's fan-out over pool as New builds it from its Deps, its
 // transactions the work item's writes' (testIssueConfig's lock timeout).
 func newTestFanout(pool *pgxpool.Pool) *notificationapp.Fanout {
-	d := notificationDeps(pool, config.Config{Database: testDatabaseConfig, Issue: testIssueConfig})
+	d := composedOn(pool, moduleConfig).notificationDeps()
 	return notificationapp.NewFanout(notificationapp.FanoutDeps{Lock: d.Issues, Issues: d.Issues, Projects: d.Projects, Readers: d.Readers,
 		GuestRule: d.Issues, Rows: notificationpg.New(pool), Tx: d.JobTx, Logger: slog.New(slog.DiscardHandler)})
 }

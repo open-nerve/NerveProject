@@ -216,7 +216,7 @@ func TestChangingANotificationThroughTheApp(t *testing.T) {
 	})
 	t.Run("at the business clock's moment", func(t *testing.T) {
 		clock := clockAt(time.Now())
-		deps := notificationDeps(w.pool, cfg)
+		deps := composedOn(w.pool, cfg).notificationDeps()
 		deps.Clock = clock
 		route := newRouteWithTimeout(t, notification.New(deps).Register, cfg.Server.RequestTimeout)
 		listed := func(query string) bool {

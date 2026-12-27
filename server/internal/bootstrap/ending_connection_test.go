@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
 	"testing"
 	"time"
@@ -10,26 +9,22 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	identitypg "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/postgres"
 	identityapp "github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	projectpg "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/postgres"
 	projectapp "github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	workspacepg "github.com/open-nerve/NerveProject/server/internal/modules/workspace/adapter/postgres"
 	workspaceapp "github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
-	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// newWorkspaceRoute is the workspace module (workspace.New) on pool, with
-// tx its transactions, as bootstrap wires it: access's Authorizer,
-// identity's Accounts and MemberProfiles, converted, and the project
-// module's M3 cascade and transactional deletion publisher, each on pool.
+// newWorkspaceRoute is the workspace module as nerve serve wires it on pool
+// (composedOn), and the project module whose cascade it takes, with tx their
+// transactions.
 func newWorkspaceRoute(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager) moduleRoute {
 	t.Helper()
 	return newWorkspaceRouteWithPublisher(t, pool, tx, projectDeletionPublisher(t, pool))
@@ -37,13 +32,12 @@ func newWorkspaceRoute(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager) mo
 
 func newWorkspaceRouteWithPublisher(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, events shared.EventPublisher) moduleRoute {
 	t.Helper()
-	auth, identityPorts, provided := authorizerOn(pool), identity.Provide(pool), workspace.Provide(pool, nil)
-	projects := project.New(project.Deps{Caller: imageFixtureCaller{pool: pool}, ImageGate: fixtureProjectImageGate(), ImageBindings: projectFixtureImages{}, Images: projectFixtureImages{}, Events: events, Pool: pool, Tx: tx, Clock: clock.System{}, Authorizer: auth,
-		Workspaces: projectWorkspaces{directory: provided.WorkspaceDirectory}, Members: provided.WorkspaceMembers,
-		Issues: issue.Provide(pool, nil).IssueCascade, ListSettings: issue.Provide(pool, nil).ListSettings})
-	return newRoute(t, workspace.New(workspace.Deps{CallerLock: imageFixtureCaller{pool: pool}, Images: imageFixtureReader{}, MemberAvatars: imageFixtureReader{}, Events: events, Pool: pool, Tx: tx, Clock: clock.System{}, Logger: slog.New(slog.DiscardHandler),
-		Authorizer: auth, Accounts: workspaceAccounts{accounts: identityPorts.Accounts},
-		Profiles: workspaceProfiles{profiles: identityPorts.PublicProfiles}, Projects: projects.Cascade()}).Register)
+	c := composedOn(pool, moduleConfig)
+	projects := c.projectDeps()
+	projects.Tx, projects.Events = tx, events
+	d := c.workspaceDeps(project.New(projects))
+	d.Tx, d.Events, d.CallerLock = tx, events, imageFixtureCaller{pool: pool}
+	return newRoute(t, workspace.New(d).Register)
 }
 
 // Each ending runs every statement on its transaction's connection (M3

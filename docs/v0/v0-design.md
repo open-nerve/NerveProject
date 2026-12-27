@@ -708,7 +708,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - **读的用例**把判定之后自己的那一段整条比（`After`）：一页读几次不随行数涨，正是要看住的。
 - 互不相干的读彼此的先后、互不相干的写彼此的先后，不是规格，没有必要专门断言。
 
-**整程序测试的夹具**放在按职责命名的 `internal/bootstrap/*_fixture_test.go` 里；好几个文件要用的帮手不留在某条测试的文件里。通用的有 `app`（配置、起应用）、`http`、`db`、`locks`（持住行与表）、`jobs`、`interleaving`（两个写的交错）、`catalog`（从数据库的目录读表与外键）；各领域的有 `issue`、`collaboration`（评论、反应、关系、链接、描述）、`draft`、`intake`、`planning`、`notification`、`navigation`、`webhook`、`asset`、`project`，`issueWorld` 的方法跟着它的领域。
+**整程序测试的夹具**放在按职责命名的 `internal/bootstrap/*_fixture_test.go` 里；好几个文件要用的帮手不留在某条测试的文件里。通用的有 `app`（配置、起应用）、`http`、`db`、`locks`（持住行与表）、`jobs`、`interleaving`（两个写的交错）、`catalog`（从数据库的目录读表与外键）；各领域的有 `issue`、`collaboration`（评论、反应、关系、链接、描述）、`draft`、`intake`、`planning`、`notification`、`navigation`、`webhook`、`asset`、`project`，`issueWorld` 的方法跟着它的领域。只起一个模块的测试从 `composedOn` 取生产装配好的依赖，只换掉它要替换或要观察的端口，不另抄一份接线。
 
 M4/P7安全与异步证据见[行为矩阵](M4-issue-core/reviews/P7-issue-links-behavior-matrix.md)和[变异矩阵](M4-issue-core/reviews/P7-issue-links-mutation-matrix.md)：独立官方地址清单/首尾、IPv4嵌入/本机地址、全部DNS候选在dial前检查、固定IP/Host/SNI/证书及每跳重检，拒绝目标零dial；本机真实页面/图标、5秒共享预算、1MiB/64KiB解压后限额、charset与日志脱敏。真实PG/原事务InsertTx/worker、精确linkID+URL任务完成、标题/URL/删除交错和运行角色均有断言。I10是API故事，页面接入仍归P11/P14；没有以blocked结果外推零socket，也没有声称实际注入DB故障观察了River三次重试。启动后网卡/NAT/LB与普通公网端口边界由部署出站策略覆盖。
 

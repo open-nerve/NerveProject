@@ -15,7 +15,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	projectpg "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/postgres"
 	projectapp "github.com/open-nerve/NerveProject/server/internal/modules/project/app"
-	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -41,10 +40,8 @@ func TestDecideManyIsAuthorizeOnTheMatrixSeed(t *testing.T) {
 	d := prepareMatrix(t)
 	s := d.seeded.in(t)
 	pool := openPool(t, pgtest.NewDatabaseFrom(t, d.url))
-	wp, pp := workspace.Provide(pool, nil), project.Provide(pool, nil)
-	auth := access.New(access.Deps{WorkspaceRoles: wp.WorkspaceRoles, ProjectAccess: accessProjects{projects: pp.ProjectAccess}})
-	decider := access.NewDecider(access.DeciderDeps{WorkspaceRoles: wp.WorkspaceRolesMany,
-		ProjectAccess: accessProjectsMany{projects: pp.ProjectAccessMany}})
+	c := composedOn(pool, moduleConfig)
+	auth, decider := c.authorizer, c.notificationDeps().Readers.(notificationReaders).decider
 	ctx := context.Background()
 	accounts := make([]uuid.UUID, len(matrixAccounts))
 	for i, c := range matrixAccounts {

@@ -244,7 +244,7 @@ func TestIssueDeletionEventsCascade(t *testing.T) {
 				},
 			})
 			tx := postgres.NewTxManager(pool, cfg.Database.CommitTimeout)
-			module := newIssueModuleWithConfig(t, pool, tx, clock.System{}, events, newWriteGate(cfg.Issue.WriteGate), cfg)
+			module := newIssueModuleWithConfig(pool, tx, clock.System{}, events, newWriteGate(cfg.Issue.WriteGate), cfg)
 			route := newRouteWithTimeout(t, module.Register, cfg.Server.RequestTimeout)
 			route.answerWithin(t, w.contract, http.MethodPatch, "/api/v0/issues/"+ids[0].String(), w.ids["alice"], `{"name":"Event observer control"}`, 200)
 			if issueEventCount(t, w) != 1 {

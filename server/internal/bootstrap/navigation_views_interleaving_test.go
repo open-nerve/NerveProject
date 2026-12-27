@@ -3,19 +3,11 @@ package bootstrap
 import (
 	"reflect"
 	"testing"
-	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/access"
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
-	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
-	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
-	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -61,24 +53,13 @@ func TestViewWritesInterleave(t *testing.T) {
 	t.Run("another write of the view", func(t *testing.T) { twoWritesOfAView(t, w) })
 }
 
-// newNavigationRoute is the navigation module (navigation.New) on pool,
-// with tx its writes' transactions, read-only snapshots of its own for its
-// reads, the system's clock, the Authorizer on pool, and project's,
-// workspace's, issue's, access's and planning's ports converted, as
-// bootstrap wires them.
+// newNavigationRoute is the navigation module as nerve serve wires it on pool
+// (composedOn), with tx its writes' transactions.
 func newNavigationRoute(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager) moduleRoute {
 	t.Helper()
-	issues, projects, workspaces := issue.Provide(pool, nil), project.Provide(pool, nil), workspace.Provide(pool, nil)
-	readable := access.NewReadableProjects(access.ReadableDeps{WorkspaceRoles: workspaces.WorkspaceRoles,
-		Projects: accessMemberProjects{projects: projects.MemberProjectAccess}})
-	return newRoute(t, navigation.New(navigation.Deps{Pool: pool, Tx: tx,
-		ReadTx: postgres.NewTxManager(pool, 2*time.Second, postgres.ReadOnlySnapshot()), Clock: clock.System{}, Authorizer: authorizerOn(pool),
-		Projects:     projectsAs[navigation.ProjectFacts]{projects: projects.Projects, facts: navigationProjectFacts},
-		Workspaces:   workspaceIDs{directory: workspaces.WorkspaceDirectory},
-		ListSettings: issues.ListSettings, WorkspaceListSettings: issues.WorkspaceListSettings,
-		Readable: readable, ProjectTargets: navigationProjectTargets{targets: projects.NavigationTargets},
-		PlanningTargets: navigationPlanningTargets{targets: planning.Provide(pool, newPlanningProjects(projects)).NavigationTargets},
-	}).Register)
+	d := composedOn(pool, moduleConfig).navigationDeps()
+	d.Tx = tx
+	return newRoute(t, navigation.New(d).Register)
 }
 
 // writesView is the account name's method on path, a view's or a

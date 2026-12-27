@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"reflect"
 	"slices"
@@ -17,13 +16,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/access"
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	notificationriver "github.com/open-nerve/NerveProject/server/internal/modules/notification/adapter/river"
 	notificationdomain "github.com/open-nerve/NerveProject/server/internal/modules/notification/domain"
-	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
@@ -138,34 +133,12 @@ func waitNotificationDeletion(t *testing.T, pool *pgxpool.Pool, project uuid.UUI
 	})
 }
 
-// notificationDeps are the notification module's dependencies over pool as
-// newApp builds them, with cfg's job settings: the issue, the project, the
-// workspace and the access modules' ports, each from its own Provide,
-// converted; cfg's business clock and the transactions of its API.
-func notificationDeps(pool *pgxpool.Pool, cfg config.Config) notification.Deps {
-	workspaces, projects, issues := workspace.Provide(pool, nil), project.Provide(pool, nil), issue.Provide(pool, nil)
-	decider := access.NewDecider(access.DeciderDeps{WorkspaceRoles: workspaces.WorkspaceRolesMany,
-		ProjectAccess: accessProjectsMany{projects: projects.ProjectAccessMany}})
-	authorizer := access.New(access.Deps{WorkspaceRoles: workspaces.WorkspaceRoles, ProjectAccess: accessProjects{projects: projects.ProjectAccess}})
-	readable := access.NewReadableProjects(access.ReadableDeps{WorkspaceRoles: workspaces.WorkspaceRoles,
-		Projects: accessMemberProjects{projects: projects.MemberProjectAccess}})
-	tx := newTransactions(pool, cfg.Database)
-	return notification.Deps{Pool: pool, Issues: notificationIssues{issues.NotificationIssues},
-		Projects: notificationProjects{projects: projects.Projects, states: projects.NotificationStates}, Readers: notificationReaders{decider: decider},
-		JobTx: tx.jobs, RuntimeNow: time.Now, Logger: slog.New(slog.DiscardHandler),
-		Deletions:  newDeletions(tx, cfg.Cleanup),
-		Workspaces: workspaceIDs{directory: workspaces.WorkspaceDirectory}, Authorizer: authorizer,
-		Readable:  readable,
-		IssueRefs: notificationIssueRefs{issues: issues.IssueRefs, projects: projects.Projects},
-		Clock:     newClock(cfg), ReadTx: tx.snapshots, Tx: tx.requests}
-}
-
 // notificationJobsForTest are the notification module's request workers as
 // newApp registers them, for a test that runs its own Runner in place of the
 // app's: the writes it publishes enqueue notification.fanout, and its
 // deletion events notification.delete_rows too.
 func notificationJobsForTest(pool *pgxpool.Pool, cfg config.Config) []jobs.Job {
-	return notification.New(notificationDeps(pool, cfg)).Jobs()
+	return notification.New(composedOn(pool, cfg).notificationDeps()).Jobs()
 }
 
 // waitForFanouts returns once every notification.fanout job inserted so far

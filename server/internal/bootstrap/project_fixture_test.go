@@ -17,14 +17,11 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	projectapp "github.com/open-nerve/NerveProject/server/internal/modules/project/app"
-	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	workspacepg "github.com/open-nerve/NerveProject/server/internal/modules/workspace/adapter/postgres"
 	workspaceapp "github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	workspacedomain "github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
-	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
@@ -195,9 +192,9 @@ func newProjectRoute(t *testing.T, pool *pgxpool.Pool, auth shared.Authorizer, m
 
 func newProjectRouteWithPublisher(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, auth shared.Authorizer, members projectapp.WorkspaceMembers, events shared.EventPublisher) moduleRoute {
 	t.Helper()
-	return newRoute(t, project.New(project.Deps{Caller: imageFixtureCaller{pool: pool}, ImageGate: fixtureProjectImageGate(), ImageBindings: projectFixtureImages{}, Images: projectFixtureImages{}, Events: events, Pool: pool, Tx: tx, Clock: clock.System{}, Authorizer: auth,
-		Workspaces: projectWorkspaces{directory: workspace.Provide(pool, nil).WorkspaceDirectory}, Members: members,
-		Issues: issue.Provide(pool, nil).IssueCascade, ListSettings: issue.Provide(pool, nil).ListSettings}).Register)
+	d := composedOn(pool, moduleConfig).projectDeps()
+	d.Tx, d.Authorizer, d.Members, d.Events, d.Caller = tx, auth, members, events, imageFixtureCaller{pool: pool}
+	return newRoute(t, project.New(d).Register)
 }
 
 // seedMemberships puts the work item issue in its project's cycle Sprint

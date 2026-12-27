@@ -18,7 +18,6 @@ import (
 	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
-	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
@@ -351,7 +350,7 @@ func newIssueRouteWithPublisher(t *testing.T, pool *pgxpool.Pool, tx shared.TxMa
 
 func newIssueRouteWithGate(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events issueEvents, gate issueapp.WriteGate) moduleRoute {
 	t.Helper()
-	return newIssueRouteWithConfig(t, pool, tx, clock, events, gate, config.Config{Server: config.ServerConfig{RequestTimeout: 3 * time.Second}, Database: testDatabaseConfig, Issue: testIssueConfig})
+	return newIssueRouteWithConfig(t, pool, tx, clock, events, gate, moduleConfig)
 }
 
 // stateKept checks that state, which what names, is not deleted after its

@@ -189,7 +189,7 @@ func waitNavigationDeletion(t *testing.T, pool *pgxpool.Pool, scope string, id u
 // the app's: the deletion events it publishes enqueue navigation.delete_rows
 // too.
 func navigationDeletionJobsForTest(pool *pgxpool.Pool, cfg config.Config) []jobs.Job {
-	return navigation.New(navigation.Deps{Pool: pool, Deletions: newDeletions(newTransactions(pool, cfg.Database), cfg.Cleanup)}).Jobs()
+	return navigation.New(composedOn(pool, cfg).navigationDeps()).Jobs()
 }
 
 // lockedRow is one row a probe looks at: a table and its WHERE clause over

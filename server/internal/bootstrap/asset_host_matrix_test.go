@@ -4,12 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/access"
 	assetapp "github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	assetdomain "github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
@@ -22,15 +20,12 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// These are the actual module facades and actual access rules on API-created
-// hosts. No asset HTTP API or binding is claimed by this host-only matrix.
+// assetOwners are the modules' own rules of who may have a file on which of
+// their hosts, as the app hands them to asset.
 func assetOwners(w issueWorld) assetHostAccess {
-	wp, pp := workspace.Provide(w.pool, nil), project.Provide(w.pool, nil)
-	auth := access.New(access.Deps{WorkspaceRoles: wp.WorkspaceRoles, ProjectAccess: accessProjects{projects: pp.ProjectAccess}})
-	ws := workspace.New(workspace.Deps{Pool: w.pool, Authorizer: auth})
-	pr := project.New(project.Deps{Pool: w.pool, Authorizer: auth})
-	is := issue.New(issue.Deps{AttachmentReader: attachmentCounterOn(w.pool), AttachmentCounter: attachmentCounterOn(w.pool), Pool: w.pool, Authorizer: auth, Projects: newIssueProjects(pp), Workspaces: workspaceIDs{directory: wp.WorkspaceDirectory}, Logger: slog.New(slog.DiscardHandler)})
-	return assetHostAccess{ws.AssetAccess(), pr.AssetAccess(), is.AssetAccess()}
+	c := composedOn(w.pool, moduleConfig)
+	projects := project.New(c.projectDeps())
+	return assetHostAccess{workspace.New(c.workspaceDeps(projects)).AssetAccess(), projects.AssetAccess(), issue.New(c.issueDeps()).AssetAccess()}
 }
 
 func checkAssetOwner(t *testing.T, w issueWorld, a assetHostAccess, actor shared.Actor, q assetapp.HostRequest, h assetapp.Host) error {

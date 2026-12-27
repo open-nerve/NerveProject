@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
@@ -31,8 +32,11 @@ func holdPlanningDeletion(t *testing.T, pool *pgxpool.Pool, project uuid.UUID) p
 // (M6 P4 spec 2.5).
 func TestTheFreezesSchedule(t *testing.T) {
 	t.Parallel()
+	cfg := moduleConfig
+	cfg.Planning.FreezeInterval = 7 * time.Second
+	c := composedOn(nil, cfg)
 	var schedules []jobs.PeriodicSpec
-	for _, j := range planning.New(planning.Deps{LinkCrawls: noInserts{}, Deletions: newDeletions(newTransactions(nil, testDatabaseConfig), testCleanupConfig), FreezeInterval: 7 * time.Second}).Jobs() {
+	for _, j := range planning.New(c.planningDeps(issue.New(c.issueDeps()))).Jobs() {
 		if j.Periodic != nil {
 			schedules = append(schedules, *j.Periodic)
 		}
@@ -51,6 +55,6 @@ func TestTheFreezesSchedule(t *testing.T) {
 // app's: the deletion events it publishes enqueue planning.delete_rows too.
 // Its periodic freeze is not among them.
 func planningDeletionJobsForTest(pool *pgxpool.Pool, cfg config.Config) []jobs.Job {
-	return slices.DeleteFunc(planning.New(planning.Deps{Pool: pool, JobTx: newTransactions(pool, cfg.Database).jobs, LinkCrawls: noInserts{},
-		Deletions: newDeletions(newTransactions(pool, cfg.Database), cfg.Cleanup)}).Jobs(), func(j jobs.Job) bool { return j.Periodic != nil })
+	c := composedOn(pool, cfg)
+	return slices.DeleteFunc(planning.New(c.planningDeps(issue.New(c.issueDeps()))).Jobs(), func(j jobs.Job) bool { return j.Periodic != nil })
 }

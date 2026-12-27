@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
 	"slices"
 	"sync"
@@ -14,8 +13,6 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
-	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 )
 
@@ -92,6 +89,18 @@ func (d probedStats) ModuleItems(ctx context.Context, projectID, moduleID uuid.U
 	return items, err
 }
 
+// route is the planning module as nerve serve wires it on p's pool
+// (composedOn), its reads of the project's and the work items' modules through
+// p.
+func (p *progressProbe) route(t *testing.T) moduleRoute {
+	t.Helper()
+	c := composedOn(p.pool, moduleConfig)
+	d := c.planningDeps(issue.New(c.issueDeps()))
+	d.Projects = probedProjects{planningProjects: newPlanningProjects(c.project), p: p}
+	d.IssueStats = probedStats{planningIssues: planningIssues{stats: c.issue.PlanningStats}, p: p}
+	return newRoute(t, planning.New(d).Register)
+}
+
 // A cycle's and a module's progress read everything in one read-only
 // snapshot (M6 P4 spec 2.3): the project's facts, its states' groups and
 // the work items in one transaction, repeatable read and read only, the
@@ -104,13 +113,7 @@ func TestPlanningProgressReadsInOneSnapshot(t *testing.T) {
 	module := w.createModule(t, "alice", `{"name":"Core"}`, http.StatusCreated).ID
 	w.newWorkItemBy(t, "alice", w.web, `{"name":"A","cycle_id":"`+cycle.String()+`","module_ids":["`+module.String()+`"]}`)
 	probe := &progressProbe{pool: w.pool}
-	route := newRoute(t, planning.New(planning.Deps{Pool: w.pool, Tx: postgres.NewTxManager(w.pool, 2*time.Second),
-		ReadTx: postgres.NewTxManager(w.pool, 2*time.Second, postgres.ReadOnlySnapshot()), JobTx: postgres.NewTxManager(w.pool, 2*time.Second), LinkCrawls: noInserts{},
-		WriteGate: newWriteGate(testIssueConfig.WriteGate), Clock: clock.System{}, Authorizer: authorizerOn(w.pool),
-		Projects:      probedProjects{planningProjects: newPlanningProjects(project.Provide(w.pool, nil)), p: probe},
-		IssueStats:    probedStats{planningIssues: planningIssues{stats: issue.Provide(w.pool, nil).PlanningStats}, p: probe},
-		IssueTransfer: planningTransfer{transfer: issue.New(issue.Deps{Pool: w.pool, BatchEvents: discardIssueEvents{}, Logger: slog.New(slog.DiscardHandler)}).PlanningTransfer()},
-		ListSettings:  issue.Provide(w.pool, nil).ListSettings}).Register)
+	route := probe.route(t)
 	for _, path := range []string{"/api/v0/cycles/" + cycle.String() + "/progress", "/api/v0/modules/" + module.String() + "/progress"} {
 		probe.reads = nil
 		if _, rec := route.send(http.MethodGet, path, w.ids["alice"], ""); rec.Code != http.StatusOK {
