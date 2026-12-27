@@ -43,17 +43,25 @@ type NoLabelProps = {
   isMobile: boolean;
   noLabelBorder: boolean;
   fullWidth: boolean;
+  fullHeight: boolean;
   placeholderText?: string;
 };
 
-const NoLabel = observer(function NoLabel({ isMobile, noLabelBorder, fullWidth, placeholderText }: NoLabelProps) {
+const NoLabel = observer(function NoLabel({
+  isMobile,
+  noLabelBorder,
+  fullWidth,
+  fullHeight,
+  placeholderText,
+}: NoLabelProps) {
   const { t } = useTranslation();
 
   return (
     <Tooltip label={`${t("common.labels")}: ${t("common.none")}`} disabled={isMobile}>
       <div
         className={cn(
-          "flex h-full items-center justify-center gap-2 rounded-sm px-2.5 py-1 text-caption-sm-regular hover:bg-layer-1",
+          "flex items-center justify-center gap-2 rounded-sm px-2.5 py-1 text-caption-sm-regular hover:bg-layer-1",
+          fullHeight ? "h-full" : "h-5",
           noLabelBorder ? "rounded-none" : "border-[0.5px] border-strong",
           fullWidth && "w-full"
         )}
@@ -106,17 +114,20 @@ type LabelItemProps = {
   renderByDefault: boolean;
   disabled?: boolean;
   fullWidth: boolean;
+  fullHeight: boolean;
   noLabelBorder: boolean;
 };
 
-const LabelItem = observer(function LabelItem({ label, isMobile, disabled, fullWidth, noLabelBorder }: LabelItemProps) {
+const LabelItem = observer(function LabelItem(props: LabelItemProps) {
+  const { label, isMobile, disabled, fullWidth, fullHeight, noLabelBorder } = props;
   const { t } = useTranslation();
 
   return (
     <Tooltip label={`${t("common.labels")}: ${label?.name ?? ""}`} layout="stacked" disabled={isMobile}>
       <div
         className={cn(
-          "flex h-full max-w-full flex-shrink-0 items-center justify-center overflow-hidden rounded-sm px-2.5 text-caption-sm-regular hover:bg-layer-1",
+          "flex max-w-full flex-shrink-0 items-center justify-center overflow-hidden rounded-sm px-2.5 text-caption-sm-regular hover:bg-layer-1",
+          fullHeight ? "h-full" : "h-5",
           !disabled && "cursor-pointer",
           fullWidth && "w-full",
           noLabelBorder ? "rounded-none" : "border-[0.5px] border-strong"
@@ -183,6 +194,7 @@ export const IssuePropertyLabels = observer(function IssuePropertyLabels(props: 
             isMobile={isMobile}
             noLabelBorder={noLabelBorder}
             fullWidth={fullWidth}
+            fullHeight={fullHeight}
             placeholderText={placeholderText}
           />
         ) : value.length > maxRender ? (
@@ -210,6 +222,7 @@ export const IssuePropertyLabels = observer(function IssuePropertyLabels(props: 
                 renderByDefault={renderByDefault}
                 disabled={disabled}
                 fullWidth={fullWidth}
+                fullHeight={fullHeight}
                 noLabelBorder={noLabelBorder}
               />
             ))}

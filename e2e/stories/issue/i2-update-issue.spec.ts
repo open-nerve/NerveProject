@@ -102,8 +102,8 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
   await change({ priority: "high" }, () => page.getByRole("option", { name: "High", exact: true }).click());
   const members = page.getByText("Assignees", { exact: true }).locator("../..").getByRole("button");
   await members.click();
-  await change({ assignee_ids: [seed.member.id] }, () => page.getByRole("option", { name: /You$/ }).click());
-  await change({ assignee_ids: [seed.member.id, colleague.id] }, () =>
+  await change({ add_assignee_ids: [seed.member.id] }, () => page.getByRole("option", { name: /You$/ }).click());
+  await change({ add_assignee_ids: [colleague.id] }, () =>
     page
       .getByRole("option")
       .filter({ hasText: shownNameOf(colleague.email) })
@@ -111,8 +111,8 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
   );
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Labels: Edited detail", exact: true }).click();
-  await change({ label_ids: [bug.id] }, () => page.getByRole("option", { name: "Bug", exact: true }).click());
-  await change({ label_ids: [bug.id, ui.id] }, () => page.getByRole("option", { name: "UI", exact: true }).click());
+  await change({ add_label_ids: [bug.id] }, () => page.getByRole("option", { name: "Bug", exact: true }).click());
+  await change({ add_label_ids: [ui.id] }, () => page.getByRole("option", { name: "UI", exact: true }).click());
   await page.keyboard.press("Escape");
   await (
     [
@@ -160,8 +160,8 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
   ).toEqual([bug.id, ui.id].toSorted().map((id) => ({ id })));
 
   await members.click();
-  await change({ assignee_ids: [colleague.id] }, () => page.getByRole("option", { name: /You$/ }).click());
-  await change({ assignee_ids: [] }, () =>
+  await change({ remove_assignee_ids: [seed.member.id] }, () => page.getByRole("option", { name: /You$/ }).click());
+  await change({ remove_assignee_ids: [colleague.id] }, () =>
     page
       .getByRole("option")
       .filter({ hasText: shownNameOf(colleague.email) })
@@ -169,8 +169,8 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
   );
   await page.keyboard.press("Escape");
   const labels = page.getByText("Labels", { exact: true }).locator("../..");
-  await change({ label_ids: [ui.id] }, () => labels.getByRole("button", { name: "Bug", exact: true }).click());
-  await change({ label_ids: [] }, () => labels.getByRole("button", { name: "UI", exact: true }).click());
+  await change({ remove_label_ids: [bug.id] }, () => labels.getByRole("button", { name: "Bug", exact: true }).click());
+  await change({ remove_label_ids: [ui.id] }, () => labels.getByRole("button", { name: "UI", exact: true }).click());
   await page.getByRole("button", { name: "Add start date", exact: true }).hover();
   await change({ start_date: null }, () =>
     page.getByRole("button", { name: "Clear date: Add start date", exact: true }).click()
@@ -289,9 +289,11 @@ test("I2 (page): of two assignees who have left the project, a double click take
     await expect(row(gil)).toHaveCount(0);
     await open();
     await expect(row(leo)).toHaveCount(0);
-    // a double click quicker than nerve's answer asks for the same twice
+    // whatever the second press comes to before nerve's answer, it asks for nothing else
     expect(bodies.length).toBeGreaterThan(0);
-    expect(bodies.filter((body) => JSON.stringify(body) !== JSON.stringify({ assignee_ids: [gil.id] }))).toEqual([]);
+    expect(bodies.filter((body) => JSON.stringify(body) !== JSON.stringify({ remove_assignee_ids: [leo.id] }))).toEqual(
+      []
+    );
     expect(
       await db.query("SELECT assignee_id::text AS id FROM issue_assignees WHERE issue_id=$1 AND deleted_at IS NULL", [
         issue.id,

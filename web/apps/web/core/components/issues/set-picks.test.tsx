@@ -3,7 +3,7 @@
 // Several labels, people and modules picked one after another in the dropdowns of a row and of a cell of the table,
 // before nerve has answered the first: each is a change of its own, only those on their way wait, one that nerve
 // refuses is taken back alone, and the dropdown stays open all along. The dropdowns, the stores and HTTP are real.
-import { act } from "react";
+import { act, createElement } from "react";
 import { observer } from "mobx-react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -132,9 +132,9 @@ const those = (attribute: string) =>
     .toSorted();
 const press = (name: string) =>
   act(async () => {
-    options()
-      .find((option) => nameOf(option) === name)!
-      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+    const option = options().find((one) => nameOf(one) === name)!;
+    option.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+    option.click();
   });
 const changes = () => tab.nerve.calls.filter(({ method }) => method === "PATCH");
 const search = () => document.querySelector<HTMLInputElement>('input[role="combobox"]');
@@ -145,12 +145,17 @@ describe.each([
 ])("in %s", (_where, Drawn) => {
   it.each(Object.keys(SETS) as (keyof typeof SETS)[])("%s picked one after another all count", async (set) => {
     const { shown, ids, prefix } = SETS[set];
+    // a click on a row, or a card, opens its work item in the peek
+    const opened = vi.fn();
     await act(async () =>
       view.render(
         <StoreContext.Provider value={tab.app}>
           <MemoryRouter initialEntries={["/ws/projects/A/issues"]}>
             <Routes>
-              <Route path="/:workspaceSlug/projects/:projectId/issues" element={<Drawn shown={shown} />} />
+              <Route
+                path="/:workspaceSlug/projects/:projectId/issues"
+                element={createElement("div", { onClick: opened }, <Drawn shown={shown} />)}
+              />
             </Routes>
           </MemoryRouter>
         </StoreContext.Provider>
@@ -185,6 +190,7 @@ describe.each([
     expect([search(), those("aria-disabled"), those("aria-selected")]).toEqual([input, ["Cy"], ["Bo"]]);
     await answer(2, ["Bo", "Cy"]);
     expect([search(), those("aria-disabled"), those("aria-selected")]).toEqual([input, [], ["Bo", "Cy"]]);
+    if (Drawn === Row) expect(opened).not.toHaveBeenCalled();
     expect(changes().map(({ body }) => body)).toEqual(NAMES.map((name) => ({ [`add_${ids}`]: [`${prefix}${name}`] })));
   });
 });

@@ -332,17 +332,20 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
 
       {/* label */}
       <WithDisplayPropertiesHOC displayProperties={displayProperties} displayPropertyKey="labels">
-        <IssuePropertyLabels
-          issueName={issue.name}
-          projectId={issue?.project_id || null}
-          value={issue?.label_ids || []}
-          changing={changing}
-          onChange={handleLabel}
-          disabled={isReadOnly}
-          renderByDefault={isMobile}
-          hideDropdownArrow
-          maxRender={3}
-        />
+        {/* oxlint-disable-next-line jsx_a11y/click-events-have-key-events oxlint-disable-next-line jsx_a11y/no-static-element-interactions */}
+        <div className="max-w-full" onFocus={handleEventPropagation} onClick={handleEventPropagation}>
+          <IssuePropertyLabels
+            issueName={issue.name}
+            projectId={issue?.project_id || null}
+            value={issue?.label_ids || []}
+            changing={changing}
+            onChange={handleLabel}
+            disabled={isReadOnly}
+            renderByDefault={isMobile}
+            hideDropdownArrow
+            maxRender={3}
+          />
+        </div>
       </WithDisplayPropertiesHOC>
     </div>
   );
