@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { issueOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { projectOf, stateOf } from "@/store/project/fake-projects";
 import { json } from "@/lib/auth/fake-nerve";
+import { ModalCore } from "@nerve/ui";
 import { ShortcutHandler } from "@/components/power-k/core/shortcut-handler";
 import { TopNavPowerK } from "./top-nav-power-k";
 
@@ -220,3 +221,38 @@ it("the page's search command opens the panel and puts the focus in the box; a f
   await act(async () => root.render(null));
   expect(tab.app.powerK.openTopNavSearch).toBeNull();
 });
+
+it.each(["Escape", "a command picked with the arrow keys"])(
+  "the box closed by %s takes back no focus as a dialog opened since closes: the page's keys are the page's",
+  async (how) => {
+    vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
+    const palette = (isOpen: boolean) =>
+      act(async () => {
+        root.render(
+          <SWRConfig value={config}>
+            <TopNavPowerK />
+            <ModalCore isOpen={isOpen} handleClose={() => {}}>
+              <input aria-label="palette" />
+            </ModalCore>
+          </SWRConfig>
+        );
+        await vi.advanceTimersByTimeAsync(50);
+      });
+    await palette(false);
+    await type("held");
+    if (how === "Escape") await key("Escape");
+    else {
+      await tick(500);
+      await answer("a");
+      await key("ArrowDown");
+      await key("Enter");
+    }
+    expect(host.querySelector("[cmdk-list]")).toBeNull();
+    await palette(true);
+    await act(async () => document.querySelector<HTMLInputElement>('[aria-label="palette"]')!.focus());
+    await palette(false);
+    await tick(500);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).not.toBe(input());
+  }
+);
