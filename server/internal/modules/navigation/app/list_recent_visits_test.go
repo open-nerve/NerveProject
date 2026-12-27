@@ -59,9 +59,9 @@ func TestListRecentVisitsSheSees(t *testing.T) {
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("listed\n %+v\nwant\n %+v", got, want)
 			}
-			wantCalls(t, r.world, "begin read", "slug acme", "authorize alice recent_visit.read acme/-", "visits alice acme any",
+			wantRead(t, r.world, "recent_visit.read", "acme/-", "visits alice acme any",
 				"readable alice acme", "issue summaries "+r.idsOf([]uuid.UUID{task, chore, triaged, relic, toil, gone}),
-				"project targets "+r.idsOf([]uuid.UUID{web, attic, ops, lobby, gone}), "end read")
+				"project targets "+r.idsOf([]uuid.UUID{web, attic, ops, lobby, gone}))
 			wroteNoVisit(t, r)
 		})
 	}
@@ -101,7 +101,7 @@ func TestListRecentVisitsOfOneKind(t *testing.T) {
 		if got, err := r.listVisits().Execute(as(t), "acme", &kind); err != nil || len(got) != 0 {
 			t.Errorf("%s: listed %+v, %v; want none", kind, got, err)
 		}
-		wantCalls(t, r.world, "begin read", "slug acme", "authorize alice recent_visit.read acme/-", "visits alice acme "+string(kind), "end read")
+		wantRead(t, r.world, "recent_visit.read", "acme/-", "visits alice acme "+string(kind))
 	}
 }
 
@@ -118,17 +118,17 @@ func TestTheRefusalsOfAListOfRecentVisits(t *testing.T) {
 		if fields := fieldsOf(t, err); len(fields) != 1 || fields[0].Field != "entity_type" || fields[0].Code != shared.FieldInvalidFormat {
 			t.Errorf("%s: fields %+v; want entity_type's invalid_format alone", slug, fields)
 		}
-		wantCalls(t, r.world)
+		calledNothing(t, r.world)
 	}
 	for _, tt := range []struct {
 		name, slug string
 		decide     func(shared.Action, shared.Target, bool) (shared.Grant, error)
-		calls      []string
+		at         string // where it stopped
 	}{
-		{"a slug of none", "nowhere", nil, []string{"begin read", "slug nowhere", "end read"}},
+		{"a slug of none", "nowhere", nil, "slug nowhere"},
 		{"a workspace she is no member of", "acme", func(shared.Action, shared.Target, bool) (shared.Grant, error) {
 			return shared.Grant{}, shared.ErrNotVisible
-		}, []string{"begin read", "slug acme", "authorize alice recent_visit.read acme/-", "end read"}},
+		}, "authorize alice recent_visit.read acme/-"},
 	} {
 		r := newRecents()
 		if tt.decide != nil {
@@ -139,7 +139,7 @@ func TestTheRefusalsOfAListOfRecentVisits(t *testing.T) {
 			t.Errorf("%s: listed %+v; want none", tt.name, got)
 		}
 		wantSame(t, err, domain.ErrWorkspaceNotFound)
-		wantCalls(t, r.world, tt.calls...)
+		wantStoppedAt(t, r.world, "begin read", tt.at)
 	}
 	r := newRecents()
 	r.decide = guest

@@ -8,6 +8,8 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // Her favorite of each target is soft-deleted (spec 2.5, 2.7): deleted, and last changed, by her at the one moment read
@@ -23,7 +25,7 @@ func TestDeleteAFavorite(t *testing.T) {
 			if want := []deletion{{id: id, by: alice, at: moment}}; !reflect.DeepEqual(s.removals, want) {
 				t.Errorf("deleted %+v; want %+v", s.removals, want)
 			}
-			wantCalls(t, s.world, rowCalls(row, nil, nil, "now", "delete favorite "+row+" by alice")...)
+			sharedtest.WantWrites(t, s.calls, rowSteps(row, nil, "now", "delete favorite "+row+" by alice")...)
 		})
 	}
 }
@@ -51,7 +53,7 @@ func TestDeleteAFolderWithItsFavorites(t *testing.T) {
 	if slices.Sort(deleted); !slices.Equal(deleted, []string{"cyc", "mod", "work"}) {
 		t.Errorf("deleted %v; want work with cyc and mod", deleted)
 	}
-	wantCalls(t, s.world, rowCalls("work", nil, []string{"lock children work"}, "now", "delete favorite work by alice")...)
+	sharedtest.WantWrites(t, s.calls, rowSteps("work", nil, "lock children work", "now", "delete favorite work by alice")...)
 }
 
 // Every favorite she may not delete is refused before its locks as a change of it is (spec 2.7): one 404, the value an
@@ -65,7 +67,7 @@ func TestDeleteAFavoriteRefusals(t *testing.T) {
 			}
 			wantRefused(t, s.deleteFavorite().Execute(as(t), tt.row(a)), tt.want)
 			wroteNoFavorite(t, s)
-			wantCalls(t, s.world, tt.calls...)
+			wantStoppedAt(t, s.world, tt.at)
 		})
 	}
 }

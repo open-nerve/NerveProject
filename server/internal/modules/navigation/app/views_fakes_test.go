@@ -4,7 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -12,6 +13,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The accounts, the workspace, the project and the moment of the views' tests: alice calls, bob owns the views of
@@ -24,8 +26,7 @@ var (
 
 // world is the fakes of the ports of a call on the views, one value for all of them but the transactions and the
 // words: Workspaces, Projects, ViewReader, ViewLocker, ViewWriter, FavoriteCascades, the Authorizer and the Clock.
-// calls logs each call, in order, with the transaction it is in (begin and end), so a test holds the whole order of a
-// call's reads, locks, decisions, clock and writes.
+// calls logs each call, in order, with the transaction it is in (begin and end).
 type world struct {
 	calls []string
 	names map[uuid.UUID]string
@@ -267,11 +268,43 @@ func wroteNothing(t *testing.T, w *world) {
 	}
 }
 
-// wantCalls fails t unless the world's calls are want, in order.
-func wantCalls(t *testing.T, w *world, want ...string) {
+// decided are alice's decision on action and target before her write's transaction, and in it again: the steps of the
+// lock paths a test of a write names, whatever is read and locked around them, which locks_test.go and
+// favorite_locks_test.go pin.
+func decided(action, target string) []string {
+	decision := "authorize alice " + action + " " + target
+	return []string{decision, "begin write", decision}
+}
+
+// wantRead fails t unless alice's read was one transaction, in which action was decided on target and, after it, own
+// was read, call for call: each read once, whatever the rows.
+func wantRead(t *testing.T, w *world, action, target string, own ...string) {
 	t.Helper()
-	if !reflect.DeepEqual(w.calls, want) {
-		t.Errorf("calls:\n got %q\nwant %q", w.calls, want)
+	if slices.Index(w.calls, "begin read") != 0 {
+		t.Errorf("calls %q; want them all in the read's transaction", w.calls)
+	}
+	if got, want := sharedtest.After(t, w.calls, "authorize alice "+action+" "+target), append(own, "end read"); !slices.Equal(got, want) {
+		t.Errorf("after its decision, calls\n%q\nwant\n%q", got, want)
+	}
+}
+
+// wantStoppedAt fails t unless w's calls have steps in order and the last of them is the last call of all, the end of
+// its transaction apart, with no write and no reading of the clock but those among them.
+func wantStoppedAt(t *testing.T, w *world, steps ...string) {
+	t.Helper()
+	calls := w.calls
+	if n := len(calls); n > 0 && strings.HasPrefix(calls[n-1], "end ") {
+		calls = calls[:n-1]
+	}
+	sharedtest.WantWrites(t, calls, steps...)
+	sharedtest.WantStoppedAt(t, calls, steps...)
+}
+
+// calledNothing fails t unless w called no port.
+func calledNothing(t *testing.T, w *world) {
+	t.Helper()
+	if len(w.calls) != 0 {
+		t.Errorf("calls %q; want none", w.calls)
 	}
 }
 

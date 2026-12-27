@@ -8,36 +8,20 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
-
-// recordCalls are a recording's calls (spec 2.7, 2.8): place, the reads of its target's place, and see, of what she
-// sees of it; before the locks, place, recent_visit.write's decision on the workspace and see; then, in the
-// recording's transaction, the workspace's FOR SHARE and the decision again, the project's FOR SHARE, place and see
-// again under them, the advisory lock of her visits in the workspace, its last lock, the moment, read once after it,
-// the write and the trim.
-func recordCalls(place, see []string, kind domain.RecentVisitKind, target string) []string {
-	calls := append(append([]string(nil), place...), "authorize alice recent_visit.write acme/-")
-	calls = append(calls, see...)
-	calls = append(calls, "begin write", "share workspace acme", "authorize alice recent_visit.write acme/-", "share project web")
-	calls = append(calls, place...)
-	calls = append(calls, see...)
-	return append(calls, "lock visits alice acme", "now", "record "+string(kind)+" "+target+" by alice", "trim alice acme 20", "end write")
-}
 
 // A visit of each kind is recorded, 204 (spec 2.4, 2.5): hers, in the target's workspace and project (the project
 // itself for a project's), of the target, a new id, visited at the one moment read after the last lock, written by
-// her; then her visits in the workspace past the cap are trimmed. Each takes its locks in spec 2.8's order and reads
-// its target again under them: the workspace, the project, the advisory lock last, then the clock, the write, the
-// trim.
+// her; then her visits in the workspace past the cap are trimmed.
 func TestRecordARecentVisitOfEachKind(t *testing.T) {
 	for _, tt := range []struct {
-		name       string
-		kind       domain.RecentVisitKind
-		id         uuid.UUID
-		place, see []string
+		name string
+		kind domain.RecentVisitKind
+		id   uuid.UUID
 	}{
-		{"a work item", domain.RecentVisitIssue, task, []string{"issue places task"}, []string{"readable alice acme", "issue summaries task"}},
-		{"a project", domain.RecentVisitProject, web, []string{"project targets web"}, []string{"readable alice acme"}},
+		{"a work item", domain.RecentVisitIssue, task},
+		{"a project", domain.RecentVisitProject, web},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := newRecents()
@@ -55,7 +39,8 @@ func TestRecordARecentVisitOfEachKind(t *testing.T) {
 			if !reflect.DeepEqual(r.trims, []trimmed{{alice, acme, domain.RecentVisitCap}}) {
 				t.Errorf("trimmed %+v; want alice's in acme past 20", r.trims)
 			}
-			wantCalls(t, r.world, recordCalls(tt.place, tt.see, tt.kind, r.name(tt.id))...)
+			sharedtest.WantWrites(t, r.calls, append(decided("recent_visit.write", "acme/-"),
+				"lock visits alice acme", "now", "record "+string(tt.kind)+" "+r.name(tt.id)+" by alice", "trim alice acme 20", "end write")...)
 		})
 	}
 }
@@ -167,7 +152,7 @@ func TestTheRefusalOrderOfARecording(t *testing.T) {
 			t.Errorf("%s: fields %+v; want entity_type's invalid_format alone", tt.name, fields)
 		}
 		wroteNoVisit(t, r)
-		wantCalls(t, r.world)
+		calledNothing(t, r.world)
 	}
 	r := newRecents()
 	if err := r.recordVisit().Execute(t.Context(), "page", task); err == nil || len(r.calls) != 0 {
