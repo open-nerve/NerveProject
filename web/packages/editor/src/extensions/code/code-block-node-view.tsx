@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 import { Tooltip } from "@nerve/propel/tooltip";
-import { cn } from "@nerve/utils";
+import { cn, copyTextToClipboard } from "@nerve/utils";
 
 type Props = {
   node: ProseMirrorNode;
@@ -19,22 +19,22 @@ type Props = {
 
 export function CodeBlockComponent({ node }: Props) {
   const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
+  const [copy, setCopy] = useState<"copied" | "failed">();
   // The copied mark's reset, ended with the code block so it never sets state on an unmounted view.
   const copiedReset = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(copiedReset.current), []);
 
-  const copyToClipboard = async (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
+  const copyToClipboard = async () => {
+    clearTimeout(copiedReset.current);
+    setCopy(undefined);
     try {
-      await navigator.clipboard.writeText(node.textContent);
-      setCopied(true);
-      clearTimeout(copiedReset.current);
-      copiedReset.current = setTimeout(() => setCopied(false), 1000);
+      await copyTextToClipboard(node.textContent);
+      setCopy("copied");
+      copiedReset.current = setTimeout(() => setCopy(undefined), 1000);
     } catch {
-      setCopied(false);
+      // the browser did not let the page write the clipboard
+      setCopy("failed");
     }
-    e.preventDefault();
-    e.stopPropagation();
   };
 
   return (
@@ -47,18 +47,27 @@ export function CodeBlockComponent({ node }: Props) {
           className={cn(
             "group/button focus-visible:outline-accent-primary absolute top-2 right-2 z-10 flex size-8 items-center justify-center rounded-md border border-subtle bg-layer-1 opacity-0 backdrop-blur-sm transition duration-150 ease-in-out group-hover/code:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2",
             {
-              "bg-success-subtle hover:bg-success-subtle-1 active:bg-success-subtle-1": copied,
+              "bg-success-subtle hover:bg-success-subtle-1 active:bg-success-subtle-1": copy === "copied",
             }
           )}
-          onClick={(e) => void copyToClipboard(e)}
+          onClick={() => void copyToClipboard()}
         >
-          {copied ? (
+          {copy === "copied" ? (
             <TickOutline className="h-3 w-3 text-success-primary" />
           ) : (
             <CopyOutline className="h-3 w-3 text-tertiary group-hover/button:text-primary" />
           )}
         </button>
       </Tooltip>
+      {copy === "failed" && (
+        <span
+          role="alert"
+          contentEditable={false}
+          className="absolute top-2 right-12 z-10 flex h-8 items-center rounded-md border border-subtle bg-layer-1 px-2 text-11 text-danger-primary"
+        >
+          {t("editor.copy_code_failed")}
+        </span>
+      )}
 
       <pre className="my-2 rounded-lg bg-layer-3 p-4 text-primary">
         <NodeViewContent as="code" className="whitespace-pre-wrap" />
