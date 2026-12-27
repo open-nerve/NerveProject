@@ -87,7 +87,7 @@ test("H11 (page): bob, a member of Web who did not submit it, adds a link to the
 
   // His link, added by the named button: listed by its title once nerve has it, its crawl's refusal read in turn.
   const specURL = "http://169.254.169.254/h11/spec";
-  await detail.getByRole("button", { name: "Add link", exact: true }).click();
+  await detail.getByRole("button", { name: "Add link", exact: true }).first().click();
   const adding = page.getByRole("dialog", { name: "Add link", exact: true });
   await adding.getByRole("textbox", { name: "URL", exact: true }).fill(specURL);
   await adding.getByRole("textbox", { name: /^Display title/ }).fill("Spec");
