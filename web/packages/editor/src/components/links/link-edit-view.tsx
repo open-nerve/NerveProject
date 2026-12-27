@@ -10,7 +10,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "@nerve/i18n";
 import { cn, isComposing } from "@nerve/utils";
 // components
-import type { LinkViewProps, LinkViews } from "@/components/links";
+import type { LinkViewProps } from "@/components/links";
 // helpers
 import { toLinkUrl } from "@/helpers/link-url";
 
@@ -57,12 +57,7 @@ function InputView({ label, value, placeholder, onChange, focusOnOpen, error }: 
   );
 }
 
-type LinkEditViewProps = {
-  viewProps: LinkViewProps;
-  switchView: (view: LinkViews) => void;
-};
-
-export function LinkEditView({ viewProps }: LinkEditViewProps) {
+export function LinkEditView({ viewProps }: { viewProps: LinkViewProps }) {
   const { editor, from, to, url: initialUrl, text: initialText, closeLinkView } = viewProps;
   const { t } = useTranslation();
 

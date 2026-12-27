@@ -230,7 +230,6 @@ describe("the real editor's interactive hosts", () => {
           { onSubmit: submit },
           createElement(LinkEditView, {
             viewProps: { editor, from: 1, to: 5, url: "https://example.com", text: "Link", closeLinkView: closed },
-            switchView: () => {},
           })
         )
       )

@@ -9,6 +9,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
 const write = vi.fn(async () => {});
 const switched = vi.fn();
+const closed = vi.fn();
 const submitted = vi.fn((event: Event) => event.preventDefault());
 
 beforeEach(() => {
@@ -28,7 +29,7 @@ async function mount(editable: boolean) {
   const form = document.body.appendChild(document.createElement("form"));
   form.addEventListener("submit", submitted);
   root = createRoot(form);
-  const viewProps = { editor, from: 5, to: 9, url: "https://example.com", text: "Link", closeLinkView: () => {} };
+  const viewProps = { editor, from: 5, to: 9, url: "https://example.com", text: "Link", closeLinkView: closed };
   await act(async () => root.render(<LinkPreview viewProps={viewProps} switchView={switched} />));
   return editor;
 }
@@ -41,11 +42,23 @@ it("names what each of its buttons does to the link, which submits no form aroun
   expect(names()).toEqual(["Copy link", "Edit link", "Remove link"]);
   await press("Copy link");
   expect(write).toHaveBeenCalledExactlyOnceWith("https://example.com");
+  expect(closed).toHaveBeenCalledOnce();
   await press("Edit link");
   expect(switched).toHaveBeenCalledExactlyOnceWith("LinkEditView");
   await press("Remove link");
   expect(editor.view.dom.querySelector("a")).toBeNull();
   expect(submitted).not.toHaveBeenCalled();
+});
+
+it("stays and says so when the browser lets the page copy nothing, until a copy goes through", async () => {
+  await mount(true);
+  write.mockRejectedValueOnce(new DOMException("Write permission denied.", "NotAllowedError"));
+  await press("Copy link");
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe("The link could not be copied. Try again.");
+  expect(closed).not.toHaveBeenCalled();
+  await press("Copy link");
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+  expect(closed).toHaveBeenCalledOnce();
 });
 
 it("offers the copy alone of a link that may not be changed", async () => {

@@ -4,11 +4,13 @@
  * See the LICENSE file for details.
  */
 
+import { useState } from "react";
 import type { ComponentType, SVGProps } from "react";
 import { CopyOutline, EditOutline, GlobeOutline, UnlinkOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 import { Tooltip } from "@nerve/propel/tooltip";
+import { copyTextToClipboard } from "@nerve/utils";
 // components
 import type { LinkViewProps, LinkViews } from "@/components/links";
 
@@ -38,15 +40,22 @@ export function LinkPreview({
 }) {
   const { editor, from, to, url } = viewProps;
   const { t } = useTranslation();
+  const [copyFailed, setCopyFailed] = useState(false);
 
   const removeLink = () => {
     editor.view.dispatch(editor.state.tr.removeMark(from, to, editor.schema.marks.link));
     viewProps.closeLinkView();
   };
 
-  const copyLinkToClipboard = () => {
-    navigator.clipboard.writeText(url);
-    viewProps.closeLinkView();
+  const copyLinkToClipboard = async () => {
+    setCopyFailed(false);
+    try {
+      await copyTextToClipboard(url);
+      viewProps.closeLinkView();
+    } catch {
+      // the browser did not let the page write the clipboard
+      setCopyFailed(true);
+    }
   };
 
   return (
@@ -60,7 +69,11 @@ export function LinkPreview({
         <GlobeOutline width={14} height={14} className="inline-block" />
         <p>{url?.length > 40 ? url.slice(0, 40) + "..." : url}</p>
         <div className="flex gap-2">
-          <LinkAction icon={CopyOutline} label={t("common.actions.copy_link")} onClick={copyLinkToClipboard} />
+          <LinkAction
+            icon={CopyOutline}
+            label={t("common.actions.copy_link")}
+            onClick={() => void copyLinkToClipboard()}
+          />
           {editor.isEditable && (
             <>
               <LinkAction icon={EditOutline} label={t("editor.link.edit")} onClick={() => switchView("LinkEditView")} />
@@ -68,6 +81,7 @@ export function LinkPreview({
             </>
           )}
         </div>
+        {copyFailed && <span role="alert">{t("editor.link.copy_failed")}</span>}
       </div>
     </div>
   );

@@ -25,7 +25,6 @@ const mount = async (): Promise<Editor> => {
     root.render(
       <LinkEditView
         viewProps={{ editor, from: 5, to: 9, url: "https://example.com", text: "Link", closeLinkView: closed }}
-        switchView={() => {}}
       />
     )
   );

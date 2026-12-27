@@ -26,10 +26,6 @@ export function LinkView(props: LinkViewProps & { style: CSSProperties }) {
   const [currentView, setCurrentView] = useState<LinkViews>(props.view ?? "LinkPreview");
   const [prevFrom, setPrevFrom] = useState(props.from);
 
-  const switchView = (view: LinkViews) => {
-    setCurrentView(view);
-  };
-
   useEffect(() => {
     if (props.from !== prevFrom) {
       setCurrentView("LinkPreview");
@@ -39,8 +35,8 @@ export function LinkView(props: LinkViewProps & { style: CSSProperties }) {
 
   return (
     <>
-      {currentView === "LinkPreview" && <LinkPreview viewProps={props} switchView={switchView} />}
-      {currentView === "LinkEditView" && <LinkEditView viewProps={props} switchView={switchView} />}
+      {currentView === "LinkPreview" && <LinkPreview viewProps={props} switchView={setCurrentView} />}
+      {currentView === "LinkEditView" && <LinkEditView viewProps={props} />}
     </>
   );
 }
