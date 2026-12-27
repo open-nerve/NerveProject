@@ -4238,13 +4238,13 @@
     {
       "id": "role-by-name",
       "phase": "M8/P7",
-      "why": "页面给不给看、让不让做，按 nerve 的动作名问，不按角色问：权限 store 的 can(\"issue.update\", …) 与 web/apps/web/core/lib/permissions.ts 的 allows，角色只写在那一份表里，动作名与服务端 access/domain/rules.go 的一样；规则之外只看角色的几处用同一份的 isAdmin、isGuest、isMemberOrAdmin，按项写着给谁看的（设置页、侧栏）用 isOpenTo。页面里写角色的列表或拿角色与 5、15、20 比，服务端改一条规则时没有名字可搜，漏改的地方按钮点不动或该有的人看不到。拦的是：角色的三个枚举与 EUserPermissionsLevel，名字以 role 结尾的值与 5、15、20 比，这三个数的列表上调 includes。角色选择框列出的三个角色（PROJECT_ROLES、WORKSPACE_ROLES）是给人选的值，不算；测试与替身不算",
+      "why": "页面给不给看、让不让做，按 nerve 的动作名问，不按角色问：权限 store 的 can(\"issue.update\", …) 与 web/apps/web/core/lib/permissions.ts 的 allows，角色只写在那一份表里，动作名与服务端 access/domain/rules.go 的一样；规则之外只看角色的几处用同一份的 isAdmin、isGuest、isMemberOrAdmin，按项写着给谁看的（设置页、侧栏）用 isOpenTo。页面里写角色的列表或拿角色与 5、15、20 比，服务端改一条规则时没有名字可搜，漏改的地方按钮点不动或该有的人看不到。拦的是：角色的三个枚举与 EUserPermissionsLevel，名字以 role 结尾的值、名字里带 role 的函数给出的值与 5、15、20 比，这三个数的列表上调 includes。角色选择框列出的三个角色（PROJECT_ROLES、WORKSPACE_ROLES）是给人选的值，不算；测试与替身不算",
       "files": {
         "source": "^web/apps/web/(?:app|core)/(?!lib/permissions\\.ts$)(?!.*\\.test\\.[jt]sx?$)(?!.*/fake-[^/]*$).*\\.[jt]sx?$",
         "flags": ""
       },
       "content": {
-        "source": "\\bEUser(?:Permissions(?:Level)?|ProjectRoles|WorkspaceRoles)\\b|[rR]ole\\)?\\s*(?:[=!]==?|[<>]=?)\\s*(?:5|15|20)\\b|\\b(?:5|15|20)\\s*(?:[=!]==?|[<>]=?)\\s*[\\w.?]*[rR]ole\\b|\\[\\s*(?:5|15|20)(?:\\s*,\\s*(?:5|15|20))*\\s*,?\\s*\\](?:\\s*as const\\))?\\s*\\.includes\\(",
+        "source": "\\bEUser(?:Permissions(?:Level)?|ProjectRoles|WorkspaceRoles)\\b|[rR]ole\\)?\\s*(?:[=!]==?|[<>]=?)\\s*(?:5|15|20)\\b|\\b(?:5|15|20)\\s*(?:[=!]==?|[<>]=?)\\s*[\\w.?]*[rR]ole(?:\\b|\\w*\\()|[rR]ole\\w*\\((?:[^()]|\\([^()]*\\))*\\)\\s*(?:[=!]==?|[<>]=?)\\s*(?:5|15|20)\\b|\\[\\s*(?:5|15|20)(?:\\s*,\\s*(?:5|15|20))*\\s*,?\\s*\\](?:\\s*as const\\))?\\s*\\.includes\\(",
         "flags": ""
       },
       "samples": {
@@ -4256,7 +4256,10 @@
           "      (!projectId && workspace.role !== 15 && workspace.role !== 20)",
           "  return project.member_role >= 15;",
           "  if (20 === workspaceRole) return true;",
-          "  return [20, 15].includes(role);"
+          "  return [20, 15].includes(role);",
+          "      this.root.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspace.slug, host.projectID) === 20",
+          "  if (roleIn(\n    projectOf(issue),\n    workspaceSlug\n  ) >= 15)",
+          "  return 20 === getWorkspaceRoleByWorkspaceSlug(workspaceSlug);"
         ],
         "miss": [
           "  const canCreate = can(\"label.create\", workspaceSlug, projectId);",
@@ -4265,7 +4268,9 @@
           "export const PROJECT_ROLES: ProjectRole[] = [5, 15, 20];",
           "  setValue(`members.${index}.role`, memberships?.[val]?.role ?? 5);",
           "  const visible = items.filter((item) => isOpenTo(item, role));",
-          "  if (rows.length > 20) return;"
+          "  if (rows.length > 20) return;",
+          "  const role = getWorkspaceRoleByWorkspaceSlug(workspaceSlug);",
+          "  return isAdmin(getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId));"
         ],
         "files": {
           "hit": [

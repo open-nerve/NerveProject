@@ -3,7 +3,7 @@ import { makeObservable, observable, reaction, runInAction } from "mobx";
 import type { RootStore } from "@/store/root.store";
 import type { DetailRegistration } from "@/store/issue/issue-details/resource";
 import { inIntake, intakeEditableBy } from "@/lib/intake/status";
-import { allows } from "@/lib/permissions";
+import { allows, isAdmin } from "@/lib/permissions";
 export type ContentHost =
   | { kind: "issue" | "new_comment"; workspaceID: string; projectID: string; issueID: string }
   | { kind: "comment"; workspaceID: string; projectID: string; issueID: string; commentID: string }
@@ -91,7 +91,7 @@ export class ContentView implements DetailRegistration {
       !!project &&
       !project.archived_at &&
       !!workspace &&
-      this.root.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspace.slug, host.projectID) === 20
+      isAdmin(this.root.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspace.slug, host.projectID))
     );
   }
   affects(workspaceID: string, projectID?: string): boolean {
