@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
+import { FakeNerve, answered, json, problem } from "@/lib/auth/fake-nerve";
 import { StoreContext } from "@/lib/store-context";
 import { invitationOf, loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
 import { RootStore } from "@/store/root.store";
@@ -18,8 +18,16 @@ import { WorkspaceMembersList } from "./members-list";
 vi.mock("@/lib/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
+const held = vi.hoisted(() => ({ session: { status: "signed-in", loginId: "" } }));
+vi.mock("@/lib/auth/api-client", () => ({
+  tokenManager: {
+    get state() {
+      return held.session;
+    },
+  },
+  publicClient: {},
+}));
+vi.mock("@/lib/auth/use-session", () => ({ useSession: () => held.session }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/ui/loader/settings/members", () => ({ MembersSettingsLoader: () => <p>loading</p> }));
@@ -28,6 +36,7 @@ const [acme, beta] = [workspaceOf("acme", { role: 20 }), workspaceOf("beta", { r
 
 let nerve: FakeNerve, app: RootStore, host: HTMLDivElement, root: Root;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let logins = 0;
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal(
@@ -39,6 +48,8 @@ beforeEach(async () => {
     }
   );
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
+  // SWR keeps a login's answers: a login of its own for each test
+  held.session = { status: "signed-in", loginId: `login-${++logins}` };
   nerve = new FakeNerve();
   app = new RootStore(nerve.client());
   await loadWorkspaces(nerve, app.workspaceRoot, [acme, beta]);
@@ -97,6 +108,20 @@ const click = (button: HTMLElement | undefined) => act(async () => button?.click
 /** The button or the menu's item that says text. */
 const saying = (text: string) =>
   [...document.querySelectorAll<HTMLElement>("button, [role=menuitem]")].find((one) => one.textContent === text);
+
+it("says why the members could not be read, and reads them again", async () => {
+  await show();
+  const reads = () => nerve.to("/api/v0/workspaces/beta/members");
+  expect(reads()).toHaveLength(1);
+  await act(async () => reads()[0]?.answer(problem(503, "server_busy")));
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
+  expect(host.textContent).not.toContain("loading");
+  await click(saying("common.retry"));
+  expect(reads()).toHaveLength(2);
+  await act(async () => reads()[1]?.answer(json(200, { data: [membershipOf("bob", {}, "beta")] })));
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+  expect(named()).toEqual(["bob"]);
+});
 
 it("asks before it removes an invitation, by words of its own, and removes it once confirmed", async () => {
   await loadWorkspaceMembers(nerve, app.memberRoot, beta, [membershipOf("bob", {}, "beta")]);

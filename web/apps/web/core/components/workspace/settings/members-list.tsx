@@ -12,6 +12,7 @@ import { Collapsible } from "@makeplane/propel/components/collapsible";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { CountChip } from "@/components/common/count-chip";
+import { ReadFailure } from "@/components/common/read-failure";
 import { MembersSettingsLoader } from "@/components/ui/loader/settings/members";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
@@ -34,11 +35,14 @@ export const WorkspaceMembersList = observer(function WorkspaceMembersList(props
     workspace: { getMemberships, getSearchedWorkspaceMemberIds, getSearchedWorkspaceInvitationIds },
   } = useMember();
   const { t } = useTranslation();
-  useMembersSettingsFetch(workspaceSlug);
+  const read = useMembersSettingsFetch(workspaceSlug);
 
   // the route's workspace's own, not the router store's, which follows the route one commit late
   const memberships = workspaceSlug ? getMemberships(workspaceSlug) : undefined;
-  if (!workspaceSlug || !memberships) return <MembersSettingsLoader />;
+  if (!workspaceSlug || !memberships) {
+    if (read.error !== undefined) return <ReadFailure error={read.error} onRetry={() => void read.mutate()} />;
+    return <MembersSettingsLoader />;
+  }
 
   // derived values
   const searchedMembers = getSearchedWorkspaceMemberIds(workspaceSlug, searchQuery).map((id) => memberships[id]);
