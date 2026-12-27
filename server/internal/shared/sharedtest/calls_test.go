@@ -1,0 +1,95 @@
+package sharedtest_test
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
+)
+
+// The calls of a write, as the use cases' fakes log them.
+var written = []string{"Find web outside tx", "Authorize alice issue.write outside tx", "Begin", "Lock web", "Find web",
+	"Authorize alice issue.write", "Now", "UpdateIssue 7 a name", "Publish issue.updated"}
+
+// Each assertion lets through what it names and fails what it does not:
+// a step missing, before its place, on the other side of the transaction, or
+// whose name only begins the call's.
+func TestTheAssertionsTellTheCallsApart(t *testing.T) {
+	order := func(steps ...string) func(testing.TB, []string) {
+		return func(t testing.TB, calls []string) { sharedtest.WantOrder(t, calls, steps...) }
+	}
+	none := func(steps ...string) func(testing.TB, []string) {
+		return func(t testing.TB, calls []string) { sharedtest.WantNone(t, calls, steps...) }
+	}
+	stopped := func(step string) func(testing.TB, []string) {
+		return func(t testing.TB, calls []string) { sharedtest.WantStoppedAt(t, calls, step) }
+	}
+	for _, tt := range []struct {
+		name  string
+		check func(testing.TB, []string)
+		calls []string
+		want  []string // what each failure names, none when it passes
+	}{
+		{"the order, others between", order("Lock web", "Authorize alice issue.write", "Now", "UpdateIssue"), written, nil},
+		{"a call by its name alone", order("Begin", "Lock", "UpdateIssue 7"), written, nil},
+		{"outside the transaction, by name and by arguments", order("Find outside tx", "Authorize alice outside tx", "Begin"), written, nil},
+		{"the same call twice", order("Find web outside tx", "Find web"), written, nil},
+		{"out of order", order("Now", "Lock"), written, []string{`no "Lock" after Now`}},
+		{"called before the lock only", order("Lock", "Find"), slices.Concat(written[:4], []string{"Now"}), []string{`no "Find" after Lock`}},
+		{"called outside the transaction only", order("Find"), written[:2], []string{`no "Find"`}},
+		{"called inside the transaction only", order("Now outside tx"), written, []string{`no "Now outside tx"`}},
+		{"a longer name", order("Update"), written, []string{`no "Update"`}},
+		{"a longer argument", order("Lock we"), written, []string{`no "Lock we"`}},
+		{"a step once, asked for twice", order("Now", "Now"), written, []string{`no "Now" after Now`}},
+		{"no calls", order("Begin"), nil, []string{"the calls were none"}},
+
+		{"none of these", none("Enter", "Insert", "Update"), written, nil},
+		{"one of these", none("Enter", "Now", "Lock"), written, []string{`"Now"`, `"Lock"`}},
+		{"one outside the transaction", none("Find"), written[:2], []string{`"Find"`}},
+		{"outside the transaction is allowed", none("Lock outside tx"), written, nil},
+		{"outside the transaction is not", none("Find outside tx"), written, []string{`"Find outside tx"`}},
+
+		{"stopped at its last call", stopped("Publish"), written, nil},
+		{"stopped outside the transaction", stopped("Authorize outside tx"), written[:2], nil},
+		{"went on", stopped("Now"), written, []string{`2 calls after the first "Now"`}},
+		{"called again at the end", stopped("Now"), slices.Concat(written, []string{"Now"}), []string{`3 calls after the first "Now"`}},
+		{"never got there", stopped("Insert"), written, []string{`no "Insert"`}},
+		{"stopped before the transaction instead", stopped("Authorize"), written[:2], []string{`no "Authorize"`}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var got failures
+			tt.check(&got, tt.calls)
+			if len(got.said) != len(tt.want) {
+				t.Fatalf("failed with %q, want %d failures", got.said, len(tt.want))
+			}
+			for i, said := range got.said {
+				if !strings.Contains(said, tt.want[i]) {
+					t.Errorf("failed with %q, want it to name %s", said, tt.want[i])
+				}
+			}
+		})
+	}
+}
+
+// A failure lists the calls one a line, in full.
+func TestAFailureListsTheCalls(t *testing.T) {
+	var got failures
+	sharedtest.WantOrder(&got, written, "Begin", "Enter")
+	if want := "no \"Enter\" after Begin; the calls were:\n  " + strings.Join(written, "\n  "); len(got.said) != 1 || got.said[0] != want {
+		t.Errorf("failed with %q, want %q", got.said, want)
+	}
+}
+
+// failures is a testing.TB that keeps what an assertion fails with.
+type failures struct {
+	testing.TB
+	said []string
+}
+
+func (*failures) Helper() {}
+
+func (f *failures) Errorf(format string, args ...any) {
+	f.said = append(f.said, fmt.Sprintf(format, args...))
+}

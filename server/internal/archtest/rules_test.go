@@ -41,7 +41,7 @@ func rules() []rule {
 		{"only bootstrap imports modules", onlyBootstrapImportsModules},
 		{"generated code is imported only by its own adapter", generatedCodeStaysInAdapter},
 		{"platform packages do not import each other, except config", platformPackagesAreIndependent},
-		{"test helpers (pgtest, apitest, clocktest, storagetest, s3test) are imported only by tests", testHelpersOnlyInTests},
+		{"test helpers (pgtest, apitest, clocktest, storagetest, s3test, sharedtest) are imported only by tests", testHelpersOnlyInTests},
 		{"module packages live in domain, app or adapter, or at the module root", moduleLayoutIsKnown},
 		{"internal/shared imports only the standard library (not net/http or database/sql) and internal/shared", sharedKernelIsPure},
 	}
@@ -265,5 +265,6 @@ func testHelpersOnlyInTests(_, to string) bool {
 		inModuleDir(to, "internal/platform/httpserver/apitest") ||
 		inModuleDir(to, "internal/platform/clock/clocktest") ||
 		inModuleDir(to, "internal/platform/s3test") ||
+		inModuleDir(to, "internal/shared/sharedtest") ||
 		inModuleDir(to, "internal/modules/asset/adapter/storagetest")
 }
