@@ -41,7 +41,7 @@ export const useProjectColumns = (props: TUseProjectColumnsProps) => {
     project: {
       filters: { getFilters, updateFilters },
     },
-    workspace: { getWorkspaceMemberDetails },
+    workspace: { getMemberships },
   } = useMember();
   // derived values: the caller and each membership, as nerve decides a change of a membership (M3 design 3.5)
   const caller: MembershipCaller = {
@@ -51,7 +51,7 @@ export const useProjectColumns = (props: TUseProjectColumnsProps) => {
   const shown = (rowData: IProjectMemberDetails): ShownMembership => ({
     own: rowData.member.id === currentUser?.id,
     role: rowData.role,
-    workspaceRole: getWorkspaceMemberDetails(rowData.member.id)?.role,
+    workspaceRole: getMemberships(workspaceSlug)?.[rowData.member.id]?.role,
   });
 
   const displayFilters = getFilters(projectId);

@@ -39,7 +39,7 @@ vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => held.permissions,
   useUser: () => ({ data: { id: "u-me" } }),
 }));
-vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => null }));
+vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => ({ id: "id-acme", slug: "acme" }) }));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => null }));
 vi.mock("@/components/core/app-header", () => ({

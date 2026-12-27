@@ -36,9 +36,10 @@ const WorkspaceMembersSettingsPage = observer(function WorkspaceMembersSettingsP
   // store hooks
   const { allowPermissions } = useUserPermissions();
   const {
-    workspace: { workspaceMemberIds, inviteMembersToWorkspace, filtersStore },
+    workspace: { getWorkspaceMemberIds, inviteMembersToWorkspace, filtersStore },
   } = useMember();
   const workspace = useRouteWorkspace();
+  const memberCount = getWorkspaceMemberIds(workspaceSlug).length;
   const { t } = useTranslation();
 
   // derived values
@@ -87,9 +88,7 @@ const WorkspaceMembersSettingsPage = observer(function WorkspaceMembersSettingsP
         <div className="flex items-center justify-between gap-4 pb-3.5">
           <h4 className="flex items-center gap-2.5 text-h3-medium">
             {t("workspace_settings.settings.members.title")}
-            {workspaceMemberIds && workspaceMemberIds.length > 0 && (
-              <CountChip count={workspaceMemberIds.length} className="m-auto h-5" />
-            )}
+            {memberCount > 0 && <CountChip count={memberCount} className="m-auto h-5" />}
           </h4>
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1.5 rounded-md border border-subtle bg-surface-1 px-2.5 py-1.5 focus-within:border-accent-strong focus-within:ring-2 focus-within:ring-accent-strong/20">

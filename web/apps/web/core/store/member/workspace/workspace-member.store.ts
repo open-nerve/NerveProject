@@ -42,15 +42,14 @@ export interface IWorkspaceMemberStore {
   filtersStore: IWorkspaceMemberFiltersStore;
   // computed
   workspaceMemberIds: string[] | null;
-  workspaceMemberInvitationIds: string[] | null;
   // computed actions
   getMemberships: (workspaceSlug: string) => Memberships | undefined;
   getWorkspaceMemberIds: (workspaceSlug: string) => string[];
   getFilteredWorkspaceMemberIds: (workspaceSlug: string) => string[];
-  getSearchedWorkspaceMemberIds: (searchQuery: string) => string[] | null;
-  getSearchedWorkspaceInvitationIds: (searchQuery: string) => string[] | null;
+  getSearchedWorkspaceMemberIds: (workspaceSlug: string, searchQuery: string) => string[];
+  getSearchedWorkspaceInvitationIds: (workspaceSlug: string, searchQuery: string) => string[] | undefined;
   getWorkspaceMemberDetails: (userId: string) => WorkspaceMember | null;
-  getWorkspaceInvitationDetails: (invitationId: string) => WorkspaceInvitation | null;
+  getWorkspaceInvitationDetails: (workspaceSlug: string, invitationId: string) => WorkspaceInvitation | undefined;
   // fetch actions
   fetchWorkspaceMembers: (workspace: Pick<Workspace, "id" | "slug">) => Promise<Memberships | undefined>;
   fetchWorkspaceMemberInvitations: (
@@ -115,7 +114,6 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
     makeObservable(this, {
       // computed
       workspaceMemberIds: computed,
-      workspaceMemberInvitationIds: computed,
       // actions
       fetchWorkspaceMembers: action,
       updateMember: action,
@@ -160,12 +158,6 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
     return this.getWorkspaceMemberIds(workspaceSlug);
   }
 
-  get workspaceMemberInvitationIds() {
-    const workspaceSlug = this.routerStore.workspaceSlug;
-    if (!workspaceSlug) return null;
-    return this.getInvitations(workspaceSlug)?.map((inv) => inv.id) ?? null;
-  }
-
   getWorkspaceMemberIds = computedFn((workspaceSlug: string) => {
     const members = sortBy(Object.values(this.getMemberships(workspaceSlug) ?? {}), [
       (m) => m.member.id !== this.userStore?.data?.id,
@@ -187,42 +179,27 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
   );
 
   /**
-   * @description get the list of all the user ids that match the search query of all the members of the current workspace
-   * @param searchQuery
+   * The ids of the members getFilteredWorkspaceMemberIds gives of the workspace, in its order, whose names or address
+   * hold searchQuery, whatever the case.
    */
-  getSearchedWorkspaceMemberIds = computedFn((searchQuery: string) => {
-    const workspaceSlug = this.routerStore.workspaceSlug;
-    if (!workspaceSlug) return null;
-    const filteredMemberIds = this.getFilteredWorkspaceMemberIds(workspaceSlug);
-    if (!filteredMemberIds) return null;
-    const searchedWorkspaceMemberIds = filteredMemberIds.filter((userId) => {
-      const memberDetails = this.getWorkspaceMemberDetails(userId);
-      if (!memberDetails) return false;
-      const memberSearchQuery = `${memberDetails.member.first_name} ${memberDetails.member.last_name} ${
-        memberDetails.member?.display_name
-      } ${memberDetails.member.email ?? ""}`;
-      return memberSearchQuery.toLowerCase()?.includes(searchQuery.toLowerCase());
+  getSearchedWorkspaceMemberIds = computedFn((workspaceSlug: string, searchQuery: string) => {
+    const memberships = this.getMemberships(workspaceSlug);
+    const needle = searchQuery.toLowerCase();
+    return this.getFilteredWorkspaceMemberIds(workspaceSlug).filter((userId) => {
+      const member = memberships?.[userId]?.member;
+      if (!member) return false;
+      return `${member.first_name} ${member.last_name} ${member.display_name} ${member.email ?? ""}`
+        .toLowerCase()
+        .includes(needle);
     });
-    return searchedWorkspaceMemberIds;
   });
 
-  /**
-   * @description get the list of all the invitation ids that match the search query of all the member invitations of the current workspace
-   * @param searchQuery
-   */
-  getSearchedWorkspaceInvitationIds = computedFn((searchQuery: string) => {
-    const workspaceSlug = this.routerStore.workspaceSlug;
-    if (!workspaceSlug) return null;
-    const workspaceMemberInvitationIds = this.workspaceMemberInvitationIds;
-    if (!workspaceMemberInvitationIds) return null;
-    const searchedWorkspaceMemberInvitationIds = workspaceMemberInvitationIds.filter((invitationId) => {
-      const invitationDetails = this.getWorkspaceInvitationDetails(invitationId);
-      if (!invitationDetails) return false;
-      const invitationSearchQuery = `${invitationDetails.email}`;
-      return invitationSearchQuery.toLowerCase()?.includes(searchQuery.toLowerCase());
-    });
-    return searchedWorkspaceMemberInvitationIds;
-  });
+  /** The ids of the workspace's invitations whose address holds searchQuery, whatever the case, once fetched. */
+  getSearchedWorkspaceInvitationIds = computedFn((workspaceSlug: string, searchQuery: string) =>
+    this.getInvitations(workspaceSlug)
+      ?.filter((invitation) => `${invitation.email}`.toLowerCase().includes(searchQuery.toLowerCase()))
+      .map((invitation) => invitation.id)
+  );
 
   /**
    * @description get the details of a workspace member
@@ -234,15 +211,10 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
     return this.getMemberships(workspaceSlug)?.[userId] ?? null;
   });
 
-  /**
-   * @description get the details of a workspace member invitation
-   * @param invitationId
-   */
-  getWorkspaceInvitationDetails = computedFn((invitationId: string) => {
-    const workspaceSlug = this.routerStore.workspaceSlug;
-    if (!workspaceSlug) return null;
-    return this.getInvitations(workspaceSlug)?.find((inv) => inv.id === invitationId) ?? null;
-  });
+  /** The invitation of the workspace, once fetched. */
+  getWorkspaceInvitationDetails = computedFn((workspaceSlug: string, invitationId: string) =>
+    this.getInvitations(workspaceSlug)?.find((invitation) => invitation.id === invitationId)
+  );
 
   /**
    * @description fetches a workspace's memberships, those that ended too, and shows them with the changes nerve

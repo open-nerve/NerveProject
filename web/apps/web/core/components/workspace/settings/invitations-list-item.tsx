@@ -6,7 +6,6 @@
 
 import { useState } from "react";
 import { observer } from "mobx-react";
-import { useParams } from "react-router";
 // nerve imports
 import type { WorkspaceRole } from "@nerve/api-client";
 import { ROLE_DETAILS } from "@nerve/constants";
@@ -25,13 +24,12 @@ import { WORKSPACE_ROLES } from "../workspace-roles";
 import { useInvitationChanges } from "./use-invitation-changes";
 
 type Props = {
+  workspaceSlug: string;
   invitationId: string;
 };
 
 export const WorkspaceInvitationsListItem = observer(function WorkspaceInvitationsListItem(props: Props) {
-  const { invitationId } = props;
-  // router
-  const { workspaceSlug } = useParams();
+  const { workspaceSlug, invitationId } = props;
   // states
   const [removeMemberModal, setRemoveMemberModal] = useState(false);
   // nerve hooks
@@ -44,9 +42,9 @@ export const WorkspaceInvitationsListItem = observer(function WorkspaceInvitatio
   const copyLink = useCopyInvitationLink();
   // derived values: the row shows only to an admin (the members page's gate, decision 4), who may change, copy and
   // delete any pending invitation, and delete a declined one, which nerve keeps from being changed or accepted
-  const invitationDetails = getWorkspaceInvitationDetails(invitationId);
+  const invitationDetails = getWorkspaceInvitationDetails(workspaceSlug, invitationId);
 
-  if (!workspaceSlug || !invitationDetails) return null;
+  if (!invitationDetails) return null;
 
   const declined = invitationDetails.responded_at !== null;
 
