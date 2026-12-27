@@ -82,6 +82,9 @@ export class RootStore {
    * would fetch the instance's information again until the next page load.
    */
   constructor(api: ApiClient, before?: Pick<RootStore, "instance" | "router" | "theme">) {
+    // The order counts: as it is made, a store reads some of those made before it. The members read the user and the
+    // workspaces; the planning, the views, the states and the labels the projects; the work items the views and the
+    // planning. One made too early would keep an undefined.
     this.router = before?.router ?? new RouterStore();
     this.powerK = new PowerKStore();
     this.commandPalette = new CommandPaletteStore(this.powerK);
@@ -95,7 +98,6 @@ export class RootStore {
     this.memberRoot = new MemberRootStore(this, api);
     this.planning = new PlanningStore(this, api);
     this.views = new ViewStore(this, api);
-    // after the views, whose read (fetchView) its pages' drafts take as they are made
     this.issue = new IssueRootStore(this, api);
     this.asset = new RootAssetStore(this, api);
     this.state = new StateStore(this, api);

@@ -11,7 +11,7 @@ import { useLabel } from "@/hooks/store/use-label";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
 import { fieldErrorKeys } from "@/lib/error-messages";
-import { useFormRefusal } from "@/lib/form-refusal";
+import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { followInSession } from "@/lib/in-session";
 
 /** The field of a label's form under which nerve's refusals show. */

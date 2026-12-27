@@ -4,11 +4,21 @@
  */
 
 // nerve imports
-import type { Notification, NotificationMarkAllRead, NotificationTab, NotificationType } from "@nerve/api-client";
+import type {
+  Notification,
+  NotificationMarkAllRead,
+  NotificationTab,
+  NotificationType,
+  operations,
+} from "@nerve/api-client";
 // lib
 import { byTheClock } from "@/lib/today";
-// services
-import type { NotificationListQuery } from "@/services/notification.service";
+
+/**
+ * The query of a page of the caller's notifications, as nerve takes it: the tab, the type's senders, the three
+ * booleans, the page size, and the cursor as nerve answered it (listQuery).
+ */
+export type NotificationListQuery = NonNullable<operations["listNotifications"]["parameters"]["query"]>;
 
 /**
  * The filters of the caller's notifications, as the notifications page holds them (P4 spec 2.2, 2.5): a tab; in the

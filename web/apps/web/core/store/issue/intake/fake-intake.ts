@@ -18,7 +18,7 @@ import type {
   Workspace,
 } from "@nerve/api-client";
 import { FakeNerve, answered, json } from "@/lib/auth/fake-nerve";
-import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
+import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { issueOf, requestedIssue } from "@/store/issue/fake-issues";
 import type { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
 import type { IntakeFilters } from "@/lib/intake/filters";

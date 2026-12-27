@@ -18,7 +18,7 @@ import type { TSupportedFilterTypeForUpdate } from "@nerve/constants";
 import { EUserPermissions } from "@nerve/constants";
 import type { TProfileViews, TSupportedFilterForUpdate, IssueChange } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
-import type { SelectionSubmitResult } from "@/components/core/modals/existing-issues-list-modal";
+import type { Outcomes } from "@/lib/settle-each";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useIssues } from "./store/use-issues";
 import { useGlobalIssueActions } from "./use-global-issue-actions";
@@ -39,7 +39,7 @@ export interface IssueActions {
    * than nerve takes; each one's outcome: a cycle's or a module's page joins them to its cycle or module, with what the
    * caller gives; the project's page sends what the caller gives.
    */
-  addIssuesToView?: (ids: readonly string[], extra?: IssueChange) => Promise<SelectionSubmitResult>;
+  addIssuesToView?: (ids: readonly string[], extra?: IssueChange) => Promise<Outcomes>;
   /** A creation as the page makes it: a cycle's or a module's page's joins the page while it takes work items. */
   createIssue?: (projectId: string | undefined | null, data: IssueCreate) => Promise<Issue | undefined>;
   /** A form's creation: what the form gives, nothing of the page added (P7a spec 2.6, R2); elsewhere createIssue. */

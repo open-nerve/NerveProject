@@ -23,7 +23,7 @@ import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { loadProjects } from "@/store/project/fake-projects";
 import { changedElsewhere, issueDetailOf, requestedIssue } from "@/store/issue/fake-issues";
-import { HIGHLIGHT_CLASS } from "../utils";
+import { HIGHLIGHT_CLASS } from "@/hooks/use-drop-highlight";
 it.each(["Enter", " "])("the calendar card menu is keyboard reachable by %s and does not open peek", async (key) => {
   await mount();
   const button = tile(sourceDate).element.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!;

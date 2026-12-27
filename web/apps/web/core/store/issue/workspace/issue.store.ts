@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { toWorkspaceFilters, workspaceListQuery, type IssueListOptions } from "@/lib/issue-list/issue-filters";
-import type { WorkspaceIssueQuery } from "@/services/issue/issue-list.service";
+import type { WorkspaceIssueQuery } from "@/lib/issue-list/queries";
 import { BaseIssuesStore } from "../helpers/base-issues.store";
 import type { IssueListBinding } from "../helpers/issue-list-binding";
 import type { GlobalIssuesFilter } from "./filter.store";

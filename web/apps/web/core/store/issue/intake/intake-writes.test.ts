@@ -9,7 +9,7 @@ import type { Endpoint } from "@/lib/auth/fake-nerve";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
+import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { inTurn, sent } from "@/store/fake-queue";
 import { issueCommentOf, issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
 import { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";

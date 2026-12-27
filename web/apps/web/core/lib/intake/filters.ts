@@ -5,14 +5,19 @@
 
 import { format, subDays } from "date-fns";
 // nerve imports
-import type { IntakeIssue, IntakeStatus, IssuePriority } from "@nerve/api-client";
+import type { IntakeIssue, IntakeStatus, IssuePriority, operations } from "@nerve/api-client";
 import type { TDatePreset } from "@nerve/constants";
 import { DATE_PRESET_DAYS } from "@nerve/constants";
 import { toggledOptions } from "@nerve/utils";
-// services
-import type { IntakeListQuery } from "@/services/issue/intake.service";
 // local
 import { effectiveStatus } from "./status";
+
+/**
+ * The query of a page of a project's intake, as nerve takes it: each filter's values an array the client sends as one
+ * CSV parameter (@nerve/api-client), a date one range of days, the order one of six values, the page size a number,
+ * the cursor as nerve answered it (listQuery).
+ */
+export type IntakeListQuery = NonNullable<operations["listIntakeIssues"]["parameters"]["query"]>;
 
 /**
  * A range of days, each a day string (YYYY-MM-DD) of the caller's local calendar (R10): from the first to the last,

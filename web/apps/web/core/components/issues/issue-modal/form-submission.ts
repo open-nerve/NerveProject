@@ -26,7 +26,7 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import type { IssueSetChanges } from "@nerve/types";
 // hooks
 import { getChangedIssuefields } from "@nerve/utils";
-import { useFormRefusal } from "@/lib/form-refusal";
+import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { setChange } from "@/lib/set-change";
 
 const SETS = { labels: "label_ids", assignees: "assignee_ids", modules: "module_ids" } as const;

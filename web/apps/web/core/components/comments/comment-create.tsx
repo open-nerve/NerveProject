@@ -35,7 +35,7 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 // lib
 import { followInSession } from "@/lib/in-session";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { useFormRefusal } from "@/lib/form-refusal";
+import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
 
 type TCommentCreate = {

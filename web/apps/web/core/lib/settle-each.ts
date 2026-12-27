@@ -7,8 +7,14 @@
  */
 export const WRITES_PER_PROJECT = 2;
 
-/** Each id's outcome of a batch: those whose task succeeded, and those whose task failed with why, in the order given. */
-export type Outcomes = { confirmedIds: string[]; failures: { id: string; error: unknown }[] };
+/**
+ * Each id's outcome of a batch: those whose task succeeded, and those whose task failed with why, in the order given.
+ * Only those that failed, or that nobody knows of, may be sent again.
+ */
+export type Outcomes = {
+  confirmedIds: readonly string[];
+  failures: readonly { id: string; error: unknown }[];
+};
 
 /**
  * Runs task for each of ids, at most atOnce of them at a time (P7b spec 2.9, R6): they start in the order given, each

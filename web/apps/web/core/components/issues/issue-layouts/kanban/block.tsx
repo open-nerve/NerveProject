@@ -27,7 +27,8 @@ import { ControlLink, DropIndicator } from "@nerve/ui";
 import { cn, generateWorkItemLink } from "@nerve/utils";
 // components
 import RenderIfVisible from "@/components/core/render-if-visible-HOC";
-import { HIGHLIGHT_CLASS, getIssueBlockId } from "@/components/issues/issue-layouts/utils";
+import { HIGHLIGHT_CLASS } from "@/hooks/use-drop-highlight";
+import { getIssueBlockId } from "@/components/issues/issue-layouts/utils";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";

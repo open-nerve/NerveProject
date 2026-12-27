@@ -37,7 +37,7 @@ import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 import { DeleteWorkspaceSection } from "@/components/workspace/delete-workspace-section";
 import { useWorkspaceNameRule } from "@/components/workspace/use-workspace-name-rule";
 // lib
-import { useFormRefusal } from "@/lib/form-refusal";
+import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { followInSession } from "@/lib/in-session";
 import { useRefusedFocus } from "@/lib/refused-focus";
 

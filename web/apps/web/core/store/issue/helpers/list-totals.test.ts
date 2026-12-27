@@ -4,7 +4,7 @@
 // items it holds.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
-import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
+import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { json } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { FakeIssueLists } from "../fake-issue-lists";

@@ -13,7 +13,7 @@ import { useOutsideClickDetector } from "@nerve/hooks";
 // components
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import type { TRenderQuickActions } from "../list/list-view-types";
-import { HIGHLIGHT_CLASS } from "../utils";
+import { HIGHLIGHT_CLASS } from "@/hooks/use-drop-highlight";
 import { CalendarIssueBlock } from "./issue-block";
 
 type Props = {

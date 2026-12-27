@@ -2,7 +2,7 @@
 import type { Issue } from "@nerve/api-client";
 import { describe, expect, it } from "vitest";
 import { listContext, listIssue } from "@/store/issue/fake-issues";
-import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
+import type { ProjectIssueQuery } from "./queries";
 import { issueMembership, issueParts, movedPlaces } from "./issue-membership";
 
 const M1 = "019a0000-0000-7000-8000-00000000000a";

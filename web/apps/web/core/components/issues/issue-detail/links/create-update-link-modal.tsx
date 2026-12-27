@@ -15,7 +15,7 @@ import { useTranslation } from "@nerve/i18n";
 // nerve types
 import { Button } from "@nerve/propel/button";
 import { followInSession } from "@/lib/in-session";
-import { useFormRefusal } from "@/lib/form-refusal";
+import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useRefusedChange } from "@/hooks/use-late-refusal";

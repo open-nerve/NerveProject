@@ -1,17 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { ApiClient, IssueListPage, operations } from "@nerve/api-client";
+import type { ApiClient, IssueListPage } from "@nerve/api-client";
 import { unwrap } from "@/lib/api-error";
-
-export type ProjectIssueQuery = NonNullable<operations["listIssues"]["parameters"]["query"]>;
-export type MemberIssueQuery = operations["listMemberIssues"]["parameters"]["query"];
-/**
- * The workspace list's query (M7/P6b spec 2.3): nerve's, which has no grouping, its list being flat. The two grouping
- * fields are typed `never` so that the list engine's readers of a query's grouping read none on it, unchanged.
- */
-export type WorkspaceIssueQuery = NonNullable<operations["listWorkspaceIssues"]["parameters"]["query"]> & {
-  group_by?: never;
-  sub_group_by?: never;
-};
+import type { MemberIssueQuery, ProjectIssueQuery, WorkspaceIssueQuery } from "@/lib/issue-list/queries";
 
 /** Project, member and workspace pages as nerve answers them, using the generated client's query serialization. */
 export class IssueListService {

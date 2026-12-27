@@ -2,7 +2,7 @@
 // The counts a list shows of itself and of a board's columns and lanes, once some of its groups were read again by
 // themselves: nerve's own of the whole were given before that.
 import { describe, expect, it } from "vitest";
-import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
+import type { ProjectIssueQuery } from "./queries";
 import { nonEmptyGroups, type Group, type PagedGroups } from "./paged-groups";
 import { groupTotal, laneTotal, listTotal } from "./paged-groups.totals";
 

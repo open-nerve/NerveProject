@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { DEFAULT_GLOBAL_VIEWS_LIST, ISSUE_STORE_TO_FILTERS_MAP, type DefaultWorkspaceViewKey } from "@nerve/constants";
 import { EIssuesStoreType, type TWorkItemFilterProperty } from "@nerve/types";
-import type { WorkspaceIssueQuery } from "@/services/issue/issue-list.service";
+import type { WorkspaceIssueQuery } from "@/lib/issue-list/queries";
 
 /** The default view a key names (M7/P6b spec 2.5); none for a saved view's id. */
 const defaultViewOf = (globalViewId: string) => DEFAULT_GLOBAL_VIEWS_LIST.find((view) => view.key === globalViewId);

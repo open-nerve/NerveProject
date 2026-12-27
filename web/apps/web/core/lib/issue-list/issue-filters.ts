@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Issue, IssueListGroupField, IssueListOrder, ProjectIssueFilters, ViewFilters } from "@nerve/api-client";
 import type { TWorkItemFilterExpression, TWorkItemFilterConditionData } from "@nerve/types";
-import type { MemberIssueQuery, ProjectIssueQuery, WorkspaceIssueQuery } from "@/services/issue/issue-list.service";
+import type { MemberIssueQuery, ProjectIssueQuery, WorkspaceIssueQuery } from "./queries";
 
 const fields = [
   "state_id",

@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useDirectoryRead } from "@/hooks/use-directory-read";
+import { useDirectoryRead } from "./use-directory-read";
 import { useCycles } from "@/hooks/store/use-cycles";
 import { useModules } from "@/hooks/store/use-modules";
 import { cycleOptions, moduleOptions } from "@/lib/planning-directory";

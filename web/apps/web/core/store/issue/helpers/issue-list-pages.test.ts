@@ -4,7 +4,7 @@
 // read. nerve's list is FakeIssueLists, whose pages follow from the work items it holds as it is asked.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
-import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
+import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
 import { FakeIssueLists } from "../fake-issue-lists";

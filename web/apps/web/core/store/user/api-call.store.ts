@@ -7,17 +7,12 @@ import { action, makeObservable } from "mobx";
 // nerve imports
 import type { ApiCallPage, ApiClient } from "@nerve/api-client";
 // lib
+import { ALL_CALLS } from "@/lib/all-calls";
 import { oneAtATime } from "@/lib/one-at-a-time";
 import { ReconciledByKey, followedPage } from "@/lib/reconciled";
 // services
 import type { ApiCallQuery } from "@/services/api-call.service";
 import { ApiCallService } from "@/services/api-call.service";
-
-/**
- * The filter of the log of every credential of the caller's, sessions and tokens alike; any other filter is the id of
- * a token of his (ApiToken.id), whose calls alone it shows (M8 P4 spec 2.8, R6).
- */
-export const ALL_CALLS = "all";
 
 /** What nerve is asked for a filter's log: a token's by its id, every credential's by none; the page after cursor. */
 function queryOf(filter: string, cursor?: string): ApiCallQuery {

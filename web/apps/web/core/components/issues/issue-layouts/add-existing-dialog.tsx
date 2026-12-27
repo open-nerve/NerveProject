@@ -4,10 +4,8 @@ import { useParams } from "react-router";
 import type { Issue } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import type { EIssuesStoreType, IssueChange } from "@nerve/types";
-import {
-  ExistingIssuesListModal,
-  type SelectionSubmitResult,
-} from "@/components/core/modals/existing-issues-list-modal";
+import { ExistingIssuesListModal } from "@/components/core/modals/existing-issues-list-modal";
+import type { Outcomes } from "@/lib/settle-each";
 import {
   isPlanningPageStoreType,
   PLANNING_PAGE_DOMAINS,
@@ -41,7 +39,7 @@ const PLANNING_SEARCH_LIMIT = 100;
 export const AddExistingDialog = observer(function AddExistingDialog(props: {
   request: AddExistingRequest;
   /** Sends the batch of the chosen ones by the host's actions, which outlive the dialog. */
-  submit: (ids: readonly string[]) => Promise<SelectionSubmitResult>;
+  submit: (ids: readonly string[]) => Promise<Outcomes>;
   onClose: () => void;
 }) {
   const { request, submit, onClose } = props;

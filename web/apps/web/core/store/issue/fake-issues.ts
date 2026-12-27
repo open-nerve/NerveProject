@@ -119,7 +119,7 @@ export async function requestedIssue<T>(nerve: FakeNerve, request: () => Promise
 
 /** Shared pure list fixtures; no transport or second entity cache. */
 export const listContext = (
-  query: import("@/services/issue/issue-list.service").ProjectIssueQuery = {}
+  query: import("@/lib/issue-list/queries").ProjectIssueQuery = {}
 ): import("@/lib/issue-list/paged-groups").ListContext => ({
   scope: "project",
   projectID: "A",
@@ -253,7 +253,7 @@ export const draftOf = (id: string, workspaceId = "id-ws"): Draft => ({
 
 /** A workspace list's pure context (M7/P6b spec 2.3): workspace ws's flat list, as the caller reads it. */
 export const workspaceListContext = (
-  query: import("@/services/issue/issue-list.service").WorkspaceIssueQuery = {}
+  query: import("@/lib/issue-list/queries").WorkspaceIssueQuery = {}
 ): import("@/lib/issue-list/paged-groups").ListContext => ({
   scope: "workspace",
   workspaceSlug: "ws",

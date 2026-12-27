@@ -46,3 +46,6 @@ export function favoriteTree(list: readonly Favorite[]): FavoriteBranch[] {
 export function favoriteIn(list: readonly Favorite[], kind: TargetKind, entityId: string): Favorite | undefined {
   return list.find((favorite) => favorite.entity_type === kind && favorite.entity_id === entityId);
 }
+
+/** A target's key among the changes on their way (IFavoriteChanges.isPending), which its star and its command wait on. */
+export const targetKey = (kind: FavoriteKind, entityId: string | null) => `${kind}:${entityId}`;

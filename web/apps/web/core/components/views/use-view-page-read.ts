@@ -13,8 +13,7 @@ import { useUserPermissions } from "@/hooks/store/user";
 import { problemCode } from "@/lib/api-error";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { viewEntryOn } from "@/lib/views/views-entry";
-// store
-import { NoViewDraftError } from "@/store/issue/helpers/view-draft.service";
+import { NoViewDraftError } from "@/lib/views/no-view-draft-error";
 
 /**
  * Where a view's page is with its own read of the view: reading it; nerve finds no such view; why nerve could not read

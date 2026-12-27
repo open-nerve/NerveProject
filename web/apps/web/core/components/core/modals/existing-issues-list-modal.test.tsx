@@ -8,7 +8,8 @@ import { deletedIssue, issueOf } from "@/store/issue/fake-issues";
 import { projectOf, loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
-import { ExistingIssuesListModal, type SelectionSubmitResult } from "./existing-issues-list-modal";
+import { ExistingIssuesListModal } from "./existing-issues-list-modal";
+import type { Outcomes } from "@/lib/settle-each";
 import { issueSelectionTab, selectionButton, clickSelection, searchSelection } from "./fake-issue-selection";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
@@ -21,15 +22,15 @@ vi.mock("@/hooks/store/store-context", async () => ({
 const device = vi.hoisted(() => ({ isMobile: false }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => device }));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
-let pending: ReturnType<typeof heldChange<SelectionSubmitResult>>;
+let pending: ReturnType<typeof heldChange<Outcomes>>;
 const close = vi.fn();
-const submit = vi.fn<(ids: readonly string[]) => Promise<SelectionSubmitResult>>();
+const submit = vi.fn<(ids: readonly string[]) => Promise<Outcomes>>();
 beforeEach(async () => {
   tab = await issueSelectionTab();
   close.mockReset();
   submit.mockReset();
   toasts.length = 0;
-  pending = heldChange<SelectionSubmitResult>();
+  pending = heldChange<Outcomes>();
   submit.mockImplementation(() => pending.sent);
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [
     tab.project,
@@ -184,7 +185,7 @@ it("retries only the unconfirmed candidates after a partial confirmation", async
   expect(close).not.toHaveBeenCalled();
   expect(document.querySelector('[aria-label="common.remove Confirmed"]')).toBeNull();
   expect(document.querySelector('[aria-label="common.remove Refused"]')).not.toBeNull();
-  pending = heldChange<SelectionSubmitResult>();
+  pending = heldChange<Outcomes>();
   await send();
   expect(submit).toHaveBeenLastCalledWith(["Refused"]);
   await act(async () => pending.answer({ confirmedIds: ["Refused"], failures: [] }));

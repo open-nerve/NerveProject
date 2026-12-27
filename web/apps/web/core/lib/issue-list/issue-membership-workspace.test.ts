@@ -5,7 +5,7 @@
 // term is one of those words ("Assigned to me" is assignee_id: ["me"]), so an inline edit or a creation lists right at
 // once, not only at the next read.
 import { expect, test } from "vitest";
-import type { WorkspaceIssueQuery } from "@/services/issue/issue-list.service";
+import type { WorkspaceIssueQuery } from "./queries";
 import { listGroup, listIssue, listRow, workspaceListContext } from "@/store/issue/fake-issues";
 import { issueMembership, issueParts } from "./issue-membership";
 import { confirmGroups as confirmWithSources, type PagedGroups } from "./paged-groups";

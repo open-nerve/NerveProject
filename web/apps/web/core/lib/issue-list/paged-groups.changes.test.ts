@@ -338,7 +338,7 @@ test.each([
   [{ target_date: ["2026-10-10"] }, { target_date: null }, false],
   [{ target_date: ["2026-10-10"] }, { target_date: "2026-10-10" }, true],
 ] satisfies [
-  import("@/services/issue/issue-list.service").ProjectIssueQuery,
+  import("@/lib/issue-list/queries").ProjectIssueQuery,
   Partial<import("@nerve/api-client").Issue>,
   boolean,
 ][])("rowFilters %j %j", (query, fields, belongs) => {

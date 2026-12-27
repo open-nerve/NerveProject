@@ -17,7 +17,7 @@ import { ModalCore, ModalTitle } from "@nerve/ui";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
 // lib
-import { useFormRefusal } from "@/lib/form-refusal";
+import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { followInSession } from "@/lib/in-session";
 import { useRefusedFocus } from "@/lib/refused-focus";
 

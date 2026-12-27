@@ -22,7 +22,8 @@ import { ListLoaderItemRow } from "@/components/ui/loader/layouts/list-layout-lo
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // types
-import { HIGHLIGHT_CLASS, getIssueBlockId, isIssueNew } from "../utils";
+import { HIGHLIGHT_CLASS } from "@/hooks/use-drop-highlight";
+import { getIssueBlockId, isIssueNew } from "../utils";
 import { IssueBlock } from "./block";
 import { useRowExpansion } from "../row-expansion";
 import { OrderedRows } from "../row-move";

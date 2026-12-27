@@ -2,7 +2,7 @@
 import type { Issue } from "@nerve/api-client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { answered, json } from "@/lib/auth/fake-nerve";
-import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
+import type { ProjectIssueQuery } from "@/lib/issue-list/queries";
 import { issueDetailOf, issuePageOf, issueStoreTab, listIssue, requestedIssue } from "./fake-issues";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));

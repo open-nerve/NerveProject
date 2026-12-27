@@ -6,7 +6,8 @@ import { ApiError } from "@/lib/api-error";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { settle } from "@/lib/auth/fake-time";
 import { countsOf, detailOf, intakeIssueOf, pageOf } from "@/store/issue/intake/fake-intake";
-import { type IntakeListQuery, IntakeService } from "./intake.service";
+import { IntakeService } from "./intake.service";
+import type { IntakeListQuery } from "@/lib/intake/filters";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());

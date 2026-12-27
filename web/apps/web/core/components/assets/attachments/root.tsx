@@ -12,7 +12,7 @@ import { useContentUpload } from "@/hooks/use-content-assets";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import type { ContentView } from "@/store/asset/content-view";
 import type { AttachmentResource } from "@/store/asset/attachment-resource";
-import { uploadErrorKey } from "../use-upload-command";
+import { uploadErrorKey } from "@/lib/upload-errors";
 import { AttachmentPicker } from "./picker";
 import { AttachmentList } from "./list";
 import type { AttachmentRow } from "./item";

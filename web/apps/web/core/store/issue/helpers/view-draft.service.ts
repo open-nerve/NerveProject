@@ -1,21 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { View, ViewFilters } from "@nerve/api-client";
 import type { ListPageFilters } from "@/lib/issue-list/issue-filters";
+import { NoViewDraftError } from "@/lib/views/no-view-draft-error";
 import type { PagePreferences, PagePreferencesService } from "./page-preferences-filter.store";
 
 /** A view's page's draft of the view: what the view lists and how, in nerve's words, the page's filters `F`. */
 type Draft<F extends ListPageFilters> = PagePreferences<F>;
-
-/**
- * The draft service's refusal of a read of a view that made no draft (P6a spec 2.6): its page left before nerve
- * answered, or the read gave no view. The page's read takes it as no failure (use-view-page-read.ts).
- */
-export class NoViewDraftError extends Error {
-  constructor(viewId: string, why: string) {
-    super(`No draft of view ${viewId}: ${why}`);
-    this.name = "NoViewDraftError";
-  }
-}
 
 /**
  * A view's page's preferences (P6a spec 2.6, R2): an in-memory draft of the view, by its id, in nerve's words, which

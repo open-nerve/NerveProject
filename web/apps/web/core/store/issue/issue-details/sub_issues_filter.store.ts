@@ -8,6 +8,7 @@ import { set } from "lodash-es";
 import { action, makeObservable, observable, runInAction } from "mobx";
 import { computedFn } from "mobx-utils";
 import type { EIssueFilterType } from "@nerve/constants";
+import { SUB_ISSUES_DEFAULT_DISPLAY_PROPERTIES } from "@nerve/constants";
 import type {
   IIssueDisplayFilterOptions,
   IIssueDisplayProperties,
@@ -17,15 +18,6 @@ import type {
 import { getFilteredWorkItems, getGroupedWorkItemIds, updateSubWorkItemFilters } from "../helpers/base-issues-utils";
 import type { IssueSubIssuesStore } from "./sub_issues.store";
 
-export const DEFAULT_DISPLAY_PROPERTIES = {
-  key: true,
-  assignee: true,
-  start_date: true,
-  due_date: true,
-  labels: true,
-  priority: true,
-  state: true,
-};
 export class WorkItemSubIssueFiltersStore {
   // observables
   subIssueFilters: Record<string, Partial<ISubWorkItemFilters>> = {};
@@ -61,7 +53,7 @@ export class WorkItemSubIssueFiltersStore {
    * @param workItemId
    */
   initializeFilters = (workItemId: string) => {
-    set(this.subIssueFilters, [workItemId, "displayProperties"], DEFAULT_DISPLAY_PROPERTIES);
+    set(this.subIssueFilters, [workItemId, "displayProperties"], SUB_ISSUES_DEFAULT_DISPLAY_PROPERTIES);
     set(this.subIssueFilters, [workItemId, "filters"], {});
     set(this.subIssueFilters, [workItemId, "displayFilters"], {});
   };
