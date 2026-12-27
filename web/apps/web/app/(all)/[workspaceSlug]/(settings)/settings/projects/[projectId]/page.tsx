@@ -39,7 +39,7 @@ function ProjectSettingsPage({ params }: Route.ComponentProps) {
       <div className={`w-full ${isAdmin ? "" : "opacity-60"}`}>
         {project && (
           // one form per project: another project's page opens with its own values
-          <ProjectDetailsForm key={project.id} project={project} workspaceSlug={workspaceSlug} isAdmin={isAdmin} />
+          <ProjectDetailsForm key={project.id} project={project} workspaceSlug={workspaceSlug} />
         )}
         {isAdmin && <GeneralProjectSettingsControlSection projectId={projectId} />}
       </div>
