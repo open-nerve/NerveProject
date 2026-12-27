@@ -80,9 +80,9 @@ it.each([
   expect(doc.toString()).toBe(`doc(bulletList(${item}${more ? ', listItem(paragraph("c"))' : ""}))`);
 });
 
-it("adds nothing to the text of a task before a task in it", async () => {
+it("adds nothing to the text of a task, neither before nor behind it", async () => {
   const { doc } = (await editorWith("- [ ] a\n  - [x] b", "<p></p>", 1)).state;
-  expect(doc.toString()).toBe('doc(taskList(taskItem(paragraph(" a"), taskList(taskItem(paragraph(" b"))))))');
+  expect(doc.toString()).toBe('doc(taskList(taskItem(paragraph("a"), taskList(taskItem(paragraph("b"))))))');
 });
 
 it.each([
