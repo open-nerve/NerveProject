@@ -136,7 +136,7 @@ function ToastRender({
         "group flex w-[350px] items-center rounded-lg border shadow-raised-200",
         // A toast belongs to the viewport. Its entry/exit transform must not extend the document's scroll area.
         "fixed right-3 bottom-3 z-[calc(1000-var(--toast-index))]",
-        "ease-&lsqb;cubic-bezier(0.22,1,0.36,1)&rsqb; transition-[opacity,transform] duration-500 select-none",
+        "transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] select-none",
 
         // Default transform with stacking and scaling
         "[transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)+calc(min(var(--toast-index),10)*-10px)))_scale(calc(max(0,1-(var(--toast-index)*0.1))))]",

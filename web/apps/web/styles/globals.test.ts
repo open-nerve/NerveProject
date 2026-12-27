@@ -21,3 +21,7 @@ it("has no rule for whatever stands beside another, whose coming and going would
   expect(selectors.length).toBeGreaterThan(1000);
   expect(selectors.filter((selector) => ANY.some((any) => any.test(selector)))).toEqual([]);
 });
+
+it("has the pace at which a toast comes in and goes", () => {
+  expect(styles).toMatch(/--tw-ease: cubic-bezier\(0?\.22,\s?1,\s?0?\.36,\s?1\)/);
+});
