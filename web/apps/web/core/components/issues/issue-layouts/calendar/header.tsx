@@ -19,7 +19,7 @@ import { CalendarMonthsDropdown, CalendarOptionsDropdown } from "./dropdowns";
 interface ICalendarHeader {
   calendarLayout: TCalendarLayouts;
   showWeekends: boolean;
-  updateCalendar?: TUpdateCalendarDisplay;
+  updateCalendar: TUpdateCalendarDisplay;
   setSelectedDate: (date: Date) => void;
 }
 

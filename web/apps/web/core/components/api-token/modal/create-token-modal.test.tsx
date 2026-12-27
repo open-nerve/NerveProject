@@ -73,7 +73,12 @@ describe("CreateApiTokenModal", () => {
     expect([tokens.csvDownload.mock.calls, refused.mock.calls]).toEqual([
       [
         [
-          { Title: "deploy", Description: "ci", Expiry: "Oct 18, 2026", "Secret key": "nrv_pat_deploy" },
+          {
+            "workspace_settings.settings.api_tokens.csv.title": "deploy",
+            "workspace_settings.settings.api_tokens.csv.description": "ci",
+            "workspace_settings.settings.api_tokens.csv.expiry": "Oct 18, 2026",
+            "workspace_settings.settings.api_tokens.csv.secret_key": "nrv_pat_deploy",
+          },
           expect.stringMatching(/^secret-key-\d+$/),
         ],
       ],

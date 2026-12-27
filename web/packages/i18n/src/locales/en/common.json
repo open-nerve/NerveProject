@@ -844,12 +844,15 @@
   },
   "page_not_found": {
     "title": "Page not found",
+    "tab_title": "404 - Page Not Found",
     "description": "Sorry, the page you are looking for cannot be found. It may have been removed, had its name changed, or is temporarily unavailable.",
     "go_home": "Go to Home"
   },
   "page_error": {
     "title": "Looks like something went wrong!",
     "description": "Try refreshing the page. If the problem persists, contact your administrator.",
+    "unloaded_description": "The app could not get some of this page's files from the server. Check your connection and retry. If the problem persists, contact your administrator.",
+    "unloaded_title": "This page could not be loaded",
     "go_home": "Go to home"
   },
   "emoji_icon_picker": {

@@ -13,7 +13,13 @@ import { renderMonth } from "@nerve/utils";
 
 import { cn } from "../utils";
 
-type CalendarProps = React.ComponentProps<typeof DayPicker>;
+type CalendarProps = React.ComponentProps<typeof DayPicker> & {
+  /**
+   * The day the account's weeks begin on, undefined until it is read. Left out, the language would decide it, against
+   * the account's other calendars.
+   */
+  weekStartsOn: React.ComponentProps<typeof DayPicker>["weekStartsOn"];
+};
 
 /** The calendar's months and days in the page's language, and what a screen reader reads of it: react-day-picker's own is English. */
 function useCalendarLanguage(): Pick<CalendarProps, "locale" | "labels"> {
@@ -45,7 +51,6 @@ export function Calendar({ className, showOutsideDays = true, ...props }: Calend
     <DayPicker
       showOutsideDays={showOutsideDays}
       className={cn("p-3", className)}
-      weekStartsOn={props.weekStartsOn}
       components={{
         Chevron: ({ className: chevronClassName, ...chevronProps }) => (
           <ChevronLeftOutline
