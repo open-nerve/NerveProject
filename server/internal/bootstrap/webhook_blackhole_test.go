@@ -108,7 +108,7 @@ func (h *blackHole) await(t *testing.T, n int) {
 // the webhook had a chain.
 func seedPending(t *testing.T, pool *pgxpool.Pool, hook, item, actor uuid.UUID, n int) webhookapp.Chain {
 	t.Helper()
-	client, err := jobs.NewInserter(pool, nil)
+	client, err := jobs.NewInserter(pool)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -34,7 +34,7 @@ func TestIssueEventThreeSubscribersAndBatchRollback(t *testing.T) {
 			for _, id := range ids {
 				before[id] = issueSnapshot(t, w, id)
 			}
-			client, err := jobs.NewInserter(w.pool, nil)
+			client, err := jobs.NewInserter(w.pool)
 			if err != nil {
 				t.Fatal(err)
 			}

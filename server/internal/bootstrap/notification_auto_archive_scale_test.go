@@ -177,7 +177,7 @@ func turnAutoArchive(t *testing.T, pool *pgxpool.Pool, project uuid.UUID, months
 // newApp registers them, and the same without the notification module's.
 func archivePublishers(t *testing.T, pool *pgxpool.Pool) (without, with shared.EventBatchPublisher) {
 	t.Helper()
-	client, err := jobs.NewInserter(pool, nil)
+	client, err := jobs.NewInserter(pool)
 	if err != nil {
 		t.Fatal(err)
 	}

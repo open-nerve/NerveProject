@@ -93,7 +93,7 @@ func chainOf(ctx context.Context, w issueWorld, hook uuid.UUID) (string, error) 
 // (eventSubscribers, testEnqueueing), followed by after.
 func appPublisher(t *testing.T, w issueWorld, after ...shared.EventSubscriber) shared.EventBatchPublisher {
 	t.Helper()
-	client, err := jobs.NewInserter(w.pool, nil)
+	client, err := jobs.NewInserter(w.pool)
 	if err != nil {
 		t.Fatal(err)
 	}

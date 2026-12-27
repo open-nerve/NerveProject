@@ -147,7 +147,7 @@ func archiveStableRow(t *testing.T, w issueWorld, id uuid.UUID) string {
 // Its error must roll back the UPDATE, activities and inserted job together.
 func archiveDispatcher(t *testing.T, w issueWorld, received *[]shared.Event, fail error) *dispatcher {
 	t.Helper()
-	client, err := jobs.NewInserter(w.pool, nil)
+	client, err := jobs.NewInserter(w.pool)
 	if err != nil {
 		t.Fatal(err)
 	}

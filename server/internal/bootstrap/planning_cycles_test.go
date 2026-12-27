@@ -215,7 +215,7 @@ func newPlanningRouteWith(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager,
 func newPlanningRouteWithSubscribers(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, c interface{ Now() time.Time },
 	subscribers ...shared.EventSubscriber) moduleRoute {
 	t.Helper()
-	client, err := jobs.NewInserter(pool, nil)
+	client, err := jobs.NewInserter(pool)
 	if err != nil {
 		t.Fatal(err)
 	}

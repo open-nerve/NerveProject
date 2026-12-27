@@ -127,7 +127,7 @@ func newDeletionLifecycle(t *testing.T, configure func(*config.Config), runtimeN
 	if extra != nil {
 		definitions = append(definitions, extra(a.pool)...)
 	}
-	runner, err := jobs.New(a.pool, jobs.Config{ShutdownTimeout: cfg.Jobs.ShutdownTimeout, Logger: logger, Queues: map[string]int{river.QueueDefault: cfg.Jobs.DefaultWorkers, "periodic": cfg.Jobs.PeriodicWorkers}}, definitions, river.NewWorkers())
+	runner, err := jobs.New(a.pool, jobs.Config{ShutdownTimeout: cfg.Jobs.ShutdownTimeout, Logger: logger, Queues: map[string]int{river.QueueDefault: cfg.Jobs.DefaultWorkers, "periodic": cfg.Jobs.PeriodicWorkers}}, definitions, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

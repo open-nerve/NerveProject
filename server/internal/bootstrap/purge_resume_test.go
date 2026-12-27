@@ -26,7 +26,7 @@ func TestPurgeCursorRiverSnoozeAndRestart(t *testing.T) {
 	if _, err := pool.Exec(pgtest.Soon(t), "CREATE TABLE purge_resume_calls(n bigint GENERATED ALWAYS AS IDENTITY, after_id uuid, cutoff timestamptz)"); err != nil {
 		t.Fatal(err)
 	}
-	inserter, err := jobs.NewInserter(pool, nil)
+	inserter, err := jobs.NewInserter(pool)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestPurgeCursorRiverSnoozeAndRestart(t *testing.T) {
 	var logs lockedBuffer
 	start := func(uc *purgeDeleted) *jobs.Runner {
 		t.Helper()
-		runner, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, ShutdownTimeout: 100 * time.Millisecond, Logger: slog.New(slog.NewTextHandler(&logs, nil))}, []jobs.Job{{Worker: jobs.Register(&purgeWorker{uc: uc})}}, river.NewWorkers())
+		runner, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, ShutdownTimeout: 100 * time.Millisecond, Logger: slog.New(slog.NewTextHandler(&logs, nil))}, []jobs.Job{{Worker: jobs.Register(&purgeWorker{uc: uc})}}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

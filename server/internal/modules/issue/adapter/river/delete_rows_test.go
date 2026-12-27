@@ -18,6 +18,8 @@ import (
 // insertManyCall is an Inserter that answers InsertManyTx with itself.
 type insertManyCall func(context.Context, []river.InsertManyParams) error
 
+func (insertManyCall) Enqueues(river.JobArgs) {}
+
 func (f insertManyCall) InsertManyTx(ctx context.Context, params []river.InsertManyParams) error {
 	return f(ctx, params)
 }

@@ -43,7 +43,7 @@ func (c composition) logs() []expiringLogs {
 
 // schedule is the app's jobs runner, of the modules' jobs and the two that go
 // through several of them: the purge of the deleted rows and the expiry of
-// the logs. It gives the inserter its workers.
+// the logs. An app that enqueues a kind of job it does not work is refused.
 func (c composition) schedule(all []served) (*jobs.Runner, error) {
 	cleanup := c.cfg.Cleanup
 	purge := newPurgeDeleted(c.purgeModules(), c.businessClock, time.Now, cleanup.PurgeAfter, cleanup.PurgeBatch, c.cfg.Files.CleanupBudget)
@@ -53,7 +53,7 @@ func (c composition) schedule(all []served) (*jobs.Runner, error) {
 		definitions = append(definitions, m.jobs...)
 	}
 	definitions = append(definitions, purgeJob(purge, cleanup.PurgeInterval), expireLogsJob(expire, cleanup.ExpireLogsInterval))
-	return jobs.New(c.pool, jobsConfig(c.cfg.Jobs, c.logger), definitions, c.workers)
+	return jobs.New(c.pool, jobsConfig(c.cfg.Jobs, c.logger), definitions, c.inserter.client)
 }
 
 // webhookPollInterval is how often River looks for the webhook queue's due

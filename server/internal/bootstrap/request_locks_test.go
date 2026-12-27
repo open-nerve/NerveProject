@@ -283,7 +283,7 @@ func requestPool(t *testing.T, source *pgxpool.Pool) *pgxpool.Pool {
 // the matrix's setup, refusal and workspace-compatibility requests.
 func observedIssueRoute(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, cfg config.Config, gate issueapp.WriteGate) moduleRoute {
 	t.Helper()
-	client, err := jobs.NewInserter(pool, nil)
+	client, err := jobs.NewInserter(pool)
 	if err != nil {
 		t.Fatal(err)
 	}

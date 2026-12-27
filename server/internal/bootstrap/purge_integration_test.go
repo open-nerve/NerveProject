@@ -88,7 +88,7 @@ func TestPurgePeriodicRunsDoNotOverlap(t *testing.T) {
 				Args: purgeControlArgs{}, ID: "test.purge_control", Interval: time.Second, RunOnStart: true, MaxAttempts: 1,
 			}}
 			var logs lockedBuffer
-			runner, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 4}, ShutdownTimeout: time.Second, Logger: slog.New(slog.NewTextHandler(&logs, nil))}, []jobs.Job{purgeJob(uc, time.Second), control}, river.NewWorkers())
+			runner, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 4}, ShutdownTimeout: time.Second, Logger: slog.New(slog.NewTextHandler(&logs, nil))}, []jobs.Job{purgeJob(uc, time.Second), control}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

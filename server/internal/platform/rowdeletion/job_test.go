@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -85,31 +86,43 @@ func TestTimeoutIsTheBudgetAndABatch(t *testing.T) {
 	}
 }
 
-type insertMany func(context.Context, []river.InsertManyParams) error
-
-func (f insertMany) InsertManyTx(ctx context.Context, params []river.InsertManyParams) error {
-	return f(ctx, params)
+// inserts is an Inserter that keeps the kinds it is told of and answers
+// InsertManyTx with insert.
+type inserts struct {
+	kinds  []string
+	insert func(context.Context, []river.InsertManyParams) error
 }
 
-// The jobs go in at once, in the caller's context, its transaction, on the
-// default queue with River's own attempts, and a failure is the caller's;
-// without a job nothing is inserted, which River would refuse.
+func (i *inserts) Enqueues(args river.JobArgs) { i.kinds = append(i.kinds, args.Kind()) }
+
+func (i *inserts) InsertManyTx(ctx context.Context, params []river.InsertManyParams) error {
+	return i.insert(ctx, params)
+}
+
+// The jobs' kind is said once, before any is inserted. They go in at once, in
+// the caller's context, its transaction, on the default queue with River's own
+// attempts, and a failure is the caller's; without a job nothing is inserted,
+// which River would refuse.
 func TestEnqueueInsertsAllAtOnce(t *testing.T) {
 	t.Parallel()
 	failed, calls := errors.New("insert failed"), 0
 	args := []probeArgs{{deletion()}, {deletion()}}
-	inserter := insertMany(func(ctx context.Context, params []river.InsertManyParams) error {
+	inserter := &inserts{insert: func(ctx context.Context, params []river.InsertManyParams) error {
 		calls++
 		want := []river.InsertManyParams{{Args: args[0], InsertOpts: &river.InsertOpts{Queue: "default"}}, {Args: args[1], InsertOpts: &river.InsertOpts{Queue: "default"}}}
 		if ctx != t.Context() || !reflect.DeepEqual(params, want) {
 			t.Errorf("inserted %+v, want %+v in the caller's context", params, want)
 		}
 		return failed
-	})
-	if err := Enqueue(t.Context(), inserter, args); !errors.Is(err, failed) || calls != 1 {
-		t.Errorf("Enqueue() = %v after %d inserts, want the one insert's failure", err, calls)
+	}}
+	enqueue := Enqueue[probeArgs](inserter)
+	if want := []string{probeArgs{}.Kind()}; !slices.Equal(inserter.kinds, want) {
+		t.Errorf("said %q, want %q", inserter.kinds, want)
 	}
-	if err := Enqueue[probeArgs](t.Context(), inserter, nil); err != nil || calls != 1 {
-		t.Errorf("Enqueue() of none = %v after %d inserts, want none more", err, calls)
+	if err := enqueue(t.Context(), args); !errors.Is(err, failed) || calls != 1 {
+		t.Errorf("enqueue() = %v after %d inserts, want the one insert's failure", err, calls)
+	}
+	if err := enqueue(t.Context(), nil); err != nil || calls != 1 {
+		t.Errorf("enqueue() of none = %v after %d inserts, want none more", err, calls)
 	}
 }

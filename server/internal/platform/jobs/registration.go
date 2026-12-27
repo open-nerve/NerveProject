@@ -110,31 +110,32 @@ func nilValue(v any) bool {
 	return false
 }
 
-// registerJobs registers the workers of definitions with workers and builds
-// their schedules. Each worker's and each schedule's queue must be one of queues: a job that lands
+// registerJobs builds River's workers and schedules from definitions. Each
+// worker's and each schedule's queue must be one of queues: a job that lands
 // in another would wait there for ever, and a program that forgot to
 // configure a queue must not start (M8 P2c spec §2.3, R22).
-func registerJobs(definitions []Job, workers *river.Workers, queues map[string]int) ([]*river.PeriodicJob, error) {
+func registerJobs(definitions []Job, enqueuedKinds []string, queues map[string]int) (*river.Workers, []*river.PeriodicJob, error) {
 	// Validate every descriptor first. A Register(nil) must never look like an
 	// intentionally absent worker on a schedule-only declaration.
 	for _, j := range definitions {
 		if w := j.Worker; w != nil {
 			if w.err != nil {
-				return nil, fmt.Errorf("register a job: %w", w.err)
+				return nil, nil, fmt.Errorf("register a job: %w", w.err)
 			}
 			if w.kind == "" || w.add == nil {
-				return nil, errors.New("invalid worker registration")
+				return nil, nil, errors.New("invalid worker registration")
 			}
 			if _, ok := queues[w.queue]; !ok {
-				return nil, fmt.Errorf("kind %s works in queue %s, which the config does not give", w.kind, w.queue)
+				return nil, nil, fmt.Errorf("kind %s works in queue %s, which the config does not give", w.kind, w.queue)
 			}
 		}
 	}
+	workers := river.NewWorkers()
 	kinds := make(map[string]bool)
 	for _, j := range definitions {
 		if w := j.Worker; w != nil {
 			if err := w.add(workers); err != nil {
-				return nil, fmt.Errorf("register a job: %w", err)
+				return nil, nil, fmt.Errorf("register a job: %w", err)
 			}
 			kinds[w.kind] = true
 		}
@@ -144,34 +145,39 @@ func registerJobs(definitions []Job, workers *river.Workers, queues map[string]i
 	for _, j := range definitions {
 		if spec := j.Periodic; spec != nil {
 			if nilValue(spec.Args) {
-				return nil, errors.New("nil periodic args")
+				return nil, nil, errors.New("nil periodic args")
 			}
 			kind := spec.Args.Kind()
 			if kind == "" {
-				return nil, errors.New("empty periodic kind")
+				return nil, nil, errors.New("empty periodic kind")
 			}
 			if !kinds[kind] {
-				return nil, fmt.Errorf("periodic kind %s has no worker", kind)
+				return nil, nil, fmt.Errorf("periodic kind %s has no worker", kind)
 			}
 			if _, ok := queues[PeriodicQueue]; !ok {
-				return nil, fmt.Errorf("periodic kind %s works in queue %s, which the config does not give", kind, PeriodicQueue)
+				return nil, nil, fmt.Errorf("periodic kind %s works in queue %s, which the config does not give", kind, PeriodicQueue)
 			}
 			if spec.MaxAttempts < 1 {
-				return nil, fmt.Errorf("periodic kind %s does not say how many attempts a run has", kind)
+				return nil, nil, fmt.Errorf("periodic kind %s does not say how many attempts a run has", kind)
 			}
 			if spec.Interval < time.Second {
-				return nil, errors.New("periodic interval must be at least 1s")
+				return nil, nil, errors.New("periodic interval must be at least 1s")
 			}
 			if spec.ID == "" {
-				return nil, errors.New("empty periodic ID")
+				return nil, nil, errors.New("empty periodic ID")
 			}
 			if ids[spec.ID] {
-				return nil, fmt.Errorf("duplicate periodic ID %s", spec.ID)
+				return nil, nil, fmt.Errorf("duplicate periodic ID %s", spec.ID)
 			}
 			ids[spec.ID] = true
 			args, opts := spec.Args, periodicOpts(spec)
 			periodic = append(periodic, river.NewPeriodicJob(river.PeriodicInterval(spec.Interval), func() (river.JobArgs, *river.InsertOpts) { return args, opts }, &river.PeriodicJobOpts{ID: spec.ID, RunOnStart: spec.RunOnStart}))
 		}
 	}
-	return periodic, nil
+	for _, kind := range enqueuedKinds {
+		if !kinds[kind] {
+			return nil, nil, fmt.Errorf("enqueued kind %s has no worker", kind)
+		}
+	}
+	return workers, periodic, nil
 }

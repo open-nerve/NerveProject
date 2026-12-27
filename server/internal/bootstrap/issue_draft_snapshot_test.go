@@ -88,7 +88,7 @@ func TestPublishSnapshotKeepsRequestJobs(t *testing.T) {
 	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	w := issueWorld{pool: pool}
-	inserter, err := jobs.NewInserter(pool, nil)
+	inserter, err := jobs.NewInserter(pool)
 	if err != nil {
 		t.Fatal(err)
 	}

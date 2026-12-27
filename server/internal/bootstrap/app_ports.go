@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/riverqueue/river"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/access"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
@@ -80,11 +79,8 @@ type common struct {
 	readable      *access.ReadableProjects
 	imageBindings asset.ImageBindings
 	imageReader   asset.ImageReader
-	// workers are the jobs' (schedule), of which inserter asks whether a job
-	// has one.
-	workers  *river.Workers
-	inserter jobInserter
-	events   *dispatcher
+	inserter      jobInserter
+	events        *dispatcher
 	// projectWrites is the projects' write gate.
 	projectWrites writeGate
 	deletions     *rowdeletion.Runner
@@ -118,8 +114,7 @@ func provide(pool *pgxpool.Pool) ports {
 
 // share builds the common parts.
 func share(b base, p ports) (common, error) {
-	workers := river.NewWorkers()
-	client, err := jobs.NewInserter(b.pool, workers)
+	client, err := jobs.NewInserter(b.pool)
 	if err != nil {
 		return common{}, err
 	}
@@ -144,7 +139,6 @@ func share(b base, p ports) (common, error) {
 		}),
 		asset.NewImageBindings(p.asset, b.businessClock),
 		asset.NewImageReader(p.asset, b.storage.store, b.storage.runtimeNow),
-		workers,
 		inserter,
 		events,
 		newWriteGate(b.cfg.Issue.WriteGate),

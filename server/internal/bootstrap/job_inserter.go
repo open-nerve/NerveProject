@@ -19,6 +19,8 @@ var errInserterRequiresTransaction = errors.New("job insert requires a transacti
 // that publishes it.
 type jobInserter struct{ client *jobs.Inserter }
 
+func (i jobInserter) Enqueues(args river.JobArgs) { i.client.Enqueues(args) }
+
 func (i jobInserter) InsertTx(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) error {
 	tx, ok := postgres.Tx(ctx)
 	if !ok {

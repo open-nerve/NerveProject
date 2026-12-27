@@ -64,7 +64,7 @@ func TestDeletingAWorkItemDeletesItsNotificationsInItsTransaction(t *testing.T) 
 	seedNotification(t, w.pool, parent, w.ids["walt"])
 	before, siblings := notificationsOf(t, w.pool, parent, child, sibling), notificationsOf(t, w.pool, sibling)
 
-	client, err := jobs.NewInserter(w.pool, nil)
+	client, err := jobs.NewInserter(w.pool)
 	if err != nil {
 		t.Fatal(err)
 	}

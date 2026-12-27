@@ -26,7 +26,7 @@ import (
 func TestIssueLinkSubscriberRegistration(t *testing.T) {
 	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
-	client, err := jobs.NewInserter(pool, nil)
+	client, err := jobs.NewInserter(pool)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestLinkJobCommitRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = observer.Close(context.Background()) })
-	client, err := jobs.NewInserter(w.pool, nil)
+	client, err := jobs.NewInserter(w.pool)
 	if err != nil {
 		t.Fatal(err)
 	}

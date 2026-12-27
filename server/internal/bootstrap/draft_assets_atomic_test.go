@@ -23,7 +23,7 @@ import (
 // as well as the River insert, all migrated rows and the sole creation graph.
 func draftAssetEventRoute(t *testing.T, w issueWorld, clock *eventCountingClock, draft uuid.UUID, ids []uuid.UUID, events *[]shared.Event, fault *error) moduleRoute {
 	t.Helper()
-	client, err := jobs.NewInserter(w.pool, nil)
+	client, err := jobs.NewInserter(w.pool)
 	if err != nil {
 		t.Fatal(err)
 	}

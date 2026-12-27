@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
+	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -52,7 +53,11 @@ func TestTheAppsEventSubscribers(t *testing.T) {
 			"planning.module_created", "planning.module_updated", "planning.module_deleted", "planning.module_archived",
 			"planning.module_unarchived", "project.created", "project.updated", "project.deleted", "project.archived", "project.unarchived"}},
 	}
-	subscribers := eventSubscribers(provide(nil), jobInserter{}, webhook.Enqueueing{})
+	inserter, err := jobs.NewInserter(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	subscribers := eventSubscribers(provide(nil), jobInserter{client: inserter}, webhook.Enqueueing{})
 
 	t.Run("the fifteen, in their order", func(t *testing.T) {
 		takes := func(s shared.EventSubscriber) string {

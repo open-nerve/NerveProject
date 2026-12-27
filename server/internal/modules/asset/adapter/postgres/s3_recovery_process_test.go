@@ -39,7 +39,7 @@ func startS3RecoveryRunner(t *testing.T, pool *pgxpool.Pool, s *assets3.Store, d
 	t.Helper()
 	rows := New(pool)
 	uc := app.NewCleanup(app.CleanupDeps{Rows: rows, References: rows, Locks: rows, Writer: rows, Parents: parentFacts{}, Objects: d, Inventory: s, Temporary: s, Tx: postgres.NewTxManager(pool, time.Second), Clock: cleanupClock(in.Business), RuntimeNow: func() time.Time { return in.Runtime }, Batch: 2, Budget: time.Second, OperationTimeout: time.Second, PurgeAfter: 60 * 24 * time.Hour})
-	r, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, ShutdownTimeout: 50 * time.Millisecond, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}, []jobs.Job{{Worker: jobs.Register(assetriver.NewCleanupWorker(uc, time.Second))}}, river.NewWorkers())
+	r, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, ShutdownTimeout: 50 * time.Millisecond, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}, []jobs.Job{{Worker: jobs.Register(assetriver.NewCleanupWorker(uc, time.Second))}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func awaitS3Sweep(t *testing.T, ready func() bool) {
 }
 func insertS3Sweep(t *testing.T, pool *pgxpool.Pool) int64 {
 	t.Helper()
-	inserter, err := jobs.NewInserter(pool, nil)
+	inserter, err := jobs.NewInserter(pool)
 	if err != nil {
 		t.Fatal(err)
 	}

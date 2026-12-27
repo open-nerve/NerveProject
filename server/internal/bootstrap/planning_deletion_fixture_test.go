@@ -142,7 +142,7 @@ func waitPlanningDeletion(t *testing.T, pool *pgxpool.Pool, project uuid.UUID) {
 func TestTheFreezesSchedule(t *testing.T) {
 	t.Parallel()
 	var schedules []jobs.PeriodicSpec
-	for _, j := range planning.New(planning.Deps{Deletions: newDeletions(newTransactions(nil, testDatabaseConfig), testCleanupConfig), FreezeInterval: 7 * time.Second}).Jobs() {
+	for _, j := range planning.New(planning.Deps{LinkCrawls: noInserts{}, Deletions: newDeletions(newTransactions(nil, testDatabaseConfig), testCleanupConfig), FreezeInterval: 7 * time.Second}).Jobs() {
 		if j.Periodic != nil {
 			schedules = append(schedules, *j.Periodic)
 		}
@@ -161,6 +161,6 @@ func TestTheFreezesSchedule(t *testing.T) {
 // app's: the deletion events it publishes enqueue planning.delete_rows too.
 // Its periodic freeze is not among them.
 func planningDeletionJobsForTest(pool *pgxpool.Pool, cfg config.Config) []jobs.Job {
-	return slices.DeleteFunc(planning.New(planning.Deps{Pool: pool, JobTx: newTransactions(pool, cfg.Database).jobs,
+	return slices.DeleteFunc(planning.New(planning.Deps{Pool: pool, JobTx: newTransactions(pool, cfg.Database).jobs, LinkCrawls: noInserts{},
 		Deletions: newDeletions(newTransactions(pool, cfg.Database), cfg.Cleanup)}).Jobs(), func(j jobs.Job) bool { return j.Periodic != nil })
 }

@@ -62,19 +62,27 @@ func (w *Worker[T]) Timeout(*river.Job[T]) time.Duration { return w.Runner.budge
 
 // Inserter inserts jobs at once in the transaction ctx carries.
 type Inserter interface {
+	// Enqueues says, while the program is put together, that jobs of args'
+	// kind will be inserted.
+	Enqueues(args river.JobArgs)
 	InsertManyTx(ctx context.Context, params []river.InsertManyParams) error
 }
 
-// Enqueue inserts a job for each of args, all at once, in the transaction ctx
-// carries, which is the parents' deletion's: on River's default queue, with
-// its attempts. None for none, which River's batch insert would refuse.
-func Enqueue[T Args](ctx context.Context, inserter Inserter, args []T) error {
-	if len(args) == 0 {
-		return nil
+// Enqueue is the insert of a module's deletion jobs, T: a job for each of
+// args, all at once, in the transaction ctx carries, which is the parents'
+// deletion's, on River's default queue, with its attempts. None for none,
+// which River's batch insert would refuse.
+func Enqueue[T Args](inserter Inserter) func(ctx context.Context, args []T) error {
+	var kind T
+	inserter.Enqueues(kind)
+	return func(ctx context.Context, args []T) error {
+		if len(args) == 0 {
+			return nil
+		}
+		params := make([]river.InsertManyParams, len(args))
+		for n, a := range args {
+			params[n] = river.InsertManyParams{Args: a, InsertOpts: &river.InsertOpts{Queue: river.QueueDefault}}
+		}
+		return inserter.InsertManyTx(ctx, params)
 	}
-	params := make([]river.InsertManyParams, len(args))
-	for n, a := range args {
-		params[n] = river.InsertManyParams{Args: a, InsertOpts: &river.InsertOpts{Queue: river.QueueDefault}}
-	}
-	return inserter.InsertManyTx(ctx, params)
 }

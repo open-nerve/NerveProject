@@ -131,7 +131,7 @@ func TestTheFanoutJobKeepsTheEventsPositionsWithoutItsHTML(t *testing.T) {
 	w := newIssueWorld(t)
 	alice, bob, walt := w.ids["alice"], w.ids["bob"], w.ids["walt"]
 	w.makeMember(t, "walt", w.web, shared.RoleMember)
-	client, err := jobs.NewInserter(w.pool, nil)
+	client, err := jobs.NewInserter(w.pool)
 	if err != nil {
 		t.Fatal(err)
 	}

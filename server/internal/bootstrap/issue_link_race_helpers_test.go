@@ -181,7 +181,7 @@ func (c *linkReadClock) Now() time.Time {
 
 func linkRaceTitleRoute(t *testing.T, w issueWorld, clock *linkReadClock, tx shared.TxManager, item uuid.UUID) moduleRoute {
 	t.Helper()
-	client, err := jobs.NewInserter(w.pool, nil)
+	client, err := jobs.NewInserter(w.pool)
 	if err != nil {
 		t.Fatal(err)
 	}

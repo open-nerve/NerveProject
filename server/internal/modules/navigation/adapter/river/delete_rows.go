@@ -37,6 +37,7 @@ func (a DeleteRowsArgs) Deletion() rowdeletion.Deletion {
 // project it deleted and, for a workspace, one for the workspace's own rows,
 // also when it had no project left.
 func EnqueueDeleteRows(inserter rowdeletion.Inserter) func(context.Context, shared.ParentDeletion) error {
+	enqueue := rowdeletion.Enqueue[DeleteRowsArgs](inserter)
 	return func(ctx context.Context, d shared.ParentDeletion) error {
 		jobs := make([]DeleteRowsArgs, len(d.Projects), len(d.Projects)+1)
 		for n, project := range d.Projects {
@@ -45,6 +46,6 @@ func EnqueueDeleteRows(inserter rowdeletion.Inserter) func(context.Context, shar
 		if d.WorkspaceID != uuid.Nil() {
 			jobs = append(jobs, DeleteRowsArgs{Scope: WorkspaceScope, ID: d.WorkspaceID, At: d.At, By: d.By})
 		}
-		return rowdeletion.Enqueue(ctx, inserter, jobs)
+		return enqueue(ctx, jobs)
 	}
 }

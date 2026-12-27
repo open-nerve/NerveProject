@@ -42,7 +42,7 @@ func insertPending(t *testing.T, pool *pgxpool.Pool, hook, item, actor uuid.UUID
 // inTx runs fn in a write transaction of the test's own on pool, with River's inserter as the app's modules have it.
 func inTx(t *testing.T, pool *pgxpool.Pool, fn func(ctx context.Context, drains *webhookriver.Drains) error) {
 	t.Helper()
-	client, err := jobs.NewInserter(pool, nil)
+	client, err := jobs.NewInserter(pool)
 	if err != nil {
 		t.Fatal(err)
 	}

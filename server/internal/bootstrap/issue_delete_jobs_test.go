@@ -23,7 +23,7 @@ import (
 func TestIssueDeleteSubscriberRegistration(t *testing.T) {
 	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
-	client, err := jobs.NewInserter(pool, nil)
+	client, err := jobs.NewInserter(pool)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestNewAppDeleteRowsJobRuns(t *testing.T) {
 	if _, err := blocker.Exec(pgtest.Soon(t), "SELECT id FROM projects WHERE id=$1 FOR NO KEY UPDATE", w.web); err != nil {
 		t.Fatal(err)
 	}
-	client, err := jobs.NewInserter(w.pool, nil)
+	client, err := jobs.NewInserter(w.pool)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,10 @@ import (
 // (app.LinkCrawls).
 type LinkCrawls struct{ inserter Inserter }
 
-func NewLinkCrawls(i Inserter) *LinkCrawls { return &LinkCrawls{inserter: i} }
+func NewLinkCrawls(i Inserter) *LinkCrawls {
+	i.Enqueues(CrawlLinkArgs{})
+	return &LinkCrawls{inserter: i}
+}
 
 func (c *LinkCrawls) Enqueue(ctx context.Context, id uuid.UUID, url string) error {
 	args := CrawlLinkArgs{LinkID: id, URL: url}

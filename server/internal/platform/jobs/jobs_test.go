@@ -139,7 +139,7 @@ func TestRunnerWorksAPeriodicJobUntilStopped(t *testing.T) {
 	runs := make(chan time.Time, 100)
 	var logs logBuffer
 	r, err := New(newPool(t, pgtest.NewDatabase(t)), Config{Queues: map[string]int{river.QueueDefault: 10, "periodic": 2}, ShutdownTimeout: 5 * time.Second, Logger: newLogger(&logs)},
-		[]Job{probeJob(time.Second, func(_ context.Context, job *river.Job[probeArgs]) error { runs <- job.ScheduledAt; return nil })}, river.NewWorkers())
+		[]Job{probeJob(time.Second, func(_ context.Context, job *river.Job[probeArgs]) error { runs <- job.ScheduledAt; return nil })}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestStopCancelsARunningJobAfterTheShutdownTimeout(t *testing.T) {
 					case <-time.After(15 * time.Second): // never cancelled: end, so the test fails instead of hanging
 						return errors.New("the job's context was never cancelled")
 					}
-				})}, river.NewWorkers())
+				})}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -229,7 +229,7 @@ func TestStopGivesUpOnAJobThatIgnoresCancellation(t *testing.T) {
 			running <- struct{}{}
 			<-release
 			return nil
-		})}, river.NewWorkers())
+		})}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +254,7 @@ func TestStopGivesUpOnAJobThatIgnoresCancellation(t *testing.T) {
 func TestStartWithoutADatabase(t *testing.T) {
 	var logs logBuffer
 	r, err := New(newPool(t, "postgres://nobody@127.0.0.1:1/nowhere"), Config{Queues: map[string]int{river.QueueDefault: 10, "periodic": 2}, ShutdownTimeout: 5 * time.Second, Logger: newLogger(&logs)},
-		[]Job{probeJob(time.Hour, func(context.Context, *river.Job[probeArgs]) error { return nil })}, river.NewWorkers())
+		[]Job{probeJob(time.Hour, func(context.Context, *river.Job[probeArgs]) error { return nil })}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

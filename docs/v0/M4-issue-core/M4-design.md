@@ -711,11 +711,11 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 - **决策点 3 的另一个选项**（B：不建事件，M4 直接在用例里投递任务）的代价写在第 10 节：M7 的通知、M8 的 Webhook 要回头改 M4 的每个用例；选 B 时删除项目、工作区经 `IssueCascade` 的一个投递任务的方法（`ScheduleRowDeletion(projectIDs, workspaceDrafts, at, by)`）在请求的事务里投递同样的任务（每个删除的项目一个，删除工作区另加没有项目的草稿一个），3.6 的其余不变。
 
 ### 3.20 任务平台与测试的时钟（M2 设计 3.15；M2 交接第 1、6、13 节；M3 交接第 1 节；架构问题 4、7）
-- **事务内投递经只投递的客户端**（S4，0.3；独立评审 M25）：`platform/jobs` 交出 `NewInserter(pool, workers) (*Inserter, error)`：一个不配队列、不调用 `Start` 的 River 客户端（M2 交接第 1 节说的那一个），和它的 `InsertTx(ctx, tx pgx.Tx, args river.JobArgs, opts *river.InsertOpts) error`。它在全部模块之前由连接池建出，拿着的那一份 worker 登记表这时还是空的，由最后的 `jobs.New` 填上；种类到投递时才查，所以组合里没有"先建客户端、后登记"的环。工作的客户端（`jobs.New`，配队列、worker、定时任务，`Start`）照 M2 的写法在最后建出，不交给模块。
+- **事务内投递经只投递的客户端**（S4，0.3；独立评审 M25）：`platform/jobs` 交出 `NewInserter(pool) (*Inserter, error)`：一个不配 `Workers`、不调用 `Start` 的 River 客户端（M2 交接第 1 节说的那一个），和它的 `InsertTx(ctx, tx pgx.Tx, args river.JobArgs, opts *river.InsertOpts) error`。只投递的客户端不检查种类是否登记（S4），所以它在全部模块之前由连接池建出，模块的投递端口拿到它时不需要任何 worker 已经登记，组合里没有"先建客户端、后登记"的环。工作的客户端（`jobs.New`，配队列、worker、定时任务，`Start`）照 M2 的写法在最后建出，不交给模块。
   - `platform/postgres` 交出 `Tx(ctx) (pgx.Tx, bool)`，读出 `TxManager` 放在上下文里的事务。`platform/jobs` 不导入 `platform/postgres`（`archtest/rules_test.go:43`：平台包之间不互相导入，`config` 除外；今天事务只能经 `postgres.DB(ctx, pool)` 取出，`platform/postgres/tx.go:26-31`）；`bootstrap` 把两者接成模块要的投递端口：不在事务里调用就是程序错误，返回错误。
-  - **投递的种类都有 worker，投递时检查**：没有 worker 的种类会安静地留在 `river_job` 里没人做。只投递的客户端与工作的客户端用同一份 worker 登记表，没有登记的种类当场拒绝（River 的 `UnknownJobKindError`），要投它的那次写整个失败。不另要模块手写一份"我会投哪些种类"：漏写的正是漏登记的。
+  - **投递的种类都有 worker，启动时检查**：漏登记的种类会安静地留在 `river_job` 里没人做。每个投递端口建出来的时候就说它投哪一种（`Inserter.Enqueues`，种类取自它的参数类型），模块不另写名单；最后的 `jobs.New` 收下这个客户端，说过的种类缺了 worker 就构造失败，程序起不来。从那时起客户端只收说过的种类，忘了说的在第一条投它的测试里就红。
 - **队列与并发**：两个队列：`default`（事件触发的任务：抓取，P9 起删除工作项一侧的行）、`periodic`（定时任务）。配置 `jobs.default_workers`（默认 10）、`jobs.periodic_workers`（默认 2；2026-12-25 起 4：逐个项目地走、一回最多 15 分钟的有三种，会在同一拍开跑，还要留一个给 Webhook 的补链）；今天默认队列写死 `maxWorkers = 2`（`platform/jobs/jobs.go:38`）。抓取一次最多等 5 秒（3.11），10 个 worker 是每秒约 2 个链接的下限，足够一个团队；删除工作项一侧的任务每个项目一个，按键集分批（SP4：每 1000 行约 3 ms，一个目标规模的项目几秒），每次运行至多 45 秒的预算、用完就 snooze（3.6），期间只占一个 worker；删除一个五个项目的工作区是五个任务，可以分在五个 worker 上。不另设队列。River 默认的 1 分钟期限只有这个 worker 覆盖（3.6），抓取有它自己的 5 秒。
-- **构造时的检查**：定时任务的种类没有对应的 worker 时，`jobs.New` 拒绝启动（River 要到运行时才报错）。
+- **构造时的检查**：定时任务的种类、投递端口说过的种类没有对应的 worker 时，`jobs.New` 拒绝启动（River 要到运行时才报错，只投递的客户端根本不报）。
 - **测试的余量**（M3 交接第 1 节）：M3 收尾把 `platform/jobs` 的测试中时间的余量改成了期限，留下两处：`jobs_test.go:265`（`TestStartWithoutADatabase`）、`runner_test.go:136`（`TestStopEndsTheAttemptsToStart`）。P6 改 `platform/jobs` 时照样改成期限：分得开"立即返回"和"等过了重试的间隔"（`firstRetry`，1 秒）。
 - **命令行的只投递客户端**：只投递的客户端从 P6 起就有了（上面），但 M4 没有投递任务的命令，命令行的组合仍不需要它；M2 交接第 1 节原样转交 M5，附一句"客户端已在 `platform/jobs`，第一个投递任务的命令加入时交给命令行的组合"（13.2）。
 - **M4 的定时任务**（间隔都可配置，测试配置为 2 秒）：
@@ -1359,7 +1359,7 @@ modules/issue/
 ### 6.4 事件、任务和清理的接缝
 - **发布**：`issue/app` 的用例（P9 起还有 `project` 的删除项目、`workspace` 的删除工作区）在事务里调 `EventPublisher.Publish`，在全部写之后、事务提交之前。用例不知道谁订阅。
 - **分发**：`bootstrap/events.go` 的 `Dispatcher` 实现 `shared.EventPublisher`，由 `issue.Subscribers(Inserter)`（以后各模块的）建出，构造时检查类型（各模块的 `EventTypes()`：`issue`、P9 起 `project`、`workspace`）和名字（3.19），按登记的顺序同步调用；P6 起每个用例的发布点由用例测试经假的发布者核对（类型、`Entity`、`Changes`）。
-- **投递**：订阅者要投递任务时经一个端口（`issue/app` 的 `LinkCrawls`、P9 的分批清理由 `platform/rowdeletion` 投递），实现在 `issue/adapter/river`，它要一个 `Inserter`（`InsertTx(ctx, args, opts) error`），由实际 `bootstrap/issue_inserter.go` 用 `postgres.Tx(ctx)` 加只投递的客户端（`jobs.NewInserter`，3.20）接成；不在事务里、种类没有 worker 时返回错误。
+- **投递**：订阅者要投递任务时经一个端口（`issue/app` 的 `LinkCrawls`、P9 的分批清理由 `platform/rowdeletion` 投递），实现在 `issue/adapter/river`，它要一个 `Inserter`（`InsertTx(ctx, args, opts) error`），由实际 `bootstrap/issue_inserter.go` 用 `postgres.Tx(ctx)` 加只投递的客户端（`jobs.NewInserter`，3.20）接成；不在事务里时返回错误。端口建出时说它投哪一种，建工作的客户端时逐个核对有 worker。
 - **任务**：模块经 `Jobs()` 交出 `jobs.Job`（M2 的写法，`identity/adapter/river/cleanup.go`），worker 只调用例；`bootstrap/app.go` 把各模块的 `Jobs()` 和 `purge.go` 的清理任务交给 `jobs.New`（P7已组合identity与issue的Jobs；purge任务仍归P9）。
 - **清理**：四个模块各交出一个 `Purger`（`Purge(ctx, cutoff, batch) (int, error)`，删完为止），`bootstrap/purge.go` 把它们按 3.21 的顺序组成一个任务。`Purger` 的接口声明在 `bootstrap`（消费方），模块只交出满足它的值，不互相导入。
 - **测试的时钟**：`bootstrap/app.go` 按配置建出 `clock.Offset` 或 `clock.System`，交给每个模块的 `Deps.Clock`（3.20）。
@@ -1396,17 +1396,17 @@ modules/issue/
 `bootstrap` 按下面的顺序接线（M3 设计 6.6 的延伸）：
 1. **载入签名密钥**（M3 照旧）。
 2. **适配器**：`identity.Provide(pool)`、`workspace.Provide(pool)`、`project.Provide(pool)`（加6.5的相关窄端口）、`issue.Provide(pool)`（`IssueCascade`、`IssueListSettings`、`Purger`）。都只依赖连接池。
-3. **平台**：时钟（3.20）；只投递的 River 客户端 `jobs.NewInserter(pool, workers)`，和由它加 `postgres.Tx` 接成的 `Inserter`（3.20）；`outbound` 的客户端；写闸门（`platform/gate`，按配置的 K、等待的上限，3.5）。
+3. **平台**：时钟（3.20）；只投递的 River 客户端 `jobs.NewInserter(pool)`，和由它加 `postgres.Tx` 接成的 `Inserter`（3.20）；`outbound` 的客户端；写闸门（`platform/gate`，按配置的 K、等待的上限，3.5）。
 4. `access.New`（`WorkspaceRoles`、`ProjectAccess`）→ `Authorizer`。
 5. **分发器**：`bootstrap/events.go` 消费 `issue.Subscribers(Inserter)` 建出；LinkCrawls与分批清理的投递在issue的River适配器构造，不依赖issue.New，因此先于issue/project/workspace三个模块用例构造并传入。两个订阅者只在请求事务中投递，登记守卫区分请求kind与周期kind。
 6. `issue.New`（`Authorizer`、分发器、时钟、`project` 的相关窄端口、`WorkspaceDirectory`、P5的`WorkspaceMemberDirectory`、`PublicProfiles`、写闸门、`Inserter`、`outbound` 的客户端；事务端口按消费者区分：请求写的 `Tx` 带锁的期限并在 `bootstrap/gate.go` 将 `55P03` 换成503；列表 `ReadTx` 用只读快照（`postgres.ReadOnlySnapshot()`，3.16）；P6自动归档的 `JobTx` 用相同锁超时配置的原始事务，不经HTTP错误转换，保留PG错误给River。底层构造由bootstrap共用）。
 7. `project.New`（`Authorizer`、`WorkspaceDirectory`、`WorkspaceMembers`、`IssueCascade`、`IssueListSettings`；P9 起分发器）→ `Cascade()`。
 8. `workspace.New`（M3 照旧，`ProjectCascade` 多一个方法；P9 起分发器）→ `Deactivator()`、`SignupInvitations()`。
 9. `identity.New`（M3 照旧）。
-10. **任务**：`jobs.New(pool, cfg, identity.Jobs() + issue.Jobs() + purge.Job(四个 Purger), workers)` 建工作的客户端，照 M2 的写法一次登记全部 worker 和定时任务，核对定时的种类都有 worker（缺了就构造失败），然后 `Start`。它不交给任何模块。
+10. **任务**：`jobs.New(pool, cfg, identity.Jobs() + issue.Jobs() + purge.Job(四个 Purger), inserter)` 建工作的客户端，照 M2 的写法一次登记全部 worker 和定时任务，核对定时的种类和 `inserter` 听说过的种类都有 worker（缺了就构造失败），然后 `Start`。它不交给任何模块。
 
 - **S4 在 River v0.47.0 上的事实**（0.3）：只投递的客户端（没有 `Workers`）不检查种类，事务里的 `InsertTx` 回滚不留、提交留下；工作的客户端拒绝没有登记的种类（`UnknownJobKindError`，`river@v0.47.0/client.go:2270-2277`），`NewClient` 之后 `AddWorker` 可用（共用 `*Workers` 指针，没有写进文档）、`Start` 之前 `PeriodicJobs().Add` 和 `InsertTx` 都可用；一个 worker 都没有时 `Start` 失败。第一稿的做法是先建工作的客户端交给投递端口、最后再登记 worker（`NewRunner`、`Register` 两步），它依赖那个没有写进文档的行为，而且投递必须在登记完成之后：请求可能在服务开始接收之前就到达。改用只投递的客户端，这两点都不存在，投递端口在第 3 步就完整，第 10 步与 M2 的写法相同。
-- **只投递的客户端查种类**（2026-12-27 改）：把同一份 `*Workers` 给它，它就在投递时拒绝没有登记的种类（3.20）。登记在第 10 步，服务开始接收在那之后；"共用指针"没有写进 River 的文档，所以 `platform/jobs` 有一条测试先后各投一次，升级 River 时它会说话。
+- **只投递的客户端的代价**是它不替我们检查种类：漏登记的种类会安静地留在 `river_job`。所以第 10 步的核对和它的变异测试是必需的（3.20）。
 
 - 没有构造的环：`issue.New` 不要 `project.New`、`workspace.New` 的东西；`project.New` 要的 `IssueCascade` 来自 `issue.Provide`。
 - **命令行的组合**（M3设计6.6）：`nerve users`、`nerve workspaces`不构造issue.New、分发器或jobs。停用只经EndMemberships改M3项目成员；P9已移除CascadeDeps的IssueCascade过渡依赖，组合守卫继续拒绝issue.New/InsertTx/jobs可达。M4无新投递命令，M2只投递客户端的首个真实命令仍交M5（13.2）。

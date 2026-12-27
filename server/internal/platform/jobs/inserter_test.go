@@ -2,68 +2,56 @@ package jobs
 
 import (
 	"context"
-	"errors"
+	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
-// A job of a kind without a worker is refused where it is inserted, alone or
-// among others, so that the write that wants it fails; once New has given the
-// shared workers one for the kind, it goes in. An inserter without workers
-// takes every job.
-func TestInserterRefusesAKindWithoutAWorker(t *testing.T) {
+// The kinds said before New are the ones an inserter takes after it, alone or
+// among others; one said later, or never, is refused where it is inserted,
+// though the program works it, so that forgetting to say one shows at once.
+// Before New, and so without a runner, it takes every kind.
+func TestInserterTakesTheKindsSaid(t *testing.T) {
 	pool := newPool(t, pgtest.NewDatabase(t))
-	inTx := func(f func(ctx context.Context, tx pgx.Tx) error) error {
+	inserter, err := NewInserter(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	insert := func(kinds ...river.JobArgs) (alone, together error) {
 		ctx := pgtest.Soon(t)
 		tx, err := pool.Begin(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer func() { _ = tx.Rollback(ctx) }()
-		return f(ctx, tx)
+		params := make([]river.InsertManyParams, len(kinds))
+		for n, args := range kinds {
+			params[n] = river.InsertManyParams{Args: args}
+			if alone == nil {
+				alone = inserter.InsertTx(ctx, tx, args, nil)
+			}
+		}
+		return alone, inserter.InsertManyTx(ctx, tx, params)
 	}
-	workers := river.NewWorkers()
-	inserter, err := NewInserter(pool, workers)
-	if err != nil {
+	inserter.Enqueues(otherArgs{})
+	if alone, together := insert(otherArgs{}, probeArgs{}); alone != nil || together != nil {
+		t.Errorf("before New: %v, %v; want every kind taken", alone, together)
+	}
+	works := []Job{{Worker: Register(&otherWorker{})}, {Worker: Register(&probeWorker{work: func(context.Context, *river.Job[probeArgs]) error { return nil }})}}
+	if _, err := New(pool, runnerConfig(), works, inserter); err != nil {
 		t.Fatal(err)
 	}
-	inserts := map[string]func(ctx context.Context, tx pgx.Tx) error{
-		"alone": func(ctx context.Context, tx pgx.Tx) error { return inserter.InsertTx(ctx, tx, probeArgs{}, nil) },
-		"among others": func(ctx context.Context, tx pgx.Tx) error {
-			return inserter.InsertManyTx(ctx, tx, []river.InsertManyParams{{Args: otherArgs{}}, {Args: probeArgs{}}})
-		},
+	inserter.Enqueues(probeArgs{})
+	if alone, together := insert(otherArgs{}); alone != nil || together != nil {
+		t.Errorf("a kind said: %v, %v; want it taken", alone, together)
 	}
-	register := func(worker *WorkerRegistration) {
-		t.Helper()
-		if _, err := New(pool, runnerConfig(), []Job{{Worker: worker}}, workers); err != nil {
-			t.Fatal(err)
+	alone, together := insert(otherArgs{}, probeArgs{})
+	for how, err := range map[string]error{"alone": alone, "among others": together} {
+		if err == nil || !strings.Contains(err.Error(), "jobs_test.probe") {
+			t.Errorf("a kind not said, %s: %v; want it refused by its name", how, err)
 		}
-	}
-	register(Register(&otherWorker{}))
-	for name, insert := range inserts {
-		var unknown *river.UnknownJobKindError
-		if err := inTx(insert); !errors.As(err, &unknown) || unknown.Kind != "jobs_test.probe" {
-			t.Errorf("%s, without a worker: %v, want the kind refused", name, err)
-		}
-	}
-	register(Register(&probeWorker{}))
-	for name, insert := range inserts {
-		if err := inTx(insert); err != nil {
-			t.Errorf("%s, with a worker: %v", name, err)
-		}
-	}
-	any, err := NewInserter(pool, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := inTx(func(ctx context.Context, tx pgx.Tx) error { return any.InsertTx(ctx, tx, emptyArgs{}, nil) }); err == nil {
-		t.Error("an empty kind went in")
-	}
-	if err := inTx(func(ctx context.Context, tx pgx.Tx) error { return any.InsertTx(ctx, tx, probeArgs{}, nil) }); err != nil {
-		t.Errorf("without workers to ask: %v", err)
 	}
 }

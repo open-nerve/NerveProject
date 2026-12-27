@@ -63,14 +63,18 @@ func TestJobRegistration(t *testing.T) {
 	var nilInterface river.Worker[probeArgs]
 	var nilArgs *probeArgs
 	type registrationCase struct {
-		name   string
-		jobs   []Job
-		change func(*Config)
-		want   string
+		name string
+		jobs []Job
+		// enqueued are the kinds the program's inserter was told of.
+		enqueued []river.JobArgs
+		change   func(*Config)
+		want     string
 	}
 	tests := []registrationCase{
-		{name: "valid", jobs: []Job{valid()}},
-		{name: "worker only", jobs: []Job{{Worker: Register(&otherWorker{})}}},
+		{name: "valid", jobs: []Job{valid()}, enqueued: []river.JobArgs{probeArgs{}}},
+		{name: "enqueued only", jobs: []Job{{Worker: Register(&otherWorker{})}}, enqueued: []river.JobArgs{otherArgs{}, otherArgs{}}},
+		{name: "enqueued worker removed", jobs: []Job{{Worker: Register(&otherWorker{})}}, enqueued: []river.JobArgs{otherArgs{}, probeArgs{}},
+			want: "enqueued kind jobs_test.probe has no worker"},
 		{name: "periodic worker removed", jobs: []Job{{Worker: Register(&otherWorker{})}, {Periodic: periodic(probeArgs{})}}, want: "periodic kind jobs_test.probe has no worker"},
 		{name: "wrong register", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: periodic(probeArgs{})}}, want: "periodic kind jobs_test.probe has no worker"},
 		{name: "duplicate worker", jobs: []Job{valid(), valid()}, want: "register a job"},
@@ -126,7 +130,14 @@ func TestJobRegistration(t *testing.T) {
 			if tt.change != nil {
 				tt.change(&cfg)
 			}
-			_, err := New(pool, cfg, tt.jobs, river.NewWorkers())
+			inserter, err := NewInserter(pool)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, args := range tt.enqueued {
+				inserter.Enqueues(args)
+			}
+			_, err = New(pool, cfg, tt.jobs, inserter)
 			if tt.want == "" {
 				if err != nil {
 					t.Fatal(err)

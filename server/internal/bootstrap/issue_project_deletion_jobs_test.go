@@ -250,7 +250,7 @@ func deletionWorkerStatement(t *testing.T, job deletionJob, table string) string
 // Small routes use the same producer union and real InsertTx subscribers as newApp.
 func projectDeletionPublisher(t *testing.T, pool *pgxpool.Pool, observers ...shared.EventSubscriber) issueEvents {
 	t.Helper()
-	client, err := jobs.NewInserter(pool, nil)
+	client, err := jobs.NewInserter(pool)
 	if err != nil {
 		t.Fatal(err)
 	}

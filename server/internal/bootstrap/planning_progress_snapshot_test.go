@@ -104,7 +104,7 @@ func TestPlanningProgressReadsInOneSnapshot(t *testing.T) {
 	w.newWorkItemBy(t, "alice", w.web, `{"name":"A","cycle_id":"`+cycle.String()+`","module_ids":["`+module.String()+`"]}`)
 	probe := &progressProbe{pool: w.pool}
 	route := newRoute(t, planning.New(planning.Deps{Pool: w.pool, Tx: postgres.NewTxManager(w.pool, 2*time.Second),
-		ReadTx: postgres.NewTxManager(w.pool, 2*time.Second, postgres.ReadOnlySnapshot()), JobTx: postgres.NewTxManager(w.pool, 2*time.Second),
+		ReadTx: postgres.NewTxManager(w.pool, 2*time.Second, postgres.ReadOnlySnapshot()), JobTx: postgres.NewTxManager(w.pool, 2*time.Second), LinkCrawls: noInserts{},
 		WriteGate: newWriteGate(testIssueConfig.WriteGate), Clock: clock.System{}, Authorizer: authorizerOn(w.pool),
 		Projects:      probedProjects{planningProjects: newPlanningProjects(project.Provide(w.pool, nil)), p: probe},
 		IssueStats:    probedStats{planningIssues: planningIssues{stats: issue.Provide(w.pool, nil).PlanningStats}, p: probe},

@@ -45,7 +45,7 @@ func TestAQueueTheConfigGivesIsWorked(t *testing.T) {
 	r, err := New(newPool(t, pgtest.NewDatabase(t)), cfg, []Job{{Worker: Register(&queuedWorker{work: func(_ context.Context, job *river.Job[queuedArgs]) error {
 		ran <- job.Queue
 		return nil
-	}})}}, river.NewWorkers())
+	}})}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestJobQueues(t *testing.T) {
 			}}
 			cfg := runnerConfig()
 			cfg.Queues = map[string]int{river.QueueDefault: limits.defaultN, "periodic": limits.periodicN}
-			r, err := New(pool, cfg, []Job{{Worker: Register(worker)}}, river.NewWorkers())
+			r, err := New(pool, cfg, []Job{{Worker: Register(worker)}}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -48,7 +48,7 @@ func TestAnIdleRunnerLogsItsOwnNewsAlone(t *testing.T) {
 	var info, debug logBuffer
 	cfg := runnerConfig()
 	cfg.Logger = slog.New(slog.NewMultiHandler(slog.NewTextHandler(&info, nil), slog.NewTextHandler(&debug, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	r, err := New(newPool(t, pgtest.NewDatabase(t)), cfg, []Job{probeJob(time.Second, func(context.Context, *river.Job[probeArgs]) error { return nil })}, river.NewWorkers())
+	r, err := New(newPool(t, pgtest.NewDatabase(t)), cfg, []Job{probeJob(time.Second, func(context.Context, *river.Job[probeArgs]) error { return nil })}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

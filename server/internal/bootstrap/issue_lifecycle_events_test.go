@@ -234,7 +234,7 @@ func TestIssueDeletionEventsCascade(t *testing.T) {
 			// The preparation app has stopped, so no unobserved worker can consume
 			// this test's deletion jobs. The assertion pool outlives both runners.
 			cfg := testConfig(t, dbURL, false)
-			client, err := jobs.NewInserter(pool, nil)
+			client, err := jobs.NewInserter(pool)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -253,7 +253,7 @@ func TestIssueDeletionEventsCascade(t *testing.T) {
 			}
 			runner, err := jobs.New(pool, jobs.Config{ShutdownTimeout: cfg.Jobs.ShutdownTimeout,
 				Logger: slog.New(slog.DiscardHandler), Queues: map[string]int{river.QueueDefault: cfg.Jobs.DefaultWorkers, "periodic": cfg.Jobs.PeriodicWorkers}}, slices.Concat(module.Jobs(), []jobs.Job{assetDeletionJobForTest(pool, cfg)}, planningDeletionJobsForTest(pool, cfg), notificationJobsForTest(pool, cfg),
-				navigationDeletionJobsForTest(pool, cfg)), river.NewWorkers())
+				navigationDeletionJobsForTest(pool, cfg)), nil)
 			if err != nil {
 				t.Fatal(err)
 			}

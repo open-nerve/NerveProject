@@ -2,17 +2,14 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
 	"log/slog"
+	"slices"
+	"strings"
 	"testing"
 	"time"
-	"uuid"
-
-	"github.com/riverqueue/river"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
-	issueriver "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
@@ -64,24 +61,38 @@ func composed(t *testing.T, cfg config.Config) (composition, modules) {
 	return c, m
 }
 
-// The inserter every module enqueues with asks the app's own workers: a job
-// that one of them works goes in, and one that none does fails the write that
-// wants it, rather than wait for ever. So a module whose jobs are left out of
-// the app fails at its first job.
-func TestTheAppTakesNoJobItDoesNotWork(t *testing.T) {
+// The app does not start without a worker for each kind of job its modules
+// enqueue: with the jobs of a module left out, the jobs' runner is refused for
+// the first kind of them that some write inserts. The identity module's alone,
+// which only its schedule inserts, are not missed. The modules say the kinds
+// themselves, each port that inserts one as it is made (jobs.Inserter), so
+// there is no list to keep.
+func TestTheAppDoesNotStartWithoutAWorkerForWhatItEnqueues(t *testing.T) {
 	t.Parallel()
 	c, m := composed(t, testConfig(t, pgtest.NewDatabase(t), false))
-	if _, err := c.schedule(m.served(asset.TransferLimiters{})); err != nil {
-		t.Fatal(err)
+	all := m.served(asset.TransferLimiters{})
+	var refusals []string
+	for n := range all {
+		without := slices.Clone(all)
+		without[n].jobs = nil
+		if _, err := c.schedule(without); err != nil {
+			refusals = append(refusals, err.Error())
+		}
 	}
-	insert := func(args river.JobArgs) error {
-		return c.tx.requests.WithinTx(pgtest.Soon(t), func(ctx context.Context) error { return c.inserter.InsertTx(ctx, args, nil) })
+	want := []string{"enqueued kind issue.crawl_link has no worker", "enqueued kind planning.crawl_link has no worker",
+		"enqueued kind asset.delete_scope has no worker", "enqueued kind notification.delete_rows has no worker",
+		"enqueued kind navigation.delete_rows has no worker", "enqueued kind webhook.drain has no worker"}
+	if !slices.Equal(refusals, want) {
+		t.Errorf("without each module's jobs in turn: %q, want %q", refusals, want)
 	}
-	if err := insert(issueriver.CrawlLinkArgs{LinkID: uuid.NewV7(), URL: "http://169.254.169.254/"}); err != nil {
-		t.Errorf("a link's crawl: %v", err)
+	if _, err := c.schedule(all); err != nil {
+		t.Errorf("with every module's jobs: %v", err)
 	}
-	var unknown *river.UnknownJobKindError
-	if err := insert(snapshotJobArgs{JobKind: "nobody.works"}); !errors.As(err, &unknown) {
-		t.Errorf("a job of a kind without a worker: %v, want it refused", err)
+	// A kind no port said fails the write that wants it.
+	err := c.tx.requests.WithinTx(pgtest.Soon(t), func(ctx context.Context) error {
+		return c.inserter.InsertTx(ctx, snapshotJobArgs{JobKind: "nobody.says"}, nil)
+	})
+	if err == nil || !strings.Contains(err.Error(), "nobody.says") {
+		t.Errorf("a job of a kind no port said: %v, want it refused", err)
 	}
 }

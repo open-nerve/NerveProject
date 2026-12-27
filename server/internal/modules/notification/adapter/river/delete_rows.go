@@ -30,11 +30,12 @@ func (a DeleteRowsArgs) Deletion() rowdeletion.Deletion {
 // EnqueueDeleteRows inserts, in a deletion's transaction, the deletion of
 // the notifications of each project it deleted.
 func EnqueueDeleteRows(inserter rowdeletion.Inserter) func(context.Context, shared.ParentDeletion) error {
+	enqueue := rowdeletion.Enqueue[DeleteRowsArgs](inserter)
 	return func(ctx context.Context, d shared.ParentDeletion) error {
 		jobs := make([]DeleteRowsArgs, len(d.Projects))
 		for n, project := range d.Projects {
 			jobs[n] = DeleteRowsArgs{ProjectID: project, At: d.At, By: d.By}
 		}
-		return rowdeletion.Enqueue(ctx, inserter, jobs)
+		return enqueue(ctx, jobs)
 	}
 }
