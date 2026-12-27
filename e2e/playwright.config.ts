@@ -14,8 +14,8 @@ export default defineConfig({
   testIgnore: [defaultDeployment, composeStories],
   // Starts PostgreSQL and migrates the template database once per run.
   globalSetup: "./global-setup.ts",
-  // Nearly every story takes 26 s at most on CI, so a machine half as fast passes them (G3's page story takes 37 s there
-  // and G8's 30 s). One that needs more sets its own.
+  // A story that keeps this limit takes 26 s at most on CI, so a machine half as fast passes it. One that needs more
+  // sets its own.
   timeout: 60_000,
   forbidOnly: !!process.env.CI,
   // The html report keeps the traces and screenshots of failed tests; CI uploads it.

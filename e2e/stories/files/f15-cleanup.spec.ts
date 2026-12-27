@@ -37,7 +37,8 @@ test.use({
 test("F15 (API): +61 business days cannot expire a runtime upload; process restarts retain the root, safety deadlines and recoverable bytes before physical purge", async ({
   clockWorld: world,
 }, info) => {
-  test.setTimeout(120_000);
+  // 66 s on CI
+  test.setTimeout(180_000);
   const db = world.db;
   let api = world.current.api;
   const w = await fileWorld(api, info);

@@ -289,7 +289,8 @@ async function unchanged(db: Database, before: Snapshot[]) {
 test("I21 (API): a fresh purge after +61d physically removes old FK chains and PATs while recent and live rows survive", async ({
   clockWorld: world,
 }, info) => {
-  test.setTimeout(120_000);
+  // 78 s on CI
+  test.setTimeout(180_000);
   const db = world.db;
   const admin = await newAccount(world.current.api, info, "purge-admin");
   const member = await newAccount(world.current.api, info, "purge-member");
