@@ -63,7 +63,7 @@ func noCommentResources(t *testing.T, w *world) {
 	for _, c := range w.log.calls {
 		for _, s := range []string{"Enter", "Begin", "Now", "Lock", "Leave"} {
 			if strings.HasPrefix(c, s) {
-				t.Fatal("refusal acquired resources", w.log.calls)
+				t.Fatalf("a refusal took %q; the calls were %q", c, w.log.calls)
 			}
 		}
 	}
@@ -100,7 +100,7 @@ func TestCommentWritePermissions(t *testing.T) {
 					wantRefused(t, err, want)
 					noCommentResources(t, w)
 				} else if err != nil || edit && f.updated == nil || !edit && f.deleted == nil {
-					t.Fatal(err, "missing write")
+					t.Fatalf("answered %v, having updated %+v and deleted %+v; want the write", err, f.updated, f.deleted)
 				}
 			})
 		}
@@ -124,7 +124,7 @@ func TestCommentWritePrecheck(t *testing.T) {
 				missing = err
 			}
 			if err == nil || !reflect.DeepEqual(err, missing) {
-				t.Fatal("child existence leaked", kind, err, missing)
+				t.Fatalf("%s: %v, want what a comment that is not there answers, %v", kind, err, missing)
 			}
 			noCommentResources(t, w)
 		}
@@ -163,11 +163,11 @@ func TestCommentWritePrecheck(t *testing.T) {
 				}
 				wantRefused(t, err, want)
 				if err == nil || f.updated != nil || f.deleted != nil {
-					t.Fatal("locked refusal missing", kind, err)
+					t.Fatalf("%s: %v, having updated %+v and deleted %+v; want it refused", kind, err, f.updated, f.deleted)
 				}
 				for _, c := range w.log.calls {
 					if c == "Now" {
-						t.Fatal("refusal read clock")
+						t.Fatalf("a refusal read the clock: %q", w.log.calls)
 					}
 				}
 			})
@@ -189,14 +189,14 @@ func TestUnchangedCommentWritesNothing(t *testing.T) {
 				t.Fatal(got, err)
 			}
 		} else if err == nil {
-			t.Fatal("archive accepted no-op")
+			t.Fatalf("archived %s: accepted %+v", archived, got)
 		}
 		if f.updated != nil || f.marked != nil || f.subscribed != nil {
-			t.Fatal("no-op wrote rows")
+			t.Fatalf("no change wrote the comment %+v, the change %+v and the subscribers %+v", f.updated, f.marked, f.subscribed)
 		}
 		for _, c := range w.log.calls {
 			if c == "Now" {
-				t.Fatal("no-op read clock")
+				t.Fatalf("no change read the clock: %q", w.log.calls)
 			}
 		}
 	}
@@ -220,14 +220,14 @@ func TestCommentWriteStampsAndOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 		if f.marked == nil || f.marked.By != alice || !f.marked.At.Equal(clockNow) {
-			t.Fatal("issue stamp")
+			t.Fatalf("the work item is marked %+v, want by alice at %v", f.marked, clockNow)
 		}
 		if edit {
 			if f.updated == nil || f.updated.Comment.EditedAt == nil || !f.updated.Comment.EditedAt.Equal(clockNow) || !f.updated.Comment.UpdatedAt.Equal(clockNow) || f.updated.Comment.ActorID != alice || !f.updated.Comment.CreatedAt.Equal(earlier) {
-				t.Fatal("edit stamp", f.updated)
+				t.Fatalf("updated %+v, want it edited at %v, by its author, created as before", f.updated, clockNow)
 			}
 		} else if f.deleted == nil || f.deleted.By != alice || !f.deleted.At.Equal(clockNow) {
-			t.Fatal("delete stamp")
+			t.Fatalf("deleted %+v, want by alice at %v", f.deleted, clockNow)
 		}
 		mark, write := -1, -1
 		for n, c := range w.log.calls {

@@ -49,10 +49,10 @@ func TestCreateComment(t *testing.T) {
 				t.Fatalf("creation shape: %+v", got)
 			}
 			if f.inserted == nil || f.inserted.By != alice || !f.inserted.At.Equal(clockNow) || f.marked == nil || !f.marked.At.Equal(clockNow) || f.subscribed == nil || !f.subscribed.At.Equal(clockNow) {
-				t.Fatal("stamps")
+				t.Fatalf("wrote the comment %+v, the change %+v and the subscribers %+v; want each by alice at %v", f.inserted, f.marked, f.subscribed, clockNow)
 			}
 			if w.issues.activities != nil {
-				t.Fatal("comment created activity")
+				t.Fatalf("a comment wrote the activities %+v, want none", w.issues.activities)
 			}
 		})
 	}
@@ -106,7 +106,7 @@ func TestListComments(t *testing.T) {
 			}
 			if limit == 1 {
 				if len(page.Data) != 1 || page.NextCursor == "" {
-					t.Fatal("limit+1 page")
+					t.Fatalf("a page of one has %d comments and the cursor %q, want one and a cursor", len(page.Data), page.NextCursor)
 				}
 				var c domain.RowCursor
 				if err := shared.DecodeCursor(page.NextCursor, &c); err != nil || c.ID != bob {
