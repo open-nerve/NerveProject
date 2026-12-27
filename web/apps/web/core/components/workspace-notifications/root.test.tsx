@@ -83,7 +83,7 @@ vi.mock("@/components/issues/peek-overview", () => ({
     </section>
   ),
 }));
-vi.mock("@/components/inbox/content", () => ({ InboxContentRoot: () => <p data-triage /> }));
+vi.mock("@/components/intake/content", () => ({ IntakeContentRoot: () => <p data-triage /> }));
 
 const held: { state: ReturnType<typeof useNotificationPageState> | undefined } = { state: undefined };
 function Read() {

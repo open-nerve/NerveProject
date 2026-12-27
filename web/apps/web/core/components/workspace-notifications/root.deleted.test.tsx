@@ -25,7 +25,7 @@ vi.mock("@/lib/store-context", async () => ({
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/components/inbox/content", () => ({ InboxContentRoot: () => null }));
+vi.mock("@/components/intake/content", () => ({ IntakeContentRoot: () => null }));
 vi.mock("@/components/issues/issue-modal/modal", () => ({ CreateUpdateIssueModal: () => null }));
 vi.mock("@/components/issues/issue-detail/issue-activity", () => ({ IssueActivity: () => null }));
 vi.mock("@/components/issues/issue-detail-widgets", () => ({ IssueDetailWidgets: () => null }));

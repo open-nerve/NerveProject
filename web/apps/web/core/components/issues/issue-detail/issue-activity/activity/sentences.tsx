@@ -96,11 +96,11 @@ const verbOf = (verb: IssueActivity["verb"], added: string, changed: string, rem
 
 /** A triage's sentence, by the status the work item was moved to, which nerve writes as the row's verb. */
 const TRIAGED: ReadonlyMap<string, string> = new Map<IntakeStatus, string>([
-  ["pending", "inbox_issue.activity.pending"],
-  ["snoozed", "inbox_issue.activity.snoozed"],
-  ["accepted", "inbox_issue.activity.accepted"],
-  ["declined", "inbox_issue.activity.declined"],
-  ["duplicate", "inbox_issue.activity.duplicate"],
+  ["pending", "intake_issue.activity.pending"],
+  ["snoozed", "intake_issue.activity.snoozed"],
+  ["accepted", "intake_issue.activity.accepted"],
+  ["declined", "intake_issue.activity.declined"],
+  ["duplicate", "intake_issue.activity.duplicate"],
 ]);
 
 /** Each field nerve writes a row of, by its name; a creation's row has none. */
@@ -241,7 +241,7 @@ const DESCRIBERS: ReadonlyMap<string | null, Describer> = new Map<string | null,
     "intake",
     ({ verb }) => ({
       icon: <IntakeOutline className="size-4 text-secondary" aria-hidden="true" />,
-      i18nKey: TRIAGED.get(verb) ?? "inbox_issue.activity.updated",
+      i18nKey: TRIAGED.get(verb) ?? "intake_issue.activity.updated",
     }),
   ],
 ]);

@@ -68,7 +68,7 @@ export const ProjectNavigation = observer(function ProjectNavigation(props: TPro
             aria-label={
               shownPending === undefined
                 ? undefined
-                : t("inbox_issue.a11y.pending_count", { label: t(item.i18n_key), count: shownPending })
+                : t("intake_issue.a11y.pending_count", { label: t(item.i18n_key), count: shownPending })
             }
           >
             <SidebarNavItem isActive={!!isActive(item)}>

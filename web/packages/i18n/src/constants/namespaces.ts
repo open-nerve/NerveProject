@@ -13,7 +13,7 @@ export const NAMESPACES = [
   "empty-state",
   "errors",
   "home",
-  "inbox",
+  "intake",
   "module",
   "navigation",
   "notification",

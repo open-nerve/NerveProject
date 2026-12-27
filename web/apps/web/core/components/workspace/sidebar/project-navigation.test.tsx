@@ -91,7 +91,7 @@ describe("ProjectNavigation, the intake", () => {
     expect(intake()?.getAttribute("aria-label")).toBeNull();
     await counted(countsOf({ "p-web": 3, "p-api": 7 }));
     expect(intake()?.textContent).toBe("sidebar.intake3");
-    expect(intake()?.getAttribute("aria-label")).toBe("inbox_issue.a11y.pending_count sidebar.intake 3");
+    expect(intake()?.getAttribute("aria-label")).toBe("intake_issue.a11y.pending_count sidebar.intake 3");
   });
 
   it("shows no count while nothing is pending, or while nerve counted none of the project", async () => {
@@ -107,7 +107,7 @@ describe("ProjectNavigation, the intake", () => {
   it("offers the intake to the project's guest, with its count", async () => {
     await render(its.guest);
     await counted(countsOf({ "p-web": 1 }));
-    expect(intake()?.getAttribute("aria-label")).toBe("inbox_issue.a11y.pending_count sidebar.intake 1");
+    expect(intake()?.getAttribute("aria-label")).toBe("intake_issue.a11y.pending_count sidebar.intake 1");
   });
 
   it("offers no intake to the workspace's admin who has no role in the project, though its intake is on", async () => {

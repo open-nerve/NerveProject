@@ -41,7 +41,7 @@ const PROJECT_FEATURES_LIST: Record<
     i18n_description: "views_description",
     property: "issue_views_view",
   },
-  inbox: {
+  intake: {
     i18n_label: "intake",
     i18n_description: "intake_description",
     property: "intake_view",

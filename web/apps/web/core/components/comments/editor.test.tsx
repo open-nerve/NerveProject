@@ -16,8 +16,8 @@ import { pickerDOM, waitForPickerDOM } from "@/components/assets/fake-image-pick
 import { contentAssetTab } from "@/store/asset/fake-assets";
 import { loadProjects } from "@/store/project/fake-projects";
 import { editorDOM } from "../editor/fake-editor-dom";
-import { InboxContentRoot } from "../inbox/content/root";
-import type { IntakeSelectionPort } from "../inbox/content/selection-port";
+import { IntakeContentRoot } from "../intake/content/root";
+import type { IntakeSelectionPort } from "../intake/content/selection-port";
 import { IssueDetailRoot } from "../issues/issue-detail/root";
 import { IssuePeekOverview } from "../issues/peek-overview/root";
 
@@ -42,8 +42,8 @@ vi.mock("@/components/issues/issue-detail/sidebar", () => ({ IssueDetailsSidebar
 vi.mock("@/components/issues/issue-detail-widgets", () => ({ IssueDetailWidgets: () => null }));
 vi.mock("@/components/issues/peek-overview/properties", () => ({ PeekOverviewProperties: () => null }));
 vi.mock("@/components/issues/peek-overview/header", () => ({ IssuePeekOverviewHeader: () => null }));
-vi.mock("@/components/inbox/content/issue-properties", () => ({ InboxIssueContentProperties: () => null }));
-vi.mock("@/components/inbox/content/widgets", () => ({ IntakeWidgets: () => null }));
+vi.mock("@/components/intake/content/issue-properties", () => ({ IntakeIssueContentProperties: () => null }));
+vi.mock("@/components/intake/content/widgets", () => ({ IntakeWidgets: () => null }));
 
 type Kind = "page" | "peek" | "intake";
 const KINDS = ["page", "peek", "intake"] as const;
@@ -124,7 +124,7 @@ async function show(kind: Kind, issue = tab.issue) {
             ) : kind === "peek" ? (
               <IssuePeekOverview hostScope="comments" />
             ) : (
-              <InboxContentRoot workspaceSlug="ws" projectId="A" inboxIssueId={issue.id} selection={selection} />
+              <IntakeContentRoot workspaceSlug="ws" projectId="A" intakeIssueId={issue.id} selection={selection} />
             )}
           </MemoryRouter>
         </SWRConfig>

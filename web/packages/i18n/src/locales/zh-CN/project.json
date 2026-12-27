@@ -219,7 +219,7 @@
   },
   "disabled_project": {
     "empty_state": {
-      "inbox": {
+      "intake": {
         "title": "项目未启用收集箱。",
         "description": "收集箱帮助您管理项目的传入请求，并将其添加为工作流中的工作项。从项目设置启用收集箱以管理请求。",
         "primary_button": {

@@ -167,7 +167,7 @@ export async function expectTabs(page: Page, open: string, chosen: "open" | "clo
 
 /**
  * The intake's entry of the project of projectId in the app's sidebar: its link, named by the intake and, while it has
- * some, its pending work items as nerve counted them (inbox_issue.a11y.pending_count).
+ * some, its pending work items as nerve counted them (intake_issue.a11y.pending_count).
  */
 export function intakeEntry(page: Page, slug: string, projectId: string, pending = 0): Locator {
   return page

@@ -67,8 +67,8 @@ vi.mock("@/components/issues/issue-detail/reactions", () => ({ IssueReaction: ()
 vi.mock("@/components/issues/issue-detail/sidebar", () => ({ IssueDetailsSidebar: () => null }));
 vi.mock("@/components/issues/issue-detail-widgets", () => ({ IssueDetailWidgets: () => null }));
 vi.mock("@/components/issues/peek-overview/properties", () => ({ PeekOverviewProperties: () => null }));
-vi.mock("@/components/inbox/content/issue-properties", () => ({ InboxIssueContentProperties: () => null }));
-vi.mock("@/components/inbox/content/widgets", () => ({ IntakeWidgets: () => null }));
+vi.mock("@/components/intake/content/issue-properties", () => ({ IntakeIssueContentProperties: () => null }));
+vi.mock("@/components/intake/content/widgets", () => ({ IntakeWidgets: () => null }));
 
 let tab: LeavingTab;
 beforeEach(async () => {

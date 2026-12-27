@@ -12,8 +12,8 @@ import { EmptyStateCompact } from "@nerve/propel/empty-state";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 // components
 import { useLeave } from "@/components/common/leave-guard";
-import { InboxContentRoot } from "@/components/inbox/content";
-import { IntakeEmbedClose } from "@/components/inbox/content/header/embed-close";
+import { IntakeContentRoot } from "@/components/intake/content";
+import { IntakeEmbedClose } from "@/components/intake/content/header/embed-close";
 import { useIssueOperations } from "@/components/issues/issue-detail/use-issue-operations";
 import { IssuePeekOverview } from "@/components/issues/peek-overview";
 import { IssuePeekOverviewError } from "@/components/issues/peek-overview/error";
@@ -144,7 +144,7 @@ type Judgement = "peek" | "embed";
 
 /**
  * The selected notification's work item (P5b spec 2.5, R16, R17, R27): until its preview has judged how to show it,
- * the judging (NotificationJudgement); then, one in the intake embeds its intake's detail (InboxContentRoot, the
+ * the judging (NotificationJudgement); then, one in the intake embeds its intake's detail (IntakeContentRoot, the
  * embed's port: its leave and its close the page's landing's), never setting the peek; any other is peeked at
  * (embedded in the page, scoped to the notification; its close the landing's too). Either way it reads the project's
  * labels, which no project's pages around the preview read, for the work item's labels to show (useProjectLabelsRead,
@@ -167,10 +167,10 @@ const NotificationWorkItem = observer(function NotificationWorkItem(props: Previ
 
   if (judged === "embed")
     return (
-      <InboxContentRoot
+      <IntakeContentRoot
         workspaceSlug={workspace.slug}
         projectId={projectId}
-        inboxIssueId={issueId}
+        intakeIssueId={issueId}
         selection={{ kind: "embed", leave, region, close: () => leavePreview({ kind: "preview" }, leave) }}
       />
     );
@@ -249,9 +249,9 @@ const NotificationJudgement = observer(function NotificationJudgement(
 /**
  * The preview while it reads, the project or the work item (P4 spec 2.6; P5b R16): it says it is loading, beside its
  * Close (the embed's, R17), which leaves the notification through the page's landing (R26; T11 m1): below 768 px the
- * list has no width while a notification is selected. With the embed's own read in flight or failed (InboxContentRoot),
- * these are the states the preview's Close covers before a work item shows; a write's read again of the embedded work
- * item is not one of them (left to after v0).
+ * list has no width while a notification is selected. With the embed's own read in flight or failed
+ * (IntakeContentRoot), these are the states the preview's Close covers before a work item shows; a write's read again of
+ * the embedded work item is not one of them (left to after v0).
  */
 function PreviewLoading({ leave }: { leave: () => void }) {
   return (

@@ -10,7 +10,7 @@ import { until } from "@/lib/auth/fake-time";
 import { refusal } from "@/lib/fake-refusal";
 import { answerLeave, GuardedPage, heldInput, leaveQuestion, View } from "@/components/common/fake-held-input";
 import type { Leaving } from "@/components/common/leave-guard";
-import type { InboxContentRoot } from "@/components/inbox/content";
+import type { IntakeContentRoot } from "@/components/intake/content";
 import { useIssueOperations } from "@/components/issues/issue-detail/use-issue-operations";
 import { usePeekIssueRead } from "@/components/issues/peek-overview/use-peek-issue-read";
 import { issueOf } from "@/store/issue/fake-issues";
@@ -32,8 +32,8 @@ const fixture = vi.hoisted(() => ({
   reads: [] as ReturnType<typeof heldRead>[],
   /** The work item store's stand-in (useIssueDetail's), set before each test. */
   detail: undefined as unknown as ReturnType<typeof storeOf>,
-  /** The selection InboxContentRoot was last given. */
-  port: undefined as ComponentProps<typeof InboxContentRoot>["selection"] | undefined,
+  /** The selection IntakeContentRoot was last given. */
+  port: undefined as ComponentProps<typeof IntakeContentRoot>["selection"] | undefined,
   /** The caller's login and his permissions' identity, which a test changes (observable, set before each test). */
   session: undefined as unknown as ReturnType<typeof sessionOf>,
 }));
@@ -64,14 +64,14 @@ vi.mock("@/components/issues/peek-overview", async () => ({
     return peek ? <PeekContent peek={peek} {...props} /> : null;
   }),
 }));
-vi.mock("@/components/inbox/content", () => ({
-  InboxContentRoot: (props: ComponentProps<typeof InboxContentRoot>) => {
+vi.mock("@/components/intake/content", () => ({
+  IntakeContentRoot: (props: ComponentProps<typeof IntakeContentRoot>) => {
     fixture.port = props.selection;
     const { selection } = props;
     return (
-      <section ref={selection.region} tabIndex={-1} data-triage={props.inboxIssueId}>
+      <section ref={selection.region} tabIndex={-1} data-triage={props.intakeIssueId}>
         <input aria-label="embed input" />
-        <button type="button" onClick={() => selection.leave(props.inboxIssueId, undefined)}>
+        <button type="button" onClick={() => selection.leave(props.intakeIssueId, undefined)}>
           embed leave
         </button>
         <button type="button" onClick={() => selection.kind === "embed" && selection.close()}>

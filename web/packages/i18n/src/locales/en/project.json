@@ -219,7 +219,7 @@
   },
   "disabled_project": {
     "empty_state": {
-      "inbox": {
+      "intake": {
         "title": "Intake is not enabled for the project.",
         "description": "Intake helps you manage incoming requests to your project and add them as work items in your workflow. Enable intake from project settings to manage requests.",
         "primary_button": {

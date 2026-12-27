@@ -26,8 +26,8 @@ import { contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { loadProjects } from "@/store/project/fake-projects";
-import { InboxContentRoot } from "@/components/inbox/content/root";
-import type { IntakeSelectionPort } from "@/components/inbox/content/selection-port";
+import { IntakeContentRoot } from "@/components/intake/content/root";
+import type { IntakeSelectionPort } from "@/components/intake/content/selection-port";
 import { IssueDetailRoot } from "./issue-detail/root";
 import { IssuePeekOverview } from "./peek-overview/root";
 /**
@@ -213,7 +213,7 @@ export async function bodyImagesTab() {
               ) : kind === "peek" ? (
                 <IssuePeekOverview hostScope="body-images" />
               ) : kind === "intake" ? (
-                <InboxContentRoot workspaceSlug="ws" projectId="A" inboxIssueId={issue.id} selection={intakePage} />
+                <IntakeContentRoot workspaceSlug="ws" projectId="A" intakeIssueId={issue.id} selection={intakePage} />
               ) : kind === "history" ? (
                 <History />
               ) : (
