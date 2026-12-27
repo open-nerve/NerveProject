@@ -114,13 +114,19 @@ const (
 	WorkspaceScope DeletionScope = "workspace"
 )
 
-// RowDeletions inserts, in the publishing transaction ctx carries, the
-// deletion of the views, the favorites and the recent visits of the
-// scope's parent id, a deleted project or a deleted workspace, at the
-// deletion's moment at and by its actor by (P3b spec 2.7, P3c spec 2.6, P3d
-// spec 2.6): navigation.delete_rows.
+// DeletedParent is a deleted project or a deleted workspace, by its scope.
+type DeletedParent struct {
+	Scope DeletionScope
+	ID    uuid.UUID
+}
+
+// RowDeletions inserts, in the publishing transaction ctx carries and all at
+// once, the deletion of the views, the favorites and the recent visits of
+// each of the parents, never none, at the deletion's moment at and by its
+// actor by (P3b spec 2.7, P3c spec 2.6, P3d spec 2.6):
+// navigation.delete_rows.
 type RowDeletions interface {
-	Enqueue(ctx context.Context, scope DeletionScope, id uuid.UUID, at time.Time, by uuid.UUID) error
+	Enqueue(ctx context.Context, parents []DeletedParent, at time.Time, by uuid.UUID) error
 }
 
 // RowBatch is one batch of a step of a deletion of the views, the

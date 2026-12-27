@@ -49,10 +49,11 @@ type ProjectIssues interface {
 	ProjectIssuesRemain(ctx context.Context, projectID uuid.UUID) (bool, error)
 }
 
-// RowDeletions inserts the deletion of a deleted project's notifications in
-// the publishing transaction, ctx's.
+// RowDeletions inserts the deletion of the notifications of each of the
+// deleted projects in the publishing transaction, ctx's, all at once; none
+// for none.
 type RowDeletions interface {
-	Enqueue(ctx context.Context, projectID uuid.UUID, at time.Time, by uuid.UUID) error
+	Enqueue(ctx context.Context, projects []uuid.UUID, at time.Time, by uuid.UUID) error
 }
 
 // Fanouts enqueue the fan-outs of events' notifications in the publishing
