@@ -29,7 +29,7 @@ import {
   IssueDescriptionEditor,
   IssueParentTag,
   IssueProjectSelect,
-  IssueTitleInput,
+  IssueFormTitleInput,
 } from "@/components/issues/issue-modal/components";
 import { DraftFiles, type DraftContent } from "./draft-files";
 import { useFormSubmission } from "./form-submission";
@@ -248,7 +248,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                 </div>
               )}
               <div className="space-y-1">
-                <IssueTitleInput
+                <IssueFormTitleInput
                   control={control}
                   issueTitleRef={issueTitleRef}
                   isDraft={isDraft}

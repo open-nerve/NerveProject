@@ -1,8 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { IFilterOption, TMultiSelectFilterFieldConfig, TSingleSelectFilterFieldConfig } from "@nerve/types";
+import type { IFilterOption, TMultiSelectFilterFieldConfig } from "@nerve/types";
 
-type Config = TSingleSelectFilterFieldConfig<string> | TMultiSelectFilterFieldConfig<string>;
+type Config = TMultiSelectFilterFieldConfig<string>;
 type Answer = { options: IFilterOption<string>[]; error: unknown };
 
 const answered = (options: IFilterOption<string>[]): Answer => ({ options, error: undefined });

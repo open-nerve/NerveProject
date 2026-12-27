@@ -13,7 +13,6 @@ import type {
   TFilterValue,
   TFilterProperty,
   SingleOrArray,
-  TSingleSelectFilterFieldConfig,
   TMultiSelectFilterFieldConfig,
   TDateFilterFieldConfig,
   TDateRangeFilterFieldConfig,
@@ -23,27 +22,14 @@ import type { TFilterValueInputProps } from "../shared";
 import { DateRangeFilterValueInput } from "./date/range";
 import { SingleDateFilterValueInput } from "./date/single";
 import { MultiSelectFilterValueInput } from "./select/multi";
-import { SingleSelectFilterValueInput } from "./select/single";
 
 export const FilterValueInput = observer(function FilterValueInput<P extends TFilterProperty, V extends TFilterValue>(
   props: TFilterValueInputProps<P, V>
 ) {
   const { condition, filterFieldConfig, isDisabled = false, onChange } = props;
 
-  // Single select input
-  if (filterFieldConfig?.type === FILTER_FIELD_TYPE.SINGLE_SELECT) {
-    return (
-      <SingleSelectFilterValueInput<P>
-        config={filterFieldConfig as TSingleSelectFilterFieldConfig<string>}
-        condition={condition as TFilterConditionNode<P, string>}
-        isDisabled={isDisabled}
-        onChange={(value) => onChange(value as SingleOrArray<V>)}
-      />
-    );
-  }
-
   // Multi select input
-  if (filterFieldConfig?.type === FILTER_FIELD_TYPE.MULTI_SELECT) {
+  if (filterFieldConfig.type === FILTER_FIELD_TYPE.MULTI_SELECT) {
     return (
       <MultiSelectFilterValueInput<P>
         config={filterFieldConfig as TMultiSelectFilterFieldConfig<string>}
@@ -55,7 +41,7 @@ export const FilterValueInput = observer(function FilterValueInput<P extends TFi
   }
 
   // Date filter input
-  if (filterFieldConfig?.type === FILTER_FIELD_TYPE.DATE) {
+  if (filterFieldConfig.type === FILTER_FIELD_TYPE.DATE) {
     return (
       <SingleDateFilterValueInput<P>
         config={filterFieldConfig as TDateFilterFieldConfig}
@@ -67,21 +53,13 @@ export const FilterValueInput = observer(function FilterValueInput<P extends TFi
   }
 
   // Date range filter input
-  if (filterFieldConfig?.type === FILTER_FIELD_TYPE.DATE_RANGE) {
-    return (
-      <DateRangeFilterValueInput<P>
-        key={condition.id}
-        config={filterFieldConfig as TDateRangeFilterFieldConfig}
-        condition={condition as TFilterConditionNode<P, string>}
-        isDisabled={isDisabled}
-        onChange={(value) => onChange(value as SingleOrArray<V>)}
-      />
-    );
-  }
-
   return (
-    <div className="flex h-full cursor-not-allowed items-center px-4 text-11 text-placeholder transition-opacity duration-200">
-      Filter type not supported
-    </div>
+    <DateRangeFilterValueInput<P>
+      key={condition.id}
+      config={filterFieldConfig as TDateRangeFilterFieldConfig}
+      condition={condition as TFilterConditionNode<P, string>}
+      isDisabled={isDisabled}
+      onChange={(value) => onChange(value as SingleOrArray<V>)}
+    />
   );
 });

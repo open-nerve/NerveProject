@@ -18,7 +18,6 @@ import { workItemFiltersAdapter } from "./adapter";
 import type { IWorkItemFilterInstance, TWorkItemFilterKey } from "./shared";
 
 type TGetOrCreateFilterParams = {
-  showOnMount?: boolean;
   entityId: string;
   entityType: EIssuesStoreType;
   expressionOptions?: TExpressionOptions<TWorkItemFilterExpression>;
@@ -88,10 +87,6 @@ export class WorkItemFilterStore implements IWorkItemFilterStore {
       // Update callback if provided
       if (params.onExpressionChange) {
         existingFilter.onExpressionChange = params.onExpressionChange;
-      }
-      // Update visibility if provided
-      if (params.showOnMount !== undefined) {
-        existingFilter.toggleVisibility(params.showOnMount);
       }
       return existingFilter;
     }
@@ -213,11 +208,6 @@ export class WorkItemFilterStore implements IWorkItemFilterStore {
       adapter: workItemFiltersAdapter,
       initialExpression: params.initialExpression,
       onExpressionChange: params.onExpressionChange,
-      options: {
-        expression: params.expressionOptions,
-        visibility: params.showOnMount
-          ? { autoSetVisibility: false, isVisibleOnMount: true }
-          : { autoSetVisibility: true },
-      },
+      options: { expression: params.expressionOptions },
     });
 }

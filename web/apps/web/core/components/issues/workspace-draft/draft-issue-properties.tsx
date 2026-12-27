@@ -131,12 +131,6 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
     change(() => ({ target_date: date ? renderFormattedPayloadDate(date) : null }));
   const planning = project && { workspaceSlug, project, payload: issue, name, change };
 
-  const minDate = getDate(issue.start_date);
-  minDate?.setDate(minDate.getDate());
-
-  const maxDate = getDate(issue.target_date);
-  maxDate?.setDate(maxDate.getDate());
-
   return (
     <div className={className} data-draft-properties>
       {/* basic properties */}
@@ -185,7 +179,7 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
         <DateDropdown
           value={issue.start_date ?? null}
           onChange={handleStartDate}
-          maxDate={maxDate}
+          maxDate={getDate(issue.target_date)}
           placeholder={t("start_date")}
           icon={<StartDateOutline className="h-3 w-3 flex-shrink-0" />}
           buttonVariant={issue.start_date ? "border-with-text" : "border-without-text"}
@@ -200,7 +194,7 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
         <DateDropdown
           value={issue?.target_date ?? null}
           onChange={handleTargetDate}
-          minDate={minDate}
+          minDate={getDate(issue.start_date)}
           placeholder={t("due_date")}
           icon={<DueDateOutline className="h-3 w-3 flex-shrink-0" />}
           buttonVariant={issue.target_date ? "border-with-text" : "border-without-text"}

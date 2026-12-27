@@ -8,13 +8,12 @@ import type { TFilterValue } from "../expression";
 import type {
   TDateFilterFieldConfig,
   TDateRangeFilterFieldConfig,
-  TSingleSelectFilterFieldConfig,
   TMultiSelectFilterFieldConfig,
 } from "../field-types";
 import type { EQUALITY_OPERATOR, COLLECTION_OPERATOR, COMPARISON_OPERATOR } from "../operators";
 
 // ----------------------------- EXACT Operator -----------------------------
-type TExactOperatorConfigs = TSingleSelectFilterFieldConfig<TFilterValue> | TDateFilterFieldConfig;
+type TExactOperatorConfigs = TDateFilterFieldConfig;
 
 // ----------------------------- IN Operator -----------------------------
 type TInOperatorConfigs = TMultiSelectFilterFieldConfig<TFilterValue>;

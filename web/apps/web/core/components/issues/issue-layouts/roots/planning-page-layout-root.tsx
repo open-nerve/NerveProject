@@ -8,7 +8,7 @@ import { EIssueLayoutTypes } from "@nerve/types";
 import { PlanningDisabled } from "@/components/planning/disabled";
 import { ReadFailure } from "@/components/common/read-failure";
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
-import { WorkItemFiltersRow } from "@/components/work-item-filters/filters-row";
+import { FiltersRow } from "@/components/rich-filters/filters-row";
 // hooks
 import { PLANNING_PAGE_DOMAINS, type PlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { useIssues } from "@/hooks/store/use-issues";
@@ -112,7 +112,7 @@ export const PlanningPageLayoutRoot = observer(function PlanningPageLayoutRoot({
         {({ filter: pageWorkItemsFilter }) => (
           <div className="relative flex h-full w-full flex-col overflow-hidden">
             {preferences.error !== undefined && <PreferencesRereadFailure error={preferences.error} onRetry={retry} />}
-            {pageWorkItemsFilter && <WorkItemFiltersRow filter={pageWorkItemsFilter} />}
+            {pageWorkItemsFilter && <FiltersRow filter={pageWorkItemsFilter} />}
             <IssueListFrame>
               <PlanningPageIssueLayout storeType={storeType} activeLayout={workItemFilters.displayFilters?.layout} />
             </IssueListFrame>

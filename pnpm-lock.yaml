@@ -474,9 +474,6 @@ importers:
       swr:
         specifier: 'catalog:'
         version: 2.4.2(react@19.2.8)
-      uuid:
-        specifier: 14.0.0
-        version: 14.0.0
     devDependencies:
       '@nerve/tailwind-config':
         specifier: workspace:*

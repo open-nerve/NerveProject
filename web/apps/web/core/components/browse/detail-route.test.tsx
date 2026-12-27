@@ -40,8 +40,8 @@ vi.mock("@/hooks/use-navigation-preferences", () => ({
 // Keep the real header actions and delete dialog. Only the independent body leaf uses
 // a stateful popover; real body owners are covered by detail-host.test.tsx.
 vi.mock("@/components/issues/issue-modal/modal", () => ({ CreateUpdateIssueModal: () => null }));
-vi.mock("@/components/browse/workItem-detail", () => ({
-  WorkItemDetailRoot: function MockBody({ issueId }: { issueId: string }) {
+vi.mock("@/components/issues/issue-detail", () => ({
+  IssueDetailRoot: function MockBody({ issueId }: { issueId: string }) {
     useEffect(() => {
       bodies.mounted.push(issueId);
     }, [issueId]);

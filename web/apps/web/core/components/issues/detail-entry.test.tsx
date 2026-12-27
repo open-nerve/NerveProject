@@ -35,7 +35,6 @@ vi.mock("@/components/issues/issue-detail/issue-detail-quick-actions", () => ({ 
 
 vi.mock("@/components/core/page-title", () => ({ PageHead: () => null }));
 vi.mock("@/components/issues/issue-detail", () => ({ IssueDetailRoot: () => null }));
-vi.mock("@/components/browse/workItem-detail", () => ({ WorkItemDetailRoot: () => null }));
 vi.mock("@/layouts/auth-layout/project-wrapper", () => ({
   ProjectAuthWrapper: ({ children }: { children: React.ReactNode }) => children,
 }));

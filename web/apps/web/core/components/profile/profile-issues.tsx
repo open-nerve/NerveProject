@@ -21,7 +21,7 @@ import { IssueListFrame } from "@/components/issues/issue-layouts/list-frame";
 import { ProfileIssuesListLayout } from "@/components/issues/issue-layouts/list/roots/profile-issues-root";
 import { IssuePeekOverview } from "@/components/issues/peek-overview";
 import { WorkspaceLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/workspace-level";
-import { WorkItemFiltersRow } from "@/components/work-item-filters/filters-row";
+import { FiltersRow } from "@/components/rich-filters/filters-row";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
@@ -73,7 +73,7 @@ export const ProfileIssuesPage = observer(function ProfileIssuesPage(props: Prop
         {({ filter: profileWorkItemsFilter }) => (
           <>
             <div className="flex h-full w-full flex-col">
-              {profileWorkItemsFilter && <WorkItemFiltersRow filter={profileWorkItemsFilter} />}
+              {profileWorkItemsFilter && <FiltersRow filter={profileWorkItemsFilter} />}
               <IssueListFrame>
                 {activeLayout === "list" ? (
                   <ProfileIssuesListLayout viewId={type} />

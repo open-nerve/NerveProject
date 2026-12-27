@@ -18,7 +18,7 @@ import { EIssuesStoreType } from "@nerve/types";
 // components
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
 // hooks
-import { WorkItemFiltersRow } from "@/components/work-item-filters/filters-row";
+import { FiltersRow } from "@/components/rich-filters/filters-row";
 import { useIssues } from "@/hooks/store/use-issues";
 import { useLocalIssueFilterUpdate } from "@/hooks/use-local-issue-filter-update";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
@@ -66,7 +66,7 @@ export const ArchivedIssueLayoutRoot = observer(function ArchivedIssueLayoutRoot
       >
         {({ filter: archivedWorkItemsFilter }) => (
           <>
-            {archivedWorkItemsFilter && <WorkItemFiltersRow filter={archivedWorkItemsFilter} />}
+            {archivedWorkItemsFilter && <FiltersRow filter={archivedWorkItemsFilter} />}
             <IssueListFrame>
               <ArchivedIssueListLayout />
             </IssueListFrame>

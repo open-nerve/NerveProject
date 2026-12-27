@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-// The filters row's own words are the page's language's (P6a spec 2.7, R21): a modal's row says "Filters" on its Add
-// filter while it holds no condition; a page's row says Clear all, Save view, Update view, and Confirming while the
-// update is out (fake-i18n: a text is its key; en's words are unchanged). While the page says its draft is being saved
+// The filters row's own words are the page's language's (P6a spec 2.7, R21): it says Clear all, Save view, Update view,
+// and Confirming while the update is out (fake-i18n: a text is its key; en's words are unchanged). While the page says its draft is being saved
 // (R29), the row stops its ways of changing it; unless it says so, they work. The row and the filter are real, over a
 // session's stores; what Save view and Update view do is the filter's options (the test's).
 import { act } from "react";
@@ -54,13 +53,13 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-/** A filter of a view's page, its configs ready, holding conditions or none; Update view waits for the test. */
-function filterOf(id: string, conditions: boolean) {
+/** A filter of a view's page, its configs ready, holding a condition; Update view waits for the test. */
+function filterOf(id: string) {
   let release: (() => void) | undefined;
   const filter: IWorkItemFilterInstance = tab.app.workItemFilters.getOrCreateFilter({
     entityType: EIssuesStoreType.PROJECT_VIEW,
     entityId: id,
-    initialExpression: conditions ? { and: [{ priority__in: "high" }] } : undefined,
+    initialExpression: { and: [{ priority__in: "high" }] },
     onExpressionChange: () => {},
     expressionOptions: {
       saveViewOptions: { onViewSave: () => {} },
@@ -77,14 +76,8 @@ function filterOf(id: string, conditions: boolean) {
 const buttons = () => [...host.querySelectorAll("button")].map((button) => button.textContent?.trim());
 const buttonOf = (text: string) => [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
 
-it("says Filters on a modal's Add filter while its row holds no condition", async () => {
-  const { filter } = filterOf("v-none", false);
-  await act(async () => root.render(<FiltersRow filter={filter} variant="modal" />));
-  expect(buttons()).toContain("common.filters");
-});
-
 it("says Clear all, Save view and Update view in the page's language, and Confirming while the update is out", async () => {
-  const { filter, release } = filterOf("v-some", true);
+  const { filter, release } = filterOf("v-some");
   await act(async () => root.render(<FiltersRow filter={filter} />));
   await act(async () => vi.advanceTimersByTimeAsync(500));
   expect(buttons()).toEqual(
@@ -102,7 +95,7 @@ it.each([
   ["stops its conditions, Add filter, Clear all and Save view while the page's draft is being saved", true],
   ["leaves them working unless the page says so", undefined],
 ] as const)("%s", async (_, disabled) => {
-  const { filter } = filterOf("v-busy", true);
+  const { filter } = filterOf("v-busy");
   await act(async () => root.render(<FiltersRow filter={filter} disabled={disabled} />));
   await act(async () => vi.advanceTimersByTimeAsync(500));
   const busy = disabled === true;

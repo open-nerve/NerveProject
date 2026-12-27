@@ -14,7 +14,6 @@ import type { TBaseFilterFieldConfig, IFilterOption } from "./shared";
 export const FILTER_FIELD_TYPE = {
   DATE: "date",
   DATE_RANGE: "date_range",
-  SINGLE_SELECT: "single_select",
   MULTI_SELECT: "multi_select",
 } as const;
 
@@ -46,15 +45,6 @@ export type TDateRangeFilterFieldConfig = TBaseDateFilterFieldConfig & {
 // -------- SELECT FILTER CONFIGURATIONS --------
 
 /**
- * Single-select filter configuration - dropdown with one selectable option.
- * - getOptions: Options as static array or async function
- */
-export type TSingleSelectFilterFieldConfig<V extends TFilterValue> = TBaseFilterFieldConfig & {
-  type: typeof FILTER_FIELD_TYPE.SINGLE_SELECT;
-  getOptions: IFilterOption<V>[] | (() => IFilterOption<V>[] | Promise<IFilterOption<V>[]>);
-};
-
-/**
  * Multi-select filter configuration - allows selecting multiple options.
  * - getOptions: Options as static array or async function
  * - singleValueOperator: Operator to show when single value is selected
@@ -73,7 +63,6 @@ export type TMultiSelectFilterFieldConfig<V extends TFilterValue> = TBaseFilterF
 export type TSupportedFilterFieldConfigs<V extends TFilterValue = TFilterValue> =
   | TDateFilterFieldConfig
   | TDateRangeFilterFieldConfig
-  | TSingleSelectFilterFieldConfig<V>
   | TMultiSelectFilterFieldConfig<V>;
 
 export type TFilterFieldType = (typeof FILTER_FIELD_TYPE)[keyof typeof FILTER_FIELD_TYPE];

@@ -20,7 +20,6 @@ import { AddFilterDropdown } from "./dropdown";
 
 export type TAddFilterButtonProps<P extends TFilterProperty, E extends TExternalFilter> = {
   buttonConfig?: {
-    label: string | null;
     variant?: TButtonVariant;
     size?: TButtonSize;
     className?: string;
@@ -44,7 +43,6 @@ export const AddFilterButton = observer(function AddFilterButton<P extends TFilt
     variant = "secondary",
     size = "base",
     className,
-    label,
     iconConfig = { shouldShowIcon: true },
     isDisabled = false,
   } = buttonConfig || {};
@@ -72,7 +70,7 @@ export const AddFilterButton = observer(function AddFilterButton<P extends TFilt
       customButton={
         <div className="flex items-center gap-1">
           {iconConfig.shouldShowIcon && <FilterIcon className="size-4 text-secondary" />}
-          {label || <span className="sr-only">{t("common.filter_options.add")}</span>}
+          <span className="sr-only">{t("common.filter_options.add")}</span>
         </div>
       }
     />

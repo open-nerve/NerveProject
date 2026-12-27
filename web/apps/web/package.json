@@ -52,8 +52,7 @@
     "react-popper": "catalog:",
     "react-router": "catalog:",
     "smooth-scroll-into-view-if-needed": "catalog:",
-    "swr": "catalog:",
-    "uuid": "catalog:"
+    "swr": "catalog:"
   },
   "devDependencies": {
     "@nerve/tailwind-config": "workspace:*",

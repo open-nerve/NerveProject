@@ -167,7 +167,7 @@ export function useCreateCommand({
       setToast({
         type: TOAST_TYPE.SUCCESS,
         title: t("success"),
-        message: `${is_draft_issue ? t("draft_created") : t("issue_created_successfully")} `,
+        message: is_draft_issue ? t("draft_created") : t("issue_created_successfully"),
         actionItems: !is_draft_issue && response?.project_id && (
           <CreateIssueToastActionItems workspaceSlug={workspaceSlug} issueId={response.id} />
         ),
