@@ -469,6 +469,25 @@ describe("a table that is made whole after an undo, by something that is no step
     });
   });
 
+  // Taking the cells back leaves a table that lacks some, in which prosemirror-tables cannot follow whole rows or columns.
+  it.each(REDOS)("is done again by $by with all cells selected, where merged ones overlap", async ({ run }) => {
+    const content =
+      '<table><tbody><tr><td><p>a</p></td><td rowspan="2"><p>b</p></td></tr>' +
+      '<tr><td colspan="2"><p>c</p></td><td><p>d</p></td></tr></tbody></table>';
+    const editor = await createEditor({ content });
+    caretIn(editor, "a");
+    typeText(editor, "x");
+    const done = tableRows(editor);
+    editor.commands.undo();
+    selectCells(editor, "d", "a");
+    run(editor);
+    expect(tableRows(editor)).toEqual(done);
+    expect(done[0]).toContain("ax");
+    editor.commands.undo();
+    run(editor);
+    expect(tableRows(editor)).toEqual(done);
+  });
+
   it("keeps the cells when an earlier change is undone and done again, and what comes then", async () => {
     const editor = await createEditor({ content: `<p>text</p>${rows(...SHORT)}` });
     editor.commands.insertContentAt(1, "1");

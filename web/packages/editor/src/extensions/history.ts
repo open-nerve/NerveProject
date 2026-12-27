@@ -1,12 +1,14 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { AnyExtension, CommandProps } from "@tiptap/core";
 import { redo, redoDepth } from "@tiptap/pm/history";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, Selection } from "@tiptap/pm/state";
 import { Mapping } from "@tiptap/pm/transform";
 import type { Step } from "@tiptap/pm/transform";
 import type { EditorView } from "@tiptap/pm/view";
 // constants
 import { CORE_EDITOR_META } from "@/constants/meta";
+// extensions
+import { isCellSelection } from "./table/table/utilities/helpers";
 
 // The history plugin, whose undo and redo end at a transaction that puts another document in place of the old one: the
 // steps before it would bring the old document back, or, left out of the history, land anywhere in the new one. What
@@ -61,7 +63,9 @@ const RepairsPlugin = () =>
 const takeRepairsBack = (view: EditorView): boolean => {
   const { inverses, changes } = repairsKey.getState(view.state)!;
   if (!inverses.length) return false;
-  const { tr } = view.state;
+  const { selection, tr } = view.state;
+  // Selected rows or columns cannot be followed into a table that lacks cells again. The redo selects what it did then.
+  if (isCellSelection(selection)) tr.setSelection(Selection.near(tr.doc.resolve(selection.$anchorCell.pos + 1)));
   const mapping = new Mapping([...changes.maps]);
   for (const { step, at } of inverses.toReversed()) {
     const mapped = step.map(mapping.slice(at + 1));
