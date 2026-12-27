@@ -40,12 +40,6 @@ func (u *CreateIssueComment) Execute(ctx context.Context, id uuid.UUID, in domai
 	}
 	var created domain.Comment
 	err = u.d.Locks.run(ctx, actor, write{issue: &id, action: domain.ActionCreateComment, notFound: domain.ErrIssueNotFound}, func(ctx context.Context, h held) error {
-		if h.project.Archived {
-			return domain.ErrProjectArchived
-		}
-		if h.issue.ArchivedAt != nil {
-			return domain.ErrIssueArchived
-		}
 		mentions, targets, err := commentMentions(ctx, u.d.Members, h.issue, actor.UserID, clean.MentionIDs)
 		if err != nil {
 			return err

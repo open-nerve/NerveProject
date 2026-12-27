@@ -43,7 +43,7 @@ func NewTriageIntakeIssue(d TriageIntakeIssueDeps) *TriageIntakeIssue {
 // value a random id answers; then the write gate, and in one transaction
 // the project's lock, the work item read again, the decision and the
 // intake row's check again (spec 2.5, pre-flight I9). Under them, in this
-// order: the project archived or its intake turned off refuses it
+// order: the project archived refuses it, then its intake turned off
 // (refuseIntakeOff); then the clock, read once: the project's lock, taken
 // before this runs, is the request's last, so the moment comes after it,
 // and every row the request writes is at it; the transition from the
@@ -74,7 +74,7 @@ func (u *TriageIntakeIssue) Execute(ctx context.Context, id uuid.UUID, t domain.
 	if err := domain.CheckTriage(t); err != nil {
 		return domain.Issue{}, err
 	}
-	w := write{issue: &id, action: domain.ActionTriageIntake, notFound: domain.ErrIntakeNotFound, check: hasIntakeRow}
+	w := write{issue: &id, action: domain.ActionTriageIntake, notFound: domain.ErrIntakeNotFound, check: hasIntakeRow, archived: archivedItemAllows}
 	var triaged domain.Issue
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		if err := refuseIntakeOff(h.project); err != nil {

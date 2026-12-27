@@ -32,8 +32,9 @@ var notRefusedArchived = map[string]string{
 // from work items too (an operation tagged issue or asset that is not a GET),
 // has a row where an archived work item refuses it, 409 issue.archived, but
 // those notRefusedArchived lists, and each it lists is such a write without
-// one. Each use case checks this by itself, so one that forgets changes what
-// is in the archive; here a new write is asked for its row.
+// one. The issue module's lock refuses a write in the archive unless the write
+// says otherwise (issue/app/archived.go); here one that says so, or that does
+// not go through that lock, is asked for its row.
 func TestEachWorkItemWriteHasAnArchivedMatrixRow(t *testing.T) {
 	t.Parallel()
 	refused := map[string]bool{}

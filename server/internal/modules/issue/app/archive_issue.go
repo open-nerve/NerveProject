@@ -76,13 +76,10 @@ func (d ArchiveIssueDeps) archive(ctx context.Context, id uuid.UUID, on bool) (d
 	if err != nil {
 		return domain.Issue{}, err
 	}
-	w := write{issue: &id, action: domain.ActionArchive, notFound: domain.ErrIssueNotFound, check: refuseTriage}
+	w := write{issue: &id, action: domain.ActionArchive, notFound: domain.ErrIssueNotFound, check: refuseTriage, archived: archivedItemAllows}
 	var answer domain.Issue
 	err = d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
-		switch {
-		case h.project.Archived:
-			return domain.ErrProjectArchived
-		case (h.issue.ArchivedAt != nil) == on:
+		if (h.issue.ArchivedAt != nil) == on {
 			answer, err = d.Locks.seenOne(ctx, actor.UserID, h.grant, h.issue)
 			return err
 		}

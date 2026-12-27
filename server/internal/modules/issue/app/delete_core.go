@@ -29,11 +29,11 @@ func NewIssueRemoval(d IssueRemovalDeps) *IssueRemoval { return &IssueRemoval{d:
 // deleteLocked is the deletion core: the deletion, by the caller actorID,
 // of the work item that h, his write's lock and decision, holds, in its
 // transaction (M4 design 3.5, 3.6, 3.9). It owns no guard of its caller's
-// write (write.check): deleteIssue and deleteIntakeIssue each decide their
-// own action before it. Under the lock, in this order: an archived project
-// refuses it (409 project.archived); its subtree, the work item and each
-// one under it, however deep, archived ones too, read under the lock,
-// which every write of a parent holds; the moment, read once from clock;
+// write (write.check, write.archived): deleteIssue and deleteIntakeIssue each
+// decide their own action before it. Under the lock, in this order: its
+// subtree, the work item and each one under it, however deep, archived ones
+// too, read under the lock, which every write of a parent holds; the moment,
+// read once from clock;
 // the subtree's work items and each row under them soft-deleted, their
 // intake rows among them, table by table in the global order
 // (issueRowSteps); issue.deleted for each of them. All of it is the
@@ -42,9 +42,6 @@ func NewIssueRemoval(d IssueRemovalDeps) *IssueRemoval { return &IssueRemoval{d:
 // runs.
 func (u *IssueRemoval) deleteLocked(ctx context.Context, actorID uuid.UUID, h held, clock Clock) error {
 	id := h.issue.ID
-	if h.project.Archived {
-		return domain.ErrProjectArchived
-	}
 	subtree, err := u.d.Rows.Subtree(ctx, id)
 	if err != nil {
 		return err

@@ -65,6 +65,8 @@ func NewLocks(projects ProjectGate, issues IssueReader, auth shared.Authorizer, 
 // is decided on issue, then, when that refuses, on instead, each on its
 // own project; only both refusing refuse it, and both work items are read
 // and both projects locked, whichever was decided on (lock_either.go).
+// archived is what the archive does to it, which refuses one that says
+// nothing.
 type write struct {
 	project  uuid.UUID
 	issue    *uuid.UUID
@@ -73,6 +75,7 @@ type write struct {
 	notFound error
 	reach    []uuid.UUID
 	check    func(context.Context, domain.Issue, shared.Grant) error
+	archived archivedRule
 }
 
 // held is what a write holds under its lock: its project, locked; the
@@ -96,10 +99,11 @@ type held struct {
 // then the write gates of its projects, w's and, across projects, those of
 // the work items it reaches, or, on either of two work items, those of
 // both, all at once in ascending id order; then in one transaction w's
-// lock and decision, and runs fn in it with what they hold (M4 design 3.5,
-// 11.11): w's whole write. It leaves the gates once the transaction has
-// ended, on every path, a panic's too. A refusal of the precheck, the gate
-// or the decision is its answer, and fn does not run.
+// lock and decision, the archive's refusal (w.archived), and runs fn in it
+// with what they hold (M4 design 3.5, 11.11): w's whole write. It leaves the
+// gates once the transaction has ended, on every path, a panic's too. A
+// refusal of the precheck, the gate, the decision or the archive is its
+// answer, and fn does not run.
 func (l Locks) run(ctx context.Context, actor shared.Actor, w write, fn func(ctx context.Context, h held) error) error {
 	w, s, err := l.precheck(ctx, actor, w)
 	if err != nil {
@@ -113,6 +117,9 @@ func (l Locks) run(ctx context.Context, actor shared.Actor, w write, fn func(ctx
 	return l.tx.WithinTx(ctx, func(ctx context.Context) error {
 		h, err := l.lockAndDecide(ctx, actor, w, s)
 		if err != nil {
+			return err
+		}
+		if err := w.archived.refuse(h); err != nil {
 			return err
 		}
 		return fn(ctx, h)

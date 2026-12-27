@@ -111,12 +111,6 @@ func (u *AddSubIssues) Execute(ctx context.Context, id uuid.UUID, ids []uuid.UUI
 	w := write{issue: &id, action: domain.ActionUpdate, notFound: domain.ErrIssueNotFound, check: refuseTriage}
 	var added []domain.Issue
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
-		switch {
-		case h.project.Archived:
-			return domain.ErrProjectArchived
-		case h.issue.ArchivedAt != nil:
-			return domain.ErrIssueArchived
-		}
 		moved, err := u.check(ctx, h, actor.UserID, ids)
 		if err != nil || len(moved) == 0 {
 			return err
