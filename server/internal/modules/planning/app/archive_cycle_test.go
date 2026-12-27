@@ -78,13 +78,15 @@ func TestArchiveCycleRefusesAndRepeats(t *testing.T) {
 	}
 	draft := func(w *lockWorld) { c := w.cycles[lockCycle]; c.Dates = domain.Dates{}; w.cycles[lockCycle] = c }
 	for name, change := range map[string]func(w *lockWorld){"current": nil, "current in Los Angeles": losAngeles, "a draft": draft} {
-		w := sprintWorld(t)
-		if change != nil {
-			change(w)
-		}
-		if _, published, err := w.archive(t, true); !errors.Is(err, domain.ErrCycleNotCompleted) || len(w.updated) != 0 || len(published) != 0 {
-			t.Errorf("%s: %v, stored %v, published %v; want planning.cycle_not_completed", name, err, w.updated, published)
-		}
+		t.Run(name, func(t *testing.T) {
+			w := sprintWorld(t)
+			if change != nil {
+				change(w)
+			}
+			if _, published, err := w.archive(t, true); !errors.Is(err, domain.ErrCycleNotCompleted) || len(w.updated) != 0 || len(published) != 0 {
+				t.Errorf("%v, stored %v, published %v; want planning.cycle_not_completed", err, w.updated, published)
+			}
+		})
 	}
 	archived := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)
 	for _, archive := range []bool{true, false} {

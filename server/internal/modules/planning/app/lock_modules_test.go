@@ -291,15 +291,17 @@ func TestReadsOnModules(t *testing.T) {
 		{"archived project", func(w *lockWorld) { f := w.facts[lockProject]; f.Archived = true; w.facts[lockProject] = f }, nil, nil},
 		{"modules off", func(w *lockWorld) { f := w.facts[lockProject]; f.ModuleView = false; w.facts[lockProject] = f }, nil, nil},
 	} {
-		w := newModuleWorld()
-		tt.change(w)
-		if _, err := w.read(domain.ActionModuleRead, named{module: &module}); !sameRefusal(err, tt.moduleWant) || (tt.moduleWant == nil) != (err == nil) {
-			t.Errorf("%s: a module's read = %v, want %v", tt.name, err, tt.moduleWant)
-		}
-		w = newModuleWorld()
-		tt.change(w)
-		if _, err := w.read(domain.ActionModuleRead, named{project: lockProject}); !sameRefusal(err, tt.project) || (tt.project == nil) != (err == nil) {
-			t.Errorf("%s: a project's read = %v, want %v", tt.name, err, tt.project)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			w := newModuleWorld()
+			tt.change(w)
+			if _, err := w.read(domain.ActionModuleRead, named{module: &module}); !sameRefusal(err, tt.moduleWant) || (tt.moduleWant == nil) != (err == nil) {
+				t.Errorf("a module's read = %v, want %v", err, tt.moduleWant)
+			}
+			w = newModuleWorld()
+			tt.change(w)
+			if _, err := w.read(domain.ActionModuleRead, named{project: lockProject}); !sameRefusal(err, tt.project) || (tt.project == nil) != (err == nil) {
+				t.Errorf("a project's read = %v, want %v", err, tt.project)
+			}
+		})
 	}
 }

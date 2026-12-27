@@ -106,14 +106,16 @@ func TestAttachmentEventsMatchTheirIssue(t *testing.T) {
 	}{
 		{"not there", nil, nil}, {"of another workspace", &elsewhere, nil}, {"of another project", &moved, nil}, {"unread", &item, unread},
 	} {
-		store := &attachmentChanges{item: tt.item, failure: tt.failure, insert: func(context.Context, ActivityRow) error {
-			t.Errorf("%s: an activity is written", tt.name)
-			return nil
-		}}
-		err := NewAttachmentChanges(store).Handle(t.Context(), e)
-		if err == nil || !errors.Is(err, tt.failure) && tt.failure != nil || store.changed != nil {
-			t.Errorf("%s: %v, changed %v; want an error and nothing written", tt.name, err, store.changed)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			store := &attachmentChanges{item: tt.item, failure: tt.failure, insert: func(context.Context, ActivityRow) error {
+				t.Error("an activity is written")
+				return nil
+			}}
+			err := NewAttachmentChanges(store).Handle(t.Context(), e)
+			if err == nil || !errors.Is(err, tt.failure) && tt.failure != nil || store.changed != nil {
+				t.Errorf("%v, changed %v; want an error and nothing written", err, store.changed)
+			}
+		})
 	}
 }
 

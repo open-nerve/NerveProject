@@ -165,30 +165,32 @@ func blocking(kind string, other, otherProject uuid.UUID) shared.Event {
 func TestFanoutComparesARelationsWorkspaceAlone(t *testing.T) {
 	other, otherProject := uuid.NewV7(), uuid.NewV7()
 	for kind, verb := range map[string]domain.Verb{"issue.relation_added": domain.VerbCreated, "issue.relation_removed": domain.VerbDeleted} {
-		f := newFanoutPorts()
-		f.subscribers = []uuid.UUID{bob}
-		f.decisions = map[uuid.UUID]domain.Decision{bob: {Allowed: true}}
-		var logs bytes.Buffer
-		e := blocking(kind, other, otherProject)
-		if err := fanout(f, &logs).Execute(t.Context(), e); err != nil || logs.Len() != 0 {
-			t.Fatalf("%s of another project: %v, logs %q; want no warning", kind, err, logs.String())
-		}
-		change := domain.ChangeSnapshot{Field: "blocking", Verb: verb}
-		if verb == domain.VerbDeleted {
-			change.OldID = &other
-		} else {
-			change.NewID = &other
-		}
-		n := f.inserted[0]
-		if rows, bad := sentRows(n); n.WorkspaceID != rowWorkspace || n.ProjectID != rowProject || len(bad) > 0 ||
-			!reflect.DeepEqual(rows, []sent{{bob, domain.SenderSubscribed, 3, change}}) {
-			t.Fatalf("%s: notifications of %s/%s, rows %+v (bad %v); want bob's of the locked row's", kind, n.WorkspaceID, n.ProjectID, rows, bad)
-		}
-		e.WorkspaceID = uuid.NewV7()
-		if err := fanout(f, &logs).Execute(t.Context(), e); err != nil || !strings.Contains(logs.String(), "level=WARN") ||
-			!strings.Contains(logs.String(), e.WorkspaceID.String()) {
-			t.Fatalf("%s of another workspace: %v, logs %q; want a warning", kind, err, logs.String())
-		}
+		t.Run(kind, func(t *testing.T) {
+			f := newFanoutPorts()
+			f.subscribers = []uuid.UUID{bob}
+			f.decisions = map[uuid.UUID]domain.Decision{bob: {Allowed: true}}
+			var logs bytes.Buffer
+			e := blocking(kind, other, otherProject)
+			if err := fanout(f, &logs).Execute(t.Context(), e); err != nil || logs.Len() != 0 {
+				t.Fatalf("%s of another project: %v, logs %q; want no warning", kind, err, logs.String())
+			}
+			change := domain.ChangeSnapshot{Field: "blocking", Verb: verb}
+			if verb == domain.VerbDeleted {
+				change.OldID = &other
+			} else {
+				change.NewID = &other
+			}
+			n := f.inserted[0]
+			if rows, bad := sentRows(n); n.WorkspaceID != rowWorkspace || n.ProjectID != rowProject || len(bad) > 0 ||
+				!reflect.DeepEqual(rows, []sent{{bob, domain.SenderSubscribed, 3, change}}) {
+				t.Fatalf("notifications of %s/%s, rows %+v (bad %v); want bob's of the locked row's", n.WorkspaceID, n.ProjectID, rows, bad)
+			}
+			e.WorkspaceID = uuid.NewV7()
+			if err := fanout(f, &logs).Execute(t.Context(), e); err != nil || !strings.Contains(logs.String(), "level=WARN") ||
+				!strings.Contains(logs.String(), e.WorkspaceID.String()) {
+				t.Fatalf("%s of another workspace: %v, logs %q; want a warning", kind, err, logs.String())
+			}
+		})
 	}
 	f := newFanoutPorts()
 	f.subscribers = []uuid.UUID{bob}
@@ -313,11 +315,13 @@ func TestFanoutRefusesAnIncompleteEvent(t *testing.T) {
 		"no work item": func(e *shared.Event) { e.Changes = e.Changes[:2] },
 		"another type": func(e *shared.Event) { e.Type = "issue.deleted" },
 	} {
-		f := newFanoutPorts()
-		e := commented()
-		change(&e)
-		if err := fanout(f, &bytes.Buffer{}).Execute(t.Context(), e); err == nil || len(f.calls) != 0 {
-			t.Errorf("%s: %v, calls %v; want a refusal before any call", name, err, f.calls)
-		}
+		t.Run(name, func(t *testing.T) {
+			f := newFanoutPorts()
+			e := commented()
+			change(&e)
+			if err := fanout(f, &bytes.Buffer{}).Execute(t.Context(), e); err == nil || len(f.calls) != 0 {
+				t.Errorf("%v, calls %v; want a refusal before any call", err, f.calls)
+			}
+		})
 	}
 }

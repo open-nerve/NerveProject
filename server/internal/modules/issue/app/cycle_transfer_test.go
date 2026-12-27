@@ -148,14 +148,16 @@ func TestTransferringNoWorkItem(t *testing.T) {
 // written, and no count is answered.
 func TestTransferStopsAtAFailure(t *testing.T) {
 	for _, step := range []string{"RemoveTransferredCycleIssues", "InsertTransferredCycleIssues", "InsertActivities", "MarkChanged"} {
-		failure := errors.New(step + " failed")
-		rows := &cycleTransferRows{ctx: t.Context(), issues: []uuid.UUID{uuid.NewV7()}, fail: map[string]error{step: failure}}
-		if n, err := NewCycleTransfers(rows, &transferEvents{rows: rows}).TransferCycleIssues(rows.ctx, transferOf()); !errors.Is(err, failure) || n != 0 {
-			t.Fatalf("%s: TransferCycleIssues() = %d, %v; want 0 and its failure", step, n, err)
-		}
-		if last := rows.calls[len(rows.calls)-1]; !strings.HasPrefix(last, step) {
-			t.Errorf("%s: calls %q, want them to end at it", step, rows.calls)
-		}
+		t.Run(step, func(t *testing.T) {
+			failure := errors.New(step + " failed")
+			rows := &cycleTransferRows{ctx: t.Context(), issues: []uuid.UUID{uuid.NewV7()}, fail: map[string]error{step: failure}}
+			if n, err := NewCycleTransfers(rows, &transferEvents{rows: rows}).TransferCycleIssues(rows.ctx, transferOf()); !errors.Is(err, failure) || n != 0 {
+				t.Fatalf("TransferCycleIssues() = %d, %v; want 0 and its failure", n, err)
+			}
+			if last := rows.calls[len(rows.calls)-1]; !strings.HasPrefix(last, step) {
+				t.Errorf("calls %q, want them to end at it", rows.calls)
+			}
+		})
 	}
 }
 

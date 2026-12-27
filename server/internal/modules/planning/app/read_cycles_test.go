@@ -140,15 +140,17 @@ func TestReadsRefuse(t *testing.T) {
 		{"archived project", func(w *lockWorld) { f := w.facts[lockProject]; f.Archived = true; w.facts[lockProject] = f }, nil, nil},
 		{"cycles off", func(w *lockWorld) { f := w.facts[lockProject]; f.CycleView = false; w.facts[lockProject] = f }, nil, nil},
 	} {
-		w := newLockWorld()
-		tt.change(w)
-		if _, err := w.get(lockCycle); !errors.Is(err, tt.getWant) || (tt.getWant == nil) != (err == nil) {
-			t.Errorf("%s: get = %v, want %v", tt.name, err, tt.getWant)
-		}
-		w = newLockWorld()
-		tt.change(w)
-		if _, err := w.list(lockProject, false); !errors.Is(err, tt.listWant) || (tt.listWant == nil) != (err == nil) {
-			t.Errorf("%s: list = %v, want %v", tt.name, err, tt.listWant)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			w := newLockWorld()
+			tt.change(w)
+			if _, err := w.get(lockCycle); !errors.Is(err, tt.getWant) || (tt.getWant == nil) != (err == nil) {
+				t.Errorf("get = %v, want %v", err, tt.getWant)
+			}
+			w = newLockWorld()
+			tt.change(w)
+			if _, err := w.list(lockProject, false); !errors.Is(err, tt.listWant) || (tt.listWant == nil) != (err == nil) {
+				t.Errorf("list = %v, want %v", err, tt.listWant)
+			}
+		})
 	}
 }

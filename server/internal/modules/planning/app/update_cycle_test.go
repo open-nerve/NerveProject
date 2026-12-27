@@ -144,22 +144,24 @@ func TestUpdateCycleRefusals(t *testing.T) {
 		{"current in Los Angeles, a name", losAngeles, domain.CyclePatch{Name: str("x")}, "", false},
 		{"the start alone after the end", nil, domain.CyclePatch{SetStart: true, Start: date(t, "2026-11-14")}, "validation_failed", false},
 	} {
-		w := sprintWorld(t)
-		if tt.change != nil {
-			tt.change(w)
-		}
-		_, err := w.update(t, tt.p)
-		var e *shared.Error
-		switch {
-		case tt.want == "" && err != nil:
-			t.Errorf("%s: %v, want none", tt.name, err)
-		case tt.want != "" && (!errors.As(err, &e) || e.Code != tt.want):
-			t.Errorf("%s: %v, want %s", tt.name, err, tt.want)
-		case tt.want != "" && len(w.updated) != 0:
-			t.Errorf("%s: stored %v", tt.name, w.updated)
-		}
-		if tt.unread && len(w.calls) != 0 {
-			t.Errorf("a value's problem read %q", w.calls)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			w := sprintWorld(t)
+			if tt.change != nil {
+				tt.change(w)
+			}
+			_, err := w.update(t, tt.p)
+			var e *shared.Error
+			switch {
+			case tt.want == "" && err != nil:
+				t.Errorf("%v, want none", err)
+			case tt.want != "" && (!errors.As(err, &e) || e.Code != tt.want):
+				t.Errorf("%v, want %s", err, tt.want)
+			case tt.want != "" && len(w.updated) != 0:
+				t.Errorf("stored %v", w.updated)
+			}
+			if tt.unread && len(w.calls) != 0 {
+				t.Errorf("a value's problem read %q", w.calls)
+			}
+		})
 	}
 }

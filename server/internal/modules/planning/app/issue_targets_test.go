@@ -166,19 +166,21 @@ func TestOpenTargetsOnTheProjectsDay(t *testing.T) {
 		{"UTC", "2026-11-07", shanghaiNextDay},
 		{"America/New_York", "2026-11-07", newYorkDayLeft},
 	} {
-		w := newTargetWorld()
-		w.facts[targetProject] = ProjectFacts{Timezone: c.zone}
-		w.openCycles, w.openModules = []uuid.UUID{uuid.NewV7(), uuid.NewV7()}, []uuid.UUID{uuid.NewV7()}
-		cycles, modules, err := w.issueTargets().OpenTargets(context.Background(), targetProject, c.now)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !slices.Equal(cycles, w.openCycles) || !slices.Equal(modules, w.openModules) {
-			t.Errorf("%s: OpenTargets() = %v, %v; want %v, %v", c.zone, cycles, modules, w.openCycles, w.openModules)
-		}
-		if want := []string{"Facts", "OpenCycleIDs true " + c.day, "OpenModuleIDs true " + c.day}; !slices.Equal(w.calls, want) {
-			t.Errorf("%s: calls %q, want %q", c.zone, w.calls, want)
-		}
+		t.Run(c.zone, func(t *testing.T) {
+			w := newTargetWorld()
+			w.facts[targetProject] = ProjectFacts{Timezone: c.zone}
+			w.openCycles, w.openModules = []uuid.UUID{uuid.NewV7(), uuid.NewV7()}, []uuid.UUID{uuid.NewV7()}
+			cycles, modules, err := w.issueTargets().OpenTargets(context.Background(), targetProject, c.now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(cycles, w.openCycles) || !slices.Equal(modules, w.openModules) {
+				t.Errorf("OpenTargets() = %v, %v; want %v, %v", cycles, modules, w.openCycles, w.openModules)
+			}
+			if want := []string{"Facts", "OpenCycleIDs true " + c.day, "OpenModuleIDs true " + c.day}; !slices.Equal(w.calls, want) {
+				t.Errorf("calls %q, want %q", w.calls, want)
+			}
+		})
 	}
 }
 

@@ -89,12 +89,14 @@ func TestLockWorkspaceProjects(t *testing.T) {
 		{"the lock failing", projects, true, errDisk, nil},
 	}
 	for _, tt := range tests {
-		f := &fakeLocker{locked: tt.locked, fail: tt.fail}
-		inTx := context.WithValue(context.Background(), inTxKey{}, true)
-		got, err := app.NewCascade(newWrites().store, f, &fakeDemoter{}, &fakeEnder{}).LockWorkspaceProjects(inTx, workspace)
-		if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil) != (err == nil) || !slices.Equal(got, tt.want) || !slices.Equal(f.log.calls, lock) {
-			t.Errorf("%s: LockWorkspaceProjects() = %v, %v, the calls %q; want %v, %v, %q", tt.name, got, err, f.log.calls, tt.want, tt.wantErr, lock)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := &fakeLocker{locked: tt.locked, fail: tt.fail}
+			inTx := context.WithValue(context.Background(), inTxKey{}, true)
+			got, err := app.NewCascade(newWrites().store, f, &fakeDemoter{}, &fakeEnder{}).LockWorkspaceProjects(inTx, workspace)
+			if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil) != (err == nil) || !slices.Equal(got, tt.want) || !slices.Equal(f.log.calls, lock) {
+				t.Errorf("LockWorkspaceProjects() = %v, %v, the calls %q; want %v, %v, %q", got, err, f.log.calls, tt.want, tt.wantErr, lock)
+			}
+		})
 	}
 }
 
@@ -151,12 +153,14 @@ func TestDemoteToGuest(t *testing.T) {
 		{"the write failing", projects, "DemoteMemberships", errDisk, []string{lock, demote}},
 	}
 	for _, tt := range tests {
-		f := &fakeDemoter{locked: tt.locked, fail: tt.fail}
-		inTx := context.WithValue(context.Background(), inTxKey{}, true)
-		err := app.NewCascade(newWrites().store, &fakeLocker{}, f, &fakeEnder{}).DemoteToGuest(inTx, workspace, user, by, now)
-		if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil) != (err == nil) || !slices.Equal(f.log.calls, tt.want) {
-			t.Errorf("%s: DemoteToGuest() = %v, the calls\n%q\nwant %v,\n%q", tt.name, err, f.log.calls, tt.wantErr, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := &fakeDemoter{locked: tt.locked, fail: tt.fail}
+			inTx := context.WithValue(context.Background(), inTxKey{}, true)
+			err := app.NewCascade(newWrites().store, &fakeLocker{}, f, &fakeEnder{}).DemoteToGuest(inTx, workspace, user, by, now)
+			if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil) != (err == nil) || !slices.Equal(f.log.calls, tt.want) {
+				t.Errorf("DemoteToGuest() = %v, the calls\n%q\nwant %v,\n%q", err, f.log.calls, tt.wantErr, tt.want)
+			}
+		})
 	}
 }
 
@@ -231,11 +235,13 @@ func TestEndMemberships(t *testing.T) {
 		{"the write failing", projects, false, "EndMemberships", errDisk, []string{lock, ask, end}},
 	}
 	for _, tt := range tests {
-		f := &fakeEnder{locked: tt.locked, sole: tt.sole, fail: tt.fail}
-		inTx := context.WithValue(context.Background(), inTxKey{}, true)
-		err := app.NewCascade(newWrites().store, &fakeLocker{}, &fakeDemoter{}, f).EndMemberships(inTx, workspaces, user, by, now)
-		if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil) != (err == nil) || !slices.Equal(f.log.calls, tt.want) {
-			t.Errorf("%s: EndMemberships() = %v, the calls\n%q\nwant %v,\n%q", tt.name, err, f.log.calls, tt.wantErr, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := &fakeEnder{locked: tt.locked, sole: tt.sole, fail: tt.fail}
+			inTx := context.WithValue(context.Background(), inTxKey{}, true)
+			err := app.NewCascade(newWrites().store, &fakeLocker{}, &fakeDemoter{}, f).EndMemberships(inTx, workspaces, user, by, now)
+			if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil) != (err == nil) || !slices.Equal(f.log.calls, tt.want) {
+				t.Errorf("EndMemberships() = %v, the calls\n%q\nwant %v,\n%q", err, f.log.calls, tt.wantErr, tt.want)
+			}
+		})
 	}
 }

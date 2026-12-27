@@ -100,10 +100,12 @@ func TestFavoriteCascades(t *testing.T) {
 	}
 	failed := errors.New("the favorites' lock timed out")
 	for kind, e := range events {
-		log := &cascadeLog{t: t, want: t.Context(), err: failed}
-		if err := app.NewFavoriteCascades(log).Handle(t.Context(), e); !errors.Is(err, failed) {
-			t.Errorf("%s: the port's failure = %v; want it, the publisher's", kind, err)
-		}
+		t.Run(kind, func(t *testing.T) {
+			log := &cascadeLog{t: t, want: t.Context(), err: failed}
+			if err := app.NewFavoriteCascades(log).Handle(t.Context(), e); !errors.Is(err, failed) {
+				t.Errorf("the port's failure = %v; want it, the publisher's", err)
+			}
+		})
 	}
 }
 

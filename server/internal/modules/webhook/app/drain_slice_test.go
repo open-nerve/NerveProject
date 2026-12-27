@@ -43,11 +43,13 @@ func TestASlowAttemptYieldsAndIsSlow(t *testing.T) {
 		{"1.5 s, answered 200", 1500 * time.Millisecond, app.Answer{Status: 200}},
 		{"a 10 s timeout", 10 * time.Second, app.Answer{Error: app.ErrorTimeout}},
 	} {
-		w := newDrainWorld(3)
-		w.took, w.answer = func(int) time.Duration { return tt.took }, func(int) app.Answer { return tt.answer }
-		if outcome, err := w.work(t); outcome != app.DrainMore || err != nil || len(w.sent) != 1 || !slices.Equal(w.released, []bool{true}) {
-			t.Errorf("%s: Work = %v, %v, sent %d, released %v; want DrainMore after one, released slow", tt.name, outcome, err, len(w.sent), w.released)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			w := newDrainWorld(3)
+			w.took, w.answer = func(int) time.Duration { return tt.took }, func(int) app.Answer { return tt.answer }
+			if outcome, err := w.work(t); outcome != app.DrainMore || err != nil || len(w.sent) != 1 || !slices.Equal(w.released, []bool{true}) {
+				t.Errorf("Work = %v, %v, sent %d, released %v; want DrainMore after one, released slow", outcome, err, len(w.sent), w.released)
+			}
+		})
 	}
 }
 

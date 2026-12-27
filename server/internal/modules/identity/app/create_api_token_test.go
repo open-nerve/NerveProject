@@ -116,9 +116,11 @@ func TestCreateAPITokenStoresAndAnswersTheExpiryInUTC(t *testing.T) {
 		name string
 		at   *time.Time
 	}{{"row", f.tokens.created[0].ExpiresAt}, {"answer", got.ExpiresAt}} {
-		if held.at == nil || held.at.Location() != time.UTC || held.at.Format(time.RFC3339Nano) != want {
-			t.Errorf("the %s's expiry = %v, want %s in UTC", held.name, held.at, want)
-		}
+		t.Run(held.name, func(t *testing.T) {
+			if held.at == nil || held.at.Location() != time.UTC || held.at.Format(time.RFC3339Nano) != want {
+				t.Errorf("the %s's expiry = %v, want %s in UTC", held.name, held.at, want)
+			}
+		})
 	}
 }
 

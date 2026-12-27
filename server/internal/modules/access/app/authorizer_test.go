@@ -232,10 +232,12 @@ func TestAuthorizeKnowsTheCreator(t *testing.T) {
 		{"another's", b, shared.Forbidden()},
 		{"a creator not known", uuid.UUID{}, shared.Forbidden()},
 	} {
-		got, err := auth.Authorize(context.Background(), shared.Actor{UserID: a}, "issue.delete",
-			shared.Target{WorkspaceID: w1, ProjectID: p, CreatorID: tt.creator})
-		if (tt.want == nil) != (err == nil) || (tt.want != nil && !errors.Is(err, tt.want)) || got != grant {
-			t.Errorf("%s: Authorize() = %+v, %v; want %+v, %v", tt.name, got, err, grant, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := auth.Authorize(context.Background(), shared.Actor{UserID: a}, "issue.delete",
+				shared.Target{WorkspaceID: w1, ProjectID: p, CreatorID: tt.creator})
+			if (tt.want == nil) != (err == nil) || (tt.want != nil && !errors.Is(err, tt.want)) || got != grant {
+				t.Errorf("Authorize() = %+v, %v; want %+v, %v", got, err, grant, tt.want)
+			}
+		})
 	}
 }

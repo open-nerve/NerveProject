@@ -205,15 +205,17 @@ func TestLoginFailsWhenTheHashChangesTwice(t *testing.T) {
 
 func TestLoginWhenTheHasherIsBusy(t *testing.T) {
 	for _, email := range []string{"alice@corp.com", "bob@corp.com"} {
-		f := newLogin("hashed:Tr0ub4dor&3", true)
-		f.hasher.verifyErr = shared.ServerBusy(time.Second)
+		t.Run(email, func(t *testing.T) {
+			f := newLogin("hashed:Tr0ub4dor&3", true)
+			f.hasher.verifyErr = shared.ServerBusy(time.Second)
 
-		_, err := f.uc.Execute(context.Background(), app.LoginInput{Email: email, Password: "Tr0ub4dor&3"})
+			_, err := f.uc.Execute(context.Background(), app.LoginInput{Email: email, Password: "Tr0ub4dor&3"})
 
-		var se *shared.Error
-		if !errors.As(err, &se) || se.Code != shared.CodeServerBusy || f.tx.calls != 0 {
-			t.Errorf("%s: Execute() = %v after %d transactions; want server_busy before any", email, err, f.tx.calls)
-		}
+			var se *shared.Error
+			if !errors.As(err, &se) || se.Code != shared.CodeServerBusy || f.tx.calls != 0 {
+				t.Errorf("Execute() = %v after %d transactions; want server_busy before any", err, f.tx.calls)
+			}
+		})
 	}
 }
 

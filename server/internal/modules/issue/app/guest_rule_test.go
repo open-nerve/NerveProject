@@ -155,12 +155,14 @@ func TestADecisionOnAWorkItemNamesItsCreator(t *testing.T) {
 		{"a deletion", dw.auth.targets, []uuid.UUID{carol, carol}},
 		{"a deletion of a work item of no known creator", nw.auth.targets, []uuid.UUID{{}, {}}},
 	} {
-		var got []uuid.UUID
-		for _, target := range tt.targets {
-			got = append(got, target.CreatorID)
-		}
-		if !slices.Equal(got, tt.want) {
-			t.Errorf("%s: the decisions' creators %v, want %v", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			var got []uuid.UUID
+			for _, target := range tt.targets {
+				got = append(got, target.CreatorID)
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("the decisions' creators %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

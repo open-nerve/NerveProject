@@ -146,17 +146,19 @@ func TestListWorkspaceInvitationsRefusals(t *testing.T) {
 			append(decided(alice), "ListInvitations "+acme.ID.String()+" outside tx")},
 	}
 	for _, tt := range tests {
-		f := newInvitations()
-		if tt.set != nil {
-			tt.set(f)
-		}
-		got, err := app.NewListWorkspaceInvitations(f.invitations, f.auth, f.mac).Execute(as(tt.user), tt.slug)
-		if !errors.Is(err, tt.want) || got != nil || (tt.want == failure && errors.Is(err, domain.ErrNotFound)) {
-			t.Errorf("%s: Execute() = %+v, %v; want %v", tt.name, got, err, tt.want)
-		}
-		if !slices.Equal(f.log.calls, tt.calls) {
-			t.Errorf("%s: calls = %q, want %q", tt.name, f.log.calls, tt.calls)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := newInvitations()
+			if tt.set != nil {
+				tt.set(f)
+			}
+			got, err := app.NewListWorkspaceInvitations(f.invitations, f.auth, f.mac).Execute(as(tt.user), tt.slug)
+			if !errors.Is(err, tt.want) || got != nil || (tt.want == failure && errors.Is(err, domain.ErrNotFound)) {
+				t.Errorf("Execute() = %+v, %v; want %v", got, err, tt.want)
+			}
+			if !slices.Equal(f.log.calls, tt.calls) {
+				t.Errorf("calls = %q, want %q", f.log.calls, tt.calls)
+			}
+		})
 	}
 	f := newInvitations()
 	if _, err := app.NewListWorkspaceInvitations(f.invitations, f.auth, f.mac).Execute(context.Background(), "acme"); !errors.Is(err, shared.Unauthenticated()) ||

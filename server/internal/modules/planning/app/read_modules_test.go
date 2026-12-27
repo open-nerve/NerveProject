@@ -125,16 +125,18 @@ func TestModuleReadsRefuse(t *testing.T) {
 		{"archived project", func(w *lockWorld) { f := w.facts[lockProject]; f.Archived = true; w.facts[lockProject] = f }, nil, nil},
 		{"modules off", func(w *lockWorld) { f := w.facts[lockProject]; f.ModuleView = false; w.facts[lockProject] = f }, nil, nil},
 	} {
-		w := newModuleWorld()
-		tt.change(w)
-		if _, err := w.getModule(lockModule); !errors.Is(err, tt.getWant) || (tt.getWant == nil) != (err == nil) {
-			t.Errorf("%s: get = %v, want %v", tt.name, err, tt.getWant)
-		}
-		w = newModuleWorld()
-		tt.change(w)
-		if _, err := w.listModules(lockProject, false); !errors.Is(err, tt.listWant) || (tt.listWant == nil) != (err == nil) {
-			t.Errorf("%s: list = %v, want %v", tt.name, err, tt.listWant)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			w := newModuleWorld()
+			tt.change(w)
+			if _, err := w.getModule(lockModule); !errors.Is(err, tt.getWant) || (tt.getWant == nil) != (err == nil) {
+				t.Errorf("get = %v, want %v", err, tt.getWant)
+			}
+			w = newModuleWorld()
+			tt.change(w)
+			if _, err := w.listModules(lockProject, false); !errors.Is(err, tt.listWant) || (tt.listWant == nil) != (err == nil) {
+				t.Errorf("list = %v, want %v", err, tt.listWant)
+			}
+		})
 	}
 }
 

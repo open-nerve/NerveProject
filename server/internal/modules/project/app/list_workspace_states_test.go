@@ -67,9 +67,11 @@ func TestListWorkspaceStates(t *testing.T) {
 		{"the sequence's", func(a, b domain.State) int { return cmp.Compare(a.Sequence, b.Sequence) }},
 		{"the sequence's, reversed", func(a, b domain.State) int { return cmp.Compare(b.Sequence, a.Sequence) }},
 	} {
-		if slices.IsSortedFunc(fake.list, by.order) {
-			t.Fatalf("the store's list %v is in %s order: a use case that sorted so would pass", fake.list, by.name)
-		}
+		t.Run(by.name, func(t *testing.T) {
+			if slices.IsSortedFunc(fake.list, by.order) {
+				t.Fatalf("the store's list %v is in %s order: a use case that sorted so would pass", fake.list, by.name)
+			}
+		})
 	}
 	for _, user := range []uuid.UUID{alice, bob, carol} {
 		uc, _, states, _ := newListWorkspaceStates()
