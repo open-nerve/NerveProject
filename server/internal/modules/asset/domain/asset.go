@@ -105,8 +105,9 @@ func RasterMediaType(value string) bool {
 }
 
 // Candidate slots and storage operations have independent retryable causes.
-func AssetBusy() *shared.Error {
-	return &shared.Error{Kind: shared.KindUnavailable, Code: "asset.busy", Detail: "Previous content attempts are still being recovered. Please retry shortly.", RetryDelay: time.Second}
+// The slots are taken until wait is over.
+func AssetBusy(wait time.Duration) *shared.Error {
+	return &shared.Error{Kind: shared.KindUnavailable, Code: "asset.busy", Detail: "Previous content attempts are still being recovered. Please retry shortly.", RetryDelay: max(wait, time.Second)}
 }
 func AssetStorageUnavailable() *shared.Error {
 	return &shared.Error{Kind: shared.KindUnavailable, Code: "asset.storage_unavailable", Detail: "File storage is temporarily unavailable. Please retry shortly.", RetryDelay: time.Second}
