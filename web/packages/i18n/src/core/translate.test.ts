@@ -8,8 +8,7 @@ import { initPromise } from "./instance";
 import { setLanguage } from "./set-language";
 import { onLanguageChange, translate } from "./translate";
 
-vi.stubGlobal("window", {});
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+vi.stubGlobal("window", { localStorage: { getItem: () => null, setItem: () => {} } });
 vi.stubGlobal("document", { documentElement: { lang: "" } });
 
 beforeEach(async () => {

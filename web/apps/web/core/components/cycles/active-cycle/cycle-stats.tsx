@@ -21,7 +21,7 @@ import lightLabelAsset from "@/app/assets/empty-state/active-cycle/label-light.w
 import { AssigneeStats, LabelStats, useDistributionRows } from "@/components/core/sidebar/distribution-stats";
 import { SimpleEmptyState } from "@/components/empty-state/simple-empty-state-root";
 // hooks
-import useLocalStorage from "@/hooks/use-local-storage";
+import { useLocalStorage } from "@nerve/hooks";
 // local imports
 import { ActiveCyclePriorityIssues } from "./priority-issues";
 import type { EnterFiltered } from "./use-enter-filtered";

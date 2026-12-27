@@ -5,6 +5,7 @@
 
 import { createClient } from "@nerve/api-client";
 import type { ApiClient } from "@nerve/api-client";
+import { keepsSiteData, siteStorage } from "@nerve/hooks";
 import { authMiddleware } from "./auth-middleware";
 import { leaseLock, webLock } from "./refresh-lock";
 import type { RefreshLock } from "./refresh-lock";
@@ -32,15 +33,16 @@ function onStorage(listener: (key: string | null) => void): () => void {
 
 /**
  * navigator.locks where the page has it (HTTPS, localhost); else, as on plain HTTP at a LAN address, the
- * lease in localStorage.
+ * lease in localStorage. A browser that keeps nothing for the site refuses it the locks too: the session is then this
+ * page's alone, and the lease, in its memory, puts its own tasks in turn.
  */
 function refreshLock(): RefreshLock {
-  if ("locks" in navigator) return webLock(navigator.locks);
-  return leaseLock({ storage: localStorage, onStorage, now: Date.now, tabId: randomHex(16) });
+  if ("locks" in navigator && keepsSiteData()) return webLock(navigator.locks);
+  return leaseLock({ storage: siteStorage, onStorage, now: Date.now, tabId: randomHex(16) });
 }
 
 export const tokenManager = new TokenManager({
-  storage: localStorage,
+  storage: siteStorage,
   lock: refreshLock(),
   client: publicClient,
   now: Date.now,

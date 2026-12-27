@@ -201,11 +201,7 @@ export class IssueFilterHelperStore {
       if ("richFilters" in entry.filters) {
         const { richFilters, ...rest } = entry.filters;
         entry.filters = { ...rest, rich_filters: rest.rich_filters ?? richFilters };
-        try {
-          storage.set("issue_local_filters", JSON.stringify(storageFilters));
-        } catch {
-          /* storage unavailable */
-        }
+        storage.set("issue_local_filters", JSON.stringify(storageFilters));
       }
       const kanban = entry.filters.kanban_filters;
       return {
@@ -258,11 +254,7 @@ export class IssueFilterHelperStore {
           },
         };
       // All group_by "filters" are stored in a single array, will cause inconsistency in case of duplicated values
-      try {
-        storage.set("issue_local_filters", JSON.stringify(storageFilters));
-      } catch {
-        /* storage unavailable */
-      }
+      storage.set("issue_local_filters", JSON.stringify(storageFilters));
     },
   };
 

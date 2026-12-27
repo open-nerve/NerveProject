@@ -5,6 +5,8 @@
  */
 
 import { isEmpty } from "lodash-es";
+// nerve imports
+import { siteStorage } from "@nerve/hooks";
 
 export const storage = {
   set: (key: string, value: object | string | boolean): void => {
@@ -17,17 +19,17 @@ export const storage = {
           : JSON.stringify(value)
       : undefined;
     if (!tempValue) return undefined;
-    window.localStorage.setItem(key, tempValue);
+    siteStorage.setItem(key, tempValue);
   },
 
   get: (key: string): string | undefined => {
     if (typeof window === "undefined") return undefined;
-    const item = window.localStorage.getItem(key);
+    const item = siteStorage.getItem(key);
     return item ? item : undefined;
   },
 
   remove: (key: string): void => {
     if (typeof window === "undefined" || !key) return undefined;
-    window.localStorage.removeItem(key);
+    siteStorage.removeItem(key);
   },
 };

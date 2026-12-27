@@ -2,6 +2,7 @@
 import { seedAccount } from "@/store/user/fake-account";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssueFilterType } from "@nerve/constants";
+import { siteStorage } from "@nerve/hooks";
 import { accountOf } from "@/store/member/fake-users";
 import { issueStoreTab, issuePageOf, requestedIssue } from "../fake-issues";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -12,6 +13,7 @@ const data = new Map<string, string>();
 const localStorage = {
   getItem: (key: string) => data.get(key) ?? null,
   setItem: (key: string, value: string) => data.set(key, value),
+  removeItem: (key: string) => data.delete(key),
 };
 const tabs: Awaited<ReturnType<typeof issueStoreTab>>[] = [];
 async function profileTab(account = "alice") {
@@ -28,6 +30,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   for (const tab of tabs.splice(0)) tab.app.dispose();
+  // What a test's browser refused to keep is held in the page's memory, which the tests of a file share.
+  siteStorage.removeItem("issue_local_filters");
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();

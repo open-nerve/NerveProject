@@ -23,6 +23,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@nerve/hooks": "workspace:*",
     "i18next": "catalog:",
     "i18next-icu": "catalog:",
     "i18next-resources-to-backend": "catalog:",

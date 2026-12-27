@@ -30,7 +30,7 @@ import { ModuleQuickActions } from "@/components/modules/quick-actions";
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useModules } from "@/hooks/store/use-modules";
 import { useProject } from "@/hooks/store/use-project";
-import useLocalStorage from "@/hooks/use-local-storage";
+import { useLocalStorage } from "@nerve/hooks";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 
 type TProps = {
