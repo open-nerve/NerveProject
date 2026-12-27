@@ -234,7 +234,7 @@ test("H8 (page): with the description's editor built, typed in, Escape, the back
   await name.focus();
   expect(await tabStops(page, dialog, key)).toEqual([
     "Continue writing",
-    "DIV",
+    "Description",
     "Priority: None",
     "Add assignees",
     "Labels: Crash on save",

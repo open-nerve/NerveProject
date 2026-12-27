@@ -2,12 +2,13 @@ import type { Locator, Page } from "@playwright/test";
 import { addProjectMembers, inviteAndAccept } from "../../fixtures/api";
 import { named, newAccount } from "../../fixtures/auth";
 import { c12Evidence } from "../../fixtures/c12-evidence";
-import { createIssueComment } from "../../fixtures/comments";
+import { commentUpdated, createIssueComment } from "../../fixtures/comments";
 import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
 import { createIssue, issueArchived, updateIssue } from "../../fixtures/issues";
 import { answerTo, transitionsEnded } from "../../fixtures/settings-pages";
+import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect, test } from "../../fixtures/test";
 
 async function tabBackTo(page: Page, control: Locator, browserName: string) {
@@ -449,15 +450,24 @@ test("C12 (review): comments out of sight can be searched and linked to, and are
     "<p>above</p><pre><code>const a = 1;\nconst b = 2;\n</code></pre><p>below</p>",
     '<div data-block-type="callout-component" data-logo-in-use="emoji" data-emoji-unicode="128161"><p>note</p></div>',
     "<table><tbody><tr><th><p>a</p></th><th><p>b</p></th></tr><tr><td><p>c</p></td><td><p>d</p><p>e</p></td></tr></tbody></table>",
-    "<p>above</p><image-component></image-component>",
+    "<p>picture</p>",
   ])
     // eslint-disable-next-line no-await-in-loop -- they are shown in the order they are made in
     comments.push((await createIssueComment(api, seed.member.token, issue.id, html)).id);
+  const kinds = comments.slice(10);
+  const pictured = kinds.at(-1)!;
+  const host = { kind: "comment", id: pictured } as const;
+  const { token } = seed.member;
+  const image = await storedFile(api, token, "COMMENT_DESCRIPTION", host, filePixel, "image/png", "pixel.png");
+  const size = 'width="200px" height="200px" aspectratio="1"';
+  const picture = `<p>picture</p><image-component src="${image.id}" ${size}></image-component><p>below</p>`;
+  expect((await commentUpdated(api, token, pictured, picture)).status).toBe(200);
   const watch = await openIssueDetail(page, seed, issue);
   const frame = (id: string) => page.locator(`[id="editor-container-${id}"]`);
   const editor = (id: string) => frame(id).getByRole("textbox");
-  const kinds = comments.slice(10);
-  await expect(frame(kinds.at(-1)!)).toContainText("above");
+  // The picture has its place, and nothing is said of it.
+  await expect(frame(pictured)).toHaveText("picturebelow");
+  expect((await frame(pictured).boundingBox())!.height).toBeGreaterThan(200);
   await expect(editor(comments[0]!)).toHaveCount(1);
   await Promise.all(kinds.map((id) => expect(editor(id)).toHaveCount(0)));
   await expect(frame(kinds[3]!).locator(".mention-component")).toHaveText([/^@\S/, /^@\S/, /^@\S/]);
@@ -487,12 +497,22 @@ test("C12 (review): comments out of sight can be searched and linked to, and are
   await page.evaluate(() => getSelection()!.removeAllRanges());
   await expect(editor(kinds[0]!)).toHaveCount(1);
 
+  // A task is not ticked by a key either, in a text without an editor, which stays as long as the focus is in it.
+  const task = frame(kinds[2]!).getByRole("checkbox", { name: "Task item checkbox for open", exact: true });
+  await task.focus();
+  await page.keyboard.press("Space");
+  await expect(task).not.toBeChecked();
+  await expect(editor(kinds[2]!)).toHaveCount(0);
+  await task.blur();
+  await expect(editor(kinds[2]!)).toHaveCount(1);
+
   for (const id of kinds) {
     // eslint-disable-next-line no-await-in-loop -- one page scrolls to them, one after another
     await frame(id).scrollIntoViewIfNeeded();
     // eslint-disable-next-line no-await-in-loop -- as above
     await expect(editor(id)).toBeVisible();
   }
+  await expect(frame(pictured).locator("img.image-component")).toHaveJSProperty("complete", true);
   await transitionsEnded(page.locator("body"));
   const drawn = await heights.evaluate((seen) => Object.values(seen).map((each) => Array.from(each)));
   expect(

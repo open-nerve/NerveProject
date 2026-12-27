@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, createRef } from "react";
+import { act, createRef, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -10,19 +10,32 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 let root: Root;
 let host: HTMLElement;
-let see: (isIntersecting: boolean) => Promise<void>;
+/** The reports of the observers, each of which is told at first where it is. */
+const observing = new Set<() => void>();
+let isSeen: boolean;
+const see = (value: boolean) =>
+  act(async () => {
+    isSeen = value;
+    for (const report of observing) report();
+  });
 const ref = createRef<EditorRefApi>();
 
 beforeEach(() => {
+  isSeen = false;
   vi.stubGlobal(
     "IntersectionObserver",
     class {
+      private readonly report: () => void;
       constructor(report: IntersectionObserverCallback) {
-        see = (isIntersecting) =>
-          act(async () => report([{ isIntersecting } as IntersectionObserverEntry], this as never));
+        this.report = () => report([{ isIntersecting: isSeen } as IntersectionObserverEntry], this as never);
       }
-      observe() {}
-      disconnect() {}
+      observe() {
+        observing.add(this.report);
+        queueMicrotask(() => observing.has(this.report) && this.report());
+      }
+      disconnect() {
+        observing.delete(this.report);
+      }
     }
   );
   vi.spyOn(document, "hasFocus").mockReturnValue(true);
@@ -38,27 +51,31 @@ afterEach(async () => {
 
 const NONE_DISABLED: ILiteTextEditorProps["disabledExtensions"] = [];
 const MENTION = '<mention-component entity_identifier="ada" entity_name="user_mention"></mention-component>';
+const IMAGE = "0198c9a0-0000-7000-8000-000000000001";
 const TEXT = `<p>ask ${MENTION}, see <a href="https://example.com">there</a></p>`;
 
 const task = (what: string) => `<li data-type="taskItem" data-checked="false"><p>${what}</p></li>`;
 
-const show = (html: string, props: Partial<ILiteTextEditorProps> = {}) =>
-  act(async () =>
-    root.render(
-      <LiteTextEditorWithRef
-        ref={ref}
-        id="comment"
-        isBuiltWhenSeen
-        editable={false}
-        initialValue={html}
-        disabledExtensions={NONE_DISABLED}
-        getEditorMetaData={() => ({ file_assets: [], user_mentions: [] })}
-        mentionHandler={{ renderComponent: ({ entity_identifier }) => <b>@{entity_identifier}</b> }}
-        {...props}
-      />
-    )
-  );
+const Comment = ({ html, props }: { html: string; props?: Partial<ILiteTextEditorProps> }) => (
+  <LiteTextEditorWithRef
+    ref={ref}
+    id="comment"
+    isBuiltWhenSeen
+    editable={false}
+    initialValue={html}
+    disabledExtensions={NONE_DISABLED}
+    label="Text"
+    getEditorMetaData={() => ({ file_assets: [], user_mentions: [] })}
+    mentionHandler={{ renderComponent: ({ entity_identifier }) => <b>@{entity_identifier}</b> }}
+    {...props}
+  />
+);
+const show = (html: string, props?: Partial<ILiteTextEditorProps>) =>
+  act(async () => root.render(<Comment html={html} props={props} />));
 const text = () => host.querySelector(".ProseMirror")?.textContent;
+/** Until the editor has taken the place of the text. */
+const isBuilt = () =>
+  vi.waitFor(() => expect([...host.querySelectorAll(".ProseMirror")].map(({ role }) => role)).toEqual(["textbox"]));
 
 it("has the text of a comment without an editor until it is seen, and then in one", async () => {
   await show(TEXT);
@@ -87,8 +104,7 @@ it("names its tasks as an editor does", async () => {
   expect(names()).toEqual(["Task item checkbox for Buy milk", "Task item checkbox for empty task item"]);
   const still = names();
   await see(true);
-  await vi.waitFor(() => expect(ref.current).not.toBeNull());
-  await vi.waitFor(() => expect(host.querySelectorAll(".ProseMirror")).toHaveLength(1));
+  await isBuilt();
   expect(names()).toEqual(still);
 });
 
@@ -103,6 +119,44 @@ it("asks for no image, whose address may be anybody's", async () => {
   expect(text()).toContain("first");
   expect(host.innerHTML).not.toContain("elsewhere.example");
   expect(host.querySelector("img,picture,video,source")).toBeNull();
+});
+
+it("has it after the effects of React have run twice, too, as in development", async () => {
+  await act(async () =>
+    root.render(
+      <StrictMode>
+        <Comment html={`${TEXT}<ul data-type="taskList">${task("Buy milk")}</ul>`} />
+      </StrictMode>
+    )
+  );
+  expect(text()).toBe("ask @ada, see thereBuy milk");
+  await see(true);
+  await isBuilt();
+  expect(text()).toBe("ask @ada, see thereBuy milk");
+});
+
+it("has tasks that cannot be ticked, as an editor that is only read", async () => {
+  await show(`<ul data-type="taskList">${task("Buy milk")}</ul>`);
+  // a click, and the key for one
+  host.querySelector("input")!.click();
+  expect(host.querySelector("input")!.checked).toBe(false);
+});
+
+it("keeps the place of an image whose size is known, and says nothing of it", async () => {
+  const image = (attributes: string) => `<image-component src="${IMAGE}" ${attributes}></image-component>`;
+  const placeOf = async (attributes: string) => {
+    await show(image(attributes));
+    expect(text()).toBe("");
+    const { width, aspectRatio } = host.querySelector<HTMLElement>(".ProseMirror [style]")?.style ?? {};
+    return [width, aspectRatio];
+  };
+  expect(await placeOf('width="200px" height="100px" aspectratio="2"')).toEqual(["200px", "2 / 1"]);
+  expect(await placeOf('width="200" height="100"')).toEqual(["200px", "2 / 1"]);
+  const nowhere = [undefined, undefined];
+  expect(await placeOf('width="35%" height="auto" aspectratio="2"')).toEqual(nowhere);
+  expect(await placeOf('width="200px"')).toEqual(nowhere);
+  // as anybody may say of an image, to have the page as long as it gets
+  expect(await placeOf('width="200px" aspectratio="0.0001"')).toEqual(nowhere);
 });
 
 it("has the text as it is now, where that changes before it is seen", async () => {
@@ -124,29 +178,43 @@ it("keeps the elements that the browser's own search has found, until the page h
   await vi.waitFor(() => expect(ref.current).not.toBeNull());
 });
 
-it.each([
+const HOLDS = [
   {
     what: "the focus",
-    event: "focusin",
     hold: () => host.querySelector("a")!.focus(),
     leave: () => host.querySelector("a")!.blur(),
   },
   {
     what: "a selection",
-    event: "selectionchange",
     hold: () => getSelection()!.selectAllChildren(host.querySelector("p")!),
-    leave: () => getSelection()!.removeAllRanges(),
+    leave: () => {
+      getSelection()!.removeAllRanges();
+      document.dispatchEvent(new Event("selectionchange"));
+    },
   },
-])("keeps the elements that $what is in, until it is elsewhere", async ({ event, hold, leave }) => {
+];
+it.each(HOLDS)("keeps the elements that $what is in, until it is elsewhere", async ({ hold, leave }) => {
   await show(TEXT);
   hold();
   await see(true);
   expect(ref.current).toBeNull();
-  await act(async () => {
-    leave();
-    document.dispatchEvent(new Event(event));
-  });
-  await vi.waitFor(() => expect(ref.current).not.toBeNull());
+  await act(async () => leave());
+  await isBuilt();
+});
+
+it.each(HOLDS)("keeps the elements that $what gets into while the editor is built", async ({ hold, leave }) => {
+  await show(TEXT);
+  const still = host.querySelector(".ProseMirror")!;
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  await see(true);
+  hold();
+  await act(async () => void vi.runAllTimers());
+  vi.useRealTimers();
+  expect(ref.current).not.toBeNull();
+  await see(true);
+  expect(still.isConnected).toBe(true);
+  await act(async () => leave());
+  await vi.waitFor(() => expect(still.isConnected).toBe(false));
 });
 
 it.each([

@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Editor } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
+import { TextSelection } from "@tiptap/pm/state";
 import { CellSelection, TableMap } from "@tiptap/pm/tables";
 import { afterEach, expect, it } from "vitest";
 import { createEditor, destroyEditors, pasteText } from "../../../editor-test-fixture";
@@ -115,4 +116,68 @@ it("puts a text into each selected cell, and parts a merged one that goes on bey
 it("goes on with a row and a column of headers where the table grows", async () => {
   const { left } = await paste(["#a #b", "#c d"], "d", table("1 2", "3 4"));
   expect(left).toEqual(["#a #b #_", "#c 1 2", "#_ 3 4"]);
+});
+
+const FIRST = table("a b", "c d");
+const SECOND = table("e f", "g h");
+const NESTED = `<table><tbody><tr><td><p>out</p>${table("in ner")}</td></tr></tbody></table>`;
+const LACKING = "<table><tbody><tr><td><p>a</p></td><td><p>b</p></td></tr><tr><td><p>c</p></td></tr></tbody></table>";
+it.each([
+  {
+    of: "text above a table into a cell",
+    content: `<p>above</p>${FIRST}`,
+    from: "above",
+    to: "b",
+    left: ["aX|c|d", "aX|Y|c|d", "a|1|2|||c|d"],
+  },
+  {
+    of: "text below a table into a cell",
+    content: `${FIRST}<p>below</p>`,
+    from: "below",
+    to: "b",
+    left: ["a|bXelow", "a|bX|Yelow", "a|b|1|2|elow"],
+  },
+  {
+    of: "one table into another",
+    content: `${FIRST}<p>between</p>${SECOND}`,
+    from: "a",
+    to: "h",
+    left: ["aX", "aX|Y", "a|1|2"],
+  },
+  {
+    of: "a table that lacks cells into another",
+    content: `${LACKING}<p>between</p>${SECOND}`,
+    from: "a",
+    to: "h",
+    left: ["aX", "aX|Y", "a|1|2"],
+  },
+  { of: "a cell into the table in it", content: NESTED, from: "out", to: "ner", left: ["oXer", "oX|Yer", "o|1|2|er"] },
+  {
+    of: "a table into the cell around it",
+    content: NESTED,
+    from: "ner",
+    to: "out",
+    left: ["oXer", "oX|Yer", "o|1|2|er"],
+  },
+])("replaces what is selected from $of as it does any text", async ({ content, from, to, left }) => {
+  const pasted = async (clip: string, type?: string) => {
+    const editor = await createEditor({ content });
+    const textAt = (text: string) => find(editor, (node) => node.text === text) + 1;
+    editor.view.dispatch(
+      editor.state.tr.setSelection(TextSelection.create(editor.state.doc, textAt(from), textAt(to)))
+    );
+    const { doc } = editor.state;
+    // which is not left to the browser
+    expect(pasteText(editor, clip, type)).toBe(true);
+    const { doc: after } = editor.state;
+    after.check();
+    editor.commands.undo();
+    expect(editor.state.doc.toJSON()).toEqual(doc.toJSON());
+    return after.textBetween(0, after.content.size, "|");
+  };
+  expect([
+    await pasted("X"),
+    await pasted("<h2>X</h2><p>Y</p>", "text/html"),
+    await pasted(table("1 2"), "text/html"),
+  ]).toEqual(left);
 });

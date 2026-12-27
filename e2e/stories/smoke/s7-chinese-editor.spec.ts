@@ -332,7 +332,7 @@ test("S7 (page): the language changed under an open editor changes what it says,
   // The heading says what it is while the caret is in it.
   await editor.locator("h2").click();
   await expect(editor.locator("h2")).toHaveAttribute("data-placeholder", "二级标题");
-  const comment = page.getByRole("textbox", { name: "评论", exact: true });
+  const comment = page.getByRole("textbox", { name: "新评论", exact: true });
   await comment.click();
   await page.keyboard.type("AC");
   await page.keyboard.press("ArrowLeft");
@@ -341,13 +341,13 @@ test("S7 (page): the language changed under an open editor changes what it says,
   await openCommands(page);
   await selectCommand(page, /语言/);
   await selectCommand(page, /English/);
-  await expect(page.getByRole("textbox", { name: "Comment", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "New comment", exact: true })).toBeVisible();
   await expect(editor.locator("h2")).toHaveAttribute("data-placeholder", "Heading 2");
   await expect(editor.getByRole("checkbox", { name: "Task item checkbox for Milk", exact: true })).toBeVisible();
   await expect(container.getByRole("button", { name: "Block actions", exact: true })).toHaveCount(1);
   // the same field, the caret between the letters typed
   await expect(modalDialog(page)).toHaveCount(0);
-  const english = page.getByRole("textbox", { name: "Comment", exact: true });
+  const english = page.getByRole("textbox", { name: "New comment", exact: true });
   expect(await english.evaluate((element, before) => element === before, field)).toBe(true);
   await expect(english).toHaveText("AC");
   await english.focus();

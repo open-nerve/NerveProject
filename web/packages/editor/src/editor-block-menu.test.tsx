@@ -286,6 +286,17 @@ it("focuses block actions and returns to the handle on Escape without dismissing
   }
 });
 
+it("has the keys from the moment that it is there, not from the next frame on", async () => {
+  const current = await mount("<p>Focus block</p>");
+  await act(async () => current.handle.click());
+  expect(named("Delete")).toHaveLength(1);
+  await act(async () =>
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+  );
+  expect(named("Delete")).toHaveLength(0);
+  expect(current.api.isAnyDropbarOpen()).toBe(false);
+});
+
 it.each([{ isComposing: true }, { keyCode: 229 }])("preserves block actions on input-method Escape %j", async (ime) => {
   const current = await mount("<p>Composing block</p>");
   await act(async () => current.handle.click());

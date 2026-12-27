@@ -161,7 +161,6 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
             attributes: {
               role: "textbox",
               "aria-multiline": "true",
-              "aria-label": t("common.comment"),
               "aria-invalid": String(!!errors.comment_html),
               "aria-describedby": errors.comment_html ? errorId : "",
             },
@@ -171,6 +170,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
           workspaceSlug={workspaceSlug}
           ref={editorRef}
           id={comment.id}
+          label={t("common.comment")}
           initialValue={commentHTML ?? ""}
           onChange={(_json, comment_html) => {
             input.change(comment_html);

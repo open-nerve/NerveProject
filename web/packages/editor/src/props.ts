@@ -18,10 +18,11 @@ export const TEXT_CLASS = "prose-brand prose-headings:font-display font-default 
 type TArgs = {
   editorClassName: string;
   attributes?: EditorProps["attributes"];
+  label: string;
 };
 
 export const CoreEditorProps = (props: TArgs): EditorProps & Pick<DirectEditorProps, "plugins"> => {
-  const { editorClassName, attributes } = props;
+  const { editorClassName, attributes, label } = props;
 
   return {
     // the same list every time: with another one the view builds the views of all its plugins again
@@ -32,6 +33,7 @@ export const CoreEditorProps = (props: TArgs): EditorProps & Pick<DirectEditorPr
         ? attributes
         : {
             role: "textbox",
+            "aria-label": label,
             ...attributes,
             class: cn(TEXT_CLASS, editorClassName, attributes?.class),
           },

@@ -61,6 +61,7 @@ const mount = async (
     id: "editor",
     editable: true,
     disabledExtensions: noExtensionsDisabled,
+    label: "Text",
     getEditorMetaData,
     initialValue: content,
     mentionHandler: mentions,

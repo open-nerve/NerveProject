@@ -166,6 +166,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
             isBuiltWhenSeen
             ref={editorRef}
             id={comment.id}
+            label={t("aria_labels.comment_text", { name: displayName })}
             initialValue={comment.comment_html ?? ""}
             workspaceId={workspaceId}
             workspaceSlug={workspaceSlug}

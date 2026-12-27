@@ -36,6 +36,12 @@ type BlockMenuOption = {
   isDisabled?: boolean;
 };
 
+/**
+ * Gives the focus to an action as it is put into the page. The focus manager would do so a frame later: an Escape before
+ * that goes to the editor, and the menu, which is there already, stays.
+ */
+const takeFocus = (action: HTMLButtonElement | null) => action?.focus({ preventScroll: true });
+
 export function BlockMenu(props: Props) {
   const { editor } = props;
   const { t } = useTranslation();
@@ -45,7 +51,6 @@ export function BlockMenu(props: Props) {
   const [isAnimatedIn, setIsAnimatedIn] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const handleRef = useRef<HTMLElement | null>(null);
-  const firstActionRef = useRef<HTMLButtonElement | null>(null);
 
   // The actual handle is both the positioning anchor and the keyboard return target.
   const { refs, floatingStyles, context } = useFloating({
@@ -185,7 +190,7 @@ export function BlockMenu(props: Props) {
 
   return (
     <FloatingPortal>
-      <FloatingFocusManager context={context} initialFocus={firstActionRef} returnFocus={handleRef}>
+      <FloatingFocusManager context={context} returnFocus={handleRef}>
         <div
           role="group"
           aria-label={t("editor.block_actions")}
@@ -221,7 +226,7 @@ export function BlockMenu(props: Props) {
             return (
               <button
                 key={item.key}
-                ref={item.key === "delete" ? firstActionRef : undefined}
+                ref={item.key === "delete" ? takeFocus : undefined}
                 type="button"
                 className="focus-visible:outline-accent-primary flex w-full items-center gap-1.5 truncate rounded-sm px-1 py-1.5 text-11 text-secondary hover:bg-layer-1 focus-visible:outline-2"
                 onClick={(e) => {

@@ -26,6 +26,7 @@ export type TEditorHookProps = TCoreHookProps &
     | "autofocus"
     | "images"
     | "forwardedRef"
+    | "label"
     | "mentionHandler"
     | "onChange"
     | "onTransaction"

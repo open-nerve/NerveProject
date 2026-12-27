@@ -6,8 +6,8 @@
 import { NodeSelection } from "@tiptap/pm/state";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "@nerve/i18n";
-import { cn, isComposing } from "@nerve/utils";
-import { ensurePixelString } from "../utils";
+import { isComposing } from "@nerve/utils";
+import { ensurePixelString, getImageFrameClass, getKnownImageSize } from "../utils";
 import type { TCustomImageSize } from "../types";
 import type { CustomImageNodeViewProps } from "./node-view";
 import { ImageToolbarRoot } from "./toolbar";
@@ -30,7 +30,8 @@ export function CustomImageBlock({
   download,
 }: Props) {
   const { t } = useTranslation();
-  const { width, height, aspectRatio, alignment } = node.attrs;
+  const { width, height, alignment } = node.attrs;
+  const aspectRatio = getKnownImageSize(node.attrs)?.aspectRatio ?? node.attrs.aspectRatio;
   const [size, setSize] = useState<TCustomImageSize>({
     width: ensurePixelString(width, "35%") ?? "35%",
     height: ensurePixelString(height, "auto") ?? "auto",
@@ -88,12 +89,7 @@ export function CustomImageBlock({
     updateAttributes(next);
   };
   return (
-    <div
-      className={cn("w-fit max-w-full", {
-        "ml-[50%] -translate-x-1/2": alignment === "center",
-        "ml-[100%] -translate-x-full": alignment === "right",
-      })}
-    >
+    <div className={getImageFrameClass(alignment)}>
       <div
         ref={container}
         className="group/image-component relative inline-block max-w-full"

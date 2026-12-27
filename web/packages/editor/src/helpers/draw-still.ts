@@ -9,6 +9,8 @@ import { CALLOUT_CLASS, CALLOUT_CONTENT_CLASS } from "@/extensions/callout/block
 import { CODE_BLOCK_CLASS, CODE_BLOCK_CONTENT_CLASS } from "@/extensions/code/code-block-node-view";
 import { CoreEditorExtensions } from "@/extensions/extensions";
 import { IMAGE_NODE_CLASS } from "@/extensions/custom-image/components/node-view";
+import type { TCustomImageAttributes } from "@/extensions/custom-image/types";
+import { getImageFrameClass, getKnownImageSize, IMAGE_PLACE_CLASS } from "@/extensions/custom-image/utils";
 import { MENTION_CLASS } from "@/extensions/mentions/mention-node-view";
 import { EMentionComponentAttributeNames } from "@/extensions/mentions/types";
 import type { TMentionComponentAttributes } from "@/extensions/mentions/types";
@@ -22,7 +24,7 @@ import { writeElement } from "./write-html";
 
 /** What an editor shows of a document, without an editor. */
 export type StillDrawing = {
-  content: DocumentFragment;
+  nodes: ChildNode[];
   /** The mentions, and the elements that React is to draw them in. */
   mentions: { element: HTMLElement; mention: TCallbackMentionComponentProps }[];
   /** Whether it lacks something that is seen, and that only an editor draws: an image, or the colours of code. */
@@ -41,8 +43,8 @@ const EMPTY_EDITOR = {
  * Draws the nodes that have a view in an editor as that does, in elements of the same size. Such a view is within an
  * element of its own, whose margins are those that count beside other blocks.
  */
-const views = (
-  drawing: Omit<StillDrawing, "content">,
+export const drawnViews = (
+  drawing: Omit<StillDrawing, "nodes">,
   unavailable: string
 ): Record<string, (node: ProseMirrorNode) => DOMOutputSpec> => ({
   [CORE_EXTENSIONS.MENTION]: ({ attrs }) => {
@@ -78,28 +80,39 @@ const views = (
     ];
   },
   [CORE_EXTENSIONS.TABLE]: (node) => new TableView(node, CELL_MIN_WIDTH),
-  [CORE_EXTENSIONS.CUSTOM_IMAGE]: () => {
+  // Its place says nothing, as the image itself. Without a known size it is a line, as the words are that it is read.
+  [CORE_EXTENSIONS.CUSTOM_IMAGE]: ({ attrs }) => {
     drawing.isPartial = true;
-    return ["div", ["div", { class: IMAGE_NODE_CLASS }, unavailable]];
+    const image = attrs as TCustomImageAttributes;
+    const size = getKnownImageSize(image);
+    const style = size && `width: ${size.width}; aspect-ratio: ${size.aspectRatio}`;
+    const place: DOMOutputSpec = size
+      ? ["div", { class: getImageFrameClass(image.alignment) }, ["div", { class: IMAGE_PLACE_CLASS, style }]]
+      : ["br"];
+    return ["div", ["div", { class: IMAGE_NODE_CLASS }, place]];
   },
   [CORE_EXTENSIONS.IMAGE]: () => ["div", unavailable],
 });
 
 let schema: ReturnType<typeof getSchema> | undefined;
 
-/** `unavailable` is what stands where an image is not loaded. */
+/** `unavailable` is what stands where an image is that no editor loads. */
 export const drawStill = (html: string, unavailable: string): StillDrawing => {
   schema ??= getSchema(CoreEditorExtensions(EMPTY_EDITOR));
-  const drawing: Omit<StillDrawing, "content"> = { mentions: [], isPartial: false };
+  const drawing: Omit<StillDrawing, "nodes"> = { mentions: [], isPartial: false };
   const content = document.createDocumentFragment();
   // The elements become the page's, which would ask for the image of an <img>: those are drawn as words above.
   content.append(
-    ...writeElement(schema.nodeFromJSON(readStoredHTML(html, schema)), views(drawing, unavailable)).childNodes
+    ...writeElement(schema.nodeFromJSON(readStoredHTML(html, schema)), drawnViews(drawing, unavailable)).childNodes
   );
-  for (const task of content.querySelectorAll('li[data-type="taskItem"]'))
-    task.querySelector("input")!.ariaLabel = taskName(task.textContent ?? "");
+  for (const task of content.querySelectorAll('li[data-type="taskItem"]')) {
+    const checkbox = task.querySelector("input")!;
+    checkbox.ariaLabel = taskName(task.textContent ?? "");
+    // It can be clicked, also by a key, but not ticked, as in an editor that is only read.
+    checkbox.addEventListener("click", (event) => event.preventDefault());
+  }
   // ProseMirror ends a line that nothing is seen in the end of with one, too: it would have no height.
   for (const text of content.querySelectorAll("p,h1,h2,h3,h4,h5,h6,pre > code"))
     text.append(document.createElement("br"));
-  return { ...drawing, content };
+  return { ...drawing, nodes: Array.from(content.childNodes) };
 };

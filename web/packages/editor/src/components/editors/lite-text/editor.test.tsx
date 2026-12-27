@@ -31,6 +31,7 @@ const render = async (props: { onEnterKeyPress?: () => void; placeholder?: strin
         editable
         disabledExtensions={noExtensionsDisabled}
         editorProps={editorProps}
+        label="Text"
         getEditorMetaData={getEditorMetaData}
         initialValue="<p>hello</p>"
         mentionHandler={mentionHandler}

@@ -34,6 +34,8 @@
       "hide_password": "隐藏密码"
     },
     "comment_options": "{name}的评论选项",
+    "comment_text": "{name}的评论",
+    "new_comment": "新评论",
     "comment_add_reaction": "为{name}的评论添加回应"
   }
 }

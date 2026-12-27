@@ -18,17 +18,14 @@ const ROLES = [
 ] as const;
 
 /**
- * The controls shown on page, open menus and dialogs with them, that have no name: each its role and its markup. Not the
- * editors: the description's and the comments' text has no name of its own yet.
+ * The controls shown on page, open menus and dialogs with them, that have no name: each its role and its markup.
  */
 export async function unnamedControls(page: Page): Promise<string[]> {
   const found = await Promise.all(
     ROLES.map(async (role) => {
       const unnamed = await page
         .getByRole(role, { name: /^$/ })
-        .evaluateAll((all) =>
-          all.filter((one) => !one.matches("[contenteditable]")).map((one) => one.outerHTML.slice(0, 300))
-        );
+        .evaluateAll((all) => all.map((one) => one.outerHTML.slice(0, 300)));
       return unnamed.map((markup) => `${role}: ${markup}`);
     })
   );

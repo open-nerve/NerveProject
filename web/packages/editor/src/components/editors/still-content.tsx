@@ -18,8 +18,8 @@ type Props = Pick<
   IEditorProps,
   "containerClassName" | "displayConfig" | "editorClassName" | "id" | "initialValue" | "mentionHandler"
 > & {
-  /** It is on the screen, and there is something in it for an editor to do. */
-  onNeedEditor?: () => void;
+  /** It is on the screen, and an editor may take its place. Another function is told anew. */
+  onMayGo: () => void;
 };
 
 /**
@@ -34,27 +34,26 @@ export function StillContent(props: Props) {
     id,
     initialValue,
     mentionHandler,
-    onNeedEditor,
+    onMayGo,
   } = props;
   const { t } = useTranslation();
   const container = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const unavailable = t("content_files.image.unavailable");
-  const { content, isPartial, mentions } = useMemo(
+  const { isPartial, mentions, nodes } = useMemo(
     () => drawStill(initialValue, unavailable),
     [initialValue, unavailable]
   );
-  useLayoutEffect(() => text.current!.replaceChildren(content), [content]);
+  useLayoutEffect(() => text.current!.replaceChildren(...nodes), [nodes]);
 
   useEffect(() => {
-    if (!onNeedEditor) return;
     const frame = container.current!;
     const ask = () => {
       // Its elements go as the editor comes, and with them the focus on a link, a selection, and the mark of what the
       // browser's own search has just gone to. While that one is open it has the focus, not the page.
       const { anchorNode, focusNode, isCollapsed } = getSelection()!;
       const isSelected = !isCollapsed && (frame.contains(anchorNode) || frame.contains(focusNode));
-      if (!isSelected && !frame.contains(document.activeElement) && (isPartial || document.hasFocus())) onNeedEditor();
+      if (!isSelected && !frame.contains(document.activeElement) && (isPartial || document.hasFocus())) onMayGo();
     };
     let whileSeen: AbortController | undefined;
     const observer = new IntersectionObserver((entries) => {
@@ -64,6 +63,8 @@ export function StillContent(props: Props) {
       const { signal } = whileSeen;
       window.addEventListener("focus", ask, { signal });
       document.addEventListener("focusin", ask, { signal });
+      // to nowhere in the page: what it goes to next is not known before
+      document.addEventListener("focusout", ({ relatedTarget }) => relatedTarget || ask(), { signal });
       document.addEventListener("selectionchange", ask, { signal });
       ask();
     });
@@ -72,7 +73,7 @@ export function StillContent(props: Props) {
       observer.disconnect();
       whileSeen?.abort();
     };
-  }, [isPartial, onNeedEditor]);
+  }, [isPartial, onMayGo]);
 
   return (
     <div
@@ -83,7 +84,6 @@ export function StillContent(props: Props) {
         getEditorClassNames({ noBorder: true, borderOnFocus: false, containerClassName })
       )}
     >
-      {/* the checkboxes in a text that is only read cannot be ticked */}
       <div ref={text} contentEditable={false} className={cn("tiptap ProseMirror", TEXT_CLASS, editorClassName)} />
       {mentions.map(({ element, mention }, index) =>
         createPortal(mentionHandler.renderComponent(mention), element, String(index))

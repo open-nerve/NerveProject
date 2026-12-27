@@ -200,6 +200,7 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
               containerClassName="p-0 !pl-0 border-none"
               editorClassName="pl-0"
               id={activeVersionId}
+              label={t("description")}
               initialValue={activeVersionDescription}
               projectId={projectId}
               ref={editorRef}

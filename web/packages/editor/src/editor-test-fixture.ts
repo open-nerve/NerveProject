@@ -70,13 +70,14 @@ export const tableRows = (editor: Editor) => {
   );
 };
 
-/** A paste, or a copy's clipboard put back, whose data is one text of the given type. */
+/** A paste, or a copy's clipboard put back, whose data is one text of the given type. Says whether the editor did it. */
 export const pasteText = (editor: Editor, text: string, type = "text/plain") => {
   const event = new Event("paste", { bubbles: true, cancelable: true });
   Object.defineProperty(event, "clipboardData", {
     value: { files: [], getData: (asked: string) => (asked === type ? text : "") },
   });
   editor.view.dom.dispatchEvent(event);
+  return event.defaultPrevented;
 };
 
 export const createEditor = async ({
@@ -98,7 +99,7 @@ export const createEditor = async ({
     element,
     editable,
     enablePasteRules: [CORE_EXTENSIONS.CUSTOM_LINK, CORE_EXTENSIONS.EMOJI],
-    editorProps: CoreEditorProps({ editorClassName: "consumer-editor", attributes }),
+    editorProps: CoreEditorProps({ editorClassName: "consumer-editor", attributes, label: "Text" }),
     extensions: [
       ...CoreEditorExtensions({
         disabledExtensions,

@@ -32,6 +32,7 @@ export const InboxIssueDescription = observer(function InboxIssueDescription(pro
     <RichTextEditor
       editable
       id="inbox-modal-editor"
+      label={t("description")}
       initialValue={value || "<p></p>"}
       ref={editorRef}
       workspaceSlug={workspaceSlug}
