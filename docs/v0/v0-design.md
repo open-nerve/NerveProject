@@ -699,8 +699,9 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - **空状态**按说的是什么事选：列表或一块区域里还没有东西，用 `@nerve/propel/empty-state`（整页 `EmptyStateDetailed`，一块 `EmptyStateCompact`）；地址要的那一个不在或读不到，用 `components/empty-state` 的 `NotFoundState`；项目的某个功能没有打开，用同目录的 `FeatureOff`；卡片或对话框里带自己图片的一句话，用同目录的 `SimpleEmptyState`。
 - **筛选的部件在 `components/common`**：菜单 `filter-menu/`，按日子、按成员的选项 `filters/`，已经用上的筛选 `applied-filters/`。各处只给自己的常量表与文字，不另写一份。
 - **工作项的属性下拉框**（状态、优先级、成员、迭代、模块、项目）都套 `components/dropdowns` 的 `PropertySelect`，两种日期都套 `DatePopover`：手机上不聚焦搜索、列表离窗口的边距、读屏的念法写在壳里，加一种属性只写它的选项与按钮上的内容。
-- 几个功能都用的组件放 `components/common`（一类东西一个目录）；`core/`、`ui/` 是搬来时的旧目录，不往里加。只有一个功能用的放在那个功能里，不算公共组件。
-- 上面不许的，由 oxlint 的 `no-restricted-imports`（根目录的 `.oxlintrc.json`）拦；还在用的几处各自写明为什么，只减不增。
+- 几个功能都用的组件放 `components/common`（一类东西一个目录）；`core/`、`ui/` 是搬来时的旧目录，不往里加（没有守卫，评审时看）。只有一个功能用的放在那个功能里，不算公共组件。
+- **表里没有的新种类**：先看 npm 的 `@makeplane/propel` 有没有，有就直接用它的，在守卫的放行名单与上面的表里各加上名字；没有，或要改它的键盘、焦点，才自己写：会打开、会选择的与版面放 `@nerve/ui`，其余的放 `@nerve/propel`；只有应用一处用的不进组件库。
+- 上面不许的，由 oxlint 的 `no-restricted-imports`（根目录的 `.oxlintrc.json`）拦。还在用的几处各自写明为什么，并登记在 `tools/import-rules.mjs`：没登记的例外、登记了却已经没有的，都不过，所以只减不增；oxlint 不看的 `import("…")` 也由它拦。
 
 ---
 

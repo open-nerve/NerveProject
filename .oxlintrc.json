@@ -122,6 +122,10 @@
             "message": "@nerve/ui has it with the input methods, Escape and the focus seen to: ModalCore, CustomSelect, CustomMenu, Popover (v0 design 7.9)."
           },
           {
+            "name": "@makeplane/propel",
+            "message": "Import what is needed of it, by its own path (v0 design 7.9 says which)."
+          },
+          {
             "name": "@nerve/propel/tooltip",
             "message": "@makeplane/propel/components/tooltip is the one tooltip of new code (v0 design 7.9)."
           },
@@ -146,6 +150,7 @@
           },
           {
             "group": [
+              "@makeplane/propel/base/*",
               "@makeplane/propel/components/*",
               "@makeplane/propel/elements/*",
               "!@makeplane/propel/components/avatar",
