@@ -1,3 +1,5 @@
+//go:build scale
+
 package bootstrap
 
 import (
@@ -68,15 +70,13 @@ type backlogProgress struct {
 // notification sent behind the backlog, is reported as an error.
 func TestRequestsWhileAFanoutBacklogDrains(t *testing.T) {
 	alone(t, timesItself)
-	dir := measuredScale(t)
-	t.Log("fan-out backlog evidence:", dir)
+	dir := scaleEvidence(t)
 	db := pgtest.NewDatabase(t)
 	var effective config.Config
 	w := newIssueWorldOn(t, db, openPool(t, db), func(c *config.Config) {
 		backlogProduction(c)
 		effective = *c
 	})
-	waitForStartupRuns(t, w.pool)
 	environment := scaleEnvironment(t, w, effective)
 	environment["base"] = "9a3a388a7a3be57df0c4da76d539ed7a5cead34a"
 	environment["seed_version"] = fmt.Sprintf("fanout-backlog-v1: Archive, %d done work items inactive 60 days at the round, bob subscribed to each; a probe in Web and in Archive", archiveScaleItems)

@@ -1,5 +1,10 @@
 version: "2"
 
+run:
+  # 规模测量与演练（make test-scale）不在默认的构建里，也一样查
+  build-tags:
+    - scale
+
 linters:
   # standard = errcheck、govet、ineffassign、staticcheck、unused
   default: standard

@@ -1,3 +1,5 @@
+//go:build scale
+
 package bootstrap
 
 import (
@@ -50,8 +52,7 @@ const fanoutScaleHold = time.Second
 // held: the first two again, which write none, and the third.
 func TestAFanoutToAThousandSubscribers(t *testing.T) {
 	alone(t, timesItself)
-	dir := measuredScale(t)
-	t.Log("fan-out scale evidence:", dir)
+	dir := scaleEvidence(t)
 	db := pgtest.NewDatabase(t)
 	pool := openPool(t, db)
 	holdFanouts(t, pool)
@@ -60,7 +61,6 @@ func TestAFanoutToAThousandSubscribers(t *testing.T) {
 		c.Auth.AccessTokenTTL = time.Hour
 		effective = *c
 	})
-	waitForStartupRuns(t, w.pool)
 	environment := scaleEnvironment(t, w, effective)
 	environment["base"] = "9a3a388a7a3be57df0c4da76d539ed7a5cead34a"
 	environment["seed_version"] = fmt.Sprintf("fanout-v1: one work item of Web, %d subscribers besides alice, each acme's and Web's member", fanoutScaleSubscribers)

@@ -156,3 +156,9 @@ func (f attachmentCapacityFixture) assertColdStatistics(t *testing.T) {
 		t.Fatal("capacity statistics were warmed", analyzed, err)
 	}
 }
+
+// scaleID is the id of the work item of a project's sequence number seq in the
+// seeds of many: known without a read, the later the number the smaller.
+func scaleID(p, seq int) uuid.UUID {
+	return uuid.MustParse(fmt.Sprintf("00000000-0000-7000-8000-%012x", (p+1)*1000000-seq))
+}
