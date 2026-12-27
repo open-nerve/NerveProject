@@ -219,6 +219,20 @@ func TestLoadErrors(t *testing.T) {
 			want:    "'issue' has invalid keys: write_lock_timeout",
 		},
 		{
+			// The four modules' deletions share one batch and one budget:
+			// cleanup.delete_batch and cleanup.delete_budget.
+			name: "two modules' own deletion batch and budget, which are gone",
+			environ: []string{"NERVE_ENV=test", "NERVE_DATABASE__URL=postgres://x", "NERVE_ISSUE__DELETE_BATCH=500",
+				"NERVE_ISSUE__DELETE_BUDGET=30s", "NERVE_PLANNING__DELETE_BATCH=500", "NERVE_PLANNING__DELETE_BUDGET=30s"},
+			want: "'issue' has invalid keys: delete_batch, delete_budget\n'planning' has invalid keys: delete_batch, delete_budget",
+		},
+		{
+			name:    "the sections that held nothing but them, which are gone",
+			environ: []string{"NERVE_ENV=test", "NERVE_DATABASE__URL=postgres://x"},
+			dirFile: "navigation:\n  delete_batch: 500\n  delete_budget: 30s\nnotification:\n  delete_batch: 500\n  delete_budget: 30s\n",
+			want:    "has invalid keys: navigation, notification",
+		},
+		{
 			name:    "malformed duration",
 			environ: []string{"NERVE_ENV=test", "NERVE_DATABASE__URL=postgres://x", "NERVE_SERVER__SHUTDOWN_TIMEOUT=soon"},
 			want:    `'server.shutdown_timeout' time: invalid duration "soon"`,
