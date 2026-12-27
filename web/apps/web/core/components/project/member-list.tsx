@@ -80,6 +80,7 @@ export const ProjectMemberList = observer(function ProjectMemberList(props: TPro
       <AddProjectMembersModal
         isOpen={addMembersModal}
         onClose={() => setAddMembersModal(false)}
+        workspaceSlug={workspaceSlug}
         projectId={projectId}
       />
       <div className="flex items-center justify-between gap-4 overflow-x-hidden border-b border-subtle py-2">

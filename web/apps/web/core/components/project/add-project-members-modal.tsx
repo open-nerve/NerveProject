@@ -29,6 +29,8 @@ import { useRefusedFocus } from "@/lib/refused-focus";
 import { addableRoles } from "./project-roles";
 
 type Props = {
+  /** The workspace the project is in, whose members are offered. */
+  workspaceSlug: string;
   isOpen: boolean;
   onClose: () => void;
   projectId: string;
@@ -46,7 +48,7 @@ const defaultValues: FormValues = {
 };
 
 export const AddProjectMembersModal = observer(function AddProjectMembersModal(props: Props) {
-  const { isOpen, onClose, projectId } = props;
+  const { isOpen, onClose, workspaceSlug, projectId } = props;
   const imageWorkspaceID = useProject().getProjectById(projectId)?.workspace_id;
   // nerve hooks
   const { t } = useTranslation();
@@ -54,7 +56,7 @@ export const AddProjectMembersModal = observer(function AddProjectMembersModal(p
   const toastRefusal = useRefusalToast();
   const {
     project: { getProjectMemberDetails, bulkAddMembersToProject },
-    workspace: { workspaceMemberIds, getWorkspaceMemberDetails },
+    workspace: { getWorkspaceMemberIds, getMemberships },
   } = useMember();
   // form info
   const {
@@ -74,8 +76,9 @@ export const AddProjectMembersModal = observer(function AddProjectMembersModal(p
   // the ids of the rows' messages ("Please select a member"), by row
   const messageIds = useId();
   // derived values: the workspace's active members who are not the project's (M3 design 7.6), whom nerve adds
-  const nonProjectMemberIds = workspaceMemberIds?.filter(
-    (userId) => getWorkspaceMemberDetails(userId)?.is_active && getProjectMemberDetails(userId, projectId) === null
+  const memberships = getMemberships(workspaceSlug);
+  const nonProjectMemberIds = getWorkspaceMemberIds(workspaceSlug).filter(
+    (userId) => memberships?.[userId]?.is_active && getProjectMemberDetails(userId, projectId) === null
   );
 
   // The modal waits for nerve, and cannot be closed meanwhile: it closes once nerve has added them; a refusal shows
@@ -109,8 +112,8 @@ export const AddProjectMembersModal = observer(function AddProjectMembersModal(p
     });
   };
 
-  const options = nonProjectMemberIds?.flatMap((userId) => {
-    const memberDetails = getWorkspaceMemberDetails(userId);
+  const options = nonProjectMemberIds.flatMap((userId) => {
+    const memberDetails = memberships?.[userId];
 
     if (!memberDetails?.member) return [];
     return [
@@ -165,7 +168,7 @@ export const AddProjectMembersModal = observer(function AddProjectMembersModal(p
                       name={`members.${index}.member_id`}
                       rules={{ required: t("project_dialogs.member_required") }}
                       render={({ field: { value, onChange } }) => {
-                        const selectedMember = getWorkspaceMemberDetails(value);
+                        const selectedMember = memberships?.[value];
                         const refused = Boolean(errors.members?.[index]?.member_id);
                         return (
                           <CustomSearchSelect
@@ -195,7 +198,7 @@ export const AddProjectMembersModal = observer(function AddProjectMembersModal(p
                             onChange={(val: string) => {
                               onChange(val);
                               // Update the role to the workspace role when member ID changes
-                              setValue(`members.${index}.role`, getWorkspaceMemberDetails(val)?.role ?? 5);
+                              setValue(`members.${index}.role`, memberships?.[val]?.role ?? 5);
                             }}
                             options={options}
                             optionsClassName="w-48"
@@ -230,13 +233,11 @@ export const AddProjectMembersModal = observer(function AddProjectMembersModal(p
                           }
                           input
                         >
-                          {addableRoles(getWorkspaceMemberDetails(watch(`members.${index}.member_id`))?.role).map(
-                            (role) => (
-                              <CustomSelect.Option key={role} value={role}>
-                                {t(ROLE_DETAILS[role].i18n_title)}
-                              </CustomSelect.Option>
-                            )
-                          )}
+                          {addableRoles(memberships?.[watch(`members.${index}.member_id`)]?.role).map((role) => (
+                            <CustomSelect.Option key={role} value={role}>
+                              {t(ROLE_DETAILS[role].i18n_title)}
+                            </CustomSelect.Option>
+                          ))}
                         </CustomSelect>
                       )}
                     />

@@ -41,8 +41,8 @@ vi.mock("@/hooks/store/use-member", () => ({
       updateMemberRole: store.updateMemberRole,
     },
     workspace: {
-      workspaceMemberIds: [ann.member.id],
-      getWorkspaceMemberDetails: (userId: string) => (userId === ann.member.id ? ann : null),
+      getWorkspaceMemberIds: () => [ann.member.id],
+      getMemberships: () => ({ [ann.member.id]: ann }),
     },
   }),
 }));
@@ -71,7 +71,7 @@ beforeEach(() => {
 
 describe("the project's role selects", () => {
   it.each(roles)("add ann as $label with that role's number", async ({ key, role }) => {
-    renderToStaticMarkup(<AddProjectMembersModal isOpen onClose={vi.fn()} projectId={web.id} />);
+    renderToStaticMarkup(<AddProjectMembersModal isOpen onClose={vi.fn()} workspaceSlug="acme" projectId={web.id} />);
     const [members] = shown.searchSelects;
     const [roleSelect] = shown.selects;
     if (!members || !roleSelect) throw new Error("the modal showed no member or no role select");

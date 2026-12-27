@@ -5,7 +5,7 @@
  */
 
 import { mapValues, set, sortBy } from "lodash-es";
-import { action, computed, makeObservable, runInAction } from "mobx";
+import { action, makeObservable, runInAction } from "mobx";
 import { computedFn } from "mobx-utils";
 // nerve imports
 import type {
@@ -25,7 +25,6 @@ import { ReconciledByKey, dropped, prepended, replaced } from "@/lib/reconciled"
 import { WorkspaceInvitationsService } from "@/services/workspace/workspace-invitations.service";
 import { WorkspaceMembersService } from "@/services/workspace/workspace-members.service";
 // types
-import type { IRouterStore } from "@/store/router.store";
 import type { IUserStore } from "@/store/user";
 import type { IWorkspaceRootStore } from "@/store/workspace";
 // store
@@ -40,15 +39,12 @@ type Memberships = Record<string, WorkspaceMember>;
 export interface IWorkspaceMemberStore {
   // filters store
   filtersStore: IWorkspaceMemberFiltersStore;
-  // computed
-  workspaceMemberIds: string[] | null;
   // computed actions
   getMemberships: (workspaceSlug: string) => Memberships | undefined;
   getWorkspaceMemberIds: (workspaceSlug: string) => string[];
   getFilteredWorkspaceMemberIds: (workspaceSlug: string) => string[];
   getSearchedWorkspaceMemberIds: (workspaceSlug: string, searchQuery: string) => string[];
   getSearchedWorkspaceInvitationIds: (workspaceSlug: string, searchQuery: string) => string[] | undefined;
-  getWorkspaceMemberDetails: (userId: string) => WorkspaceMember | null;
   getWorkspaceInvitationDetails: (workspaceSlug: string, invitationId: string) => WorkspaceInvitation | undefined;
   // fetch actions
   fetchWorkspaceMembers: (workspace: Pick<Workspace, "id" | "slug">) => Promise<Memberships | undefined>;
@@ -95,7 +91,6 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
   // filters store
   filtersStore: IWorkspaceMemberFiltersStore;
   // stores
-  routerStore: IRouterStore;
   userStore: IUserStore;
   workspaceRoot: Pick<IWorkspaceRootStore, "getWorkspaceBySlug">;
   /** The users the stores read, which the members' profiles join. */
@@ -112,8 +107,6 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
     api: ApiClient
   ) {
     makeObservable(this, {
-      // computed
-      workspaceMemberIds: computed,
       // actions
       fetchWorkspaceMembers: action,
       updateMember: action,
@@ -126,7 +119,6 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
     // initialize filters store
     this.filtersStore = new WorkspaceMemberFiltersStore();
     // root store
-    this.routerStore = _rootStore.router;
     this.userStore = _rootStore.user;
     this.workspaceRoot = _rootStore.workspaceRoot;
     this.memberRoot = _memberRoot;
@@ -148,16 +140,7 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
   getInvitations = (workspaceSlug: string): WorkspaceInvitation[] | undefined =>
     this.invitations.get(this.workspaceIdOf(workspaceSlug));
 
-  /**
-   * @description get the list of all the user ids of all the members of the current workspace
-   */
-  get workspaceMemberIds() {
-    const workspaceSlug = this.routerStore.workspaceSlug;
-    if (!workspaceSlug) return null;
-
-    return this.getWorkspaceMemberIds(workspaceSlug);
-  }
-
+  /** The ids of the workspace's members, ended memberships' too: the caller's first, then by their display names. */
   getWorkspaceMemberIds = computedFn((workspaceSlug: string) => {
     const members = sortBy(Object.values(this.getMemberships(workspaceSlug) ?? {}), [
       (m) => m.member.id !== this.userStore?.data?.id,
@@ -200,16 +183,6 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
       ?.filter((invitation) => `${invitation.email}`.toLowerCase().includes(searchQuery.toLowerCase()))
       .map((invitation) => invitation.id)
   );
-
-  /**
-   * @description get the details of a workspace member
-   * @param userId
-   */
-  getWorkspaceMemberDetails = computedFn((userId: string) => {
-    const workspaceSlug = this.routerStore.workspaceSlug;
-    if (!workspaceSlug) return null;
-    return this.getMemberships(workspaceSlug)?.[userId] ?? null;
-  });
 
   /** The invitation of the workspace, once fetched. */
   getWorkspaceInvitationDetails = computedFn((workspaceSlug: string, invitationId: string) =>

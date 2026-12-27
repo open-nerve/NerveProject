@@ -63,8 +63,6 @@ describe("WorkspaceMemberStore, the members", () => {
     expect(fetched.value).toEqual({ "u-ann": ann, "u-bob": bob, "u-cat": cat });
     expect(store.getMemberships("acme")).toEqual({ "u-ann": ann, "u-bob": bob, "u-cat": cat });
     expect(users).toEqual({ "u-ann": ann.member, "u-bob": bob.member, "u-cat": cat.member });
-    expect(store.getWorkspaceMemberDetails("u-bob")).toEqual(bob);
-    expect(store.getWorkspaceMemberDetails("u-zed")).toBeNull();
     expect(store.isUserSuspended("u-cat", "acme")).toBe(true);
     expect(store.isUserSuspended("u-bob", "acme")).toBe(false);
 

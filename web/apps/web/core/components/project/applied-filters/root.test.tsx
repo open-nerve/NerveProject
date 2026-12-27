@@ -14,10 +14,14 @@ import { ProjectAppliedFiltersList } from "./root";
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({
-    workspace: { getWorkspaceMemberDetails: () => ({ member: { display_name: "bob", avatar_url: null } }) },
+    workspace: {
+      getMemberships: (slug: string) =>
+        slug === "acme" ? { "u-bob": { member: { display_name: "bob", avatar_url: null } } } : undefined,
+    },
   }),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "acme" }) }));
 
 describe("the bar of the projects' filters applied", () => {
   it("names each filter, and each button that removes a filter or one of its values", () => {
