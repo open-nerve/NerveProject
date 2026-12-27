@@ -93,8 +93,8 @@
       "presets": {
         "today": "今天",
         "yesterday": "昨天",
-        "last_7_days": "过去 7 天",
-        "last_30_days": "过去 30 天"
+        "last_7_days": "最近 7 天",
+        "last_30_days": "最近 30 天"
       },
       "after": "{date} 之后",
       "before": "{date} 之前",
