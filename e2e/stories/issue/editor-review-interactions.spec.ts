@@ -360,7 +360,7 @@ test("C12 (review): named bubble formatting preserves text color while clearing 
   const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
   await editor.click();
   await page.keyboard.press("ControlOrMeta+A");
-  const bold = page.getByRole("button", { name: "Bold", exact: true });
+  const bold = page.locator(".tippy-box").getByRole("button", { name: "Bold", exact: true });
   await expect(bold).toBeVisible();
   await bold.click();
   await expect(bold).toHaveAttribute("aria-pressed", "true");

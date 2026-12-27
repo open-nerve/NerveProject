@@ -279,12 +279,13 @@ for (const owner of ["detail", "creation"] as const) {
     await editor.pressSequentially("/");
     await expect(page.getByRole("button", { name: "Callout", exact: true })).toBeVisible();
     await editor.pressSequentially("image");
+    const slash = page.locator("#slash-command");
     if (owner === "detail") {
-      await expect(page.getByRole("button", { name: "Image", exact: true })).toBeVisible();
+      // the comment form has an Image of its own
+      await expect(slash.getByRole("button", { name: "Image", exact: true })).toBeVisible();
       await editor.press("Escape");
-    }
-    await expect(page.locator("#slash-command")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Image", exact: true })).toHaveCount(0);
+    } else await expect(page.getByRole("button", { name: "Image", exact: true })).toHaveCount(0);
+    await expect(slash).toHaveCount(0);
     await editor.press("ControlOrMeta+a");
     await editor.press("Backspace");
     // The detail's image files upload, which F11 proves; here only the creation form refuses them.
