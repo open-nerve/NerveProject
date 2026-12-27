@@ -29,6 +29,7 @@ import { useCommentView, useCommentPreparations } from "./use-comment-content";
 import { useCommentFieldError } from "./use-comment-field-error";
 import { useAwaitedFiles, useCommentInput } from "./use-comment-input";
 import { useCommentSubmit } from "./use-comment-submit";
+import { isFocusLost } from "@/lib/focus";
 import { PreparedCommentFiles } from "./prepared-files";
 import { CommentInputFeedback } from "./input-feedback";
 import { useTranslation } from "@nerve/i18n";
@@ -119,7 +120,7 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
   useLayoutEffect(() => {
     // Inert while a comment was sent, the editor has lost the focus the user wrote it with. A control they have chosen
     // since keeps it, and what they have scrolled to stays in view: the editor's own focus would scroll to its caret.
-    const lost = !document.activeElement || document.activeElement === document.body;
+    const lost = isFocusLost();
     if (wasSubmitting.current && !isSubmitting && lost)
       formRef.current?.querySelector<HTMLElement>('[role="textbox"]')?.focus({ preventScroll: true });
     wasSubmitting.current = isSubmitting;
