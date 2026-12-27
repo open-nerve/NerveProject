@@ -276,3 +276,59 @@ it("the calendar guest has no creation or add-existing entry and cannot submit a
   await drop();
   expect(writes()).toHaveLength(0);
 });
+
+/** What the header and the day chosen, shown under the days, say. */
+const shown = () => ({
+  period: document.querySelector(".text-18.outline-none")?.textContent,
+  day: [...document.querySelectorAll("p")]
+    .map((node) => node.textContent)
+    .find((text) => /^\d+ \w+, \d{4}$/.test(text ?? "")),
+});
+const press = (selector: string) => act(async () => document.querySelector<HTMLElement>(selector)!.click());
+const today = () =>
+  act(async () =>
+    [...document.querySelectorAll<HTMLElement>("button")].find((node) => node.textContent === "common.today")!.click()
+  );
+/** The night of that day of January goes by, nobody touching the page. */
+const midnight = async (day: number) => {
+  vi.setSystemTime(new Date(2027, 0, day - 1, 23, 59));
+  await act(async () => void (await vi.advanceTimersByTimeAsync(120_000)));
+};
+
+/** Answers the read of the days shown, the n-th, with no work items; it is of that range, where one is given. */
+const read = async (n: number, range?: string) => {
+  await until(() => lists().length === n, "the days shown read");
+  if (range) expect(lists()[n - 1]!.query.target_date).toBe(range);
+  await act(async () => lists()[n - 1]!.answer(json(200, { total: 0, groups: [] })));
+};
+
+it.each([
+  { layout: "month", day: 1, before: "December 2026", after: "January 2027", range: "2026-12-27..2027-02-06" },
+  { layout: "week", day: 3, before: "Dec 2026 - Jan 2027", after: "January 2027", range: "2027-01-03..2027-01-09" },
+] as const)(
+  "a $layout left open at today goes on to the new day's; one gone to stays",
+  async ({ layout, day, before, after, range }) => {
+    await mount(layout);
+    await today();
+    expect(shown()).toEqual({ period: before, day: "31 December, 2026" });
+    await midnight(day);
+    await read(2, range);
+    expect(shown()).toEqual({ period: after, day: `${day} January, 2027` });
+
+    await press('button[aria-label="issue.calendar.previous_period"]');
+    await read(3);
+    vi.setSystemTime(new Date(2027, 1, 10, 9));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)));
+    expect(shown()).toEqual({ period: before, day: "10 February, 2027" });
+  }
+);
+
+it("the day chosen stays past midnight, till today is gone back to", async () => {
+  await mount();
+  await press(`button[aria-label="2026-12-30"]`);
+  await midnight(1);
+  expect(shown().day).toBe("30 December, 2026");
+  await today();
+  await read(2);
+  expect(shown()).toEqual({ period: "January 2027", day: "1 January, 2027" });
+});

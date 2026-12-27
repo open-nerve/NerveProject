@@ -55,6 +55,8 @@ const dayOf = (now: Date) => format(now, "yyyy-MM-dd");
 export const startOfToday = byTheClock((now) => startOfDay(now));
 /** Whether the day is today. */
 export const isToday = byTheClock((now, day: string) => day === dayOf(now));
+/** Whether that moment has come. */
+export const hasCome = byTheClock((now, moment: string) => new Date(moment) <= now);
 /** Whether a work item's due date is to stand out: its day has come, and the work is not over. */
 export const isDue = byTheClock((now, date: string | null, stateGroup: StateGroup | undefined) =>
   shouldHighlightIssueDueDate(date, stateGroup, dayOf(now))
