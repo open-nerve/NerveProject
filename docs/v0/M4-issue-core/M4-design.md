@@ -181,7 +181,7 @@ M4 是 v0 中最大的一个领域：工作项和它下面的一切（父子、�
     - `Sequences`：在项目行的锁之下 `UPDATE projects SET last_issue_sequence = last_issue_sequence + 1 … RETURNING`（总体设计 5.3，M3 交接第 4 节）。
     - `StateCatalog`：项目的未删除状态（id、名称、组、`default`、是否分诊）；按 id 取一个；列表引擎按目录排序、分组用（3.16）。
     - `LabelCatalog`：项目的未删除标签（id、名称）；按 id 集合核对。
-    - P5另用 `ListStateCatalog.ListStates` / `ListLabelCatalog.ListLabels` 取得所选项目完整批量状态/标签目录，含未被当前页使用的值；仅列表状态排triage，既有写States不变。负责人ID从issue自身未删除指派行取得，再读PublicProfiles显示名。
+    - P5另用 `ListStateCatalog.ListStates` / `ListLabelCatalog.ListLabels` 取得所选项目完整批量状态/标签目录，含未被当前页使用的值；仅列表状态排triage，既有写States不变。负责人ID从issue自身未删除指派行取得，再读PublicProfiles显示名。标签与负责人的目录只在按标签名、按负责人名排序时读（2026-12-27 起，原来每次都读）。
     - `ProjectMembers`：一组账户在这个项目里是否是有效成员、角色（负责人的检查、提及的过滤、默认负责人）。
     - `VisibleProjects`：`Visible` 给调用者有效加入、成员和项目均未删除且项目未归档的普通目录，逐项目返回角色/`OwnOnly`；P5个人主页及P3关联列表消费它。`Historical` 单独给动态引用过滤：只要求成员 `is_active`，忽略项目/成员 `deleted_at` 和项目归档（3.13），不合并成布尔开关。
     - `ArchivePolicies`：设了 `archive_in`、未归档、未删除的项目（自动归档，3.8）。
