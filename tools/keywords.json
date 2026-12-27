@@ -4133,6 +4133,47 @@
           ]
         }
       }
+    },
+    {
+      "id": "stand-in-import",
+      "phase": "M8/P7",
+      "why": "生产代码不得导入测试的替身（fake-*）与 vitest：替身里有几个与真模块导出同名，自动导入会列出它们，被生产代码导入能编译、能打包，单测照绿，页面上不提示。静态的导入由 .oxlintrc.json 的 no-restricted-imports 拦；oxlint 的这条不看动态的 import() 与 require()，本规则补上。只管应用与各包的源码；测试、替身与 *.fixture.ts 不算",
+      "files": {
+        "source": "^web/(?!.*\\.test\\.[cm]?[jt]sx?$)(?!.*/fake-[^/]*$)(?!.*\\.fixture\\.ts$).*\\.[cm]?[jt]sx?$",
+        "flags": ""
+      },
+      "content": {
+        "source": "\\b(?:import|require)\\s*\\(\\s*[\"'`](?:(?:[^\"'`]*/)?fake-[^\"'`]*|vitest(?:/[^\"'`]*)?)[\"'`]",
+        "flags": ""
+      },
+      "samples": {
+        "hit": [
+          "const later = lazy(() => import(\"@/lib/fake-controls\"));",
+          "  const { setToast } = await import(\"./fake-toast\");",
+          "const { vi } = require(\"vitest\");",
+          "  await import(\n    \"@/store/project/fake-projects\"\n  );"
+        ],
+        "miss": [
+          "const page = lazy(() => import(\"@/components/project/root\"));",
+          "import { vi } from \"vitest\";",
+          "  const name = \"fake-toast\";",
+          "await import(\"@/lib/not-fake\");"
+        ],
+        "files": {
+          "hit": [
+            "web/apps/web/core/lib/use-session-swr.ts",
+            "web/apps/web/app/root.tsx",
+            "web/packages/editor/src/index.ts",
+            "web/apps/web/vite.config.ts"
+          ],
+          "miss": [
+            "web/apps/web/core/hooks/use-sign-out.test.tsx",
+            "web/apps/web/core/lib/fake-toast.ts",
+            "web/apps/web/transfer-proxy.fixture.ts",
+            "e2e/fixtures/test.ts"
+          ]
+        }
+      }
     }
   ],
   "exceptions": [

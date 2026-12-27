@@ -116,7 +116,7 @@
           },
           {
             "name": "vitest",
-            "message": "The app has no test runner: what imports vitest is a *.test.*, fake-* or *.fixture.* file."
+            "message": "The app has no test runner: what imports vitest is a *.test.*, fake-* or *.fixture.ts file."
           }
         ],
         "patterns": [
@@ -126,8 +126,12 @@
             "message": "A fetch of the session goes through useSessionSWR, whose key carries the loginId (v0 design 7.7)."
           },
           {
-            "group": ["**/fake-*"],
+            "group": ["**/fake-*", "**/fake-*/**"],
             "message": "A stand-in of the tests: the app imports what it stands in for."
+          },
+          {
+            "group": ["vitest/*"],
+            "message": "The app has no test runner: what imports vitest is a test's file, or vitest.config.ts."
           }
         ]
       }
@@ -145,7 +149,7 @@
   },
   "overrides": [
     {
-      "files": ["**/*.test.{ts,tsx,mjs}", "**/fake-*", "**/*.fixture.ts"],
+      "files": ["**/*.test.{ts,tsx,mjs}", "**/fake-*", "**/*.fixture.ts", "**/vitest.config.ts"],
       "rules": {
         "no-restricted-imports": "off"
       }
