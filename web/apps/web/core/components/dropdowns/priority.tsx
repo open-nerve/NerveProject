@@ -291,6 +291,7 @@ function TransparentButton(props: ButtonProps) {
 export function PriorityDropdown(props: Props) {
   //hooks
   const { t } = useTranslation();
+  const { isMobile } = usePlatformOS();
   const {
     button,
     buttonClassName,
@@ -363,6 +364,7 @@ export function PriorityDropdown(props: Props) {
       searchPlaceholder={t("common.search.label")}
       noResultsMessage={t("no_matching_results")}
       loadingMessage={t("common.loading")}
+      focusSearchOnOpen={!isMobile}
       popperModifiers={[{ name: "preventOverflow", options: { padding: 12 } }]}
     />
   );

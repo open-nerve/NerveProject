@@ -13,6 +13,8 @@ import { CustomSearchSelect } from "@nerve/ui";
 import { cn, sortBySelectedFirst } from "@nerve/utils";
 // nerve imports
 import type { Project } from "@nerve/api-client";
+// hooks
+import { usePlatformOS } from "@/hooks/use-platform-os";
 // local imports
 import { DropdownButton } from "../buttons";
 import { BUTTON_VARIANTS_WITH_TEXT } from "../constants";
@@ -48,6 +50,7 @@ const renderProjectLogo = (logoProps: Project["logo_props"]) => (
 
 export const ProjectDropdownBase = observer(function ProjectDropdownBase(props: Props) {
   const { t } = useTranslation();
+  const { isMobile } = usePlatformOS();
   const {
     buttonClassName,
     buttonContainerClassName,
@@ -154,6 +157,7 @@ export const ProjectDropdownBase = observer(function ProjectDropdownBase(props: 
     searchPlaceholder: t("common.search.label"),
     noResultsMessage: t("no_matching_results"),
     loadingMessage: t("common.loading"),
+    focusSearchOnOpen: !isMobile,
   };
   return multiple ? (
     <CustomSearchSelect {...shared} multiple value={value} onChange={(ids: string[]) => onChange(ids)} />
