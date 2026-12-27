@@ -24,7 +24,8 @@ import (
 // module's tables, e.g. a member list that joins users instead of asking
 // MemberProfiles; and what holds the pool without being a module, the
 // composition root and the platform, could join any two of them. Tests are
-// left out, and pgtest, which only they import: they seed fixtures with SQL.
+// left out, and the packages that only they import (testHelpers): they seed
+// fixtures with SQL.
 func TestModulesRunSQLOnlyThroughSQLC(t *testing.T) {
 	registerSources(t)
 	files := map[string]string{}
@@ -35,7 +36,7 @@ func TestModulesRunSQLOnlyThroughSQLC(t *testing.T) {
 		rel, _ := filepath.Rel(moduleRoot, path)
 		rel = filepath.ToSlash(rel)
 		switch {
-		case d.IsDir() && rel == "internal/platform/postgres/pgtest":
+		case d.IsDir() && slices.Contains(testHelpers, rel):
 			return fs.SkipDir
 		case d.IsDir() || !strings.HasSuffix(path, ".go"):
 			return nil
