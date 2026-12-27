@@ -56,7 +56,7 @@
 | `turbo.json`、各包 `package.json` 的脚本；`Makefile`、`.github/workflows/ci.yml` | 删掉没有调用方的任务 `build-storybook`、`check`、`clean`、`fix`、`fix:lint`、`start`，以及各包的 `clean`、`fix:lint`、`sync:check`、`storybook`、`build-storybook`、`postcss` 和 web 的 `preview`、`start`；api-client、e2e 补上 `fix:format`；`test` 任务保留，新增 `make test-web`（持续集成原先的 `web` 任务运行它；M8/P1b 起分为两个 `web` 作业，各运行 `make test-web-shard`，各包的单测在第 2 个）；i18n 加 `test` 脚本和 `vitest`；新增任务 `check:sync` | 只保留 Makefile、持续集成或 README 用到的入口；前端单元测试进入持续集成（M1 设计 7.5、8） |
 | ui、propel 的 Storybook | 删除配置、45 个 stories、只为它们存在的文件和代码（propel 中 5 个只被 stories 导入的文件和 `ToastStatic`、两个包的 PostCSS 配置和样式）及依赖 | 没有入口 |
 | 未使用的依赖 | 删除 knip 报出的未使用依赖（editor 的 `buffer` 除外），以及只为它们存在的 `markdown-to-component.tsx`、`use-font-face-observer.d.ts`、editor 的 `postcss.config.js` | knip 的报告 |
-| 图标字体的等待（2026-12-27） | 去掉 `use-font-face-observer`、`fontfaceobserver`：`packages/propel/src/emoji-icon-picker/icon-font.ts` 直接问浏览器字体在不在，在的当场画 | 少两个依赖，图标不再先闪一个空块 |
+| 图标字体的等待（2026-12-27） | 去掉 `use-font-face-observer`、`fontfaceobserver`：`packages/propel/src/emoji-icon-picker/icon-font.ts` 直接问浏览器字体在不在，在的当场画；没有样式表声明过它时（那张样式表没到）也留空块，不把图标名画成词 | 少两个依赖，图标不再先闪一个空块 |
 | `pnpm-workspace.yaml`、`pnpm-lock.yaml`（仓库根目录） | 删掉随依赖失效的 catalog 条目、不再作用于任何包的 7 条 overrides（含 `path-to-regexp: 0.1.13`）、allowBuilds 的 `@swc/core`、minimumReleaseAgeExclude 中的 7 个 Storybook 包；删掉英文注释中讲没有迁入内容的句子。锁文件一共删掉 369 个包，没有新增包，存活包的版本和完整性哈希都不变 | 锁文件和一次性脚本逐条核对 |
 | 13 个 `.prettierignore`、`.oxfmtrc.json`（仓库根目录） | 删除 `.prettierignore`；`ignorePatterns` 加上 `web/apps/web/.react-router/**`、`web/apps/web/build/**`、`web/packages/*/dist/**`，删掉 `keys.generated.ts` | oxfmt 会读取 `.prettierignore`，改为统一放在一处 |
 | `.oxlintrc.json`、`knip.jsonc`、`.gitignore`（仓库根目录） | 删掉 Storybook 的忽略规则、i18n 的 `ignoreUnresolved`、`keys.generated.ts` | 对应的东西已删除 |
@@ -552,14 +552,14 @@ React Router 8.5.3、i18next 26.3.4、`@tiptap/core` 2.27.3、`prosemirror-view`
 - 列表的值给出去之后不再改：下一个值只拷写到的那几组（`paged-groups.draft.ts`），其余是同一个对象。状态、标签、成员等目录按根缓存（`ListCatalog`）。一次读取的内容只有一份，它定的计数都引用它。
 - 没有一张“读过的全部工作项”的表。谁显示工作项，谁按编号取那一个（`useIssueDetail().issue.getIssueById`），它变了只重画显示它的那几处；`useIssues(种类)` 只给列表的 store，工作项不从列表的根一层层往下传。
 - `getIssueById` 按内容比：重读回来内容没变，还是原来那个对象，行不重画。`IssueListBinding.total` 也只在数目变了时通知。
-- 今天是哪一天只问 `core/lib/today.ts`：到期日要不要变红（`isDue`）、日历的哪一格是今天（`isToday`）、今天零点（`startOfToday`）、现在（`thisMinute`）。它每分钟看一眼钟，答案变了才通知，没人看时没有定时器。推迟还剩几天、通知是否还在推迟、按日子的筛选、日期选择的最早一天都接上了，页面开着过夜不用碰它也跟着走（`components/common/past-midnight.test.tsx`）。在画的时候问，不要自己 `new Date()` 去比，不要把答案放进 `useMemo`；react-hook-form 的 `Controller` 里画的东西不算在外层组件的画里，要先在外层取好。按日子筛选的函数（`satisfiesDateFilter` 等）由调用的人给出今天。
+- 今天是哪一天只问 `core/lib/today.ts`：到期日要不要变红（`isDue`）、日历的哪一格是今天（`isToday`）、今天零点（`startOfToday`）、现在（`thisMinute`）。它每分钟看一眼钟，答案变了才通知，没人看时没有定时器。钟刚跳过（电脑睡醒、改了时间）而还没轮到看时，新来问的按当下的钟答，随后大家一起换。由此刻得出的答案都写成 `byTheClock((now, …) => …)`，`isSnoozed`、`statusNow` 也是。推迟还剩几天、通知是否还在推迟、按日子的筛选、日期选择的最早一天都接上了，页面开着过夜不用碰它也跟着走（`components/common/past-midnight.test.tsx`）。在画的时候问，不要自己 `new Date()` 去比，不要把答案放进 `useMemo`；react-hook-form 的 `Controller` 里画的东西不算在外层组件的画里，要先在外层取好。按日子筛选的函数（`satisfiesDateFilter` 等）由调用的人给出今天。
 - 列表的根交给每一行的东西（行的菜单与命令、表格的列、预填的值）没变就要是同一份，每次新建一份，每一行就都重画。`t` 与 `useRefusalToast`、`useCopyLink`、`useRefusedChange` 给的函数在语言没变时是同一个，可以放进依赖；存着旧的 `t` 也说当下的语言（`hooks/language.test.tsx`）。`issue-layouts/roots/drawn-again.test.tsx` 看着四种布局与页头。
 - 列表的错误不另存：`IssueListBinding.error` 由没读到的页与还没读到的工作项得出。`due(visible)` 不包括服务器已经拒绝的页，那些只由“重试”去问；“重试”依次再问工作项、没读到的页、看得见的过时的组。
 - 一组单独重读之后少了一行、又没人说得出它去了哪，就读一次整表。一组读到末尾，行数与计数不合，就从头再读一次，只一次：一次重读分几次请求的，与用户自己翻页的，都一样。
 - 续页的计数：随数目一起来的行算在数目里，前面几页的行只说明工作项在这组里出现过，算不算看它的字段。重读途中同一个工作项确认了几次，后一次从前一次的结果接着算。
 - 服务器的数目算没算某一改说不准时（`isUntold`），这一组标成要重读，这张卡之后再怎么动，这个数目都不加不减，直到重新读过。数目已经是零的，一律当作没算过。
 - 读过的工作项不会只增不减（`core/store/issue/issue-retention.ts`）：每多读 1000 个看一次，留着的列表里有的、页面上正有人看的、还在读或没核实的、最近读到的 1000 个，以及它们打开过的父项、子项、关联项留下，其余连同名下的评论、动态、链接、关联一起放掉，回来时当没读过重读。有改动在途时不放。因此“手上没有”只说明没读，不说明没有：显示前先看读完没有。
-- 样式表里不写“某个元素后面的任何元素”“末尾那个里的任何东西”（`h2 + *`、`:last-child *`）：有一条，`body` 下多一个或少一个元素，浏览器就重算整页的样式，150 行的列表开关一次菜单要 47 毫秒。`styles/globals.test.ts` 编整张样式表看着。排版插件的几条由 `styles/typography.js` 改成点名写出后面的块；编辑器新加一种用标签写的块，要加进那张名单。
+- 样式表里不写“某个元素后面的任何元素”“末尾那个里的任何东西”（`h2 + *`、`:last-child *`）：有一条，`body` 下多一个或少一个元素，浏览器就重算整页的样式，150 行的列表开关一次菜单要 47 毫秒。`styles/globals.test.ts` 编整张样式表看着。前一个元素用类、id 或属性说清楚的不算（`.peer + *`、Tailwind 的 `peer-hover:`）；但 `:not()`、`:is()` 里有一项说不清就又算（`.peer:hover:not(:disabled) ~ *`）。`@makeplane/propel` 的分体按钮与表格带着这样的规则，它们的类不生成，也不让引用（`.oxlintrc.json`）。排版插件的几条由 `styles/typography.js` 改成点名写出后面的块；编辑器新加一种用标签写的块，要加进那张名单。
 
 回读时不撤下，也不标忙（`core/components/issues/`、`core/components/inbox/`）
 - 留着内容的外框不标 `aria-busy`：JAWS 会把标着忙的一块整个对用户藏起来。回读时详情、速览、收集箱的正文里控件照常可用。六个列表页共用 `issue-layouts/list-frame.tsx` 的 `IssueListFrame`：重读满半秒后，列表顶边有一条 2 像素的细线（`role="progressbar"`，名字是 `common.loading`；不占高度，不挡点击，滚到哪里都在顶边，系统要求减少动态时静止）。附件的读取与上传由文字说。各区的骨架与“加载中”只给没有东西可显示的首读。
@@ -647,6 +647,11 @@ React Router 8.5.3、i18next 26.3.4、`@tiptap/core` 2.27.3、`prosemirror-view`
 - 下拉框（`CustomSelect`、`CustomSearchSelect`、`CustomMenu`）加 `busy`：标 `aria-busy` 与 `aria-disabled`，不丢焦点，点不开。用它的是模块的状态、负责人、成员与收集箱的“更多”菜单。模块与周期的日期用日期控件自己的 `busy`；收集箱的“接受”“拒绝”与附件的下载，按钮自己标这两个属性；附件与草稿附件的“重新读取”“加载更多”一直点得动，点了排在正在读的那一次之后（`components/assets/attachments/use-asked-reads.ts`）。
 - 登出等着时没传完、没删掉的文件，与没存上的改动一样在登录页上说，会话已换成别人的不说；同一句提示一秒内不重复。
 - 附件翻过几页，传、删之后重读几页，已经翻出来的不收回。图片与附件的选择器共用一份上传命令（`components/assets/use-upload-command.ts`），“续上”归上传会话；选文件一律用 `components/assets/file-field.tsx`，浏览器自带的按钮说的是浏览器的语言。
+
+收集箱
+- 目录与名字统一成 intake：`core/components/inbox/` 改为 `core/components/intake/`（里面的文件名没变），`Inbox…` 开头而指收集箱的组件与类型改为 `Intake…`，译文 `inbox.json`、`inbox_issue.*` 改为 `intake.json`、`intake_issue.*`。本文上面各行记的是当时的名字。通知的收件箱仍叫 inbox；地址里的 `?inboxIssueId=` 不变，复制出去的链接照样能用。
+- 读下一页失败时，列表末尾说出原因并给“重试”。
+- 按“最近 7 天”“最近 30 天”筛选，收集箱、视图与项目用同一张表（`DATE_PRESET_DAYS`），连今天在内，到今天为止。
 
 命令面板、成员与列表
 - 顶部搜索框关掉时把焦点交给包着它的元素，之后关掉的弹窗把焦点还到那里，快捷键不会打进框里。
