@@ -281,7 +281,9 @@ test("I2 (page): of two assignees who have left the project, a double click take
     await row(leo).hover();
     const at = await boxOf(row(leo));
     const spot = [at.x + at.width / 2, at.y + at.height / 2] as const;
-    await page.mouse.dblclick(...spot);
+    // greyed as soon as it is pressed, and listed on by whatever opens before nerve's answer
+    const answered = await answerTo(page, "PATCH", `/api/v0/issues/${issue.id}`, () => page.mouse.dblclick(...spot));
+    await answered.finished();
     await expect(row(leo)).toHaveAttribute("aria-disabled", "true");
     await page.mouse.click(...spot);
     expect(await page.getByRole("option").allInnerTexts()).toEqual(listed);
