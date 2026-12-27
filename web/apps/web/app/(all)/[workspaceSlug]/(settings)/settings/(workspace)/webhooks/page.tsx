@@ -12,6 +12,7 @@ import { Button } from "@nerve/propel/button";
 import { EmptyStateCompact } from "@nerve/propel/empty-state";
 // components
 import { PageHead } from "@/components/core/page-title";
+import { SettingsBreadcrumbHeader } from "@/components/settings/breadcrumb-header";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 import { SettingsHeading } from "@/components/settings/heading";
 import { WebhookSettingsLoader } from "@/components/ui/loader/settings/web-hook";
@@ -21,8 +22,6 @@ import { WebhooksList } from "@/components/web-hooks/webhooks-list";
 // hooks
 import { useWebhooks } from "@/hooks/store/use-webhooks";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
-// local imports
-import { WebhooksWorkspaceSettingsHeader } from "./header";
 
 /**
  * A workspace's webhooks (M8 P4 spec 2.4): the workspace is the route's (useRouteWorkspace), whose admin alone the
@@ -42,7 +41,7 @@ function WebhooksListPage() {
 
   const pageTitle = workspace ? `${workspace.name} - ${t("workspace_settings.settings.webhooks.title")}` : undefined;
   return (
-    <SettingsContentWrapper header={<WebhooksWorkspaceSettingsHeader />}>
+    <SettingsContentWrapper header={<SettingsBreadcrumbHeader scope="workspace" tab="webhooks" />}>
       <PageHead title={pageTitle} />
       <div className="w-full">
         <CreateWebhookModal isOpen={creating} onClose={() => setCreating(false)} />

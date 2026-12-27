@@ -11,13 +11,13 @@ import { useTranslation } from "@nerve/i18n";
 // components
 import { PageHead } from "@/components/core/page-title";
 import { ProjectDetailsForm } from "@/components/project/form";
+import { SettingsBreadcrumbHeader } from "@/components/settings/breadcrumb-header";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
 import type { Route } from "./+types/page";
-import { GeneralProjectSettingsHeader } from "./header";
 import { GeneralProjectSettingsControlSection } from "@/components/project/settings/control-section";
 
 function ProjectSettingsPage({ params }: Route.ComponentProps) {
@@ -34,7 +34,7 @@ function ProjectSettingsPage({ params }: Route.ComponentProps) {
   const pageTitle = project ? `${project.name} - ${t("general_settings")}` : undefined;
 
   return (
-    <SettingsContentWrapper header={<GeneralProjectSettingsHeader />}>
+    <SettingsContentWrapper header={<SettingsBreadcrumbHeader scope="project" tab="general" />}>
       <PageHead title={pageTitle} />
       <div className={`w-full ${isAdmin ? "" : "opacity-60"}`}>
         {project && (

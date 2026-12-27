@@ -9,12 +9,11 @@ import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { PageHead } from "@/components/core/page-title";
+import { SettingsBreadcrumbHeader } from "@/components/settings/breadcrumb-header";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 import { WorkspaceDetails } from "@/components/workspace/settings/workspace-details";
 // hooks
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
-// local imports
-import { GeneralWorkspaceSettingsHeader } from "./header";
 
 function GeneralWorkspaceSettingsPage() {
   // store hooks
@@ -24,7 +23,7 @@ function GeneralWorkspaceSettingsPage() {
   const pageTitle = workspace ? t("workspace_settings.page_label", { workspace: workspace.name }) : undefined;
 
   return (
-    <SettingsContentWrapper header={<GeneralWorkspaceSettingsHeader />}>
+    <SettingsContentWrapper header={<SettingsBreadcrumbHeader scope="workspace" tab="general" />}>
       <PageHead title={pageTitle} />
       <WorkspaceDetails />
     </SettingsContentWrapper>
