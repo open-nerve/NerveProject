@@ -1,4 +1,4 @@
-package s3test
+package containertest
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 )
 
-// errTakenPort is the error New failed with in main CI 42399566014 (attempt 2):
+// errTakenPort is the error s3test.New failed with in main CI 42399566014 (attempt 2):
 // the host port Docker picked for 8333/tcp was already bound on the runner.
 var errTakenPort = errors.New("start container: container start: Error response from daemon: failed to set up container networking: " +
 	"driver failed programming external connectivity on endpoint nerve-s3-test-hjxtqy3yheiagvtblsnkngrpjy " +
@@ -88,7 +88,7 @@ func scripted(errs ...error) (start func(port int) (testcontainers.Container, er
 func TestStartPublishedRetriesATakenHostPort(t *testing.T) {
 	t.Run("taken twice, then started", func(t *testing.T) {
 		start, made := scripted(errTakenPort, errTakenPort, nil)
-		c, err := startPublished(start)
+		c, err := StartPublished(start)
 		if err != nil || len(*made) != 3 || c != (*made)[2] {
 			t.Fatalf("got %v, %v after %d starts; want the third container, started", c, err, len(*made))
 		}
@@ -105,7 +105,7 @@ func TestStartPublishedRetriesATakenHostPort(t *testing.T) {
 	t.Run("another error returns at once", func(t *testing.T) {
 		other := errors.New("start container: container start: Error response from daemon: no such image")
 		start, made := scripted(other)
-		c, err := startPublished(start)
+		c, err := StartPublished(start)
 		// The caller removes this container, as for any failed start.
 		if !errors.Is(err, other) || len(*made) != 1 || c != (*made)[0] || (*made)[0].removed != 0 {
 			t.Fatalf("got %v, %v after %d starts; want the one container, not removed, and its error", c, err, len(*made))
@@ -113,7 +113,7 @@ func TestStartPublishedRetriesATakenHostPort(t *testing.T) {
 	})
 	t.Run("taken on every start", func(t *testing.T) {
 		start, made := scripted(errTakenPort, errTakenPort, errTakenPort)
-		c, err := startPublished(start)
+		c, err := StartPublished(start)
 		if c != nil || !errors.Is(err, errTakenPort) || !strings.Contains(err.Error(), "3 starts") || len(*made) != 3 {
 			t.Fatalf("got %v, %v after %d starts; want no container and the cause after 3 starts", c, err, len(*made))
 		}
@@ -127,7 +127,7 @@ func TestStartPublishedRetriesATakenHostPort(t *testing.T) {
 
 func TestStartPublishedGivesEachStartANewPort(t *testing.T) {
 	start, made := scripted(errTakenPort, errTakenPort, nil)
-	if _, err := startPublished(start); err != nil || len(*made) != 3 {
+	if _, err := StartPublished(start); err != nil || len(*made) != 3 {
 		t.Fatalf("got %v after %d starts; want a start after two refusals", err, len(*made))
 	}
 	seen := map[int]bool{}
@@ -156,9 +156,8 @@ func anyPort(int) bool { return true }
 // freshPorts returns n ports of the band that this process has not handed
 // out and that bind now, so that the cases below hold as well when go test
 // -count runs them again in the same process. It looks from a random port of
-// the band on and around it: go test may run pgtest's cases and s3test's at
-// once, in two processes that would otherwise both take the band's first
-// ports.
+// the band on and around it: containers that other processes start meanwhile
+// are on ports of the band too.
 func freshPorts(t *testing.T, n int) []int {
 	t.Helper()
 	given.Lock()

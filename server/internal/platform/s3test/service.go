@@ -23,6 +23,8 @@ import (
 	"github.com/moby/moby/api/types/network"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
+
+	"github.com/open-nerve/NerveProject/server/internal/platform/containertest"
 )
 
 const image = "chrislusf/seaweedfs@sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59"
@@ -62,7 +64,7 @@ func startService(ctx context.Context, check func(context.Context, *Service) err
 		return nil, err
 	}
 	// Each start builds its request anew: a start reads the file's reader.
-	s.container, err = startPublished(func(port int) (testcontainers.Container, error) {
+	s.container, err = containertest.StartPublished(func(port int) (testcontainers.Container, error) {
 		return testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{ContainerRequest: testcontainers.ContainerRequest{
 			// Docker copies this synthetic secret as root. The image drops to
 			// seaweed, so transfer ownership before invoking its normal entrypoint.
