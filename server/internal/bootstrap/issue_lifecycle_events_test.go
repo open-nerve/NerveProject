@@ -76,8 +76,7 @@ func TestIssueDeletionEvents(t *testing.T) {
 				for _, id := range ids {
 					snapshots[id] = lifecycleRows(t, w, id)
 				}
-				// An hour after the app's business clock: the start-time purge, 60
-				// days behind it, never takes the subtree's tombstones read below.
+				// An hour after the app's business clock.
 				at := business.Now().Truncate(time.Second).Add(time.Hour + 123456*time.Microsecond)
 				clock := &eventCountingClock{base: clockAt(at)}
 				var received []shared.Event

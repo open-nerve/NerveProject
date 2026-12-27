@@ -86,7 +86,6 @@ func TestIntakeItemAssetsThroughTheApp(t *testing.T) {
 		w.submit(t, "walt", `{"name":"Accepted"}`).ID
 	// No run the app starts with may change file_assets while a refusal
 	// compares it, nor queue among the deletion's locks.
-	waitForStartupRuns(t, w.pool)
 	notes := []byte("walt's notes")
 	prepare := func(item uuid.UUID) string {
 		return assetPrepareBody("ISSUE_ATTACHMENT", attachmentScope("issue", item), "notes.txt", "text/plain", int64(len(notes)))

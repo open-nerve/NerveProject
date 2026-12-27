@@ -28,8 +28,6 @@ func TestAssetParentLocksAndFacts(t *testing.T) {
 	i := w.newWorkItem(t)
 	c := w.newComment(t, "bob", i)
 	workspaces, issues, projects := workspace.Provide(w.pool, nil).AssetParents, issue.Provide(w.pool, nil).AssetParents, project.Provide(w.pool, nil)
-	// M7-M8-07.2: a start-time purge still to run would delete the 2020 tombstones below before their facts are read.
-	waitForStartupRuns(t, w.pool)
 	for _, tc := range []struct {
 		table, conflict, compatible string
 		ids                         []uuid.UUID
@@ -133,8 +131,7 @@ func TestAssetParentLocksAndFacts(t *testing.T) {
 				check(r.ID, r.DeletedAt, r.DeletedByID)
 			}
 		}
-		// The fact read's own locks: a start-time run locks each project in
-		// turn (waitForStartupRuns).
+		// The fact read's own locks: a job of the app may hold others.
 		for table, id := range map[string]uuid.UUID{"workspaces": ws.ID, "projects": w.web, "issues": i, "issue_comments": c.ID, "draft_issues": d1.ID} {
 			if requestGateRowLock(t, w.pool, w.pool, facts, table+" WHERE id = $1", id) != "no lock" {
 				t.Errorf("fact read locked %s", table)

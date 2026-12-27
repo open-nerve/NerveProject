@@ -140,12 +140,12 @@ func TestMarkAllReadPassesOverTheNotificationsAWorkItemsDeletionHolds(t *testing
 	}
 
 	w.send(t, "walt", http.MethodPost, commentsOf(side), `{"comment_html":"<p>Meanwhile</p>"}`, http.StatusCreated)
+	row := holding(t, w.pool, "SELECT 1 FROM notifications WHERE id = $1 FOR UPDATE", last)
 	account := holding(t, w.pool, "SELECT 1 FROM users WHERE id = $1 FOR UPDATE", w.ids["walt"])
 	if n := releaseFanouts(t, w.pool); n != 1 {
 		t.Fatalf("released %d fan-outs; want walt's comment's", n)
 	}
 	pgtest.WaitForStatementLockWaitBehind(t, w.pool, account.Conn().PgConn(), 5*time.Second, "InsertNotifications")
-	row := holding(t, w.pool, "SELECT 1 FROM notifications WHERE id = $1 FOR UPDATE", last)
 	deleted := w.deleting(t, "/api/v0/issues/"+parent.String())
 	pgtest.WaitForStatementLockWaitBehind(t, w.pool, row.Conn().PgConn(), 5*time.Second, "DeleteIssueNotifications")
 

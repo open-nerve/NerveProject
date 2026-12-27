@@ -24,7 +24,6 @@ func TestAttachmentListsNoWritesOrStorageIO(t *testing.T) {
 	for _, q := range targets {
 		uploadedAssetHTTP(t, w, "bob", q.purpose, attachmentScope(q.kind, q.id), "file.txt", "text/plain", []byte("abc"))
 	}
-	waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 	if storage.io.Load() == 0 {
 		t.Fatal("upload bypassed storage instrumentation")
 	}

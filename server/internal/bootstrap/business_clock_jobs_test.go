@@ -78,6 +78,7 @@ func TestPurgeBusinessClock(t *testing.T) {
 	var logs lockedBuffer
 	t.Run("prepare on unshifted clock", func(t *testing.T) {
 		cfg := testConfig(t, url, false)
+		cfg.Cleanup.PurgeInterval = atStart
 		base := startApp(t, cfg, migrations.FS())
 		contract := apitest.Load(t)
 		bearer := registerAccount(t, contract, base, "purge-clock@example.com").AccessToken

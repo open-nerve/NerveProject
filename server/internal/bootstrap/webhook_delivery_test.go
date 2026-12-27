@@ -343,7 +343,6 @@ func awaitLockWait(t *testing.T, pool *pgxpool.Pool) {
 func TestWebhookDeliveryRendersInTheAppsReadOnlySnapshot(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)
-	waitForStartupRuns(t, w.pool)
 	item := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Ship","label_ids":[%q]}`, w.bug))
 	r := newReceiver(t, answers(http.StatusOK, ""))
 	hook := w.hookTo(t, "acme", `"issue":true`, r)

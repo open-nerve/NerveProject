@@ -135,8 +135,7 @@ func TestDraftProjectMoveAndPublishSerialize(t *testing.T) {
 				case <-ctx.Done():
 					t.Fatal("publish did not finish its precheck")
 				}
-				// The request's own locks: a start-time run locks each project in
-				// turn (waitForStartupRuns).
+				// The request's own locks.
 				for table, id := range map[string]uuid.UUID{"projects": p1, "draft_issues": d.ID} {
 					if requestGateRowLock(t, w.pool, w.pool, tx, table+" WHERE id = $1", id) != "no lock" {
 						t.Fatalf("unexpected %s row lock", table)

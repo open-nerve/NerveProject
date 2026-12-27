@@ -42,8 +42,7 @@ import (
 // member and wanda its admin; Vault, acme's private project, which shows
 // its views too, bob and walt its members, and adam its guest who is
 // acme's admin (Grant.ProjectAdmin, adminGuest's case), who joins acme as
-// its member first. Once the start-time runs have run, so that none
-// queues on a row a write holds (03 §5), each group is a subtest:
+// its member first. Each group is a subtest:
 // viewsWaitForADeletion, viewsWaitForTheToggle, viewsWaitForAMember and
 // twoWritesOfAView. No work item is made, so no fan-out is pending.
 func TestViewWritesInterleave(t *testing.T) {
@@ -58,7 +57,6 @@ func TestViewWritesInterleave(t *testing.T) {
 	w.joinAcme(t, "adam", shared.RoleMember)
 	w.makeMember(t, "adam", vault, shared.RoleGuest)
 	w.promoteInAcme(t, "adam")
-	waitForStartupRuns(t, w.pool)
 	t.Run("a deletion", func(t *testing.T) { viewsWaitForADeletion(t, w) })
 	t.Run("the toggle", func(t *testing.T) { viewsWaitForTheToggle(t, w) })
 	t.Run("a member", func(t *testing.T) { viewsWaitForAMember(t, w, vault) })

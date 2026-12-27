@@ -61,7 +61,6 @@ func TestWebhookDeliveriesGoThroughTheWebhookInstance(t *testing.T) {
 func TestWebhookDeliveriesOffEndQueuedOnesUnread(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Webhook.DeliveryEnabled = false })
-	waitForStartupRuns(t, w.pool)
 	item := w.newWorkItem(t)
 	r := newReceiver(t, answers(http.StatusOK, ""))
 	hook := w.hookTo(t, "acme", `"issue":true`, r)

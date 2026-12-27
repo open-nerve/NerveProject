@@ -19,8 +19,7 @@ import (
 // workspace's row FOR NO KEY UPDATE, so that two run one after the other
 // (R23, TestTwoCreationsInAWorkspaceTakeItsRowInTurn), and every other
 // write, a test delivery among them, FOR SHARE. As bootstrap wires it, in
-// an observed world (newObservedIssueWorld), once its start-time jobs have
-// run: alice, acme's admin, has a webhook of her own for each write on a
+// an observed world (newObservedIssueWorld): alice, acme's admin, has a webhook of her own for each write on a
 // webhook in each phase, created just before the write's subtests and
 // deleted after them, so that acme never has more than the test profile's
 // webhook.max_per_workspace; and each write:

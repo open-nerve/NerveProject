@@ -31,7 +31,6 @@ func TestAssetConfiguredRetentionWired(t *testing.T) {
 				c.Cleanup.PurgeAfter = time.Duration(tc.retention) * 24 * time.Hour
 				c.Cleanup.PurgeInterval = time.Second
 			}, func(*assetComponents) {})
-			waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1}, &lockedBuffer{})
 			item := w.newWorkItem(t)
 			file := uploadedAssetHTTP(t, w, "bob", "ISSUE_ATTACHMENT", assetScopeBody("issue", item), "retained.txt", "text/plain", []byte("old"))
 			row, err := assetpg.New(w.pool).FindAsset(t.Context(), file.Asset.ID)

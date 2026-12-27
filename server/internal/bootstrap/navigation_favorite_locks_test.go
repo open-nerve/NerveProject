@@ -62,8 +62,7 @@ func (r lockedRow) String() string { return strings.Fields(r.from)[0] + " " + r.
 // lock table. In acme, whose admin alice made Web (issueWorld), with Web's
 // cycles and views turned on, alice makes for each phase a folder of hers,
 // the targets its writes name, cycles and views of Web and views of acme's
-// own, and the favorites they change, delete or create again; once the
-// start-time jobs have run (waitForStartupRuns), and with no fan-out
+// own, and the favorites they change, delete or create again; with no fan-out
 // pending (waitForFanouts), another transaction holds a row and each write
 // of the phase is sent:
 //   - The workspace first: the other transaction holds acme's row FOR NO
@@ -218,7 +217,6 @@ func TestFavoriteWritesTakeTheirTargetsLocks(t *testing.T) {
 			again("a cycle of Web's she has", of("cycle", cE)).waitingFor(hcE).holding(rows(acme, web), nil),
 		}},
 	}
-	waitForStartupRuns(t, w.pool)
 	for _, phase := range phases {
 		for _, write := range phase.writes {
 			if !t.Run(phase.name+"/"+write.op+", "+write.name, func(t *testing.T) {

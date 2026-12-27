@@ -101,7 +101,6 @@ func TestFreezeCyclesOnEachProjectsDay(t *testing.T) {
 	}
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Clock.Offset = time.Until(at) })
 	// The app's own run at start, on its clock, finds nothing yet to freeze.
-	waitForStartupRuns(t, w.pool)
 	w.turnCyclesOn(t, w.web)
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")
 	w.send(t, "alice", http.MethodPatch, "/api/v0/projects/"+ops.String(), `{"cycle_view":true,"timezone":"UTC"}`, http.StatusOK)
@@ -176,8 +175,7 @@ func TestFreezeCyclesOnEachProjectsDay(t *testing.T) {
 // (M6 P4 spec 2.5, A6): the freeze's own reading waits for the lock.
 func TestFreezeJobLockTimeoutPreservesPostgresError(t *testing.T) {
 	alone(t, limitsAreShort)
-	// The app's business clock stands on 1 February 2044, before Ended's
-	// days: its own start-time freeze never finds Ended over, the job's does.
+	// The app's business clock stands on 1 February 2044, before Ended's days.
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Clock.Offset = time.Until(time.Date(2044, 2, 1, 0, 0, 0, 0, time.UTC)) })
 	w.turnCyclesOn(t, w.web)
 	ended := w.newCycle(t, "alice", datesBody("Ended", "2044-03-01", "2044-03-10"))
@@ -230,7 +228,7 @@ func (f failingFreezes) FreezeCycle(ctx context.Context, id uuid.UUID, frozen pl
 func TestFreezeJobPartialCommitAndRetry(t *testing.T) {
 	t.Parallel()
 	// The app's business clock stands on 1 February 2044, before the
-	// cycles' days: its own start-time freeze never freezes one of them.
+	// cycles' days.
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Clock.Offset = time.Until(time.Date(2044, 2, 1, 0, 0, 0, 0, time.UTC)) })
 	w.turnCyclesOn(t, w.web)
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")

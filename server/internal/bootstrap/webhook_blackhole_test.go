@@ -175,7 +175,6 @@ func TestWebhookABlackHoleHoldsOneWorkerAlone(t *testing.T) {
 	a := buildApp(t, cfg, migrations.FS())
 	w := prepareIssueWorld(t, issueWorld{contract: apitest.Load(t), base: runBuiltApp(t, a), pool: openPool(t, dbURL), tokens: map[string]string{},
 		ids: map[string]uuid.UUID{}})
-	waitForStartupRuns(t, w.pool)
 	item := w.newWorkItem(t)
 	hole, r := newBlackHole(t), newReceiver(t, answers(http.StatusOK, ""))
 	held := w.newHook(t, "alice", "acme", fmt.Sprintf(`{"url":%q,"project":true}`, hole.url("/held")))

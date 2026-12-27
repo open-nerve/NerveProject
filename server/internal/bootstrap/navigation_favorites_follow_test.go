@@ -16,9 +16,7 @@ import (
 // bob's view Kept of it and his view Kept of acme's own, which no cell
 // touches: their rows stay as they were, byte for byte, through every
 // cell (kept). Bob's undeleted favorites of an archived cycle, module and
-// project are left behind by SQL (leftFavorite), and the start-time runs
-// are waited for before the deletion job is held
-// (followsDeletionsThroughTheJob).
+// project are left behind by SQL (leftFavorite).
 func TestFavoritesFollowTheirTargets(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorldWith(t, barriersOutlasted)

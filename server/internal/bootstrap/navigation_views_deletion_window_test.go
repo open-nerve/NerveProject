@@ -20,11 +20,9 @@ import (
 // answered 200, 201 or 204, as on an id, a project or a slug that never
 // was, byte for byte: what is deleted is not seen, whatever the job has
 // done. Released, the job deletes them at the deletion's moment, by its
-// deleter. The start-time runs have run first, so none queues on a lock
-// the test holds (P2a review §4).
+// deleter.
 func viewsDeletionWindow(t *testing.T, w issueWorld) {
 	t.Helper()
-	waitForStartupRuns(t, w.pool)
 	t.Run("project", func(t *testing.T) {
 		dropped := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Dropped", "DRP")
 		w.changeProject(t, dropped, `{"issue_views_view":true}`)

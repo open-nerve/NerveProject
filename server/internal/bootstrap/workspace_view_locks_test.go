@@ -20,8 +20,7 @@ import (
 // classes the two operations by their id (writesOnAProject) and its rows
 // prove a project's view's branch alone. alice, acme's admin, makes
 // acme's project Web and a view of acme's own for each write in each
-// phase; once the start-time jobs have run (waitForStartupRuns), and with
-// no fan-out pending (waitForFanouts), each write:
+// phase; with no fan-out pending (waitForFanouts), each write:
 //   - Waits for its workspace first: another transaction holds acme's row
 //     FOR NO KEY UPDATE, as a change of a role in it or its deletion does.
 //     The write waits for that row, and meanwhile holds no lock on the
@@ -74,7 +73,6 @@ func TestEachWriteOnAWorkspaceViewSharesItsWorkspaceFirst(t *testing.T) {
 			views[w.op+", "+phase] = view.ID
 		}
 	}
-	waitForStartupRuns(t, pool)
 	viewLock := "SELECT 1 FROM issue_views WHERE id = $1 FOR UPDATE"
 	for _, w := range writes {
 		for phase, name := range phases {

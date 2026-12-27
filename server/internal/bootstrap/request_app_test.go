@@ -91,7 +91,7 @@ func newObservedIssueWorld(t *testing.T) issueWorld {
 func newObservedIssueWorldWith(t *testing.T, configure func(*config.Config)) issueWorld {
 	t.Helper()
 	url := pgtest.NewDatabase(t)
-	return newIssueWorldOnRequests(t, url, openPool(t, url), func(cfg *config.Config) { cfg.Issue.TrimVersionsInterval = 2 * time.Second; configure(cfg) }, &requestQueries{})
+	return newIssueWorldOnRequests(t, url, openPool(t, url), configure, &requestQueries{})
 }
 
 // Select only among the 200 HTTP requests in this burst, before inspecting

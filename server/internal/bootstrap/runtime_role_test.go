@@ -123,6 +123,7 @@ func TestTheRuntimeRoleServesWithTheGrantsFile(t *testing.T) {
 	}
 	var logs lockedBuffer
 	cfg := testConfig(t, roles.serverURL, false)
+	everySchedule(&cfg)
 	cfg.Issue.AutoArchiveInterval = time.Second
 	cfg.Issue.TrimVersionsInterval = time.Second
 	cfg.Planning.FreezeInterval = time.Second
@@ -289,8 +290,7 @@ func assertRuntimeAutoArchive(t *testing.T, roles splitRoles, base string, logs 
 	}
 	versions := seedTrimVersions(t, roles.owner, id, "")
 	awaitTrimVersions(t, roles.owner, map[uuid.UUID][]uuid.UUID{id: versions[3:]})
-	waitForCompletedKinds(t, roles.owner, map[string]int{"identity.cleanup_expired_sessions": 1, "issue.auto_archive": 1, "cleanup.purge_deleted": 1, "issue.trim_description_versions": 1, "planning.freeze_cycles": 1,
-		"cleanup.expire_logs": 1, "webhook.relink": 1}, logs)
+	waitForStartupRuns(t, roles.owner, periodicKinds()...)
 }
 
 // A zero-project workspace still enqueues its draft task. The deployed role

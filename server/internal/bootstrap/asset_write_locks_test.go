@@ -111,7 +111,6 @@ func TestEachAssetWriteTakesTheAccessLockOrder(t *testing.T) {
 			return base.Seal(ctx, src, dst, etag)
 		})
 	})
-	waitForStartupRuns(t, w.pool)
 	draft := createDraftHTTP(t, w, "alice", fmt.Sprintf(`{"project_id":%q,"payload":{"name":"Lock order"}}`, w.web)).ID
 	for _, aw := range assetWrites {
 		t.Run(aw.op, func(t *testing.T) { aw.checkAccessLocks(t, w, draft, seals, &armed) })

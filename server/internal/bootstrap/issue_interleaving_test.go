@@ -204,9 +204,11 @@ func (w issueWorld) serializeAtAfter(t *testing.T, table string, first, second r
 }
 
 // serializeAtObserved is serializeAtAfter whose afterWait gets the probes of
-// the first's transaction, held, and of the second's, waiting.
+// the first's transaction, held, and of the second's, waiting. It begins once
+// no fan-out of the world's writes is left to queue between the two.
 func (w issueWorld) serializeAtObserved(t *testing.T, table string, first, second racingWrite, a, b *exchange, afterWait func(holder, waiter *requestProbe)) {
 	t.Helper()
+	waitForFanouts(t, w.pool)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	g := newGate()

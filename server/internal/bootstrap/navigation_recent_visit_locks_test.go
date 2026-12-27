@@ -32,9 +32,9 @@ import (
 // (writesOnAProject): its matrix rows are of the workspace level's columns
 // alone, and this test stands for the project's lock table. In acme, whose
 // admin alice made Web (issueWorld), alice records her visit of a work item
-// of Web and of Web, in each phase; once the start-time jobs have run
-// (waitForStartupRuns), and with no fan-out pending (waitForFanouts),
-// another transaction holds a lock and each recording is sent:
+// of Web and of Web, in each phase; with no fan-out pending
+// (waitForFanouts), another transaction holds a lock and each recording is
+// sent:
 //   - The workspace first: the other transaction holds acme's row FOR NO
 //     KEY UPDATE, as a change of a role in it or its deletion does. The
 //     recording waits for acme's row in the statement that shares it
@@ -121,7 +121,6 @@ func TestRecordingARecentVisitTakesItsLocks(t *testing.T) {
 			return holdingRecentVisits(t, w.pool, alice, w.acme)
 		}, advisoryWait, rows(acme, web), rows(itemRow)},
 	}
-	waitForStartupRuns(t, w.pool)
 	for _, phase := range phases {
 		for _, target := range targets {
 			if !t.Run(phase.name+"/"+target.kind, func(t *testing.T) {
@@ -162,7 +161,6 @@ func TestRecordingARecentVisitTakesItsLocks(t *testing.T) {
 		if !t.Run("its trim passing over a held visit/"+target.kind, func(t *testing.T) {
 			past := w.pastTheCap(t, alice)
 			req := w.recordingRequest(t, target.kind, target.id)
-			waitForFanouts(t, w.pool)
 			other := holding(t, w.pool, "SELECT 1 FROM user_recent_visits WHERE id = $1 FOR UPDATE", past[0])
 			a, unwaited := answeredUnlessWaiting(t, w.pool, sendInBackground(req), "TrimRecentVisits")
 			if !unwaited {

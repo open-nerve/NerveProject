@@ -11,14 +11,14 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
-// A start-time run of the app (waitForStartupRuns) is another backend that
-// locks rows of a test's world, project rows above all, at a moment of its
-// own. These stand-ins make one such run deterministic, so that a test shows
-// its probe of an actor's locks or waits tells the actor from the run.
+// A job of the app is another backend that locks rows of a test's world,
+// project rows above all, at a moment of its own. These stand-ins make one such
+// run deterministic, so that a test shows its probe of an actor's locks or
+// waits tells the actor from the run.
 
 // queuedRun begins a transaction on pool that takes the row lock sql states,
 // with args, and returns once that statement waits behind holder, the
-// backend holding the row, as a start-time run queued there does. Nothing
+// backend holding the row, as a job of the app queued there does. Nothing
 // else may queue for the row first: the statement would wait behind that
 // backend instead. take answers the transaction once it holds the row; the
 // test's end lets it go.
@@ -76,7 +76,7 @@ func queuedRun(t *testing.T, pool *pgxpool.Pool, holder uint32, sql string, args
 }
 
 // letGoOnceWaitedOn rolls tx back once another backend waits for it, as a
-// start-time run soon ends, and at the latest after five seconds.
+// job of the app soon ends, and at the latest after five seconds.
 func letGoOnceWaitedOn(t *testing.T, pool *pgxpool.Pool, tx pgx.Tx) {
 	t.Helper()
 	pid := tx.Conn().PgConn().PID()

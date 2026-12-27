@@ -129,8 +129,7 @@ func TestIssueLinkWritesLockAndRecheck(t *testing.T) {
 			w := newIssueWorldWith(t, func(cfg *config.Config) { business = newClock(*cfg) })
 			id := w.newWorkItem(t)
 			link := createLink(t, w, "alice", id, "http://169.254.169.254/clock")
-			// An hour after the app's business clock: the start-time purge, 60
-			// days behind it, never takes the link's tombstone counted below.
+			// An hour after the app's business clock.
 			c := clockAt(business.Now().Truncate(time.Second).Add(time.Hour))
 			tracked := &eventCountingClock{base: c}
 			for _, op := range linkRequests(id, link.ID) {
@@ -165,8 +164,7 @@ func TestIssueLinkWritesLockAndRecheck(t *testing.T) {
 	}
 }
 
-// assertLinkProjectLock reads the held request's own locks: a start-time run
-// locks project rows too (waitForStartupRuns).
+// assertLinkProjectLock reads the held request's own locks.
 func assertLinkProjectLock(t *testing.T, w issueWorld, holder *requestProbe) {
 	t.Helper()
 	if lock := requestGateRowLock(t, w.pool, w.pool, holder, "projects WHERE id = $1", w.web); lock != "FOR NO KEY UPDATE" {

@@ -168,10 +168,10 @@ func notificationJobsForTest(pool *pgxpool.Pool, cfg config.Config) []jobs.Job {
 // and inserts notifications, its foreign keys locking their workspace's,
 // project's and receivers' rows FOR KEY SHARE. A test that then holds such a
 // row or the issues table, observes their locks, or reads River's pending
-// jobs, waits for them first, as for the start-time runs
-// (waitForStartupRuns), so that no pending fan-out queues on what it holds,
+// jobs, waits for them first, so that no pending fan-out queues on what it holds,
 // fails at a lock timeout meanwhile or shows among its locks (R10). The
-// failure lists the fan-outs not completed.
+// failure lists the fan-outs not completed. One that holdFanouts holds is left
+// out: it does not run until its test lets it.
 //
 // While fan-outs wait to be fetched it wakes the app's producer itself
 // (nudgeFanouts), at most once per River's fetch cooldown. A fan-out done
@@ -184,7 +184,7 @@ func waitForFanouts(t *testing.T, pool *pgxpool.Pool) {
 	for {
 		var left string
 		if err := pool.QueryRow(pgtest.Soon(t), `SELECT coalesce(string_agg(format('%s %s attempt %s errors %s', id, state, attempt, coalesce(to_json(errors)::text, '[]')), E'\n' ORDER BY id), '')
-			FROM river_job WHERE kind = $1 AND state <> 'completed'`, notificationriver.FanoutKind).Scan(&left); err != nil {
+			FROM river_job WHERE kind = $1 AND state <> 'completed' AND scheduled_at < now() + interval '1 hour'`, notificationriver.FanoutKind).Scan(&left); err != nil {
 			t.Fatal(err)
 		}
 		if left == "" {

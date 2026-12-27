@@ -368,10 +368,13 @@ func (iw issueWrite) checkProjectLocksWith(t *testing.T, w issueWorld, hold func
 	release(t, cascade)
 }
 
-// lockedTables begins a transaction on pool that holds tables, a list,
-// in mode until it is released or the test ends.
+// lockedTables begins a transaction on pool that holds tables, a list, in
+// mode until it is released or the test ends, once no fan-out of the fixture's
+// writes is left to queue on them, or to deadlock with them as they are locked
+// in turn (waitForFanouts).
 func lockedTables(t *testing.T, pool *pgxpool.Pool, tables, mode string) pgx.Tx {
 	t.Helper()
+	waitForFanouts(t, pool)
 	tx, err := pool.Begin(pgtest.Soon(t))
 	if err != nil {
 		t.Fatal(err)

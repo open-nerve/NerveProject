@@ -163,8 +163,7 @@ func TestTwoProjectAdminsLeavingLeaveAnAdmin(t *testing.T) {
 				left := run(func() error { return w.leaveProjectOn(ctx, first, w.ops, l.holding(projectpg.New(w.pool), g), firstTx) })
 				held(t, ctx, g, left, "the first leaving")
 				refused := run(func() error { return w.leaveProjectOn(ctx, second, w.ops, projectpg.New(w.pool), secondTx) })
-				// The second leaving's own wait, behind the first's transaction: a
-				// start-time run queues on Ops too (waitForStartupRuns).
+				// The second leaving's own wait, behind the first's transaction.
 				requestBlocked(t, w.pool, secondTx, requestPID(t, firstTx), "projects")
 				if got := w.standing(t); got != worldStanding {
 					t.Errorf("while the first holds Ops: %s; want %s", got, worldStanding)

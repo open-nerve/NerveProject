@@ -38,7 +38,6 @@ func TestProfileImagesRejectInvalidPreparations(t *testing.T) {
 	assetAPICall(t, w, "alice", "DELETE", "/api/v0/assets/"+removed.String(), "", 204)
 	pending := prepareAssetHTTP(t, w, "alice", "USER_AVATAR", `{"kind":"user"}`, "pending.png", "image/png", len(data)).Asset.ID
 	// The files' cleanup as the app starts would delete the one aged below.
-	waitForStartupRuns(t, w.pool)
 	if _, err := w.pool.Exec(t.Context(), "UPDATE file_assets SET created_at=$1 WHERE id=$2", time.Now().Add(-8*24*time.Hour), old); err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +93,6 @@ func TestProfileImagesRollback(t *testing.T) {
 			oldAvatar, oldCover := makeImage("USER_AVATAR"), makeImage("USER_COVER")
 			w.send(t, "alice", "PATCH", "/api/v0/me", fmt.Sprintf(`{"avatar_asset_id":%q,"cover_image_asset_id":%q}`, oldAvatar, oldCover), 200)
 			nextAvatar, nextCover := makeImage("USER_AVATAR"), makeImage("USER_COVER")
-			waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 			before := profileImageSnapshot(t, w)
 			table := "users"
 			if stage == "signer" {

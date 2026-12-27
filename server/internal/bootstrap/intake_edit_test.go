@@ -210,9 +210,7 @@ func TestChangingAndDeletingIntakeItemsThroughTheApp(t *testing.T) {
 		}
 	})
 	t.Run("deletions", func(t *testing.T) {
-		// Its rows are asserted after the deletions: no start-time run, nor
-		// a fan-out, meanwhile (03 §5).
-		waitForStartupRuns(t, w.pool)
+		// Its rows are asserted after the deletions: no fan-out meanwhile.
 		waitForFanouts(t, w.pool)
 		stamps, notes := map[string][]string{}, map[string]string{}
 		for _, status := range []string{"accepted", "archived"} {

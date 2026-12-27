@@ -65,10 +65,9 @@ var testCleanupConfig = config.CleanupConfig{PurgeAfter: 60 * 24 * time.Hour, Pu
 
 // testConfig listens on a port the system picks and reports it through
 // server.addr_file. Password hashing is cheap: the tests hash many times.
-// The session cleanup runs when the app starts and then hourly: only the
-// test of the cleanup waits for a second run. cleanup.expire_logs_interval
-// is an hour too, as every periodic interval here; the webhook keys take the
-// test profile's values (M8 P2c spec §2.3, re-106 I4).
+// Every periodic interval is an hour or more: the app runs no schedule that
+// its test does not ask for (idleSchedules). The webhook keys take the test
+// profile's values (M8 P2c spec §2.3, re-106 I4).
 func testConfig(t *testing.T, dbURL string, autoMigrate bool) config.Config {
 	t.Helper()
 	return config.Config{
@@ -177,7 +176,15 @@ func runBuiltApp(t *testing.T, a *app) string {
 	return base
 }
 
+// runBuiltAppWithStop runs a, with the schedules its test asks for alone
+// (idleSchedules).
 func runBuiltAppWithStop(t *testing.T, a *app) (string, func()) {
+	t.Helper()
+	idleSchedules(t, a.cfg)
+	return runAsItIs(t, a)
+}
+
+func runAsItIs(t *testing.T, a *app) (string, func()) {
 	t.Helper()
 	cfg := a.cfg
 	ctx, cancel := context.WithCancel(context.Background())
@@ -330,7 +337,7 @@ func TestServesWhenTheDatabaseDoesNotAnswer(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = silent.Close() })
 	started := time.Now()
-	base := startApp(t, testConfig(t, "postgres://nobody@"+silent.Addr().String()+"/nowhere?sslmode=disable", false), sampleMigrations)
+	base, _ := runAsItIs(t, buildApp(t, testConfig(t, "postgres://nobody@"+silent.Addr().String()+"/nowhere?sslmode=disable", false), sampleMigrations))
 	if took := time.Since(started); took > versionCheckTimeout+3*time.Second {
 		t.Errorf("nerve served after %v, want about %v", took, versionCheckTimeout)
 	}

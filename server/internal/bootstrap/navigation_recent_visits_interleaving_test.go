@@ -51,8 +51,7 @@ type visitRaceWorld struct {
 //     (trimsBesideASubtreesDeletion).
 //
 // One world (visitRaceWorld): each cell makes its own target, or records
-// as its own account, so that none sees another's; once the start-time
-// runs have run, so that none queues on a row a cell holds (03 §5); each
+// as its own account, so that none sees another's; each
 // write that holds or waits for a row is sent once no fan-out is pending
 // (waitForFanouts), and each deletion's jobs are waited for, so that none
 // takes the app's four connections from the next cell's writes. Each group
@@ -71,7 +70,6 @@ func TestRecentVisitWritesInterleave(t *testing.T) {
 	for n := range navigationdomain.RecentVisitCap + 1 {
 		w.seen = append(w.seen, w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Seen %d"}`, n)))
 	}
-	waitForStartupRuns(t, w.pool)
 	for _, c := range visitCompetitors(w) {
 		t.Run(c.name, func(t *testing.T) { visitsRaceATarget(t, w, c) })
 	}

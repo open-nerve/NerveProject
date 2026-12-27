@@ -69,7 +69,7 @@ func TestTheSessionCleanupRunsAsConfigured(t *testing.T) {
 		runs               int // within 3 seconds after the first
 	}{
 		{time.Second, 2 * time.Second, 2},
-		{time.Hour, 3 * time.Second, 1},
+		{atStart, 3 * time.Second, 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.interval.String(), func(t *testing.T) {

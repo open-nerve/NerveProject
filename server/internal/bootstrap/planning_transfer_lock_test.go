@@ -84,7 +84,6 @@ func heldTransfer(t *testing.T, w issueWorld, c *collaborationClock, from, to uu
 func TestATransferReadsItsClockAfterItsLock(t *testing.T) {
 	t.Parallel()
 	w, now := newNoonWorld(t)
-	waitForStartupRuns(t, w.pool)
 	w.turnCyclesOn(t, w.web)
 	day := func(days int) string { return shanghaiDay(t, now, days) }
 	old := w.newCycle(t, "alice", datesBody("Old", day(-10), day(1)))

@@ -19,9 +19,9 @@ import (
 )
 
 // seedCycles writes two cycles of project by by, directly: a dated one with
-// its owner, current around the database's day, so that no start-time run
-// of the freeze job ends it under a test that compares its row (M6 P4 spec
-// 2.5), and an archived one without dates, so a deletion of the project
+// its owner, current around the database's day, so that no run of the freeze
+// job ends it under a test that compares its row (M6 P4 spec 2.5), and an
+// archived one without dates, so a deletion of the project
 // reaches archived cycles too; and by's display settings of the dated one's
 // page. The deletion and purge guards write the planning module's rows as
 // fixtures (M6 P1 spec 2.4, P3b spec 2.5).

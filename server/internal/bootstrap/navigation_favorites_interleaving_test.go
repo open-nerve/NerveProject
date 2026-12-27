@@ -39,8 +39,7 @@ import (
 // that holds it, with a creation of a favorite of its target again by the
 // same account (favoritesRaceAgain). One world, issueWorld's on an observed
 // app, with Web's cycles and views turned on: each cell makes its own
-// target, so that no cell sees another's; once the start-time runs have
-// run, so that none queues on a row a cell holds (03 §5), each group is a
+// target, so that no cell sees another's; each group is a
 // subtest, and each cell one of it. No work item is made, so no fan-out
 // is pending; a project's deletion waits for its jobs, so that none takes
 // the app's connections from the next cell's writes.
@@ -50,7 +49,6 @@ func TestFavoriteWritesInterleaveWithArchives(t *testing.T) {
 	w := newIssueWorldOnRequests(t, dbURL, openPool(t, dbURL), func(*config.Config) {}, &requestQueries{})
 	w.turnCyclesOn(t, w.web)
 	w.changeProject(t, w.web, `{"issue_views_view":true}`)
-	waitForStartupRuns(t, w.pool)
 	for _, c := range favoriteCompetitors(w) {
 		t.Run(c.name, func(t *testing.T) { favoritesRaceATarget(t, w, c) })
 	}

@@ -87,7 +87,6 @@ func TestTransferCycleIssuesThroughTheApp(t *testing.T) {
 	t.Parallel()
 	w, now := newNoonWorld(t)
 	// The app's run at start finds nothing to freeze, and none runs again.
-	waitForStartupRuns(t, w.pool)
 	w.turnCyclesOn(t, w.web)
 	day := func(days int) string { return shanghaiDay(t, now, days) }
 	sprint := w.newCycle(t, "alice", datesBody("Sprint", day(-10), day(1)))
@@ -179,7 +178,6 @@ func TestTransferCycleIssuesThroughTheApp(t *testing.T) {
 func TestTransferKeepsTheJobsFreeze(t *testing.T) {
 	t.Parallel()
 	w, now := newNoonWorld(t)
-	waitForStartupRuns(t, w.pool)
 	w.turnCyclesOn(t, w.web)
 	day := func(days int) string { return shanghaiDay(t, now, days) }
 	ended := w.newCycle(t, "alice", datesBody("Ended", day(-10), day(1)))

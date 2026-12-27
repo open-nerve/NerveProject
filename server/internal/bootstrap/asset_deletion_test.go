@@ -104,7 +104,6 @@ func TestAssetDeletionFollowsCommentAndDraft(t *testing.T) {
 func TestAssetDraftPublicationDoesNotDeleteAssets(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)
-	waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1}, &lockedBuffer{})
 	draft := createDraftHTTP(t, w, "bob", fmt.Sprintf(`{"project_id":%q,"payload":{"name":"published"}}`, w.web))
 	attached := uploadedAssetHTTP(t, w, "bob", "DRAFT_ISSUE_ATTACHMENT", attachmentScope("draft", draft.ID), "published.txt", "text/plain", []byte("published bytes"))
 	before, err := assetpg.New(w.pool).FindAsset(t.Context(), attached.Asset.ID)

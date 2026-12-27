@@ -99,7 +99,7 @@ func TestLiveIssueDeletionLeavesRelationToEarlierProject(t *testing.T) {
 			}
 			r := listIn[answeredRelation](t, w.send(t, "alice", http.MethodPost, relationsOf(from), relating("relates_to", to), 201))[0].ID
 			// Before the live deletion, yet inside the purge's retention on the
-			// world's business clock: an older tombstone is the start-time purge's.
+			// world's business clock.
 			at := business.Now().Add(-retention / 2)
 			draftExec(t, w.pool, "UPDATE projects SET deleted_at=$2,updated_at=$2,updated_by_id=$3 WHERE id=$1", p, at, w.ids["alice"])
 			w.send(t, "bob", http.MethodDelete, "/api/v0/issues/"+x.String(), "", 204)

@@ -127,8 +127,7 @@ func sendHoldingTheMemberships(t *testing.T, contract *apitest.Contract, pool *p
 	// req is the one backend waiting behind each held membership, known by
 	// the statement that waits (statements): River jobs of the app wait for
 	// rows too (M7 P1b spec R10). Each probe reads req's own lock of his
-	// projects in acme (deactivationRowLock): a start-time run locks each
-	// project in turn (waitForStartupRuns).
+	// projects in acme (deactivationRowLock).
 	waiter := func(holder pgx.Tx, statements ...string) uint32 {
 		t.Helper()
 		pgtest.WaitForStatementLockWaitBehind(t, pool, holder.Conn().PgConn(), 10*time.Second, statements...)

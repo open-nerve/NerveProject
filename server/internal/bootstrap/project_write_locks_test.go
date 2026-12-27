@@ -184,11 +184,13 @@ func TestWritesOnAProjectAreEachShape(t *testing.T) {
 	}
 }
 
-// holding acquires one fixture row within a bounded wait for an earlier owner.
+// holding acquires one fixture row within a bounded wait for an earlier owner,
+// once no fan-out of the fixture's writes is left to queue on it (waitForFanouts).
 // The returned transaction keeps the lock until the caller or test cleanup releases it.
 // heldBy and lockOn below retain NOWAIT for lock-property assertions.
 func holding(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) pgx.Tx {
 	t.Helper()
+	waitForFanouts(t, pool)
 	tx, err := acquireFixtureRow(t.Context(), pool, sql, args...)
 	if err != nil {
 		t.Fatal(err)

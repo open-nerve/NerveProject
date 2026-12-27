@@ -180,8 +180,7 @@ func TestWebhookEnqueueOneRowPerDeliveryInTheWritesTransaction(t *testing.T) {
 	release()
 	r.await(t, 2)
 	awaitCompleted(t, w.pool, hook.ID)
-	// nerve's own archiving of item, done 40 days before a business moment 20 days ahead and due then; on the real
-	// clock, which the app's start-time run reads, it is not due.
+	// nerve's own archiving of item, done 40 days before a business moment 20 days ahead and due then.
 	at := time.Now().Add(20 * 24 * time.Hour).UTC().Truncate(time.Microsecond)
 	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE issues SET state_id = $2, updated_at = $3 WHERE id = $1", item, w.done,
 		at.Add(-40*24*time.Hour)); err != nil {

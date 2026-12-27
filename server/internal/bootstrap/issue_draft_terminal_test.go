@@ -72,8 +72,7 @@ func testDraftWorkspaceTerminal(t *testing.T) {
 				collect := requestBackground(t, send, func() { requestRelease(t, holder) })
 				requestBlocked(t, w.pool, tx, holder.Conn().PgConn().PID(), "workspaces")
 				// The request's and the holder's own locks, of which the holder's
-				// move takes Ops FOR KEY SHARE: a start-time run locks each project
-				// in turn (waitForStartupRuns).
+				// move takes Ops FOR KEY SHARE.
 				if lock := requestFixtureRowLock(t, w.pool, w.pool, tx, holder, "projects WHERE id = $1", next); lock != "no lock" && lock != "FOR KEY SHARE" {
 					t.Fatal("request took a new project lock while waiting W", lock)
 				}
@@ -129,8 +128,7 @@ func testDraftWorkspaceTerminal(t *testing.T) {
 			var e exchange
 			collect := requestBackground(t, draftWrite(t, w, tx, &e, "PATCH", draftPath(d.ID), `{"payload":{}}`), func() { requestRelease(t, holder) })
 			requestBlocked(t, w.pool, tx, holder.Conn().PgConn().PID(), "workspaces")
-			// The request's own lock: a start-time run locks each project in turn
-			// (waitForStartupRuns).
+			// The request's own lock.
 			if requestRowLock(t, w.pool, w.pool, tx, "projects WHERE id = $1", w.web) != "no lock" {
 				t.Fatal("unexpected projects row lock")
 			}

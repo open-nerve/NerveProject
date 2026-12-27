@@ -71,8 +71,7 @@ func TestAWorkItemGoneWhileItsChangeWaitsIsNotFound(t *testing.T) {
 	w.contract.CheckRequest(t, change)
 	probe := w.observe(change)
 	changed := sendInBackground(change)
-	// The change's own wait, behind held: a start-time run queues on Web too
-	// (waitForStartupRuns).
+	// The change's own wait, behind held.
 	requestBlocked(t, w.pool, probe, held.Conn().PgConn().PID(), "projects")
 	if err := held.Commit(pgtest.Soon(t)); err != nil {
 		t.Fatal(err)

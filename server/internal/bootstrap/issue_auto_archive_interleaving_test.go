@@ -99,7 +99,7 @@ func TestAutoArchiveReadsClockAfterLock(t *testing.T) {
 	jobTx := &requestProbe{TxManager: archiveJobTx(w)}
 	job := archiveRaceJobOn(w, jobTx, c, events, nil, nil)
 	// Another backend already waits for a row when the job starts, as a
-	// start-time run or a worker of the app may: the wait observed is the job's.
+	// worker of the app may: the wait observed is the job's.
 	walts := holding(t, w.pool, "SELECT 1 FROM users WHERE id = $1 FOR UPDATE", w.ids["walt"])
 	queuedRun(t, w.pool, walts.Conn().PgConn().PID(), "SELECT 1 FROM users WHERE id = $1 FOR UPDATE", w.ids["walt"])
 	n := 0

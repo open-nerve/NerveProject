@@ -25,7 +25,6 @@ import (
 func TestTransferCycleIssuesRefusalsThroughTheApp(t *testing.T) {
 	t.Parallel()
 	w, now := newNoonWorld(t)
-	waitForStartupRuns(t, w.pool)
 	w.turnCyclesOn(t, w.web)
 	w.adminGuest(t)
 	day := func(days int) string { return shanghaiDay(t, now, days) }

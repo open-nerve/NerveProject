@@ -132,6 +132,7 @@ func TestRunStopsTheCallLogWithinItsBound(t *testing.T) {
 		t.Errorf("newApp bounds the call log's stop by %s, want 5s", a.callLogStopTimeout)
 	}
 	a.callLogStopTimeout, a.callFlushEvery = 300*time.Millisecond, time.Hour
+	idleSchedules(t, cfg) // among them the expiry of the calls, which deletes from the table locked below
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
@@ -157,8 +158,6 @@ func TestRunStopsTheCallLogWithinItsBound(t *testing.T) {
 		t.Fatalf("PATCH /me = %d %s", res.StatusCode, out)
 	}
 	pool := openPool(t, url)
-	// The expiry at start deletes from the table too: done before the lock.
-	waitForCompletedKinds(t, pool, map[string]int{expireLogsKind: 1}, &logs)
 	holder, err := pool.Begin(context.Background())
 	if err != nil {
 		t.Fatal(err)

@@ -9,17 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	assetriver "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/river"
-	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
-
-// purgeLateDeletionNeeds is how long after its app starts a subtest of
-// TestPurgeParentCascadesUnprocessedIssueRows must not meet another asset
-// cleanup: five times its longest run (8.1 s in five local runs; CI prints
-// no per-test time), rounded up to a minute, and never under two minutes, so
-// that a one-minute cleanup interval fails the guard (M7-M8-07.3).
-const purgeLateDeletionNeeds = 2 * time.Minute
 
 // This is an isolated storage state: only the parent tombstone is written.
 // Asset recovery must finish before the protected parent CASCADE proceeds.
@@ -29,11 +20,11 @@ func TestPurgeParentCascadesUnprocessedIssueRows(t *testing.T) {
 	t.Parallel()
 	for _, parent := range []string{"projects", "workspaces"} {
 		t.Run(parent, func(t *testing.T) {
-			var interval time.Duration
-			w := newRetentionWorldWith(t, func(cfg *config.Config) { interval = cfg.Files.CleanupInterval })
-			if interval < purgeLateDeletionNeeds {
-				t.Fatalf("M7-M8-07.3: the next asset cleanup (every %s) must stay out of this test's %s window", interval, purgeLateDeletionNeeds)
-			}
+			// Its schedule of the asset cleanup is idle: such a run, after the
+			// tombstones, would recover the 61-day parent's assets at the
+			// parent's stamp, and the first pass below would meet them recovered
+			// instead of blocking.
+			w := newRetentionWorld(t)
 			registerAccount(t, w.contract, w.base, "member@example.com")
 			var parents []uuid.UUID
 			for _, slug := range []string{"old", "recent", "kept"} {
@@ -46,12 +37,6 @@ func TestPurgeParentCascadesUnprocessedIssueRows(t *testing.T) {
 				}
 				parents = append(parents, id)
 			}
-			// The app's start-time asset cleanup completes before any snapshot;
-			// its next run is an interval away, which the guard above keeps
-			// beyond this subtest's window. Run after the tombstones, it would
-			// recover the 61-day parent's assets at the parent's stamp, and the
-			// first pass below would meet them recovered instead of blocking.
-			waitForCompletedKinds(t, w.pool, map[string]int{assetriver.CleanupKind: 1}, &lockedBuffer{})
 			keys := keysTo(t, w.pool, parent)
 			// Every FK endpoint has fixture rows, including comment_reactions and
 			// drafts. Record IDs now so an absent parent cannot hide surviving children.

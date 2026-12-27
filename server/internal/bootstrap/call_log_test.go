@@ -316,7 +316,6 @@ func TestTheCallLogSkipsWhatItCannotSee(t *testing.T) {
 func TestACallWhoseClientLeftWhileItWaitedIsLoggedAs499(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)
-	waitForStartupRuns(t, w.pool) // of the jobs, which wait for a project's row too
 	for _, tt := range []struct {
 		parent         string
 		id             uuid.UUID
