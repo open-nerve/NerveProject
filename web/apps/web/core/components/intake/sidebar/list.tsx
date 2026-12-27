@@ -127,7 +127,9 @@ export const IntakeList = observer(function IntakeList(props: Props) {
       <div ref={setEnd}>
         {cursor &&
           (failure?.page === page ? (
-            <ReadFailure error={failure.error} onRetry={readMore} />
+            <div className="px-2 py-4">
+              <ReadFailure error={failure.error} onRetry={readMore} />
+            </div>
           ) : (
             <Loader className="mx-auto w-full space-y-4 px-2 py-4">
               <Loader.Item height="64px" width="w-100" />
