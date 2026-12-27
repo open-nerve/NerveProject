@@ -47,6 +47,16 @@ it.each(["success", "error"] as const)("ignores old %s after a new directory has
   expect(rendered).not.toContain("Old");
 });
 
+it("gives at once what a new directory gives at once: what is chosen keeps its name meanwhile", async () => {
+  const directory = (label: string): Config => ({
+    type: FILTER_FIELD_TYPE.SINGLE_SELECT,
+    getOptions: () => options(label),
+  });
+  await render(directory("Old"));
+  await render(directory("New"));
+  expect(rendered).toEqual(["Old", "New"]);
+});
+
 it("hides a previous array immediately and captures synchronous throws as retryable reads", async () => {
   await render({ type: FILTER_FIELD_TYPE.SINGLE_SELECT, getOptions: options("Old") });
   const held = heldChange<IFilterOption<string>[]>();

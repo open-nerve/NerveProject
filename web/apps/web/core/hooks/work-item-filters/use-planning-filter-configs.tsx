@@ -131,5 +131,5 @@ export function usePlanningFilterConfigs({
     [moduleLabel, modulesOffered, listedModules, archivedModules, heldModules, getModuleById, caption, noModule]
   );
 
-  return [cycleFilterConfig, moduleFilterConfig];
+  return useMemo(() => [cycleFilterConfig, moduleFilterConfig], [cycleFilterConfig, moduleFilterConfig]);
 }
