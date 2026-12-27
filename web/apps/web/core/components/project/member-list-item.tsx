@@ -23,7 +23,7 @@ type Props = {
   workspaceSlug: string;
 };
 
-export const ProjectMemberListItem = observer(function ProjectMemberListItem(props: Props) {
+export const ProjectMembersTable = observer(function ProjectMembersTable(props: Props) {
   const { memberDetails, projectId, workspaceSlug } = props;
   // store hooks
   const { data: currentUser } = useUser();

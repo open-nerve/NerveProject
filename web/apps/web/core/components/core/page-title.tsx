@@ -8,7 +8,6 @@ import { useEffect } from "react";
 
 type PageHeadTitleProps = {
   title?: string;
-  description?: string;
 };
 
 export function PageHead(props: PageHeadTitleProps) {

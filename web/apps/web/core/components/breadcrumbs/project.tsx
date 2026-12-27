@@ -8,13 +8,11 @@ import { observer } from "mobx-react";
 import { Logo } from "@nerve/propel/emoji-icon-picker";
 import { ProjectsOutline } from "@makeplane/propel/icons";
 // nerve imports
-import type { ICustomSearchSelectOption } from "@nerve/types";
 import { BreadcrumbNavigationSearchDropdown, Breadcrumbs } from "@nerve/ui";
 import { SwitcherLabel } from "@/components/common/switcher-label";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useNavigate } from "react-router";
-import type { Project } from "@nerve/api-client";
 
 type TProjectBreadcrumbProps = {
   workspaceSlug: string;
@@ -29,55 +27,45 @@ export const ProjectBreadcrumb = observer(function ProjectBreadcrumb(props: TPro
   const { joinedProjectIds, getProjectById } = useProject();
   const currentProjectDetails = getProjectById(projectId);
 
-  // store hooks
-
   if (!currentProjectDetails) return null;
 
   // derived values
-  const switcherOptions = joinedProjectIds
-    .map((targetProjectId) => {
-      const project = getProjectById(targetProjectId);
-      return {
-        value: targetProjectId,
-        query: project?.name,
-        content: (
-          <SwitcherLabel
-            name={project?.name}
-            logo_props={project?.logo_props}
-            LabelIcon={ProjectsOutline}
-            type="material"
-          />
-        ),
-      };
-    })
-    .filter((option) => option !== undefined) as ICustomSearchSelectOption[];
-
-  // helpers
-  // oxlint-disable-next-line unicorn/consistent-function-scoping
-  const renderIcon = (projectDetails: Project) => (
-    <span className="grid size-4 flex-shrink-0 place-items-center">
-      <Logo logo={projectDetails.logo_props} size={14} />
-    </span>
-  );
+  const switcherOptions = joinedProjectIds.map((targetProjectId) => {
+    const project = getProjectById(targetProjectId);
+    return {
+      value: targetProjectId,
+      query: project?.name ?? "",
+      content: (
+        <SwitcherLabel
+          name={project?.name}
+          logo_props={project?.logo_props}
+          LabelIcon={ProjectsOutline}
+          type="material"
+        />
+      ),
+    };
+  });
 
   return (
-    <>
-      <Breadcrumbs.Item
-        component={
-          <BreadcrumbNavigationSearchDropdown
-            selectedItem={currentProjectDetails.id}
-            navigationItems={switcherOptions}
-            onChange={(value: string) => {
-              navigate(`/${workspaceSlug}/projects/${value}/issues`);
-            }}
-            title={currentProjectDetails?.name}
-            icon={renderIcon(currentProjectDetails)}
-            handleOnClick={() => navigate(`/${workspaceSlug}/projects/${currentProjectDetails.id}/issues`)}
-            shouldTruncate
-          />
-        }
-        showSeparator={false}
-      />
-    </>
+    <Breadcrumbs.Item
+      component={
+        <BreadcrumbNavigationSearchDropdown
+          selectedItem={currentProjectDetails.id}
+          navigationItems={switcherOptions}
+          onChange={(value: string) => {
+            navigate(`/${workspaceSlug}/projects/${value}/issues`);
+          }}
+          title={currentProjectDetails.name}
+          icon={
+            <span className="grid size-4 flex-shrink-0 place-items-center">
+              <Logo logo={currentProjectDetails.logo_props} size={14} />
+            </span>
+          }
+          handleOnClick={() => navigate(`/${workspaceSlug}/projects/${currentProjectDetails.id}/issues`)}
+          shouldTruncate
+        />
+      }
+      showSeparator={false}
+    />
   );
 });

@@ -38,7 +38,7 @@ export const MemberHeaderColumn = observer(function MemberHeaderColumn(props: Pr
 
   const activeSortingProperty = displayFilters?.order_by;
 
-  const handleOrderBy = (order: TMemberOrderByOptions, _itemKey: keyof IProjectMemberDisplayProperties) => {
+  const handleOrderBy = (order: TMemberOrderByOptions) => {
     handleDisplayFilterUpdate({ order_by: order });
   };
 
@@ -75,7 +75,7 @@ export const MemberHeaderColumn = observer(function MemberHeaderColumn(props: Pr
     >
       {propertyDetails.isSortingAllowed && (
         <>
-          <CustomMenu.MenuItem onClick={() => handleOrderBy(propertyDetails.ascendingOrderKey, property)}>
+          <CustomMenu.MenuItem onClick={() => handleOrderBy(propertyDetails.ascendingOrderKey)}>
             <div
               className={`flex items-center justify-between gap-1.5 px-1 ${
                 activeSortingProperty === propertyDetails.ascendingOrderKey
@@ -93,7 +93,7 @@ export const MemberHeaderColumn = observer(function MemberHeaderColumn(props: Pr
             </div>
           </CustomMenu.MenuItem>
 
-          <CustomMenu.MenuItem onClick={() => handleOrderBy(propertyDetails.descendingOrderKey, property)}>
+          <CustomMenu.MenuItem onClick={() => handleOrderBy(propertyDetails.descendingOrderKey)}>
             <div
               className={`flex items-center justify-between gap-1.5 px-1 ${
                 activeSortingProperty === propertyDetails.descendingOrderKey

@@ -27,8 +27,8 @@ export const GeneralProjectSettingsControlSection = observer(function GeneralPro
 ) {
   const { projectId } = props;
   // states
-  const [selectProject, setSelectedProject] = useState<string | null>(null);
-  const [archiveProject, setArchiveProject] = useState<boolean>(false);
+  const [archiveProject, setArchiveProject] = useState(false);
+  const [deleteProject, setDeleteProject] = useState(false);
   // params
   const { workspaceSlug } = useParams();
   // store hooks: the route's project
@@ -50,9 +50,8 @@ export const GeneralProjectSettingsControlSection = observer(function GeneralPro
           archive
         />
       )}
-      <DeleteProjectModal project={project} isOpen={Boolean(selectProject)} onClose={() => setSelectedProject(null)} />
+      <DeleteProjectModal project={project} isOpen={deleteProject} onClose={() => setDeleteProject(false)} />
       <div className="rounded-lg border border-subtle bg-layer-2">
-        {/* Project Selector */}
         <SettingsBoxedControlItem
           className="rounded-b-none border-0 border-b"
           title={t("archive")}
@@ -63,13 +62,12 @@ export const GeneralProjectSettingsControlSection = observer(function GeneralPro
             </Button>
           }
         />
-        {/* Format Selector */}
         <SettingsBoxedControlItem
           className="rounded-t-none border-0"
           title={t("delete")}
           description={t("project_dialogs.delete.description")}
           control={
-            <Button variant="error-outline" onClick={() => setSelectedProject(project.id)}>
+            <Button variant="error-outline" onClick={() => setDeleteProject(true)}>
               {t("delete")}
             </Button>
           }

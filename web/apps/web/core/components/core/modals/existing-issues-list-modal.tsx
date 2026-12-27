@@ -287,12 +287,7 @@ const ExistingIssuesSelection = observer(function ExistingIssuesSelection({
               {exclusion.hint}
             </p>
           ) : (
-            <IssueSearchModalEmptyState
-              issueCount={issues.length}
-              searchTerm={term}
-              debouncedSearchTerm={term}
-              isSearching={false}
-            />
+            <IssueSearchModalEmptyState issueCount={issues.length} searchTerm={term} />
           ))}
       </Combobox>
       <div className="flex items-center justify-between p-3">

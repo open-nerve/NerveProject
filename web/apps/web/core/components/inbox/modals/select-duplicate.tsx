@@ -124,12 +124,7 @@ const DuplicateSelection = observer(function DuplicateSelection(props: Props) {
           </p>
         )}
         {!search.loading && search.error === undefined && issues.length === 0 && (
-          <IssueSearchModalEmptyState
-            issueCount={issues.length}
-            searchTerm={term}
-            debouncedSearchTerm={term}
-            isSearching={false}
-          />
+          <IssueSearchModalEmptyState issueCount={issues.length} searchTerm={term} />
         )}
         <Combobox.Options
           as="ul"

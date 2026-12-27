@@ -130,12 +130,7 @@ const ParentIssuesListContent = observer(function ParentIssuesListContent({
             <Loader.Item height="40px" />
           </Loader>
         ) : search.error === undefined && issues.length === 0 ? (
-          <IssueSearchModalEmptyState
-            issueCount={issues.length}
-            searchTerm={term}
-            debouncedSearchTerm={term}
-            isSearching={false}
-          />
+          <IssueSearchModalEmptyState issueCount={issues.length} searchTerm={term} />
         ) : null}
         <Combobox.Options
           as="ul"

@@ -35,7 +35,7 @@ export type TWorkItemStateDropdownBaseProps = TDropdownProps & {
   value: string | undefined | null;
 };
 
-/** The Popover owns the one native trigger; the Combobox is only the search and options in its panel. */
+/** A work item's state, picked from a searchable list: its one button is the select's (CustomSearchSelect). */
 export const WorkItemStateDropdownBase = observer(function WorkItemStateDropdownBase(
   props: TWorkItemStateDropdownBaseProps
 ) {

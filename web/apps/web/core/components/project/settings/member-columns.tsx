@@ -7,7 +7,6 @@
 import { observer } from "mobx-react";
 import { Link } from "react-router";
 import { CircleMinus } from "lucide-react";
-import { Disclosure } from "@headlessui/react";
 // nerve imports
 import { ROLE_DETAILS } from "@nerve/constants";
 import type { ProjectRole } from "@nerve/api-client";
@@ -45,41 +44,37 @@ export const NameColumn = observer(function NameColumn(props: NameProps) {
   const { display_name, email, first_name, id, last_name } = rowData.member;
 
   return (
-    <Disclosure>
-      {() => (
-        <div className="group relative">
-          <div className="flex w-72 items-center gap-2">
-            <div className="flex flex-1 items-center gap-x-2 gap-y-2">
-              <Link to={`/${workspaceSlug}/profile/${id}`}>
-                <ProfileImage
-                  source={{ kind: "member", workspaceID: imageWorkspace?.id ?? "", memberID: id }}
-                  alt={display_name || email || ""}
-                  className="relative flex size-6 items-center justify-center rounded-full bg-layer-3 object-cover text-11 text-tertiary capitalize"
-                  fallback={(email ?? display_name ?? "?")[0]}
-                />
-              </Link>
-              {first_name} {last_name}
-            </div>
-            {(own || removable) && (
-              <CustomMenu
-                ellipsis
-                ariaLabel={t("common.item_options", { name: display_name })}
-                buttonClassName="p-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
-                optionsClassName="p-1.5"
-                placement="bottom-end"
-              >
-                <CustomMenu.MenuItem onClick={() => setRemoveMemberModal(rowData)}>
-                  <div className="flex items-center gap-x-1 font-medium text-danger-primary">
-                    <CircleMinus className="size-3.5 flex-shrink-0" />
-                    {t(own ? "leave" : "remove")}
-                  </div>
-                </CustomMenu.MenuItem>
-              </CustomMenu>
-            )}
-          </div>
+    <div className="group relative">
+      <div className="flex w-72 items-center gap-2">
+        <div className="flex flex-1 items-center gap-x-2 gap-y-2">
+          <Link to={`/${workspaceSlug}/profile/${id}`}>
+            <ProfileImage
+              source={{ kind: "member", workspaceID: imageWorkspace?.id ?? "", memberID: id }}
+              alt={display_name || email || ""}
+              className="relative flex size-6 items-center justify-center rounded-full bg-layer-3 object-cover text-11 text-tertiary capitalize"
+              fallback={(email ?? display_name ?? "?")[0]}
+            />
+          </Link>
+          {first_name} {last_name}
         </div>
-      )}
-    </Disclosure>
+        {(own || removable) && (
+          <CustomMenu
+            ellipsis
+            ariaLabel={t("common.item_options", { name: display_name })}
+            buttonClassName="p-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+            optionsClassName="p-1.5"
+            placement="bottom-end"
+          >
+            <CustomMenu.MenuItem onClick={() => setRemoveMemberModal(rowData)}>
+              <div className="flex items-center gap-x-1 font-medium text-danger-primary">
+                <CircleMinus className="size-3.5 flex-shrink-0" />
+                {t(own ? "leave" : "remove")}
+              </div>
+            </CustomMenu.MenuItem>
+          </CustomMenu>
+        )}
+      </div>
+    </div>
   );
 });
 

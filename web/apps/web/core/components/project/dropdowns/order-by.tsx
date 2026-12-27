@@ -33,19 +33,10 @@ export function ProjectOrderByDropdown(props: Props) {
     <CustomMenu
       className={`${isMobile ? "flex w-full justify-center" : ""}`}
       customButton={
-        <>
-          {isMobile ? (
-            <div className={getButtonStyling("secondary", "lg")}>
-              <SortDescendingOutline className="size-3.5 shrink-0" />
-              {orderByDetails && t(orderByDetails?.i18n_label)}
-            </div>
-          ) : (
-            <div className={getButtonStyling("secondary", "lg")}>
-              <SortDescendingOutline className="size-3.5 shrink-0" />
-              {orderByDetails && t(orderByDetails?.i18n_label)}
-            </div>
-          )}
-        </>
+        <div className={getButtonStyling("secondary", "lg")}>
+          <SortDescendingOutline className="size-3.5 shrink-0" />
+          {orderByDetails && t(orderByDetails.i18n_label)}
+        </div>
       }
       placement="bottom-end"
       closeOnSelect
