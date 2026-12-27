@@ -6,6 +6,7 @@ import { createIssueComment } from "../../fixtures/comments";
 import { failedLoads, recordApi, seenBy, tabKey } from "../../fixtures/cycle-pages";
 import { shownWithin } from "../../fixtures/dialogs";
 import { submitIntakeIssue, triageIntakeIssue } from "../../fixtures/intake";
+import { createIssue } from "../../fixtures/issues";
 import { cardButton, embedClose, listedIds, listRegion, opened, previewOf } from "../../fixtures/intake-embed";
 import { expectLanded, focusedName, NARROW, optionsOf, tabTo } from "../../fixtures/intake-focus";
 import {
@@ -27,17 +28,17 @@ import { notificationsSent } from "../../fixtures/notifications";
 import { answerTo, expectPopupBesideButton, moveWithinApp } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
-// H10's page version, a work item of a project's intake embedded in the notifications page (M7 design 2, 3.5; P5b
-// spec 2.5, R16–R18, R26, R27, R30; re-95 I3, O5, O7): a notification of one not accepted (pending, snoozed, declined)
+// H10's page version, a work item of a project's intake embedded in the notifications page (M7 design 2, 3.5; P5b spec
+// 2.5, R16–R18, R26, R27, R30; re-95 I3, O5, O7): a notification of one not accepted (pending, snoozed, declined)
 // embeds the intake's detail in the preview, its header the intake's (its status, copy, open, the triages its caller is
 // offered) and a Close, never previous or next, ↑ and ↓ stepping nowhere; its labels and assignees show, and the accept
 // modal's state has its default, the embed outside any project's pages. Triaged there, the selection stays, the list
 // does not change, and the embed shows the new status, the focus on its primary action, else on its region; the
-// project's intake turned off, it offers copy and its Close alone (T11 m2). One accepted is peeked at. Every leaving
-// of the notification (the embed's Close, its deletion, the peek's close) clears the selection, the focus on the
-// card's main button, or, the card no longer listed, on the list. The embed reads the work item twice (the preview's
-// read that judges it, then its own: P5b R16, re-95 O1), the peek once. H20 (page): the browse page of a work item in
-// the intake gives way to the intake page selecting it, in its tab (R14), Back never returning to it.
+// project's intake turned off, it offers copy and its Close alone (T11 m2). One accepted is peeked at. Every leaving of
+// the notification (the embed's Close, its deletion, the peek's close and its deletion) clears the selection, the focus
+// on the card's main button, or, the card no longer listed, on the list. The embed reads the work item twice (the
+// preview's read that judges it, then its own: P5b R16, re-95 O1), the peek once. H20 (page): the browse page of a work
+// item in the intake gives way to the intake page selecting it, in its tab (R14), Back never returning to it.
 
 /** The text of a notification of a work item's assignment to Alice by Bob. */
 const BOB_ASSIGNED_ALICE = "Bob assigned Alice";
@@ -240,7 +241,7 @@ test("H10 (page): bob, Web's member, opens the notifications of a pending, a dec
   });
 });
 
-test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clears the selection, the focus on the card's main button; a deletion, the same; Close once the tab no longer lists the card, the focus on the list; Open, on a pending one, goes to the intake page selecting it", async ({
+test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clears the selection, the focus on the card's main button; a deletion, the same, as is that of a work item peeked at; Close once the tab no longer lists the card, the focus on the list; Open, on a pending one, goes to the intake page selecting it", async ({
   api,
   browserName,
   signedInPage,
@@ -251,7 +252,9 @@ test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clea
   const two = await forAlice("Two");
   const three = await forAlice("Three");
   const four = await forAlice("Four");
-  await notificationsSent(api, alice.token, slug, 8);
+  // not of the intake: peeked at
+  const five = await createIssue(api, bob.token, web.id, { name: "Five", assignee_ids: [alice.id] });
+  await notificationsSent(api, alice.token, slug, 10);
 
   const page = await signedInPage(alice.tokens);
   const watch = await watchPage(page);
@@ -286,6 +289,23 @@ test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clea
   await expectNothingSelected(page);
   await expect.poll(() => focusedName(page)).toContain("WEB-2 Two");
   await expectLanded(card(two));
+
+  // Five, peeked at, deleted from its menu: the same.
+  await card(five).click();
+  const peekOptions = previewOf(page).getByRole("button", { name: "Options: Five", exact: true });
+  await peekOptions.click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  const taken = await answerTo(page, "DELETE", `/api/v0/issues/${five.id}`, () =>
+    page
+      .getByRole("dialog", { name: "Delete Work item", exact: true })
+      .getByRole("button", { name: "Delete", exact: true })
+      .click()
+  );
+  expect(taken.status()).toBe(204);
+  await expect(peekOptions).toHaveCount(0);
+  await expectNothingSelected(page);
+  await expect.poll(() => focusedName(page)).toContain("WEB-5 Five");
+  await expectLanded(card(five));
 
   // Three, then the mentions tab, which lists none of them: still embedded; closed by the pointer, the focus on the
   // tab's list.

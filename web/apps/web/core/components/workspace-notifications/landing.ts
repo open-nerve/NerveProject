@@ -21,12 +21,13 @@ export type NotificationLanding = {
 /**
  * The notifications page's landing of the focus as its preview leaves the notification selected (P5b spec 2.5, R26;
  * re-95 I3, O7): the embed's close, its deletion and a work item it cannot show; the close of the preview's failure;
- * the plain peek's close. Only while the selection is still that notification, the selection is cleared; a microtask
- * after the commit that clears it (after Headless UI gives the focus back to what had it as a dialog unmounts, a
- * microtask after that unmount's effects), the focus lands on the main button of the notification's card (its first,
- * the list's own way: data-notification-id), else, the card gone (the selection stays as the tab and the filters
- * change), on the list's region (data-notification-list), else, the list not drawn (its read failed or is out), on the
- * preview's region; never on the page's body. NotificationsRoot holds it, which the preview's leaving never unmounts.
+ * the plain peek's close and its deletion. Only while the selection is still that notification, the selection is
+ * cleared; a microtask after the commit that clears it (after Headless UI gives the focus back to what had it as a
+ * dialog unmounts, a microtask after that unmount's effects), the focus lands on the main button of the notification's
+ * card (its first, the list's own way: data-notification-id), else, the card gone (the selection stays as the tab and
+ * the filters change), on the list's region (data-notification-list), else, the list not drawn (its read failed or is
+ * out), on the preview's region; never on the page's body. NotificationsRoot holds it, which the preview's leaving
+ * never unmounts.
  */
 export function useNotificationLanding(): NotificationLanding {
   const { selected, clearSelection } = useNotificationPageState();

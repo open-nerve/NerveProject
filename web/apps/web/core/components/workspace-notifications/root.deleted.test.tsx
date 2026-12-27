@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-// A work item deleted in the notifications page's preview, and another notification of it selected after: the preview
-// says that it is gone, beside its Close, never a blank pane. The stores, over a fake nerve, the page, its preview, the
-// peek with its header, its menu and its dialog are real; the list, the peek's body, the edit form and the intake's
-// detail are stand-ins.
+// A work item deleted in the notifications page's preview, the notification's or one opened from it: the notification is
+// left, as by the preview's close, its card focused. Another notification of it selected after: the preview says that it
+// is gone, beside its Close, never a blank pane. The stores, over a fake nerve, the page, its preview, the peek with its
+// header, its menu and its dialog are real; the list, the peek's body, the edit form and the intake's detail are
+// stand-ins.
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -48,7 +49,6 @@ function List() {
   );
 }
 
-const X = "/api/v0/issues/x";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
 let renderer: ReturnType<typeof createRoot>;
@@ -67,16 +67,19 @@ beforeEach(async () => {
   tab = await issueStoreTab();
   const creator = accountOf("creator");
   await seedAccount(tab.nerve, tab.app.user, creator);
-  let deleted = false;
+  const deleted = new Set<string>();
   tab.nerve.respond = (call) => {
-    if (call.method === "DELETE" && call.path === X) {
-      deleted = true;
+    const id = /^\/api\/v0\/issues\/([xy])$/.exec(call.path)?.[1];
+    if (id === undefined) call.answer(json(200, { data: [], next_cursor: null }));
+    else if (call.method === "DELETE") {
+      deleted.add(id);
       call.answer(noContent());
-    } else if (call.path === X)
+    } else
       call.answer(
-        deleted ? problem(404, "issue.not_found") : json(200, { ...issueDetailOf("x"), created_by_id: creator.id })
+        deleted.has(id)
+          ? problem(404, "issue.not_found")
+          : json(200, { ...issueDetailOf(id), created_by_id: creator.id })
       );
-    else call.answer(json(200, { data: [], next_cursor: null }));
   };
   host = document.createElement("div");
   document.body.append(host);
@@ -125,15 +128,71 @@ const press = (name: string, event: Event = new MouseEvent("click", { bubbles: t
 const preview = () => host.querySelector<HTMLElement>('section[aria-label="notification.a11y.preview"]')!;
 const failure = () => preview().querySelector('[role="alert"]')?.textContent ?? "";
 
-it("another notification of a work item deleted in the preview says that it is gone, and can be left", async () => {
-  await press("first");
+/** Deletes the work item the preview peeks at, from the menu of its header. */
+async function deletePeeked(id: string) {
   expect(preview().textContent).toContain("the body");
-  await press("common.options: x", new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  await press(`common.options: ${id}`, new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   await press("common.actions.delete");
   await press("delete");
-  expect(tab.app.issue.issues.held("x")).toBeNull();
-  expect(preview().textContent).not.toContain("the body");
+}
+/** Opens the work item y in the preview, as a sub-item's row does. */
+const openY = () =>
+  act(async () => {
+    tab.app.issue.issueDetail.setPeekIssue({ workspaceSlug: "ws", projectId: "A", issueId: "y" });
+    await vi.advanceTimersByTimeAsync(100);
+  });
+/** Answers the deletions by hold, the rest as before. */
+function onDelete(hold: (call: Parameters<NonNullable<typeof tab.nerve.respond>>[0]) => void) {
+  const { respond } = tab.nerve;
+  tab.nerve.respond = (call) => (call.method === "DELETE" ? hold(call) : respond?.(call));
+}
 
+it("a work item deleted in the preview leaves its notification: nothing is selected, the focus on its card", async () => {
+  const nothingSelected = preview().innerHTML;
+  await press("first");
+  await deletePeeked("x");
+  expect(tab.app.issue.issues.held("x")).toBeNull();
+  expect(preview().innerHTML).toBe(nothingSelected);
+  expect(document.activeElement).toBe(named("first"));
+});
+
+it("so does one opened from the notification's, deleted there", async () => {
+  const nothingSelected = preview().innerHTML;
+  await press("first");
+  await openY();
+  await deletePeeked("y");
+  expect(tab.app.issue.issues.held("y")).toBeNull();
+  expect(preview().innerHTML).toBe(nothingSelected);
+  expect(document.activeElement).toBe(named("first"));
+});
+
+it("a deletion confirmed once the preview shows another work item leaves that one shown", async () => {
+  let confirm: (() => void) | undefined;
+  onDelete((call) => {
+    confirm = () => call.answer(noContent());
+  });
+  await press("first");
+  await deletePeeked("x");
+  await openY();
+  await act(async () => {
+    confirm!();
+    await vi.advanceTimersByTimeAsync(100);
+  });
+  expect(tab.app.issue.issues.held("x")).toBeNull();
+  expect(preview().textContent).toContain("the body");
+  expect(named("common.options: y")).toBeDefined();
+});
+
+it("a refused deletion leaves the preview as it is, its notification selected", async () => {
+  onDelete((call) => call.answer(problem(403, "forbidden")));
+  await press("first");
+  await deletePeeked("x");
+  expect(preview().textContent).toContain("the body");
+});
+
+it("another notification of a work item deleted in the preview says that it is gone, and can be left", async () => {
+  await press("first");
+  await deletePeeked("x");
   await press("second");
   expect(failure()).toContain("errors.issue_not_found");
   await press("common.close_peek_view");
