@@ -80,7 +80,7 @@ SELECT EXISTS (
       AND m.is_active AND m.deleted_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM project_members a
                       WHERE a.project_id = m.project_id AND a.member_id <> m.member_id AND a.role = sqlc.arg(admin)::smallint
-                        AND a.is_active                        AND a.deleted_at IS NULL)
+                        AND a.is_active AND a.deleted_at IS NULL)
       AND EXISTS (SELECT 1 FROM project_members o
                   WHERE o.project_id = m.project_id AND o.member_id <> m.member_id AND o.is_active AND o.deleted_at IS NULL));
 

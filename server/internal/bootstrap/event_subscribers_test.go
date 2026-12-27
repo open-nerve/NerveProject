@@ -31,7 +31,7 @@ func TestTheAppsEventSubscribers(t *testing.T) {
 	want := []row{
 		{"issue_attachment_changes", one, []string{"asset.attachment_added", "asset.attachment_deleted"}},
 		{"crawl_on_link_change", one, []string{"issue.link_created", "issue.link_updated"}},
-		{"delete_rows_on_deletion", one, gone},
+		{"issue_delete_rows_on_deletion", one, gone},
 		{"issue_membership_removals", one, []string{"planning.cycle_deleted", "planning.module_deleted"}},
 		{"planning_delete_rows_on_deletion", one, gone},
 		{"asset_rows_on_deletion", one, []string{"issue.deleted", "issue.comment_deleted"}},

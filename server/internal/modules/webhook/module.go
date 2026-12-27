@@ -90,10 +90,10 @@ type ExpiringLogs interface {
 }
 
 // Provide builds, over pool, the webhook module's purge; the delivery log's
-// expiry (M8 P2c spec §2.7); and the store its two subscribers read and write through in the
-// publishing transaction (Subscribers): the deletion of a deleted
-// workspace's webhooks and the pending rows of a publication's deliveries
-// with their chains (M8 P2d spec §2.8).
+// expiry (M8 P2c spec §2.7); and the store its two subscribers read and write
+// through in the publishing transaction (Subscribers): the deletion of a
+// deleted workspace's webhooks and the pending rows of a publication's
+// deliveries with their chains (M8 P2d spec §2.8).
 func Provide(pool *pgxpool.Pool) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{

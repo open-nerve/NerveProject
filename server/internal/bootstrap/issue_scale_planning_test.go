@@ -163,8 +163,7 @@ type scalePlanningJob struct {
 }
 
 // scalePlanningJobs finds each deleted project's one planning.delete_rows
-// job, enqueued in its deletion's transaction (planning/app/
-// delete_rows_on_deletion.go).
+// job, enqueued in its deletion's transaction (planning.Subscribers).
 func scalePlanningJobs(t *testing.T, w issueWorld, projects []scaleProject) []scalePlanningJob {
 	t.Helper()
 	jobs := make([]scalePlanningJob, 0, len(projects))
