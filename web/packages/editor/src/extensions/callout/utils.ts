@@ -5,6 +5,7 @@
  */
 
 // nerve imports
+import { siteStorage } from "@nerve/hooks";
 import type { TLogoProps } from "@nerve/types";
 // types
 import type { TCalloutBlockAttributes, TCalloutBlockEmojiAttributes, TCalloutBlockIconAttributes } from "./types";
@@ -68,37 +69,24 @@ export const getStoredLogo = (): TStoredLogoValue => {
     [ECalloutAttributeNames.EMOJI_URL]: DEFAULT_CALLOUT_BLOCK_ATTRIBUTES[ECalloutAttributeNames.EMOJI_URL],
   };
 
-  if (typeof window !== "undefined") {
-    const storedData = localStorage.getItem("editor-calloutComponent-logo");
-    if (storedData) {
-      const storedLogo = storedLogoAttributes(storedData);
-      if (storedLogo) return storedLogo;
-      console.error(`Invalid stored callout logo, stored value- ${storedData}`);
-      localStorage.removeItem("editor-calloutComponent-logo");
-    }
+  const storedData = siteStorage.getItem("editor-calloutComponent-logo");
+  if (storedData) {
+    const storedLogo = storedLogoAttributes(storedData);
+    if (storedLogo) return storedLogo;
+    console.error(`Invalid stored callout logo, stored value- ${storedData}`);
+    siteStorage.removeItem("editor-calloutComponent-logo");
   }
   // fallback values
   return fallBackValues;
 };
 // function to update the stored logo on local storage
 export const updateStoredLogo = (value: TLogoProps): void => {
-  if (typeof window === "undefined") return;
-  localStorage.setItem("editor-calloutComponent-logo", JSON.stringify(value));
+  siteStorage.setItem("editor-calloutComponent-logo", JSON.stringify(value));
 };
 // function to get the stored background color from local storage
-export const getStoredBackgroundColor = (): string | null => {
-  if (typeof window !== "undefined") {
-    return localStorage.getItem("editor-calloutComponent-background") ?? "";
-  }
-  return null;
-};
+export const getStoredBackgroundColor = (): string => siteStorage.getItem("editor-calloutComponent-background") ?? "";
 // function to update the stored background color on local storage
 export const updateStoredBackgroundColor = (value: string | null): void => {
-  if (typeof window === "undefined") return;
-  if (value === null) {
-    localStorage.removeItem("editor-calloutComponent-background");
-    return;
-  } else {
-    localStorage.setItem("editor-calloutComponent-background", value);
-  }
+  if (value === null) siteStorage.removeItem("editor-calloutComponent-background");
+  else siteStorage.setItem("editor-calloutComponent-background", value);
 };

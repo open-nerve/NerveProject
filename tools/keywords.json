@@ -4089,6 +4089,50 @@
           ]
         }
       }
+    },
+    {
+      "id": "site-storage",
+      "phase": "M8/P7",
+      "why": "站内存储只经 @nerve/hooks 的 siteStorage（site-storage.ts）：用户或策略可以不许本站存数据，这时读 localStorage 这个属性本身就抛错，存满了写也抛错；直接用它的地方各自接或不接，漏接的一处就让页面的那一块坏掉（插入标注块原先就是这样）。siteStorage 在浏览器不存时改由页面的内存记着。sessionStorage 同样会抛，没有共用的一层。规则管应用与各包的源码；行首是注释的行、测试与替身不算，site-storage.ts 自己放行。确有理由直接用的写例外",
+      "files": {
+        "source": "^web/(?!packages/hooks/src/site-storage\\.ts$)(?!.*\\.test\\.[jt]sx?$)(?!.*/fake-[^/]*$)(?:apps/web/(?:app|core)|packages/[^/]+/src)/.*\\.[jt]sx?$",
+        "flags": ""
+      },
+      "content": {
+        "source": "(?<!^[ \\t]*(?:\\*|//|/\\*).*)\\b(?:localStorage|sessionStorage)\\b",
+        "flags": "m"
+      },
+      "samples": {
+        "hit": [
+          "    const storedData = localStorage.getItem(\"editor-calloutComponent-logo\");",
+          "  window.localStorage.setItem(key, value);",
+          "const lease = leaseLock({ storage: localStorage, now: Date.now });",
+          "    const lastReloadAt = Number(sessionStorage.getItem(KEY));",
+          "  const { localStorage: kept } = window;"
+        ],
+        "miss": [
+          "    const storedData = siteStorage.getItem(\"editor-calloutComponent-logo\");",
+          " * cycle (localStorage). While the cycle's page shows its work items by its filters, a row of a state group",
+          "/** The localStorage key of the lease. */",
+          "// The browser's tokens: the access token lives in memory only; localStorage keeps one",
+          "  const [tab, setTab] = useLocalStorage(\"activeCycleTab\", \"priority\");"
+        ],
+        "files": {
+          "hit": [
+            "web/packages/editor/src/extensions/callout/utils.ts",
+            "web/apps/web/core/lib/stale-asset-error.ts",
+            "web/apps/web/app/root.tsx",
+            "web/packages/hooks/src/use-local-storage.tsx"
+          ],
+          "miss": [
+            "web/packages/hooks/src/site-storage.ts",
+            "web/packages/hooks/src/site-storage.test.ts",
+            "web/packages/editor/src/extensions/callout/utils.test.ts",
+            "web/apps/web/core/lib/fake-toast.ts",
+            "e2e/fixtures/test.ts"
+          ]
+        }
+      }
     }
   ],
   "exceptions": [
@@ -4138,6 +4182,22 @@
       "match": "//malicious.com",
       "count": 1,
       "reason": "isValidNextPath 的文档注释里紧接上一条的另一个反例（不带协议的外站地址被拒），同上一条不是代码、不发请求；规则认了不带协议的写法之后的普查里唯一新的命中（M8 P7c 修复轮 C，整分支审查 M2）。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "site-storage",
+      "path": "web/apps/web/core/lib/auth/api-client.ts",
+      "match": "localStorage",
+      "count": 1,
+      "reason": "onStorage 只拿它比对 storage 事件的 storageArea，不读也不写；事件来了，浏览器就许本站用它",
+      "until": "M9"
+    },
+    {
+      "rule": "site-storage",
+      "path": "web/apps/web/core/lib/stale-asset-error.ts",
+      "match": "sessionStorage",
+      "count": 2,
+      "reason": "发版后旧页面取不到新资源时只重载一次：记号要活过这次重载、只属于这个标签页，页面的内存与 localStorage 都不合；两处各自接住异常，存不了就不重载，免得重载个不停",
       "until": "M9"
     }
   ]

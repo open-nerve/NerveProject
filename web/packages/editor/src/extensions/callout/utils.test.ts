@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // local imports
 import { ECalloutAttributeNames } from "./types";
-import { getStoredLogo, updateStoredLogo } from "./utils";
+import { getStoredBackgroundColor, getStoredLogo, updateStoredBackgroundColor, updateStoredLogo } from "./utils";
 
 // A new callout takes its logo from local storage, which holds whatever was put there. Only a value of the shape
 // the logo selector writes is used; anything else is dropped and the defaults apply, as for text that is not
@@ -74,4 +74,18 @@ describe("the stored callout logo", () => {
   it("drops text that is not JSON", () => {
     expectDropped("{not json");
   });
+});
+
+it("keeps the last logo and colour for the page's life in a browser that keeps nothing for the site", () => {
+  vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+    throw new DOMException("The operation is insecure.", "SecurityError");
+  });
+  expect(getStoredLogo()).toEqual(DEFAULT_LOGO);
+  updateStoredLogo({ in_use: "emoji", emoji: { value: "128512" } });
+  updateStoredBackgroundColor("green");
+  expect(getStoredLogo()[ECalloutAttributeNames.LOGO_IN_USE]).toBe("emoji");
+  expect(getStoredLogo()).toMatchObject({ [ECalloutAttributeNames.EMOJI_UNICODE]: "128512" });
+  expect(getStoredBackgroundColor()).toBe("green");
+  updateStoredBackgroundColor(null);
+  expect(getStoredBackgroundColor()).toBe("");
 });
