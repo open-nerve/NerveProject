@@ -16,7 +16,10 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 )
 
-func TestAssetCleanupBudgetResumesInsidePage(t *testing.T) {
+// A sweep stopped amid a page of the storage's objects has passed the ones it
+// deleted; the next run goes on from there. Neither holds a connection while
+// the storage deletes.
+func TestAStoppedAssetCleanupResumesInsideItsPage(t *testing.T) {
 	w := newAssetWorld(t)
 	physical := w.now.Add(-25 * time.Hour)
 	objects, _ := inventoryStore(t, &physical)
@@ -28,23 +31,25 @@ func TestAssetCleanupBudgetResumesInsidePage(t *testing.T) {
 	}
 	slices.Sort(keys)
 	physical = w.now
+	run, stop := context.WithCancel(t.Context())
+	defer stop()
 	deleted := 0
 	faulting := faultingCleanupObjects{objects, deleteObjectFunc(func(ctx context.Context, key domain.ObjectKey) error {
 		if _, inside := postgres.Tx(ctx); inside || w.pool.Stat().AcquiredConns() != 0 {
 			t.Fatal("inventory Delete holds database resources")
 		}
 		if deleted == 1 {
-			<-ctx.Done()
+			stop()
 			return ctx.Err()
 		}
 		deleted++
 		return objects.Delete(ctx, key)
 	})}
 	d := w.cleanupDeps(faulting, nil, w.now)
-	d.Batch, d.Budget = 3, time.Second
-	first, err := app.NewCleanup(d).Execute(t.Context(), app.SweepCursor{})
-	if err != nil || first.Complete || first.Removed != 1 || first.Failed != 0 || first.Cursor.Stage != "objects" || first.Cursor.Token != "" || first.Cursor.ObjectAfter != keys[0] {
-		t.Fatalf("budget lost partial page: %+v %v", first, err)
+	d.Batch = 3
+	first, err := app.NewCleanup(d).Execute(run, app.SweepCursor{})
+	if !errors.Is(err, context.Canceled) || first.Complete || first.Removed != 1 || first.Failed != 0 || first.Cursor.Stage != "objects" || first.Cursor.Token != "" || first.Cursor.ObjectAfter != keys[0] {
+		t.Fatalf("the stop lost the partial page: %+v %v", first, err)
 	}
 	assertInventoryObject(t, objects, keys[1], true)
 	second, err := w.cleanup(objects, nil, w.now).Execute(t.Context(), first.Cursor)

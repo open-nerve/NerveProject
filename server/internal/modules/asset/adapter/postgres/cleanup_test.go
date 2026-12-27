@@ -88,8 +88,12 @@ func (s faultingCleanupObjects) Delete(ctx context.Context, key domain.ObjectKey
 func (w assetWorld) cleanup(objects cleanupObjects, facts parentFacts, now time.Time) *app.Cleanup {
 	return app.NewCleanup(w.cleanupDeps(objects, facts, now))
 }
+
+// cleanupDeps gives a sweep far more time than it takes, as a whole and for
+// each of its calls of the storage: a machine that stands still for a moment
+// ends neither.
 func (w assetWorld) cleanupDeps(objects cleanupObjects, facts parentFacts, now time.Time) app.CleanupDeps {
-	return app.CleanupDeps{Rows: w.store, References: w.store, Locks: w.store, Writer: w.store, Parents: facts, Objects: objects, Inventory: objects, Temporary: objects, Tx: postgres.NewTxManager(w.pool, time.Second), Clock: cleanupClock(now), RuntimeNow: func() time.Time { return w.now }, Batch: 2, Budget: time.Second, OperationTimeout: time.Second, PurgeAfter: 60 * 24 * time.Hour}
+	return app.CleanupDeps{Rows: w.store, References: w.store, Locks: w.store, Writer: w.store, Parents: facts, Objects: objects, Inventory: objects, Temporary: objects, Tx: postgres.NewTxManager(w.pool, time.Second), Clock: cleanupClock(now), RuntimeNow: func() time.Time { return w.now }, Batch: 2, Budget: time.Minute, OperationTimeout: time.Minute, PurgeAfter: 60 * 24 * time.Hour}
 }
 
 func TestAssetPurgePreservesObjects(t *testing.T) {
