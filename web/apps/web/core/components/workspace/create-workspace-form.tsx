@@ -97,7 +97,7 @@ export const CreateWorkspaceForm = observer(function CreateWorkspaceForm(props: 
             render={({ field: { onChange, onBlur, value, ref } }) => (
               <Field name="workspaceUrl" invalid={Boolean(errors.slug)}>
                 <InputGroup size="2xl">
-                  <span className="text-12 whitespace-nowrap text-secondary">{window && window.location.host}/</span>
+                  <span className="text-12 whitespace-nowrap text-secondary">{window.location.host}/</span>
                   <Input
                     size="2xl"
                     id="workspaceUrl"

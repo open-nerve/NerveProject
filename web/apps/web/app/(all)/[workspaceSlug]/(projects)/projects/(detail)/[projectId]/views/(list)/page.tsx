@@ -12,7 +12,7 @@ import { EHeaderVariant, Header } from "@nerve/ui";
 import { PageHead } from "@/components/core/page-title";
 import { ReadFailure } from "@/components/common/read-failure";
 import { ViewListLoader } from "@/components/ui/loader/view-list-loader";
-import { ViewAppliedFiltersList } from "@/components/views/applied-filters";
+import { ViewAppliedFiltersList } from "@/components/views/applied-filters/root";
 import { useViewsPageState } from "@/components/views/page-state";
 import { viewFiltersApplied } from "@/components/views/view-list-order";
 import { ProjectViewsList } from "@/components/views/views-list";

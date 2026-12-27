@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math"
 	"time"
 	"uuid"
 
@@ -14,8 +13,8 @@ import (
 
 // InsertLog stores the log row of a request sent, every column as given
 // (logs.sql, app.DeliveryStore): the attempt normalized what the receiver
-// answered into the columns' checks (M8 P2c spec §2.5, re-106 I3), so a
-// violation is a bug, an internal error.
+// answered into the columns' checks (M8 P2c spec §2.5), so a violation is
+// a bug, an internal error.
 func (s *Store) InsertLog(ctx context.Context, l app.DeliveryLog) error {
 	headers, err := json.Marshal(l.RequestHeaders)
 	if err != nil {
@@ -76,10 +75,11 @@ func (s *Store) ListLogs(ctx context.Context, webhookID, ownerID uuid.UUID, afte
 // and answers how many (logs.sql, M8 P2c spec §2.7): cleanup.expire_logs's
 // batch (webhook.ExpiringLogs).
 func (s *Store) ExpireLogs(ctx context.Context, before time.Time, batch int) (int, error) {
-	if batch < 1 || batch > math.MaxInt32 {
-		return 0, fmt.Errorf("expire the webhook logs: the batch must be from 1 to 2147483647, got %d", batch)
+	limit, err := batchOf(batch)
+	if err != nil {
+		return 0, fmt.Errorf("expire the webhook logs: %w", err)
 	}
-	n, err := gen.New(s.pool).ExpireLogs(ctx, gen.ExpireLogsParams{Before: before, Batch: int32(batch)})
+	n, err := gen.New(s.pool).ExpireLogs(ctx, gen.ExpireLogsParams{Before: before, Batch: limit})
 	if err != nil {
 		return 0, fmt.Errorf("expire the webhook logs before %s: %w", before.Format(time.RFC3339Nano), err)
 	}

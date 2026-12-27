@@ -94,6 +94,9 @@ func TestAWorkItemsParentIsWritten(t *testing.T) {
 			}
 			out[i] = parent
 		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
 		return out
 	}
 

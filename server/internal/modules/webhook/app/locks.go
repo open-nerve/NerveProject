@@ -35,13 +35,15 @@ type held struct {
 	url         string
 }
 
-// write is a write of the webhooks as run takes it: what it names; the
-// URL its body gives, nil for none: a creation's always, a change's when it
+// write is a write of the webhooks as run takes it: what it names; whether
+// it creates a webhook, in the workspace it names, and otherwise it names
+// the webhook it writes; the URL its body gives, nil for none: a creation's always, a change's when it
 // gives one, even the URL the webhook has (spec §2.8 step 3); and its
 // refusal once decided, nil for none: a test delivery's while deliveries
 // are off (M8 P2c spec §2.11).
 type write struct {
 	named
+	creates bool
 	url     *string
 	refusal error
 }
@@ -83,7 +85,7 @@ func (d Deps) run(ctx context.Context, actor shared.Actor, w write, fn func(ctx 
 			return err
 		}
 	}
-	if w.id == nil {
+	if w.creates {
 		if err := d.belowLimit(ctx, pre.workspaceID); err != nil {
 			return err
 		}
@@ -94,14 +96,14 @@ func (d Deps) run(ctx context.Context, actor shared.Actor, w write, fn func(ctx 
 		}
 	}
 	return d.Tx.WithinTx(ctx, func(ctx context.Context) error {
-		h, err := d.lock(ctx, w.named, pre)
+		h, err := d.lock(ctx, w, pre)
 		if err != nil {
 			return err
 		}
 		if err := decide(ctx, d.Authorizer, actor, domain.ActionWrite, h.workspaceID, w.notFound()); err != nil {
 			return err
 		}
-		if w.id == nil {
+		if w.creates {
 			if err := d.belowLimit(ctx, h.workspaceID); err != nil {
 				return err
 			}
@@ -152,20 +154,20 @@ func (d Deps) find(ctx context.Context, n named) (held, error) {
 	return held{workspaceID: id}, nil
 }
 
-// lock takes, in the transaction ctx carries, the locks of a write on what
-// n names, whose check found pre, and reads it again under them: for a
+// lock takes, in the transaction ctx carries, the locks of w on what it
+// names, whose check found pre, and reads it again under them: for a
 // creation, the workspace's row FOR NO KEY UPDATE as its slug names it now
 // (M8 P2c spec R23); for a webhook, its workspace's row FOR SHARE, then its
 // own row FOR UPDATE. A webhook never moves, so the check's read names its
-// workspace. One deleted while its lock waited is n's 404.
-func (d Deps) lock(ctx context.Context, n named, pre held) (held, error) {
-	if n.id == nil {
-		id, found, err := d.Workspaces.LockWorkspaceBySlug(ctx, n.slug)
+// workspace. One deleted while its lock waited is w's 404.
+func (d Deps) lock(ctx context.Context, w write, pre held) (held, error) {
+	if w.creates {
+		id, found, err := d.Workspaces.LockWorkspaceBySlug(ctx, w.slug)
 		switch {
 		case err != nil:
 			return held{}, err
 		case !found:
-			return held{}, n.notFound()
+			return held{}, w.notFound()
 		}
 		return held{workspaceID: id}, nil
 	}
@@ -174,16 +176,16 @@ func (d Deps) lock(ctx context.Context, n named, pre held) (held, error) {
 	case err != nil:
 		return held{}, err
 	case !found:
-		return held{}, n.notFound()
+		return held{}, w.notFound()
 	}
-	w, found, err := d.Store.LockWebhook(ctx, *n.id)
+	webhook, found, err := d.Store.LockWebhook(ctx, *w.id)
 	switch {
 	case err != nil:
 		return held{}, err
 	case !found:
-		return held{}, n.notFound()
+		return held{}, w.notFound()
 	}
-	return held{workspaceID: w.WorkspaceID, webhook: w}, nil
+	return held{workspaceID: webhook.WorkspaceID, webhook: webhook}, nil
 }
 
 // decide asks auth for action on the workspace for actor (M8 design 3.10):

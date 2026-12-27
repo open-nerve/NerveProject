@@ -16,16 +16,16 @@ WHERE id = sqlc.arg(id);
 
 -- name: DisableForOwner :execrows
 -- The undeleted webhook id, on, turned off because its owner, as the attempt read him, is no longer an admin (M8 P2c
--- spec §2.7, re-106 m5): only while he still owns it, as the attempt read the row without a lock; the rows it wrote
--- tell whether it did (M8 P2d spec §2.3, re-108 m3). The admin's last write stays (R9).
+-- spec §2.7): only while he still owns it, as the attempt read the row without a lock; the rows it wrote tell
+-- whether it did (M8 P2d spec §2.3). The admin's last write stays (R9).
 UPDATE webhooks
 SET is_active = false, disabled_reason = 'owner_not_admin'
 WHERE id = sqlc.arg(id) AND deleted_at IS NULL AND is_active AND owner_id = sqlc.arg(owner_id);
 
 -- name: DisableForSecret :execrows
 -- The undeleted webhook id, on, turned off because its secret, sealed under the key id the attempt read, no longer
--- opens (M8 P2c spec §2.7, re-106 m5): only while it is still sealed under that key; the rows it wrote tell whether it
--- did (M8 P2d spec §2.3, re-108 m3). The admin's last write stays (R9).
+-- opens (M8 P2c spec §2.7): only while it is still sealed under that key; the rows it wrote tell whether it did (M8
+-- P2d spec §2.3). The admin's last write stays (R9).
 UPDATE webhooks
 SET is_active = false, disabled_reason = 'secret_unavailable'
 WHERE id = sqlc.arg(id) AND deleted_at IS NULL AND is_active AND secret_key_id = sqlc.arg(secret_key_id);
@@ -33,10 +33,10 @@ WHERE id = sqlc.arg(id) AND deleted_at IS NULL AND is_active AND secret_key_id =
 -- name: RecordFailure :exec
 -- One more failed request of the undeleted webhook id at at, on the business clock (M8 P2d spec §2.3, R7, R13): every
 -- one counts in its failures in a row, and the first keeps its moment (failing_since), which no later one moves. Only a
--- final one, a delivery's last attempt or one blocked, judges the window (re-107 I5): one on whose first failure was at
--- or before cutoff, at less webhook.disable_after, is turned off for failures in this statement; one off already keeps
--- its reason, none or another (M8 P2c spec R9). One statement, so failures at once count each, the later judging on
--- the earlier's moment. The admin's last write stays.
+-- final one, a delivery's last attempt or one blocked, judges the window: one on whose first failure was at or before
+-- cutoff, at less webhook.disable_after, is turned off for failures in this statement; one off already keeps its
+-- reason, none or another (M8 P2c spec R9). One statement, so failures at once count each, the later judging on the
+-- earlier's moment. The admin's last write stays.
 UPDATE webhooks
 SET consecutive_failures = consecutive_failures + 1,
     failing_since        = coalesce(failing_since, sqlc.arg(at)::timestamptz),

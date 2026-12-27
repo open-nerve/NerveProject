@@ -48,7 +48,9 @@ async function render(next_cursor: string | null = null) {
     )
   );
   await act(async () => until(() => tab.nerve.to(tab.path).length === 1, "attachment read"));
-  tab.nerve.to(tab.path)[0]!.answer(json(200, { data: [attachmentOf("file-a")], next_cursor }));
+  tab.nerve
+    .to(tab.path)[0]!
+    .answer(json(200, { data: [{ ...attachmentOf("file-a"), size: 10_485_760 }], next_cursor }));
   await waitForPickerDOM(() => document.body.textContent?.includes("file-a.txt") ?? false, "attachment rendered");
 }
 async function open() {
@@ -63,7 +65,7 @@ const escape = () =>
   );
 it("only reads the first page on mount, shows native metadata with neutral controls and no permanent capability links", async () => {
   await render();
-  expect(document.body.textContent).toContain("4 B");
+  expect(document.body.textContent).toContain("10 MB");
   expect(document.querySelector("button button")).toBeNull();
   expect(document.querySelector("a[href]")).toBeNull();
   expect(document.querySelector("img")).toBeNull();

@@ -57,7 +57,7 @@ export function formRefusal<F extends string>(
  */
 export function useFormRefusal<F extends string>(
   fields: readonly F[],
-  taken: Readonly<Record<string, F>>
+  taken: Readonly<Record<string, F>> = {}
 ): (error: unknown, underField: (field: F, message: string) => void) => void {
   const { t } = useTranslation();
   const toastRefusal = useRefusalToast();

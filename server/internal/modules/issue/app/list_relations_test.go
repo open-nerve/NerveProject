@@ -198,7 +198,7 @@ func TestRelationListUsesVisibleProjects(t *testing.T) {
 		mine := l.mine
 		mine.ParentID = &l.far.ID
 		w.issues.others[mine.ID] = mine
-		w.log.fail = line("GetIssues", []uuid.UUID{l.far.ID})
+		w.log.fail = line("IssueRefRows", []uuid.UUID{l.far.ID})
 		got, err := u.Execute(as(alice), id)
 		if err != errDisk || got != nil || w.log.calls[len(w.log.calls)-1] != w.log.fail {
 			t.Fatal("parent read error lost", got, err, w.log.calls)

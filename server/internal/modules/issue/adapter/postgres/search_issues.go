@@ -36,10 +36,11 @@ func (s *Store) Search(ctx context.Context, in app.SearchRead) ([]domain.Issue, 
 		// Similarity is a native float32 SQL result, used only for ranking. Map
 		// the remaining full projection through the shared Issue conversion.
 		// It has no intake columns: a search finds no work item in triage,
-		// and its rows carry no intake row, nil (M7 P2a spec 2.3, 2.6).
+		// and its rows carry no intake row, nil (M7 P2a spec 2.3, 2.6). Nor
+		// has it the description's.
 		out[n] = issueOf(gen.GetIssueRow{
 			ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, SequenceID: r.SequenceID, Name: r.Name,
-			DescriptionHtml: r.DescriptionHtml, DescriptionStripped: r.DescriptionStripped, StateID: r.StateID, Priority: r.Priority,
+			StateID: r.StateID, Priority: r.Priority,
 			StartDate: r.StartDate, TargetDate: r.TargetDate, ParentID: r.ParentID, SortOrder: r.SortOrder, CompletedAt: r.CompletedAt, ArchivedAt: r.ArchivedAt,
 			CreatedByID: r.CreatedByID, UpdatedByID: r.UpdatedByID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, AssigneeIds: r.AssigneeIds, LabelIds: r.LabelIds, LinkCount: r.LinkCount,
 			CycleID: r.CycleID, ModuleIds: r.ModuleIds,

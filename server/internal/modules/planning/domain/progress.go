@@ -58,7 +58,7 @@ type CycleAssignee struct {
 }
 
 // Counts are the work items by the group of their state; the total is the
-// sum of the five.
+// sum of the five. They are in a stored format (Frozen).
 type Counts struct {
 	Total     int64 `json:"total_issues"`
 	Backlog   int64 `json:"backlog_issues"`
@@ -118,7 +118,12 @@ type Progress struct {
 }
 
 // Frozen is a cycle's progress as it was when the cycle ended, and the
-// moment it was taken: a cycle's progress_snapshot (M6 P4 spec 2.4).
+// moment it was taken: a cycle's progress_snapshot (M6 P4 spec 2.4). With
+// all it is of, the counts, the tallies and the burndown, it is a stored
+// format: every cycle frozen so far has it in its row, and DecodeFrozen and
+// DecodeFrozenCounts take no other. So a field added to one of them, taken
+// away or renamed comes with a migration that rewrites those rows, or a
+// project's list of cycles fails whole at the first of them.
 type Frozen struct {
 	Progress
 	FrozenAt time.Time `json:"frozen_at"`

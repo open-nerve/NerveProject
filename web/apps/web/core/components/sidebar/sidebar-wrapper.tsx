@@ -11,6 +11,7 @@ import { PreferencesOutline } from "@makeplane/propel/icons";
 import { ScrollArea } from "@nerve/propel/scrollarea";
 // components
 import { ProjectNavigationDialog } from "@/components/navigation/project-navigation-dialog";
+import { scrollsAsProjectsDrag } from "@/components/workspace/sidebar/project-drag-scroll";
 import { AppSidebarToggleButton } from "./sidebar-toggle-button";
 import { IconButton } from "@nerve/propel/icon-button";
 
@@ -54,6 +55,7 @@ export function SidebarWrapper(props: TSidebarWrapperProps) {
           scrollType="hover"
           size="sm"
           rootClassName="size-full overflow-x-hidden overflow-y-auto"
+          viewportRef={scrollsAsProjectsDrag}
           viewportClassName="flex flex-col gap-3 overflow-x-hidden h-full w-full overflow-y-auto px-3 pt-3 pb-0.5"
         >
           {children}

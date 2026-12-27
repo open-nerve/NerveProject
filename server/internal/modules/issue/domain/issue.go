@@ -58,11 +58,13 @@ func Archivable(group StateGroup) bool {
 // (M6 P3a spec 2.3), and the caller's view of it. The fields of later
 // phases come with them (M4 design 12, constraint 5).
 type Issue struct {
-	ID                  uuid.UUID
-	WorkspaceID         uuid.UUID
-	ProjectID           uuid.UUID
-	SequenceID          int
-	Name                string
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ProjectID   uuid.UUID
+	SequenceID  int
+	Name        string
+	// The description, empty in a list's and a search's rows: their
+	// answers show none, and it is up to half a million characters.
 	DescriptionHTML     string
 	DescriptionStripped *string
 	StateID             uuid.UUID

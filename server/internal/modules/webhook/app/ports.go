@@ -13,7 +13,7 @@ import (
 // Deps are the ports of the webhooks' use cases (M8 P2b spec §2.8), which
 // the module root hands over: the workspace module's directory, the store,
 // the host names' conversion, the webhook instance of the outbound client,
-// identity's sealer, the business clock and the Authorizer. Tx runs a
+// identity's sealer, the business clock, the new ids and the Authorizer. Tx runs a
 // write's transaction, ReadTx a read's read-only snapshot one. No write
 // gate and no credential lock (R11). MaxPerWorkspace is
 // webhook.max_per_workspace, the undeleted webhooks a workspace may have
@@ -25,6 +25,7 @@ type Deps struct {
 	Addresses       Addresses
 	Sealer          Sealer
 	Clock           Clock
+	NewID           func() uuid.UUID
 	Authorizer      shared.Authorizer
 	Tx, ReadTx      shared.TxManager
 	MaxPerWorkspace int
@@ -70,7 +71,7 @@ type Store interface {
 	// InsertWebhook stores the new webhook w, its secret sealed as sealed.
 	InsertWebhook(ctx context.Context, w domain.Webhook, sealed []byte) error
 	// UpdateWebhook writes c's columns of the webhook c.ID: never its
-	// sealed secret or its key id (re-105 I4).
+	// sealed secret or its key id.
 	UpdateWebhook(ctx context.Context, c Change) error
 	// RegenerateSecret writes s's columns of the webhook s.ID: its URL and
 	// its kinds stay.
@@ -80,10 +81,10 @@ type Store interface {
 	DeleteWebhook(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error
 }
 
-// Change is what a change of a webhook writes (M8 P2b spec §2.8, re-105
-// I4): its URL, its five kinds, whether it is on, why not and its failures
-// and their moment (M8 P2d spec §2.3), its owner, and its last change. It
-// has no sealed secret and no key id, so a change cannot write them.
+// Change is what a change of a webhook writes (M8 P2b spec §2.8): its URL,
+// its five kinds, whether it is on, why not and its failures and their
+// moment (M8 P2d spec §2.3), its owner, and its last change. It has no
+// sealed secret and no key id, so a change cannot write them.
 type Change struct {
 	ID                                          uuid.UUID
 	URL                                         string
@@ -97,10 +98,10 @@ type Change struct {
 	UpdatedByID                                 *uuid.UUID
 }
 
-// NewSecret is what a new secret of a webhook writes (M8 P2b spec §2.8,
-// re-105 I4): its sealed secret and the key id it is sealed under, its
-// owner, whether it is on, why not and its failures and their moment (M8
-// P2d spec §2.3), and its last change. It has no URL and no kinds.
+// NewSecret is what a new secret of a webhook writes (M8 P2b spec §2.8):
+// its sealed secret and the key id it is sealed under, its owner,
+// whether it is on, why not and its failures and their moment (M8 P2d
+// spec §2.3), and its last change. It has no URL and no kinds.
 type NewSecret struct {
 	ID                  uuid.UUID
 	Sealed              []byte
@@ -179,25 +180,25 @@ type ActiveHooks interface {
 type DeliveryStore interface {
 	// HookForDelivery reads the webhook id, deleted or not, with its secret
 	// sealed and its deletion; found is false only when its row is gone,
-	// purged, which ends the attempt (re-106 m18 ④).
+	// purged, which ends the attempt.
 	HookForDelivery(ctx context.Context, id uuid.UUID) (h DeliveryHook, found bool, err error)
-	// Disable turns the undeleted webhook id that is on off for reason
-	// only while the fact the attempt judged on stands: for
+	// Disable turns the undeleted webhook id that is on off for reason only
+	// while the fact the attempt judged on stands: for
 	// domain.DisabledOwnerNotAdmin it is still owner's, for
-	// domain.DisabledSecretUnavailable its secret still sealed under
-	// keyID. Otherwise it writes nothing, and the next attempt judges
-	// again: the attempt read the row without a lock, and an admin may have
-	// taken it over or given it a new secret since (re-106 m5). written
-	// tells whether it wrote: not when the fact changed, it is off already
-	// or deleted (M8 P2d spec §2.3, re-108 m3). Another reason is an error.
+	// domain.DisabledSecretUnavailable its secret still sealed under keyID.
+	// Otherwise it writes nothing, and the next attempt judges again: the
+	// attempt read the row without a lock, and an admin may have taken it
+	// over or given it a new secret since. written tells whether it wrote:
+	// not when the fact changed, it is off already or deleted (M8 P2d spec
+	// §2.3). Another reason is an error.
 	Disable(ctx context.Context, id uuid.UUID, reason domain.DisabledReason, owner uuid.UUID, keyID [16]byte) (written bool, err error)
 	// RecordFailure counts a failed request of the undeleted webhook id at
-	// at, on the business clock, in its failures in a row, the first of
-	// them keeping its moment (failing_since). Only when final, the
-	// delivery's last attempt or one blocked, is the window judged: one on
-	// whose first failure was after or more before at is turned off for
+	// at, on the business clock, in its failures in a row, the first of them
+	// keeping its moment (failing_since). Only when final, the delivery's
+	// last attempt or one blocked, is the window judged: one on whose first
+	// failure was after or more before at is turned off for
 	// domain.DisabledFailures; one off already keeps its reason (M8 P2d spec
-	// §2.3, R7, re-107 I5). One statement: failures at once each count.
+	// §2.3, R7). One statement: failures at once each count.
 	RecordFailure(ctx context.Context, id uuid.UUID, at time.Time, after time.Duration, final bool) error
 	// ClearFailures clears the failures in a row of the undeleted webhook
 	// id and their moment after a success, writing nothing when it has

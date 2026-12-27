@@ -129,7 +129,7 @@ func (w Webhook) SecretAvailable(current [16]byte) bool {
 
 // changedBy is w as by changed it at: his from now on. A takeover leaves
 // the reason w is off, which tells why it was turned off and only turning
-// it on clears (re-105 m2).
+// it on clears.
 func (w Webhook) changedBy(by uuid.UUID, at time.Time) Webhook {
 	w.OwnerID = by
 	w.UpdatedAt, w.UpdatedByID = at, &by

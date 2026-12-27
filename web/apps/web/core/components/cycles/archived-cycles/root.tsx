@@ -18,7 +18,7 @@ import { useCycles } from "@/hooks/store/use-cycles";
 // lib
 import { useSessionSWR } from "@/lib/use-session-swr";
 // local imports
-import { CycleAppliedFiltersList } from "../applied-filters";
+import { CycleAppliedFiltersList } from "../applied-filters/root";
 import { ArchivedCyclesView } from "./view";
 
 type Props = {

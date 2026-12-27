@@ -63,8 +63,9 @@ WHERE t.id IN (
 RETURNING t.id;
 
 -- name: ProjectDeletionStepRemaining :one
--- Candidate-only read of one step at a budget boundary: no lock, no write.
-SELECT CASE sqlc.arg(step)::text
+-- Candidate-only read of one step at a budget boundary: no lock, no write. A step without its
+-- branch here answers NULL, which the store reads as an error, never as nothing left.
+SELECT (CASE sqlc.arg(step)::text
 WHEN 'cycles' THEN EXISTS (SELECT 1 FROM cycles r WHERE r.project_id = sqlc.arg(project_id)::uuid
     AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid)
 WHEN 'modules' THEN EXISTS (SELECT 1 FROM modules r WHERE r.project_id = sqlc.arg(project_id)::uuid
@@ -77,4 +78,4 @@ WHEN 'cycle_user_properties' THEN EXISTS (SELECT 1 FROM cycle_user_properties r 
     AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid)
 WHEN 'module_user_properties' THEN EXISTS (SELECT 1 FROM module_user_properties r WHERE r.project_id = sqlc.arg(project_id)::uuid
     AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid)
-ELSE false END AS remaining;
+END)::boolean AS remaining;

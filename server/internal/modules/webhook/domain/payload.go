@@ -86,12 +86,12 @@ const (
 
 // LogResponseBody is what a delivery's log keeps of the body the receiver
 // answered, which may be any bytes, as text a PostgreSQL text column takes
-// (M8 P2c spec §2.5, R15, re-106 I3): its first 4096 bytes, each NUL
-// replaced by U+FFFD first, as strings.ToValidUTF8 keeps NUL, valid UTF-8
-// that text refuses, then each invalid sequence, then cut back within 4096
-// bytes at a character's boundary, the replacements being longer than
-// what they replace. Whatever the receiver answers, the log's write does
-// not fail on it.
+// (M8 P2c spec §2.5, R15): its first 4096 bytes, each NUL replaced by
+// U+FFFD first, as strings.ToValidUTF8 keeps NUL, valid UTF-8 that text
+// refuses, then each invalid sequence, then cut back within 4096 bytes at
+// a character's boundary, the replacements being longer than what they
+// replace. Whatever the receiver answers, the log's write does not fail on
+// it.
 func LogResponseBody(raw []byte) string {
 	head := string(raw[:min(len(raw), maxLoggedResponseBytes)])
 	text := strings.ReplaceAll(head, "\x00", "\uFFFD")
@@ -121,7 +121,7 @@ func cut(s string, limit int) string {
 
 // Succeeded tells whether a delivery the receiver answered with status
 // succeeded: a 2xx alone (M8 design 3.3). Any other status net/http hands
-// back, 0 to 999, 1xx and 3xx too, fails as any non-2xx does (re-106 I3).
+// back, 0 to 999, 1xx and 3xx too, fails as any non-2xx does.
 func Succeeded(status int) bool {
 	return status >= 200 && status <= 299
 }

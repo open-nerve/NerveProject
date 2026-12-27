@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -83,6 +84,18 @@ func TestIntakeIssueUpdateContentOnly(t *testing.T) {
 			t.Errorf("(%+v).ContentOnly() = %v, want %v", tc.u, got, tc.only)
 		}
 	}
+}
+
+// Whatever else an edit may ever give is not content only: a field that is
+// not one of the two is refused a guest, a new one too, until this list says
+// otherwise. A date is given by its Set flag, not by its value.
+func TestContentIsTheNameAndTheDescriptionAlone(t *testing.T) {
+	content := []string{"IntakeIssueUpdate.Name", "IntakeIssueUpdate.DescriptionHTML", "IntakeIssueUpdate.TargetDate"}
+	eachFieldAlone(t, func(name string, u IntakeIssueUpdate) {
+		if got, want := u.ContentOnly(), slices.Contains(content, name); got != want {
+			t.Errorf("%s alone: ContentOnly() = %v, want %v", name, got, want)
+		}
+	})
 }
 
 // An intake work item is open to a content edit while its row is stored

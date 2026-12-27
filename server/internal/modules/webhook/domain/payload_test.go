@@ -75,8 +75,8 @@ func TestADeletedResourcesDataIsItsIDs(t *testing.T) {
 }
 
 // A response's body is logged as text a PostgreSQL text column takes, whatever the receiver answered (M8 P2c
-// spec §2.5, R15, re-106 I3): its first 4096 bytes, each NUL replaced (valid UTF-8 that text refuses), then each
-// invalid sequence, then cut back within 4096 bytes at a character's boundary.
+// spec §2.5, R15): its first 4096 bytes, each NUL replaced (valid UTF-8 that text refuses), then each invalid
+// sequence, then cut back within 4096 bytes at a character's boundary.
 func TestAResponseBodyIsLoggedAsValidTextWithin4KiB(t *testing.T) {
 	a4095 := strings.Repeat("a", 4095)
 	for _, tt := range []struct {
@@ -118,7 +118,7 @@ func TestARequestBodyIsLoggedWithin64KiB(t *testing.T) {
 }
 
 // A delivery succeeds on a 2xx alone; any other status net/http hands back, 0 to 999, fails like any non-2xx
-// (M8 design 3.3, M8 P2c spec §2.5, re-106 I3).
+// (M8 design 3.3, M8 P2c spec §2.5).
 func TestOnlyA2xxSucceeds(t *testing.T) {
 	for status, want := range map[int]bool{0: false, 99: false, 100: false, 199: false, 200: true, 204: true, 299: true, 300: false, 302: false,
 		404: false, 500: false, 599: false, 600: false, 999: false} {

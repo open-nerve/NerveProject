@@ -14,7 +14,7 @@ import (
 var errRefusedName = errors.New("fake IDNA: not a host name")
 
 // longHost is a Unicode host name whose ASCII form, as fakeHosts answers it, makes a URL of more than
-// 1024 bytes: the longest multibyte input of re-105 I3 on the host's side.
+// 1024 bytes: the longest multibyte input on the host's side.
 var longHost = strings.Repeat("ü", 400) + ".example"
 
 // fakeHosts stands in for the IDNA adapter, NormalizeURL's asciiHost (M8 P2b spec §2.6): an ASCII name
@@ -96,7 +96,7 @@ func TestNormalizeURLStoresTheNormalForm(t *testing.T) {
 
 // Every URL NormalizeURL cannot store, or whose syntax is not that of M8 P2b spec §2.6, is refused with
 // webhook.url_not_allowed, whose words do not tell why (R3); raw non-ASCII in the path or the query is
-// one, the longest multibyte path too: a refusal, never an oversize result (re-105 I3).
+// one, the longest multibyte path too: a refusal, never an oversize result.
 func TestNormalizeURLRefusesWhatItCannotStore(t *testing.T) {
 	for _, tt := range []struct{ name, raw string }{
 		{"ftp", "ftp://example.com/hook"},
@@ -146,9 +146,9 @@ func TestNormalizeURLRefusesWhatItCannotStore(t *testing.T) {
 }
 
 // The path and the query hold only what RFC 3986 lets them hold as they are (pchar, "/" and "?") and
-// well-formed percent escapes; anything else is webhook.url_not_allowed (M8 P2b spec §2.6, the controller's
-// ruling on T6b): net/http writes the query into the request line as it is stored and re-encodes the
-// path, so a URL that holds anything else would not be sent as it is stored.
+// well-formed percent escapes; anything else is webhook.url_not_allowed (M8 P2b spec §2.6): net/http writes
+// the query into the request line as it is stored and re-encodes the path, so a URL that holds anything
+// else would not be sent as it is stored.
 func TestNormalizeURLRefusesWhatRFC3986DoesNotAllowInThePathOrQuery(t *testing.T) {
 	cells := []struct{ name, raw string }{
 		{"a space in the path", "https://example.com/a b"},
@@ -201,7 +201,7 @@ func TestNormalizeURLRefusesALongHostBeforeIDNA(t *testing.T) {
 
 // A URL that is missing, or longer than 1024 bytes once normalized, is a validation_failed on url:
 // required or too_long (M8 P2b spec §2.6, R3); the longest one through IDNA too, a refusal and never an
-// oversize result (re-105 I3).
+// oversize result.
 func TestNormalizeURLRefusesAMissingOrLongURL(t *testing.T) {
 	for _, tt := range []struct{ name, raw, code string }{
 		{"empty", "", shared.FieldRequired},

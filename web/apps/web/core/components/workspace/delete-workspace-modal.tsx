@@ -21,6 +21,7 @@ import { cn } from "@nerve/utils";
 import { Translated } from "@/components/common/translated";
 // hooks
 import { useWorkspace } from "@/hooks/store/use-workspace";
+import { useEmptiedOnceClosed } from "@/hooks/use-emptied-once-closed";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
 import { followInSession } from "@/lib/in-session";
@@ -59,14 +60,7 @@ export const DeleteWorkspaceModal = observer(function DeleteWorkspaceModal(props
   const confirmed = (values: TDeleteWorkspaceForm) =>
     values.workspaceName === workspace.name && values.confirmDelete === CONFIRMATION;
 
-  const handleClose = () => {
-    const timer = setTimeout(() => {
-      reset(defaultValues);
-      clearTimeout(timer);
-    }, 350);
-
-    onClose();
-  };
+  useEmptiedOnceClosed(isOpen, reset);
 
   // The values submitted decide, as typed; the page follows the deletion only in the session it was sent in (M3
   // design 7.1): once another tab has moved this one to another account, the page is that account's.
@@ -74,7 +68,7 @@ export const DeleteWorkspaceModal = observer(function DeleteWorkspaceModal(props
     if (!confirmed(values)) return;
     return followInSession(() => deleteWorkspace(workspace), {
       done: () => {
-        handleClose();
+        onClose();
         // the root lands the caller where his workspaces, as they are now, say (M3 design 3.14)
         void navigate("/");
         setToast({
@@ -92,7 +86,7 @@ export const DeleteWorkspaceModal = observer(function DeleteWorkspaceModal(props
   return (
     <ModalCore
       isOpen={isOpen}
-      handleClose={isSubmitting ? undefined : handleClose}
+      handleClose={isSubmitting ? undefined : onClose}
       position={EModalPosition.CENTER}
       width={EModalWidth.XL}
     >
@@ -178,7 +172,7 @@ export const DeleteWorkspaceModal = observer(function DeleteWorkspaceModal(props
         </div>
 
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" size="lg" onClick={handleClose} disabled={isSubmitting}>
+          <Button variant="secondary" size="lg" onClick={onClose} disabled={isSubmitting}>
             {t("cancel")}
           </Button>
           <Button variant="error-fill" size="lg" type="submit" disabled={!confirmed(watch())} loading={isSubmitting}>

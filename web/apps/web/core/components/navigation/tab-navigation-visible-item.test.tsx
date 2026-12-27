@@ -29,7 +29,6 @@ function Shown({ children }: { children?: ReactNode }) {
 }
 
 const cycles: TNavigationItem = {
-  name: "cycles",
   href: "/acme/projects/p-web/cycles",
   icon: () => null,
   access: [],

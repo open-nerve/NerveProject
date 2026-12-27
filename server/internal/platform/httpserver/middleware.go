@@ -108,7 +108,7 @@ func withRecover(logger *slog.Logger, next http.Handler) http.Handler {
 			if v == nil {
 				return
 			}
-			if v == http.ErrAbortHandler { // deliberate abort: let net/http handle it
+			if v == http.ErrAbortHandler { //nolint:errorlint // deliberate abort, the value itself: let net/http handle it
 				panic(v)
 			}
 			logger.ErrorContext(r.Context(), "panic serving request",

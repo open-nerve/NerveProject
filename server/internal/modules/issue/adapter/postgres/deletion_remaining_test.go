@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -51,8 +52,8 @@ func TestDeletionRemainingUsesCurrentCursor(t *testing.T) {
 			check(step, uuid.UUID{}, false)
 			cancelled, cancel := context.WithCancel(t.Context())
 			cancel()
-			if _, err := s.ProjectDeletionRemaining(cancelled, app.ProjectRemainder{ProjectID: p.id, Step: step}); !errors.Is(err, context.Canceled) {
-				t.Fatal(err)
+			if _, err := s.ProjectDeletionRemaining(cancelled, app.ProjectRemainder{ProjectID: p.id, Step: step}); !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), string(step)) {
+				t.Fatalf("a failed read of %s = %v; want its failure, and the step it was in", step, err)
 			}
 		})
 	}

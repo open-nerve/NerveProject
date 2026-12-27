@@ -100,21 +100,44 @@ func linked(err error, table string, issue uuid.UUID) error {
 	return nil
 }
 
-// InsertActivities inserts rows, a statement each, in their order: a
-// creation writes one more than it has assignees (M4 design 3.13).
+// InsertActivities inserts rows in one statement, in their order, and none
+// for none: a creation writes one more than it has assignees (M4 design
+// 3.13), and a cycle's transfer or deletion one for each of its work items,
+// under their project's lock.
 func (s *Store) InsertActivities(ctx context.Context, rows []app.ActivityRow) error {
-	for _, r := range rows {
+	n := len(rows)
+	if n == 0 {
+		return nil
+	}
+	p := gen.InsertActivitiesParams{Ids: make([]uuid.UUID, n), WorkspaceIds: make([]uuid.UUID, n), ProjectIds: make([]uuid.UUID, n),
+		IssueIds: make([]uuid.UUID, n), Verbs: make([]string, n), Fields: make([]string, n), HaveOldValues: make([]bool, n), OldValues: make([]string, n),
+		HaveNewValues: make([]bool, n), NewValues: make([]string, n), OldIdentifiers: make([]uuid.UUID, n), NewIdentifiers: make([]uuid.UUID, n),
+		Comments: make([]string, n), ActorIds: make([]uuid.UUID, n), Ats: make([]time.Time, n)}
+	for i, r := range rows {
 		a := r.Activity
-		err := s.queries(ctx).InsertActivity(ctx, gen.InsertActivityParams{
-			ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, IssueID: r.IssueID, Verb: string(a.Verb), Field: a.Field,
-			OldValue: a.OldValue, NewValue: a.NewValue, OldIdentifier: a.OldIdentifier, NewIdentifier: a.NewIdentifier, Comment: a.Comment,
-			ActorID: r.ActorID, At: r.At,
-		})
-		if err != nil {
-			return fmt.Errorf("insert activity of work item %s: %w", r.IssueID, err)
-		}
+		p.Ids[i], p.WorkspaceIds[i], p.ProjectIds[i], p.IssueIds[i], p.Verbs[i], p.Comments[i], p.Ats[i] = r.ID, r.WorkspaceID, r.ProjectID, r.IssueID,
+			string(a.Verb), a.Comment, r.At
+		p.Fields[i], _ = given(a.Field)
+		p.OldValues[i], p.HaveOldValues[i] = given(a.OldValue)
+		p.NewValues[i], p.HaveNewValues[i] = given(a.NewValue)
+		p.OldIdentifiers[i], _ = given(a.OldIdentifier)
+		p.NewIdentifiers[i], _ = given(a.NewIdentifier)
+		p.ActorIds[i], _ = given(r.ActorID)
+	}
+	if err := s.queries(ctx).InsertActivities(ctx, p); err != nil {
+		return fmt.Errorf("insert %d activities, the first of work item %s: %w", n, rows[0].IssueID, err)
 	}
 	return nil
+}
+
+// given is the value of p and whether there is one: the zero value for
+// none, as the arrays of InsertActivities, which hold no NULL, have it.
+func given[T any](p *T) (T, bool) {
+	if p == nil {
+		var none T
+		return none, false
+	}
+	return *p, true
 }
 
 // IssueByNumber reads the id of the project's undeleted work item, archived
@@ -161,7 +184,8 @@ func (s *Store) GetIssues(ctx context.Context, ids []uuid.UUID) ([]domain.Issue,
 // issueOf is the work item a read answers as r: each read of work items
 // has GetIssue's columns. GetIssue's, GetIssues' and SubIssues' carry its
 // undeleted intake row, none when the row's status is NULL (M7 P2a spec
-// 2.3); a search's row has no intake columns, so it reads none.
+// 2.3); a search's row has no intake columns and no description, so it reads
+// neither.
 func issueOf(r gen.GetIssueRow) domain.Issue {
 	return domain.Issue{
 		ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, SequenceID: int(r.SequenceID), Name: r.Name, StateID: r.StateID,

@@ -106,11 +106,11 @@
         "toggle_description": "项目成员将能够创建和编辑视图。"
       },
       "intake": {
-        "title": "接收",
-        "short_title": "接收",
+        "title": "收集箱",
+        "short_title": "收集箱",
         "description": "在将工作项加入项目之前，先进行审议和讨论。",
-        "toggle_title": "启用接收",
-        "toggle_description": "允许项目成员在应用中创建接收请求。"
+        "toggle_title": "启用收集箱",
+        "toggle_description": "允许项目成员在应用中向收集箱提交请求。"
       }
     }
   }

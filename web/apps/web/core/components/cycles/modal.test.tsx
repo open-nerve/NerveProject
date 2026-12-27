@@ -309,13 +309,26 @@ it.each([
   }
 );
 
-it("refuses a name left empty before sending anything, the name invalid and focused", async () => {
+it.each([
+  ["left empty", "", "title_is_required"],
+  ["of white space alone", "   ", "title_is_required"],
+  ["of 256 characters", "a".repeat(256), "title_should_be_less_than_255_characters"],
+])("refuses a name %s before sending anything, the name invalid and focused", async (_, name, message) => {
   await open();
+  await fill("name", name);
   await act(async () => datesButton().focus());
   await submit();
   expect(ui.create).not.toHaveBeenCalled();
   expect(field("name").getAttribute("aria-invalid")).toBe("true");
   expect(document.activeElement).toBe(field("name"));
+  expect(dialog()?.textContent).toContain(message);
+});
+
+it("sends a name of 255 characters as nerve counts them: an emoji is one, the white space around none", async () => {
+  await open();
+  await fill("name", ` ${"🐛".repeat(255)} `);
+  await submit();
+  expect(ui.create).toHaveBeenCalledOnce();
 });
 
 it("names itself by its title, gives the name the focus and keeps the natural Tab order", async () => {

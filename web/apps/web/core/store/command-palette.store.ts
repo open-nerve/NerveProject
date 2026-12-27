@@ -26,7 +26,7 @@ export interface ICommandPaletteStore {
   createIssueStoreType: TCreateModalStoreTypes;
   createWorkItemAllowedProjectIds: string[] | undefined;
   profileSettingsModal: {
-    activeTab: TProfileSettingsTabs | null;
+    activeTab: TProfileSettingsTabs;
     isOpen: boolean;
   };
   projectListOpenMap: Record<string, boolean>;
@@ -39,7 +39,7 @@ export interface ICommandPaletteStore {
   toggleCreateModuleModal: (value?: boolean) => void;
   toggleDeleteIssueModal: (value?: boolean) => void;
   toggleProjectListOpen: (projectId: string, value?: boolean) => void;
-  toggleProfileSettingsModal: (value: { activeTab?: TProfileSettingsTabs | null; isOpen?: boolean }) => void;
+  toggleProfileSettingsModal: (value: { activeTab?: TProfileSettingsTabs; isOpen?: boolean }) => void;
 }
 
 export class CommandPaletteStore implements ICommandPaletteStore {

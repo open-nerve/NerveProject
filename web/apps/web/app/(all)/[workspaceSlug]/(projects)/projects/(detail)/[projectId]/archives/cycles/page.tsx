@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { PageHead } from "@/components/core/page-title";
-import { ArchivedCycleLayoutRoot } from "@/components/cycles/archived-cycles";
+import { ArchivedCycleLayoutRoot } from "@/components/cycles/archived-cycles/root";
 import { ArchivedCyclesHeader } from "@/components/cycles/archived-cycles/header";
 // hooks
 import { useProject } from "@/hooks/store/use-project";

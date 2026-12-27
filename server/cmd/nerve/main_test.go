@@ -95,6 +95,53 @@ func TestMigrateStatus(t *testing.T) {
 	}
 }
 
+// In prod migrate down says what it would delete and what to do instead, and
+// rolls nothing back until --destroy-data says the loss is meant. Elsewhere it
+// asks nothing.
+func TestMigrateDownInProdNeedsDestroyData(t *testing.T) {
+	database := func(env string) []string {
+		return []string{"NERVE_ENV=" + env, "NERVE_AUTH__JWT__PRIVATE_KEY_FILE=/unused/key", "NERVE_DATABASE__URL=" + pgtest.NewDatabase(t)}
+	}
+	// applied is the newest migration environ's database has.
+	applied := func(environ []string) string {
+		code, stdout, stderr := execute(t.Context(), environ, "migrate", "status")
+		var source string
+		for line := range strings.Lines(stdout) {
+			if fields := strings.Fields(line); len(fields) == 4 && fields[1] == "applied" {
+				source = fields[3]
+			}
+		}
+		if code != 0 || source == "" {
+			t.Fatalf("nerve migrate status = %d %q (stderr %q), want applied migrations", code, stdout, stderr)
+		}
+		return source
+	}
+
+	prod := database("prod")
+	newest := applied(prod)
+	code, stdout, stderr := execute(t.Context(), prod, "migrate", "down")
+	if code != 1 || stdout != "" || applied(prod) != newest {
+		t.Errorf("nerve migrate down in prod = %d %q, and %s is the newest migration left; want 1 and %s", code, stdout, applied(prod), newest)
+	}
+	for _, want := range []string{newest, "with all the data in them", "restore the backup", "--destroy-data"} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("nerve migrate down in prod says %q, want it to say %q", stderr, want)
+		}
+	}
+	for _, tt := range []struct {
+		environ []string
+		args    []string
+	}{
+		{prod, []string{"migrate", "down", "--destroy-data"}},
+		{database("dev"), []string{"migrate", "down"}},
+	} {
+		code, stdout, stderr := execute(t.Context(), tt.environ, tt.args...)
+		if code != 0 || stdout != "rolled back "+newest+"\n" || applied(tt.environ) == newest {
+			t.Errorf("%s: nerve %v = %d %q (stderr %q), want 0 and %s rolled back", tt.environ[0], tt.args, code, stdout, stderr, newest)
+		}
+	}
+}
+
 // nerve serve runs the API and the jobs until it is cancelled, then stops in
 // the order of M2 design 3.15: HTTP, the jobs, the pool.
 func TestServeUntilCancelled(t *testing.T) {

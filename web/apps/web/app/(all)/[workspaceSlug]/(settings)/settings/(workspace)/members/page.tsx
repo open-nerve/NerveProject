@@ -11,13 +11,13 @@ import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { SearchOutline } from "@makeplane/propel/icons";
-import { cn } from "@nerve/utils";
 // components
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { CountChip } from "@/components/common/count-chip";
 import { PageHead } from "@/components/core/page-title";
 import { MemberListFiltersDropdown } from "@/components/project/dropdowns/filters/member-list";
 import { WorkspaceMembersList } from "@/components/workspace/settings/members-list";
+import { SettingsBreadcrumbHeader } from "@/components/settings/breadcrumb-header";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 import { SendWorkspaceInvitationModal } from "@/components/workspace/members";
 // hooks
@@ -26,7 +26,6 @@ import { useUserPermissions } from "@/hooks/store/user";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // local imports
 import type { Route } from "./+types/page";
-import { MembersWorkspaceSettingsHeader } from "./header";
 
 const WorkspaceMembersSettingsPage = observer(function WorkspaceMembersSettingsPage({ params }: Route.ComponentProps) {
   // states
@@ -37,9 +36,10 @@ const WorkspaceMembersSettingsPage = observer(function WorkspaceMembersSettingsP
   // store hooks
   const { allowPermissions } = useUserPermissions();
   const {
-    workspace: { workspaceMemberIds, inviteMembersToWorkspace, filtersStore },
+    workspace: { getWorkspaceMemberIds, inviteMembersToWorkspace, filtersStore },
   } = useMember();
   const workspace = useRouteWorkspace();
+  const memberCount = getWorkspaceMemberIds(workspaceSlug).length;
   const { t } = useTranslation();
 
   // derived values
@@ -77,24 +77,18 @@ const WorkspaceMembersSettingsPage = observer(function WorkspaceMembersSettingsP
   }
 
   return (
-    <SettingsContentWrapper header={<MembersWorkspaceSettingsHeader />} hugging>
+    <SettingsContentWrapper header={<SettingsBreadcrumbHeader scope="workspace" tab="members" />} hugging>
       <PageHead title={pageTitle} />
       <SendWorkspaceInvitationModal
         isOpen={inviteModal}
         onClose={() => setInviteModal(false)}
         invite={(data) => inviteMembersToWorkspace(workspaceSlug, data)}
       />
-      <section
-        className={cn("size-full", {
-          "opacity-60": !canPerformWorkspaceMemberActions,
-        })}
-      >
+      <section className="size-full">
         <div className="flex items-center justify-between gap-4 pb-3.5">
           <h4 className="flex items-center gap-2.5 text-h3-medium">
             {t("workspace_settings.settings.members.title")}
-            {workspaceMemberIds && workspaceMemberIds.length > 0 && (
-              <CountChip count={workspaceMemberIds.length} className="m-auto h-5" />
-            )}
+            {memberCount > 0 && <CountChip count={memberCount} className="m-auto h-5" />}
           </h4>
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1.5 rounded-md border border-subtle bg-surface-1 px-2.5 py-1.5 focus-within:border-accent-strong focus-within:ring-2 focus-within:ring-accent-strong/20">

@@ -161,17 +161,19 @@ func (s *Store) Delete(ctx context.Context, key domain.ObjectKey) error {
 	defer finish()
 	path := "objects/" + string(key)
 	info, err := root.Lstat(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		// The deletion that took it may not have come to its sync: it is done below.
+	case err != nil:
 		return storageError("inspect deletion", err)
-	}
-	if !info.IsDir() {
+	case !info.IsDir():
 		return errors.New("invalid local object directory")
 	}
 	if err := opCtx.Err(); err != nil {
 		return err
 	}
-	return storageError("delete object", root.RemoveAll(path))
+	if err := root.RemoveAll(path); err != nil {
+		return storageError("delete object", err)
+	}
+	return s.syncDirectory(root.Open("objects"))
 }

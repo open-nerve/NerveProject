@@ -1,6 +1,10 @@
 package archtest
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"go/types"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -46,6 +50,39 @@ func loadGraph(t *testing.T) graph {
 		g[p.PkgPath] = imports
 	}
 	return g
+}
+
+// typedPackages loads the module's production code with its types.
+func typedPackages(t *testing.T) []*packages.Package {
+	t.Helper()
+	registerSources(t)
+	pkgs, err := packages.Load(&packages.Config{
+		Mode: packages.NeedName | packages.NeedFiles | packages.NeedImports | packages.NeedTypes | packages.NeedSyntax | packages.NeedTypesInfo,
+		Dir:  moduleRoot,
+	}, "./internal/...", "./cmd/...")
+	if err != nil {
+		t.Fatalf("load packages: %v", err)
+	}
+	if packages.PrintErrors(pkgs) > 0 {
+		t.Fatal("the packages have errors")
+	}
+	return pkgs
+}
+
+// typedSource is source, a file of a package p that imports nothing, with
+// its types: what a rule that reads them is tried on.
+func typedSource(t *testing.T, source string) (*token.FileSet, *ast.File, *types.Info) {
+	t.Helper()
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "p.go", source, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Defs: map[*ast.Ident]types.Object{}, Uses: map[*ast.Ident]types.Object{}}
+	if _, err := (&types.Config{}).Check("p", fset, []*ast.File{file}, info); err != nil {
+		t.Fatal(err)
+	}
+	return fset, file, info
 }
 
 func TestRepositoryFollowsArchitectureRules(t *testing.T) {

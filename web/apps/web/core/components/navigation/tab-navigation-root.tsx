@@ -29,7 +29,6 @@ import { useNavigationItems } from "./use-navigation-items";
 
 // Local type definition for navigation items with app-specific fields
 export type TNavigationItem = {
-  name: string;
   href: string;
   icon: React.ElementType;
   access: EUserPermissions[];

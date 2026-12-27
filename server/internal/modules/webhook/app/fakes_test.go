@@ -284,7 +284,7 @@ func (t tx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) er
 
 // deps are the world's ports: its writes in its "write" transactions, its reads in its "read" ones.
 func (w *world) deps() app.Deps {
-	return app.Deps{Workspaces: w, Store: w, HostNames: w, Addresses: w, Sealer: w, Clock: w, Authorizer: w,
+	return app.Deps{Workspaces: w, Store: w, HostNames: w, Addresses: w, Sealer: w, Clock: w, NewID: uuid.NewV7, Authorizer: w,
 		Tx: tx{w, "write"}, ReadTx: tx{w, "read"}, MaxPerWorkspace: limit}
 }
 

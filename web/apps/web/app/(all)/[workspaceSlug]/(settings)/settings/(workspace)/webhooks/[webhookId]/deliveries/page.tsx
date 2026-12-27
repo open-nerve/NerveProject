@@ -8,12 +8,12 @@ import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { PageHead } from "@/components/core/page-title";
+import { SettingsBreadcrumbHeader } from "@/components/settings/breadcrumb-header";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 import { WebhookDeliveries } from "@/components/web-hooks/deliveries/deliveries-list";
 // hooks
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // local imports
-import { WebhookDetailsWorkspaceSettingsHeader } from "../header";
 import type { Route } from "./+types/page";
 
 /**
@@ -30,7 +30,7 @@ function WebhookDeliveriesPage({ params }: Route.ComponentProps) {
     : undefined;
 
   return (
-    <SettingsContentWrapper header={<WebhookDetailsWorkspaceSettingsHeader />}>
+    <SettingsContentWrapper header={<SettingsBreadcrumbHeader scope="workspace" tab="webhooks" />}>
       <PageHead title={pageTitle} />
       <WebhookDeliveries key={webhookId} webhookId={webhookId} />
     </SettingsContentWrapper>

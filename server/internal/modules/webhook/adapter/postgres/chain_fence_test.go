@@ -1,7 +1,7 @@
 package postgresadapter
 
-// The fence and the start of a chain, two connections (M8 P2d spec §2.5, R2, R17; re-107 I6 (b), m1, m2), on the
-// sessions of chain_session_test.go.
+// The fence and the start of a chain, two connections (M8 P2d spec §2.5, R2, R17), on the sessions of
+// chain_session_test.go.
 
 import (
 	"context"
@@ -20,7 +20,7 @@ import (
 // The fence (M8 P2d spec §2.5, R2): EndIfIdle's FOR UPDATE waits for a write that inserted a row of the webhook and
 // has not committed, which holds its row FOR KEY SHARE (the foreign key's check), and for a test delivery's write,
 // which holds it FOR UPDATE; once they commit its next statement sees their row, and the chain stays. The writer's KEY
-// SHARE holds through another's update of the row's other columns, committed meanwhile without waiting (re-107 m1).
+// SHARE holds through another's update of the row's other columns, committed meanwhile without waiting.
 func TestChainFenceKeepsTheChainOfARowAWriteHasNotCommitted(t *testing.T) {
 	for _, c := range []struct {
 		name, holder string
@@ -62,12 +62,12 @@ func TestChainFenceKeepsTheChainOfARowAWriteHasNotCommitted(t *testing.T) {
 	}
 }
 
-// The fence judges what is due by a moment read once its lock is held (M8 P2d spec §2.5, R2; the whole-branch review's
-// minor 1). The drain read its runtime clock, fenceAt, before its head's probes, which found nothing due; a writer read
-// its own a millisecond later and inserted a row due then, which holds the webhook's row FOR KEY SHARE, and at its
-// commit its start finds the chain there and opens none. EndIfIdle waits for the writer. The clock reads fenceAt until
-// the writer commits and the writer's moment from then on, the earliest a real clock can read after a commit that
-// followed that moment's read: so the statement after the fence sees the row due, and the chain stays over it.
+// The fence judges what is due by a moment read once its lock is held (M8 P2d spec §2.5, R2). The drain read its
+// runtime clock, fenceAt, before its head's probes, which found nothing due; a writer read its own a millisecond later
+// and inserted a row due then, which holds the webhook's row FOR KEY SHARE, and at its commit its start finds the chain
+// there and opens none. EndIfIdle waits for the writer. The clock reads fenceAt until the writer commits and the
+// writer's moment from then on, the earliest a real clock can read after a commit that followed that moment's read: so
+// the statement after the fence sees the row due, and the chain stays over it.
 func TestChainFenceJudgesTheRowsDueByAMomentReadOnceItsLockIsHeld(t *testing.T) {
 	f := newFence(t)
 	token := uuid.NewV7()
@@ -110,9 +110,8 @@ func TestChainFenceJudgesTheRowsDueByAMomentReadOnceItsLockIsHeld(t *testing.T) 
 	}
 }
 
-// The fence, the end first (M8 P2d spec §2.5, R2, re-107 I6 (b)): EndIfIdle ended the chain and has not committed; a
-// write's insert waits for it, and the write's StartChains, a statement after, opens the chain anew: no row is left
-// without one.
+// The fence, the end first (M8 P2d spec §2.5, R2): EndIfIdle ended the chain and has not committed; a write's insert
+// waits for it, and the write's StartChains, a statement after, opens the chain anew: no row is left without one.
 func TestChainFenceMakesAWriterWaitForAnEndThenStartTheChain(t *testing.T) {
 	f := newFence(t)
 	token := uuid.NewV7()
@@ -139,7 +138,7 @@ func TestChainFenceMakesAWriterWaitForAnEndThenStartTheChain(t *testing.T) {
 }
 
 // StartChains waits for an update of the webhook's other columns, then, the row still without a chain, opens it (M8
-// P2d spec §2.5, re-107 m1): the failure counted and the chain both stay.
+// P2d spec §2.5): the failure counted and the chain both stay.
 func TestChainFenceStartsAChainAfterAnUpdateOfOtherColumns(t *testing.T) {
 	f := newFence(t)
 	h := f.hook(1, nil, fenceAt, 0)
@@ -182,9 +181,9 @@ func TestChainStartsOnce(t *testing.T) {
 	}
 }
 
-// A write waits for another's chain (M8 P2d spec §2.5, R17, re-107 m2): A inserted a row and opened the chain, not
-// committed; B's insert does not wait, B's StartChains waits for A, then answers nothing, and B commits as usual: two
-// rows under A's chain.
+// A write waits for another's chain (M8 P2d spec §2.5, R17): A inserted a row and opened the chain, not committed;
+// B's insert does not wait, B's StartChains waits for A, then answers nothing, and B commits as usual: two rows under
+// A's chain.
 func TestAWriterWaitsForAnotherWritersChainAndStartsNone(t *testing.T) {
 	f := newFence(t)
 	h := f.hook(1, nil, fenceAt, 0)
@@ -209,10 +208,9 @@ func TestAWriterWaitsForAnotherWritersChainAndStartsNone(t *testing.T) {
 	}
 }
 
-// The chains of a write's publications start once, just before it commits (M8 P2d spec R17, the controller's ruling on
-// T8's lock sweep): two publications of one transaction insert rows of C and A, then of B and A, and add their
-// webhooks; nothing is started and no chain is read in the transaction until it commits, when one start runs in it over
-// A, B and C, in id order, and opens their chains.
+// The chains of a write's publications start once, just before it commits (M8 P2d spec R17): two publications of one
+// transaction insert rows of C and A, then of B and A, and add their webhooks; nothing is started and no chain is read
+// in the transaction until it commits, when one start runs in it over A, B and C, in id order, and opens their chains.
 func TestTheChainsOfAWritesPublicationsStartOnceInIDOrderAtItsCommit(t *testing.T) {
 	f := newFence(t)
 	a, b, c := f.hook(1, nil, fenceAt, 0), f.hook(2, nil, fenceAt, 0), f.hook(3, nil, fenceAt, 0)

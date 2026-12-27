@@ -147,10 +147,10 @@ func TestWakeChainsOpensOnlyDueWakesWithoutAChain(t *testing.T) {
 	}
 }
 
-// WakeChains and ReclaimChains open at most their batch whatever plan the planner picks (M8 P2d spec §2.5, re-108 m4):
-// here one kept from hashing, merging, materializing, sorting and index scans on every connection, under which a
-// locking subquery joined to its table runs again for each of its rows, each run locking rows past those the statement
-// wrote (M7-M8-05, TestExpireLogsDeletesAtMostItsBatchWhateverThePlan). The rows lie in the order they are taken; the
+// WakeChains and ReclaimChains open at most their batch whatever plan the planner picks (M8 P2d spec §2.5): here one
+// kept from hashing, merging, materializing, sorting and index scans on every connection, under which a locking
+// subquery joined to its table runs again for each of its rows, each run locking rows past those the statement wrote
+// (M7-M8-05, TestExpireLogsDeletesAtMostItsBatchWhateverThePlan). The rows lie in the order they are taken; the
 // MATERIALIZED CTE is read once.
 func TestWakeAndReclaimOpenAtMostTheirBatchWhateverThePlan(t *testing.T) {
 	url := pgtest.NewDatabase(t)
@@ -226,10 +226,10 @@ func explain(t *testing.T, pool *pgxpool.Pool, options, sql string, args []any) 
 	return plan
 }
 
-// Head, and EndIfIdle's second and third steps, probe the head index (M8 P2d spec §2.5, R4, re-107 m3): on a chain of
-// 1000 rows due later and no test delivery, each statement they send to webhook_deliveries, EXPLAIN ANALYZE'd as sent,
-// scans an index of the table, the head index for the due rows with next_attempt_at in its condition and for wake_at,
-// and removes no row by a filter. WakeChains and ReclaimChains scan their partial indexes (R11, R12).
+// Head, and EndIfIdle's second and third steps, probe the head index (M8 P2d spec §2.5, R4): on a chain of 1000 rows
+// due later and no test delivery, each statement they send to webhook_deliveries, EXPLAIN ANALYZE'd as sent, scans an
+// index of the table, the head index for the due rows with next_attempt_at in its condition and for wake_at, and
+// removes no row by a filter. WakeChains and ReclaimChains scan their partial indexes (R11, R12).
 func TestTheChainsStatementsProbeTheirIndexes(t *testing.T) {
 	s, pool, sent := newTracedStore(t)
 	ctx := context.Background()

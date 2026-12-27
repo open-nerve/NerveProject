@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { File, Trash2, Download } from "lucide-react";
 import type { Attachment } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
+import { formatFileSize } from "@nerve/utils";
 import { errorMessageKey } from "@/lib/error-messages";
 export type AttachmentRow = Pick<Attachment, "id" | "name" | "size" | "content_type">;
 /** Plain metadata also presents selected new-comment preparations; it performs no implicit reads. */
@@ -51,7 +52,7 @@ export function AttachmentItem({
       <div className="flex items-center gap-3">
         <File aria-hidden="true" className="size-4 shrink-0 text-secondary" />
         <span className="min-w-0 flex-1 text-13 break-words">{row.name}</span>
-        <span className="shrink-0 text-12 text-secondary">{row.size} B</span>
+        <span className="shrink-0 text-12 text-secondary">{formatFileSize(row.size)}</span>
         {download && (
           <button
             type="button"

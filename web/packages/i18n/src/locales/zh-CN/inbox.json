@@ -8,7 +8,7 @@
         "title": "已拒绝"
       },
       "snoozed": {
-        "title": "已暂停",
+        "title": "已暂缓",
         "description": "还剩{days, plural, one{# 天} other{# 天}}"
       },
       "accepted": {
@@ -43,9 +43,9 @@
     "actions": {
       "accept": "接受",
       "decline": "拒绝",
-      "snooze": "暂停",
-      "resnooze": "更改暂停日期",
-      "unsnooze": "取消暂停",
+      "snooze": "暂缓",
+      "resnooze": "更改暂缓日期",
+      "unsnooze": "取消暂缓",
       "copy": "复制工作项链接",
       "delete": "删除",
       "open": "打开工作项",
@@ -65,9 +65,9 @@
       "updated_at": "更新时间",
       "id": "ID"
     },
-    "page_label": "{workspace} - 收集",
+    "page_label": "{workspace} - 收集箱",
     "modal": {
-      "title": "创建收集工作项"
+      "title": "创建收集箱工作项"
     },
     "a11y": {
       "detail": "收集箱条目",

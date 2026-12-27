@@ -94,8 +94,8 @@ func (u *DeleteIssueRelation) delete(ctx context.Context, h held, r domain.Relat
 		return err
 	}
 	rows := slices.Concat(
-		first.stamp(by, at).activity([]domain.Activity{domain.RelationRemoved(r.TypeFrom(first.issue.ID), *refOf(second.project, second.issue))}),
-		second.stamp(by, at).activity([]domain.Activity{domain.RelationRemoved(r.TypeFrom(second.issue.ID), *refOf(first.project, first.issue))}))
+		first.stamp(by, at).activity([]domain.Activity{domain.RelationRemoved(r.TypeFrom(first.issue.ID), *refOf(second.project, second.issue.ID, second.issue.SequenceID))}),
+		second.stamp(by, at).activity([]domain.Activity{domain.RelationRemoved(r.TypeFrom(second.issue.ID), *refOf(first.project, first.issue.ID, first.issue.SequenceID))}))
 	if err := u.d.Relations.InsertActivities(ctx, rows); err != nil {
 		return err
 	}

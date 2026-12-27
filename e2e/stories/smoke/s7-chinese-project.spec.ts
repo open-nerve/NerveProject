@@ -59,7 +59,7 @@ test("S7 (page): an admin whose language is Chinese sees a project's header, gen
   await expect(sidebar.getByRole("button", { name: "更多", exact: true })).toHaveText("更多");
   // the extended sidebar, which the button opens, by its heading; its search, focused, is marked
   await sidebar.getByRole("button", { name: "更多", exact: true }).click();
-  const extended = page.locator("#extended-project-sidebar-toggle");
+  const extended = page.locator("#extended-project-sidebar");
   await expect(extended.getByText("项目", { exact: true })).toBeVisible();
   await extended.getByPlaceholder("搜索", { exact: true }).focus();
   await expect(extended.getByPlaceholder("搜索", { exact: true }).locator("..")).not.toHaveCSS("box-shadow", "none");

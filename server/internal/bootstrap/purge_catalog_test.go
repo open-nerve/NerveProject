@@ -6,18 +6,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
-	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
-	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
-	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
-	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
-	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
-	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
+	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
@@ -77,16 +71,30 @@ func purgeTables(t *testing.T, pool *pgxpool.Pool) []string {
 	return tables
 }
 
-func providedPurgeTables(pool *pgxpool.Pool) []string {
-	tables := imageReferencePurger(pool).Tables()
-	tables = append(tables, notification.Provide(pool).Purger.Tables()...)
-	tables = append(tables, navigation.Provide(pool).Purger.Tables()...)
-	tables = append(tables, webhook.Provide(pool).Purger.Tables()...)
-	tables = append(tables, issue.Provide(pool, protectedAssetReferences()).Purger.Tables()...)
-	tables = append(tables, planning.Provide(pool, nil).Purger.Tables()...)
-	tables = append(tables, project.Provide(pool, protectedAssetReferences()).Purger.Tables()...)
-	tables = append(tables, workspace.Provide(pool, protectedAssetReferences()).Purger.Tables()...)
-	return append(tables, identity.Provide(pool).Purger.Tables()...)
+// wiredPurge are the modules the app's purge goes through (purgeModules), on
+// pool.
+func wiredPurge(pool *pgxpool.Pool) []purgeModule {
+	w := &wiring{pool: pool, tx: newTransactions(pool, config.DatabaseConfig{CommitTimeout: 5 * time.Second, LockTimeout: 5 * time.Second})}
+	w.provide()
+	return w.purgeModules()
+}
+
+// providedPurgeTables are the tables the app's purge cleans.
+func providedPurgeTables(t *testing.T, pool *pgxpool.Pool) []string {
+	t.Helper()
+	var tables []string
+	for _, m := range wiredPurge(pool) {
+		var rows any = m.rows
+		if files, ok := rows.(assetPurge); ok {
+			rows = files.rows
+		}
+		cleaner, ok := rows.(interface{ Tables() []string })
+		if !ok {
+			t.Fatalf("the %s module's purge names no tables", m.name)
+		}
+		tables = append(tables, cleaner.Tables()...)
+	}
+	return tables
 }
 
 func inspectedPurgeKeys(t *testing.T, pool *pgxpool.Pool, tables []string) map[foreignKey]string {
@@ -176,7 +184,7 @@ func TestPurgeCatalogCoversTablesAndIncomingKeys(t *testing.T) {
 	if nonPurge == 0 {
 		t.Fatal("fixture has no non-purge incoming source")
 	}
-	if gaps := purgeCatalogGaps(t, pool, tables, providedPurgeTables(pool), inspected); len(gaps) > 0 {
+	if gaps := purgeCatalogGaps(t, pool, tables, providedPurgeTables(t, pool), inspected); len(gaps) > 0 {
 		t.Fatal(strings.Join(gaps, "; "))
 	}
 	t.Logf("catalog tables=%d incoming=%d non-purge-source=%d", len(tables), len(inspected), nonPurge)
@@ -189,7 +197,7 @@ func TestPurgeCatalogRejectsEachGap(t *testing.T) {
 		t.Fatal(err)
 	}
 	tables := purgeTables(t, pool)
-	provided := providedPurgeTables(pool)
+	provided := providedPurgeTables(t, pool)
 	t.Run("missing cleaner", func(t *testing.T) {
 		for _, table := range tables {
 			copy := slices.Clone(provided)

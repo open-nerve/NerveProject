@@ -2,6 +2,7 @@ package riveradapter
 
 import (
 	"context"
+	"fmt"
 	"math/rand/v2"
 	"time"
 	"uuid"
@@ -54,13 +55,15 @@ func (w *DrainWorker) Work(ctx context.Context, job *river.Job[DrainArgs]) error
 		return river.JobSnooze(jittered(laterWorkspace))
 	case outcome == app.DrainLaterSlow:
 		return river.JobSnooze(jittered(laterSlow))
+	case outcome == app.DrainDone:
+		return nil
 	}
-	return nil
+	return fmt.Errorf("the drain ended a step with an outcome %d its worker does not know", outcome)
 }
 
 // NextRetry is when a job whose step failed is tried again: after 2^(attempt − 1) seconds, at most retryCap, attempt
-// the job's errors so far, which a snooze does not clear (R12, re-107 m10 ③); none counted, a second. The doubling
-// stops at the cap, so no count overflows and it never panics, as River calls it outside its recover (re-106 m3).
+// the job's errors so far, which a snooze does not clear (R12); none counted, a second. The doubling stops at the
+// cap, so no count overflows and it never panics, as River calls it outside its recover.
 func (w *DrainWorker) NextRetry(job *river.Job[DrainArgs]) time.Time {
 	delay := time.Second
 	for n := 1; n < job.Attempt && delay < retryCap; n++ {

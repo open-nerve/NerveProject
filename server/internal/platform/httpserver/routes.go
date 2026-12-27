@@ -1,25 +1,13 @@
 package httpserver
 
 import (
-	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
 	"path"
 	"slices"
 	"strings"
-	"time"
 )
-
-// readinessTimeout bounds one /readyz evaluation, so a hung dependency
-// answers 503 instead of hanging the probe.
-const readinessTimeout = 2 * time.Second
-
-// Check is one readiness condition, such as "the database answers".
-type Check struct {
-	Name string
-	Run  func(ctx context.Context) error
-}
 
 // Router is nerve's root router: an http.ServeMux that remembers every
 // pattern registered on it, so a whole-program test can compare the API
@@ -34,7 +22,7 @@ type Router struct {
 // NewRouter returns a router holding the platform routes:
 //
 //   - GET /healthz: liveness; never touches a dependency.
-//   - GET /readyz: runs checks in order; the first failure answers 503.
+//   - GET /readyz: 200 when checks pass, else 503 (readiness).
 //   - /api/: every API path no module handles answers 404 problem+json,
 //     never the web UI.
 //
@@ -44,27 +32,7 @@ func NewRouter(logger *slog.Logger, checks ...Check) *Router {
 	r.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeStatusOK(w)
 	})
-	r.HandleFunc("GET /readyz", func(w http.ResponseWriter, req *http.Request) {
-		ctx, cancel := context.WithTimeout(req.Context(), readinessTimeout)
-		defer cancel()
-		for _, c := range checks {
-			if err := c.Run(ctx); err != nil {
-				logger.WarnContext(ctx, "readiness check failed",
-					slog.String("request_id", RequestID(ctx)),
-					slog.String("check", c.Name),
-					slog.Any("error", err),
-				)
-				WriteProblem(w, Problem{
-					Status: http.StatusServiceUnavailable,
-					Code:   CodeNotReady,
-					Title:  http.StatusText(http.StatusServiceUnavailable),
-					Detail: c.Name + " is not ready",
-				})
-				return
-			}
-		}
-		writeStatusOK(w)
-	})
+	r.Handle("GET /readyz", newReadiness(logger, checks))
 	r.HandleFunc(apiPrefix, func(w http.ResponseWriter, req *http.Request) {
 		WriteProblem(w, Problem{
 			Status: http.StatusNotFound,
