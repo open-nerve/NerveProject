@@ -30,7 +30,8 @@ import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 // parent components
 import type { TRenderQuickActions } from "../list/list-view-types";
 import type { GroupDropLocation } from "../group-drop";
-import { isWorkspaceLevel, getApproximateCardHeight } from "../utils";
+import { isWorkspaceLevel } from "../utils";
+import { getApproximateCardHeight } from "./card-height";
 // components
 import { HeaderGroupByCard } from "./headers/group-by-card";
 import { KanbanGroup } from "./kanban-group";

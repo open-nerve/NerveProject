@@ -6,7 +6,7 @@
 
 import { isEmpty } from "lodash-es";
 // nerve imports
-import { STATE_GROUPS } from "@nerve/constants";
+import { ISSUE_DISPLAY_PROPERTIES_KEYS, STATE_GROUPS } from "@nerve/constants";
 import type { StateGroup } from "@nerve/api-client";
 import type { IIssueDisplayFilterOptions, IIssueDisplayProperties } from "@nerve/types";
 import { EIssueLayoutTypes } from "@nerve/types";
@@ -55,29 +55,11 @@ export const getComputedDisplayFilters = (
   };
 };
 
-/**
- * @description This method is used to apply the display properties on the issues
- * @param {IIssueDisplayProperties} displayProperties
- * @returns {IIssueDisplayProperties}
- */
-export const getComputedDisplayProperties = (
-  displayProperties: IIssueDisplayProperties = {}
-): IIssueDisplayProperties => ({
-  assignee: displayProperties?.assignee ?? true,
-  start_date: displayProperties?.start_date ?? true,
-  due_date: displayProperties?.due_date ?? true,
-  labels: displayProperties?.labels ?? true,
-  priority: displayProperties?.priority ?? true,
-  state: displayProperties?.state ?? true,
-  sub_issue_count: displayProperties?.sub_issue_count ?? true,
-  link: displayProperties?.link ?? true,
-  attachment_count: displayProperties?.attachment_count ?? true,
-  key: displayProperties?.key ?? true,
-  created_on: displayProperties?.created_on ?? true,
-  updated_on: displayProperties?.updated_on ?? true,
-  modules: displayProperties?.modules ?? true,
-  cycle: displayProperties?.cycle ?? true,
-});
+/** What a list shows of its work items: every property but those turned off. */
+export const getComputedDisplayProperties = (shown: IIssueDisplayProperties = {}): Required<IIssueDisplayProperties> =>
+  Object.fromEntries(
+    ISSUE_DISPLAY_PROPERTIES_KEYS.map((property) => [property, shown[property] ?? true])
+  ) as Required<IIssueDisplayProperties>;
 
 export const generateWorkItemLink = ({
   workspaceSlug,

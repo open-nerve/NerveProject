@@ -4,6 +4,7 @@
  */
 
 import type { ViewCreate } from "@nerve/api-client";
+import { getComputedDisplayProperties } from "@nerve/utils";
 
 /**
  * What a new view keeps besides who it is (its name, description and icon), in nerve's words (ViewCreate): its filters,
@@ -13,22 +14,7 @@ import type { ViewCreate } from "@nerve/api-client";
 export type ViewContent = Pick<ViewCreate, "filters" | "display_filters" | "display_properties">;
 
 /** Every property a view shows, all on: a new view's (P6a spec 2.4, R28). */
-const EVERY_PROPERTY: ViewContent["display_properties"] = {
-  assignee: true,
-  start_date: true,
-  due_date: true,
-  labels: true,
-  key: true,
-  priority: true,
-  state: true,
-  sub_issue_count: true,
-  link: true,
-  attachment_count: true,
-  created_on: true,
-  updated_on: true,
-  cycle: true,
-  modules: true,
-};
+const EVERY_PROPERTY: ViewContent["display_properties"] = getComputedDisplayProperties();
 
 /**
  * The display nerve gives a view made without one (ViewCreate, navigation.yaml), in the layout given: without grouping,

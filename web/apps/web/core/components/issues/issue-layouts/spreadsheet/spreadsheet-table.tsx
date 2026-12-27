@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "@nerve/i18n";
 import { observer } from "mobx-react";
 // nerve imports
+import type { SpreadsheetProperty } from "@nerve/constants";
 import type { IIssueDisplayFilterOptions, IIssueDisplayProperties, IssueChange } from "@nerve/types";
 // components
 import { SpreadsheetIssueRowLoader } from "@/components/ui/loader/layouts/spreadsheet-layout-loader";
@@ -33,7 +34,7 @@ type Props = {
   containerRef: MutableRefObject<HTMLDivElement | null>;
   canLoadMoreIssues: boolean;
   loadMoreIssues: () => void;
-  spreadsheetColumnsList: (keyof IIssueDisplayProperties)[];
+  spreadsheetColumnsList: SpreadsheetProperty[];
 };
 
 export const SpreadsheetTable = observer(function SpreadsheetTable(props: Props) {

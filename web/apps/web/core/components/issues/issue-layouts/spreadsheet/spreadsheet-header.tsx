@@ -7,6 +7,7 @@
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 // ui
+import type { SpreadsheetProperty } from "@nerve/constants";
 import type { IIssueDisplayFilterOptions, IIssueDisplayProperties } from "@nerve/types";
 // hooks
 import { SpreadsheetHeaderColumn } from "./spreadsheet-header-column";
@@ -15,7 +16,7 @@ interface Props {
   displayProperties: IIssueDisplayProperties;
   displayFilters: IIssueDisplayFilterOptions;
   handleDisplayFilterUpdate: (data: Partial<IIssueDisplayFilterOptions>) => void;
-  spreadsheetColumnsList: (keyof IIssueDisplayProperties)[];
+  spreadsheetColumnsList: SpreadsheetProperty[];
 }
 
 export const SpreadsheetHeader = observer(function SpreadsheetHeader(props: Props) {

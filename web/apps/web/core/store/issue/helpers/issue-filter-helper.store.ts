@@ -6,7 +6,7 @@
 
 import { isEmpty } from "lodash-es";
 // nerve constants
-import type { EIssueFilterType } from "@nerve/constants";
+import { ISSUE_DISPLAY_PROPERTIES_KEYS, type EIssueFilterType } from "@nerve/constants";
 import type {
   EIssuesStoreType,
   IIssueDisplayFilterOptions,
@@ -26,22 +26,6 @@ const strings = (value: unknown): string[] =>
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
-const displayPropertyNames = [
-  "assignee",
-  "start_date",
-  "due_date",
-  "labels",
-  "key",
-  "priority",
-  "state",
-  "sub_issue_count",
-  "link",
-  "attachment_count",
-  "created_on",
-  "updated_on",
-  "cycle",
-  "modules",
-] as const;
 
 function localDisplayFilters(value: unknown): IIssueDisplayFilterOptions {
   if (!isRecord(value)) return {};
@@ -65,7 +49,8 @@ function localDisplayFilters(value: unknown): IIssueDisplayFilterOptions {
 function localDisplayProperties(value: unknown): IIssueDisplayProperties {
   if (!isRecord(value)) return {};
   const result: IIssueDisplayProperties = {};
-  for (const field of displayPropertyNames) if (typeof value[field] === "boolean") result[field] = value[field];
+  for (const field of ISSUE_DISPLAY_PROPERTIES_KEYS)
+    if (typeof value[field] === "boolean") result[field] = value[field];
   return result;
 }
 

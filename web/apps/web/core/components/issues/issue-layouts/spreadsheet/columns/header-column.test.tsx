@@ -3,6 +3,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { SpreadsheetProperty } from "@nerve/constants";
 import type { IIssueDisplayFilterOptions, IIssueDisplayProperties, TIssueOrderByOptions } from "@nerve/types";
 import { SpreadsheetHeaderColumn } from "../spreadsheet-header-column";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
@@ -35,7 +36,7 @@ afterEach(async () => {
   vi.useRealTimers();
   localStorage.clear();
 });
-async function render(property: keyof IIssueDisplayProperties, order: TIssueOrderByOptions) {
+async function render(property: SpreadsheetProperty, order: TIssueOrderByOptions) {
   await act(async () =>
     view.render(
       <table>

@@ -14,6 +14,7 @@ import { ChevronRightOutline, MoreHorizontalOutline } from "@makeplane/propel/ic
 // nerve helpers
 // types
 import { Tooltip } from "@makeplane/propel/components/tooltip";
+import type { SpreadsheetProperty } from "@nerve/constants";
 import type { IIssueDisplayProperties, IssueChange } from "@nerve/types";
 // ui
 import { ControlLink, Row } from "@nerve/ui";
@@ -44,7 +45,7 @@ interface Props {
   issueId: string;
   isScrolled: MutableRefObject<boolean>;
   containerRef: MutableRefObject<HTMLDivElement | null>;
-  spreadsheetColumnsList: (keyof IIssueDisplayProperties)[];
+  spreadsheetColumnsList: SpreadsheetProperty[];
   spacingLeft?: number;
   shouldRenderByDefault?: boolean;
 }
@@ -145,7 +146,7 @@ interface IssueRowDetailsProps {
   isScrolled: MutableRefObject<boolean>;
   isExpanded: boolean;
   setExpanded: Dispatch<SetStateAction<boolean>>;
-  spreadsheetColumnsList: (keyof IIssueDisplayProperties)[];
+  spreadsheetColumnsList: SpreadsheetProperty[];
   spacingLeft?: number;
 }
 

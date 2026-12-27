@@ -7,7 +7,7 @@
 import React from "react";
 import { observer } from "mobx-react";
 // nerve constants
-import { ISSUE_DISPLAY_PROPERTIES } from "@nerve/constants";
+import { DISPLAY_PROPERTY_TITLES, ISSUE_DISPLAY_PROPERTIES_KEYS } from "@nerve/constants";
 // nerve i18n
 import { useTranslation } from "@nerve/i18n";
 // types
@@ -37,8 +37,8 @@ export const FilterDisplayProperties = observer(function FilterDisplayProperties
   // states
   const [previewEnabled, setPreviewEnabled] = React.useState(true);
 
-  const filteredDisplayProperties = ISSUE_DISPLAY_PROPERTIES.filter(
-    (property) => displayPropertiesToRender.includes(property.key) && offered(property.key)
+  const filteredDisplayProperties = ISSUE_DISPLAY_PROPERTIES_KEYS.filter(
+    (property) => displayPropertiesToRender.includes(property) && offered(property)
   );
 
   return (
@@ -50,23 +50,23 @@ export const FilterDisplayProperties = observer(function FilterDisplayProperties
       />
       {previewEnabled && (
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          {filteredDisplayProperties.map((displayProperty) => (
+          {filteredDisplayProperties.map((property) => (
             <button
-              key={displayProperty.key}
+              key={property}
               type="button"
-              aria-pressed={!!displayProperties?.[displayProperty.key]}
+              aria-pressed={!!displayProperties?.[property]}
               className={`rounded-sm border px-2 py-0.5 text-11 transition-all ${
-                displayProperties?.[displayProperty.key]
+                displayProperties?.[property]
                   ? "border-accent-strong bg-accent-primary text-on-color"
                   : "border-subtle hover:bg-layer-1"
               }`}
               onClick={() =>
                 handleUpdate({
-                  [displayProperty.key]: !displayProperties?.[displayProperty.key],
+                  [property]: !displayProperties?.[property],
                 })
               }
             >
-              {t(displayProperty.titleTranslationKey)}
+              {t(DISPLAY_PROPERTY_TITLES[property])}
             </button>
           ))}
         </div>

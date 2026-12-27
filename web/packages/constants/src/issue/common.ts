@@ -71,22 +71,25 @@ export const ISSUE_ORDER_BY_OPTIONS: {
   { key: "-priority", titleTranslationKey: "common.priority" },
 ];
 
-export const ISSUE_DISPLAY_PROPERTIES_KEYS: (keyof IIssueDisplayProperties)[] = [
-  "assignee",
-  "start_date",
-  "due_date",
-  "labels",
-  "key",
-  "priority",
-  "state",
-  "sub_issue_count",
-  "link",
-  "attachment_count",
-  "created_on",
-  "updated_on",
-  "modules",
-  "cycle",
-];
+type DisplayProperty = keyof IIssueDisplayProperties;
+/** Every property a list shows of its work items, by its name, in the order the display's panel has them. */
+export const DISPLAY_PROPERTY_TITLES: Record<DisplayProperty, string> = {
+  key: "issue.display.properties.id",
+  assignee: "common.assignee",
+  start_date: "common.order_by.start_date",
+  due_date: "common.order_by.due_date",
+  labels: "common.labels",
+  priority: "common.priority",
+  state: "common.state",
+  sub_issue_count: "issue.display.properties.sub_issue_count",
+  link: "common.link",
+  attachment_count: "content_files.title",
+  created_on: "common.sort.created_on",
+  updated_on: "common.sort.updated_on",
+  modules: "common.modules",
+  cycle: "common.cycle",
+};
+export const ISSUE_DISPLAY_PROPERTIES_KEYS = Object.keys(DISPLAY_PROPERTY_TITLES) as DisplayProperty[];
 
 export const SUB_ISSUES_DISPLAY_PROPERTIES_KEYS: (keyof IIssueDisplayProperties)[] = [
   "key",
@@ -108,101 +111,25 @@ export const SUB_ISSUES_DEFAULT_DISPLAY_PROPERTIES = {
   state: true,
 };
 
-export const ISSUE_DISPLAY_PROPERTIES: {
-  key: keyof IIssueDisplayProperties;
-  titleTranslationKey: string;
-}[] = [
+/** A property with a column in the table; the work item's id is in its name's. */
+export type SpreadsheetProperty = Exclude<DisplayProperty, "key">;
+/** The table's columns, in their order: the head of each, and nerve's orders that its menu sorts by. */
+export const SPREADSHEET_PROPERTY_DETAILS: Record<
+  SpreadsheetProperty,
   {
-    key: "key",
-    titleTranslationKey: "issue.display.properties.id",
-  },
-  {
-    key: "assignee",
-    titleTranslationKey: "common.assignee",
-  },
-  {
-    key: "start_date",
-    titleTranslationKey: "common.order_by.start_date",
-  },
-  {
-    key: "due_date",
-    titleTranslationKey: "common.order_by.due_date",
-  },
-  { key: "labels", titleTranslationKey: "common.labels" },
-  {
-    key: "priority",
-    titleTranslationKey: "common.priority",
-  },
-  { key: "state", titleTranslationKey: "common.state" },
-  {
-    key: "sub_issue_count",
-    titleTranslationKey: "issue.display.properties.sub_issue_count",
-  },
-  { key: "link", titleTranslationKey: "common.link" },
-  { key: "attachment_count", titleTranslationKey: "content_files.title" },
-  { key: "created_on", titleTranslationKey: "common.sort.created_on" },
-  { key: "updated_on", titleTranslationKey: "common.sort.updated_on" },
-  { key: "modules", titleTranslationKey: "common.modules" },
-  { key: "cycle", titleTranslationKey: "common.cycle" },
-];
-
-export const SPREADSHEET_PROPERTY_LIST: (keyof IIssueDisplayProperties)[] = [
-  "state",
-  "priority",
-  "assignee",
-  "labels",
-  "modules",
-  "cycle",
-  "start_date",
-  "due_date",
-  "created_on",
-  "updated_on",
-  "link",
-  "attachment_count",
-  "sub_issue_count",
-];
-
-export const SPREADSHEET_PROPERTY_DETAILS: {
-  [key in keyof IIssueDisplayProperties]: {
     i18n_title: string;
     ascendingOrderKey: IssueListOrder;
     i18n_ascending_title: string;
     descendingOrderKey: IssueListOrder;
     i18n_descending_title: string;
-    icon: string;
-  };
-} = {
-  assignee: {
-    i18n_title: "common.assignees",
-    ascendingOrderKey: "assignee_name",
+  }
+> = {
+  state: {
+    i18n_title: "common.state",
+    ascendingOrderKey: "state_name",
     i18n_ascending_title: "common.sort.ends.a",
-    descendingOrderKey: "-assignee_name",
+    descendingOrderKey: "-state_name",
     i18n_descending_title: "common.sort.ends.z",
-    icon: "MembersOutline",
-  },
-  created_on: {
-    i18n_title: "common.sort.created_on",
-    ascendingOrderKey: "-created_at",
-    i18n_ascending_title: "common.sort.ends.new",
-    descendingOrderKey: "created_at",
-    i18n_descending_title: "common.sort.ends.old",
-    icon: "CalendarOutline",
-  },
-  due_date: {
-    i18n_title: "common.order_by.due_date",
-    ascendingOrderKey: "-target_date",
-    i18n_ascending_title: "common.sort.ends.new",
-    descendingOrderKey: "target_date",
-    i18n_descending_title: "common.sort.ends.old",
-    icon: "DueDateOutline",
-  },
-  labels: {
-    i18n_title: "common.labels",
-    ascendingOrderKey: "label_name",
-    i18n_ascending_title: "common.sort.ends.a",
-    descendingOrderKey: "-label_name",
-    i18n_descending_title: "common.sort.ends.z",
-    icon: "LabelsOutline",
   },
   priority: {
     i18n_title: "common.priority",
@@ -210,55 +137,20 @@ export const SPREADSHEET_PROPERTY_DETAILS: {
     i18n_ascending_title: "none",
     descendingOrderKey: "-priority",
     i18n_descending_title: "urgent",
-    icon: "PriorityOutline",
   },
-  start_date: {
-    i18n_title: "common.order_by.start_date",
-    ascendingOrderKey: "-start_date",
-    i18n_ascending_title: "common.sort.ends.new",
-    descendingOrderKey: "start_date",
-    i18n_descending_title: "common.sort.ends.old",
-    icon: "StartDateOutline",
-  },
-  state: {
-    i18n_title: "common.state",
-    ascendingOrderKey: "state_name",
+  assignee: {
+    i18n_title: "common.assignees",
+    ascendingOrderKey: "assignee_name",
     i18n_ascending_title: "common.sort.ends.a",
-    descendingOrderKey: "-state_name",
+    descendingOrderKey: "-assignee_name",
     i18n_descending_title: "common.sort.ends.z",
-    icon: "StateOutline",
   },
-  updated_on: {
-    i18n_title: "common.sort.updated_on",
-    ascendingOrderKey: "-updated_at",
-    i18n_ascending_title: "common.sort.ends.new",
-    descendingOrderKey: "updated_at",
-    i18n_descending_title: "common.sort.ends.old",
-    icon: "CalendarOutline",
-  },
-  link: {
-    i18n_title: "common.link",
-    ascendingOrderKey: "-link_count",
-    i18n_ascending_title: "common.sort.ends.most",
-    descendingOrderKey: "link_count",
-    i18n_descending_title: "common.sort.ends.least",
-    icon: "Link2",
-  },
-  attachment_count: {
-    i18n_title: "content_files.title",
-    ascendingOrderKey: "-attachment_count",
-    i18n_ascending_title: "common.sort.ends.most",
-    descendingOrderKey: "attachment_count",
-    i18n_descending_title: "common.sort.ends.least",
-    icon: "AttachOutline",
-  },
-  sub_issue_count: {
-    i18n_title: "issue.display.properties.sub_issue",
-    ascendingOrderKey: "-sub_issues_count",
-    i18n_ascending_title: "common.sort.ends.most",
-    descendingOrderKey: "sub_issues_count",
-    i18n_descending_title: "common.sort.ends.least",
-    icon: "WorkItemsOutline",
+  labels: {
+    i18n_title: "common.labels",
+    ascendingOrderKey: "label_name",
+    i18n_ascending_title: "common.sort.ends.a",
+    descendingOrderKey: "-label_name",
+    i18n_descending_title: "common.sort.ends.z",
   },
   modules: {
     i18n_title: "common.modules",
@@ -266,7 +158,6 @@ export const SPREADSHEET_PROPERTY_DETAILS: {
     i18n_ascending_title: "common.sort.ends.a",
     descendingOrderKey: "-module_name",
     i18n_descending_title: "common.sort.ends.z",
-    icon: "ModuleOutline",
   },
   cycle: {
     i18n_title: "common.cycle",
@@ -274,9 +165,58 @@ export const SPREADSHEET_PROPERTY_DETAILS: {
     i18n_ascending_title: "common.sort.ends.a",
     descendingOrderKey: "-cycle_name",
     i18n_descending_title: "common.sort.ends.z",
-    icon: "CyclesOutline",
+  },
+  start_date: {
+    i18n_title: "common.order_by.start_date",
+    ascendingOrderKey: "-start_date",
+    i18n_ascending_title: "common.sort.ends.new",
+    descendingOrderKey: "start_date",
+    i18n_descending_title: "common.sort.ends.old",
+  },
+  due_date: {
+    i18n_title: "common.order_by.due_date",
+    ascendingOrderKey: "-target_date",
+    i18n_ascending_title: "common.sort.ends.new",
+    descendingOrderKey: "target_date",
+    i18n_descending_title: "common.sort.ends.old",
+  },
+  created_on: {
+    i18n_title: "common.sort.created_on",
+    ascendingOrderKey: "-created_at",
+    i18n_ascending_title: "common.sort.ends.new",
+    descendingOrderKey: "created_at",
+    i18n_descending_title: "common.sort.ends.old",
+  },
+  updated_on: {
+    i18n_title: "common.sort.updated_on",
+    ascendingOrderKey: "-updated_at",
+    i18n_ascending_title: "common.sort.ends.new",
+    descendingOrderKey: "updated_at",
+    i18n_descending_title: "common.sort.ends.old",
+  },
+  link: {
+    i18n_title: "common.link",
+    ascendingOrderKey: "-link_count",
+    i18n_ascending_title: "common.sort.ends.most",
+    descendingOrderKey: "link_count",
+    i18n_descending_title: "common.sort.ends.least",
+  },
+  attachment_count: {
+    i18n_title: "content_files.title",
+    ascendingOrderKey: "-attachment_count",
+    i18n_ascending_title: "common.sort.ends.most",
+    descendingOrderKey: "attachment_count",
+    i18n_descending_title: "common.sort.ends.least",
+  },
+  sub_issue_count: {
+    i18n_title: "issue.display.properties.sub_issue",
+    ascendingOrderKey: "-sub_issues_count",
+    i18n_ascending_title: "common.sort.ends.most",
+    descendingOrderKey: "sub_issues_count",
+    i18n_descending_title: "common.sort.ends.least",
   },
 };
+export const SPREADSHEET_PROPERTY_LIST = Object.keys(SPREADSHEET_PROPERTY_DETAILS) as SpreadsheetProperty[];
 
 // Map filter keys to their corresponding issue property keys
 export const FILTER_TO_ISSUE_MAP: Partial<Record<keyof IIssueFilterOptions, keyof Issue>> = {

@@ -53,7 +53,10 @@ vi.mock("@/components/issues/parent-select-root", () => ({ IssueParentSelectRoot
 vi.mock("./issue-detail/label", () => ({ IssueLabel: () => null }));
 vi.mock("./issue-detail/planning-properties", () => ({ IssuePlanningProperties: () => null }));
 vi.mock("./issue-layouts/properties/labels", () => ({ IssuePropertyLabels: () => null }));
-vi.mock("./issue-layouts/properties/row-planning-properties", () => ({ IssueRowPlanningProperties: () => null }));
+vi.mock("./issue-layouts/properties/row-planning-properties", () => ({
+  RowModules: () => null,
+  RowCycle: () => null,
+}));
 vi.mock("@/components/intake/content/duplicate-of", () => ({ IntakeDuplicateOf: () => null }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
