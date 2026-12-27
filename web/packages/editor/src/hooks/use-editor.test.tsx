@@ -2,7 +2,7 @@
 import { act, createElement, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import type { EditorRefApi } from "@/types";
+import type { EditorRefApi, TExtensions } from "@/types";
 import { getEditorMetaData } from "../editor-test-fixture";
 import { fakeEditorImages } from "@/fake-editor-images";
 import { useEditor } from "./use-editor";
@@ -86,4 +86,38 @@ it("listens to the end of the images' capability once, however often its host re
 
   await act(async () => root.unmount());
   await vi.waitFor(() => expect(listeners.size).toBe(0));
+});
+
+it("builds the extensions for an editor it builds, not at each render of its host", async () => {
+  const { images } = fakeEditorImages();
+  // read as the extensions are built, and only then
+  const disabledExtensions: TExtensions[] = [];
+  const read = vi.spyOn(disabledExtensions, "includes");
+  function Host({ editable, draft }: { editable: boolean; draft: number }) {
+    useEditor({
+      disabledExtensions,
+      editable,
+      enableHistory: true,
+      getEditorMetaData,
+      images,
+      initialValue: "<p></p>",
+      mentionHandler: { getMentionedEntityDetails: () => undefined, renderComponent: () => null },
+      onChange: () => draft,
+    });
+    return null;
+  }
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  const render = (editable: boolean, draft: number) =>
+    act(async () => root.render(createElement(Host, { editable, draft })));
+
+  await render(true, 1);
+  const once = read.mock.calls.length;
+  expect(once).toBeGreaterThan(0);
+  await render(true, 2);
+  await render(true, 3);
+  expect(read).toHaveBeenCalledTimes(once);
+  await render(false, 4);
+  await render(false, 5);
+  expect(read).toHaveBeenCalledTimes(2 * once);
+  await act(async () => root.unmount());
 });
