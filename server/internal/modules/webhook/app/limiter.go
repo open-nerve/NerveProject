@@ -7,14 +7,14 @@ import (
 )
 
 // Limiter holds the chains in flight in this process, in two layers (M8 design 3.3, M8 P2d spec §2.8, R5), as
-// WorkspaceSlots: at most perWorkspace chains of a workspace, c, the webhook queue's workers less one, at least one
-// (M8 P2c re-106 I2 (a)); and the slow chains, those whose webhook had an attempt of SlowAttempt or more within the
-// last hold, at most c in all, W − 1, and c − 1 of a workspace, at least one, so that a workspace's slow webhooks leave
-// its healthy ones a slot. Slow is by duration alone (re-108 I1 H, I2): a fast failure is not slow, and a fast success
-// clears no mark, which expires hold after the webhook's last slow attempt, on the runtime clock. Once the chains are
-// known slow, the slow ones together hold at most W − 1 workers; a receiver's first slow attempt is still taken as a
-// healthy chain's (R5 ①). A webhook needs no place of its own: its chain is its one drain (R2). One nerve process to a
-// database is v0's premise: more would each hold their own.
+// WorkspaceSlots: at most perWorkspace chains of a workspace, c, the webhook queue's workers less one, at least
+// one; and the slow chains, those whose webhook had an attempt of SlowAttempt or more within the last hold, at most c
+// in all, W − 1, and c − 1 of a workspace, at least one, so that a workspace's slow webhooks leave its healthy ones a
+// slot. Slow is by duration alone: a fast failure is not slow, and a fast success clears no mark, which expires hold
+// after the webhook's last slow attempt, on the runtime clock. Once the chains are known slow, the slow ones together
+// hold at most W − 1 workers; a receiver's first slow attempt is still taken as a healthy chain's (R5 ①). A webhook
+// needs no place of its own: its chain is its one drain (R2). One nerve process to a database is v0's premise: more
+// would each hold their own.
 type Limiter struct {
 	perWorkspace int
 	hold         time.Duration
@@ -37,10 +37,10 @@ func NewLimiter(perWorkspace int, hold time.Duration, now func() time.Time) *Lim
 }
 
 // Take takes a slot for the chain of the webhook webhookID, of the workspace workspaceID, first forgetting the marks
-// past their hold, those of webhooks turned off or deleted among them (re-108 m5 ③). A slow webhook's chain past the
-// slow chains' caps, the instance's or its workspace's, is RefusedSlow; any chain past its workspace's cap is
-// RefusedWorkspace; neither touches a mark. release gives the slot back once, however often it is called; slow marks
-// the webhook at the runtime clock's moment, and false leaves its mark as it is (re-108 m5).
+// past their hold, those of webhooks turned off or deleted among them. A slow webhook's chain past the slow chains'
+// caps, the instance's or its workspace's, is RefusedSlow; any chain past its workspace's cap is RefusedWorkspace;
+// neither touches a mark. release gives the slot back once, however often it is called; slow marks the webhook at
+// the runtime clock's moment, and false leaves its mark as it is.
 func (l *Limiter) Take(workspaceID, webhookID uuid.UUID) (release func(slow bool), refusal Refusal) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

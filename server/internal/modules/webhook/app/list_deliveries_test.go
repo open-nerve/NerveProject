@@ -28,11 +28,11 @@ func logRow(minutes int, owner uuid.UUID) app.DeliveryLog {
 // intp is &n.
 func intp(n int) *int { return &n }
 
-// The delivery log of a webhook answers only the rows rendered for the caller (M8 design 3.7, M8 P2c spec §2.11, re-101
-// S2 ②): hook is bob's, and alice, another admin of acme, who took it over once and gave it back, reads the two rows
-// rendered for her while it was hers, newest first, never bob's. It reads in one read-only snapshot: the webhook
-// without a lock, webhook.read decided on its workspace, then the log, one row more than the page to tell whether
-// another follows; this page is the last.
+// The delivery log of a webhook answers only the rows rendered for the caller (M8 design 3.7, M8 P2c spec §2.11): hook
+// is bob's, and alice, another admin of acme, who took it over once and gave it back, reads the two rows rendered for
+// her while it was hers, newest first, never bob's. It reads in one read-only snapshot: the webhook without a lock,
+// webhook.read decided on its workspace, then the log, one row more than the page to tell whether another follows; this
+// page is the last.
 func TestTheDeliveryLogIsTheCallersRowsAlone(t *testing.T) {
 	w := newWorld()
 	l := &logs{w: w, rows: []app.DeliveryLog{logRow(1, alice), logRow(2, bob), logRow(3, alice), logRow(4, bob)}}

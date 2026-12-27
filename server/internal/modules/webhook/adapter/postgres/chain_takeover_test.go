@@ -1,7 +1,7 @@
 package postgresadapter
 
-// A chain's takeover, two connections (M8 P2d spec §2.5, R11, R12; re-108 I3 ②), on the sessions of
-// chain_session_test.go; and enqueuePing's second round (re-108 m8), which only this package can drive.
+// A chain's takeover, two connections (M8 P2d spec §2.5, R11, R12), on the sessions of
+// chain_session_test.go; and enqueuePing's second round, which only this package can drive.
 
 import (
 	"context"
@@ -20,9 +20,9 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 )
 
-// A takeover leaves the old token stale (M8 P2d spec §2.5, R12, re-108 I3 ②): the reclaim, not committed, holds the
-// row; the old token's EndIfIdle, or its Beat, waits, then reads the new token and answers that it does not hold the
-// chain, writing nothing: the row keeps the reclaim's token, beat and version.
+// A takeover leaves the old token stale (M8 P2d spec §2.5, R12): the reclaim, not committed, holds the row; the old
+// token's EndIfIdle, or its Beat, waits, then reads the new token and answers that it does not hold the chain,
+// writing nothing: the row keeps the reclaim's token, beat and version.
 func TestChainTakeoverLeavesTheOldTokenStale(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -66,9 +66,9 @@ func TestChainTakeoverLeavesTheOldTokenStale(t *testing.T) {
 	}
 }
 
-// A reclaim and a wake pass over a webhook another transaction holds (M8 P2d spec §2.5, R11, R12, re-108 I3 ②),
-// taking the others at once (SKIP LOCKED), and take it once it is free: an expired chain while EndIfIdle holds its
-// row FOR UPDATE; an expired chain and a due wake while an admin's write holds their rows FOR UPDATE.
+// A reclaim and a wake pass over a webhook another transaction holds (M8 P2d spec §2.5, R11, R12), taking the
+// others at once (SKIP LOCKED), and take it once it is free: an expired chain while EndIfIdle holds its row FOR
+// UPDATE; an expired chain and a due wake while an admin's write holds their rows FOR UPDATE.
 func TestChainTakeoverAndWakePassOverARowAnotherHolds(t *testing.T) {
 	relink := func(f *fence) (took, woke []uuid.UUID) {
 		x := f.begin("X (relink)")
@@ -131,7 +131,7 @@ func TestChainTakeoverAndWakePassOverARowAnotherHolds(t *testing.T) {
 }
 
 // endingRead is enqueuePing's queries, the store's, but each read of the pending test delivery comes after another
-// connection ended it and committed: it finds none (re-108 m8).
+// connection ended it and committed: it finds none.
 type endingRead struct {
 	pingQueries
 	pool           *pgxpool.Pool
@@ -164,9 +164,9 @@ func (q *lostEveryTime) PendingPing(context.Context, uuid.UUID) (uuid.UUID, erro
 	return uuid.UUID{}, pgx.ErrNoRows
 }
 
-// EnqueuePing inserts again when the pending test delivery it met ends before its read (M8 P2d spec §2.5, R10, re-108
-// m8): in a transaction, its second insert stores it and answers its own id, the one pending. Two rounds that each
-// meet one and lose it are an error, not a loop.
+// EnqueuePing inserts again when the pending test delivery it met ends before its read (M8 P2d spec §2.5, R10): in a
+// transaction, its second insert stores it and answers its own id, the one pending. Two rounds that each meet one and
+// lose it are an error, not a loop.
 func TestEnqueuePingInsertsAgainWhenThePendingOneEndsBeforeItIsRead(t *testing.T) {
 	f := newFence(t)
 	h := f.hook(1, nil, fenceAt, 0)

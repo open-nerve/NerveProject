@@ -8,7 +8,7 @@ import (
 
 // BenchmarkCheckWebhookBody measures the structure check of createWebhook's body (M2 handoff §2, M8 P7c spec §2.11
 // ④) against the table the module's middleware checks with (gen.BodyShapes()). In the module's own test package: a
-// platform package never imports a module (re-123 m5). go test -run '^$' -bench CheckWebhookBody -benchmem
+// platform package never imports a module. go test -run '^$' -bench CheckWebhookBody -benchmem
 // ./internal/modules/webhook/adapter/http/
 func BenchmarkCheckWebhookBody(b *testing.B) {
 	const pattern = "POST /api/v0/workspaces/{slug}/webhooks"

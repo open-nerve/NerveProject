@@ -125,11 +125,10 @@ func (u *Drain) judge(ctx context.Context, c Chain, h DeliveryHook, v *verdict) 
 	return nil
 }
 
-// disable turns the webhook off for reason on the facts the recheck judged on, its owner and its secret's key id
-// (re-106 m5), and makes progress (re-107 I2): a test delivery at the head ends, as an attempt that sent nothing; any
-// other head's rows, the webhook off now, end but the test delivery. Only a disable that did not write while the
-// webhook was on, the facts changed since, as when another admin took it over, leaves the rows to be read again
-// (re-108 m3).
+// disable turns the webhook off for reason on the facts the recheck judged on, its owner and its secret's key id, and
+// makes progress: a test delivery at the head ends, as an attempt that sent nothing; any other head's rows, the
+// webhook off now, end but the test delivery. Only a disable that did not write while the webhook was on, the facts
+// changed since, as when another admin took it over, leaves the rows to be read again.
 func (u *Drain) disable(ctx context.Context, c Chain, h DeliveryHook, head HeadRow, reason domain.DisabledReason) error {
 	written, err := u.d.Store.Disable(ctx, c.WebhookID, reason, h.OwnerID, h.SecretKeyID)
 	switch {
@@ -146,7 +145,7 @@ func (u *Drain) disable(ctx context.Context, c Chain, h DeliveryHook, head HeadR
 
 // behind tells whether head has fallen behind by webhook.disable_after: from its event's moment, or from this
 // process's start when that is later, to the business clock's now, so that nerve's own downtime is not counted
-// (M8 P2d spec R9, re-108 m9).
+// (M8 P2d spec R9).
 func (u *Drain) behind(head HeadRow) bool {
 	since := head.OccurredAt
 	if u.d.StartedAt.After(since) {
@@ -223,11 +222,11 @@ func (u *Drain) send(ctx context.Context, v verdict, data []byte) (posting, erro
 }
 
 // record logs the request sent and settles its row in a short write transaction (tx③, M8 P2d spec §2.7 step 4 d,
-// R12, re-108 m1): it checks the token first; a token no longer the webhook's, the chain reclaimed while the request
-// was in flight, logs the request, which was sent, and touches nothing else: stale. The log row is the owner's tx①
-// read and rendered for, never read again (re-106 I1), its attempt the row's attempts plus one, what came back
-// normalized into its columns first, so that no answer fails the transaction (re-106 I3). The row and a failure take
-// one moment of the business clock, read once (re-108 m10 ③).
+// R12): it checks the token first; a token no longer the webhook's, the chain reclaimed while the request was in
+// flight, logs the request, which was sent, and touches nothing else: stale. The log row is the owner's tx① read and
+// rendered for, never read again, its attempt the row's attempts plus one, what came back normalized into its
+// columns first, so that no answer fails the transaction. The row and a failure take one moment of the business
+// clock, read once.
 func (u *Drain) record(ctx context.Context, c Chain, v verdict, s posting) (stale bool, err error) {
 	err = u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
 		held, err := u.d.Store.HoldsChain(ctx, c.WebhookID, c.ChainID)
@@ -257,8 +256,8 @@ func (u *Drain) record(ctx context.Context, c Chain, v verdict, s posting) (stal
 // settle ends or reschedules head after its request and counts it, in tx③ (M8 design 3.3, 3.7, M8 P2d spec §2.7 step 4
 // d, R7, R10): a 2xx ends the row and clears the webhook's failures; a test delivery ends whatever came back, counting
 // and clearing nothing; any other failure counts one at at on the business clock, final, which alone judges the
-// window, when the address was blocked or on the row's last attempt (re-107 I5): a final failure ends the row, given
-// up; another reschedules it after the next of the retry delays, give or take 10%, on the runtime clock (R13).
+// window, when the address was blocked or on the row's last attempt: a final failure ends the row, given up; another
+// reschedules it after the next of the retry delays, give or take 10%, on the runtime clock (R13).
 func (u *Drain) settle(ctx context.Context, c Chain, head HeadRow, a Answer, at time.Time) error {
 	attempt := head.Attempts + 1
 	succeeded := a.Error == "" && domain.Succeeded(a.Status)

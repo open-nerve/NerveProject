@@ -75,6 +75,11 @@ func TestAStepsOutcomeIsRiversAnswer(t *testing.T) {
 				t.Errorf("Work = %v; want nil", got)
 			}
 		}},
+		{"an outcome it does not know", app.DrainDone + 1, nil, func(t *testing.T, got error) {
+			if snooze := (*river.JobSnoozeError)(nil); got == nil || errors.As(got, &snooze) {
+				t.Errorf("Work = %v; want an error, not the job completed or snoozed", got)
+			}
+		}},
 		{"an error", app.DrainMore, failed, func(t *testing.T, got error) {
 			if got != failed {
 				t.Errorf("Work = %v; want the step's error itself", got)
@@ -90,8 +95,8 @@ func TestAStepsOutcomeIsRiversAnswer(t *testing.T) {
 }
 
 // A job whose step failed is tried again after 2^(attempt − 1) seconds, at most 10, attempt the job's errors so far
-// (M8 P2d spec §2.8, R12, re-107 m10 ③): one at 1 s, then 2, 4, 8 and 10 from the fifth on, the 25th and any count
-// past it too, and 1 s for none, never a panic, as River calls NextRetry outside its recover (re-106 m3).
+// (M8 P2d spec §2.8, R12): one at 1 s, then 2, 4, 8 and 10 from the fifth on, the 25th and any count past it too,
+// and 1 s for none, never a panic, as River calls NextRetry outside its recover.
 func TestADrainJobsRetryDoublesFromASecondToTen(t *testing.T) {
 	w := NewDrainWorker(&steps{})
 	for attempt, delay := range map[int]time.Duration{math.MinInt: time.Second, 0: time.Second, 1: time.Second, 2: 2 * time.Second,

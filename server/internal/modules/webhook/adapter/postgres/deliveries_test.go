@@ -153,8 +153,7 @@ func TestActiveHooksReadTheWorkspacesWebhooksThatAreOnByTheirIndex(t *testing.T)
 // HookForDelivery reads a webhook as an attempt needs it (M8 P2c spec
 // §2.7): every column, the moment of its first failure among them (M8 P2d
 // spec §2.3), its secret sealed, and its deletion, a deleted webhook too; a
-// row that is gone, purged, is not found, which ends the attempt (re-106
-// m18 ④).
+// row that is gone, purged, is not found, which ends the attempt.
 func TestHookForDeliveryReadsTheWebhookDeletedOrNot(t *testing.T) {
 	s, pool := newStore(t)
 	ctx := context.Background()
@@ -188,12 +187,12 @@ func equalTimes(a, b *time.Time) bool {
 }
 
 // Disable turns off an undeleted webhook that is on only while the fact
-// the attempt judged on stands (M8 P2c spec §2.7, re-106 m5): for
-// owner_not_admin the owner it read, for secret_unavailable the key id it
-// read. A webhook taken over, given a new secret, turned off already or
-// deleted since keeps its row, version and all: the next attempt judges
-// again. It answers whether it wrote (M8 P2d spec §2.3, re-108 m3). It
-// never writes the admin's last write (R9); another reason is an error.
+// the attempt judged on stands (M8 P2c spec §2.7): for owner_not_admin
+// the owner it read, for secret_unavailable the key id it read. A webhook
+// taken over, given a new secret, turned off already or deleted since
+// keeps its row, version and all: the next attempt judges again. It
+// answers whether it wrote (M8 P2d spec §2.3). It never writes the
+// admin's last write (R9); another reason is an error.
 func TestDisableWritesOnlyWhileTheFactItJudgedStands(t *testing.T) {
 	s, pool := newStore(t)
 	ctx := context.Background()
