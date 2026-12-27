@@ -2,13 +2,17 @@
 import { useSyncExternalStore } from "react";
 
 /** The font that draws an icon by its name. In any other the name would be read as a word. */
-const FONT = '16px "Material Symbols Rounded"';
+const FAMILY = "Material Symbols Rounded";
+const FONT = `16px "${FAMILY}"`;
 
-const isThere = () => document.fonts.check(FONT);
+/** Whether none of it is still to come: so too when no style sheet declares it, as when the one that does was not got. */
+const isSettled = () => document.fonts.check(FONT);
+// some browsers give a family's name with its quotes
+const isThere = () => isSettled() && Array.from(document.fonts).some(({ family }) => family.includes(FAMILY));
 
 /** Has the browser fetch the font unless the page has it, and tells once it is there. One it cannot fetch never is. */
 function fetchFont(tell: () => void) {
-  if (!isThere()) document.fonts.load(FONT).then(tell, () => undefined);
+  if (!isSettled()) document.fonts.load(FONT).then(tell, () => undefined);
   return () => undefined;
 }
 
