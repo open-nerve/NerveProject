@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectRole, WorkspaceRole } from "@nerve/api-client";
 import { favoritesOn } from "@/lib/favorites/favorites-gate";
 import { intakeEntryOn } from "@/lib/intake/intake-entry";
+import { allows, levelOf, RULES, type Action } from "@/lib/permissions";
 import { planningEntryOn, planningListRefusal } from "@/lib/planning-switch";
 import { viewEntryOn, workspaceViewsCreatableBy, workspaceViewsOn } from "@/lib/views/views-entry";
 import { contentAssetTab } from "@/store/asset/fake-assets";
@@ -21,17 +22,18 @@ import { callerInWeb } from "@/store/user/fake-permissions";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 
-// What the page offers by the caller's role is decided in the web by checks of its own, each repeating a rule of
-// nerve's. api/testdata/access-rules.json is nerve's rule table as it decides, written from it: a rule changed there
-// fails here, by the check that no longer says the same. What nerve decides besides the role (a switch turned off, an
-// archived project, whose a view is) is each check's own test's; here everything is turned on.
+// What the page offers by the caller's role it asks of nerve's rules by the action's name: the web has a table of its
+// own of those it asks of (lib/permissions.ts), and components and hooks name no roles themselves (the keyword rule
+// role-by-name). api/testdata/access-rules.json is nerve's rule table as it decides, written from it: a rule changed
+// there fails here, by the row of the web's table that no longer says the same.
 //
-// Held to the rules are the checks named in the tables below, functions of the stores and of lib, and no others: not a
-// component or a hook that names the roles itself (allowPermissions), nor a check written since that is in no table. For
-// those a changed rule is looked for by hand, whichever its action. The actions that no table is of are written out at
-// the end, and one that is new to nerve fails there until it has its place.
+// Every row of that table is held to nerve's, and so are the functions of the stores and of lib named in the tables
+// after it, which ask by a row and go by more besides. What nerve decides besides the role (a switch turned off, an
+// archived project, whose a view is) is each function's own test's; here everything is turned on. Not held here is by
+// which action a page asks: one that offers something by another's rule goes on by that when its own changes. The
+// actions the web asks by no name are written out at the end, and one that is new to nerve fails there until it has its
+// place.
 
 type Pair = [WorkspaceRole, ProjectRole];
 const rules: {
@@ -93,6 +95,31 @@ async function inPage([workspaceRole, projectRole]: Pair, offers: (page: Page) =
     page.app.dispose();
   }
 }
+
+const ACTIONS = Object.keys(RULES) as Action[];
+/** Whether the web's rule of action allows who created the target too, as nerve's file says of those that do. */
+const countsCreator = (action: Action) => "creator" in RULES[action];
+
+describe("by the web's own table", () => {
+  it.each(ACTIONS.filter((action) => levelOf(action) === "workspace"))(
+    "%s is a rule of the workspace's roles, as nerve's, and of no creator's",
+    (action) => {
+      expect(ROLES.filter((role) => allows(action, role))).toEqual(allowedIn(rules.workspace, action));
+      expect(countsCreator(action)).toBe(false);
+    }
+  );
+
+  it.each(ACTIONS.filter((action) => levelOf(action) === "project"))(
+    "%s is a rule of the project's roles, as nerve's, of what others made and of one's own",
+    async (action) => {
+      const allowed = allowedIn(rules.project, action);
+      const by = (own: boolean) => whom(PAIRS, async (pair) => allows(action, roleOf(await caller(...pair)), own));
+      expect(await by(false)).toEqual(allowed);
+      expect(await by(true), "of one's own").toEqual(rules.project_creator[action] ?? allowed);
+      expect(countsCreator(action), "whether its creator counts").toBe(action in rules.project_creator);
+    }
+  );
+});
 
 const WORKSPACE_GATES: [name: string, actions: string[], offers: (web: InWeb, role: WorkspaceRole) => boolean][] = [
   ["favoritesOn", ["favorite.read", "favorite.write"], (_, role) => favoritesOn(role)],
@@ -292,7 +319,24 @@ describe("by the caller's roles, in an open page", () => {
   });
 });
 
-// What is left of nerve's rules of a role. (project_visible is none: who sees the project may.)
+// The rest of nerve's rules of a role, those the web's table has no row of. (project_visible is none: who sees the
+// project may.)
+
+/** Offered by the functions above by another action's rule, and held to nerve's there. */
+const BY_ANOTHERS_RULE = [
+  "cycle.read",
+  "favorite.write",
+  "intake.delete",
+  "intake.submit",
+  "intake.update",
+  "issue.read",
+  "issue_comment.create",
+  "module.read",
+  "project_identifier.check",
+  "workspace_issue.list",
+  "workspace_view.delete",
+  "workspace_view.update",
+];
 
 /** Allowed to every role, so that no check has a role to refuse: one of them narrowed fails here. */
 const EVERYONES = [
@@ -323,47 +367,40 @@ const EVERYONES = [
 ];
 
 /**
- * Refused to some role, and decided in the web by components and hooks alone. One of these changed fails nowhere: what
- * the page offers of it is to be looked for by hand.
+ * Refused to some role, and asked of in the web by no name of theirs: a page offers each by the rule of another action
+ * (a label's deletion by its change) or by the role beside the rules (a project membership's change and removal,
+ * project-roles.ts; a view's deletion). One of these changed fails nowhere: what the page offers of it is to be looked
+ * for by hand.
  */
 const NOT_COMPARED = [
-  "intake.triage",
-  "label.create",
   "label.delete",
-  "label.update",
   "project.archive",
-  "project.delete",
-  "project.unarchive",
-  "project_member.add",
   "project_member.remove",
   "project_member.update",
   "state.create",
   "state.delete",
   "state.mark_default",
-  "state.update",
   "view.delete",
-  "view.update",
-  "webhook.read",
   "webhook.write",
-  "workspace.delete",
-  "workspace_invitation.create",
   "workspace_invitation.delete",
-  "workspace_invitation.list",
   "workspace_invitation.update",
-  "workspace_member.remove",
-  "workspace_member.update",
 ];
 
-describe("the rules no check above is held to", () => {
-  it("are those written here: a new action is compared above, or takes its place among them", () => {
-    const compared = new Set([
+describe("the rules the web's table has no row of", () => {
+  it("are those written here: a new action, or one whose row is gone, fails until it has a row or its place", () => {
+    const left = [...Object.keys(rules.workspace), ...Object.keys(rules.project)].filter((one) => !(one in RULES));
+    expect(left.toSorted()).toEqual([...BY_ANOTHERS_RULE, ...EVERYONES, ...NOT_COMPARED].toSorted());
+  });
+
+  it("are held to nerve's by a function above where it is written so", () => {
+    const held = [
       ...[WORKSPACE_GATES, PROJECT_GATES, DELETIONS, PAGE_WORKSPACE_GATES, PAGE_PROJECT_GATES].flatMap((gates) =>
         gates.flatMap(([, actions]) => actions)
       ),
       ...WAYS_IN.map(([, action]) => action),
-    ]);
-    const left = [...Object.keys(rules.workspace), ...Object.keys(rules.project)].filter((one) => !compared.has(one));
-    expect(left.toSorted()).toEqual([...EVERYONES, ...NOT_COMPARED].toSorted());
+    ];
+    const byAnothers = new Set(held.filter((one) => !(one in RULES)));
+    expect([...byAnothers].toSorted()).toEqual(BY_ANOTHERS_RULE);
   });
 
   it.each(EVERYONES)("%s is allowed to every role", (action) => {

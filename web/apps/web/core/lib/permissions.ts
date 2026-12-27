@@ -14,13 +14,14 @@ const inProject = (...roles: Role[]) => ({ level: "project", roles }) as const;
 const orItsCreator = <Rule extends object>(rule: Rule) => ({ ...rule, creator: true }) as const;
 
 /**
- * nerve's rules that the pages ask of, each by its action's name there (server/internal/modules/access/domain/rules.go):
- * the roles it allows, those of the workspace or those of the project. A page says what it offers by the action it
- * sends, never by a role, so that a rule nerve changes is changed here alone. What a rule leaves to its module (an
- * archived project, a feature turned off, a guest who sees only his own) is not here, nor that a caller who is the
- * workspace's admin has an admin's role in its projects (UserPermissionStore).
+ * nerve's rules that the pages ask of, each by its action's name there
+ * (server/internal/modules/access/domain/rules.go): the roles it allows, those of the workspace or those of the
+ * project. store/user/access-rules.test.ts holds every row to what nerve decides. A page says what it offers by the
+ * action it sends, never by a role, so that a rule nerve changes is changed here alone. What a rule leaves to its
+ * module (an archived project, a feature turned off, a guest who sees only his own) is not here, nor that a caller who
+ * is the workspace's admin has an admin's role in its projects (UserPermissionStore).
  */
-const RULES = {
+export const RULES = {
   "workspace.update": inWorkspace(ADMIN),
   "workspace.delete": inWorkspace(ADMIN),
   "workspace_member.update": inWorkspace(ADMIN),
