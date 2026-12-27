@@ -7,6 +7,7 @@
 // oxlint-disable-next-line no-restricted-imports -- the list is the same for every account
 import useSWR from "swr";
 import type { Timezone } from "@nerve/api-client";
+import { useTranslation } from "@nerve/i18n";
 // services
 import { TimezoneService } from "@/services/timezone.service";
 
@@ -22,15 +23,16 @@ const groupTimezones = (timezones: Timezone[]): Timezone[] => {
   return Array.from(grouped.values());
 };
 
-// An option's content: the offset, then the places.
-const timezoneLabel = (timezone: Timezone) => (
+// An option's content: the offset, then the places, in the page's language.
+const timezoneLabel = (offset: string, places: string) => (
   <div className="flex gap-1.5">
-    <span className="text-placeholder">{timezone.utc_offset}</span>
-    <span className="text-secondary">{timezone.label}</span>
+    <span className="text-placeholder">{offset}</span>
+    <span className="text-secondary">{places}</span>
   </div>
 );
 
 const useTimezone = () => {
+  const { t } = useTranslation();
   // fetching the timezone from the server
   const {
     data: timezones,
@@ -44,11 +46,15 @@ const useTimezone = () => {
   const isDisabled = timezoneIsLoading || timezonesError || !timezones;
 
   const options = [
-    ...groupTimezones(timezones ?? []).map((timezone) => ({
-      value: timezone.value,
-      query: `${timezone.value} ${timezone.label}, ${timezone.gmt_offset}, ${timezone.utc_offset}`,
-      content: timezoneLabel(timezone),
-    })),
+    ...groupTimezones(timezones ?? []).map((timezone) => {
+      const places = t(`timezone_places.${timezone.value}`);
+      return {
+        value: timezone.value,
+        // found by nerve's own names of the places too, which are English
+        query: `${timezone.value} ${timezone.label}, ${places}, ${timezone.gmt_offset}, ${timezone.utc_offset}`,
+        content: timezoneLabel(timezone.utc_offset, places),
+      };
+    }),
     {
       value: "UTC",
       query: "utc, coordinated universal time",

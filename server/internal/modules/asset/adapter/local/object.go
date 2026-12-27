@@ -72,7 +72,7 @@ func (s *Store) openObject(ctx context.Context, key domain.ObjectKey) (domain.Ob
 		return domain.ObjectInfo{}, nil, storageError("inspect object", err)
 	}
 	if !entry.IsDir() {
-		return domain.ObjectInfo{}, nil, errors.New("invalid local object directory")
+		return domain.ObjectInfo{}, nil, domain.StorageErrorf("invalid local object directory")
 	}
 	dir, err := root.OpenRoot(path)
 	if err != nil {
@@ -92,11 +92,11 @@ func (s *Store) openObject(ctx context.Context, key domain.ObjectKey) (domain.Ob
 	decoder := json.NewDecoder(strings.NewReader(string(data)))
 	decoder.DisallowUnknownFields()
 	if len(data) > 16384 || decoder.Decode(&meta) != nil {
-		return domain.ObjectInfo{}, nil, errors.New("invalid local object metadata")
+		return domain.ObjectInfo{}, nil, domain.StorageErrorf("invalid local object metadata")
 	}
 	var extra any
 	if decoder.Decode(&extra) != io.EOF || meta.Version != 1 || meta.Key != key || meta.Size < 1 || meta.Size > domain.MaxObjectSize || !domain.ValidMediaType(meta.ContentType) || meta.StoredAt.IsZero() || !validLocalETag(meta.ETag) {
-		return domain.ObjectInfo{}, nil, errors.New("invalid local object metadata")
+		return domain.ObjectInfo{}, nil, domain.StorageErrorf("invalid local object metadata")
 	}
 	file, err := regularFile(dir, "data")
 	if err != nil {
@@ -124,7 +124,7 @@ func regularFile(root *os.Root, path string) (*os.File, error) {
 		return nil, storageError("inspect file", err)
 	}
 	if !before.Mode().IsRegular() {
-		return nil, errors.New("local object data must be a regular file")
+		return nil, domain.StorageErrorf("local object data must be a regular file")
 	}
 	file, err := root.Open(path)
 	if err != nil {
@@ -137,7 +137,7 @@ func regularFile(root *os.Root, path string) (*os.File, error) {
 	}
 	if !after.Mode().IsRegular() || !os.SameFile(before, after) {
 		_ = file.Close()
-		return nil, errors.New("local object file changed while opening")
+		return nil, domain.StorageErrorf("local object file changed while opening")
 	}
 	return file, nil
 }
@@ -167,7 +167,7 @@ func (s *Store) Delete(ctx context.Context, key domain.ObjectKey) error {
 	case err != nil:
 		return storageError("inspect deletion", err)
 	case !info.IsDir():
-		return errors.New("invalid local object directory")
+		return domain.StorageErrorf("invalid local object directory")
 	}
 	if err := opCtx.Err(); err != nil {
 		return err

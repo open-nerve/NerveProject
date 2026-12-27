@@ -8,12 +8,13 @@ import type { Project } from "@nerve/api-client";
 import { ApiError, UnansweredError } from "@/lib/api-error";
 import { heldChange, lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
 import { SessionUnavailableError } from "@/lib/auth/token-manager";
+import { drawnOnce } from "@/lib/fake-component";
 import { refusal, underFields } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { projectOf } from "@/store/project/fake-projects";
 import { useCreateProject, type ProjectCreationForm } from "./use-create-project";
 
-// How the creation's form creates a project (M3 design 2 P1, 7.1, 7.6): the hook runs as a plain function, with a
+// How the creation's form creates a project (M3 design 2 P1, 7.1, 7.6): the hook runs in a component drawn once, with a
 // stand-in for the project store's creation, which nerve answers when the test says, and for the form's setError. Its
 // session is fake-tab.ts's.
 
@@ -32,7 +33,8 @@ const form: ProjectCreationForm = {
   project_lead_id: null,
 };
 const web = projectOf("WEB", "w-acme", { member_role: 20 });
-const create = (values = form, current = () => true) => useCreateProject()("acme", values, page.setError, current);
+const create = (values = form, current = () => true) =>
+  drawnOnce(useCreateProject)("acme", values, page.setError, current);
 
 beforeEach(() => {
   signedIn();

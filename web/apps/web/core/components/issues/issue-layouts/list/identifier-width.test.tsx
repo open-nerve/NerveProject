@@ -27,7 +27,7 @@ vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-
 vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("react-router", () => ({ useParams: () => ui.params }));
+vi.mock("react-router", () => ({ useParams: () => ui.params, useNavigate: () => () => {} }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ sidebarCollapsed: false }) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));

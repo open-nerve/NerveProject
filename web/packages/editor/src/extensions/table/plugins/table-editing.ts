@@ -1,18 +1,18 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { createChainableState } from "@tiptap/core";
 import type { Editor } from "@tiptap/core";
-import { redoDepth } from "@tiptap/pm/history";
+import { redoDepth, undoDepth } from "@tiptap/pm/history";
 import { Slice } from "@tiptap/pm/model";
 import type { Attrs, Node } from "@tiptap/pm/model";
 import { EditorState, Plugin } from "@tiptap/pm/state";
 import type { Command, Selection, Transaction } from "@tiptap/pm/state";
-import { CellSelection, removeColSpan, tableEditing, TableMap, tableNodeTypes } from "@tiptap/pm/tables";
+import { CellSelection, removeColSpan, tableEditing, TableMap } from "@tiptap/pm/tables";
 import type { TableEditingOptions } from "@tiptap/pm/tables";
-import type { EditorView } from "@tiptap/pm/view";
 // constants
 import { CORE_EDITOR_META } from "@/constants/meta";
 // local imports
-import { findTable, getSelectedRect, isCellSelection } from "../table/utilities/helpers";
+import { emptyCells, findTable, getSelectedRect, isCellSelection } from "../table/utilities/helpers";
+import { pasteCells } from "./paste-cells";
 
 const MAX_STEPS = 300;
 const MAX_CELLS = 10_000;
@@ -72,23 +72,6 @@ const changedTables = (old: Node, current: Node) => {
 /** Whether a table has places without a cell, or cells that overlap or go on below its end. */
 const isRagged = (table: Node) => !!TableMap.get(table).problems?.some(({ type }) => type !== "colwidth mismatch");
 
-/** Says of a place without a cell whether a header goes there: in a first row of headers, or a column of them below it. */
-const headerPlaces = (table: Node) => {
-  const { map, width } = TableMap.get(table);
-  const headers = new Set<number>();
-  table.forEach((row, start) =>
-    row.forEach(({ type }, at) => void (type.spec.tableRole === "header_cell" && headers.add(start + 1 + at)))
-  );
-  const first = map.slice(0, width).filter(Boolean);
-  const hasHeaderRow = first.length > 0 && first.every((cell) => headers.has(cell));
-  const columns = new Map<number, boolean>();
-  map.forEach((cell, at) => {
-    if (!cell || (hasHeaderRow && at < width)) return;
-    columns.set(at % width, headers.has(cell) && columns.get(at % width) !== false);
-  });
-  return (row: number, column: number) => (row === 0 && hasHeaderRow) || columns.get(column);
-};
-
 /** Gives the table at `pos` all of its cells, or removes it if it has none. */
 const makeWhole = (tr: Transaction, pos: number): void => {
   const table = tr.doc.nodeAt(pos)!;
@@ -112,16 +95,13 @@ const makeWhole = (tr: Transaction, pos: number): void => {
   // The cells that a row lacks go to its end, where they are seen to be missing. From the last row up, so that the ends
   // of the others stay where they are.
   const $rows = tr.doc.resolve(pos + 1);
-  const isHeader = headerPlaces(table);
-  const types = tableNodeTypes(table.type.schema);
+  const emptyCell = emptyCells(table);
   for (const problem of problems.toReversed()) {
     if (problem.type !== "missing") continue;
     const { row } = problem;
     const cells = map
       .slice(row * width, (row + 1) * width)
-      .flatMap((cell, column) =>
-        cell ? [] : (isHeader(row, column) ? types.header_cell : types.cell).createAndFill()!
-      );
+      .flatMap((cell, column) => (cell ? [] : emptyCell(row, column)));
     tr.insert($rows.posAtIndex(row + 1) - 1, cells);
   }
 };
@@ -153,7 +133,10 @@ export const inWholeTable =
           tr.setSelection(change.selection.getBookmark().resolve(tr.doc));
           if (change.scrolledIntoView) tr.scrollIntoView();
           // Where it only selects something, or has changed nothing in the end, there is nothing to undo or to save.
-          if (!change.docChanged) tr.setMeta(CORE_EDITOR_META.ADD_TO_HISTORY, false).setMeta("preventUpdate", true);
+          if (!change.docChanged)
+            tr.setMeta(CORE_EDITOR_META.ADD_TO_HISTORY, false)
+              .setMeta(CORE_EDITOR_META.REPAIRS, "made")
+              .setMeta("preventUpdate", true);
           dispatch(tr);
         })
     );
@@ -193,11 +176,8 @@ export const TableEditingPlugin = (editor: Editor, options: TableEditingOptions)
     ...spec,
     props: {
       ...spec.props,
-      handlePaste(view, event, slice) {
-        const pasted = withWholeTable(slice);
-        const paste: Command = (state, dispatch) =>
-          // this is all that it takes from the view
-          !!spec.props!.handlePaste!.call(this, { state, dispatch } as EditorView, event, pasted);
+      handlePaste(view, _event, slice) {
+        const paste = pasteCells(withWholeTable(slice));
         return inWholeTable(paste)(view.state, view.dispatch) || paste(view.state, view.dispatch);
       },
     },
@@ -205,9 +185,15 @@ export const TableEditingPlugin = (editor: Editor, options: TableEditingOptions)
       const { tr } = state;
       const tables = changedTables(oldState.doc, state.doc);
       // An undo brings back what was there, places without a cell included. It alone adds something to redo. There may also
-      // be less to undo because the history has got too long, or the document is another one.
+      // be less to undo because the history has got too long, or the document is another one. A redo alone adds something to
+      // undo while there still is something to redo. What is appended to either becomes a part of it, without the steps on
+      // the other side being moved along, which would then change a wrong place.
       const isUndo = redoDepth(state) > redoDepth(oldState);
-      if (!isUndo && !needTooMuch(tables.map(({ table }) => table)))
+      const isRedo = redoDepth(state) > 0 && undoDepth(state) > undoDepth(oldState);
+      // the cells that tables were given are taken back for the redo that follows, which brings those that it needs
+      const isBeforeRedo = transactions.some((change) => change.getMeta(CORE_EDITOR_META.REPAIRS) === "undone");
+      const isHistory = isUndo || isRedo || isBeforeRedo;
+      if (!isHistory && !needTooMuch(tables.map(({ table }) => table)))
         for (const { pos } of tables.toReversed()) makeWhole(tr, pos);
 
       // Told that nothing has changed, it only sees to it that a selection stays within a cell.
@@ -218,7 +204,7 @@ export const TableEditingPlugin = (editor: Editor, options: TableEditingOptions)
       if (isOverGap(selection)) {
         const { $anchorCell, $headCell } = selection;
         // a text that is only read is not changed by selecting something in it
-        const staysRagged = !editor.isEditable || needTooMuch([$anchorCell.node(-1)]);
+        const staysRagged = isHistory || !editor.isEditable || needTooMuch([$anchorCell.node(-1)]);
         // A key that leads into the gap itself finds no cell to select up to. It does the next time.
         if (staysRagged || $headCell.nodeAfter?.type.spec.tableRole === "row")
           tr.setSelection(new CellSelection($anchorCell));
@@ -226,6 +212,8 @@ export const TableEditingPlugin = (editor: Editor, options: TableEditingOptions)
         // To select something is nothing to undo.
         tr.setMeta(CORE_EDITOR_META.ADD_TO_HISTORY, false);
       }
+      // all that it does to the text is to give tables what they lacked
+      if (tr.docChanged) tr.setMeta(CORE_EDITOR_META.REPAIRS, "made");
       return tr.docChanged || tr.selectionSet ? tr : undefined;
     },
   });

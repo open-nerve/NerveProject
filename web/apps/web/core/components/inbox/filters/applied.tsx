@@ -14,6 +14,8 @@ import { renderFormattedDate } from "@nerve/utils";
 // hooks
 import { useLabel } from "@/hooks/store/use-label";
 import { useMember } from "@/hooks/store/use-member";
+// lib
+import { startOfToday } from "@/lib/today";
 // store
 import type { DayRange, IntakeFilters } from "@/store/issue/intake/filters";
 import { customized, defaultFilters, presetOf, toggledStatuses } from "@/store/issue/intake/filters";
@@ -23,14 +25,9 @@ import { useIntakePageState } from "../page-state";
 /** A value of a filter applied: its name, and the filters without it, from those held then; none for one that stays. */
 type Chip = { key: string; label: string; remove?: (current: IntakeFilters) => IntakeFilters };
 
-/** The page's translation. */
-type Translate = ReturnType<typeof useTranslation>["t"];
-
-/** A day as the page shows it. */
-const shownDay = (day: string) => renderFormattedDate(day) ?? day;
-
 /** A range of days by its preset at now, if one names it; else after a day, before a day, or a day or two. */
-function rangeLabel(t: Translate, range: DayRange, now: Date): string {
+function rangeLabel({ t, language }: ReturnType<typeof useTranslation>, range: DayRange, now: Date): string {
+  const shownDay = (day: string) => renderFormattedDate(day, language) ?? day;
   const preset = INTAKE_DATE_PRESETS.find((option) => option.value === presetOf(range, now));
   if (preset) return t(preset.i18n_label);
   if (range.from !== undefined && range.to !== undefined)
@@ -48,14 +45,14 @@ function rangeLabel(t: Translate, range: DayRange, now: Date): string {
  * as a list names a status always (R9). "Clear all" goes back to the tab's first filters, the order kept.
  */
 export const IntakeAppliedFilters = observer(function IntakeAppliedFilters({ projectId }: { projectId: string }) {
-  const { t } = useTranslation();
+  const translation = useTranslation();
+  const { t } = translation;
   const id = useId();
   const { filters, setFilters } = useIntakePageState();
   const { getUserDetails } = useMember();
   const { getProjectLabels } = useLabel();
   if (!customized(filters)) return null;
 
-  const now = new Date();
   const unknown = t("common.filter_options.unavailable");
   const labels = getProjectLabels(projectId) ?? [];
   const without =
@@ -73,7 +70,13 @@ export const IntakeAppliedFilters = observer(function IntakeAppliedFilters({ pro
     const range = filters[field];
     return range === undefined
       ? []
-      : [{ key: field, label: rangeLabel(t, range, now), remove: (current) => ({ ...current, [field]: undefined }) }];
+      : [
+          {
+            key: field,
+            label: rangeLabel(translation, range, startOfToday()),
+            remove: (current) => ({ ...current, [field]: undefined }),
+          },
+        ];
   };
   const groups: { key: string; title: string; chips: Chip[] }[] = [
     {

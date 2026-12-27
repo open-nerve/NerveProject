@@ -8,10 +8,7 @@ import { Outlet } from "react-router";
 import { SITE_NAME } from "@nerve/constants";
 import type { Route } from "./+types/layout";
 
-export const meta: Route.MetaFunction = () => [
-  { title: `Sign up - ${SITE_NAME}` },
-  { name: "robots", content: "index, nofollow" },
-];
+export const meta: Route.MetaFunction = () => [{ title: SITE_NAME }, { name: "robots", content: "index, nofollow" }];
 
 export default function SignUpLayout() {
   return <Outlet />;

@@ -39,7 +39,6 @@ function Host({ kind }: { kind: "row" | "child" }) {
       displayProperties={displayProperties}
       isReadOnly={false}
       className=""
-      activeLayout="list"
       updateIssue={(_project, id, body) => update(id, body)}
     />
   ) : (

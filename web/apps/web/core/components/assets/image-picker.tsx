@@ -5,6 +5,7 @@ import type { Asset } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import type { UploadSession } from "@/store/asset/upload-session";
+import { FileField } from "./file-field";
 import { useUploadCommand } from "./use-upload-command";
 
 export type ImagePickerProps = {
@@ -74,18 +75,14 @@ export const ImagePicker = observer(function ImagePicker(props: ImagePickerProps
         )}
       </div>
       <div className="space-y-2">
-        <label htmlFor={id} className="block text-13 font-medium">
-          {t("image_upload.choose")}
-        </label>
-        <input
+        <FileField
           ref={input}
           id={id}
-          type="file"
+          label={t("image_upload.choose")}
           accept="image/jpeg,image/png,image/webp,image/gif"
           disabled={disabled}
           aria-describedby={`${id}-help${error ? ` ${id}-error` : ""}`}
           aria-invalid={!!error}
-          className="block w-full rounded-md text-13 focus-visible:outline-2 focus-visible:outline-accent-strong"
           onChange={command.onChange}
         />
         <p id={`${id}-help`} className="text-12 text-secondary">

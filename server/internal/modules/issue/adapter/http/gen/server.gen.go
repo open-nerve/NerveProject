@@ -873,7 +873,7 @@ type IssueUpdate struct {
 
 // ReactionCreate defines model for ReactionCreate.
 type ReactionCreate struct {
-	// Reaction The emoji: its Unicode code points in decimal, joined by hyphens. 128077 is a thumbs up, 128077-127997 the same with a skin tone.
+	// Reaction The emoji: its Unicode code points in decimal, joined by hyphens. 128077 is a thumbs up, 128077-127997 the same with a skin tone. The variation selector, 65039, can be left out: it is put where the web app's picker writes it, and the answer has it, as 128077-65039.
 	Reaction string `json:"reaction"`
 }
 

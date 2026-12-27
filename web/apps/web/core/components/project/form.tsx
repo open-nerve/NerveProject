@@ -47,7 +47,7 @@ export interface IProjectDetailsForm {
  */
 export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IProjectDetailsForm) {
   const { project, workspaceSlug, isAdmin } = props;
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const root = useContext(StoreContext);
   const canEdit = () => {
     const current = root.projectRoot.project.getProjectById(project.id);
@@ -360,7 +360,7 @@ export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IP
               {isSubmitting ? t("updating") : t("common.update_project")}
             </Button>
             <span className="text-13 text-placeholder italic">
-              {t("common.created_on")} {renderFormattedDate(project.created_at)}
+              {t("common.created_on")} {renderFormattedDate(project.created_at, language)}
             </span>
           </div>
         </div>

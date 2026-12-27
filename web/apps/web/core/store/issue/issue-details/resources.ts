@@ -9,7 +9,8 @@ export class IssueResources<V> {
   private readonly entries = observable.map<string, DetailResource<V>>({}, { deep: false });
   constructor(
     private readonly root: IssueRootStore,
-    private readonly kind: Pick<DetailScope, "member" | "bringsIssues"> = {}
+    private readonly kind: Pick<DetailScope, "member" | "bringsIssues"> = {},
+    private readonly onDispose?: (id: string) => void
   ) {}
   /** None once the work item is deleted: a write that also concerned it has nothing left to confirm there. */
   get(id: string): DetailResource<V> | undefined {
@@ -27,12 +28,14 @@ export class IssueResources<V> {
         throw new SessionChangedError();
       return held;
     }
-    const created = new DetailResource<V>(this.root, {
-      ...this.kind,
-      workspaceID: scope.workspaceID,
-      projectIDs: [projectID],
-      issueID: id,
-    });
+    const created = new DetailResource<V>(
+      this.root,
+      { ...this.kind, workspaceID: scope.workspaceID, projectIDs: [projectID], issueID: id },
+      () => {
+        this.entries.delete(id);
+        this.onDispose?.(id);
+      }
+    );
     runInAction(() => this.entries.set(id, created));
     return created;
   }

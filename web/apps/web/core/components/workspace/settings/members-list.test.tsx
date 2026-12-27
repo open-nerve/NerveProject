@@ -173,7 +173,7 @@ it("orders the members of a workspace as he asked there, and those of another as
   };
   await show("", acme.slug);
   await click(saying("project_members.display_name"));
-  await click(saying("ZA"));
+  await click(saying("common.sort.ends.zcommon.sort.ends.a"));
   expect(order(), "acme's").toEqual(["bob", "ann"]);
   await show();
   expect(order(), "beta's").toEqual(["ann", "bob"]);

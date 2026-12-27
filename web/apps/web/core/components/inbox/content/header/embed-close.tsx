@@ -15,7 +15,7 @@ import { cn } from "@nerve/utils";
  * headers not drawn then, and while the preview reads the work item to judge whether to embed it, or reads its
  * project; each closes it as the page's landing leaves the notification, the way back below 768 px, where the list
  * beside it has no width. Not once a write's read again of the embedded work item has failed: the work item is not
- * held then, the headers draw nothing, and no Close is drawn (left to M8).
+ * held then, the headers draw nothing, and no Close is drawn (left to after v0).
  */
 export function IntakeEmbedClose({ onClose, className }: { onClose: () => void; className?: string }) {
   const { t } = useTranslation();

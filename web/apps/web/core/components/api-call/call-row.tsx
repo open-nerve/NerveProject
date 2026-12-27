@@ -28,7 +28,7 @@ type Props = {
  */
 export function ApiCallRow(props: Props) {
   const { call, tokens } = props;
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const copyText = useCopyText();
   const at = call.created_at;
 
@@ -42,7 +42,7 @@ export function ApiCallRow(props: Props) {
   return (
     <tr className="border-b-[0.5px] border-subtle align-top text-13 text-primary">
       <td className="py-2 pr-4 whitespace-nowrap">
-        <time dateTime={at}>{`${renderFormattedDate(at)} ${renderFormattedTime(at)}`}</time>
+        <time dateTime={at}>{`${renderFormattedDate(at, language)} ${renderFormattedTime(at)}`}</time>
       </td>
       <td className="py-2 pr-4">
         <span className="break-all">{`${call.method} ${call.path}`}</span>

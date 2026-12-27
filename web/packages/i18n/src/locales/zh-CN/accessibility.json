@@ -1,6 +1,7 @@
 {
   "aria_labels": {
     "settings_menu": "设置菜单",
+    "help_menu": "帮助",
     "toggle_sort_order": "切换排序方向",
     "toggle_details": "显示或隐藏详情",
     "add_reaction": "添加表情回应",

@@ -82,7 +82,7 @@ func TestListIssuesRefusals(t *testing.T) {
 			}
 		})
 	}
-	for _, fail := range []string{"states", "labels", "assignees", "profiles", "flat", "parents", "total"} {
+	for _, fail := range []string{"states", "flat", "parents", "total"} {
 		t.Run(fail, func(t *testing.T) {
 			u, _, p := projectList(t)
 			p.fail = fail

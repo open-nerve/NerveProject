@@ -2,13 +2,15 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { initPromise, setLanguage } from "@nerve/i18n";
 import { Toast, dismissToast, retitleToast, setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { EmojiReactionGroup } from "@nerve/propel/emoji-reaction";
 import { Tooltip } from "@nerve/propel/tooltip";
 
 let root: Root;
 let host: HTMLElement;
+beforeAll(() => initPromise);
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   host = document.createElement("div");
@@ -112,7 +114,11 @@ it("keeps two that say the same thing, and lead to different places", async () =
   expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(2);
 });
 
-it("a reaction reports users beyond the display limit", async () => {
+it.each([
+  ["en", "Ada, Bo and 4 more"],
+  ["zh-CN", "Ada, Bo 和另外 4 人"],
+] as const)("a reaction reports users beyond the display limit, in %s", async (language, said) => {
+  await setLanguage(language);
   await act(async () =>
     root.render(
       <EmojiReactionGroup
@@ -130,7 +136,8 @@ it("a reaction reports users beyond the display limit", async () => {
     button.focus();
   });
   await vi.waitFor(() => expect(document.body.textContent).toContain("Ada, Bo"));
-  expect(document.body.textContent).toContain("Ada, Bo and 4 more");
+  expect(document.body.textContent).toContain(said);
+  await setLanguage("en");
 });
 
 it.each([false, true])("a reaction exposes reacted=%s as its selected state", async (reacted) => {

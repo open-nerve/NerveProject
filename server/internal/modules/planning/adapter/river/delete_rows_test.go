@@ -65,43 +65,63 @@ func TestDeleteRowsWorkerMapsBudgetAndTimeout(t *testing.T) {
 	}
 }
 
+// insertCall is an Inserter that answers InsertTx with itself.
 type insertCall func(context.Context, river.JobArgs, *river.InsertOpts) error
 
 func (f insertCall) InsertTx(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) error {
 	return f(ctx, args, opts)
 }
 
-// The job carries the project and the deletion's moment and actor, on the default queue with River's default
-// attempts, inserted in the caller's context (its transaction).
+func (f insertCall) InsertManyTx(context.Context, []river.InsertManyParams) error {
+	return errors.New("one job inserted as many")
+}
+
+// insertManyCall is an Inserter that answers InsertManyTx with itself.
+type insertManyCall func(context.Context, []river.InsertManyParams) error
+
+func (f insertManyCall) InsertTx(context.Context, river.JobArgs, *river.InsertOpts) error {
+	return errors.New("a deletion inserted a job alone")
+}
+
+func (f insertManyCall) InsertManyTx(ctx context.Context, params []river.InsertManyParams) error {
+	return f(ctx, params)
+}
+
+// The jobs carry each its project and the deletion's moment and actor, on the default queue with River's default
+// attempts, inserted at once in the caller's context (its transaction); no job for no project.
 func TestRowDeletionsEnqueue(t *testing.T) {
 	ctx := t.Context()
 	at := time.Date(2026, 10, 28, 1, 2, 3, 123456000, time.UTC)
-	project, by := uuid.NewV7(), uuid.NewV7()
+	projects, by := []uuid.UUID{uuid.NewV7(), uuid.NewV7()}, uuid.NewV7()
 	failure := errors.New("insert failed")
 	calls := 0
-	q := NewRowDeletions(insertCall(func(got context.Context, args river.JobArgs, opts *river.InsertOpts) error {
+	q := NewRowDeletions(insertManyCall(func(got context.Context, params []river.InsertManyParams) error {
 		calls++
-		if got != ctx || args.Kind() != "planning.delete_rows" {
-			t.Fatal("context/kind")
+		if got != ctx || len(params) != 2 {
+			t.Fatalf("context replaced or %d jobs for two parents", len(params))
 		}
-		raw, err := json.Marshal(args)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var payload map[string]any
-		if err := json.Unmarshal(raw, &payload); err != nil {
-			t.Fatal(err)
-		}
-		want := map[string]any{"project_id": project.String(), "at": at.Format(time.RFC3339Nano), "by": by.String()}
-		if !reflect.DeepEqual(payload, want) {
-			t.Fatalf("payload=%v", payload)
-		}
-		if opts == nil || !reflect.DeepEqual(*opts, river.InsertOpts{Queue: "default"}) {
-			t.Fatalf("opts=%+v", opts)
+		for n, p := range params {
+			raw, err := json.Marshal(p.Args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var payload map[string]any
+			if err := json.Unmarshal(raw, &payload); err != nil {
+				t.Fatal(err)
+			}
+			if want := map[string]any{"project_id": projects[n].String(), "at": at.Format(time.RFC3339Nano), "by": by.String()}; p.Args.Kind() != "planning.delete_rows" || !reflect.DeepEqual(payload, want) {
+				t.Fatalf("job %d of kind %s: %v; want %v", n, p.Args.Kind(), payload, want)
+			}
+			if p.InsertOpts == nil || !reflect.DeepEqual(*p.InsertOpts, river.InsertOpts{Queue: "default"}) {
+				t.Fatalf("job %d opts=%+v", n, p.InsertOpts)
+			}
 		}
 		return failure
 	}))
-	if err := q.Enqueue(ctx, project, at, by); err != failure || calls != 1 {
-		t.Fatalf("Enqueue = %v, calls=%d", err, calls)
+	if err := q.Enqueue(ctx, projects, at, by); !errors.Is(err, failure) || calls != 1 {
+		t.Fatalf("Enqueue=%v calls=%d; want the inserter's failure once", err, calls)
+	}
+	if err := q.Enqueue(ctx, nil, at, by); err != nil || calls != 1 {
+		t.Fatalf("Enqueue of none = %v after %d calls; want no insert", err, calls)
 	}
 }

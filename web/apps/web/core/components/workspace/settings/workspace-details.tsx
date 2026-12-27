@@ -264,6 +264,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
                     id="url"
                     name="url"
                     type="url"
+                    aria-label={t("workspace_settings.settings.general.url")}
                     value={`${window.location.host}/${workspace.slug}`}
                     readOnly
                     disabled

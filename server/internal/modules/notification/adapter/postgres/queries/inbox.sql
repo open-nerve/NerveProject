@@ -6,9 +6,12 @@
 -- batch alone, which the six-cell test holds to issue's HiddenFrom); of one of the senders; read, unread or both;
 -- archived ones, snoozed or not, or ones not archived, snoozed at now or not, snoozed_till after now being snoozed (R6;
 -- M8 P5 spec §2.7: snoozed applies to the ones not archived alone; the statement reads no clock).
--- Every condition precedes the LIMIT, which includes the caller's lookahead. The list index (receiver_id,
--- workspace_id, created_at DESC, id DESC) WHERE deleted_at IS NULL is walked in its order, each row's project looked
--- up in the arrays, so nothing is sorted. The row comparison casts both parameters, or sqlc types the id as a time.
+-- Every condition precedes the LIMIT, which includes the caller's lookahead. An index of (receiver_id, workspace_id,
+-- created_at DESC, id DESC) is walked in its order, each row's project looked up in the arrays, so nothing is sorted:
+-- that of the undeleted ones, or of them the mentions', the archived ones' or the snoozed ones', which are few of a
+-- long inbox and may be its oldest. The planner sees which from the filter's values, each condition being written so
+-- that its value leaves of it the index's: the snoozed ones' has rows of a snoozed_till alone. The row comparison
+-- casts both parameters, or sqlc types the id as a time.
 SELECT n.id, n.workspace_id, n.project_id, n.issue_id, n.sender, n.triggered_by_id, n.data, n.read_at, n.archived_at, n.snoozed_till,
        n.created_at
 FROM notifications n
@@ -18,7 +21,8 @@ WHERE n.receiver_id = sqlc.arg(receiver_id)::uuid AND n.workspace_id = sqlc.arg(
   AND n.sender = ANY(sqlc.arg(senders)::text[])
   AND (sqlc.narg(read)::boolean IS NULL OR (n.read_at IS NOT NULL) = sqlc.narg(read)::boolean)
   AND (n.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
-  AND (sqlc.arg(archived)::boolean OR coalesce(n.snoozed_till > sqlc.arg(now)::timestamptz, false) = sqlc.arg(snoozed)::boolean)
+  AND (sqlc.arg(archived)::boolean OR (sqlc.arg(snoozed)::boolean AND n.snoozed_till > sqlc.arg(now)::timestamptz)
+       OR (NOT sqlc.arg(snoozed)::boolean AND (n.snoozed_till IS NULL OR n.snoozed_till <= sqlc.arg(now)::timestamptz)))
   AND (NOT sqlc.arg(has_after)::boolean OR (n.created_at, n.id) < (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid))
 ORDER BY n.created_at DESC, n.id DESC
 LIMIT sqlc.arg(page_limit);
@@ -26,8 +30,9 @@ LIMIT sqlc.arg(page_limit);
 -- name: CountUnreadNotifications :one
 -- A receiver's two unread counts in a workspace (spec 2.2, R3), one for each tab, each of the senders it is given:
 -- his undeleted, unread, unarchived notifications not snoozed at now, snoozed_till at or before now being over (R6;
--- the statement reads no clock), of the projects he reads, own-only as the list (R2). The unread index (receiver_id,
--- workspace_id) WHERE deleted_at IS NULL AND read_at IS NULL AND archived_at IS NULL holds the rows it counts.
+-- the statement reads no clock), of the projects he reads, own-only as the list (R2). It counts every one, so the
+-- unread index has the rows it counts, WHERE deleted_at IS NULL AND read_at IS NULL AND archived_at IS NULL, with
+-- every column named here: a column more is a visit to the table for each unread notification.
 SELECT count(*) FILTER (WHERE u.sender = ANY(sqlc.arg(all_senders)::text[])) AS all_unread,
        count(*) FILTER (WHERE u.sender = ANY(sqlc.arg(mention_senders)::text[])) AS mentions_unread
 FROM notifications u

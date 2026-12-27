@@ -6,8 +6,7 @@
 
 type TTableColumn<T> = {
   key: string;
-  content: string;
-  thRender?: () => React.ReactNode;
+  thRender: () => React.ReactNode;
   tdRender: (rowData: T) => React.ReactNode;
 };
 

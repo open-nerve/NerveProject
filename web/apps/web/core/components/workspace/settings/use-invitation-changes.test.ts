@@ -5,13 +5,14 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { drawnOnce } from "@/lib/fake-component";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { useInvitationChanges } from "./use-invitation-changes";
 
 // What the members page sends for each change of an invitation, and what it does with nerve's answer (M3 design 7.1,
-// 7.5): the hook runs as a plain function, with stand-ins for the store's changes, which nerve answers when the test
-// says. Its session is fake-tab.ts's.
+// 7.5): the hook runs in a component drawn once, with stand-ins for the store's changes, which nerve answers when the
+// test says. Its session is fake-tab.ts's.
 
 const page = vi.hoisted(() => ({
   updateMemberInvitation: vi.fn(),
@@ -35,12 +36,12 @@ const changes = [
   {
     change: "a role",
     store: page.updateMemberInvitation,
-    make: () => useInvitationChanges().changeRole("acme", "i-dan", 5),
+    make: () => drawnOnce(useInvitationChanges).changeRole("acme", "i-dan", 5),
   },
   {
     change: "a deletion",
     store: page.deleteMemberInvitation,
-    make: () => useInvitationChanges().remove("acme", "i-dan", page.closeDialog),
+    make: () => drawnOnce(useInvitationChanges).remove("acme", "i-dan", page.closeDialog),
   },
 ];
 
@@ -56,14 +57,14 @@ beforeEach(() => {
 
 describe("useInvitationChanges", () => {
   it("sends a pending invitation's new role as its number, to the invitation's workspace", async () => {
-    await useInvitationChanges().changeRole("acme", "i-dan", 5);
+    await drawnOnce(useInvitationChanges).changeRole("acme", "i-dan", 5);
     expect([page.updateMemberInvitation.mock.calls, toasts]).toEqual([[["acme", "i-dan", { role: 5 }]], []]);
   });
 
   it("deletes an invitation of the workspace, and says so, its dialog closed once nerve has", async () => {
     const deletion = heldChange<undefined>();
     page.deleteMemberInvitation.mockReturnValueOnce(deletion.sent);
-    const deleted = useInvitationChanges().remove("acme", "i-dan", page.closeDialog);
+    const deleted = drawnOnce(useInvitationChanges).remove("acme", "i-dan", page.closeDialog);
     expect(page.deleteMemberInvitation.mock.calls).toEqual([["acme", "i-dan"]]);
     expect([page.closeDialog.mock.calls, toasts]).toEqual([[], []]);
     deletion.answer(undefined);

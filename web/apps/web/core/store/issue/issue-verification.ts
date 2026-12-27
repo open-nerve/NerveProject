@@ -45,6 +45,10 @@ export class IssueVerification {
   isUnsettled(id: string): boolean {
     return this.records.has(id) && !this.isMissing(id);
   }
+  /** Whether anything is on record of the work item, or being read of it. */
+  concerns(id: string): boolean {
+    return this.records.has(id) || this.inFlight.has(id);
+  }
   /** A final owner read found no visible entity; consumers may retire local input without changing verification. */
   isMissing(id: string): boolean {
     return this.last(id)?.status === "missing";

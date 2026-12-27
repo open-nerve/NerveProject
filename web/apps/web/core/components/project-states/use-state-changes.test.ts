@@ -6,12 +6,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { State } from "@nerve/api-client";
 import { heldChange, lateSettlingsAnswering, pageSettled, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { drawnOnce } from "@/lib/fake-component";
 import { refusal, underFields } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { projectOf, stateOf } from "@/store/project/fake-projects";
 import { useStateChanges } from "./use-state-changes";
 
-// How the state settings change a project's states (M3 design 2 P6, 7.1, 7.6): the hook runs as a plain function,
+// How the state settings change a project's states (M3 design 2 P6, 7.1, 7.6): the hook runs in a component drawn once,
 // with stand-ins for the state store's changes, which nerve answers when the test says, and for the form's setError.
 // Its session is fake-tab.ts's.
 
@@ -38,35 +39,40 @@ const changes = {
   creation: {
     change: "a creation",
     send: () =>
-      useStateChanges().create(web.id, { name: "Review", color: "#8B5CF6", group: "started" }, underField, done),
+      drawnOnce(useStateChanges).create(
+        web.id,
+        { name: "Review", color: "#8B5CF6", group: "started" },
+        underField,
+        done
+      ),
     sent: () => store.createState,
     call: [web.id, { name: "Review", color: "#8B5CF6", group: "started" }],
     answer: review,
   },
   change: {
     change: "a change",
-    send: () => useStateChanges().update(review.id, { name: "Checked" }, underField, done),
+    send: () => drawnOnce(useStateChanges).update(review.id, { name: "Checked" }, underField, done),
     sent: () => store.updateState,
     call: [review.id, { name: "Checked" }],
     answer: review,
   },
   move: {
     change: "a move",
-    send: () => useStateChanges().move(review.id, "started", "s-WEB-Todo", true),
+    send: () => drawnOnce(useStateChanges).move(review.id, "started", "s-WEB-Todo", true),
     sent: () => store.moveState,
     call: [review.id, "started", "s-WEB-Todo", true],
     answer: review,
   },
   deletion: {
     change: "a deletion",
-    send: () => useStateChanges().remove(review.id, done),
+    send: () => drawnOnce(useStateChanges).remove(review.id, done),
     sent: () => store.deleteState,
     call: [review.id],
     answer: undefined,
   },
   newDefault: {
     change: "a new default",
-    send: () => useStateChanges().markDefault(review.id),
+    send: () => drawnOnce(useStateChanges).markDefault(review.id),
     sent: () => store.markStateAsDefault,
     call: [review.id],
     answer: undefined,

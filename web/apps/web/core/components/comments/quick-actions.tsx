@@ -13,9 +13,7 @@ import { DeleteOutline, EditOutline, LinkOutline, MoreHorizontalOutline } from "
 import { useTranslation } from "@nerve/i18n";
 import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import type { TCommentsOperations } from "@nerve/types";
-import type { TContextMenuItem } from "@nerve/ui";
 import { CustomMenu } from "@nerve/ui";
-import { cn } from "@nerve/utils";
 // hooks
 import { useUser, useUserPermissions } from "@/hooks/store/user";
 // local imports
@@ -27,7 +25,7 @@ type TCommentCard = {
   setEditMode: () => void;
   showCopyLinkOption: boolean;
   workspaceSlug: string;
-  projectId: string | undefined;
+  projectId: string;
   displayName: string;
 };
 
@@ -42,15 +40,13 @@ export const CommentQuickActions = observer(function CommentQuickActions(props: 
   const isAuthor = currentUser?.id === comment.actor_id;
   const canEdit = isAuthor;
   const canDelete =
-    isAuthor ||
-    (!!projectId &&
-      allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, projectId));
+    isAuthor || allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, projectId);
   // translation
   const { t } = useTranslation();
 
   const MENU_ITEMS = useMemo(
-    function MENU_ITEMS(): TContextMenuItem[] {
-      return [
+    () =>
+      [
         {
           key: "edit",
           action: setEditMode,
@@ -72,8 +68,7 @@ export const CommentQuickActions = observer(function CommentQuickActions(props: 
           icon: DeleteOutline,
           shouldRender: canDelete,
         },
-      ].filter((item) => item.shouldRender !== false);
-    },
+      ].filter((item) => item.shouldRender),
     [t, setEditMode, canEdit, showCopyLinkOption, activityOperations, comment, canDelete]
   );
 
@@ -88,31 +83,9 @@ export const CommentQuickActions = observer(function CommentQuickActions(props: 
         closeOnSelect
       >
         {MENU_ITEMS.map((item) => (
-          <CustomMenu.MenuItem
-            key={item.key}
-            onClick={() => item.action()}
-            className={cn(
-              "flex items-center gap-2",
-              {
-                "text-placeholder": item.disabled,
-              },
-              item.className
-            )}
-            disabled={item.disabled}
-          >
-            {item.icon && <item.icon className={cn("size-3 shrink-0", item.iconClassName)} />}
-            <div>
-              <h5>{item.title}</h5>
-              {item.description && (
-                <p
-                  className={cn("whitespace-pre-line text-tertiary", {
-                    "text-placeholder": item.disabled,
-                  })}
-                >
-                  {item.description}
-                </p>
-              )}
-            </div>
+          <CustomMenu.MenuItem key={item.key} onClick={item.action} className="flex items-center gap-2">
+            <item.icon className="size-3 shrink-0" />
+            <h5>{item.title}</h5>
           </CustomMenu.MenuItem>
         ))}
       </CustomMenu>

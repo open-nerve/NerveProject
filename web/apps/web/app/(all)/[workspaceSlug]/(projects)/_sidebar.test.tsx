@@ -305,7 +305,7 @@ it("closed by the user on a wide window, is kept closed, and stays so as the win
   expect(localStorage.getItem(KEPT)).toBe("false");
 });
 
-it("is all that is kept of the sidebars, with its width: not whether its list of projects, the extended one or a profile's is open", async () => {
+it("is all that is kept of the sidebars, but its width once it is dragged: not whether its list of projects, the extended one or a profile's is open", async () => {
   await open(WIDE);
   const list = () => saying("projects", "button");
   const isListOpen = () => list().getAttribute("aria-expanded");
@@ -329,7 +329,26 @@ it("is all that is kept of the sidebars, with its width: not whether its list of
     [true, true],
     [false, false],
   ]);
-  expect(Object.keys(localStorage).toSorted()).toEqual([KEPT, "sidebarWidth"]);
+  expect(Object.keys(localStorage)).toEqual([KEPT]);
+});
+
+it("is as wide as it is dragged, and kept so once it is let go of, not at every move of the pointer", async () => {
+  await open(WIDE);
+  const written = vi.spyOn(Storage.prototype, "setItem");
+  const handle = host.querySelector("#main-sidebar [role=separator]")!;
+  const point = (on: EventTarget, type: string, clientX: number) =>
+    act(async () => void on.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX })));
+  const sidebar = host.querySelector<HTMLElement>("#main-sidebar")!;
+  const from = Number.parseInt(sidebar.style.width, 10);
+  await point(handle, "mousedown", 100);
+  for (const at of [110, 120, 130]) {
+    // oxlint-disable-next-line no-await-in-loop -- the pointer is moved on from where it was
+    await point(document, "mousemove", at);
+    expect(sidebar.style.width).toBe(`${from + at - 100}px`);
+  }
+  expect(written).not.toHaveBeenCalled();
+  await point(document, "mouseup", 130);
+  expect(written.mock.calls).toEqual([["sidebarWidth", String(from + 30)]]);
 });
 
 it("is closed as the app opens on a wide window, kept closed", async () => {

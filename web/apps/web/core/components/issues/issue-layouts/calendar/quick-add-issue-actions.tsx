@@ -1,12 +1,10 @@
-import type { IssueCreate } from "@nerve/api-client";
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
-
+import type { Issue, IssueCreate, IssueDetail } from "@nerve/api-client";
 import { useState } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";

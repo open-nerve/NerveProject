@@ -171,7 +171,13 @@ WHERE d.id = doomed.id;
 -- name: DisableForBacklog :exec
 -- The webhook, while it is on and undeleted, turned off because its chain's head has fallen behind (M8 P2d spec §2.5,
 -- R9): with the facts the judgement rests on, as the other system's writes of a webhook. The admin's last write
--- stays.
-UPDATE webhooks
+-- stays. FOR UPDATE, as DisableForOwner.
+WITH held AS MATERIALIZED (
+    SELECT h.id FROM webhooks AS h
+    WHERE h.id = sqlc.arg(id) AND h.is_active AND h.deleted_at IS NULL
+    FOR UPDATE
+)
+UPDATE webhooks AS w
 SET is_active = false, disabled_reason = 'backlog'
-WHERE id = sqlc.arg(id) AND is_active AND deleted_at IS NULL;
+FROM held
+WHERE w.id = held.id;

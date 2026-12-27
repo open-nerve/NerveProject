@@ -86,7 +86,7 @@ test("S7 (page): an admin whose language is Chinese sees the workspace's home, m
   await page.getByRole("button", { name: "删除", exact: true }).click();
   await expect(modalDialog(page).getByText(/^您将要删除工作区 Acme。/)).toBeVisible();
   await expect(modalDialog(page).getByText("输入这个工作区的名称以继续。")).toBeVisible();
-  await expect(modalDialog(page).getByText("最后确认，请在下方输入 delete my workspace。")).toBeVisible();
+  await expect(modalDialog(page).getByText("最后确认，请在下方输入 删除我的工作区。")).toBeVisible();
   await cancel(page);
 
   // The members page: its title, bob's role, carol's invitation's, each row's menu by its name, and the removal's

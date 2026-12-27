@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { enableStaticRendering } from "mobx-react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { snoozeInstant } from "@/store/issue/intake/status";
 import { IntakeStatusChip } from "./status-chip";
 
@@ -13,6 +14,10 @@ import { IntakeStatusChip } from "./status-chip";
 // was given.
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
+
+// Each chip is drawn once, by the clock of its own test: none goes on following it.
+beforeAll(() => enableStaticRendering(true));
+afterAll(() => enableStaticRendering(false));
 
 const chip = (snoozed_till: string) =>
   renderToStaticMarkup(

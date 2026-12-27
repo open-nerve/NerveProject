@@ -6,15 +6,9 @@
 
 import * as React from "react";
 
-import type { ISvgIcons } from "../type";
+import type { IGroupIcon } from "./helper";
 
-export function CancelledGroupIcon({
-  className = "",
-  color = "#9AA4BC",
-  height = "20",
-  width = "20",
-  ...rest
-}: ISvgIcons) {
+export function CancelledGroupIcon({ className = "", color, height = "20", width = "20", ...rest }: IGroupIcon) {
   return (
     <svg
       height={height}

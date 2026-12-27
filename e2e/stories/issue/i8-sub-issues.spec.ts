@@ -108,7 +108,8 @@ test("I8 (page): native searches add two existing children and create one; progr
   });
   await createIssue(api, seed.member.token, seed.project.id, { name: "Nested grandchild", parent_id: child.id });
   const watch = await openIssueDetail(page, seed, top);
-  const add = page.getByRole("button", { name: "Add sub-work item", exact: true });
+  // The section of the sub-work items, once there is one, has a second beside its name.
+  const add = page.getByRole("button", { name: "Add sub-work item", exact: true }).first();
   // Opening the actual widget's menu is also a keyboard-accessible, named entry.
   await add.click();
   const searchPath = `/api/v0/workspaces/${seed.slug}/issue-search`;

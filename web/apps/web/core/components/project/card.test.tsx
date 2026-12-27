@@ -102,7 +102,7 @@ describe("a project's card", () => {
         </MemoryRouter>
       );
     const alone = cardOf({ ...web, member_ids: [] });
-    expect(alone).toContain(`common.created_on ${renderFormattedDate(web.created_at)}`);
+    expect(alone).toContain(`common.created_on ${renderFormattedDate(web.created_at, "en")}`);
     expect(alone).toContain('<span data-tooltip="">project_dialogs.no_member_yet</span>');
     expect(cardOf({ ...web, member_ids: ["u-bob"] })).toContain(
       '<span data-tooltip="">project_dialogs.members_count 1</span>'

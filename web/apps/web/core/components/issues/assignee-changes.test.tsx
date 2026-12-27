@@ -140,7 +140,6 @@ const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
         displayProperties={{ assignee: true }}
         isReadOnly={false}
         className=""
-        activeLayout="list"
       />
     ),
   },

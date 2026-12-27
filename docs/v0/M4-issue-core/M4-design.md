@@ -181,7 +181,7 @@ M4 是 v0 中最大的一个领域：工作项和它下面的一切（父子、�
     - `Sequences`：在项目行的锁之下 `UPDATE projects SET last_issue_sequence = last_issue_sequence + 1 … RETURNING`（总体设计 5.3，M3 交接第 4 节）。
     - `StateCatalog`：项目的未删除状态（id、名称、组、`default`、是否分诊）；按 id 取一个；列表引擎按目录排序、分组用（3.16）。
     - `LabelCatalog`：项目的未删除标签（id、名称）；按 id 集合核对。
-    - P5另用 `ListStateCatalog.ListStates` / `ListLabelCatalog.ListLabels` 取得所选项目完整批量状态/标签目录，含未被当前页使用的值；仅列表状态排triage，既有写States不变。负责人ID从issue自身未删除指派行取得，再读PublicProfiles显示名。
+    - P5另用 `ListStateCatalog.ListStates` / `ListLabelCatalog.ListLabels` 取得所选项目完整批量状态/标签目录，含未被当前页使用的值；仅列表状态排triage，既有写States不变。负责人ID从issue自身未删除指派行取得，再读PublicProfiles显示名。标签与负责人的目录只在按标签名、按负责人名排序时读（2026-12-27 起，原来每次都读）。
     - `ProjectMembers`：一组账户在这个项目里是否是有效成员、角色（负责人的检查、提及的过滤、默认负责人）。
     - `VisibleProjects`：`Visible` 给调用者有效加入、成员和项目均未删除且项目未归档的普通目录，逐项目返回角色/`OwnOnly`；P5个人主页及P3关联列表消费它。`Historical` 单独给动态引用过滤：只要求成员 `is_active`，忽略项目/成员 `deleted_at` 和项目归档（3.13），不合并成布尔开关。
     - `ArchivePolicies`：设了 `archive_in`、未归档、未删除的项目（自动归档，3.8）。
@@ -483,7 +483,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
   - 评论列表：`GET /issues/{issue_id}/comments`，按 `(created_at, id)` 升序、游标分页（`limit` 1–100，默认 50），每条内嵌它的表情 `reactions`（5.2，评论自己的子行，与 M3 的成员内嵌资料同一类例外）。Plane 的页面从 `/history/?activity_type=issue-comment` 读评论（R2 第 5 节），Nerve 用这个列表；它与动态列表的增量读取用同一种做法（3.13）。
   - 评论不写动态（3.13）；发评论、改、删都改工作项的 `updated_at`（3.7）。
 - **表情回应**（`issue_reactions`、`comment_reactions`）：
-  - 值是表情的码位，十进制，用 `-` 连接（`128077`、`10084-65039`；页面的编码，`web/packages/propel/src/emoji-icon-picker/helper.tsx:139-160`）。接口和数据库都检查格式：`^[0-9]{1,7}(-[0-9]{1,7}){0,15}$`，至多 128 个字符。Plane 接受任意文本，登记差异。
+  - 值是表情的码位，十进制，用 `-` 连接（`128077`、`10084-65039`；页面的编码，`web/packages/propel/src/emoji-icon-picker/helper.tsx:139-160`）。接口和数据库都检查格式：`^[0-9]{1,7}(-[0-9]{1,7}){0,15}$`，至多 128 个字符。Plane 接受任意文本，登记差异。同一个表情带不带变体选择符（`65039`）算一个：存的与答的一律照页面的选择器的写法（`128077` 存成 `128077-65039`），删除时两种写法都认（`reactionCode`，2026-12-27 起；已存的由迁移 00066 改写）。
   - 一个人对同一个工作项（评论）的同一个表情只有一行：重复 409 `issue.reaction_exists`（Plane 400）。去掉：`DELETE /issues/{issue_id}/reactions/{reaction}`、`DELETE /issue-comments/{comment_id}/reactions/{reaction}`，只去掉调用者自己的，没有 404 `issue.reaction_not_found`。
   - 项目的任何有效成员（含访客）可以对看得到的工作项和评论加表情（Plane 相同）；已归档的工作项 409。
   - 工作项的表情列表：`GET /issues/{issue_id}/reactions`，集合型；评论的表情内嵌在评论里，没有单独的列表。

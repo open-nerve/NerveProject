@@ -9,7 +9,12 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 // nerve imports
 import { onLanguageChange, translate } from "@nerve/i18n";
 // local imports
-import { COL_DRAG_MARKER_CLASS, DROP_MARKER_CLASS, ROW_DRAG_MARKER_CLASS } from "../drag-handles/marker-utils";
+import {
+  COL_DRAG_MARKER_CLASS,
+  DROP_MARKER_CLASS,
+  MARKER_CONTAINER_CLASS,
+  ROW_DRAG_MARKER_CLASS,
+} from "../drag-handles/marker-utils";
 import type { TableInfo } from "./utils";
 import { createColumnInsertButton, createRowInsertButton, findAllTables } from "./utils";
 
@@ -123,7 +128,7 @@ export const TableInsertPlugin = (editor: Editor): Plugin => {
 
 const createMarkerContainer = (): HTMLElement => {
   const el = document.createElement("div");
-  el.className = "table-drag-marker-container";
+  el.className = MARKER_CONTAINER_CLASS;
   el.contentEditable = "false";
   el.appendChild(createDropMarker());
   el.appendChild(createColDragMarker());

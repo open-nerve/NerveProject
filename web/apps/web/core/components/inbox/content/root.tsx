@@ -104,7 +104,7 @@ export const InboxContentRoot = observer(function InboxContentRoot(props: TInbox
  * header and the detail are drawn inside the detail host, and stay while a triage reads the work item again; once such
  * a read has failed, the host withdraws them, and the modals, outside it, stay. Embedded in the notifications page, its
  * Close is drawn above its read in flight or failed too, where no header is (T11 m1); not once a write's read again
- * has failed, the work item not held and the headers drawing nothing (left to M8).
+ * has failed, the work item not held and the headers drawing nothing (left to after v0).
  */
 const IntakeSelection = observer(function IntakeSelection(props: TInboxContentRoot & { identity: string }) {
   const { workspaceSlug, projectId, inboxIssueId: issueId, identity, selection } = props;
@@ -233,9 +233,7 @@ const IntakeModals = observer(function IntakeModals(props: {
       />
     );
   if (modal.name === "decline")
-    return (
-      <DeclineIssueModal data={detail} isOpen onClose={close} onSubmit={() => actions.triage({ status: "declined" })} />
-    );
+    return <DeclineIssueModal issue={detail} onClose={close} onSubmit={() => actions.triage({ status: "declined" })} />;
   if (modal.name === "snooze")
     return (
       <InboxIssueSnoozeModal
@@ -258,5 +256,5 @@ const IntakeModals = observer(function IntakeModals(props: {
         onSubmit={(duplicateToId) => actions.triage({ status: "duplicate", duplicate_to_id: duplicateToId })}
       />
     );
-  return <DeleteInboxIssueModal data={detail} isOpen onClose={close} onSubmit={actions.remove} />;
+  return <DeleteInboxIssueModal issue={detail} onClose={close} onSubmit={actions.remove} />;
 });

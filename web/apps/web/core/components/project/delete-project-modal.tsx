@@ -38,9 +38,6 @@ const defaultValues: TDeleteProjectForm = {
   confirmDelete: "",
 };
 
-/** The words that confirm the deletion. */
-const CONFIRMATION = "delete my project";
-
 export function DeleteProjectModal(props: DeleteProjectModal) {
   const { isOpen, project, onClose } = props;
   // store hooks
@@ -59,8 +56,10 @@ export function DeleteProjectModal(props: DeleteProjectModal) {
     watch,
   } = useForm<TDeleteProjectForm>({ defaultValues });
 
+  // the words that confirm the deletion, in the page's language
+  const confirmation = t("project_dialogs.delete.confirmation");
   const confirmed = (values: TDeleteProjectForm) =>
-    values.projectName === project.name && values.confirmDelete === CONFIRMATION;
+    values.projectName === project.name && values.confirmDelete === confirmation;
 
   useEmptiedOnceClosed(isOpen, reset);
 
@@ -142,7 +141,7 @@ export function DeleteProjectModal(props: DeleteProjectModal) {
           <p className="text-13">
             <Translated
               i18nKey="project_dialogs.type_confirmation"
-              values={{ confirmation: <span className="font-medium text-primary">{CONFIRMATION}</span> }}
+              values={{ confirmation: <span className="font-medium text-primary">{confirmation}</span> }}
             />
           </p>
           <Controller
@@ -159,7 +158,7 @@ export function DeleteProjectModal(props: DeleteProjectModal) {
                     value={value}
                     onChange={onChange}
                     ref={ref}
-                    placeholder={t("project_dialogs.confirmation_placeholder", { confirmation: CONFIRMATION })}
+                    placeholder={t("project_dialogs.confirmation_placeholder", { confirmation })}
                     autoComplete="off"
                   />
                 </InputGroup>

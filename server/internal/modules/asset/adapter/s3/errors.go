@@ -3,7 +3,6 @@ package s3
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
@@ -19,14 +18,14 @@ func storageError(operation string, err error) error {
 	}
 	for _, cause := range []error{context.Canceled, context.DeadlineExceeded} {
 		if errors.Is(err, cause) {
-			return fmt.Errorf("S3 %s: %w", operation, cause)
+			return domain.StorageErrorf("S3 %s: %w", operation, cause)
 		}
 	}
 	var response interface{ HTTPStatusCode() int }
 	if errors.As(err, &response) {
-		return fmt.Errorf("S3 %s: backend HTTP status %d", operation, response.HTTPStatusCode())
+		return domain.StorageErrorf("S3 %s: backend HTTP status %d", operation, response.HTTPStatusCode())
 	}
-	return fmt.Errorf("S3 %s: transport or protocol failure", operation)
+	return domain.StorageErrorf("S3 %s: transport or protocol failure", operation)
 }
 
 func (s *Store) objectError(ctx context.Context, operation string, err error) error {

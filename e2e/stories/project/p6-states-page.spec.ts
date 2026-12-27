@@ -122,7 +122,7 @@ test("P6 (page): the admin creates Review in the started group, its form gone th
   const creation = await sentHeld(page, "POST", listed, () =>
     stateForm(page).getByRole("button", { name: "Create" }).click()
   );
-  expect(creation.body).toEqual({ name: "Review", description: "", color: "#f59e0b", group: "started" });
+  expect(creation.body).toEqual({ name: "Review", description: "", color: "#F59E0B", group: "started" });
   expect(await enabledWithin(stateForm(page).getByRole("button", { name: "Creating" }))).toBe(false);
   expect(await enabledWithin(stateForm(page).getByRole("button", { name: "Cancel" }))).toBe(false);
   expect((await creation.release()).status()).toBe(201);
@@ -134,7 +134,7 @@ test("P6 (page): the admin creates Review in the started group, its form gone th
     ...rows,
     {
       name: "Review",
-      color: "#f59e0b",
+      color: "#F59E0B",
       group: "started",
       sequence: 70000,
       default: false,

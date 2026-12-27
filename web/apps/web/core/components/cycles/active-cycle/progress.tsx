@@ -10,6 +10,7 @@ import { LinearProgress } from "@makeplane/propel/components/linear-progress";
 import type { Progress } from "@nerve/api-client";
 import { STATE_GROUPS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
+import { StateGroupIcon } from "@nerve/propel/icons";
 import { progressPercent } from "@nerve/utils";
 // assets
 import darkProgressAsset from "@/app/assets/empty-state/active-cycle/progress-dark.webp?url";
@@ -83,11 +84,7 @@ export function ActiveCycleProgress({ progress, enterFiltered }: Props) {
                     onClick={() => enterFiltered({ property: "state_group", operator: "in", value: [group] })}
                   >
                     <span className="flex items-center gap-1.5">
-                      <span
-                        className="block h-3 w-3 rounded-full"
-                        style={{ backgroundColor: STATE_GROUPS[group].color }}
-                        aria-hidden="true"
-                      />
+                      <StateGroupIcon stateGroup={group} />
                       <span className="font-medium text-tertiary">{t(STATE_GROUPS[group].i18n_label)}</span>
                     </span>
                     <span className="text-tertiary">{`${count} ${t("issue.label", { count })}`}</span>

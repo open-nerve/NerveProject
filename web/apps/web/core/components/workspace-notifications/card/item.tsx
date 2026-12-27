@@ -20,7 +20,7 @@ import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // lib
 import { followInSession } from "@/lib/in-session";
 // store
-import { snoozedNow } from "@/store/notification/filters";
+import { isSnoozed } from "@/store/notification/filters";
 // local imports
 import { useNotificationPageState } from "../page-state";
 import { NotificationActions } from "./actions";
@@ -41,7 +41,7 @@ type Props = {
  * (useNotificationRefusal). Beside the main button, never in it, its actions (actions.tsx). The main button
  * shows who made the change, his picture for a member (useActorName), and says what (sentence.tsx); a comment's excerpt,
  * as the plain text nerve keeps of it, two lines at most (no editor, no picture, no mention's name: M5-M7-03); the work
- * item, as it was when the notification was sent; and when: till when it is snoozed, while it is (snoozedNow: a snooze
+ * item, as it was when the notification was sent; and when: till when it is snoozed, while it is (isSnoozed: a snooze
  * over is an ordinary notification's), its time of day in the page's language (timeLabel), else how long ago. An
  * unread one's dot says so to a screen reader too. Nothing in it is a link, an attachment's either (M5-M7-02). What
  * follows nerve's answer is done only in the session the change was sent in (followInSession).
@@ -60,7 +60,7 @@ export const NotificationItem = observer(function NotificationItem({ notificatio
   const initial = actor.name.charAt(0).toUpperCase();
   const issue = notification.data.issue;
   const unread = notification.read_at === null;
-  const till = snoozedNow(notification, new Date()) ? notification.snoozed_till : null;
+  const till = isSnoozed(notification) ? notification.snoozed_till : null;
 
   const show = () => {
     select({ notificationId: id, issueId, projectId });
@@ -112,12 +112,12 @@ export const NotificationItem = observer(function NotificationItem({ notificatio
               <span className="flex flex-shrink-0 items-center gap-x-1 text-tertiary">
                 <ClockOutline className="h-4 w-4" />
                 {t("notification.card.till", {
-                  date: renderFormattedDate(new Date(till)),
+                  date: renderFormattedDate(new Date(till), language),
                   time: timeLabel(new Date(till), language),
                 })}
               </span>
             ) : (
-              <span className="flex-shrink-0 text-tertiary">{calculateTimeAgo(notification.created_at)}</span>
+              <span className="flex-shrink-0 text-tertiary">{calculateTimeAgo(notification.created_at, language)}</span>
             )}
           </span>
         </span>

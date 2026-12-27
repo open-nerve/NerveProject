@@ -42,7 +42,6 @@ interface IIssueProperties {
   displayProperties: IIssueDisplayProperties | undefined;
   isReadOnly: boolean;
   className: string;
-  activeLayout: string;
 }
 
 export const IssueProperties = observer(function IssueProperties(props: IIssueProperties) {

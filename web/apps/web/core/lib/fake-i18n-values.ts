@@ -10,8 +10,9 @@
 export const translate = (key: string, values: Record<string, unknown> = {}) =>
   [key, ...Object.values(values)].join(" ");
 
+/** t is one function, as the app's is while the language stays. */
 export function useTranslation() {
-  return { t: (key: string, values?: Record<string, unknown>) => translate(key, values) };
+  return { t: translate };
 }
 
 export const onLanguageChange = () => () => {};

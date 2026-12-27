@@ -6,18 +6,12 @@
 
 import * as React from "react";
 
-import type { ISvgIcons } from "../type";
+import type { IGroupIcon } from "./helper";
 import { DashedCircle } from "./dashed-circle";
 import { ProgressCircle } from "./progress-circle";
 
 // StateIcon component implementation
-export function UnstartedGroupIcon({
-  width = "20",
-  height = "20",
-  className,
-  color = "#F59E0B",
-  percentage = 100,
-}: ISvgIcons) {
+export function UnstartedGroupIcon({ width = "20", height = "20", className, color, percentage = 100 }: IGroupIcon) {
   // Ensure percentage is between 0 and 100
   const normalized =
     typeof percentage === "number"

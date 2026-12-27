@@ -24,11 +24,11 @@ type Props = {
   isSubmitting: boolean;
   isOpen: boolean;
   position?: EModalPosition;
-  primaryButtonText?: {
+  primaryButtonText: {
     loading: string;
     default: string;
   };
-  secondaryButtonText?: string;
+  secondaryButtonText: string;
   title: string;
   variant?: TModalVariant;
   width?: EModalWidth;
@@ -59,11 +59,8 @@ export function AlertModalCore(props: Props) {
     isSubmitting,
     isOpen,
     position = EModalPosition.CENTER,
-    primaryButtonText = {
-      loading: "Deleting",
-      default: "Delete",
-    },
-    secondaryButtonText = "Cancel",
+    primaryButtonText,
+    secondaryButtonText,
     title,
     variant = "danger",
     width = EModalWidth.XL,

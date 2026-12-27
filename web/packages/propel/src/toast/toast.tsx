@@ -23,7 +23,7 @@ export enum TOAST_TYPE {
 type SetToastProps =
   | {
       type: TOAST_TYPE.LOADING;
-      title?: string;
+      title: string;
     }
   | {
       type: Exclude<TOAST_TYPE, TOAST_TYPE.LOADING>;
@@ -43,7 +43,7 @@ type PromiseToastData<ToastData> = {
 };
 
 type PromiseToastOptions<ToastData> = {
-  loading?: string;
+  loading: string;
   success: PromiseToastData<ToastData>;
   error: PromiseToastData<ToastData>;
 };
@@ -136,7 +136,7 @@ function ToastRender({
         "group flex w-[350px] items-center rounded-lg border shadow-raised-200",
         // A toast belongs to the viewport. Its entry/exit transform must not extend the document's scroll area.
         "fixed right-3 bottom-3 z-[calc(1000-var(--toast-index))]",
-        "ease-&lsqb;cubic-bezier(0.22,1,0.36,1)&rsqb; transition-[opacity,transform] duration-500 select-none",
+        "transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] select-none",
 
         // Default transform with stacking and scaling
         "[transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)+calc(min(var(--toast-index),10)*-10px)))_scale(calc(max(0,1-(var(--toast-index)*0.1))))]",
@@ -192,9 +192,7 @@ function ToastRender({
           )}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <BaseToast.Title className="text-h6-medium text-primary">
-            {toastData.type === TOAST_TYPE.LOADING ? (toastData.title ?? "Loading...") : toastData.title}
-          </BaseToast.Title>
+          <BaseToast.Title className="text-h6-medium text-primary">{toastData.title}</BaseToast.Title>
           {toastData.type !== TOAST_TYPE.LOADING && toastData.message && (
             <BaseToast.Description className="text-body-xs-regular text-tertiary">
               {toastData.message}
@@ -263,7 +261,7 @@ export const setPromiseToast = <ToastData,>(
   const toasted = toastManager.promise(promise, {
     loading: {
       data: {
-        title: options.loading ?? "Loading...",
+        title: options.loading,
         type: TOAST_TYPE.LOADING,
         message: undefined,
         actionItems: undefined,

@@ -46,7 +46,7 @@ type Props = {
  */
 export function DeliveryRow(props: Props) {
   const { delivery } = props;
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [open, setOpen] = useState(false);
   const region = useId();
   const at = delivery.created_at;
@@ -60,7 +60,7 @@ export function DeliveryRow(props: Props) {
         onClick={() => setOpen(!open)}
         className="grid w-full grid-cols-5 gap-4 px-2 py-2 text-left text-13 text-primary hover:bg-layer-1"
       >
-        <span>{`${renderFormattedDate(at)} ${renderFormattedTime(at)}`}</span>
+        <span>{`${renderFormattedDate(at, language)} ${renderFormattedTime(at)}`}</span>
         <span className="break-all">
           {delivery.event_type === "webhook.ping"
             ? t("workspace_settings.settings.webhooks.deliveries.ping")

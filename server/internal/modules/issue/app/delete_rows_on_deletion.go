@@ -9,9 +9,18 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// RowDeletions inserts work in the publishing transaction.
+// DeletedParent is what was deleted that rows go with: a project, scope
+// project; or a workspace, scope workspace_drafts, whose drafts of no project
+// go.
+type DeletedParent struct {
+	Scope string
+	ID    uuid.UUID
+}
+
+// RowDeletions inserts the deletion of the rows of each of the parents, never
+// none, in the publishing transaction, all at once.
 type RowDeletions interface {
-	Enqueue(context.Context, string, uuid.UUID, time.Time, uuid.UUID) error
+	Enqueue(ctx context.Context, parents []DeletedParent, at time.Time, by uuid.UUID) error
 }
 
 // NewDeleteRowsOnDeletion consumes only the projects in this deletion event.
@@ -21,15 +30,14 @@ func NewDeleteRowsOnDeletion(rows RowDeletions) shared.EventSubscriber {
 		if err != nil {
 			return err
 		}
-		for _, id := range projects {
-			if err := rows.Enqueue(ctx, "project", id, e.OccurredAt, *e.ActorID); err != nil {
-				return err
-			}
+		parents := make([]DeletedParent, len(projects), len(projects)+1)
+		for n, id := range projects {
+			parents[n] = DeletedParent{"project", id}
 		}
 		if e.Type == "workspace.deleted" {
-			return rows.Enqueue(ctx, "workspace_drafts", e.WorkspaceID, e.OccurredAt, *e.ActorID)
+			parents = append(parents, DeletedParent{"workspace_drafts", e.WorkspaceID})
 		}
-		return nil
+		return rows.Enqueue(ctx, parents, e.OccurredAt, *e.ActorID)
 	}}
 }
 

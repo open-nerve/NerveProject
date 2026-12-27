@@ -9,16 +9,15 @@ import type { IssueComment } from "@nerve/api-client";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
-import { useLocation } from "react-router";
 // nerve imports
 import { ProfileAvatar } from "@/components/assets/profile-image";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { EditorRefApi } from "@nerve/editor";
-import { useHashScroll } from "@nerve/hooks";
 import { useTranslation } from "@nerve/i18n";
 import type { TCommentsOperations } from "@nerve/types";
 import { calculateTimeAgo, cn, renderFormattedDate, renderFormattedTime } from "@nerve/utils";
 // components
+import { Translated } from "@/components/common/translated";
 import { LiteTextEditor } from "@/components/editor/lite-text";
 import { useCommentView } from "../use-comment-content";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
@@ -31,12 +30,13 @@ import { EmojiReactionPicker } from "@nerve/propel/emoji-reaction";
 import { ReactionOutline } from "@makeplane/propel/icons";
 import { useMember } from "@/hooks/store/use-member";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { useHashTarget } from "@/hooks/use-hash-target";
 
 export type TCommentCardDisplayProps = {
   activityOperations: TCommentsOperations;
   comment: IssueComment;
   disabled: boolean;
-  projectId?: string;
+  projectId: string;
   workspaceId: string;
   workspaceSlug: string;
   isEditing?: boolean;
@@ -56,7 +56,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
     setIsEditing,
     renderQuickActions,
   } = props;
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const view = useCommentView(workspaceSlug, projectId, comment.issue_id, comment.id);
   const images = useEditorAssets(view, true);
   const editorRef = useRef<EditorRefApi>(null);
@@ -76,35 +76,43 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
 
   const userReactions = activityOperations.userReactions(comment.id);
 
-  // navigation
-  const { pathname } = useLocation();
-  // derived values
-  const commentBlockId = `comment-${comment?.id}`;
   // Check if there are any reactions to determine if we should render the footer
   const reactionIds = activityOperations.reactionIds(comment.id);
   const hasReactions = reactionIds && Object.keys(reactionIds).some((key) => reactionIds[key]?.length > 0);
 
-  // scroll to comment
-  const { isHashMatch } = useHashScroll({
-    elementId: commentBlockId,
-    pathname,
-  });
-
+  const isLinkedTo = useHashTarget(`comment-${comment.id}`);
   useEffect(() => {
-    if (!isHashMatch) return;
+    if (!isLinkedTo) return;
     setHighlightClassName("border-accent-strong");
     const timeout = setTimeout(() => {
       setHighlightClassName("");
     }, 8000);
 
     return () => clearTimeout(timeout);
-  }, [isHashMatch]);
+  }, [isLinkedTo]);
 
   const handleEmojiSelect = async (emoji: string) => {
     if (disabled || !userReactions) return;
     // Operations own scope and refusal feedback.
     await sends.press(comment.id, emoji, () => activityOperations.react(comment.id, emoji, userReactions));
   };
+
+  const timeAgo = calculateTimeAgo(comment.created_at, language);
+  const ago = (
+    <Tooltip
+      label={t("issue.comments.moment", {
+        date: renderFormattedDate(comment.created_at, language),
+        time: renderFormattedTime(comment.created_at),
+      })}
+      side="bottom"
+      layout="single"
+      delay={200}
+    >
+      <span className="text-tertiary">
+        {comment.edited_at ? t("issue.comments.edited", { ago: timeAgo }) : timeAgo}
+      </span>
+    </Tooltip>
+  );
 
   return (
     <div className="relative flex flex-col gap-2">
@@ -118,18 +126,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
         <div className="flex flex-1 flex-wrap items-center gap-1">
           <div className="text-caption-sm-medium">{displayName}</div>
           <div className="text-caption-sm-regular text-tertiary">
-            commented{" "}
-            <Tooltip
-              label={`${renderFormattedDate(comment.created_at)} at ${renderFormattedTime(comment.created_at)}`}
-              side="bottom"
-              layout="single"
-              delay={200}
-            >
-              <span className="text-tertiary">
-                {calculateTimeAgo(comment.created_at)}
-                {comment.edited_at && " (edited)"}
-              </span>
-            </Tooltip>
+            <Translated i18nKey="issue.comments.commented" values={{ ago }} />
           </div>
         </div>
         {!disabled && (
@@ -166,6 +163,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
           <LiteTextEditor
             images={images}
             editable={false}
+            isBuiltWhenSeen
             ref={editorRef}
             id={comment.id}
             initialValue={comment.comment_html ?? ""}

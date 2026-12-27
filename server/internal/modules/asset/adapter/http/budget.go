@@ -3,6 +3,7 @@ package httpadapter
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -128,6 +129,13 @@ func (r budgetReader) Read(p []byte) (int, error) {
 		var timeout net.Error
 		if canceled := r.budget.ctx.Err(); canceled != nil && errors.As(err, &timeout) && timeout.Timeout() && time.Now().Before(expectedEnd) {
 			return n, canceled
+		}
+		// A connection that breaks is the client gone, as when net/http sees it
+		// go between reads and cancels the context itself: nothing failed here.
+		var connection *net.OpError
+		if errors.As(err, &connection) && !connection.Timeout() {
+			r.budget.cancel()
+			return n, fmt.Errorf("%w: %w", context.Canceled, err)
 		}
 		return n, err
 	}

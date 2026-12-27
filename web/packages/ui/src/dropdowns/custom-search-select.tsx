@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePopper } from "react-popper";
 // local imports
+import { useTranslation } from "@nerve/i18n";
 import { Tooltip } from "@nerve/propel/tooltip";
 import { isComposing } from "@nerve/utils";
 import { cn } from "../utils";
@@ -40,6 +41,7 @@ function WhileOpen(props: { onOpen?: () => void; onClose?: () => void }) {
 }
 
 export function CustomSearchSelect<T extends string | number>(props: ICustomSearchSelectProps<T>) {
+  const { t } = useTranslation();
   const {
     customButtonClassName = "",
     buttonClassName = "",
@@ -59,9 +61,9 @@ export function CustomSearchSelect<T extends string | number>(props: ICustomSear
     onClose,
     optionsClassName = "",
     tabIndex,
-    searchPlaceholder = "Search",
-    noResultsMessage = "No matches found",
-    loadingMessage = "Loading...",
+    searchPlaceholder = t("search"),
+    noResultsMessage = t("common.search.no_matches_found"),
+    loadingMessage = t("common.loading_now"),
     defaultOpen = false,
     focusSearchOnOpen = true,
     popperModifiers,

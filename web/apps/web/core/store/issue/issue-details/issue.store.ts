@@ -28,7 +28,7 @@ export interface IIssueStore extends IIssueStoreActions {
 }
 
 export class IssueStore implements IIssueStore {
-  // Entries hold only IDs and read proofs. IssueRootStore.issues owns the single entity.
+  /** The reads out, each with the ID it answers: IssueRootStore.issues owns the single entity. */
   private readonly reads = new Map<string, DetailResource<string>>();
   constructor(readonly rootIssueDetailStore: IIssueDetail) {}
   private get root() {
@@ -44,15 +44,29 @@ export class IssueStore implements IIssueStore {
     const id = this.root.issues.getIssueIdByIdentifier(identifier);
     return id && this.root.issues.getIssueById(id) ? id : undefined;
   });
-  /** The work item's own read, which its deletion here does not end: opened again, nerve says that it is gone. */
-  private resource(workspaceID: string, projectIDs: string[], key: string): DetailResource<string> {
+  /**
+   * The ID that the work item's own read answers, the newest out of those of the key. Its deletion here does not end the
+   * read: opened again, nerve says that it is gone.
+   */
+  private async read(
+    [workspaceID, projectIDs, key]: [workspaceID: string, projectIDs: string[], key: string],
+    ...request: Parameters<DetailResource<string>["fetch"]>
+  ): Promise<string> {
     const identity = JSON.stringify([workspaceID, projectIDs, key]);
     let resource = this.reads.get(identity);
     if (!resource) {
-      resource = new DetailResource(this.root, { workspaceID, projectIDs, bringsIssues: true });
+      resource = new DetailResource(this.root, { workspaceID, projectIDs, bringsIssues: true }, () =>
+        this.reads.delete(identity)
+      );
       this.reads.set(identity, resource);
     }
-    return resource;
+    try {
+      const id = await resource.fetch(...request);
+      if (!id) throw new SessionChangedError();
+      return id;
+    } finally {
+      if (!resource.loading) resource.dispose();
+    }
   }
   private async accept(issue: IssueDetail, read: DetailRead): Promise<string> {
     if (!read.isCurrent([issue.project_id])) throw new SessionChangedError();
@@ -66,14 +80,12 @@ export class IssueStore implements IIssueStore {
     const workspace = this.root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
     const project = this.root.rootStore.projectRoot.project.getProjectById(projectId);
     if (!workspace || project?.workspace_id !== workspace.id) throw new SessionChangedError();
-    const resource = this.resource(workspace.id, [projectId], issueId);
-    const id = await resource.fetch(async (read) => {
+    const id = await this.read([workspace.id, [projectId], issueId], async (read) => {
       const issue = await this.root.api.get(issueId);
       if (issue.id !== issueId || issue.project_id !== projectId || issue.workspace_id !== workspace.id)
         throw new SessionChangedError();
       return this.accept(issue, read);
     });
-    if (!id) throw new SessionChangedError();
     return this.root.issues.getIssueDetailById(id);
   };
   private async loadIssueResources(workspaceSlug: string, issue: Issue, token: IssueReadToken): Promise<void> {
@@ -116,9 +128,9 @@ export class IssueStore implements IIssueStore {
     this.root.assertActive();
     const workspace = this.root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
     if (!workspace) throw new SessionChangedError();
-    const resource = this.resource(workspace.id, [], identifier);
     const token = this.root.captureRead();
-    const id = await resource.fetch(
+    const id = await this.read(
+      [workspace.id, [], identifier],
       async (read) => {
         const issue = await this.root.api.getByIdentifier(workspaceSlug, identifier);
         if (issue.workspace_id !== workspace.id || !read.isCurrent([issue.project_id])) throw new SessionChangedError();
@@ -136,7 +148,6 @@ export class IssueStore implements IIssueStore {
         return issue ? [issue.project_id] : [];
       }
     );
-    if (!id) throw new SessionChangedError();
     const issue = this.root.issues.getIssueDetailById(id);
     if (!issue) return undefined;
     await this.loadIssueResources(workspaceSlug, issue, token);

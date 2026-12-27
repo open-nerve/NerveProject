@@ -3,8 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { useEffect } from "react";
-import { observer } from "mobx-react";
+import { useCallback, useEffect } from "react";
 import { useSearchParams } from "react-router";
 import { ChevronDownOutline, ChevronUpOutline } from "@makeplane/propel/icons";
 // nerve imports
@@ -28,19 +27,22 @@ function useStep(projectId: string, issueId: string | undefined): (direction: Di
   const { filters } = useIntakePageState();
   const { getList } = useIntake();
   const [, setParams] = useSearchParams();
-  const ids = getList(projectId, filters)?.data.map((row) => row.id) ?? [];
-  return (direction) => {
-    if (issueId === undefined || ids.length === 0) return;
-    const at = ids.indexOf(issueId);
-    const step = direction === "next" ? 1 : -1;
-    const to = at === -1 ? ids.at(step === 1 ? 0 : -1) : ids[(at + step + ids.length) % ids.length];
-    if (to === undefined || to === issueId) return;
-    setParams((params) => {
-      const next = new URLSearchParams(params);
-      next.set("inboxIssueId", to);
-      return next;
-    });
-  };
+  return useCallback(
+    (direction) => {
+      const ids = getList(projectId, filters)?.data.map((row) => row.id) ?? [];
+      if (issueId === undefined || ids.length === 0) return;
+      const at = ids.indexOf(issueId);
+      const step = direction === "next" ? 1 : -1;
+      const to = at === -1 ? ids.at(step === 1 ? 0 : -1) : ids[(at + step + ids.length) % ids.length];
+      if (to === undefined || to === issueId) return;
+      setParams((params) => {
+        const next = new URLSearchParams(params);
+        next.set("inboxIssueId", to);
+        return next;
+      });
+    },
+    [getList, projectId, filters, issueId, setParams]
+  );
 }
 
 /** Whether a key pressed there is the field's or the editor's to take: a name, a description, a comment, a search. */
@@ -53,7 +55,7 @@ const inField = (target: EventTarget | null): boolean =>
  * page's language, that select the row before or after the selected work item (useStep). The wide and the narrow
  * header each draw them; the keys are the page's (useIntakeArrowKeys).
  */
-export const IntakeNavigation = observer(function IntakeNavigation(props: { projectId: string; issueId: string }) {
+export function IntakeNavigation(props: { projectId: string; issueId: string }) {
   const { t } = useTranslation();
   const step = useStep(props.projectId, props.issueId);
   return (
@@ -74,7 +76,7 @@ export const IntakeNavigation = observer(function IntakeNavigation(props: { proj
       />
     </div>
   );
-});
+}
 
 /**
  * ↑ and ↓ select the row before or after the selected work item (useStep, P5a spec 2.7), the page's keys, once for

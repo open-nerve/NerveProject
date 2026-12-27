@@ -19,6 +19,8 @@ import { FilterHeader, FilterOption, FiltersDropdown } from "@/components/issues
 // hooks
 import { useLabel } from "@/hooks/store/use-label";
 import { useMember } from "@/hooks/store/use-member";
+// lib
+import { startOfToday } from "@/lib/today";
 // store
 import type { DayRange } from "@/store/issue/intake/filters";
 import {
@@ -101,7 +103,6 @@ const IntakeFilterSelection = observer(function IntakeFilterSelection({ projectI
   const [search, setSearch] = useState("");
   // the filter of days whose custom dates' dialog is open
   const [custom, setCustom] = useState<DayField | undefined>(undefined);
-  const now = new Date();
 
   const members = (getProjectMemberIds(projectId, true) ?? []).flatMap((id) => {
     const member = getUserDetails(id);
@@ -119,7 +120,7 @@ const IntakeFilterSelection = observer(function IntakeFilterSelection({ projectI
     );
   const dayOptions = (field: DayField): Option[] => {
     const range: DayRange | undefined = filters[field];
-    const preset = presetOf(range, now);
+    const preset = presetOf(range, startOfToday());
     // days of the custom dates' dialog: a range no preset names
     const customChosen = range !== undefined && preset === undefined;
     return [

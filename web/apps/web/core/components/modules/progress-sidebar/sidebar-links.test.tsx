@@ -192,7 +192,7 @@ it("says who added a link while that account is there, and only when otherwise",
     moduleLinkOf(auth, "https://b.example.com", { created_by_id: "u-gone", created_at: at }),
     moduleLinkOf(auth, "https://c.example.com", { created_by_id: null, created_at: at }),
   ]);
-  const ago = calculateTimeAgo(at);
+  const ago = calculateTimeAgo(at, "en");
   expect(text()).toContain(`project_module.link.added_by ${ago} Ann`);
   expect(text().split(`project_module.link.added_at ${ago}`)).toHaveLength(3);
   expect(text()).not.toContain("u-gone");

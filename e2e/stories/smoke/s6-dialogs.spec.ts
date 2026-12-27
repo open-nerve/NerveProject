@@ -75,12 +75,8 @@ test("S6 (page): the command palette and its list of keyboard shortcuts are moda
   expect(await pageBehindHidden(page)).toBe(false);
 
   // The help menu's "Keyboard shortcuts", chosen by the keyboard, opens the list too: the item is the menu's own, no
-  // button within it. The menu's button, which has no name of its own yet (M8's handoff, section 4), is the menu
-  // button before the account's.
-  const help = page
-    .getByRole("button", { name: shownNameOf(emailFor(testInfo)) })
-    .first()
-    .locator('xpath=preceding::button[@aria-haspopup="menu"][1]');
+  // button within it.
+  const help = page.getByRole("button", { name: "Help", exact: true });
   await help.focus();
   await chooseByKeyboard(page, help, "Keyboard shortcuts");
   await expect(modalDialog(page)).toHaveAccessibleName("Keyboard shortcuts");

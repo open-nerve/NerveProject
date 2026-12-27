@@ -213,10 +213,20 @@ func (s *session) end(how error) {
 	}
 }
 
-// waitsOut runs fn in waiter, sees its backend wait for a lock holder's holds (pg_stat_activity: wait_event_type Lock,
-// holder among its pg_blocking_pids), failing the test should fn answer first, that is not wait, or neither within
-// 10 s; then ends holder as how says, receives fn's answer and commits waiter.
+// waitsOut sees fn wait in waiter for a lock holder's holds (waits), then ends holder as how says, receives fn's answer
+// and commits waiter.
 func (f *fence) waitsOut(waiter, holder *session, how error, fn func(ctx context.Context) error) {
+	f.t.Helper()
+	out := f.waits(waiter, holder, fn)
+	holder.end(how)
+	waiter.recv(out)
+	waiter.end(nil)
+}
+
+// waits runs fn in waiter and sees its backend wait for a lock holder's holds (pg_stat_activity: wait_event_type Lock,
+// holder among its pg_blocking_pids), failing the test should fn answer first, that is not wait, or neither within
+// 10 s. It answers fn's answer to come.
+func (f *fence) waits(waiter, holder *session, fn func(ctx context.Context) error) <-chan error {
 	f.t.Helper()
 	out := waiter.run(fn)
 	for start := time.Now(); ; time.Sleep(5 * time.Millisecond) {
@@ -233,10 +243,7 @@ func (f *fence) waitsOut(waiter, holder *session, how error, fn func(ctx context
 		if slices.Contains(blocking, holder.pid) {
 			f.t.Logf("%s (pid %d) waits: wait_event_type Lock, wait_event %s, blocked by %v: %s (pid %d)", waiter.name, waiter.pid, event, blocking,
 				holder.name, holder.pid)
-			break
+			return out
 		}
 	}
-	holder.end(how)
-	waiter.recv(out)
-	waiter.end(nil)
 }

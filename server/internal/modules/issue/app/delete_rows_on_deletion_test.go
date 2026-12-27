@@ -13,28 +13,29 @@ import (
 )
 
 type deletionCall struct {
-	scope string
-	id    uuid.UUID
-	at    time.Time
-	by    uuid.UUID
+	parents []app.DeletedParent
+	at      time.Time
+	by      uuid.UUID
 }
-type deletionEnqueue func(context.Context, string, uuid.UUID, time.Time, uuid.UUID) error
+type deletionEnqueue func(context.Context, []app.DeletedParent, time.Time, uuid.UUID) error
 
-func (f deletionEnqueue) Enqueue(ctx context.Context, s string, id uuid.UUID, at time.Time, by uuid.UUID) error {
-	return f(ctx, s, id, at, by)
+func (f deletionEnqueue) Enqueue(ctx context.Context, parents []app.DeletedParent, at time.Time, by uuid.UUID) error {
+	return f(ctx, parents, at, by)
 }
+
+// One insert for all that an event deletes, however many projects it lists.
 func TestDeleteRowsOnDeletion(t *testing.T) {
-	ws, p, q, old, by := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	ws, p, q, by := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	at := time.Now().Add(-61 * 24 * time.Hour)
 	project := shared.Event{Type: "project.deleted", Entity: shared.EntityRef{Kind: "project", ID: p}, ProjectID: p, WorkspaceID: ws, OccurredAt: at, ActorID: &by}
 	workspace := shared.Event{Type: "workspace.deleted", Entity: shared.EntityRef{Kind: "workspace", ID: ws}, WorkspaceID: ws, OccurredAt: at, ActorID: &by, Changes: []shared.Change{{Field: "project", OldID: &p}, {Field: "project", OldID: &q}}}
 	for _, e := range []shared.Event{project, workspace, func() shared.Event { v := workspace; v.Changes = nil; return v }()} {
 		var calls []deletionCall
-		sub := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(ctx context.Context, s string, id uuid.UUID, a time.Time, b uuid.UUID) error {
+		sub := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(ctx context.Context, parents []app.DeletedParent, a time.Time, b uuid.UUID) error {
 			if ctx != t.Context() {
 				t.Error("context replaced")
 			}
-			calls = append(calls, deletionCall{s, id, a, b})
+			calls = append(calls, deletionCall{parents, a, b})
 			return nil
 		}))
 		if sub.Name != "delete_rows_on_deletion" || !reflect.DeepEqual(sub.Types, []string{"project.deleted", "workspace.deleted"}) {
@@ -43,21 +44,16 @@ func TestDeleteRowsOnDeletion(t *testing.T) {
 		if err := sub.Handle(t.Context(), e); err != nil {
 			t.Fatal(err)
 		}
-		want := []deletionCall{{"project", p, at, by}}
+		want := []app.DeletedParent{{Scope: "project", ID: p}}
 		if e.Type == "workspace.deleted" {
 			want = nil
 			for _, c := range e.Changes {
-				want = append(want, deletionCall{"project", *c.OldID, at, by})
+				want = append(want, app.DeletedParent{Scope: "project", ID: *c.OldID})
 			}
-			want = append(want, deletionCall{"workspace_drafts", ws, at, by})
+			want = append(want, app.DeletedParent{Scope: "workspace_drafts", ID: ws})
 		}
-		if !reflect.DeepEqual(calls, want) {
+		if want := []deletionCall{{want, at, by}}; !reflect.DeepEqual(calls, want) {
 			t.Fatalf("calls=%+v want=%+v", calls, want)
-		}
-		for _, call := range calls {
-			if call.id == old {
-				t.Fatal("older project included")
-			}
 		}
 	}
 	for name, change := range map[string]func(*shared.Event){
@@ -81,14 +77,14 @@ func TestDeleteRowsOnDeletion(t *testing.T) {
 			e := workspace
 			change(&e)
 			calls := 0
-			sub := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(context.Context, string, uuid.UUID, time.Time, uuid.UUID) error { calls++; return nil }))
+			sub := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(context.Context, []app.DeletedParent, time.Time, uuid.UUID) error { calls++; return nil }))
 			if err := sub.Handle(t.Context(), e); err == nil || calls != 0 {
 				t.Fatalf("invalid shape accepted: %v calls=%d", err, calls)
 			}
 		})
 	}
 	calls := 0
-	sub := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(context.Context, string, uuid.UUID, time.Time, uuid.UUID) error { calls++; return errDisk }))
+	sub := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(context.Context, []app.DeletedParent, time.Time, uuid.UUID) error { calls++; return errDisk }))
 	if err := sub.Handle(t.Context(), workspace); !errors.Is(err, errDisk) || calls != 1 {
 		t.Fatalf("err=%v calls=%d", err, calls)
 	}

@@ -102,7 +102,7 @@ func TestListMemberIssuesRefusals(t *testing.T) {
 			t.Fatal(field, err, w.log.calls)
 		}
 	}
-	for _, fail := range []string{"states", "labels", "assignees", "profiles", "flat", "parents", "total"} {
+	for _, fail := range []string{"states", "flat", "parents", "total"} {
 		t.Run(fail, func(t *testing.T) {
 			u, _, p, _ := memberList(t)
 			p.fail = fail

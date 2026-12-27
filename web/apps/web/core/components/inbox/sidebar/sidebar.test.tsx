@@ -32,6 +32,7 @@ const held = vi.hoisted(() => ({
   where: undefined as { search: string; type: string } | undefined,
   opened: 0,
   setFilters: undefined as undefined | ((change: (filters: IntakeFilters) => IntakeFilters) => void),
+  readAgain: undefined as undefined | (() => Promise<unknown>),
   observers: [] as { callback: IntersectionObserverCallback; element?: Element }[],
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
@@ -58,6 +59,7 @@ const Page = observer(function Page() {
   const location = useLocation();
   held.where = { search: location.search, type: useNavigationType() };
   held.setFilters = setFilters;
+  held.readAgain = () => list.read.mutate();
   const listRef = useRef<HTMLElement>(null);
   return (
     <IntakeSidebar
@@ -268,6 +270,34 @@ describe("IntakeSidebar's list", () => {
     await scrolledToEnd();
     await settled();
     expect(tab.nerve.to(listPath("p-web"))).toHaveLength(2);
+  });
+
+  it("looks for the list's end once while the list is the same, however often it is drawn", async () => {
+    await render("?currentTab=open&inboxIssueId=i-One");
+    await answer(await listRead(0), pageOf([one, two], "c-1", 3));
+    const looking = held.observers.at(-1);
+    await act(async () => rows()[1]!.click());
+    await act(async () => rows()[0]!.click());
+    expect(held.observers).toHaveLength(1);
+    expect(held.observers[0]).toBe(looking);
+  });
+
+  it("looks for the end again once the list is read again, whose end a next page read before it no longer moves", async () => {
+    await render();
+    await answer(await listRead(0), pageOf([one, two], "c-1", 3));
+    await scrolledToEnd();
+    const next = await listRead(1);
+    const looking = held.observers.at(-1);
+    await act(async () => void held.readAgain!());
+    await answer(await listRead(2), pageOf([one, two], "c-1", 3));
+    // the end is in view still: the browser says so to who looks for it anew alone
+    expect(held.observers.at(-1)).not.toBe(looking);
+    await scrolledToEnd();
+    expect((await listRead(3)).query).toMatchObject({ cursor: "c-1" });
+    await answer(next, pageOf([three], null, 3));
+    expect(rowNames()).toEqual(["WEB-1 One", "WEB-2 Two"]);
+    await answer(await listRead(3), pageOf([three], null, 3));
+    expect(rowNames()).toEqual(["WEB-1 One", "WEB-2 Two", "WEB-3 Three"]);
   });
 
   it("says why nerve could not read the next page, keeping the rows read", async () => {

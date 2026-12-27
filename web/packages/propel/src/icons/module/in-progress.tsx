@@ -17,8 +17,8 @@ export function ModuleInProgressIcon({ width = "20", height = "20", className, c
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 152.93 152.95"
     >
-      <g id="Layer_2" data-name="Layer 2">
-        <g id="Layer_1-2" data-name="Layer 1">
+      <g>
+        <g>
           <path
             fill={color}
             d="M77.74,0C35.63-.62.78,32.9,0,74.94c-.77,42.74,33,77.34,76.23,78A76.48,76.48,0,0,0,77.74,0ZM75.46,142.68a66.24,66.24,0,1,1,3-132.45c35.71,1,66.31,31.26,64.16,70.08A66.23,66.23,0,0,1,75.46,142.68Z"
