@@ -20,7 +20,7 @@ const memberships = [
   membershipOf("eve", { is_active: false }),
 ];
 /** The members' store's membership of a member, of those above. */
-const membershipOfMember = (memberId: string) => memberships.find(({ member }) => member.id === memberId) ?? null;
+const membershipOfMember = (memberId: string) => memberships.find(({ member }) => member.id === memberId);
 
 describe("leadCandidates", () => {
   it.each([

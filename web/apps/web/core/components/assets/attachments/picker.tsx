@@ -4,6 +4,7 @@ import { observer } from "mobx-react";
 import type { Asset } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
+import { formatFileSize } from "@nerve/utils";
 import { FileSelectionError, type UploadSession } from "@/store/asset/upload-session";
 import { UploadFailure } from "@/lib/asset-upload";
 import { errorMessageKey } from "@/lib/error-messages";
@@ -169,7 +170,7 @@ export const AttachmentPicker = observer(function AttachmentPicker({
       {selection && upload.phase !== "idle" && (
         <p className="text-13 break-words">
           {selection.name}
-          <span className="ml-2 text-secondary">{selection.size} B</span>
+          <span className="ml-2 text-secondary">{formatFileSize(selection.size)}</span>
         </p>
       )}
       <p aria-live="polite" aria-atomic="true" className="text-13 text-secondary">

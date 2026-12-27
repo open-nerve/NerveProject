@@ -27,8 +27,6 @@ import { viewPath } from "./view-paths";
 
 /** The fields of the form under which nerve's refusals show (422 validation_failed); others show in a toast. */
 const FIELDS: readonly ViewFormField[] = ["name"];
-/** No code of nerve's names a field's value as another view's: views' names need not differ. */
-const TAKEN: Readonly<Record<string, ViewFormField>> = {};
 /**
  * What "Add view" makes a view of each container with (M7/P6b spec 2.11): a project's in the list layout, a
  * workspace's own in the spreadsheet's.
@@ -93,7 +91,7 @@ export const CreateUpdateViewModal = observer(function CreateUpdateViewModal(pro
   const { t } = useTranslation();
   // store hooks
   const { getViewById, create, update } = useViews();
-  const showRefusal = useFormRefusal(FIELDS, TAKEN);
+  const showRefusal = useFormRefusal(FIELDS);
   // states
   const [busy, setBusy] = useState(false);
   const out = useRef(false);

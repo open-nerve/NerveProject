@@ -4,6 +4,7 @@ import { observer } from "mobx-react";
 import type { Asset } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
+import { formatFileSize } from "@nerve/utils";
 import { errorMessageKey } from "@/lib/error-messages";
 import type { DraftPreparationsResource } from "@/store/asset/draft-preparations-resource";
 import { DeleteAttachmentDialog } from "./delete-dialog";
@@ -52,7 +53,7 @@ export const DraftPreparations = observer(function DraftPreparations({
                 <p className="break-words">{asset.name}</p>
                 <p className="text-secondary">
                   {t(`content_files.states.${asset.state}`)} · {t(`content_files.purposes.${asset.purpose}`)} ·{" "}
-                  {asset.size} B
+                  {formatFileSize(asset.size)}
                 </p>
                 <time className="text-12 text-secondary" dateTime={asset.created_at}>
                   {new Date(asset.created_at).toLocaleString()}

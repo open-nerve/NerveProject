@@ -22,7 +22,7 @@ import { useMembershipChanges } from "./use-membership-changes";
 type Props = {
   /** The workspace of the page's address, whose members these are. */
   workspaceSlug: string;
-  memberDetails: (WorkspaceMember | null)[];
+  memberDetails: WorkspaceMember[];
 };
 
 export const WorkspaceMembersListItem = observer(function WorkspaceMembersListItem(props: Props) {
@@ -56,7 +56,7 @@ export const WorkspaceMembersListItem = observer(function WorkspaceMembersListIt
       )}
       <Table<WorkspaceMember>
         columns={columns ?? []}
-        data={memberDetails.filter((member): member is WorkspaceMember => member !== null)}
+        data={memberDetails}
         keyExtractor={(rowData) => rowData?.member.id ?? ""}
         tHeadClassName="border-b border-subtle"
         thClassName="text-left font-medium divide-x-0 text-placeholder"

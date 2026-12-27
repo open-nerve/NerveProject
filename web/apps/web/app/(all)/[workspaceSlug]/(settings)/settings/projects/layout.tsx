@@ -9,6 +9,7 @@ import { observer } from "mobx-react";
 import { Outlet, useNavigate } from "react-router";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
+import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // types
 import type { Route } from "./+types/layout";
 
@@ -17,14 +18,14 @@ function ProjectSettingsLayout({ params }: Route.ComponentProps) {
   // router
   const navigate = useNavigate();
   // store hooks
-  const { joinedProjectIds } = useProject();
+  const { joinedProjectIdsOf } = useProject();
+  // the first of the caller's projects in the route's workspace, which its settings open on when they name none
+  const firstProjectId = joinedProjectIdsOf(useRouteWorkspace()?.id)[0];
 
   useEffect(() => {
-    if (projectId) return;
-    if (joinedProjectIds.length > 0) {
-      navigate(`/${workspaceSlug}/settings/projects/${joinedProjectIds[0]}`, { replace: true });
-    }
-  }, [joinedProjectIds, navigate, workspaceSlug, projectId]);
+    if (projectId || !firstProjectId) return;
+    navigate(`/${workspaceSlug}/settings/projects/${firstProjectId}`, { replace: true });
+  }, [firstProjectId, navigate, workspaceSlug, projectId]);
 
   return <Outlet />;
 }

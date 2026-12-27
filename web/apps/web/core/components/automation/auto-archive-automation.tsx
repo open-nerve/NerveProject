@@ -15,7 +15,6 @@ import type { ProjectUpdate } from "@nerve/api-client";
 import { Switch } from "@makeplane/propel/components/switch";
 import { CustomSelect, Loader } from "@nerve/ui";
 // component
-import { SelectMonthModal } from "@/components/automation";
 import { SettingsControlItem } from "@/components/settings/control-item";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
@@ -23,8 +22,8 @@ import { useUserPermissions } from "@/hooks/store/user";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
 import { followInSession } from "@/lib/in-session";
-
-const initialValues: Pick<ProjectUpdate, "archive_in"> = { archive_in: 1 };
+// local imports
+import { SelectMonthModal } from "./select-month-modal";
 
 /**
  * The value of the custom range's option in the select of months: an option, so that the list's arrows and Enter reach
@@ -73,12 +72,14 @@ export const AutoArchiveAutomation = observer(function AutoArchiveAutomation() {
 
   return (
     <>
-      <SelectMonthModal
-        initialValues={initialValues}
-        isOpen={monthModal}
-        handleClose={() => setmonthModal(false)}
-        handleChange={handleChange}
-      />
+      {project && (
+        <SelectMonthModal
+          months={project.archive_in}
+          isOpen={monthModal}
+          handleClose={() => setmonthModal(false)}
+          handleChange={handleChange}
+        />
+      )}
       <div className="flex flex-col gap-4 border-b border-subtle py-2">
         <div className="flex items-center gap-3">
           <div className="grid size-10 shrink-0 place-items-center rounded-sm bg-layer-2">

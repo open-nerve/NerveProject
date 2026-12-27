@@ -90,7 +90,7 @@ export const InboxIssueCreateRoot = observer(function InboxIssueCreateRoot(props
   const mounted = useRef(false);
   // hooks
   const { submit } = useIntake();
-  const showRefusal = useFormRefusal(["name"], {});
+  const showRefusal = useFormRefusal(["name"]);
   const { getWorkspaceBySlug } = useWorkspace();
   const workspaceId = getWorkspaceBySlug(workspaceSlug)?.id;
   const { t } = useTranslation();

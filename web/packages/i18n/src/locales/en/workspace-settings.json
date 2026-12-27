@@ -41,6 +41,8 @@
         "remove_title": "Remove {name}?",
         "remove_confirmation": "Are you sure you want to remove {name}? They will no longer have access to this workspace. This action cannot be undone.",
         "invitation_removed": "Invitation removed successfully.",
+        "invitation_remove_title": "Remove the invitation to {email}?",
+        "invitation_remove_body": "The invitation link will no longer work. You can invite this address again later.",
         "add_member": "Add member",
         "invite_members": "Invite members",
         "pending_invites": "Pending invites",

@@ -15,7 +15,7 @@ import AllFiltersImage from "@/app/assets/empty-state/cycle/all-filters.svg?url"
 import NameFilterImage from "@/app/assets/empty-state/cycle/name-filter.svg?url";
 // components
 import { ActiveCycleRoot } from "@/components/cycles/active-cycle/root";
-import { CycleListSection, CyclesList } from "@/components/cycles/list";
+import { CycleListSection, CyclesList } from "@/components/cycles/list/root";
 // hooks
 import { useCycleFilters } from "@/hooks/store/use-cycle-filters";
 import { useCycles } from "@/hooks/store/use-cycles";

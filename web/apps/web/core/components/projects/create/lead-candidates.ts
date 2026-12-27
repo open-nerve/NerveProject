@@ -12,11 +12,11 @@ import { EUserPermissions } from "@nerve/constants";
  * no guest, and no one whose membership ended.
  */
 export function leadCandidates(
-  memberIds: readonly string[] | null,
-  membershipOf: (memberId: string) => WorkspaceMember | null
+  memberIds: readonly string[],
+  membershipOf: (memberId: string) => WorkspaceMember | undefined
 ): string[] {
-  return (memberIds ?? []).filter((id) => {
+  return memberIds.filter((id) => {
     const membership = membershipOf(id);
-    return membership !== null && membership.is_active && membership.role >= EUserPermissions.MEMBER;
+    return membership !== undefined && membership.is_active && membership.role >= EUserPermissions.MEMBER;
   });
 }

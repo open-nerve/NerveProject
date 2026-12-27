@@ -9,13 +9,13 @@ import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { PageHead } from "@/components/core/page-title";
+import { SettingsBreadcrumbHeader } from "@/components/settings/breadcrumb-header";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 import { WebhookDetail } from "@/components/web-hooks/detail/webhook-detail";
 // hooks
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // local imports
 import type { Route } from "./+types/page";
-import { WebhookDetailsWorkspaceSettingsHeader } from "./header";
 
 /**
  * A webhook's page (M8 P4 spec 2.5): the workspace's admin alone, whom the settings' layout lets in
@@ -31,7 +31,7 @@ function WebhookDetailsPage({ params }: Route.ComponentProps) {
     : undefined;
 
   return (
-    <SettingsContentWrapper header={<WebhookDetailsWorkspaceSettingsHeader />}>
+    <SettingsContentWrapper header={<SettingsBreadcrumbHeader scope="workspace" tab="webhooks" />}>
       <PageHead title={pageTitle} />
       <WebhookDetail key={webhookId} webhookId={webhookId} />
     </SettingsContentWrapper>

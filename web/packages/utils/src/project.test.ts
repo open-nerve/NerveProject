@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
 import type { TProjectOrderByOptions } from "@nerve/types";
-import { orderProjects, projectIdentifierSanitizer, shouldFilterProject } from "./project";
+import { orderProjects, projectIdentifierSanitizer, projectMatches, shouldFilterProject } from "./project";
 
 /** A project of the caller's as nerve gives it, unless fields say otherwise. */
 const projectOf = (name: string, fields: Partial<Project> = {}): Project => ({
@@ -52,6 +52,18 @@ describe("projectIdentifierSanitizer", () => {
     { typed: "w.e.b", identifier: "WEB" },
   ])("makes $typed $identifier", ({ typed, identifier }) => {
     expect(projectIdentifierSanitizer(typed)).toBe(identifier);
+  });
+});
+
+describe("projectMatches", () => {
+  const project = { name: "Storefront", identifier: "WEB" };
+
+  it.each(["", "store", "FRONT", "web", "We"])("finds the project by %j", (query) => {
+    expect(projectMatches(project, query)).toBe(true);
+  });
+
+  it.each(["docs", "web-1"])("does not find it by %j", (query) => {
+    expect(projectMatches(project, query)).toBe(false);
   });
 });
 
@@ -110,5 +122,13 @@ describe("orderProjects", () => {
     ["-members_length", ["delta", "charlie", "Alpha", "beta"]],
   ])("orders the projects by %s", (order, names) => {
     expect(orderProjects(projects, order).map((project) => project.name)).toEqual(names);
+  });
+
+  it.each<[TProjectOrderByOptions, string[]]>([
+    ["name", ["Phase 2", "phase 9", "Phase 10"]],
+    ["-name", ["Phase 10", "phase 9", "Phase 2"]],
+  ])("orders the numbers within the names as numbers, by %s", (order, names) => {
+    const phases = [projectOf("Phase 10"), projectOf("phase 9"), projectOf("Phase 2")];
+    expect(orderProjects(phases, order).map((project) => project.name)).toEqual(names);
   });
 });

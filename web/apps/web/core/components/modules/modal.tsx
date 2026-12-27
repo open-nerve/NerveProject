@@ -24,7 +24,6 @@ import { ModuleForm, type ModuleFormField, type ModuleFormValues, type ModuleUnd
  * under the members'); others show in a toast, a name another module has (planning.module_name_taken) among them.
  */
 const FIELDS: readonly ModuleFormField[] = ["name", "start_date", "target_date", "lead_id", "member_ids"];
-const TAKEN: Readonly<Record<string, ModuleFormField>> = {};
 
 /**
  * A new module as nerve takes it (ModuleCreate, a closed body): its name and its status, and its description, each
@@ -91,7 +90,7 @@ export const CreateUpdateModuleModal = observer(function CreateUpdateModuleModal
   const { t } = useTranslation();
   // store hooks
   const { getModuleById, create, update } = useModules();
-  const showRefusal = useFormRefusal(FIELDS, TAKEN);
+  const showRefusal = useFormRefusal(FIELDS);
   // states
   const [busy, setBusy] = useState(false);
   const out = useRef(false);

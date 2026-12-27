@@ -19,13 +19,14 @@ import { useMember } from "@/hooks/store/use-member";
 import { leadCandidates } from "./lead-candidates";
 import type { ProjectCreationForm } from "./use-create-project";
 
-const ProjectAttributes = observer(function ProjectAttributes() {
+const ProjectAttributes = observer(function ProjectAttributes({ workspaceSlug }: { workspaceSlug: string }) {
   const { t } = useTranslation();
   const { control } = useFormContext<ProjectCreationForm>();
   const {
     getUserDetails,
-    workspace: { workspaceMemberIds, getWorkspaceMemberDetails },
+    workspace: { getWorkspaceMemberIds, getMemberships },
   } = useMember();
+  const memberships = getMemberships(workspaceSlug);
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Controller
@@ -79,7 +80,7 @@ const ProjectAttributes = observer(function ProjectAttributes() {
           <div className="h-7 flex-shrink-0">
             <MemberDropdownBase
               getUserDetails={getUserDetails}
-              memberIds={leadCandidates(workspaceMemberIds, getWorkspaceMemberDetails)}
+              memberIds={leadCandidates(getWorkspaceMemberIds(workspaceSlug), (id) => memberships?.[id])}
               value={value}
               // the lead picked again is no lead
               onChange={(lead) => onChange(lead === value ? null : lead)}

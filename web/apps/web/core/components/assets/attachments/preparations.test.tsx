@@ -41,7 +41,7 @@ async function open() {
     json(200, {
       data: [
         { ...contentAssetOf("pending-id", tab.view.host, "description"), state: "pending", is_bound: false },
-        { ...contentAssetOf("uploaded-id", tab.view.host, "attachment"), is_bound: false },
+        { ...contentAssetOf("uploaded-id", tab.view.host, "attachment"), is_bound: false, size: 2_560 },
       ],
       next_cursor: null,
     })
@@ -57,6 +57,7 @@ it("only opens on demand and distinguishes native status, purpose, size and crea
   expect(body).toContain("content_files.states.uploaded");
   expect(body).toContain("content_files.purposes.DRAFT_ISSUE_DESCRIPTION");
   expect(body).toContain("4 B");
+  expect(body).toContain("2.5 KB");
   expect(document.querySelector("time")?.getAttribute("dateTime")).toBe("2026-11-01T00:00:00Z");
   expect(document.querySelector("a[href]")).toBeNull();
 });

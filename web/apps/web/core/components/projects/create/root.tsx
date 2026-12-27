@@ -171,7 +171,7 @@ const ProjectCreationFields = observer(function ProjectCreationFields({
               shouldAutoSyncIdentifier={shouldAutoSyncIdentifier}
               setShouldAutoSyncIdentifier={setShouldAutoSyncIdentifier}
             />
-            <ProjectAttributes />
+            <ProjectAttributes workspaceSlug={workspaceSlug} />
           </fieldset>
         </div>
         <ProjectCreateButtons handleClose={handleClose} busy={busy} canSubmit={canSubmit} />

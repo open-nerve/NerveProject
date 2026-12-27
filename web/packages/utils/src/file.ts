@@ -4,6 +4,19 @@
  * See the LICENSE file for details.
  */
 
+const SIZE_UNITS = ["B", "KB", "MB"];
+
+/**
+ * A file's size as pages say it, in every language: in the largest of B, KB and MB that it fills, with at most one
+ * decimal. A KB is 1024 bytes, as in the size an instance limits its uploads to, so a file at the limit says the limit.
+ */
+export const formatFileSize = (bytes: number): string => {
+  let [size, unit] = [bytes, 0];
+  // by the number shown: 1023.96 KB would be 1024
+  while (unit < SIZE_UNITS.length - 1 && Number(size.toFixed(1)) >= 1024) [size, unit] = [size / 1024, unit + 1];
+  return `${Number(size.toFixed(1))} ${SIZE_UNITS[unit]}`;
+};
+
 /** A CSV field (RFC 4180): quoted, its quotes doubled, when it holds a comma, a double quote, a CR or an LF. */
 const csvField = (field: string): string => (/[",\r\n]/.test(field) ? `"${field.replaceAll('"', '""')}"` : field);
 
