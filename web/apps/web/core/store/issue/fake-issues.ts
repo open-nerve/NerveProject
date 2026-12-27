@@ -12,7 +12,8 @@ import type {
   Draft,
 } from "@nerve/api-client";
 import { expect } from "vitest";
-import { rowParts, type Group } from "@/lib/issue-list/paged-groups";
+import type { Group } from "@/lib/issue-list/paged-groups";
+import { rowParts } from "@/lib/issue-list/paged-groups.counters";
 import type { Endpoint, FakeNerve } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { setAfter } from "@/lib/set-change";
@@ -129,7 +130,7 @@ export const listContext = (
 });
 let pageSource = 0;
 export const pageMeta = (
-  part: import("@/lib/issue-list/paged-groups").PagePart | null = null,
+  part: import("@/lib/issue-list/paged-groups.refs").PagePart | null = null,
   lower: import("@/lib/issue-list/paged-groups").Boundary | null = null
 ): import("@/lib/issue-list/paged-groups").PageReadMeta => ({
   sourceID: ++pageSource,

@@ -3,16 +3,9 @@ import type { Issue } from "@nerve/api-client";
 import type { Membership } from "./filter-words";
 import { beforeIssue, issueMembership, issueParts } from "./issue-membership";
 import { compareIssueTime, compareRows, issueSortKey } from "./issue-order";
-import type {
-  PageAnswer,
-  PagedGroups,
-  ConfirmedIssueChange,
-  CounterRef,
-  ListContext,
-  PagePart,
-  PageRange,
-  Row,
-} from "./paged-groups";
+import type { ListContext, PageAnswer, PagedGroups, PageRange, Row } from "./paged-groups";
+import type { ConfirmedIssueChange } from "./paged-groups.changes";
+import { countsPart, pagePartKey, partCounter, type CounterRef, type PagePart } from "./paged-groups.refs";
 
 /**
  * The rows that came with a count, all that it counts if complete; earlier, those of the pages before, which the count
@@ -31,17 +24,6 @@ export type CounterEvidence = Readonly<{
   /** What the changes made since have left of their work items: counted or not, or undefined, untold (isUntold). */
   confirmed: ReadonlyMap<string, Readonly<{ updatedAt: string | null; member: Membership }>>;
 }>;
-export function counterKey(ref: CounterRef): string {
-  return JSON.stringify([ref.kind, "group" in ref ? ref.group : null, "subgroup" in ref ? ref.subgroup : null]);
-}
-function matches(ref: CounterRef, part: PagePart): boolean {
-  return (
-    ref.kind === "outer" ||
-    (ref.kind === "group" && ref.group === part.group) ||
-    (ref.kind === "subgroup" && ref.subgroup === part.subgroup) ||
-    (ref.kind === "cell" && ref.group === part.group && ref.subgroup === part.subgroup)
-  );
-}
 function covers(read: ReadEvidence, part: PagePart, issue: Issue, context: ListContext): boolean {
   const entry = read.parts.find((item) => item.part.group === part.group && item.part.subgroup === part.subgroup);
   if (!entry) return read.whole;
@@ -74,11 +56,7 @@ export function answerTiming(
     };
   const covered = (issue: Issue) =>
     issueParts(issue, context).some((part) => {
-      const ref: CounterRef =
-        part.subgroup === undefined
-          ? { kind: "group", group: part.group }
-          : { kind: "cell", group: part.group, subgroup: part.subgroup };
-      return issueMembership(issue, context, ref) === true && covers(read, part, issue, context);
+      return issueMembership(issue, context, partCounter(part)) === true && covers(read, part, issue, context);
     });
   const before = beforeIssue(change.beforeSnapshot);
   if (change.after && covered(change.after)) return { phase: "before", inferred: true };
@@ -91,13 +69,13 @@ export function priorAnswerMembership(
   context: ListContext,
   ref: CounterRef
 ): Membership {
-  const parts = read.parts.filter((entry) => matches(ref, entry.part));
+  const parts = read.parts.filter((entry) => countsPart(ref, entry.part));
   if (parts.some((entry) => entry.rows.some((row) => row.id === change.id))) return true;
   const before = beforeIssue(change.beforeSnapshot);
   const membership = issueMembership(before, context, ref);
   if (membership === false) return false;
   const relevant = before
-    ? issueParts(before, context).filter((part) => matches(ref, part))
+    ? issueParts(before, context).filter((part) => countsPart(ref, part))
     : parts.map((entry) => entry.part);
   if (
     relevant.length &&
@@ -199,7 +177,7 @@ export function pageEvidence(answer: PageAnswer): ReadEvidence {
   const parts = answer.read.rowParts.map((part) => {
     const group = answer.groups.get(part.group);
     const rows = (part.subgroup === undefined ? group : group?.subgroups?.get(part.subgroup))?.rows ?? [];
-    return Object.freeze({ part, rows, range: answer.read.ranges.get(JSON.stringify([part.group, part.subgroup]))! });
+    return Object.freeze({ part, rows, range: answer.read.ranges.get(pagePartKey(part))! });
   });
   return Object.freeze({ whole: answer.read.part === null, parts: Object.freeze(parts) });
 }

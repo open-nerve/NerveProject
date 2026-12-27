@@ -48,7 +48,7 @@ import { CyclePreferencesService } from "@/services/planning/cycle-preferences.s
 import { ModulePreferencesService } from "@/services/planning/module-preferences.service";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { toCycleFilters, toModuleFilters } from "@/lib/issue-list/issue-filters";
-import type { PagePart } from "@/lib/issue-list/paged-groups";
+import type { PagePart } from "@/lib/issue-list/paged-groups.refs";
 import type { IssueListBinding } from "./helpers/issue-list-binding";
 import { ListCatalog } from "./helpers/issue-list-catalog";
 import { PermissionReads } from "./permission-reads";

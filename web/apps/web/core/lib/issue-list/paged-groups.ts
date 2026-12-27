@@ -3,21 +3,21 @@ import type { Issue, IssueListPage } from "@nerve/api-client";
 import type { MemberIssueQuery, ProjectIssueQuery, WorkspaceIssueQuery } from "./queries";
 import { compareIssueTime, compareRows, issueSortKey, type IssueCatalog } from "./issue-order";
 
-import type { Membership } from "./filter-words";
-import { beforeIssue, issueMembership, issueParts, samePlace } from "./issue-membership";
+import { issueMembership } from "./issue-membership";
 
-import { emptyGroup, GroupsDraft } from "./paged-groups.draft";
 import {
-  counterKey,
-  counterSupersedes,
-  isUntold,
-  priorCounterMembership,
-  pageEvidence,
-  priorRowMembership,
-  type CounterEvidence,
-  type PriorCount,
-  type RowEvidence,
-} from "./paged-groups.evidence";
+  checkedTotal,
+  counterRows,
+  counters,
+  counterSources,
+  counterValue,
+  groupAt,
+  rowParts,
+  setCounter,
+} from "./paged-groups.counters";
+import { emptyGroup, GroupsDraft } from "./paged-groups.draft";
+import { counterKey, pagePartKey, partCounter, type CounterRef, type PagePart } from "./paged-groups.refs";
+import type { CounterEvidence } from "./paged-groups.evidence";
 
 export type SortKey = string | number | bigint | null;
 export type Boundary = { key: SortKey; id: string };
@@ -42,12 +42,6 @@ export type PagedGroups = Readonly<{
   counterEvidence?: ReadonlyMap<string, CounterEvidence>;
 }>;
 export type PageRange = { lower: Boundary | null; upper: Boundary | null; complete: boolean };
-export type PagePart = { group: string; subgroup?: string };
-export type CounterRef =
-  | { kind: "outer" }
-  | { kind: "group"; group: string }
-  | { kind: "cell"; group: string; subgroup: string }
-  | { kind: "subgroup"; subgroup: string };
 export type PageReadMeta = {
   sourceID: number;
   part: PagePart | null;
@@ -63,11 +57,6 @@ export type ListContext = (
   | { scope: "workspace"; workspaceSlug: string; workspaceID: string; query: WorkspaceIssueQuery }
 ) & { catalog: IssueCatalog; currentUserID: string };
 
-/** Stable identity for a group or cell; cannot collide on delimiter characters. */
-export function pagePartKey(part: PagePart): string {
-  return JSON.stringify([part.group, part.subgroup]);
-}
-
 /** Whether the group has any work item: by its cells, if it has them, as one read alone brings its own total only. */
 function holdsIssues({ total, subgroups }: Group): boolean {
   return subgroups ? [...subgroups.values()].some(holdsIssues) : total > 0;
@@ -79,11 +68,6 @@ function holdsIssues({ total, subgroups }: Group): boolean {
  */
 export function nonEmptyGroups(groups: ReadonlyMap<string, Group> | undefined): string[] {
   return [...(groups ?? [])].flatMap(([key, group]) => (holdsIssues(group) ? [key] : []));
-}
-
-function checkedTotal(total: number): number {
-  if (!Number.isSafeInteger(total) || total < 0) throw new Error("Unsafe page count");
-  return total;
 }
 
 function copyBoundary(boundary: Boundary | null): Boundary | null {
@@ -108,11 +92,11 @@ export function decodePage(page: IssueListPage, meta: PageReadMeta, context: Lis
   };
   // A selected page's total belongs to its group/cell, never to outer or its parent.
   const draft = new GroupsDraft({ total: meta.part === null ? page.total : 0, groups: new Map() });
-  const counterKeys = new Set<string>();
+  const counted = new Set<string>();
   function counter(ref: CounterRef) {
-    const key = JSON.stringify([ref.kind, "group" in ref ? ref.group : null, "subgroup" in ref ? ref.subgroup : null]);
-    if (!counterKeys.has(key)) {
-      counterKeys.add(key);
+    const key = counterKey(ref);
+    if (!counted.has(key)) {
+      counted.add(key);
       read.resetCounters.push({ ...ref });
     }
   }
@@ -143,11 +127,7 @@ export function decodePage(page: IssueListPage, meta: PageReadMeta, context: Lis
     group.cursorBoundary = copyBoundary(upper ?? lower);
     read.ranges.set(key, Object.freeze({ lower, upper, complete: nextCursor === null }));
     read.rowParts.push(Object.freeze({ ...part }));
-    counter(
-      part.subgroup === undefined
-        ? { kind: "group", group: part.group }
-        : { kind: "cell", group: part.group, subgroup: part.subgroup }
-    );
+    counter(partCounter(part));
   }
   if (meta.part !== null) {
     decodeRows(meta.part, page.total, page.data ?? [], page.next_cursor ?? null);
@@ -181,106 +161,35 @@ export function decodePage(page: IssueListPage, meta: PageReadMeta, context: Lis
     if (!read.ranges.has(pagePartKey(part))) decodeRows(part, 0, [], null);
   }
   for (const ref of meta.resetCounters) {
-    if (ref.kind === "subgroup") {
-      if (draft.value.subgroupTotals) {
-        if (!draft.subgroupTotals.has(ref.subgroup)) draft.subgroupTotals.set(ref.subgroup, 0);
+    switch (ref.kind) {
+      case "outer":
+        break;
+      case "subgroup":
+        if (draft.value.subgroupTotals) {
+          if (!draft.subgroupTotals.has(ref.subgroup)) draft.subgroupTotals.set(ref.subgroup, 0);
+          counter(ref);
+        }
+        break;
+      case "group":
+      case "cell":
+        draft.group(ref);
         counter(ref);
-      }
-    } else if (ref.kind !== "outer") {
-      draft.group(ref);
-      counter(ref);
+        break;
+      default:
+        ref satisfies never;
     }
   }
   for (const group of draft.value.groups.keys()) counter({ kind: "group", group });
   return { ...draft.value, read };
 }
 
-export type Before = { kind: "known"; issue: Issue } | { kind: "absent" } | { kind: "unknown" };
-export type ConfirmedIssueChange = {
-  id: string;
-  beforeSnapshot: Before;
-  after: Issue | import("@nerve/api-client").IssueDetail | null;
-  drop?: PagePart & { beforeId?: string; afterId?: string };
-};
-export type GroupChangeResult = { value: PagedGroups; verifyIds: string[] };
-
-/** The group, or the cell of a lane, that part names. */
-export function groupAt(value: PagedGroups, part: PagePart): Group | undefined {
-  const group = value.groups.get(part.group);
-  return part.subgroup === undefined ? group : group?.subgroups?.get(part.subgroup);
-}
-/** The parts that have rows of their own: the groups, or the cells of those divided into lanes. */
-export function rowParts(value: PagedGroups): PagePart[] {
-  return [...value.groups].flatMap(([group, data]) =>
-    data.subgroups ? [...data.subgroups.keys()].map((subgroup) => ({ group, subgroup })) : [{ group }]
-  );
-}
-function counters(value: PagedGroups): CounterRef[] {
-  const refs: CounterRef[] = [{ kind: "outer" }];
-  for (const [group, data] of value.groups) {
-    refs.push({ kind: "group", group });
-    for (const subgroup of data.subgroups?.keys() ?? []) refs.push({ kind: "cell", group, subgroup });
-  }
-  for (const subgroup of value.subgroupTotals?.keys() ?? []) refs.push({ kind: "subgroup", subgroup });
-  return refs;
-}
-function partCounter(part: PagePart): CounterRef {
-  return part.subgroup === undefined
-    ? { kind: "group", group: part.group }
-    : { kind: "cell", group: part.group, subgroup: part.subgroup };
-}
-function counterValue(value: PagedGroups, ref: CounterRef): number {
-  return ref.kind === "outer"
-    ? value.total
-    : ref.kind === "subgroup"
-      ? (value.subgroupTotals?.get(ref.subgroup) ?? 0)
-      : (groupAt(value, ref)?.total ?? 0);
-}
-function setCounter(draft: GroupsDraft, ref: CounterRef, total: number) {
-  checkedTotal(total);
-  if (ref.kind === "outer") draft.value.total = total;
-  else if (ref.kind === "subgroup") draft.subgroupTotals.set(ref.subgroup, total);
-  // A group whose count stays the same is not copied for it.
-  else if (groupAt(draft.value, ref)?.total !== total) draft.group(ref).total = total;
-}
-const sorted = (rows: Iterable<Row>, context: ListContext): readonly Row[] =>
+/** The rows in the list's order. */
+export const sorted = (rows: Iterable<Row>, context: ListContext): readonly Row[] =>
   Object.freeze([...rows].toSorted((a, b) => compareRows(a, b, context.query.order_by ?? "-created_at")));
-function farther(a: Boundary | null, b: Boundary | null, context: ListContext): Boundary | null {
+/** The boundary that is the further down the list. */
+export function farther(a: Boundary | null, b: Boundary | null, context: ListContext): Boundary | null {
   return copyBoundary(!a || (b && compareRows(a, b, context.query.order_by ?? "-created_at") < 0) ? b : a);
 }
-function counterParts(value: PagedGroups, ref: CounterRef): PagePart[] {
-  if (ref.kind === "cell") return [{ group: ref.group, subgroup: ref.subgroup }];
-  if (ref.kind === "group")
-    return value.groups.get(ref.group)?.subgroups
-      ? [...value.groups.get(ref.group)!.subgroups!.keys()].map((subgroup) => ({ group: ref.group, subgroup }))
-      : [{ group: ref.group }];
-  return rowParts(value).filter((part) => ref.kind === "outer" || part.subgroup === ref.subgroup);
-}
-function counterRows(value: PagedGroups, ref: CounterRef): RowEvidence {
-  const groups = counterParts(value, ref).map((part) => groupAt(value, part));
-  return Object.freeze({
-    rows: Object.freeze(groups.flatMap((group) => group?.rows ?? [])),
-    complete: groups.every((group) => !group || group.nextCursor === null),
-  });
-}
-/**
- * What each counter of the value was counted by. One that the value says nothing of yet was counted by the rows it holds
- * now and by the read it came with; what that read gave is one for all the counters it set, never a copy for each.
- */
-function counterSources(value: PagedGroups): (ref: CounterRef) => CounterEvidence {
-  const sourceID = value.read?.sourceID ?? 0;
-  const read = value.counterEvidence
-    ? [...value.counterEvidence.values()].find((source) => source.sourceID === sourceID)?.read
-    : value.read && pageEvidence({ ...value, read: value.read });
-  return (ref) =>
-    value.counterEvidence?.get(counterKey(ref)) ?? {
-      sourceID,
-      held: counterRows(value, ref),
-      read,
-      confirmed: new Map(),
-    };
-}
-
 /** Merge owns exactly the response write set; continuation totals replace local totals. */
 export function mergePages(value: PagedGroups, answer: PageAnswer, context: ListContext): PagedGroups {
   const draft = new GroupsDraft(answer.read.part === null ? answer : value);
@@ -345,128 +254,4 @@ export function wasToHave(value: PagedGroups, part: PagePart, issue: Issue, cont
   if (nextCursor === null || cursorBoundary === null) return true;
   const order = context.query.order_by ?? "-created_at";
   return compareRows({ id: issue.id, key: issueSortKey(issue, order, context.catalog) }, cursorBoundary, order) <= 0;
-}
-
-/** Shared placement/count mechanics; replay supplies only its response-owned write set. */
-export function applyGroupChange(
-  value: PagedGroups,
-  change: ConfirmedIssueChange,
-  context: ListContext,
-  options?: { answer: PageAnswer; phase: "before" | "after" | "unknown"; old: (ref: CounterRef) => Membership },
-  heldSources: ReadonlySet<number> = new Set()
-): GroupChangeResult {
-  if (context.scope === "project" && context.empty) return { value, verifyIds: [] };
-  const before = beforeIssue(change.beforeSnapshot);
-  // Workspace is immutable on an issue. A foreign confirmation cannot affect
-  // this cross-project scope even when its frozen before snapshot was unavailable.
-  const scopedIssue = change.after ?? before;
-  if (context.scope !== "project" && scopedIssue && scopedIssue.workspace_id !== context.workspaceID)
-    return { value, verifyIds: [] };
-  const source = counterSources(value);
-  const supersedes = counterSupersedes(change);
-  const superseded = (ref: CounterRef) => !options && supersedes(source(ref));
-  if (!options && counters(value).every(superseded)) return { value, verifyIds: [] };
-  const draft = new GroupsDraft(value);
-  const result = draft.value;
-  const relevant = issueParts(before, context).concat(issueParts(change.after, context));
-  if (change.drop) relevant.push(change.drop);
-  const whole = !options || options.answer.read.part === null;
-  if (whole)
-    for (const part of relevant) {
-      if (!groupAt(result, part)) draft.group(part);
-      if (part.subgroup !== undefined && !result.subgroupTotals?.has(part.subgroup))
-        draft.subgroupTotals.set(part.subgroup, 0);
-    }
-  const refs = whole ? counters(result) : options.answer.read.resetCounters;
-  const parts = whole ? rowParts(result) : options.answer.read.rowParts;
-  const uncertain = new Set<string>();
-  const verifyIds = new Set<string>();
-  function mark(ref: CounterRef) {
-    for (const part of counterParts(result, ref)) {
-      const member = partCounter(part);
-      if (
-        issueMembership(before, context, member) !== false ||
-        issueMembership(change.after, context, member) !== false ||
-        groupAt(result, part)?.rows.some((row) => row.id === change.id)
-      )
-        uncertain.add(pagePartKey(part));
-    }
-  }
-  function prior(ref: CounterRef, evidence: CounterEvidence, next: Membership): PriorCount {
-    const untold = { old: undefined, told: true, inferred: false };
-    if (options?.phase === "after") return { old: next, told: true, inferred: false };
-    if (isUntold(evidence, change.id)) return untold;
-    const found = options
-      ? { old: options.old(ref), told: options.phase === "before", inferred: false }
-      : priorCounterMembership(evidence, change, context, ref, heldSources);
-    // A count of none has not counted it, whatever says so: someone else has changed the list since nerve counted.
-    return found.old && counterValue(result, ref) === 0 ? untold : found;
-  }
-  for (const ref of refs) {
-    if (superseded(ref)) continue;
-    const next = issueMembership(change.after, context, ref);
-    const evidence = source(ref);
-    draft.counterEvidence.set(counterKey(ref), evidence);
-    const leave = (member: Membership) => {
-      const fact = { updatedAt: change.after?.updated_at ?? null, member };
-      const confirmed = new Map(evidence.confirmed).set(change.id, fact);
-      draft.counterEvidence.set(counterKey(ref), { ...evidence, confirmed });
-    };
-    const { old, told, inferred } = prior(ref, evidence, next);
-    if (inferred) verifyIds.add(change.id);
-    const affected = old !== false || next !== false;
-    if (!told || old === undefined || next === undefined) {
-      if (affected) mark(ref);
-      // nerve has counted it as old says or, where its read does not tell, maybe as next does: the same, for some.
-      const nobodyCanTell = told ? old === undefined : old !== next;
-      if (nobodyCanTell) leave(undefined);
-      continue;
-    }
-    if (options?.phase !== "after") setCounter(draft, ref, counterValue(result, ref) + Number(next) - Number(old));
-    leave(next);
-  }
-  for (const part of parts) {
-    const { rows } = groupAt(result, part) ?? draft.group(part);
-    const ref = partCounter(part);
-    if (superseded(ref)) continue;
-    const next = issueMembership(change.after, context, ref);
-    const old =
-      options?.phase === "after"
-        ? next
-        : options
-          ? options.old(ref)
-          : priorRowMembership(counterRows(value, ref), change, context, ref);
-    const affected = old !== false || next !== false || rows.some((row) => row.id === change.id);
-    if ((options?.phase === "unknown" || old === undefined || next === undefined) && affected) {
-      draft.group(part).stale = true;
-      continue;
-    }
-    if (uncertain.has(pagePartKey(part))) draft.group(part).stale = true;
-    if (!affected) continue;
-    const group = draft.group(part);
-    group.rows = Object.freeze(rows.filter((row) => row.id !== change.id));
-    if (!next || !change.after) continue;
-    const row: Row = Object.freeze({
-      id: change.id,
-      key: issueSortKey(change.after, context.query.order_by ?? "-created_at", context.catalog),
-      updatedAt: change.after.updated_at,
-    });
-    const drop = change.drop && samePlace(change.drop, part);
-    if (drop) group.boundary = farther(group.boundary, row, context);
-    if (
-      drop ||
-      group.nextCursor === null ||
-      (group.boundary && compareRows(row, group.boundary, context.query.order_by ?? "-created_at") <= 0)
-    )
-      group.rows = sorted([...group.rows, row], context);
-  }
-  return { value: result, verifyIds: [...verifyIds] };
-}
-export function confirmGroups(
-  value: PagedGroups,
-  change: ConfirmedIssueChange,
-  context: ListContext,
-  heldSources: ReadonlySet<number> = new Set()
-): GroupChangeResult {
-  return applyGroupChange(value, change, context, undefined, heldSources);
 }

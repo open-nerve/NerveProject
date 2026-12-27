@@ -1,13 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { expect, test } from "vitest";
 import { issuePageOf, listContext, listGroup, listIssue, listRow, pageMeta } from "@/store/issue/fake-issues";
-import {
-  confirmGroups as confirmWithSources,
-  decodePage,
-  mergePages,
-  type PagedGroups,
-  type ConfirmedIssueChange,
-} from "./paged-groups";
+import { decodePage, mergePages, type PagedGroups } from "./paged-groups";
+import { confirmGroups as confirmWithSources, type ConfirmedIssueChange } from "./paged-groups.changes";
 
 // Hand-built initial fixtures represent source 0 held before dispatch; decoded
 // partial/whole replies have positive identities and never inherit this permission.

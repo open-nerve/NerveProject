@@ -8,7 +8,8 @@ import { expect, test } from "vitest";
 import type { WorkspaceIssueQuery } from "./queries";
 import { listGroup, listIssue, listRow, workspaceListContext } from "@/store/issue/fake-issues";
 import { issueMembership, issueParts } from "./issue-membership";
-import { confirmGroups as confirmWithSources, type PagedGroups } from "./paged-groups";
+import type { PagedGroups } from "./paged-groups";
+import { confirmGroups as confirmWithSources } from "./paged-groups.changes";
 
 // Hand-built fixtures stand for source 0, held before the change was sent (paged-groups.changes.test.ts).
 const confirmGroups = (...args: Parameters<typeof confirmWithSources>) =>

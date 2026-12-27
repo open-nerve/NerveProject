@@ -1,15 +1,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Issue } from "@nerve/api-client";
 import { describe, expect, it, test } from "vitest";
-import {
-  confirmGroups,
-  decodePage,
-  groupAt,
-  mergePages,
-  type ConfirmedIssueChange,
-  type PageAnswer,
-  type PagedGroups,
-} from "./paged-groups";
+import { decodePage, mergePages, type PageAnswer, type PagedGroups } from "./paged-groups";
+import { confirmGroups, type ConfirmedIssueChange } from "./paged-groups.changes";
+import { groupAt } from "./paged-groups.counters";
 import { listContext, listIssue, listRow, pageMeta } from "@/store/issue/fake-issues";
 import { counterSupersedes, heldCounterSources, type CounterEvidence } from "./paged-groups.evidence";
 import { replayGroups } from "./paged-groups.replay";

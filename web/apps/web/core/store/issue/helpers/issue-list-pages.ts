@@ -3,16 +3,9 @@ import { observable, runInAction } from "mobx";
 import type { TLoader } from "@nerve/types";
 import { mayShare } from "@/lib/issue-list/issue-membership";
 import type { Send } from "@/lib/reconciled";
-import {
-  groupAt,
-  mergePages,
-  pagePartKey,
-  wasToHave,
-  type Group,
-  type PageAnswer,
-  type PagePart,
-  type PagedGroups,
-} from "@/lib/issue-list/paged-groups";
+import { mergePages, wasToHave, type Group, type PageAnswer, type PagedGroups } from "@/lib/issue-list/paged-groups";
+import { groupAt } from "@/lib/issue-list/paged-groups.counters";
+import { pagePartKey, type PagePart } from "@/lib/issue-list/paged-groups.refs";
 import type { IssueListBinding } from "./issue-list-binding";
 import { PageOvertaken, readPage, type ReadRequest } from "./issue-list-read";
 

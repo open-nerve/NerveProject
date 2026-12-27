@@ -2,7 +2,9 @@
 import type { Issue, IssueListGroupField } from "@nerve/api-client";
 import { FILTER_WORDS, filterWords, type FilterWord, type ListPageFilters, type Membership } from "./filter-words";
 import { issueSortKey } from "./issue-order";
-import type { Before, CounterRef, ListContext, PagePart } from "./paged-groups";
+import type { ListContext } from "./paged-groups";
+import type { Before } from "./paged-groups.changes";
+import { counterPlace, type CounterRef, type PagePart } from "./paged-groups.refs";
 import type { MemberIssueQuery, ProjectIssueQuery, WorkspaceIssueQuery } from "./queries";
 
 /** The fields of which a work item may have several: grouped by one of them, it is in as many groups as it has. */
@@ -99,10 +101,11 @@ export function issueMembership(
   if (context.scope === "project" ? issue.project_id !== context.projectID : issue.workspace_id !== context.workspaceID)
     return false;
   let has = meetsQuery(issue, context);
-  if (has !== false && (ref.kind === "group" || ref.kind === "cell"))
-    has = groupKeys(issue, context.query.group_by, context)?.includes(ref.group) && has;
-  if (has !== false && (ref.kind === "cell" || ref.kind === "subgroup"))
-    has = groupKeys(issue, subgroupField(context), context)?.includes(ref.subgroup) && has;
+  const { group, subgroup } = counterPlace(ref);
+  if (has !== false && group !== undefined)
+    has = groupKeys(issue, context.query.group_by, context)?.includes(group) && has;
+  if (has !== false && subgroup !== undefined)
+    has = groupKeys(issue, subgroupField(context), context)?.includes(subgroup) && has;
   return has;
 }
 export function issueParts(issue: Issue | null | undefined, context: ListContext): PagePart[] {

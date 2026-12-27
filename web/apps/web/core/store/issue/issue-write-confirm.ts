@@ -3,7 +3,7 @@ import { toJS } from "mobx";
 import type { Issue, IssueDetail as IssueDetailAnswer } from "@nerve/api-client";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { compareIssueTime } from "@/lib/issue-list/issue-order";
-import type { Before, ConfirmedIssueChange } from "@/lib/issue-list/paged-groups";
+import type { Before, ConfirmedIssueChange } from "@/lib/issue-list/paged-groups.changes";
 import { heldCounterSources } from "@/lib/issue-list/paged-groups.evidence";
 import type { IssueListBinding } from "./helpers/issue-list-binding";
 import { membershipFields } from "./issue-write-fields";

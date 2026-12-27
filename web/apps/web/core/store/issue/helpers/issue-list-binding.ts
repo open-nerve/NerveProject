@@ -4,18 +4,10 @@ import { computed, makeObservable, observable, runInAction } from "mobx";
 import type { TLoader } from "@nerve/types";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { Reconciled } from "@/lib/reconciled";
-import {
-  confirmGroups,
-  groupAt,
-  markStale,
-  pagePartKey,
-  rowParts,
-  type ConfirmedIssueChange,
-  type ListContext,
-  type PagePart,
-  type PagedGroups,
-  type Group,
-} from "@/lib/issue-list/paged-groups";
+import { markStale, type ListContext, type PagedGroups, type Group } from "@/lib/issue-list/paged-groups";
+import { confirmGroups, type ConfirmedIssueChange } from "@/lib/issue-list/paged-groups.changes";
+import { groupAt, rowParts } from "@/lib/issue-list/paged-groups.counters";
+import { pagePartKey, type PagePart } from "@/lib/issue-list/paged-groups.refs";
 import { replayGroups } from "@/lib/issue-list/paged-groups.replay";
 import { listTotal } from "@/lib/issue-list/paged-groups.totals";
 import { issueMembership, issuePlaces, mayShare, movedPlaces, samePlace } from "@/lib/issue-list/issue-membership";
