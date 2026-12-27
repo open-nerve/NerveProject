@@ -665,14 +665,16 @@ React Router 8.5.3、i18next 26.3.4、`@tiptap/core` 2.27.3、`prosemirror-view`
 - 全站巡回每一站都断言没有无名的控件（`e2e/fixtures/names.ts`）；`s7-chinese-pages.spec.ts` 断言登录后的每一页没有英文。
 
 编辑器与评论
-- 往切过合并单元格的位置粘贴，由 `extensions/table/plugins/paste-cells.ts` 自己做，不用上游的 `insertCells`：先拆开落点四边切到的合并单元格，再整行替换。
+- 往切过合并单元格的位置粘贴，由 `extensions/table/plugins/paste-cells.ts` 自己做，不用上游的 `insertCells`：先拆开落点四边切到的合并单元格，再整行替换。选区跨出一格的不归它，按平常的粘贴走。
 - 撤销、重做不附加补格：历史的另一支不会跟着换算；重做之前先收回当时补的格（`extensions/history.ts` 的 `takeRepairsBack`），框选到缺格处的选区收成一格。
 - 格子里套着表时，拖动的标线只取这张表自己的（`marker-utils.ts`）。
-- 只读的评论看得见时才建编辑器（`LiteTextEditor` 的 `isBuiltWhenSeen`）：之前由 `helpers/draw-still.ts` 按编辑器的样子画出正文；选区、焦点在里面或页面没有焦点时不换；编辑器在页面之外建，就绪才放进来。给有自己画法的节点加样式时，两处都要改。
+- 只读的评论看得见时才建编辑器（`LiteTextEditor` 的 `isBuiltWhenSeen`）：之前由 `helpers/draw-still.ts` 按编辑器的样子画出正文；选区、焦点在里面或页面没有焦点时不换，就绪时再看一次；编辑器在页面之外建，就绪才放进来。知道宽高的图片先占位，不知道的图出来时会变高。给有自己画法的节点加样式时，两处都要改；`draw-still.test.ts` 看着，漏了一种节点就红。
 - 把文档写成元素只经 `helpers/write-html.ts`：元素归一个不属于任何页面的文档，正文里的图片地址不会被浏览器取走。
 - “复制代码”与链接卡片一样经 `copyTextToClipboard`：http 下也能复制，不成时在按钮旁说明。图片没传上，与别处的图片上传用同一套说法（`image_upload.errors`）。
 - 导出 Markdown 时，提及先换成链接再转，前后的空格照原样。
 - 图片的全屏查看器打开时才挂。
+- 编辑器的 `label` 必填，是正文框给读屏的名字：描述、某某的评论、新评论、正在改的评论；只读的另标 `aria-readonly`。
+- 块的菜单一放进页面就拿焦点，不等下一帧，否则头几毫秒的 Escape 会落在编辑器上。
 - 按 `#comment-…` 打开时停在那条评论上（`hooks/use-hash-target.ts`），上面的内容后到也跟着，直到用户自己动；`@nerve/hooks` 的 `useHashScroll` 删除。
 
 页面的文件取不到时
