@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // The filters of the projects' page in its two headers, a wide screen's and a narrow one's: a pick in either menu does
-// the same to the page's filters (the store's toggleFilter, whose rules are project_filter.store.test.ts's). The menus
-// and the stores are real.
+// the same to the page's filters (the store's toggleFilter, whose rules are project_filter.store.test.ts's), and an open
+// menu takes in the workspace's members as they are read. The menus and the stores are real.
 import { act } from "react";
 import { Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { profilePage } from "@/components/assets/fake-profile-page";
 import { ProjectsListMobileHeader } from "@/components/projects/mobile-header";
+import { json } from "@/lib/auth/fake-nerve";
+import { membershipOf } from "@/store/member/workspace/fake-members";
 import type { RootStore } from "@/store/root.store";
 import HeaderFilters from "./filters";
 
@@ -39,6 +41,8 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
+/** How many times the page says text. */
+const said = (text: string) => document.body.textContent!.split(text).length - 1;
 const press = async (name: string) => {
   await tab.click(name);
   await act(async () => vi.advanceTimersByTimeAsync(20));
@@ -62,4 +66,17 @@ it.each([
   await press("workspace_projects.network.private.title");
   await press("workspace_projects.network.public.title");
   expect(filters()).toEqual({ created_at: [], access: ["0", "2"] });
+});
+
+it("an open menu shows the workspace's members, by whom the projects are led or whose they are, once they are read", async () => {
+  await tab.render(
+    <Routes location="/ws/projects">
+      <Route path="/:workspaceSlug/projects" element={<HeaderFilters />} />
+    </Routes>
+  );
+  await press("common.filters");
+  expect([said("common.search.no_matches_found"), said("Bob")]).toEqual([2, 0]);
+  tab.nerve.respond = (call) => call.answer(json(200, { data: [membershipOf("Bob", {}, "ws")] }));
+  await act(async () => tab.app.memberRoot.workspace.fetchWorkspaceMembers(tab.workspace));
+  expect([said("common.search.no_matches_found"), said("Bob")]).toEqual([0, 2]);
 });

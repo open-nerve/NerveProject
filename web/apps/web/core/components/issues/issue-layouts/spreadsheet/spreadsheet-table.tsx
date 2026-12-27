@@ -151,8 +151,8 @@ export const SpreadsheetTable = observer(function SpreadsheetTable(props: Props)
             </td>
           </tr>
           {isPaginating &&
-            ["first", "second", "third"].map((slot) => (
-              <SpreadsheetIssueRowLoader key={slot} columnCount={columnCount} />
+            [0, 1, 2].map((rowIndex) => (
+              <SpreadsheetIssueRowLoader key={rowIndex} rowIndex={rowIndex} columnCount={columnCount} />
             ))}
         </tfoot>
       )}
