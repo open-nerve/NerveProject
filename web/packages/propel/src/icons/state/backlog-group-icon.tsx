@@ -6,10 +6,10 @@
 
 import * as React from "react";
 
-import type { ISvgIcons } from "../type";
+import type { IGroupIcon } from "./helper";
 import { DashedCircle } from "./dashed-circle";
 
-export function BacklogGroupIcon({ width = "20", height = "20", className, color = "#60646C" }: ISvgIcons) {
+export function BacklogGroupIcon({ width = "20", height = "20", className, color }: IGroupIcon) {
   // SVG parameters
   const viewBoxSize = 16;
   const center = viewBoxSize / 2;

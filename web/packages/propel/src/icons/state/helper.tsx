@@ -6,6 +6,12 @@
 
 import type { StateGroup } from "@nerve/api-client";
 import { EIconSize } from "@nerve/constants";
+import type { ISvgIcons } from "../type";
+
+/** The icon of one group: its colour is StateGroupIcon's to give. */
+export interface IGroupIcon extends ISvgIcons {
+  color: string;
+}
 
 export interface IStateGroupIcon {
   className?: string;
@@ -14,16 +20,6 @@ export interface IStateGroupIcon {
   size?: EIconSize;
   percentage?: number;
 }
-
-export const STATE_GROUP_COLORS: {
-  [key in StateGroup]: string;
-} = {
-  backlog: "#60646C",
-  unstarted: "#60646C",
-  started: "#F59E0B",
-  completed: "#46A758",
-  cancelled: "#9AA4BC",
-};
 
 export const STATE_GROUP_SIZES: {
   [key in EIconSize]: string;

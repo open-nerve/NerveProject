@@ -16,33 +16,34 @@ export const STATE_GROUPS: {
     key: StateGroup;
     /** The key of the group's name in the page's language. */
     i18n_label: string;
+    /** What nerve gives the group's own state of a new project, and an icon of the group has. */
     color: string;
   };
 } = {
   backlog: {
     key: "backlog",
     i18n_label: "project_settings.states.groups.backlog",
-    color: "#d9d9d9",
+    color: "#60646C",
   },
   unstarted: {
     key: "unstarted",
     i18n_label: "project_settings.states.groups.unstarted",
-    color: "#3f76ff",
+    color: "#60646C",
   },
   started: {
     key: "started",
     i18n_label: "project_settings.states.groups.started",
-    color: "#f59e0b",
+    color: "#F59E0B",
   },
   completed: {
     key: "completed",
     i18n_label: "project_settings.states.groups.completed",
-    color: "#16a34a",
+    color: "#46A758",
   },
   cancelled: {
     key: "cancelled",
     i18n_label: "project_settings.states.groups.cancelled",
-    color: "#dc2626",
+    color: "#9AA4BC",
   },
 };
 
