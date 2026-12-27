@@ -16,37 +16,42 @@ import (
 	"testing"
 )
 
-// TestModulesRunSQLOnlyThroughSQLC holds all of a module's SQL to M2 design
+// TestModulesRunSQLOnlyThroughSQLC holds all of the server's SQL to M2 design
 // 3.14, not only the queries sqlc sees (M3 design 6.5; P1 final review M7):
-// outside the gen packages that sqlc writes, a module's production code
-// neither runs a statement of its own nor holds one. TestSQLCSchemaScope
-// sees sqlc's queries only, so a statement run through pgx directly could
-// read another module's tables, e.g. a member list that joins users instead
-// of asking MemberProfiles. Tests are left out: they seed fixtures with SQL.
+// outside the gen packages that sqlc writes, production code neither runs a
+// statement of its own nor holds one. TestSQLCSchemaScope sees sqlc's
+// queries only, so a statement run through pgx directly could read another
+// module's tables, e.g. a member list that joins users instead of asking
+// MemberProfiles; and what holds the pool without being a module, the
+// composition root and the platform, could join any two of them. Tests are
+// left out, and pgtest, which only they import: they seed fixtures with SQL.
 func TestModulesRunSQLOnlyThroughSQLC(t *testing.T) {
 	registerSources(t)
 	files := map[string]string{}
-	root := filepath.Join(moduleRoot, "internal", "modules")
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
-			return err
-		}
-		data, err := os.ReadFile(path)
+	err := filepath.WalkDir(moduleRoot, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		rel, _ := filepath.Rel(moduleRoot, path)
-		files[filepath.ToSlash(rel)] = string(data)
-		return nil
+		rel = filepath.ToSlash(rel)
+		switch {
+		case d.IsDir() && rel == "internal/platform/postgres/pgtest":
+			return fs.SkipDir
+		case d.IsDir() || !strings.HasSuffix(path, ".go"):
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		files[rel] = string(data)
+		return err
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A walk that finds no store must not pass as "no raw SQL".
-	if !slices.ContainsFunc(slices.Collect(maps.Keys(files)), func(p string) bool {
-		return strings.HasSuffix(p, "/adapter/postgres/store.go")
-	}) {
-		t.Fatalf("read %d files under internal/modules and no adapter/postgres/store.go: the rule checks nothing", len(files))
+	// A walk that misses who holds the pool must not pass as "no raw SQL".
+	for _, holder := range []string{"internal/modules/issue/adapter/postgres/store.go", "internal/bootstrap/app.go", "internal/platform/postgres/pool.go"} {
+		if _, ok := files[holder]; !ok {
+			t.Fatalf("read %d files and not %s: the rule does not check it", len(files), holder)
+		}
 	}
 	for _, v := range rawSQLViolations(files) {
 		t.Error(v)
@@ -71,8 +76,7 @@ var statementMethods = []string{
 // matched.
 var sqlText = regexp.MustCompile(`\b(?:SELECT\b[\s\S]*\bFROM|INSERT\s+INTO|UPDATE\s+\S+\s+SET|DELETE\s+FROM|TRUNCATE|MERGE\s+INTO)\b`)
 
-// rawSQLViolations checks the Go files of internal/modules, by path
-// relative to server/: in a file that is neither a test nor generated (in
+// rawSQLViolations checks Go files, by path relative to server/: in a file that is neither a test nor generated (in
 // the gen directory right under adapter/<kind>/, where sqlc and oapi-codegen
 // write), no call of a statementMethods method with two arguments or more,
 // and no string literal that sqlText matches. A file that does not parse is
