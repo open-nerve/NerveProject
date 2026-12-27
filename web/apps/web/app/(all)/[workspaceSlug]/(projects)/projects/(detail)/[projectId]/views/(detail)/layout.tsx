@@ -8,7 +8,7 @@ import { Fragment } from "react";
 import { Outlet } from "react-router";
 // components
 import { AppHeader } from "@/components/core/app-header";
-import { ContentWrapper } from "@/components/core/content-wrapper";
+import { PageScrollArea } from "@/components/common/page-scroll-area";
 import { ViewActionsHost } from "@/components/views/actions-host";
 // local components
 import { ProjectViewIssuesHeader } from "./[viewId]/header";
@@ -29,9 +29,9 @@ export default function ProjectViewIssuesLayout({ params }: Route.ComponentProps
           header={<ProjectViewIssuesHeader workspaceSlug={workspaceSlug} projectId={projectId} viewId={viewId} />}
           mobileHeader={<ProjectViewMobileHeader workspaceSlug={workspaceSlug} projectId={projectId} viewId={viewId} />}
         />
-        <ContentWrapper>
+        <PageScrollArea>
           <Outlet />
-        </ContentWrapper>
+        </PageScrollArea>
       </ViewActionsHost>
     </Fragment>
   );

@@ -8,12 +8,13 @@ import type { ReactNode } from "react";
 // helpers
 import { cn } from "@nerve/utils";
 
-export interface ContentWrapperProps {
+type Props = {
   className?: string;
   children: ReactNode;
-}
+};
 
-export function ContentWrapper({ className, children }: ContentWrapperProps) {
+/** What a page shows under its header, which scrolls by itself, the header staying. */
+export function PageScrollArea({ className, children }: Props) {
   return (
     <div className="h-full w-full overflow-hidden">
       <div className={cn("relative h-full w-full overflow-x-hidden overflow-y-scroll", className)}>{children}</div>

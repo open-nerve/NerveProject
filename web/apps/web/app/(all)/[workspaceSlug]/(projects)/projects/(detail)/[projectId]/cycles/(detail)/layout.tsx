@@ -10,7 +10,7 @@ import { Outlet } from "react-router";
 import { EIssuesStoreType } from "@nerve/types";
 // components
 import { AppHeader } from "@/components/core/app-header";
-import { ContentWrapper } from "@/components/core/content-wrapper";
+import { PageScrollArea } from "@/components/common/page-scroll-area";
 import { CycleActionsHost } from "@/components/cycles/actions-host";
 import { PlanningPageMobileHeader } from "@/components/issues/issue-layouts/planning-page-mobile-header";
 import { CycleIssuesHeader } from "./header";
@@ -37,9 +37,9 @@ export default function ProjectCycleIssuesLayout({ params }: Route.ComponentProp
             />
           }
         />
-        <ContentWrapper>
+        <PageScrollArea>
           <Outlet />
-        </ContentWrapper>
+        </PageScrollArea>
       </CycleActionsHost>
     </Fragment>
   );
