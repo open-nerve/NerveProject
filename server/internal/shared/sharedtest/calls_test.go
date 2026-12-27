@@ -89,6 +89,17 @@ func TestTheAssertionsTellTheCallsApart(t *testing.T) {
 	}
 }
 
+// After begins behind the first call of its step, and fails without one.
+func TestAfter(t *testing.T) {
+	var got failures
+	if calls := sharedtest.After(&got, written, "Find"); !slices.Equal(calls, written[5:]) || len(got.said) != 0 {
+		t.Errorf("After(Find) = %q, failing with %q; want %q", calls, got.said, written[5:])
+	}
+	if calls := sharedtest.After(&got, written, "Insert"); calls != nil || len(got.said) != 1 {
+		t.Errorf("After(Insert) = %q, failing with %q; want none, and one failure", calls, got.said)
+	}
+}
+
 // Through ends at the first call of its step.
 func TestThrough(t *testing.T) {
 	if got, want := sharedtest.Through(written, "Find"), written[:5]; !slices.Equal(got, want) {

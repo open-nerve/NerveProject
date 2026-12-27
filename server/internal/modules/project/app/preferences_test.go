@@ -6,13 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // newPreferences is newWrites with carol's grant in acme too, a project
@@ -36,37 +36,36 @@ func refusedAs(err, want error) bool {
 }
 
 // readRefusal is a row of a read under a project's refusals (readRefusals):
-// its caller and project, a port's failure, the error and the calls.
+// its caller and project, a port's failure, the error and where it stops, as
+// lockPath.WantGotTo has it.
 type readRefusal struct {
-	name  string
-	ctx   context.Context
-	id    uuid.UUID
-	fail  func(f *writeFixture)
-	want  error
-	calls []string
+	name string
+	ctx  context.Context
+	id   uuid.UUID
+	fail func(f *writeFixture)
+	want error
+	at   string
 }
 
 // readRefusals are the refusals of a read under a project, through
-// findAndDecide, each in its place, calls being the read's calls by a user
-// in a project: no caller; a project not there, and erin, who does not see
+// findAndDecide, each in its place: no caller; a project not there, and erin, who does not see
 // web: 404; alice, the Authorizer's 403. Then each port's failure, come
 // back as itself after the calls before it and none after: the project's,
 // the decision's, and that of port, the read's own, named what.
-func readRefusals(calls func(user, project uuid.UUID) []string, what, port string) []readRefusal {
+func readRefusals(what, port string) []readRefusal {
+	const found, decided = "FindProject outside tx", "Authorize outside tx"
 	return []readRefusal{
-		{"no caller", context.Background(), webID, nil, shared.Unauthenticated(), nil},
-		{"no project", as(bob), uuid.Nil(), nil, domain.ErrNotFound, []string{"FindProject " + uuid.Nil().String() + " outside tx"}},
-		{"not seen", as(erin), webID, nil, domain.ErrNotFound, calls(erin, webID)[:2]},
-		{"forbidden", as(alice), webID, nil, shared.Forbidden(), calls(alice, webID)[:2]},
-		{"the project failing", as(bob), webID, func(f *writeFixture) { f.store.errs = map[string]error{"FindProject": errDisk} }, errDisk,
-			calls(bob, webID)[:1]},
-		{"the decision failing", as(bob), webID, func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, errDisk,
-			calls(bob, webID)[:2]},
-		{what + " failing", as(bob), webID, func(f *writeFixture) { f.store.errs = map[string]error{port: errDisk} }, errDisk, calls(bob, webID)},
+		{"no caller", context.Background(), webID, nil, shared.Unauthenticated(), sharedtest.AtItsInput},
+		{"no project", as(bob), uuid.Nil(), nil, domain.ErrNotFound, found},
+		{"not seen", as(erin), webID, nil, domain.ErrNotFound, decided},
+		{"forbidden", as(alice), webID, nil, shared.Forbidden(), decided},
+		{"the project failing", as(bob), webID, func(f *writeFixture) { f.store.errs = map[string]error{"FindProject": errDisk} }, errDisk, found},
+		{"the decision failing", as(bob), webID, func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, errDisk, decided},
+		{what + " failing", as(bob), webID, func(f *writeFixture) { f.store.errs = map[string]error{port: errDisk} }, errDisk, port + " outside tx"},
 	}
 }
 
-// read are the calls of user's read of his display settings in project: the
+// read are the steps of user's read of his display settings in project: the
 // project's workspace, the decision, his settings; none in a transaction.
 func read(user, project uuid.UUID) []string {
 	return []string{"FindProject " + project.String() + " outside tx",
@@ -84,9 +83,10 @@ func TestGetProjectPreferences(t *testing.T) {
 	}{{bob, bobsTabs}, {carol, domain.DefaultPreferences()}} {
 		f := newPreferences()
 		got, err := app.NewGetProjectPreferences(f.store, f.auth).Execute(as(tt.user), webID)
-		if err != nil || !reflect.DeepEqual(got, tt.want) || !slices.Equal(f.log.calls, read(tt.user, webID)) {
-			t.Errorf("Execute() for %s = %+v, %v, calls %q; want %+v, calls %q", tt.user, got, err, f.log.calls, tt.want, read(tt.user, webID))
+		if err != nil || !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("Execute() for %s = %+v, %v; want %+v", tt.user, got, err, tt.want)
 		}
+		sharedtest.WantWrites(t, f.log.calls, read(tt.user, webID)...)
 	}
 }
 
@@ -94,16 +94,17 @@ func TestGetProjectPreferences(t *testing.T) {
 // visible: 404; a caller the Authorizer refuses: its 403. Every port's
 // failure comes back as itself, after the calls before it and none after.
 func TestGetProjectPreferencesRefuses(t *testing.T) {
-	for _, tt := range readRefusals(read, "the settings", "Preferences") {
+	for _, tt := range readRefusals("the settings", "Preferences") {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newPreferences()
 			if tt.fail != nil {
 				tt.fail(f)
 			}
 			got, err := app.NewGetProjectPreferences(f.store, f.auth).Execute(tt.ctx, tt.id)
-			if !refusedAs(err, tt.want) || !reflect.DeepEqual(got, domain.Preferences{}) || !slices.Equal(f.log.calls, tt.calls) {
-				t.Errorf("Execute() = %+v, %v, calls %q; want %v, calls %q", got, err, f.log.calls, tt.want, tt.calls)
+			if !refusedAs(err, tt.want) || !reflect.DeepEqual(got, domain.Preferences{}) {
+				t.Errorf("Execute() = %+v, %v; want %v", got, err, tt.want)
 			}
+			lockPath.WantGotTo(t, f.log.calls, tt.at)
 		})
 	}
 }
@@ -115,14 +116,14 @@ func newUpdatePreferences() (*app.UpdateProjectPreferences, *writeFixture) {
 	return app.NewUpdateProjectPreferences(app.UpdatePreferencesDeps{Preferences: f.store, Locks: f.locks(), Tx: f.tx, Clock: clockAt{clockNow, f.log}, Settings: &capturedSettings{}}), f
 }
 
-// changed are the calls of user's change p of his display settings in
-// project: the transaction, the project's workspace, its lock, the project
-// FOR SHARE, the decision, the clock, the change.
+// changed are the steps of user's change p of his display settings in
+// project: in the transaction, the project FOR SHARE, the decision, the
+// clock, the change.
 func changed(user, project uuid.UUID, p domain.PreferencesPatch) []string {
 	patch, _ := json.Marshal(p)
-	return append(lockedTo(project), "ShareProject "+project.String(),
+	return []string{"Begin", "ShareProject " + project.String(),
 		fmt.Sprintf("Authorize %s %s on %s/%s", user, domain.ActionPreferencesUpdate, acme.ID, project), "Now",
-		fmt.Sprintf("UpsertPreferences %s/%s for %s %s at %s", acme.ID, project, user, patch, clockNow.Format(timeFormat)))
+		fmt.Sprintf("UpsertPreferences %s/%s for %s %s at %s", acme.ID, project, user, patch, clockNow.Format(timeFormat))}
 }
 
 // UpdateProjectPreferences checks the change, then, in one transaction,
@@ -148,9 +149,10 @@ func TestUpdateProjectPreferences(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f := newUpdatePreferences()
 			got, err := uc.Execute(as(tt.user), tt.project, tt.in)
-			if want := changed(tt.user, tt.project, tt.in); err != nil || !reflect.DeepEqual(got, tt.want) || !slices.Equal(f.log.calls, want) {
-				t.Errorf("Execute() = %+v, %v, calls\n%q\nwant %+v, calls\n%q", got, err, f.log.calls, tt.want, want)
+			if err != nil || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, tt.want)
 			}
+			sharedtest.WantWrites(t, f.log.calls, changed(tt.user, tt.project, tt.in)...)
 		})
 	}
 }
@@ -163,7 +165,6 @@ func TestUpdateProjectPreferences(t *testing.T) {
 // and none after.
 func TestUpdateProjectPreferencesRefuses(t *testing.T) {
 	in := domain.PreferencesPatch{SortOrder: ptr(1.0)}
-	all := changed(bob, webID, in)
 	moved := func(f *writeFixture) { f.store.moved = uuid.NewV7() }
 	deleted := func(f *writeFixture) { f.store.deleted = true }
 	tests := []struct {
@@ -174,25 +175,23 @@ func TestUpdateProjectPreferencesRefuses(t *testing.T) {
 		setup func(f *writeFixture) // the project's state, when not as newWrites has it
 		fail  func(f *writeFixture) // a port's failure
 		want  error
-		calls []string
+		at    string // where it stopped, as lockPath.Stopped has it
 	}{
 		{"an unknown tab", as(bob), webID, domain.PreferencesPatch{Navigation: &domain.Navigation{DefaultTab: "pages"}}, nil, nil,
-			shared.Invalid(shared.FieldError{Field: "navigation.default_tab", Code: "invalid_format"}), nil},
-		{"no caller", context.Background(), webID, in, nil, nil, shared.Unauthenticated(), nil},
-		{"no project", as(bob), uuid.Nil(), in, nil, nil, domain.ErrNotFound, noProject},
-		{"moved to another workspace", as(bob), webID, in, moved, nil, domain.ErrNotFound,
-			append(lockedTo(webID), "ShareProject "+webID.String())},
-		{"deleted while its lock waited", as(bob), webID, in, deleted, nil, domain.ErrNotFound,
-			append(lockedTo(webID), "ShareProject "+webID.String())},
-		{"not seen", as(erin), webID, in, nil, nil, domain.ErrNotFound, changed(erin, webID, in)[:5]},
-		{"forbidden", as(alice), webID, in, nil, nil, shared.Forbidden(), changed(alice, webID, in)[:5]},
+			shared.Invalid(shared.FieldError{Field: "navigation.default_tab", Code: "invalid_format"}), sharedtest.AtItsInput},
+		{"no caller", context.Background(), webID, in, nil, nil, shared.Unauthenticated(), sharedtest.AtItsInput},
+		{"no project", as(bob), uuid.Nil(), in, nil, nil, domain.ErrNotFound, sharedtest.UnderTheLock},
+		{"moved to another workspace", as(bob), webID, in, moved, nil, domain.ErrNotFound, sharedtest.UnderTheLock},
+		{"deleted while its lock waited", as(bob), webID, in, deleted, nil, domain.ErrNotFound, sharedtest.UnderTheLock},
+		{"not seen", as(erin), webID, in, nil, nil, domain.ErrNotFound, sharedtest.UnderTheLock},
+		{"forbidden", as(alice), webID, in, nil, nil, shared.Forbidden(), sharedtest.UnderTheLock},
 		{"the lock failing", as(bob), webID, in, nil, func(f *writeFixture) { f.store.errs = map[string]error{"ShareProject": errDisk} }, errDisk,
-			all[:4]},
+			sharedtest.UnderTheLock},
 		{"the decision failing", as(bob), webID, in, nil, func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, errDisk,
-			all[:5]},
+			sharedtest.UnderTheLock},
 		{"the change failing", as(bob), webID, in, nil, func(f *writeFixture) { f.store.errs = map[string]error{"UpsertPreferences": errDisk} },
-			errDisk, all},
-		{"the commit failing", as(bob), webID, in, nil, func(f *writeFixture) { f.tx.commitErr = errDisk }, errDisk, all},
+			errDisk, "UpsertPreferences"},
+		{"the commit failing", as(bob), webID, in, nil, func(f *writeFixture) { f.tx.commitErr = errDisk }, errDisk, "UpsertPreferences"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -204,9 +203,14 @@ func TestUpdateProjectPreferencesRefuses(t *testing.T) {
 				tt.fail(f)
 			}
 			got, err := uc.Execute(tt.ctx, tt.id, tt.in)
-			if !refusedAs(err, tt.want) || !reflect.DeepEqual(got, domain.Preferences{}) || !slices.Equal(f.log.calls, tt.calls) {
-				t.Errorf("Execute() = %+v, %v, calls %q; want %v, calls %q", got, err, f.log.calls, tt.want, tt.calls)
+			if !refusedAs(err, tt.want) || !reflect.DeepEqual(got, domain.Preferences{}) {
+				t.Errorf("Execute() = %+v, %v; want %v", got, err, tt.want)
 			}
+			var steps []string
+			if tt.at != sharedtest.AtItsInput {
+				steps = lockPath.Stopped(changed(bob, webID, in), tt.at)
+			}
+			lockPath.WantGotTo(t, f.log.calls, steps...)
 			if tt.fail == nil && !reflect.DeepEqual(f.store.projects[webID].prefs, map[uuid.UUID]domain.Preferences{bob: bobsTabs}) {
 				t.Errorf("the settings after the refusal: %+v, want bob's alone, as they were", f.store.projects[webID].prefs)
 			}

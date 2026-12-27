@@ -54,3 +54,26 @@ func TestWantGotTo(t *testing.T) {
 		})
 	}
 }
+
+// The steps of a write that stopped at one of its own, or in its lock path,
+// after what it does before the path.
+func TestStopped(t *testing.T) {
+	locks := sharedtest.LockPath{"Lock", "Authorize"}
+	plain := []string{"Begin", "Lock web", "Authorize alice", "Now", "UpdateIssue 7"}
+	checked := slices.Concat([]string{"Begin", "Now", "LockCaller alice"}, plain[1:])
+	for _, tt := range []struct {
+		name string
+		all  []string
+		at   string
+		want []string
+	}{
+		{"at its write", plain, "UpdateIssue", plain},
+		{"at its clock", plain, "Now", plain[:4]},
+		{"under the lock", plain, sharedtest.UnderTheLock, []string{sharedtest.UnderTheLock}},
+		{"under the lock, its caller checked", checked, sharedtest.UnderTheLock, []string{"Now", "LockCaller alice", sharedtest.UnderTheLock}},
+	} {
+		if got := locks.Stopped(tt.all, tt.at); !slices.Equal(got, tt.want) {
+			t.Errorf("%s: Stopped() = %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}

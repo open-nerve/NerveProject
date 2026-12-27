@@ -10,9 +10,11 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
-// statesListed are the calls of user's list of project's states: the
+// statesListed are the steps of user's list of project's states: the
 // project's workspace, the decision, the list; none in a transaction.
 func statesListed(user, project uuid.UUID) []string {
 	return []string{"FindProject " + project.String() + " outside tx",
@@ -51,9 +53,10 @@ func TestListStates(t *testing.T) {
 		{"the id's", func(a, b domain.State) int { return slices.Compare(a.ID[:], b.ID[:]) }},
 	})
 	got, err := app.NewListStates(s, f.auth).Execute(as(bob), webID)
-	if err != nil || !reflect.DeepEqual(got, want) || !slices.Equal(f.log.calls, statesListed(bob, webID)) {
-		t.Errorf("Execute() = %+v, %v, calls %q; want %+v, calls %q", got, err, f.log.calls, want, statesListed(bob, webID))
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("Execute() = %+v, %v; want %+v", got, err, want)
 	}
+	sharedtest.WantWrites(t, f.log.calls, statesListed(bob, webID)...)
 }
 
 // Refusals, each in its place: no caller; a project not there, or not
@@ -61,16 +64,17 @@ func TestListStates(t *testing.T) {
 // member. Every port's failure comes back as itself, after the calls
 // before it and none after.
 func TestListStatesRefuses(t *testing.T) {
-	for _, tt := range readRefusals(statesListed, "the list", "ListStates") {
+	for _, tt := range readRefusals("the list", "ListStates") {
 		t.Run(tt.name, func(t *testing.T) {
 			f, s := newStates()
 			if tt.fail != nil {
 				tt.fail(f)
 			}
 			got, err := app.NewListStates(s, f.auth).Execute(tt.ctx, tt.id)
-			if !refusedAs(err, tt.want) || got != nil || !slices.Equal(f.log.calls, tt.calls) {
-				t.Errorf("Execute() = %+v, %v, calls %q; want %v, calls %q", got, err, f.log.calls, tt.want, tt.calls)
+			if !refusedAs(err, tt.want) || got != nil {
+				t.Errorf("Execute() = %+v, %v; want %v", got, err, tt.want)
 			}
+			lockPath.WantGotTo(t, f.log.calls, tt.at)
 		})
 	}
 }

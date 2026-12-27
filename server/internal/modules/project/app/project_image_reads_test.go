@@ -3,12 +3,13 @@ package app_test
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // coverReader signs each cover it is asked for but unreadable's (signedFor),
@@ -98,8 +99,9 @@ func TestProjectImageReadErrors(t *testing.T) {
 			if !errors.Is(err, errDisk) || one.ID != uuid.Nil() {
 				t.Error("the project: a partial reply or another error", one, err)
 			}
-			if check := checkedCaller(alice)[2]; stage == "caller" && !slices.Equal(log.calls, []string{check, check}) {
-				t.Errorf("calls = %q after the credential was refused, want the checks alone", log.calls)
+			if stage == "caller" { // the checks alone, one of each read
+				sharedtest.WantStoppedAt(t, log.calls, "CheckCaller", "CheckCaller")
+				sharedtest.WantNone(t, log.calls, "WorkspaceBySlug", "Authorize", "ListProjects", "GetProject")
 			}
 		})
 	}

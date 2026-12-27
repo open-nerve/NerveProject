@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // fakeLister answers its list, logs each call with the visibility asked for,
@@ -57,12 +57,12 @@ func TestListProjects(t *testing.T) {
 	} {
 		uc, workspaces, _, _ := newList()
 		got, err := uc.Execute(as(tt.user), "acme", tt.archived)
-		want := append(checkedCaller(tt.user), "WorkspaceBySlug acme",
-			fmt.Sprintf("Authorize %s project.list on %s/%s", tt.user, acme.ID, uuid.Nil()),
-			fmt.Sprintf("ListProjects %s for %s %+v archived %v", acme.ID, tt.user, tt.v, tt.archived))
-		if err != nil || len(got) != 1 || got[0].Name != "Web" || !slices.Equal(workspaces.log.calls, want) {
-			t.Errorf("Execute() as %s = %+v, %v, calls %q; want the list, calls %q", tt.user, got, err, workspaces.log.calls, want)
+		if err != nil || len(got) != 1 || got[0].Name != "Web" {
+			t.Errorf("Execute() as %s = %+v, %v; want the list", tt.user, got, err)
 		}
+		sharedtest.WantWrites(t, workspaces.log.calls, append(checkedCaller(tt.user), "WorkspaceBySlug acme",
+			fmt.Sprintf("Authorize %s project.list on %s/%s", tt.user, acme.ID, uuid.Nil()),
+			fmt.Sprintf("ListProjects %s for %s %+v archived %v", acme.ID, tt.user, tt.v, tt.archived))...)
 	}
 }
 
@@ -79,25 +79,27 @@ func TestListProjectsRefuses(t *testing.T) {
 		authErr error
 		listErr error
 		want    error
-		calls   int // the fakes' calls, in order: checkedCaller's, the directory's, the decision, the list
+		at      string // where it stopped, its caller checked before it
 	}{
-		{"no workspace", as(alice), "gone", nil, nil, nil, domain.ErrWorkspaceNotFound, 4},
-		{"a workspace he is not in", as(dave), "acme", nil, nil, nil, domain.ErrWorkspaceNotFound, 5},
-		{"the directory failing", as(alice), "acme", failure, nil, nil, failure, 4},
-		{"the decision failing", as(alice), "acme", nil, failure, nil, failure, 5},
-		{"the list failing", as(alice), "acme", nil, nil, failure, failure, 6},
-		{"no caller", context.Background(), "acme", nil, nil, nil, shared.Unauthenticated(), 0},
+		{"no workspace", as(alice), "gone", nil, nil, nil, domain.ErrWorkspaceNotFound, "WorkspaceBySlug"},
+		{"a workspace he is not in", as(dave), "acme", nil, nil, nil, domain.ErrWorkspaceNotFound, "Authorize"},
+		{"the directory failing", as(alice), "acme", failure, nil, nil, failure, "WorkspaceBySlug"},
+		{"the decision failing", as(alice), "acme", nil, failure, nil, failure, "Authorize"},
+		{"the list failing", as(alice), "acme", nil, nil, failure, failure, "ListProjects"},
+		{"no caller", context.Background(), "acme", nil, nil, nil, shared.Unauthenticated(), sharedtest.AtItsInput},
 	}
 	for _, tt := range tests {
-		uc, workspaces, projects, auth := newList()
-		workspaces.err, projects.err = tt.dirErr, tt.listErr
-		if tt.authErr != nil {
-			auth.errs = map[grantKey]error{{alice, acme.ID}: tt.authErr}
-		}
-		got, err := uc.Execute(tt.ctx, tt.slug, false)
-		if !errors.Is(err, tt.want) || got != nil || len(workspaces.log.calls) != tt.calls {
-			t.Errorf("%s: Execute() = %+v, %v, calls %q; want nothing, %v after %d calls", tt.name, got, err, workspaces.log.calls, tt.want,
-				tt.calls)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			uc, workspaces, projects, auth := newList()
+			workspaces.err, projects.err = tt.dirErr, tt.listErr
+			if tt.authErr != nil {
+				auth.errs = map[grantKey]error{{alice, acme.ID}: tt.authErr}
+			}
+			got, err := uc.Execute(tt.ctx, tt.slug, false)
+			if !errors.Is(err, tt.want) || got != nil {
+				t.Errorf("Execute() = %+v, %v; want nothing, %v", got, err, tt.want)
+			}
+			wantReadTo(t, workspaces.log.calls, tt.at)
+		})
 	}
 }

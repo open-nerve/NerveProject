@@ -89,6 +89,19 @@ func WantStoppedAt(t testing.TB, calls []string, steps ...string) {
 	}
 }
 
+// After are the calls after the first of step. A read whose own part makes each
+// call once, whatever the rows it answers, compares that part whole from its
+// decision on, and leaves how it was decided to the test of what decides it.
+func After(t testing.TB, calls []string, step string) []string {
+	t.Helper()
+	at := indexOf(calls, step)
+	if at < 0 {
+		t.Errorf("no %q; the calls were%s", step, listed(calls))
+		return nil
+	}
+	return calls[at+1:]
+}
+
 // Through are the steps of a use case up to its first call of step: those of
 // one that stopped there.
 func Through(steps []string, step string) []string {
@@ -102,7 +115,7 @@ func Through(steps []string, step string) []string {
 // writeVerbs begin the names of the port calls that change something: rows, a
 // project's counter, or, by publishing it, what an event's subscribers write.
 // A fake whose port writes under another verb adds it here.
-var writeVerbs = []string{"Accept", "Create", "Decline", "Delete", "Demote", "Detach", "End", "Ensure", "Freeze", "Insert", "Mark", "Next",
+var writeVerbs = []string{"Accept", "Create", "Decline", "Delete", "Demote", "Detach", "End", "Enqueue", "Ensure", "Freeze", "Insert", "Mark", "Next",
 	"Publish", "Reactivate", "Record", "Remove", "Restore", "Set", "Transfer", "Triage", "Trim", "Update", "Upsert"}
 
 // mustBeNamed reports whether WantWrites wants call among its steps: a

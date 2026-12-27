@@ -54,6 +54,17 @@ func (p LockPath) WantGotTo(t testing.TB, calls []string, steps ...string) {
 	}
 }
 
+// Stopped are the steps, as WantGotTo has them, of a write that stopped at
+// at, all being its steps when nothing stops it: up to all's first call of at;
+// or, UnderTheLock, the write's own before the path's first.
+func (p LockPath) Stopped(all []string, at string) []string {
+	if at != UnderTheLock {
+		return Through(all, at)
+	}
+	own := all[indexOf(all, "Begin")+1:]
+	return append(slices.Clone(own[:slices.IndexFunc(own, p.holds)]), UnderTheLock)
+}
+
 // holds reports whether call is one of the path's.
 func (p LockPath) holds(call string) bool {
 	name, _, _ := strings.Cut(call, " ")

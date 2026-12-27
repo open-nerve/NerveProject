@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // newArchive is ArchiveProject, or UnarchiveProject when archive is false,
@@ -25,8 +25,8 @@ func newArchive(archive bool) (*app.ArchiveProject, *writeFixture) {
 	return app.NewUnarchiveProject(d), f
 }
 
-// archived are the calls of bob's archive of project, or unarchive: the
-// locks, the decision, the clock, the change, the event (an archive's, or
+// archived are the steps of bob's archive of project, or unarchive: his
+// account's lock, the project's, the decision, the clock, the change, the event (an archive's, or
 // the unarchive of ops, which newWrites stores archived; M8 P2a spec 2.6, R4),
 // the answer.
 func archived(project uuid.UUID, archive bool) []string {
@@ -34,7 +34,7 @@ func archived(project uuid.UUID, archive bool) []string {
 	if archive {
 		action = domain.ActionArchive
 	}
-	calls := append(withImageCaller(bob, lockedDecision(bob, project, action)), "Now",
+	calls := append(decidedAfterHim(bob, project, action), "Now",
 		fmt.Sprintf("SetArchived %s %v by %s at %s", project, archive, bob, clockNow.Format(timeFormat)))
 	switch {
 	case archive:
@@ -73,11 +73,9 @@ func TestArchiveProject(t *testing.T) {
 
 			got, err := uc.Execute(as(bob), tt.project)
 
-			if want := archived(tt.project, tt.archive); err != nil || !slices.Equal(f.log.calls, want) {
-				t.Errorf("Execute() = %v, calls\n%q\nwant\n%q", err, f.log.calls, want)
-			}
-			if got.ID != tt.project || (got.ArchivedAt != nil) != tt.archived || (tt.archived && !got.ArchivedAt.Equal(now)) {
-				t.Errorf("Execute() = %+v; want the project, archived %v at %v", got, tt.archived, now)
+			sharedtest.WantWrites(t, f.log.calls, archived(tt.project, tt.archive)...)
+			if err != nil || got.ID != tt.project || (got.ArchivedAt != nil) != tt.archived || (tt.archived && !got.ArchivedAt.Equal(now)) {
+				t.Errorf("Execute() = %+v, %v; want the project, archived %v at %v", got, err, tt.archived, now)
 			}
 			if tt.event == "" {
 				if len(f.events.events) != 0 {
@@ -104,12 +102,12 @@ func TestArchiveProjectRefuses(t *testing.T) {
 			ctx     context.Context
 			project uuid.UUID
 			want    error
-			calls   []string
+			steps   []string // how far it got (outcome)
 		}{
 			{"no caller", context.Background(), webID, shared.Unauthenticated(), nil},
-			{"no project", as(bob), uuid.Nil(), domain.ErrNotFound, withImageCaller(bob, noProject)},
-			{"not seen", as(erin), webID, domain.ErrNotFound, withImageCaller(erin, lockedDecision(erin, webID, action))},
-			{"a project member", as(alice), webID, shared.Forbidden(), withImageCaller(alice, lockedDecision(alice, webID, action))},
+			{"no project", as(bob), uuid.Nil(), domain.ErrNotFound, underHisLock},
+			{"not seen", as(erin), webID, domain.ErrNotFound, underHisLock},
+			{"a project member", as(alice), webID, shared.Forbidden(), underHisLock},
 		}
 		for _, tt := range tests {
 			t.Run(fmt.Sprintf("%s %s", action, tt.name), func(t *testing.T) {
@@ -117,8 +115,9 @@ func TestArchiveProjectRefuses(t *testing.T) {
 
 				got, err := uc.Execute(tt.ctx, tt.project)
 
-				if !sameError(err, tt.want) || got.ID != (uuid.UUID{}) || !slices.Equal(f.log.calls, tt.calls) || len(f.events.events) != 0 {
-					t.Errorf("Execute() = %+v, %v, calls %q, published %+v; want %v, calls %q", got, err, f.log.calls, f.events.events, tt.want, tt.calls)
+				outcome{tt.name, tt.want, tt.steps}.check(t, err, f)
+				if got.ID != (uuid.UUID{}) || len(f.events.events) != 0 {
+					t.Errorf("Execute() = %+v, published %+v; want neither a project nor an event", got, f.events.events)
 				}
 			})
 		}
@@ -132,33 +131,30 @@ func TestArchiveProjectRefuses(t *testing.T) {
 func TestArchiveProjectReturnsEachFailure(t *testing.T) {
 	failure := errors.New("disk full")
 	type failing struct {
-		name  string
-		fail  func(f *writeFixture)
-		calls int // how many of all's ran
+		name string
+		fail func(f *writeFixture)
+		at   string // where it stopped, as lockPath.Stopped has it
 	}
 	for _, archive := range []bool{true, false} {
 		all := archived(webID, archive)
-		event := 0
-		if archive {
-			event = 1
-		}
 		tests := []failing{
-			{"the lock", func(f *writeFixture) { f.store.errs = map[string]error{"LockProject": failure} }, 4},
-			{"the decision", func(f *writeFixture) { f.auth.errs = map[grantKey]error{{bob, acme.ID}: failure} }, 5},
-			{"the change", func(f *writeFixture) { f.store.errs = map[string]error{"SetArchived": failure} }, 7},
-			{"the answer", func(f *writeFixture) { f.store.errs = map[string]error{"GetProject": failure} }, 8 + event},
-			{"the commit", func(f *writeFixture) { f.tx.commitErr = failure }, 8 + event},
+			{"the lock", func(f *writeFixture) { f.store.errs = map[string]error{"LockProject": failure} }, sharedtest.UnderTheLock},
+			{"the decision", func(f *writeFixture) { f.auth.errs = map[grantKey]error{{bob, acme.ID}: failure} }, sharedtest.UnderTheLock},
+			{"the change", func(f *writeFixture) { f.store.errs = map[string]error{"SetArchived": failure} }, "SetArchived"},
+			{"the answer", func(f *writeFixture) { f.store.errs = map[string]error{"GetProject": failure} }, "GetProject"},
+			{"the commit", func(f *writeFixture) { f.tx.commitErr = failure }, "GetProject"},
 		}
 		if archive {
-			tests = append(tests, failing{"the event", func(f *writeFixture) { f.events.err = failure }, 8})
+			tests = append(tests, failing{"the event", func(f *writeFixture) { f.events.err = failure }, "Publish"})
 		}
 		for _, tt := range tests {
 			t.Run(fmt.Sprintf("archive %v, %s", archive, tt.name), func(t *testing.T) {
 				uc, f := newArchive(archive)
 				tt.fail(f)
 				got, err := uc.Execute(as(bob), webID)
-				if !errors.Is(err, failure) || got.ID != (uuid.UUID{}) || !slices.Equal(f.log.calls, all[:tt.calls+2]) {
-					t.Errorf("Execute() = %+v, %v, calls %q; want %v after %q", got, err, f.log.calls, failure, all[:tt.calls+2])
+				outcome{tt.name, failure, lockPath.Stopped(all, tt.at)}.check(t, err, f)
+				if got.ID != (uuid.UUID{}) {
+					t.Errorf("Execute() = %+v, want no project", got)
 				}
 			})
 		}

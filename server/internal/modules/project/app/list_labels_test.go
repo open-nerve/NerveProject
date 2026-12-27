@@ -10,9 +10,11 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
-// labelsListed are the calls of user's list of project's labels: the
+// labelsListed are the steps of user's list of project's labels: the
 // project's workspace, the decision, the list; none in a transaction.
 func labelsListed(user, project uuid.UUID) []string {
 	return []string{"FindProject " + project.String() + " outside tx",
@@ -48,9 +50,10 @@ func TestListLabels(t *testing.T) {
 			})
 		}
 		got, err := app.NewListLabels(l, f.auth).Execute(as(bob), project)
-		if err != nil || len(got) == 0 || !reflect.DeepEqual(got, want) || !slices.Equal(f.log.calls, labelsListed(bob, project)) {
-			t.Errorf("Execute(%s) = %+v, %v, calls %q; want %+v, calls %q", project, got, err, f.log.calls, want, labelsListed(bob, project))
+		if err != nil || len(got) == 0 || !reflect.DeepEqual(got, want) {
+			t.Errorf("Execute(%s) = %+v, %v; want %+v", project, got, err, want)
 		}
+		sharedtest.WantWrites(t, f.log.calls, labelsListed(bob, project)...)
 	}
 }
 
@@ -59,16 +62,17 @@ func TestListLabels(t *testing.T) {
 // member. Every port's failure comes back as itself, after the calls
 // before it and none after.
 func TestListLabelsRefuses(t *testing.T) {
-	for _, tt := range readRefusals(labelsListed, "the list", "ListLabels") {
+	for _, tt := range readRefusals("the list", "ListLabels") {
 		t.Run(tt.name, func(t *testing.T) {
 			f, l := newLabels()
 			if tt.fail != nil {
 				tt.fail(f)
 			}
 			got, err := app.NewListLabels(l, f.auth).Execute(tt.ctx, tt.id)
-			if !refusedAs(err, tt.want) || got != nil || !slices.Equal(f.log.calls, tt.calls) {
-				t.Errorf("Execute() = %+v, %v, calls %q; want %v, calls %q", got, err, f.log.calls, tt.want, tt.calls)
+			if !refusedAs(err, tt.want) || got != nil {
+				t.Errorf("Execute() = %+v, %v; want %v", got, err, tt.want)
 			}
+			lockPath.WantGotTo(t, f.log.calls, tt.at)
 		})
 	}
 }
