@@ -19,14 +19,19 @@ const getValueFromLocalStorage = (key: string, defaultValue: any) => {
   }
 };
 
+/** Keeps a value under a key of the browser's storage, for every useLocalStorage of the key to show. */
+export const setLocalStorage = <T,>(key: string, value: T) => {
+  siteStorage.setItem(key, JSON.stringify(value));
+  window.dispatchEvent(new Event(`local-storage:${key}`));
+};
+
 export const useLocalStorage = <T,>(key: string, initialValue: T) => {
   const [storedValue, setStoredValue] = useState<T | null>(() => getValueFromLocalStorage(key, initialValue));
 
   const setValue = useCallback(
     (value: T) => {
-      siteStorage.setItem(key, JSON.stringify(value));
       setStoredValue(value);
-      window.dispatchEvent(new Event(`local-storage:${key}`));
+      setLocalStorage(key, value);
     },
     [key]
   );

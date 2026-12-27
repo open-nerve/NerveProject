@@ -38,9 +38,9 @@ export const PowerKWorkItemContextBasedPages = observer(function PowerKWorkItemC
   // derived values
   const entityId = entityIdentifier ? getIssueIdByIdentifier(entityIdentifier) : null;
   const entityDetails = entityId ? getIssueById(entityId) : null;
-  const memberIds = entityDetails?.project_id ? getProjectMemberIds(entityDetails.project_id, false) : [];
 
   if (!entityDetails) return null;
+  const memberIds = getProjectMemberIds(entityDetails.project_id, false);
 
   return (
     <>
@@ -54,7 +54,12 @@ export const PowerKWorkItemContextBasedPages = observer(function PowerKWorkItemC
       )}
       {/* members menu */}
       {activePage === "update-work-item-assignee" && (
-        <PowerKMembersMenu handleSelect={handleSelection} userIds={memberIds} value={entityDetails.assignee_ids} />
+        <PowerKMembersMenu
+          projectId={entityDetails.project_id}
+          handleSelect={handleSelection}
+          userIds={memberIds}
+          value={entityDetails.assignee_ids}
+        />
       )}
       {/* cycles menu */}
       {activePage === "update-work-item-cycle" && (

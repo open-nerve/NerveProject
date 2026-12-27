@@ -44,7 +44,12 @@ export const PowerKModuleContextBasedPages = observer(function PowerKModuleConte
     <>
       {/* members menu */}
       {activePage === "update-module-member" && (
-        <PowerKMembersMenu handleSelect={handleSelection} userIds={memberIds} value={module.member_ids} />
+        <PowerKMembersMenu
+          projectId={module.project_id}
+          handleSelect={handleSelection}
+          userIds={memberIds}
+          value={module.member_ids}
+        />
       )}
       {/* status menu */}
       {activePage === "update-module-status" && (

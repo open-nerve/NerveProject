@@ -179,14 +179,6 @@ export const TopNavPowerK = observer(() => {
             cancelable: true,
           });
           commandList.dispatchEvent(syntheticEvent);
-
-          // Also try to focus the first/selected item
-          if (e.key === "ArrowDown") {
-            const firstItem = commandList.querySelector('[cmdk-item]:not([aria-disabled="true"])') as HTMLElement;
-            if (firstItem) {
-              firstItem.focus();
-            }
-          }
         }
         return;
       }
