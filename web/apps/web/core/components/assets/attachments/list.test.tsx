@@ -6,15 +6,17 @@ import type { RootStore } from "@/store/root.store";
 import { StoreContext } from "@/lib/store-context";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
+import { heldChange } from "@/lib/auth/fake-tab";
 import { withheld } from "@/lib/fake-screen-reader";
-import { attachmentOf, contentAssetOf, contentAssetTab } from "@/store/asset/fake-assets";
+import { toasts } from "@/lib/fake-toast";
+import { attachmentOf, contentAssetOf, contentAssetTab, imageFile } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "../fake-image-picker";
 import { Attachments } from "./root";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 vi.mock("@/lib/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof fixture>>;
 async function fixture() {
@@ -291,6 +293,61 @@ it("has the browser ask before the tab is closed while a file is on its way, and
   await act(async () => tab.puts[0]!.answer(new Response(null, { status: 204 })));
   await act(async () => until(() => tab.nerve.to(tab.path).length === 2, "the files, read again"));
   expect(asks()).toBe(false);
+});
+describe("a file on its way as the user signs out, which waits for it", () => {
+  /** The user signs out: what the page says of it is gone with the page, once nerve has answered. */
+  async function signingOut() {
+    toasts.length = 0;
+    const ready = heldChange<boolean>();
+    const signedOut = tab.app.user.signOut(() => ready.sent);
+    return async () => {
+      ready.answer(false);
+      await signedOut;
+    };
+  }
+  async function uploading() {
+    await render();
+    tab.nerve.respond = (call) => {
+      if (call.path !== tab.path) tab.answer(call);
+    };
+    await tab.select([imageFile("plan.png")]);
+    await tab.click("content_files.upload");
+    await act(async () => until(() => tab.puts.length === 1, "the transfer"));
+  }
+  async function deleting() {
+    await render();
+    await open();
+    await tab.click("content_files.confirm_delete");
+    await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 1, "delete"));
+    return (reply: Response) => act(async () => tab.nerve.to("/api/v0/assets/file-a")[0]!.answer(reply));
+  }
+
+  it("is told of in a toast when it does not come, and why", async () => {
+    await uploading();
+    await signingOut();
+    await act(async () => tab.puts[0]!.answer(new Response(null, { status: 500 })));
+    await waitForPickerDOM(() => toasts.length > 0, "the toast");
+    expect(toasts).toEqual([
+      { type: "error", title: "content_files.input.not_saved.upload plan.png", message: "content_files.errors.http" },
+    ]);
+  });
+  it("is told of in a toast when it is not deleted, and why", async () => {
+    const answer = await deleting();
+    await signingOut();
+    await answer(problem(403, "forbidden"));
+    await waitForPickerDOM(() => toasts.length > 0, "the toast");
+    expect(toasts).toEqual([
+      { type: "error", title: "content_files.input.not_saved.removal file-a.txt", message: "errors.forbidden" },
+    ]);
+  });
+  it("is told of by the page alone when he stays", async () => {
+    await uploading();
+    const stay = await signingOut();
+    await stay();
+    await act(async () => tab.puts[0]!.answer(new Response(null, { status: 500 })));
+    await waitForPickerDOM(() => !!failure(), "the page's words");
+    expect([failure(), toasts]).toEqual(["content_files.errors.http", []]);
+  });
 });
 it("an ordinary attachment upload confirms once and a failed list refresh can only be reread", async () => {
   await render();

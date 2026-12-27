@@ -8,13 +8,28 @@ import { StoreContext } from "@/lib/store-context";
 import { errorMessageKey } from "@/lib/error-messages";
 import { leavesNothing, useLeaveConfirmation } from "@/components/common/leave-guard";
 import { useContentUpload } from "@/hooks/use-content-assets";
+import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import type { ContentView } from "@/store/asset/content-view";
 import type { AttachmentResource } from "@/store/asset/attachment-resource";
+import { uploadErrorKey } from "../use-upload-command";
 import { AttachmentPicker } from "./picker";
 import { AttachmentList } from "./list";
 import type { AttachmentRow } from "./item";
 import { DeleteAttachmentDialog } from "./delete-dialog";
 import { useAskedReads } from "./use-asked-reads";
+const uploadFailureKey = (error: unknown) => uploadErrorKey("content_files", error);
+/**
+ * Tells in a toast of a file that did not come, or was not deleted, once the user signs out: that waits for it, and only
+ * the toasts are left on the sign-in page. Until then the page says so itself.
+ */
+function useLateFailure() {
+  const { user } = useContext(StoreContext);
+  const upload = useRefusalToast("content_files.input.not_saved.upload", uploadFailureKey);
+  const removal = useRefusalToast("content_files.input.not_saved.removal");
+  return (what: "upload" | "removal", { name }: { name: string }, error: unknown) => {
+    if (user.signingOut) ({ upload, removal })[what](error, { name });
+  };
+}
 export const Attachments = observer(function Attachments({
   view,
   resource,
@@ -35,6 +50,7 @@ export const Attachments = observer(function Attachments({
   const refresh = useRef<HTMLButtonElement>(null);
   const [selection, setSelection] = useState<{ resource: AttachmentResource; row: AttachmentRow }>();
   const { asking, ask } = useAskedReads(resource);
+  const failedLate = useLateFailure();
   // A file on its way is lost with the page and with the session, which wait for it, or ask first. A leaving inside the
   // app, which ends this section, gives it up unasked.
   const transfer = useMemo(
@@ -68,6 +84,7 @@ export const Attachments = observer(function Attachments({
             })
           }
           onBusyChange={onBusyChange}
+          onFailed={(file, error) => failedLate("upload", file, error)}
         />
       )}
       <div className="flex items-center justify-between">
@@ -121,7 +138,14 @@ export const Attachments = observer(function Attachments({
           view={view}
           file={selected}
           uncertain={resource.uncertainIDs.includes(selected.id)}
-          remove={(id) => resource.remove(id, () => say("content_files.confirmed_delete"))}
+          remove={(id) =>
+            resource
+              .remove(id, () => say("content_files.confirmed_delete"))
+              .catch((error: unknown) => {
+                failedLate("removal", selected, error);
+                throw error;
+              })
+          }
           verify={() => resource.verifyDeletion()}
           onClose={() => setSelection(undefined)}
         />

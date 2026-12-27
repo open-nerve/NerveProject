@@ -5,6 +5,7 @@
 import type { Page, Request } from "@playwright/test";
 import { createLabel, readProjectPreferences } from "../../fixtures/api";
 import { signInPath } from "../../fixtures/auth-pages";
+import { attachmentsRead, chooseAttachment, textFile } from "../../fixtures/content-files-page";
 import { failedLoads, recordApi, recordToasts, toast } from "../../fixtures/cycle-pages";
 import { deferred } from "../../fixtures/deferred";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
@@ -235,6 +236,45 @@ test("C12 (leaving): a label picked on a work item, which nerve refuses as the u
   await expectListPageQuiet(page, watch, {
     failures: [`409 PATCH ${path}`],
     errors: failedLoads(browserName, 409),
+  });
+});
+
+test("C12 (leaving): a file on its way to a work item, which storage does not take as the user is signing out: they are signed out all the same, and the sign-in page tells which file, and why", async ({
+  api,
+  browserName,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Filed on the way out" });
+  const watch = await openIssueDetail(page, seed, issue);
+  await descriptionEditorMounted(page, issue);
+  const { pathname } = new URL(page.url());
+  const trigger = page.getByRole("button", { name: "Attachments 0", exact: true });
+  await trigger.press("Enter");
+  const widget = trigger.locator("xpath=../following-sibling::*[1]");
+  await attachmentsRead(widget);
+  const [sent, answered] = [deferred(), deferred()];
+  await page.route(
+    (url) => !url.pathname.startsWith("/api/"),
+    async (route) => {
+      if (route.request().method() !== "PUT") return route.fallback();
+      sent.resolve();
+      await answered.promise;
+      await route.fulfill({ status: 500 });
+    }
+  );
+  await chooseAttachment(page, widget, textFile("plan.txt", "The plan"));
+  await sent.promise;
+
+  await signOutByMenu(page);
+  await expect(toast(page, "Saving…")).toBeVisible();
+  await expect(page).toHaveURL(pathname);
+  answered.resolve();
+  await expect(page).toHaveURL(signInPath(pathname));
+  await expect(toast(page, "plan.txt did not finish uploading")).toBeVisible();
+  await expect(toast(page, "Storage refused the upload. Check its status before uploading again.")).toBeVisible();
+  await expectListPageQuiet(page, watch, {
+    errors: browserName === "firefox" ? [] : [expect.stringContaining("the server responded with a status of 500")],
   });
 });
 

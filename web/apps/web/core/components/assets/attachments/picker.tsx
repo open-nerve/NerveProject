@@ -11,6 +11,8 @@ export type AttachmentPickerProps = {
   upload: UploadSession;
   onUploaded(asset: Asset): Promise<void>;
   onBusyChange?(busy: boolean): void;
+  /** Hears which file did not come, and why, which the picker says itself as long as it is there. */
+  onFailed?(file: File, error: unknown): void;
 };
 /** What the button does, by what is next for the file (UploadSession.next). */
 const LABELS: Record<NonNullable<UploadSession["next"]>, string> = {
@@ -24,6 +26,7 @@ export const AttachmentPicker = observer(function AttachmentPicker({
   upload,
   onUploaded,
   onBusyChange,
+  onFailed,
 }: AttachmentPickerProps) {
   const { t } = useTranslation();
   const id = useId();
@@ -48,7 +51,10 @@ export const AttachmentPicker = observer(function AttachmentPicker({
   }, [error, choice, upload, upload.phase, completed]);
   const perform = () =>
     command.run(async (alive) => {
-      const asset = await upload.resume();
+      const asset = await upload.resume().catch((reason: unknown) => {
+        if (alive() && choice?.file) onFailed?.(choice.file, reason);
+        throw reason;
+      });
       if (!alive() || !asset) return;
       await onUploaded(asset);
       if (alive()) setUsed(choice);
