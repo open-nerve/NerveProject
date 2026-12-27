@@ -34,25 +34,28 @@ function LiteTextEditorWhenSeen(props: ILiteTextEditorProps) {
   const { handleEditorReady } = props;
   const [isNeeded, setIsNeeded] = useState(false);
   const [isReady, setIsReady] = useState(false);
-  const need = useCallback(() => setIsNeeded(true), []);
+  const [isShown, setIsShown] = useState(false);
+  // It is asked once more when the editor is ready: a selection may have begun meanwhile.
+  const mayGo = useCallback(() => (isReady ? setIsShown(true) : setIsNeeded(true)), [isReady]);
   // An editor is without what React draws in it, such as its mentions, until it is ready. It is not in the page before,
   // which would have the text twice.
   const place = useRef<HTMLDivElement>(null);
   const [frame] = useState(() => document.createElement("div"));
   useLayoutEffect(() => {
-    if (!isReady) return;
+    if (!isShown) return;
     place.current!.append(frame);
     return () => frame.remove();
-  }, [frame, isReady]);
+  }, [frame, isShown]);
   return (
     <>
-      <div ref={place}>{!isReady && <StillContent {...props} onNeedEditor={need} />}</div>
+      <div ref={place}>{!isShown && <StillContent {...props} onMayGo={mayGo} />}</div>
       {isNeeded &&
         createPortal(
           <LiteTextEditor
             {...props}
             handleEditorReady={(value) => {
               setIsReady(value);
+              if (!value) setIsShown(false);
               handleEditorReady?.(value);
             }}
           />,
