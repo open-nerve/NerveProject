@@ -4329,7 +4329,7 @@
     {
       "rule": "untranslated-text",
       "path": "web/packages/utils/src/editor/markdown-parser/custom-components-handler.ts",
-      "match": "|| \"Unknown user\"}`;",
+      "match": "|| \"Unknown user\"}` };",
       "count": 1,
       "reason": "写进复制出去的 Markdown，内容不随界面语言变。M9 收尾复核",
       "until": "M9"

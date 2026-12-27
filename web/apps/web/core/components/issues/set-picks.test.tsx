@@ -98,7 +98,6 @@ const Row = observer(function Row({ shown }: { shown: Shown }) {
       displayProperties={{ [shown]: true }}
       isReadOnly={false}
       className=""
-      activeLayout="list"
       updateIssue={update}
     />
   );
