@@ -123,6 +123,7 @@ export function EditorBubbleMenu(props: Props) {
       return true;
     },
     tippyOptions: {
+      maxWidth: 800,
       moveTransition: "transform 0.15s ease-out",
       duration: [300, 0],
       zIndex: 9,

@@ -260,8 +260,8 @@ describe("the real editor's interactive hosts", () => {
     const documentAdded = vi.spyOn(document, "addEventListener");
     const documentRemoved = vi.spyOn(document, "removeEventListener");
     const editor = await createEditor({ content: "<p>Retired editor</p>" });
-    const menu = document.querySelector("#editor-side-menu")!;
-    expect(menu.querySelector("#drag-handle")).not.toBeNull();
+    const menu = document.querySelector(".editor-side-menu")!;
+    expect(menu.querySelector(".editor-drag-handle")).not.toBeNull();
     editor.destroy();
     expect(menu.isConnected).toBe(false);
     for (const [type, listener] of windowAdded.mock.calls.filter(([eventType]) =>

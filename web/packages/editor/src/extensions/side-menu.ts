@@ -62,7 +62,7 @@ const absoluteRect = (node: Element) => {
 const SideMenu = (options: SideMenuPluginProps) => {
   const { dragDropEnabled } = options;
   const editorSideMenu: HTMLDivElement | null = document.createElement("div");
-  editorSideMenu.id = "editor-side-menu";
+  editorSideMenu.className = "editor-side-menu";
   // side menu view actions
   const hideSideMenu = () => {
     if (!editorSideMenu?.classList.contains("side-menu-hidden")) editorSideMenu?.classList.add("side-menu-hidden");
@@ -150,8 +150,7 @@ const SideMenu = (options: SideMenuPluginProps) => {
             dragHandleDOMEvents?.mousemove();
           }
         },
-        // keydown: () => hideSideMenu(),
-        mousewheel: () => hideSideMenu(),
+        wheel: () => hideSideMenu(),
         dragenter: (view) => {
           if (dragDropEnabled && view.editable) {
             dragHandleDOMEvents?.dragenter?.(view);

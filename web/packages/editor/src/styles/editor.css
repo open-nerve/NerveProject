@@ -67,18 +67,16 @@
   margin-top: 0 !important;
   margin-bottom: 0;
 
-  &:not(.read-only-image):not(.loading-image) {
-    transition: filter 0.1s ease-in-out;
+  transition: filter 0.1s ease-in-out;
 
-    &:hover {
-      cursor: pointer;
-      filter: brightness(90%);
-    }
+  &:hover {
+    cursor: pointer;
+    filter: brightness(90%);
+  }
 
-    &.ProseMirror-selectednode {
-      outline: 3px solid var(--border-color-accent-strong);
-      filter: brightness(90%);
-    }
+  &.ProseMirror-selectednode {
+    outline: 3px solid var(--border-color-accent-strong);
+    filter: brightness(90%);
   }
 }
 
@@ -202,29 +200,7 @@ ul[data-type="taskList"] li[data-checked="true"] {
 }
 /* end to-do list */
 
-/* Overwrite tippy-box original max-width */
-
-.tippy-box {
-  max-width: 800px !important;
-}
-
-.fade-in {
-  opacity: 1;
-  transition: opacity 0.3s ease-in;
-}
-
-.fade-out {
-  opacity: 0;
-  transition: opacity 0.2s ease-out;
-}
-
-@keyframes spinning {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.resize-cursor {
+.ProseMirror.resize-cursor {
   cursor: ew-resize;
   cursor: col-resize;
 }
@@ -288,12 +264,11 @@ div[data-type="horizontalRule"] {
   }
 }
 
-.no-cursor {
+.ProseMirror.no-cursor {
   caret-color: transparent;
 }
 
-div:focus .fake-cursor,
-span:focus .fake-cursor {
+.ProseMirror:focus .fake-cursor {
   margin-right: -1px;
   border-left-width: 1.5px;
   border-left-style: solid;
@@ -322,10 +297,10 @@ span:focus .fake-cursor {
   margin-bottom: 1px !important;
 }
 
-ol ol,
-ol ul:not([data-type="taskList"]),
-ul:not([data-type="taskList"]) ul:not([data-type="taskList"]),
-ul:not([data-type="taskList"]) ol {
+:where(.ProseMirror) ol ol,
+:where(.ProseMirror) ol ul:not([data-type="taskList"]),
+:where(.ProseMirror) ul:not([data-type="taskList"]) ul:not([data-type="taskList"]),
+:where(.ProseMirror) ul:not([data-type="taskList"]) ol {
   margin-top: 0.45rem !important;
 }
 
@@ -511,10 +486,4 @@ span[data-name][data-type="emoji"] img {
   padding: 0;
   max-width: 1.25em;
   max-height: 1.25em;
-}
-
-/* touch device styles */
-.touch-select-none {
-  user-select: none;
-  -webkit-user-select: none;
 }

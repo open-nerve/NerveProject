@@ -173,14 +173,6 @@
 }
 /* End column resizer */
 
-.resize-cursor .table-wrapper .table-controls .rows-control,
-.table-wrapper.controls--disabled .table-controls .rows-control,
-.resize-cursor .table-wrapper .table-controls .columns-control,
-.table-wrapper.controls--disabled .table-controls .columns-control {
-  opacity: 0;
-  pointer-events: none;
-}
-
 /* Insert buttons */
 .table-wrapper {
   .table-column-insert-button,

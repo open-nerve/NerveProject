@@ -287,7 +287,7 @@ test("C12 (review): creation keeps its drag-disabled editor isolated from the mo
   await editor.fill("Modal block");
   expect(await page.locator('[contenteditable="true"]').count()).toBeGreaterThanOrEqual(2);
   // The actual creation host does not enable dragDrop. It must not borrow the detail's handle or menu.
-  await expect(outer.locator("#drag-handle")).toHaveCount(0);
+  await expect(outer.locator(".editor-drag-handle")).toHaveCount(0);
   expect(await background.evaluate((element) => !!element.closest('[inert], [aria-hidden="true"]'))).toBe(true);
   await composingKey(editor, "Escape");
   await expect(outer).toHaveCount(1);

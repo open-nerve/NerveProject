@@ -78,7 +78,7 @@ export function EditorContainer(props: Props) {
   };
 
   const handleContainerMouseLeave = () => {
-    const dragHandleElement = containerRef.current?.querySelector("#editor-side-menu");
+    const dragHandleElement = containerRef.current?.querySelector(".editor-side-menu");
     if (!dragHandleElement?.classList.contains("side-menu-hidden")) {
       dragHandleElement?.classList.add("side-menu-hidden");
     }

@@ -167,7 +167,7 @@ export function LinkEditView({ viewProps }: LinkEditViewProps) {
   return (
     <fieldset
       onKeyDown={handleKeyDown}
-      className="shadow-md animate-in fade-in flex translate-y-1 flex-col gap-3 rounded-sm border-2 border-subtle bg-layer-1 p-2"
+      className="shadow-md flex translate-y-1 flex-col gap-3 rounded-sm border-2 border-subtle bg-layer-1 p-2"
       style={{
         transition: "all 0.1s cubic-bezier(.55, .085, .68, .53)",
       }}
