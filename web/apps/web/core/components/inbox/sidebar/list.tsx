@@ -15,7 +15,6 @@ import { InboxSidebarLoader } from "@/components/ui/loader/layouts/project-inbox
 // hooks
 import { useIntake } from "@/hooks/store/use-intake";
 import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
 import { followInSession } from "@/lib/in-session";
 // store
@@ -64,18 +63,20 @@ type Props = {
  * (never a wait that does not end); with no work item, the tab's own empty state, or that none matches filters of the
  * tab's own; else a row for each (IntakeListItem). As its end comes into view, it reads the next page by nerve's
  * cursor, while nerve gives one and no read of it is out (fetchMore, which adds the page only if the list still ends
- * there), a toast saying why nerve could not; a page of no rows with a cursor reads on, its end in view still.
+ * there); why nerve could not, there with a retry, and it reads again too as the end comes back into view. A page of no
+ * rows with a cursor reads on, its end in view still.
  */
 export const IntakeList = observer(function IntakeList(props: Props) {
   const { workspaceSlug, projectId, list, selectedId, onOpen } = props;
   const { t } = useTranslation();
   const { filters } = useIntakePageState();
   const { fetchMore } = useIntake();
-  const refusalToast = useRefusalToast();
   const container = useRef<HTMLDivElement>(null);
   const [end, setEnd] = useState<HTMLDivElement | null>(null);
   // the list as it was when the read of its next page that is out was sent: one at a time
   const reading = useRef<typeof list.page>(undefined);
+  // why the read of the page after it failed
+  const [failure, setFailure] = useState<{ page: typeof list.page; error: unknown }>();
   const { page, read } = list;
   const cursor = page?.next_cursor;
   // Another for each list, one that ends where it did too: the end of a list read again may have been in view all along,
@@ -83,10 +84,13 @@ export const IntakeList = observer(function IntakeList(props: Props) {
   const readMore = useCallback(() => {
     if (!page?.next_cursor || reading.current === page) return;
     reading.current = page;
-    void followInSession(() => fetchMore(projectId, filters), { failed: refusalToast }).finally(() => {
+    setFailure(undefined);
+    void followInSession(() => fetchMore(projectId, filters), {
+      failed: (error) => setFailure({ page, error }),
+    }).finally(() => {
       if (reading.current === page) reading.current = undefined;
     });
-  }, [page, fetchMore, projectId, filters, refusalToast]);
+  }, [page, fetchMore, projectId, filters]);
   useIntersectionObserver(container, end, readMore, "20%");
 
   if (read.error !== undefined) return <ReadFailure error={read.error} onRetry={() => void read.mutate()} />;
@@ -121,12 +125,15 @@ export const IntakeList = observer(function IntakeList(props: Props) {
         ))}
       </ul>
       <div ref={setEnd}>
-        {cursor && (
-          <Loader className="mx-auto w-full space-y-4 px-2 py-4">
-            <Loader.Item height="64px" width="w-100" />
-            <Loader.Item height="64px" width="w-100" />
-          </Loader>
-        )}
+        {cursor &&
+          (failure?.page === page ? (
+            <ReadFailure error={failure.error} onRetry={readMore} />
+          ) : (
+            <Loader className="mx-auto w-full space-y-4 px-2 py-4">
+              <Loader.Item height="64px" width="w-100" />
+              <Loader.Item height="64px" width="w-100" />
+            </Loader>
+          ))}
       </div>
     </div>
   );

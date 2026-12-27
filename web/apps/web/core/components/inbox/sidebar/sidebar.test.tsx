@@ -300,13 +300,35 @@ describe("IntakeSidebar's list", () => {
     expect(rowNames()).toEqual(["WEB-1 One", "WEB-2 Two", "WEB-3 Three"]);
   });
 
-  it("says why nerve could not read the next page, keeping the rows read", async () => {
+  it("says at its end why nerve could not read the next page, keeping the rows read, and reads it again on retry", async () => {
     await render();
     await answer(await listRead(0), pageOf([one], "c-1", 2));
+    expect(placeholder()).not.toBeNull();
     await scrolledToEnd();
     (await listRead(1)).answer(problem(503, "server_busy"));
     await settled();
-    expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.server_busy" }]);
+    expect(failure()?.textContent).toContain("errors.server_busy");
+    expect([placeholder(), toasts]).toEqual([null, []]);
+    expect(rowNames()).toEqual(["WEB-1 One"]);
+    // the end has been in view all along: the browser says nothing of it
+    await act(async () => button("common.retry")!.click());
+    const again = await listRead(2);
+    expect(again.query).toMatchObject({ cursor: "c-1" });
+    expect(failure()).toBeNull();
+    expect(placeholder()).not.toBeNull();
+    await answer(again, pageOf([two], null, 2));
+    expect(rowNames()).toEqual(["WEB-1 One", "WEB-2 Two"]);
+  });
+
+  it("reads the next page again too as its end comes back into view after nerve could not", async () => {
+    await render();
+    await answer(await listRead(0), pageOf([], "c-1", 1));
+    await scrolledToEnd();
+    (await listRead(1)).answer(problem(503, "server_busy"));
+    await settled();
+    await scrolledToEnd();
+    await answer(await listRead(2), pageOf([one], null, 1));
+    expect(failure()).toBeNull();
     expect(rowNames()).toEqual(["WEB-1 One"]);
   });
 });
