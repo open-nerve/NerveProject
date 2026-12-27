@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useRef, type ComponentType } from "react";
+import { useRef, type ComponentType, type MouseEvent } from "react";
 import { observer } from "mobx-react";
 import { Link } from "react-router";
 import {
@@ -19,17 +19,13 @@ import {
 import { useTranslation } from "@nerve/i18n";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { TNameDescriptionLoader } from "@nerve/types";
-import { EIssuesStoreType } from "@nerve/types";
 import { CustomSelect } from "@nerve/ui";
-import { generateWorkItemLink } from "@nerve/utils";
 // hooks
-import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useIssues } from "@/hooks/store/use-issues";
-import { useProject } from "@/hooks/store/use-project";
 import { usePlatformOS } from "@/hooks/use-platform-os";
-import { useCopyLink } from "@/hooks/use-copy-link";
 // local imports
 import { IssueSubscriptionButton } from "../issue-detail/subscription-button";
+import { useIssueHostActions } from "../issue-detail/use-issue-host-actions";
+import type { TIssueOperations } from "../issue-detail/use-issue-operations";
 import { WorkItemDetailQuickActions } from "../issue-layouts/quick-action-dropdowns";
 import { NameDescriptionUpdateStatus } from "../issue-update-status";
 import { IconButton } from "@nerve/propel/icon-button";
@@ -66,7 +62,7 @@ type PeekOverviewHeaderProps = {
   toggleDeleteIssueModal: (value: boolean) => void;
   toggleArchiveIssueModal: (value: boolean) => void;
   toggleEditIssueModal: (value: boolean) => void;
-  handleRestoreIssue: () => Promise<void>;
+  issueOperations: Pick<TIssueOperations, "restore">;
   isSubmitting: TNameDescriptionLoader;
 };
 
@@ -83,51 +79,27 @@ export const IssuePeekOverviewHeader = observer(function IssuePeekOverviewHeader
     toggleDeleteIssueModal,
     toggleArchiveIssueModal,
     toggleEditIssueModal,
-    handleRestoreIssue,
+    issueOperations,
     isSubmitting,
   } = props;
   // ref
   const parentRef = useRef<HTMLDivElement>(null);
   const { t } = useTranslation();
-  const copyLink = useCopyLink();
-  // store hooks
-  const {
-    issue: { getIssueById },
-    removeIssue,
-    archiveIssue,
-  } = useIssueDetail();
   const { isMobile } = usePlatformOS();
-  const { getProjectIdentifierById } = useProject();
-  // derived values
-  const issueDetails = getIssueById(issueId);
-  const currentMode = PEEK_OPTIONS.find((m) => m.key === peekMode);
-  const projectIdentifier = getProjectIdentifierById(issueDetails?.project_id);
-  const {
-    issues: { removeIssue: removeArchivedIssue },
-  } = useIssues(EIssuesStoreType.ARCHIVED);
-
-  const workItemLink = generateWorkItemLink({
+  const { issue, link, handleCopyLink, ...actions } = useIssueHostActions(issueOperations, {
     workspaceSlug,
-    projectId: issueDetails?.project_id,
+    projectId,
     issueId,
-    projectIdentifier,
-    sequenceId: issueDetails?.sequence_id,
+    onDeleted: removeRoutePeekId,
+    onRestored: removeRoutePeekId,
   });
+  // derived values
+  const currentMode = PEEK_OPTIONS.find((m) => m.key === peekMode);
 
-  const handleCopyText = async (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleCopyText = (e: MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     e.preventDefault();
-    await copyLink(workItemLink, t("common.copied_to_clipboard"));
-  };
-
-  const handleDeleteIssue = async () => {
-    const deleteIssue = issueDetails?.archived_at ? removeArchivedIssue : removeIssue;
-    await deleteIssue(workspaceSlug, projectId, issueId);
-    removeRoutePeekId();
-  };
-
-  const handleArchiveIssue = async () => {
-    await archiveIssue(workspaceSlug, projectId, issueId);
+    void handleCopyLink();
   };
 
   return (
@@ -144,7 +116,7 @@ export const IssuePeekOverviewHeader = observer(function IssuePeekOverviewHeader
         </Tooltip>
 
         <Tooltip label={t("issue.open_in_full_screen")} disabled={isMobile}>
-          <Link aria-label={t("issue.open_in_full_screen")} to={workItemLink} onClick={() => removeRoutePeekId()}>
+          <Link aria-label={t("issue.open_in_full_screen")} to={link} onClick={() => removeRoutePeekId()}>
             <DragDropOutline className="h-4 w-4 text-tertiary hover:text-secondary" />
           </Link>
         </Tooltip>
@@ -191,14 +163,12 @@ export const IssuePeekOverviewHeader = observer(function IssuePeekOverviewHeader
               aria-label={t("common.actions.copy_link")}
             />
           </Tooltip>
-          {issueDetails && (
+          {issue && (
             <WorkItemDetailQuickActions
               parentRef={parentRef}
-              issue={issueDetails}
-              handleDelete={handleDeleteIssue}
-              handleArchive={handleArchiveIssue}
+              issue={issue}
+              {...actions}
               onArchiveConfirmed={removeRoutePeekId}
-              handleRestore={handleRestoreIssue}
               readOnly={disabled}
               toggleDeleteIssueModal={toggleDeleteIssueModal}
               toggleArchiveIssueModal={toggleArchiveIssueModal}
