@@ -4227,14 +4227,6 @@
     },
     {
       "rule": "site-storage",
-      "path": "web/apps/web/core/lib/auth/api-client.ts",
-      "match": "localStorage",
-      "count": 1,
-      "reason": "onStorage 只拿它比对 storage 事件的 storageArea，不读也不写；事件来了，浏览器就许本站用它",
-      "until": "M9"
-    },
-    {
-      "rule": "site-storage",
       "path": "web/apps/web/core/lib/stale-asset-error.ts",
       "match": "sessionStorage",
       "count": 2,
