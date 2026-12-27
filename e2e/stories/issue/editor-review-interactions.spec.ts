@@ -451,6 +451,7 @@ test("C12 (review): comments out of sight can be searched and linked to, and are
     "<table><tbody><tr><th><p>a</p></th><th><p>b</p></th></tr><tr><td><p>c</p></td><td><p>d</p><p>e</p></td></tr></tbody></table>",
     "<p>above</p><image-component></image-component>",
   ])
+    // eslint-disable-next-line no-await-in-loop -- they are shown in the order they are made in
     comments.push((await createIssueComment(api, seed.member.token, issue.id, html)).id);
   const watch = await openIssueDetail(page, seed, issue);
   const frame = (id: string) => page.locator(`[id="editor-container-${id}"]`);
@@ -458,7 +459,7 @@ test("C12 (review): comments out of sight can be searched and linked to, and are
   const kinds = comments.slice(10);
   await expect(frame(kinds.at(-1)!)).toContainText("above");
   await expect(editor(comments[0]!)).toHaveCount(1);
-  for (const id of kinds) await expect(editor(id)).toHaveCount(0);
+  await Promise.all(kinds.map((id) => expect(editor(id)).toHaveCount(0)));
   await expect(frame(kinds[3]!).locator(".mention-component")).toHaveText([/^@\S/, /^@\S/, /^@\S/]);
 
   // each height that a frame of the page is drawn with, from here on
@@ -487,11 +488,13 @@ test("C12 (review): comments out of sight can be searched and linked to, and are
   await expect(editor(kinds[0]!)).toHaveCount(1);
 
   for (const id of kinds) {
+    // eslint-disable-next-line no-await-in-loop -- one page scrolls to them, one after another
     await frame(id).scrollIntoViewIfNeeded();
+    // eslint-disable-next-line no-await-in-loop -- as above
     await expect(editor(id)).toBeVisible();
   }
   await transitionsEnded(page.locator("body"));
-  const drawn = await heights.evaluate((seen) => Object.values(seen).map((each) => [...each]));
+  const drawn = await heights.evaluate((seen) => Object.values(seen).map((each) => Array.from(each)));
   expect(
     drawn.map((each) => each.length),
     JSON.stringify(drawn)
