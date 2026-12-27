@@ -11,13 +11,16 @@ export function useSending() {
   const out = useRef(false);
   const [sending, setSending] = useState(false);
   const isOut = useCallback(() => out.current, []);
-  /** Settles as request does, all that follows nerve's answer in it included. */
-  const send = useCallback(async (request: () => Promise<unknown>): Promise<void> => {
-    if (out.current) return;
+  /**
+   * Settles as request does, all that follows nerve's answer in it included, with what it gives; with nothing while
+   * another is out.
+   */
+  const send = useCallback(async <T>(request: () => Promise<T>): Promise<T | undefined> => {
+    if (out.current) return undefined;
     out.current = true;
     setSending(true);
     try {
-      await request();
+      return await request();
     } finally {
       out.current = false;
       setSending(false);

@@ -22,15 +22,17 @@ beforeEach(async () => {
 afterEach(() => act(async () => root.unmount()));
 
 it("sends nothing while the last is out, though asked before the page has shown it", async () => {
-  const [first, second] = [heldChange<void>(), vi.fn(async () => undefined)];
+  const [first, second] = [heldChange<string>(), vi.fn(async () => "second")];
+  let given: Promise<unknown>[] = [];
   await act(async () => {
-    void control.send(() => first.sent);
+    given = [control.send(() => first.sent)];
     expect([control.isOut(), control.sending]).toEqual([true, false]);
-    void control.send(second);
+    given.push(control.send(second));
   });
   expect([control.sending, second.mock.calls.length]).toEqual([true, 0]);
-  await act(async () => first.answer());
+  await act(async () => first.answer("first"));
   expect([control.isOut(), control.sending]).toEqual([false, false]);
+  expect(await Promise.all(given)).toEqual(["first", undefined]);
   await act(() => control.send(second));
   expect(second).toHaveBeenCalledOnce();
 });

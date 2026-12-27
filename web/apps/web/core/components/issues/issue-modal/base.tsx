@@ -19,6 +19,7 @@ import { ContentCopy, CopyNotice } from "./content-copy";
 import { StoreContext } from "@/hooks/store/store-context";
 import { joinUrlPath } from "@nerve/utils";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
+import { useSending } from "@/hooks/use-sending";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { EIssuesStoreType } from "@nerve/types";
 import type { EditorRefApi } from "@nerve/editor";
@@ -61,12 +62,13 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   // ref
   const issueTitleRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<EditorRefApi>(null);
-  /** A command of the form is out: known at once, before the form shows it (pending). */
-  const isOut = useRef(false);
   // states
   const [createMore, setCreateMore] = useState(false);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
-  const [pending, setPending] = useState<IssueFormCommand>();
+  // one command of the form at a time; the last sent, which is pending while it is out
+  const { sending, isOut, send } = useSending();
+  const [command, setCommand] = useState<IssueFormCommand>();
+  const pending = sending ? command : undefined;
   // store hooks
   const { t } = useTranslation();
   const refuse = useRefusalToast();
@@ -243,18 +245,11 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     } else issueTitleRef.current?.focus();
     return true;
   };
-  /** Runs one command of the form at a time; none, and nothing for its outcome, while another is out. */
-  const runOne = async <T,>(kind: IssueFormCommand, command: () => Promise<T>): Promise<T | undefined> => {
-    if (isOut.current) return undefined;
-    isOut.current = true;
-    setPending(kind);
-    try {
-      return await command();
-    } finally {
-      isOut.current = false;
-      setPending(undefined);
-    }
-  };
+  const run = <T,>(kind: IssueFormCommand, request: () => Promise<T>): Promise<T | undefined> =>
+    send(() => {
+      setCommand(kind);
+      return request();
+    });
 
   // don't open the modal outside a workspace or if there are no projects
   if (
@@ -279,11 +274,11 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     },
     onClose: finishClose,
     onSubmit: async (payload, saveDraft = isDraft, options) =>
-      (await runOne((saveDraft && !isDraft) || options?.closeAfterSave ? "save draft" : "save", () =>
+      (await run((saveDraft && !isDraft) || options?.closeAfterSave ? "save draft" : "save", () =>
         executeFormSubmit(payload, saveDraft, options)
       )) ?? false,
     pending,
-    onPublish: (payload, options) => runOne("publish", () => executePublish(payload, options)),
+    onPublish: (payload, options) => run("publish", () => executePublish(payload, options)),
     workspaceSlug,
     projectId: activeProjectId,
     isCreateMoreToggleEnabled: createMore,
@@ -305,7 +300,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       {...commonIssueModalProps}
       isOpen={isOpen}
       promptToSaveDraft={withDraftIssueWrapper && draftIssues.canRead(workspaceSlug)}
-      isBusy={() => isOut.current}
+      isBusy={isOut}
     />
   );
 });
