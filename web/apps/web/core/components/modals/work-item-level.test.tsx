@@ -47,7 +47,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   tab = await issueStoreTab();
-  commands = new CommandPaletteStore();
+  commands = new CommandPaletteStore({ isShortcutsListModalOpen: false });
   ui.navigate.mockReset();
   ui.remove.mockReset();
   ui.params = { workspaceSlug: "ws", projectId: "A" };

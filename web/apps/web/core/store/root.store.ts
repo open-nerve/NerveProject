@@ -83,7 +83,8 @@ export class RootStore {
    */
   constructor(api: ApiClient, before?: Pick<RootStore, "instance" | "router" | "theme">) {
     this.router = before?.router ?? new RouterStore();
-    this.commandPalette = new CommandPaletteStore();
+    this.powerK = new PowerKStore();
+    this.commandPalette = new CommandPaletteStore(this.powerK);
     this.instance = before?.instance ?? new InstanceStore();
     this.user = new UserStore(this, api);
     this.theme = before?.theme ?? new ThemeStore();
@@ -94,6 +95,7 @@ export class RootStore {
     this.memberRoot = new MemberRootStore(this, api);
     this.planning = new PlanningStore(this, api);
     this.views = new ViewStore(this, api);
+    // after the views, whose read (fetchView) its pages' drafts take as they are made
     this.issue = new IssueRootStore(this, api);
     this.asset = new RootAssetStore(this, api);
     this.state = new StateStore(this, api);
@@ -102,7 +104,6 @@ export class RootStore {
     this.favorites = new FavoriteStore(api);
     this.recentVisits = new RecentVisitStore(api);
     this.workItemFilters = new WorkItemFilterStore();
-    this.powerK = new PowerKStore();
   }
 
   /**

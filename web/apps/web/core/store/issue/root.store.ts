@@ -46,7 +46,7 @@ import { IntakeStore } from "./intake/intake.store";
 
 import { IssueApiService } from "@/services/issue/issue-api.service";
 import { IssueListService } from "@/services/issue/issue-list.service";
-import { IssueSearchService } from "@/services/issue/issue-search.service";
+import { IssueSearchService, type IssueSearchQuery } from "@/services/issue/issue-search.service";
 import { CyclePreferencesService } from "@/services/planning/cycle-preferences.service";
 import { ModulePreferencesService } from "@/services/planning/module-preferences.service";
 import { SessionChangedError } from "@/lib/auth/token-manager";
@@ -57,6 +57,7 @@ import { ListCatalog } from "./helpers/issue-list-catalog";
 import { PermissionReads } from "./permission-reads";
 import { DetailResource, type DetailRegistration } from "./issue-details/resource";
 import { IssueRetention } from "./issue-retention";
+import { IssueSearch } from "./issue-search";
 import { IssueDetailService } from "@/services/issue/issue-detail.service";
 import { IssueCommentService } from "@/services/issue/issue_comment.service";
 import { WorkspaceDraftService } from "@/services/issue/workspace_draft.service";
@@ -272,6 +273,10 @@ export class IssueRootStore {
     return () => {
       this.lists.delete(list);
     };
+  }
+  /** A search of a workspace's work items, which who asks for it reads, and disposes of with what shows it. */
+  search(workspace: { id: string; slug: string }, query: IssueSearchQuery): IssueSearch {
+    return new IssueSearch(this, workspace, query);
   }
   /** What hangs on the work items (their comments, links, relations and so on), by work item. */
   resourcesByIssue(): Map<string, DetailResource<unknown>[]> {

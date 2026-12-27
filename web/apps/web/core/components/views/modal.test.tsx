@@ -36,7 +36,6 @@ const ui = vi.hoisted(() => ({ views: new Map<string, View>(), create: vi.fn(), 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: { powerK: {} } }));
 vi.mock("@/hooks/store/use-views", () => ({
   useViews: () => ({ getViewById: (id: string) => ui.views.get(id), create: ui.create, update: ui.update }),
 }));
@@ -282,7 +281,7 @@ it.each([
 });
 
 it("is the new view's dialog that create_view opens on the project's dialogs' host, which it closes", async () => {
-  const palette = new CommandPaletteStore();
+  const palette = new CommandPaletteStore({ isShortcutsListModalOpen: false });
   ui.palette = palette;
   await act(async () =>
     root.render(

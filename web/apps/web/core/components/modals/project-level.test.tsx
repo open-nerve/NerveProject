@@ -11,7 +11,6 @@ import { ProjectLevelModals } from "./project-level";
 const palette = vi.hoisted(() => ({ store: undefined as CommandPaletteStore | undefined }));
 type Dialog = { isOpen: boolean; projectId: string };
 const shown = ({ isOpen, projectId }: Dialog, what: string) => (isOpen ? <p>{`${what} of ${projectId}`}</p> : null);
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: { powerK: {} } }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "host" } }, publicClient: {} }));
 vi.mock("@/hooks/store/use-command-palette", () => ({ useCommandPalette: () => palette.store }));
 vi.mock("@/components/cycles/modal", () => ({ CycleCreateUpdateModal: (props: Dialog) => shown(props, "cycle") }));
@@ -24,7 +23,7 @@ vi.mock("@/components/views/modal", () => ({
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
-  palette.store = new CommandPaletteStore();
+  palette.store = new CommandPaletteStore({ isShortcutsListModalOpen: false });
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

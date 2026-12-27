@@ -10,8 +10,8 @@ import { computedFn } from "mobx-utils";
 import type { TCreateModalStoreTypes } from "@nerve/constants";
 import type { TProfileSettingsTabs } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
-// lib
-import { rootStore } from "@/hooks/store/store-context";
+// store
+import type { IPowerKStore } from "@/store/power-k.store";
 
 export interface ICommandPaletteStore {
   // computed
@@ -58,7 +58,7 @@ export class CommandPaletteStore implements ICommandPaletteStore {
   };
   projectListOpenMap: Record<string, boolean> = {};
 
-  constructor() {
+  constructor(private readonly powerK: Pick<IPowerKStore, "isShortcutsListModalOpen">) {
     makeObservable(this, {
       // observable
       isCreateProjectModalOpen: observable.ref,
@@ -91,7 +91,7 @@ export class CommandPaletteStore implements ICommandPaletteStore {
       this.isCreateProjectModalOpen ||
       this.isCreateModuleModalOpen ||
       this.isCreateViewModalOpen ||
-      rootStore.powerK.isShortcutsListModalOpen ||
+      this.powerK.isShortcutsListModalOpen ||
       this.isDeleteIssueModalOpen
     );
   }
