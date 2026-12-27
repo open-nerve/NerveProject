@@ -22,15 +22,22 @@ func DeletionSubscribers(rows ScopeDeletions, jobs ScopeJobs) []shared.EventSubs
 			}
 			return rows.DeleteScopeRows(ctx, kind, e.Entity.ID, domain.DeletionStamp{At: e.OccurredAt, By: e.ActorID})
 		}},
-		{Name: "asset_scope_on_deletion", Types: []string{"project.deleted", "workspace.deleted"}, Handle: func(ctx context.Context, e shared.Event) error {
-			kind, err := assetDeletionEvent(e)
-			if err != nil {
-				return err
+		// A workspace's files go under one scope, its projects' with them.
+		shared.OnParentDeletion("asset_scope_on_deletion", func(ctx context.Context, d shared.ParentDeletion) error {
+			stamp := domain.DeletionStamp{At: d.At, By: &d.By}
+			if d.WorkspaceID != uuid.Nil() {
+				return jobs.Enqueue(ctx, domain.ScopeWorkspace, d.WorkspaceID, stamp)
 			}
-			return jobs.Enqueue(ctx, kind, e.Entity.ID, domain.DeletionStamp{At: e.OccurredAt, By: e.ActorID})
-		}},
+			for _, project := range d.Projects {
+				if err := jobs.Enqueue(ctx, domain.ScopeProject, project, stamp); err != nil {
+					return err
+				}
+			}
+			return nil
+		}),
 	}
 }
+
 func assetDeletionEvent(e shared.Event) (domain.ScopeKind, error) {
 	invalid := errors.New("invalid asset parent deletion event")
 	if e.Entity.ID == uuid.Nil() || e.OccurredAt.IsZero() || e.WorkspaceID == uuid.Nil() || (e.ActorID != nil && *e.ActorID == uuid.Nil()) {
@@ -44,14 +51,6 @@ func assetDeletionEvent(e shared.Event) (domain.ScopeKind, error) {
 	case "issue.comment_deleted":
 		if e.Entity.Kind == "issue_comment" && e.ProjectID != uuid.Nil() {
 			return domain.ScopeComment, nil
-		}
-	case "project.deleted":
-		if e.Entity.Kind == "project" && e.Entity.ID == e.ProjectID {
-			return domain.ScopeProject, nil
-		}
-	case "workspace.deleted":
-		if e.Entity.Kind == "workspace" && e.Entity.ID == e.WorkspaceID && e.ProjectID == uuid.Nil() {
-			return domain.ScopeWorkspace, nil
 		}
 	}
 	return "", invalid
