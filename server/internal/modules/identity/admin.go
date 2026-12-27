@@ -28,13 +28,13 @@ type AdminDeps struct {
 }
 
 // Admin is the server administrator's use cases, behind `nerve users`
-// (M2 design 3.17). The API shares them where it has the operation:
-// deactivation is one use case with two entries.
+// (M2 design 3.17). Deactivation writes what the API's own does
+// (app.DeactivationDeps).
 type Admin struct {
 	CreateUser    *app.CreateUser
 	ResetPassword *app.ResetPassword
 	SetEmail      *app.SetEmail
-	Deactivate    *app.Deactivate
+	Deactivate    *app.DeactivateByEmail
 	Activate      *app.Activate
 }
 
@@ -56,9 +56,10 @@ func NewAdmin(d AdminDeps) *Admin {
 		SetEmail: app.NewSetEmail(app.SetEmailDeps{
 			Accounts: store, Users: store, Sessions: store, Tx: d.Tx, Clock: d.Clock, Logger: d.Logger,
 		}),
-		Deactivate: app.NewDeactivate(app.DeactivateDeps{
-			Accounts: store, Users: store, Profiles: store, Sessions: store, Memberships: d.Memberships, Tx: d.Tx, Clock: d.Clock,
-			Logger: d.Logger,
+		Deactivate: app.NewDeactivateByEmail(app.DeactivateByEmailDeps{
+			Accounts: store,
+			Writes:   app.DeactivationDeps{Users: store, Profiles: store, Sessions: store, Memberships: d.Memberships},
+			Tx:       d.Tx, Clock: d.Clock, Logger: d.Logger,
 		}),
 		Activate: app.NewActivate(app.ActivateDeps{
 			Accounts: store, Users: store, APITokens: store, Tx: d.Tx, Clock: d.Clock, Logger: d.Logger,

@@ -294,7 +294,7 @@ func TestAcceptingAndChangingTheAddress(t *testing.T) {
 // deactivateBob is `nerve users deactivate` of bob as bootstrap wires it
 // (deactivating), over sessions and memberships.
 func (r answerRace) deactivateBob(ctx context.Context, sessions identityapp.SessionRevoker, memberships workspaceapp.AllMembershipsEnder) error {
-	_, err := deactivating(r.pool, sessions, memberships).ExecuteByEmail(ctx, "bob@example.com")
+	_, err := deactivating(r.pool, sessions, memberships).Execute(ctx, "bob@example.com")
 	return err
 }
 

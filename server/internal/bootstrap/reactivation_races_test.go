@@ -348,7 +348,7 @@ func TestReactivatingAndDeactivating(t *testing.T) {
 		defer cancel()
 		g := newGate()
 		deactivated := run(func() error {
-			_, err := deactivating(pool, gatedSessions{identitypg.New(pool), g}, workspacepg.New(pool)).ExecuteByEmail(ctx, "bob@corp.com")
+			_, err := deactivating(pool, gatedSessions{identitypg.New(pool), g}, workspacepg.New(pool)).Execute(ctx, "bob@corp.com")
 			return err
 		})
 		held(t, ctx, g, deactivated, "the deactivation")

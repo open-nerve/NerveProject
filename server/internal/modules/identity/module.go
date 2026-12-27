@@ -130,8 +130,9 @@ func New(d Deps) (*Module, error) {
 				Rules: rules, Tx: d.Tx, Clock: d.Clock, Logger: d.Logger,
 			}),
 			Deactivate: app.NewDeactivate(app.DeactivateDeps{
-				Lock: lock, Users: store, Profiles: store, Sessions: store, Memberships: d.Memberships, Tx: d.Tx, Clock: d.Clock,
-				Logger: d.Logger,
+				Lock:   lock,
+				Writes: app.DeactivationDeps{Users: store, Profiles: store, Sessions: store, Memberships: d.Memberships},
+				Tx:     d.Tx, Clock: d.Clock, Logger: d.Logger,
 			}),
 			GetProfile:    app.NewGetProfile(store),
 			UpdateProfile: app.NewUpdateProfile(store, d.Clock),

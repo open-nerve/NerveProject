@@ -410,9 +410,9 @@ M2 决策点 3 要求停用"按 Plane 的本意"拒绝唯一的管理员。Plane
   - **并发的冲突与事先的校验同一个回答**：先到的一批提交之后，后到的一批插入同一个邮箱时 `workspace_member_invites_workspace_id_email_key` 报 23505；用例把它翻译为 422 `invitations[i].email` 的 `duplicate`，`i` 是这个邮箱在请求里的下标（9.3 的"唯一约束冲突翻译为 409"的例外），整批回滚。
 
 ### 3.9 停用账户的端口（M2 交接第 6 节）
-- `identity/app` 声明端口 `MembershipDeactivator.DeactivateMemberships(ctx, userID, email) error`，由 `workspace` 模块实现，`bootstrap` 接上。`deactivate`（`identity/app/deactivate.go`）在撤销会话之后调用它：自助停用（`Execute`）和 `nerve users deactivate`（`ExecuteByEmail`）都经过这里。它返回错误时整个停用回滚。
+- `identity/app` 声明端口 `MembershipDeactivator.DeactivateMemberships(ctx, userID, email) error`，由 `workspace` 模块实现，`bootstrap` 接上。`deactivate`（`identity/app/deactivate.go`）在撤销会话之后调用它：自助停用（`Deactivate`）和 `nerve users deactivate`（`DeactivateByEmail`，两个用例共用这一步）都经过这里。它返回错误时整个停用回滚。
   - 端口不带 `now`（负责人 2026-10-04 的裁定）：实现在锁住他的全部工作区之后读时刻（3.3），邀请和成员关系都用它；账户、新手引导、会话照 M2 用事务之前读的时刻。一个停用因此在一个事务里有两个时刻，后者不早于前者（3.3）。`identity` 不取工作区的锁，把它的时刻传下去，成员关系就带着锁之前的时刻：停用等工作区的锁时提交的增长会显得比结束它的停用晚。
-- **邮箱取自锁下的账户行**：M2 的 `CredentialLock` 返回的 `LockedAccount` 只有 `{PasswordHash, Active}`（`identity/app/ports.go:95`），P6 给它加上 `Email`；`deactivate` 把锁下读到的邮箱传给 `DeactivateMemberships`（`ExecuteByEmail` 按邮箱锁住那一行，锁下的邮箱就是它）。不用事务之前读到的邮箱：其间提交的改邮箱会让停用删掉发给旧邮箱的邀请、留下发给新邮箱的（复核 M5）。
+- **邮箱取自锁下的账户行**：M2 的 `CredentialLock` 返回的 `LockedAccount` 只有 `{PasswordHash, Active}`（`identity/app/ports.go:95`），P6 给它加上 `Email`；`deactivate` 把锁下读到的邮箱传给 `DeactivateMemberships`（`DeactivateByEmail` 按邮箱锁住那一行，锁下的邮箱就是它）。不用事务之前读到的邮箱：其间提交的改邮箱会让停用删掉发给旧邮箱的邀请、留下发给新邮箱的（复核 M5）。
 - 实现按 3.6 的顺序，在 `deactivate` 已经锁住的账户行之下（约定六：列举之后他的工作区集合不会再变大）：
   - 列举他全部有效成员关系所在的工作区，按 `id` 升序锁住，按 3.7 规则 2 检查（`workspace.sole_admin`）；
   - **列举到而上锁时已不存在的工作区、项目跳过**：锁的语句带 `deleted_at IS NULL`，少返回的行就是其间被删除的，那里的成员关系已随删除结束。不答 404：约定二"读到 0 行答 404"只用于调用方点名的父行，`workspace.not_found` 也不是 `deactivateMe` 的码（复核 spike 15）；
