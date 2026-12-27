@@ -170,7 +170,8 @@ it("puts a project dropped under the last one the extended sidebar's search find
 });
 
 it("drags the rows as they are once the page has gone to one project and then to another", async () => {
-  for (const { id } of [twelve[3]!, twelve[6]!]) await act(async () => void go(`/acme/projects/${id}/issues`));
+  await act(async () => void go(`/acme/projects/${twelve[3]!.id}/issues`));
+  await act(async () => void go(`/acme/projects/${twelve[6]!.id}/issues`));
   await dropUnder(rowOf("the sidebar", 3), rowOf("the sidebar", 10));
   expect(shownIn("the sidebar")).toEqual([1, 2, 4, 5, 6, 7, 8, 9, 10, 3]);
 });

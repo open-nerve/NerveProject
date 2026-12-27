@@ -4,24 +4,12 @@
  * See the LICENSE file for details.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
-import { draggable, dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
-import { pointerOutsideOfPreview } from "@atlaskit/pragmatic-drag-and-drop/element/pointer-outside-of-preview";
-import { setCustomNativeDragPreview } from "@atlaskit/pragmatic-drag-and-drop/element/set-custom-native-drag-preview";
-import { attachInstruction, extractInstruction } from "@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item";
+import { useCallback, useEffect, useState } from "react";
 import { observer } from "mobx-react";
 import { useParams, useNavigate } from "react-router";
-import { createRoot } from "react-dom/client";
 import scrollIntoView from "smooth-scroll-into-view-if-needed";
-import {
-  ArchiveOutline,
-  ChevronRightOutline,
-  LinkOutline,
-  LogOutOutline,
-  SettingsOutline,
-} from "@makeplane/propel/icons";
-import { Disclosure, Transition } from "@headlessui/react";
+import { ChevronRightOutline } from "@makeplane/propel/icons";
+import { Transition } from "@headlessui/react";
 // nerve imports
 import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { useOutsideClickDetector } from "@nerve/hooks";
@@ -34,18 +22,20 @@ import { cn } from "@nerve/utils";
 // components
 import { openingUrlOf } from "@/components/navigation/use-navigation-items";
 import { LeaveProjectModal } from "@/components/project/leave-project-modal";
+import { ProjectMenuItems } from "@/components/project/project-menu-items";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useProject } from "@/hooks/store/use-project";
 import { useProjectPreferences } from "@/hooks/store/use-project-preferences";
 import { useUserPermissions } from "@/hooks/store/user";
+import { HIGHLIGHT_CLASS, useDropHighlight } from "@/hooks/use-drop-highlight";
+import { useLatest } from "@/hooks/use-latest";
 import { useProjectNavigationPreferences } from "@/hooks/use-navigation-preferences";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // local imports
-import { useDropHighlight } from "@/hooks/use-drop-highlight";
-import { HIGHLIGHT_CLASS } from "@/hooks/use-drop-highlight";
 import { ProjectNavigation } from "./project-navigation";
+import { useProjectRowDragAndDrop } from "./use-project-row-drag-and-drop";
 
 type Props = {
   workspaceSlug: string;
@@ -84,16 +74,11 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
   // states
   const [leaveProjectModalOpen, setLeaveProjectModal] = useState(false);
   const [isMenuActive, setIsMenuActive] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
   const isProjectListOpen = getIsProjectListOpen(projectId);
-  const [instruction, setInstruction] = useState<"DRAG_OVER" | "DRAG_BELOW" | undefined>(undefined);
   // the project's row here and the one in the other sidebar show at once, each by an id of its own
   const rowIdOf = (id: string | undefined) =>
     `${renderInExtendedSidebar ? "extended-sidebar" : "sidebar"}-${id}-${projectListType}`;
-  // refs
-  const highlightIssueOnDrop = useDropHighlight(JSON.stringify([workspaceSlug, projectId, projectListType]));
-  const projectRef = useRef<HTMLDivElement | null>(null);
-  const dragHandleRef = useRef<HTMLSpanElement | null>(null);
+  const highlightOnDrop = useDropHighlight(JSON.stringify([workspaceSlug, projectId, projectListType]));
   // router
   const { projectId: URLProjectId } = useParams();
   const navigate = useNavigate();
@@ -115,125 +100,28 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
     project?.id
   );
 
-  const handleLeaveProject = () => {
-    setLeaveProjectModal(true);
-  };
+  const { row, rowRef, gripRef, isDragging, place } = useProjectRowDragAndDrop({
+    projectId,
+    project,
+    isLastChild,
+    onDrop: (sourceId, at) => {
+      handleOnProjectDrop?.(sourceId, projectId, at);
+      highlightOnDrop(rowIdOf(sourceId));
+    },
+  });
+  const latestRow = useLatest(row);
+  useOutsideClickDetector(latestRow, () => latestRow.current?.classList.remove(HIGHLIGHT_CLASS));
 
+  // the project of the page opens, and scrolls into view
   useEffect(() => {
-    const element = projectRef.current;
-    const dragHandleElement = dragHandleRef.current;
-
-    if (!element) return;
-
-    return combine(
-      draggable({
-        element,
-        dragHandle: dragHandleElement ?? undefined,
-        getInitialData: () => ({ id: projectId, dragInstanceId: "PROJECTS" }),
-        onDragStart: () => {
-          setIsDragging(true);
-        },
-        onDrop: () => {
-          setIsDragging(false);
-        },
-        onGenerateDragPreview: ({ nativeSetDragImage }) => {
-          // Add a custom drag image
-          setCustomNativeDragPreview({
-            getOffset: pointerOutsideOfPreview({ x: "0px", y: "0px" }),
-            render: ({ container }) => {
-              const root = createRoot(container);
-              root.render(
-                <div className="flex items-center rounded-sm bg-surface-1 p-1 pr-2 text-13">
-                  <div className="grid size-4 flex-shrink-0 place-items-center">
-                    {project && <Logo logo={project?.logo_props} />}
-                  </div>
-                  <p className="truncate text-secondary">{project?.name}</p>
-                </div>
-              );
-              return () => root.unmount();
-            },
-            nativeSetDragImage,
-          });
-        },
-      }),
-      dropTargetForElements({
-        element,
-        canDrop: ({ source }) => source?.data?.id !== projectId && source?.data?.dragInstanceId === "PROJECTS",
-        getData: ({ input, element: targetElement }) => {
-          const data = { id: projectId };
-
-          // attach instruction for last in list
-          return attachInstruction(data, {
-            input,
-            element: targetElement,
-            currentLevel: 0,
-            indentPerLevel: 0,
-            mode: isLastChild ? "last-in-group" : "standard",
-          });
-        },
-        onDrag: ({ self }) => {
-          const extractedInstruction = extractInstruction(self?.data)?.type;
-          // check if the highlight is to be shown above or below
-          setInstruction(
-            extractedInstruction
-              ? extractedInstruction === "reorder-below" && isLastChild
-                ? "DRAG_BELOW"
-                : "DRAG_OVER"
-              : undefined
-          );
-        },
-        onDragLeave: () => {
-          setInstruction(undefined);
-        },
-        onDrop: ({ self, source }) => {
-          setInstruction(undefined);
-          const extractedInstruction = extractInstruction(self?.data)?.type;
-          const currentInstruction = extractedInstruction
-            ? extractedInstruction === "reorder-below" && isLastChild
-              ? "DRAG_BELOW"
-              : "DRAG_OVER"
-            : undefined;
-          if (!currentInstruction) return;
-
-          const sourceId = source?.data?.id as string | undefined;
-          const destinationId = self?.data?.id as string | undefined;
-
-          handleOnProjectDrop?.(sourceId, destinationId, currentInstruction === "DRAG_BELOW" ? "after" : "before");
-
-          highlightIssueOnDrop(rowIdOf(sourceId));
-        },
-      })
-    );
-    // oxlint-disable-next-line eslint-plugin-react-hooks/exhaustive-deps
-  }, [projectId, isLastChild, projectListType, handleOnProjectDrop, highlightIssueOnDrop]);
-
-  useOutsideClickDetector(projectRef, () => projectRef?.current?.classList?.remove(HIGHLIGHT_CLASS));
-
-  useEffect(() => {
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
-
-    if (URLProjectId === project?.id) {
-      setIsProjectListOpen(true);
-      // Scroll to active project
-      if (projectRef.current) {
-        timeoutId = setTimeout(() => {
-          if (projectRef.current) {
-            scrollIntoView(projectRef.current, {
-              behavior: "smooth",
-              block: "center",
-              scrollMode: "if-needed",
-            });
-          }
-        }, 200);
-      }
-    }
-
-    return () => {
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-      }
-    };
-  }, [URLProjectId, project?.id, setIsProjectListOpen]);
+    if (URLProjectId !== project?.id) return;
+    setIsProjectListOpen(true);
+    const timeoutId = setTimeout(() => {
+      if (latestRow.current)
+        scrollIntoView(latestRow.current, { behavior: "smooth", block: "center", scrollMode: "if-needed" });
+    }, 200);
+    return () => clearTimeout(timeoutId);
+  }, [URLProjectId, project?.id, setIsProjectListOpen, latestRow]);
 
   if (!project) return null;
 
@@ -261,153 +149,128 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
   return (
     <>
       <LeaveProjectModal project={project} isOpen={leaveProjectModalOpen} onClose={() => setLeaveProjectModal(false)} />
-      <Disclosure key={`${project.id}_${URLProjectId}`} defaultOpen={isProjectListOpen} as="div">
+      <div
+        id={rowIdOf(projectId)}
+        className={cn("relative", {
+          "bg-layer-1 opacity-60": isDragging,
+        })}
+        ref={rowRef}
+      >
+        <DropIndicator classNames="absolute top-0" isVisible={place === "before"} />
         <div
-          id={rowIdOf(projectId)}
-          className={cn("relative", {
-            "bg-layer-1 opacity-60": isDragging,
-          })}
-          ref={projectRef}
+          className={cn(
+            "group/project-item relative flex w-full items-center rounded-md px-2 py-1.5 text-primary hover:bg-layer-transparent-hover",
+            {
+              "bg-surface-2": isMenuActive,
+              "bg-layer-transparent-active": shouldHighlightProject,
+            }
+          )}
         >
-          <DropIndicator classNames="absolute top-0" isVisible={instruction === "DRAG_OVER"} />
-          <div
-            className={cn(
-              "group/project-item relative flex w-full items-center rounded-md px-2 py-1.5 text-primary hover:bg-layer-transparent-hover",
-              {
-                "bg-surface-2": isMenuActive,
-                "bg-layer-transparent-active": shouldHighlightProject,
-              }
-            )}
+          <Tooltip
+            label={project.sort_order === null ? t("join_the_project_to_rearrange") : t("drag_to_rearrange")}
+            align="end"
+            disabled={isDragging || isMobile}
           >
-            <Tooltip
-              label={project.sort_order === null ? t("join_the_project_to_rearrange") : t("drag_to_rearrange")}
-              align="end"
-              disabled={isDragging || isMobile}
+            {/* the pointer's grip, no control of the keyboard's */}
+            <span
+              className={cn(
+                "absolute top-1/2 -left-3 hidden -translate-y-1/2 cursor-grab items-center justify-center rounded-sm text-placeholder group-hover/project-item:flex",
+                {
+                  "cursor-not-allowed opacity-60": project.sort_order === null,
+                  "cursor-grabbing": isDragging,
+                  flex: isMenuActive || renderInExtendedSidebar,
+                }
+              )}
+              ref={gripRef}
             >
-              {/* the pointer's grip, no control of the keyboard's */}
-              <span
+              <DragHandle className="bg-transparent" />
+            </span>
+          </Tooltip>
+          <>
+            <ControlLink
+              href={openingUrl}
+              className="flex flex-grow truncate"
+              onClick={handleItemClick}
+              // the row's one stop, named by the project: in the accordion it opens and closes the project's pages
+              aria-expanded={isAccordionMode ? isProjectListOpen : undefined}
+            >
+              <div className="flex w-full flex-grow items-center gap-1.5 text-left select-none">
+                <div className="grid size-4 flex-shrink-0 place-items-center">
+                  <Logo logo={project.logo_props} size={16} />
+                </div>
+                <p className="truncate text-13 font-medium text-secondary">{project.name}</p>
+              </div>
+            </ControlLink>
+            <div className="flex items-center gap-1">
+              <CustomMenu
+                ellipsis
+                buttonClassName="text-placeholder"
+                menuButtonOnClick={() => setIsMenuActive(true)}
                 className={cn(
-                  "absolute top-1/2 -left-3 hidden -translate-y-1/2 cursor-grab items-center justify-center rounded-sm text-placeholder group-hover/project-item:flex",
+                  "pointer-events-none flex-shrink-0 opacity-0 group-hover/project-item:pointer-events-auto group-hover/project-item:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100",
                   {
-                    "cursor-not-allowed opacity-60": project.sort_order === null,
-                    "cursor-grabbing": isDragging,
-                    flex: isMenuActive || renderInExtendedSidebar,
+                    "pointer-events-auto opacity-100": isMenuActive,
                   }
                 )}
-                ref={dragHandleRef}
+                placement="bottom-start"
+                ariaLabel={t("aria_labels.projects_sidebar.project_quick_actions", { name: project.name })}
+                closeOnSelect
+                onMenuClose={() => setIsMenuActive(false)}
               >
-                <DragHandle className="bg-transparent" />
-              </span>
-            </Tooltip>
-            <>
-              <ControlLink
-                href={openingUrl}
-                className="flex flex-grow truncate"
-                onClick={handleItemClick}
-                // the row's one stop, named by the project: in the accordion it opens and closes the project's pages
-                aria-expanded={isAccordionMode ? isProjectListOpen : undefined}
-              >
-                <div className="flex w-full flex-grow items-center gap-1.5 text-left select-none">
-                  <div className="grid size-4 flex-shrink-0 place-items-center">
-                    <Logo logo={project.logo_props} size={16} />
-                  </div>
-                  <p className="truncate text-13 font-medium text-secondary">{project.name}</p>
-                </div>
-              </ControlLink>
-              <div className="flex items-center gap-1">
-                <CustomMenu
-                  ellipsis
-                  buttonClassName="text-placeholder"
-                  menuButtonOnClick={() => setIsMenuActive(true)}
-                  className={cn(
-                    "pointer-events-none flex-shrink-0 opacity-0 group-hover/project-item:pointer-events-auto group-hover/project-item:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100",
-                    {
-                      "pointer-events-auto opacity-100": isMenuActive,
-                    }
+                <ProjectMenuItems
+                  workspaceSlug={workspaceSlug}
+                  projectId={projectId}
+                  isAuthorized={isAuthorized}
+                  onCopyLink={handleCopyText}
+                  onLeave={() => setLeaveProjectModal(true)}
+                  goTo={goTo}
+                />
+              </CustomMenu>
+              {isAccordionMode && (
+                <IconButton
+                  variant="ghost"
+                  size="sm"
+                  icon={ChevronRightOutline}
+                  onClick={() => setIsProjectListOpen(!isProjectListOpen)}
+                  // the row's link opens and closes the project as this does: the pointer's alone
+                  tabIndex={-1}
+                  className={cn("hidden text-placeholder group-hover/project-item:inline-flex", {
+                    "inline-flex": isMenuActive,
+                  })}
+                  iconClassName={cn("transition-transform", {
+                    "rotate-90": isProjectListOpen,
+                  })}
+                  aria-label={t(
+                    isProjectListOpen
+                      ? "aria_labels.projects_sidebar.close_project_menu"
+                      : "aria_labels.projects_sidebar.open_project_menu"
                   )}
-                  placement="bottom-start"
-                  ariaLabel={t("aria_labels.projects_sidebar.project_quick_actions", { name: project.name })}
-                  closeOnSelect
-                  onMenuClose={() => setIsMenuActive(false)}
-                >
-                  <CustomMenu.MenuItem onClick={handleCopyText}>
-                    <span className="flex items-center justify-start gap-2">
-                      <LinkOutline className="h-3.5 w-3.5 stroke-[1.5]" />
-                      <span>{t("copy_link")}</span>
-                    </span>
-                  </CustomMenu.MenuItem>
-                  {isAuthorized && (
-                    <CustomMenu.MenuItem
-                      onClick={() => goTo(`/${workspaceSlug}/projects/${project?.id}/archives/issues`)}
-                    >
-                      <div className="flex cursor-pointer items-center justify-start gap-2">
-                        <ArchiveOutline className="h-3.5 w-3.5 stroke-[1.5]" />
-                        <span>{t("archives")}</span>
-                      </div>
-                    </CustomMenu.MenuItem>
-                  )}
-                  <CustomMenu.MenuItem onClick={() => goTo(`/${workspaceSlug}/settings/projects/${project?.id}`)}>
-                    <div className="flex cursor-pointer items-center justify-start gap-2">
-                      <SettingsOutline className="h-3.5 w-3.5 stroke-[1.5]" />
-                      <span>{t("settings")}</span>
-                    </div>
-                  </CustomMenu.MenuItem>
-                  {/* leave project */}
-                  {!isAuthorized && (
-                    <CustomMenu.MenuItem onClick={handleLeaveProject}>
-                      <div className="flex items-center justify-start gap-2">
-                        <LogOutOutline className="h-3.5 w-3.5 stroke-[1.5]" />
-                        <span>{t("leave_project")}</span>
-                      </div>
-                    </CustomMenu.MenuItem>
-                  )}
-                </CustomMenu>
-                {isAccordionMode && (
-                  <IconButton
-                    variant="ghost"
-                    size="sm"
-                    icon={ChevronRightOutline}
-                    onClick={() => setIsProjectListOpen(!isProjectListOpen)}
-                    // the row's link opens and closes the project as this does: the pointer's alone
-                    tabIndex={-1}
-                    className={cn("hidden text-placeholder group-hover/project-item:inline-flex", {
-                      "inline-flex": isMenuActive,
-                    })}
-                    iconClassName={cn("transition-transform", {
-                      "rotate-90": isProjectListOpen,
-                    })}
-                    aria-label={t(
-                      isProjectListOpen
-                        ? "aria_labels.projects_sidebar.close_project_menu"
-                        : "aria_labels.projects_sidebar.open_project_menu"
-                    )}
-                  />
-                )}
-              </div>
-            </>
-          </div>
-          {isAccordionMode && (
-            <Transition
-              as="div"
-              show={isProjectListOpen}
-              enter="transition duration-100 ease-out"
-              enterFrom="transform scale-95 opacity-0"
-              enterTo="transform scale-100 opacity-100"
-              leave="transition duration-75 ease-out"
-              leaveFrom="transform scale-100 opacity-100"
-              leaveTo="transform scale-95 opacity-0"
-            >
-              {isProjectListOpen && (
-                <Disclosure.Panel as="div" className="relative mt-1 mb-1.5 flex flex-col gap-0.5 pl-6">
-                  <div className="absolute top-0 bottom-1 left-[15px] w-[1px] bg-layer-3" />
-                  <ProjectNavigation workspaceSlug={workspaceSlug} projectId={projectId} />
-                </Disclosure.Panel>
+                />
               )}
-            </Transition>
-          )}
-          {isLastChild && <DropIndicator isVisible={instruction === "DRAG_BELOW"} />}
+            </div>
+          </>
         </div>
-      </Disclosure>
+        {isAccordionMode && (
+          <Transition
+            as="div"
+            show={isProjectListOpen}
+            enter="transition duration-100 ease-out"
+            enterFrom="transform scale-95 opacity-0"
+            enterTo="transform scale-100 opacity-100"
+            leave="transition duration-75 ease-out"
+            leaveFrom="transform scale-100 opacity-100"
+            leaveTo="transform scale-95 opacity-0"
+          >
+            {isProjectListOpen && (
+              <div className="relative mt-1 mb-1.5 flex flex-col gap-0.5 pl-6">
+                <div className="absolute top-0 bottom-1 left-[15px] w-[1px] bg-layer-3" />
+                <ProjectNavigation workspaceSlug={workspaceSlug} projectId={projectId} />
+              </div>
+            )}
+          </Transition>
+        )}
+        {isLastChild && <DropIndicator isVisible={place === "after"} />}
+      </div>
     </>
   );
 });
