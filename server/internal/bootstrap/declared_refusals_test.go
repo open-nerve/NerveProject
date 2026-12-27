@@ -145,6 +145,7 @@ func TestAHostRefusesAFileItMayNotShow(t *testing.T) {
 			declaredRefusal{"a new submission's image", "bob", http.MethodPost, intakePath(w.web),
 				fmt.Sprintf(`{"name":"With an image","description_html":%q}`, issueImageHTML(uuid.NewV7())), 404, "asset.not_found"},
 			declaredRefusal{"a submission's image", "bob", http.MethodPatch, intakeItemPath(submitted), html("description_html", uuid.NewV7()), 404, "asset.not_found"},
+			declaredRefusal{"a comment's image", "bob", http.MethodPatch, commentPath(comment.ID), html("comment_html", uuid.NewV7()), 404, "asset.not_found"},
 		)
 	})
 	// A host that takes a file lets go of the one before under the same

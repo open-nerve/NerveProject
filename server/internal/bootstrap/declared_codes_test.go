@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -21,14 +22,22 @@ import (
 //
 // The test's name is what lets a run of some of the tests, as each shard is,
 // check its own lines (checkAnsweredCodes). A code that several tests have
-// answered names one of them, any that has it answered every time.
+// answered names one of them, any that has it answered every time, before one
+// that needs the mark planted.
 const answeredCodesFile = "testdata/answered_codes.txt"
+
+// planted ends the line of a test that writes by SQL a row no request leaves:
+// one of an older version or another configuration, or one that the use cases
+// never write. The app answers the code itself, so the check is there; that a
+// client comes to it the line does not say.
+const planted = "planted"
 
 // declaredCode is a problem code an operation declares.
 type declaredCode struct{ operation, code string }
 
 // unansweredCodes are the declared codes that no test has the app answer,
-// each with why.
+// each with why. A test that a reason names is one of this package or of
+// outbound.
 var unansweredCodes = map[declaredCode]string{
 	{"createWebhook", "webhook.url_unresolvable"}: resolverIsNotAsked,
 	{"updateWebhook", "webhook.url_unresolvable"}: resolverIsNotAsked,
@@ -48,9 +57,9 @@ func answeredCodes(file string) (map[declaredCode]string, error) {
 	}
 	tests, lines := map[declaredCode]string{}, strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
 	for _, line := range lines {
-		f := strings.Split(line, " ")
+		f := strings.Split(strings.TrimSuffix(line, " "+planted), " ")
 		if len(f) != 3 || tests[declaredCode{f[0], f[1]}] != "" {
-			return nil, fmt.Errorf("%s: %q is not an operation, a code and a test, or is there twice", file, line)
+			return nil, fmt.Errorf("%s: %q is not an operation, a code and a test, with or without %s, or is there twice", file, line, planted)
 		}
 		tests[declaredCode{f[0], f[1]}] = f[2]
 	}
@@ -60,10 +69,13 @@ func answeredCodes(file string) (map[declaredCode]string, error) {
 	return tests, nil
 }
 
+var testName = regexp.MustCompile(`\bTest[A-Z]\w*`)
+
 // declaredCodeViolations are the declared codes with neither a test nor a
-// reason, and the lines and reasons for what is not declared, not a test, or
-// has both.
-func declaredCodeViolations(ops []apitest.Operation, answered, unanswered map[declaredCode]string, tests map[string]bool) []string {
+// reason, the lines and reasons for what is not declared, not a test, or has
+// both, and the reasons that name a test neither of tests, this package's,
+// nor of elsewhere.
+func declaredCodeViolations(ops []apitest.Operation, answered, unanswered map[declaredCode]string, tests, elsewhere map[string]bool) []string {
 	var found []string
 	declared := map[declaredCode]bool{}
 	for _, op := range ops {
@@ -84,9 +96,14 @@ func declaredCodeViolations(ops []apitest.Operation, answered, unanswered map[de
 			found = append(found, fmt.Sprintf("%s has %s for %s of %s, which no test of the package is", answeredCodesFile, d.code, d.operation, test))
 		}
 	}
-	for d := range unanswered {
+	for d, why := range unanswered {
 		if !declared[d] || answered[d] != "" {
 			found = append(found, fmt.Sprintf("unansweredCodes has %s for %s, which does not declare it, or has a test", d.code, d.operation))
+		}
+		for _, test := range testName.FindAllString(why, -1) {
+			if !tests[test] && !elsewhere[test] {
+				found = append(found, fmt.Sprintf("unansweredCodes' reason of %s for %s names %s, a test neither of this package nor of outbound", d.code, d.operation, test))
+			}
 		}
 	}
 	slices.Sort(found)
@@ -99,7 +116,7 @@ func TestEveryDeclaredCodeIsAnsweredByTheApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, v := range declaredCodeViolations(apitest.Load(t).Operations(), answered, unansweredCodes, packageTests(t, ".")) {
+	for _, v := range declaredCodeViolations(apitest.Load(t).Operations(), answered, unansweredCodes, packageTests(t, "."), packageTests(t, "../platform/outbound")) {
 		t.Error(v)
 	}
 }
@@ -127,23 +144,25 @@ func answersMissed(answered, unanswered map[declaredCode]string, ran func(test s
 // test that passed did not have the app answer what answeredCodesFile says it
 // does. TestMain asks it once every test is done, parallel ones too. A run
 // that failed says so already; one of parts of tests (a pattern with a slash,
-// -skip, -short) or of none (-list) shows nothing.
+// -skip, -short) or of none (-list) shows nothing. What it finds starts as a
+// failed test does, which is what one looks for in a shard's output.
 func checkAnsweredCodes(code int) int {
 	run := flag.Lookup("test.run").Value.String()
 	if code != 0 || testing.Short() || strings.Contains(run, "/") || flag.Lookup("test.skip").Value.String() != "" ||
 		flag.Lookup("test.list").Value.String() != "" {
 		return code
 	}
-	answered, err := answeredCodes(answeredCodesFile)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
+	var found []string
+	if answered, err := answeredCodes(answeredCodesFile); err != nil {
+		found = []string{err.Error()}
+	} else {
+		found = answersMissed(answered, unansweredCodes, regexp.MustCompile(run).MatchString, apitest.Answers())
 	}
-	found := answersMissed(answered, unansweredCodes, regexp.MustCompile(run).MatchString, apitest.Answers())
-	for _, v := range found {
-		fmt.Fprintln(os.Stderr, v)
+	if len(found) == 0 {
+		return 0
 	}
-	return min(len(found), 1)
+	fmt.Fprintf(os.Stderr, "--- FAIL: checkAnsweredCodes, once every test was done\n    %s\n", strings.Join(found, "\n    "))
+	return 1
 }
 
 // Each check fails on its counterexample.
@@ -151,7 +170,7 @@ func TestTheChecksOfTheAnsweredCodesCatchEachGap(t *testing.T) {
 	t.Parallel()
 	ops := []apitest.Operation{{ID: "getThing", Problems: []string{"thing.not_found"}}}
 	get := declaredCode{"getThing", "thing.not_found"}
-	line, none, tests := map[declaredCode]string{get: "TestGet"}, map[declaredCode]string{}, map[string]bool{"TestGet": true}
+	line, none, tests, elsewhere := map[declaredCode]string{get: "TestGet"}, map[declaredCode]string{}, map[string]bool{"TestGet": true}, map[string]bool{"TestAdmit": true}
 	with := func(m map[declaredCode]string, d declaredCode, v string) map[declaredCode]string {
 		m = maps.Clone(m)
 		m[d] = v
@@ -168,12 +187,32 @@ func TestTheChecksOfTheAnsweredCodesCatchEachGap(t *testing.T) {
 		{"a test that is not there", with(line, get, "TestGone"), none, "of TestGone, which no test of the package is"},
 		{"a line for a code not declared", with(line, declaredCode{"getThing", "thing.gone"}, "TestGet"), none, "has thing.gone for getThing, which does not declare it"},
 		{"a reason for a code not declared", line, map[declaredCode]string{{"getThing", "thing.gone"}: "why"}, "unansweredCodes has thing.gone for getThing"},
-		{"both", line, line, "unansweredCodes has thing.not_found for getThing"},
+		{"both", line, map[declaredCode]string{get: "why"}, "unansweredCodes has thing.not_found for getThing"},
+		{"a reason naming tests here and in another package", none, map[declaredCode]string{get: "TestGet's, and outbound's TestAdmit's"}, ""},
+		{"a reason naming a test that is not there", none, map[declaredCode]string{get: "TestGet's, and outbound's TestGone's"}, "names TestGone, a test neither of this package nor of outbound"},
 	} {
 		t.Run("registry: "+tt.name, func(t *testing.T) {
-			got := declaredCodeViolations(ops, tt.answered, tt.unanswered, tests)
+			got := declaredCodeViolations(ops, tt.answered, tt.unanswered, tests, elsewhere)
 			if tt.want == "" && len(got) != 0 || tt.want != "" && (len(got) != 1 || !strings.Contains(got[0], tt.want)) {
 				t.Errorf("found %q, want one of %q", got, tt.want)
+			}
+		})
+	}
+	for _, tt := range []struct{ name, lines, want string }{ // want is what the error says, "" for none
+		{"plain and marked lines", "getThing thing.gone TestGet planted\ngetThing thing.not_found TestGet\n", ""},
+		{"another word in the mark's place", "getThing thing.not_found TestGet seeded\n", "is not an operation, a code and a test"},
+		{"the mark in the test's place", "getThing thing.not_found planted\n", "is not an operation, a code and a test"},
+		{"a code twice, marked once", "getThing thing.not_found TestGet\ngetThing thing.not_found TestGet planted\n", "is there twice"},
+		{"out of order", "getThing thing.not_found TestGet\ngetThing thing.gone TestGet\n", "is not in order"},
+	} {
+		t.Run("file: "+tt.name, func(t *testing.T) {
+			file := filepath.Join(t.TempDir(), "codes.txt")
+			if err := os.WriteFile(file, []byte(tt.lines), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			got, err := answeredCodes(file)
+			if tt.want == "" && (err != nil || len(got) != 2 || got[get] != "TestGet") || tt.want != "" && (err == nil || !strings.Contains(err.Error(), tt.want)) {
+				t.Errorf("read %v, %v; want the error %q", got, err, tt.want)
 			}
 		})
 	}
