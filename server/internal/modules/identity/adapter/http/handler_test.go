@@ -231,15 +231,17 @@ func TestGetMe(t *testing.T) {
 
 func TestGetMeWithoutAValidToken(t *testing.T) {
 	for _, header := range []string{"", "Bearer forged"} {
-		req := httptest.NewRequest(http.MethodGet, "/api/v0/me", nil)
-		if header != "" {
-			req.Header.Set("Authorization", header)
-		}
+		t.Run("Authorization: "+header, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/api/v0/me", nil)
+			if header != "" {
+				req.Header.Set("Authorization", header)
+			}
 
-		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{GetMe: fakeGetMe{}}), req)
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{GetMe: fakeGetMe{}}), req)
 
-		if res.StatusCode != http.StatusUnauthorized || !strings.Contains(body, `"code":"unauthorized"`) {
-			t.Errorf("GET /me with %q = %d %s, want 401 unauthorized", header, res.StatusCode, body)
-		}
+			if res.StatusCode != http.StatusUnauthorized || !strings.Contains(body, `"code":"unauthorized"`) {
+				t.Errorf("GET /me with %q = %d %s, want 401 unauthorized", header, res.StatusCode, body)
+			}
+		})
 	}
 }

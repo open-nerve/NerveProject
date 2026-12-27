@@ -53,10 +53,12 @@ func TestDeleteCycle(t *testing.T) {
 		{"a busy project", shared.ServerBusy(time.Second), http.StatusServiceUnavailable, busy},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{DeleteCycle: &fakeDelete{err: tt.err}})
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, "/api/v0/cycles/"+uuid.NewV7().String(), "alice", ""))
-		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
-			t.Errorf("%s: DELETE = %d %s; want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{DeleteCycle: &fakeDelete{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, "/api/v0/cycles/"+uuid.NewV7().String(), "alice", ""))
+			if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+				t.Errorf("DELETE = %d %s; want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }

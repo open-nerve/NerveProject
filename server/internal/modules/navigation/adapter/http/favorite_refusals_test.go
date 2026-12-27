@@ -72,22 +72,24 @@ func TestEveryFavoriteNotFoundIsOneAnswer(t *testing.T) {
 	for _, req := range []*http.Request{apitest.Request(http.MethodPatch, favoritePath, "alice", `{}`), apitest.Request(http.MethodDelete, favoritePath, "alice", ""),
 		apitest.Request(http.MethodPatch, "/api/v0/favorites/0199a2b4-0000-7000-8000-0000000000f7", "alice", `{"sequence":1}`),
 		apitest.Request(http.MethodDelete, "/api/v0/favorites/0199a2b4-0000-7000-8000-0000000000e1", "alice", "")} {
-		req.Header.Set("X-Request-Id", "req-1")
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req)
-		res := rec.Result()
-		body, _ := io.ReadAll(res.Body)
-		got := answer{res.StatusCode, res.Header, string(body)}
-		if first == nil {
-			first = &got
-			if got.status != http.StatusNotFound || problemCode(t, got.body) != "navigation.favorite_not_found" {
-				t.Fatalf("%s %s = %d %s, want 404 navigation.favorite_not_found", req.Method, req.URL.Path, got.status, got.body)
+		t.Run(req.Method+" "+req.URL.Path, func(t *testing.T) {
+			req.Header.Set("X-Request-Id", "req-1")
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			res := rec.Result()
+			body, _ := io.ReadAll(res.Body)
+			got := answer{res.StatusCode, res.Header, string(body)}
+			if first == nil {
+				first = &got
+				if got.status != http.StatusNotFound || problemCode(t, got.body) != "navigation.favorite_not_found" {
+					t.Fatalf("%s %s = %d %s, want 404 navigation.favorite_not_found", req.Method, req.URL.Path, got.status, got.body)
+				}
+				return
 			}
-			continue
-		}
-		if !reflect.DeepEqual(got, *first) {
-			t.Errorf("%s %s = %+v, want %+v", req.Method, req.URL.Path, got, *first)
-		}
+			if !reflect.DeepEqual(got, *first) {
+				t.Errorf("%s %s = %+v, want %+v", req.Method, req.URL.Path, got, *first)
+			}
+		})
 	}
 }
 
@@ -108,16 +110,20 @@ func TestAFavoritesBodyHeldToItsStructure(t *testing.T) {
 		`{"entity_type":"view","entity_id":` + board + `,"parent_id":"pinned"}`, `{"entity_type":"view","entity_id":` + board + `,"project_id":` + board + `}`,
 		`{"entity_type":"folder","name":"Pinned","is_folder":true}`, `{"entity_type":"view","entity_identifier":` + board + `}`,
 		`{"entity_type":"folder","name":"Pinned","sequence":1}`} {
-		if res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, favoritesPath, "alice", body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
-			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("POST "+body, func(t *testing.T) {
+			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, favoritesPath, "alice", body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
+				t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	for _, body := range []string{`[]`, `null`, `{"parent_id":"pinned"}`, `{"parent_id":1}`, `{"sequence":null}`, `{"sequence":"1"}`,
 		`{"sequence":1e400}`, `{"name":null}`, `{"name":1}`, `{"entity_type":"folder"}`, `{"entity_id":` + board + `}`,
 		`{"workspace_id":` + board + `}`, `{"logo_props":{}}`} {
-		if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, favoritePath, "alice", body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
-			t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("PATCH "+body, func(t *testing.T) {
+			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, favoritePath, "alice", body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
+				t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(f.calls) != 0 {
 		t.Errorf("the use cases got %+v, want none", f.calls)
@@ -130,9 +136,11 @@ func TestAFavoritesIDThatIsNoUUIDAnswers400(t *testing.T) {
 	f := &favoriteFakes{}
 	h := newServer(t, f.useCases())
 	for _, req := range []*http.Request{apitest.Request(http.MethodPatch, "/api/v0/favorites/pinned", "alice", `{}`), apitest.Request(http.MethodDelete, favoritePath+"x", "alice", "")} {
-		if res, body := apitest.Do(t, h, req); res.StatusCode != http.StatusBadRequest || problemCode(t, body) != "bad_request" {
-			t.Errorf("%s %s = %d %s, want 400 bad_request", req.Method, req.URL.Path, res.StatusCode, body)
-		}
+		t.Run(req.Method+" "+req.URL.Path, func(t *testing.T) {
+			if res, body := apitest.Do(t, h, req); res.StatusCode != http.StatusBadRequest || problemCode(t, body) != "bad_request" {
+				t.Errorf("%s %s = %d %s, want 400 bad_request", req.Method, req.URL.Path, res.StatusCode, body)
+			}
+		})
 	}
 	if len(f.calls) != 0 {
 		t.Errorf("the use cases got %+v, want none", f.calls)

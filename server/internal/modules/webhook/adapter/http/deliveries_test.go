@@ -60,14 +60,16 @@ func TestListingAWebhooksDeliveries(t *testing.T) {
 		{"?limit=2&cursor=YWZ0ZXI", page, app.DeliveryPage{Logs: []app.DeliveryLog{timedOut, sent}, NextCursor: "bmV4dA"}, intp(2), strp("YWZ0ZXI")},
 		{"", `{"data":[],"next_cursor":null}`, app.DeliveryPage{}, nil, nil},
 	} {
-		f := &fakes{page: tt.page}
-		res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, deliveriesPath+tt.query, "alice", ""))
-		if res.StatusCode != http.StatusOK || !sameJSON(t, body, tt.want) {
-			t.Errorf("GET %s%s = %d %s\nwant %s", deliveriesPath, tt.query, res.StatusCode, body, tt.want)
-		}
-		if want := []call{{Caller: aliceID, Op: "listWebhookDeliveries", ID: hookID, Limit: tt.limit, Cursor: tt.cursor}}; !reflect.DeepEqual(f.calls, want) {
-			t.Errorf("calls = %+v, want %+v", f.calls, want)
-		}
+		t.Run("the query "+tt.query, func(t *testing.T) {
+			f := &fakes{page: tt.page}
+			res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, deliveriesPath+tt.query, "alice", ""))
+			if res.StatusCode != http.StatusOK || !sameJSON(t, body, tt.want) {
+				t.Errorf("GET %s%s = %d %s\nwant %s", deliveriesPath, tt.query, res.StatusCode, body, tt.want)
+			}
+			if want := []call{{Caller: aliceID, Op: "listWebhookDeliveries", ID: hookID, Limit: tt.limit, Cursor: tt.cursor}}; !reflect.DeepEqual(f.calls, want) {
+				t.Errorf("calls = %+v, want %+v", f.calls, want)
+			}
+		})
 	}
 }
 

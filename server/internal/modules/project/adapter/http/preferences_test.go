@@ -86,9 +86,11 @@ func TestUpdateProjectPreferencesPassesTheChange(t *testing.T) {
 		`{"navigation":{"default_tab":"pages","hide_in_more_menu":[]}}`,
 		`{"sort_order":0}`,
 	} {
-		if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "alice", body)); res.StatusCode != http.StatusOK || got != tabsJSON+"\n" {
-			t.Errorf("PATCH %s = %d %s, want 200 %s", body, res.StatusCode, got, tabsJSON)
-		}
+		t.Run("PATCH "+body, func(t *testing.T) {
+			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "alice", body)); res.StatusCode != http.StatusOK || got != tabsJSON+"\n" {
+				t.Errorf("PATCH %s = %d %s, want 200 %s", body, res.StatusCode, got, tabsJSON)
+			}
+		})
 	}
 	want := []domain.PreferencesPatch{
 		{Navigation: &domain.Navigation{DefaultTab: "cycles", HideInMoreMenu: []string{"intake", "views"}}, SortOrder: ptr(-2.5)},
@@ -113,9 +115,11 @@ func TestUpdateProjectPreferencesHoldsTheBodyToItsStructure(t *testing.T) {
 	for _, body := range []string{`{"pages":{}}`, `{"navigation":{"default_tab":"views"}}`, `{"navigation":{"hide_in_more_menu":[]}}`,
 		`{"navigation":null}`, `{"sort_order":null}`, `{"sort_order":"1"}`, `{"navigation":{"default_tab":"views","hide_in_more_menu":"views"}}`,
 		`{"navigation":{"default_tab":"views","hide_in_more_menu":[],"pages":[]}}`, `[]`} {
-		if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/me/projects/"+webID.String()+"/preferences", "alice", body)); res.StatusCode != http.StatusBadRequest {
-			t.Errorf("PATCH %s = %d %s, want 400", body, res.StatusCode, got)
-		}
+		t.Run("PATCH "+body, func(t *testing.T) {
+			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/me/projects/"+webID.String()+"/preferences", "alice", body)); res.StatusCode != http.StatusBadRequest {
+				t.Errorf("PATCH %s = %d %s, want 400", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(prefs.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", prefs.calls)
@@ -142,13 +146,15 @@ func TestProjectPreferencesRefusals(t *testing.T) {
 				`"errors":[{"field":"navigation.default_tab","code":"invalid_format","message":"is not one of work_items, cycles, modules, views, intake"}]}`},
 	}
 	for _, tt := range tests {
-		h := newServer(t, preferencesOf(&fakePreferences{err: tt.err}))
-		body := ""
-		if tt.method == http.MethodPatch {
-			body = `{"sort_order":1}`
-		}
-		if res, got := apitest.Do(t, h, apitest.Request(tt.method, path, "alice", body)); res.StatusCode != tt.status || got != tt.want+"\n" {
-			t.Errorf("%s %s = %d %s, want %d %s", tt.name, tt.method, res.StatusCode, got, tt.status, tt.want)
-		}
+		t.Run(tt.method+", "+tt.name, func(t *testing.T) {
+			h := newServer(t, preferencesOf(&fakePreferences{err: tt.err}))
+			body := ""
+			if tt.method == http.MethodPatch {
+				body = `{"sort_order":1}`
+			}
+			if res, got := apitest.Do(t, h, apitest.Request(tt.method, path, "alice", body)); res.StatusCode != tt.status || got != tt.want+"\n" {
+				t.Errorf("%s %s = %d %s, want %d %s", tt.name, tt.method, res.StatusCode, got, tt.status, tt.want)
+			}
+		})
 	}
 }

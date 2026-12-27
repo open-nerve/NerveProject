@@ -86,10 +86,12 @@ func TestListStates(t *testing.T) {
 		{shared.Forbidden(), http.StatusForbidden, forbiddenJSON},
 		{errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{ListStates: &fakeListStates{err: tt.err}})
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("GET = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.err.Error(), func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{ListStates: &fakeListStates{err: tt.err}})
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("GET = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }
 
@@ -107,16 +109,18 @@ func TestCreateState(t *testing.T) {
 			domain.StateCreate{Name: "Review", Color: "#F59E0B", Group: domain.GroupStarted, Description: "Waiting for a review"}},
 		{`{"name":"Intake","color":"#000","group":"triage"}`, domain.StateCreate{Name: "Intake", Color: "#000", Group: domain.GroupTriage}},
 	} {
-		create := &fakeCreateState{answer: webReview}
-		h := newServer(t, httpadapter.UseCases{CreateState: create})
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "alice", tt.body)); res.StatusCode != http.StatusCreated ||
-			body != webReviewJSON+"\n" {
-			t.Errorf("POST %s = %d %s, want 201 %s", tt.body, res.StatusCode, body, webReviewJSON)
-		}
-		if want := []string{"alice " + webID.String()}; !slices.Equal(create.calls, want) || !reflect.DeepEqual(create.got,
-			[]domain.StateCreate{tt.want}) {
-			t.Errorf("POST %s: calls %q with %+v; want %q with %+v", tt.body, create.calls, create.got, want, tt.want)
-		}
+		t.Run("POST "+tt.body, func(t *testing.T) {
+			create := &fakeCreateState{answer: webReview}
+			h := newServer(t, httpadapter.UseCases{CreateState: create})
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "alice", tt.body)); res.StatusCode != http.StatusCreated ||
+				body != webReviewJSON+"\n" {
+				t.Errorf("POST %s = %d %s, want 201 %s", tt.body, res.StatusCode, body, webReviewJSON)
+			}
+			if want := []string{"alice " + webID.String()}; !slices.Equal(create.calls, want) || !reflect.DeepEqual(create.got,
+				[]domain.StateCreate{tt.want}) {
+				t.Errorf("POST %s: calls %q with %+v; want %q with %+v", tt.body, create.calls, create.got, want, tt.want)
+			}
+		})
 	}
 }
 
@@ -129,11 +133,13 @@ func TestCreateStateHoldsTheBodyToItsStructure(t *testing.T) {
 	for _, body := range []string{`{"color":"#000","group":"started"}`, `{"name":"A","group":"started"}`, `{"name":"A","color":"#000"}`,
 		`{"name":"A","color":"#000","group":"started","default":true}`, `{"name":"A","color":"#000","group":"started","sequence":1}`,
 		`{"name":1,"color":"#000","group":"started"}`, `{"name":"A","color":"#000","group":1}`} {
-		res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/states", "alice", body))
-		var problem struct{ Code string }
-		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
-			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("POST "+body, func(t *testing.T) {
+			res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/states", "alice", body))
+			var problem struct{ Code string }
+			if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
+				t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(create.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", create.calls)
@@ -157,12 +163,14 @@ func TestCreateStateRefusals(t *testing.T) {
 		{"a name taken", domain.ErrStateNameTaken, http.StatusConflict, stateNameTakenJSON},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{CreateState: &fakeCreateState{err: tt.err}})
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/states", "alice",
-			`{"name":"Review","color":"#F59E0B","group":"started"}`))
-		if res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("%s: POST = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{CreateState: &fakeCreateState{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/states", "alice",
+				`{"name":"Review","color":"#F59E0B","group":"started"}`))
+			if res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("POST = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }
 
@@ -206,10 +214,12 @@ func TestListWorkspaceStates(t *testing.T) {
 		{domain.ErrWorkspaceNotFound, http.StatusNotFound, workspaceNotFoundJSON},
 		{errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{ListWorkspaceStates: &fakeListWorkspaceStates{err: tt.err}})
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/acme/states", "bob", "")); res.StatusCode != tt.status ||
-			body != tt.want+"\n" {
-			t.Errorf("GET answering %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.err.Error(), func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{ListWorkspaceStates: &fakeListWorkspaceStates{err: tt.err}})
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/acme/states", "bob", "")); res.StatusCode != tt.status ||
+				body != tt.want+"\n" {
+				t.Errorf("GET answering %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }

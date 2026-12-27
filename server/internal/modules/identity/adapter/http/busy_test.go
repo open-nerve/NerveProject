@@ -30,9 +30,11 @@ func TestABusyOperationAsksToBeSentAgain(t *testing.T) {
 		withToken(httptest.NewRequest(http.MethodPost, "/api/v0/me/deactivate", nil)),
 		withToken(postJSON("/api/v0/me/api-tokens", `{}`)),
 	} {
-		res, body := apitest.Do(t, h, req)
-		if res.StatusCode != http.StatusServiceUnavailable || body != want+"\n" || res.Header.Get("Retry-After") != "1" {
-			t.Errorf("%s %s = %d %s, Retry-After %q; want 503 %s, Retry-After 1", req.Method, req.URL.Path, res.StatusCode, body, res.Header.Get("Retry-After"), want)
-		}
+		t.Run(req.Method+" "+req.URL.Path, func(t *testing.T) {
+			res, body := apitest.Do(t, h, req)
+			if res.StatusCode != http.StatusServiceUnavailable || body != want+"\n" || res.Header.Get("Retry-After") != "1" {
+				t.Errorf("%s %s = %d %s, Retry-After %q; want 503 %s, Retry-After 1", req.Method, req.URL.Path, res.StatusCode, body, res.Header.Get("Retry-After"), want)
+			}
+		})
 	}
 }

@@ -96,10 +96,12 @@ func TestDescriptionVersionsHTTPBinding(t *testing.T) {
 	for path, status := range map[string]int{
 		"/api/v0/issues/bad/description-versions": 400, "/api/v0/issue-description-versions/bad": 400, versionsPath + "?limit=abc": 422,
 	} {
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "alice", ""))
-		if res.StatusCode != status {
-			t.Fatalf("GET %s = %d %s, want %d", path, res.StatusCode, body, status)
-		}
+		t.Run("GET "+path, func(t *testing.T) {
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "alice", ""))
+			if res.StatusCode != status {
+				t.Fatalf("GET %s = %d %s, want %d", path, res.StatusCode, body, status)
+			}
+		})
 	}
 	if f.calls != 0 || g.calls != 0 {
 		t.Fatal("bad request reached use cases")

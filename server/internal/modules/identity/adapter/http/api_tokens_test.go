@@ -88,16 +88,18 @@ func TestCreateAPITokenAnswers201WithTheToken(t *testing.T) {
 // generated label, no description, no expiry.
 func TestCreateAPITokenWithoutFields(t *testing.T) {
 	for _, body := range []string{`{}`, `{"expires_at":null}`} {
-		create := &fakeCreateToken{created: app.CreatedAPIToken{APIToken: domain.APIToken{ID: tokenID, Label: "l", CreatedAt: created}, Token: "nrv_pat_x"}}
+		t.Run("POST "+body, func(t *testing.T) {
+			create := &fakeCreateToken{created: app.CreatedAPIToken{APIToken: domain.APIToken{ID: tokenID, Label: "l", CreatedAt: created}, Token: "nrv_pat_x"}}
 
-		res, out := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateAPIToken: create}), withToken(postJSON("/api/v0/me/api-tokens", body)))
+			res, out := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateAPIToken: create}), withToken(postJSON("/api/v0/me/api-tokens", body)))
 
-		if res.StatusCode != http.StatusCreated || !strings.Contains(out, `"expires_at":null`) {
-			t.Errorf("POST %s = %d %s, want 201 with a null expiry", body, res.StatusCode, out)
-		}
-		if s := create.spec; s.Label != nil || s.Description != "" || s.ExpiresAt != nil {
-			t.Errorf("POST %s: use case got %+v, want nothing set", body, s)
-		}
+			if res.StatusCode != http.StatusCreated || !strings.Contains(out, `"expires_at":null`) {
+				t.Errorf("POST %s = %d %s, want 201 with a null expiry", body, res.StatusCode, out)
+			}
+			if s := create.spec; s.Label != nil || s.Description != "" || s.ExpiresAt != nil {
+				t.Errorf("POST %s: use case got %+v, want nothing set", body, s)
+			}
+		})
 	}
 }
 

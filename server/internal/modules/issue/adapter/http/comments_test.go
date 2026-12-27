@@ -111,10 +111,12 @@ func TestCommentsHTTPBinding(t *testing.T) {
 		t.Fatal("bad input reached use case")
 	}
 	for path, status := range map[string]int{"/api/v0/issues/not-a-uuid/comments": 400, commentsPath + "?limit=abc": 422} {
-		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{}), apitest.Request(http.MethodGet, path, "alice", ""))
-		if res.StatusCode != status {
-			t.Fatalf("GET %s = %d %s, want %d", path, res.StatusCode, body, status)
-		}
+		t.Run("GET "+path, func(t *testing.T) {
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{}), apitest.Request(http.MethodGet, path, "alice", ""))
+			if res.StatusCode != status {
+				t.Fatalf("GET %s = %d %s, want %d", path, res.StatusCode, body, status)
+			}
+		})
 	}
 }
 

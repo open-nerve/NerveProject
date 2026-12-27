@@ -56,9 +56,11 @@ func TestAddProjectMembersHoldsTheBodyToItsStructure(t *testing.T) {
 		`{"members":[{"role":15}]}`, `{"members":[{"member_id":"0199a2b4-0000-7000-8000-000000000001","role":15,"email":"a@b.c"}]}`,
 		`{"members":[{"member_id":"alice","role":15}]}`, `{"members":[{"member_id":"0199a2b4-0000-7000-8000-000000000001","role":"15"}]}`,
 		`{"members":{}}`, `{"members":[],"role":15}`} {
-		if res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/members", "bob", body)); res.StatusCode != http.StatusBadRequest {
-			t.Errorf("POST %s = %d %s, want 400", body, res.StatusCode, got)
-		}
+		t.Run("POST "+body, func(t *testing.T) {
+			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/members", "bob", body)); res.StatusCode != http.StatusBadRequest {
+				t.Errorf("POST %s = %d %s, want 400", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(add.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", add.calls)
@@ -85,11 +87,13 @@ func TestAddProjectMembersRefusals(t *testing.T) {
 				`as an admin, a guest as a guest"}]}`},
 	}
 	for _, tt := range tests {
-		h := newServer(t, httpadapter.UseCases{AddMembers: &fakeAdd{err: tt.err}})
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/members", "alice",
-			`{"members":[{"member_id":"0199a2b4-0000-7000-8000-000000000002","role":15}]}`))
-		if res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("%s: POST = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{AddMembers: &fakeAdd{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/members", "alice",
+				`{"members":[{"member_id":"0199a2b4-0000-7000-8000-000000000002","role":15}]}`))
+			if res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("POST = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }

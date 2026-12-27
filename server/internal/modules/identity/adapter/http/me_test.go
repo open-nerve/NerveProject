@@ -213,13 +213,15 @@ func TestDeactivateMeProblems(t *testing.T) {
 			`{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	}
 	for _, tt := range tests {
-		req := withToken(httptest.NewRequest(http.MethodPost, "/api/v0/me/deactivate", nil))
+		t.Run(tt.err.Error(), func(t *testing.T) {
+			req := withToken(httptest.NewRequest(http.MethodPost, "/api/v0/me/deactivate", nil))
 
-		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{Deactivate: &fakeDeactivate{err: tt.err}}), req)
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{Deactivate: &fakeDeactivate{err: tt.err}}), req)
 
-		if res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("POST /me/deactivate refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
-		}
+			if res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("POST /me/deactivate refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }
 

@@ -82,23 +82,25 @@ func TestListingTheViews(t *testing.T) {
 		{projectPath, call{Caller: aliceID, Op: "listProjectViews", ID: webID}},
 		{workspacePath, call{Caller: aliceID, Op: "listWorkspaceViews", Slug: "acme"}},
 	} {
-		for _, tt := range []struct {
-			list []domain.View
-			want string
-		}{
-			{[]domain.View{fullView(), bareView()}, `{"data":[` + fullJSON + `,` + bareJSON + `]}`},
-			{[]domain.View{}, `{"data":[]}`},
-			{nil, `{"data":[]}`},
-		} {
-			f := &fakes{list: tt.list}
-			res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, route.path, "alice", ""))
-			if res.StatusCode != http.StatusOK || !sameJSON(t, body, tt.want) {
-				t.Errorf("GET %s of %d = %d %s, want 200 %s", route.path, len(tt.list), res.StatusCode, body, tt.want)
+		t.Run(route.path, func(t *testing.T) {
+			for _, tt := range []struct {
+				list []domain.View
+				want string
+			}{
+				{[]domain.View{fullView(), bareView()}, `{"data":[` + fullJSON + `,` + bareJSON + `]}`},
+				{[]domain.View{}, `{"data":[]}`},
+				{nil, `{"data":[]}`},
+			} {
+				f := &fakes{list: tt.list}
+				res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, route.path, "alice", ""))
+				if res.StatusCode != http.StatusOK || !sameJSON(t, body, tt.want) {
+					t.Errorf("GET %s of %d = %d %s, want 200 %s", route.path, len(tt.list), res.StatusCode, body, tt.want)
+				}
+				if !reflect.DeepEqual(f.calls, []call{route.want}) {
+					t.Errorf("GET %s: the use cases got %+v, want %+v alone", route.path, f.calls, route.want)
+				}
 			}
-			if !reflect.DeepEqual(f.calls, []call{route.want}) {
-				t.Errorf("GET %s: the use cases got %+v, want %+v alone", route.path, f.calls, route.want)
-			}
-		}
+		})
 	}
 }
 
@@ -139,22 +141,24 @@ func TestCreatingAView(t *testing.T) {
 				Filters:        domain.Filters{ListFilters: shared.ListFilters{StateID: []string{}}, CycleID: []string{"none"}, ProjectID: []string{"p"}},
 				DisplayFilters: &bodyDisplayFilters, DisplayProperties: &bodyDisplayProperties}},
 	} {
-		for _, route := range []struct {
-			path string
-			want call
-		}{
-			{projectPath, call{Caller: aliceID, Op: "createProjectView", ID: webID, New: tt.want}},
-			{workspacePath, call{Caller: aliceID, Op: "createWorkspaceView", Slug: "acme", New: tt.want}},
-		} {
-			f := &fakes{view: fullView()}
-			res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPost, route.path, "alice", tt.body))
-			if res.StatusCode != http.StatusCreated || !sameJSON(t, body, fullJSON) {
-				t.Errorf("POST %s %s = %d %s, want 201 %s", route.path, tt.body, res.StatusCode, body, fullJSON)
+		t.Run(tt.body, func(t *testing.T) {
+			for _, route := range []struct {
+				path string
+				want call
+			}{
+				{projectPath, call{Caller: aliceID, Op: "createProjectView", ID: webID, New: tt.want}},
+				{workspacePath, call{Caller: aliceID, Op: "createWorkspaceView", Slug: "acme", New: tt.want}},
+			} {
+				f := &fakes{view: fullView()}
+				res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPost, route.path, "alice", tt.body))
+				if res.StatusCode != http.StatusCreated || !sameJSON(t, body, fullJSON) {
+					t.Errorf("POST %s %s = %d %s, want 201 %s", route.path, tt.body, res.StatusCode, body, fullJSON)
+				}
+				if !reflect.DeepEqual(f.calls, []call{route.want}) {
+					t.Errorf("POST %s %s: the use cases got %+v, want %+v alone", route.path, tt.body, f.calls, route.want)
+				}
 			}
-			if !reflect.DeepEqual(f.calls, []call{route.want}) {
-				t.Errorf("POST %s %s: the use cases got %+v, want %+v alone", route.path, tt.body, f.calls, route.want)
-			}
-		}
+		})
 	}
 }
 
@@ -180,14 +184,16 @@ func TestUpdatingAView(t *testing.T) {
 		{`{"display_filters":` + displayFiltersJSON + `}`, domain.Patch{DisplayFilters: &bodyDisplayFilters}},
 		{`{"display_properties":` + displayPropertiesJSON + `}`, domain.Patch{DisplayProperties: &bodyDisplayProperties}},
 	} {
-		f := &fakes{view: bareView()}
-		res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPatch, viewPath, "alice", tt.body))
-		if res.StatusCode != http.StatusOK || !sameJSON(t, body, bareJSON) {
-			t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, bareJSON)
-		}
-		if want := []call{{Caller: aliceID, Op: "updateView", ID: boardID, Patch: tt.want}}; !reflect.DeepEqual(f.calls, want) {
-			t.Errorf("PATCH %s: the use cases got %+v, want %+v alone", tt.body, f.calls, want)
-		}
+		t.Run("PATCH "+tt.body, func(t *testing.T) {
+			f := &fakes{view: bareView()}
+			res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPatch, viewPath, "alice", tt.body))
+			if res.StatusCode != http.StatusOK || !sameJSON(t, body, bareJSON) {
+				t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, bareJSON)
+			}
+			if want := []call{{Caller: aliceID, Op: "updateView", ID: boardID, Patch: tt.want}}; !reflect.DeepEqual(f.calls, want) {
+				t.Errorf("PATCH %s: the use cases got %+v, want %+v alone", tt.body, f.calls, want)
+			}
+		})
 	}
 }
 
@@ -211,9 +217,11 @@ func TestAnIDThatIsNoUUIDAnswers400(t *testing.T) {
 	h := newServer(t, f.useCases())
 	for _, req := range []*http.Request{apitest.Request(http.MethodGet, "/api/v0/projects/web/views", "alice", ""), apitest.Request(http.MethodGet, "/api/v0/views/board", "alice", ""),
 		apitest.Request(http.MethodPatch, "/api/v0/views/board", "alice", `{}`), apitest.Request(http.MethodDelete, viewPath+"x", "alice", "")} {
-		if res, body := apitest.Do(t, h, req); res.StatusCode != http.StatusBadRequest || problemCode(t, body) != "bad_request" {
-			t.Errorf("%s %s = %d %s, want 400 bad_request", req.Method, req.URL.Path, res.StatusCode, body)
-		}
+		t.Run(req.Method+" "+req.URL.Path, func(t *testing.T) {
+			if res, body := apitest.Do(t, h, req); res.StatusCode != http.StatusBadRequest || problemCode(t, body) != "bad_request" {
+				t.Errorf("%s %s = %d %s, want 400 bad_request", req.Method, req.URL.Path, res.StatusCode, body)
+			}
+		})
 	}
 	if len(f.calls) != 0 {
 		t.Errorf("the use cases got %+v, want none", f.calls)

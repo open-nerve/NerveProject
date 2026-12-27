@@ -29,9 +29,11 @@ func TestWritesOnAWorkItemInTheIntakeAnswerInTriage(t *testing.T) {
 		{"createIssueRelations", http.MethodPost, issuePath + "/relations", `{"relation_type":"relates_to","issue_ids":["0199a2b4-0000-7000-8000-0000000000e7"]}`,
 			httpadapter.UseCases{CreateIssueRelations: &fakeRelate{err: domain.ErrInTriage}}},
 	} {
-		res, body := apitest.Do(t, newServer(t, tt.uc), apitest.Request(tt.method, tt.path, "alice", tt.body))
-		if res.StatusCode != http.StatusConflict || body != want+"\n" {
-			t.Errorf("%s: %s %s = %d %s, want 409 %s", tt.op, tt.method, tt.path, res.StatusCode, body, want)
-		}
+		t.Run(tt.op, func(t *testing.T) {
+			res, body := apitest.Do(t, newServer(t, tt.uc), apitest.Request(tt.method, tt.path, "alice", tt.body))
+			if res.StatusCode != http.StatusConflict || body != want+"\n" {
+				t.Errorf("%s %s = %d %s, want 409 %s", tt.method, tt.path, res.StatusCode, body, want)
+			}
+		})
 	}
 }

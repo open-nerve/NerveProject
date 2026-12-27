@@ -208,25 +208,27 @@ func TestAQueryValueIsReadOrRefused(t *testing.T) {
 		{"limit", asked{Caller: aliceID, Limit: &seven},
 			[]string{"7", "+7", "007"}, []string{"x", "", " 7", "7.0", "7e0", "0x7", "7_0", "９", "9223372036854775808", "-9223372036854775809"}},
 	} {
-		for _, value := range tt.taken {
-			f := &fakeList{}
-			res, body := list(t, newServer(t, f), "?"+tt.name+"="+url.QueryEscape(value))
-			if want := []asked{tt.asked}; res.StatusCode != http.StatusOK || !reflect.DeepEqual(f.asked, want) {
-				t.Errorf("%s=%q = %d %s, asked %+v; want 200, asked %+v", tt.name, value, res.StatusCode, body, f.asked, want)
+		t.Run(tt.name, func(t *testing.T) {
+			for _, value := range tt.taken {
+				f := &fakeList{}
+				res, body := list(t, newServer(t, f), "?"+tt.name+"="+url.QueryEscape(value))
+				if want := []asked{tt.asked}; res.StatusCode != http.StatusOK || !reflect.DeepEqual(f.asked, want) {
+					t.Errorf("%s=%q = %d %s, asked %+v; want 200, asked %+v", tt.name, value, res.StatusCode, body, f.asked, want)
+				}
 			}
-		}
-		for _, value := range tt.refused {
-			f := &fakeList{}
-			res, body := list(t, newServer(t, f), "?"+tt.name+"="+url.QueryEscape(value))
-			var p struct {
-				Code   string
-				Errors []struct{ Field, Code string }
+			for _, value := range tt.refused {
+				f := &fakeList{}
+				res, body := list(t, newServer(t, f), "?"+tt.name+"="+url.QueryEscape(value))
+				var p struct {
+					Code   string
+					Errors []struct{ Field, Code string }
+				}
+				if err := json.Unmarshal([]byte(body), &p); err != nil || res.StatusCode != http.StatusUnprocessableEntity || p.Code != "validation_failed" ||
+					len(p.Errors) != 1 || p.Errors[0].Field != tt.name || p.Errors[0].Code != "invalid_format" || len(f.asked) != 0 {
+					t.Errorf("%s=%q = %d %s, asked %+v; want 422 invalid_format on it, never asked", tt.name, value, res.StatusCode, body, f.asked)
+				}
 			}
-			if err := json.Unmarshal([]byte(body), &p); err != nil || res.StatusCode != http.StatusUnprocessableEntity || p.Code != "validation_failed" ||
-				len(p.Errors) != 1 || p.Errors[0].Field != tt.name || p.Errors[0].Code != "invalid_format" || len(f.asked) != 0 {
-				t.Errorf("%s=%q = %d %s, asked %+v; want 422 invalid_format on it, never asked", tt.name, value, res.StatusCode, body, f.asked)
-			}
-		}
+		})
 	}
 }
 

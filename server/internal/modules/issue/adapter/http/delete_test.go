@@ -44,11 +44,13 @@ func TestDeleteIssueRefusals(t *testing.T) {
 		{"a failure", errGone, http.StatusInternalServerError,
 			`{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	} {
-		h := newServer(t, httpadapter.UseCases{DeleteIssue: &fakeDelete{err: tt.err}})
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, "/api/v0/issues/"+webSeven.ID.String(), "alice", ""))
-		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
-			t.Errorf("%s: DELETE = %d %s, Retry-After %q; want %d %s", tt.name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status,
-				tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{DeleteIssue: &fakeDelete{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, "/api/v0/issues/"+webSeven.ID.String(), "alice", ""))
+			if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+				t.Errorf("DELETE = %d %s, Retry-After %q; want %d %s", res.StatusCode, body, res.Header.Get("Retry-After"), tt.status,
+					tt.want)
+			}
+		})
 	}
 }

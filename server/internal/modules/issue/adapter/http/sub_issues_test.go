@@ -91,17 +91,19 @@ func TestAddSubIssues(t *testing.T) {
 			`"0199a2b4-0000-7000-8000-0000000000e8"]}`, []uuid.UUID{webEight.ID, webSixID, webEight.ID}},
 		{`{"sub_issue_ids":[]}`, []uuid.UUID{}},
 	} {
-		for _, answer := range listed {
-			add := &fakeAdd{answer: answer.items}
-			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{AddSubIssues: add}), apitest.Request(http.MethodPost, subIssuesPath, "alice", tt.body))
-			if res.StatusCode != http.StatusOK || body != answer.json+"\n" {
-				t.Errorf("POST %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, answer.json)
+		t.Run("POST "+tt.body, func(t *testing.T) {
+			for _, answer := range listed {
+				add := &fakeAdd{answer: answer.items}
+				res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{AddSubIssues: add}), apitest.Request(http.MethodPost, subIssuesPath, "alice", tt.body))
+				if res.StatusCode != http.StatusOK || body != answer.json+"\n" {
+					t.Errorf("POST %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, answer.json)
+				}
+				if want := []string{aliceID.String() + " " + webSeven.ID.String()}; !slices.Equal(add.calls, want) ||
+					!reflect.DeepEqual(add.got, [][]uuid.UUID{tt.ids}) {
+					t.Errorf("POST %s: calls %q with %v; want %q with %v", tt.body, add.calls, add.got, want, tt.ids)
+				}
 			}
-			if want := []string{aliceID.String() + " " + webSeven.ID.String()}; !slices.Equal(add.calls, want) ||
-				!reflect.DeepEqual(add.got, [][]uuid.UUID{tt.ids}) {
-				t.Errorf("POST %s: calls %q with %v; want %q with %v", tt.body, add.calls, add.got, want, tt.ids)
-			}
-		}
+		})
 	}
 }
 
@@ -113,11 +115,13 @@ func TestAddSubIssuesHoldsTheBodyToItsStructure(t *testing.T) {
 	h := newServer(t, httpadapter.UseCases{AddSubIssues: add})
 	for _, body := range []string{`{}`, `{"sub_issue_ids":null}`, `{"sub_issue_ids":"WEB-6"}`, `{"sub_issue_ids":["WEB-6"]}`,
 		`{"sub_issue_ids":[],"parent_id":"0199a2b4-0000-7000-8000-0000000000e6"}`} {
-		res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, subIssuesPath, "alice", body))
-		var problem struct{ Code string }
-		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
-			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("POST "+body, func(t *testing.T) {
+			res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, subIssuesPath, "alice", body))
+			var problem struct{ Code string }
+			if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
+				t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(add.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", add.calls)
@@ -153,17 +157,19 @@ func TestSubIssuesRefusals(t *testing.T) {
 		{"a busy project", post, shared.ServerBusy(time.Second), http.StatusServiceUnavailable, busy},
 		{"a failure", both, errGone, http.StatusInternalServerError, `{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	} {
-		for _, method := range tt.methods {
-			h := newServer(t, httpadapter.UseCases{ListSubIssues: &fakeList{err: tt.err}, AddSubIssues: &fakeAdd{err: tt.err}})
-			body := ""
-			if method == http.MethodPost {
-				body = `{"sub_issue_ids":["0199a2b4-0000-7000-8000-0000000000e8"]}`
+		t.Run(tt.name, func(t *testing.T) {
+			for _, method := range tt.methods {
+				h := newServer(t, httpadapter.UseCases{ListSubIssues: &fakeList{err: tt.err}, AddSubIssues: &fakeAdd{err: tt.err}})
+				body := ""
+				if method == http.MethodPost {
+					body = `{"sub_issue_ids":["0199a2b4-0000-7000-8000-0000000000e8"]}`
+				}
+				res, got := apitest.Do(t, h, apitest.Request(method, subIssuesPath, "alice", body))
+				if res.StatusCode != tt.status || got != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+					t.Errorf("%s = %d %s, Retry-After %q; want %d %s", method, res.StatusCode, got, res.Header.Get("Retry-After"),
+						tt.status, tt.want)
+				}
 			}
-			res, got := apitest.Do(t, h, apitest.Request(method, subIssuesPath, "alice", body))
-			if res.StatusCode != tt.status || got != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
-				t.Errorf("%s: %s = %d %s, Retry-After %q; want %d %s", tt.name, method, res.StatusCode, got, res.Header.Get("Retry-After"),
-					tt.status, tt.want)
-			}
-		}
+		})
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -53,23 +54,25 @@ func TestAVisiblePlanningRenderIsItsContractShape(t *testing.T) {
 		render func(context.Context, uuid.UUID, uuid.UUID) (shared.Rendering, error)
 		id     uuid.UUID
 	}{{"Cycle", renderer.RenderCycle, c.ID}, {"Module", renderer.RenderModule, m.ID}} {
-		got, err := r.render(context.Background(), reader, r.id)
-		if err != nil || got.Seen != shared.RenderVisible || got.ProjectID != (uuid.UUID{}) || got.IssueID != (uuid.UUID{}) {
-			t.Fatalf("%s = %+v, %v; want visible data alone", r.schema, got, err)
-		}
-		contract.CheckSchema(t, r.schema, got.JSON)
-		var keys map[string]any
-		if err := json.Unmarshal(got.JSON, &keys); err != nil {
-			t.Fatal(err)
-		}
-		for _, k := range []string{"total_issues", "completed_issues", "assignee_ids", "progress_snapshot"} {
-			if _, ok := keys[k]; ok {
-				t.Errorf("%s data has %q, counted for the reader: %s", r.schema, k, got.JSON)
+		t.Run(r.schema, func(t *testing.T) {
+			got, err := r.render(context.Background(), reader, r.id)
+			if err != nil || got.Seen != shared.RenderVisible || got.ProjectID != (uuid.UUID{}) || got.IssueID != (uuid.UUID{}) {
+				t.Fatalf("%s = %+v, %v; want visible data alone", r.schema, got, err)
 			}
-		}
-		if keys["id"] != r.id.String() {
-			t.Errorf("%s data %s; want id %s", r.schema, got.JSON, r.id)
-		}
+			contract.CheckSchema(t, r.schema, got.JSON)
+			var keys map[string]any
+			if err := json.Unmarshal(got.JSON, &keys); err != nil {
+				t.Fatal(err)
+			}
+			for _, k := range []string{"total_issues", "completed_issues", "assignee_ids", "progress_snapshot"} {
+				if _, ok := keys[k]; ok {
+					t.Errorf("%s data has %q, counted for the reader: %s", r.schema, k, got.JSON)
+				}
+			}
+			if keys["id"] != r.id.String() {
+				t.Errorf("%s data %s; want id %s", r.schema, got.JSON, r.id)
+			}
+		})
 	}
 	if want := []string{"Cycle " + reader.String() + " " + c.ID.String(), "Module " + reader.String() + " " + m.ID.String()}; !reflect.DeepEqual(f.calls, want) {
 		t.Errorf("calls = %q; want %q", f.calls, want)
@@ -83,18 +86,20 @@ func TestAGoneOrHiddenPlanningRenderHasNoData(t *testing.T) {
 	gone := &fakeWebhookRender{cycle: app.RenderedCycle{Seen: shared.RenderGone, ProjectID: project},
 		module: app.RenderedModule{Seen: shared.RenderGone, ProjectID: project}}
 	for _, f := range []*fakeWebhookRender{gone, {}, {err: errors.New("connection reset")}} {
-		want := shared.Rendering{}
-		if f == gone {
-			want = shared.Rendering{Seen: shared.RenderGone, ProjectID: project}
-		}
-		renderer := httpadapter.NewWebhookRenderer(f)
-		for name, render := range map[string]func(context.Context, uuid.UUID, uuid.UUID) (shared.Rendering, error){
-			"cycle": renderer.RenderCycle, "module": renderer.RenderModule,
-		} {
-			got, err := render(context.Background(), reader, id)
-			if !errors.Is(err, f.err) || !reflect.DeepEqual(got, want) {
-				t.Errorf("%s = %+v, %v; want %+v, %v", name, got, err, want, f.err)
+		t.Run(fmt.Sprintf("gone %t, err %v", f == gone, f.err), func(t *testing.T) {
+			want := shared.Rendering{}
+			if f == gone {
+				want = shared.Rendering{Seen: shared.RenderGone, ProjectID: project}
 			}
-		}
+			renderer := httpadapter.NewWebhookRenderer(f)
+			for name, render := range map[string]func(context.Context, uuid.UUID, uuid.UUID) (shared.Rendering, error){
+				"cycle": renderer.RenderCycle, "module": renderer.RenderModule,
+			} {
+				got, err := render(context.Background(), reader, id)
+				if !errors.Is(err, f.err) || !reflect.DeepEqual(got, want) {
+					t.Errorf("%s = %+v, %v; want %+v, %v", name, got, err, want, f.err)
+				}
+			}
+		})
 	}
 }

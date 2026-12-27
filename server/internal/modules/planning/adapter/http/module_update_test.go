@@ -55,16 +55,18 @@ func TestUpdateModule(t *testing.T) {
 				MemberIDs: &[]uuid.UUID{bobID, aliceID}}},
 		{`{"member_ids":[],"status":"done"}`, domain.ModulePatch{MemberIDs: &[]uuid.UUID{}, Status: &done}},
 	} {
-		update := &fakeUpdateModule{answer: billing}
-		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateModule: update}),
-			apitest.Request(http.MethodPatch, "/api/v0/modules/"+billing.ID.String(), "alice", tt.body))
-		if res.StatusCode != http.StatusOK || body != billingJSON+"\n" {
-			t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, billingJSON)
-		}
-		if want := []string{aliceID.String() + " " + billing.ID.String()}; !slices.Equal(update.calls, want) ||
-			!reflect.DeepEqual(update.got, []domain.ModulePatch{tt.want}) {
-			t.Errorf("PATCH %s: the use case got %q %+v, want %q %+v", tt.body, update.calls, update.got, want, tt.want)
-		}
+		t.Run("PATCH "+tt.body, func(t *testing.T) {
+			update := &fakeUpdateModule{answer: billing}
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateModule: update}),
+				apitest.Request(http.MethodPatch, "/api/v0/modules/"+billing.ID.String(), "alice", tt.body))
+			if res.StatusCode != http.StatusOK || body != billingJSON+"\n" {
+				t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, billingJSON)
+			}
+			if want := []string{aliceID.String() + " " + billing.ID.String()}; !slices.Equal(update.calls, want) ||
+				!reflect.DeepEqual(update.got, []domain.ModulePatch{tt.want}) {
+				t.Errorf("PATCH %s: the use case got %q %+v, want %q %+v", tt.body, update.calls, update.got, want, tt.want)
+			}
+		})
 	}
 }
 
@@ -78,11 +80,13 @@ func TestUpdateModuleHoldsTheBodyToItsStructure(t *testing.T) {
 		`{"name":null}`, `{"description":null}`, `{"status":null}`, `{"member_ids":null}`, `{"sort_order":null}`, `{"sort_order":"1"}`,
 		`{"name":1}`, `{"status":1}`, `{"lead_id":"bob"}`, `{"member_ids":["bob"]}`, `{"member_ids":"` + bobID.String() + `"}`,
 		`{"start_date":"2026-02-30"}`, `{"target_date":"2026-11-13T00:00:00Z"}`} {
-		res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/modules/"+uuid.NewV7().String(), "alice", body))
-		var problem struct{ Code string }
-		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
-			t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("PATCH "+body, func(t *testing.T) {
+			res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/modules/"+uuid.NewV7().String(), "alice", body))
+			var problem struct{ Code string }
+			if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
+				t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(update.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", update.calls)
@@ -117,10 +121,12 @@ func TestUpdateModuleRefusals(t *testing.T) {
 		{"a busy project", shared.ServerBusy(time.Second), http.StatusServiceUnavailable, busy},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{UpdateModule: &fakeUpdateModule{err: tt.err}})
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/modules/"+uuid.NewV7().String(), "alice", `{"name":"A"}`))
-		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
-			t.Errorf("%s: PATCH = %d %s; want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{UpdateModule: &fakeUpdateModule{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/modules/"+uuid.NewV7().String(), "alice", `{"name":"A"}`))
+			if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+				t.Errorf("PATCH = %d %s; want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }

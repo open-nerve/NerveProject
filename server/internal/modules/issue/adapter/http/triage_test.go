@@ -50,15 +50,17 @@ func TestTriageIntakeIssue(t *testing.T) {
 		{`{"status":"pending","snoozed_till":"2026-10-20T09:00:00.123456Z","duplicate_to_id":"0199a2b4-0000-7000-8000-0000000000e6"}`,
 			domain.Triage{Status: domain.IntakePending, SnoozedTill: &snoozeTill, DuplicateToID: &webSixID}, snoozed, snoozedJSON},
 	} {
-		triage := &fakeTriage{answer: tt.answer}
-		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{TriageIntakeIssue: triage}), apitest.Request(http.MethodPost, triagePath, "alice", tt.body))
-		if res.StatusCode != http.StatusOK || body != tt.json+"\n" {
-			t.Errorf("POST %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, tt.json)
-		}
-		if want := []string{aliceID.String() + " " + webEight.ID.String()}; !slices.Equal(triage.calls, want) || len(triage.got) != 1 ||
-			!sameTriage(triage.got[0], tt.want) {
-			t.Errorf("POST %s: calls %q with %+v; want %q with %+v", tt.body, triage.calls, triage.got, want, tt.want)
-		}
+		t.Run("POST "+tt.body, func(t *testing.T) {
+			triage := &fakeTriage{answer: tt.answer}
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{TriageIntakeIssue: triage}), apitest.Request(http.MethodPost, triagePath, "alice", tt.body))
+			if res.StatusCode != http.StatusOK || body != tt.json+"\n" {
+				t.Errorf("POST %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, tt.json)
+			}
+			if want := []string{aliceID.String() + " " + webEight.ID.String()}; !slices.Equal(triage.calls, want) || len(triage.got) != 1 ||
+				!sameTriage(triage.got[0], tt.want) {
+				t.Errorf("POST %s: calls %q with %+v; want %q with %+v", tt.body, triage.calls, triage.got, want, tt.want)
+			}
+		})
 	}
 }
 
@@ -88,11 +90,13 @@ func TestTriageIntakeIssueHoldsTheBodyToItsStructure(t *testing.T) {
 		`{"status":"snoozed","snoozed_till":null}`, `{"status":"snoozed","snoozed_till":"tomorrow"}`, `{"status":"snoozed","snoozed_till":"2026-10-20"}`,
 		`{"status":"duplicate","duplicate_to_id":null}`, `{"status":"duplicate","duplicate_to_id":"WEB-6"}`,
 		`{"status":"accepted","state_id":"0199a2b4-0000-7000-8000-0000000000c1"}`} {
-		res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, triagePath, "alice", body))
-		var problem struct{ Code string }
-		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
-			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("POST "+body, func(t *testing.T) {
+			res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, triagePath, "alice", body))
+			var problem struct{ Code string }
+			if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
+				t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(triage.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", triage.calls)
@@ -121,10 +125,12 @@ func TestTriageIntakeIssueRefusals(t *testing.T) {
 		{"a busy project", shared.ServerBusy(time.Second), http.StatusServiceUnavailable, busy},
 		{"a failure", errGone, http.StatusInternalServerError, failed},
 	} {
-		h := newServer(t, httpadapter.UseCases{TriageIntakeIssue: &fakeTriage{err: tt.err}})
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, triagePath, "alice", `{"status":"declined"}`))
-		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
-			t.Errorf("%s: POST = %d %s, Retry-After %q; want %d %s", tt.name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{TriageIntakeIssue: &fakeTriage{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, triagePath, "alice", `{"status":"declined"}`))
+			if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+				t.Errorf("POST = %d %s, Retry-After %q; want %d %s", res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
+			}
+		})
 	}
 }

@@ -114,10 +114,12 @@ func TestListWorkspaceInvitations(t *testing.T) {
 		{"alice", "acme", `{"data":[` + carolInvitedJSON + `,` + daveDeclinedJSON + `]}`},
 		{"bob", "beta", `{"data":[]}`},
 	} {
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/"+tt.slug+"/invitations", tt.token, ""))
-		if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
-			t.Errorf("%s GET %s's invitations = %d %s, want 200 %s", tt.token, tt.slug, res.StatusCode, body, tt.want)
-		}
+		t.Run(tt.token+" "+tt.slug, func(t *testing.T) {
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/"+tt.slug+"/invitations", tt.token, ""))
+			if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
+				t.Errorf("%s GET %s's invitations = %d %s, want 200 %s", tt.token, tt.slug, res.StatusCode, body, tt.want)
+			}
+		})
 	}
 	if want := []string{"list alice acme", "list bob beta"}; !slices.Equal(inv.calls, want) {
 		t.Errorf("calls = %q, want %q", inv.calls, want)
@@ -135,11 +137,13 @@ func TestListWorkspaceInvitationsRefusals(t *testing.T) {
 			`{"status":404,"code":"workspace.not_found","title":"Not Found","detail":"The workspace does not exist, or you are not a member of it."}`},
 		{shared.Forbidden(), http.StatusForbidden, `{"status":403,"code":"forbidden","title":"Forbidden","detail":"Your role does not allow this."}`},
 	} {
-		h := newServer(t, invitationsOf(&fakeInvitations{err: tt.err}))
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/acme/invitations", "bob", "")); res.StatusCode != tt.status ||
-			body != tt.want+"\n" {
-			t.Errorf("GET refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.err.Error(), func(t *testing.T) {
+			h := newServer(t, invitationsOf(&fakeInvitations{err: tt.err}))
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/acme/invitations", "bob", "")); res.StatusCode != tt.status ||
+				body != tt.want+"\n" {
+				t.Errorf("GET refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }
 
@@ -153,10 +157,12 @@ func TestCreateWorkspaceInvitations(t *testing.T) {
 		{"alice", "acme", `{"invitations":[{"email":" Carol@corp.com ","role":15},{"email":"dave","role":10}]}`, `{"data":[` + carolInvitedJSON + `]}`},
 		{"bob", "beta", `{"invitations":[{"email":"dave@corp.com","role":5}]}`, `{"data":[` + daveDeclinedJSON + `]}`},
 	} {
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces/"+tt.slug+"/invitations", tt.token, tt.body))
-		if res.StatusCode != http.StatusCreated || body != tt.want+"\n" {
-			t.Errorf("%s POST to %s = %d %s, want 201 %s", tt.token, tt.slug, res.StatusCode, body, tt.want)
-		}
+		t.Run(tt.token+" "+tt.slug, func(t *testing.T) {
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces/"+tt.slug+"/invitations", tt.token, tt.body))
+			if res.StatusCode != http.StatusCreated || body != tt.want+"\n" {
+				t.Errorf("%s POST to %s = %d %s, want 201 %s", tt.token, tt.slug, res.StatusCode, body, tt.want)
+			}
+		})
 	}
 	if want := []string{"create alice acme [{Email: Carol@corp.com  Role:15} {Email:dave Role:10}]",
 		"create bob beta [{Email:dave@corp.com Role:5}]"}; !slices.Equal(inv.calls, want) {
@@ -180,11 +186,13 @@ func TestCreateWorkspaceInvitationsRefusals(t *testing.T) {
 			`{"status":404,"code":"workspace.not_found","title":"Not Found","detail":"The workspace does not exist, or you are not a member of it."}`},
 		{shared.Forbidden(), http.StatusForbidden, `{"status":403,"code":"forbidden","title":"Forbidden","detail":"Your role does not allow this."}`},
 	} {
-		h := newServer(t, invitationsOf(&fakeInvitations{err: tt.err}))
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces/acme/invitations", "bob",
-			`{"invitations":[{"email":"carol@corp.com","role":5}]}`)); res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("POST refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.err.Error(), func(t *testing.T) {
+			h := newServer(t, invitationsOf(&fakeInvitations{err: tt.err}))
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces/acme/invitations", "bob",
+				`{"invitations":[{"email":"carol@corp.com","role":5}]}`)); res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("POST refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 	inv := &fakeInvitations{}
 	h := newServer(t, invitationsOf(inv))
@@ -201,10 +209,12 @@ func TestUpdateWorkspaceInvitation(t *testing.T) {
 	inv := &fakeInvitations{one: carolInvited}
 	h := newServer(t, invitationsOf(inv))
 	for _, body := range []string{`{"role":20}`, `{"role":10}`} {
-		res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/workspace-invitations/"+carolInvited.ID.String(), "alice", body))
-		if res.StatusCode != http.StatusOK || got != carolInvitedJSON+"\n" {
-			t.Errorf("PATCH %s = %d %s, want 200 %s", body, res.StatusCode, got, carolInvitedJSON)
-		}
+		t.Run("PATCH "+body, func(t *testing.T) {
+			res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/workspace-invitations/"+carolInvited.ID.String(), "alice", body))
+			if res.StatusCode != http.StatusOK || got != carolInvitedJSON+"\n" {
+				t.Errorf("PATCH %s = %d %s, want 200 %s", body, res.StatusCode, got, carolInvitedJSON)
+			}
+		})
 	}
 	id := carolInvited.ID.String()
 	if want := []string{"update alice " + id + " 20", "update alice " + id + " 10"}; !slices.Equal(inv.calls, want) {
@@ -229,10 +239,12 @@ func TestUpdateWorkspaceInvitationRefusals(t *testing.T) {
 		{domain.ErrInvitationResponded, http.StatusConflict,
 			`{"status":409,"code":"workspace.invitation_responded","title":"Conflict","detail":"The invitation has been answered already."}`},
 	} {
-		h := newServer(t, invitationsOf(&fakeInvitations{err: tt.err}))
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "bob", `{"role":5}`)); res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("PATCH refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.err.Error(), func(t *testing.T) {
+			h := newServer(t, invitationsOf(&fakeInvitations{err: tt.err}))
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "bob", `{"role":5}`)); res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("PATCH refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 	inv := &fakeInvitations{}
 	h := newServer(t, invitationsOf(inv))
@@ -269,10 +281,12 @@ func TestDeleteWorkspaceInvitation(t *testing.T) {
 		{domain.ErrInvitationNotFound, http.StatusNotFound, invitationNotFoundJSON},
 		{shared.Forbidden(), http.StatusForbidden, `{"status":403,"code":"forbidden","title":"Forbidden","detail":"Your role does not allow this."}`},
 	} {
-		h := newServer(t, invitationsOf(&fakeInvitations{err: tt.err}))
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, path, "bob", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("DELETE refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.err.Error(), func(t *testing.T) {
+			h := newServer(t, invitationsOf(&fakeInvitations{err: tt.err}))
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, path, "bob", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("DELETE refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 	idle := &fakeInvitations{}
 	h = newServer(t, invitationsOf(idle))
@@ -296,9 +310,11 @@ func TestGetWorkspaceInvitation(t *testing.T) {
 	want := `{"declined":true,"id":"0199a2b4-0000-7000-8000-0000000000c1","role":15,"workspace_logo_url":null,"workspace_logo_url_expires_at":null,` +
 		`"workspace_name":"Acme","workspace_slug":"acme"}`
 	for _, token := range []string{"", "alice", "mallory"} {
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, carolsLink, token, "")); res.StatusCode != http.StatusOK || body != want+"\n" {
-			t.Errorf("GET with the bearer %q = %d %s, want 200 %s", token, res.StatusCode, body, want)
-		}
+		t.Run("the bearer "+token, func(t *testing.T) {
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, carolsLink, token, "")); res.StatusCode != http.StatusOK || body != want+"\n" {
+				t.Errorf("GET with the bearer %q = %d %s, want 200 %s", token, res.StatusCode, body, want)
+			}
+		})
 	}
 	call := "get nobody " + carolInvited.ID.String() + " " + carolInvited.Token
 	if want := []string{call, call, call}; !slices.Equal(inv.calls, want) {
@@ -320,10 +336,12 @@ func TestGetWorkspaceInvitationRefusals(t *testing.T) {
 		{"/api/v0/workspace-invitations/" + carolInvited.ID.String(), `"field":"token","code":"required"`},
 		{"/api/v0/workspace-invitations/carol?token=" + carolInvited.Token, `"field":"invitation_id","code":"invalid_format"`},
 	} {
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, tt.path, "", ""))
-		if res.StatusCode != http.StatusBadRequest || !strings.Contains(body, tt.field) || strings.Contains(body, carolInvited.Token) || len(inv.calls) != 0 {
-			t.Errorf("GET %s = %d %s, calls %q; want 400 on %s without the token, and no call", tt.path, res.StatusCode, body, inv.calls, tt.field)
-		}
+		t.Run("GET "+tt.path, func(t *testing.T) {
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, tt.path, "", ""))
+			if res.StatusCode != http.StatusBadRequest || !strings.Contains(body, tt.field) || strings.Contains(body, carolInvited.Token) || len(inv.calls) != 0 {
+				t.Errorf("GET %s = %d %s, calls %q; want 400 on %s without the token, and no call", tt.path, res.StatusCode, body, inv.calls, tt.field)
+			}
+		})
 	}
 }
 
@@ -341,42 +359,44 @@ func TestAnsweringAWorkspaceInvitation(t *testing.T) {
 		status     int
 		answer     string
 	}{{"accept", path + "/accept", http.StatusOK, acmeJSON + "\n"}, {"decline", path + "/decline", http.StatusNoContent, ""}} {
-		inv := &fakeInvitations{joined: acme}
-		h := newServer(t, invitationsOf(inv))
-		if res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, tt.path, "bob", body)); res.StatusCode != tt.status || got != tt.answer {
-			t.Errorf("POST %s = %d %q, want %d %q", tt.path, res.StatusCode, got, tt.status, tt.answer)
-		}
-		if want := []string{tt.name + " bob " + carolInvited.ID.String() + " " + carolInvited.Token}; !slices.Equal(inv.calls, want) {
-			t.Errorf("%s: calls = %q, want %q", tt.name, inv.calls, want)
-		}
-		for _, refusal := range []struct {
-			err    error
-			status int
-			want   string
-		}{
-			{domain.ErrInvitationNotFound, http.StatusNotFound, invitationNotFoundJSON},
-			{domain.ErrInvitationEmailMismatch, http.StatusForbidden, `{"status":403,"code":"workspace.invitation_email_mismatch",` +
-				`"title":"Forbidden","detail":"The invitation was sent to another e-mail address."}`},
-			{domain.ErrInvitationResponded, http.StatusConflict,
-				`{"status":409,"code":"workspace.invitation_responded","title":"Conflict","detail":"The invitation has been answered already."}`},
-		} {
-			h := newServer(t, invitationsOf(&fakeInvitations{err: refusal.err}))
-			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, tt.path, "bob", body)); res.StatusCode != refusal.status || got != refusal.want+"\n" {
-				t.Errorf("%s refused with %v = %d %s, want %d %s", tt.name, refusal.err, res.StatusCode, got, refusal.status, refusal.want)
+		t.Run(tt.name, func(t *testing.T) {
+			inv := &fakeInvitations{joined: acme}
+			h := newServer(t, invitationsOf(inv))
+			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, tt.path, "bob", body)); res.StatusCode != tt.status || got != tt.answer {
+				t.Errorf("POST %s = %d %q, want %d %q", tt.path, res.StatusCode, got, tt.status, tt.answer)
 			}
-		}
-		idle := &fakeInvitations{}
-		h = newServer(t, invitationsOf(idle))
-		for _, bad := range []struct{ path, body string }{
-			{tt.path, `{}`},
-			{tt.path, `{"token":"` + carolInvited.Token + `","email":"carol@corp.com"}`},
-			{"/api/v0/workspace-invitations/carol/" + tt.name, body},
-		} {
-			res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, bad.path, "bob", bad.body))
-			if res.StatusCode != http.StatusBadRequest || strings.Contains(got, carolInvited.Token) || len(idle.calls) != 0 {
-				t.Errorf("POST %s with %s = %d %s, calls %q; want 400 without the token, and no call", bad.path, bad.body, res.StatusCode, got,
-					idle.calls)
+			if want := []string{tt.name + " bob " + carolInvited.ID.String() + " " + carolInvited.Token}; !slices.Equal(inv.calls, want) {
+				t.Errorf("calls = %q, want %q", inv.calls, want)
 			}
-		}
+			for _, refusal := range []struct {
+				err    error
+				status int
+				want   string
+			}{
+				{domain.ErrInvitationNotFound, http.StatusNotFound, invitationNotFoundJSON},
+				{domain.ErrInvitationEmailMismatch, http.StatusForbidden, `{"status":403,"code":"workspace.invitation_email_mismatch",` +
+					`"title":"Forbidden","detail":"The invitation was sent to another e-mail address."}`},
+				{domain.ErrInvitationResponded, http.StatusConflict,
+					`{"status":409,"code":"workspace.invitation_responded","title":"Conflict","detail":"The invitation has been answered already."}`},
+			} {
+				h := newServer(t, invitationsOf(&fakeInvitations{err: refusal.err}))
+				if res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, tt.path, "bob", body)); res.StatusCode != refusal.status || got != refusal.want+"\n" {
+					t.Errorf("%s refused with %v = %d %s, want %d %s", tt.name, refusal.err, res.StatusCode, got, refusal.status, refusal.want)
+				}
+			}
+			idle := &fakeInvitations{}
+			h = newServer(t, invitationsOf(idle))
+			for _, bad := range []struct{ path, body string }{
+				{tt.path, `{}`},
+				{tt.path, `{"token":"` + carolInvited.Token + `","email":"carol@corp.com"}`},
+				{"/api/v0/workspace-invitations/carol/" + tt.name, body},
+			} {
+				res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, bad.path, "bob", bad.body))
+				if res.StatusCode != http.StatusBadRequest || strings.Contains(got, carolInvited.Token) || len(idle.calls) != 0 {
+					t.Errorf("POST %s with %s = %d %s, calls %q; want 400 without the token, and no call", bad.path, bad.body, res.StatusCode, got,
+						idle.calls)
+				}
+			}
+		})
 	}
 }

@@ -232,19 +232,21 @@ func TestListingTheWebhooks(t *testing.T) {
 // A webhook is read by its id, without its secret, each reason named.
 func TestReadingAWebhook(t *testing.T) {
 	for _, reason := range []domain.DisabledReason{domain.DisabledFailures, domain.DisabledOwnerNotAdmin, domain.DisabledSecretUnavailable, domain.DisabledBacklog} {
-		v := hook()
-		v.Active, v.DisabledReason = false, reason
-		f := &fakes{view: v}
-		res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, hookPath, "alice", ""))
-		want := strings.Replace(strings.Replace(hookJSON, `"is_active":true`, `"is_active":false`, 1), `"disabled_reason":null`,
-			`"disabled_reason":"`+string(reason)+`"`, 1)
-		if res.StatusCode != http.StatusOK || !sameJSON(t, body, want) {
-			t.Errorf("GET %s, off for %s = %d %s", hookPath, reason, res.StatusCode, body)
-		}
-		noSecret(t, body)
-		if want := []call{{Caller: aliceID, Op: "getWebhook", ID: hookID}}; !reflect.DeepEqual(f.calls, want) {
-			t.Errorf("calls = %+v, want %+v", f.calls, want)
-		}
+		t.Run(string(reason), func(t *testing.T) {
+			v := hook()
+			v.Active, v.DisabledReason = false, reason
+			f := &fakes{view: v}
+			res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, hookPath, "alice", ""))
+			want := strings.Replace(strings.Replace(hookJSON, `"is_active":true`, `"is_active":false`, 1), `"disabled_reason":null`,
+				`"disabled_reason":"`+string(reason)+`"`, 1)
+			if res.StatusCode != http.StatusOK || !sameJSON(t, body, want) {
+				t.Errorf("GET %s, off for %s = %d %s", hookPath, reason, res.StatusCode, body)
+			}
+			noSecret(t, body)
+			if want := []call{{Caller: aliceID, Op: "getWebhook", ID: hookID}}; !reflect.DeepEqual(f.calls, want) {
+				t.Errorf("calls = %+v, want %+v", f.calls, want)
+			}
+		})
 	}
 }
 
@@ -264,14 +266,16 @@ func TestCreatingAWebhook(t *testing.T) {
 			app.NewWebhook{Active: true}},
 		{`{"url":"x","cycle":true}`, "one kind", app.NewWebhook{URL: "x", Cycle: true, Active: true}},
 	} {
-		f := &fakes{withSecret: app.WithSecret{View: hook(), Secret: aSecret}}
-		res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPost, listPath, "alice", tt.body))
-		if res.StatusCode != http.StatusCreated || !sameJSON(t, body, withSecret) {
-			t.Errorf("POST %s, %s = %d %s", listPath, tt.name, res.StatusCode, body)
-		}
-		if want := []call{{Caller: aliceID, Op: "createWebhook", Slug: "acme", New: tt.want}}; !reflect.DeepEqual(f.calls, want) {
-			t.Errorf("%s: calls = %+v, want %+v", tt.name, f.calls, want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := &fakes{withSecret: app.WithSecret{View: hook(), Secret: aSecret}}
+			res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPost, listPath, "alice", tt.body))
+			if res.StatusCode != http.StatusCreated || !sameJSON(t, body, withSecret) {
+				t.Errorf("POST %s, %s = %d %s", listPath, tt.name, res.StatusCode, body)
+			}
+			if want := []call{{Caller: aliceID, Op: "createWebhook", Slug: "acme", New: tt.want}}; !reflect.DeepEqual(f.calls, want) {
+				t.Errorf("calls = %+v, want %+v", f.calls, want)
+			}
+		})
 	}
 }
 
@@ -295,15 +299,17 @@ func TestChangingAWebhook(t *testing.T) {
 		{`{"url":" http://127.0.0.1:9/x ","project":false,"issue":true,"cycle":false,"module":true,"issue_comment":false,"is_active":true}`,
 			"each", domain.Patch{URL: &url, Project: &off, Issue: &on, Cycle: &off, Module: &on, IssueComment: &off, Active: &on}},
 	} {
-		f := &fakes{view: hook()}
-		res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPatch, hookPath, "alice", tt.body))
-		if res.StatusCode != http.StatusOK || !sameJSON(t, body, hookJSON) {
-			t.Errorf("PATCH %s, %s = %d %s", hookPath, tt.name, res.StatusCode, body)
-		}
-		noSecret(t, body)
-		if want := []call{{Caller: aliceID, Op: "updateWebhook", ID: hookID, Patch: tt.want}}; !reflect.DeepEqual(f.calls, want) {
-			t.Errorf("%s: calls = %+v, want %+v", tt.name, f.calls, want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := &fakes{view: hook()}
+			res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPatch, hookPath, "alice", tt.body))
+			if res.StatusCode != http.StatusOK || !sameJSON(t, body, hookJSON) {
+				t.Errorf("PATCH %s, %s = %d %s", hookPath, tt.name, res.StatusCode, body)
+			}
+			noSecret(t, body)
+			if want := []call{{Caller: aliceID, Op: "updateWebhook", ID: hookID, Patch: tt.want}}; !reflect.DeepEqual(f.calls, want) {
+				t.Errorf("calls = %+v, want %+v", f.calls, want)
+			}
+		})
 	}
 }
 

@@ -92,15 +92,17 @@ func TestCreateModule(t *testing.T) {
 		{`{"name":"Half","target_date":"2026-11-13","status":"done"}`, domain.NewModule{Name: "Half", TargetDate: day(t, "2026-11-13"),
 			Status: &done}, auth, authJSON},
 	} {
-		create := &fakeCreateModule{answer: tt.answer}
-		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateModule: create}), apitest.Request(http.MethodPost, path, "alice", tt.body))
-		if res.StatusCode != http.StatusCreated || body != tt.want+"\n" {
-			t.Errorf("POST %s = %d %s, want 201 %s", tt.body, res.StatusCode, body, tt.want)
-		}
-		if want := []string{aliceID.String() + " " + webID.String()}; !slices.Equal(create.calls, want) ||
-			!reflect.DeepEqual(create.got, []domain.NewModule{tt.in}) {
-			t.Errorf("POST %s: the use case got %q %+v, want %q %+v", tt.body, create.calls, create.got, want, tt.in)
-		}
+		t.Run("POST "+tt.body, func(t *testing.T) {
+			create := &fakeCreateModule{answer: tt.answer}
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateModule: create}), apitest.Request(http.MethodPost, path, "alice", tt.body))
+			if res.StatusCode != http.StatusCreated || body != tt.want+"\n" {
+				t.Errorf("POST %s = %d %s, want 201 %s", tt.body, res.StatusCode, body, tt.want)
+			}
+			if want := []string{aliceID.String() + " " + webID.String()}; !slices.Equal(create.calls, want) ||
+				!reflect.DeepEqual(create.got, []domain.NewModule{tt.in}) {
+				t.Errorf("POST %s: the use case got %q %+v, want %q %+v", tt.body, create.calls, create.got, want, tt.in)
+			}
+		})
 	}
 }
 
@@ -117,11 +119,13 @@ func TestCreateModuleHoldsTheBodyToItsStructure(t *testing.T) {
 		`{"name":"A","target_date":null}`, `{"name":"A","status":null}`, `{"name":"A","member_ids":null}`, `{"name":"A","status":1}`,
 		`{"name":"A","lead_id":"bob"}`, `{"name":"A","member_ids":["bob"]}`, `{"name":"A","member_ids":"` + bobID.String() + `"}`,
 		`{"name":"A","start_date":"2026-02-30"}`, `{"name":"A","target_date":"2026-11-13T00:00:00Z"}`} {
-		res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/modules", "alice", body))
-		var problem struct{ Code string }
-		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
-			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("POST "+body, func(t *testing.T) {
+			res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/modules", "alice", body))
+			var problem struct{ Code string }
+			if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
+				t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(create.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", create.calls)
@@ -154,11 +158,13 @@ func TestCreateModuleRefusals(t *testing.T) {
 		{"a busy project", shared.ServerBusy(time.Second), http.StatusServiceUnavailable, busy},
 		{"a failure", errGone, http.StatusInternalServerError, `{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	} {
-		h := newServer(t, httpadapter.UseCases{CreateModule: &fakeCreateModule{err: tt.err}})
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/modules", "alice", `{"name":"A"}`))
-		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
-			t.Errorf("%s: POST = %d %s, Retry-After %q; want %d %s", tt.name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status,
-				tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{CreateModule: &fakeCreateModule{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/modules", "alice", `{"name":"A"}`))
+			if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+				t.Errorf("POST = %d %s, Retry-After %q; want %d %s", res.StatusCode, body, res.Header.Get("Retry-After"), tt.status,
+					tt.want)
+			}
+		})
 	}
 }

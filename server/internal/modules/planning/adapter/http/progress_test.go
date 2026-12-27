@@ -161,17 +161,19 @@ func TestProgressRefusals(t *testing.T) {
 		{"a role refused", shared.Forbidden(), http.StatusForbidden, forbiddenJSON, forbiddenJSON},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON, internalErrorJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{GetCycleProgress: &fakeCycleProgress{err: tt.err}, GetModuleProgress: &fakeModuleProgress{err: tt.err}})
-		for _, c := range []struct{ path, want string }{
-			{"/api/v0/cycles/" + uuid.NewV7().String() + "/progress", tt.cycle},
-			{"/api/v0/modules/" + uuid.NewV7().String() + "/progress", tt.module},
-		} {
-			if c.want == "" {
-				continue
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{GetCycleProgress: &fakeCycleProgress{err: tt.err}, GetModuleProgress: &fakeModuleProgress{err: tt.err}})
+			for _, c := range []struct{ path, want string }{
+				{"/api/v0/cycles/" + uuid.NewV7().String() + "/progress", tt.cycle},
+				{"/api/v0/modules/" + uuid.NewV7().String() + "/progress", tt.module},
+			} {
+				if c.want == "" {
+					continue
+				}
+				if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, c.path, "alice", "")); res.StatusCode != tt.status || body != c.want+"\n" {
+					t.Errorf("GET %s = %d %s, want %d %s", c.path, res.StatusCode, body, tt.status, c.want)
+				}
 			}
-			if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, c.path, "alice", "")); res.StatusCode != tt.status || body != c.want+"\n" {
-				t.Errorf("%s: GET %s = %d %s, want %d %s", tt.name, c.path, res.StatusCode, body, tt.status, c.want)
-			}
-		}
+		})
 	}
 }

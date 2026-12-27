@@ -89,15 +89,17 @@ func TestSubmitIntakeIssue(t *testing.T) {
 		{`{"name":"Fix"}`, domain.NewIntakeIssue{Name: "Fix"}},
 		{`{"name":"Fix","assignee_ids":[],"label_ids":[]}`, domain.NewIntakeIssue{Name: "Fix", AssigneeIDs: []uuid.UUID{}, LabelIDs: []uuid.UUID{}}},
 	} {
-		submit := &fakeSubmit{answer: pending}
-		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{SubmitIntakeIssue: submit}), apitest.Request(http.MethodPost, submitPath, "alice", tt.body))
-		if res.StatusCode != http.StatusCreated || body != pendingJSON+"\n" {
-			t.Errorf("POST %s = %d %s, want 201 %s", tt.body, res.StatusCode, body, pendingJSON)
-		}
-		if want := []string{aliceID.String() + " " + webID.String()}; !slices.Equal(submit.calls, want) ||
-			!reflect.DeepEqual(submit.got, []domain.NewIntakeIssue{tt.want}) {
-			t.Errorf("POST %s: calls %q with %+v; want %q with %+v", tt.body, submit.calls, submit.got, want, tt.want)
-		}
+		t.Run("POST "+tt.body, func(t *testing.T) {
+			submit := &fakeSubmit{answer: pending}
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{SubmitIntakeIssue: submit}), apitest.Request(http.MethodPost, submitPath, "alice", tt.body))
+			if res.StatusCode != http.StatusCreated || body != pendingJSON+"\n" {
+				t.Errorf("POST %s = %d %s, want 201 %s", tt.body, res.StatusCode, body, pendingJSON)
+			}
+			if want := []string{aliceID.String() + " " + webID.String()}; !slices.Equal(submit.calls, want) ||
+				!reflect.DeepEqual(submit.got, []domain.NewIntakeIssue{tt.want}) {
+				t.Errorf("POST %s: calls %q with %+v; want %q with %+v", tt.body, submit.calls, submit.got, want, tt.want)
+			}
+		})
 	}
 }
 
@@ -114,11 +116,13 @@ func TestSubmitIntakeIssueHoldsTheBodyToItsStructure(t *testing.T) {
 		`{"name":"A","cycle_id":"0199a2b4-0000-7000-8000-0000000000b1"}`, `{"name":"A","module_ids":[]}`, `{"name":"A","sequence_id":3}`,
 		`{"name":"A","sort_order":1}`, `{"name":"A","description_html":null}`, `{"name":"A","target_date":null}`, `{"name":"A","assignee_ids":"bob"}`,
 		`{"name":"A","label_ids":["Bug"]}`, `{"name":"A","target_date":"2026-02-30"}`} {
-		res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, submitPath, "alice", body))
-		var problem struct{ Code string }
-		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
-			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("POST "+body, func(t *testing.T) {
+			res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, submitPath, "alice", body))
+			var problem struct{ Code string }
+			if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
+				t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(submit.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", submit.calls)
@@ -156,10 +160,12 @@ func TestSubmitIntakeIssueRefusals(t *testing.T) {
 			http.StatusNotFound, `{"status":404,"code":"asset.not_found","title":"Not Found","detail":"The asset does not exist, or you cannot see it."}`},
 		{"a failure", errGone, http.StatusInternalServerError, failed},
 	} {
-		h := newServer(t, httpadapter.UseCases{SubmitIntakeIssue: &fakeSubmit{err: tt.err}})
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, submitPath, "alice", `{"name":"Fix"}`))
-		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
-			t.Errorf("%s: POST = %d %s, Retry-After %q; want %d %s", tt.name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{SubmitIntakeIssue: &fakeSubmit{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, submitPath, "alice", `{"name":"Fix"}`))
+			if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+				t.Errorf("POST = %d %s, Retry-After %q; want %d %s", res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
+			}
+		})
 	}
 }

@@ -23,19 +23,23 @@ func TestCreateIssueTakesTheCycle(t *testing.T) {
 		`{"name":"Fix","cycle_id":` + sprintJSON + `}`: {Name: "Fix", CycleID: &sprintID},
 		`{"name":"Fix"}`: {Name: "Fix"},
 	} {
-		create := &fakeCreate{answer: webSeven}
-		if res, got := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateIssue: create}), apitest.Request(http.MethodPost, path, "alice", body)); res.StatusCode != http.StatusCreated ||
-			!reflect.DeepEqual(create.got, []domain.NewIssue{want}) {
-			t.Errorf("POST %s = %d %s with %+v; want 201 with %+v", body, res.StatusCode, got, create.got, want)
-		}
+		t.Run("POST "+body, func(t *testing.T) {
+			create := &fakeCreate{answer: webSeven}
+			if res, got := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateIssue: create}), apitest.Request(http.MethodPost, path, "alice", body)); res.StatusCode != http.StatusCreated ||
+				!reflect.DeepEqual(create.got, []domain.NewIssue{want}) {
+				t.Errorf("POST %s = %d %s with %+v; want 201 with %+v", body, res.StatusCode, got, create.got, want)
+			}
+		})
 	}
 	create := &fakeCreate{}
 	for _, body := range []string{`{"name":"Fix","cycle_id":null}`, `{"name":"Fix","cycle_id":"Sprint"}`} {
-		res, got := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateIssue: create}), apitest.Request(http.MethodPost, path, "alice", body))
-		var problem struct{ Code string }
-		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
-			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("POST "+body, func(t *testing.T) {
+			res, got := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateIssue: create}), apitest.Request(http.MethodPost, path, "alice", body))
+			var problem struct{ Code string }
+			if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
+				t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(create.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", create.calls)
@@ -52,11 +56,13 @@ func TestUpdateIssueTakesTheCycle(t *testing.T) {
 		`{"cycle_id":null}`:               {SetCycleID: true},
 		`{"name":"Fix"}`:                  {Name: new("Fix")},
 	} {
-		update := &fakeUpdate{answer: webSeven}
-		if res, got := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateIssue: update}), apitest.Request(http.MethodPatch, path, "alice", body)); res.StatusCode != http.StatusOK ||
-			!reflect.DeepEqual(update.got, []domain.IssuePatch{want}) {
-			t.Errorf("PATCH %s = %d %s with %+v; want 200 with %+v", body, res.StatusCode, got, update.got, want)
-		}
+		t.Run("PATCH "+body, func(t *testing.T) {
+			update := &fakeUpdate{answer: webSeven}
+			if res, got := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateIssue: update}), apitest.Request(http.MethodPatch, path, "alice", body)); res.StatusCode != http.StatusOK ||
+				!reflect.DeepEqual(update.got, []domain.IssuePatch{want}) {
+				t.Errorf("PATCH %s = %d %s with %+v; want 200 with %+v", body, res.StatusCode, got, update.got, want)
+			}
+		})
 	}
 	update := &fakeUpdate{}
 	res, got := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateIssue: update}), apitest.Request(http.MethodPatch, path, "alice", `{"cycle_id":"Sprint"}`))

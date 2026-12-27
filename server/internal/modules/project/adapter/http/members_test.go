@@ -62,9 +62,11 @@ func TestListProjectMembers(t *testing.T) {
 		{domain.ErrNotFound, http.StatusNotFound, projectNotFoundJSON},
 		{shared.Forbidden(), http.StatusForbidden, forbiddenJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{ListMembers: &fakeMembers{err: tt.err}})
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("GET = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.err.Error(), func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{ListMembers: &fakeMembers{err: tt.err}})
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("GET = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }

@@ -33,9 +33,11 @@ func TestJoinProject(t *testing.T) {
 		{"not seen", domain.ErrNotFound, http.StatusNotFound, projectNotFoundJSON},
 		{"a workspace guest", shared.Forbidden(), http.StatusForbidden, forbiddenJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{JoinProject: &fakeOnProject{err: tt.err}})
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("%s: POST = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{JoinProject: &fakeOnProject{err: tt.err}})
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("POST = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }

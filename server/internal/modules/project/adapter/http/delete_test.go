@@ -32,9 +32,11 @@ func TestDeleteProject(t *testing.T) {
 		{domain.ErrNotFound, http.StatusNotFound, projectNotFoundJSON},
 		{shared.Forbidden(), http.StatusForbidden, forbiddenJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{DeleteProject: &fakeDelete{err: tt.err}})
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("DELETE = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.err.Error(), func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{DeleteProject: &fakeDelete{err: tt.err}})
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("DELETE = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }

@@ -65,14 +65,16 @@ func TestListModules(t *testing.T) {
 		{"?archived=false", false, nil, `{"data":[]}`},
 		{"?archived=true", true, []domain.ModuleListItem{{Module: billing}}, `{"data":[` + uncountedModule(t, billingJSON) + `]}`},
 	} {
-		list := &fakeListModules{list: tt.list}
-		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListModules: list}), apitest.Request(http.MethodGet, path+tt.query, "alice", ""))
-		if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
-			t.Errorf("GET %s = %d %s, want 200 %s", tt.query, res.StatusCode, body, tt.want)
-		}
-		if want := []string{fmt.Sprintf("%s %s %t", aliceID, webID, tt.archived)}; !slices.Equal(list.calls, want) {
-			t.Errorf("GET %s: calls %q, want %q", tt.query, list.calls, want)
-		}
+		t.Run("GET "+tt.query, func(t *testing.T) {
+			list := &fakeListModules{list: tt.list}
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListModules: list}), apitest.Request(http.MethodGet, path+tt.query, "alice", ""))
+			if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
+				t.Errorf("GET %s = %d %s, want 200 %s", tt.query, res.StatusCode, body, tt.want)
+			}
+			if want := []string{fmt.Sprintf("%s %s %t", aliceID, webID, tt.archived)}; !slices.Equal(list.calls, want) {
+				t.Errorf("GET %s: calls %q, want %q", tt.query, list.calls, want)
+			}
+		})
 	}
 }
 
@@ -109,18 +111,20 @@ func TestModuleReadRefusals(t *testing.T) {
 		{"a role refused", shared.Forbidden(), http.StatusForbidden, forbiddenJSON, forbiddenJSON},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON, internalErrorJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{ListModules: &fakeListModules{err: tt.err}, GetModule: &fakeGetModule{err: tt.err}})
-		if tt.list != "" {
-			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/projects/"+webID.String()+"/modules", "alice", ""))
-			if res.StatusCode != tt.status || body != tt.list+"\n" {
-				t.Errorf("%s: list = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.list)
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{ListModules: &fakeListModules{err: tt.err}, GetModule: &fakeGetModule{err: tt.err}})
+			if tt.list != "" {
+				res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/projects/"+webID.String()+"/modules", "alice", ""))
+				if res.StatusCode != tt.status || body != tt.list+"\n" {
+					t.Errorf("list = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.list)
+				}
 			}
-		}
-		if tt.get != "" {
-			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/modules/"+uuid.NewV7().String(), "alice", ""))
-			if res.StatusCode != tt.status || body != tt.get+"\n" {
-				t.Errorf("%s: get = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.get)
+			if tt.get != "" {
+				res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/modules/"+uuid.NewV7().String(), "alice", ""))
+				if res.StatusCode != tt.status || body != tt.get+"\n" {
+					t.Errorf("get = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.get)
+				}
 			}
-		}
+		})
 	}
 }

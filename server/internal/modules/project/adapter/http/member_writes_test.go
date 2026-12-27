@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"testing"
 	"uuid"
 
@@ -52,18 +53,20 @@ var errGone = errors.New("the database is gone")
 // membership the use case answers.
 func TestUpdateProjectMember(t *testing.T) {
 	for _, role := range []int{5, 10} {
-		update := &fakeUpdateMember{answer: bobInWeb}
-		h := newServer(t, httpadapter.UseCases{UpdateMember: update})
-		path := "/api/v0/project-members/" + bobInWeb.ID.String()
-		want := `{"created_at":"2026-10-01T10:00:00.123456Z","id":"0199a2b4-0000-7000-8000-0000000000b2",` +
-			`"member_id":"0199a2b4-0000-7000-8000-000000000002","project_id":"0199a2b4-0000-7000-8000-0000000000a1","role":5}`
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "alice", fmt.Sprintf(`{"role":%d}`, role))); res.StatusCode != http.StatusOK ||
-			body != want+"\n" {
-			t.Errorf("PATCH role %d = %d %s, want 200 %s", role, res.StatusCode, body, want)
-		}
-		if want := []string{fmt.Sprintf("alice %s %d", bobInWeb.ID, role)}; !slices.Equal(update.calls, want) {
-			t.Errorf("calls = %q, want %q", update.calls, want)
-		}
+		t.Run(strconv.Itoa(role), func(t *testing.T) {
+			update := &fakeUpdateMember{answer: bobInWeb}
+			h := newServer(t, httpadapter.UseCases{UpdateMember: update})
+			path := "/api/v0/project-members/" + bobInWeb.ID.String()
+			want := `{"created_at":"2026-10-01T10:00:00.123456Z","id":"0199a2b4-0000-7000-8000-0000000000b2",` +
+				`"member_id":"0199a2b4-0000-7000-8000-000000000002","project_id":"0199a2b4-0000-7000-8000-0000000000a1","role":5}`
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "alice", fmt.Sprintf(`{"role":%d}`, role))); res.StatusCode != http.StatusOK ||
+				body != want+"\n" {
+				t.Errorf("PATCH role %d = %d %s, want 200 %s", role, res.StatusCode, body, want)
+			}
+			if want := []string{fmt.Sprintf("alice %s %d", bobInWeb.ID, role)}; !slices.Equal(update.calls, want) {
+				t.Errorf("calls = %q, want %q", update.calls, want)
+			}
+		})
 	}
 }
 
@@ -73,11 +76,13 @@ func TestUpdateProjectMemberHoldsTheBodyToItsStructure(t *testing.T) {
 	update := &fakeUpdateMember{}
 	h := newServer(t, httpadapter.UseCases{UpdateMember: update})
 	for _, body := range []string{`{}`, `{"role":null}`, `{"role":"5"}`, `{"role":5,"member_id":"0199a2b4-0000-7000-8000-000000000002"}`} {
-		res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/project-members/"+bobInWeb.ID.String(), "alice", body))
-		var problem struct{ Code string }
-		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
-			t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("PATCH "+body, func(t *testing.T) {
+			res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/project-members/"+bobInWeb.ID.String(), "alice", body))
+			var problem struct{ Code string }
+			if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
+				t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(update.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", update.calls)
@@ -107,11 +112,13 @@ func TestUpdateProjectMemberRefusals(t *testing.T) {
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	}
 	for _, tt := range tests {
-		h := newServer(t, httpadapter.UseCases{UpdateMember: &fakeUpdateMember{err: tt.err}})
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/project-members/"+bobInWeb.ID.String(), "alice", `{"role":5}`))
-		if res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("%s: PATCH = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{UpdateMember: &fakeUpdateMember{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/project-members/"+bobInWeb.ID.String(), "alice", `{"role":5}`))
+			if res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("PATCH = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }
 
@@ -140,10 +147,12 @@ func TestRemoveProjectMember(t *testing.T) {
 		{"a higher role", domain.ErrRoleTooHigh, http.StatusForbidden, roleTooHighJSON},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{RemoveMember: &fakeDelete{err: tt.err}})
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("%s: DELETE = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{RemoveMember: &fakeDelete{err: tt.err}})
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("DELETE = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }
 
@@ -173,9 +182,11 @@ func TestLeaveProject(t *testing.T) {
 			`membership cannot end while it has other active members. It must first be given another admin, or be deleted."}`},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{LeaveProject: &fakeDelete{err: tt.err}})
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("%s: POST = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{LeaveProject: &fakeDelete{err: tt.err}})
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("POST = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }

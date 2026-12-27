@@ -37,9 +37,11 @@ func TestABusyOperationAsksToBeSentAgain(t *testing.T) {
 		{http.MethodPost, invitation + "/accept", `{"token":"` + carolInvited.Token + `"}`},
 		{http.MethodPost, invitation + "/decline", `{"token":"` + carolInvited.Token + `"}`},
 	} {
-		res, body := apitest.Do(t, h, apitest.Request(op.method, op.path, "alice", op.body))
-		if res.StatusCode != http.StatusServiceUnavailable || body != want+"\n" || res.Header.Get("Retry-After") != "1" {
-			t.Errorf("%s %s = %d %s, Retry-After %q; want 503 %s, Retry-After 1", op.method, op.path, res.StatusCode, body, res.Header.Get("Retry-After"), want)
-		}
+		t.Run(op.method+" "+op.path, func(t *testing.T) {
+			res, body := apitest.Do(t, h, apitest.Request(op.method, op.path, "alice", op.body))
+			if res.StatusCode != http.StatusServiceUnavailable || body != want+"\n" || res.Header.Get("Retry-After") != "1" {
+				t.Errorf("%s %s = %d %s, Retry-After %q; want 503 %s, Retry-After 1", op.method, op.path, res.StatusCode, body, res.Header.Get("Retry-After"), want)
+			}
+		})
 	}
 }

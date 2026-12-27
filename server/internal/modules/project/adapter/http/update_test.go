@@ -30,9 +30,11 @@ func TestUpdateProjectPassesThePatch(t *testing.T) {
 		{"bob", `{"project_lead_id":null,"default_assignee_id":"0199a2b4-0000-7000-8000-000000000001"}`},
 		{"bob", `{"cycle_view":false,"intake_view":true,"guest_view_all_features":true}`},
 	} {
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, tt.token, tt.body)); res.StatusCode != http.StatusOK || body != webJSON+"\n" {
-			t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, webJSON)
-		}
+		t.Run("PATCH "+tt.body, func(t *testing.T) {
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, tt.token, tt.body)); res.StatusCode != http.StatusOK || body != webJSON+"\n" {
+				t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, webJSON)
+			}
+		})
 	}
 	private := domain.NetworkPrivate
 	want := []domain.ProjectPatch{
@@ -60,9 +62,11 @@ func TestUpdateProjectHoldsTheBodyToItsStructure(t *testing.T) {
 	for _, body := range []string{`{"archived_at":null}`, `{"workspace_id":"0199a2b4-0000-7000-8000-00000000000a"}`, `{"member_role":20}`,
 		`{"id":"0199a2b4-0000-7000-8000-0000000000a1"}`, `{"name":null}`, `{"archive_in":"3"}`, `{"project_lead_id":"bob"}`,
 		`{"logo_props":{"shape":"round"}}`, `[]`} {
-		if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/projects/"+webID.String(), "alice", body)); res.StatusCode != http.StatusBadRequest {
-			t.Errorf("PATCH %s = %d %s, want 400", body, res.StatusCode, got)
-		}
+		t.Run("PATCH "+body, func(t *testing.T) {
+			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/projects/"+webID.String(), "alice", body)); res.StatusCode != http.StatusBadRequest {
+				t.Errorf("PATCH %s = %d %s, want 400", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(update.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", update.calls)
@@ -90,10 +94,12 @@ func TestUpdateProjectRefusals(t *testing.T) {
 		{"a taken name", domain.ErrNameTaken, http.StatusConflict, nameTakenJSON},
 	}
 	for _, tt := range tests {
-		h := newServer(t, httpadapter.UseCases{UpdateProject: &fakeUpdate{err: tt.err}})
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/projects/"+webID.String(), "alice", `{"name":"Site"}`))
-		if res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("%s: PATCH = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{UpdateProject: &fakeUpdate{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/projects/"+webID.String(), "alice", `{"name":"Site"}`))
+			if res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("PATCH = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }

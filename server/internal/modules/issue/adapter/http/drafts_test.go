@@ -115,9 +115,11 @@ func TestADraftWithAnUnreadableFieldIsAnsweredWithoutIt(t *testing.T) {
 		"/api/v0/workspaces/acme/drafts":      `{"data":[` + shown(`{"name":"First"}`) + `,` + shown(readable) + `,` + shown(`{}`) + `],"next_cursor":null,"total":3}`,
 		"/api/v0/drafts/" + webSixID.String(): shown(readable),
 	} {
-		if res, got := apitest.Do(t, server, apitest.Request("GET", path, "alice", "")); res.StatusCode != 200 || got != want+"\n" {
-			t.Errorf("%s = %d %s\nwant 200 %s", path, res.StatusCode, got, want)
-		}
+		t.Run(path, func(t *testing.T) {
+			if res, got := apitest.Do(t, server, apitest.Request("GET", path, "alice", "")); res.StatusCode != 200 || got != want+"\n" {
+				t.Errorf("%s = %d %s\nwant 200 %s", path, res.StatusCode, got, want)
+			}
+		})
 	}
 }
 
@@ -140,13 +142,15 @@ func TestTheFieldsADraftIsAnsweredWithoutAreLogged(t *testing.T) {
 	server := newLoggingServer(t, httpadapter.UseCases{ListDrafts: draftList{page}, GetDraft: draftGet{old}}, logger)
 	want := `{"level":"WARN","msg":"draft answered without the fields it cannot read","draft_id":"` + webSixID.String() + `","fields":["assignee_ids","estimate","start_date"]}` + "\n"
 	for _, path := range []string{"/api/v0/workspaces/acme/drafts", "/api/v0/drafts/" + webSixID.String()} {
-		logs.Reset()
-		if res, body := apitest.Do(t, server, apitest.Request("GET", path, "alice", "")); res.StatusCode != 200 {
-			t.Fatalf("%s = %d %s", path, res.StatusCode, body)
-		}
-		if got := logs.String(); got != want {
-			t.Errorf("%s logged\n%swant\n%s", path, got, want)
-		}
+		t.Run(path, func(t *testing.T) {
+			logs.Reset()
+			if res, body := apitest.Do(t, server, apitest.Request("GET", path, "alice", "")); res.StatusCode != 200 {
+				t.Fatalf("%s = %d %s", path, res.StatusCode, body)
+			}
+			if got := logs.String(); got != want {
+				t.Errorf("%s logged\n%swant\n%s", path, got, want)
+			}
+		})
 	}
 }
 

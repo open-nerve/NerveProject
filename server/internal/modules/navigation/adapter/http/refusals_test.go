@@ -110,16 +110,20 @@ func TestABodyHeldToItsStructure(t *testing.T) {
 	f := &fakes{}
 	h := newServer(t, f.useCases())
 	for _, path := range []string{projectPath, workspacePath} {
-		for _, body := range append(broken, `{}`, `{"description":"Open bugs"}`) {
-			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "alice", body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
-				t.Errorf("POST %s %s = %d %s, want 400 bad_request", path, body, res.StatusCode, got)
+		t.Run("POST "+path, func(t *testing.T) {
+			for _, body := range append(broken, `{}`, `{"description":"Open bugs"}`) {
+				if res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "alice", body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
+					t.Errorf("POST %s %s = %d %s, want 400 bad_request", path, body, res.StatusCode, got)
+				}
 			}
-		}
+		})
 	}
 	for _, body := range broken {
-		if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, viewPath, "alice", body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
-			t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("PATCH "+body, func(t *testing.T) {
+			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, viewPath, "alice", body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
+				t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(f.calls) != 0 {
 		t.Errorf("the use cases got %+v, want none", f.calls)

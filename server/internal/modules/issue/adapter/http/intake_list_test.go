@@ -155,11 +155,13 @@ func TestListIntakeIssuesRefusals(t *testing.T) {
 		{"a role that may not read it", shared.Forbidden(), http.StatusForbidden, forbidden},
 		{"a failure", errGone, http.StatusInternalServerError, failed},
 	} {
-		h := newServer(t, httpadapter.UseCases{ListIntakeIssues: &fakeIntakeList{err: tt.err}})
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, intakeListPath, "alice", ""))
-		if res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("%s: GET = %d %s; want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{ListIntakeIssues: &fakeIntakeList{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, intakeListPath, "alice", ""))
+			if res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("GET = %d %s; want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }
 
@@ -197,10 +199,12 @@ func TestGetIntakeCountsRefusals(t *testing.T) {
 			`{"status":404,"code":"workspace.not_found","title":"Not Found","detail":"The workspace does not exist, or you are not a member of it."}`},
 		{"a failure", errGone, http.StatusInternalServerError, failed},
 	} {
-		h := newServer(t, httpadapter.UseCases{CountIntakeIssues: &fakeIntakeCounts{err: tt.err}})
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, intakeCountsPath, "alice", ""))
-		if res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("%s: GET = %d %s; want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{CountIntakeIssues: &fakeIntakeCounts{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, intakeCountsPath, "alice", ""))
+			if res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("GET = %d %s; want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }

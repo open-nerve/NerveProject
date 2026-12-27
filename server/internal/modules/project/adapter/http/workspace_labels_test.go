@@ -51,10 +51,12 @@ func TestListWorkspaceLabels(t *testing.T) {
 		{domain.ErrWorkspaceNotFound, http.StatusNotFound, workspaceNotFoundJSON},
 		{errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{ListWorkspaceLabels: &fakeListWorkspaceLabels{err: tt.err}})
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/acme/labels", "bob", "")); res.StatusCode != tt.status ||
-			body != tt.want+"\n" {
-			t.Errorf("GET answering %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.err.Error(), func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{ListWorkspaceLabels: &fakeListWorkspaceLabels{err: tt.err}})
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/acme/labels", "bob", "")); res.StatusCode != tt.status ||
+				body != tt.want+"\n" {
+				t.Errorf("GET answering %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }

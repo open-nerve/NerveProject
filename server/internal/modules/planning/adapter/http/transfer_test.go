@@ -60,11 +60,13 @@ func TestTransferCycleIssuesHoldsTheBodyToItsStructure(t *testing.T) {
 	next := uuid.NewV7().String()
 	for _, body := range []string{`{}`, `{"target_cycle_id":null}`, `{"target_cycle_id":"next"}`, `{"target_cycle_id":1}`,
 		`{"target_cycle_id":"` + next + `","new_cycle_id":"` + next + `"}`, `[]`} {
-		res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, transferPath(uuid.NewV7()), "alice", body))
-		var problem struct{ Code string }
-		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
-			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("POST "+body, func(t *testing.T) {
+			res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, transferPath(uuid.NewV7()), "alice", body))
+			var problem struct{ Code string }
+			if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
+				t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(transfer.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", transfer.calls)
@@ -98,10 +100,12 @@ func TestTransferCycleIssuesRefusals(t *testing.T) {
 		{"a busy project", shared.ServerBusy(time.Second), http.StatusServiceUnavailable, busy},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{TransferCycleIssues: &fakeTransfer{err: tt.err}})
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, transferPath(uuid.NewV7()), "alice", `{"target_cycle_id":"`+uuid.NewV7().String()+`"}`))
-		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
-			t.Errorf("%s: POST = %d %s; want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{TransferCycleIssues: &fakeTransfer{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, transferPath(uuid.NewV7()), "alice", `{"target_cycle_id":"`+uuid.NewV7().String()+`"}`))
+			if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+				t.Errorf("POST = %d %s; want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }

@@ -61,15 +61,17 @@ func TestUpdateState(t *testing.T) {
 		{`{"group":"triage"}`, domain.StatePatch{Group: ptr(domain.GroupTriage)}},
 		{`{"sequence":-1}`, domain.StatePatch{Sequence: ptr(-1.0)}},
 	} {
-		update := &fakeUpdateState{answer: webReview}
-		h := newServer(t, httpadapter.UseCases{UpdateState: update})
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "alice", tt.body)); res.StatusCode != http.StatusOK || body != webReviewJSON+"\n" {
-			t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, webReviewJSON)
-		}
-		if want := []string{"alice " + webReview.ID.String()}; !slices.Equal(update.calls, want) || !reflect.DeepEqual(update.got,
-			[]domain.StatePatch{tt.want}) {
-			t.Errorf("PATCH %s: calls %q with %+v; want %q with %+v", tt.body, update.calls, update.got, want, tt.want)
-		}
+		t.Run("PATCH "+tt.body, func(t *testing.T) {
+			update := &fakeUpdateState{answer: webReview}
+			h := newServer(t, httpadapter.UseCases{UpdateState: update})
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "alice", tt.body)); res.StatusCode != http.StatusOK || body != webReviewJSON+"\n" {
+				t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, webReviewJSON)
+			}
+			if want := []string{"alice " + webReview.ID.String()}; !slices.Equal(update.calls, want) || !reflect.DeepEqual(update.got,
+				[]domain.StatePatch{tt.want}) {
+				t.Errorf("PATCH %s: calls %q with %+v; want %q with %+v", tt.body, update.calls, update.got, want, tt.want)
+			}
+		})
 	}
 }
 
@@ -80,11 +82,13 @@ func TestUpdateStateHoldsTheBodyToItsStructure(t *testing.T) {
 	h := newServer(t, httpadapter.UseCases{UpdateState: update})
 	for _, body := range []string{`{"default":true}`, `{"project_id":"0199a2b4-0000-7000-8000-0000000000a1"}`, `{"name":1}`, `{"sequence":"1"}`,
 		`{"name":null}`, `{"group":null}`} {
-		res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/states/"+webReview.ID.String(), "alice", body))
-		var problem struct{ Code string }
-		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
-			t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("PATCH "+body, func(t *testing.T) {
+			res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/states/"+webReview.ID.String(), "alice", body))
+			var problem struct{ Code string }
+			if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
+				t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(update.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", update.calls)
@@ -108,11 +112,13 @@ func TestUpdateStateRefusals(t *testing.T) {
 		{"its group's only state moved", domain.ErrStateLastInGroup, http.StatusConflict, stateLastInGroupJSON},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{UpdateState: &fakeUpdateState{err: tt.err}})
-		res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/states/"+webReview.ID.String(), "alice", `{"name":""}`))
-		if res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("%s: PATCH = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{UpdateState: &fakeUpdateState{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/states/"+webReview.ID.String(), "alice", `{"name":""}`))
+			if res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("PATCH = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }
 
@@ -142,10 +148,12 @@ func TestDeleteState(t *testing.T) {
 		{"a state work items are in", domain.ErrStateInUse, http.StatusConflict, stateInUseJSON},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{DeleteState: &fakeDelete{err: tt.err}})
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("%s: DELETE = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{DeleteState: &fakeDelete{err: tt.err}})
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("DELETE = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }
 
@@ -172,9 +180,11 @@ func TestMarkDefaultState(t *testing.T) {
 		{"a project member", shared.Forbidden(), http.StatusForbidden, forbiddenJSON},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{MarkDefaultState: &fakeDelete{err: tt.err}})
-		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("%s: POST = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{MarkDefaultState: &fakeDelete{err: tt.err}})
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("POST = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }
