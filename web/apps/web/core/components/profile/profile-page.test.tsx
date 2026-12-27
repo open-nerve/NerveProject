@@ -205,6 +205,15 @@ it.each(["project", "state_detail.group", "priority", "labels"] as const)(
     expect(button("common.load_more ↓")).toBeDefined();
   }
 );
+it.each(["assigned", "created", "subscribed"] as const)(
+  "says of a person's empty %s list what would be in it",
+  async (view) => {
+    respondList = (call) => call.answer(json(200, issuePageOf([])));
+    await mount(view);
+    expect(document.body.textContent).toContain(`profile.empty_state.${view}.title`);
+    expect(document.body.textContent).not.toContain("project_empty_state");
+  }
+);
 /** Whether the page says, by the line along its list, that it is being read again. */
 const saysReading = () => document.querySelector('[role="progressbar"][aria-label="common.loading"]') !== null;
 it.each(["list", "kanban"] as const)("the %s stays while it is read again, and says so by its line", async (layout) => {

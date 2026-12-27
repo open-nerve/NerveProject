@@ -126,6 +126,38 @@ it("restores local archive filters and renders properties read-only without a pr
   expect(tab.app.issue.archivedIssuesFilter.getIssueFilters("A", "ws")?.displayProperties?.state).toBe(false);
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
 });
+it("says of an empty archive what comes into it, and offers no new work item", async () => {
+  await mount();
+  await act(async () => until(() => lists().length === 1, "archive list"));
+  await act(async () => lists()[0]!.answer(json(200, issuePageOf([]))));
+  expect(document.body.textContent).toContain("workspace_empty_state.archive_work_items.title");
+  expect(button("workspace_empty_state.archive_work_items.cta_primary")).toBeDefined();
+  expect(document.body.textContent).not.toContain("project_empty_state");
+});
+it("a row shows its properties in their order", async () => {
+  await mount();
+  await act(async () => until(() => lists().length === 1, "archive list"));
+  const counted = { ...archived, sub_issues_count: 3, link_count: 4, attachment_count: 5 };
+  await act(async () => lists()[0]!.answer(json(200, issuePageOf([counted]))));
+  // by what each says of itself in the row; the last two counts, of its links and of its attachments, by their numbers
+  const row = document.querySelector("#issue-old")!.innerHTML;
+  const properties = [
+    "state: ",
+    "common.priority: ",
+    "common.order_by.start_date",
+    "common.order_by.due_date",
+    "common.assignees",
+    "common.modules: ",
+    "common.cycle: ",
+    "common.sub_work_items: 3",
+    ">4<",
+    ">5<",
+    "common.labels: ",
+  ];
+  const places = properties.map((property) => row.indexOf(property));
+  expect(places.every((place) => place >= 0)).toBe(true);
+  expect(places).toEqual(places.toSorted((a, b) => a - b));
+});
 it("shows a first-read refusal and retries only the archive GET", async () => {
   await mount();
   await act(async () => until(() => lists().length === 1, "archive list"));

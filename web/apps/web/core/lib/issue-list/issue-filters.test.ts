@@ -92,6 +92,18 @@ it("F01 avoids an orphan subgroup", () => {
   });
 });
 
+it.each([
+  ["the table, which is never divided", "spreadsheet", {}],
+  ["the calendar, which divides by the day", "calendar", { group_by: "target_date" }],
+])("%s asks for none of the groupings that the page keeps for its other layouts", (_, layout, fields) => {
+  const {
+    order_by: _order,
+    sub_issue: _sub,
+    ...asked
+  } = projectListQuery({}, { layout, group_by: "state", sub_group_by: "labels" });
+  expect(asked).toEqual(fields);
+});
+
 // F01-01..08: each scalar/collection property accepts its own wire vocabulary.
 it.each([
   ["state_id", A, `${A},${B}`, [A, B]],
