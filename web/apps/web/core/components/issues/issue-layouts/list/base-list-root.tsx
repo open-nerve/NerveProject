@@ -4,20 +4,19 @@
  * See the LICENSE file for details.
  */
 
-import type { EIssuesStoreType, TIssueKanbanFilters, TProfileViews } from "@nerve/types";
-import type { FC } from "react";
+import type { TIssueKanbanFilters } from "@nerve/types";
 import { useCallback } from "react";
 import { xor } from "lodash-es";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve constants
-import { EIssueFilterType, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { EIssueFilterType } from "@nerve/constants";
 // types
 import { EIssueLayoutTypes } from "@nerve/types";
 // hooks
+import { listPageOf } from "@/hooks/list-pages";
 import { useIssues } from "@/hooks/store/use-issues";
 import { usePageIssueFilters } from "@/hooks/store/use-page-issue-filters";
-import { useUserPermissions } from "@/hooks/store/user";
 import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
@@ -28,31 +27,14 @@ import { IssueLayoutHOC } from "../issue-layout-HOC";
 import { List } from "./default";
 import { RowExpansionProvider } from "../row-expansion";
 // types
-import type { IQuickActionProps, TRenderQuickActions } from "./list-view-types";
+import type { ListLayoutProps, TRenderQuickActions } from "./list-view-types";
+import { useListEditing } from "../use-list-editing";
 
-type ListStoreType =
-  | EIssuesStoreType.PROJECT
-  | EIssuesStoreType.PROFILE
-  | EIssuesStoreType.ARCHIVED
-  | EIssuesStoreType.CYCLE
-  | EIssuesStoreType.MODULE
-  | EIssuesStoreType.PROJECT_VIEW;
-
-interface IBaseListRoot {
-  QuickActions: FC<IQuickActionProps>;
-  canEditPropertiesBasedOnProject?: (projectId: string) => boolean;
-  viewId?: TProfileViews;
-  /**
-   * The whole list is read-only, whatever the caller may do in the project (an ended or archived cycle's page): no
-   * creation, inline edit or drag, and the rows' quick actions are read-only.
-   */
-  readOnly?: boolean;
-}
-export const BaseListRoot = observer(function BaseListRoot(props: IBaseListRoot) {
-  const { QuickActions, viewId, canEditPropertiesBasedOnProject, readOnly = false } = props;
+export const BaseListRoot = observer(function BaseListRoot(props: ListLayoutProps) {
+  const { QuickActions, viewId, readOnly = false } = props;
   // router
-  const { workspaceSlug, projectId } = useParams();
-  const storeType = useIssueStoreType() as ListStoreType;
+  const { workspaceSlug } = useParams();
+  const storeType = listPageOf(useIssueStoreType());
   //stores
   const { issues } = useIssues(storeType);
   const {
@@ -65,8 +47,6 @@ export const BaseListRoot = observer(function BaseListRoot(props: IBaseListRoot)
     archiveIssue,
     restoreIssue,
   } = useIssuesActions(storeType);
-  // mobx store
-  const { allowPermissions } = useUserPermissions();
 
   const localFilters = usePageIssueFilters(storeType);
   const displayFilters = localFilters?.displayFilters;
@@ -90,37 +70,14 @@ export const BaseListRoot = observer(function BaseListRoot(props: IBaseListRoot)
 
   const groups = issues?.groups;
   const staleRefresh = useIssueListRefresh(
-    "currentList" in issues ? issues.currentList : undefined,
+    issues.currentList,
     // A collapsed group is read again as it is opened; an empty one at once, as it may have no header to open it by.
     [...(groups ?? [])]
       .filter(([id, { total }]) => !total || !collapsedGroups.group_by.includes(id))
       .map(([group]) => ({ group }))
   );
 
-  // auth
-  const isEditingAllowed =
-    !!workspaceSlug &&
-    !!projectId &&
-    allowPermissions(
-      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      projectId
-    );
-  const { enableInlineEditing, enableQuickAdd, enableIssueCreation } = issues?.viewFlags || {};
-
-  const canEditProperties = useCallback(
-    (targetProjectId: string | undefined) => {
-      if (readOnly) return false;
-      const isEditingAllowedBasedOnProject =
-        canEditPropertiesBasedOnProject && targetProjectId
-          ? canEditPropertiesBasedOnProject(targetProjectId)
-          : isEditingAllowed;
-
-      return !!enableInlineEditing && isEditingAllowedBasedOnProject;
-    },
-    [canEditPropertiesBasedOnProject, enableInlineEditing, isEditingAllowed, readOnly]
-  );
+  const { canCreate, canEditProperties } = useListEditing(storeType, readOnly);
 
   const handleOnDrop = useGroupIssuesDragNDrop(storeType, orderBy, group_by);
 
@@ -174,9 +131,9 @@ export const BaseListRoot = observer(function BaseListRoot(props: IBaseListRoot)
             loadMoreIssues={loadMoreIssues}
             showEmptyGroup={showEmptyGroup}
             quickAddCallback={createIssue}
-            enableIssueQuickAdd={!!enableQuickAdd}
+            enableIssueQuickAdd={issues.viewFlags.enableQuickAdd}
             canEditProperties={canEditProperties}
-            disableIssueCreation={readOnly || !enableIssueCreation || !isEditingAllowed}
+            disableIssueCreation={!canCreate}
             handleOnDrop={handleOnDrop}
             handleCollapsedGroups={handleCollapsedGroups}
             collapsedGroups={collapsedGroups}

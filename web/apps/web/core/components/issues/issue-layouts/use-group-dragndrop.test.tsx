@@ -36,11 +36,10 @@ vi.mock("@nerve/propel/toast", () => ({
 }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => state.tab!.app.issue.issueDetail }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => state.tab!.app.user.permission }));
-vi.mock("@/hooks/use-project-preferences-follow", () => ({ useProjectPreferencesFollow: () => vi.fn() }));
 vi.mock("@/hooks/store/use-issues", () => ({
   useIssues: (type: EIssuesStoreType) => {
     const root = state.tab!.app.issue;
-    if (type === EIssuesStoreType.WORKSPACE_DRAFT) return { issues: root.workspaceDraftIssues };
+    if (type === EIssuesStoreType.GLOBAL) return { issues: root.globalIssues, issuesFilter: root.globalIssuesFilter };
     if (type === EIssuesStoreType.PROFILE)
       return { issues: root.profileIssues, issuesFilter: root.profileIssuesFilter };
     if (type === EIssuesStoreType.ARCHIVED)
@@ -108,8 +107,8 @@ it("actual hook and actions issue delayed PATCH; session change suppresses refus
   expect(state.tab!.app.issue.issues.getIssueById("x")!.sort_order).toBe(1000);
   await probe.close();
 });
-it("workspace draft never enters ordinary issue drag API", async () => {
-  const probe = await mounted(EIssuesStoreType.WORKSPACE_DRAFT);
+it("a workspace's view's page, which gives no drop, never enters the drag API", async () => {
+  const probe = await mounted(EIssuesStoreType.GLOBAL);
   await probe.drop({ groupId: "", id: "x" }, { groupId: "", id: "n" });
   expect(state.tab!.nerve.calls).toEqual([]);
   await probe.close();

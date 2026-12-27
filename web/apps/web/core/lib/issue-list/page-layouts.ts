@@ -2,9 +2,17 @@
 import { ISSUE_LAYOUTS, ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
 import type { EIssueLayoutTypes, TListPageType } from "@nerve/types";
 
+const offeredBy = (type: TListPageType) =>
+  ISSUE_LAYOUTS.filter(({ key }) => ISSUE_STORE_TO_FILTERS_MAP[type].layoutOptions[key]);
+
 /** The layouts that a list page offers, those it has a display of. */
-export const layoutsOf = (type: TListPageType): EIssueLayoutTypes[] =>
-  ISSUE_LAYOUTS.map(({ key }) => key).filter((layout) => ISSUE_STORE_TO_FILTERS_MAP[type].layoutOptions[layout]);
+export const layoutsOf = (type: TListPageType): EIssueLayoutTypes[] => offeredBy(type).map(({ key }) => key);
+
+/** Those of them that its small screen's header offers. */
+export const smallScreenLayoutsOf = (type: TListPageType): EIssueLayoutTypes[] =>
+  offeredBy(type)
+    .filter(({ onSmallScreens }) => onSmallScreens)
+    .map(({ key }) => key);
 
 /**
  * The layout that a list page draws: the one its preferences hold, if the page offers it. A page of one layout draws

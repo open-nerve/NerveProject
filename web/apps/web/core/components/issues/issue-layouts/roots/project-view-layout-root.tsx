@@ -1,8 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { observer } from "mobx-react";
 // nerve imports
-import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
-import { EIssueLayoutTypes, EIssuesStoreType } from "@nerve/types";
+import { ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
+import { EIssuesStoreType } from "@nerve/types";
 // components
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
 import { FiltersRow } from "@/components/rich-filters/filters-row";
@@ -13,27 +13,9 @@ import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 import { useListPreferences } from "@/hooks/use-list-preferences";
 // local imports
 import { IssuePeekOverview } from "../../peek-overview";
-import { CalendarLayout } from "../calendar/roots/project-root";
 import { DraftBusyContext } from "../draft-busy";
-import { KanBanLayout } from "../kanban/roots/project-root";
+import { IssueListLayout } from "../issue-list-layout";
 import { IssueListFrame } from "../list-frame";
-import { ListLayout } from "../list/roots/project-root";
-import { ProjectSpreadsheetLayout } from "../spreadsheet/roots/project-root";
-
-function ProjectViewIssueLayout(props: { activeLayout: EIssueLayoutTypes | undefined }) {
-  switch (props.activeLayout) {
-    case EIssueLayoutTypes.LIST:
-      return <ListLayout />;
-    case EIssueLayoutTypes.KANBAN:
-      return <KanBanLayout />;
-    case EIssueLayoutTypes.CALENDAR:
-      return <CalendarLayout />;
-    case EIssueLayoutTypes.SPREADSHEET:
-      return <ProjectSpreadsheetLayout />;
-    default:
-      return null;
-  }
-}
 
 type Props = {
   /** The page's address, as the route gives it: the project, and its view. */
@@ -71,7 +53,7 @@ export const ProjectViewLayoutRoot = observer(function ProjectViewLayoutRoot(pro
       <ProjectLevelWorkItemFiltersHOC
         entityType={EIssuesStoreType.PROJECT_VIEW}
         entityId={viewId}
-        filtersToShowByLayout={ISSUE_DISPLAY_FILTERS_BY_PAGE.issues.filters}
+        filtersToShowByLayout={ISSUE_STORE_TO_FILTERS_MAP[EIssuesStoreType.PROJECT_VIEW].filters}
         initialWorkItemFilters={workItemFilters}
         updateFilters={updateFilterExpression}
         projectId={projectId}
@@ -85,7 +67,7 @@ export const ProjectViewLayoutRoot = observer(function ProjectViewLayoutRoot(pro
             <div className="relative flex h-full w-full flex-col overflow-hidden">
               {viewWorkItemsFilter && <FiltersRow filter={viewWorkItemsFilter} disabled={busy} />}
               <IssueListFrame>
-                <ProjectViewIssueLayout activeLayout={workItemFilters.displayFilters?.layout} />
+                <IssueListLayout held={workItemFilters.displayFilters?.layout} />
               </IssueListFrame>
               <IssuePeekOverview hostScope={JSON.stringify(["project-view", workspaceSlug, projectId, viewId])} />
             </div>

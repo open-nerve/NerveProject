@@ -94,3 +94,9 @@ export function ProjectEmptyState() {
   const { projectId } = useParams();
   return <ProjectListEmptyState storeType={EIssuesStoreType.PROJECT} filterId={projectId} />;
 }
+
+/** A project's view's page's, by the route's view. */
+export function ProjectViewEmptyState() {
+  const { viewId } = useParams();
+  return <ProjectListEmptyState storeType={EIssuesStoreType.PROJECT_VIEW} filterId={viewId} />;
+}

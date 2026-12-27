@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
-import { EIssueLayoutTypes } from "@nerve/types";
+import { ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
 // components
 import { PlanningDisabled } from "@/components/planning/disabled";
 import { ReadFailure } from "@/components/common/read-failure";
@@ -20,31 +20,10 @@ import { usePlanningReads } from "@/hooks/use-planning-reads";
 import { useSessionSWR } from "@/lib/use-session-swr";
 // local imports
 import { IssuePeekOverview } from "../../peek-overview";
-import { PlanningPageCalendarLayout } from "../calendar/roots/planning-page-root";
-import { PlanningPageKanBanLayout } from "../kanban/roots/planning-page-root";
+import { IssueListLayout } from "../issue-list-layout";
 import { IssueListFrame } from "../list-frame";
-import { PlanningPageListLayout } from "../list/roots/planning-page-root";
 import { PLANNING_PAGE_LAYOUTS } from "../planning-page-layouts";
 import { PreferencesRereadFailure } from "../preferences-reread-failure";
-import { PlanningPageSpreadsheetLayout } from "../spreadsheet/roots/planning-page-root";
-
-function PlanningPageIssueLayout(props: {
-  storeType: PlanningPageStoreType;
-  activeLayout: EIssueLayoutTypes | undefined;
-}) {
-  switch (props.activeLayout) {
-    case EIssueLayoutTypes.LIST:
-      return <PlanningPageListLayout storeType={props.storeType} />;
-    case EIssueLayoutTypes.KANBAN:
-      return <PlanningPageKanBanLayout storeType={props.storeType} />;
-    case EIssueLayoutTypes.CALENDAR:
-      return <PlanningPageCalendarLayout storeType={props.storeType} />;
-    case EIssueLayoutTypes.SPREADSHEET:
-      return <PlanningPageSpreadsheetLayout storeType={props.storeType} />;
-    default:
-      return null;
-  }
-}
 
 type Props = {
   /** The page's store type, which picks its domain's rows (PLANNING_PAGE_DOMAINS, PLANNING_PAGE_LAYOUTS). */
@@ -73,7 +52,7 @@ export const PlanningPageLayoutRoot = observer(function PlanningPageLayoutRoot({
   const params = useParams();
   const { workspaceSlug, projectId } = params;
   const { param, name, viewTerms } = PLANNING_PAGE_DOMAINS[storeType];
-  const { domain, preferences: preferencesKey, filters } = PLANNING_PAGE_LAYOUTS[storeType];
+  const { domain, preferences: preferencesKey } = PLANNING_PAGE_LAYOUTS[storeType];
   const entityId = params[param];
   // store hooks
   const { issuesFilter } = useIssues(storeType);
@@ -100,7 +79,7 @@ export const PlanningPageLayoutRoot = observer(function PlanningPageLayoutRoot({
       <ProjectLevelWorkItemFiltersHOC
         entityType={storeType}
         entityId={entityId}
-        filtersToShowByLayout={filters}
+        filtersToShowByLayout={ISSUE_STORE_TO_FILTERS_MAP[storeType].filters}
         initialWorkItemFilters={workItemFilters}
         updateFilters={updateExpression}
         projectId={projectId}
@@ -114,7 +93,7 @@ export const PlanningPageLayoutRoot = observer(function PlanningPageLayoutRoot({
             {preferences.error !== undefined && <PreferencesRereadFailure error={preferences.error} onRetry={retry} />}
             {pageWorkItemsFilter && <FiltersRow filter={pageWorkItemsFilter} />}
             <IssueListFrame>
-              <PlanningPageIssueLayout storeType={storeType} activeLayout={workItemFilters.displayFilters?.layout} />
+              <IssueListLayout held={workItemFilters.displayFilters?.layout} />
             </IssueListFrame>
             <IssuePeekOverview hostScope={JSON.stringify([name, workspaceSlug, projectId, entityId])} />
             {children}

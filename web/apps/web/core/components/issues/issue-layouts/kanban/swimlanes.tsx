@@ -26,7 +26,7 @@ import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 // local imports
 import type { TRenderQuickActions } from "../list/list-view-types";
 import type { GroupDropLocation } from "../group-drop";
-import { isWorkspaceLevel } from "../utils";
+import { isWorkspaceLevel, listPageOf } from "@/hooks/list-pages";
 import { KanBan } from "./default";
 import { HeaderGroupByCard } from "./headers/group-by-card";
 import { HeaderSubGroupByCard } from "./headers/sub-group-by-card";
@@ -227,7 +227,7 @@ export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanS
   } = props;
   const { t } = useTranslation();
   // store hooks
-  const storeType = useIssueStoreType();
+  const storeType = listPageOf(useIssueStoreType());
   const { workspaceSlug, projectId } = useParams();
   // derived values: both levels have the groups with work items, an archived cycle's or module's too (P7b spec 2.4)
   const groupIds = nonEmptyGroups(groups);

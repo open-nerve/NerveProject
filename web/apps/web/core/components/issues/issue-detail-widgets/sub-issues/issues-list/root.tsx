@@ -12,11 +12,9 @@ import { FilterOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import type { TSubIssueOperations } from "@nerve/types";
-import { EIssuesStoreType } from "@nerve/types";
 // components
 import { SectionEmptyState } from "@/components/empty-state/section-empty-state-root";
 import { getGroupByColumns } from "@/components/issues/issue-layouts/group-columns";
-import { isWorkspaceLevel } from "@/components/issues/issue-layouts/utils";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // local imports
@@ -31,7 +29,6 @@ type Props = {
   canEdit: boolean;
   openRowDialog: (kind: "update" | "delete", parentIssueId: string, issue: Issue) => void;
   subIssueOperations: TSubIssueOperations;
-  storeType: EIssuesStoreType;
 };
 
 export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Props) {
@@ -43,7 +40,6 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
     canEdit,
     openRowDialog,
     subIssueOperations,
-    storeType = EIssuesStoreType.PROJECT,
     spacingLeft = 0,
   } = props;
   const { t } = useTranslation();
@@ -59,7 +55,6 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
   const renderSubIssues = useCallback(
     (issue: Issue) => (
       <SubIssuesListRoot
-        storeType={storeType}
         workspaceSlug={workspaceSlug}
         projectId={issue.project_id}
         parentIssueId={issue.id}
@@ -70,7 +65,7 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
         subIssueOperations={subIssueOperations}
       />
     ),
-    [storeType, workspaceSlug, rootIssueId, spacingLeft, canEdit, openRowDialog, subIssueOperations]
+    [workspaceSlug, rootIssueId, spacingLeft, canEdit, openRowDialog, subIssueOperations]
   );
 
   // derived values
@@ -88,7 +83,7 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
     t,
     groupBy: group_by,
     includeNone: true,
-    isWorkspaceLevel: isWorkspaceLevel(storeType),
+    isWorkspaceLevel: false,
     groupIds: Object.keys(grouped),
     workspaceSlug,
     projectId,

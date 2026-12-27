@@ -29,7 +29,7 @@ type ListPage<Page> = {
   preferences: { keptBy: "nerve" | "browser"; id?: (workspaceSlug: string, value: string) => string };
   /** The page as its store's lists take it; none until its address names the whole of it. */
   page: (address: PageAddress, view?: TProfileViews) => Page | undefined;
-  /** Whose role opens its list, the project's or the workspace's, and whether a guest's does. */
+  /** What it lists the work items of, whose role opens the list, and whether a guest's does. */
   opens: { by: "project" | "workspace"; guests: boolean };
   gives: Record<ListWrite, boolean>;
 };
@@ -126,6 +126,9 @@ export function listPageOf(type: EIssuesStoreType): TListPageType {
   if (!isListPageType(type)) throw new Error(`Unsupported issue store: ${type}`);
   return type;
 }
+
+/** Whether the page lists the work items of a workspace, of no one project of it. */
+export const isWorkspaceLevel = (type: TListPageType) => LIST_PAGES[type].opens.by === "workspace";
 
 /** The id that the page's preferences are kept by; none until its address names it. */
 export function preferencesIDOf(type: TListPageType, address: PageAddress): string | undefined {

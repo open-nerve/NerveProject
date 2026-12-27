@@ -4,21 +4,19 @@
  * See the LICENSE file for details.
  */
 
-import type { EIssuesStoreType, TProfileViews } from "@nerve/types";
-import type { FC } from "react";
 import type { Issue } from "@nerve/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element";
 import { xor } from "lodash-es";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
-import { EIssueFilterType, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { EIssueFilterType } from "@nerve/constants";
 import { EIssueLayoutTypes } from "@nerve/types";
 //hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { listPageOf } from "@/hooks/list-pages";
 import { useIssues } from "@/hooks/store/use-issues";
 import { usePageIssueFilters } from "@/hooks/store/use-page-issue-filters";
-import { useUserPermissions } from "@/hooks/store/user";
 import { useGroupIssuesDragNDrop } from "@/components/issues/issue-layouts/use-group-dragndrop";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
@@ -28,40 +26,22 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 // types
 import { DeleteIssueModal } from "../../delete-issue-modal";
 import { IssueLayoutHOC } from "../issue-layout-HOC";
-import type { IQuickActionProps, TRenderQuickActions } from "../list/list-view-types";
+import type { ListLayoutProps, TRenderQuickActions } from "../list/list-view-types";
+import { useListEditing } from "../use-list-editing";
 //components
 import { KanBan } from "./default";
 import { KanbanDeleteDropZone } from "./kanban-delete-drop-zone";
 import { KanBanSwimLanes } from "./swimlanes";
 
-type KanbanStoreType =
-  | EIssuesStoreType.PROJECT
-  | EIssuesStoreType.PROFILE
-  | EIssuesStoreType.CYCLE
-  | EIssuesStoreType.MODULE
-  | EIssuesStoreType.PROJECT_VIEW;
-
-export interface IBaseKanBanLayout {
-  QuickActions: FC<IQuickActionProps>;
-  canEditPropertiesBasedOnProject?: (projectId: string) => boolean;
-  viewId?: TProfileViews;
-  /**
-   * The whole list is read-only, whatever the caller may do in the project (an ended or archived cycle's page): no
-   * creation, inline edit or drag, and the rows' quick actions are read-only.
-   */
-  readOnly?: boolean;
-}
-
 // Stable identity so an empty kanban-filter value doesn't churn the per-column cache's sharedDeps.
 const EMPTY_KANBAN_FILTERS = { group_by: [], sub_group_by: [] };
 
-export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBanLayout) {
-  const { QuickActions, canEditPropertiesBasedOnProject, viewId, readOnly = false } = props;
+export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: ListLayoutProps) {
+  const { QuickActions, viewId, readOnly = false } = props;
   // router
-  const { workspaceSlug, projectId } = useParams();
+  const { workspaceSlug } = useParams();
   // store hooks
-  const storeType = useIssueStoreType() as KanbanStoreType;
-  const { allowPermissions } = useUserPermissions();
+  const storeType = listPageOf(useIssueStoreType());
   const { issues } = useIssues(storeType);
   const {
     issue: { getIssueById },
@@ -121,8 +101,6 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
 
   const KanBanView = sub_group_by ? KanBanSwimLanes : KanBan;
 
-  const { enableInlineEditing, enableQuickAdd, enableIssueCreation } = issues?.viewFlags || {};
-
   const scrollableContainerRef = useRef<HTMLDivElement | null>(null);
   const [scrollableContainer, setScrollableContainer] = useState<HTMLDivElement | null>(null);
   const attachScrollableContainer = useCallback((element: HTMLDivElement | null) => {
@@ -134,15 +112,7 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
   // The dialog owns this selected snapshot through confirmation, including canonical removal on success.
   const [issueToDelete, setIssueToDelete] = useState<Issue>();
 
-  const isEditingAllowed =
-    !!workspaceSlug &&
-    !!projectId &&
-    allowPermissions(
-      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      projectId
-    );
+  const { canCreate, canEditProperties } = useListEditing(storeType, readOnly);
 
   const handleOnDrop = useGroupIssuesDragNDrop(storeType, orderBy, group_by, sub_group_by);
 
@@ -151,19 +121,6 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
       setIssueToDelete(workItemId ? getIssueById(workItemId) : undefined);
     },
     [getIssueById]
-  );
-
-  const canEditProperties = useCallback(
-    (issueProjectId: string | undefined) => {
-      if (readOnly) return false;
-      const isEditingAllowedBasedOnProject =
-        canEditPropertiesBasedOnProject && issueProjectId
-          ? canEditPropertiesBasedOnProject(issueProjectId)
-          : isEditingAllowed;
-
-      return enableInlineEditing && isEditingAllowedBasedOnProject;
-    },
-    [canEditPropertiesBasedOnProject, enableInlineEditing, isEditingAllowed, readOnly]
   );
 
   // The container is drawn once the board has been read, and another one with the first read under another order or
@@ -237,10 +194,10 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
                 quickActions={renderQuickActions}
                 handleCollapsedGroups={handleCollapsedGroups}
                 collapsedGroups={collapsedGroups}
-                enableQuickIssueCreate={enableQuickAdd}
+                enableQuickIssueCreate={issues.viewFlags.enableQuickAdd}
                 showEmptyGroup={userDisplayFilters?.show_empty_groups ?? true}
                 quickAddCallback={createIssue}
-                disableIssueCreation={readOnly || !enableIssueCreation || !isEditingAllowed}
+                disableIssueCreation={!canCreate}
                 canEditProperties={canEditProperties}
                 scrollableContainerRef={scrollableContainerRef}
                 handleOnDrop={handleOnDrop}

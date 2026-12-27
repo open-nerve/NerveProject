@@ -4,52 +4,31 @@
  * See the LICENSE file for details.
  */
 
-import type { FC } from "react";
 import { useCallback } from "react";
 import { observer } from "mobx-react";
-import { useParams } from "react-router";
 // nerve imports
-import { EIssueFilterType, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
-import type { EIssuesStoreType, IIssueDisplayFilterOptions } from "@nerve/types";
+import { EIssueFilterType } from "@nerve/constants";
+import type { IIssueDisplayFilterOptions } from "@nerve/types";
 import { EIssueLayoutTypes } from "@nerve/types";
 // hooks
+import { listPageOf } from "@/hooks/list-pages";
 import { useIssues } from "@/hooks/store/use-issues";
 import { usePageIssueFilters } from "@/hooks/store/use-page-issue-filters";
-import { useUserPermissions } from "@/hooks/store/user";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
 import { useIssueListRefresh, IssueListRetry } from "@/hooks/use-issue-list-refresh";
 import { useIssueListMount } from "@/hooks/use-issue-list-mount";
 // local imports
 import { IssueLayoutHOC } from "../issue-layout-HOC";
-import type { IQuickActionProps, TRenderQuickActions } from "../list/list-view-types";
+import type { ListLayoutProps, TRenderQuickActions } from "../list/list-view-types";
+import { useListEditing } from "../use-list-editing";
 import { SpreadsheetView } from "./spreadsheet-view";
 import { RowExpansionProvider } from "../row-expansion";
 
-type SpreadsheetStoreType =
-  | EIssuesStoreType.PROJECT
-  | EIssuesStoreType.CYCLE
-  | EIssuesStoreType.MODULE
-  | EIssuesStoreType.PROJECT_VIEW
-  | EIssuesStoreType.GLOBAL;
-
-interface IBaseSpreadsheetRoot {
-  QuickActions: FC<IQuickActionProps>;
-  canEditPropertiesBasedOnProject?: (projectId: string) => boolean;
-  /**
-   * The whole list is read-only, whatever the caller may do in the project (an ended or archived cycle's page): no
-   * creation, inline edit or drag, and the rows' quick actions are read-only.
-   */
-  readOnly?: boolean;
-}
-
-export const BaseSpreadsheetRoot = observer(function BaseSpreadsheetRoot(props: IBaseSpreadsheetRoot) {
-  const { QuickActions, canEditPropertiesBasedOnProject, readOnly = false } = props;
-  // router
-  const { workspaceSlug, projectId } = useParams();
+export const BaseSpreadsheetRoot = observer(function BaseSpreadsheetRoot(props: ListLayoutProps) {
+  const { QuickActions, readOnly = false } = props;
   // store hooks
-  const storeType = useIssueStoreType() as SpreadsheetStoreType;
-  const { allowPermissions } = useUserPermissions();
+  const storeType = listPageOf(useIssueStoreType());
   const { issues } = useIssues(storeType);
   const filters = usePageIssueFilters(storeType);
   const {
@@ -63,33 +42,9 @@ export const BaseSpreadsheetRoot = observer(function BaseSpreadsheetRoot(props: 
     restoreIssue,
     updateFilters,
   } = useIssuesActions(storeType);
-  // derived values
-  const { enableInlineEditing, enableQuickAdd, enableIssueCreation } = issues?.viewFlags || {};
-  // user role validation
-  const isEditingAllowed =
-    !!workspaceSlug &&
-    !!projectId &&
-    allowPermissions(
-      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      projectId
-    );
+  const { canCreate, canEditProperties } = useListEditing(storeType, readOnly);
 
   useIssueListMount(storeType, issues.rootIssueStore, selectIssues, { limit: 100 });
-
-  const canEditProperties = useCallback(
-    (targetProjectId: string | undefined) => {
-      if (readOnly) return false;
-      const isEditingAllowedBasedOnProject =
-        canEditPropertiesBasedOnProject && targetProjectId
-          ? canEditPropertiesBasedOnProject(targetProjectId)
-          : isEditingAllowed;
-
-      return enableInlineEditing && isEditingAllowedBasedOnProject;
-    },
-    [canEditPropertiesBasedOnProject, enableInlineEditing, isEditingAllowed, readOnly]
-  );
 
   const staleRefresh = useIssueListRefresh(issues.currentList, [{ group: "" }]);
   const issueIds = issues.getIssueIds() ?? [];
@@ -137,8 +92,8 @@ export const BaseSpreadsheetRoot = observer(function BaseSpreadsheetRoot(props: 
           updateIssue={updateIssue}
           canEditProperties={canEditProperties}
           quickAddCallback={createIssue}
-          enableQuickCreateIssue={enableQuickAdd}
-          disableIssueCreation={readOnly || !enableIssueCreation || !isEditingAllowed}
+          enableQuickCreateIssue={issues.viewFlags.enableQuickAdd}
+          disableIssueCreation={!canCreate}
           canLoadMoreIssues={!!nextCursor}
           loadMoreIssues={() => {
             void fetchNextIssues().catch(() => {});

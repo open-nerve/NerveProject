@@ -19,6 +19,7 @@ import { useTranslation } from "@nerve/i18n";
 import { renderFormattedPayloadDate, renderLongDate, cn } from "@nerve/utils";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
+import { listPageOf } from "@/hooks/list-pages";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import useSize from "@/hooks/use-window-size";
 // store
@@ -26,7 +27,6 @@ import type { ICalendarStore } from "@/store/issue/issue_calendar_view.store";
 // local imports
 import { IssueLayoutHOC } from "../issue-layout-HOC";
 import type { TRenderQuickActions } from "../list/list-view-types";
-import type { CalendarStoreType } from "./base-calendar-root";
 import type { TUpdateCalendarDisplay } from "./dropdowns";
 import { CalendarHeader } from "./header";
 import { CalendarIssueBlocks } from "./issue-blocks";
@@ -77,7 +77,7 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
   //refs
   const [scrollableContainer, setScrollableContainer] = useState<HTMLDivElement | null>(null);
   // store hooks: the quick add of the page's own list
-  const storeType = useIssueStoreType() as CalendarStoreType;
+  const storeType = listPageOf(useIssueStoreType());
   const {
     issues: { viewFlags },
   } = useIssues(storeType);

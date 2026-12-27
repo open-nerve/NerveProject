@@ -12,7 +12,7 @@ import { useUserPermissions } from "@/hooks/store/user";
 import { useTranslation } from "@nerve/i18n";
 import { errorMessageKey } from "@/lib/error-messages";
 // nerve imports
-import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
+import { ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
 import { EIssuesStoreType } from "@nerve/types";
 // components
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
@@ -24,8 +24,8 @@ import { useListPreferences } from "@/hooks/use-list-preferences";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 // local imports
 import { IssuePeekOverview } from "../../peek-overview";
+import { IssueListLayout } from "../issue-list-layout";
 import { IssueListFrame } from "../list-frame";
-import { ArchivedIssueListLayout } from "../list/roots/archived-issue-root";
 
 export const ArchivedIssueLayoutRoot = observer(function ArchivedIssueLayoutRoot() {
   // router
@@ -51,7 +51,7 @@ export const ArchivedIssueLayoutRoot = observer(function ArchivedIssueLayoutRoot
       <ProjectLevelWorkItemFiltersHOC
         entityType={EIssuesStoreType.ARCHIVED}
         entityId={projectId}
-        filtersToShowByLayout={ISSUE_DISPLAY_FILTERS_BY_PAGE.archived_issues.filters}
+        filtersToShowByLayout={ISSUE_STORE_TO_FILTERS_MAP[EIssuesStoreType.ARCHIVED].filters}
         initialWorkItemFilters={workItemFilters}
         updateFilters={updateFilterExpression}
         projectId={projectId}
@@ -61,7 +61,7 @@ export const ArchivedIssueLayoutRoot = observer(function ArchivedIssueLayoutRoot
           <>
             {archivedWorkItemsFilter && <FiltersRow filter={archivedWorkItemsFilter} />}
             <IssueListFrame>
-              <ArchivedIssueListLayout />
+              <IssueListLayout held={workItemFilters.displayFilters?.layout} />
             </IssueListFrame>
             <IssuePeekOverview hostScope={JSON.stringify(["archives", workspaceSlug, projectId])} />
           </>

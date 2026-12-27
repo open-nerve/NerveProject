@@ -6,58 +6,40 @@
 
 import { followInSession, sessionGuard } from "@/lib/in-session";
 import type { Group } from "@/lib/issue-list/paged-groups";
-import type { FC } from "react";
 import { useCallback } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
-import { EIssueFilterType, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { EIssueFilterType } from "@nerve/constants";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useRefusedChange } from "@/hooks/use-late-refusal";
 import { useDropHighlight } from "@/hooks/use-drop-highlight";
 
-import type { EIssuesStoreType } from "@nerve/types";
 // hooks
 import { useCalendarView } from "@/hooks/store/use-calendar-view";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { listPageOf } from "@/hooks/list-pages";
 import { useIssues } from "@/hooks/store/use-issues";
 import { usePageIssueFilters } from "@/hooks/store/use-page-issue-filters";
-import { useUserPermissions } from "@/hooks/store/user";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
 import { useIssueListRefresh, IssueListRetry } from "@/hooks/use-issue-list-refresh";
 import { useIssueListMount } from "@/hooks/use-issue-list-mount";
 // types
-import type { IQuickActionProps, TRenderQuickActions } from "../list/list-view-types";
+import type { ListLayoutProps, TRenderQuickActions } from "../list/list-view-types";
+import { useListEditing } from "../use-list-editing";
 import { CalendarChart } from "./calendar";
 import type { TUpdateCalendarDisplay } from "./dropdowns";
 import { handleDragDrop } from "./utils";
 
-export type CalendarStoreType =
-  | EIssuesStoreType.PROJECT
-  | EIssuesStoreType.CYCLE
-  | EIssuesStoreType.MODULE
-  | EIssuesStoreType.PROJECT_VIEW;
-
-interface IBaseCalendarRoot {
-  QuickActions: FC<IQuickActionProps>;
-  canEditPropertiesBasedOnProject?: (projectId: string) => boolean;
-  /**
-   * The whole list is read-only, whatever the caller may do in the project (an ended or archived cycle's page): no
-   * creation, inline edit or drag, and the rows' quick actions are read-only.
-   */
-  readOnly?: boolean;
-}
-
-export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseCalendarRoot) {
-  const { QuickActions, canEditPropertiesBasedOnProject, readOnly = false } = props;
+export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: ListLayoutProps) {
+  const { QuickActions, readOnly = false } = props;
 
   // router
   const { workspaceSlug, projectId } = useParams();
 
   // hooks
-  const storeType = useIssueStoreType() as CalendarStoreType;
-  const { allowPermissions } = useUserPermissions();
+  const storeType = listPageOf(useIssueStoreType());
   const { issues } = useIssues(storeType);
   const {
     issue: { getIssueById },
@@ -76,19 +58,9 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
 
   const issueCalendarView = useCalendarView();
 
-  const isEditingAllowed =
-    !!workspaceSlug &&
-    !!projectId &&
-    allowPermissions(
-      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      projectId
-    );
+  const { writesHere, canEditProperties } = useListEditing(storeType, readOnly);
   // A read-only list or a caller who may not write here: no quick add, and no drag or drop of a day's row.
-  const isCalendarReadOnly = readOnly || !isEditingAllowed;
-
-  const { enableInlineEditing } = issues?.viewFlags || {};
+  const isCalendarReadOnly = !writesHere;
 
   const calendar = usePageIssueFilters(storeType)?.displayFilters?.calendar;
 
@@ -184,19 +156,6 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
       if (projectId) void updateFilters(EIssueFilterType.DISPLAY_FILTERS, { calendar: { ...calendar, ...change } });
     },
     [calendar, projectId, updateFilters]
-  );
-
-  const canEditProperties = useCallback(
-    (targetProjectId: string | undefined) => {
-      if (readOnly) return false;
-      const isEditingAllowedBasedOnProject =
-        canEditPropertiesBasedOnProject && targetProjectId
-          ? canEditPropertiesBasedOnProject(targetProjectId)
-          : isEditingAllowed;
-
-      return enableInlineEditing && isEditingAllowedBasedOnProject;
-    },
-    [canEditPropertiesBasedOnProject, enableInlineEditing, isEditingAllowed, readOnly]
   );
 
   const renderQuickActions: TRenderQuickActions = useCallback(

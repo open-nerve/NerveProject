@@ -7,7 +7,7 @@ import type { Issue } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { EIssuesStoreType, type TListPageType } from "@nerve/types";
-import { LIST_PAGES, listPageOf } from "@/hooks/list-pages";
+import { isWorkspaceLevel, listPageOf } from "@/hooks/list-pages";
 import { isPlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
@@ -151,7 +151,7 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
         data: kind === "edit" ? issue : copyOf(issue, t),
         sourceIssueId: kind === "copy" ? issue.id : undefined,
         // a row of a page of many projects is written as its own project's page writes it
-        storeType: LIST_PAGES[storeType].opens.by === "project" ? storeType : EIssuesStoreType.PROJECT,
+        storeType: isWorkspaceLevel(storeType) ? EIssuesStoreType.PROJECT : storeType,
         projects: [issue.project_id],
         permission: root.permissionReads.identity(workspace.id, [issue.project_id], true),
       });

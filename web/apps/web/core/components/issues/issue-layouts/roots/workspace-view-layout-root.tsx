@@ -16,8 +16,8 @@ import { defaultViewOfPage, workspacePageId, workspacePageWords } from "@/lib/vi
 // local imports
 import { IssuePeekOverview } from "../../peek-overview";
 import { DraftBusyContext } from "../draft-busy";
+import { IssueListLayout } from "../issue-list-layout";
 import { IssueListFrame } from "../list-frame";
-import { WorkspaceSpreadsheetRoot } from "../spreadsheet/roots/workspace-root";
 
 type Props = {
   /** The page's address, as the route gives it: the workspace, and its view (a default view's key or a view's id). */
@@ -68,7 +68,7 @@ export const WorkspaceViewLayoutRoot = observer(function WorkspaceViewLayoutRoot
             <div className="relative flex h-full w-full flex-col overflow-hidden">
               {pageFilter && <FiltersRow filter={pageFilter} disabled={busy} />}
               <IssueListFrame>
-                <WorkspaceSpreadsheetRoot workspaceSlug={workspaceSlug} />
+                <IssueListLayout held={workItemFilters.displayFilters?.layout} />
               </IssueListFrame>
               <IssuePeekOverview hostScope={JSON.stringify(["workspace-view", workspaceSlug, globalViewId])} />
             </div>

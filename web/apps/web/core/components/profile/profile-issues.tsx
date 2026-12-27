@@ -12,12 +12,11 @@ import { useUserPermissions } from "@/hooks/store/user";
 import { useTranslation } from "@nerve/i18n";
 import { errorMessageKey } from "@/lib/error-messages";
 // nerve imports
-import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
+import { ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
 import { EIssuesStoreType, type TProfileViews } from "@nerve/types";
 // components
-import { ProfileIssuesKanBanLayout } from "@/components/issues/issue-layouts/kanban/roots/profile-issues-root";
+import { IssueListLayout } from "@/components/issues/issue-layouts/issue-list-layout";
 import { IssueListFrame } from "@/components/issues/issue-layouts/list-frame";
-import { ProfileIssuesListLayout } from "@/components/issues/issue-layouts/list/roots/profile-issues-root";
 import { IssuePeekOverview } from "@/components/issues/peek-overview";
 import { WorkspaceLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/workspace-level";
 import { FiltersRow } from "@/components/rich-filters/filters-row";
@@ -42,7 +41,6 @@ export const ProfileIssuesPage = observer(function ProfileIssuesPage(props: Prop
   const issueFilters = workspaceSlug && userId ? getIssueFilters(userId, workspaceSlug) : undefined;
   const { updateFilterExpression } = useListPreferences(EIssuesStoreType.PROFILE);
   // derived values
-  const activeLayout = issueFilters?.displayFilters?.layout || undefined;
 
   const allowed = mayReadList(EIssuesStoreType.PROFILE, useUserPermissions(), { workspaceSlug, userId });
   const { t } = useTranslation();
@@ -61,7 +59,7 @@ export const ProfileIssuesPage = observer(function ProfileIssuesPage(props: Prop
       <WorkspaceLevelWorkItemFiltersHOC
         entityId={userId}
         entityType={EIssuesStoreType.PROFILE}
-        filtersToShowByLayout={ISSUE_DISPLAY_FILTERS_BY_PAGE.profile_issues.filters}
+        filtersToShowByLayout={ISSUE_STORE_TO_FILTERS_MAP[EIssuesStoreType.PROFILE].filters}
         initialWorkItemFilters={issueFilters}
         updateFilters={updateFilterExpression}
         workspaceSlug={workspaceSlug}
@@ -71,11 +69,7 @@ export const ProfileIssuesPage = observer(function ProfileIssuesPage(props: Prop
             <div className="flex h-full w-full flex-col">
               {profileWorkItemsFilter && <FiltersRow filter={profileWorkItemsFilter} />}
               <IssueListFrame>
-                {activeLayout === "list" ? (
-                  <ProfileIssuesListLayout viewId={type} />
-                ) : activeLayout === "kanban" ? (
-                  <ProfileIssuesKanBanLayout viewId={type} />
-                ) : null}
+                <IssueListLayout held={issueFilters?.displayFilters?.layout} viewId={type} />
               </IssueListFrame>
             </div>
             {/* peek overview */}

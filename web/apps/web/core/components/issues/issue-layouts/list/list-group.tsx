@@ -99,7 +99,7 @@ export const ListGroup = observer(function ListGroup(props: Props) {
     issue: { getIssueById },
   } = useIssueDetail();
   const { getGroupIssueCount, getPaginationData, getIssueLoader } = issues;
-  const failed = "currentList" in issues && !!issues.currentList?.error;
+  const failed = !!issues.currentList?.error;
 
   const [intersectionElement, setIntersectionElement] = useState<HTMLDivElement | null>(null);
 
@@ -243,7 +243,7 @@ export const ListGroup = observer(function ListGroup(props: Props) {
             <OrderedRows
               ordered={isDragAllowed && !canOverlayBeVisible}
               groupId={group.id}
-              issues={"currentList" in issues ? issues : undefined}
+              issues={issues}
               drop={handleOnDrop}
             >
               <IssueBlocksList

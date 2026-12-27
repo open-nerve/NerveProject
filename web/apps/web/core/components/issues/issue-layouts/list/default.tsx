@@ -29,7 +29,7 @@ import type {
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 // utils
 import type { GroupDropLocation } from "../group-drop";
-import { isWorkspaceLevel } from "../utils";
+import { isWorkspaceLevel, listPageOf } from "@/hooks/list-pages";
 import { ListGroup } from "./list-group";
 import type { TRenderQuickActions } from "./list-view-types";
 
@@ -72,7 +72,7 @@ export const List = observer(function List(props: IList) {
   } = props;
 
   const { t } = useTranslation();
-  const storeType = useIssueStoreType();
+  const storeType = listPageOf(useIssueStoreType());
   const { loginId } = useSession();
   const { workspaceSlug, projectId, userId } = useParams();
   const { rootIssueStore: root } = useIssueDetail();

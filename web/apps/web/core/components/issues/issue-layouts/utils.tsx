@@ -15,10 +15,6 @@ import type {
   IIssueFilters,
   IIssueDisplayFilterOptions,
 } from "@nerve/types";
-import { EIssuesStoreType } from "@nerve/types";
-
-export const isWorkspaceLevel = (type: EIssuesStoreType) =>
-  [EIssuesStoreType.PROFILE, EIssuesStoreType.WORKSPACE_DRAFT].includes(type);
 
 /** The DOM id of a work item's row or card in one of the groups it is in: what a drop highlights. */
 export const getIssueBlockId = (issueId: string | undefined, groupId: string | undefined, subGroupId?: string) =>

@@ -8,7 +8,7 @@ import { createContext, useContext } from "react";
 import { useParams } from "react-router";
 import { EIssuesStoreType } from "@nerve/types";
 import { useIssues } from "./store/use-issues";
-import { LIST_PAGE_TYPES, LIST_PAGES, type PageAddress } from "./list-pages";
+import { LIST_PAGE_TYPES, LIST_PAGES, listPageOf, type PageAddress } from "./list-pages";
 
 export const IssuesStoreContext = createContext<EIssuesStoreType | undefined>(undefined);
 
@@ -19,8 +19,5 @@ export const useIssueStoreType = (): EIssuesStoreType => {
   return storeType ?? LIST_PAGE_TYPES.find((type) => address[LIST_PAGES[type].param]) ?? EIssuesStoreType.DEFAULT;
 };
 
-export const useIssuesStore = () => {
-  const storeType = useIssueStoreType();
-
-  return useIssues(storeType);
-};
+/** The stores of the list page in the route. */
+export const useIssuesStore = () => useIssues(listPageOf(useIssueStoreType()));

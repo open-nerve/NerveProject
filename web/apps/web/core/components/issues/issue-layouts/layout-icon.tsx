@@ -8,26 +8,18 @@ import { BoardOutline, CalendarOutline, ListOutline, TableOutline } from "@makep
 import type { ISvgIcons } from "@nerve/propel/icons";
 import { EIssueLayoutTypes } from "@nerve/types";
 
+const ICONS: Record<EIssueLayoutTypes, typeof ListOutline> = {
+  [EIssueLayoutTypes.LIST]: ListOutline,
+  [EIssueLayoutTypes.KANBAN]: BoardOutline,
+  [EIssueLayoutTypes.CALENDAR]: CalendarOutline,
+  [EIssueLayoutTypes.SPREADSHEET]: TableOutline,
+};
+
 export function IssueLayoutIcon({
   layout,
   size,
   ...props
 }: { layout: EIssueLayoutTypes; size?: number } & Omit<ISvgIcons, "width" | "height">) {
-  const iconProps = {
-    ...props,
-    ...(size && { width: size, height: size }),
-  };
-
-  switch (layout) {
-    case EIssueLayoutTypes.LIST:
-      return <ListOutline {...iconProps} />;
-    case EIssueLayoutTypes.KANBAN:
-      return <BoardOutline {...iconProps} />;
-    case EIssueLayoutTypes.CALENDAR:
-      return <CalendarOutline {...iconProps} />;
-    case EIssueLayoutTypes.SPREADSHEET:
-      return <TableOutline {...iconProps} />;
-    default:
-      return null;
-  }
+  const Icon = ICONS[layout];
+  return <Icon {...props} {...(size && { width: size, height: size })} />;
 }

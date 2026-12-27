@@ -59,7 +59,7 @@ export const SpreadsheetTable = observer(function SpreadsheetTable(props: Props)
 
   const { issues } = useIssuesStore();
   const { getIssueLoader } = issues;
-  const failed = "currentList" in issues && !!issues.currentList?.error;
+  const failed = !!issues.currentList?.error;
   const { t } = useTranslation();
 
   const handleScroll = useCallback(() => {

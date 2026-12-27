@@ -30,7 +30,7 @@ import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 // parent components
 import type { TRenderQuickActions } from "../list/list-view-types";
 import type { GroupDropLocation } from "../group-drop";
-import { isWorkspaceLevel } from "../utils";
+import { isWorkspaceLevel, listPageOf } from "@/hooks/list-pages";
 import { getApproximateCardHeight } from "./card-height";
 // components
 import { HeaderGroupByCard } from "./headers/group-by-card";
@@ -88,7 +88,7 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
   } = props;
   const { t } = useTranslation();
   // store hooks
-  const storeType = useIssueStoreType();
+  const storeType = listPageOf(useIssueStoreType());
   const { workspaceSlug, projectId } = useParams();
   const issueKanBanView = useKanbanView();
   // derived values

@@ -105,7 +105,7 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
     issue: { getIssueById },
   } = useIssueDetail();
   const { getGroupIssueCount, getPaginationData, getIssueLoader } = issues;
-  const failed = "currentList" in issues && !!issues.currentList?.error;
+  const failed = !!issues.currentList?.error;
 
   const [intersectionElement, setIntersectionElement] = useState<HTMLSpanElement | null>(null);
   const columnRef = useRef<HTMLDivElement | null>(null);
@@ -237,7 +237,7 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
         ordered={canDragIssuesInCurrentGrouping && !canOverlayBeVisible}
         groupId={groupId}
         subGroupId={sub_group_id}
-        issues={"currentList" in issues ? issues : undefined}
+        issues={issues}
         drop={handleOnDrop}
       >
         <KanbanIssueBlocksList

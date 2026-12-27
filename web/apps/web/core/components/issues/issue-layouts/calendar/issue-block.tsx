@@ -20,6 +20,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { usePageIssueFilters } from "@/hooks/store/use-page-issue-filters";
 import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
+import { listPageOf } from "@/hooks/list-pages";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import useIssuePeekOverviewRedirection from "@/components/issues/peek-overview/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
@@ -28,7 +29,6 @@ import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifi
 // local components
 import { WorkItemPreviewCard } from "../../preview-card";
 import type { TRenderQuickActions } from "../list/list-view-types";
-import type { CalendarStoreType } from "./base-calendar-root";
 
 type Props = {
   issue: Issue;
@@ -52,7 +52,7 @@ export const CalendarIssueBlock = observer(
     const { getIsIssuePeeked } = useIssueDetail();
     const { handleRedirection } = useIssuePeekOverviewRedirection();
     const { isMobile } = usePlatformOS();
-    const storeType = useIssueStoreType() as CalendarStoreType;
+    const storeType = listPageOf(useIssueStoreType());
     const filters = usePageIssueFilters(storeType);
     const { getProjectIdentifierById } = useProject();
 
