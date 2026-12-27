@@ -124,8 +124,6 @@ func (c Config) validateKeys(fail failFunc) {
 	c.Cleanup.validate(fail)
 	c.Issue.validate(fail)
 	c.Planning.validate(fail)
-	c.Notification.validate(fail)
-	c.Navigation.validate(fail)
 	if c.Jobs.ShutdownTimeout <= 0 {
 		fail("jobs.shutdown_timeout", "must be positive, got %s", c.Jobs.ShutdownTimeout)
 	}
@@ -208,13 +206,6 @@ func validateJobBatch(key string, batch int, fail func(key, format string, args 
 	}
 }
 
-// validateDeletion checks the two keys of the job that deletes the rows of a
-// module's deleted projects.
-func validateDeletion(module string, batch int, budget time.Duration, fail func(key, format string, args ...any)) {
-	validateJobBatch(module+".delete_batch", batch, fail)
-	validateJobBudget(module+".delete_budget", budget, fail)
-}
-
 // validate leaves purge_after to asset.New: the least it may be is the asset
 // module's longest file address, which this package cannot see.
 func (c CleanupConfig) validate(fail func(key, format string, args ...any)) {
@@ -222,6 +213,8 @@ func (c CleanupConfig) validate(fail func(key, format string, args ...any)) {
 		fail("cleanup.purge_interval", "must be at least 1s, got %s", c.PurgeInterval)
 	}
 	validateJobBatch("cleanup.purge_batch", c.PurgeBatch, fail)
+	validateJobBatch("cleanup.delete_batch", c.DeleteBatch, fail)
+	validateJobBudget("cleanup.delete_budget", c.DeleteBudget, fail)
 	if c.ExpireLogsInterval < time.Second {
 		fail("cleanup.expire_logs_interval", "must be at least 1s, got %s", c.ExpireLogsInterval)
 	}
@@ -232,25 +225,15 @@ func (c CleanupConfig) validate(fail func(key, format string, args ...any)) {
 }
 
 func (p PlanningConfig) validate(fail func(key, format string, args ...any)) {
-	validateDeletion("planning", p.DeleteBatch, p.DeleteBudget, fail)
 	if p.FreezeInterval < time.Second {
 		fail("planning.freeze_interval", "must be at least 1s, got %s", p.FreezeInterval)
 	}
-}
-
-func (n NotificationConfig) validate(fail func(key, format string, args ...any)) {
-	validateDeletion("notification", n.DeleteBatch, n.DeleteBudget, fail)
-}
-
-func (n NavigationConfig) validate(fail func(key, format string, args ...any)) {
-	validateDeletion("navigation", n.DeleteBatch, n.DeleteBudget, fail)
 }
 
 func (i IssueConfig) validate(fail func(key, format string, args ...any)) {
 	if i.TrimVersionsInterval < time.Second {
 		fail("issue.trim_versions_interval", "must be at least 1s, got %s", i.TrimVersionsInterval)
 	}
-	validateDeletion("issue", i.DeleteBatch, i.DeleteBudget, fail)
 	if i.AutoArchiveInterval < time.Second {
 		fail("issue.auto_archive_interval", "must be at least 1s, got %s", i.AutoArchiveInterval)
 	}

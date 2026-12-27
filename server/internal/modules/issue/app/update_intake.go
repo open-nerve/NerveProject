@@ -56,7 +56,7 @@ func (u *UpdateIntakeIssue) Execute(ctx context.Context, id uuid.UUID, edit doma
 	if err != nil {
 		return domain.Issue{}, err
 	}
-	w := write{issue: &id, action: domain.ActionUpdateIntake, notFound: domain.ErrIntakeNotFound, check: intakeEditor(actor.UserID, edit.ContentOnly()),
+	w := issueWrite{issue: id, action: domain.ActionUpdateIntake, notFound: domain.ErrIntakeNotFound, check: intakeEditor(actor.UserID, edit.ContentOnly()),
 		archived: archivedItemAllows}
 	var updated domain.Issue
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
@@ -75,7 +75,7 @@ func (u *UpdateIntakeIssue) Execute(ctx context.Context, id uuid.UUID, edit doma
 	return updated, nil
 }
 
-// intakeEditor is the check (write.check) of a content edit by actorID of
+// intakeEditor is the check (issueWrite.check) of a content edit by actorID of
 // its work item i, whose fields are the content alone or not
 // (domain.IntakeIssueUpdate.ContentOnly), as Locks reads it before the
 // lock and again under it, each time on the grant its decision answered

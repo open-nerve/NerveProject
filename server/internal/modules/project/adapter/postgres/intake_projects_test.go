@@ -26,18 +26,18 @@ func TestTheIntakeProjectsAreThoseTurnedOn(t *testing.T) {
 	exec(t, pool, "UPDATE projects SET deleted_at=$2 WHERE id=$1", deleted, now)
 
 	asked := []uuid.UUID{deleted, uuid.NewV7(), archived, off, also, on}
-	got, err := s.IntakeIssueProjects(context.Background(), asked)
+	got, err := s.IntakeOn(context.Background(), asked)
 	if want := slices.SortedFunc(slices.Values([]uuid.UUID{on, also}), uuid.UUID.Compare); err != nil || !slices.Equal(got, want) {
-		t.Errorf("IntakeIssueProjects() = %v, %v; want %v", got, err, want)
+		t.Errorf("IntakeOn() = %v, %v; want %v", got, err, want)
 	}
 	for _, ids := range [][]uuid.UUID{{off, archived, deleted}, {}, nil} {
-		if got, err := s.IntakeIssueProjects(context.Background(), ids); err != nil || got == nil || len(got) != 0 {
-			t.Errorf("IntakeIssueProjects(%v) = %v, %v; want none, not nil", ids, got, err)
+		if got, err := s.IntakeOn(context.Background(), ids); err != nil || got == nil || len(got) != 0 {
+			t.Errorf("IntakeOn(%v) = %v, %v; want none, not nil", ids, got, err)
 		}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if got, err := s.IntakeIssueProjects(ctx, asked); !errors.Is(err, context.Canceled) || got != nil {
+	if got, err := s.IntakeOn(ctx, asked); !errors.Is(err, context.Canceled) || got != nil {
 		t.Errorf("cancelled: %v, %v", got, err)
 	}
 }

@@ -18,16 +18,19 @@ import (
 // no schema tells.
 func TestEveryShapeOfAWorkItemShowsItsRow(t *testing.T) {
 	id, text, at, day := uuid.NewV7(), "x", time.Date(2026, 10, 17, 9, 0, 0, 0, time.UTC), shared.DateOf(time.Date(2026, 10, 17, 0, 0, 0, 0, time.UTC))
-	i := domain.Issue{ID: id, WorkspaceID: id, ProjectID: id, SequenceID: 7, Name: text, DescriptionHTML: text, DescriptionStripped: &text, StateID: id,
-		Priority: domain.PriorityHigh, StartDate: &day, TargetDate: &day, ParentID: &id, SortOrder: 1, CompletedAt: &at, ArchivedAt: &at,
-		AssigneeIDs: []uuid.UUID{id}, LabelIDs: []uuid.UUID{id}, CycleID: &id, ModuleIDs: []uuid.UUID{id}, CreatedByID: &id, UpdatedByID: &id,
-		CreatedAt: at, UpdatedAt: at, SubIssuesCount: 1, Subscribed: true, LinkCount: 1, AttachmentCount: 1,
+	i := domain.Issue{IssueSummary: domain.IssueSummary{
+		ID: id, WorkspaceID: id, ProjectID: id, SequenceID: 7, Name: text, StateID: id, Priority: domain.PriorityHigh,
+		StartDate: &day, TargetDate: &day, ParentID: &id, SortOrder: 1,
+		CompletedAt: &at, ArchivedAt: &at, AssigneeIDs: []uuid.UUID{id}, LabelIDs: []uuid.UUID{id}, CycleID: &id, ModuleIDs: []uuid.UUID{id},
+		CreatedByID: &id, UpdatedByID: &id, CreatedAt: at, UpdatedAt: at, SubIssuesCount: 1, LinkCount: 1, AttachmentCount: 1,
+	}, DescriptionHTML: text, DescriptionStripped: &text, Subscribed: true,
 		Intake: &domain.IntakeFacts{Status: domain.IntakeSnoozed, SnoozedTill: &at}}
-	row := reflect.ValueOf(issueRow(i))
+	row := reflect.ValueOf(issueRow(i.IssueSummary))
+	listed := domain.IntakeIssue{IssueSummary: i.IssueSummary, Intake: *i.Intake}
 	for _, tt := range []struct {
 		shape   any
 		without []string // the row's fields it does not have
-	}{{issueRow(i), nil}, {issueDetail(i), nil}, {intakeIssueRow(i), nil}, {webhookIssue(i), []string{"SubIssuesCount"}}} {
+	}{{issueRow(i.IssueSummary), nil}, {issueDetail(i), nil}, {intakeIssueRow(listed), nil}, {webhookIssue(i), []string{"SubIssuesCount"}}} {
 		shape := reflect.ValueOf(tt.shape)
 		name := shape.Type().Name()
 		for n := range shape.NumField() {

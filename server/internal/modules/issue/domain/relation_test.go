@@ -76,7 +76,7 @@ func TestCheckNewRelations(t *testing.T) {
 // other end its reverse; each end's other is the other work item.
 func TestNewRelation(t *testing.T) {
 	acme, web, ops, by := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	from, to := Issue{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: web}, Issue{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: ops}
+	from, to := Issue{IssueSummary: IssueSummary{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: web}}, Issue{IssueSummary: IssueSummary{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: ops}}
 	at := time.Date(2026, 10, 21, 10, 0, 0, 0, time.UTC)
 	for _, kind := range []RelationType{RelatesTo, Duplicate, BlockedBy, Blocking} {
 		id := uuid.NewV7()

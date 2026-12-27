@@ -50,7 +50,7 @@ func issueMatrixRows() []matrixRow {
 		// Each field given: in Done, high, assigned to PM's account, a
 		// member of the project, labelled UI, from the 12th to the 19th of
 		// October; the activity names him by his display name, which
-		// identity gives (bootstrap/ports.go).
+		// identity gives (issue_ports.go).
 		{op: "createIssue", variant: "each field given", write: true, columns: projectColumns,
 			request: withIssueBody(func(c caller, s seeded) string {
 				return `{"name":"Fix","state_id":"` + s.state(projectOf(c), "Done").String() + `","priority":"high","assignee_ids":["` +

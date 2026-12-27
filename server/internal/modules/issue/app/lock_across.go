@@ -10,21 +10,45 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// The form of Locks.run for a write across projects (convention 7, M4
-// design 3.5): the work items it reaches besides its own, each read and
-// decided on without a lock first, so that one the caller may not reach
-// takes no lock and no place in a gate, its project's above all; then the
-// projects of the others, with the write's, locked all at once in
-// ascending id order, and each work item read and decided on again under
-// them.
+// reachingWrite is the form of a write across projects (convention 7, M4
+// design 3.5): on a work item, and on others besides, reach, each of its
+// project or another of the workspace (createIssueRelations' other ends).
+// Each it reaches is read and decided on issue.read without a lock first, so
+// that one the caller may not reach takes no lock and no place in a gate, its
+// project's above all, and leaves the work item unreached rather than
+// answering the write; then the projects of the others, with the write's,
+// are locked all at once in ascending id order (ProjectGate.LockMany), even
+// when they are one, and each work item read and decided on again under them.
+type reachingWrite struct {
+	issueWrite
+	reach []uuid.UUID
+}
 
-// scope is what a write's precheck lets through to its lock: the projects
-// it locks, in ascending id order, each once, the write's among them;
-// and, across projects, which of the work items it reaches the precheck
-// reached, in write.reach's order.
-type scope struct {
-	projects []uuid.UUID
-	reached  []bool
+func (w reachingWrite) precheck(ctx context.Context, l Locks, actor shared.Actor) (scope, error) {
+	i, err := w.see(ctx, l, actor)
+	if err != nil {
+		return scope{}, err
+	}
+	return l.reachAll(ctx, actor, i, w.reach)
+}
+
+func (w reachingWrite) lockAndDecide(ctx context.Context, l Locks, actor shared.Actor, s scope) (held, error) {
+	locked, err := l.projects.LockMany(ctx, s.projects)
+	if err != nil {
+		return held{}, err
+	}
+	p, found := locked[s.project]
+	if !found {
+		return held{}, w.notFound
+	}
+	h, err := w.decideUnder(ctx, l, actor, s.project, p)
+	if err != nil {
+		return held{}, err
+	}
+	if h.reached, err = l.reachUnder(ctx, actor, h.issue, w.reach, s, locked); err != nil {
+		return held{}, err
+	}
+	return h, nil
 }
 
 // end is a work item a write across projects reaches, or one of the two
@@ -58,23 +82,6 @@ func ascending(ids []uuid.UUID) []uuid.UUID {
 	return slices.Compact(slices.SortedFunc(slices.Values(ids), uuid.UUID.Compare))
 }
 
-// lockProjects locks s's projects in the transaction ctx carries and
-// answers those it locked, by id: a write on one project its row FOR NO
-// KEY UPDATE (ProjectGate.Lock); a write across projects, or on either of
-// two work items, each of s's, all at once in ascending id order
-// (ProjectGate.LockMany), even when they are one. A project deleted while
-// the lock waited is not among them.
-func (l Locks) lockProjects(ctx context.Context, w write, s scope) (map[uuid.UUID]LockedProject, error) {
-	if w.reach != nil || w.instead != nil {
-		return l.projects.LockMany(ctx, s.projects)
-	}
-	p, found, err := l.projects.Lock(ctx, w.project)
-	if err != nil || !found {
-		return nil, err
-	}
-	return map[uuid.UUID]LockedProject{w.project: p}, nil
-}
-
 // reachAll is the precheck of the work items ids that a write from the
 // work item from reaches, before any lock (M4 design 3.5): each read and
 // decided on without one (reach). It answers the scope of the write:
@@ -82,7 +89,7 @@ func (l Locks) lockProjects(ctx context.Context, w write, s scope) (map[uuid.UUI
 // order, each once, and which it reached; one it did not reach takes no
 // lock. A failing read or decision is its error.
 func (l Locks) reachAll(ctx context.Context, actor shared.Actor, from domain.Issue, ids []uuid.UUID) (scope, error) {
-	s := scope{projects: []uuid.UUID{from.ProjectID}, reached: make([]bool, len(ids))}
+	s := scope{project: from.ProjectID, projects: []uuid.UUID{from.ProjectID}, reached: make([]bool, len(ids))}
 	for n, id := range ids {
 		e, err := l.reach(ctx, actor, from, id)
 		if err != nil {
@@ -135,7 +142,7 @@ func (l Locks) reach(ctx context.Context, actor shared.Actor, from domain.Issue,
 	case !found || i.ID == from.ID || i.WorkspaceID != from.WorkspaceID:
 		return end{}, nil
 	}
-	grant, err := l.decide(ctx, actor, domain.ActionRead, i.WorkspaceID, i.ProjectID, &i, domain.ErrIssueNotFound)
+	grant, err := l.decide(ctx, actor, domain.ActionRead, i.WorkspaceID, i.ProjectID, i.CreatedByID, domain.ErrIssueNotFound)
 	var refused *shared.Error
 	switch {
 	case errors.As(err, &refused):

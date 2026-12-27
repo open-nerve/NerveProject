@@ -76,9 +76,9 @@ func TestUpdatingAWorkItemWritesItsRows(t *testing.T) {
 	}
 
 	got, found, err := s.GetIssue(ctx, id)
-	want := domain.Issue{ID: id, WorkspaceID: web.workspace, ProjectID: web.id, SequenceID: 7, Name: "Mend the login", StateID: done,
+	want := domain.Issue{IssueSummary: domain.IssueSummary{ID: id, WorkspaceID: web.workspace, ProjectID: web.id, SequenceID: 7, Name: "Mend the login", StateID: done,
 		Priority: domain.PriorityLow, TargetDate: &target, SortOrder: 75535, CompletedAt: &later, CreatedByID: &alice, UpdatedByID: &bob,
-		CreatedAt: now, UpdatedAt: later, AssigneeIDs: []uuid.UUID{carol}, LabelIDs: []uuid.UUID{bug}}
+		CreatedAt: now, UpdatedAt: later, AssigneeIDs: []uuid.UUID{carol}, LabelIDs: []uuid.UUID{bug}}}
 	if err != nil || !found || !reflect.DeepEqual(got, want) {
 		t.Errorf("GetIssue() = %+v, %v, %v; want %+v", got, found, err, want)
 	}

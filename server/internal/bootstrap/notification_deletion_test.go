@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/http"
 	"slices"
 	"testing"
@@ -12,7 +11,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/riverqueue/river"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
@@ -22,36 +20,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
-
-// The notification module declares its request kinds, the fan-out and the
-// deletion, and registers their workers, with no periodic schedule; leaving
-// the workers out fails the registration.
-func TestNewAppNotificationJobCatalog(t *testing.T) {
-	t.Parallel()
-	kinds := []string{"notification.fanout", "notification.delete_rows"}
-	if got := notification.EnqueuedKinds(); !slices.Equal(got, kinds) {
-		t.Fatalf("enqueued kinds=%v; want %v", got, kinds)
-	}
-	pool, err := postgres.NewPool(t.Context(), config.DatabaseConfig{URL: unreachableDB, MaxConns: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
-	definitions := notification.New(notification.Deps{Pool: pool, DeleteBatch: 1000, DeleteBudget: 45 * time.Second, RuntimeNow: time.Now,
-		Logger: slog.New(slog.DiscardHandler)}).Jobs()
-	if len(definitions) != 2 || slices.ContainsFunc(definitions, func(j jobs.Job) bool { return j.Worker == nil || j.Periodic != nil }) {
-		t.Fatalf("notification jobs=%+v; want the fan-out's and the deletion's workers alone", definitions)
-	}
-	cfg := jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, Logger: slog.New(slog.DiscardHandler)}
-	if _, err := jobs.New(pool, cfg, definitions, kinds); err != nil {
-		t.Fatalf("module request worker registration: %v", err)
-	}
-	for n, kind := range kinds {
-		if _, err := jobs.New(pool, cfg, slices.Delete(slices.Clone(definitions), n, n+1), kinds); err == nil {
-			t.Fatalf("%s declared without its worker registered", kind)
-		}
-	}
-}
 
 // notificationsOf is the notifications of the work items, deleted ones too,
 // each as text, in order.

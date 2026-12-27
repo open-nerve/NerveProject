@@ -16,9 +16,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
-	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	workspacepg "github.com/open-nerve/NerveProject/server/internal/modules/workspace/adapter/postgres"
 	workspaceapp "github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	workspacedomain "github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
@@ -246,7 +243,7 @@ func registrationRows(t *testing.T, pool *pgxpool.Pool) string {
 	t.Helper()
 	waitForFanouts(t, pool)
 	tables := tableRows(t, pool, writtenInTheBackground)
-	kinds := slices.Concat(identity.EnqueuedKinds(), issue.EnqueuedKinds(), asset.EnqueuedKinds())
+	kinds := []string{"issue.crawl_link", "issue.delete_rows", "asset.delete_scope"}
 	var requests string
 	if err := pool.QueryRow(pgtest.Soon(t), `SELECT coalesce(string_agg(row_to_json(j)::text, E'\n' ORDER BY id), '')
 		FROM (SELECT id,kind,args FROM river_job WHERE kind=ANY($1::text[])) j`, kinds).Scan(&requests); err != nil {

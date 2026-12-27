@@ -15,7 +15,7 @@ import (
 // statesListed are the calls of user's list of project's states: the
 // project's workspace, the decision, the list; none in a transaction.
 func statesListed(user, project uuid.UUID) []string {
-	return []string{"ProjectWorkspace " + project.String() + " outside tx",
+	return []string{"FindProject " + project.String() + " outside tx",
 		fmt.Sprintf("Authorize %s %s on %s/%s outside tx", user, domain.ActionStateList, acme.ID, project),
 		fmt.Sprintf("ListStates %s outside tx", project)}
 }

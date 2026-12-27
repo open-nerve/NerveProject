@@ -55,7 +55,7 @@ func marksWebDefault(name string) racingWrite {
 
 // serializeAtStatement is serialize, the second write's wait for the
 // first's row of projects pinned to the second's own statement, the sqlc
-// query named statement: LockIssueProject for a write on the work-item
+// query named statement: LockProjects for a write on the work-item
 // side, LockProject for one on the project or its states.
 func (w issueWorld) serializeAtStatement(t *testing.T, statement string, first, second racingWrite, a, b *exchange) {
 	t.Helper()
@@ -123,7 +123,7 @@ func updatesOf(events *archiveRaceEvents, item uuid.UUID) int {
 // Two triages of one work item of Web's intake, both from pending,
 // serialize on Web's row (M7 P2a spec 2.5, 4): alice's holds it past its
 // writes; wanda's, Web's admin too, sent then, passes her precheck on the
-// item as pending and waits at LockIssueProject. Once alice's has
+// item as pending and waits at LockProjects. Once alice's has
 // committed, wanda's reads the item and its intake row again under her
 // lock, finds them moved, and is refused: 409
 // issue.intake_transition_not_allowed, and she writes nothing. Whatever
@@ -155,7 +155,7 @@ func TestTwoTriagesOfAnIntakeItemSerialize(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			item := items[n]
 			var hers, wandas exchange
-			w.serializeAtStatement(t, "LockIssueProject", triages("alice", item, `{"status":"`+c.hers+`"}`, events),
+			w.serializeAtStatement(t, "LockProjects", triages("alice", item, `{"status":"`+c.hers+`"}`, events),
 				triages("wanda", item, `{"status":"`+c.wandas+`"}`, events), &hers, &wandas)
 			intakeIs(t, "alice's triage", w.answered(t, hers, http.StatusOK), &answeredIntake{Status: c.hers})
 			w.refused(t, wandas, http.StatusConflict, "issue.intake_transition_not_allowed")
@@ -173,7 +173,7 @@ func TestTwoTriagesOfAnIntakeItemSerialize(t *testing.T) {
 // Web's row (M7 P2a spec 2.4, 2.5, 4: the toggle is read under the lock
 // alone), in both orders. Turned off first, holding Web FOR NO KEY UPDATE:
 // alice's triage of a pending item, or bob's submission, which passed its
-// precheck, waits at LockIssueProject; once the change has committed, it
+// precheck, waits at LockProjects; once the change has committed, it
 // reads the toggle off under its lock and is refused, 409
 // issue.intake_disabled: the triage wrote nothing, the submission no work
 // item. Written first: the change waits at LockProject, and the triage or
@@ -211,7 +211,7 @@ func TestTheIntakeToggleAndItsWritesSerialize(t *testing.T) {
 	t.Run("a triage, turned off first", func(t *testing.T) {
 		w.intakeOn(t)
 		var turned, triaged exchange
-		w.serializeAtStatement(t, "LockIssueProject", turnsIntakeOff, declines("Off first"), &turned, &triaged)
+		w.serializeAtStatement(t, "LockProjects", turnsIntakeOff, declines("Off first"), &turned, &triaged)
 		w.answered(t, turned, http.StatusOK)
 		w.refused(t, triaged, http.StatusConflict, "issue.intake_disabled")
 		if got := w.triageTrail(t, items["Off first"]); got != pending {
@@ -221,7 +221,7 @@ func TestTheIntakeToggleAndItsWritesSerialize(t *testing.T) {
 	t.Run("a triage first", func(t *testing.T) {
 		w.intakeOn(t)
 		var triaged, turned exchange
-		w.serializeAtStatement(t, "LockProject", declines("Triaged first"), turnsIntakeOff, &triaged, &turned)
+		w.serializeAtStatement(t, "LockProjects", declines("Triaged first"), turnsIntakeOff, &triaged, &turned)
 		intakeIs(t, "the triage", w.answered(t, triaged, http.StatusOK), &answeredIntake{Status: "declined"})
 		w.answered(t, turned, http.StatusOK)
 		if got := w.triageTrail(t, items["Triaged first"]); got != declined {
@@ -238,7 +238,7 @@ func TestTheIntakeToggleAndItsWritesSerialize(t *testing.T) {
 	t.Run("a submission, turned off first", func(t *testing.T) {
 		w.intakeOn(t)
 		var turned, submitted exchange
-		w.serializeAtStatement(t, "LockIssueProject", turnsIntakeOff, submits("Late"), &turned, &submitted)
+		w.serializeAtStatement(t, "LockProjects", turnsIntakeOff, submits("Late"), &turned, &submitted)
 		w.answered(t, turned, http.StatusOK)
 		w.refused(t, submitted, http.StatusConflict, "issue.intake_disabled")
 		if n := named(t, "Late"); n != 0 {
@@ -248,7 +248,7 @@ func TestTheIntakeToggleAndItsWritesSerialize(t *testing.T) {
 	t.Run("a submission first", func(t *testing.T) {
 		w.intakeOn(t)
 		var submitted, turned exchange
-		w.serializeAtStatement(t, "LockProject", submits("Early"), turnsIntakeOff, &submitted, &turned)
+		w.serializeAtStatement(t, "LockProjects", submits("Early"), turnsIntakeOff, &submitted, &turned)
 		intakeIs(t, "the submission", w.answered(t, submitted, http.StatusCreated), &answeredIntake{Status: "pending"})
 		w.answered(t, turned, http.StatusOK)
 		if n := named(t, "Early"); n != 1 {
@@ -269,7 +269,7 @@ func TestTheIntakeToggleAndItsWritesSerialize(t *testing.T) {
 // is read under the lock; M3 design 3.6: every write of a project's states
 // takes the project's row FOR NO KEY UPDATE, LockProject), in both orders.
 // Done marked first, holding Web: alice's accept, which passed its
-// precheck while Backlog was the default, waits at LockIssueProject, and
+// precheck while Backlog was the default, waits at LockProjects, and
 // once the marking has committed moves the item into Done, the default
 // under its lock. Accepted first: alice's marking of Todo waits at
 // LockProject; the item is in Done, the default the accept read, and Todo
@@ -307,13 +307,13 @@ func TestAnAcceptanceAndTheDefaultStateSerialize(t *testing.T) {
 
 	t.Run("marked first", func(t *testing.T) {
 		var marked, accept exchange
-		w.serializeAtStatement(t, "LockIssueProject", marksWebDefault("Done"), accepts(first), &marked, &accept)
+		w.serializeAtStatement(t, "LockProjects", marksWebDefault("Done"), accepts(first), &marked, &accept)
 		w.answered(t, marked, http.StatusNoContent)
 		accepted(t, accept, first)
 	})
 	t.Run("accepted first", func(t *testing.T) {
 		var accept, marked exchange
-		w.serializeAtStatement(t, "LockProject", accepts(second), marksWebDefault("Todo"), &accept, &marked)
+		w.serializeAtStatement(t, "LockProjects", accepts(second), marksWebDefault("Todo"), &accept, &marked)
 		accepted(t, accept, second)
 		w.answered(t, marked, http.StatusNoContent)
 		if got := defaultState(t); got != "Todo" {
@@ -325,7 +325,7 @@ func TestAnAcceptanceAndTheDefaultStateSerialize(t *testing.T) {
 // Deleting Web and triaging a work item of its intake serialize on Web's
 // row (M7 P2a spec 2.5, 2.10, 4): alice's deletion holds it past its
 // writes; her triage, which passed its precheck on the item, pending, waits
-// at LockIssueProject, and once the deletion has committed finds no Web
+// at LockProjects, and once the deletion has committed finds no Web
 // under its lock: 404 issue.intake_not_found, the answer to a work item
 // that never was, byte for byte, as the deletion window has it
 // (TestIssueDeletionWindowAnswersAreStable). It wrote nothing: the item's
@@ -338,7 +338,7 @@ func TestATriageWaitingForItsProjectsDeletion(t *testing.T) {
 	waitForFanouts(t, w.pool) // R10: the submission's fan-out, before a write holds the item's row.
 	declined := `{"status":"declined"}`
 	var deleted, triaged exchange
-	w.serializeAtStatement(t, "LockIssueProject", deletesWeb, triages("alice", item, declined, discardIssueEvents{}), &deleted, &triaged)
+	w.serializeAtStatement(t, "LockProjects", deletesWeb, triages("alice", item, declined, discardIssueEvents{}), &deleted, &triaged)
 	w.answered(t, deleted, http.StatusNoContent)
 	got := w.answered(t, triaged, http.StatusNotFound)
 	none := newIssueRoute(t, w.pool, postgres.NewTxManager(w.pool, 2*time.Second)).answerWithin(t, w.contract, http.MethodPost,

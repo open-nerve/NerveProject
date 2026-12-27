@@ -23,21 +23,21 @@ var patchedSets = map[string]struct {
 		func(whole, add, remove *[]uuid.UUID) IssuePatch {
 			return IssuePatch{AssigneeIDs: whole, AddAssigneeIDs: add, RemoveAssigneeIDs: remove}
 		},
-		func(ids []uuid.UUID) Issue { return Issue{AssigneeIDs: ids} },
+		func(ids []uuid.UUID) Issue { return Issue{IssueSummary: IssueSummary{AssigneeIDs: ids}} },
 		func(c Changes) Diff { return c.Assignees },
 	},
 	"label_ids": {
 		func(whole, add, remove *[]uuid.UUID) IssuePatch {
 			return IssuePatch{LabelIDs: whole, AddLabelIDs: add, RemoveLabelIDs: remove}
 		},
-		func(ids []uuid.UUID) Issue { return Issue{LabelIDs: ids} },
+		func(ids []uuid.UUID) Issue { return Issue{IssueSummary: IssueSummary{LabelIDs: ids}} },
 		func(c Changes) Diff { return c.Labels },
 	},
 	"module_ids": {
 		func(whole, add, remove *[]uuid.UUID) IssuePatch {
 			return IssuePatch{ModuleIDs: whole, AddModuleIDs: add, RemoveModuleIDs: remove}
 		},
-		func(ids []uuid.UUID) Issue { return Issue{ModuleIDs: ids} },
+		func(ids []uuid.UUID) Issue { return Issue{IssueSummary: IssueSummary{ModuleIDs: ids}} },
 		func(c Changes) Diff { return c.Modules },
 	},
 }

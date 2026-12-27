@@ -63,8 +63,8 @@ func TestDraftReadVisibility(t *testing.T) {
 		if err != nil || len(page.Data) != 1 || page.Total != 7 || page.NextCursor == nil || w.s.list.Limit != 2 || w.s.list.ActorID != alice || w.s.list.WorkspaceID != acme || len(w.s.list.ProjectIDs) != 2 {
 			t.Fatalf("page=%+v read=%+v err=%v", page, w.s.list, err)
 		}
-		cursor, err := domain.DecodeDraftCursor(*page.NextCursor)
-		if err != nil || cursor.ID != w.s.row.ID || !cursor.CreatedAt.Equal(earlier) {
+		cursor, err := domain.ParseRowCursor(page.NextCursor)
+		if err != nil || cursor.ID != w.s.row.ID || !cursor.At.Equal(earlier) {
 			t.Fatalf("cursor=%+v err=%v", cursor, err)
 		}
 		want := []string{"Begin", line("Workspace", "acme"), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}), line("UndeletedIDs", acme), "ListDrafts"}

@@ -19,7 +19,7 @@ JOIN issues i ON i.id = c.issue_id
 JOIN issue_assignees a ON a.issue_id = i.id
 WHERE c.cycle_id = ANY ($1::uuid[]) AND c.deleted_at IS NULL
   AND i.project_id = $2 AND i.deleted_at IS NULL AND i.archived_at IS NULL
-  AND ($3::uuid IS NULL OR i.created_by_id = $3::uuid)
+  AND (NOT $3::boolean OR i.created_by_id = $4::uuid)
   AND a.deleted_at IS NULL
 ORDER BY c.cycle_id, a.assignee_id
 `
@@ -27,7 +27,8 @@ ORDER BY c.cycle_id, a.assignee_id
 type CycleAssigneesParams struct {
 	CycleIds  []uuid.UUID
 	ProjectID uuid.UUID
-	Viewer    *uuid.UUID
+	OwnOnly   bool
+	ActorID   uuid.UUID
 }
 
 type CycleAssigneesRow struct {
@@ -38,7 +39,12 @@ type CycleAssigneesRow struct {
 // A page of cycles' assignees, in one statement (M6 P4 spec R9): of each of cycle_ids that is the project's, the
 // undeleted assignees of the work items CycleItems reads, each once, by cycle and assignee in id order.
 func (q *Queries) CycleAssignees(ctx context.Context, arg CycleAssigneesParams) ([]CycleAssigneesRow, error) {
-	rows, err := q.db.Query(ctx, cycleAssignees, arg.CycleIds, arg.ProjectID, arg.Viewer)
+	rows, err := q.db.Query(ctx, cycleAssignees,
+		arg.CycleIds,
+		arg.ProjectID,
+		arg.OwnOnly,
+		arg.ActorID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -67,14 +73,15 @@ FROM cycle_issues c
 JOIN issues i ON i.id = c.issue_id
 WHERE c.cycle_id = $1 AND c.deleted_at IS NULL
   AND i.project_id = $2 AND i.deleted_at IS NULL AND i.archived_at IS NULL
-  AND ($3::uuid IS NULL OR i.created_by_id = $3::uuid)
+  AND (NOT $3::boolean OR i.created_by_id = $4::uuid)
 ORDER BY i.id
 `
 
 type CycleItemsParams struct {
 	CycleID   uuid.UUID
 	ProjectID uuid.UUID
-	Viewer    *uuid.UUID
+	OwnOnly   bool
+	ActorID   uuid.UUID
 }
 
 type CycleItemsRow struct {
@@ -89,12 +96,16 @@ type CycleItemsRow struct {
 // R2), in id order, each with its state, its completion and its undeleted assignees and labels, each once, in id
 // order (planning does not count one twice). It reads in the transaction ctx carries: a read's read-only snapshot, or
 // a freeze's or a transfer's write under the project's lock. A work item counts by an undeleted membership when it is
-// the project's, undeleted and not archived (a sub-item too; a draft is no work item). viewer is an OwnOnly caller,
-// who counts only the work items he created, none whose creator is gone (list_issues.sql's predicate,
-// domain.HiddenFrom); NULL counts every one. The states are the project module's: a state is answered by its id and
+// the project's, undeleted and not archived (a sub-item too; a draft is no work item). A caller who sees only his own
+// counts those he created, none whose creator is gone (the guest rule, domain.HiddenFrom). The states are the project module's: a state is answered by its id and
 // planning reads its group. cycle_issues_cycle_id_idx serves it.
 func (q *Queries) CycleItems(ctx context.Context, arg CycleItemsParams) ([]CycleItemsRow, error) {
-	rows, err := q.db.Query(ctx, cycleItems, arg.CycleID, arg.ProjectID, arg.Viewer)
+	rows, err := q.db.Query(ctx, cycleItems,
+		arg.CycleID,
+		arg.ProjectID,
+		arg.OwnOnly,
+		arg.ActorID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +136,7 @@ FROM cycle_issues c
 JOIN issues i ON i.id = c.issue_id
 WHERE c.cycle_id = ANY ($1::uuid[]) AND c.deleted_at IS NULL
   AND i.project_id = $2 AND i.deleted_at IS NULL AND i.archived_at IS NULL
-  AND ($3::uuid IS NULL OR i.created_by_id = $3::uuid)
+  AND (NOT $3::boolean OR i.created_by_id = $4::uuid)
 GROUP BY c.cycle_id, i.state_id
 ORDER BY c.cycle_id, i.state_id
 `
@@ -133,7 +144,8 @@ ORDER BY c.cycle_id, i.state_id
 type CycleStateCountsParams struct {
 	CycleIds  []uuid.UUID
 	ProjectID uuid.UUID
-	Viewer    *uuid.UUID
+	OwnOnly   bool
+	ActorID   uuid.UUID
 }
 
 type CycleStateCountsRow struct {
@@ -146,7 +158,12 @@ type CycleStateCountsRow struct {
 // project's, how many of the work items CycleItems reads are in each state, by cycle and state in id order; a cycle
 // with none has no row. A work item is in one cycle at most (cycle_issues_issue_id_key), so it counts once.
 func (q *Queries) CycleStateCounts(ctx context.Context, arg CycleStateCountsParams) ([]CycleStateCountsRow, error) {
-	rows, err := q.db.Query(ctx, cycleStateCounts, arg.CycleIds, arg.ProjectID, arg.Viewer)
+	rows, err := q.db.Query(ctx, cycleStateCounts,
+		arg.CycleIds,
+		arg.ProjectID,
+		arg.OwnOnly,
+		arg.ActorID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -175,14 +192,15 @@ FROM module_issues m
 JOIN issues i ON i.id = m.issue_id
 WHERE m.module_id = $1 AND m.deleted_at IS NULL
   AND i.project_id = $2 AND i.deleted_at IS NULL AND i.archived_at IS NULL
-  AND ($3::uuid IS NULL OR i.created_by_id = $3::uuid)
+  AND (NOT $3::boolean OR i.created_by_id = $4::uuid)
 ORDER BY i.id
 `
 
 type ModuleItemsParams struct {
 	ModuleID  uuid.UUID
 	ProjectID uuid.UUID
-	Viewer    *uuid.UUID
+	OwnOnly   bool
+	ActorID   uuid.UUID
 }
 
 type ModuleItemsRow struct {
@@ -195,7 +213,12 @@ type ModuleItemsRow struct {
 
 // CycleItems of the module module_id's work items. module_issues_module_id_idx serves it.
 func (q *Queries) ModuleItems(ctx context.Context, arg ModuleItemsParams) ([]ModuleItemsRow, error) {
-	rows, err := q.db.Query(ctx, moduleItems, arg.ModuleID, arg.ProjectID, arg.Viewer)
+	rows, err := q.db.Query(ctx, moduleItems,
+		arg.ModuleID,
+		arg.ProjectID,
+		arg.OwnOnly,
+		arg.ActorID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +249,7 @@ FROM module_issues m
 JOIN issues i ON i.id = m.issue_id
 WHERE m.module_id = ANY ($1::uuid[]) AND m.deleted_at IS NULL
   AND i.project_id = $2 AND i.deleted_at IS NULL AND i.archived_at IS NULL
-  AND ($3::uuid IS NULL OR i.created_by_id = $3::uuid)
+  AND (NOT $3::boolean OR i.created_by_id = $4::uuid)
 GROUP BY m.module_id, i.state_id
 ORDER BY m.module_id, i.state_id
 `
@@ -234,7 +257,8 @@ ORDER BY m.module_id, i.state_id
 type ModuleStateCountsParams struct {
 	ModuleIds []uuid.UUID
 	ProjectID uuid.UUID
-	Viewer    *uuid.UUID
+	OwnOnly   bool
+	ActorID   uuid.UUID
 }
 
 type ModuleStateCountsRow struct {
@@ -246,7 +270,12 @@ type ModuleStateCountsRow struct {
 // CycleStateCounts of a page of modules. A work item may be in several modules, once in each
 // (module_issues_issue_id_module_id_key), and counts in each.
 func (q *Queries) ModuleStateCounts(ctx context.Context, arg ModuleStateCountsParams) ([]ModuleStateCountsRow, error) {
-	rows, err := q.db.Query(ctx, moduleStateCounts, arg.ModuleIds, arg.ProjectID, arg.Viewer)
+	rows, err := q.db.Query(ctx, moduleStateCounts,
+		arg.ModuleIds,
+		arg.ProjectID,
+		arg.OwnOnly,
+		arg.ActorID,
+	)
 	if err != nil {
 		return nil, err
 	}

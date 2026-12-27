@@ -17,6 +17,7 @@ type SearchIssuesDeps struct {
 	Identifiers ProjectIdentifiers
 	Issues      IssueReader
 	Locks       Locks
+	Answers     Answers
 	Rows        SearchRows
 }
 
@@ -25,7 +26,7 @@ type SearchIssuesDeps struct {
 type SearchIssues struct{ d SearchIssuesDeps }
 
 func NewSearchIssues(d SearchIssuesDeps) *SearchIssues { return &SearchIssues{d: d} }
-func (u *SearchIssues) Execute(ctx context.Context, slug string, raw map[string][]string) ([]domain.Issue, error) {
+func (u *SearchIssues) Execute(ctx context.Context, slug string, raw map[string][]string) ([]domain.IssueSummary, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return nil, err
@@ -34,7 +35,7 @@ func (u *SearchIssues) Execute(ctx context.Context, slug string, raw map[string]
 	if err != nil {
 		return nil, err
 	}
-	var out []domain.Issue
+	var out []domain.IssueSummary
 	err = u.d.ReadTx.WithinTx(ctx, func(ctx context.Context) error {
 		wid, found, err := u.d.Workspaces.WorkspaceBySlug(ctx, slug)
 		if err != nil {
@@ -116,7 +117,7 @@ func (u *SearchIssues) Execute(ctx context.Context, slug string, raw map[string]
 		if err != nil {
 			return err
 		}
-		out, err = u.d.Locks.seen(ctx, actor.UserID, g, rows...)
+		out, err = u.d.Answers.seen(ctx, actor.UserID, g, rows...)
 		return err
 	})
 	if err != nil {

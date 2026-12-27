@@ -17,5 +17,5 @@ type SearchRead struct {
 
 // SearchRows filters and orders the complete candidate set before its limit.
 type SearchRows interface {
-	Search(context.Context, SearchRead) ([]domain.Issue, error)
+	Search(context.Context, SearchRead) ([]domain.IssueSummary, error)
 }

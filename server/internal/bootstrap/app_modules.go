@@ -3,10 +3,12 @@ package bootstrap
 import (
 	"time"
 
+	"github.com/open-nerve/NerveProject/server/internal/modules/access"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
 	assetapp "github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/audit"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
+	"github.com/open-nerve/NerveProject/server/internal/modules/instance"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
@@ -14,194 +16,334 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
+	"github.com/open-nerve/NerveProject/server/internal/platform/apidoc"
 	"github.com/open-nerve/NerveProject/server/internal/platform/buildinfo"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
+	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 )
 
-// modules is the second of the two steps (M3 design 6.6): each module's New,
-// with every port it needs, after every Provide (provide). Five of the
-// modules take another's use cases, which orders them: planning takes
-// issue's transfer, webhook the render ports of issue, planning and
-// project, workspace project's cascade, identity workspace's signup
-// invitations and deactivator, and asset the AssetAccess of issue, project
-// and workspace. The first failure stops the step; nothing after it is
-// built.
-func (w *wiring) modules() error {
-	w.issues = w.issueModule()
-	// planning after issue: its transfers take issue's (M8 P2a spec R2).
-	w.plans = w.planningModule()
-	w.notes = w.notificationModule()
-	w.views = w.navigationModule()
-	// project before workspace: workspace's writes take its cascade.
-	w.proj = w.projectModule()
-	// webhook after issue, planning and project: its deliveries render
-	// through their render ports (M8 P2c spec §2.10).
-	w.hooks = w.webhookModule()
-	// workspace before identity: identity's signup and deactivation take
-	// workspace's invitations and deactivator.
-	w.ws = w.workspaceModule()
-	var err error
-	if w.ident, err = w.identityModule(); err != nil {
-		return err
-	}
-	// asset after issue, project and workspace: it takes their AssetAccess.
-	if w.files, err = w.assetModule(); err != nil {
-		return err
-	}
-	w.calls = w.auditModule()
-	return nil
+// modules are the app's modules, but access, which has nothing of its own to
+// run (share).
+type modules struct {
+	identity     *identity.Module
+	instance     *instance.Module
+	workspace    *workspace.Module
+	project      *project.Module
+	issue        *issue.Module
+	planning     *planning.Module
+	asset        *asset.Module
+	notification *notification.Module
+	navigation   *navigation.Module
+	webhook      *webhook.Module
+	audit        *audit.Module
 }
 
-func (w *wiring) issueModule() *issue.Module {
-	attachmentReads := asset.NewAttachmentReads(w.assetPorts)
-	issueAttachmentReads := issueAttachments{reader: attachmentReads, counter: attachmentReads, catalog: attachmentReads}
+// modules is the second of the two steps (M3 design 6.6): each module's New.
+// A module whose use cases another one takes comes before it, as its
+// constructor's argument.
+func (c composition) modules() (modules, error) {
+	issues := c.issueModule()
+	plans := c.planningModule(issues)
+	projects := c.projectModule()
+	workspaces := c.workspaceModule(projects)
+	accounts, err := c.identityModule(workspaces)
+	if err != nil {
+		return modules{}, err
+	}
+	files, err := c.assetModule(workspaces, projects, issues)
+	if err != nil {
+		return modules{}, err
+	}
+	server, err := c.instanceModule()
+	if err != nil {
+		return modules{}, err
+	}
+	return modules{accounts, server, workspaces, projects, issues, plans, files,
+		c.notificationModule(), c.navigationModule(), c.webhookModule(issues, plans, projects), c.auditModule()}, nil
+}
+
+// served is what a module gives the app to serve: its routes, its jobs, and
+// those of its operations that need no token.
+type served struct {
+	register func(*httpserver.Router, *httpserver.API)
+	jobs     []jobs.Job
+	public   []string
+}
+
+// served lists what each module gives. The rows are unkeyed: a module without
+// jobs, or without a public operation, says so.
+func (m modules) served(transfers asset.TransferLimiters) []served {
+	return []served{
+		{m.identity.Register, m.identity.Jobs(), m.identity.PublicOperations()},
+		{m.instance.Register, nil, m.instance.PublicOperations()},
+		{m.workspace.Register, nil, m.workspace.PublicOperations()},
+		{m.project.Register, nil, nil},
+		{m.issue.Register, m.issue.Jobs(), nil},
+		{m.planning.Register, m.planning.Jobs(), nil},
+		{func(router *httpserver.Router, api *httpserver.API) { m.asset.Register(router, api, transfers) }, m.asset.Jobs(), nil},
+		{m.notification.Register, m.notification.Jobs(), nil},
+		{m.navigation.Register, m.navigation.Jobs(), nil},
+		{m.webhook.Register, m.webhook.Jobs(), nil},
+		{m.audit.Register, nil, nil},
+	}
+}
+
+func (c composition) issueModule() *issue.Module {
+	attachments := asset.NewAttachmentReads(c.asset)
+	attachmentReads := issueAttachments{reader: attachments, counter: attachments, catalog: attachments}
 	return issue.New(issue.Deps{
-		AttachmentReader: issueAttachmentReads, AttachmentCounter: issueAttachmentReads, AttachmentCatalog: issueAttachmentReads,
-		ContentBindings:    issueContentBindings{bindings: asset.NewContentBindings(w.assetPorts, w.businessClock)},
-		DraftAssetTransfer: issueDraftAssetTransfer{assets: asset.NewDraftAssetTransfer(w.assetPorts, w.businessClock, w.events)},
-		DraftAssets:        issueDraftAssets{assets: w.assetPorts.DraftAssets},
-		LinkCrawler:        w.previews, Events: w.events, BatchEvents: w.events,
-		Pool: w.pool, Tx: w.tx.requests, JobTx: w.tx.jobs, ArchivePolicies: w.projectPorts.ArchivePolicies, AutoArchiveInterval: w.cfg.Issue.AutoArchiveInterval, TrimVersionsInterval: w.cfg.Issue.TrimVersionsInterval,
-		DeleteBatch: w.cfg.Issue.DeleteBatch, DeleteBudget: w.cfg.Issue.DeleteBudget, RuntimeNow: time.Now,
-		ReadTx:    w.tx.snapshots,
-		WriteGate: w.projectWrites, Clock: w.businessClock, Authorizer: w.authorizer,
-		Projects:   issueProjects{projects: w.projectPorts.IssueProjects},
-		Planning:   issuePlanning{targets: w.planningPorts.IssueTargets, directory: w.planningPorts.IssueDirectory},
-		Workspaces: issueWorkspaces{directory: w.workspacePorts.WorkspaceDirectory},
-		Members:    issueMembers{members: w.workspacePorts.WorkspaceMemberDirectory},
-		Profiles:   issueProfiles{profiles: w.identityPorts.PublicProfiles},
-		Logger:     w.logger,
+		Pool:                 c.pool,
+		Tx:                   c.tx.requests,
+		ReadTx:               c.tx.snapshots,
+		JobTx:                c.tx.jobs,
+		Logger:               c.logger,
+		Clock:                c.businessClock,
+		Authorizer:           c.authorizer,
+		WriteGate:            c.projectWrites,
+		Events:               c.events,
+		BatchEvents:          c.events,
+		Workspaces:           workspaceIDs{directory: c.workspace.WorkspaceDirectory},
+		Members:              c.workspace.WorkspaceMemberDirectory,
+		Profiles:             issueProfiles{profiles: c.identity.PublicProfiles},
+		Projects:             newIssueProjects(c.project),
+		Planning:             issuePlanning{IssueTargets: c.planning.IssueTargets, directory: c.planning.IssueDirectory},
+		AttachmentReader:     attachmentReads,
+		AttachmentCounter:    attachmentReads,
+		AttachmentCatalog:    attachmentReads,
+		ContentBindings:      issueContentBindings{bindings: asset.NewContentBindings(c.asset, c.businessClock)},
+		DraftAssetTransfer:   issueDraftAssetTransfer{assets: asset.NewDraftAssetTransfer(c.asset, c.businessClock, c.events)},
+		DraftAssets:          issueDraftAssets{assets: c.asset.DraftAssets},
+		LinkCrawler:          c.previews,
+		ArchivePolicies:      c.project.ArchivePolicies,
+		AutoArchiveInterval:  c.cfg.Issue.AutoArchiveInterval,
+		TrimVersionsInterval: c.cfg.Issue.TrimVersionsInterval,
+		Deletions:            c.deletions,
 	})
 }
 
-// planningModule takes issue's transfer (w.issues).
-func (w *wiring) planningModule() *planning.Module {
+func (c composition) planningModule(issues *issue.Module) *planning.Module {
 	return planning.New(planning.Deps{
-		Pool: w.pool, Tx: w.tx.requests, ReadTx: w.tx.snapshots, JobTx: w.tx.jobs, RuntimeNow: time.Now,
-		DeleteBatch: w.cfg.Planning.DeleteBatch, DeleteBudget: w.cfg.Planning.DeleteBudget, FreezeInterval: w.cfg.Planning.FreezeInterval,
-		WriteGate: w.projectWrites, Clock: w.businessClock, Authorizer: w.authorizer, Events: w.events,
-		Projects:      planningProjects{projects: w.projectPorts.PlanningProjects},
-		IssueStats:    planningIssues{stats: w.issuePorts.PlanningStats},
-		IssueTransfer: planningTransfer{transfer: w.issues.PlanningTransfer()},
-		ListSettings:  w.issuePorts.ListSettings,
-		LinkCrawls:    w.inserter, LinkCrawler: w.previews,
+		Pool:           c.pool,
+		Tx:             c.tx.requests,
+		ReadTx:         c.tx.snapshots,
+		JobTx:          c.tx.jobs,
+		Clock:          c.businessClock,
+		Authorizer:     c.authorizer,
+		WriteGate:      c.projectWrites,
+		Events:         c.events,
+		Projects:       newPlanningProjects(c.project),
+		IssueStats:     planningIssues{stats: c.issue.PlanningStats},
+		IssueTransfer:  planningTransfer{transfer: issues.PlanningTransfer()},
+		ListSettings:   c.issue.ListSettings,
+		LinkCrawls:     c.inserter,
+		LinkCrawler:    c.previews,
+		FreezeInterval: c.cfg.Planning.FreezeInterval,
+		Deletions:      c.deletions,
 	})
 }
 
-func (w *wiring) notificationModule() *notification.Module {
+func (c composition) notificationModule() *notification.Module {
 	return notification.New(notification.Deps{
-		Pool: w.pool, Issues: notificationIssues{issues: w.issuePorts.NotificationIssues}, JobTx: w.tx.jobs, RuntimeNow: time.Now, Logger: w.logger,
-		Projects: notificationProjects{names: w.projectPorts.NotificationNames}, Readers: notificationReaders{decider: w.decider},
-		DeleteBatch: w.cfg.Notification.DeleteBatch, DeleteBudget: w.cfg.Notification.DeleteBudget,
-		Workspaces: notificationWorkspaces{directory: w.workspacePorts.WorkspaceDirectory}, Authorizer: w.authorizer,
-		Readable:  notificationReadable{readable: w.readable},
-		IssueRefs: notificationIssueRefs{issues: w.issuePorts.IssueRefs, projects: w.projectPorts.NotificationIdentifiers},
-		Clock:     w.businessClock, ReadTx: w.tx.snapshots, Tx: w.tx.requests,
+		Pool:       c.pool,
+		Tx:         c.tx.requests,
+		ReadTx:     c.tx.snapshots,
+		JobTx:      c.tx.jobs,
+		Clock:      c.businessClock,
+		RuntimeNow: time.Now,
+		Logger:     c.logger,
+		Authorizer: c.authorizer,
+		Workspaces: workspaceIDs{directory: c.workspace.WorkspaceDirectory},
+		Issues:     notificationIssues{c.issue.NotificationIssues},
+		IssueRefs:  notificationIssueRefs{issues: c.issue.IssueRefs, projects: c.project.Projects},
+		Projects:   notificationProjects{projects: c.project.Projects, states: c.project.NotificationStates},
+		Readable:   c.readable,
+		// The recheck of a notification's recipients, Authorize's rule for
+		// many accounts at once (M7 P1b spec 2.7).
+		Readers: notificationReaders{decider: access.NewDecider(access.DeciderDeps{
+			WorkspaceRoles: c.workspace.WorkspaceRolesMany,
+			ProjectAccess:  accessProjectsMany{projects: c.project.ProjectAccessMany},
+		})},
+		Deletions: c.deletions,
 	})
 }
 
-func (w *wiring) navigationModule() *navigation.Module {
+func (c composition) navigationModule() *navigation.Module {
 	// A view's write enters no write gate (M7 P3b spec 2.4).
-	return navigation.New(navigation.Deps{Pool: w.pool, Tx: w.tx.requests, ReadTx: w.tx.snapshots, JobTx: w.tx.jobs, RuntimeNow: time.Now,
-		DeleteBatch: w.cfg.Navigation.DeleteBatch, DeleteBudget: w.cfg.Navigation.DeleteBudget, Clock: w.businessClock, Authorizer: w.authorizer,
-		Projects: navigationProjects{projects: w.projectPorts.NavigationProjects}, Workspaces: navigationWorkspaces{directory: w.workspacePorts.WorkspaceDirectory},
-		ListSettings: w.issuePorts.ListSettings, WorkspaceListSettings: w.issuePorts.WorkspaceListSettings,
-		Readable: navigationReadable{readable: w.readable}, ProjectTargets: navigationProjectTargets{targets: w.projectPorts.NavigationTargets},
-		PlanningTargets: navigationPlanningTargets{targets: w.planningPorts.NavigationTargets},
-		Issues:          navigationIssues{issues: w.issuePorts.NavigationIssues}})
+	return navigation.New(navigation.Deps{
+		Pool:                  c.pool,
+		Tx:                    c.tx.requests,
+		ReadTx:                c.tx.snapshots,
+		Clock:                 c.businessClock,
+		Authorizer:            c.authorizer,
+		Workspaces:            workspaceIDs{directory: c.workspace.WorkspaceDirectory},
+		Projects:              projectsAs[navigation.ProjectFacts]{projects: c.project.Projects, facts: navigationProjectFacts},
+		ListSettings:          c.issue.ListSettings,
+		WorkspaceListSettings: c.issue.WorkspaceListSettings,
+		Readable:              c.readable,
+		ProjectTargets:        navigationProjectTargets{targets: c.project.NavigationTargets},
+		PlanningTargets:       navigationPlanningTargets{targets: c.planning.NavigationTargets},
+		Issues:                navigationIssues{issues: c.issue.NavigationIssues},
+		Deletions:             c.deletions,
+	})
 }
 
-// webhookModule takes the render ports of issue, planning and project
-// (w.issues, w.plans, w.proj).
-func (w *wiring) webhookModule() *webhook.Module {
-	// A webhook's write enters no write gate (M8 P2b spec R11). A delivery rechecks and logs in JobTx and renders in ReadTx
-	// (M8 P2c spec R6, R10); at most the webhook queue's workers less one of a workspace's chains are in flight, at least
-	// one (M8 P2d spec R5, re-106 I2 (a)). A test delivery's chain's drain is inserted in its write's transaction (M8 P2d
-	// spec §2.8); a creation locks its workspace FOR NO KEY UPDATE and counts to webhook.max_per_workspace (M8 P2c spec
-	// R23). webhook.relink runs every webhook.relink_interval (M8 P2d spec §2.6).
-	return webhook.New(webhook.Deps{Ports: w.webhookPorts, Tx: w.tx.requests, JobTx: w.tx.patient, ReadTx: w.tx.snapshots, Clock: w.businessClock, Authorizer: w.authorizer,
-		Workspaces: webhookWorkspaces{directory: w.workspacePorts.WorkspaceDirectory, locks: w.workspacePorts.WorkspaceLocks},
-		Sealer:     webhookSealer{sealer: w.webhookSealer}, Addresses: webhookAddresses{client: w.webhookOutbound},
-		Renderer: webhookRenderer{issues: w.issues.WebhookRenderer(), plans: w.plans.WebhookRenderer(), projects: w.proj.WebhookRenderer()},
-		Poster:   webhookPoster{client: w.webhookOutbound}, RetryDelays: w.cfg.Webhook.RetryDelays,
-		DisableAfter: w.cfg.Webhook.DisableAfter, WorkspaceInFlight: max(1, w.cfg.Jobs.WebhookWorkers-1), Version: buildinfo.Get().Version,
-		Inserter: w.inserter, MaxPerWorkspace: w.cfg.Webhook.MaxPerWorkspace, RelinkInterval: w.cfg.Webhook.RelinkInterval, Logger: w.logger})
+func (c composition) webhookModule(issues *issue.Module, plans *planning.Module, projects *project.Module) *webhook.Module {
+	return webhook.New(webhook.Deps{
+		Ports: c.webhook,
+		// A webhook's write enters no write gate (M8 P2b spec R11). A delivery
+		// rechecks and logs in JobTx and renders in ReadTx (M8 P2c spec R6, R10).
+		Tx:         c.tx.requests,
+		JobTx:      c.tx.patient,
+		ReadTx:     c.tx.snapshots,
+		Clock:      c.businessClock,
+		Logger:     c.logger,
+		Authorizer: c.authorizer,
+		Workspaces: webhookWorkspaces{workspaceIDs{directory: c.workspace.WorkspaceDirectory}, c.workspace.WorkspaceLocks},
+		Sealer:     webhookSealer{sealer: c.webhookSealer},
+		Addresses:  webhookAddresses{client: c.webhookOutbound},
+		Poster:     webhookPoster{client: c.webhookOutbound},
+		// Its deliveries render through these modules' ports (M8 P2c spec §2.10).
+		Renderer: webhookRenderer{issues: issues.WebhookRenderer(), plans: plans.WebhookRenderer(), projects: projects.WebhookRenderer()},
+		// A test delivery's chain's drain is inserted in its write's
+		// transaction (M8 P2d spec §2.8).
+		Inserter:       c.inserter,
+		RetryDelays:    c.cfg.Webhook.RetryDelays,
+		DisableAfter:   c.cfg.Webhook.DisableAfter,
+		RelinkInterval: c.cfg.Webhook.RelinkInterval,
+		// A creation counts up to it under its workspace's lock (M8 P2c spec R23).
+		MaxPerWorkspace: c.cfg.Webhook.MaxPerWorkspace,
+		// At most the webhook queue's workers less one of a workspace's chains
+		// are in flight, at least one (M8 P2d spec R5, re-106 I2 (a)).
+		WorkspaceInFlight: max(1, c.cfg.Jobs.WebhookWorkers-1),
+		Version:           buildinfo.Get().Version,
+	})
 }
 
-func (w *wiring) projectModule() *project.Module {
+func (c composition) projectModule() *project.Module {
 	return project.New(project.Deps{
-		Caller: w.identityPorts.CredentialLock, CallerCheck: w.identityPorts.CredentialCheck, ImageGate: projectImageGate{gate: w.projectWrites},
-		ImageBindings: projectImageBindings{bindings: w.imageBindings}, Images: projectImageReader{images: w.imageReader},
-		Events: w.events,
-		Pool:   w.pool, Tx: w.tx.requests, ReadTx: w.tx.snapshots, Clock: w.businessClock, Authorizer: w.authorizer,
-		Workspaces:   projectWorkspaces{directory: w.workspacePorts.WorkspaceDirectory},
-		Members:      w.workspacePorts.WorkspaceMembers,
-		Issues:       w.issuePorts.IssueCascade,
-		ListSettings: w.issuePorts.ListSettings,
+		Pool:          c.pool,
+		Tx:            c.tx.requests,
+		ReadTx:        c.tx.snapshots,
+		Clock:         c.businessClock,
+		Authorizer:    c.authorizer,
+		Caller:        c.identity.CredentialLock,
+		CallerCheck:   c.identity.CredentialCheck,
+		Events:        c.events,
+		Workspaces:    projectWorkspaces{directory: c.workspace.WorkspaceDirectory},
+		Members:       c.workspace.WorkspaceMembers,
+		Issues:        c.issue.IssueCascade,
+		ListSettings:  c.issue.ListSettings,
+		ImageGate:     outermostGate{gate: c.projectWrites},
+		ImageBindings: projectImageBindings{bindings: c.imageBindings},
+		Images:        projectImageReader{images: c.imageReader},
 	})
 }
 
-// workspaceModule takes project's cascade (w.proj).
-func (w *wiring) workspaceModule() *workspace.Module {
+func (c composition) workspaceModule(projects *project.Module) *workspace.Module {
 	return workspace.New(workspace.Deps{
-		ImageBindings: workspaceImageBindings{bindings: w.imageBindings}, Images: workspaceImageReader{images: w.imageReader}, MemberAvatars: memberAvatarReader{images: w.imageReader},
-		Events: w.events,
-		Pool:   w.pool, Tx: w.tx.requests, ReadTx: w.tx.snapshots, Clock: w.businessClock, Logger: w.logger, Authorizer: w.authorizer,
-		Accounts:        workspaceAccounts{accounts: w.identityPorts.Accounts},
-		Profiles:        workspaceProfiles{profiles: w.identityPorts.PublicProfiles},
-		InvitationMAC:   w.invitations,
-		CallerLock:      w.identityPorts.CredentialLock,
-		CallerCheck:     w.identityPorts.CredentialCheck,
-		Projects:        w.proj.Cascade(),
-		CreationEnabled: w.cfg.Workspace.CreationEnabled,
+		Pool:            c.pool,
+		Tx:              c.tx.requests,
+		ReadTx:          c.tx.snapshots,
+		Clock:           c.businessClock,
+		Logger:          c.logger,
+		Authorizer:      c.authorizer,
+		CallerLock:      c.identity.CredentialLock,
+		CallerCheck:     c.identity.CredentialCheck,
+		Events:          c.events,
+		Accounts:        workspaceAccounts{accounts: c.identity.Accounts},
+		Profiles:        workspaceProfiles{profiles: c.identity.PublicProfiles},
+		InvitationMAC:   c.invitations,
+		Projects:        projects.Cascade(),
+		ImageBindings:   workspaceImageBindings{bindings: c.imageBindings},
+		Images:          workspaceImageReader{images: c.imageReader},
+		MemberAvatars:   memberAvatarReader{images: c.imageReader},
+		CreationEnabled: c.cfg.Workspace.CreationEnabled,
 	})
 }
 
-// identityModule takes workspace's signup invitations and deactivator (w.ws).
-func (w *wiring) identityModule() (*identity.Module, error) {
+func (c composition) identityModule(workspaces *workspace.Module) (*identity.Module, error) {
 	return identity.New(identity.Deps{
-		ImageBindings:   profileImageBindings{bindings: w.imageBindings},
-		Images:          profileImageReader{images: w.imageReader},
-		Pool:            w.pool,
-		Tx:              w.tx.requests,
-		ReadTx:          w.tx.snapshots,
-		Clock:           w.businessClock,
-		Logger:          w.logger,
-		SignupPolicy:    signupPolicy{enabled: w.cfg.Auth.SignupEnabled, invitations: w.ws.SignupInvitations()},
-		Memberships:     w.ws.Deactivator(),
-		Keys:            w.keys,
-		AccessTokenTTL:  w.cfg.Auth.AccessTokenTTL,
-		SessionTTL:      w.cfg.Auth.SessionTTL,
-		RefreshDeadline: w.cfg.Auth.RefreshDeadline,
+		Pool:            c.pool,
+		Tx:              c.tx.requests,
+		ReadTx:          c.tx.snapshots,
+		Clock:           c.businessClock,
+		Logger:          c.logger,
+		Keys:            c.keys,
+		SignupPolicy:    signupPolicy{enabled: c.cfg.Auth.SignupEnabled, invitations: workspaces.SignupInvitations()},
+		Memberships:     workspaces.Deactivator(),
+		ImageBindings:   profileImageBindings{bindings: c.imageBindings},
+		Images:          profileImageReader{images: c.imageReader},
+		AccessTokenTTL:  c.cfg.Auth.AccessTokenTTL,
+		SessionTTL:      c.cfg.Auth.SessionTTL,
+		RefreshDeadline: c.cfg.Auth.RefreshDeadline,
 		// The periodic job that deletes the expired sessions (M2 design 3.15).
-		SessionCleanupInterval: w.cfg.Auth.SessionCleanupInterval,
-		Password:               passwordHashing(w.cfg.Auth.Password),
+		SessionCleanupInterval: c.cfg.Auth.SessionCleanupInterval,
+		Password:               passwordHashing(c.cfg.Auth.Password),
 		RateLimits: identity.RateLimits{
-			Limiter:      w.limiter,
-			LoginIP:      bucket(w.limiter, "login_ip", w.cfg.RateLimit.LoginIP),
-			LoginIPEmail: bucket(w.limiter, "login_ip_email", w.cfg.RateLimit.LoginIPEmail),
-			RegisterIP:   bucket(w.limiter, "register_ip", w.cfg.RateLimit.RegisterIP),
-			PasswordUser: bucket(w.limiter, "password_user", w.cfg.RateLimit.PasswordUser),
+			Limiter:      c.limiter,
+			LoginIP:      bucket(c.limiter, "login_ip", c.cfg.RateLimit.LoginIP),
+			LoginIPEmail: bucket(c.limiter, "login_ip_email", c.cfg.RateLimit.LoginIPEmail),
+			RegisterIP:   bucket(c.limiter, "register_ip", c.cfg.RateLimit.RegisterIP),
+			PasswordUser: bucket(c.limiter, "password_user", c.cfg.RateLimit.PasswordUser),
 		},
 	})
 }
 
-// auditModule takes no other module's: the call log, which stamps each
-// call with the business clock's moment and writes it on a goroutine of its
-// own, apart from any business transaction (M8 P3a spec §2.7, R5).
-func (w *wiring) auditModule() *audit.Module {
-	return audit.New(audit.Deps{Pool: w.pool, Clock: w.businessClock, Logger: w.logger})
+func (c composition) assetModule(workspaces *workspace.Module, projects *project.Module, issues *issue.Module) (*asset.Module, error) {
+	return asset.New(asset.Deps{
+		Ports:       c.asset,
+		ReadTx:      c.tx.snapshots,
+		JobTx:       c.tx.patient,
+		Events:      c.events,
+		CallerCheck: c.identity.CredentialCheck,
+		Files: asset.Files{
+			TransferConfig:   c.cfg.Files.TransferConfig,
+			UploadTTL:        c.cfg.Files.UploadTTL,
+			OperationTimeout: c.cfg.Files.OperationTimeout,
+			CleanupInterval:  c.cfg.Files.CleanupInterval,
+			CleanupBatch:     c.cfg.Files.CleanupBatch,
+			CleanupBudget:    c.cfg.Files.CleanupBudget,
+		},
+		PurgeAfter:   c.cfg.Cleanup.PurgeAfter,
+		RuntimeNow:   c.storage.runtimeNow,
+		Transfer:     c.storage.transfer,
+		Sealing:      c.storage.sealing,
+		Objects:      c.storage.store,
+		Inventory:    c.storage.store,
+		Temporary:    c.storage.store,
+		UploadSigner: c.storage.store,
+		ReadSigner:   c.storage.store,
+		Parents:      assetParentReader{workspaces: c.workspace.AssetParents, projects: c.project.AssetParents, issues: c.issue.AssetParents},
+		Access: assetapp.AccessDeps{
+			Hosts:           assetHostAccess{workspaces: workspaces.AssetAccess(), projects: projects.AssetAccess(), issues: issues.AssetAccess()},
+			Workspaces:      assetWorkspaceLocks{parents: c.workspace.AssetParents},
+			Projects:        assetProjectLocks{projects: c.project.Projects},
+			Drafts:          assetDraftLocks{parents: c.issue.AssetParents},
+			Caller:          c.identity.CredentialLock,
+			Gate:            outermostGate{gate: c.projectWrites},
+			Tx:              c.tx.requests,
+			CredentialClock: c.businessClock,
+			Clock:           c.businessClock,
+		},
+	})
 }
 
-// assetModule takes the AssetAccess of workspace, project and issue (w.ws,
-// w.proj, w.issues).
-func (w *wiring) assetModule() (*asset.Module, error) {
-	files := w.cfg.Files
-	return asset.New(asset.Deps{Events: w.events, RuntimeNow: w.assets.runtimeNow, Transfer: w.assets.transfer, Sealing: w.assets.sealing, Ports: w.assetPorts, Objects: w.assets.store, Inventory: w.assets.store, Temporary: w.assets.store, JobTx: w.tx.patient,
-		Files: asset.Files{TransferConfig: files.TransferConfig, UploadTTL: files.UploadTTL, OperationTimeout: files.OperationTimeout,
-			CleanupInterval: files.CleanupInterval, CleanupBatch: files.CleanupBatch, CleanupBudget: files.CleanupBudget},
-		PurgeAfter: w.cfg.Cleanup.PurgeAfter,
-		ReadTx:     w.tx.snapshots, CallerCheck: w.identityPorts.CredentialCheck, UploadSigner: w.assets.store, ReadSigner: w.assets.store,
-		Parents: assetParentReader{workspaces: w.workspacePorts.AssetParents, projects: w.projectPorts.AssetParents, issues: w.issuePorts.AssetParents},
-		Access:  assetapp.AccessDeps{Hosts: assetHostAccess{workspaces: w.ws.AssetAccess(), projects: w.proj.AssetAccess(), issues: w.issues.AssetAccess()}, Workspaces: assetWorkspaceLocks{parents: w.workspacePorts.AssetParents}, Projects: assetProjectLocks{projects: w.projectPorts.IssueProjects}, Drafts: assetDraftLocks{parents: w.issuePorts.AssetParents}, Caller: w.identityPorts.CredentialLock, Gate: forAssetWrites(w.projectWrites), Tx: w.tx.requests, CredentialClock: w.businessClock, Clock: w.businessClock},
+// auditModule is the call log, which stamps each call with the business
+// clock's moment and writes it on a goroutine of its own, apart from any
+// business transaction (M8 P3a spec §2.7, R5).
+func (c composition) auditModule() *audit.Module {
+	return audit.New(audit.Deps{Pool: c.pool, Clock: c.businessClock, Logger: c.logger})
+}
+
+// instanceModule hands the module the API document that platform/apidoc
+// embeds (M8 P3b spec R6).
+func (c composition) instanceModule() (*instance.Module, error) {
+	return instance.New(instance.Deps{
+		SignupEnabled:            c.cfg.Auth.SignupEnabled,
+		WorkspaceCreationEnabled: c.cfg.Workspace.CreationEnabled,
+		FileSizeLimit:            c.cfg.Files.SizeLimit,
+		SourceURL:                c.cfg.Instance.SourceURL,
+		Clock:                    c.businessClock,
+		APIDocument:              apidoc.OpenAPI(),
 	})
 }

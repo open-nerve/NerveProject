@@ -12,8 +12,8 @@ import (
 
 func TestListAttachmentCountSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, shape := range []string{"FlatIssues", "GroupIssues", "SubgroupIssues"} {
-		for _, stage := range []string{shape, "AttachmentCounts"} {
+	for _, shape := range []string{"flat", "groups", "lanes"} {
+		for _, stage := range []string{"ListIssues", "AttachmentCounts"} {
 			t.Run(shape+"/"+stage, func(t *testing.T) {
 				trace := &attachmentSnapshotTrace{gate: newGate(), pauseSQL: stage}
 				w := attachmentSnapshotWorld(t, trace)
@@ -24,10 +24,10 @@ func TestListAttachmentCountSnapshot(t *testing.T) {
 				one, two := put(a), put(b)
 				put(b)
 				path := "/api/v0/projects/" + w.web.String() + "/issues?order_by=-attachment_count&limit=1"
-				if shape != "FlatIssues" {
+				if shape != "flat" {
 					path += "&group_by=label_id"
 				}
-				if shape == "SubgroupIssues" {
+				if shape == "lanes" {
 					path += "&sub_group_by=assignee_id"
 				}
 				req := newRequest(t, "GET", w.base+path, w.tokens["bob"], nil)
@@ -56,17 +56,17 @@ func TestListAttachmentCountSnapshot(t *testing.T) {
 				}
 				w.contract.CheckResponse(t, req, got.res)
 				cell := func(raw string) issueListHTTP {
-					p := checkListEnvelope(t, raw, shape != "FlatIssues", shape == "SubgroupIssues")
+					p := checkListEnvelope(t, raw, shape != "flat", shape == "lanes")
 					if p.Total != 3 {
 						t.Fatal("total", p)
 					}
-					if shape != "FlatIssues" {
+					if shape != "flat" {
 						if len(p.Groups) != 1 {
 							t.Fatal(p)
 						}
 						p = p.Groups[0]
 					}
-					if shape == "SubgroupIssues" {
+					if shape == "lanes" {
 						if len(p.Subgroups) != 1 {
 							t.Fatal(p)
 						}
@@ -81,7 +81,7 @@ func TestListAttachmentCountSnapshot(t *testing.T) {
 				trace.mu.Unlock()
 				begin := strings.Index(strings.ToLower(queries), "begin isolation level repeatable read read only")
 				directory := strings.Index(queries, "-- name: ProjectAttachmentCounts :many")
-				rows := strings.Index(queries, "-- name: "+shape+" :many")
+				rows := strings.Index(queries, "-- name: ListIssues :many")
 				projection := strings.Index(queries, "-- name: AttachmentCounts :many")
 				if traceErr != nil || multiple || begin < 0 || directory < begin || rows < directory || projection < rows || strings.Contains(strings.ToLower(queries), "for update") {
 					t.Fatalf("mixed transaction count/order/cursor: %v %s", traceErr, queries)

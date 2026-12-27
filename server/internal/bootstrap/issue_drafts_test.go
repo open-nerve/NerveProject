@@ -11,6 +11,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 const draftsPath = "/api/v0/workspaces/acme/drafts"
@@ -171,7 +172,7 @@ func TestDraftCursorNeverReadsOtherOwner(t *testing.T) {
 	a := createDraftHTTP(t, w, "alice", `{"payload":{"name":"A"}}`)
 	b := createDraftHTTP(t, w, "bob", `{"payload":{"name":"B private"}}`)
 	for _, id := range []uuid.UUID{b.ID, uuid.NewV7()} {
-		c, err := domain.EncodeDraftCursor(domain.DraftCursor{CreatedAt: b.CreatedAt, ID: id})
+		c, err := shared.EncodeCursor(domain.RowCursor{At: b.CreatedAt, ID: id})
 		if err != nil {
 			t.Fatal(err)
 		}

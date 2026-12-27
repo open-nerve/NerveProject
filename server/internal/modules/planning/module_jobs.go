@@ -14,12 +14,6 @@ type LinkCrawler = app.LinkCrawler
 // deleted project's planning rows, and the scheduled freeze of the cycles
 // that have ended.
 func (m *Module) Jobs() []jobs.Job {
-	return []jobs.Job{riveradapter.CrawlLinkJob(m.crawlLink), riveradapter.DeleteRowsJob(m.deleteRows, m.deleteBudget),
+	return []jobs.Job{riveradapter.CrawlLinkJob(m.crawlLink), {Worker: jobs.Register(m.deleteRows)},
 		riveradapter.FreezeCyclesJob(m.freezeCycles, m.freezeInterval)}
-}
-
-// EnqueuedKinds declares kinds that require a registered request-driven
-// worker; the scheduled freeze is none.
-func EnqueuedKinds() []string {
-	return []string{riveradapter.CrawlLinkKind, riveradapter.DeleteRowsKind}
 }

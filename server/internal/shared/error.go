@@ -4,7 +4,9 @@
 // What passes between modules, in one shape for all: the error every module
 // returns (error.go), the caller (actor.go), the question of what they may do
 // and its answer (authorize.go), the transaction that spans several modules'
-// repositories (tx.go), and the events they publish and take (events.go).
+// repositories (tx.go), and the events they publish and take (events.go), a
+// project's and a workspace's deletion built and read in one place
+// (parent_deletion.go).
 //
 // Values one module defines and others carry as they are: how a work item list
 // is shown, issue's, which project, planning and navigation keep

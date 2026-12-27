@@ -2,6 +2,7 @@ package shared_test
 
 import (
 	"encoding/json"
+	"errors"
 	"reflect"
 	"testing"
 
@@ -9,8 +10,9 @@ import (
 )
 
 // The defaults, as JSON, are project_user_properties' column defaults
-// (00026, 00038, 00045) character for character: a page answers them
-// before its caller has a row, and stores them under his first change.
+// (00026, 00038, 00045), every key and value: a page answers them before its
+// caller has a row, and stores them under his first change. The columns are
+// jsonb, which keeps no order of keys.
 func TestDefaultListDisplaySettings(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -22,9 +24,13 @@ func TestDefaultListDisplaySettings(t *testing.T) {
 		{"display properties", shared.DefaultListDisplayProperties(),
 			`{"assignee":true,"start_date":true,"due_date":true,"labels":true,"key":true,"priority":true,"state":true,"sub_issue_count":true,"link":true,"attachment_count":true,"created_on":true,"updated_on":true,"cycle":true,"modules":true}`},
 	} {
-		got, err := json.Marshal(tc.value)
-		if err != nil || string(got) != tc.want {
-			t.Errorf("%s = %s, %v; want %s", tc.name, got, err, tc.want)
+		written, err := json.Marshal(tc.value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got, want map[string]any
+		if err := errors.Join(json.Unmarshal(written, &got), json.Unmarshal([]byte(tc.want), &want)); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s = %s, %v; want %s", tc.name, written, err, tc.want)
 		}
 	}
 }

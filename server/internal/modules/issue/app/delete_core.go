@@ -29,8 +29,8 @@ func NewIssueRemoval(d IssueRemovalDeps) *IssueRemoval { return &IssueRemoval{d:
 // deleteLocked is the deletion core: the deletion, by the caller actorID,
 // of the work item that h, his write's lock and decision, holds, in its
 // transaction (M4 design 3.5, 3.6, 3.9). It owns no guard of its caller's
-// write (write.check, write.archived): deleteIssue and deleteIntakeIssue each
-// decide their own action before it. Under the lock, in this order: its
+// write (issueWrite.check, issueWrite.archived): deleteIssue and
+// deleteIntakeIssue each decide their own action before it. Under the lock, in this order: its
 // subtree, the work item and each one under it, however deep, archived ones
 // too, read under the lock, which every write of a parent holds; the moment,
 // read once from clock;

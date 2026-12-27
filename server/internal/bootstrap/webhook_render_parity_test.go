@@ -3,70 +3,30 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
-	"log/slog"
 	"net/http"
 	"reflect"
 	"slices"
 	"testing"
-	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
-	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	webhookdomain "github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
-	"github.com/open-nerve/NerveProject/server/internal/platform/ratelimit"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 	"github.com/open-nerve/NerveProject/server/migrations"
 )
 
 // appRenderer is the render ports of issue, planning and project as the app gives them to the webhook module
-// (app_modules.go), and the read-only snapshot a delivery renders in (M8 P2c spec §2.10 step 4, R6): wired as
-// newAppWithFactories wires them, its steps before the modules and then the modules in their order (wiring.wire),
-// with cfg, on a pool of the app's (postgres.NewPool, which scans times in UTC), so that a test calls the ports
-// themselves, for a reader who is no admin too, whom no delivery renders for.
+// (app_modules.go), and the read-only snapshot a delivery renders in (M8 P2c spec §2.10 step 4, R6): wired as newApp
+// wires them, with cfg, so that a test calls the ports themselves, for a reader who is no admin too, whom no delivery
+// renders for.
 func appRenderer(t *testing.T, cfg config.Config) (webhookRenderer, shared.TxManager) {
 	t.Helper()
-	must := func(err error) {
-		t.Helper()
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	logger := slog.New(slog.DiscardHandler)
-	pool, err := postgres.NewPool(t.Context(), cfg.Database)
-	must(err)
-	t.Cleanup(pool.Close)
-	key, err := readSigningKey(cfg.Auth.JWT.PrivateKeyFile)
-	must(err)
-	keys, err := identity.LoadKeys(key, logger)
-	must(err)
-	invitations, err := invitationMAC(keys)
-	must(err)
-	sealer, err := keys.Sealer(webhook.SecretSealerPurpose)
-	must(err)
-	assets, err := newAssets(t.Context(), cfg.Files, keys, logger)
-	must(err)
-	t.Cleanup(func() {
-		if assets.close != nil {
-			if err := assets.close(); err != nil {
-				t.Error(err)
-			}
-		}
-	})
-	previews, err := newOutbound(cfg, "test")
-	must(err)
-	hooks, err := newWebhookOutbound(cfg, "test")
-	must(err)
-	w := &wiring{cfg: cfg, logger: logger, pool: pool, keys: keys, invitations: invitations, assets: assets, limiter: ratelimit.New(time.Now),
-		businessClock: newClock(cfg), tx: newTransactions(pool, cfg.Database), webhookSealer: sealer, webhookOutbound: hooks}
-	must(w.wire(previews))
-	return webhookRenderer{issues: w.issues.WebhookRenderer(), plans: w.plans.WebhookRenderer(), projects: w.proj.WebhookRenderer()}, w.tx.snapshots
+	c, m := composed(t, cfg)
+	return webhookRenderer{issues: m.issue.WebhookRenderer(), plans: m.planning.WebhookRenderer(), projects: m.project.WebhookRenderer()}, c.tx.snapshots
 }
 
 // parityWorld is a copy of the matrix's prepared database (prepareMatrix) served by the app, and the render ports

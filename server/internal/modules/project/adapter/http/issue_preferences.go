@@ -41,11 +41,7 @@ func issuePreferencesIn(b *gen.ProjectPreferencesUpdate, p *domain.PreferencesPa
 		p.DisplayFilters = &shared.ListDisplayFilters{Layout: string(d.Layout), GroupBy: grouping(d.GroupBy), SubGroupBy: grouping(d.SubGroupBy), OrderBy: string(d.OrderBy),
 			SubIssue: d.SubIssue, ShowEmptyGroups: d.ShowEmptyGroups, Calendar: shared.ListCalendar{Layout: string(d.Calendar.Layout), ShowWeekends: d.Calendar.ShowWeekends}}
 	}
-	if d := b.DisplayProperties; d != nil {
-		p.DisplayProperties = &shared.ListDisplayProperties{Assignee: d.Assignee, StartDate: d.StartDate, DueDate: d.DueDate, Labels: d.Labels, Key: d.Key,
-			Priority: d.Priority, State: d.State, SubIssueCount: d.SubIssueCount, Link: d.Link, AttachmentCount: d.AttachmentCount, CreatedOn: d.CreatedOn, UpdatedOn: d.UpdatedOn,
-			Cycle: d.Cycle, Modules: d.Modules}
-	}
+	p.DisplayProperties = (*shared.ListDisplayProperties)(b.DisplayProperties)
 }
 
 func issuePreferencesOut(p domain.Preferences, out *gen.ProjectPreferences) {
@@ -58,7 +54,5 @@ func issuePreferencesOut(p domain.Preferences, out *gen.ProjectPreferences) {
 		GroupBy: orNull((*apigen.IssueListGroupField)(d.GroupBy)), SubGroupBy: orNull((*apigen.IssueListGroupField)(d.SubGroupBy)), OrderBy: apigen.IssueListOrder(d.OrderBy),
 		SubIssue: d.SubIssue, ShowEmptyGroups: d.ShowEmptyGroups,
 		Calendar: apigen.IssueListCalendar{Layout: apigen.IssueListCalendarLayout(d.Calendar.Layout), ShowWeekends: d.Calendar.ShowWeekends}}
-	out.DisplayProperties = apigen.IssueListDisplayProperties{Assignee: v.Assignee, StartDate: v.StartDate, DueDate: v.DueDate, Labels: v.Labels, Key: v.Key,
-		Priority: v.Priority, State: v.State, SubIssueCount: v.SubIssueCount, Link: v.Link, AttachmentCount: v.AttachmentCount, CreatedOn: v.CreatedOn, UpdatedOn: v.UpdatedOn,
-		Cycle: v.Cycle, Modules: v.Modules}
+	out.DisplayProperties = apigen.IssueListDisplayProperties(v)
 }

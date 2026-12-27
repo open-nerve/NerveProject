@@ -18,11 +18,11 @@ FOR NO KEY UPDATE;
 -- workspace where he is alone, or that has another active admin, does not count.
 SELECT EXISTS (
     SELECT 1 FROM workspace_members m
-    WHERE m.workspace_id = ANY (sqlc.arg(workspace_ids)::uuid[]) AND m.member_id = sqlc.arg(member_id) AND m.role = 20
+    WHERE m.workspace_id = ANY (sqlc.arg(workspace_ids)::uuid[]) AND m.member_id = sqlc.arg(member_id) AND m.role = sqlc.arg(admin)::smallint
       AND m.is_active AND m.deleted_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM workspace_members a
-                      WHERE a.workspace_id = m.workspace_id AND a.member_id <> m.member_id AND a.role = 20 AND a.is_active
-                        AND a.deleted_at IS NULL)
+                      WHERE a.workspace_id = m.workspace_id AND a.member_id <> m.member_id AND a.role = sqlc.arg(admin)::smallint
+                        AND a.is_active AND a.deleted_at IS NULL)
       AND EXISTS (SELECT 1 FROM workspace_members o
                   WHERE o.workspace_id = m.workspace_id AND o.member_id <> m.member_id AND o.is_active
                     AND o.deleted_at IS NULL));

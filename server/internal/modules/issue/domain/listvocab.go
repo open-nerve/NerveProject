@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"cmp"
 	"slices"
 	"uuid"
 
@@ -18,9 +19,6 @@ const (
 	// no cycle, module, archive or relation word, and flat only.
 	WorkspaceList
 )
-
-// ListOrder is a list ordering word, with a leading minus for descending.
-type ListOrder string
 
 // ListGroup is a list grouping field.
 type ListGroup string
@@ -67,17 +65,9 @@ func ListSubGroupAllowed(group ListGroup, scope ListScope) bool {
 	return scope == ProjectList && ListGroupAllowed(group, scope)
 }
 
-// listOrders are the implemented ordering words. Ascending words have no
-// prefix; sort_order has no descending form. Orders are the same on every
-// page: the cycles' and the modules' names order the member's list too (M6
-// P3b spec R3).
-var listOrders = []ListOrder{"sort_order", "created_at", "-created_at", "updated_at", "-updated_at", "start_date", "-start_date",
-	"target_date", "-target_date", "priority", "-priority", "state_name", "-state_name", "label_name", "-label_name",
-	"assignee_name", "-assignee_name", "cycle_name", "-cycle_name", "module_name", "-module_name",
-	"sub_issues_count", "-sub_issues_count", "link_count", "-link_count", "attachment_count", "-attachment_count"}
-
-// ListOrderAllowed accepts the implemented ordering words.
-func ListOrderAllowed(value ListOrder) bool { return slices.Contains(listOrders, value) }
+// listRelations are what a member's list lists of him: the work items he is
+// assigned, created or subscribes to.
+var listRelations = []string{"assigned", "created", "subscribed"}
 
 // ListFilterValueAllowed checks one CSV atom or one whole date condition.
 // It neither splits CSV nor resolves me or looks up an object's existence.
@@ -132,10 +122,29 @@ func listUUIDAllowed(value string) bool {
 	return err == nil
 }
 
-func listStateGroupAllowed(group StateGroup) bool {
-	switch group {
-	case "backlog", "unstarted", "started", GroupCompleted, GroupCancelled:
-		return true
+// listStateGroups are the groups of states a list knows, in their order: all
+// but the intake's.
+var listStateGroups = []StateGroup{"backlog", "unstarted", "started", GroupCompleted, GroupCancelled}
+
+func listStateGroupAllowed(group StateGroup) bool { return slices.Contains(listStateGroups, group) }
+
+// CompareListGroupKeys orders two keys of group as list_issues.sql orders its
+// groups and lanes: priorities from the most urgent, states' groups as work
+// goes through them, any other key by its text, and none last.
+func CompareListGroupKeys(group ListGroup, a, b string) int {
+	switch {
+	case a == b:
+		return 0
+	case a == "none":
+		return 1
+	case b == "none":
+		return -1
 	}
-	return false
+	switch group {
+	case "priority":
+		return cmp.Compare(slices.Index(priorities, Priority(a)), slices.Index(priorities, Priority(b)))
+	case "state_group":
+		return cmp.Compare(slices.Index(listStateGroups, StateGroup(a)), slices.Index(listStateGroups, StateGroup(b)))
+	}
+	return cmp.Compare(a, b)
 }

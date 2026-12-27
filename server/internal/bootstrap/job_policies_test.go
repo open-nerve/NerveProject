@@ -63,10 +63,10 @@ func jobPolicies(c config.Config) []jobPolicy {
 		// What a request left to delete: given up only after River's 25 attempts,
 		// over three weeks.
 		{"asset.delete_scope", "default", 25, files, "patient"},
-		{"issue.delete_rows", "default", 25, c.Issue.DeleteBudget + rest, "jobs"},
-		{"navigation.delete_rows", "default", 25, c.Navigation.DeleteBudget + rest, "jobs"},
-		{"notification.delete_rows", "default", 25, c.Notification.DeleteBudget + rest, "jobs"},
-		{"planning.delete_rows", "default", 25, c.Planning.DeleteBudget + rest, "jobs"},
+		{"issue.delete_rows", "default", 25, c.Cleanup.DeleteBudget + rest, "jobs"},
+		{"navigation.delete_rows", "default", 25, c.Cleanup.DeleteBudget + rest, "jobs"},
+		{"notification.delete_rows", "default", 25, c.Cleanup.DeleteBudget + rest, "jobs"},
+		{"planning.delete_rows", "default", 25, c.Cleanup.DeleteBudget + rest, "jobs"},
 		// What is stale soon after the request.
 		{"issue.crawl_link", "default", 3, 30 * time.Second, ""},
 		{"notification.fanout", "default", 5, 30 * time.Second, "jobs"},
@@ -86,10 +86,10 @@ func jobPolicies(c config.Config) []jobPolicy {
 func TestEachJobRunsAsItsPolicySays(t *testing.T) {
 	t.Parallel()
 	cfg := testConfig(t, pgtest.NewEmptyDatabase(t), false)
-	// Each its own, so that a job that has another's shows.
+	// Each its own, so that a job that has another's shows; the modules'
+	// deletions share one.
 	cfg.Files.CleanupBudget, cfg.Cleanup.ExpireLogsBudget = 11*time.Second, 12*time.Second
-	cfg.Issue.DeleteBudget, cfg.Navigation.DeleteBudget = 13*time.Second, 14*time.Second
-	cfg.Notification.DeleteBudget, cfg.Planning.DeleteBudget = 15*time.Second, 16*time.Second
+	cfg.Cleanup.DeleteBudget = 13 * time.Second
 	a := buildApp(t, cfg, migrations.FS())
 	got, want := map[string]string{}, map[string]string{}
 	for kind, worker := range workersOf(t, a) {
@@ -156,10 +156,10 @@ func TestNoBudgetDelaysTheRescueOfItsJob(t *testing.T) {
 	}{
 		"asset.cleanup":            {"files.cleanup_budget", cfg.Files.CleanupBudget},
 		"cleanup.expire_logs":      {"cleanup.expire_logs_budget", cfg.Cleanup.ExpireLogsBudget},
-		"issue.delete_rows":        {"issue.delete_budget", cfg.Issue.DeleteBudget},
-		"navigation.delete_rows":   {"navigation.delete_budget", cfg.Navigation.DeleteBudget},
-		"notification.delete_rows": {"notification.delete_budget", cfg.Notification.DeleteBudget},
-		"planning.delete_rows":     {"planning.delete_budget", cfg.Planning.DeleteBudget},
+		"issue.delete_rows":        {"cleanup.delete_budget", cfg.Cleanup.DeleteBudget},
+		"navigation.delete_rows":   {"cleanup.delete_budget", cfg.Cleanup.DeleteBudget},
+		"notification.delete_rows": {"cleanup.delete_budget", cfg.Cleanup.DeleteBudget},
+		"planning.delete_rows":     {"cleanup.delete_budget", cfg.Cleanup.DeleteBudget},
 	} {
 		tooLong := rescue - (timeoutOf(workers[kind]) - budget.is)
 		variable := "NERVE_" + strings.ToUpper(strings.ReplaceAll(budget.key, ".", "__"))

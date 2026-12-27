@@ -50,87 +50,97 @@ func Archivable(group StateGroup) bool {
 	return group == GroupCompleted || group == GroupCancelled
 }
 
-// Issue is a work item as stored and as the API shows it (M4 design 5.2),
-// with the accounts of its undeleted assignees' rows and the labels of its
-// undeleted labels' rows, in the accounts' and the labels' id order, the
-// cycle of its undeleted cycle's row and the modules of its undeleted
+// IssueSummary is a work item as a list shows it, and a search, a work item's
+// sub-items and its relations (M4 design 5.2): all of it but its description,
+// which is up to half a million characters, and what only its detail shows
+// (Issue). With the accounts of its undeleted assignees' rows and the labels
+// of its undeleted labels' rows, in the accounts' and the labels' id order,
+// the cycle of its undeleted cycle's row and the modules of its undeleted
 // modules' rows, in the modules' id order, archived cycles and modules too
-// (M6 P3a spec 2.3), and the caller's view of it. The fields of later
-// phases come with them (M4 design 12, constraint 5).
-type Issue struct {
+// (M6 P3a spec 2.3), and the caller's view of it.
+type IssueSummary struct {
 	ID          uuid.UUID
 	WorkspaceID uuid.UUID
 	ProjectID   uuid.UUID
 	SequenceID  int
 	Name        string
-	// The description, empty in a list's and a search's rows: their
-	// answers show none, and it is up to half a million characters.
-	DescriptionHTML     string
-	DescriptionStripped *string
-	StateID             uuid.UUID
-	Priority            Priority
-	StartDate           *shared.Date
-	TargetDate          *shared.Date
-	ParentID            *uuid.UUID
-	SortOrder           float64
-	CompletedAt         *time.Time
-	ArchivedAt          *time.Time
-	AssigneeIDs         []uuid.UUID
-	LabelIDs            []uuid.UUID
-	CycleID             *uuid.UUID
-	ModuleIDs           []uuid.UUID
-	CreatedByID         *uuid.UUID
-	UpdatedByID         *uuid.UUID
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
+	StateID     uuid.UUID
+	Priority    Priority
+	StartDate   *shared.Date
+	TargetDate  *shared.Date
+	ParentID    *uuid.UUID
+	SortOrder   float64
+	CompletedAt *time.Time
+	ArchivedAt  *time.Time
+	AssigneeIDs []uuid.UUID
+	LabelIDs    []uuid.UUID
+	CycleID     *uuid.UUID
+	ModuleIDs   []uuid.UUID
+	CreatedByID *uuid.UUID
+	UpdatedByID *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 	// The caller's view (M4 design 3.9): the number of its undeleted,
 	// unarchived direct sub-items that he sees, by his grant on its
-	// project. Flat list reads include this count. Other reads count it when an
-	// answer is built (the app's Locks.seen); creation answers 0, a new
+	// project. A list's read counts it. Other reads count it when an
+	// answer is built (the app's Answers.seen); creation answers 0, a new
 	// work item having none.
 	SubIssuesCount int
-	// The caller's view (M7 P1a spec 2.3, R5): whether he has an undeleted
-	// row among its subscribers. Only a detail answer reads it (the app's
-	// Locks.seenOne, and a creation's answer read back in its
-	// transaction); a list's row leaves it false and does not show it.
-	Subscribed bool
 	// Live links, independent of their creator or metadata state.
 	LinkCount int64
 	// Uploaded, bound, live ordinary attachments, projected by their owner.
 	AttachmentCount int64
-	// Its undeleted intake row, nil when it has none (M7 P2a spec 2.3,
-	// R2). Only the rows of GetIssue, GetIssues and SubIssues carry it, and
-	// NavigationIssueRows its status (M7 P3d R3); a list's rows and a
-	// search's do not, and leave it nil whatever the work item's intake
-	// row: InTriage must not be asked of them. They are safe without it,
-	// holding no work item in triage (the invariant of spec 2.3).
+}
+
+// Issue is a work item in full, as its detail shows it and its writes read
+// it.
+type Issue struct {
+	IssueSummary
+	DescriptionHTML     string
+	DescriptionStripped *string
+	// The caller's view (M7 P1a spec 2.3, R5): whether he has an undeleted
+	// row among its subscribers, read as an answer is built (the app's
+	// Answers.seenOne, and a creation's answer read back in its transaction).
+	Subscribed bool
+	// Its undeleted intake row, nil when it has none (M7 P2a spec 2.3, R2).
 	Intake *IntakeFacts
 }
 
-// InTriage reports whether i is in its project's intake (M7 P2a spec 2.3,
-// R2): it has an undeleted intake row, of any status but accepted, which
-// alone takes it out. Such a work item is in the project's triage state.
-// Ask it only of a work item that a read of the GetIssue family answers
-// (Issue.Intake).
-func (i Issue) InTriage() bool {
-	return i.Intake != nil && i.Intake.Status != IntakeAccepted
+// IntakeIssue is a work item as its project's intake lists it: with its
+// undeleted intake row (M7 P2b spec 2.3).
+type IntakeIssue struct {
+	IssueSummary
+	Intake IntakeFacts
 }
+
+// InTriage reports whether i is in its project's intake
+// (IntakeFacts.InTriage).
+func (i Issue) InTriage() bool { return i.Intake.InTriage() }
 
 // CreatedBy reports whether the account actor created i: never for a work
-// item whose creator is not known. The guest rule's own work items
-// (HiddenFrom) and an intake item's submitter (M7 P2b spec R11) are the
-// work items so created.
-func (i Issue) CreatedBy(actor uuid.UUID) bool {
-	return i.CreatedByID != nil && *i.CreatedByID == actor
-}
+// item whose creator is not known. An intake item's submitter (M7 P2b spec
+// R11) is who created it.
+func (i IssueSummary) CreatedBy(actor uuid.UUID) bool { return createdBy(i.CreatedByID, actor) }
 
 // HiddenFrom reports whether the guest rule hides i from the account actor,
-// whose grant on i's project is ownOnly (M4 design 3.4): the project's
-// guest who sees only his own work items does not see one another created,
-// nor one whose creator is not known. It hides nothing from any other
-// caller.
-func (i Issue) HiddenFrom(actor uuid.UUID, ownOnly bool) bool {
-	return ownOnly && !i.CreatedBy(actor)
+// whose grant on i's project is ownOnly (HiddenFrom).
+func (i IssueSummary) HiddenFrom(actor uuid.UUID, ownOnly bool) bool {
+	return HiddenFrom(i.CreatedByID, actor, ownOnly)
+}
+
+// HiddenFrom is the guest rule (M4 design 3.4): whether it hides a work item
+// of the creator, nil when not known, from the account actor, whose grant on
+// its project is ownOnly. The project's guest who sees only his own work
+// items does not see one another created, nor one whose creator is not known;
+// it hides nothing from any other caller. The module's statements that choose
+// a caller's work items themselves say the same in SQL, in the one spelling
+// the postgres adapter's guest_rule_test.go holds them, and this, to.
+func HiddenFrom(creator *uuid.UUID, actor uuid.UUID, ownOnly bool) bool {
+	return ownOnly && !createdBy(creator, actor)
+}
+
+func createdBy(creator *uuid.UUID, actor uuid.UUID) bool {
+	return creator != nil && *creator == actor
 }
 
 // NewIssue is what the caller asks for when creating a work item (M4
@@ -314,7 +324,7 @@ func checkName(name string) *shared.FieldError {
 	case name == "":
 		return &shared.FieldError{Field: "name", Code: shared.FieldTooShort, Message: "must not be empty"}
 	case utf8.RuneCountInString(name) > maxName:
-		return &shared.FieldError{Field: "name", Code: shared.FieldTooLong, Message: fmt.Sprintf("must be at most %d characters", maxName)}
+		return &shared.FieldError{Field: "name", Code: shared.FieldTooLong, Message: atMostCharacters(maxName)}
 	case strings.ContainsRune(name, 0):
 		return &shared.FieldError{Field: "name", Code: shared.FieldInvalidFormat, Message: "must not contain a NUL character"}
 	}

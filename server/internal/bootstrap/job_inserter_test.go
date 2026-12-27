@@ -118,3 +118,17 @@ func TestInserterRequiresTransaction(t *testing.T) {
 		t.Fatalf("InsertTx without transaction = %v, want recognizable transaction-required error", err)
 	}
 }
+
+// noInserts is the Inserter of modules that a test builds for something else
+// than the jobs they enqueue.
+type noInserts struct{}
+
+func (noInserts) Enqueues(river.JobArgs) {}
+
+func (noInserts) InsertTx(_ context.Context, args river.JobArgs, _ *river.InsertOpts) error {
+	return errors.New("unexpected insert of " + args.Kind())
+}
+
+func (noInserts) InsertManyTx(_ context.Context, params []river.InsertManyParams) error {
+	return fmt.Errorf("unexpected insert of %d jobs", len(params))
+}

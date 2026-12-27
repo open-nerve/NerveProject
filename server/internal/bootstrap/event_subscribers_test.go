@@ -5,11 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
-	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
-	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
+	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -34,7 +31,7 @@ func TestTheAppsEventSubscribers(t *testing.T) {
 	want := []row{
 		{"issue_attachment_changes", one, []string{"asset.attachment_added", "asset.attachment_deleted"}},
 		{"crawl_on_link_change", one, []string{"issue.link_created", "issue.link_updated"}},
-		{"delete_rows_on_deletion", one, gone},
+		{"issue_delete_rows_on_deletion", one, gone},
 		{"issue_membership_removals", one, []string{"planning.cycle_deleted", "planning.module_deleted"}},
 		{"planning_delete_rows_on_deletion", one, gone},
 		{"asset_rows_on_deletion", one, []string{"issue.deleted", "issue.comment_deleted"}},
@@ -56,8 +53,11 @@ func TestTheAppsEventSubscribers(t *testing.T) {
 			"planning.module_created", "planning.module_updated", "planning.module_deleted", "planning.module_archived",
 			"planning.module_unarchived", "project.created", "project.updated", "project.deleted", "project.archived", "project.unarchived"}},
 	}
-	subscribers := eventSubscribers(issue.Provide(nil, nil), asset.Provide(nil), notification.Provide(nil), navigation.Provide(nil),
-		webhook.Provide(nil, webhook.Scheduling{}), jobInserter{})
+	inserter, err := jobs.NewInserter(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	subscribers := eventSubscribers(provide(nil, webhook.Scheduling{}), jobInserter{client: inserter})
 
 	t.Run("the fifteen, in their order", func(t *testing.T) {
 		takes := func(s shared.EventSubscriber) string {

@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 )
 
 // Missing cascade steps, retaining the creator as writer and revisiting
@@ -53,10 +54,10 @@ func TestLinkDeletionRows(t *testing.T) {
 					err = s.DeleteIssueLinkRows(ctx, app.IssueDeletion{IssueIDs: subtree, By: deleter, At: at})
 				}
 			case "project":
-				_, err = adapterDeletionRows(s, pool, 2).Execute(ctx, "project", p.id, at, deleter)
+				_, err = deleteRows(s, pool, "project", p.id, at, deleter)
 			case "workspace":
 				for _, id := range []uuid.UUID{other.id, p.id} {
-					if _, err = adapterDeletionRows(s, pool, 2).Execute(ctx, "project", id, at, deleter); err != nil {
+					if _, err = deleteRows(s, pool, "project", id, at, deleter); err != nil {
 						break
 					}
 				}
@@ -110,7 +111,7 @@ func TestLinkDeletionRowsLockOrder(t *testing.T) {
 					if route == "subtree" {
 						return s.DeleteIssueLinkRows(ctx, app.IssueDeletion{IssueIDs: []uuid.UUID{issue}, By: deleter, At: at})
 					}
-					_, err := s.DeleteProjectLinkRows(ctx, app.RowBatch{ProjectID: p.id, Limit: 2, By: deleter, At: at})
+					_, err := projectBatch(ctx, s, "issue_links", rowdeletion.Batch{Parent: p.id, Limit: 2, By: deleter, At: at})
 					return err
 				})
 			}()

@@ -1,51 +1,19 @@
 package postgresadapter
 
 import (
-	"context"
-	"fmt"
-	"math"
-	"time"
-	"uuid"
-
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/postgres/gen"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
-// purgePage runs one bounded page of table's purge statement (purge.sql) on
-// the pool, so it commits independently of any caller's transaction.
-func (s *Store) purgePage(b purge.Batch, table string,
-	page func(q *gen.Queries, cutoff *time.Time, after uuid.UUID, limit int32) (scanned, deleted int32, last uuid.UUID, err error)) (purge.Page, error) {
-	if b.Limit < 1 || b.Limit > math.MaxInt32 {
-		return purge.Page{After: b.After}, fmt.Errorf("purge batch must be from 1 to 2147483647, got %d", b.Limit)
-	}
-	scanned, deleted, last, err := page(gen.New(s.pool), &b.Cutoff, b.After, int32(b.Limit))
-	if err != nil {
-		return purge.Page{After: b.After}, fmt.Errorf("purge %s: %w", table, err)
-	}
-	return purge.Page{Scanned: int(scanned), Deleted: int(deleted), After: last}, nil
-}
-
-// PurgeIssueViews commits one bounded page of the views' purge.
-func (s *Store) PurgeIssueViews(ctx context.Context, b purge.Batch) (purge.Page, error) {
-	return s.purgePage(b, "issue views", func(q *gen.Queries, cutoff *time.Time, after uuid.UUID, limit int32) (int32, int32, uuid.UUID, error) {
-		row, err := q.PurgeIssueViews(ctx, gen.PurgeIssueViewsParams{Cutoff: cutoff, AfterID: after, BatchLimit: limit})
-		return row.Scanned, row.Deleted, row.AfterID, err
-	})
-}
-
-// PurgeUserFavorites commits one bounded page of the favorites' purge.
-func (s *Store) PurgeUserFavorites(ctx context.Context, b purge.Batch) (purge.Page, error) {
-	return s.purgePage(b, "user favorites", func(q *gen.Queries, cutoff *time.Time, after uuid.UUID, limit int32) (int32, int32, uuid.UUID, error) {
-		row, err := q.PurgeUserFavorites(ctx, gen.PurgeUserFavoritesParams{Cutoff: cutoff, AfterID: after, BatchLimit: limit})
-		return row.Scanned, row.Deleted, row.AfterID, err
-	})
-}
-
-// PurgeUserRecentVisits commits one bounded page of the recent visits'
-// purge.
-func (s *Store) PurgeUserRecentVisits(ctx context.Context, b purge.Batch) (purge.Page, error) {
-	return s.purgePage(b, "user recent visits", func(q *gen.Queries, cutoff *time.Time, after uuid.UUID, limit int32) (int32, int32, uuid.UUID, error) {
-		row, err := q.PurgeUserRecentVisits(ctx, gen.PurgeUserRecentVisitsParams{Cutoff: cutoff, AfterID: after, BatchLimit: limit})
-		return row.Scanned, row.Deleted, row.AfterID, err
+// Purger purges the views, then the favorites (P3c spec 2.6), then the recent
+// visits (P3d spec 2.6). No other table references any of them, a folder's
+// favorites referencing the folder within its own table, so the module purges
+// before the issue module (M7 design 4.3, P3b spec 2.7).
+func (s *Store) Purger() *purge.Purger {
+	q := gen.New(s.pool)
+	return purge.New([]purge.Step{
+		purge.Rows("issue_views", q.PurgeIssueViews),
+		purge.Rows("user_favorites", q.PurgeUserFavorites),
+		purge.Rows("user_recent_visits", q.PurgeUserRecentVisits),
 	})
 }

@@ -11,6 +11,11 @@ import (
 // says nothing is refused on anything archived, the project's refusal first,
 // whichever of two work items it is.
 func TestTheArchiveRefusesAWriteUnlessItSaysOtherwise(t *testing.T) {
+	for _, w := range []write{projectWrite{}, issueWrite{}, reachingWrite{}, eitherWrite{}} {
+		if w.whenArchived() != archivedRefuses {
+			t.Errorf("a %T that says nothing is not refused by the archive", w)
+		}
+	}
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	project, item := LockedProject{Archived: true}, domain.Issue{ArchivedAt: &at}
 	for _, tt := range []struct {
@@ -25,7 +30,7 @@ func TestTheArchiveRefusesAWriteUnlessItSaysOtherwise(t *testing.T) {
 		{"the other work item", held{instead: end{issue: item}}, domain.ErrIssueArchived, nil, nil},
 		{"the other's project", held{issue: item, instead: end{project: project}}, domain.ErrProjectArchived, domain.ErrProjectArchived, nil},
 	} {
-		if got := (write{}).archived.refuse(tt.h); got != tt.said {
+		if got := archivedRefuses.refuse(tt.h); got != tt.said {
 			t.Errorf("%s archived: a write that says nothing gets %v; want %v", tt.name, got, tt.said)
 		}
 		if got := archivedItemAllows.refuse(tt.h); got != tt.itself {

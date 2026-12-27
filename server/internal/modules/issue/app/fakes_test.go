@@ -256,7 +256,7 @@ type fakeIssues struct {
 	others         map[uuid.UUID]domain.Issue
 	ancestry       map[uuid.UUID][]uuid.UUID
 	counts         map[uuid.UUID]app.SubIssueCount
-	subItems       []domain.Issue
+	subItems       []domain.IssueSummary
 	parented       *app.ParentRows
 	lost           bool
 	sharing        func()
@@ -400,12 +400,14 @@ func (f *fakeIssues) read(id uuid.UUID) (domain.Issue, bool) {
 	}
 	r := f.issue
 	by, at := f.writer()
-	return domain.Issue{ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, SequenceID: r.SequenceID, Name: r.Name,
-		DescriptionHTML: r.DescriptionHTML, DescriptionStripped: r.DescriptionStripped,
-		StateID: r.StateID, Priority: r.Priority, StartDate: r.StartDate, TargetDate: r.TargetDate, ParentID: r.ParentID, SortOrder: r.SortOrder,
-		CompletedAt: r.CompletedAt, ArchivedAt: f.archivedAt,
-		AssigneeIDs: slices.SortedFunc(slices.Values(f.assignees), uuid.UUID.Compare), LabelIDs: slices.SortedFunc(slices.Values(f.labels),
-			uuid.UUID.Compare), CycleID: f.cycle, ModuleIDs: slices.SortedFunc(slices.Values(f.modules), uuid.UUID.Compare), CreatedByID: creatorOf(r.By), UpdatedByID: &by, CreatedAt: r.At, UpdatedAt: at}, true
+	return domain.Issue{IssueSummary: domain.IssueSummary{
+		ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, SequenceID: r.SequenceID, Name: r.Name, StateID: r.StateID,
+		Priority: r.Priority, StartDate: r.StartDate, TargetDate: r.TargetDate, ParentID: r.ParentID, SortOrder: r.SortOrder,
+		CompletedAt: r.CompletedAt, ArchivedAt: f.archivedAt, AssigneeIDs: slices.SortedFunc(slices.Values(f.assignees), uuid.UUID.Compare),
+		LabelIDs: slices.SortedFunc(slices.Values(f.labels), uuid.UUID.Compare), CycleID: f.cycle,
+		ModuleIDs:   slices.SortedFunc(slices.Values(f.modules), uuid.UUID.Compare),
+		CreatedByID: creatorOf(r.By), UpdatedByID: &by, CreatedAt: r.At, UpdatedAt: at,
+	}, DescriptionHTML: r.DescriptionHTML, DescriptionStripped: r.DescriptionStripped}, true
 }
 
 // creatorOf is a stored work item's creator as a read answers it: none for

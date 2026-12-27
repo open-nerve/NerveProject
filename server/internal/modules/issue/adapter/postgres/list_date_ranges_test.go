@@ -28,7 +28,7 @@ func TestDateRangesOfEveryRead(t *testing.T) {
 		}
 	}
 	projects := []app.VisibleProject{{ID: p.id}}
-	list := func(read func(context.Context, app.ListRead) ([]app.ListRecord, error), groups map[string][]string) func(*testing.T, map[string][]string) []uuid.UUID {
+	list := func(groups map[string][]string) func(*testing.T, map[string][]string) []uuid.UUID {
 		return func(t *testing.T, raw map[string][]string) []uuid.UUID {
 			raw = maps.Clone(raw)
 			maps.Copy(raw, groups)
@@ -36,7 +36,7 @@ func TestDateRangesOfEveryRead(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			rows, err := read(context.Background(), app.ListRead{ActorID: a, Query: q, Directories: app.ListDirectories{Projects: projects,
+			rows, err := s.List(context.Background(), app.ListRead{ActorID: a, Query: q, Directories: app.ListDirectories{Projects: projects,
 				States: []app.ListState{{ID: p.state, Group: "backlog", Key: "backlog"}}}})
 			if err != nil {
 				t.Fatal(err)
@@ -64,9 +64,9 @@ func TestDateRangesOfEveryRead(t *testing.T) {
 		return got
 	}
 	for name, read := range map[string]func(*testing.T, map[string][]string) []uuid.UUID{
-		"flat":   list(s.Flat, nil),
-		"groups": list(s.Groups, map[string][]string{"group_by": {"priority"}}),
-		"cells":  list(s.Subgroups, map[string][]string{"group_by": {"priority"}, "sub_group_by": {"state_group"}}),
+		"flat":   list(nil),
+		"groups": list(map[string][]string{"group_by": {"priority"}}),
+		"cells":  list(map[string][]string{"group_by": {"priority"}, "sub_group_by": {"state_group"}}),
 		"search": search,
 	} {
 		for field, month := range map[string]string{"start_date": "2026-01-", "target_date": "2026-02-"} {

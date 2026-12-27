@@ -69,9 +69,13 @@ func (a assetHostAccess) Check(ctx context.Context, actor shared.Actor, q asseta
 	case assetdomain.ScopeWorkspace:
 		err = a.workspaces.Check(ctx, actor, workspace.AssetRequest{ID: q.Scope.ID, Intent: wi}, workspace.AssetHost{WorkspaceID: h.WorkspaceID})
 	case assetdomain.ScopeProject, assetdomain.ScopeNewProject:
-		err = a.projects.Check(ctx, actor, project.AssetRequest{ID: q.Scope.ID, NewProject: q.Scope.Kind == assetdomain.ScopeNewProject, Intent: pi}, project.AssetHost{WorkspaceID: h.WorkspaceID, ProjectID: h.ProjectID})
+		err = a.projects.Check(ctx, actor,
+			project.AssetRequest{ID: q.Scope.ID, NewProject: q.Scope.Kind == assetdomain.ScopeNewProject, Intent: pi},
+			project.AssetHost{WorkspaceID: h.WorkspaceID, ProjectID: h.ProjectID})
 	case assetdomain.ScopeIssue, assetdomain.ScopeComment, assetdomain.ScopeNewComment, assetdomain.ScopeDraft:
-		err = a.issues.Check(ctx, actor, issue.AssetRequest{ID: q.Scope.ID, Kind: assetIssueKind(q.Scope.Kind), Intent: ii}, issue.AssetHost{WorkspaceID: h.WorkspaceID, ProjectID: h.ProjectID, IssueID: h.IssueID, CommentID: h.CommentID, DraftID: h.DraftID})
+		err = a.issues.Check(ctx, actor,
+			issue.AssetRequest{ID: q.Scope.ID, Kind: assetIssueKind(q.Scope.Kind), Intent: ii},
+			issue.AssetHost{WorkspaceID: h.WorkspaceID, ProjectID: h.ProjectID, IssueID: h.IssueID, CommentID: h.CommentID, DraftID: h.DraftID})
 	default:
 		return assetdomain.ErrInvalidAsset
 	}

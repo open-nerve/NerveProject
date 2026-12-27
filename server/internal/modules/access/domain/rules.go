@@ -175,12 +175,15 @@ var rules = map[shared.Action]Rule{
 	// its creator, while a member or an admin of the project, not a guest
 	// who submitted it (M7 design 3.10, P2b spec 2.5).
 	"intake.delete": {Level: LevelProject, Roles: []shared.Role{shared.RoleAdmin}, AllowCreator: true},
+	// The workspace's admins and members, not its guests, keep drafts, each
+	// his own alone, and list a member's work items; whose draft it is, and
+	// which work items he sees, are the issue module's.
+	"issue_draft.write": {Level: LevelWorkspace, Roles: []shared.Role{shared.RoleAdmin, shared.RoleMember}},
+	"member_issue.list": {Level: LevelWorkspace, Roles: []shared.Role{shared.RoleAdmin, shared.RoleMember}},
 	// Every active member of the workspace: getIssueByIdentifier's decision
 	// in the workspace, before issue.read on the project of the work item
 	// it finds, which the guest rule follows (M4 design 3.4, 3.7).
-	"issue_draft.write": {Level: LevelWorkspace, Roles: []shared.Role{shared.RoleAdmin, shared.RoleMember}},
-	"member_issue.list": {Level: LevelWorkspace, Roles: []shared.Role{shared.RoleAdmin, shared.RoleMember}},
-	"issue.search":      {Level: LevelWorkspace, Roles: []shared.Role{shared.RoleAdmin, shared.RoleMember, shared.RoleGuest}},
+	"issue.search": {Level: LevelWorkspace, Roles: []shared.Role{shared.RoleAdmin, shared.RoleMember, shared.RoleGuest}},
 	// As issue.search: every active member of the workspace counts the
 	// pending work items of the intakes of the projects he sees; which
 	// projects, and whose work items a guest counts, are the issue

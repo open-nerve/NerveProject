@@ -3,20 +3,11 @@ package bootstrap
 import (
 	"io/fs"
 	"log/slog"
-	"slices"
 	"time"
 
 	"github.com/riverqueue/river"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
-	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
-	"github.com/open-nerve/NerveProject/server/internal/modules/instance"
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
-	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
-	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
-	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
-	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
-	"github.com/open-nerve/NerveProject/server/internal/platform/apidoc"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
@@ -25,36 +16,44 @@ import (
 
 // purgeModules are the modules the purge of the deleted rows goes through,
 // in its order, children before the parents they hang from.
-func (w *wiring) purgeModules() []purgeModule {
+func (c composition) purgeModules() []purgeModule {
+	files := asset.NewPurger(c.asset, c.imageReferrers(), c.tx.patient)
 	return []purgeModule{
-		{"asset", forAssetPurge(w.assetPurger)},
-		{"notification", w.notificationPorts.Purger},
-		{"navigation", w.navigationPorts.Purger},
-		{"webhook", w.webhookPorts.Purger},
-		{"issue", w.issuePorts.Purger},
-		{"planning", w.planningPorts.Purger},
-		{"project", w.projectPorts.Purger},
-		{"workspace", w.workspacePorts.Purger},
-		{"identity", w.identityPorts.Purger},
+		{"asset", forAssetPurge(files)},
+		{"notification", c.notification.Purger},
+		{"navigation", c.navigation.Purger},
+		{"webhook", c.webhook.Purger},
+		{"issue", c.issue.Purger},
+		{"planning", c.planning.Purger},
+		{"project", c.project.Purger},
+		{"workspace", c.workspace.Purger},
+		{"identity", c.identity.Purger},
 	}
 }
 
-// schedule gives the app its jobs runner: the purge of the deleted rows,
-// module by module (purgeModules), and the expiry of
-// the logs past their retention, the webhook deliveries' then the call
-// log's (M8 P2c spec §2.7, R16; M8 P3a spec §2.8, R8), then the modules'
-// jobs, the purge's and the expiry's, and the kinds the modules enqueue,
-// each concatenated in its order here.
-func (a *app) schedule(w *wiring) error {
-	purge := newPurgeDeleted(w.purgeModules(), w.businessClock, time.Now, w.cfg.Cleanup.PurgeAfter, w.cfg.Cleanup.PurgeBatch, w.cfg.Files.CleanupBudget)
-	expire := newExpireLogs([]expiringLogs{{"webhook", w.webhookPorts.Logs, w.cfg.Webhook.LogRetention}, {"audit", w.auditPorts.Logs, w.cfg.Audit.Retention}},
-		w.businessClock, time.Now, w.cfg.Cleanup.ExpireLogsBatch, w.cfg.Cleanup.ExpireLogsBudget)
-	definitions := append(slices.Concat(w.ident.Jobs(), w.issues.Jobs(), w.plans.Jobs(), w.files.Jobs(), w.notes.Jobs(), w.views.Jobs(), w.hooks.Jobs()),
-		purgeJob(purge, w.cfg.Cleanup.PurgeInterval), expireLogsJob(expire, w.cfg.Cleanup.ExpireLogsInterval))
-	var err error
-	a.jobs, err = jobs.New(w.pool, jobsConfig(w.cfg.Jobs, w.logger), definitions, slices.Concat(identity.EnqueuedKinds(), issue.EnqueuedKinds(), planning.EnqueuedKinds(), asset.EnqueuedKinds(), notification.EnqueuedKinds(),
-		navigation.EnqueuedKinds(), webhook.EnqueuedKinds()))
-	return err
+// logs are the logs that go once past their retention: the webhook
+// deliveries' (M8 P2c spec §2.7, R16), then the calls' (M8 P3a spec §2.8,
+// R8).
+func (c composition) logs() []expiringLogs {
+	return []expiringLogs{
+		{"webhook", c.webhook.Logs, c.cfg.Webhook.LogRetention},
+		{"audit", c.audit.Logs, c.cfg.Audit.Retention},
+	}
+}
+
+// schedule is the app's jobs runner, of the modules' jobs and the two that go
+// through several of them: the purge of the deleted rows and the expiry of
+// the logs. An app that enqueues a kind of job it does not work is refused.
+func (c composition) schedule(all []served) (*jobs.Runner, error) {
+	cleanup := c.cfg.Cleanup
+	purge := newPurgeDeleted(c.purgeModules(), c.businessClock, time.Now, cleanup.PurgeAfter, cleanup.PurgeBatch, c.cfg.Files.CleanupBudget)
+	expire := newExpireLogs(c.logs(), c.businessClock, time.Now, cleanup.ExpireLogsBatch, cleanup.ExpireLogsBudget)
+	var definitions []jobs.Job
+	for _, m := range all {
+		definitions = append(definitions, m.jobs...)
+	}
+	definitions = append(definitions, purgeJob(purge, cleanup.PurgeInterval), expireLogsJob(expire, cleanup.ExpireLogsInterval))
+	return jobs.New(c.pool, jobsConfig(c.cfg.Jobs, c.logger), definitions, c.inserter.client)
 }
 
 // webhookPollInterval is how often River looks for the webhook queue's due
@@ -76,64 +75,41 @@ func jobsConfig(c config.JobsConfig, logger *slog.Logger) jobs.Config {
 		PollIntervals: map[string]time.Duration{"webhook": webhookPollInterval}}
 }
 
-// route builds the instance module, handing it the API document that
-// platform/apidoc embeds (M8 P3b spec R6), then gives the app its router:
-// the health checks, the public operations, the API, which hands the calls
-// that reach its hook to the call log (M8 P3a spec §2.8), each module's
-// routes in the order here, and last the web UI.
-func (a *app) route(w *wiring, webFiles fs.FS) error {
-	inst, err := instance.New(instance.Deps{
-		SignupEnabled:            w.cfg.Auth.SignupEnabled,
-		WorkspaceCreationEnabled: w.cfg.Workspace.CreationEnabled,
-		FileSizeLimit:            w.cfg.Files.SizeLimit,
-		SourceURL:                w.cfg.Instance.SourceURL,
-		Clock:                    w.businessClock,
-		APIDocument:              apidoc.OpenAPI(),
-	})
-	if err != nil {
-		return err
-	}
-
-	a.router = httpserver.NewRouter(w.logger,
+// route gives the app its router: the health checks, each module's routes
+// behind the API's middlewares, which hand the calls that reach their hook to
+// the call log (M8 P3a spec §2.8), and last the web UI.
+func (a *app) route(c composition, m modules, all []served, webFiles fs.FS) error {
+	a.router = httpserver.NewRouter(c.logger,
 		httpserver.Check{Name: "database", Run: a.pool.Ping},
 		httpserver.Check{Name: "migrations", Run: a.migrator.CheckUpToDate},
 	)
-	a.publicOperations = slices.Concat(w.ident.PublicOperations(), inst.PublicOperations(), w.ws.PublicOperations())
+	for _, s := range all {
+		a.publicOperations = append(a.publicOperations, s.public...)
+	}
 	api, err := httpserver.NewAPI(httpserver.APIConfig{
-		Logger:           w.logger,
-		Authenticator:    w.ident.Authenticator(),
+		Logger:           c.logger,
+		Authenticator:    m.identity.Authenticator(),
 		PublicOperations: a.publicOperations,
-		MaxBodyBytes:     w.cfg.Server.MaxBodyBytes,
-		RequestTimeout:   w.cfg.Server.RequestTimeout,
-		TrustedProxies:   w.cfg.Server.TrustedProxies,
-		IPv6PrefixLen:    w.cfg.RateLimit.IPv6PrefixLen,
-		Anonymous:        bucket(w.limiter, "anonymous", w.cfg.RateLimit.Anonymous),
-		Authenticated:    bucket(w.limiter, "authenticated", w.cfg.RateLimit.Authenticated),
-		AuthFailure:      bucket(w.limiter, "auth_failure", w.cfg.RateLimit.AuthFailure),
-		Calls:            w.calls.Calls(),
+		MaxBodyBytes:     c.cfg.Server.MaxBodyBytes,
+		RequestTimeout:   c.cfg.Server.RequestTimeout,
+		TrustedProxies:   c.cfg.Server.TrustedProxies,
+		IPv6PrefixLen:    c.cfg.RateLimit.IPv6PrefixLen,
+		Anonymous:        bucket(c.limiter, "anonymous", c.cfg.RateLimit.Anonymous),
+		Authenticated:    bucket(c.limiter, "authenticated", c.cfg.RateLimit.Authenticated),
+		AuthFailure:      bucket(c.limiter, "auth_failure", c.cfg.RateLimit.AuthFailure),
+		Calls:            m.audit.Calls(),
 	})
 	if err != nil {
 		return err
 	}
 	// Modules mount their generated routes on this root router, next to the
 	// platform's /api/ fallback; an /api/v0/ sub-mux would shadow it.
-	w.ident.Register(a.router, api)
-	inst.Register(a.router, api)
-	w.ws.Register(a.router, api)
-	w.proj.Register(a.router, api)
-	w.issues.Register(a.router, api)
-	w.plans.Register(a.router, api)
-	w.files.Register(a.router, api, asset.TransferLimiters{
-		Upload: bucket(w.limiter, "file_upload", w.cfg.Files.UploadRate),
-		Read:   bucket(w.limiter, "file_read", w.cfg.Files.ReadRate),
-	})
-	w.notes.Register(a.router, api)
-	w.views.Register(a.router, api)
-	w.hooks.Register(a.router, api)
-	w.calls.Register(a.router, api)
+	for _, s := range all {
+		s.register(a.router, api)
+	}
 	// The web UI takes every path no other pattern claims. It must be the
 	// method-less "/": "GET /" and the method-less "/api/" would conflict.
-	webHandler, err := webui.Handler(webFiles, webui.Options{StorageOrigin: w.assets.origin})
+	webHandler, err := webui.Handler(webFiles, webui.Options{StorageOrigin: c.storage.origin})
 	if err != nil {
 		return err
 	}

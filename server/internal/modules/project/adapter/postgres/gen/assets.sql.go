@@ -12,24 +12,10 @@ import (
 	"uuid"
 )
 
-const assetProject = `-- name: AssetProject :one
-SELECT (archived_at IS NOT NULL)::boolean AS archived,intake_view FROM projects WHERE id=$1 AND deleted_at IS NULL
-`
-
-type AssetProjectRow struct {
-	Archived   bool
-	IntakeView bool
-}
-
-func (q *Queries) AssetProject(ctx context.Context, id uuid.UUID) (AssetProjectRow, error) {
-	row := q.db.QueryRow(ctx, assetProject, id)
-	var i AssetProjectRow
-	err := row.Scan(&i.Archived, &i.IntakeView)
-	return i, err
-}
-
 const assetProjectFacts = `-- name: AssetProjectFacts :many
-SELECT id,deleted_at,updated_by_id AS deleted_by_id FROM projects WHERE id=ANY($1::uuid[]) ORDER BY id
+SELECT id, deleted_at, updated_by_id AS deleted_by_id FROM projects
+WHERE id = ANY ($1::uuid[])
+ORDER BY id
 `
 
 type AssetProjectFactsRow struct {
@@ -38,6 +24,8 @@ type AssetProjectFactsRow struct {
 	DeletedByID *uuid.UUID
 }
 
+// Whether, when and by whom each of ids was deleted, live ones too, without a lock: deleting is a project's last
+// change, so its last changer is the account that deleted it.
 func (q *Queries) AssetProjectFacts(ctx context.Context, ids []uuid.UUID) ([]AssetProjectFactsRow, error) {
 	rows, err := q.db.Query(ctx, assetProjectFacts, ids)
 	if err != nil {

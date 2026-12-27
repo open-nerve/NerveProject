@@ -20,11 +20,11 @@ type IntakeListRead struct {
 }
 
 // IntakeRecord is a row of an intake list's page: the work item as a list
-// row has it, without its description and its attachments' count, with
-// its intake row as stored (Issue.Intake); its position in the page's
-// order; and the number of rows the filters select, the cursor aside.
+// row has it, but for its attachments' count, with its intake row as
+// stored; its position in the page's order; and the number of rows the
+// filters select, the cursor aside.
 type IntakeRecord struct {
-	Issue    domain.Issue
+	Issue    domain.IntakeIssue
 	Position domain.IntakeCursor
 	Total    int64
 }
@@ -63,7 +63,7 @@ type IntakeCounter interface {
 }
 
 // IntakeProjects reads which projects have their intake turned on (M7 P2b
-// spec 2.6, DP-20): project.Provide's, converted (bootstrap/ports.go).
+// spec 2.6, DP-20): project.Provide's Directory (bootstrap/issue_ports.go).
 type IntakeProjects interface {
 	// IntakeOn reads which of the projects ids are undeleted, unarchived
 	// and have their intake turned on, in id order, in the read transaction

@@ -9,7 +9,7 @@ import {
   type Api,
 } from "./api";
 import { accountId, emailFor, password } from "./auth";
-import { signInPath, submitSignIn } from "./auth-pages";
+import { expectArrival, signInPath, submitSignIn } from "./auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "./browser";
 import { registerOnboarded } from "./settings-pages";
 import { stateIds } from "./states";
@@ -48,7 +48,7 @@ export async function openIssueList(page: Page, seed: ListProject) {
   });
   await page.goto(signInPath(seed.path));
   expect(await submitSignIn(page, seed.member.email, password)).toBe(200);
-  await expect(page).toHaveURL(seed.path);
+  await expectArrival(page, seed.path);
   return { watch, queries };
 }
 export function listGroup(page: Page, title: string): Locator {

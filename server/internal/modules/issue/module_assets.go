@@ -24,6 +24,7 @@ type ContentBindRequest = app.ContentBindRequest
 type ContentBinding = app.ContentBinding
 type DraftAssetRequest = app.DraftAssetRequest
 type DraftAssetTransfer = app.DraftAssetTransfer
+type DraftDeletion = app.DraftDeletion
 
 const (
 	AssetRead    = app.AssetRead

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
 type imageReferenceProof struct {
@@ -19,23 +20,27 @@ type imageReferenceProof struct {
 
 // This independent inventory describes reference edges, not ownership edges.
 // It permits no extra NO ACTION relationship or missing owner capability.
-func imageReferenceCatalog(t testing.TB, pool *pgxpool.Pool, steps []imageReferenceStep) (imageReferenceProof, []string) {
+func imageReferenceCatalog(t testing.TB, pool *pgxpool.Pool, steps imageReferrers) (imageReferenceProof, []string) {
 	t.Helper()
-	required := map[string][]imageReferenceDeclaration{
-		"identity":  {{"public", "users", "users_avatar_asset_fk", "avatar_asset_id", "file_assets"}, {"public", "users", "users_cover_image_asset_fk", "cover_image_asset_id", "file_assets"}},
-		"workspace": {{"public", "workspaces", "workspaces_logo_asset_fk", "logo_asset_id", "file_assets"}},
-		"project":   {{"public", "projects", "projects_cover_image_asset_fk", "cover_image_asset_id", "file_assets"}},
+	toFiles := func(table, constraint, column string) purge.ForeignKey {
+		return purge.ForeignKey{Schema: "public", Table: table, Constraint: constraint, Column: column, Parent: "file_assets"}
+	}
+	required := map[string][]purge.ForeignKey{
+		"identity": {toFiles("users", "users_avatar_asset_fk", "avatar_asset_id"),
+			toFiles("users", "users_cover_image_asset_fk", "cover_image_asset_id")},
+		"workspace": {toFiles("workspaces", "workspaces_logo_asset_fk", "logo_asset_id")},
+		"project":   {toFiles("projects", "projects_cover_image_asset_fk", "cover_image_asset_id")},
 	}
 	proof := imageReferenceProof{allowed: map[foreignKey]bool{}}
 	var gaps []string
 	var names []string
-	var refs []imageReferenceDeclaration
+	var refs []purge.ForeignKey
 	for _, step := range steps {
 		names = append(names, step.owner)
-		if step.detach == nil || !slices.Equal(step.references, required[step.owner]) {
+		if step.Detach == nil || !slices.Equal(step.Keys, required[step.owner]) {
 			gaps = append(gaps, "invalid image detacher "+step.owner)
 		}
-		refs = append(refs, step.references...)
+		refs = append(refs, step.Keys...)
 	}
 	if !slices.Equal(names, []string{"identity", "workspace", "project"}) {
 		gaps = append(gaps, "invalid image detacher order/count")
@@ -48,7 +53,7 @@ func imageReferenceCatalog(t testing.TB, pool *pgxpool.Pool, steps []imageRefere
 			}
 			found := false
 			for _, row := range all {
-				actual := imageReferenceDeclaration{row.ref.Schema, row.ref.Table, row.ref.Constraint, row.ref.Column, row.ref.Parent}
+				actual := purge.ForeignKey(row.ref)
 				if actual != ref {
 					continue
 				}
@@ -69,7 +74,7 @@ func imageReferenceCatalog(t testing.TB, pool *pgxpool.Pool, steps []imageRefere
 		if row.ref.Parent != "file_assets" {
 			continue
 		}
-		actual := imageReferenceDeclaration{row.ref.Schema, row.ref.Table, row.ref.Constraint, row.ref.Column, row.ref.Parent}
+		actual := purge.ForeignKey(row.ref)
 		known := false
 		for _, want := range required {
 			if slices.Contains(want, actual) {
@@ -85,7 +90,7 @@ func imageReferenceCatalog(t testing.TB, pool *pgxpool.Pool, steps []imageRefere
 
 func validatedImageReferenceConstraints(t testing.TB, pool *pgxpool.Pool) []uint32 {
 	t.Helper()
-	proof, gaps := imageReferenceCatalog(t, pool, providedImageReferences(pool).steps())
+	proof, gaps := imageReferenceCatalog(t, pool, providedImageReferences(pool))
 	if len(gaps) > 0 {
 		t.Fatalf("%s", strings.Join(gaps, "; "))
 	}
@@ -95,8 +100,7 @@ func validatedImageReferenceConstraints(t testing.TB, pool *pgxpool.Pool) []uint
 func TestImageReferenceCatalog(t *testing.T) {
 	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
-	provided := providedImageReferences(pool)
-	steps := provided.steps()
+	steps := providedImageReferences(pool)
 	proof, gaps := imageReferenceCatalog(t, pool, steps)
 	if len(gaps) != 0 || len(proof.allowed) != 4 || len(proof.constraints) != 4 {
 		t.Fatalf("image proof=%+v gaps=%v", proof, gaps)
@@ -106,9 +110,9 @@ func TestImageReferenceCatalog(t *testing.T) {
 		if _, gaps := imageReferenceCatalog(t, pool, missing); len(gaps) == 0 {
 			t.Fatalf("accepted missing step %s", steps[i].owner)
 		}
-		for j := range steps[i].references {
-			altered := provided.steps()
-			altered[i].references = append(altered[i].references[:j], altered[i].references[j+1:]...)
+		for j := range steps[i].Keys {
+			altered := providedImageReferences(pool)
+			altered[i].Keys = append(altered[i].Keys[:j], altered[i].Keys[j+1:]...)
 			if _, gaps := imageReferenceCatalog(t, pool, altered); len(gaps) == 0 {
 				t.Fatal("accepted undeclared reference")
 			}
@@ -118,15 +122,15 @@ func TestImageReferenceCatalog(t *testing.T) {
 	if _, gaps := imageReferenceCatalog(t, pool, steps); len(gaps) == 0 {
 		t.Fatal("accepted reversed owner order")
 	}
-	steps = provided.steps()
-	steps[0].references[0].Column = "wrong"
-	if _, gaps := imageReferenceCatalog(t, pool, provided.steps()); len(gaps) != 0 {
+	steps = providedImageReferences(pool)
+	steps[0].Keys[0].Column = "wrong"
+	if _, gaps := imageReferenceCatalog(t, pool, providedImageReferences(pool)); len(gaps) != 0 {
 		t.Fatal("declarations expose shared mutable slice")
 	}
 	if _, err := pool.Exec(t.Context(), "CREATE TABLE image_probe(id uuid PRIMARY KEY, asset_id uuid CONSTRAINT users_avatar_asset_fk REFERENCES file_assets(id))"); err != nil {
 		t.Fatal(err)
 	}
-	if _, gaps := imageReferenceCatalog(t, pool, provided.steps()); !strings.Contains(strings.Join(gaps, ";"), "unknown incoming image reference image_probe.users_avatar_asset_fk") {
+	if _, gaps := imageReferenceCatalog(t, pool, providedImageReferences(pool)); !strings.Contains(strings.Join(gaps, ";"), "unknown incoming image reference image_probe.users_avatar_asset_fk") {
 		t.Fatal("accepted names-only unknown reference", gaps)
 	}
 }
@@ -143,7 +147,7 @@ func TestImageReferenceCatalogRejectsUnsafeEdges(t *testing.T) {
 			if _, err := pool.Exec(context.Background(), sql); err != nil {
 				t.Fatal(err)
 			}
-			_, gaps := imageReferenceCatalog(t, pool, providedImageReferences(pool).steps())
+			_, gaps := imageReferenceCatalog(t, pool, providedImageReferences(pool))
 			if !strings.Contains(strings.Join(gaps, ";"), "invalid image reference users_avatar_asset_fk") {
 				t.Fatalf("accepted %s: %v", change, gaps)
 			}

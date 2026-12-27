@@ -105,6 +105,9 @@ func searchField(field, code, message string) shared.FieldError {
 	return shared.FieldError{Field: field, Code: code, Message: message}
 }
 
+// maxSearchText is the length of a search's text, in characters.
+const maxSearchText = 100
+
 func validateSearchText(text string) *shared.FieldError {
 	var invalid shared.FieldError
 	switch {
@@ -112,8 +115,8 @@ func validateSearchText(text string) *shared.FieldError {
 		invalid = searchField("q", shared.FieldInvalidFormat, "must be valid UTF-8")
 	case strings.ContainsRune(text, 0):
 		invalid = searchField("q", shared.FieldInvalidFormat, "must not contain a NUL character")
-	case utf8.RuneCountInString(text) > 100:
-		invalid = searchField("q", shared.FieldTooLong, "must be at most 100 characters")
+	case utf8.RuneCountInString(text) > maxSearchText:
+		invalid = searchField("q", shared.FieldTooLong, atMostCharacters(maxSearchText))
 	default:
 		return nil
 	}

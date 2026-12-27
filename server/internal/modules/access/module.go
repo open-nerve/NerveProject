@@ -66,12 +66,10 @@ type ReadableDeps struct {
 
 // ReadableProjects answers the projects of a workspace a caller may read
 // the work items of, with Authorize's rule of issue.read (Readable, M7 P1c
-// spec 2.5); Grant is its answer for one project, MemberProjectFacts the
-// facts the MemberProjectAccess port hands over, which bootstrap converts
-// project's into.
+// spec 2.5); MemberProjectFacts are the facts the MemberProjectAccess port
+// hands over, which bootstrap converts project's into.
 type (
 	ReadableProjects   = app.ReadableProjects
-	Grant              = app.Grant
 	MemberProjectFacts = app.MemberProjectFacts
 )
 

@@ -150,7 +150,7 @@ func TestUpdateProjectRefuses(t *testing.T) {
 			wantCalls := tt.calls
 			switch tt.name {
 			case "no project":
-				wantCalls = []string{"ProjectWorkspace " + tt.project.String() + " outside tx"}
+				wantCalls = []string{"FindProject " + tt.project.String() + " outside tx"}
 			case "not seen", "a project member":
 				wantCalls = []string{tt.calls[1] + " outside tx", tt.calls[len(tt.calls)-1] + " outside tx"}
 			default:
@@ -178,7 +178,7 @@ func TestUpdateProjectReturnsEachFailure(t *testing.T) {
 		fail  func(f *writeFixture)
 		calls int // how many of all's ran
 	}{
-		{"the project's workspace", func(f *writeFixture) { f.store.errs = map[string]error{"ProjectWorkspace": failure} }, 1},
+		{"the project's workspace", func(f *writeFixture) { f.store.errs = map[string]error{"FindProject": failure} }, 1},
 		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = failure }, 8},
 		{"the lock", func(f *writeFixture) { f.store.errs = map[string]error{"LockProject": failure} }, 9},
 		{"the decision", func(f *writeFixture) { f.auth.errs = map[grantKey]error{{bob, acme.ID}: failure} }, 2},
@@ -224,5 +224,5 @@ func TestUpdateProjectAnswersTheStoresConflicts(t *testing.T) {
 // The original owner lock sequence follows an unlocked visibility precheck,
 // gate admission and the caller account lock; failures release admission too.
 func imageWriteCalls(user, id uuid.UUID, ownerCalls []string) []string {
-	return append([]string{"ProjectWorkspace " + id.String() + " outside tx", fmt.Sprintf("Authorize %s project.update on %s/%s outside tx", user, acme.ID, id), fmt.Sprintf("Enter [%s] outside tx", id), "Begin", "Now", "LockCaller " + user.String()}, ownerCalls[1:]...)
+	return append([]string{"FindProject " + id.String() + " outside tx", fmt.Sprintf("Authorize %s project.update on %s/%s outside tx", user, acme.ID, id), fmt.Sprintf("Enter [%s] outside tx", id), "Begin", "Now", "LockCaller " + user.String()}, ownerCalls[1:]...)
 }

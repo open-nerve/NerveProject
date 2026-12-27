@@ -15,13 +15,14 @@ import (
 // work item's state through, the intake rows' store, the work items'
 // store, the project's states and the clock.
 type TriageIntakeIssueDeps struct {
-	Events shared.EventPublisher
-	Locks  Locks
-	Update *IssueUpdate
-	Intake IntakeWriter
-	Issues IssueTriager
-	States StateCatalog
-	Clock  Clock
+	Events  shared.EventPublisher
+	Locks   Locks
+	Answers Answers
+	Update  *IssueUpdate
+	Intake  IntakeWriter
+	Issues  IssueTriager
+	States  StateCatalog
+	Clock   Clock
 }
 
 // TriageIntakeIssue triages a work item of a project's intake (M7 P2a
@@ -64,7 +65,7 @@ func NewTriageIntakeIssue(d TriageIntakeIssueDeps) *TriageIntakeIssue {
 // other triage changes no work item and notifies no one: it publishes
 // issue.updated, its one change that of intake, by the caller at the
 // moment (M8 P2a spec 2.8); then the work item is read back and answered as
-// the caller sees it at the triage's moment (Locks.seenAt), as an
+// the caller sees it at the triage's moment (Answers.seenAt), as an
 // accept's is.
 func (u *TriageIntakeIssue) Execute(ctx context.Context, id uuid.UUID, t domain.Triage) (domain.Issue, error) {
 	actor, err := shared.RequireActor(ctx)
@@ -74,7 +75,7 @@ func (u *TriageIntakeIssue) Execute(ctx context.Context, id uuid.UUID, t domain.
 	if err := domain.CheckTriage(t); err != nil {
 		return domain.Issue{}, err
 	}
-	w := write{issue: &id, action: domain.ActionTriageIntake, notFound: domain.ErrIntakeNotFound, check: hasIntakeRow, archived: archivedItemAllows}
+	w := issueWrite{issue: id, action: domain.ActionTriageIntake, notFound: domain.ErrIntakeNotFound, check: hasIntakeRow, archived: archivedItemAllows}
 	var triaged domain.Issue
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		if err := refuseIntakeOff(h.project); err != nil {
@@ -113,7 +114,7 @@ func (u *TriageIntakeIssue) Execute(ctx context.Context, id uuid.UUID, t domain.
 		if err != nil {
 			return err
 		}
-		triaged, err = u.d.Locks.seenAt(ctx, actor.UserID, h.grant, back, moment(now))
+		triaged, err = u.d.Answers.seenAt(ctx, actor.UserID, h.grant, back, moment(now))
 		return err
 	})
 	if err != nil {
@@ -122,7 +123,7 @@ func (u *TriageIntakeIssue) Execute(ctx context.Context, id uuid.UUID, t domain.
 	return triaged, nil
 }
 
-// hasIntakeRow is the check (write.check) of the work item i of a write
+// hasIntakeRow is the check (issueWrite.check) of the work item i of a write
 // on an intake item, as read before the lock and again under it: one
 // without an undeleted intake row is 404 issue.intake_not_found, the value
 // of one not there. A triage's and a deletion's check (M7 P2a spec 2.5,

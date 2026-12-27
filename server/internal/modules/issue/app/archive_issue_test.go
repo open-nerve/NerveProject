@@ -33,7 +33,7 @@ func (f *fakeIssues) SetArchivedAt(ctx context.Context, a app.IssueArchival) err
 // items and states as they are when it is called, their clock at
 // clockNow: after gated rebuilds w's locks, they are over the gated ones.
 func archiveOver(w *world) (*app.ArchiveIssue, *app.UnarchiveIssue) {
-	d := app.ArchiveIssueDeps{Events: discardEvents{}, Locks: w.locks, Issues: w.issues, States: w.project, Clock: clockAt{at: clockNow, log: w.log}}
+	d := app.ArchiveIssueDeps{Events: discardEvents{}, Locks: w.locks, Answers: w.answers, Issues: w.issues, States: w.project, Clock: clockAt{at: clockNow, log: w.log}}
 	return app.NewArchiveIssue(d), app.NewUnarchiveIssue(d)
 }
 
@@ -51,16 +51,16 @@ func newArchive() (*app.ArchiveIssue, *app.UnarchiveIssue, *world, uuid.UUID) {
 // stored is newArchive's work item as a read answers it, archived at
 // archivedAt, or not for nil, last written by by at at.
 func stored(id uuid.UUID, state uuid.UUID, archivedAt *time.Time, by uuid.UUID, at time.Time) domain.Issue {
-	return domain.Issue{ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Fix", StateID: state, Priority: domain.PriorityHigh,
+	return domain.Issue{IssueSummary: domain.IssueSummary{ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Fix", StateID: state, Priority: domain.PriorityHigh,
 		SortOrder: 65535, ArchivedAt: archivedAt, AssigneeIDs: []uuid.UUID{bob, out}, LabelIDs: []uuid.UUID{bug}, CreatedByID: &carol,
-		UpdatedByID: &by, CreatedAt: earlier, UpdatedAt: at}
+		UpdatedByID: &by, CreatedAt: earlier, UpdatedAt: at}}
 }
 
 // An archiving, in the order of M4 design 3.5 and 3.8: Locks' calls on
 // issue.archive (lockedAs); the work item's state read under the lock; the
 // clock; the work item archived at the moment, by alice; its activity's
 // row 14, alice's at the moment; the answer read back, its sub-items
-// counted (Locks.seen). A work item in Cancelled is archived as one in
+// counted (Answers.seen). A work item in Cancelled is archived as one in
 // Done.
 func TestArchiveIssueArchivesTheWorkItem(t *testing.T) {
 	for _, state := range []app.StateRef{done, cancelled} {

@@ -11,6 +11,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 )
 
 // The relations' deletion statements (delete_issue.sql, delete_rows.sql;
@@ -184,18 +185,18 @@ func TestARelationsBatchTakesTheRowsOfTheProjectsWorkItemsBothWays(t *testing.T)
 	exec(t, pool, "UPDATE issue_relations SET deleted_at = $2, updated_at = $2, updated_by_id = $3 WHERE id = $1", gone, earlier, alice)
 	stamps := audits(t, pool, "issue_relations")
 
-	var ids []uuid.UUID
+	var got rowdeletion.Progress
 	err := postgres.NewTxManager(pool, 5*time.Second).WithinTx(context.Background(), func(ctx context.Context) error {
 		var err error
-		ids, err = relationBatch(s, ctx, app.RowBatch{ProjectID: web.id, Limit: 10, By: bob, At: later})
+		got, err = projectBatch(ctx, s, "issue_relations", rowdeletion.Batch{Parent: web.id, Limit: 10, By: bob, At: later})
 		return err
 	})
 	var want []uuid.UUID
 	for _, r := range named {
 		want = append(want, r.id)
 	}
-	if got := slices.SortedFunc(slices.Values(ids), uuid.UUID.Compare); err != nil || !slices.Equal(got, want) {
-		t.Errorf("web's batch = %v, %v; want %v", got, err, want)
+	if err != nil || got != rowdeletion.Took(want...) {
+		t.Errorf("web's batch = %+v, %v; want %v", got, err, want)
 	}
 	for _, r := range named {
 		stamps[r.id] = deletion(later, bob)

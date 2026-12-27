@@ -139,7 +139,7 @@ func TestAWebhookRenderOfAWorkItemDecidesAsTheReadAPI(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			w := &renderWorld{rows: map[uuid.UUID]app.WebhookRow{}, authErr: c.authErr, grant: c.grant, now: renderMoment,
-				issue: &domain.Issue{ID: renderItem, WorkspaceID: renderAcme, ProjectID: renderWeb, CreatedByID: &renderOther}}
+				issue: &domain.Issue{IssueSummary: domain.IssueSummary{ID: renderItem, WorkspaceID: renderAcme, ProjectID: renderWeb, CreatedByID: &renderOther}}}
 			if c.row != nil {
 				w.rows[renderItem] = *c.row
 			}
@@ -191,8 +191,7 @@ func TestAVisibleWorkItemIsRenderedInFull(t *testing.T) {
 			want: domain.IntakeFacts{Status: domain.IntakeDuplicate, DuplicateToID: &renderTwin}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			stored := domain.Issue{ID: renderItem, WorkspaceID: renderAcme, ProjectID: renderWeb, Name: "Ship it", ParentID: &renderParent,
-				CreatedByID: &renderOwner, LinkCount: 2, Intake: &c.intake}
+			stored := domain.Issue{IssueSummary: domain.IssueSummary{ID: renderItem, WorkspaceID: renderAcme, ProjectID: renderWeb, Name: "Ship it", ParentID: &renderParent, CreatedByID: &renderOwner, LinkCount: 2}, Intake: &c.intake}
 			w := &renderWorld{rows: map[uuid.UUID]app.WebhookRow{renderItem: renderRow(&renderOwner, false)}, grant: renderOwnOnly,
 				issue: &stored, attached: 3, now: renderMoment}
 			got, err := w.render().Issue(context.Background(), renderOwner, renderItem)
@@ -287,7 +286,7 @@ func TestAWebhookRenderFailsRatherThanGuess(t *testing.T) {
 			w := &renderWorld{rows: map[uuid.UUID]app.WebhookRow{renderItem: renderRow(&renderOther, false), renderComment: renderRow(&renderOther, false)},
 				grant: renderDecision, fail: c.fail, now: renderMoment}
 			if !c.missing {
-				w.issue, w.comment = &domain.Issue{ID: renderItem}, &domain.Comment{ID: renderComment}
+				w.issue, w.comment = &domain.Issue{IssueSummary: domain.IssueSummary{ID: renderItem}}, &domain.Comment{ID: renderComment}
 			}
 			var err error
 			var seen shared.RenderSeen

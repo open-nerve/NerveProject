@@ -14,7 +14,7 @@ import (
 // none changes nothing. Changes.None knows the change.
 func TestChangesOfTheCycle(t *testing.T) {
 	a, b := uuid.NewV7(), uuid.NewV7()
-	in, out := Issue{CycleID: &a}, Issue{}
+	in, out := Issue{IssueSummary: IssueSummary{CycleID: &a}}, Issue{}
 	for _, tt := range []struct {
 		name string
 		i    Issue

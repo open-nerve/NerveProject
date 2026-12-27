@@ -31,8 +31,12 @@ type Accounts interface {
 // later table reads an account's address this way and never through
 // Accounts (M3 design 3.6 convention 1).
 type PublicProfiles interface {
-	PublicProfiles(ctx context.Context, ids []uuid.UUID) ([]app.PublicProfile, error)
+	PublicProfiles(ctx context.Context, ids []uuid.UUID) ([]PublicProfile, error)
 }
+
+// PublicProfile is the value PublicProfiles hands over: bootstrap converts it
+// into workspace's, and issue's names.
+type PublicProfile = app.PublicProfile
 
 // CredentialLock is M2's credential lock (M2 design 3.5) as another module
 // takes it: LockCaller locks the caller's account row FOR NO KEY UPDATE
@@ -61,7 +65,7 @@ type CredentialCheck interface {
 // 6.6, step 2); CredentialLock and CredentialCheck are identity's own
 // protocol steps, on its store alone.
 type Provided struct {
-	ImageReferences ImageReferences
+	ImageReferences purge.Referrer
 	Purger          *purge.Purger
 	Accounts        Accounts
 	PublicProfiles  PublicProfiles
@@ -73,8 +77,8 @@ type Provided struct {
 func Provide(pool *pgxpool.Pool) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
-		ImageReferences: ImageReferences{rows: store},
-		Purger:          purge.New([]purge.Step{{Table: "api_tokens", Delete: store.PurgeAPITokens}}),
+		ImageReferences: store.ImageReferences(),
+		Purger:          store.Purger(),
 		Accounts:        store, PublicProfiles: store,
 		CredentialLock: callerLock{lock: credentialLock(store)}, CredentialCheck: credentialCheck(store),
 	}

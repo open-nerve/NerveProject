@@ -60,7 +60,7 @@ func (u *DeleteIssueRelation) Execute(ctx context.Context, id uuid.UUID) error {
 	case !found:
 		return domain.ErrRelationNotFound
 	}
-	w := write{issue: &r.IssueID, instead: &r.RelatedID, action: domain.ActionUpdate, notFound: domain.ErrRelationNotFound, archived: archivedRefusesLater}
+	w := eitherWrite{first: r.IssueID, second: r.RelatedID, action: domain.ActionUpdate, notFound: domain.ErrRelationNotFound, archived: archivedRefusesLater}
 	return u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		_, found, err := u.d.Relations.GetRelation(ctx, id)
 		switch {

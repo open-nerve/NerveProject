@@ -119,7 +119,7 @@ func (a *AssetAccess) Check(ctx context.Context, actor shared.Actor, q AssetRequ
 // inIntake reports whether q, its work item read as i, is an asset's write
 // on a work item in its project's intake (M7 design 3.6, P2c spec 2.2):
 // on the work item itself (AssetIssue), not on its comments, which keep
-// their rules, while it is in the intake (domain.Issue.InTriage), not
+// their rules, while it is in the intake (domain.IntakeFacts.InTriage), not
 // accepted. intake.update and its submitter rule decide such a write, and,
 // under the lock, the intake's toggle and its item's status (Check).
 func inIntake(q AssetRequest, i domain.Issue) bool {

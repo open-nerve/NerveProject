@@ -172,9 +172,13 @@ func eventTypes() []string {
 // (M8 design 4.3, M8 P2b spec §2.7), and the deliveries of a publication
 // are enqueued last, after every other subscriber's work in its
 // transaction (M8 design 6.2, M8 P2c spec §2.8).
-func eventSubscribers(issuePorts issue.Provided, assetPorts asset.Provided, notificationPorts notification.Provided,
-	navigationPorts navigation.Provided, webhookPorts webhook.Provided, inserter jobInserter) []shared.EventSubscriber {
-	return slices.Concat(issue.Subscribers(issuePorts, inserter), planning.Subscribers(inserter), asset.Subscribers(assetPorts, inserter),
-		notification.Subscribers(notificationPorts, inserter), navigation.Subscribers(navigationPorts, inserter),
-		webhook.Subscribers(webhookPorts, inserter))
+func eventSubscribers(p ports, inserter jobInserter) []shared.EventSubscriber {
+	return slices.Concat(
+		issue.Subscribers(p.issue, inserter),
+		planning.Subscribers(inserter),
+		asset.Subscribers(p.asset, inserter),
+		notification.Subscribers(p.notification, inserter),
+		navigation.Subscribers(p.navigation, inserter),
+		webhook.Subscribers(p.webhook, inserter),
+	)
 }

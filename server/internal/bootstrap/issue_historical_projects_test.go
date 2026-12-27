@@ -22,7 +22,7 @@ func TestHistoricalProjectsConversion(t *testing.T) {
 		{ID: first, Role: shared.RoleGuest, OwnOnly: true},
 		{ID: second, Role: shared.RoleMember},
 	}}
-	var p issue.ProjectPorts = issueProjects{projects: f}
+	var p issue.ProjectPorts = newIssueProjects(f.provided())
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	got, err := p.Historical(ctx, workspaceID, actorID)
@@ -59,7 +59,7 @@ func TestHistoricalProjectsComposition(t *testing.T) {
 		[]uuid.UUID{w.web, other}); err != nil {
 		t.Fatal(err)
 	}
-	var p issue.ProjectPorts = issueProjects{projects: project.Provide(w.pool, nil).IssueProjects}
+	var p issue.ProjectPorts = newIssueProjects(project.Provide(w.pool, nil))
 	got, err := p.Historical(context.Background(), w.acme, w.ids["wanda"])
 	want := []issue.VisibleProject{{ID: w.web, Role: shared.RoleGuest, OwnOnly: true}, {ID: other, Role: shared.RoleMember}}
 	if err != nil || !slices.Equal(got, want) {

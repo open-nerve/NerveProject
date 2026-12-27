@@ -65,9 +65,8 @@ var (
 // intakeListed is a work item i as a row of the intake list with the
 // intake row f, and the row's JSON: the list row's, rowJSON, with the
 // intake row's, intake.
-func intakeListed(i domain.Issue, f domain.IntakeFacts, rowJSON, intake string) (domain.Issue, string) {
-	i.Intake = &f
-	return i, strings.Replace(rowJSON, `"label_ids":`, `"intake":`+intake+`,"label_ids":`, 1)
+func intakeListed(i domain.Issue, f domain.IntakeFacts, rowJSON, intake string) (domain.IntakeIssue, string) {
+	return domain.IntakeIssue{IssueSummary: i.IssueSummary, Intake: f}, strings.Replace(rowJSON, `"label_ids":`, `"intake":`+intake+`,"label_ids":`, 1)
 }
 
 // GET goes to the use case for the caller and the path's project; the
@@ -86,9 +85,9 @@ func TestListIntakeIssues(t *testing.T) {
 		page app.IntakeIssuePage
 		want string
 	}{
-		{"none", app.IntakeIssuePage{Data: []domain.Issue{}}, `{"total":0,"data":[],"next_cursor":null}`},
-		{"the last page", app.IntakeIssuePage{Total: 2, Data: []domain.Issue{seven, eight}}, `{"total":2,"data":[` + sevenJSON + `,` + eightJSON + `],"next_cursor":null}`},
-		{"a page before another", app.IntakeIssuePage{Total: 3, Data: []domain.Issue{snoozed}, NextCursor: "next"},
+		{"none", app.IntakeIssuePage{Data: []domain.IntakeIssue{}}, `{"total":0,"data":[],"next_cursor":null}`},
+		{"the last page", app.IntakeIssuePage{Total: 2, Data: []domain.IntakeIssue{seven, eight}}, `{"total":2,"data":[` + sevenJSON + `,` + eightJSON + `],"next_cursor":null}`},
+		{"a page before another", app.IntakeIssuePage{Total: 3, Data: []domain.IntakeIssue{snoozed}, NextCursor: "next"},
 			`{"total":3,"data":[` + snoozedJSON + `],"next_cursor":"next"}`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

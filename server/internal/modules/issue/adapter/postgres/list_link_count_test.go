@@ -30,14 +30,11 @@ func checkLinkCountPages(t *testing.T, shape string) {
 		}
 	}
 	in := app.ListRead{ActorID: actor, Directories: app.ListDirectories{Projects: []app.VisibleProject{{ID: p.id}}, States: []app.ListState{{ID: p.state, Group: "backlog", Key: "backlog"}}}, Query: domain.ListQuery{Limit: 2}}
-	read := s.Flat
 	if shape != "flat" {
 		in.Query.GroupBy = "label_id"
-		read = s.Groups
 	}
 	if shape == "subgroups" || shape == "cell" {
 		in.Query.SubGroupBy = "assignee_id"
-		read = s.Subgroups
 	}
 	for _, order := range []domain.ListOrder{"link_count", "-link_count"} {
 		t.Run(string(order), func(t *testing.T) {
@@ -52,7 +49,7 @@ func checkLinkCountPages(t *testing.T, shape string) {
 			// First request exercises the nested, unselected group/cell projection.
 			var seen []uuid.UUID
 			for start := 0; start <= len(want); start += 2 {
-				rows, err := read(context.Background(), in)
+				rows, err := s.List(context.Background(), in)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -116,7 +113,7 @@ func checkLinkCellEnvelope(t *testing.T, s *postgresadapter.Store, in app.ListRe
 	for _, state := range in.Directories.States {
 		catalog.states = append(catalog.states, app.StateRef{ID: state.ID, Name: state.Key, Group: state.Group})
 	}
-	listing := app.NewListing(app.ListingDeps{Rows: s, States: catalog, Labels: catalog, Assignees: s, Profiles: catalog, Issues: s, Attachments: catalog})
+	listing := app.NewListing(app.ListingDeps{Answers: app.NewAnswers(s, catalog, nil), Rows: s, States: catalog, Labels: catalog, Assignees: s, Profiles: catalog})
 	page, err := listing.Read(context.Background(), app.ListingInput{ActorID: in.ActorID, Projects: in.Directories.Projects, Query: in.Query})
 	if err != nil || page.Total != 4 {
 		t.Fatal("cell page total", page, err)

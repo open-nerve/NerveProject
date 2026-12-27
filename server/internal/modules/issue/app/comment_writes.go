@@ -45,7 +45,7 @@ func (u *UpdateIssueComment) Execute(ctx context.Context, id uuid.UUID, html str
 	if !found {
 		return domain.Comment{}, domain.ErrCommentNotFound
 	}
-	w := write{issue: &current.IssueID, action: domain.ActionWriteComment, notFound: domain.ErrCommentNotFound}
+	w := issueWrite{issue: current.IssueID, action: domain.ActionWriteComment, notFound: domain.ErrCommentNotFound}
 	w.check = commentCheck(u.d.Comments, id, actor.UserID, false, &current)
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		q := ContentBindRequest{ActorID: actor.UserID,
@@ -138,7 +138,7 @@ func (u *DeleteIssueComment) Execute(ctx context.Context, id uuid.UUID) error {
 	if !found {
 		return domain.ErrCommentNotFound
 	}
-	w := write{issue: &current.IssueID, action: domain.ActionWriteComment, notFound: domain.ErrCommentNotFound}
+	w := issueWrite{issue: current.IssueID, action: domain.ActionWriteComment, notFound: domain.ErrCommentNotFound}
 	w.check = commentCheck(u.d.Comments, id, actor.UserID, true, &current)
 	return u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		at := u.d.Clock.Now()

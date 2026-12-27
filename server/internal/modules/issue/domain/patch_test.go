@@ -108,8 +108,8 @@ func TestChangesOf(t *testing.T) {
 	ann, ben, cat, dan := people[0], people[1], people[2], people[3]
 	bug, ui, ux := tags[0], tags[1], tags[2]
 	todo, done, up, top := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	i := Issue{Name: "Fix", StateID: todo, Priority: PriorityHigh, StartDate: october(12), ParentID: ptr(up),
-		AssigneeIDs: []uuid.UUID{ann, ben}, LabelIDs: []uuid.UUID{bug, ui}}
+	i := Issue{IssueSummary: IssueSummary{Name: "Fix", StateID: todo, Priority: PriorityHigh, StartDate: october(12), ParentID: ptr(up),
+		AssigneeIDs: []uuid.UUID{ann, ben}, LabelIDs: []uuid.UUID{bug, ui}}}
 	set := func(ids ...uuid.UUID) *[]uuid.UUID { return &ids }
 	tests := []struct {
 		name string
@@ -140,7 +140,7 @@ func TestChangesOf(t *testing.T) {
 			t.Errorf("%s: ChangesOf() = %+v, want %+v", tt.name, got, tt.want)
 		}
 	}
-	orphan := Issue{Name: "Fix", StateID: todo}
+	orphan := Issue{IssueSummary: IssueSummary{Name: "Fix", StateID: todo}}
 	if got := ChangesOf(orphan, IssuePatch{SetParentID: true}); !reflect.DeepEqual(got, Changes{}) {
 		t.Errorf("no parent taken away from a work item under none: ChangesOf() = %+v, want nothing", got)
 	}

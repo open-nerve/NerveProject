@@ -30,11 +30,14 @@ type NewComment struct {
 	AttachmentIDs []uuid.UUID
 }
 
+// maxCommentAttachments is how many files a new comment takes.
+const maxCommentAttachments = 100
+
 func CheckNewComment(in NewComment) error {
 	if err := CheckCommentHTML(in.HTML); err != nil {
 		return err
 	}
-	return invalid(checkIDs("attachment_ids", in.AttachmentIDs, 100)...)
+	return invalid(checkIDs("attachment_ids", in.AttachmentIDs, maxCommentAttachments)...)
 }
 
 // CheckCommentHTML checks the input before sanitization or any read.

@@ -77,12 +77,12 @@ type ArchiveIssueUseCase interface {
 
 // ListSubIssuesUseCase is app.ListSubIssues.
 type ListSubIssuesUseCase interface {
-	Execute(ctx context.Context, id uuid.UUID) ([]domain.Issue, error)
+	Execute(ctx context.Context, id uuid.UUID) ([]domain.IssueSummary, error)
 }
 
 // AddSubIssuesUseCase is app.AddSubIssues.
 type AddSubIssuesUseCase interface {
-	Execute(ctx context.Context, id uuid.UUID, ids []uuid.UUID) ([]domain.Issue, error)
+	Execute(ctx context.Context, id uuid.UUID, ids []uuid.UUID) ([]domain.IssueSummary, error)
 }
 
 // ListIssueRelationsUseCase is app.ListIssueRelations.
@@ -172,7 +172,7 @@ type ListIssuesUseCase interface {
 
 // SearchIssuesUseCase searches the caller's ordinary visible projects.
 type SearchIssuesUseCase interface {
-	Execute(context.Context, string, map[string][]string) ([]domain.Issue, error)
+	Execute(context.Context, string, map[string][]string) ([]domain.IssueSummary, error)
 }
 
 // UseCases are the use cases behind the module's operations.

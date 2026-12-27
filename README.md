@@ -359,11 +359,9 @@ rm compose.override.yaml && docker compose up -d --wait
 | `jobs` | `default_workers`、`periodic_workers`、`webhook_workers`、`shutdown_timeout` | 后台任务（River）各队列的 worker 数、停机时等任务的时长 | “后台任务与自动归档”“数据库的连接数”“停机” |
 | `workspace` | `creation_enabled` | 能否经接口建工作区 | “建工作区” |
 | `instance` | `source_url` | 运行的构建的源码地址：帮助菜单的“源代码”与 `GET /api/v0/instance` 的 `source_url` | “源码地址” |
-| `cleanup` | `purge_after`、`purge_interval`、`purge_batch`、`expire_logs_interval`、`expire_logs_batch`、`expire_logs_budget` | 软删的行的物理清理、过期记录的清理 | “后台删除、保留与冻结”“接口调用日志” |
-| `issue` | `trim_versions_interval`、`delete_batch`、`delete_budget`、`auto_archive_interval`、`write_gate.per_project`、`write_gate.max_wait`、`write_gate.max_queue` | 工作项的维护任务与写闸门 | “后台删除、保留与冻结”“工作项的写闸门” |
-| `planning` | `delete_batch`、`delete_budget`、`freeze_interval` | 迭代与模块的删除行、已结束迭代的冻结 | “后台删除、保留与冻结” |
-| `notification` | `delete_batch`、`delete_budget` | 通知的删除行 | “后台删除、保留与冻结”“通知表不设保留期” |
-| `navigation` | `delete_batch`、`delete_budget` | 视图、收藏与最近访问的删除行 | “后台删除、保留与冻结” |
+| `cleanup` | `purge_after`、`purge_interval`、`purge_batch`、`delete_batch`、`delete_budget`、`expire_logs_interval`、`expire_logs_batch`、`expire_logs_budget` | 已删除的项目与工作区名下的行的软删、软删的行的物理清理、过期记录的清理 | “后台删除、保留与冻结”“接口调用日志” |
+| `issue` | `trim_versions_interval`、`auto_archive_interval`、`write_gate.per_project`、`write_gate.max_wait`、`write_gate.max_queue` | 工作项的维护任务与写闸门 | “后台删除、保留与冻结”“工作项的写闸门” |
+| `planning` | `freeze_interval` | 已结束迭代的冻结 | “后台删除、保留与冻结” |
 | `files` | `upload_ttl`、`operation_timeout`、`cleanup_interval`、`cleanup_batch`、`cleanup_budget`、`size_limit`、`driver`、`local.root`、`s3.endpoint`、`s3.region`、`s3.bucket`、`s3.prefix`、`s3.path_style`、`s3.access_key_id`、`s3.access_key_id_file`、`s3.secret_access_key`、`s3.secret_access_key_file`、`s3.session_token`、`s3.session_token_file`、`min_transfer_bytes_per_second`、`transfer_grace`、`transfer_idle_timeout`、`max_transfer_duration`、`max_concurrent_uploads`、`upload_rate`、`max_concurrent_reads`、`read_rate` | 上传与清理、文件大小的上限、存储（本地或 S3）、传输的速率与期限、上传与读取各自的并发与限流 | “本地文件存储”“S3 存储” |
 | `log` | `level`、`format` | 日志的级别与格式 | “日志” |
 <!-- config-reference:end -->
@@ -378,23 +376,17 @@ rm compose.override.yaml && docker compose up -d --wait
 
 - **后台任务的失败**：每次失败记一条日志，还会再试的是 WARN `job failed; trying again`，放弃了的是 ERROR `job failed; given up`（任务里出了 panic 时是 `job panicked`，带调用栈）。都写明任务的种类（`kind`）、编号（`job_id`，即 `river_job` 的 `id`，参数在那一行的 `args` 里）、第几次、上限与原因。周期任务不与自己重叠：默认每天一次的三个（自动归档、描述版本保留、物理清理）失败之后约 6 分钟内一共试 5 次，别的只试一次；次数用完就等下一个间隔，从头再来。进程被强杀时没跑完的任务不记日志：River 之后把它们救回，次数用完的就放弃（“停机”），`river_job` 那一行的 `errors` 里写着 `Stuck job rescued by JobRescuer`。
 
-- **后台删除、保留与冻结（M4/P9、M6/P1、M6/P4、M7/P1b、M7/P3b）**：以下十三项支持同名环境覆盖；test的三个周期间隔（`cleanup.purge_interval`、`issue.trim_versions_interval`、`planning.freeze_interval`）为2s，其他默认值与基础配置相同。启动会记录有效配置，非法值启动失败。
+- **后台删除、保留与冻结（M4/P9、M6/P1、M6/P4、M7/P1b、M7/P3b）**：以下七项支持同名环境覆盖；test的三个周期间隔（`cleanup.purge_interval`、`issue.trim_versions_interval`、`planning.freeze_interval`）为2s，其他默认值与基础配置相同。启动会记录有效配置，非法值启动失败。
 
   | 配置 | 默认 | 环境变量 | 合法值 |
   |---|---|---|---|
   | `cleanup.purge_after` | `1440h`（60天） | `NERVE_CLEANUP__PURGE_AFTER` | `≥1h5m`（签出的文件地址最长的期限） |
   | `cleanup.purge_interval` | `24h` | `NERVE_CLEANUP__PURGE_INTERVAL` | `≥1s` |
   | `cleanup.purge_batch` | `1000` | `NERVE_CLEANUP__PURGE_BATCH` | `1..2147483647` |
+  | `cleanup.delete_batch` | `1000` | `NERVE_CLEANUP__DELETE_BATCH` | `1..2147483647` |
+  | `cleanup.delete_budget` | `45s` | `NERVE_CLEANUP__DELETE_BUDGET` | `>0`且`≤4m` |
   | `issue.trim_versions_interval` | `24h` | `NERVE_ISSUE__TRIM_VERSIONS_INTERVAL` | `≥1s` |
-  | `issue.delete_batch` | `1000` | `NERVE_ISSUE__DELETE_BATCH` | `1..2147483647` |
-  | `issue.delete_budget` | `45s` | `NERVE_ISSUE__DELETE_BUDGET` | `>0`且`≤4m` |
-  | `planning.delete_batch` | `1000` | `NERVE_PLANNING__DELETE_BATCH` | `1..2147483647` |
-  | `planning.delete_budget` | `45s` | `NERVE_PLANNING__DELETE_BUDGET` | `>0`且`≤4m` |
   | `planning.freeze_interval` | `1h` | `NERVE_PLANNING__FREEZE_INTERVAL` | `≥1s` |
-  | `notification.delete_batch` | `1000` | `NERVE_NOTIFICATION__DELETE_BATCH` | `1..2147483647` |
-  | `notification.delete_budget` | `45s` | `NERVE_NOTIFICATION__DELETE_BUDGET` | `>0`且`≤4m` |
-  | `navigation.delete_batch` | `1000` | `NERVE_NAVIGATION__DELETE_BATCH` | `1..2147483647` |
-  | `navigation.delete_budget` | `45s` | `NERVE_NAVIGATION__DELETE_BUDGET` | `>0`且`≤4m` |
 
   `cleanup.purge_deleted` 是一个无参周期任务，一次读取业务时钟固定截止点，依次调用asset→notification→navigation→issue→planning→project→workspace→identity。每表按id键集分批、每批独立提交，只选择 `deleted_at < cutoff`；精确截止点和较新的直接候选保留。父行的CASCADE可带走仍活或较新的子行。不物理删除账户；会话仍由原会话清理任务负责。
 
@@ -402,13 +394,13 @@ rm compose.override.yaml && docker compose up -d --wait
 
   `issue.trim_description_versions` 对每个未删除项目分别加N锁、开事务；已归档项目和工作项仍参与。只保留活工作项的活版本按 `last_saved_at DESC,id DESC` 排序的最新20条，不产生审计改写、动态或事件。软删版本由purge回收。
 
-  项目/工作区DELETE在原事务同步完成M3行，并投递 `issue.delete_rows`；每个本次删除项目一条project任务，工作区另投一条workspace_drafts任务（零项目也投，更早删除的项目不重归属）。提交后即使issue行尚未分批软删，相关API已不可见；204不表示后台任务全部完成。任务始终沿用原请求At/By。同一事务里还为每个本次删除项目投递一条 `planning.delete_rows`（参数为项目id与原At/By），按 `planning.delete_batch` 分批软删该项目的迭代、模块、模块成员、模块链接与迭代页、模块页的个人偏好（`cycles → modules → module_members → module_links → cycle_user_properties → module_user_properties`，父先于子），不取项目锁，超出 `planning.delete_budget` 时由River续跑；工作项在迭代、模块里的归属（`cycle_issues`、`module_issues`）是issue的表，随 `issue.delete_rows` 软删。
+  项目/工作区DELETE在原事务同步完成M3行，并投递 `issue.delete_rows`；每个本次删除项目一条project任务，工作区另投一条workspace_drafts任务（零项目也投，更早删除的项目不重归属）。提交后即使issue行尚未分批软删，相关API已不可见；204不表示后台任务全部完成。任务始终沿用原请求At/By。同一事务里还为每个本次删除项目投递一条 `planning.delete_rows`（参数为项目id与原At/By），按 `cleanup.delete_batch` 分批软删该项目的迭代、模块、模块成员、模块链接与迭代页、模块页的个人偏好（`cycles → modules → module_members → module_links → cycle_user_properties → module_user_properties`，父先于子），不取项目锁，超出 `cleanup.delete_budget` 时由River续跑；工作项在迭代、模块里的归属（`cycle_issues`、`module_issues`）是issue的表，随 `issue.delete_rows` 软删。
 
-  `notification.fanout`（M7/P1b）在 `default` 队列：工作项、评论、链接、关联、附件的写与自动归档有可通知的变化时，订阅者在写的同一事务里投递（一次发布的一批事件一次批量插入），参数是事件本身，描述与评论的 HTML 置空；nerve 自己的写（自动归档）的任务以最低优先级插入，几万个的积压在后台排空（每 100 毫秒至多取 `jobs.default_workers` 个）时，人的写的通知与别的任务排在它前面；别的任务持续到得比排空快时它们一直等，之后照常发出。任务先以 `FOR SHARE` 锁工作项行（已删除则什么都不写），之后只做不加锁的读，按此刻的 `issue.read` 与只看自己复核收件人，一条 `INSERT … ON CONFLICT DO NOTHING` 写出 `notifications`，重试不多写；超时30秒、最多5次；等锁超过 `database.lock_timeout` 时出错交River重试。工作项删除在原事务软删它的通知；项目/工作区删除为每个项目投一条 `notification.delete_rows`：先等该项目的工作项都被 `issue.delete_rows` 软删（每500毫秒snooze一次，以任务的创建时刻计满1小时仍未删完就报错交River退避），再按 `notification.delete_batch` 分批软删，超出 `notification.delete_budget` 时续跑。见 [P1b spec](docs/v0/M7-collaboration/specs/P1b-notification-core.md) §2.8、§2.9。
+  `notification.fanout`（M7/P1b）在 `default` 队列：工作项、评论、链接、关联、附件的写与自动归档有可通知的变化时，订阅者在写的同一事务里投递（一次发布的一批事件一次批量插入），参数是事件本身，描述与评论的 HTML 置空；nerve 自己的写（自动归档）的任务以最低优先级插入，几万个的积压在后台排空（每 100 毫秒至多取 `jobs.default_workers` 个）时，人的写的通知与别的任务排在它前面；别的任务持续到得比排空快时它们一直等，之后照常发出。任务先以 `FOR SHARE` 锁工作项行（已删除则什么都不写），之后只做不加锁的读，按此刻的 `issue.read` 与只看自己复核收件人，一条 `INSERT … ON CONFLICT DO NOTHING` 写出 `notifications`，重试不多写；超时30秒、最多5次；等锁超过 `database.lock_timeout` 时出错交River重试。工作项删除在原事务软删它的通知；项目/工作区删除为每个项目投一条 `notification.delete_rows`：先等该项目的工作项都被 `issue.delete_rows` 软删（每500毫秒snooze一次，以任务的创建时刻计满1小时仍未删完就报错交River退避），再按 `cleanup.delete_batch` 分批软删，超出 `cleanup.delete_budget` 时续跑。见 [P1b spec](docs/v0/M7-collaboration/specs/P1b-notification-core.md) §2.8、§2.9。
 
-  已存视图、收藏与最近访问（M7/P3b、P3c、P3d）：项目/工作区删除在同一事务为每个本次删除项目投一条 `navigation.delete_rows`（参数为范围 `project`、项目id与原At/By），工作区另投一条范围 `workspace` 的（只删不属于项目的行：工作区视图、文件夹与工作区视图的收藏，零项目也投）；任务按表的步骤删，项目范围依次为视图、收藏、最近访问，工作区那一步先文件夹、后条目；不等工作项、不取项目或工作区的锁，按 `navigation.delete_batch` 以id升序分批加锁软删（已被连带软删的行不改写），超出 `navigation.delete_budget` 时续跑。迭代、模块的删除与归档、项目的归档、视图的删除在原事务里软删所有人对目标的收藏；工作项删除在原事务里软删所有人指向它的最近访问。见 [P3b spec](docs/v0/M7-collaboration/specs/P3b-views.md) §2.7、[P3c spec](docs/v0/M7-collaboration/specs/P3c-favorites.md) §2.6、[P3d spec](docs/v0/M7-collaboration/specs/P3d-recents.md) §2.6。
+  已存视图、收藏与最近访问（M7/P3b、P3c、P3d）：项目/工作区删除在同一事务为每个本次删除项目投一条 `navigation.delete_rows`（参数为范围 `project`、项目id与原At/By），工作区另投一条范围 `workspace` 的（只删不属于项目的行：工作区视图、文件夹与工作区视图的收藏，零项目也投）；任务按表的步骤删，项目范围依次为视图、收藏、最近访问，工作区那一步先文件夹、后条目；不等工作项、不取项目或工作区的锁，按 `cleanup.delete_batch` 以id升序分批加锁软删（已被连带软删的行不改写），超出 `cleanup.delete_budget` 时续跑。迭代、模块的删除与归档、项目的归档、视图的删除在原事务里软删所有人对目标的收藏；工作项删除在原事务里软删所有人指向它的最近访问。见 [P3b spec](docs/v0/M7-collaboration/specs/P3b-views.md) §2.7、[P3c spec](docs/v0/M7-collaboration/specs/P3c-favorites.md) §2.6、[P3d spec](docs/v0/M7-collaboration/specs/P3d-recents.md) §2.6。
 
-  删除预算采用monotonic运行时钟；还有候选时以 `JobSnooze(0)` 继续，不消耗真实失败attempt。worker超时为预算+5s，真实错误按River默认最多25次尝试。数据库阻塞不承诺必在额外5s内结束。任务失败/耗尽后窗口仍隐藏；超过保留期的父project/workspace物理清理可通过CASCADE回收子链，迟到任务无害。迟到软删与父purge恰好交叠允许原40P01交River重试收敛，不承诺全系统无死锁。
+  删除预算采用monotonic运行时钟；到预算就停在下一批之前，不先问还有没有剩余，以 `JobSnooze(0)` 让下一次运行接着做，不消耗真实失败attempt。worker超时为预算+5s，真实错误按River默认最多25次尝试。数据库阻塞不承诺必在额外5s内结束。任务失败/耗尽后窗口仍隐藏；超过保留期的父project/workspace物理清理可通过CASCADE回收子链，迟到任务无害。迟到软删与父purge恰好交叠允许原40P01交River重试收敛，不承诺全系统无死锁。
 
   六配置、runtime角色、失败/窗口及实测入口见 [P9 review](docs/v0/M4-issue-core/reviews/P9-purge-review.md)。六项目各660000行的规模原件和全部160个存活邻居读写样本见 [P9 spec附录B](docs/v0/M4-issue-core/specs/P9-purge.md)；数据只代表记录的机器/数据库/池/缓存与observer条件，M8继续承担部署与超目标规模评估。
 

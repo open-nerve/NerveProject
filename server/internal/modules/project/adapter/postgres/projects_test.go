@@ -77,7 +77,7 @@ func TestCreateProjectStoresTheRow(t *testing.T) {
 // The four values of logo_props the CHECK accepts (M3 design 4.6), and the
 // web app's create body, come back as they were stored: no icon, an emoji
 // only, an icon only, every key, and an emoji in use
-// (core/components/projects/create/utils.ts:14-19).
+// (core/components/project/create/utils.ts:14-19).
 func TestCreateProjectKeepsTheLogo(t *testing.T) {
 	s, pool := newStore(t)
 	alice := newAccount(t, pool, "alice@corp.com")

@@ -32,7 +32,7 @@ type DraftReader interface {
 type DraftListRead struct {
 	WorkspaceID, ActorID uuid.UUID
 	ProjectIDs           []uuid.UUID
-	After                *domain.DraftCursor
+	After                *domain.RowCursor
 	Limit                int
 }
 

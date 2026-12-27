@@ -60,6 +60,8 @@ cleanup:
   purge_after: 1440h
   purge_interval: 24h
   purge_batch: 1000
+  delete_batch: 1000
+  delete_budget: 45s
   expire_logs_interval: 1h
   expire_logs_batch: 1000
   expire_logs_budget: 30s
@@ -67,23 +69,13 @@ webhook: {delivery_enabled: true, retry_delays: [1m, 5m, 30m, 2h, 6h], disable_a
 audit: {retention: 720h}
 issue:
   trim_versions_interval: 24h
-  delete_batch: 1000
-  delete_budget: 45s
   auto_archive_interval: 24h
   write_gate:
     per_project: 2
     max_wait: 2s
     max_queue: 64
 planning:
-  delete_batch: 1000
-  delete_budget: 45s
   freeze_interval: 1h
-notification:
-  delete_batch: 1000
-  delete_budget: 45s
-navigation:
-  delete_batch: 1000
-  delete_budget: 45s
 files:
   upload_ttl: 15m
   operation_timeout: 10s

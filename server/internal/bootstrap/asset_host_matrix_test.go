@@ -29,7 +29,7 @@ func assetOwners(w issueWorld) assetHostAccess {
 	auth := access.New(access.Deps{WorkspaceRoles: wp.WorkspaceRoles, ProjectAccess: accessProjects{projects: pp.ProjectAccess}})
 	ws := workspace.New(workspace.Deps{Pool: w.pool, Authorizer: auth})
 	pr := project.New(project.Deps{Pool: w.pool, Authorizer: auth})
-	is := issue.New(issue.Deps{AttachmentReader: attachmentCounterOn(w.pool), AttachmentCounter: attachmentCounterOn(w.pool), Pool: w.pool, Authorizer: auth, Projects: issueProjects{projects: pp.IssueProjects}, Workspaces: issueWorkspaces{directory: wp.WorkspaceDirectory}, Logger: slog.New(slog.DiscardHandler)})
+	is := issue.New(issue.Deps{AttachmentReader: attachmentCounterOn(w.pool), AttachmentCounter: attachmentCounterOn(w.pool), Pool: w.pool, Authorizer: auth, Projects: newIssueProjects(pp), Workspaces: workspaceIDs{directory: wp.WorkspaceDirectory}, Logger: slog.New(slog.DiscardHandler)})
 	return assetHostAccess{ws.AssetAccess(), pr.AssetAccess(), is.AssetAccess()}
 }
 
@@ -42,7 +42,7 @@ func checkAssetOwner(t *testing.T, w issueWorld, a assetHostAccess, actor shared
 			}
 		}
 		if h.ProjectID != uuid.Nil() {
-			if _, err := (assetProjectLocks{project.Provide(w.pool, nil).IssueProjects}).LockMany(ctx, []uuid.UUID{h.ProjectID}); err != nil {
+			if _, err := (assetProjectLocks{project.Provide(w.pool, nil).Projects}).LockMany(ctx, []uuid.UUID{h.ProjectID}); err != nil {
 				return err
 			}
 		}
@@ -186,7 +186,7 @@ func TestAssetHostAccessRealMatrix(t *testing.T) {
 		}
 	})
 	t.Run("asset gate rejects an existing transaction", func(t *testing.T) {
-		g := forAssetWrites(newWriteGate(config.WriteGateConfig{PerProject: 1, MaxQueue: 1, MaxWait: time.Second}))
+		g := outermostGate{gate: newWriteGate(config.WriteGateConfig{PerProject: 1, MaxQueue: 1, MaxWait: time.Second})}
 		if err := postgres.NewTxManager(w.pool, time.Second).WithinTx(pgtest.Soon(t), func(ctx context.Context) error {
 			leave, err := g.Enter(ctx, w.web)
 			if err == nil {

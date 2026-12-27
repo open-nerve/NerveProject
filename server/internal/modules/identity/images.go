@@ -2,6 +2,10 @@ package identity
 
 import "github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
 
-type ProfileImageChanges = app.ProfileImageChanges
-type ProfileImageReference = app.ProfileImageReference
-type ImageURL = app.ImageURL
+// The values of the image ports of Deps, which bootstrap converts to and from
+// the asset module's.
+type (
+	ProfileImageChanges   = app.ProfileImageChanges
+	ProfileImageReference = app.ProfileImageReference
+	ImageURL              = app.ImageURL
+)

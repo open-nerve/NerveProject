@@ -74,7 +74,7 @@ func newRecents() *recents {
 	s.projectTargets[attic] = app.ProjectTarget{WorkspaceID: acme, Name: "Attic", Identifier: "ATTIC", Archived: true}
 	s.projectTargets[lobby] = app.ProjectTarget{WorkspaceID: acme, Name: "Lobby", Identifier: "LOBBY"}
 	s.projectTargets[site] = app.ProjectTarget{WorkspaceID: beta, Name: "Site", Identifier: "SITE"}
-	s.grants[acme] = []app.ProjectGrant{{ProjectID: web}, {ProjectID: ops}, {ProjectID: attic}}
+	s.grants[acme] = []shared.ProjectGrant{{ProjectID: web}, {ProjectID: ops}, {ProjectID: attic}}
 	s.decide = func(_ shared.Action, t shared.Target, _ bool) (shared.Grant, error) {
 		if t.WorkspaceID == beta {
 			return shared.Grant{}, shared.ErrNotVisible
@@ -107,12 +107,12 @@ func (r *recents) IssuePlaces(_ context.Context, ids []uuid.UUID) (map[uuid.UUID
 
 // IssueSummaries mirrors issue's NavigationIssues: the undeleted work items among ids in a project among grants that the
 // guest rule, by the grant there, does not hide from reader.
-func (r *recents) IssueSummaries(_ context.Context, reader uuid.UUID, grants []app.ProjectGrant, ids []uuid.UUID) (map[uuid.UUID]app.IssueSummary, error) {
+func (r *recents) IssueSummaries(_ context.Context, reader uuid.UUID, grants []shared.ProjectGrant, ids []uuid.UUID) (map[uuid.UUID]app.IssueSummary, error) {
 	r.log("issue summaries %s", r.idsOf(ids))
 	out := map[uuid.UUID]app.IssueSummary{}
 	for _, id := range ids {
 		i, found := r.issues[id]
-		at := slices.IndexFunc(grants, func(g app.ProjectGrant) bool { return g.ProjectID == i.place.ProjectID })
+		at := slices.IndexFunc(grants, func(g shared.ProjectGrant) bool { return g.ProjectID == i.place.ProjectID })
 		if found && at >= 0 && (!grants[at].OwnOnly || i.creator == reader) {
 			out[id] = i.summary
 		}

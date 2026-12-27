@@ -37,7 +37,7 @@ func (f *fakeProjectList) Execute(ctx context.Context, id uuid.UUID, raw map[str
 var projectListPath = "/api/v0/projects/" + webID.String() + "/issues"
 
 func TestIssueListEnvelope(t *testing.T) {
-	row := []domain.Issue{webSeven, webEight}
+	row := []domain.IssueSummary{webSeven.IssueSummary, webEight.IssueSummary}
 	for _, tt := range []struct {
 		name, query string
 		page        app.IssueListPage
@@ -45,9 +45,9 @@ func TestIssueListEnvelope(t *testing.T) {
 	}{
 		{"flat empty", "", app.IssueListPage{}, `{"total":0,"data":[],"next_cursor":null}`},
 		{"flat rows", "", app.IssueListPage{Total: 2, Data: row, NextCursor: "next"}, `{"total":2,"data":[` + webSevenJSON + `,` + webEightJSON + `],"next_cursor":"next"}`},
-		{"groups empty", "?group_by=priority", app.IssueListPage{}, `{"total":0,"groups":[]}`},
+		{"groups empty", "?group_by=priority", app.IssueListPage{Groups: []app.IssueListGroup{}}, `{"total":0,"groups":[]}`},
 		{"groups", "?group_by=priority", app.IssueListPage{Total: 2, Groups: []app.IssueListGroup{{Key: "high", Total: 2, Data: row}}}, `{"total":2,"groups":[{"key":"high","total":2,"data":[` + webSevenJSON + `,` + webEightJSON + `],"next_cursor":null}]}`},
-		{"lanes empty", "?group_by=priority&sub_group_by=label_id", app.IssueListPage{}, `{"total":0,"groups":[],"subgroup_totals":[]}`},
+		{"lanes empty", "?group_by=priority&sub_group_by=label_id", app.IssueListPage{Groups: []app.IssueListGroup{}, SubgroupTotals: []app.ListTotal{}}, `{"total":0,"groups":[],"subgroup_totals":[]}`},
 		{"lanes", "?group_by=priority&sub_group_by=label_id", app.IssueListPage{Total: 2, Groups: []app.IssueListGroup{{Key: "high", Total: 2, Subgroups: []app.IssueListGroup{{Key: "none", Total: 2, Data: row, NextCursor: "next"}}}}, SubgroupTotals: []app.ListTotal{{Key: "none", Total: 2}}}, `{"total":2,"groups":[{"key":"high","total":2,"subgroups":[{"key":"none","total":2,"data":[` + webSevenJSON + `,` + webEightJSON + `],"next_cursor":"next"}]}],"subgroup_totals":[{"key":"none","total":2}]}`},
 		{"group continuation", "?group_by=priority&group_key=high", app.IssueListPage{}, `{"total":0,"data":[],"next_cursor":null}`},
 		{"cell continuation", "?group_by=priority&sub_group_by=label_id&group_key=high&sub_group_key=none", app.IssueListPage{Total: 2, Data: row}, `{"total":2,"data":[` + webSevenJSON + `,` + webEightJSON + `],"next_cursor":null}`},

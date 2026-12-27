@@ -102,9 +102,9 @@ func testIssueLinkPrecheckResources(t *testing.T) {
 	waitUniqueLinkCrawl(t, w, link)
 	one := poolOfOne(t, w.pool.Config().ConnString())
 	store := issuepg.New(one)
-	projects := issueProjects{projects: project.Provide(one, nil).IssueProjects}
+	projects := newIssueProjects(project.Provide(one, nil))
 	resources := &collaborationWriteResources{}
-	locks := issueapp.NewLocks(projects, store, authorizerOn(one), resources, resources, attachmentCounterOn(one), clock.System{})
+	locks := issueapp.NewLocks(projects, store, authorizerOn(one), resources, resources)
 	// The fixture's notification fan-outs lock work items' rows FOR SHARE and,
 	// inserting, acme's and Web's FOR KEY SHARE: one still running as the
 	// tables are locked in turn would deadlock with them (R10).

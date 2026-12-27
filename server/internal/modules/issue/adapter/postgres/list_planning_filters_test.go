@@ -86,13 +86,12 @@ func TestIssueListPlanningFilters(t *testing.T) {
 	} {
 		for _, form := range []struct {
 			name            string
-			read            func(context.Context, app.ListRead) ([]app.ListRecord, error)
 			group, subgroup domain.ListGroup
-		}{{"flat", s.Flat, "", ""}, {"groups", s.Groups, "priority", ""}, {"subgroups", s.Subgroups, "priority", "state_group"}} {
+		}{{"flat", "", ""}, {"groups", "priority", ""}, {"subgroups", "priority", "state_group"}} {
 			t.Run(tc.name+"/"+form.name, func(t *testing.T) {
 				read := in(tc.filters)
 				read.Query.GroupBy, read.Query.SubGroupBy = form.group, form.subgroup
-				rows, err := form.read(ctx, read)
+				rows, err := s.List(ctx, read)
 				if err != nil {
 					t.Fatal(err)
 				}

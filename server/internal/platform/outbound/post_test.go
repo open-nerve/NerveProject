@@ -49,7 +49,7 @@ func newPostFixture(t *testing.T, answer func(n int) string) *postFixture {
 		_, _ = io.WriteString(w, "victim")
 	}))
 	t.Cleanup(victim.Close)
-	client, err := newClient(Options{AllowCIDRs: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}, Version: "test-version", ExactLocal: true}, dependencies{
+	client, err := newClient(Options{AllowCIDRs: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}, UserAgent: "Nerve/test-version", ExactLocal: true}, dependencies{
 		resolver: resolverFunc(func(ctx context.Context, network, name string) ([]netip.Addr, error) {
 			deadline, _ := ctx.Deadline()
 			f.mutex.Lock()

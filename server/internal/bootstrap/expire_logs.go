@@ -14,7 +14,7 @@ import (
 
 // expireLogsKind is the kind of the job that deletes the logs past their
 // retention, and the id of its schedule (M8 design 4.3, M8 P2c spec §2.7,
-// R16): publishSnapshot tells a periodic job by it.
+// R16).
 const expireLogsKind = "cleanup.expire_logs"
 
 // logExpirer deletes, in one statement committed on its own, at most batch

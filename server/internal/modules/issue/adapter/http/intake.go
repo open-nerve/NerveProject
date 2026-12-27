@@ -44,7 +44,7 @@ func (h handler) TriageIntakeIssue(ctx context.Context, req gen.TriageIntakeIssu
 // intakeOf is a work item's intake row f as its detail shows it (M7 P2a
 // spec 2.8): null for none, else as issueIntake shows it. Which of them
 // the caller is answered, at which moment, is the use case's
-// (Locks.seenOne).
+// (Answers.seenOne).
 func intakeOf(f *domain.IntakeFacts) nullable.Nullable[gen.IssueIntake] {
 	if f == nil {
 		return nullable.NewNullNullable[gen.IssueIntake]()

@@ -14,12 +14,12 @@ import (
 
 // listOver is listSubIssues over w's ports.
 func listOver(w *world) *app.ListSubIssues {
-	return app.NewListSubIssues(w.locks, w.issues, fakeTx{log: w.log})
+	return app.NewListSubIssues(w.locks, w.answers, w.issues, fakeTx{log: w.log})
 }
 
 // addOver is addSubIssues over w's ports.
 func addOver(w *world) *app.AddSubIssues {
-	return app.NewAddSubIssues(app.AddSubIssuesDeps{Events: discardEvents{}, Locks: w.locks, Issues: w.issues, Clock: clockAt{at: clockNow, log: w.log}})
+	return app.NewAddSubIssues(app.AddSubIssuesDeps{Events: discardEvents{}, Locks: w.locks, Answers: w.answers, Issues: w.issues, Clock: clockAt{at: clockNow, log: w.log}})
 }
 
 // putUnder stores the work item i of w's store under the work item
@@ -47,15 +47,15 @@ func TestListSubIssuesReadsTheSubItemsTheCallerSees(t *testing.T) {
 		grant    shared.Grant
 		archived bool
 		whose    string
-		items    func(k kin) []domain.Issue // as the store answers them
-		want     []int                      // their counts
+		items    func(k kin) []domain.IssueSummary // as the store answers them
+		want     []int                             // their counts
 	}{
 		{"an admin", shared.Grant{ProjectRole: shared.RoleAdmin}, false, "anyone's",
-			func(k kin) []domain.Issue { return []domain.Issue{k.top, k.up} }, []int{3, 2}},
+			func(k kin) []domain.IssueSummary { return []domain.IssueSummary{k.top.IssueSummary, k.up.IssueSummary} }, []int{3, 2}},
 		{"an admin, of an archived work item", shared.Grant{ProjectRole: shared.RoleAdmin}, true, "anyone's",
-			func(k kin) []domain.Issue { return []domain.Issue{k.top, k.up} }, []int{3, 2}},
-		{"a guest who sees her own", ownOnly, false, alice.String() + "'s", func(k kin) []domain.Issue { return []domain.Issue{k.mine} }, []int{1}},
-		{"an admin who is a guest", adminGuest, false, alice.String() + "'s", func(k kin) []domain.Issue { return []domain.Issue{k.mine} },
+			func(k kin) []domain.IssueSummary { return []domain.IssueSummary{k.top.IssueSummary, k.up.IssueSummary} }, []int{3, 2}},
+		{"a guest who sees her own", ownOnly, false, alice.String() + "'s", func(k kin) []domain.IssueSummary { return []domain.IssueSummary{k.mine.IssueSummary} }, []int{1}},
+		{"an admin who is a guest", adminGuest, false, alice.String() + "'s", func(k kin) []domain.IssueSummary { return []domain.IssueSummary{k.mine.IssueSummary} },
 			[]int{1}},
 	} {
 		_, w, id := newUpdate()
@@ -115,7 +115,7 @@ func TestListSubIssuesRefusals(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			_, w, id := newUpdate()
 			k := withKin(w)
-			w.issues.subItems = []domain.Issue{k.up}
+			w.issues.subItems = []domain.IssueSummary{k.up.IssueSummary}
 			asked := tt.set(w, id)
 			got, err := listOver(w).Execute(as(alice), asked)
 			if !reflect.DeepEqual(err, tt.want) || len(got) != 0 {
@@ -149,9 +149,9 @@ func TestAddSubIssuesPutsTheWorkItemsUnderIt(t *testing.T) {
 	asked := []uuid.UUID{k.mine.ID, k.top.ID, k.up.ID}
 	got, err := addOver(w).Execute(as(alice), id, asked)
 	moved := []uuid.UUID{k.up.ID, k.top.ID}
-	var want []domain.Issue
+	var want []domain.IssueSummary
 	for _, m := range moved {
-		i := w.issues.others[m]
+		i := w.issues.others[m].IssueSummary
 		i.SubIssuesCount = w.issues.counts[m].All
 		want = append(want, i)
 	}
@@ -165,7 +165,7 @@ func TestAddSubIssuesPutsTheWorkItemsUnderIt(t *testing.T) {
 		}
 	}
 	calls := append(lockedAs(domain.ActionUpdate, id), line("GetIssues", sorted(asked)), line("Ancestry", id),
-		line("IssueRefRows", []uuid.UUID{k.up.ID}), "Now", line("SetParents", moved, id), line("InsertActivities", 2), line("GetIssues", moved),
+		line("IssueRefRows", []uuid.UUID{k.up.ID}), "Now", line("SetParents", moved, id), line("InsertActivities", 2), line("UnfilteredIssueSummaries", moved),
 		counted(moved...))
 	if !slices.Equal(w.log.calls, calls) {
 		t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
@@ -287,7 +287,7 @@ func TestAddSubIssuesStopsAtAFailingPort(t *testing.T) {
 			asked := []uuid.UUID{k.top.ID, k.mine.ID}
 			w.log.fail = map[string]string{"asked": line("GetIssues", sorted(asked)), "Ancestry": line("Ancestry", id),
 				"before": line("IssueRefRows", []uuid.UUID{k.up.ID}), "SetParents": line("SetParents", []uuid.UUID{k.top.ID}, id),
-				"InsertActivities": line("InsertActivities", 1), "read back": line("GetIssues", []uuid.UUID{k.top.ID}),
+				"InsertActivities": line("InsertActivities", 1), "read back": line("UnfilteredIssueSummaries", []uuid.UUID{k.top.ID}),
 				"SubIssueCounts": counted(k.top.ID)}[at]
 			_, err := addOver(w).Execute(as(alice), id, asked)
 			wantStoppedOn(t, w, err, w.log.fail)

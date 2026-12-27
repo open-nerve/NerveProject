@@ -17,7 +17,7 @@ import (
 type IssueUpdateDeps struct {
 	ContentBindings ContentBinding
 	Events          shared.EventPublisher
-	Locks           Locks
+	Answers         Answers
 	Issues          IssueUpdater
 	States          StateCatalog
 	Labels          LabelCatalog
@@ -54,7 +54,7 @@ type named struct {
 // checked (domain.CheckIssuePatch), by the caller actorID, of the work item
 // that h, his write's lock and decision, holds, in its transaction. It
 // owns no authorization, gate or transaction boundary, and no guard of its
-// caller's write (write.check, write.archived): an update's and a triage's
+// caller's write (issueWrite.check, issueWrite.archived): an update's and a triage's
 // accept each decide their own action before it, and a change of nothing is
 // refused in the archive too. Under the lock, in this order: what p changes in
 // the work item as the caller is answered it, a parent he does not see
@@ -77,8 +77,8 @@ type named struct {
 // case's clock; a triage's accept, whose patch binds no content, passes
 // the triage's one moment (moment), so that the whole request writes at
 // it. The answer is the work item as stored, read back, as the caller
-// sees it then (Locks.seenAt); when nothing is written, as read, at the
-// moment of Locks' clock (Locks.seenOne).
+// sees it then (Answers.seenAt); when nothing is written, as read, at the
+// moment of Answers' clock (Answers.seenOne).
 func (u *IssueUpdate) updateLocked(ctx context.Context, actorID uuid.UUID, h held, p domain.IssuePatch, clock Clock, lead []shared.Change) (domain.Issue, error) {
 	id := h.issue.ID
 	answered, old, err := asAnswered(ctx, u.d.Issues, h, actorID, p)
@@ -106,7 +106,7 @@ func (u *IssueUpdate) updateLocked(ctx context.Context, actorID uuid.UUID, h hel
 				return domain.Issue{}, err
 			}
 		}
-		return u.d.Locks.seenOne(ctx, actorID, h.grant, h.issue)
+		return u.d.Answers.seenOne(ctx, actorID, h.grant, h.issue)
 	}
 	n, err := u.check(ctx, h, actorID, p, c, old)
 	if err != nil {
@@ -143,7 +143,7 @@ func (u *IssueUpdate) updateLocked(ctx context.Context, actorID uuid.UUID, h hel
 	if err != nil {
 		return domain.Issue{}, err
 	}
-	return u.d.Locks.seenAt(ctx, actorID, h.grant, updated, moment(at))
+	return u.d.Answers.seenAt(ctx, actorID, h.grant, updated, moment(at))
 }
 
 // check checks the dependent rows that c adds to the work item that h, the

@@ -88,11 +88,11 @@ func (p placement) state(states []StateRef, asked *uuid.UUID) (StateRef, bool) {
 }
 
 // createLocked requires pure domain validation and the project's write lock,
-// and that the archive has not refused the write (write.archived).
+// and that the archive has not refused the write (write.whenArchived).
 // Its returned moment is the sole clock reading used by all of its writes.
 // The work item is put in the state place picks. It returns the work item
 // as read back once every row is written, and that moment; its caller
-// composes its own answer from them (answer, Locks.seenAt), as a draft's
+// composes its own answer from them (answer, Answers.seenAt), as a draft's
 // publication does.
 func (u *IssueCreation) createLocked(ctx context.Context, actorID, projectID uuid.UUID, h held, in domain.NewIssue, place placement) (domain.Issue, time.Time, error) {
 	p, err := u.prepareLocked(ctx, actorID, projectID, h, in, place)
@@ -127,16 +127,16 @@ func (u *IssueCreation) createLocked(ctx context.Context, actorID, projectID uui
 // to it, read last (M7 P1a spec 2.3), which the creation's subscribing him
 // makes so. A creation and a draft's publication answer it alike.
 func (u *IssueCreation) answer(ctx context.Context, actorID uuid.UUID, created domain.Issue) (domain.Issue, error) {
-	items := []domain.Issue{created}
+	items := []domain.IssueSummary{created.IssueSummary}
 	if err := projectAttachments(ctx, u.d.Attachments, items); err != nil {
 		return domain.Issue{}, err
 	}
-	subscribed, err := u.d.Issues.IsSubscribed(ctx, created.ID, actorID)
-	if err != nil {
+	created.IssueSummary = items[0]
+	var err error
+	if created.Subscribed, err = u.d.Issues.IsSubscribed(ctx, created.ID, actorID); err != nil {
 		return domain.Issue{}, err
 	}
-	items[0].Subscribed = subscribed
-	return items[0], nil
+	return created, nil
 }
 
 func (u *IssueCreation) prepareLocked(ctx context.Context, actorID, projectID uuid.UUID, h held, in domain.NewIssue, place placement) (preparedIssue, error) {
@@ -146,7 +146,7 @@ func (u *IssueCreation) prepareLocked(ctx context.Context, actorID, projectID uu
 		return preparedIssue{}, err
 	}
 	clean := u.d.Sanitizer.Clean(*in.DescriptionHTML)
-	mentions, subscribers, err := descriptionTargets(ctx, u.d.Members, domain.Issue{ProjectID: projectID, CreatedByID: &actorID}, clean.MentionIDs)
+	mentions, subscribers, err := descriptionTargets(ctx, u.d.Members, projectID, &actorID, clean.MentionIDs)
 	if err != nil {
 		return preparedIssue{}, err
 	}
@@ -243,10 +243,10 @@ func (u *IssueCreation) check(ctx context.Context, h held, actor, projectID uuid
 		if err != nil {
 			return checked{}, err
 		}
-		problems = append(problems, unknownLabels(in.AskedLabels(), in.LabelIDs, known)...)
 		c.labels = slices.SortedFunc(slices.Values(in.LabelIDs), uuid.UUID.Compare)
-		c.labelNames, err = labelNames(known, c.labels)
-		if err != nil && len(problems) == 0 {
+		if unknown := unknownLabels(in.AskedLabels(), in.LabelIDs, known); len(unknown) > 0 {
+			problems = append(problems, unknown...)
+		} else if c.labelNames, err = labelNames(known, c.labels); err != nil {
 			return checked{}, err
 		}
 	}

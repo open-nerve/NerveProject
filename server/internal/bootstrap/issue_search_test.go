@@ -15,7 +15,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-func searchExecute(t *testing.T, w issueWorld, actor string, raw map[string][]string) []domain.Issue {
+func searchExecute(t *testing.T, w issueWorld, actor string, raw map[string][]string) []domain.IssueSummary {
 	t.Helper()
 	u := snapshotSearchUseCase(w, newListProbe(w, ""))
 	rows, err := u.Execute(shared.WithActor(context.Background(), shared.Actor{UserID: w.ids[actor]}), "acme", raw)
@@ -24,7 +24,7 @@ func searchExecute(t *testing.T, w issueWorld, actor string, raw map[string][]st
 	}
 	return rows
 }
-func checkSearchIDs(t *testing.T, rows []domain.Issue, want ...uuid.UUID) {
+func checkSearchIDs(t *testing.T, rows []domain.IssueSummary, want ...uuid.UUID) {
 	t.Helper()
 	got := make([]uuid.UUID, len(rows))
 	for n, row := range rows {
@@ -176,7 +176,7 @@ func searchSourceScope(t *testing.T) {
 	w.makeMember(t, "walt", other, shared.RoleMember)
 	source := w.newWorkItemBy(t, "walt", w.web, `{"name":"Source"}`)
 	candidate := w.newWorkItemIn(t, other, `{"name":"Candidate"}`)
-	execute := func(ctx context.Context, slug string, raw map[string][]string) ([]domain.Issue, error) {
+	execute := func(ctx context.Context, slug string, raw map[string][]string) ([]domain.IssueSummary, error) {
 		return snapshotSearchUseCase(w, newListProbe(w, "")).Execute(ctx, slug, raw)
 	}
 	ctx := shared.WithActor(context.Background(), shared.Actor{UserID: w.ids["walt"]})
