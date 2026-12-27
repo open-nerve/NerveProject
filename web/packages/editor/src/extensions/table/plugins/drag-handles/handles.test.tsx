@@ -216,6 +216,24 @@ describe("while a row or a column is dragged", () => {
     }
   );
 
+  it.each([
+    { kind: "row", rows: ["c d"], size: { width: "100px", height: "" } },
+    { kind: "column", rows: ["b", "d"], size: { width: "", height: "50px" } },
+  ] as const)("carries a copy of the $kind, whose own cells are hidden meanwhile", async ({ kind, rows, size }) => {
+    await show(table(row(td("a|"), td("b")), row(td("c"), td("d"))));
+    layOut([20, 30], [40, 60]);
+    const hidden = () => [...editor.view.dom.querySelectorAll(".content-hidden")].map((cell) => cell.textContent);
+    await mouse("mousedown", 0, handles(kind)[1]!);
+    await mouse("mousemove", 3);
+    const copy = marker(kind === "row" ? "row-drag" : "col-drag").querySelector("table")!;
+    expect(Array.from(copy.rows, (one) => Array.from(one.cells, (cell) => cell.textContent).join(" "))).toEqual(rows);
+    expect(copy.style).toMatchObject({ ...size, opacity: "0.9" });
+    expect(copy.querySelectorAll("button")).toHaveLength(0);
+    expect(hidden()).toEqual(rows.join(" ").split(" "));
+    await mouse("mouseup", 3);
+    expect(hidden()).toEqual([]);
+  });
+
   it.each(["row", "column"] as const)("leaves nothing to undo where a merged %s is put back", async (kind) => {
     const merged = td("a|", " colspan='2' rowspan='2'");
     await show(table(row(merged, td("b")), row(td("c")), row(td("d"), td("e"), td("f"))));

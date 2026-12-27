@@ -5,17 +5,17 @@
  */
 
 import {
-  autoUpdate,
-  flip,
-  FloatingOverlay,
-  FloatingPortal,
-  FloatingFocusManager,
   shift,
-  useClick,
+  flip,
   useDismiss,
   useFloating,
   useInteractions,
+  autoUpdate,
+  useClick,
   useRole,
+  FloatingOverlay,
+  FloatingPortal,
+  FloatingFocusManager,
 } from "@floating-ui/react";
 import type { Editor } from "@tiptap/core";
 import { MoreHorizontalOutline } from "@makeplane/propel/icons";
@@ -26,36 +26,44 @@ import { cn, isComposing } from "@nerve/utils";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // extensions
-import {
-  findTable,
-  getTableHeightPx,
-  getTableWidthPx,
-  isCellSelection,
-  selectRow,
-} from "@/extensions/table/table/utilities/helpers";
+import { findTable, isCellSelection, selectColumn, selectRow } from "@/extensions/table/table/utilities/helpers";
+import type { Axis } from "@/extensions/table/table/utilities/helpers";
 // local imports
-import { getMove, moveSelectedRows } from "../actions";
-import {
-  DROP_MARKER_THICKNESS,
-  getDropMarker,
-  getRowDragMarker,
-  hideDragMarker,
-  hideDropMarker,
-  updateRowDragMarker,
-  updateRowDropMarker,
-} from "../marker-utils";
-import { inWholeTable } from "../../table-editing";
-import { getDropLine, selectByHandle, showCellContent } from "../utils";
-import { RowOptionsDropdown } from "./dropdown";
-import { constructRowDragPreview, getRowEdges } from "./utils";
+import { inWholeTable } from "../table-editing";
+import { getMove, moveSelected } from "./actions";
+import { TableAxisOptions } from "./dropdown";
+import { getDragMarker, getDropMarker, hideMarker, showDragMarker, showDropMarker } from "./marker-utils";
+import { constructDragPreview, getDropLine, getEdges, getTableSize, selectByHandle, showCellContent } from "./utils";
 
-export type RowDragHandleProps = {
+/** What a handle of each kind is and where it is: over the middle of a column's upper side, of a row's left one. */
+const HANDLES = {
+  column: {
+    label: "editor.table.column_options",
+    select: selectColumn,
+    containerClassName: "table-col-handle-container w-full -translate-y-1/2",
+    buttonClassName: "px-1",
+    iconClassName: "",
+  },
+  row: {
+    label: "editor.table.row_options",
+    select: selectRow,
+    containerClassName: "table-row-handle-container h-full -translate-x-1/2",
+    buttonClassName: "py-1",
+    iconClassName: "rotate-90",
+  },
+} as const;
+
+export type TableDragHandleProps = {
+  axis: Axis;
   editor: Editor;
-  row: number;
+  /** Which of the table's rows, or columns, it is the handle of. */
+  index: number;
 };
 
-export function RowDragHandle(props: RowDragHandleProps) {
-  const { editor, row } = props;
+/** The handle of a row or a column, which selects it: a click opens its menu, a drag moves it. */
+export function TableDragHandle(props: TableDragHandleProps) {
+  const { axis, editor, index } = props;
+  const { label, select, containerClassName, buttonClassName, iconClassName } = HANDLES[axis];
   const { t } = useTranslation();
   // states
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -92,7 +100,7 @@ export function RowDragHandle(props: RowDragHandleProps) {
     open: isDropdownOpen,
     onOpenChange: (open) => {
       setIsDropdownOpen(open);
-      if (open) selectByHandle(editor, selectRow, row);
+      if (open) selectByHandle(editor, select, index);
     },
     whileElementsMounted: autoUpdate,
   });
@@ -140,31 +148,32 @@ export function RowDragHandle(props: RowDragHandleProps) {
       activeListenersRef.current.mouseup = undefined;
       activeListenersRef.current.mousemove = undefined;
 
-      const table = selectByHandle(editor, selectRow, row);
+      const table = selectByHandle(editor, select, index);
       const { selection } = editor.state;
       if (!table || !isCellSelection(selection)) return;
 
-      // drag row
-      const tableHeightPx = getTableHeightPx(table, editor);
-      const move = getMove(table, selection, "row");
-      const edges = getRowEdges(table, editor);
+      const mouseAt = ({ clientX, clientY }: { clientX: number; clientY: number }) =>
+        axis === "column" ? clientX : clientY;
+      const tableSize = getTableSize(table, editor, axis);
+      const move = getMove(table, selection, axis);
+      const edges = getEdges(table, editor, axis);
 
       let dropLine = move.start;
-      const startY = e.clientY;
+      const start = mouseAt(e);
       const tableElement = editor.view.nodeDOM(table.pos);
 
       const dropMarker = tableElement instanceof HTMLElement ? getDropMarker(tableElement) : null;
-      const dragMarker = tableElement instanceof HTMLElement ? getRowDragMarker(tableElement) : null;
+      const dragMarker = tableElement instanceof HTMLElement ? getDragMarker(tableElement, axis) : null;
 
-      const handleFinish = (): void => {
+      const handleFinish = () => {
         window.removeEventListener("mouseup", handleFinish);
         window.removeEventListener("mousemove", handleMove);
         // Clear the ref
         activeListenersRef.current.mouseup = undefined;
         activeListenersRef.current.mousemove = undefined;
         if (!dropMarker || !dragMarker) return;
-        hideDropMarker(dropMarker);
-        hideDragMarker(dragMarker);
+        hideMarker(dropMarker);
+        hideMarker(dragMarker);
 
         // Show cell content by clearing decorations
         if (isCellSelection(editor.state.selection)) {
@@ -175,41 +184,24 @@ export function RowDragHandle(props: RowDragHandleProps) {
           inWholeTable((state, dispatch) => {
             const selectedTable = findTable(state.selection);
             if (!selectedTable || !isCellSelection(state.selection)) return false;
-            dispatch?.(moveSelectedRows(editor, selectedTable, state.selection, dropLine, state.tr));
+            dispatch?.(moveSelected(editor, selectedTable, state.selection, axis, dropLine, state.tr));
             return true;
           })(editor.state, editor.view.dispatch);
         }
       };
 
-      let pseudoRow: HTMLElement | undefined;
+      let preview: HTMLElement | undefined;
 
-      const handleMove = (moveEvent: MouseEvent): void => {
+      const handleMove = (moveEvent: MouseEvent) => {
         if (!dropMarker || !dragMarker) return;
-        const by = moveEvent.clientY - startY;
+        const by = mouseAt(moveEvent) - start;
         dropLine = getDropLine(move, edges, by);
+        preview ??= constructDragPreview(editor, editor.state.selection, table, axis);
 
-        if (!pseudoRow) {
-          pseudoRow = constructRowDragPreview(editor, editor.state.selection, table);
-          const tableWidthPx = getTableWidthPx(table, editor);
-          if (pseudoRow) {
-            pseudoRow.style.width = `${tableWidthPx}px`;
-          }
-        }
-
-        const dragMarkerHeightPx = edges[move.end] - edges[move.start];
-        const dragMarkerTopPx = Math.max(0, Math.min(edges[move.start] + by, tableHeightPx - dragMarkerHeightPx));
-
-        updateRowDropMarker({
-          element: dropMarker,
-          top: edges[dropLine] - DROP_MARKER_THICKNESS / 2,
-          height: DROP_MARKER_THICKNESS,
-        });
-        updateRowDragMarker({
-          element: dragMarker,
-          top: dragMarkerTopPx,
-          height: dragMarkerHeightPx,
-          pseudoRow,
-        });
+        const size = edges[move.end] - edges[move.start];
+        const at = Math.max(0, Math.min(edges[move.start] + by, tableSize - size));
+        showDropMarker(dropMarker, axis, edges[dropLine]);
+        showDragMarker(dragMarker, axis, { at, size, preview });
       };
 
       // Store references for cleanup
@@ -218,27 +210,28 @@ export function RowDragHandle(props: RowDragHandleProps) {
       window.addEventListener("mouseup", handleFinish);
       window.addEventListener("mousemove", handleMove);
     },
-    [editor, row]
+    [axis, editor, index, select]
   );
 
   return (
     <>
-      <div className="table-row-handle-container absolute top-0 left-0 z-20 flex h-full -translate-x-1/2 items-center justify-center">
+      <div className={cn("absolute top-0 left-0 z-20 flex items-center justify-center", containerClassName)}>
         <button
           ref={refs.setReference}
           {...getReferenceProps()}
-          aria-label={t("editor.table.row_options")}
+          aria-label={t(label)}
           type="button"
           onMouseDown={handleMouseDown}
           className={cn(
-            "rounded-sm border border-strong-1 bg-layer-1 py-1 transition-all duration-200 focus-visible:!opacity-100 focus-visible:outline-2 focus-visible:outline-accent-strong",
+            "rounded-sm border border-strong-1 bg-layer-1 transition-all duration-200 focus-visible:!opacity-100 focus-visible:outline-2 focus-visible:outline-accent-strong",
+            buttonClassName,
             {
               "border-accent-strong bg-accent-primary !opacity-100": isDropdownOpen,
               "hover:bg-layer-1-hover": !isDropdownOpen,
             }
           )}
         >
-          <MoreHorizontalOutline className="size-4 rotate-90 text-primary" />
+          <MoreHorizontalOutline className={cn("size-4 text-primary", iconClassName)} />
         </button>
       </div>
       {isDropdownOpen && (
@@ -252,7 +245,7 @@ export function RowDragHandle(props: RowDragHandleProps) {
           />
           <FloatingFocusManager context={context} returnFocus={false}>
             <div
-              aria-label={t("editor.table.row_options")}
+              aria-label={t(label)}
               className="max-h-[90vh] w-[12rem] overflow-y-auto rounded-md border-[0.5px] border-strong bg-surface-1 px-2 py-2.5 shadow-raised-200"
               ref={refs.setFloating}
               {...getFloatingProps()}
@@ -261,7 +254,7 @@ export function RowDragHandle(props: RowDragHandleProps) {
                 zIndex: 100,
               }}
             >
-              <RowOptionsDropdown editor={editor} onClose={() => context.onOpenChange(false)} />
+              <TableAxisOptions axis={axis} editor={editor} onClose={() => context.onOpenChange(false)} />
             </div>
           </FloatingFocusManager>
         </FloatingPortal>

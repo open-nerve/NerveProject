@@ -10,8 +10,7 @@ import { LinkEditView } from "@/components/links/link-edit-view";
 import { EditorContainer } from "@/components/editors/editor-container";
 import { EditorContent } from "@tiptap/react";
 import { EditorContentWrapper } from "@/components/editors/editor-content";
-import { RowDragHandle } from "@/extensions/table/plugins/drag-handles/row/drag-handle";
-import { ColumnDragHandle } from "@/extensions/table/plugins/drag-handles/column/drag-handle";
+import { TableDragHandle } from "@/extensions/table/plugins/drag-handles/drag-handle";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 afterEach(async () => {
@@ -78,13 +77,7 @@ describe("the real editor's interactive hosts", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
-    await act(async () =>
-      root.render(
-        kind === "row"
-          ? createElement(RowDragHandle, { editor, row: 0 })
-          : createElement(ColumnDragHandle, { editor, col: 0 })
-      )
-    );
+    await act(async () => root.render(createElement(TableDragHandle, { axis: kind, editor, index: 0 })));
     try {
       const trigger = host.querySelector("button")!;
       await act(async () => trigger.click());
