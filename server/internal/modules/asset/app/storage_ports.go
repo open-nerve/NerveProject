@@ -10,11 +10,11 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 )
 
-// storageCause is err, of a storage port, as it is logged and kept with the
+// StorageCause is err, of a storage port, as it is logged and kept with the
 // job that met it: the domain.StorageError that the adapter told it in, or an
 // ended context. Any other error may be in the backend's words, which an
 // adapter let through, so only its type is told.
-func storageCause(err error) error {
+func StorageCause(err error) error {
 	var told domain.StorageError
 	if errors.As(err, &told) {
 		return told

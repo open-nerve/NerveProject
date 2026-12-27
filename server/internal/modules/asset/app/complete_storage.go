@@ -74,7 +74,7 @@ func inspectContent(ctx context.Context, ports SealingDeps, key domain.ObjectKey
 
 // A request cancellation remains cancellation. An independent storage timeout
 // is retryable, never evidence that an object is missing. What the storage
-// failed at goes with the answer, for the log (storageCause).
+// failed at goes with the answer, for the log (StorageCause).
 func publicationError(ctx context.Context, err error) error {
 	if err == nil {
 		return nil
@@ -90,6 +90,6 @@ func publicationError(ctx context.Context, err error) error {
 	case errors.Is(err, domain.ErrAssetContentInvalid), errors.Is(err, domain.ErrAssetTooLarge), errors.Is(err, domain.ErrAssetTypeUnsupported):
 		return err
 	default:
-		return fmt.Errorf("%w (%w)", domain.AssetStorageUnavailable(), storageCause(err))
+		return fmt.Errorf("%w (%w)", domain.AssetStorageUnavailable(), StorageCause(err))
 	}
 }

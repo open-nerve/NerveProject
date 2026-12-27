@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/localprotocol"
+	"github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/gate"
@@ -108,6 +109,18 @@ func clearContentHeaders(header http.Header) {
 }
 
 func (t *Transfer) failed(w http.ResponseWriter, r *http.Request, err error) {
+	t.answer(w, r, err, err)
+}
+
+// storageFailed answers err as failed does, but the log has of it what
+// app.StorageCause tells: err is the storage's.
+func (t *Transfer) storageFailed(w http.ResponseWriter, r *http.Request, err error) {
+	t.answer(w, r, err, app.StorageCause(err))
+}
+
+// answer answers err: with a problem of the transfer's own when err is one, or
+// else as the platform answers logged, which it logs.
+func (t *Transfer) answer(w http.ResponseWriter, r *http.Request, err, logged error) {
 	var tooLarge *http.MaxBytesError
 	var timeout net.Error
 	switch {
@@ -125,6 +138,6 @@ func (t *Transfer) failed(w http.ResponseWriter, r *http.Request, err error) {
 		transferProblem(w, http.StatusRequestTimeout, "asset.transfer_timeout")
 	default:
 		clearContentHeaders(w.Header())
-		t.deps.Errors.Write(w, r, err)
+		t.deps.Errors.Write(w, r, logged)
 	}
 }
