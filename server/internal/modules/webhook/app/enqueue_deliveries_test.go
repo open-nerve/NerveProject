@@ -29,13 +29,12 @@ func (h *hooksRead) ActiveHooks(ctx context.Context, workspace uuid.UUID) ([]dom
 	return h.on[workspace], h.err
 }
 
-// chained is the subscriber's Chains, ChainsAtCommit and Drains: it logs each call in turn, with its context, and keeps
+// chained is the subscriber's DeliveryChains, ChainsAtCommit and Drains: it logs each call in turn, with its context, and keeps
 // the rows InsertDeliveries was given, the webhooks StartAtCommit was given, each once, in the order they came, and the
 // start its first call registered, the webhooks StartChains was asked to start and its moment, and the chains Enqueue
 // was given. StartChains answers a chain, a token of its own, for each webhook asked that is in free, in the order
-// asked; insert, register, start and enqueue answer their calls. Any other method of Chains panics.
+// asked; insert, register, start and enqueue answer their calls.
 type chained struct {
-	app.Chains
 	calls                            []string
 	ctxs                             []context.Context
 	rows                             []app.PendingDelivery

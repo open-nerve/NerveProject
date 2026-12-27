@@ -97,9 +97,10 @@ func TestStartupLogNamesEveryKey(t *testing.T) {
 
 // structKeys returns the full name of every key of config.Config, from the
 // koanf tags: a struct of the config package is a section or a group, whose
-// fields are keys under its name (ratelimit.anonymous.per_minute); any other
-// field, be it a scalar, a duration or a list, is one key. Fields tagged "-"
-// (Env) or untagged are not keys.
+// fields are keys under its name (ratelimit.anonymous.per_minute), or under
+// the section's own when it is squashed into it; any other field, be it a
+// scalar, a duration or a list, is one key. Fields tagged "-" (Env) or
+// untagged are not keys.
 func structKeys() map[string]bool {
 	root := reflect.TypeFor[config.Config]()
 	keys := map[string]bool{}
@@ -109,6 +110,10 @@ func structKeys() map[string]bool {
 			field := t.Field(i)
 			name := field.Tag.Get("koanf")
 			if name == "" || name == "-" {
+				continue
+			}
+			if name == ",squash" {
+				walk(field.Type, prefix)
 				continue
 			}
 			if field.Type.Kind() == reflect.Struct && field.Type.PkgPath() == root.PkgPath() {

@@ -19,9 +19,9 @@ func (s *Store) StateInUse(ctx context.Context, stateID uuid.UUID) (bool, error)
 	return inUse, nil
 }
 
-// DetachLabels soft-deletes the undeleted rows that put the labels on
+// DetachLabel soft-deletes the undeleted rows that put the labels on
 // work items, at now by by (M4 design 3.6).
-func (s *Store) DetachLabels(ctx context.Context, labelIDs []uuid.UUID, by uuid.UUID, now time.Time) error {
+func (s *Store) DetachLabel(ctx context.Context, labelIDs []uuid.UUID, by uuid.UUID, now time.Time) error {
 	if err := s.queries(ctx).DetachLabels(ctx, gen.DetachLabelsParams{At: now, DeletedBy: by, LabelIds: labelIDs}); err != nil {
 		return fmt.Errorf("detach labels %v from their work items: %w", labelIDs, err)
 	}

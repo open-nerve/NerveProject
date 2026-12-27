@@ -34,12 +34,6 @@ func (u *DeleteIssueLink) Execute(ctx context.Context, id uuid.UUID) error {
 	}
 	w := issueWrite{issue: current.IssueID, action: domain.ActionUpdate, notFound: domain.ErrLinkNotFound, check: linkTargetCheck(u.d.Links, id, &current)}
 	return u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
-		if h.project.Archived {
-			return domain.ErrProjectArchived
-		}
-		if h.issue.ArchivedAt != nil {
-			return domain.ErrIssueArchived
-		}
 		at := u.d.Clock.Now()
 		if err := u.d.Links.MarkChanged(ctx, ChangedRows{IDs: []uuid.UUID{h.issue.ID}, By: actor.UserID, At: at}); err != nil {
 			return err

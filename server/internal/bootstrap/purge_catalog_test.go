@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
+	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
@@ -75,7 +76,7 @@ func purgeTables(t *testing.T, pool *pgxpool.Pool) []string {
 // pool.
 func wiredPurge(pool *pgxpool.Pool) []purgeModule {
 	return composition{base: base{pool: pool, tx: newTransactions(pool, config.DatabaseConfig{CommitTimeout: 5 * time.Second, LockTimeout: 5 * time.Second})},
-		ports: provide(pool)}.purgeModules()
+		ports: provide(pool, webhook.Scheduling{})}.purgeModules()
 }
 
 // providedPurgeTables are the tables the app's purge cleans.

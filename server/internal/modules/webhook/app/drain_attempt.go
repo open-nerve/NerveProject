@@ -83,7 +83,7 @@ func (u *Drain) recheck(ctx context.Context, c Chain) (verdict, error) {
 // judge decides on the head in tx① (M8 design 3.3, 3.6, M8 P2d spec §2.7 step 4 a, R8–R10, R12), sending nothing on
 // any end: the webhook deleted ends its rows, its test delivery too; off, those but its test delivery, which goes out
 // while it is off; a kind it does not take ends the row. Its owner no longer an admin of its workspace (webhook.write,
-// unseen or refused) or its secret not opening turns it off (disable). A row never tried whose event fell behind by
+// unseen or refused) or its secret not opening turns it off (disabled). A row never tried whose event fell behind by
 // webhook.disable_after turns it off for its backlog and ends its rows but its test delivery (R9). A row that does not
 // read ends (poison). Else the head goes out to the owner, the URL and the secret opened.
 func (u *Drain) judge(ctx context.Context, c Chain, h DeliveryHook, v *verdict) error {
@@ -101,13 +101,15 @@ func (u *Drain) judge(ctx context.Context, c Chain, h DeliveryHook, v *verdict) 
 	_, err := u.d.Authorizer.Authorize(ctx, shared.Actor{UserID: h.OwnerID}, domain.ActionWrite, shared.Target{WorkspaceID: h.WorkspaceID})
 	switch {
 	case errors.Is(err, shared.ErrNotVisible) || errors.Is(err, shared.Forbidden()):
-		return u.disable(ctx, c, h, head, domain.DisabledOwnerNotAdmin)
+		written, err := u.d.Store.DisableForOwner(ctx, c.WebhookID, h.OwnerID)
+		return u.disabled(ctx, c, h, head, written, err)
 	case err != nil:
 		return err
 	}
 	secret, err := u.d.Sealer.Open(h.Sealed, h.ID)
 	if err != nil {
-		return u.disable(ctx, c, h, head, domain.DisabledSecretUnavailable)
+		written, err := u.d.Store.DisableForSecret(ctx, c.WebhookID, h.SecretKeyID)
+		return u.disabled(ctx, c, h, head, written, err)
 	}
 	if !head.Ping && head.Attempts == 0 && u.behind(head) {
 		if err := u.d.Store.DisableForBacklog(ctx, c.WebhookID); err != nil {
@@ -125,12 +127,11 @@ func (u *Drain) judge(ctx context.Context, c Chain, h DeliveryHook, v *verdict) 
 	return nil
 }
 
-// disable turns the webhook off for reason on the facts the recheck judged on, its owner and its secret's key id, and
-// makes progress: a test delivery at the head ends, as an attempt that sent nothing; any other head's rows, the
-// webhook off now, end but the test delivery. Only a disable that did not write while the webhook was on, the facts
-// changed since, as when another admin took it over, leaves the rows to be read again.
-func (u *Drain) disable(ctx context.Context, c Chain, h DeliveryHook, head HeadRow, reason domain.DisabledReason) error {
-	written, err := u.d.Store.Disable(ctx, c.WebhookID, reason, h.OwnerID, h.SecretKeyID)
+// disabled makes progress once the webhook was to be turned off on the facts the recheck judged on, its owner or its
+// secret's key id, which answered written and err: a test delivery at the head ends, as an attempt that sent nothing;
+// any other head's rows, the webhook off now, end but the test delivery. Only a disable that did not write while the
+// webhook was on, the facts changed since, as when another admin took it over, leaves the rows to be read again.
+func (u *Drain) disabled(ctx context.Context, c Chain, h DeliveryHook, head HeadRow, written bool, err error) error {
 	switch {
 	case err != nil:
 		return err

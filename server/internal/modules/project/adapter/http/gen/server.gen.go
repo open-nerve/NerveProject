@@ -168,7 +168,7 @@ type LabelUpdate struct {
 	SortOrder *float64 `json:"sort_order,omitempty"`
 }
 
-// Project A project, as the caller sees it: member_role and sort_order are his, null when he is not an active member.
+// Project A project, as the caller sees it: member_role and sort_order are theirs, null when they are not an active member.
 type Project struct {
 	// ArchiveIn Automatic archival threshold, 0–12 months of 30 days each; 0 disables it. Inactive completed or cancelled work items are archived by a periodic job after this threshold, using their last update time.
 	ArchiveIn int `json:"archive_in"`
@@ -188,11 +188,11 @@ type Project struct {
 	// CycleView Whether the project shows cycles.
 	CycleView bool `json:"cycle_view"`
 
-	// DefaultAssigneeID The account set as the project's default assignee, kept as set; null for none. A work item created without assignees is assigned to him while he is an active member of the project who is not its guest.
+	// DefaultAssigneeID The account set as the project's default assignee, kept as set; null for none. A work item created without assignees is assigned to them while they are an active member of the project who is not its guest.
 	DefaultAssigneeID nullable.Nullable[uuid.UUID] `json:"default_assignee_id"`
 	Description       string                       `json:"description"`
 
-	// GuestViewAllFeatures Whether the project's guests see every work item of it. When false, a guest of the project sees only the work items he created, and every other answers him as one that does not exist (issue.not_found).
+	// GuestViewAllFeatures Whether the project's guests see every work item of it. When false, a guest of the project sees only the work items they created, and every other answers them as one that does not exist (issue.not_found).
 	GuestViewAllFeatures bool      `json:"guest_view_all_features"`
 	ID                   uuid.UUID `json:"id"`
 
@@ -211,7 +211,7 @@ type Project struct {
 	// MemberIds The accounts of the active members, in the order they joined, then by id.
 	MemberIds []uuid.UUID `json:"member_ids"`
 
-	// MemberRole The caller's role in the project; null when he is not an active member.
+	// MemberRole The caller's role in the project; null when they are not an active member.
 	MemberRole nullable.Nullable[ProjectRole] `json:"member_role"`
 
 	// ModuleView Whether the project shows modules.
@@ -252,7 +252,7 @@ type ProjectCreate struct {
 	// Network Who sees the project besides its members and the workspace's admins: 0 private, nobody; 2 public, the workspace's members too.
 	Network *ProjectNetwork `json:"network,omitempty"`
 
-	// ProjectLeadID An active admin or member of the workspace; he becomes an admin of the project.
+	// ProjectLeadID An active admin or member of the workspace; they become an admin of the project.
 	ProjectLeadID *uuid.UUID `json:"project_lead_id,omitempty"`
 
 	// Timezone An IANA time zone name, e.g. from GET /api/v0/timezones; the workspace's when not given.
@@ -488,11 +488,11 @@ type WebhookProject struct {
 	// CycleView Whether the project shows cycles.
 	CycleView bool `json:"cycle_view"`
 
-	// DefaultAssigneeID The account set as the project's default assignee, kept as set; null for none. A work item created without assignees is assigned to him while he is an active member of the project who is not its guest.
+	// DefaultAssigneeID The account set as the project's default assignee, kept as set; null for none. A work item created without assignees is assigned to them while they are an active member of the project who is not its guest.
 	DefaultAssigneeID nullable.Nullable[uuid.UUID] `json:"default_assignee_id"`
 	Description       string                       `json:"description"`
 
-	// GuestViewAllFeatures Whether the project's guests see every work item of it. When false, a guest of the project sees only the work items he created, and every other answers him as one that does not exist (issue.not_found).
+	// GuestViewAllFeatures Whether the project's guests see every work item of it. When false, a guest of the project sees only the work items they created, and every other answers them as one that does not exist (issue.not_found).
 	GuestViewAllFeatures bool      `json:"guest_view_all_features"`
 	ID                   uuid.UUID `json:"id"`
 

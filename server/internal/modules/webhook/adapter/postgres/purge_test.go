@@ -113,7 +113,7 @@ func TestPurgeWebhooks(t *testing.T) {
 	if !errors.Is(err, rollback) {
 		t.Fatal(err)
 	}
-	purger := webhook.Provide(pool).Purger
+	purger := webhook.Provide(pool, webhook.Scheduling{}).Purger
 	if !slices.Equal(purger.Tables(), []string{"webhooks"}) || len(purger.ProtectedTables()) != 0 {
 		t.Fatalf("directory=%v protected=%v; want webhooks, unprotected", purger.Tables(), purger.ProtectedTables())
 	}

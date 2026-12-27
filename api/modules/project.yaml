@@ -13,7 +13,7 @@ paths:
       tags: [project]
       summary: List a workspace's projects that the caller sees
       description: >-
-        The workspace's projects that the caller sees, each as he sees it:
+        The workspace's projects that the caller sees, each as they see it:
         every one, to its admins; to its members, the public ones and those
         they are members of; to its guests, those they are members of. The
         archived projects are left out, unless archived is true, which lists
@@ -122,7 +122,7 @@ paths:
         caller who is not its member reads it with member_role and sort_order
         null. An archived project is read as any other, with its archived_at.
         A project that does not exist, is deleted, or that the caller does
-        not see answers project.not_found; so does one whose workspace he is
+        not see answers project.not_found; so does one whose workspace they are
         not an active member of.
       security: [{bearer: []}]
       x-problem-codes: [project.not_found]
@@ -141,19 +141,17 @@ paths:
       summary: Change a project
       description: >-
         For the project's admins, and its members who are the workspace's
-        admins. The fields given change and the others stay; the values
-        follow createProject's rules, and archive_in is 0–12
-        (validation_failed), checked before the project is looked at. An
-        archived project cannot be changed (project.archived): unarchive it
-        first. The lead and the default assignee, null to clear either, must
-        be active members of the project who are not its guests
-        (project_lead_id, default_assignee_id not_allowed), which is checked
-        after the caller's role. Neither the name nor the identifier may be
-        another undeleted project's of the workspace (project.name_taken,
-        project.identifier_taken). A project that does not exist, is deleted,
-        or that the caller does not see answers project.not_found; one he
-        sees but may not change, forbidden. The role is decided after the
-        project row is locked, so a caller demoted meanwhile is refused.
+        admins. The fields given change and the others stay; the values follow
+        createProject's rules, and archive_in is 0–12 (validation_failed),
+        checked before the project is looked at. An archived project cannot be
+        changed (project.archived): unarchive it first. The lead and the default
+        assignee, null to clear either, must be active members of the project
+        who are not its guests (project_lead_id, default_assignee_id
+        not_allowed), which is checked after the caller's role. Neither the name
+        nor the identifier may be another undeleted project's of the workspace
+        (project.name_taken, project.identifier_taken). A project that does not
+        exist, is deleted, or that the caller does not see answers
+        project.not_found; one they see but may not change, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, project.not_found, forbidden, project.archived, project.identifier_taken, project.name_taken, asset.not_found, asset.not_uploaded, asset.bound, asset.scope_changed, server_busy]
       requestBody:
@@ -184,8 +182,7 @@ paths:
         identifier are free again in the workspace; the work items and the
         drafts are deleted in the background after it. A project that does not
         exist, is deleted, or that the caller does not see answers
-        project.not_found; one he sees but may not delete, forbidden. The role
-        is decided after the project row is locked.
+        project.not_found; one they see but may not delete, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [project.not_found, forbidden, server_busy]
       responses:
@@ -202,16 +199,14 @@ paths:
       summary: Archive a project
       description: >-
         For the project's admins, and its members who are the workspace's
-        admins. The project is archived as of the request: listProjects lists
-        it among the archived ones, and until it is unarchived updateProject
+        admins. The project is archived as of the request: listProjects lists it
+        among the archived ones, and until it is unarchived updateProject
         refuses it (project.archived). Work-item mutations also enforce their
-        project.archived checks. Deleting the project, changing one's
-        display settings in it, adding members to it and joining it work as
-        on any project. An archived project archived again takes the new
-        time. A project that does not exist, is deleted, or that the caller
-        does not see answers project.not_found; one he sees but may not
-        archive, forbidden. The role is decided after the project row is
-        locked.
+        project.archived checks. Deleting the project, changing one's display
+        settings in it, adding members to it and joining it work as on any
+        project. An archived project archived again takes the new time. A
+        project that does not exist, is deleted, or that the caller does not see
+        answers project.not_found; one they see but may not archive, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [project.not_found, forbidden, server_busy]
       responses:
@@ -232,11 +227,10 @@ paths:
       summary: Unarchive a project
       description: >-
         For the project's admins, and its members who are the workspace's
-        admins. The project is no longer archived (archived_at null), and
-        can be changed again; one that is not archived stays so. A project
-        that does not exist, is deleted, or that the caller does not see
-        answers project.not_found; one he sees but may not unarchive,
-        forbidden. The role is decided after the project row is locked.
+        admins. The project is no longer archived (archived_at null), and can be
+        changed again; one that is not archived stays so. A project that does
+        not exist, is deleted, or that the caller does not see answers
+        project.not_found; one they see but may not unarchive, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [project.not_found, forbidden, server_busy]
       responses:
@@ -258,11 +252,11 @@ paths:
       description: >-
         For the workspace's admins and members who see the project: its
         admins join any project, its members a public one. The caller
-        becomes its member with his workspace role; one who was its member
-        before has his membership back, with the lesser of the role it had
-        and his workspace role. He is given display settings in the
-        project unless he has them. One who is an active member already is
-        left as he is. An archived project is joined as any other. A
+        becomes its member with their workspace role; one who was its member
+        before has their membership back, with the lesser of the role it had
+        and their workspace role. They are given display settings in the
+        project unless they have them. One who is an active member already is
+        left as they are. An archived project is joined as any other. A
         project that does not exist, is deleted, or that the caller does
         not see answers project.not_found; a workspace guest who sees it,
         as its member, forbidden.
@@ -285,16 +279,15 @@ paths:
       tags: [project]
       summary: Leave a project
       description: >-
-        Every active member of the project leaves it himself. A project that
+        Every active member of the project leaves it themselves. A project that
         does not exist, is deleted, or that the caller does not see answers
-        project.not_found; one he sees but is not a member of, forbidden.
-        Its only active admin is refused project.sole_admin, also when he is
-        its only member: the project gets another admin first, or is
-        deleted. A member who is a workspace admin but no admin of the
-        project leaves as any member. His membership ends, its row and its
-        role kept, at the moment of the request; his display settings in
-        the project stay. An archived project is left as any other. The role
-        is decided after the workspace and project rows are locked.
+        project.not_found; one they see but are not a member of, forbidden. Its
+        only active admin is refused project.sole_admin, also when they are its
+        only member: the project gets another admin first, or is deleted. A
+        member who is a workspace admin but no admin of the project leaves as
+        any member. Their membership ends, its row and its role kept, at the
+        moment of the request; their display settings in the project stay. An
+        archived project is left as any other.
       security: [{bearer: []}]
       x-problem-codes: [project.not_found, forbidden, project.sole_admin, server_busy]
       responses:
@@ -310,10 +303,10 @@ paths:
       tags: [project]
       summary: List a project's members
       description: >-
-        For the project's active members: its active members, each with his
+        For the project's active members: its active members, each with their
         role in it, in the order they became members. A project that does
         not exist, is deleted, or that the caller does not see answers
-        project.not_found; one he sees but is not a member of, forbidden.
+        project.not_found; one they see but are not a member of, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [project.not_found, forbidden]
       responses:
@@ -334,9 +327,9 @@ paths:
         admins. Adds 1–100 accounts, each an active member of the workspace,
         with the role given: a workspace admin as an admin (20), a workspace
         guest as a guest (5), a workspace member as any of the three. One
-        who was a member of the project before has his membership back, with
+        who was a member of the project before has their membership back, with
         the role given. Each is given display settings in the project, the
-        project first in his sidebar, unless he has them. Refused from the
+        project first in their sidebar, unless they have them. Refused from the
         request alone, before the project is looked at (validation_failed):
         no account, or more than 100 (members too_short, too_long; more than
         100 is the one problem named), an account named twice
@@ -346,10 +339,10 @@ paths:
         its place in members (validation_failed): an account that is not an
         active member of the workspace (member_id not_allowed), one that is
         an active member of the project already (member_id duplicate), and a
-        role his workspace role does not allow (role not_allowed). An
+        role their workspace role does not allow (role not_allowed). An
         archived project's members are added as any other's. A project that
         does not exist, is deleted, or that the caller does not see answers
-        project.not_found; one he sees but may not add to, forbidden.
+        project.not_found; one they see but may not add to, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, project.not_found, forbidden, server_busy]
       requestBody:
@@ -376,24 +369,22 @@ paths:
       summary: Change a project member's role
       description: >-
         For the project's admins, and its members who are the workspace's
-        admins. The role is checked first (validation_failed). A membership
-        that does not exist or is deleted, or whose project the caller does
-        not see, answers project.member_not_found; a caller who sees the
-        project but may not change roles in it, forbidden, whatever the
-        membership. To a caller who may change roles, a membership that has
-        ended answers project.member_not_found. One who is not a workspace
-        admin cannot change his own role (project.own_membership), nor the
-        role of a member whose role is not below his own, nor give a role
-        that is not below his own (project.role_too_high): through this
-        operation a project admin who is not a workspace admin makes nobody
-        an admin and changes no admin's role. The rule is this operation's
-        alone: addProjectMembers has none, so he can still add a workspace
-        member as an admin, or remove a member whose role is not above his
-        own and add him back with any role his workspace role allows. A
-        workspace guest's role stays a guest's, whoever changes it
-        (validation_failed, role not_allowed). An archived project's members
-        have their roles changed as any other's. The role is decided after
-        the workspace and project rows are locked.
+        admins. The role is checked first (validation_failed). A membership that
+        does not exist or is deleted, or whose project the caller does not see,
+        answers project.member_not_found; a caller who sees the project but may
+        not change roles in it, forbidden, whatever the membership. To a caller
+        who may change roles, a membership that has ended answers
+        project.member_not_found. One who is not a workspace admin cannot change
+        their own role (project.own_membership), nor the role of a member whose
+        role is not below their own, nor give a role that is not below their own
+        (project.role_too_high): through this operation a project admin who is
+        not a workspace admin makes nobody an admin and changes no admin's role.
+        The rule is this operation's alone: addProjectMembers has none, so they
+        can still add a workspace member as an admin, or remove a member whose
+        role is not above their own and add them back with any role their
+        workspace role allows. A workspace guest's role stays a guest's, whoever
+        changes it (validation_failed, role not_allowed). An archived project's
+        members have their roles changed as any other's.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, project.member_not_found, forbidden, project.own_membership, project.role_too_high, server_busy]
       requestBody:
@@ -417,18 +408,16 @@ paths:
       summary: Remove a member from a project
       description: >-
         For the project's admins, and its members who are the workspace's
-        admins. A membership that does not exist or is deleted, or whose
-        project the caller does not see, answers project.member_not_found; a
-        caller who sees the project but may not remove its members,
-        forbidden, whatever the membership. To a caller who may remove
-        members, a membership that has ended answers
-        project.member_not_found; his own, project.own_membership; and one
-        whose role in the project is above his own, project.role_too_high,
-        the workspace's admins included. The membership ends, its row and
-        its role kept, at the moment of the request, by the caller; the
-        member's display settings in the project stay. An archived project's
-        members are removed as any other's. The role is decided after the
-        workspace and project rows are locked.
+        admins. A membership that does not exist or is deleted, or whose project
+        the caller does not see, answers project.member_not_found; a caller who
+        sees the project but may not remove its members, forbidden, whatever the
+        membership. To a caller who may remove members, a membership that has
+        ended answers project.member_not_found; their own,
+        project.own_membership; and one whose role in the project is above their
+        own, project.role_too_high, the workspace's admins included. The
+        membership ends, its row and its role kept, at the moment of the
+        request, by the caller; the member's display settings in the project
+        stay. An archived project's members are removed as any other's.
       security: [{bearer: []}]
       x-problem-codes: [project.member_not_found, forbidden, project.own_membership, project.role_too_high, server_busy]
       responses:
@@ -449,7 +438,7 @@ paths:
         them. An archived project's states are listed as any other's, to
         its active members. A project that does not exist, is
         deleted, or that the caller does not see answers project.not_found;
-        one he sees but is not a member of, forbidden. The whole collection
+        one they see but are not a member of, forbidden. The whole collection
         at once: collections are not paginated.
       security: [{bearer: []}]
       x-problem-codes: [project.not_found, forbidden]
@@ -468,20 +457,18 @@ paths:
       summary: Create a state in a project
       description: >-
         For the project's admins, and its members who are the workspace's
-        admins; an archived project's states are created as any other's.
-        The name and the color have 1–255 characters, not blank, without
-        NUL; the group is one of the five, and triage is refused
-        (group not_allowed): the intake's state is not made here; the
-        description has no NUL (validation_failed). The values are checked
-        before the project is looked at. The new state comes after the
-        project's others: its sequence is the greatest of theirs, the
-        intake's triage state's left out, plus 15000, or 65535 when the
-        project has none. It is not the default. Its name may not be another
-        undeleted state's of the project, the intake's triage state's too,
-        compared as written (project.state_name_taken). A project that does
+        admins; an archived project's states are created as any other's. The
+        name and the color have 1–255 characters, not blank, without NUL; the
+        group is one of the five, and triage is refused (group not_allowed): the
+        intake's state is not made here; the description has no NUL
+        (validation_failed). The values are checked before the project is looked
+        at. The new state comes after the project's others: its sequence is the
+        greatest of theirs, the intake's triage state's left out, plus 15000, or
+        65535 when the project has none. It is not the default. Its name may not
+        be another undeleted state's of the project, the intake's triage state's
+        too, compared as written (project.state_name_taken). A project that does
         not exist, is deleted, or that the caller does not see answers
-        project.not_found; one he sees but may not change, forbidden. The
-        role is decided after the workspace and project rows are locked.
+        project.not_found; one they see but may not change, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, project.not_found, forbidden, project.state_name_taken, server_busy]
       requestBody:
@@ -508,20 +495,17 @@ paths:
       summary: Change a state
       description: >-
         For the project's admins, and its members who are the workspace's
-        admins; an archived project's states change as any other's. The
-        fields given change and the others stay; the values follow
-        createState's rules, and the sequence is any number
-        (validation_failed), checked before the state is looked at. A state
-        that does not exist or is deleted, the intake's triage state, and a
-        state whose project the caller does not see answer
-        project.state_not_found; a caller who sees the project but may not
-        change its states, forbidden, whether or not the state is the
-        default or the last of its group. Moving the only state of its group
-        to another group is refused (project.state_last_in_group): every
-        group keeps a state. Its name may not be another undeleted state's
-        of the project, the intake's triage state's too
-        (project.state_name_taken). The role is decided after the workspace
-        and project rows are locked.
+        admins; an archived project's states change as any other's. The fields
+        given change and the others stay; the values follow createState's rules,
+        and the sequence is any number (validation_failed), checked before the
+        state is looked at. A state that does not exist or is deleted, the
+        intake's triage state, and a state whose project the caller does not see
+        answer project.state_not_found; a caller who sees the project but may
+        not change its states, forbidden, whether or not the state is the
+        default or the last of its group. Moving the only state of its group to
+        another group is refused (project.state_last_in_group): every group
+        keeps a state. Its name may not be another undeleted state's of the
+        project, the intake's triage state's too (project.state_name_taken).
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, project.state_not_found, forbidden, project.state_name_taken, project.state_last_in_group, server_busy]
       requestBody:
@@ -545,22 +529,20 @@ paths:
       summary: Delete a state
       description: >-
         For the project's admins, and its members who are the workspace's
-        admins; an archived project's states are deleted as any other's. A
-        state that does not exist or is deleted, the intake's triage state,
-        and a state whose project the caller does not see answer
+        admins; an archived project's states are deleted as any other's. A state
+        that does not exist or is deleted, the intake's triage state, and a
+        state whose project the caller does not see answer
         project.state_not_found; a caller who sees the project but may not
-        change its states, forbidden, whether or not the state is the
-        default or the last of its group. The project's default state is not
-        deleted (project.state_default): make another state the default
-        first. Nor is the only state of its group
-        (project.state_last_in_group): every group keeps a state. A state
-        that is both is project.state_default. Nor is a state a work item is
-        in, an archived one too (project.state_in_use): unarchive the
-        archived ones and move them all to another state first. It is
-        checked before the default and the group. The state is deleted at
-        the moment of the request, by the caller, and its name is free again
-        in the project. The role is decided after the workspace and project
-        rows are locked.
+        change its states, forbidden, whether or not the state is the default or
+        the last of its group. The project's default state is not deleted
+        (project.state_default): make another state the default first. Nor is
+        the only state of its group (project.state_last_in_group): every group
+        keeps a state. A state that is both is project.state_default. Nor is a
+        state a work item is in, an archived one too (project.state_in_use):
+        unarchive the archived ones and move them all to another state first. It
+        is checked before the default and the group. The state is deleted at the
+        moment of the request, by the caller, and its name is free again in the
+        project.
       security: [{bearer: []}]
       x-problem-codes: [project.state_not_found, forbidden, project.state_in_use, project.state_default, project.state_last_in_group, server_busy]
       responses:
@@ -577,15 +559,14 @@ paths:
       summary: Make a state its project's default
       description: >-
         For the project's admins, and its members who are the workspace's
-        admins; an archived project's default changes as any other's. The
-        state becomes the project's default, and the state that was the
-        default is no longer: a project has exactly one. Making the default
-        state the default again leaves it so. A state that does not exist
-        or is deleted, the intake's triage state, and a state whose project
-        the caller does not see answer project.state_not_found; a caller
-        who sees the project but may not change its states, forbidden,
-        whether or not the state is the default. The role is decided after
-        the workspace and project rows are locked.
+        admins; an archived project's default changes as any other's. The state
+        becomes the project's default, and the state that was the default is no
+        longer: a project has exactly one. Making the default state the default
+        again leaves it so. A state that does not exist or is deleted, the
+        intake's triage state, and a state whose project the caller does not see
+        answer project.state_not_found; a caller who sees the project but may
+        not change its states, forbidden, whether or not the state is the
+        default.
       security: [{bearer: []}]
       x-problem-codes: [project.state_not_found, forbidden, server_busy]
       responses:
@@ -660,7 +641,7 @@ paths:
         those under them alike, by sort order, the lowest first, then by id;
         an archived project's as any other's. A project that does not
         exist, is deleted, or that the caller does not see answers
-        project.not_found; one he sees but is not a member of, forbidden.
+        project.not_found; one they see but are not a member of, forbidden.
         The whole collection at once: collections are not paginated.
       security: [{bearer: []}]
       x-problem-codes: [project.not_found, forbidden]
@@ -679,21 +660,19 @@ paths:
       summary: Create a label in a project
       description: >-
         For the project's admins, and its members who are the workspace's
-        admins; an archived project's labels are created as any other's.
-        The name has 1–255 characters, not blank, without NUL; the color has
-        at most 255, without NUL, and is empty when it is left out
-        (validation_failed). The values are checked before the project is
-        looked at. The parent, when it is given, is a label of the project
-        at the top, not one under another: labels have two levels
-        (parent_id not_allowed). The new label comes after the project's
-        others: its sort order is the greatest of theirs plus 10000, or
-        65535 when the project has none; updateLabel moves it. The name may
-        not be another undeleted label's of the project, in any case
-        (project.label_name_taken). A project that
-        does not exist, is deleted, or that the caller does not see answers
-        project.not_found; one he sees but may not change, forbidden. The
-        role is decided after the workspace and project rows are locked, and
-        the parent is checked after it.
+        admins; an archived project's labels are created as any other's. The
+        name has 1–255 characters, not blank, without NUL; the color has at most
+        255, without NUL, and is empty when it is left out (validation_failed).
+        The values are checked before the project is looked at. The parent, when
+        it is given, is a label of the project at the top, not one under
+        another: labels have two levels (parent_id not_allowed). The new label
+        comes after the project's others: its sort order is the greatest of
+        theirs plus 10000, or 65535 when the project has none; updateLabel moves
+        it. The name may not be another undeleted label's of the project, in any
+        case (project.label_name_taken). A project that does not exist, is
+        deleted, or that the caller does not see answers project.not_found; one
+        they see but may not change, forbidden. The parent is checked after the
+        caller's role.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, project.not_found, forbidden, project.label_name_taken, server_busy]
       requestBody:
@@ -720,20 +699,18 @@ paths:
       summary: Change a label
       description: >-
         For the project's admins, and its members who are the workspace's
-        admins; an archived project's labels change as any other's. The
-        fields given change and the others stay; the values follow
-        createLabel's rules, and the sort order is any number
-        (validation_failed), checked before the label is looked at. A label
-        that does not exist or is deleted, and a label whose project the
-        caller does not see, answer project.label_not_found; a caller who
-        sees the project but may not change its labels, forbidden. A parent
-        given is a label of the project at the top, not the label itself,
-        and a label with labels under it takes none: labels have two levels
-        (parent_id not_allowed); a null parent moves the label to the top.
-        The name may not be another undeleted label's of the project, in any
-        case (project.label_name_taken). The role is decided after the
-        workspace and project rows are locked, and the parent is checked
-        after it.
+        admins; an archived project's labels change as any other's. The fields
+        given change and the others stay; the values follow createLabel's rules,
+        and the sort order is any number (validation_failed), checked before the
+        label is looked at. A label that does not exist or is deleted, and a
+        label whose project the caller does not see, answer
+        project.label_not_found; a caller who sees the project but may not
+        change its labels, forbidden. A parent given is a label of the project
+        at the top, not the label itself, and a label with labels under it takes
+        none: labels have two levels (parent_id not_allowed); a null parent
+        moves the label to the top. The name may not be another undeleted
+        label's of the project, in any case (project.label_name_taken). The
+        parent is checked after the caller's role.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, project.label_not_found, forbidden, project.label_name_taken, server_busy]
       requestBody:
@@ -757,15 +734,13 @@ paths:
       summary: Delete a label and the labels under it
       description: >-
         For the project's admins, and its members who are the workspace's
-        admins; an archived project's labels are deleted as any other's. A
-        label that does not exist or is deleted, and a label whose project
-        the caller does not see, answer project.label_not_found; a caller
-        who sees the project but may not change its labels, forbidden. The
-        label and the labels under it are deleted at the moment of the
-        request, by the caller, and their names are free again in the
-        project; at the same moment and by the same caller they are taken
-        off every work item they are on. The role is decided after the
-        workspace and project rows are locked.
+        admins; an archived project's labels are deleted as any other's. A label
+        that does not exist or is deleted, and a label whose project the caller
+        does not see, answer project.label_not_found; a caller who sees the
+        project but may not change its labels, forbidden. The label and the
+        labels under it are deleted at the moment of the request, by the caller,
+        and their names are free again in the project; at the same moment and by
+        the same caller they are taken off every work item they are on.
       security: [{bearer: []}]
       x-problem-codes: [project.label_not_found, forbidden, server_busy]
       responses:
@@ -782,10 +757,11 @@ paths:
       summary: Read the caller's display settings in a project
       description: >-
         The caller's own settings in the project, for its active members: the
-        tab bar, sidebar place, and issue-list display settings. While he has
-        none stored they are the defaults; reading them writes nothing. A project that does not
-        exist, is deleted, or that the caller does not see answers
-        project.not_found; one he sees but is not a member of, forbidden.
+        tab bar, sidebar place, and issue-list display settings. While they have
+        none stored they are the defaults; reading them writes nothing. A
+        project that does not exist, is deleted, or that the caller does not see
+        answers project.not_found; one they see but are not a member of,
+        forbidden.
       security: [{bearer: []}]
       x-problem-codes: [project.not_found, forbidden]
       responses:
@@ -802,17 +778,17 @@ paths:
       tags: [project]
       summary: Change the caller's display settings in a project
       description: >-
-        For the project's active members, their own settings. The fields
-        given change and the others stay; each top-level field is replaced whole, and
+        For the project's active members, their own settings. The fields given
+        change and the others stay; each top-level field is replaced whole, and
         the first change stores the caller's settings, the defaults with the
-        change applied. A tab the web app does not have, work_items hidden,
-        and a tab hidden twice are refused (validation_failed), before the
-        project is looked at. Invalid saved filter or display words are also
-        refused with indexed field paths (validation_failed). An empty filters
-        object clears filtering, and empty arrays are retained. An archived project's settings change as any
-        other's. A project that does not exist, is deleted, or that the
-        caller does not see answers project.not_found; one he sees but is
-        not a member of, forbidden.
+        change applied. A tab the web app does not have, work_items hidden, and
+        a tab hidden twice are refused (validation_failed), before the project
+        is looked at. Invalid saved filter or display words are also refused
+        with indexed field paths (validation_failed). An empty filters object
+        clears filtering, and empty arrays are retained. An archived project's
+        settings change as any other's. A project that does not exist, is
+        deleted, or that the caller does not see answers project.not_found; one
+        they see but are not a member of, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, project.not_found, forbidden, server_busy]
       requestBody:
@@ -914,8 +890,8 @@ components:
       enum: [0, 2]
     Project:
       description: >-
-        A project, as the caller sees it: member_role and sort_order are his,
-        null when he is not an active member.
+        A project, as the caller sees it: member_role and sort_order are theirs,
+        null when they are not an active member.
       type: object
       additionalProperties: false
       required: [id, workspace_id, name, description, identifier, network, project_lead_id, default_assignee_id, cycle_view, module_view,
@@ -942,10 +918,9 @@ components:
           format: uuid
         default_assignee_id:
           description: >-
-            The account set as the project's default assignee, kept as set;
-            null for none. A work item created without assignees is assigned
-            to him while he is an active member of the project who is not its
-            guest.
+            The account set as the project's default assignee, kept as set; null
+            for none. A work item created without assignees is assigned to them
+            while they are an active member of the project who is not its guest.
           type: [string, 'null']
           format: uuid
         cycle_view:
@@ -963,8 +938,8 @@ components:
         guest_view_all_features:
           description: >-
             Whether the project's guests see every work item of it. When
-            false, a guest of the project sees only the work items he
-            created, and every other answers him as one that does not exist
+            false, a guest of the project sees only the work items they
+            created, and every other answers them as one that does not exist
             (issue.not_found).
           type: boolean
         archive_in:
@@ -997,7 +972,7 @@ components:
           type: [string, 'null']
           format: date-time
         member_role:
-          description: The caller's role in the project; null when he is not an active member.
+          description: The caller's role in the project; null when they are not an active member.
           oneOf:
             - $ref: '#/components/schemas/ProjectRole'
             - type: 'null'
@@ -1051,10 +1026,9 @@ components:
           format: uuid
         default_assignee_id:
           description: >-
-            The account set as the project's default assignee, kept as set;
-            null for none. A work item created without assignees is assigned
-            to him while he is an active member of the project who is not its
-            guest.
+            The account set as the project's default assignee, kept as set; null
+            for none. A work item created without assignees is assigned to them
+            while they are an active member of the project who is not its guest.
           type: [string, 'null']
           format: uuid
         cycle_view:
@@ -1072,8 +1046,8 @@ components:
         guest_view_all_features:
           description: >-
             Whether the project's guests see every work item of it. When
-            false, a guest of the project sees only the work items he
-            created, and every other answers him as one that does not exist
+            false, a guest of the project sees only the work items they
+            created, and every other answers them as one that does not exist
             (issue.not_found).
           type: boolean
         archive_in:
@@ -1150,7 +1124,7 @@ components:
         network:
           $ref: '#/components/schemas/ProjectNetwork'
         project_lead_id:
-          description: An active admin or member of the workspace; he becomes an admin of the project.
+          description: An active admin or member of the workspace; they become an admin of the project.
           type: string
           format: uuid
         logo_props:
@@ -1161,8 +1135,8 @@ components:
     ProjectUpdate:
       description: >-
         Changes the fields it names; a field left out keeps its value. Only
-        project_lead_id, default_assignee_id and the cover fields can be null.
-        A non-null cover source clears the other; omitted fields keep their value.
+        project_lead_id, default_assignee_id and the cover fields can be null. A
+        non-null cover source clears the other; omitted fields keep their value.
       type: object
       additionalProperties: false
       properties:

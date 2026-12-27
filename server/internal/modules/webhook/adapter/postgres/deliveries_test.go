@@ -186,13 +186,13 @@ func equalTimes(a, b *time.Time) bool {
 	return (a == nil) == (b == nil) && (a == nil || a.Equal(*b))
 }
 
-// Disable turns off an undeleted webhook that is on only while the fact
-// the attempt judged on stands (M8 P2c spec §2.7): for owner_not_admin
-// the owner it read, for secret_unavailable the key id it read. A webhook
+// DisableForOwner and DisableForSecret turn off an undeleted webhook that
+// is on only while the fact the attempt judged on stands (M8 P2c spec
+// §2.7): the owner it read, the key id it read. A webhook
 // taken over, given a new secret, turned off already or deleted since
 // keeps its row, version and all: the next attempt judges again. It
 // answers whether it wrote (M8 P2d spec §2.3). It never writes the
-// admin's last write (R9); another reason is an error.
+// admin's last write (R9).
 func TestDisableWritesOnlyWhileTheFactItJudgedStands(t *testing.T) {
 	s, pool := newStore(t)
 	ctx := context.Background()
@@ -230,7 +230,11 @@ func TestDisableWritesOnlyWhileTheFactItJudgedStands(t *testing.T) {
 		{"its failures kept", hooks[6], domain.DisabledOwnerNotAdmin, w.owner, hooks[6].SecretKeyID, turnedOff(hooks[6], "owner_not_admin")},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			written, err := s.Disable(ctx, c.hook.ID, c.reason, c.owner, c.keyID)
+			disable := func() (bool, error) { return s.DisableForOwner(ctx, c.hook.ID, c.owner) }
+			if c.reason == domain.DisabledSecretUnavailable {
+				disable = func() (bool, error) { return s.DisableForSecret(ctx, c.hook.ID, c.keyID) }
+			}
+			written, err := disable()
 			if err != nil || written != (c.want != "") {
 				t.Fatalf("Disable = %v, %v; want written %v", written, err, c.want != "")
 			}
@@ -245,13 +249,5 @@ func TestDisableWritesOnlyWhileTheFactItJudgedStands(t *testing.T) {
 				t.Errorf("row = %q; want %q, written", got, c.want)
 			}
 		})
-	}
-	for _, reason := range []domain.DisabledReason{domain.DisabledFailures, ""} {
-		if written, err := s.Disable(ctx, hooks[1].ID, reason, w.owner, hooks[1].SecretKeyID); err == nil || written {
-			t.Errorf("Disable for %q accepted, written %v", reason, written)
-		}
-	}
-	if got := row(t, pool, hooks[1].ID); got != before[hooks[1].ID] {
-		t.Errorf("after the refused reasons, row = %q; want %q", got, before[hooks[1].ID])
 	}
 }

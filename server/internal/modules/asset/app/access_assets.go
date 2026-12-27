@@ -64,5 +64,5 @@ func assetVisibleFor(row domain.Asset, actor shared.Actor, intent AccessIntent) 
 		return true
 	}
 	return intent != PrepareAsset && row.IsBoundContent() &&
-		(isPublished(row) || (intent == RemoveAsset && row.DeletedAt != nil))
+		(row.Published() || (intent == RemoveAsset && row.DeletedAt != nil))
 }

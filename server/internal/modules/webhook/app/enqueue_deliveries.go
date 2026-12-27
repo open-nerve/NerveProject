@@ -26,7 +26,7 @@ import (
 // (enabled false, webhook.delivery_enabled) it does nothing at all. An error fails the write, as any subscriber's does,
 // which rolls back its rows, its chains and their drains: an event the catalog cannot read, a field without a rule
 // among them, so a new field is given its rule before it is delivered.
-func NewEnqueueDeliveries(hooks ActiveHooks, chains Chains, atCommit ChainsAtCommit, drains Drains, enabled bool, newID func() uuid.UUID,
+func NewEnqueueDeliveries(hooks ActiveHooks, chains DeliveryChains, atCommit ChainsAtCommit, drains Drains, enabled bool, newID func() uuid.UUID,
 	runtimeNow func() time.Time) shared.EventSubscriber {
 	start := func(ctx context.Context, webhookIDs []uuid.UUID) error {
 		started, err := chains.StartChains(ctx, webhookIDs, runtimeNow())

@@ -87,7 +87,8 @@ func (p placement) state(states []StateRef, asked *uuid.UUID) (StateRef, bool) {
 	return states[at], true
 }
 
-// createLocked requires pure domain validation and the project's write lock.
+// createLocked requires pure domain validation and the project's write lock,
+// and that the archive has not refused the write (write.whenArchived).
 // Its returned moment is the sole clock reading used by all of its writes.
 // The work item is put in the state place picks. It returns the work item
 // as read back once every row is written, and that moment; its caller
@@ -140,9 +141,6 @@ func (u *IssueCreation) answer(ctx context.Context, actorID uuid.UUID, created d
 
 func (u *IssueCreation) prepareLocked(ctx context.Context, actorID, projectID uuid.UUID, h held, in domain.NewIssue, place placement) (preparedIssue, error) {
 	project := h.project
-	if project.Archived {
-		return preparedIssue{}, domain.ErrProjectArchived
-	}
 	c, err := u.check(ctx, h, actorID, projectID, in, place)
 	if err != nil {
 		return preparedIssue{}, err

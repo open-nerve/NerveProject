@@ -3,6 +3,8 @@ package httpserver
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -233,6 +235,50 @@ func TestPanicAfterResponseStartedAbortsConnection(t *testing.T) {
 	serve(h, httptest.NewRequest(http.MethodGet, "/", nil))
 	t.Error("ServeHTTP returned normally, want a panic")
 }
+
+// A flush before the first byte sends the 200 and its headers: what goes wrong
+// after it cannot be answered any more, so the connection is cut.
+func TestAFlushStartsTheResponse(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		after func(errs APIErrors, w http.ResponseWriter, r *http.Request)
+	}{
+		{"then a panic", func(APIErrors, http.ResponseWriter, *http.Request) { panic("boom") }},
+		{"then an error", func(errs APIErrors, w http.ResponseWriter, r *http.Request) {
+			errs.Write(w, r, errors.New("the rows ran out"))
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			logger := slog.New(slog.DiscardHandler)
+			errs := NewAPIErrors(logger)
+			srv := httptest.NewServer(middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if err := http.NewResponseController(w).Flush(); err != nil {
+					t.Error(err)
+				}
+				tc.after(errs, w, r)
+			}), logger))
+			t.Cleanup(srv.Close)
+			resp, err := srv.Client().Get(srv.URL + "/api/v0/things")
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, readErr := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if resp.StatusCode != http.StatusOK || len(body) != 0 || readErr == nil {
+				t.Errorf("response = %d %q, read error %v; want the 200 cut off with nothing after it", resp.StatusCode, body, readErr)
+			}
+		})
+	}
+	t.Run("a writer that cannot flush has not started", func(t *testing.T) {
+		rec := &statusRecorder{ResponseWriter: opaqueWriter{httptest.NewRecorder()}}
+		if err := http.NewResponseController(rec).Flush(); !errors.Is(err, http.ErrNotSupported) || rec.status != 0 {
+			t.Errorf("flush = %v, status %d; want it unsupported and nothing sent", err, rec.status)
+		}
+	})
+}
+
+// opaqueWriter hides what its writer can do besides writing.
+type opaqueWriter struct{ http.ResponseWriter }
 
 func TestAbortHandlerPanicIsNotRecovered(t *testing.T) {
 	logger, logs := captureLogs(t)

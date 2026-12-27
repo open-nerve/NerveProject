@@ -40,8 +40,8 @@ func NewDeleteIntakeIssue(d DeleteIntakeIssueDeps) *DeleteIntakeIssue {
 // (hasIntakeRow), each the one value a random id answers; then the write
 // gate, and in one transaction the project's lock, the work item read
 // again, the decision and the intake row's check again. Under them, the
-// project archived or its intake turned off refuses it (refuseIntakeOff),
-// the toggle read under the lock alone. Then a work item not accepted,
+// project archived refuses it, then its intake turned off
+// (refuseIntakeOff), the toggle read under the lock alone. Then a work item not accepted,
 // pending, snoozed, declined or a duplicate, is deleted through the
 // deletion core (deleteLocked), as deleteIssue deletes one: its rows, its
 // intake row among them, and issue.deleted, at the moment its clock reads
@@ -53,7 +53,7 @@ func (u *DeleteIntakeIssue) Execute(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	w := issueWrite{issue: id, action: domain.ActionDeleteIntake, notFound: domain.ErrIntakeNotFound, check: hasIntakeRow}
+	w := issueWrite{issue: id, action: domain.ActionDeleteIntake, notFound: domain.ErrIntakeNotFound, check: hasIntakeRow, archived: archivedItemAllows}
 	return u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		if err := refuseIntakeOff(h.project); err != nil {
 			return err

@@ -46,7 +46,9 @@ type Rule struct {
 // rows are the rows of the permission matrix (M3 design 9.2); an action
 // without a row is refused. Each phase adds the rows of its operations, and
 // bootstrap's completeness test holds the keys equal to the modules'
-// Actions().
+// Actions(). What it decides is written out to api/testdata/access-rules.json
+// (make gen-go); the web's access-rules.test.ts says which of its checks by
+// role are held to it.
 var rules = map[shared.Action]Rule{
 	"workspace.read":   {Level: LevelWorkspace, Roles: []shared.Role{shared.RoleAdmin, shared.RoleMember, shared.RoleGuest}},
 	"workspace.update": {Level: LevelWorkspace, Roles: []shared.Role{shared.RoleAdmin}},

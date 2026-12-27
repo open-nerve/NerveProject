@@ -48,6 +48,10 @@ func (w projectWrite) precheck(ctx context.Context, l Locks, actor shared.Actor)
 	return scope{project: w.project, projects: []uuid.UUID{w.project}}, nil
 }
 
+// whenArchived is archivedRefuses: no write on a project is for an archived
+// one.
+func (w projectWrite) whenArchived() archivedRule { return archivedRefuses }
+
 func (w projectWrite) lockAndDecide(ctx context.Context, l Locks, actor shared.Actor, _ scope) (held, error) {
 	p, found, err := l.projects.Lock(ctx, w.project)
 	switch {
@@ -67,13 +71,17 @@ func (w projectWrite) lockAndDecide(ctx context.Context, l Locks, actor shared.A
 // notFound answers the caller the 404 of what he named, the work item or
 // what is under it. check, nil for none, is the write's own guard, on the
 // work item and the grant as read and decided before the lock, and again
-// under it.
+// under it. archived is what the archive does to it, which refuses one that
+// says nothing.
 type issueWrite struct {
 	issue    uuid.UUID
 	action   shared.Action
 	notFound error
 	check    func(context.Context, domain.Issue, shared.Grant) error
+	archived archivedRule
 }
+
+func (w issueWrite) whenArchived() archivedRule { return w.archived }
 
 // see reads the work item without a lock, decides the action on it for actor
 // (Locks.seeAs), and checks it.

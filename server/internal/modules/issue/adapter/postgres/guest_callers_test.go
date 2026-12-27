@@ -67,7 +67,8 @@ var guestRuleCallers = map[call]struct{ asks, why string }{
 	{"modules/issue/app AddSubIssues.Execute", "UnfilteredIssueSummaries"}:        {why: "the ones check let through (inReach), under the lock"},
 	{"modules/issue/app CreateIssueRelations.answer", "UnfilteredIssueSummaries"}: {why: "the other ends the write reached under its locks (Locks.reach)"},
 
-	{"modules/issue/adapter/postgres Store.RecordAttachmentChange", "GetIssue"}: {why: "an attachment's own activity, which answers no one"},
+	{"modules/issue/adapter/postgres Store.AttachmentIssue", "GetIssue"}: {why: handsOn},
+	{"modules/issue/app NewAttachmentChanges", "Store.AttachmentIssue"}:  {why: "an attachment's own activity, which answers no one"},
 }
 
 // source is a function's body, or a declaration outside any: its place, as

@@ -52,10 +52,9 @@ func (u *Prepare) Execute(ctx context.Context, in domain.NewAsset) (PreparedAsse
 			return err
 		}
 		expires := u.d.RuntimeNow().UTC().Add(u.d.UploadTTL).Truncate(time.Second)
-		h := held.Hosts[0]
 		row := domain.Asset{
 			ID: id, Purpose: in.Purpose, Name: in.Name, Size: in.Size, ContentType: in.ContentType,
-			Placement: domain.Placement{Scope: h.Scope, UserID: actor.UserID, WorkspaceID: h.WorkspaceID, ProjectID: h.ProjectID, IssueID: h.IssueID, CommentID: h.CommentID, DraftID: h.DraftID},
+			Placement: held.Hosts[0].placement(actor.UserID),
 			CreatedAt: held.At, UpdatedAt: held.At, CreatedByID: &actor.UserID, UpdatedByID: &actor.UserID, UploadExpiresAt: &expires,
 			Metadata: domain.StorageMetadata{SchemaVersion: 1, Origin: domain.OriginUpload, Candidates: []domain.Candidate{}, Staging: &domain.ObjectRecord{
 				Key: key, Phase: domain.ObjectActive, SafeAfter: expires.Add(budget + domain.CandidateSettleGrace), Size: in.Size, ContentType: in.ContentType,

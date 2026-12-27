@@ -137,7 +137,7 @@ func (e NotificationVerb) Valid() bool {
 	}
 }
 
-// Notification One of the caller's notifications, of one change of a work item: why he was notified, who made the change, the work item and the change as they were when it was sent, and its three states, each changed on its own.
+// Notification One of the caller's notifications, of one change of a work item: why they were notified, who made the change, the work item and the change as they were when it was sent, and its three states, each changed on its own.
 type Notification struct {
 	// ArchivedAt When it was archived; null while it is not.
 	ArchivedAt nullable.Nullable[time.Time] `json:"archived_at"`
@@ -156,7 +156,7 @@ type Notification struct {
 	// ReadAt When it was read; null while it is unread.
 	ReadAt nullable.Nullable[time.Time] `json:"read_at"`
 
-	// Sender Why the caller was notified, settled when the notification was sent: mentioned, he was mentioned; else created, he created the work item; assigned, he was one of its assignees; subscribed, he subscribes to it.
+	// Sender Why the caller was notified, settled when the notification was sent: mentioned, they were mentioned; else created, they created the work item; assigned, they were one of its assignees; subscribed, they subscribe to it.
 	Sender NotificationSender `json:"sender"`
 
 	// SnoozedTill Till when it is snoozed: while this is after now it is snoozed, and after that it is listed and counted as any other; null when it was never snoozed, or its snooze was ended.
@@ -254,7 +254,7 @@ type NotificationPage struct {
 	NextCursor nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor"`
 }
 
-// NotificationSender Why the caller was notified, settled when the notification was sent: mentioned, he was mentioned; else created, he created the work item; assigned, he was one of its assignees; subscribed, he subscribes to it.
+// NotificationSender Why the caller was notified, settled when the notification was sent: mentioned, they were mentioned; else created, they created the work item; assigned, they were one of its assignees; subscribed, they subscribe to it.
 type NotificationSender string
 
 // NotificationTab A tab of the caller's notifications: all, every notification but the mentions; mentions, the mentions alone (sender mentioned).
@@ -263,7 +263,7 @@ type NotificationTab string
 // NotificationType A sender that a filter's type may name, only in the all tab.
 type NotificationType string
 
-// NotificationUnreadCount The caller's unread notifications that are neither archived nor snoozed, of those he sees: all, of the all tab, every sender but mentioned; mentions, of the mentions tab.
+// NotificationUnreadCount The caller's unread notifications that are neither archived nor snoozed, of those they see: all, of the all tab, every sender but mentioned; mentions, of the mentions tab.
 type NotificationUnreadCount struct {
 	All      int64 `json:"all"`
 	Mentions int64 `json:"mentions"`

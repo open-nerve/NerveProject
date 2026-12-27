@@ -66,7 +66,7 @@ func (u *BoundImageReader) ReadBoundImages(ctx context.Context, viewer uuid.UUID
 
 func readableImage(row domain.Asset, ref ImageReference) bool {
 	if row.ID != ref.AssetID || row.Purpose != ref.Purpose || row.BoundAt == nil ||
-		row.DeletedAt != nil || !row.Uploaded || row.Metadata.Final == nil || row.Metadata.Final.Phase != domain.ObjectActive {
+		row.DeletedAt != nil || !row.Published() {
 		return false
 	}
 	expected := domain.Placement{UserID: row.Placement.UserID, WorkspaceID: ref.WorkspaceID, ProjectID: ref.ProjectID}

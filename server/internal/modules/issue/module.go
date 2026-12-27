@@ -22,6 +22,7 @@ package issue
 
 import (
 	"context"
+	"log/slog"
 	"time"
 	"uuid"
 
@@ -63,7 +64,7 @@ type ListSettings interface {
 
 // Provided are the adapters bootstrap builds before wiring consuming modules.
 type Provided struct {
-	attachmentChanges     app.AttachmentEventStore
+	attachmentChanges     app.AttachmentChangeStore
 	membershipRemovals    app.MembershipRemovals
 	AssetParents          AssetParents
 	IssueCascade          Cascade
@@ -79,7 +80,7 @@ type Provided struct {
 // Provide builds issue's adapters for the other modules.
 func Provide(pool *pgxpool.Pool, protected []purge.Reference) Provided {
 	store := postgresadapter.New(pool)
-	return Provided{attachmentChanges: store, membershipRemovals: store, AssetParents: store, Purger: store.Purger(protected), IssueCascade: app.NewCascade(store), ListSettings: app.ListSettings{},
+	return Provided{attachmentChanges: store, membershipRemovals: store, AssetParents: store, Purger: store.Purger(protected), IssueCascade: store, ListSettings: app.ListSettings{},
 		WorkspaceListSettings: app.WorkspaceListSettings{}, IssueRefs: app.NewIssueRefs(store), NavigationIssues: app.NewNavigationIssues(store),
 		NotificationIssues: notificationIssues{store}, PlanningStats: store}
 }
@@ -195,10 +196,13 @@ type Deps struct {
 	Members app.WorkspaceMemberDirectory
 	// Profiles is identity's PublicProfiles, converted (bootstrap/issue_ports.go).
 	Profiles app.PublicProfiles
+	// Logger logs the drafts answered without a field they hold.
+	Logger *slog.Logger
 }
 
 // Module is the wired issue module.
 type Module struct {
+	logger               *slog.Logger
 	assets               *app.AssetAccess
 	deleteRows           *rowdeletion.Worker[riveradapter.DeleteRowsArgs]
 	uc                   httpadapter.UseCases
@@ -233,7 +237,7 @@ func New(d Deps) *Module {
 	})
 	relations := app.NewRelationDeletions(store, d.Projects)
 	removal := app.NewIssueRemoval(app.IssueRemovalDeps{Events: d.Events, Rows: store, Relations: relations})
-	return &Module{
+	return &Module{logger: d.Logger,
 		assets: assetAccess,
 		deleteRows: &rowdeletion.Worker[riveradapter.DeleteRowsArgs]{Runner: d.Deletions, Steps: rowdeletion.Steps{
 			rowdeletion.ProjectScope: store.ProjectDeletion(relations), riveradapter.WorkspaceDraftsScope: store.WorkspaceDraftDeletion()}},
@@ -243,9 +247,9 @@ func New(d Deps) *Module {
 		webhookRenderer: httpadapter.NewWebhookRenderer(app.NewWebhookRender(app.WebhookRenderDeps{Rows: store, Issues: store, Comments: store,
 			Attachments: d.AttachmentCounter, Auth: d.Authorizer, Clock: d.Clock})),
 		uc: httpadapter.UseCases{
-			ListIssueAttachments:    app.NewListAttachments("issue", attachments),
-			ListCommentAttachments:  app.NewListAttachments("comment", attachments),
-			ListDraftAttachments:    app.NewListAttachments("draft", attachments),
+			ListIssueAttachments:    app.NewListIssueAttachments(attachments),
+			ListCommentAttachments:  app.NewListCommentAttachments(attachments),
+			ListDraftAttachments:    app.NewListDraftAttachments(attachments),
 			SearchIssues:            app.NewSearchIssues(app.SearchIssuesDeps{ReadTx: d.ReadTx, Authorizer: d.Authorizer, Workspaces: d.Workspaces, Projects: d.Projects, Identifiers: d.Projects, Issues: store, Locks: locks, Answers: answers, Rows: store}),
 			PublishDraft:            app.NewPublishDraft(app.PublishDraftDeps{Locks: draftLocks, Decoder: httpadapter.IssueCreatePayloadDecoder{}, Creation: creation, Drafts: store, Transfer: d.DraftAssetTransfer}),
 			ListDrafts:              app.NewListDrafts(app.ListDraftsDeps{ReadTx: d.ReadTx, Locks: draftLocks, Workspaces: d.Workspaces, Projects: d.Projects, Drafts: store}),
@@ -303,7 +307,7 @@ func New(d Deps) *Module {
 
 // Register mounts the module's API on router behind api's middlewares.
 func (m *Module) Register(router *httpserver.Router, api *httpserver.API) {
-	httpadapter.Register(router, api, m.uc)
+	httpadapter.Register(router, api, m.uc, m.logger)
 }
 
 // PlanningTransfer is the module's transfer for planning, which publishes

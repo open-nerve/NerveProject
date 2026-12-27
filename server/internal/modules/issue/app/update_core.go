@@ -54,10 +54,9 @@ type named struct {
 // checked (domain.CheckIssuePatch), by the caller actorID, of the work item
 // that h, his write's lock and decision, holds, in its transaction. It
 // owns no authorization, gate or transaction boundary, and no guard of its
-// caller's write (issueWrite.check): an update's and a triage's accept each
-// decide their own action before it. Under the lock, in this order: an
-// archived project refuses it (409 project.archived), then an archived work
-// item (409 issue.archived), a change of nothing too; what p changes in
+// caller's write (issueWrite.check, issueWrite.archived): an update's and a triage's
+// accept each decide their own action before it, and a change of nothing is
+// refused in the archive too. Under the lock, in this order: what p changes in
 // the work item as the caller is answered it, a parent he does not see
 // counted as none (asAnswered, domain.ChangesOf), and when it changes
 // nothing, nothing is written, the clock is not read, and the answer is
@@ -81,12 +80,6 @@ type named struct {
 // sees it then (Answers.seenAt); when nothing is written, as read, at the
 // moment of Answers' clock (Answers.seenOne).
 func (u *IssueUpdate) updateLocked(ctx context.Context, actorID uuid.UUID, h held, p domain.IssuePatch, clock Clock, lead []shared.Change) (domain.Issue, error) {
-	switch {
-	case h.project.Archived:
-		return domain.Issue{}, domain.ErrProjectArchived
-	case h.issue.ArchivedAt != nil:
-		return domain.Issue{}, domain.ErrIssueArchived
-	}
 	id := h.issue.ID
 	answered, old, err := asAnswered(ctx, u.d.Issues, h, actorID, p)
 	if err != nil {

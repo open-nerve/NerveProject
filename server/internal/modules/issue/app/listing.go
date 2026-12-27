@@ -21,8 +21,11 @@ type ListingInput struct {
 // IssueListPage contains either Data or Groups, selected by the query: Groups
 // is nil on a page that is not in groups, and SubgroupTotals on one that is
 // not in lanes, empty for none. An empty NextCursor represents the last page.
+// Total is of what the page is of, the list or the one group or cell its query
+// names; WholeTotal is then the whole list's, nil on any other page.
 type IssueListPage struct {
 	Total          int64
+	WholeTotal     *int64
 	Data           []domain.IssueSummary
 	NextCursor     string
 	Groups         []IssueListGroup
@@ -76,6 +79,9 @@ func (l *Listing) Read(ctx context.Context, input ListingInput) (IssueListPage, 
 	if q.InLanes() {
 		page.SubgroupTotals = make([]ListTotal, 0)
 	}
+	if q.GroupKey != nil {
+		page.WholeTotal = new(int64)
+	}
 	if len(input.Projects) == 0 {
 		return page, nil
 	}
@@ -89,18 +95,7 @@ func (l *Listing) Read(ctx context.Context, input ListingInput) (IssueListPage, 
 		return IssueListPage{}, err
 	}
 	if len(rows) == 0 {
-		if q.Cursor != nil {
-			read.Query.Cursor = nil
-			read.Query.Limit = 1
-			totals, err := l.deps.Rows.List(ctx, read)
-			if err != nil {
-				return IssueListPage{}, err
-			}
-			if len(totals) > 0 {
-				page.Total = selectedTotal(q, totals[0])
-			}
-		}
-		return page, nil
+		return l.withoutRows(ctx, read, page)
 	}
 	if q.InLanes() {
 		return l.subgroups(ctx, input, rows)
@@ -108,7 +103,7 @@ func (l *Listing) Read(ctx context.Context, input ListingInput) (IssueListPage, 
 	if q.InGroups() {
 		return l.groups(ctx, input, rows)
 	}
-	page.Total = selectedTotal(q, rows[0])
+	page.count(q, rows[0])
 	size := min(len(rows), q.Limit)
 	page.Data, err = l.issues(ctx, input, rows[:size])
 	if err != nil {
@@ -121,14 +116,46 @@ func (l *Listing) Read(ctx context.Context, input ListingInput) (IssueListPage, 
 	return page, nil
 }
 
-func selectedTotal(q domain.ListQuery, r ListRecord) int64 {
-	if q.SubGroupKey != nil {
-		return r.CellTotal
+// withoutRows is page, which has none, with its totals, which came with none:
+// past the end, those of the first row; and of a group or a cell that holds
+// nothing, the whole list's alone, which another statement counts.
+func (l *Listing) withoutRows(ctx context.Context, read ListRead, page IssueListPage) (IssueListPage, error) {
+	q := read.Query
+	read.Query.Cursor, read.Query.Limit = nil, 1
+	if q.Cursor != nil {
+		first, err := l.deps.Rows.List(ctx, read)
+		if err != nil {
+			return IssueListPage{}, err
+		}
+		if len(first) > 0 {
+			page.count(q, first[0])
+			return page, nil
+		}
 	}
-	if q.GroupKey != nil {
-		return r.GroupTotal
+	if q.GroupKey == nil {
+		return page, nil
 	}
-	return r.Total
+	read.Query.GroupBy, read.Query.GroupKey, read.Query.SubGroupBy, read.Query.SubGroupKey = "", nil, "", nil
+	first, err := l.deps.Rows.List(ctx, read)
+	if err != nil {
+		return IssueListPage{}, err
+	}
+	if len(first) > 0 {
+		page.WholeTotal = &first[0].Total
+	}
+	return page, nil
+}
+
+// count takes the totals of a flat page of q from r, one of its rows.
+func (p *IssueListPage) count(q domain.ListQuery, r ListRecord) {
+	switch {
+	case q.SubGroupKey != nil:
+		p.Total, p.WholeTotal = r.CellTotal, &r.Total
+	case q.GroupKey != nil:
+		p.Total, p.WholeTotal = r.GroupTotal, &r.Total
+	default:
+		p.Total = r.Total
+	}
 }
 func pageCursor(rows []ListRecord, limit int) (string, error) {
 	if len(rows) > limit {

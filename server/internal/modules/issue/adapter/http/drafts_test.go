@@ -1,8 +1,10 @@
 package httpadapter_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -114,6 +116,35 @@ func TestADraftWithAnUnreadableFieldIsAnsweredWithoutIt(t *testing.T) {
 	} {
 		if res, got := do(t, server, request("GET", path, "alice", "")); res.StatusCode != 200 || got != want+"\n" {
 			t.Errorf("%s = %d %s\nwant 200 %s", path, res.StatusCode, got, want)
+		}
+	}
+}
+
+// What a draft is answered without is logged, one line a draft: which draft and
+// which fields, a key that is no field any more among them, never a word of
+// what it holds. A draft that reads whole logs nothing.
+func TestTheFieldsADraftIsAnsweredWithoutAreLogged(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{ReplaceAttr: func(_ []string, a slog.Attr) slog.Attr {
+		if a.Key == slog.TimeKey || a.Key == "request_id" {
+			return slog.Attr{}
+		}
+		return a
+	}}))
+	draft := func(id uuid.UUID, payload string) domain.Draft {
+		return domain.Draft{ID: id, WorkspaceID: acmeID, CreatedByID: aliceID, Payload: json.RawMessage(payload), CreatedAt: created, UpdatedAt: created}
+	}
+	old := draft(webSixID, `{"name":"secret name","start_date":"secret day","estimate":"secret points","assignee_ids":["secret one"],"priority":"high"}`)
+	page := app.DraftPage{Data: []domain.Draft{draft(bobComment, draftV1), old, draft(bobComment, `{}`)}, Total: 3}
+	server := newLoggingServer(t, httpadapter.UseCases{ListDrafts: draftList{page}, GetDraft: draftGet{old}}, logger)
+	want := `{"level":"WARN","msg":"draft answered without the fields it cannot read","draft_id":"` + webSixID.String() + `","fields":["assignee_ids","estimate","start_date"]}` + "\n"
+	for _, path := range []string{"/api/v0/workspaces/acme/drafts", "/api/v0/drafts/" + webSixID.String()} {
+		logs.Reset()
+		if res, body := do(t, server, request("GET", path, "alice", "")); res.StatusCode != 200 {
+			t.Fatalf("%s = %d %s", path, res.StatusCode, body)
+		}
+		if got := logs.String(); got != want {
+			t.Errorf("%s logged\n%swant\n%s", path, got, want)
 		}
 	}
 }

@@ -116,16 +116,16 @@ func (u *Cleanup) cleanRowsPage(ctx context.Context, result *SweepResult, until 
 	if len(rows) > u.d.Batch {
 		return errors.New("asset recovery page exceeds batch")
 	}
-	hosts := make([]Host, 0, len(rows))
+	var parents []domain.ParentKey
 	last := result.Cursor.After
 	for _, a := range rows {
 		if a.ID.Compare(last) <= 0 {
 			return errors.New("asset recovery page is not ascending")
 		}
 		last = a.ID
-		hosts = append(hosts, hostOf(a.Placement))
+		parents = append(parents, a.Placement.Parents()...)
 	}
-	facts, err := u.d.Parents.Deletions(ctx, hosts)
+	facts, err := u.d.Parents.Deletions(ctx, parents)
 	if err != nil {
 		return err
 	}
@@ -153,7 +153,4 @@ func sweepError(parent, work context.Context, result SweepResult, err error) (Sw
 		return result, nil
 	}
 	return result, err
-}
-func hostOf(p domain.Placement) Host {
-	return Host{Scope: p.Scope, WorkspaceID: p.WorkspaceID, ProjectID: p.ProjectID, IssueID: p.IssueID, CommentID: p.CommentID, DraftID: p.DraftID}
 }

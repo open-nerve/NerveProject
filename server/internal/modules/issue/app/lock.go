@@ -50,7 +50,8 @@ func NewLocks(projects ProjectGate, issues IssueReader, auth shared.Authorizer, 
 // another's: on a project (projectWrite), on a work item (issueWrite), on a
 // work item and, across projects, on others it reaches (reachingWrite), and
 // on either of two work items (eitherWrite). A form says what it decides
-// before its lock, and under it; when is run's.
+// before its lock, and under it, and what the archive does to it; when is
+// run's.
 type write interface {
 	// precheck decides the write's action for actor before any lock and
 	// outside any transaction (M4 design 3.5), and answers what it lets
@@ -64,6 +65,8 @@ type write interface {
 	// is not there for him, and a role the rule no longer allows is the
 	// Authorizer's shared.Forbidden. It answers what they hold.
 	lockAndDecide(ctx context.Context, l Locks, actor shared.Actor, s scope) (held, error)
+	// whenArchived is what the archive then does to the write.
+	whenArchived() archivedRule
 }
 
 // scope is what a write's precheck lets through to its lock: the project of
@@ -96,8 +99,9 @@ type held struct {
 
 // run takes w's precheck, before any lock and outside any transaction; then,
 // in the write gates of its projects and one transaction (within), w's lock
-// and decision, and runs fn with what they hold (M4 design 3.5, 11.11): w's
-// whole write. A refusal of the precheck, the gate or the decision is its
+// and decision, the archive's refusal (w.whenArchived), and runs fn with what
+// they hold (M4 design 3.5, 11.11): w's whole write. A refusal of the
+// precheck, the gate, the decision or the archive is its
 // answer, and fn does not run.
 func (l Locks) run(ctx context.Context, actor shared.Actor, w write, fn func(ctx context.Context, h held) error) error {
 	s, err := w.precheck(ctx, l, actor)
@@ -107,6 +111,9 @@ func (l Locks) run(ctx context.Context, actor shared.Actor, w write, fn func(ctx
 	return l.within(ctx, s, func(ctx context.Context) error {
 		h, err := w.lockAndDecide(ctx, l, actor, s)
 		if err != nil {
+			return err
+		}
+		if err := w.whenArchived().refuse(h); err != nil {
 			return err
 		}
 		return fn(ctx, h)

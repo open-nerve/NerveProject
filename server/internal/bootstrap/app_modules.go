@@ -96,6 +96,7 @@ func (c composition) issueModule() *issue.Module {
 		Tx:                   c.tx.requests,
 		ReadTx:               c.tx.snapshots,
 		JobTx:                c.tx.jobs,
+		Logger:               c.logger,
 		Clock:                c.businessClock,
 		Authorizer:           c.authorizer,
 		WriteGate:            c.projectWrites,
@@ -188,7 +189,7 @@ func (c composition) navigationModule() *navigation.Module {
 
 func (c composition) webhookModule(issues *issue.Module, plans *planning.Module, projects *project.Module) *webhook.Module {
 	return webhook.New(webhook.Deps{
-		Pool: c.pool,
+		Ports: c.webhook,
 		// A webhook's write enters no write gate (M8 P2b spec R11). A delivery
 		// rechecks and logs in JobTx and renders in ReadTx (M8 P2c spec R6, R10).
 		Tx:         c.tx.requests,
@@ -205,11 +206,10 @@ func (c composition) webhookModule(issues *issue.Module, plans *planning.Module,
 		Renderer: webhookRenderer{issues: issues.WebhookRenderer(), plans: plans.WebhookRenderer(), projects: projects.WebhookRenderer()},
 		// A test delivery's chain's drain is inserted in its write's
 		// transaction (M8 P2d spec §2.8).
-		Inserter:        c.inserter,
-		DeliveryEnabled: c.cfg.Webhook.DeliveryEnabled,
-		RetryDelays:     c.cfg.Webhook.RetryDelays,
-		DisableAfter:    c.cfg.Webhook.DisableAfter,
-		RelinkInterval:  c.cfg.Webhook.RelinkInterval,
+		Inserter:       c.inserter,
+		RetryDelays:    c.cfg.Webhook.RetryDelays,
+		DisableAfter:   c.cfg.Webhook.DisableAfter,
+		RelinkInterval: c.cfg.Webhook.RelinkInterval,
 		// A creation counts up to it under its workspace's lock (M8 P2c spec R23).
 		MaxPerWorkspace: c.cfg.Webhook.MaxPerWorkspace,
 		// At most the webhook queue's workers less one of a workspace's chains
@@ -291,12 +291,19 @@ func (c composition) identityModule(workspaces *workspace.Module) (*identity.Mod
 
 func (c composition) assetModule(workspaces *workspace.Module, projects *project.Module, issues *issue.Module) (*asset.Module, error) {
 	return asset.New(asset.Deps{
-		Ports:        c.asset,
-		ReadTx:       c.tx.snapshots,
-		JobTx:        c.tx.patient,
-		Events:       c.events,
-		CallerCheck:  c.identity.CredentialCheck,
-		Files:        c.cfg.Files,
+		Ports:       c.asset,
+		ReadTx:      c.tx.snapshots,
+		JobTx:       c.tx.patient,
+		Events:      c.events,
+		CallerCheck: c.identity.CredentialCheck,
+		Files: asset.Files{
+			TransferConfig:   c.cfg.Files.TransferConfig,
+			UploadTTL:        c.cfg.Files.UploadTTL,
+			OperationTimeout: c.cfg.Files.OperationTimeout,
+			CleanupInterval:  c.cfg.Files.CleanupInterval,
+			CleanupBatch:     c.cfg.Files.CleanupBatch,
+			CleanupBudget:    c.cfg.Files.CleanupBudget,
+		},
 		PurgeAfter:   c.cfg.Cleanup.PurgeAfter,
 		RuntimeNow:   c.storage.runtimeNow,
 		Transfer:     c.storage.transfer,

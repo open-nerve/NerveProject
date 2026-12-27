@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -28,7 +29,7 @@ func assetOwners(w issueWorld) assetHostAccess {
 	auth := access.New(access.Deps{WorkspaceRoles: wp.WorkspaceRoles, ProjectAccess: accessProjects{projects: pp.ProjectAccess}})
 	ws := workspace.New(workspace.Deps{Pool: w.pool, Authorizer: auth})
 	pr := project.New(project.Deps{Pool: w.pool, Authorizer: auth})
-	is := issue.New(issue.Deps{AttachmentReader: attachmentCounterOn(w.pool), AttachmentCounter: attachmentCounterOn(w.pool), Pool: w.pool, Authorizer: auth, Projects: newIssueProjects(pp), Workspaces: workspaceIDs{directory: wp.WorkspaceDirectory}})
+	is := issue.New(issue.Deps{AttachmentReader: attachmentCounterOn(w.pool), AttachmentCounter: attachmentCounterOn(w.pool), Pool: w.pool, Authorizer: auth, Projects: newIssueProjects(pp), Workspaces: workspaceIDs{directory: wp.WorkspaceDirectory}, Logger: slog.New(slog.DiscardHandler)})
 	return assetHostAccess{ws.AssetAccess(), pr.AssetAccess(), is.AssetAccess()}
 }
 

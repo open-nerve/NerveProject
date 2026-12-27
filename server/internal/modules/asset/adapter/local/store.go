@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -48,9 +47,6 @@ func New(cfg Config, deps Deps) (*Store, error) {
 
 // newStore is New with what syncs a file or a directory to the disk.
 func newStore(cfg Config, deps Deps, sync func(*os.File) error) (*Store, error) {
-	if strings.TrimSpace(cfg.Root) == "" || strings.ContainsRune(cfg.Root, 0) || cfg.SizeLimit < 1 || cfg.SizeLimit > domain.MaxObjectSize {
-		return nil, errors.New("invalid local file configuration")
-	}
 	if nilMAC(deps.UploadMAC) || nilMAC(deps.ReadMAC) || deps.RuntimeNow == nil {
 		return nil, errors.New("local file storage lacks signing dependencies")
 	}

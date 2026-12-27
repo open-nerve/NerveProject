@@ -77,16 +77,22 @@ func TestIssueGroupContinuation(t *testing.T) {
 				if empty && !cursor {
 					want = 0
 				}
+				if page.WholeTotal == nil || *page.WholeTotal != 8 {
+					t.Fatalf("the whole list's total %v, want 8", page.WholeTotal)
+				}
 				if page.Total != want || page.Data == nil || page.Groups != nil {
 					t.Fatalf("selected envelope %+v", page)
 				}
 				if !reflect.DeepEqual(in.Query, before) {
 					t.Fatal("query mutated")
 				}
-				if empty && cursor {
+				if empty {
 					wantRead := f.reads[0]
 					wantRead.Query.Cursor = nil
 					wantRead.Query.Limit = 1
+					if !cursor {
+						wantRead = ofTheWholeList(wantRead)
+					}
 					if len(f.reads) != 2 || !reflect.DeepEqual(f.reads[1], wantRead) {
 						t.Fatalf("total read %+v", f.reads)
 					}
@@ -97,8 +103,17 @@ func TestIssueGroupContinuation(t *testing.T) {
 		}
 	}
 }
+
+// ofTheWholeList is the read of the first row of read's list, in no groups:
+// where a group or a cell with nothing in it has the list's total from.
+func ofTheWholeList(read app.ListRead) app.ListRead {
+	read.Query.GroupBy, read.Query.GroupKey, read.Query.SubGroupBy, read.Query.SubGroupKey = "", nil, "", nil
+	read.Query.Cursor, read.Query.Limit = nil, 1
+	return read
+}
+
 func TestIssueGroupFailuresAndEmpty(t *testing.T) {
-	for _, failure := range []string{"groups", "group total", "parents"} {
+	for _, failure := range []string{"groups", "group total", "total", "parents"} {
 		t.Run(failure, func(t *testing.T) {
 			l, f, in := listingFixture(t)
 			in.Query.GroupBy = "label_id"
@@ -110,6 +125,11 @@ func TestIssueGroupFailuresAndEmpty(t *testing.T) {
 				key := "none"
 				in.Query.GroupKey = &key
 				in.Query.Cursor = &r.Position
+				f.pages = [][]app.ListRecord{nil, {r}}
+			}
+			if failure == "total" {
+				key := "none"
+				in.Query.GroupKey = &key
 				f.pages = [][]app.ListRecord{nil, {r}}
 			}
 			page, err := l.Read(f.ctx, in)
@@ -127,6 +147,12 @@ func TestIssueGroupFailuresAndEmpty(t *testing.T) {
 		page, err := l.Read(f.ctx, in)
 		if err != nil || page.Data != nil || page.Groups == nil || len(page.Groups) != 0 || page.Total != 0 {
 			t.Fatalf("empty group %+v %v", page, err)
+		}
+		key := "none"
+		in.Query.GroupKey = &key
+		f.pages, f.reads = [][]app.ListRecord{nil, nil}, nil
+		if page, err = l.Read(f.ctx, in); err != nil || page.Total != 0 || page.WholeTotal == nil || *page.WholeTotal != 0 {
+			t.Fatalf("a group of an empty list %+v %v", page, err)
 		}
 	}
 }

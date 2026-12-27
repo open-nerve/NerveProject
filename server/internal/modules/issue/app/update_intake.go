@@ -36,8 +36,8 @@ func NewUpdateIntakeIssue(d UpdateIntakeIssueDeps) *UpdateIntakeIssue {
 // one value a random id answers, then its relative rules, 403; then the
 // write gate, and in one transaction the project's lock, the work item
 // read again, the decision and the check again, on the grant as it is
-// then. Under them, in this order: the project archived or its intake
-// turned off refuses it (refuseIntakeOff), the toggle read under the lock
+// then. Under them, in this order: the project archived refuses it, then
+// its intake turned off (refuseIntakeOff), the toggle read under the lock
 // alone; a work item accepted, declined or a duplicate is 409
 // issue.intake_closed, by its stored status, no clock read
 // (domain.IntakeFacts.CheckOpen); then the update core with the patch
@@ -56,7 +56,8 @@ func (u *UpdateIntakeIssue) Execute(ctx context.Context, id uuid.UUID, edit doma
 	if err != nil {
 		return domain.Issue{}, err
 	}
-	w := issueWrite{issue: id, action: domain.ActionUpdateIntake, notFound: domain.ErrIntakeNotFound, check: intakeEditor(actor.UserID, edit.ContentOnly())}
+	w := issueWrite{issue: id, action: domain.ActionUpdateIntake, notFound: domain.ErrIntakeNotFound, check: intakeEditor(actor.UserID, edit.ContentOnly()),
+		archived: archivedItemAllows}
 	var updated domain.Issue
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		if err := refuseIntakeOff(h.project); err != nil {

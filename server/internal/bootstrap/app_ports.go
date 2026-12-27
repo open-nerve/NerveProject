@@ -88,14 +88,16 @@ type common struct {
 
 // compose runs the first step.
 func compose(b base) (composition, error) {
-	p := provide(b.pool)
+	// The runtime clock is the wall clock: the business clock may be shifted,
+	// and a delivery waits in real time (M8 P2d spec R13).
+	p := provide(b.pool, webhook.Scheduling{Enabled: b.cfg.Webhook.DeliveryEnabled, RuntimeNow: time.Now})
 	c, err := share(b, p)
 	return composition{b, p, c}, err
 }
 
 // provide is every module's Provide: its adapters over pool, on nothing but
-// the ports of the ones before it.
-func provide(pool *pgxpool.Pool) ports {
+// the ports of the ones before it; the webhooks' go by deliveries.
+func provide(pool *pgxpool.Pool, deliveries webhook.Scheduling) ports {
 	protected := protectedAssetReferences()
 	projects := project.Provide(pool, protected)
 	return ports{
@@ -107,7 +109,7 @@ func provide(pool *pgxpool.Pool) ports {
 		planning.Provide(pool, newPlanningProjects(projects)),
 		notification.Provide(pool),
 		navigation.Provide(pool),
-		webhook.Provide(pool),
+		webhook.Provide(pool, deliveries),
 		audit.Provide(pool),
 	}
 }
@@ -119,10 +121,7 @@ func share(b base, p ports) (common, error) {
 		return common{}, err
 	}
 	inserter := jobInserter{client: client}
-	// The webhooks' deliveries are inserted, and their chains started, while
-	// webhook.delivery_enabled is on, on the runtime clock (M8 P2d spec §2.8,
-	// R13).
-	events, err := newDispatcher(eventTypes(), eventSubscribers(p, inserter, webhook.Enqueueing{Enabled: b.cfg.Webhook.DeliveryEnabled, RuntimeNow: time.Now}))
+	events, err := newDispatcher(eventTypes(), eventSubscribers(p, inserter))
 	if err != nil {
 		return common{}, err
 	}

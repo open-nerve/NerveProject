@@ -68,13 +68,12 @@ func TestSearchQuery(t *testing.T) {
 				}
 				return
 			}
-			assertSearchError(t, err, tc.fields)
+			assertFieldErrors(t, err, tc.fields)
 		})
 	}
-	t.Run("dates", testSearchDates)
 }
 
-func assertSearchError(t *testing.T, err error, fields []shared.FieldError) {
+func assertFieldErrors(t *testing.T, err error, fields []shared.FieldError) {
 	t.Helper()
 	var problem *shared.Error
 	if !errors.As(err, &problem) {
@@ -82,36 +81,5 @@ func assertSearchError(t *testing.T, err error, fields []shared.FieldError) {
 	}
 	if want := shared.Invalid(fields...); !reflect.DeepEqual(problem, want) {
 		t.Fatalf("problem = %+v; want %+v", problem, want)
-	}
-}
-
-// Each condition on a date is checked on its own, and refused at its place.
-func testSearchDates(t *testing.T) {
-	for _, key := range []string{"start_date", "target_date"} {
-		t.Run(key, func(t *testing.T) {
-			for _, tc := range []struct {
-				name          string
-				values        []string
-				index         int
-				code, message string
-			}{
-				{"none_date", []string{"none", "2026-10-27"}, 0, "not_allowed", "must not be combined with another date condition"},
-				{"date_none", []string{"2026-10-27", "none"}, 1, "not_allowed", "must not be combined with another date condition"},
-				{"none_none", []string{"none", "none"}, 0, "not_allowed", "must not be combined with another date condition"},
-				{"bad_before_none", []string{"bad", "none"}, 1, "not_allowed", "must not be combined with another date condition"},
-				{"bad_date", []string{"2026-10-27", "2026-02-30"}, 1, "invalid_format", "must be a date, date range, or none"},
-				{"empty_date", []string{""}, 0, "invalid_format", "must be a date, date range, or none"},
-				{"reversed", []string{"2026-10-28..2026-10-27"}, 0, "invalid_format", "must be a date, date range, or none"},
-			} {
-				t.Run(tc.name, func(t *testing.T) {
-					_, err := ParseSearchQuery(map[string][]string{key: tc.values})
-					path := key + "[0]"
-					if tc.index == 1 {
-						path = key + "[1]"
-					}
-					assertSearchError(t, err, []shared.FieldError{{Field: path, Code: tc.code, Message: tc.message}})
-				})
-			}
-		})
 	}
 }

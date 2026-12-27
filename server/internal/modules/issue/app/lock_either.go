@@ -15,11 +15,16 @@ import (
 // second, each on its own project; only both refusing refuse it. Both are
 // read, and both their projects locked all at once in ascending id order
 // (convention 7), whichever was decided on, since the write writes on both.
+// archived is what the archive, of either, does to it, which refuses one that
+// says nothing.
 type eitherWrite struct {
 	first, second uuid.UUID
 	action        shared.Action
 	notFound      error
+	archived      archivedRule
 }
+
+func (w eitherWrite) whenArchived() archivedRule { return w.archived }
 
 // both reads the two work items. One not there is w.notFound.
 func (w eitherWrite) both(ctx context.Context, l Locks) ([2]domain.Issue, error) {

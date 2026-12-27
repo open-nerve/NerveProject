@@ -31,12 +31,6 @@ func (u *CreateIssueLink) Execute(ctx context.Context, id uuid.UUID, input domai
 	}
 	var created domain.Link
 	err = u.d.Locks.run(ctx, actor, issueWrite{issue: id, action: domain.ActionUpdate, notFound: domain.ErrIssueNotFound}, func(ctx context.Context, h held) error {
-		if h.project.Archived {
-			return domain.ErrProjectArchived
-		}
-		if h.issue.ArchivedAt != nil {
-			return domain.ErrIssueArchived
-		}
 		exists, err := u.d.Links.LinkURLExists(ctx, id, uuid.UUID{}, input.URL)
 		if err != nil {
 			return err

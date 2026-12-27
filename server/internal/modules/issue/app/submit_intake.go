@@ -31,7 +31,7 @@ func NewSubmitIntakeIssue(d SubmitIntakeIssueDeps) *SubmitIntakeIssue {
 // Locks runs the write on the project, decided on intake.submit, as a
 // creation's (CreateIssue): its precheck, the write gate, then in one
 // transaction the project's lock and the decision again. Under them, in
-// this order: the project archived or its intake turned off refuses it
+// this order: the project archived refuses it, then its intake turned off
 // (refuseIntakeOff); the creation core writes the work item in the
 // project's triage state (createLocked, inTriage), every creation's rows
 // and its event; then its intake row, pending, the caller's at the
@@ -86,17 +86,14 @@ func (u *SubmitIntakeIssue) Execute(ctx context.Context, projectID uuid.UUID, in
 // refuseIntakeOff refuses a write on the intake of the project p, as its
 // write's lock answers it (M7 P2a spec 2.4, 2.5), an asset's write on a
 // work item in it too, p then as AssetProject reads it under that lock
-// (P2c spec 2.2): an archived project first (409 project.archived), as
-// planning's toggles come after it, then its intake turned off (409
-// issue.intake_disabled). The toggle is read under the lock alone, as the
+// (P2c spec 2.2), when the intake is turned off: 409 issue.intake_disabled.
+// An archived project's 409 comes before it, as it does before planning's
+// toggles. The toggle is read under the lock alone, as the
 // cycles' and modules' toggles are for a work item's write
 // (readMembership): the project's update that turns it off takes the same
 // lock.
 func refuseIntakeOff(p LockedProject) error {
-	switch {
-	case p.Archived:
-		return domain.ErrProjectArchived
-	case !p.IntakeView:
+	if !p.IntakeView {
 		return domain.ErrIntakeDisabled
 	}
 	return nil

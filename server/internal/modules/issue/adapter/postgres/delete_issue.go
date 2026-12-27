@@ -105,10 +105,10 @@ func (s *Store) DeleteIssueCommentReactionRows(ctx context.Context, d app.IssueD
 
 // DeleteIssueMentionRows soft deletes live rows in the requested subtree.
 func (s *Store) DeleteIssueMentionRows(ctx context.Context, d app.IssueDeletion) error {
-	return deletedRows(s.queries(ctx).DeleteIssueMentionRows(ctx, gen.DeleteIssueMentionRowsParams(deletion(d))), "Mention", d)
+	return deletedRows(s.queries(ctx).DeleteIssueMentionRows(ctx, gen.DeleteIssueMentionRowsParams(deletion(d))), "the mentions", d)
 }
 
 // DeleteIssueDescriptionVersionRows soft deletes live rows in the requested subtree.
 func (s *Store) DeleteIssueDescriptionVersionRows(ctx context.Context, d app.IssueDeletion) error {
-	return deletedRows(s.queries(ctx).DeleteIssueDescriptionVersionRows(ctx, gen.DeleteIssueDescriptionVersionRowsParams(deletion(d))), "DescriptionVersion", d)
+	return deletedRows(s.queries(ctx).DeleteIssueDescriptionVersionRows(ctx, gen.DeleteIssueDescriptionVersionRowsParams(deletion(d))), "the description versions", d)
 }

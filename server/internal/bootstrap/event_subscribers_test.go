@@ -57,7 +57,7 @@ func TestTheAppsEventSubscribers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	subscribers := eventSubscribers(provide(nil), jobInserter{client: inserter}, webhook.Enqueueing{})
+	subscribers := eventSubscribers(provide(nil, webhook.Scheduling{}), jobInserter{client: inserter})
 
 	t.Run("the fifteen, in their order", func(t *testing.T) {
 		takes := func(s shared.EventSubscriber) string {

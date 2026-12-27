@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"testing"
 	"time"
@@ -229,7 +230,7 @@ func newPlanningRouteWithSubscribers(t *testing.T, pool *pgxpool.Pool, tx shared
 		WriteGate: newWriteGate(testIssueConfig.WriteGate), Clock: c,
 		Authorizer: authorizerOn(pool), Projects: newPlanningProjects(project.Provide(pool, nil)),
 		IssueStats:    planningIssues{stats: issue.Provide(pool, nil).PlanningStats},
-		IssueTransfer: planningTransfer{transfer: issue.New(issue.Deps{Pool: pool, BatchEvents: events}).PlanningTransfer()}, ListSettings: issue.Provide(pool, nil).ListSettings}).Register)
+		IssueTransfer: planningTransfer{transfer: issue.New(issue.Deps{Pool: pool, BatchEvents: events, Logger: slog.New(slog.DiscardHandler)}).PlanningTransfer()}, ListSettings: issue.Provide(pool, nil).ListSettings}).Register)
 }
 
 // createsCycle is name's creation of a cycle in Web with the body body

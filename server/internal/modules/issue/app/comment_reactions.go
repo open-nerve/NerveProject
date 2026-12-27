@@ -42,12 +42,6 @@ func (u *AddCommentReaction) Execute(ctx context.Context, id uuid.UUID, reaction
 	w := issueWrite{issue: current.IssueID, action: domain.ActionWriteReaction, notFound: domain.ErrCommentNotFound, check: commentTargetCheck(u.d.Comments, id, &current)}
 	var created domain.CommentReaction
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
-		if h.project.Archived {
-			return domain.ErrProjectArchived
-		}
-		if h.issue.ArchivedAt != nil {
-			return domain.ErrIssueArchived
-		}
 		key := ReactionKey{ResourceID: id, ActorID: actor.UserID, Reaction: reaction}
 		if _, found, err := u.d.Reactions.CommentReaction(ctx, key); err != nil {
 			return err
@@ -94,12 +88,6 @@ func (u *RemoveCommentReaction) Execute(ctx context.Context, id uuid.UUID, react
 	}
 	w := issueWrite{issue: current.IssueID, action: domain.ActionWriteReaction, notFound: domain.ErrCommentNotFound, check: commentTargetCheck(u.d.Comments, id, &current)}
 	return u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
-		if h.project.Archived {
-			return domain.ErrProjectArchived
-		}
-		if h.issue.ArchivedAt != nil {
-			return domain.ErrIssueArchived
-		}
 		key := ReactionKey{ResourceID: id, ActorID: actor.UserID, Reaction: reaction}
 		current, found, err := u.d.Reactions.CommentReaction(ctx, key)
 		if err != nil {

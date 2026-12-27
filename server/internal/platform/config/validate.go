@@ -15,13 +15,25 @@ import (
 // rolled back, or given up on its COMMIT (3.5).
 const webRefreshTimeout = 8 * time.Second
 
-// validate reports every invalid key at once, one "key: problem" line each.
-func (c Config) validate() error {
-	var errs []error
-	fail := func(key, format string, args ...any) {
-		errs = append(errs, fmt.Errorf("%s: "+format, append([]any{key}, args...)...))
-	}
+// failFunc tells of an invalid key.
+type failFunc = func(key, format string, args ...any)
 
+// problems is every invalid key that checks tell of, one "key: problem" line
+// each; nil without any.
+func problems(checks ...func(failFunc)) error {
+	var errs []error
+	for _, check := range checks {
+		check(func(key, format string, args ...any) {
+			errs = append(errs, fmt.Errorf("%s: "+format, append([]any{key}, args...)...))
+		})
+	}
+	return errors.Join(errs...)
+}
+
+// validate reports every invalid key at once.
+func (c Config) validate() error { return problems(c.validateKeys) }
+
+func (c Config) validateKeys(fail failFunc) {
 	if _, _, err := net.SplitHostPort(c.Server.Addr); err != nil {
 		fail("server.addr", "must be host:port, e.g. \":8080\", got %q", c.Server.Addr)
 	}
@@ -133,7 +145,6 @@ func (c Config) validate() error {
 	if c.Log.Format != "text" && c.Log.Format != "json" {
 		fail("log.format", "must be text or json, got %q", c.Log.Format)
 	}
-	return errors.Join(errs...)
 }
 
 func (a AuthConfig) validate(env string, fail func(key, format string, args ...any)) {
