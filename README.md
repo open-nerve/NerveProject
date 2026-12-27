@@ -113,7 +113,7 @@ make          # 查看所有命令
 - 每个操作都写明 `security`（需要令牌的写 `[{bearer: []}]`，公开的写 `[]`）和 `x-problem-codes`（它可能返回的错误码；所有操作都可能返回的写在 `api/openapi.yaml` 顶层）；`webhooks:` 的项（nerve 发给接收端的请求）一律写 `security: []`：根有默认的 `bearer`，不写即是说投递要令牌。`apitest` 的测试核对这些写法，模块的 handler 测试要把声明的每个错误码都返回一次，状态与 `api/problem-codes.json` 不同也会红；声明了 `forbidden` 的，`bootstrap` 的权限矩阵里还要有角色真的得到它。
 - 名字：集合的 schema 叫 `…List`，带 `next_cursor` 的一页叫 `…Page`，`PATCH` 的请求体叫 `…Update`，回答一页的 `GET` 的 `operationId` 叫 `list…`，路径参数写明是谁的 id（`{asset_id}`，不写 `{id}`），装着时刻的属性以 `_at` 结尾（例外只有 `failing_since` 与 `snoozed_till`，写在测试里）。它们是生成的客户端里的类型名、方法名与字段名，`apitest` 核对。
 - 说明写给照接口写程序的人看：平实的英文，不写设计文档的章节、Go 的包与类型、权限动作的名字（谁可以做，用话说）；提到操作用它的 `operationId`。一个字段的词是固定的就给枚举，以后会增加的在说明里用反引号列全。`apitest`、`access` 与拿得到这些词的模块的测试核对。
-- `make lint` 依次执行 `make lint-go`（golangci-lint）和 `make lint-web`（关键词守卫，前端的类型检查、oxlint 警告数核对、格式检查、中英文翻译键一致性检查，以及 `tools/` 下脚本的 lint、`tools/` 和根目录配置文件的格式检查）。
+- `make lint` 依次执行 `make lint-go`（golangci-lint）和 `make lint-web`（关键词守卫，每条页面故事都在某一份三浏览器配置里或在 `tools/browsers.mjs` 写明理由，前端的类型检查、oxlint 警告数核对、格式检查、中英文翻译键一致性检查，以及 `tools/` 下脚本的 lint、`tools/` 和根目录配置文件的格式检查）。
 
 ## 前端
 
