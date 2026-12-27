@@ -9,7 +9,6 @@ import (
 	"time"
 	"uuid"
 
-	assetapp "github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	assetdomain "github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
@@ -76,13 +75,13 @@ func (f *assetFactSpy) LockAssetDrafts(context.Context, []uuid.UUID) ([]uuid.UUI
 func TestAssetParentDeletionReader(t *testing.T) {
 	t.Parallel()
 	first, last := uuid.NewV7(), uuid.NewV7()
-	host := func(id uuid.UUID) assetapp.Host {
-		return assetapp.Host{WorkspaceID: id, ProjectID: id, IssueID: id, CommentID: id, DraftID: id}
+	parentsOf := func(id uuid.UUID) []assetdomain.ParentKey {
+		return assetdomain.Placement{WorkspaceID: id, ProjectID: id, IssueID: id, CommentID: id, DraftID: id}.Parents()
 	}
-	hosts := []assetapp.Host{host(last), host(first), host(last)}
+	parents := slices.Concat(parentsOf(last), parentsOf(first), parentsOf(last))
 	spy := &assetFactSpy{by: uuid.New(), at: time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC)}
 	reader := assetParentReader{spy, spy, spy}
-	got, err := reader.Deletions(t.Context(), hosts)
+	got, err := reader.Deletions(t.Context(), parents)
 	if err != nil || len(got) != 5 || spy.ctx != t.Context() || !slices.Equal(spy.calls, []string{"W", "P", "I", "C", "D"}) {
 		t.Fatalf("facts %+v %v calls %v", got, err, spy.calls)
 	}
@@ -96,12 +95,12 @@ func TestAssetParentDeletionReader(t *testing.T) {
 		}
 	}
 	spy.omit = true
-	if _, err := reader.Deletions(t.Context(), hosts); err == nil {
+	if _, err := reader.Deletions(t.Context(), parents); err == nil {
 		t.Fatal("missing parent guessed as deleted or alive")
 	}
 	spy.omit = false
 	spy.err = errors.New("query failed")
-	if _, err := reader.Deletions(t.Context(), hosts); !errors.Is(err, spy.err) {
+	if _, err := reader.Deletions(t.Context(), parents); !errors.Is(err, spy.err) {
 		t.Fatalf("read error swallowed: %v", err)
 	}
 }

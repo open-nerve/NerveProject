@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 	"uuid"
 
@@ -69,7 +70,7 @@ func (u *DeleteScope) Execute(ctx context.Context, kind domain.ScopeKind, id uui
 				return err
 			}
 			for _, a := range held {
-				inScope := (kind == domain.ScopeProject && a.Placement.ProjectID == id) || (kind == domain.ScopeWorkspace && a.Placement.WorkspaceID == id)
+				inScope := slices.Contains(a.Placement.Parents(), domain.ParentKey{Kind: kind, ID: id})
 				if !inScope || !a.MarkDeleted(stamp) {
 					continue
 				}

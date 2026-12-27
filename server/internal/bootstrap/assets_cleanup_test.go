@@ -35,7 +35,7 @@ func (f cleanupInventoryFunc) List(ctx context.Context, token string, n int) (as
 
 type noCleanupParents struct{}
 
-func (noCleanupParents) Deletions(context.Context, []assetapp.Host) (map[assetdomain.ParentKey]assetdomain.DeletionStamp, error) {
+func (noCleanupParents) Deletions(context.Context, []assetdomain.ParentKey) (map[assetdomain.ParentKey]assetdomain.DeletionStamp, error) {
 	return nil, errors.New("orphan fixture unexpectedly read owner facts")
 }
 

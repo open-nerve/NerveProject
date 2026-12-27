@@ -63,8 +63,7 @@ func (a *Asset) PublishCandidate(candidate Candidate, etag string, proof Content
 // changed.
 func (a *Asset) ApplyDeletions(facts map[ParentKey]DeletionStamp, now time.Time) bool {
 	var first *DeletionStamp
-	p := a.Placement
-	for _, parent := range []ParentKey{{ScopeWorkspace, p.WorkspaceID}, {ScopeProject, p.ProjectID}, {ScopeIssue, p.IssueID}, {ScopeComment, p.CommentID}, {ScopeDraft, p.DraftID}} {
+	for _, parent := range a.Placement.Parents() {
 		if stamp, ok := facts[parent]; ok && (first == nil || stamp.At.Before(first.At)) {
 			first = &stamp
 		}

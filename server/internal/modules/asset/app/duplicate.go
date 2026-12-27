@@ -54,9 +54,8 @@ func (u *Duplicate) Execute(ctx context.Context, sourceID uuid.UUID, in domain.D
 		if err := domain.ValidateNewAsset(domain.NewAsset{Purpose: in.Purpose, Scope: in.Scope, Name: name, Size: source.Size, ContentType: source.ContentType}, u.d.SizeLimit); err != nil {
 			return err
 		}
-		h := held.Hosts[1]
 		target = domain.Asset{ID: uuid.NewV7(), Purpose: in.Purpose, Name: name, Size: source.Size, ContentType: source.ContentType,
-			Placement: domain.Placement{Scope: h.Scope, UserID: actor.UserID, WorkspaceID: h.WorkspaceID, ProjectID: h.ProjectID, IssueID: h.IssueID, CommentID: h.CommentID, DraftID: h.DraftID},
+			Placement: held.Hosts[1].placement(actor.UserID),
 			CreatedAt: held.At, UpdatedAt: held.At, CreatedByID: &actor.UserID, UpdatedByID: &actor.UserID,
 			Metadata: domain.StorageMetadata{SchemaVersion: 1, Origin: domain.OriginCopy, Candidates: []domain.Candidate{}},
 		}
