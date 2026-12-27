@@ -79,12 +79,12 @@ const invited = (slug: string, name: string) =>
     "the invitations"
   );
 
-/** Shows beta's list, as a link from acme's does: the router store is not told yet. */
-async function show(searchQuery = "") {
+/** Shows the list of beta, or of another, as a link from acme's does: the router store is not told yet. */
+async function show(searchQuery = "", slug = beta.slug) {
   await act(async () =>
     root.render(
       <StoreContext.Provider value={app}>
-        <MemoryRouter initialEntries={["/beta/settings/members"]}>
+        <MemoryRouter key={slug} initialEntries={[`/${slug}/settings/members`]}>
           <Routes>
             <Route
               path="/:workspaceSlug/settings/members"
@@ -155,4 +155,28 @@ it.each([
   await invited(beta.slug, "eve");
   await show(row.searchQuery);
   expect(named()).toEqual(row.shown);
+});
+
+it("orders the members of a workspace as he asked there, and those of another as nerve gives them", async () => {
+  for (const { slug } of [acme, beta])
+    // oxlint-disable-next-line no-await-in-loop -- Each is asked for once nerve has given the one before.
+    await loadWorkspaceMembers(
+      nerve,
+      app.memberRoot,
+      workspaceOf(slug),
+      ["ann", "bob"].map((name) => membershipOf(name, {}, slug))
+    );
+  await invited(beta.slug, "eve");
+  const order = () => {
+    const at = (name: string) => host.textContent!.indexOf(`${name}@example.com`);
+    return ["ann", "bob"].toSorted((one, other) => at(one) - at(other));
+  };
+  await show("", acme.slug);
+  await click(saying("project_members.display_name"));
+  await click(saying("ZA"));
+  expect(order(), "acme's").toEqual(["bob", "ann"]);
+  await show();
+  expect(order(), "beta's").toEqual(["ann", "bob"]);
+  await show("", acme.slug);
+  expect(order(), "acme's again").toEqual(["bob", "ann"]);
 });
