@@ -123,6 +123,17 @@ export const renderFormattedTime = (date: string | Date): string => {
   return isValid(parsedDate) ? format(parsedDate, "HH:mm") : "";
 };
 
+/**
+ * A moment by its day and time: "2026年12月27日 19:30" in Chinese; in English as the browser writes it, by the person's
+ * own region. "" of no date.
+ */
+export const renderMoment = (date: string | Date, language: string): string => {
+  const parsedDate = new Date(date);
+  if (!isValid(parsedDate)) return "";
+  if (language !== "zh-CN") return parsedDate.toLocaleString();
+  return `${renderFormattedDate(parsedDate, language)} ${renderFormattedTime(parsedDate)}`;
+};
+
 // Date Difference Helpers
 /**
  * How many days are left until date, a calendar day or a moment: the days of the browser's calendar from today, any
