@@ -9,6 +9,9 @@ import { TableMap, updateColumnsOnResize } from "@tiptap/pm/tables";
 import type { NodeView, ViewMutationRecord } from "@tiptap/pm/view";
 import { h } from "jsx-dom-cjs";
 
+/** How narrow a column can be made, in pixels. */
+export const CELL_MIN_WIDTH = 100;
+
 export class TableView implements NodeView {
   node: ProseMirrorNode;
   cellMinWidth: number;

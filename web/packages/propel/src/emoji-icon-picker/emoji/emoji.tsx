@@ -10,9 +10,9 @@ import { useTranslation } from "@nerve/i18n";
 import { cn } from "../../utils";
 
 /**
- * Where the picker reads its data (frimousse's emojibaseUrl): nerve serves emojibase-data's emoji and messages in
- * the languages of the picker itself, which the web app's build writes at this path (web/apps/web/emojibase.ts), the
- * version pinned (M3 design 7.7). frimousse's default is a CDN, which the page's Content-Security-Policy blocks and which would learn who uses it.
+ * Where the picker reads its data (frimousse's emojibaseUrl): nerve serves emojibase-data's emoji and messages
+ * itself, which the web app's build writes at this path (web/apps/web/emojibase.ts), the version pinned (M3 design
+ * 7.7). frimousse's default is a CDN, which the page's Content-Security-Policy blocks and which would learn who uses it.
  */
 export const EMOJIBASE_URL = "/assets/emojibase/15.3.2";
 

@@ -4,6 +4,7 @@
     "block_actions": "内容块操作",
     "duplicate": "复制一份",
     "copy_code": "复制代码",
+    "copy_code_failed": "代码复制失败，请重试。",
     "callout_icon": "标注图标",
     "task_item": "待办：{text}",
     "empty_task_item": "空的待办项",

@@ -8,6 +8,10 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { Selection } from "@tiptap/pm/state";
 // nerve imports
 import { cn } from "@nerve/utils";
+// constants
+import { DEFAULT_DISPLAY_CONFIG } from "@/constants/config";
+// types
+import type { TDisplayConfig } from "@/types";
 
 type EditorClassNameArgs = {
   noBorder?: boolean;
@@ -22,6 +26,14 @@ export const getEditorClassNames = ({ noBorder, borderOnFocus, containerClassNam
       "border border-subtle-1": !noBorder,
       "border-strong focus:border": borderOnFocus,
     },
+    containerClassName
+  );
+
+/** The frame of an editor's text. */
+export const getEditorContainerClassName = (displayConfig: TDisplayConfig, containerClassName: string) =>
+  cn(
+    `editor-container relative cursor-text line-spacing-${displayConfig.lineSpacing ?? DEFAULT_DISPLAY_CONFIG.lineSpacing}`,
+    displayConfig.fontSize ?? DEFAULT_DISPLAY_CONFIG.fontSize,
     containerClassName
   );
 

@@ -18,7 +18,7 @@ describe("the emoji picker's data", () => {
     expect([EMOJIBASE_URL, emojibaseUrl]).toEqual(["/assets/emojibase/15.3.2", "/assets/emojibase/15.3.2"]);
   });
 
-  it("is emojibase-data's emoji in each language of the picker, and their groups' names, which frimousse reads", () => {
+  it("is emojibase-data's emoji and their groups' names, which frimousse reads", () => {
     const files = emojibaseFiles().map(({ fileName, source }) => ({ fileName, read: JSON.parse(source) }));
     expect(files.map(({ fileName }) => fileName)).toEqual([
       "assets/emojibase/15.3.2/en/data.json",
@@ -29,12 +29,12 @@ describe("the emoji picker's data", () => {
     const [data, messages, chinese, chineseMessages] = files.map(({ read }) => read);
     expect(data).toEqual(expect.arrayContaining([expect.objectContaining({ emoji: "🚀", label: "rocket" })]));
     expect(messages).toEqual(expect.objectContaining({ groups: expect.any(Array), skinTones: expect.any(Array) }));
-    // named in Chinese, and found by the English words too
-    const rocket = expect.objectContaining({ emoji: "🚀", label: "火箭", tags: expect.arrayContaining(["rocket"]) });
-    expect(chinese).toEqual(expect.arrayContaining([rocket]));
-    expect(chinese).toHaveLength(data.length);
-    // the picker names the groups and the tones itself, by these
+    // The picker names the groups itself, by their names in English.
     expect(chineseMessages).toEqual(messages);
+    // The same emoji, each with a Chinese name, and found by its English words too.
+    expect(chinese).toHaveLength(data.length);
+    const rocket = chinese.find(({ emoji }: { emoji: string }) => emoji === "🚀");
+    expect(rocket).toEqual(expect.objectContaining({ label: "火箭", tags: ["太空", "rocket", "space"] }));
   });
 
   it("has only groups that the picker has a name for in the page's language", () => {

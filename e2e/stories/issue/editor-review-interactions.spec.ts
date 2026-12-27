@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { addProjectMembers, inviteAndAccept } from "../../fixtures/api";
 import { named, newAccount } from "../../fixtures/auth";
 import { c12Evidence } from "../../fixtures/c12-evidence";
+import { createIssueComment } from "../../fixtures/comments";
 import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
@@ -427,5 +428,82 @@ test("C12 (review): named bubble formatting preserves text color while clearing 
   await page.keyboard.press("Escape");
   await transitionsEnded(page.locator("body"));
   await c12Evidence(page, "B14", "review-cleared-background-kept-text-color");
+  await expectListPageQuiet(page, watch);
+});
+
+test("C12 (review): comments out of sight can be searched and linked to, and are as high as the editors that take their place", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Many comments" });
+  const long = "Words that go on for long enough to break into another line of the column. ".repeat(4);
+  const mention = `<mention-component entity_identifier="${seed.member.id}" entity_name="user_mention"></mention-component>`;
+  const comments: string[] = [];
+  for (const html of [
+    ...Array.from({ length: 10 }, (_, index) => `<p>Filler ${index}</p><p>${long}</p>`),
+    `<p>${long}</p><p></p><p>a<br>b<br></p><h1>One</h1><h3>Three</h3><p>needle in the hay</p>`,
+    `<ul><li><p>one</p><ul><li><p>${long}</p></li></ul></li></ul><ol><li><p>two</p></li></ol><blockquote><p>${long}</p></blockquote>`,
+    '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>done</p></li><li data-type="taskItem" data-checked="false"><p>open</p></li></ul>',
+    `<p>${mention} ${long} ${mention}</p><p>${mention}</p><div data-type="horizontalRule"><div></div></div><p>below</p>`,
+    "<p>above</p><pre><code>const a = 1;\nconst b = 2;\n</code></pre><p>below</p>",
+    '<div data-block-type="callout-component" data-logo-in-use="emoji" data-emoji-unicode="128161"><p>note</p></div>',
+    "<table><tbody><tr><th><p>a</p></th><th><p>b</p></th></tr><tr><td><p>c</p></td><td><p>d</p><p>e</p></td></tr></tbody></table>",
+    "<p>above</p><image-component></image-component>",
+  ])
+    // eslint-disable-next-line no-await-in-loop -- they are shown in the order they are made in
+    comments.push((await createIssueComment(api, seed.member.token, issue.id, html)).id);
+  const watch = await openIssueDetail(page, seed, issue);
+  const frame = (id: string) => page.locator(`[id="editor-container-${id}"]`);
+  const editor = (id: string) => frame(id).getByRole("textbox");
+  const kinds = comments.slice(10);
+  await expect(frame(kinds.at(-1)!)).toContainText("above");
+  await expect(editor(comments[0]!)).toHaveCount(1);
+  await Promise.all(kinds.map((id) => expect(editor(id)).toHaveCount(0)));
+  await expect(frame(kinds[3]!).locator(".mention-component")).toHaveText([/^@\S/, /^@\S/, /^@\S/]);
+
+  // each height that a frame of the page is drawn with, from here on
+  const heights = await page.evaluateHandle((ids) => {
+    const seen = Object.fromEntries(ids.map((id) => [id, new Set<number>()]));
+    const look = () => {
+      for (const id of ids)
+        seen[id]!.add(Math.round(document.getElementById(`editor-container-${id}`)!.getBoundingClientRect().height));
+      requestAnimationFrame(look);
+    };
+    look();
+    return seen;
+  }, kinds);
+
+  // The browser's own search cannot be opened from here. This one finds the same, and selects it, which is to stay.
+  const found = await page.evaluate(() => {
+    const isFound = (window as unknown as { find: (text: string) => boolean }).find("needle in the");
+    getSelection()!.focusNode?.parentElement?.scrollIntoView({ block: "center" });
+    return isFound;
+  });
+  expect(found).toBe(true);
+  await expect(frame(kinds[0]!)).toBeInViewport();
+  await expect(editor(kinds[1]!)).toHaveCount(1);
+  expect(await page.evaluate(() => getSelection()!.toString())).toBe("needle in the");
+  await page.evaluate(() => getSelection()!.removeAllRanges());
+  await expect(editor(kinds[0]!)).toHaveCount(1);
+
+  for (const id of kinds) {
+    // eslint-disable-next-line no-await-in-loop -- one page scrolls to them, one after another
+    await frame(id).scrollIntoViewIfNeeded();
+    // eslint-disable-next-line no-await-in-loop -- as above
+    await expect(editor(id)).toBeVisible();
+  }
+  await transitionsEnded(page.locator("body"));
+  const drawn = await heights.evaluate((seen) => Object.values(seen).map((each) => Array.from(each)));
+  expect(
+    drawn.map((each) => each.length),
+    JSON.stringify(drawn)
+  ).toEqual(kinds.map(() => 1));
+
+  await page.goto(`${new URL(page.url()).pathname}#comment-${kinds[0]!}`);
+  await page.reload();
+  await expect(editor(kinds[0]!)).toHaveCount(1);
+  await expect(frame(kinds[0]!)).toBeInViewport({ ratio: 0.9 });
+  await expect(editor(comments[5]!)).toHaveCount(0);
   await expectListPageQuiet(page, watch);
 });

@@ -10,30 +10,16 @@ import { ImageDownloadAction } from "../download";
 type Props = {
   aspectRatio: number;
   download: (signal: AbortSignal) => Promise<void>;
-  isFullScreenEnabled: boolean;
   src: string;
-  toggleFullScreenMode: (value: boolean) => void;
   width: string;
+  close: () => void;
 };
-export function ImageFullScreenModal({
-  aspectRatio,
-  download,
-  isFullScreenEnabled,
-  src,
-  toggleFullScreenMode,
-  width,
-}: Props) {
+export function ImageFullScreenModal({ aspectRatio, download, src, width, close }: Props) {
   const { t } = useTranslation();
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; left: number; top: number } | undefined>(undefined);
   const [panel, setPanel] = useState<HTMLElement | null>(null);
-  const close = () => {
-    toggleFullScreenMode(false);
-    setZoom(1);
-    setOffset({ x: 0, y: 0 });
-    drag.current = undefined;
-  };
   const step = (direction: number) => {
     const next = Math.max(0.5, Math.min(2, (direction > 0 ? Math.floor(zoom * 2) + 1 : Math.ceil(zoom * 2) - 1) / 2));
     if (next === 1) setOffset({ x: 0, y: 0 });
@@ -41,7 +27,7 @@ export function ImageFullScreenModal({
   };
   useEffect(() => {
     const node = panel;
-    if (!isFullScreenEnabled || !node) return;
+    if (!node) return;
     const wheel = (event: WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
@@ -49,18 +35,13 @@ export function ImageFullScreenModal({
     };
     node.addEventListener("wheel", wheel, { passive: false });
     return () => node.removeEventListener("wheel", wheel);
-  }, [isFullScreenEnabled, panel]);
+  }, [panel]);
   const baseWidth =
     typeof window === "undefined"
       ? parseFloat(width)
       : Math.min(window.innerWidth * 0.9, window.innerHeight * 0.75 * aspectRatio);
   return (
-    <Dialog
-      open={isFullScreenEnabled}
-      onClose={close}
-      className="relative z-[100]"
-      aria-label={t("editor.image.full_screen")}
-    >
+    <Dialog open onClose={close} className="relative z-[100]" aria-label={t("editor.image.full_screen")}>
       <div className="fixed inset-0 bg-black/90" aria-hidden="true" />
       <div className="fixed inset-0 grid place-items-center overflow-auto p-6">
         <DialogPanel

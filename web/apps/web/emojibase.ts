@@ -9,25 +9,23 @@ import type { Plugin } from "vite";
 
 const require = createRequire(import.meta.url);
 
-/** The text of a file of emojibase-data, by its path there. */
-const read = (file: string) => readFileSync(require.resolve(`emojibase-data/${file}`), "utf8");
-
 type Emoji = { hexcode: string; label: string; tags?: string[] };
 
-/** The emoji by their Chinese names, found by their English ones and those' tags too. */
+const read = (file: string) => readFileSync(require.resolve(`emojibase-data/${file}`), "utf8");
+
+/** The emoji under their Chinese names, found by their English words too, as the editor's commands are. */
 function chineseEmoji(): string {
-  const english = new Map((JSON.parse(read("en/data.json")) as Emoji[]).map((emoji) => [emoji.hexcode, emoji]));
+  const english = new Map(
+    (JSON.parse(read("en/data.json")) as Emoji[]).map(({ hexcode, label, tags = [] }) => [hexcode, [label, ...tags]])
+  );
   const chinese = JSON.parse(read("zh/data.json")) as Emoji[];
-  for (const emoji of chinese) {
-    const { label, tags = [] } = english.get(emoji.hexcode) ?? emoji;
-    emoji.tags = [...(emoji.tags ?? []), label, ...tags];
-  }
+  for (const emoji of chinese) emoji.tags = [...(emoji.tags ?? []), ...(english.get(emoji.hexcode) ?? [])];
   return JSON.stringify(chinese);
 }
 
 /**
- * The emoji picker's data in each of its languages (frimousse's locales): the emoji, and the names of their groups and
- * skin tones. Those are English in both: they are what the picker knows a group and a tone by, to name it itself.
+ * The emoji picker's data in the page's languages, as frimousse reads it: its emoji, and the names of their groups, which
+ * are English in both. The picker names the groups itself, by those (propel's EMOJI_GROUPS).
  */
 const FILES: Record<string, () => string> = {
   "en/data.json": () => read("en/data.json"),

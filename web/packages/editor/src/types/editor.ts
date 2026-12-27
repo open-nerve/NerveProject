@@ -123,6 +123,8 @@ export type IEditorProps = {
 };
 
 export type ILiteTextEditorProps = IEditorProps & {
+  /** Builds the editor of a text that is only read once it is seen. Until then its text is there without one, as high as it. */
+  isBuiltWhenSeen?: boolean;
   /** What Enter does in this editor, where Shift+Enter makes the new line. */
   onEnterKeyPress?: (e?: any) => void;
 };
