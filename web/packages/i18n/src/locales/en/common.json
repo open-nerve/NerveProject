@@ -821,6 +821,8 @@
   "emoji_icon_picker": {
     "emoji": "Emoji",
     "icon": "Icon",
+    "search_emoji": "Search emoji",
+    "search_icons": "Search icons",
     "skin_tone": "Change skin tone",
     "skin_tone_to": "Change skin tone ({tone})",
     "skin_tones": {

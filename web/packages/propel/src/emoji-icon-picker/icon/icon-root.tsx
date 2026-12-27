@@ -54,6 +54,7 @@ export function IconRoot(props: IconRootProps) {
               <SearchIcon className="absolute bottom-3 left-2.5 h-3.5 w-3.5 text-placeholder" />
 
               <input
+                aria-label={t("emoji_icon_picker.search_icons")}
                 placeholder={t("common.search.label")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}

@@ -821,6 +821,8 @@
   "emoji_icon_picker": {
     "emoji": "表情",
     "icon": "图标",
+    "search_emoji": "搜索表情",
+    "search_icons": "搜索图标",
     "skin_tone": "更换肤色",
     "skin_tone_to": "更换肤色（{tone}）",
     "skin_tones": {
