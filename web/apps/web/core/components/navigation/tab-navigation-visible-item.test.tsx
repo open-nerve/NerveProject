@@ -18,8 +18,12 @@ import type { TTabChanges } from "./use-tab-preferences";
 // for the context menu, which renders its items as the open menu does, and the language says each key
 // (fake-i18n.ts).
 
+const drawn = vi.hoisted(() => ({ menu: {} as Record<string, unknown> }));
 vi.mock("@nerve/ui", () => ({
-  ContextMenu: ({ items }: { items: TContextMenuItem[] }) => items.map(({ key, title }) => <p key={key}>{title}</p>),
+  ContextMenu: ({ items, ...menu }: { items: TContextMenuItem[] }) => {
+    drawn.menu = menu;
+    return items.map(({ key, title }) => <p key={key}>{title}</p>);
+  },
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
@@ -49,5 +53,10 @@ describe("the menu of a tab of a project's header", () => {
       [true, true]
     );
     expect(menuOf({ ...DEFAULT_NAVIGATION, default_tab: "cycles" })).toContain("tab_navigation.clear_default");
+  });
+
+  it("opens by a long press, a finger's only way to it, and marks no item until the keyboard comes to one", () => {
+    menuOf(DEFAULT_NAVIGATION);
+    expect(drawn.menu).toMatchObject({ longPress: true, pointerMarksNone: true });
   });
 });

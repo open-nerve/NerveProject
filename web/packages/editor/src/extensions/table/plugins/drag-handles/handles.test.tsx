@@ -153,19 +153,23 @@ describe("while a row or a column is dragged", () => {
     measure("offsetWidth", ({ left, right }) => sum(widths, left, right));
   };
 
-  const mouse = async (type: string, at: number, target: EventTarget = window) =>
-    act(async () => void target.dispatchEvent(new MouseEvent(type, { clientX: at, clientY: at, bubbles: true })));
+  /** The mouse so far along the way that a kind is dragged; it strays off that way as it goes, which is to change nothing. */
+  const mouse = async (kind: "row" | "column", type: string, at: number, target: EventTarget = window) => {
+    const astray = -500 * Math.sign(at);
+    const place = kind === "row" ? { clientX: astray, clientY: at } : { clientX: at, clientY: astray };
+    await act(async () => void target.dispatchEvent(new MouseEvent(type, { ...place, bubbles: true })));
+  };
   const marker = (kind: string) => editor.view.dom.querySelector<HTMLElement>(`.table-${kind}-marker`)!;
 
   /** Drags by so many pixels. The line is to be where it is said, and the rows afterwards are to be as they are said. */
   const drag = async (kind: "row" | "column", index: number, by: number, line: number, left: readonly string[]) => {
-    await mouse("mousedown", 0, handles(kind)[index]!);
-    await mouse("mousemove", by);
+    await mouse(kind, "mousedown", 0, handles(kind)[index]!);
+    await mouse(kind, "mousemove", by);
     expect(marker("drop").classList).not.toContain("hidden");
     const at = parseFloat(kind === "row" ? marker("drop").style.top : marker("drop").style.left);
     // drawn around it
     expect(Math.abs(at - line)).toBeLessThanOrEqual(2);
-    await mouse("mouseup", by);
+    await mouse(kind, "mouseup", by);
     expect(marker("drop").classList).toContain("hidden");
     expect(tableRows(editor)).toEqual(left);
   };
@@ -204,14 +208,14 @@ describe("while a row or a column is dragged", () => {
       await show(table(row(td("a|"), `<td>${inner}</td>`), row(td("c"), td("d"))));
       layOut([60, 20], [50, 90]);
       const [outer, nested] = editor.view.dom.querySelectorAll("table");
-      await mouse("mousedown", 0, handles(kind)[0]!);
-      await mouse("mousemove", 100);
+      await mouse(kind, "mousedown", 0, handles(kind)[0]!);
+      await mouse(kind, "mousemove", 100);
       const [drop, column, rowDrag] = markersOf(outer!);
       const [line, dragged] = kind === "row" ? [drop!.style.top, rowDrag!] : [drop!.style.left, column!];
       expect(line).toBe(kind === "row" ? "79px" : "138px");
       expect(dragged.classList).not.toContain("hidden");
       expect(markersOf(nested!).map(({ style }) => style.length)).toEqual([0, 0, 0]);
-      await mouse("mouseup", 100);
+      await mouse(kind, "mouseup", 100);
       expect(markersOf(outer!).every(({ classList }) => classList.contains("hidden"))).toBe(true);
     }
   );
@@ -223,14 +227,14 @@ describe("while a row or a column is dragged", () => {
     await show(table(row(td("a|"), td("b")), row(td("c"), td("d"))));
     layOut([20, 30], [40, 60]);
     const hidden = () => [...editor.view.dom.querySelectorAll(".content-hidden")].map((cell) => cell.textContent);
-    await mouse("mousedown", 0, handles(kind)[1]!);
-    await mouse("mousemove", 3);
+    await mouse(kind, "mousedown", 0, handles(kind)[1]!);
+    await mouse(kind, "mousemove", 3);
     const copy = marker(kind === "row" ? "row-drag" : "col-drag").querySelector("table")!;
     expect(Array.from(copy.rows, (one) => Array.from(one.cells, (cell) => cell.textContent).join(" "))).toEqual(rows);
     expect(copy.style).toMatchObject({ ...size, opacity: "0.9" });
     expect(copy.querySelectorAll("button")).toHaveLength(0);
     expect(hidden()).toEqual(rows.join(" ").split(" "));
-    await mouse("mouseup", 3);
+    await mouse(kind, "mouseup", 3);
     expect(hidden()).toEqual([]);
   });
 
@@ -258,10 +262,10 @@ describe("while a row or a column is dragged", () => {
     });
 
     it("shows what is dragged where it is, as wide as all of its columns", async () => {
-      await mouse("mousedown", 0, handles("column")[1]!);
-      await mouse("mousemove", 15);
+      await mouse("column", "mousedown", 0, handles("column")[1]!);
+      await mouse("column", "mousemove", 15);
       expect(marker("col-drag").style).toMatchObject({ left: "65px", width: "100px" });
-      await mouse("mouseup", 0);
+      await mouse("column", "mouseup", 0);
     });
   });
 
@@ -283,12 +287,12 @@ describe("while a row or a column is dragged", () => {
     });
 
     it("shows what is dragged where it is, as high as all of its rows", async () => {
-      await mouse("mousedown", 0, handles("row")[1]!);
-      await mouse("mousemove", 15);
+      await mouse("row", "mousedown", 0, handles("row")[1]!);
+      await mouse("row", "mousemove", 15);
       expect(marker("row-drag").style).toMatchObject({ top: "35px", height: "80px" });
-      await mouse("mousemove", 300);
+      await mouse("row", "mousemove", 300);
       expect(marker("row-drag").style.top).toBe("40px");
-      await mouse("mouseup", 0);
+      await mouse("row", "mouseup", 0);
     });
   });
 });
@@ -335,10 +339,12 @@ describe("in a table that lacks cells", () => {
     { kind: "row", index: 3, item: "Delete", left: ["a b c", "d e _", "f g h"] },
     { kind: "row", index: 3, item: "Clear contents", left: ["a b c", "d e _", "f g h", "_ _ _"] },
     { kind: "row", index: 3, item: "Duplicate", left: ["a b c", "d e _", "f g h", "i j _", "i j _"] },
+    { kind: "row", index: 1, item: "Insert above", left: ["a b c", "_ _ _", "d e _", "f g h", "i j _"] },
     { kind: "row", index: 1, item: "Insert below", left: ["a b c", "d e _", "_ _ _", "f g h", "i j _"] },
     { kind: "column", index: 2, item: "Delete", left: ["a b", "d e", "f g", "i j"] },
     { kind: "column", index: 2, item: "Clear contents", left: ["a b _", "d e _", "f g _", "i j _"] },
     { kind: "column", index: 1, item: "Duplicate", left: ["a b b c", "d e e _", "f g g h", "i j j _"] },
+    { kind: "column", index: 1, item: "Insert left", left: ["a _ b c", "d _ e _", "f _ g h", "i _ j _"] },
     { kind: "column", index: 0, item: "Insert right", left: ["a _ b c", "d _ e _", "f _ g h", "i _ j _"] },
   ] as const)("does to $kind $index alone what the menu says: $item", async ({ kind, index, item, left }) => {
     await show(TWO_GAPS, 4);

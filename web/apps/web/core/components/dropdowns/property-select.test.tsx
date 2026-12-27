@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import { emptyShown, shown } from "@/lib/fake-controls";
+import { cycleOf, moduleOf, projectOf, stateOf } from "@/store/project/fake-projects";
 import { CycleDropdownBase } from "./cycle/base";
 import { MemberDropdownBase } from "./member/base";
 import { ModuleDropdownBase } from "./module/base";
@@ -33,6 +34,8 @@ beforeEach(() => {
 });
 
 const none = () => undefined;
+const web = projectOf("WEB", "w");
+const todo = stateOf(web, "Todo", "unstarted", 1, { id: "one" });
 const given = {
   buttonVariant: "border-with-text",
   buttonContainerClassName: "caller-button",
@@ -58,10 +61,10 @@ const dropdowns: Dropdown[] = [
       <WorkItemStateDropdownBase
         {...given}
         {...reading}
-        getStateById={none}
+        getStateById={() => todo}
         getStatePercentageInGroup={none}
         projectId="p"
-        stateIds={[]}
+        stateIds={["one"]}
         value={null}
       />
     ),
@@ -69,18 +72,41 @@ const dropdowns: Dropdown[] = [
   {
     of: "cycle",
     isRead: true,
-    draw: (reading) => <CycleDropdownBase {...given} {...reading} getCycleById={none} options={[]} value={null} />,
+    draw: (reading) => (
+      <CycleDropdownBase
+        {...given}
+        {...reading}
+        getCycleById={none}
+        options={[cycleOf(web, "Cycle 1", { id: "one" })]}
+        value={null}
+      />
+    ),
   },
   {
     of: "module",
     isRead: true,
-    draw: (reading) => <ModuleDropdownBase {...given} {...reading} getModuleById={none} options={[]} value={[]} />,
+    draw: (reading) => (
+      <ModuleDropdownBase
+        {...given}
+        {...reading}
+        getModuleById={none}
+        options={[moduleOf(web, "Module 1", { id: "one" })]}
+        value={[]}
+      />
+    ),
   },
   {
     of: "member",
     isRead: true,
     draw: (reading) => (
-      <MemberDropdownBase {...given} {...reading} getUserDetails={none} memberIds={[]} multiple={false} value={null} />
+      <MemberDropdownBase
+        {...given}
+        {...reading}
+        getUserDetails={none}
+        memberIds={["one"]}
+        multiple={false}
+        value={null}
+      />
     ),
   },
   { of: "priority", isRead: false, draw: () => <PriorityDropdown {...given} value="none" /> },
@@ -127,6 +153,7 @@ it.each(dropdowns)("focuses the search as the $of list opens on a desktop, not o
 it.each(dropdowns.filter(({ isRead }) => isRead))(
   "the $of's list waits for what it offers, and says why it has none",
   ({ draw }) => {
+    expect(listOf(draw()).options).toMatchObject([{ value: "one" }]);
     expect(listOf(draw({ isInitializing: true })).options).toBeUndefined();
     const refused = listOf(draw({ readStatus: "Could not be read" }));
     expect([refused.options, refused.footerOption, refused.noResultsMessage]).toEqual([[], "Could not be read", ""]);

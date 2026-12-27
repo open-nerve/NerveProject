@@ -112,8 +112,11 @@ describe.each([
   it("leaves one with something in it", async () => {
     const { editor, move, drop } = await show(CELLS["a b"], CELLS["c _"]);
     move(-far);
-    drop();
     expect(tableRows(editor)).toEqual(["a b", "c _"]);
+    // nor does the way back from there, to where it was pressed, count as one ahead
+    move(0);
+    expect(tableRows(editor)).toEqual(["a b", "c _"]);
+    drop();
   });
 
   it("does nothing for another button of the mouse", async () => {
