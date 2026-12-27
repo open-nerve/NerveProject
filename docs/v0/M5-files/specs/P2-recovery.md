@@ -41,7 +41,7 @@ type StorageMetadata struct {
 | 参数 | 默认 / 合法范围 | 用途 |
 |---|---|---|
 | files.upload_ttl | 15m / 10s–15m | 仅新上传；短值供显式配置及端到端期限验收 |
-| cleanup.purge_after | 1440h / 正时长，沿用既有配置校验 | 已删除final对象与数据库墓碑的统一保留期，由bootstrap注入；没有另设files保留期 |
+| cleanup.purge_after | 1440h / 不短于读取授权的最长期限（65 分钟，`domain.MaxReadTTL`），`asset.New` 在启动时核 | 已删除final对象与数据库墓碑的统一保留期，由bootstrap注入；没有另设files保留期 |
 | files.operation_timeout | 10s / 1s–10s | 一次业务 complete/duplicate 的整个外部 I/O 段总预算（非每步重置） |
 | candidate lease | 固定 30s | 从记录候选时起；外部段必须在 lease 内开始，最终提交也必须未过期 |
 | candidate settle grace | 固定 30s | LeaseUntil+30s 之后才可认领回收候选 |

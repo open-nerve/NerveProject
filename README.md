@@ -381,19 +381,19 @@ rm compose.override.yaml && docker compose up -d --wait
 
   | 配置 | 默认 | 环境变量 | 合法值 |
   |---|---|---|---|
-  | `cleanup.purge_after` | `1440h`（60天） | `NERVE_CLEANUP__PURGE_AFTER` | `>0` |
+  | `cleanup.purge_after` | `1440h`（60天） | `NERVE_CLEANUP__PURGE_AFTER` | `≥1h5m`（签出的文件地址最长的期限） |
   | `cleanup.purge_interval` | `24h` | `NERVE_CLEANUP__PURGE_INTERVAL` | `≥1s` |
   | `cleanup.purge_batch` | `1000` | `NERVE_CLEANUP__PURGE_BATCH` | `1..2147483647` |
   | `issue.trim_versions_interval` | `24h` | `NERVE_ISSUE__TRIM_VERSIONS_INTERVAL` | `≥1s` |
   | `issue.delete_batch` | `1000` | `NERVE_ISSUE__DELETE_BATCH` | `1..2147483647` |
-  | `issue.delete_budget` | `45s` | `NERVE_ISSUE__DELETE_BUDGET` | `>0`且加5s不溢出 |
+  | `issue.delete_budget` | `45s` | `NERVE_ISSUE__DELETE_BUDGET` | `>0`且`≤4m` |
   | `planning.delete_batch` | `1000` | `NERVE_PLANNING__DELETE_BATCH` | `1..2147483647` |
-  | `planning.delete_budget` | `45s` | `NERVE_PLANNING__DELETE_BUDGET` | `>0`且加5s不溢出 |
+  | `planning.delete_budget` | `45s` | `NERVE_PLANNING__DELETE_BUDGET` | `>0`且`≤4m` |
   | `planning.freeze_interval` | `1h` | `NERVE_PLANNING__FREEZE_INTERVAL` | `≥1s` |
   | `notification.delete_batch` | `1000` | `NERVE_NOTIFICATION__DELETE_BATCH` | `1..2147483647` |
-  | `notification.delete_budget` | `45s` | `NERVE_NOTIFICATION__DELETE_BUDGET` | `>0`且加5s不溢出 |
+  | `notification.delete_budget` | `45s` | `NERVE_NOTIFICATION__DELETE_BUDGET` | `>0`且`≤4m` |
   | `navigation.delete_batch` | `1000` | `NERVE_NAVIGATION__DELETE_BATCH` | `1..2147483647` |
-  | `navigation.delete_budget` | `45s` | `NERVE_NAVIGATION__DELETE_BUDGET` | `>0`且加5s不溢出 |
+  | `navigation.delete_budget` | `45s` | `NERVE_NAVIGATION__DELETE_BUDGET` | `>0`且`≤4m` |
 
   `cleanup.purge_deleted` 是一个无参周期任务，一次读取业务时钟固定截止点，依次调用asset→notification→navigation→issue→planning→project→workspace→identity。每表按id键集分批、每批独立提交，只选择 `deleted_at < cutoff`；精确截止点和较新的直接候选保留。父行的CASCADE可带走仍活或较新的子行。不物理删除账户；会话仍由原会话清理任务负责。
 
