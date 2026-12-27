@@ -6765,6 +6765,7 @@ components:
         - display_name
         - first_name
         - last_name
+        - avatar_asset_id
         - avatar_url
         - avatar_url_expires_at
         - email
@@ -6778,6 +6779,12 @@ components:
           type: string
         last_name:
           type: string
+        avatar_asset_id:
+          description: The avatar's file, null when there is none. While it is the same, so is the image, though avatar_url is another in every answer.
+          type:
+            - string
+            - 'null'
+          format: uuid
         avatar_url:
           description: 'Where to read the member''s avatar until avatar_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance''s own address. Null when there is no avatar.'
           type:

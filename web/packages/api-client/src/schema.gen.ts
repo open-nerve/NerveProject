@@ -4788,6 +4788,11 @@ export interface components {
             display_name: string;
             first_name: string;
             last_name: string;
+            /**
+             * Format: uuid
+             * @description The avatar's file, null when there is none. While it is the same, so is the image, though avatar_url is another in every answer.
+             */
+            avatar_asset_id: string | null;
             /** @description Where to read the member's avatar until avatar_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no avatar. */
             avatar_url: string | null;
             /** Format: date-time */
