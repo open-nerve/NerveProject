@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // Dropping owner/scope filtering, counting after the cursor, merging payloads,
@@ -70,7 +71,7 @@ func TestDraftRowsAndCursorScope(t *testing.T) {
 		}
 	}
 	q := app.DraftListRead{WorkspaceID: wid, ActorID: a, ProjectIDs: []uuid.UUID{active.id, archived.id}, Limit: 2}
-	checkPage := func(after *domain.DraftCursor, want []uuid.UUID) {
+	checkPage := func(after *domain.RowCursor, want []uuid.UUID) {
 		t.Helper()
 		q.After = after
 		err := postgres.NewTxManager(pool, time.Second, postgres.ReadOnlySnapshot()).WithinTx(ctx, func(txctx context.Context) error {
@@ -92,27 +93,27 @@ func TestDraftRowsAndCursorScope(t *testing.T) {
 		}
 	}
 	checkPage(nil, []uuid.UUID{ids[2], ids[1]})
-	checkPage(&domain.DraftCursor{CreatedAt: now, ID: ids[1]}, []uuid.UUID{ids[0]})
-	checkPage(&domain.DraftCursor{CreatedAt: now, ID: ids[0]}, []uuid.UUID{})
+	checkPage(&domain.RowCursor{At: now, ID: ids[1]}, []uuid.UUID{ids[0]})
+	checkPage(&domain.RowCursor{At: now, ID: ids[0]}, []uuid.UUID{})
 	// Canonical cursors can name another owner's or an unknown row, never a scope.
-	for _, c := range []domain.DraftCursor{
-		{CreatedAt: foreign[0].At, ID: foreign[0].ID},
-		{CreatedAt: foreign[1].At, ID: foreign[1].ID},
-		{CreatedAt: now.Add(time.Hour), ID: uuid.NewV7()},
+	for _, c := range []domain.RowCursor{
+		{At: foreign[0].At, ID: foreign[0].ID},
+		{At: foreign[1].At, ID: foreign[1].ID},
+		{At: now.Add(time.Hour), ID: uuid.NewV7()},
 	} {
-		encoded, err := domain.EncodeDraftCursor(c)
+		encoded, err := shared.EncodeCursor(c)
 		if err != nil {
 			t.Fatal(err)
 		}
-		after, err := domain.DecodeDraftCursor(encoded)
+		after, err := domain.ParseRowCursor(&encoded)
 		if err != nil {
 			t.Fatal(err)
 		}
 		want := []uuid.UUID{ids[2], ids[1]}
-		if c.CreatedAt.Before(now) {
+		if c.At.Before(now) {
 			want = []uuid.UUID{}
 		}
-		checkPage(&after, want)
+		checkPage(after, want)
 	}
 	q.ProjectIDs = nil
 	rows, total, err := s.ListDrafts(ctx, q)

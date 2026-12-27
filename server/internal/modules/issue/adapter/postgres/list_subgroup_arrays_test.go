@@ -46,7 +46,7 @@ func TestIssueSubgroupsArrayParameters(t *testing.T) {
 				t.Fatal(err)
 			}
 			if len(left) != 11 || len(right) != 11 {
-				t.Fatalf("NULL/empty rows %d/%d want11", len(left), len(right))
+				t.Fatalf("%d rows for NULL, %d for an empty array; want 11 for each", len(left), len(right))
 			}
 			for n, r := range left {
 				v := right[n]

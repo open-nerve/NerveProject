@@ -195,7 +195,7 @@ type reactionReadStore struct {
 	readError     error
 }
 
-func (s reactionReadStore) Comments(ctx context.Context, id uuid.UUID, after *issuedomain.CommentCursor, limit int) ([]issuedomain.Comment, error) {
+func (s reactionReadStore) Comments(ctx context.Context, id uuid.UUID, after *issuedomain.RowCursor, limit int) ([]issuedomain.Comment, error) {
 	rows, err := s.Store.Comments(ctx, id, after, limit)
 	if err == nil && s.afterComments != nil {
 		s.afterComments()

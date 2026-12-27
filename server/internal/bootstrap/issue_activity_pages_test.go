@@ -83,7 +83,7 @@ func TestActivityPagesFilterBeforeLimit(t *testing.T) {
 				if len(page.Data) != limit {
 					t.Fatal("filtered after limit", page)
 				}
-				var decoded domain.ActivityCursor
+				var decoded domain.RowCursor
 				if err := shared.DecodeCursor(*page.Next, &decoded); err != nil || decoded.ID != page.Data[len(page.Data)-1].ID {
 					t.Fatal("cursor names hidden or probe row", decoded, err)
 				}
@@ -167,7 +167,7 @@ type activitySnapshotRows struct {
 	inspect func(context.Context)
 }
 
-func (s activitySnapshotRows) Activities(ctx context.Context, id, actor uuid.UUID, p []issueapp.VisibleProject, c *domain.ActivityCursor, n int) ([]issueapp.ActivityRecord, error) {
+func (s activitySnapshotRows) Activities(ctx context.Context, id, actor uuid.UUID, p []issueapp.VisibleProject, c *domain.RowCursor, n int) ([]issueapp.ActivityRecord, error) {
 	s.inspect(ctx)
 	return s.Store.Activities(ctx, id, actor, p, c, n)
 }

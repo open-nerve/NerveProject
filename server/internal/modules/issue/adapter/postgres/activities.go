@@ -10,7 +10,7 @@ import (
 )
 
 // Activities filters both historical reference endpoints before keyset pagination.
-func (s *Store) Activities(ctx context.Context, issueID, actorID uuid.UUID, projects []app.VisibleProject, after *domain.ActivityCursor, limit int) ([]app.ActivityRecord, error) {
+func (s *Store) Activities(ctx context.Context, issueID, actorID uuid.UUID, projects []app.VisibleProject, after *domain.RowCursor, limit int) ([]app.ActivityRecord, error) {
 	p := gen.ActivitiesParams{IssueID: issueID, ActorID: actorID, PageLimit: int32(limit), ProjectIds: []uuid.UUID{}, OwnOnlyProjectIds: []uuid.UUID{}}
 	for _, project := range projects {
 		if project.OwnOnly {
@@ -21,7 +21,7 @@ func (s *Store) Activities(ctx context.Context, issueID, actorID uuid.UUID, proj
 	}
 	if after != nil {
 		p.HasAfter = true
-		p.AfterAt = after.CreatedAt
+		p.AfterAt = after.At
 		p.AfterID = after.ID
 	}
 	rows, err := s.queries(ctx).Activities(ctx, p)

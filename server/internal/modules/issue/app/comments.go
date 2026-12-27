@@ -106,12 +106,9 @@ func (u *ListIssueComments) Execute(ctx context.Context, id uuid.UUID, limit *in
 	if err != nil {
 		return CommentPage{}, err
 	}
-	var after *domain.CommentCursor
-	if cursor != nil {
-		after = &domain.CommentCursor{}
-		if err := shared.DecodeCursor(*cursor, after); err != nil {
-			return CommentPage{}, err
-		}
+	after, err := domain.ParseRowCursor(cursor)
+	if err != nil {
+		return CommentPage{}, err
 	}
 	size, err := shared.PageSize(limit)
 	if err != nil {
@@ -129,7 +126,7 @@ func (u *ListIssueComments) Execute(ctx context.Context, id uuid.UUID, limit *in
 		if len(rows) > size {
 			rows = rows[:size]
 			last := rows[len(rows)-1]
-			page.NextCursor, err = shared.EncodeCursor(domain.CommentCursor{CreatedAt: last.CreatedAt, ID: last.ID})
+			page.NextCursor, err = shared.EncodeCursor(domain.RowCursor{At: last.CreatedAt, ID: last.ID})
 			if err != nil {
 				return err
 			}

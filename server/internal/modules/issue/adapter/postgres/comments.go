@@ -24,10 +24,10 @@ func (s *Store) InsertComment(ctx context.Context, w app.CommentWrite) error {
 }
 
 // Comments reads only this issue's live rows in ascending creation order.
-func (s *Store) Comments(ctx context.Context, id uuid.UUID, after *domain.CommentCursor, limit int) ([]domain.Comment, error) {
+func (s *Store) Comments(ctx context.Context, id uuid.UUID, after *domain.RowCursor, limit int) ([]domain.Comment, error) {
 	p := gen.CommentsParams{IssueID: id, PageLimit: int32(limit)}
 	if after != nil {
-		p.HasAfter, p.AfterAt, p.AfterID = true, after.CreatedAt, after.ID
+		p.HasAfter, p.AfterAt, p.AfterID = true, after.At, after.ID
 	}
 	rows, err := s.queries(ctx).Comments(ctx, p)
 	if err != nil {

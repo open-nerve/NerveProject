@@ -17,10 +17,10 @@ type versionReads struct {
 	rows  []domain.DescriptionVersion
 	found bool
 	limit int
-	after *domain.DescriptionVersionCursor
+	after *domain.RowCursor
 }
 
-func (f *versionReads) DescriptionVersions(ctx context.Context, id uuid.UUID, after *domain.DescriptionVersionCursor, limit int) ([]domain.DescriptionVersion, error) {
+func (f *versionReads) DescriptionVersions(ctx context.Context, id uuid.UUID, after *domain.RowCursor, limit int) ([]domain.DescriptionVersion, error) {
 	f.limit, f.after = limit, after
 	return f.rows, f.log.add(ctx, "DescriptionVersions", id)
 }
@@ -58,11 +58,11 @@ func TestDescriptionVersionPages(t *testing.T) {
 				t.Fatal("version order", got, want)
 			}
 			if limit == 1 {
-				var c domain.DescriptionVersionCursor
+				var c domain.RowCursor
 				if page.NextCursor == "" {
 					t.Fatal("missing next cursor")
 				}
-				if err := shared.DecodeCursor(page.NextCursor, &c); err != nil || c.ID != alice || !c.LastSavedAt.Equal(clockNow) {
+				if err := shared.DecodeCursor(page.NextCursor, &c); err != nil || c.ID != alice || !c.At.Equal(clockNow) {
 					t.Fatal(c, err)
 				}
 			} else if page.NextCursor != "" {
@@ -144,7 +144,7 @@ func TestDescriptionVersionReadValidationAndFailures(t *testing.T) {
 			}
 		})
 	}
-	cursor, _ := shared.EncodeCursor(domain.DescriptionVersionCursor{LastSavedAt: clockNow, ID: out})
+	cursor, _ := shared.EncodeCursor(domain.RowCursor{At: clockNow, ID: out})
 	_, err = uc.Execute(as(alice), id, nil, &cursor)
 	if err != nil || f.after == nil || f.after.ID != out {
 		t.Fatal("cursor must be a position only", f.after, err)

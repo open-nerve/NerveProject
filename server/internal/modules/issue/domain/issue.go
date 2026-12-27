@@ -314,7 +314,7 @@ func checkName(name string) *shared.FieldError {
 	case name == "":
 		return &shared.FieldError{Field: "name", Code: shared.FieldTooShort, Message: "must not be empty"}
 	case utf8.RuneCountInString(name) > maxName:
-		return &shared.FieldError{Field: "name", Code: shared.FieldTooLong, Message: fmt.Sprintf("must be at most %d characters", maxName)}
+		return &shared.FieldError{Field: "name", Code: shared.FieldTooLong, Message: atMostCharacters(maxName)}
 	case strings.ContainsRune(name, 0):
 		return &shared.FieldError{Field: "name", Code: shared.FieldInvalidFormat, Message: "must not contain a NUL character"}
 	}

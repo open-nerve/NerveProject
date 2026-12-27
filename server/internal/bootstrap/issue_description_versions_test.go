@@ -102,7 +102,7 @@ func TestDescriptionVersionsPages(t *testing.T) {
 			}
 		})
 	}
-	cursor, err := shared.EncodeCursor(domain.DescriptionVersionCursor{LastSavedAt: at, ID: versions[len(versions)-1]})
+	cursor, err := shared.EncodeCursor(domain.RowCursor{At: at, ID: versions[len(versions)-1]})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestDescriptionVersionsPages(t *testing.T) {
 		t.Fatal("empty terminal page", empty)
 	}
 	// Someone else's cursor is only a position and cannot broaden the issue's rows.
-	foreign, _ := shared.EncodeCursor(domain.DescriptionVersionCursor{LastSavedAt: at.Add(time.Hour), ID: neighbor.ID})
+	foreign, _ := shared.EncodeCursor(domain.RowCursor{At: at.Add(time.Hour), ID: neighbor.ID})
 	var page answeredVersionPage
 	decodeAnswer(t, w.send(t, "alice", http.MethodGet, versionsOf(id)+"?limit=100&cursor="+foreign, "", 200), &page)
 	if !slices.Equal(versionIDs(page.Data), versions) || page.Next != nil {

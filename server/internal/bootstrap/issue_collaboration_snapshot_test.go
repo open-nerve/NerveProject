@@ -25,7 +25,7 @@ type collaborationSnapshotRows struct {
 	inspect func(context.Context)
 }
 
-func (s collaborationSnapshotRows) Comments(ctx context.Context, id uuid.UUID, c *domain.CommentCursor, n int) ([]domain.Comment, error) {
+func (s collaborationSnapshotRows) Comments(ctx context.Context, id uuid.UUID, c *domain.RowCursor, n int) ([]domain.Comment, error) {
 	s.inspect(ctx)
 	return s.Store.Comments(ctx, id, c, n)
 }
@@ -33,7 +33,7 @@ func (s collaborationSnapshotRows) CommentReactions(ctx context.Context, ids []u
 	s.inspect(ctx)
 	return s.Store.CommentReactions(ctx, ids)
 }
-func (s collaborationSnapshotRows) DescriptionVersions(ctx context.Context, id uuid.UUID, c *domain.DescriptionVersionCursor, n int) ([]domain.DescriptionVersion, error) {
+func (s collaborationSnapshotRows) DescriptionVersions(ctx context.Context, id uuid.UUID, c *domain.RowCursor, n int) ([]domain.DescriptionVersion, error) {
 	s.inspect(ctx)
 	return s.Store.DescriptionVersions(ctx, id, c, n)
 }
