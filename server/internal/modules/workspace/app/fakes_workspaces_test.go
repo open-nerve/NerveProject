@@ -130,6 +130,9 @@ func (f *fakeWorkspaces) UpdateWorkspace(ctx context.Context, id uuid.UUID, p do
 	if p.Timezone != nil {
 		w.Timezone = *p.Timezone
 	}
+	if p.SetLogo {
+		w.LogoAssetID = p.LogoAssetID
+	}
 	w.UpdatedAt = stored(now)
 	return w, nil
 }

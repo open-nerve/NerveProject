@@ -3,6 +3,7 @@ package httpadapter_test
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -170,6 +171,38 @@ func TestUpdateWorkspace(t *testing.T) {
 	}
 	if calls := []string{"alice acme", "bob beta", "alice acme"}; !slices.Equal(update.calls, calls) {
 		t.Errorf("calls = %q, want %q", update.calls, calls)
+	}
+}
+
+// The three things a body says of the logo reach the use case apart: another
+// one, none, and nothing, which leaves it. The answer names the logo and
+// where it is read until when.
+func TestUpdateWorkspacesLogo(t *testing.T) {
+	logo := uuid.MustParse("0199a2b4-0000-7000-8000-0000000000f1")
+	shown := acme
+	shown.LogoAssetID, shown.Logo = &logo, &domain.ImageURL{URL: "https://files.example.com/o-1", ExpiresAt: created.Add(2 * time.Hour)}
+	shownJSON := strings.Replace(acmeJSON, `"logo_asset_id":null,"logo_url":null,"logo_url_expires_at":null`,
+		`"logo_asset_id":"0199a2b4-0000-7000-8000-0000000000f1","logo_url":"https://files.example.com/o-1","logo_url_expires_at":"2026-09-29T12:00:00.123456Z"`, 1)
+	for _, tt := range []struct {
+		name, body string
+		answer     domain.Workspace
+		want       domain.WorkspacePatch
+		json       string
+	}{
+		{"another", `{"logo_asset_id":"0199a2b4-0000-7000-8000-0000000000f1"}`, shown, domain.WorkspacePatch{SetLogo: true, LogoAssetID: &logo}, shownJSON},
+		{"none", `{"logo_asset_id":null}`, acme, domain.WorkspacePatch{SetLogo: true}, acmeJSON},
+		{"nothing", `{}`, shown, domain.WorkspacePatch{}, shownJSON},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			update := &fakeUpdate{answer: tt.answer}
+			res, body := do(t, newServer(t, fakes{update: update}), request(http.MethodPatch, "/api/v0/workspaces/acme", "alice", tt.body))
+			if res.StatusCode != http.StatusOK || body != tt.json+"\n" {
+				t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, tt.json)
+			}
+			if len(update.got) != 1 || !samePatch(update.got[0], tt.want) {
+				t.Errorf("patches = %+v, want %+v", update.got, tt.want)
+			}
+		})
 	}
 }
 

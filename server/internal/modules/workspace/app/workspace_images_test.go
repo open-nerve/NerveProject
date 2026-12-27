@@ -58,10 +58,7 @@ func TestWorkspaceImagesFollowTheList(t *testing.T) {
 		t.Fatal(got, err)
 	}
 	for i, want := range []string{signedFor(two, alice.ID), "", "", signedFor(one, alice.ID)} {
-		url := ""
-		if got[i].Logo != nil {
-			url = got[i].Logo.URL
-		}
+		url := addressOf(got[i].Logo)
 		if got[i].ID != list[i].ID || url != want {
 			t.Errorf("workspace %d = %s with logo %q; want %s with %q", i, got[i].Name, url, list[i].Name, want)
 		}
