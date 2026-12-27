@@ -100,7 +100,7 @@ vi.mock("@/components/dropdowns/project/dropdown", () => ({
     </select>
   ),
 }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 vi.mock("@nerve/ui", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@nerve/ui")>()),
   ModalTitle: ({ children }: React.PropsWithChildren) => <h3>{children}</h3>,

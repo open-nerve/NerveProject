@@ -82,7 +82,7 @@ vi.mock("@/components/issues/issue-modal/components/parent-tag", () => ({ IssueP
 vi.mock("@/components/issues/issue-modal/components/default-properties", () => ({
   IssueDefaultProperties: () => <Properties />,
 }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 
 /** The form's properties: the state it holds, and a priority the user may pick. */
 function Properties() {

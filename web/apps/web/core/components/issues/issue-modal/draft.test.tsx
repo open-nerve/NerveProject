@@ -73,7 +73,7 @@ vi.mock("@/components/dropdowns/project/dropdown", () => ({
     </select>
   ),
 }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ sidebarCollapsed: false }) }));
 vi.mock("../workspace-draft/draft-issue-properties", () => ({ DraftIssueProperties: () => null }));
 vi.mock("../workspace-draft/quick-action", () => ({

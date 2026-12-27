@@ -51,7 +51,7 @@ vi.mock("@/components/workspace/content-wrapper", () => ({
   WorkspaceContentWrapper: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("@/components/modals/global", () => ({ GlobalModals: () => null }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/rich-text/editor-implementation"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));

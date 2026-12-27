@@ -8,7 +8,6 @@
 import { observer } from "mobx-react";
 import { useMatch, useParams } from "react-router";
 import { useTranslation } from "@nerve/i18n";
-import { TopNavPowerK } from "@/components/navigation";
 import { HelpMenuRoot } from "@/components/workspace/sidebar/help-section/root";
 import { UserMenuRoot } from "@/components/workspace/sidebar/user-menu-root";
 import { WorkspaceMenuRoot } from "@/components/workspace/sidebar/workspace-menu-root";
@@ -16,6 +15,8 @@ import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { AppSidebarItem } from "@/components/sidebar/sidebar-item";
 import { InboxOutline } from "@makeplane/propel/icons";
 import { useUnreadNotificationCount } from "@/hooks/use-unread-notification-count";
+// local imports
+import { TopNavPowerK } from "./top-nav-power-k";
 
 /**
  * The bar above every page of a workspace: its menu, the search, the inbox, the help and the caller's menu. The inbox

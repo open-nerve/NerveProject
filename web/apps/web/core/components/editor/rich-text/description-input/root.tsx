@@ -15,10 +15,10 @@ import type { EditorImages, EditorRefApi, TExtensions } from "@nerve/editor";
 import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
 import { getDescriptionPlaceholderI18n } from "@nerve/utils";
-// components
-import { RichTextEditor } from "@/components/editor/rich-text";
 // hooks
 import { useWorkspace } from "@/hooks/store/use-workspace";
+// local imports
+import { RichTextEditor } from "../editor";
 
 export type DescriptionInputHandle = { restore: (confirm: () => Promise<string>) => Promise<void> };
 type Props = {

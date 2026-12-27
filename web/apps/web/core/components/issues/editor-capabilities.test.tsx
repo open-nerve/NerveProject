@@ -42,7 +42,7 @@ vi.mock("./issue-detail-widgets", () => ({ IssueDetailWidgets: () => null }));
 vi.mock("./title-input", () => ({ IssueTitleInput: () => null }));
 vi.mock("@/components/core/description-versions", () => ({ DescriptionVersionsRoot: () => null }));
 // Not the shared stand-in: what is asked here is what each owner gives its editor, not what the editor does with it.
-vi.mock("@/components/editor/rich-text", () => ({
+vi.mock("@/components/editor/rich-text/editor", () => ({
   RichTextEditor: (props: ComponentProps<typeof RichTextEditor>) => {
     rendered = props;
     return <div data-editor />;

@@ -3,7 +3,7 @@
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { type TNameDescriptionLoader } from "@nerve/types";
+import type { TNameDescriptionLoader } from "@nerve/types";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { ApiError, NotMadeError, UnansweredError } from "@/lib/api-error";
 import { issueDetailOf } from "@/store/issue/fake-issues";
@@ -16,7 +16,7 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-workspace", () => ({
   useWorkspace: () => ({ getWorkspaceBySlug: () => ({ id: "id-ws" }) }),
 }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let requests: HeldChange<void>[];

@@ -79,7 +79,7 @@ vi.mock("@nerve/ui", async (original) => {
       formUI.realDialogs ? <actual.ModalTitle {...props} /> : <h3>{props.children}</h3>,
   };
 });
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 
 export let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 export const formUI: { realDialogs: boolean; extra?: ComponentType } = {

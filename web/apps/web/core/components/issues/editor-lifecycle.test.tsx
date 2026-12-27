@@ -41,7 +41,7 @@ vi.mock("@/components/core/description-versions", () => ({
     <button onClick={() => void props.handleRestore("restored").catch(() => undefined)}>restore version</button>
   ),
 }));
-vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
 let renderer: ReturnType<typeof createRoot>;
