@@ -10,9 +10,19 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 )
 
+// fakeTree answers what it is told of the work items' parents and sub-items,
+// each read logged: the ancestries by work item, the numbers of sub-items by
+// work item, and the sub-items themselves.
+type fakeTree struct {
+	log      *callLog
+	ancestry map[uuid.UUID][]uuid.UUID
+	counts   map[uuid.UUID]app.SubIssueCount
+	subItems []domain.IssueSummary
+}
+
 // Ancestry logs the read and answers the work item id's ancestry as the
-// fake is told it, or the work item alone (fakeIssues' ancestry).
-func (f *fakeIssues) Ancestry(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
+// fake is told it, or the work item alone.
+func (f *fakeTree) Ancestry(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
 	if err := f.log.add(ctx, "Ancestry", id); err != nil {
 		return nil, err
 	}
@@ -23,9 +33,8 @@ func (f *fakeIssues) Ancestry(ctx context.Context, id uuid.UUID) ([]uuid.UUID, e
 }
 
 // SubIssueCounts logs the count and answers the numbers of sub-items the
-// fake is told of the work items ids, and none of the others (fakeIssues'
-// counts).
-func (f *fakeIssues) SubIssueCounts(ctx context.Context, actor uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]app.SubIssueCount, error) {
+// fake is told of the work items ids, and none of the others.
+func (f *fakeTree) SubIssueCounts(ctx context.Context, actor uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]app.SubIssueCount, error) {
 	if err := f.log.add(ctx, "SubIssueCounts", actor, ids); err != nil {
 		return nil, err
 	}
@@ -36,6 +45,19 @@ func (f *fakeIssues) SubIssueCounts(ctx context.Context, actor uuid.UUID, ids []
 		}
 	}
 	return counts, nil
+}
+
+// SubIssues logs the read, the parent's and whose sub-items it asks for,
+// anyone's for none, and answers the fake's subItems, whatever is asked.
+func (f *fakeTree) SubIssues(ctx context.Context, parent uuid.UUID, by *uuid.UUID) ([]domain.IssueSummary, error) {
+	whose := "anyone's"
+	if by != nil {
+		whose = by.String() + "'s"
+	}
+	if err := f.log.add(ctx, "SubIssues", parent, whose); err != nil {
+		return nil, err
+	}
+	return f.subItems, nil
 }
 
 // GetIssues logs the read and answers the work items among ids that the
@@ -82,19 +104,6 @@ func (f *fakeIssues) IssueRefRows(ctx context.Context, ids []uuid.UUID) ([]app.I
 		}
 	}
 	return out, nil
-}
-
-// SubIssues logs the read, the parent's and whose sub-items it asks for,
-// anyone's for none, and answers the fake's subItems, whatever is asked.
-func (f *fakeIssues) SubIssues(ctx context.Context, parent uuid.UUID, by *uuid.UUID) ([]domain.IssueSummary, error) {
-	whose := "anyone's"
-	if by != nil {
-		whose = by.String() + "'s"
-	}
-	if err := f.log.add(ctx, "SubIssues", parent, whose); err != nil {
-		return nil, err
-	}
-	return f.subItems, nil
 }
 
 // SetParents logs the write, keeps its rows (parented) and puts each of

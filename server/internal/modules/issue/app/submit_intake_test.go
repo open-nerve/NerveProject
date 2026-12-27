@@ -177,7 +177,7 @@ func TestCreationAndPublicationStayInTheDefaultState(t *testing.T) {
 	t.Run("a draft's publication", func(t *testing.T) {
 		w := newDraftWorld()
 		w.p.id, w.p.found, w.p.locked, w.p.states = web, true, &app.LockedProject{WorkspaceID: acme}, states
-		issues := &fakeIssues{log: w.log}
+		issues := newFakeIssues(w.log)
 		clock := clockAt{at: clockNow, log: w.log}
 		creation := app.NewIssueCreation(app.IssueCreationDeps{Attachments: noIssueAttachments{}, Events: discardEvents{}, Sanitizer: descriptionSanitizer{},
 			Issues: issues, Sequences: w.p, States: w.p, Labels: w.p, Members: w.p, Profiles: fakeProfiles{log: w.log}, Clock: clock})
