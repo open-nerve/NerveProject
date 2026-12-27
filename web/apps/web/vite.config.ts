@@ -3,20 +3,22 @@ import { defineConfig } from "vite";
 import { emojibase } from "./emojibase";
 import { localTransfer } from "./local-transfer";
 
+/** The Go server that answers during development: `make run`'s, or another's (README, the frontend's section). */
+const backend = process.env.NERVE_DEV_API_URL ?? "http://127.0.0.1:8080";
+
 export default defineConfig(() => ({
   build: {
     assetsInlineLimit: 0,
   },
-  plugins: [reactRouter(), emojibase(), localTransfer("http://127.0.0.1:8080")],
+  plugins: [reactRouter(), emojibase(), localTransfer(backend)],
   resolve: {
     tsconfigPaths: true,
     dedupe: ["react", "react-dom", "@headlessui/react"],
   },
   server: {
     host: "127.0.0.1",
-    // Nerve: during development the Go server (`make run`) answers the API.
     proxy: {
-      "/api": "http://127.0.0.1:8080",
+      "/api": backend,
     },
   },
 }));

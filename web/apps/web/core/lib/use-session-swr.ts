@@ -20,7 +20,8 @@ export type SessionFetch = readonly [name: string, ...args: (string | undefined)
  * where it has one. A caller may pass the narrow options alone (v0 design §7.7). A list may shorten the deduping
  * interval: a restored permission needs a new read even immediately after an invalidated one, while requests still in
  * flight remain deduplicated. Capability owners may disable SWR's reconnect read: their image lifetime refreshes on
- * expiry, preserving the explicit retry budget. A read each of whose mounts makes its own (the browse detail's route,
+ * expiry, preserving the explicit retry budget; the images read by that lifetime alone, so they turn off SWR's mount
+ * read and its read of a changed key too, and read with mutate. A read each of whose mounts makes its own (the browse detail's route,
  * the intake's selection: each owns the detail host and the input it keeps, M5 design §9) disables it too, and SWR's
  * mount read as well, and makes that read with mutate, so that an answer SWR keeps from an earlier mount is never taken
  * for its own. The two counts of FOCUS_READS alone may ask to be fetched again as the tab regains focus.
@@ -42,8 +43,12 @@ const FOCUS = new Set<string>(FOCUS_READS);
 /** The narrow options of every session fetch: none of them turns the session rules of SESSION_FETCH off. */
 type NarrowOptions = Pick<SWRConfiguration, "dedupingInterval"> & {
   revalidateOnMount?: false;
+  revalidateIfStale?: false;
   revalidateOnReconnect?: false;
 };
+
+/** What a caller that decides itself when to read, with mutate, may turn off of a shared fetch. */
+export type OwnReads = Pick<NarrowOptions, "revalidateOnMount" | "revalidateIfStale">;
 
 /** Every option a session fetch may pass: the narrow ones, and the focus read, which only FOCUS_READS keep. */
 export type SessionFetchOptions = NarrowOptions & { revalidateOnFocus?: true };
@@ -76,6 +81,7 @@ export function useSessionSWR<T>(
     ...SESSION_FETCH,
     ...(config?.dedupingInterval === undefined ? {} : { dedupingInterval: config.dedupingInterval }),
     ...(config?.revalidateOnMount === false ? { revalidateOnMount: false } : {}),
+    ...(config?.revalidateIfStale === false ? { revalidateIfStale: false } : {}),
     ...(config?.revalidateOnReconnect === false ? { revalidateOnReconnect: false } : {}),
     ...(config?.revalidateOnFocus === true && fetch !== null && FOCUS.has(fetch[0]) ? { revalidateOnFocus: true } : {}),
   });

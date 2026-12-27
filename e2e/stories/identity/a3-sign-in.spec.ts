@@ -1,10 +1,13 @@
 import type { Browser, Page } from "@playwright/test";
 
+import { createWorkspace, slugFor } from "../../fixtures/api";
 import { countIdentity, expectNothingAdded } from "../../fixtures/assert/identity";
 import { expectSignedIn } from "../../fixtures/assert/session";
 import { formAlert, signInPath, submitSignIn } from "../../fixtures/auth-pages";
-import { bearer, emailFor, login, password, recordOf, register } from "../../fixtures/auth";
+import { bearer, emailFor, login, newAccount, password, recordOf, register } from "../../fixtures/auth";
 import { watchPage } from "../../fixtures/browser";
+import { onboard } from "../../fixtures/cycle-progress-pages";
+import { moveWithinApp } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
 // A3, signing in (M2 design 2), with next_path (3.18).
@@ -126,4 +129,38 @@ test("A3 (API): a caller signs in; a wrong password and an unknown address answe
     { field: "password", code: "required" },
   ]);
   await expectNothingAdded(db, before);
+});
+
+test("A3 (page): a browser that lets the site store nothing signs in all the same, for as long as the page lives", async ({
+  api,
+  page,
+}, info) => {
+  const owner = await newAccount(api, info, "stores-nothing");
+  await onboard(api, owner.token);
+  const workspace = await createWorkspace(api, owner.token, { name: "Kept in memory", slug: slugFor(info, "memory") });
+  // What Chromium does where the person blocked the site's data: the storages throw as they are read, and so do the locks.
+  await page.addInitScript(() => {
+    const denied = new DOMException("Access is denied for this document.", "SecurityError");
+    for (const name of ["localStorage", "sessionStorage"])
+      Object.defineProperty(window, name, {
+        get() {
+          throw denied;
+        },
+      });
+    navigator.locks.request = () => Promise.reject(denied);
+  });
+  const watch = await watchPage(page);
+  const notice = page.getByRole("status").filter({ hasText: "This browser does not let the site store data" });
+
+  await page.goto("/");
+  await expect(notice).toBeVisible();
+  expect(await submitSignIn(page, owner.email, password)).toBe(200);
+  await expect(page).toHaveURL(`/${workspace.slug}`);
+  await moveWithinApp(page, `/${workspace.slug}/projects`);
+  await expect(page.getByRole("button", { name: "Add Project", exact: true })).toBeVisible();
+  expect(watch.pageErrors).toEqual([]);
+
+  await page.reload();
+  await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+  await expect(notice).toBeVisible();
 });

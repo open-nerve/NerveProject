@@ -19,7 +19,7 @@ const SHOWN: Display = {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
-/** The browser's entry, whole; none when it holds nothing, nothing readable, or refuses. */
+/** The browser's entry, whole; none when it holds nothing, or nothing readable. */
 function stored(): Record<string, unknown> {
   try {
     const raw = storage.get(KEY);
@@ -103,12 +103,8 @@ export class DefaultViewPreferences implements PagePreferencesService<WorkspaceP
   }
 
   private keep(account: string, id: string, display: Display): void {
-    try {
-      const entry = stored();
-      const entries = isRecord(entry[account]) ? entry[account] : {};
-      storage.set(KEY, JSON.stringify({ ...entry, [account]: { ...entries, [id]: display } }));
-    } catch {
-      // the browser keeps nothing: the session shows the change still
-    }
+    const entry = stored();
+    const entries = isRecord(entry[account]) ? entry[account] : {};
+    storage.set(KEY, JSON.stringify({ ...entry, [account]: { ...entries, [id]: display } }));
   }
 }

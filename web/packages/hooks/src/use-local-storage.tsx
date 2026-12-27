@@ -5,14 +5,16 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
+// local imports
+import { siteStorage } from "./site-storage";
 
 const getValueFromLocalStorage = (key: string, defaultValue: any) => {
-  if (typeof window === "undefined" || typeof window === "undefined") return defaultValue;
   try {
-    const item = window.localStorage.getItem(key);
+    const item = siteStorage.getItem(key);
     return item ? JSON.parse(item) : defaultValue;
   } catch (_error) {
-    window.localStorage.removeItem(key);
+    // not JSON
+    siteStorage.removeItem(key);
     return defaultValue;
   }
 };
@@ -22,7 +24,7 @@ export const useLocalStorage = <T,>(key: string, initialValue: T) => {
 
   const setValue = useCallback(
     (value: T) => {
-      window.localStorage.setItem(key, JSON.stringify(value));
+      siteStorage.setItem(key, JSON.stringify(value));
       setStoredValue(value);
       window.dispatchEvent(new Event(`local-storage:${key}`));
     },
@@ -30,7 +32,7 @@ export const useLocalStorage = <T,>(key: string, initialValue: T) => {
   );
 
   const clearValue = useCallback(() => {
-    window.localStorage.removeItem(key);
+    siteStorage.removeItem(key);
     setStoredValue(null);
     window.dispatchEvent(new Event(`local-storage:${key}`));
   }, [key]);

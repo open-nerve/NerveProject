@@ -228,7 +228,7 @@
     {
       "id": "S5",
       "source": "M2/P5 收尾加的冒烟（`618a6594`）",
-      "why": "维护页：nerve 不回答实例的设置时页面说出、回答之后自己接着走；冒烟，不是 §2 的故事表的行，不计入分母（M8 P6 spec R2）；不带标签的标题在 `e2e/stories/smoke/s5-maintenance.spec.ts:7`"
+      "why": "维护页：nerve 不回答实例的设置时页面说出、回答之后自己接着走；改动没有得到回答时说连不上服务器，页面的一块渲染出错时只坏那一块（2026-12-27 加的两样，后一样在 `e2e/stories/smoke/s5-region-crash.spec.ts`）；冒烟，不是 §2 的故事表的行，不计入分母（M8 P6 spec R2）；不带标签的标题在 `e2e/stories/smoke/s5-maintenance.spec.ts:10`、`:57`"
     },
     {
       "id": "S6",

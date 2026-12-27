@@ -7,8 +7,8 @@
 import { observer } from "mobx-react";
 // nerve imports
 import { EIssueLayoutTypes } from "@nerve/types";
+import { ErrorBoundary } from "@nerve/ui";
 // components
-import { LayoutErrorBoundary } from "@/components/common/layout-error-boundary";
 import { CalendarLayoutLoader } from "@/components/ui/loader/layouts/calendar-layout-loader";
 import { KanbanLayoutLoader } from "@/components/ui/loader/layouts/kanban-layout-loader";
 import { ListLayoutLoader } from "@/components/ui/loader/layouts/list-layout-loader";
@@ -58,7 +58,7 @@ export const IssueLayoutHOC = observer(function IssueLayoutHOC(props: Props) {
       ) : empty ? (
         <IssueLayoutEmptyState storeType={storeType} />
       ) : (
-        <LayoutErrorBoundary key={layout}>{props.children}</LayoutErrorBoundary>
+        <ErrorBoundary key={layout}>{props.children}</ErrorBoundary>
       )}
     </IssueListCommandHost>
   );

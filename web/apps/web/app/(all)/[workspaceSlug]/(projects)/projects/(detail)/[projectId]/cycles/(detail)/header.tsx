@@ -30,7 +30,7 @@ import { usePlanningPageHeader } from "@/components/issues/issue-layouts/use-pla
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useCycles } from "@/hooks/store/use-cycles";
 import { useProject } from "@/hooks/store/use-project";
-import useLocalStorage from "@/hooks/use-local-storage";
+import { useLocalStorage } from "@nerve/hooks";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 
 type TProps = {

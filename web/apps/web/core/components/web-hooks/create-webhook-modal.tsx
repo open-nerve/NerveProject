@@ -38,7 +38,7 @@ type Props = {
 export function CreateWebhookModal(props: Props) {
   const { isOpen, onClose } = props;
   return (
-    <ModalCore isOpen={isOpen} position={EModalPosition.TOP} width={EModalWidth.XXL}>
+    <ModalCore isOpen={isOpen} dismiss={onClose} position={EModalPosition.TOP} width={EModalWidth.XXL}>
       <CreateWebhookDialog onClose={onClose} />
     </ModalCore>
   );

@@ -4,6 +4,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { UnansweredError } from "@/lib/api-error";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { useRefusalMessage, useRefusalToast } from "./use-refusal-toast";
@@ -31,7 +32,11 @@ describe("useRefusalToast", () => {
       error: refusal(409, "workspace.slug_taken"),
       message: "errors.workspace_slug_taken",
     },
-    { failure: "a failure without an answer", error: new TypeError("offline"), message: "errors.unknown" },
+    {
+      failure: "a failure without an answer",
+      error: new UnansweredError(new TypeError("offline")),
+      message: "errors.unreachable",
+    },
   ])("says $failure in a toast under the usual title", ({ error, message }) => {
     useRefusalToast()(error);
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message }]);

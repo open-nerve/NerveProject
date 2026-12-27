@@ -7,6 +7,8 @@
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
 import React, { useEffect, useState } from "react";
 import { isComposing } from "@nerve/utils";
+// components
+import { ErrorBoundary } from "../error-boundary";
 // helpers
 import { cn } from "../utils";
 // constants
@@ -40,6 +42,11 @@ type Props = {
    * own listener may still close it on Escape).
    */
   handleClose?: () => void;
+  /**
+   * Closes it on them once its content has crashed: for a dialog that its content closes, by a listener of its own or as
+   * handleClose asks it, which would otherwise hold the page behind it.
+   */
+  dismiss?: () => void;
   isOpen: boolean;
   position?: EModalPosition;
   width?: EModalWidth;
@@ -53,12 +60,14 @@ type Props = {
  * reader reads the dialog alone; the lists, pickers and toasts that open from it render outside the page (portals) and
  * stay usable and read. The focus stays within it: a control that loses it while disabled (a button whose request is
  * out) leaves it to the dialog, and has it back once enabled (keepFocusIn); an Escape while it has no handleClose
- * leaves the focus where it is. Closed, it gives the focus back to what had it before it opened.
+ * leaves the focus where it is. Closed, it gives the focus back to what had it before it opened. Content that crashes as
+ * it renders leaves the dialog, saying so, over a page that goes on (ErrorBoundary), and closable (dismiss).
  */
 export function ModalCore(props: Props) {
   const {
     children,
     handleClose,
+    dismiss,
     isOpen,
     position = EModalPosition.CENTER,
     width = EModalWidth.XXL,
@@ -72,12 +81,14 @@ export function ModalCore(props: Props) {
   // the dialog's element (Headless UI's, focusable from script: tabIndex -1), there while it is open
   const [dialog, setDialog] = useState<HTMLElement | null>(null);
   useEffect(() => (dialog ? keepFocusIn(dialog) : undefined), [dialog]);
+  const [crashed, setCrashed] = useState(false);
+  const close = (crashed && dismiss) || handleClose;
 
   return (
     <Dialog
       ref={setDialog}
       open={isOpen && mounted}
-      onClose={() => handleClose?.()}
+      onClose={() => close?.()}
       className="relative z-30 outline-none"
       // Headless UI's Dialog, on a keydown of Escape on the window, blurs what has the focus and asks to close, unless
       // its default is prevented (useEscape). This prevents both when Headless UI is to do neither: an Escape that ends
@@ -96,7 +107,7 @@ export function ModalCore(props: Props) {
       onKeyDown={(event) => {
         if (event.key !== "Escape" || claimedEscapes.has(event.nativeEvent)) return;
         claimedEscapes.add(event.nativeEvent);
-        if (!handleClose || isComposing(event.nativeEvent)) event.preventDefault();
+        if (!close || isComposing(event.nativeEvent)) event.preventDefault();
       }}
     >
       <DialogBackdrop
@@ -115,7 +126,12 @@ export function ModalCore(props: Props) {
               className
             )}
           >
-            <InsideModal.Provider value={true}>{children}</InsideModal.Provider>
+            <InsideModal.Provider value={true}>
+              {/* with a ground of its own: some dialogs' panels have none */}
+              <ErrorBoundary onCrash={setCrashed} className="rounded-lg bg-surface-1 py-10">
+                {children}
+              </ErrorBoundary>
+            </InsideModal.Provider>
           </DialogPanel>
         </div>
       </div>

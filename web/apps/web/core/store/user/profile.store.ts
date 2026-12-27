@@ -4,19 +4,20 @@
  * See the LICENSE file for details.
  */
 
-import { action, makeObservable, observable, runInAction } from "mobx";
+import { action, computed, makeObservable } from "mobx";
 // nerve imports
 import type { ApiClient, Profile, ProfileUpdate, Theme } from "@nerve/api-client";
 // lib
 import { oneAtATime } from "@/lib/one-at-a-time";
+import { Reconciled } from "@/lib/reconciled";
 // services
 import { UserService } from "@/services/user.service";
 
 export interface IUserProfileStore {
   // observables
-  data: Profile | undefined;
+  readonly data: Profile | undefined;
   // actions
-  fetchUserProfile: () => Promise<Profile>;
+  fetchUserProfile: () => Promise<Profile | undefined>;
   updateUserProfile: (data: ProfileUpdate) => Promise<Profile>;
   finishUserOnboarding: () => Promise<void>;
   updateTourCompleted: () => Promise<Profile>;
@@ -24,7 +25,10 @@ export interface IUserProfileStore {
 }
 
 export class ProfileStore implements IUserProfileStore {
-  data: Profile | undefined = undefined;
+  private readonly profile = new Reconciled<Profile>();
+  get data(): Profile | undefined {
+    return this.profile.value;
+  }
   /** The profile's changes, sent one at a time (updateUserProfile). */
   private readonly changes = oneAtATime();
 
@@ -34,7 +38,7 @@ export class ProfileStore implements IUserProfileStore {
   constructor(api: ApiClient) {
     makeObservable(this, {
       // observables
-      data: observable,
+      data: computed,
       // actions
       fetchUserProfile: action,
       updateUserProfile: action,
@@ -49,15 +53,11 @@ export class ProfileStore implements IUserProfileStore {
   /**
    * @description fetches the account's profile. The page's language follows the profile of the tab's session now
    * (StoreWrapper): a store sets no page state, so a retired session's store cannot reach the page.
-   * @returns {Promise<Profile>}
+   * Gives what it shows, or undefined for a fetch a newer one overtook or a change of session cut (Reconciled.fetch).
+   * @returns {Promise<Profile | undefined>}
    */
-  fetchUserProfile = async (): Promise<Profile> => {
-    const profile = await this.userService.getCurrentUserProfile();
-    runInAction(() => {
-      this.data = profile;
-    });
-    return profile;
-  };
+  fetchUserProfile = (): Promise<Profile | undefined> =>
+    this.profile.fetch(() => this.userService.getCurrentUserProfile());
 
   /**
    * @description changes the given fields of the profile (onboarding_step key by key); fails when nerve refuses.
@@ -69,10 +69,7 @@ export class ProfileStore implements IUserProfileStore {
   updateUserProfile = (data: ProfileUpdate): Promise<Profile> =>
     this.changes(async () => {
       const profile = await this.userService.updateCurrentUserProfile(data);
-      runInAction(() => {
-        this.data = profile;
-      });
-      return profile;
+      return this.profile.receive(profile, (_held, answer) => answer);
     });
 
   /**

@@ -4,7 +4,7 @@
  */
 
 import type { FieldError } from "@nerve/api-client";
-import { ApiError, problemCode } from "@/lib/api-error";
+import { ApiError, isUnanswered, problemCode } from "@/lib/api-error";
 import { SessionUnavailableError } from "@/lib/auth/token-manager";
 
 /**
@@ -134,7 +134,7 @@ export const FIELD_ERROR_MESSAGES: Readonly<Record<FieldError["code"], string>> 
  * problem's code (problemCode), or the general one.
  */
 export function errorMessageKey(error: unknown): string {
-  if (error instanceof SessionUnavailableError) return "errors.unreachable";
+  if (error instanceof SessionUnavailableError || isUnanswered(error)) return "errors.unreachable";
   return problemMessageKey(problemCode(error));
 }
 

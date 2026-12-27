@@ -8,6 +8,7 @@ import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 import ICU from "i18next-icu";
 import resourcesToBackend from "i18next-resources-to-backend";
+import { siteStorage } from "@nerve/hooks";
 import {
   SUPPORTED_LANGUAGES,
   FALLBACK_LANGUAGE,
@@ -25,8 +26,7 @@ i18nInstance
   .use(initReactI18next)
   .use(resourcesToBackend((language: string, namespace: string) => import(`../locales/${language}/${namespace}.json`)));
 
-const initialLng =
-  typeof window !== "undefined" ? toSupportedLanguage(localStorage.getItem(LANGUAGE_STORAGE_KEY)) : FALLBACK_LANGUAGE;
+const initialLng = toSupportedLanguage(siteStorage.getItem(LANGUAGE_STORAGE_KEY));
 
 export const initPromise = i18nInstance
   .init({

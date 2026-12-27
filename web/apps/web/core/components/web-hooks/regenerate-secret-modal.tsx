@@ -33,7 +33,7 @@ type Props = {
 export function RegenerateSecretModal(props: Props) {
   const { isOpen, onClose, webhook } = props;
   return (
-    <ModalCore isOpen={isOpen} position={EModalPosition.CENTER} width={EModalWidth.XL}>
+    <ModalCore isOpen={isOpen} dismiss={onClose} position={EModalPosition.CENTER} width={EModalWidth.XL}>
       <RegenerateSecretDialog webhook={webhook} onClose={onClose} />
     </ModalCore>
   );
