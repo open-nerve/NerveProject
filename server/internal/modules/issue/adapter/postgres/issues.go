@@ -161,7 +161,8 @@ func (s *Store) GetIssues(ctx context.Context, ids []uuid.UUID) ([]domain.Issue,
 // issueOf is the work item a read answers as r: each read of work items
 // has GetIssue's columns. GetIssue's, GetIssues' and SubIssues' carry its
 // undeleted intake row, none when the row's status is NULL (M7 P2a spec
-// 2.3); a search's row has no intake columns, so it reads none.
+// 2.3); a search's row has no intake columns and no description, so it reads
+// neither.
 func issueOf(r gen.GetIssueRow) domain.Issue {
 	return domain.Issue{
 		ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, SequenceID: int(r.SequenceID), Name: r.Name, StateID: r.StateID,

@@ -59,7 +59,7 @@ WITH RECURSIVE projects AS (
              CASE WHEN $1::text<>'' THEN c.created_at END DESC, c.id DESC
     LIMIT $17::integer
 )
-SELECT i.id, i.workspace_id, i.project_id, i.sequence_id, i.name, i.description_html, i.description_stripped,
+SELECT i.id, i.workspace_id, i.project_id, i.sequence_id, i.name,
        i.state_id, i.priority, i.start_date, i.target_date, i.parent_id, i.sort_order, i.completed_at, i.archived_at,
        i.created_by_id, i.updated_by_id, i.created_at, i.updated_at,
        (SELECT array_agg(a.assignee_id ORDER BY a.assignee_id) FROM issue_assignees a WHERE a.issue_id=i.id AND a.deleted_at IS NULL)::uuid[] AS assignee_ids,
@@ -96,38 +96,37 @@ type SearchIssuesParams struct {
 }
 
 type SearchIssuesRow struct {
-	ID                  uuid.UUID
-	WorkspaceID         uuid.UUID
-	ProjectID           uuid.UUID
-	SequenceID          int32
-	Name                string
-	DescriptionHtml     string
-	DescriptionStripped *string
-	StateID             uuid.UUID
-	Priority            string
-	StartDate           *time.Time
-	TargetDate          *time.Time
-	ParentID            *uuid.UUID
-	SortOrder           float64
-	CompletedAt         *time.Time
-	ArchivedAt          *time.Time
-	CreatedByID         *uuid.UUID
-	UpdatedByID         *uuid.UUID
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
-	AssigneeIds         []uuid.UUID
-	LabelIds            []uuid.UUID
-	CycleID             *uuid.UUID
-	ModuleIds           []uuid.UUID
-	LinkCount           int64
-	Similarity          float32
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ProjectID   uuid.UUID
+	SequenceID  int32
+	Name        string
+	StateID     uuid.UUID
+	Priority    string
+	StartDate   *time.Time
+	TargetDate  *time.Time
+	ParentID    *uuid.UUID
+	SortOrder   float64
+	CompletedAt *time.Time
+	ArchivedAt  *time.Time
+	CreatedByID *uuid.UUID
+	UpdatedByID *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	AssigneeIds []uuid.UUID
+	LabelIds    []uuid.UUID
+	CycleID     *uuid.UUID
+	ModuleIds   []uuid.UUID
+	LinkCount   int64
+	Similarity  float32
 }
 
 // Scope, dates and the entire relationship exclusion precede LIMIT. Recursive
 // paths intentionally traverse invisible, archived and deleted intermediate rows.
 // A work item in triage, with an undeleted intake row that is not accepted, is no candidate (M7 P2a spec 2.6): the
 // intake row is the authoritative mark (spec 2.3, R2), and intake_issues_issue_id_key serves the NOT EXISTS. The rows
-// read no intake columns: a search finds no work item in triage, and its answer carries none.
+// read no intake columns: a search finds no work item in triage, and its answer carries none. Nor do they read the
+// description, up to half a million characters of each of the hundred: the answer shows none.
 func (q *Queries) SearchIssues(ctx context.Context, arg SearchIssuesParams) ([]SearchIssuesRow, error) {
 	rows, err := q.db.Query(ctx, searchIssues,
 		arg.Query,
@@ -161,8 +160,6 @@ func (q *Queries) SearchIssues(ctx context.Context, arg SearchIssuesParams) ([]S
 			&i.ProjectID,
 			&i.SequenceID,
 			&i.Name,
-			&i.DescriptionHtml,
-			&i.DescriptionStripped,
 			&i.StateID,
 			&i.Priority,
 			&i.StartDate,
