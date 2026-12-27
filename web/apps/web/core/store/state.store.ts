@@ -169,13 +169,16 @@ export class StateStore implements IStateStore {
   /**
    * @description moves a state where it was dropped: into group, before the state droppedOnId names (after it, for
    * after), or last of the group for none. Its sequence is reckoned in the change's turn, from the states as nerve last
-   * answered them; the store then shows nerve's answer. Fails, changing nothing, when nerve refuses or the store does
-   * not have it.
+   * answered them; the store then shows nerve's answer. Dropped back where it is (on itself, or on the near edge of a
+   * neighbour), it stays and nothing is sent. Fails, changing nothing, when nerve refuses or the store does not have
+   * it.
    */
   moveState = (stateId: string, group: StateGroup, droppedOnId: string | undefined, after: boolean): Promise<State> =>
     this.changes(async () => {
       const state = this.held(stateId);
       const siblings = (this.getProjectStates(state.project_id) ?? []).filter((held) => held.group === group);
+      const neighbour = siblings[siblings.indexOf(state) + (after ? -1 : 1)];
+      if (state.group === group && droppedOnId && [state.id, neighbour?.id].includes(droppedOnId)) return state;
       const sequence = placeAt(siblings, "sequence", droppedOnId, after ? "after" : "before", SEQUENCE_STEP);
       return this.send(state.id, sequence === undefined ? { group } : { group, sequence });
     });

@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
 
 // nerve imports
@@ -29,18 +29,15 @@ type TGroupItem = {
 
 export const GroupItem = observer(function GroupItem(props: TGroupItem) {
   const { projectId, groupKey, states, groupsExpanded, isEditable, handleExpand, handleGroupCollapse } = props;
-  // refs
-  const dropElementRef = useRef<HTMLDivElement | null>(null);
   // nerve hooks
   const { t } = useTranslation();
   // state
   const [createState, setCreateState] = useState(false);
   // derived values
   const currentStateExpanded = groupsExpanded.includes(groupKey);
-  const shouldShowEmptyState = states.length === 0 && currentStateExpanded && !createState;
 
   return (
-    <div className="space-y-1 rounded-sm border border-subtle bg-surface-2 p-2 transition-all" ref={dropElementRef}>
+    <div className="space-y-1 rounded-sm border border-subtle bg-surface-2 p-2 transition-all">
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -83,21 +80,14 @@ export const GroupItem = observer(function GroupItem(props: TGroupItem) {
         </button>
       </div>
 
-      {shouldShowEmptyState && (
-        <div className="flex h-full flex-col items-center justify-center py-4 text-13 text-tertiary">
-          <div>{t("project_settings.states.empty_state.title", { group: t(STATE_GROUPS[groupKey].i18n_label) })}</div>
-          {isEditable && <div>{t("project_settings.states.empty_state.description")}</div>}
-        </div>
-      )}
-
       {currentStateExpanded && (
-        <div id="group-droppable-container">
+        <div>
           <StateList groupKey={groupKey} states={states} disabled={!isEditable} />
         </div>
       )}
 
       {isEditable && createState && (
-        <div className="">
+        <div>
           <StateCreate projectId={projectId} groupKey={groupKey} handleClose={() => setCreateState(false)} />
         </div>
       )}

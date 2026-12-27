@@ -179,21 +179,31 @@ describe("StateStore, the changes", () => {
 
   it("reckons a move's sequence in its turn, from the sequences nerve gave: two moves in a row", async () => {
     const { nerve, store } = await loadedStates(listed);
-    // Review before Doing, the group's first: a step before it; then Doing after Review, between the two once nerve
-    // placed Review first
+    // Review before Doing, the group's first: a step before it; then after Doing, where it is no longer once nerve
+    // placed it first: a step past it
     const reviewFirst: State = { ...review, sequence: 30000 };
-    const doingAfter: State = { ...doing, sequence: 37500 };
+    const reviewLast: State = { ...review, sequence: 60000 };
     const first = track(store.moveState(review.id, "started", doing.id, false));
-    const second = track(store.moveState(doing.id, "started", review.id, true));
+    const second = track(store.moveState(review.id, "started", doing.id, true));
     await inTurn(nerve, 1, ["PATCH", at(review)], json(200, reviewFirst));
-    await inTurn(nerve, 2, ["PATCH", at(doing)], json(200, doingAfter));
+    await inTurn(nerve, 2, ["PATCH", at(review)], json(200, reviewLast));
     await until(() => second.settled, "the second move");
     expect(first.error).toBeUndefined();
     expect(nerve.calls.slice(1).map((call) => call.body)).toEqual([
       { group: "started", sequence: 30000 },
-      { group: "started", sequence: 37500 },
+      { group: "started", sequence: 60000 },
     ]);
-    expect(store.getGroupedProjectStates(web.id)?.started).toEqual([reviewFirst, doingAfter]);
+    expect(store.getGroupedProjectStates(web.id)?.started).toEqual([doing, reviewLast]);
+  });
+
+  it.each<{ where: string; state: State; on: State; after: boolean }>([
+    { where: "itself", state: doing, on: doing, after: true },
+    { where: "the top of the one below it", state: doing, on: review, after: false },
+    { where: "the bottom of the one above it", state: review, on: doing, after: true },
+  ])("sends nothing for a state dropped back where it is: on $where", async ({ state, on, after }) => {
+    const { nerve, store } = await loadedStates(listed);
+    const move = await settle(store.moveState(state.id, "started", on.id, after), "the move");
+    expect([move, nerve.calls.length]).toEqual([{ settled: true, value: state }, 1]);
   });
 
   it("changes a state, and moves a state to the end of a group: a step past its last", async () => {
