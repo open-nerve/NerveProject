@@ -1,5 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { observer } from "mobx-react";
+import { EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
@@ -27,7 +28,7 @@ export const WorkspaceDraftIssuesRoot = observer(function WorkspaceDraftIssuesRo
   );
   useWorkspaceLabelCatalog(ws, drafts.canRead(ws));
   if (!drafts.canRead(ws))
-    return workspace?.role === 5 ? (
+    return workspace?.role === EUserPermissions.GUEST ? (
       <div className="grid h-full place-items-center text-secondary">
         {t("you_do_not_have_the_permission_to_access_this_page")}
       </div>

@@ -69,7 +69,7 @@ vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: ()
 vi.mock("@/components/core/app-header", () => ({
   AppHeader: (props: { header: never }) => <header>{props.header}</header>,
 }));
-vi.mock("@/components/cycles/progress-sidebar", () => ({
+vi.mock("@/components/cycles/progress-sidebar/root", () => ({
   CycleDetailsSidebar: (props: { cycleId: string; handleClose: () => void }) => {
     // one entry each time a sidebar mounts, none as it renders again
     useState(() => held.sidebars.push(props.cycleId));

@@ -54,7 +54,7 @@ export const IssueLinkActivity = observer(function IssueLinkActivity(props: TIss
           <>
             <span>updated the </span>
             <a
-              href={activity.old_value ?? undefined}
+              href={activity.new_value ?? undefined}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 font-medium text-primary hover:underline"

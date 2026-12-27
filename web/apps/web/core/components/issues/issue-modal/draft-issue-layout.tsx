@@ -90,7 +90,7 @@ export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftI
       <ConfirmIssueDiscard
         isOpen={issueDiscardModal}
         handleClose={() => setIssueDiscardModal(false)}
-        onConfirm={handleCreateDraftIssue}
+        onSaveDraft={handleCreateDraftIssue}
         canSave={descriptionLoadState === "ready"}
         onDiscard={() => {
           if (isBusy()) return;

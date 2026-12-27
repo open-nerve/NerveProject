@@ -23,10 +23,11 @@ import { cn } from "@nerve/utils";
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useProject } from "@/hooks/store/use-project";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
+import { copyName } from "@/lib/copy-name";
 // local imports
 import { IdentifierText } from "../issue-detail/identifier-text";
 import { CreateUpdateIssueModal } from "../issue-modal/modal";
-import { WorkspaceDraftIssueDeleteIssueModal } from "./delete-modal";
+import { DeleteDraftModal } from "./delete-modal";
 import { DraftIssueProperties } from "./draft-issue-properties";
 import { WorkspaceDraftIssueQuickActions } from "./quick-action";
 
@@ -55,7 +56,7 @@ export const DraftIssueBlock = observer(function DraftIssueBlock(props: Props) {
   const projectIdentifier = (issue && issue.project_id && getProjectIdentifierById(issue.project_id)) || undefined;
   if (!issue) return null;
 
-  const copyPayload = { ...issue.payload, name: `${issue.payload.name ?? ""} (copy)` };
+  const copyPayload = { ...issue.payload, name: copyName(issue.payload.name ?? "", t) };
   const name = issue.payload.name || t("workspace_draft_issues.untitled");
 
   const MENU_ITEMS: TContextMenuItem[] = [
@@ -99,7 +100,7 @@ export const DraftIssueBlock = observer(function DraftIssueBlock(props: Props) {
   return (
     <>
       <ContextMenu parentRef={issueRef} items={MENU_ITEMS} />
-      <WorkspaceDraftIssueDeleteIssueModal
+      <DeleteDraftModal
         data={issue}
         workspaceSlug={workspaceSlug}
         isOpen={deleteIssueModal}

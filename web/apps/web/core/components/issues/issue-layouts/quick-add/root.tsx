@@ -146,7 +146,7 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
   const capture = useDetailScope(workspaceSlug, projectId, JSON.stringify([isOpen, prePopulatedData]));
-  const refuse = useFormRefusal(["name"] as const, {});
+  const refuse = useFormRefusal(["name"]);
   const focusAfterSuccess = useRef<(() => boolean) | null>(null);
   const mounted = useRef(true);
   useEffect(() => {

@@ -80,12 +80,14 @@ const render = async (id: string, embed = true) => {
           projectId="A"
           issueId={id}
           isLoading={false}
+          retry={async () => {}}
           is_archived={false}
           embedIssue={embed}
           embedRemoveCurrentNotification={notificationClose}
           issueOperations={{
             fetch: async () => {},
             update: async () => issueDetailOf(id),
+            prepareUpdate: () => async () => issueDetailOf(id),
             restore: () => pending.sent,
           }}
         />

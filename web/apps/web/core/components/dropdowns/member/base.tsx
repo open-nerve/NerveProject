@@ -90,6 +90,8 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
     return showUserDetails && value ? getUserDetails(value)?.display_name || placeholder : placeholder;
   };
 
+  const picked = Array.isArray(value) ? value.length : Number(!!value);
+
   // Presentation content inside the select's stable native trigger.
   const button = (
     <DropdownButton
@@ -99,7 +101,7 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
       className={cn("text-11 group-data-open:bg-layer-transparent-active", buttonClassName)}
       isActive={false}
       tooltipHeading={placeholder}
-      tooltipContent={tooltipContent ?? `${value?.length ?? 0} ${value?.length !== 1 ? t("assignees") : t("assignee")}`}
+      tooltipContent={tooltipContent ?? `${picked} ${picked !== 1 ? t("assignees") : t("assignee")}`}
       showTooltip={showTooltip}
       variant={buttonVariant}
       renderToolTipByDefault={renderByDefault}

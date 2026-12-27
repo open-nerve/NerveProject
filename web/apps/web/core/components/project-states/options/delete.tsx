@@ -64,34 +64,36 @@ export const StateDelete = observer(function StateDelete(props: TStateDelete) {
         }
       />
 
-      <button
-        type="button"
-        aria-label={t("common.delete_item", { name: state.name })}
-        className={cn(
-          "flex h-5 w-5 flex-shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-sm transition-colors",
-          isDeleteDisabled ? "bg-surface-2 text-secondary" : "text-danger-primary hover:bg-layer-1"
-        )}
-        disabled={isDeleteDisabled}
-        onClick={() => setIsDeleteModal(true)}
+      {/* never the native disabled, on which the tooltip that says why would open neither by the keyboard nor, in every
+          browser, by the pointer */}
+      <Tooltip
+        label={
+          state.default ? t("project_settings.states.delete.default") : t("project_settings.states.delete.only_one")
+        }
+        layout="stacked"
+        disabled={!isDeleteDisabled || isMobile}
       >
-        <Tooltip
-          label={
-            state.default
-              ? t("project_settings.states.delete.default")
-              : totalStates === 1
-                ? t("project_settings.states.delete.only_one")
-                : ""
-          }
-          layout="stacked"
-          disabled={!isDeleteDisabled || isMobile}
+        <button
+          type="button"
+          aria-label={t("common.delete_item", { name: state.name })}
+          aria-disabled={isDeleteDisabled || undefined}
+          className={cn(
+            "flex h-5 w-5 flex-shrink-0 items-center justify-center overflow-hidden rounded-sm transition-colors",
+            isDeleteDisabled
+              ? "cursor-not-allowed bg-surface-2 text-secondary"
+              : "cursor-pointer text-danger-primary hover:bg-layer-1"
+          )}
+          onClick={() => {
+            if (!isDeleteDisabled) setIsDeleteModal(true);
+          }}
         >
           {isDelete ? (
             <LoadingOutline className="h-3.5 w-3.5 text-secondary" />
           ) : (
             <CloseOutline className="h-3.5 w-3.5" />
           )}
-        </Tooltip>
-      </button>
+        </button>
+      </Tooltip>
     </>
   );
 });

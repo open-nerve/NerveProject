@@ -230,7 +230,7 @@ it.each(words)(
     expect(lists()[1]!.query).toMatchObject({ archived: "true", group_by: "label_id" });
     expect(grouping("common.labels")?.getAttribute("aria-pressed"), "the panel open, labels picked").toBe("true");
     expect(grouping(title), "once changed, no longer offered").toBeUndefined();
-    await click(document.querySelector<HTMLButtonElement>('button[aria-label="Remove filter"]'));
+    await click(document.querySelector<HTMLButtonElement>('button[aria-label="common.filter_options.remove"]'));
     await answer(2, grouped([]));
     expect(lists()[2]!.query).not.toHaveProperty(property);
     expect(offered()).not.toContain(property);

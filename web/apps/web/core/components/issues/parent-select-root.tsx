@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 // nerve imports
 import { useDetailCommand } from "./issue-detail/use-issue-operations";
 // components
-import type { TIssueOperations } from "@/components/issues/issue-detail";
+import type { TIssueOperations } from "@/components/issues/issue-detail/use-issue-operations";
 import { IssueParentSelect } from "@/components/issues/issue-detail/parent-select";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";

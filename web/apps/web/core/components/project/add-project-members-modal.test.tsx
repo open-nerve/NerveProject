@@ -37,8 +37,9 @@ vi.mock("@/hooks/store/use-member", () => ({
       bulkAddMembersToProject: page.bulkAddMembersToProject,
     },
     workspace: {
-      workspaceMemberIds: acme.map((membership) => membership.member.id),
-      getWorkspaceMemberDetails: (userId: string) => acme.find((membership) => membership.member.id === userId) ?? null,
+      getWorkspaceMemberIds: (slug: string) => (slug === "acme" ? acme.map(({ member }) => member.id) : []),
+      getMemberships: (slug: string) =>
+        slug === "acme" ? Object.fromEntries(acme.map((membership) => [membership.member.id, membership])) : undefined,
     },
   }),
 }));
@@ -51,7 +52,9 @@ vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 /** Renders the modal and gives its member select. */
 function render() {
   emptyShown();
-  renderToStaticMarkup(<AddProjectMembersModal isOpen onClose={page.onClose} projectId={web.id} />);
+  renderToStaticMarkup(
+    <AddProjectMembersModal isOpen onClose={page.onClose} workspaceSlug="acme" projectId={web.id} />
+  );
   const [members] = shown.searchSelects;
   if (!members) throw new Error("the modal showed no member select");
   return members;

@@ -22,7 +22,7 @@ interface TSubIssuesListGroupProps {
   canEdit: boolean;
   parentIssueId: string;
   rootIssueId: string;
-  handleIssueCrudState: (key: "update" | "delete", issueId: string, issue?: Issue | null) => void;
+  openRowDialog: (kind: "update" | "delete", parentIssueId: string, issue: Issue) => void;
   subIssueOperations: TSubIssueOperations;
   storeType?: EIssuesStoreType;
   spacingLeft?: number;
@@ -36,7 +36,7 @@ export const SubIssuesListGroup = observer(function SubIssuesListGroup(props: TS
     rootIssueId,
     projectId,
     workspaceSlug,
-    handleIssueCrudState,
+    openRowDialog,
     subIssueOperations,
     workItemIds,
     storeType = EIssuesStoreType.PROJECT,
@@ -59,7 +59,7 @@ export const SubIssuesListGroup = observer(function SubIssuesListGroup(props: TS
       rootIssueId={rootIssueId}
       issueId={workItemId}
       canEdit={canEdit}
-      handleIssueCrudState={handleIssueCrudState}
+      openRowDialog={openRowDialog}
       subIssueOperations={subIssueOperations}
       spacingLeft={spacingLeft}
       storeType={storeType}

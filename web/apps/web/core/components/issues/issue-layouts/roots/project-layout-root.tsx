@@ -15,7 +15,7 @@ import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
 import { EIssueLayoutTypes, EIssuesStoreType } from "@nerve/types";
 // components
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
-import { WorkItemFiltersRow } from "@/components/work-item-filters/filters-row";
+import { FiltersRow } from "@/components/rich-filters/filters-row";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { usePageFilterExpression } from "@/hooks/use-page-filter-expression";
@@ -95,7 +95,7 @@ export const ProjectLayoutRoot = observer(function ProjectLayoutRoot() {
         {({ filter: projectWorkItemsFilter }) => (
           <div className="relative flex h-full w-full flex-col overflow-hidden">
             {error !== undefined && <PreferencesRereadFailure error={error} onRetry={() => void mutate()} />}
-            {projectWorkItemsFilter && <WorkItemFiltersRow filter={projectWorkItemsFilter} />}
+            {projectWorkItemsFilter && <FiltersRow filter={projectWorkItemsFilter} />}
             <IssueListFrame>
               <ProjectIssueLayout activeLayout={activeLayout} />
             </IssueListFrame>

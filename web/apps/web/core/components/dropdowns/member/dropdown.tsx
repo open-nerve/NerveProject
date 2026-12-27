@@ -24,16 +24,19 @@ type TMemberDropdownProps = {
 
 export const MemberDropdown = observer(function MemberDropdown(props: TMemberDropdownProps) {
   const { projectId } = props;
+  const { workspaceSlug } = useParams();
   // store hooks
   const {
     getUserDetails,
     project: { getProjectMemberIds, fetchProjectMembers },
-    workspace: { workspaceMemberIds, fetchWorkspaceMembers },
+    workspace: { getWorkspaceMemberIds, fetchWorkspaceMembers },
   } = useMember();
 
-  const memberIds = projectId ? getProjectMemberIds(projectId, false) : workspaceMemberIds;
-
-  const { workspaceSlug } = useParams();
+  const memberIds = projectId
+    ? getProjectMemberIds(projectId, false)
+    : workspaceSlug
+      ? getWorkspaceMemberIds(workspaceSlug)
+      : undefined;
   const read = useDirectoryRead(
     workspaceSlug,
     projectId,

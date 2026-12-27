@@ -32,8 +32,6 @@ const modal = await vi.hoisted(async () => {
 vi.mock("@/hooks/context/use-issue-modal", () => ({
   useIssueModal: () => ({
     allowedProjectIds: modal.allowed,
-    selectedParentIssue: null,
-    setSelectedParentIssue: () => {},
   }),
 }));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: {} }) }));
@@ -41,8 +39,7 @@ vi.mock("@/hooks/store/use-issue-detail", () => ({
   useIssueDetail: () => ({
     ...tab.app.issue.issueDetail,
     rootIssueStore: tab.app.issue,
-    fetchIssue: boundary.fetch,
-    issue: { getIssueById: () => undefined },
+    issue: { getIssueById: () => undefined, fetchIssueCore: boundary.fetch },
   }),
 }));
 vi.mock("@/hooks/store/use-project", () => ({

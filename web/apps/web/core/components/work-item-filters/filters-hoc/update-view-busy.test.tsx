@@ -81,7 +81,10 @@ const headerAddFilter = () =>
   );
 /** Whether each way that changes the draft is disabled (or gone), as busy says. */
 function stopped(busy: boolean) {
-  expect(document.querySelector("button[aria-label='Remove filter']") === null, "a condition's controls").toBe(busy);
+  expect(
+    document.querySelector("button[aria-label='common.filter_options.remove']") === null,
+    "a condition's controls"
+  ).toBe(busy);
   expect(rowAddFilter() === undefined, "the row's Add filter").toBe(busy);
   expect(buttonOf("common.clear_all")?.disabled, "Clear all").toBe(busy);
   expect(buttonOf("common.filter_options.save_view")?.disabled, "Save view").toBe(busy);

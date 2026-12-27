@@ -53,7 +53,7 @@ vi.mock("../header", () => ({ ProjectArchivesHeader: () => <header /> }));
 vi.mock("@/components/ui/loader/cycle-module-list-loader", () => ({
   CycleModuleListLayoutLoader: () => <p role="status">loading</p>,
 }));
-vi.mock("@/components/cycles/progress-sidebar", () => ({
+vi.mock("@/components/cycles/progress-sidebar/root", () => ({
   CycleDetailsSidebar: (props: { cycleId: string }) => <aside aria-label={`sidebar of ${props.cycleId}`} />,
 }));
 vi.mock("@/components/cycles/modal", () => ({ CycleCreateUpdateModal: () => null }));

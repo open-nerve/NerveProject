@@ -6,15 +6,17 @@
 import { observer } from "mobx-react";
 import { Link, useParams } from "react-router";
 import type { Issue } from "@nerve/api-client";
+import { useTranslation } from "@nerve/i18n";
 import { generateWorkItemLink } from "@nerve/utils";
 import { useProject } from "@/hooks/store/use-project";
 
 export const SpreadsheetSubIssueColumn = observer(function SpreadsheetSubIssueColumn({ issue }: { issue: Issue }) {
+  const { t } = useTranslation();
   const { workspaceSlug } = useParams();
   const { getProjectIdentifierById } = useProject();
   const projectIdentifier = getProjectIdentifierById(issue.project_id);
   const count = issue.sub_issues_count ?? 0;
-  const label = `${count} sub-work item${count !== 1 ? "s" : ""}`;
+  const label = t("common.sub_work_item_count", { count });
   const className = "flex h-11 w-full items-center border-b-[0.5px] border-subtle py-1 text-11";
   if (
     !count ||

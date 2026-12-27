@@ -11,7 +11,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { usePlanningNames } from "@/hooks/use-planning-names";
 import { planningOn } from "@/lib/planning-switch";
-import type { TIssueOperations } from "./root";
+import type { TIssueOperations } from "./use-issue-operations";
 
 type Props = {
   workspaceSlug: string;

@@ -37,7 +37,7 @@ export const FilterDate = observer(function FilterDate(props: Props) {
 
   const appliedFiltersCount = appliedFilters?.length ?? 0;
   const filteredOptions = DATE_AFTER_FILTER_OPTIONS.filter((d) =>
-    d.name.toLowerCase().includes(searchQuery.toLowerCase())
+    t(d.i18n_name).toLowerCase().includes(searchQuery.toLowerCase())
   );
   const customDays = appliedFilters?.filter((f) => isInDateFormat(f.split(";")[0] ?? "")) ?? [];
   const handleCustomDate = () => {
@@ -69,7 +69,7 @@ export const FilterDate = observer(function FilterDate(props: Props) {
                   key={option.value}
                   isChecked={!!appliedFilters?.includes(option.value)}
                   onClick={() => handleUpdate([option.value])}
-                  title={option.name}
+                  title={t(option.i18n_name)}
                   multiple
                 />
               ))}

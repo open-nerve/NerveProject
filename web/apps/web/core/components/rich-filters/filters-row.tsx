@@ -15,20 +15,16 @@ import type { IFilterInstance } from "@nerve/shared-state";
 import type { TExternalFilter, TFilterProperty } from "@nerve/types";
 import { cn, EHeaderVariant, Header, Loader } from "@nerve/ui";
 // local imports
-import type { TAddFilterButtonProps } from "./add-filters/button";
 import { AddFilterButton } from "./add-filters/button";
 import { FilterItem } from "./filter-item/root";
 
-export type TFiltersRowProps<K extends TFilterProperty, E extends TExternalFilter> = {
-  buttonConfig?: TAddFilterButtonProps<K, E>["buttonConfig"];
+type TFiltersRowProps<K extends TFilterProperty, E extends TExternalFilter> = {
   /**
    * The page's draft is being saved (a view's page's Update view out, P6a spec 2.7, R29): the conditions, Add filter
    * (gone meanwhile), Clear all and Save view stop; Update view says itself out, as ever. Off unless given.
    */
   disabled?: boolean;
-  disabledAllOperations?: boolean;
   filter: IFilterInstance<K, E>;
-  variant?: "modal" | "header";
 };
 
 /**
@@ -49,13 +45,7 @@ function landAfterUpdate(update: HTMLElement, addFilter: HTMLElement | null) {
 export const FiltersRow = observer(function FiltersRow<K extends TFilterProperty, E extends TExternalFilter>(
   props: TFiltersRowProps<K, E>
 ) {
-  const {
-    buttonConfig,
-    disabled = false,
-    disabledAllOperations: disabledAllOperationsProp = false,
-    filter,
-    variant = "header",
-  } = props;
+  const { disabled = false, filter } = props;
   const { t } = useTranslation();
   // states
   const [isUpdating, setIsUpdating] = useState(false);
@@ -70,18 +60,10 @@ export const FiltersRow = observer(function FiltersRow<K extends TFilterProperty
     queueMicrotask(() => landAfterUpdate(landing.from, addFilter.current));
   }, [landing, disabled]);
   // derived values
-  const disabledAllOperations = disabledAllOperationsProp || !filter.configManager.areConfigsReady;
+  const { areConfigsReady } = filter.configManager;
   const hasAnyConditions = filter.allConditions.length > 0;
   const hasAvailableOperations =
-    !disabledAllOperations && (filter.canClearFilters || filter.canSaveView || filter.canUpdateView);
-
-  const headerButtonConfig: Partial<TAddFilterButtonProps<K, E>["buttonConfig"]> = {
-    label: null,
-  };
-
-  const modalButtonConfig: Partial<TAddFilterButtonProps<K, E>["buttonConfig"]> = {
-    label: !hasAnyConditions ? t("common.filters") : null,
-  };
+    areConfigsReady && (filter.canClearFilters || filter.canSaveView || filter.canUpdateView);
 
   const handleUpdate = useCallback(
     async (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -106,29 +88,26 @@ export const FiltersRow = observer(function FiltersRow<K extends TFilterProperty
           key={condition.id}
           filter={filter}
           condition={condition}
-          isDisabled={disabledAllOperations || disabled}
+          isDisabled={!areConfigsReady || disabled}
         />
       ))}
       <span ref={addFilter} className="contents">
         <AddFilterButton
           filter={filter}
           buttonConfig={{
-            label: null,
-            ...(variant === "modal" ? modalButtonConfig : headerButtonConfig),
             size: "lg",
             iconConfig: {
               shouldShowIcon: true,
               iconComponent: AddFilterOutline,
             },
-            ...buttonConfig,
-            isDisabled: disabledAllOperations || disabled,
+            isDisabled: !areConfigsReady || disabled,
           }}
         />
       </span>
     </>
   );
 
-  const rightContent = !disabledAllOperations && (
+  const rightContent = areConfigsReady && (
     <>
       <ElementTransition show={filter.canClearFilters}>
         <Button
@@ -166,40 +145,32 @@ export const FiltersRow = observer(function FiltersRow<K extends TFilterProperty
     </>
   );
 
-  const mainContent = (
-    <div className="flex w-full items-start gap-2 rounded-lg bg-layer-1 px-4 py-2">
-      <div className="flex w-full flex-wrap items-center gap-2">{leftContent}</div>
-      <div
-        className={cn("flex items-center gap-2 border-l border-subtle pl-4", {
-          "border-l-transparent pl-0": !hasAvailableOperations,
-        })}
-      >
-        {rightContent}
-      </div>
-    </div>
-  );
-
-  const ModalVariant = (
-    <div className="flex min-h-11 w-full flex-wrap items-center gap-2 rounded-lg bg-layer-1 p-2">{mainContent}</div>
-  );
-
-  const HeaderVariant = (
-    <Header variant={EHeaderVariant.TERNARY} className="min-h-11 bg-surface-1 !px-3">
-      {mainContent}
-    </Header>
-  );
-
-  if (!filter.configManager.areConfigsReady && !hasAnyConditions) {
+  if (!areConfigsReady && !hasAnyConditions) {
     return (
       <RowTransition show={filter.isVisible}>
         <Loader>
-          <Loader.Item height="44px" width="100%" className={cn({ "rounded-none": variant === "header" })} />
+          <Loader.Item height="44px" width="100%" className="rounded-none" />
         </Loader>
       </RowTransition>
     );
   }
 
-  return <RowTransition show={filter.isVisible}>{variant === "modal" ? ModalVariant : HeaderVariant}</RowTransition>;
+  return (
+    <RowTransition show={filter.isVisible}>
+      <Header variant={EHeaderVariant.TERNARY} className="min-h-11 bg-surface-1 !px-3">
+        <div className="flex w-full items-start gap-2 rounded-lg bg-layer-1 px-4 py-2">
+          <div className="flex w-full flex-wrap items-center gap-2">{leftContent}</div>
+          <div
+            className={cn("flex items-center gap-2 border-l border-subtle pl-4", {
+              "border-l-transparent pl-0": !hasAvailableOperations,
+            })}
+          >
+            {rightContent}
+          </div>
+        </div>
+      </Header>
+    </RowTransition>
+  );
 });
 
 const COMMON_OPERATION_BUTTON_CLASSNAME = "py-1";

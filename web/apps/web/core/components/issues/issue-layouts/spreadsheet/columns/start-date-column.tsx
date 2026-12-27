@@ -9,6 +9,7 @@ import type { IssueChange } from "@nerve/types";
 
 import React from "react";
 import { observer } from "mobx-react";
+import { useTranslation } from "@nerve/i18n";
 import { StartDateOutline } from "@makeplane/propel/icons";
 // types
 
@@ -25,6 +26,7 @@ type Props = {
 
 export const SpreadsheetStartDateColumn = observer(function SpreadsheetStartDateColumn(props: Props) {
   const { issue, onChange, disabled, onClose } = props;
+  const { t } = useTranslation();
 
   return (
     <div className="h-11 border-b-[0.5px] border-subtle">
@@ -36,7 +38,7 @@ export const SpreadsheetStartDateColumn = observer(function SpreadsheetStartDate
           onChange(issue, { start_date: startDate });
         }}
         disabled={disabled}
-        placeholder="Start date"
+        placeholder={t("start_date")}
         icon={<StartDateOutline className="h-3 w-3 flex-shrink-0" />}
         buttonVariant="transparent-with-text"
         buttonClassName="text-left rounded-none px-page-x"

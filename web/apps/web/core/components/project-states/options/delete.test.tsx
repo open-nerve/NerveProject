@@ -37,7 +37,7 @@ function deletionOf(state = review, totalStates = 2) {
   const markup = renderToStaticMarkup(<StateDelete state={state} totalStates={totalStates} />);
   const [alert] = shown.alerts;
   if (!alert) throw new Error("no dialog");
-  return { disabled: /<button[^>]* disabled=""/.test(markup), alert, markup };
+  return { disabled: /<button[^>]* aria-disabled="true"/.test(markup), alert, markup };
 }
 
 beforeEach(() => {

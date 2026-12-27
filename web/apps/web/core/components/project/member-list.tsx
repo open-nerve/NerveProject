@@ -18,7 +18,7 @@ import { useMember } from "@/hooks/store/use-member";
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
 import { MemberListFiltersDropdown } from "./dropdowns/filters/member-list";
-import { ProjectMemberListItem } from "./member-list-item";
+import { ProjectMembersTable } from "./member-list-item";
 import { AddProjectMembersModal } from "./add-project-members-modal";
 
 type TProjectMemberListProps = {
@@ -80,6 +80,7 @@ export const ProjectMemberList = observer(function ProjectMemberList(props: TPro
       <AddProjectMembersModal
         isOpen={addMembersModal}
         onClose={() => setAddMembersModal(false)}
+        workspaceSlug={workspaceSlug}
         projectId={projectId}
       />
       <div className="flex items-center justify-between gap-4 overflow-x-hidden border-b border-subtle py-2">
@@ -116,7 +117,7 @@ export const ProjectMemberList = observer(function ProjectMemberList(props: TPro
       ) : (
         <div className="divide-y divide-subtle overflow-scroll">
           {searchedProjectMembers.length !== 0 && (
-            <ProjectMemberListItem
+            <ProjectMembersTable
               memberDetails={memberDetails ?? []}
               projectId={projectId}
               workspaceSlug={workspaceSlug}

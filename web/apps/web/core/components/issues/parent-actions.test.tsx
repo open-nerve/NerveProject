@@ -156,7 +156,7 @@ for (const kind of ["detail", "peek"] as const) {
     // the shell, but the parent's data must not be displayed.
     expect(document.querySelector('button[aria-haspopup="menu"]')).toBe(trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
-    expect(document.querySelector('[role="menu"]')?.textContent).toContain("Loading");
+    expect(document.querySelector('[role="menu"]')?.textContent).toContain("common.loading");
     expect(document.querySelector("a")?.textContent).toContain(parent.name);
     const reply = status === 200 ? json(200, parent) : problem(status, status === 404 ? "not_found" : "server_busy");
     await act(async () => tab.nerve.to("/api/v0/issues/parent")[0]!.answer(reply));

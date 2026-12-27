@@ -12,7 +12,7 @@ import { toasts } from "@/lib/fake-toast";
 import type { IProjectMemberDetails } from "@/store/member/project/project-member.store";
 import { projectMemberDetailsOf, projectOf } from "@/store/project/fake-projects";
 import type { ConfirmProjectMemberRemove } from "./confirm-project-member-remove";
-import { ProjectMemberListItem } from "./member-list-item";
+import { ProjectMembersTable } from "./member-list-item";
 
 // How the members page closes the dialog that asked for a removal or the caller's leaving (M3 design 7.1, 7.6; spec
 // §3 #6, A-M2): only once nerve has made the change, in the session it was sent in. The rows render on the server for
@@ -70,7 +70,7 @@ const asked = [
 function confirm(row: IProjectMemberDetails) {
   shownDialog.of = row;
   dialogs.length = 0;
-  renderToStaticMarkup(<ProjectMemberListItem memberDetails={[row]} projectId={web.id} workspaceSlug="acme" />);
+  renderToStaticMarkup(<ProjectMembersTable memberDetails={[row]} projectId={web.id} workspaceSlug="acme" />);
   const [dialog] = dialogs;
   if (!dialog) throw new Error("the page showed no dialog");
   return dialog.onSubmit();
@@ -87,7 +87,7 @@ beforeEach(() => {
   toasts.length = 0;
 });
 
-describe("ProjectMemberListItem", () => {
+describe("ProjectMembersTable", () => {
   it.each(asked)("closes the dialog that asked for $request once nerve has made it", async ({ row, store }) => {
     await confirm(row);
     expect([store.mock.calls.length, page.setRemoveMemberModal.mock.calls, toasts]).toEqual([1, [[null]], []]);

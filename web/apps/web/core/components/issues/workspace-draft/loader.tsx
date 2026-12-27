@@ -17,7 +17,7 @@ export function WorkspaceDraftIssuesLoader(props: TWorkspaceDraftIssuesLoader) {
   return (
     <div className="relative h-full w-full">
       {range(items).map((index) => (
-        <ListLoaderItemRow key={index} />
+        <ListLoaderItemRow key={index} rowIndex={index} />
       ))}
     </div>
   );

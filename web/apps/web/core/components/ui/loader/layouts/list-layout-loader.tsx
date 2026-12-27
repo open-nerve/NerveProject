@@ -4,20 +4,27 @@
  * See the LICENSE file for details.
  */
 
-import { Fragment, forwardRef } from "react";
+import { forwardRef } from "react";
 import { range } from "lodash-es";
 // nerve ui
 import { Row } from "@nerve/ui";
 // nerve utils
 import { cn } from "@nerve/utils";
-import { getRandomInt, getRandomLength } from "../utils";
+import { nameWidth } from "../utils";
 
 export const ListLoaderItemRow = forwardRef(function ListLoaderItemRow(
   {
+    rowIndex = 0,
     shouldAnimate = true,
     renderForPlaceHolder = false,
     defaultPropertyCount = 6,
-  }: { shouldAnimate?: boolean; renderForPlaceHolder?: boolean; defaultPropertyCount?: number },
+  }: {
+    /** The row's place among its like, by which its widths differ from its neighbours'. */
+    rowIndex?: number;
+    shouldAnimate?: boolean;
+    renderForPlaceHolder?: boolean;
+    defaultPropertyCount?: number;
+  },
   ref: React.ForwardedRef<HTMLDivElement>
 ) {
   return (
@@ -36,35 +43,22 @@ export const ListLoaderItemRow = forwardRef(function ListLoaderItemRow(
           })}
         />
         <span
-          className={cn(
-            `h-5 w-${getRandomLength(["32", "52", "72"])} rounded-sm bg-[var(--illustration-fill-tertiary)]`,
-            {
-              "animate-pulse": shouldAnimate,
-              "bg-surface-2": renderForPlaceHolder,
-            }
-          )}
+          className={cn("h-5 rounded-sm bg-[var(--illustration-fill-tertiary)]", nameWidth(rowIndex), {
+            "animate-pulse": shouldAnimate,
+            "bg-surface-2": renderForPlaceHolder,
+          })}
         />
       </div>
       <div className="flex items-center gap-2">
         {range(defaultPropertyCount).map((index) => (
-          <Fragment key={index}>
-            {getRandomInt(1, 2) % 2 === 0 ? (
-              <span
-                key={index}
-                className={cn("h-5 w-5 rounded-sm bg-[var(--illustration-fill-tertiary)]", {
-                  "animate-pulse": shouldAnimate,
-                  "bg-surface-2": renderForPlaceHolder,
-                })}
-              />
-            ) : (
-              <span
-                className={cn("h-5 w-16 rounded-sm bg-[var(--illustration-fill-tertiary)]", {
-                  "animate-pulse": shouldAnimate,
-                  "bg-surface-2": renderForPlaceHolder,
-                })}
-              />
+          <span
+            key={index}
+            className={cn(
+              "h-5 rounded-sm bg-[var(--illustration-fill-tertiary)]",
+              (rowIndex + index) % 2 === 0 ? "w-5" : "w-16",
+              { "animate-pulse": shouldAnimate, "bg-surface-2": renderForPlaceHolder }
             )}
-          </Fragment>
+          />
         ))}
       </div>
     </Row>
@@ -84,7 +78,7 @@ function ListSection({ itemCount }: { itemCount: number }) {
       </Row>
       <div className="relative h-full w-full">
         {range(itemCount).map((index) => (
-          <ListLoaderItemRow key={index} />
+          <ListLoaderItemRow key={index} rowIndex={index} />
         ))}
       </div>
     </div>

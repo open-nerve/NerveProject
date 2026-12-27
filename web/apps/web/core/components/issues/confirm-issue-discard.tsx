@@ -14,12 +14,12 @@ type Props = {
   isOpen: boolean;
   handleClose: () => void;
   onDiscard: () => void;
-  onConfirm: () => Promise<void>;
+  onSaveDraft: () => Promise<void>;
   canSave?: boolean;
 };
 
 export function ConfirmIssueDiscard(props: Props) {
-  const { isOpen, handleClose, onDiscard, onConfirm, canSave = true } = props;
+  const { isOpen, handleClose, onDiscard, onSaveDraft, canSave = true } = props;
   const { t } = useTranslation();
 
   const [isLoading, setIsLoading] = useState(false);
@@ -29,12 +29,12 @@ export function ConfirmIssueDiscard(props: Props) {
     if (!busy.current) handleClose();
   };
 
-  const handleDeletion = async () => {
+  const handleSaveDraft = async () => {
     if (busy.current || !canSave) return;
     busy.current = true;
     setIsLoading(true);
     try {
-      await onConfirm();
+      await onSaveDraft();
     } finally {
       busy.current = false;
       setIsLoading(false);
@@ -71,7 +71,7 @@ export function ConfirmIssueDiscard(props: Props) {
           <Button variant="secondary" onClick={onClose} disabled={isLoading}>
             {t("cancel")}
           </Button>
-          <Button variant="primary" onClick={handleDeletion} loading={isLoading} disabled={isLoading || !canSave}>
+          <Button variant="primary" onClick={handleSaveDraft} loading={isLoading} disabled={isLoading || !canSave}>
             {isLoading ? t("saving") : t("save_to_drafts")}
           </Button>
         </div>

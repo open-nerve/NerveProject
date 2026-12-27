@@ -16,11 +16,10 @@ import { IssueDetailWidgetButton } from "./widget-button";
 
 type Props = {
   issueId: string;
-  disabled: boolean;
 };
 
 export function IssueDetailWidgetActionButtons(props: Props) {
-  const { issueId, disabled } = props;
+  const { issueId } = props;
   // translation
   const { t } = useTranslation();
 
@@ -34,7 +33,6 @@ export function IssueDetailWidgetActionButtons(props: Props) {
             icon={<ViewsOutline className="h-3.5 w-3.5 flex-shrink-0" />}
           />
         }
-        disabled={disabled}
       />
       <RelationActionButton
         issueId={issueId}
@@ -44,7 +42,6 @@ export function IssueDetailWidgetActionButtons(props: Props) {
             icon={<RelationsOutline className="h-3.5 w-3.5 flex-shrink-0" />}
           />
         }
-        disabled={disabled}
       />
       <IssueLinksActionButton
         customButton={
@@ -53,7 +50,6 @@ export function IssueDetailWidgetActionButtons(props: Props) {
             icon={<LinkOutline className="h-3.5 w-3.5 flex-shrink-0" />}
           />
         }
-        disabled={disabled}
       />
     </div>
   );

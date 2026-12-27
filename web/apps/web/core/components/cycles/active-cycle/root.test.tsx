@@ -55,7 +55,7 @@ vi.mock("@/components/core/sidebar/burndown-chart", () => ({
 vi.mock("@/components/cycles/list/cycles-list-item", () => ({
   CyclesListItem: (props: { cycleId: string }) => <a href={`#${props.cycleId}`}>row of {props.cycleId}</a>,
 }));
-vi.mock("@/components/cycles/progress-sidebar", () => ({ CycleDetailsSidebar: () => null }));
+vi.mock("@/components/cycles/progress-sidebar/root", () => ({ CycleDetailsSidebar: () => null }));
 
 const web = projectOf("WEB", "id-acme");
 // members and labels whose ids are not in the order of their names: nerve gives its rows by id

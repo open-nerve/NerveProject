@@ -97,16 +97,12 @@ const detail = (id: string, key = "detail") => (
 const openAll = (state: Modals) => {
   state.toggleIssueLinkModal(true);
   state.setIssueLinkData(issueLinkOf("link"));
-  state.toggleCreateIssueModal(true);
+  state.toggleEditIssueModal(true);
   state.toggleParentIssueModal("old");
   state.toggleDeleteIssueModal("old");
-  state.toggleSubIssuesModal("old");
   state.setRelationKey("relates_to");
   state.toggleRelationModal("old", "relates_to");
-  state.setIssueCrudOperationState({
-    create: { toggle: true, parentIssueId: "old" },
-    existing: { toggle: true, parentIssueId: "old" },
-  });
+  state.openSubIssueDialog("create", "old");
 };
 it("closesOwnedModalsOnScopeChange", async () => {
   await render(detail("old"));
@@ -117,10 +113,7 @@ it("closesOwnedModalsOnScopeChange", async () => {
   expect(old.issueLinkData).toBeNull();
   expect(old.relationKey).toBeNull();
   expect(old.isRelationModalOpen).toBeNull();
-  expect(old.issueCrudOperationState).toEqual({
-    create: { toggle: false, parentIssueId: undefined },
-    existing: { toggle: false, parentIssueId: undefined },
-  });
+  expect(old.subIssueDialog).toBeNull();
   expect(held.get("new")!.isAnyModalOpen).toBe(false);
 });
 it("keepsTheNewOwnersModalWhenTheOldHostUnmounts", async () => {

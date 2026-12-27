@@ -187,7 +187,7 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
           setIssueToEdit(undefined);
           if (toggleEditIssueModal) toggleEditIssueModal(false);
         }}
-        data={issueToEdit ?? copyOf(issue)}
+        data={issueToEdit ?? copyOf(issue, t)}
         sourceIssueId={issueToEdit ? undefined : issue.id}
         storeType={EIssuesStoreType.PROJECT}
         fetchIssueDetails={false}

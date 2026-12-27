@@ -70,6 +70,7 @@ function Peek({
         workspaceSlug="ws"
         projectId="A"
         issueId={id}
+        retry={async () => {}}
         is_archived={isArchived}
         issueOperations={operations}
         embedIssue={embed}

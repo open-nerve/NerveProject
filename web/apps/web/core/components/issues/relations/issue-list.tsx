@@ -19,12 +19,12 @@ type Props = {
   issueId: string;
   issueIds: string[];
   relationKey: TIssueRelationTypes;
-  handleIssueCrudState: (key: "update" | "delete", issueId: string, issue?: Issue | null) => void;
+  openRowDialog: (kind: "update" | "delete", issue: Issue) => void;
   disabled?: boolean;
 };
 
 export const RelationIssueList = observer(function RelationIssueList(props: Props) {
-  const { workspaceSlug, issueId, issueIds, relationKey, disabled = false, handleIssueCrudState } = props;
+  const { workspaceSlug, issueId, issueIds, relationKey, disabled = false, openRowDialog } = props;
 
   return (
     <div className="relative">
@@ -38,7 +38,7 @@ export const RelationIssueList = observer(function RelationIssueList(props: Prop
             relationKey={relationKey}
             relationIssueId={relationIssueId}
             disabled={disabled}
-            handleIssueCrudState={handleIssueCrudState}
+            openRowDialog={openRowDialog}
           />
         ))}
     </div>

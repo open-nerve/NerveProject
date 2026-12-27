@@ -4,9 +4,7 @@
  * See the LICENSE file for details.
  */
 
-export const getRandomInt = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
+const NAME_WIDTHS = ["w-32", "w-52", "w-72"];
 
-export const getRandomLength = (lengthArray: string[]) => {
-  const randomIndex = Math.floor(Math.random() * lengthArray.length);
-  return `${lengthArray[randomIndex]}`;
-};
+/** The width of the block that stands for the name in a placeholder's row: one of three, by the row's place. */
+export const nameWidth = (rowIndex: number) => NAME_WIDTHS[rowIndex % NAME_WIDTHS.length];

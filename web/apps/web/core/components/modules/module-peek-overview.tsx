@@ -17,7 +17,7 @@ import { usePlanningReads } from "@/hooks/use-planning-reads";
 // lib
 import { useSessionSWR } from "@/lib/use-session-swr";
 // local imports
-import { ModuleDetailsSidebar } from "./progress-sidebar";
+import { ModuleDetailsSidebar } from "./progress-sidebar/root";
 
 const PEEK = "peekModule";
 

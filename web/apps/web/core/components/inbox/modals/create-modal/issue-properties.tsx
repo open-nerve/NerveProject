@@ -28,11 +28,6 @@ export const InboxIssueProperties = observer(function InboxIssueProperties(props
   const { projectId, data, handleData } = props;
   const { t } = useTranslation();
 
-  const startDate = data?.start_date;
-
-  const minDate = getDate(startDate);
-  minDate?.setDate(minDate.getDate());
-
   return (
     <div className="relative flex flex-wrap items-center gap-2">
       {/* priority */}
@@ -73,7 +68,7 @@ export const InboxIssueProperties = observer(function InboxIssueProperties(props
           value={data?.target_date || null}
           onChange={(date) => handleData("target_date", date ? renderFormattedPayloadDate(date) : "")}
           buttonVariant="border-with-text"
-          minDate={minDate ?? undefined}
+          minDate={getDate(data?.start_date)}
           placeholder={t("issue.add.due_date")}
         />
       </div>

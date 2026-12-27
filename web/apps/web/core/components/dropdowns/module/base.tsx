@@ -55,9 +55,8 @@ function ModuleName({ name, caption }: { name: string; caption?: string }) {
  * A work item's modules (P7a spec 2.4, R3, R12, R13): many picks, the list staying open, each one module added or
  * taken out, never the set, so that each is applied in its turn to the set the work item then holds. Its options are
  * in nerve's order, those it is in where they are; an archived module it is in follows them, captioned, there only to
- * be taken out. Its button says No module, the module's name (an archived one captioned), or how many; it holds no
- * button of its own: the Popover owns the one native trigger, named by the field and the value (each module's name);
- * the Combobox is only the search and the options in its panel.
+ * be taken out. Its button says No module, the module's name (an archived one captioned), or how many; that button is
+ * the select's (CustomSearchSelect), the only one, named by the field and the value (each module's name).
  */
 export const ModuleDropdownBase = observer(function ModuleDropdownBase(props: TModuleDropdownBaseProps) {
   const {

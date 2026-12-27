@@ -4,14 +4,14 @@
  * See the LICENSE file for details.
  */
 
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import { sortBy } from "lodash-es";
 import { observer } from "mobx-react";
+import { useTranslation } from "@nerve/i18n";
 import { EIconSize } from "@nerve/constants";
 import { StateGroupIcon } from "@nerve/propel/icons";
 import type { State } from "@nerve/api-client";
 // components
-import { Loader } from "@nerve/ui";
 import { FilterHeader, FilterOption } from "@/components/issues/issue-layouts/filters";
 import { useProjectState } from "@/hooks/store/use-project-state";
 
@@ -24,6 +24,7 @@ type Props = {
 
 export const FilterState = observer(function FilterState(props: Props) {
   const { appliedFilters, handleUpdate, searchQuery, states } = props;
+  const { t } = useTranslation();
   const { getStatePercentageInGroup } = useProjectState();
 
   const [itemsToRender, setItemsToRender] = useState(5);
@@ -31,16 +32,12 @@ export const FilterState = observer(function FilterState(props: Props) {
 
   const appliedFiltersCount = appliedFilters?.length ?? 0;
 
-  const sortedOptions = useMemo(() => {
-    const filteredOptions = (states ?? []).filter((s) => s.name.toLowerCase().includes(searchQuery.toLowerCase()));
-
-    return sortBy(filteredOptions, [(s) => !(appliedFilters ?? []).includes(s.id)]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery]);
+  const sortedOptions = sortBy(
+    (states ?? []).filter((s) => s.name.toLowerCase().includes(searchQuery.toLowerCase())),
+    [(s) => !(appliedFilters ?? []).includes(s.id)]
+  );
 
   const handleViewToggle = () => {
-    if (!sortedOptions) return;
-
     if (itemsToRender === sortedOptions.length) setItemsToRender(5);
     else setItemsToRender(sortedOptions.length);
   };
@@ -48,50 +45,42 @@ export const FilterState = observer(function FilterState(props: Props) {
   return (
     <>
       <FilterHeader
-        title={`State${appliedFiltersCount > 0 ? ` (${appliedFiltersCount})` : ""}`}
+        title={`${t("common.state")}${appliedFiltersCount > 0 ? ` (${appliedFiltersCount})` : ""}`}
         isPreviewEnabled={previewEnabled}
         handleIsPreviewEnabled={() => setPreviewEnabled(!previewEnabled)}
       />
       {previewEnabled && (
         <div>
-          {sortedOptions ? (
-            sortedOptions.length > 0 ? (
-              <>
-                {sortedOptions.slice(0, itemsToRender).map((state) => (
-                  <FilterOption
-                    key={state.id}
-                    isChecked={!!appliedFilters?.includes(state.id)}
-                    onClick={() => handleUpdate(state.id)}
-                    icon={
-                      <StateGroupIcon
-                        stateGroup={state.group}
-                        color={state.color}
-                        size={EIconSize.MD}
-                        percentage={getStatePercentageInGroup(state.id)}
-                      />
-                    }
-                    title={state.name}
-                  />
-                ))}
-                {sortedOptions.length > 5 && (
-                  <button
-                    type="button"
-                    className="ml-8 text-11 font-medium text-accent-primary"
-                    onClick={handleViewToggle}
-                  >
-                    {itemsToRender === sortedOptions.length ? "View less" : "View all"}
-                  </button>
-                )}
-              </>
-            ) : (
-              <p className="text-11 text-placeholder italic">No matches found</p>
-            )
+          {sortedOptions.length > 0 ? (
+            <>
+              {sortedOptions.slice(0, itemsToRender).map((state) => (
+                <FilterOption
+                  key={state.id}
+                  isChecked={!!appliedFilters?.includes(state.id)}
+                  onClick={() => handleUpdate(state.id)}
+                  icon={
+                    <StateGroupIcon
+                      stateGroup={state.group}
+                      color={state.color}
+                      size={EIconSize.MD}
+                      percentage={getStatePercentageInGroup(state.id)}
+                    />
+                  }
+                  title={state.name}
+                />
+              ))}
+              {sortedOptions.length > 5 && (
+                <button
+                  type="button"
+                  className="ml-8 text-11 font-medium text-accent-primary"
+                  onClick={handleViewToggle}
+                >
+                  {itemsToRender === sortedOptions.length ? t("common.view_less") : t("common.view_all")}
+                </button>
+              )}
+            </>
           ) : (
-            <Loader className="space-y-2">
-              <Loader.Item height="20px" />
-              <Loader.Item height="20px" />
-              <Loader.Item height="20px" />
-            </Loader>
+            <p className="text-11 text-placeholder italic">{t("common.search.no_matches_found")}</p>
           )}
         </div>
       )}

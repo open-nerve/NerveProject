@@ -144,14 +144,6 @@ function BackgroundButton(props: ButtonProps) {
     showTooltip,
   } = props;
 
-  const priorityClasses = {
-    urgent: "bg-layer-2",
-    high: "bg-layer-2",
-    medium: "bg-layer-2",
-    low: "bg-layer-2",
-    none: "bg-layer-2",
-  };
-
   const { isMobile } = usePlatformOS();
   const { t } = useTranslation();
 
@@ -159,14 +151,9 @@ function BackgroundButton(props: ButtonProps) {
     <Tooltip label={`${t("priority")}: ${t(priority ?? "none")}`} disabled={!showTooltip || isMobile}>
       <div
         className={cn(
-          "flex h-full items-center gap-1.5 rounded-sm px-2 py-0.5",
-          priorityClasses[priority ?? "none"],
-          {
-            // compact the icons if text is hidden
-            "px-0.5": hideText,
-            // highlight the whole button if text is hidden and priority is urgent
-            "border-priority-urgent": priority === "urgent" && hideText && highlightUrgent,
-          },
+          "flex h-full items-center gap-1.5 rounded-sm bg-layer-2 px-2 py-0.5",
+          // compact the icons if text is hidden
+          { "px-0.5": hideText },
           className
         )}
       >
@@ -238,8 +225,6 @@ function TransparentButton(props: ButtonProps) {
           {
             // compact the icons if text is hidden
             "px-0.5": hideText,
-            // highlight the whole button if text is hidden and priority is urgent
-            "border-priority-urgent": priority === "urgent" && hideText && highlightUrgent,
             "bg-layer-1": isActive,
           },
           className
@@ -291,6 +276,7 @@ function TransparentButton(props: ButtonProps) {
 export function PriorityDropdown(props: Props) {
   //hooks
   const { t } = useTranslation();
+  const { isMobile } = usePlatformOS();
   const {
     button,
     buttonClassName,
@@ -363,6 +349,7 @@ export function PriorityDropdown(props: Props) {
       searchPlaceholder={t("common.search.label")}
       noResultsMessage={t("no_matching_results")}
       loadingMessage={t("common.loading")}
+      focusSearchOnOpen={!isMobile}
       popperModifiers={[{ name: "preventOverflow", options: { padding: 12 } }]}
     />
   );

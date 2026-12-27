@@ -34,7 +34,7 @@ export const LinksCollapsible = observer(function LinksCollapsible(props: Props)
       open={isCollapsibleOpen}
       onOpenChange={() => toggleOpenWidget("links")}
       trigger={<IssueLinksCollapsibleTitle issueId={issueId} />}
-      trailing={isCollapsibleOpen && !disabled ? <IssueLinksActionButton disabled={disabled} /> : undefined}
+      trailing={isCollapsibleOpen && !disabled ? <IssueLinksActionButton /> : undefined}
     >
       <IssueLinksCollapsibleContent
         workspaceSlug={workspaceSlug}

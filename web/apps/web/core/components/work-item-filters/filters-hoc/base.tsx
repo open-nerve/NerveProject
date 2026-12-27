@@ -6,7 +6,6 @@
 
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { observer } from "mobx-react";
-import { v4 as uuidv4 } from "uuid";
 // nerve imports
 import type { TSaveViewOptions, TUpdateViewOptions } from "@nerve/constants";
 import type { IWorkItemFilterInstance } from "@nerve/shared-state";
@@ -53,28 +52,22 @@ const WorkItemFilterRoot = observer(function WorkItemFilterRoot(props: TWorkItem
     entityId,
     filtersToShowByLayout,
     initialWorkItemFilters,
-    isTemporary,
     saveViewOptions,
     updateFilters,
     updateViewOptions,
-    showOnMount,
     ...entityConfigProps
   } = props;
   // store hooks
   const store = useWorkItemFilters();
   const { getFilter, getOrCreateFilter, deleteFilter } = store;
   // derived values
-  const workItemEntityID = useMemo(
-    () => (isTemporary ? `TEMP-${entityId ?? uuidv4()}` : entityId),
-    [isTemporary, entityId]
-  );
   // memoize initial values to prevent re-computations when reference changes
   const initialUserFilters = useMemo(() => initialWorkItemFilters.richFilters, [initialWorkItemFilters]);
-  const key = JSON.stringify([entityType, workItemEntityID]);
+  const key = JSON.stringify([entityType, entityId]);
   const [current, setCurrent] = useState<{ store: typeof store; key: string; filter: IWorkItemFilterInstance }>();
   const workItemLayoutFilter = current?.store === store && current.key === key ? current.filter : undefined;
   const workItemFiltersConfig = useWorkItemFiltersConfig({
-    allowedFilters: filtersToShowByLayout ? filtersToShowByLayout : [],
+    allowedFilters: filtersToShowByLayout,
     conditions: workItemLayoutFilter?.allConditions,
     ...entityConfigProps,
   });
@@ -82,31 +75,29 @@ const WorkItemFilterRoot = observer(function WorkItemFilterRoot(props: TWorkItem
   useLayoutEffect(() => {
     const filter = getOrCreateFilter({
       entityType,
-      entityId: workItemEntityID,
+      entityId,
       initialExpression: initialUserFilters,
       onExpressionChange: updateFilters,
       expressionOptions: { saveViewOptions, updateViewOptions },
-      showOnMount,
     });
     setCurrent({ store, key, filter });
   }, [
     getOrCreateFilter,
     store,
     entityType,
-    workItemEntityID,
+    entityId,
     initialUserFilters,
     updateFilters,
     saveViewOptions,
     updateViewOptions,
-    showOnMount,
     key,
   ]);
   useLayoutEffect(() => {
-    const owned = getFilter(entityType, workItemEntityID);
+    const owned = getFilter(entityType, entityId);
     return () => {
-      if (getFilter(entityType, workItemEntityID) === owned) deleteFilter(entityType, workItemEntityID);
+      if (getFilter(entityType, entityId) === owned) deleteFilter(entityType, entityId);
     };
-  }, [getFilter, deleteFilter, entityType, workItemEntityID]);
+  }, [getFilter, deleteFilter, entityType, entityId]);
 
   useEffect(() => {
     if (!workItemLayoutFilter) return;

@@ -216,6 +216,13 @@ test("C2: a parent's real custom display and filter buttons anchor their panels 
           { message: `${name}: the whole panel must fit inside the viewport` }
         )
         .toBe(true);
+      // And its first control must be seen: what reaches the app's top bar is drawn under it.
+      const first = panel.locator("input, button").first();
+      const seen = await first.evaluate((element) => {
+        const { x, y, width, height: high } = element.getBoundingClientRect();
+        return element.contains(document.elementFromPoint(x + width / 2, y + high / 2));
+      });
+      expect(seen, `${name} at ${height}: its first control under nothing`).toBe(true);
       await expect(trigger.locator("button")).toHaveCount(0);
       const controls = panel.getByRole("button");
       const lastControl = controls.last();
@@ -239,55 +246,51 @@ test("C2: a parent's real custom display and filter buttons anchor their panels 
   await expectListPageQuiet(page, watch);
 });
 
-for (const kind of ["single", "multi"] as const) {
-  for (const language of ["en", "zh-CN"] as const) {
-    test(`C2: browser compatibility fixture ${kind}/${language} opens during loading, searches, clears, selects and returns keyboard focus`, async ({
-      page,
-      filterBrowserURL,
-    }) => {
-      let release!: () => void;
-      const held = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      await page.route(`${filterBrowserURL}/options`, async (route) => {
-        await held;
-        await route.fulfill({ status: 200, body: "ready" });
-      });
-      const watch = await watchPage(page);
-      await page.goto(`${filterBrowserURL}/?kind=${kind}&language=${language}`);
-      try {
-        await expect(
-          page.getByText(language === "en" ? "Loading options…" : "正在加载选项…", { exact: true })
-        ).toBeVisible();
-        await expect(page.getByRole("combobox")).toBeFocused();
-      } finally {
-        release();
-      }
-      const ready = language === "en" ? "Ready" : "已就绪";
-      await expect(page.getByRole("option", { name: ready, exact: true })).toBeVisible();
-      const value = page.getByRole("region", { name: "Value control" }).getByRole("button");
-      await besideSearch(page, value);
-      await expect(page.getByRole("combobox")).toHaveAttribute("placeholder", language === "en" ? "Search" : "搜索");
-      await searchAndClear(page, ready, language === "en" ? "No options found" : "未找到选项");
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("status", { name: "Selected value" })).toHaveText(
-        kind === "single" ? '"ready"' : '["ready"]'
-      );
-      if (kind === "multi") await page.keyboard.press("Escape");
-      await expect(page.getByRole("listbox")).toHaveCount(0);
-      await expect(value).toBeFocused();
-      await page.keyboard.press("Space");
-      await expect(page.getByRole("combobox")).toHaveValue("");
-      await page.keyboard.press("Escape");
-      await expect(value).toBeFocused();
-      expect(watch.pageErrors).toEqual([]);
-      expect(watch.apiFailures).toEqual([]);
-      expect(watch.oldApiRequests).toEqual([]);
-      expect(watch.cspViolations).toEqual([]);
-      expect(requestsElsewhere(page, watch)).toEqual([]);
-      await expectQuietConsole(page, watch);
+for (const language of ["en", "zh-CN"] as const) {
+  test(`C2: browser compatibility fixture ${language} opens during loading, searches, clears, selects and returns keyboard focus`, async ({
+    page,
+    filterBrowserURL,
+  }) => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
     });
-  }
+    await page.route(`${filterBrowserURL}/options`, async (route) => {
+      await held;
+      await route.fulfill({ status: 200, body: "ready" });
+    });
+    const watch = await watchPage(page);
+    await page.goto(`${filterBrowserURL}/?language=${language}`);
+    try {
+      await expect(
+        page.getByText(language === "en" ? "Loading options…" : "正在加载选项…", { exact: true })
+      ).toBeVisible();
+      await expect(page.getByRole("combobox")).toBeFocused();
+    } finally {
+      release();
+    }
+    const ready = language === "en" ? "Ready" : "已就绪";
+    await expect(page.getByRole("option", { name: ready, exact: true })).toBeVisible();
+    const value = page.getByRole("region", { name: "Value control" }).getByRole("button");
+    await besideSearch(page, value);
+    await expect(page.getByRole("combobox")).toHaveAttribute("placeholder", language === "en" ? "Search" : "搜索");
+    await searchAndClear(page, ready, language === "en" ? "No options found" : "未找到选项");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("status", { name: "Selected value" })).toHaveText('["ready"]');
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(value).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("combobox")).toHaveValue("");
+    await page.keyboard.press("Escape");
+    await expect(value).toBeFocused();
+    expect(watch.pageErrors).toEqual([]);
+    expect(watch.apiFailures).toEqual([]);
+    expect(watch.oldApiRequests).toEqual([]);
+    expect(watch.cspViolations).toEqual([]);
+    expect(requestsElsewhere(page, watch)).toEqual([]);
+    await expectQuietConsole(page, watch);
+  });
 }
 
 test("C2: Chinese project filters translate condition names, built-in choices and operators", async ({

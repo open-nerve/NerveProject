@@ -4,10 +4,8 @@
  * See the LICENSE file for details.
  */
 
-import React, { useState } from "react";
+import React from "react";
 import { observer } from "mobx-react";
-// nerve imports
-import type { Issue } from "@nerve/api-client";
 // components
 import { IssueModalContext } from "@/components/issues/issue-modal/context";
 // hooks
@@ -20,8 +18,6 @@ type TIssueModalProviderProps = {
 
 export const IssueModalProvider = observer(function IssueModalProvider(props: TIssueModalProviderProps) {
   const { children, allowedProjectIds } = props;
-  // states
-  const [selectedParentIssue, setSelectedParentIssue] = useState<Issue | null>(null);
   // store hooks
   const { projectsWithCreatePermissions } = useUser();
   // derived values
@@ -32,8 +28,6 @@ export const IssueModalProvider = observer(function IssueModalProvider(props: TI
       // oxlint-disable-next-line react/jsx-no-constructed-context-values
       value={{
         allowedProjectIds: allowedProjectIds ?? projectIdsWithCreatePermissions,
-        selectedParentIssue,
-        setSelectedParentIssue,
       }}
     >
       {children}

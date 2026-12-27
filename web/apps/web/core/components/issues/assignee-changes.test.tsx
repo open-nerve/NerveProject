@@ -86,13 +86,13 @@ afterEach(async () => {
 /** The work item x as held: the snapshot each caller draws. */
 const held = (): Issue => tab.app.issue.issues.getIssueById("x")!;
 /** The detail's operations, their update handing its change to handed. */
-const operations = (handed: Mock) => ({
-  fetch: async () => {},
-  update: async (_ws: string, _project: string, id: string, change: IssueChange) => {
+const operations = (handed: Mock) => {
+  const update = async (_ws: string, _project: string, id: string, change: IssueChange) => {
     handed(change);
     return issueDetailOf(id);
-  },
-});
+  };
+  return { fetch: async () => {}, update, prepareUpdate: () => update, restore: async () => {} };
+};
 
 const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
   {

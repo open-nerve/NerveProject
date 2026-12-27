@@ -17,14 +17,14 @@ import { useTranslation } from "@nerve/i18n";
 
 // helpers
 
-type TIssueTitleInputProps = {
+type TIssueFormTitleInputProps = {
   control: Control<IssueFormValues>;
   isDraft?: boolean;
   issueTitleRef: React.MutableRefObject<HTMLInputElement | null>;
   formState: FormState<IssueFormValues>;
 };
 
-export const IssueTitleInput = observer(function IssueTitleInput(props: TIssueTitleInputProps) {
+export const IssueFormTitleInput = observer(function IssueFormTitleInput(props: TIssueFormTitleInputProps) {
   const {
     control,
     isDraft = false,

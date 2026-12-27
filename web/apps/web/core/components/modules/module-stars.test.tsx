@@ -48,7 +48,7 @@ vi.mock("./quick-actions", () => ({
     <button type="button" aria-label={`options of ${props.moduleId}`} />
   ),
 }));
-vi.mock("./progress-sidebar", () => ({ ModuleDetailsSidebar: () => null }));
+vi.mock("./progress-sidebar/root", () => ({ ModuleDetailsSidebar: () => null }));
 vi.mock("@/hooks/use-planning-reads", () => ({ usePlanningReads: () => ({ readable: true, listed: true }) }));
 
 const KINDS = [

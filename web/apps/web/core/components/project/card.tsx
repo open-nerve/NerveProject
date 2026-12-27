@@ -80,9 +80,9 @@ export const ProjectCard = observer(function ProjectCard(props: Props) {
   // archive
   const isArchived = !!project.archived_at;
 
-  const projectLink = `${workspaceSlug}/projects/${project.id}/issues`;
+  const projectLink = `/${workspaceSlug}/projects/${project.id}/issues`;
   const handleCopyText = () => void copyProjectLink(project.id);
-  const handleOpenInNewTab = () => window.open(`/${projectLink}`, "_blank", "noopener,noreferrer");
+  const handleOpenInNewTab = () => window.open(projectLink, "_blank", "noopener,noreferrer");
 
   const MENU_ITEMS: TContextMenuItem[] = [
     {
@@ -104,7 +104,7 @@ export const ProjectCard = observer(function ProjectCard(props: Props) {
       action: handleOpenInNewTab,
       title: t("open_in_new_tab"),
       icon: NewTabOutline,
-      shouldRender: !isMemberOfProject && !isArchived,
+      shouldRender: !isArchived,
     },
     {
       key: "copy-link",
@@ -147,7 +147,7 @@ export const ProjectCard = observer(function ProjectCard(props: Props) {
         />
       )}
       {/* Restore project modal */}
-      {workspaceSlug && project && (
+      {workspaceSlug && (
         <ArchiveRestoreProjectModal
           workspaceSlug={workspaceSlug}
           projectId={project.id}
@@ -163,7 +163,7 @@ export const ProjectCard = observer(function ProjectCard(props: Props) {
       >
         <ContextMenu parentRef={projectCardRef} items={MENU_ITEMS} />
         <Link
-          to={`/${workspaceSlug}/projects/${project.id}/issues`}
+          to={projectLink}
           aria-label={project.name}
           className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
           data-prevent-progress={!isMemberOfProject || isArchived}

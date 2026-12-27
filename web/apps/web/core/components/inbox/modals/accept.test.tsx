@@ -56,7 +56,7 @@ vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/context/use-issue-modal", () => ({
-  useIssueModal: () => ({ allowedProjectIds: ["p-web"], selectedParentIssue: null, setSelectedParentIssue: () => {} }),
+  useIssueModal: () => ({ allowedProjectIds: ["p-web"] }),
 }));
 vi.mock("@/components/issues/issue-detail/use-issue-operations", async (original) => ({
   ...(await original<typeof import("@/components/issues/issue-detail/use-issue-operations")>()),

@@ -177,5 +177,5 @@ it("opens the copy dialog of a row as the cycle page's, whose creation then join
   await choose("common.actions.make_a_copy");
   expect(bound.dialog?.storeType).toBe(EIssuesStoreType.CYCLE);
   expect(bound.dialog?.sourceIssueId).toBe("first");
-  expect(bound.dialog?.data).toMatchObject({ name: "first (copy)", project_id: "A" });
+  expect(bound.dialog?.data).toMatchObject({ name: "common.copy_name", project_id: "A" });
 });

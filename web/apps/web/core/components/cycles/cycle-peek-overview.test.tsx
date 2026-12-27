@@ -19,7 +19,7 @@ const held = vi.hoisted(() => ({ cycles: undefined as unknown as ReturnType<type
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "x" }) }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
-vi.mock("./progress-sidebar", () => ({
+vi.mock("./progress-sidebar/root", () => ({
   CycleDetailsSidebar: (props: { cycleId: string; projectId: string; handleClose: () => void }) => (
     <aside aria-label={`${props.cycleId} of ${props.projectId}`}>
       <button type="button" onClick={props.handleClose}>

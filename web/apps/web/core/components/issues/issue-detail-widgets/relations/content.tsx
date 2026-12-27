@@ -30,42 +30,20 @@ type Props = {
   disabled: boolean;
 };
 
-type TIssueCrudState = { toggle: boolean; issueId: string | undefined; issue: Issue | undefined };
-
-export type TRelationObject = {
-  key: TIssueRelationTypes;
-  i18n_label: string;
-  className: string;
-  icon: (size: number) => React.ReactElement;
-  placeholder: string;
-};
+type TRowDialog = { kind: "update" | "delete"; issue: Issue };
 
 export const RelationsCollapsibleContent = observer(function RelationsCollapsibleContent(props: Props) {
   const { workspaceSlug, issueId, disabled = false } = props;
   // nerve hooks
   const { t } = useTranslation();
   // state
-  const [issueCrudState, setIssueCrudState] = useState<{
-    update: TIssueCrudState;
-    delete: TIssueCrudState;
-  }>({
-    update: {
-      toggle: false,
-      issueId: undefined,
-      issue: undefined,
-    },
-    delete: {
-      toggle: false,
-      issueId: undefined,
-      issue: undefined,
-    },
-  });
+  const [rowDialog, setRowDialog] = useState<TRowDialog | null>(null);
 
   // store hooks
   const {
     relation: { getRelationsByIssueId, getError, retry, getProjectId },
   } = useIssueDetail();
-  const { toggleCreateIssueModal, toggleDeleteIssueModal } = useIssueDetailModals();
+  const { toggleEditIssueModal, toggleDeleteIssueModal } = useIssueDetailModals();
 
   // helper
   const issueOperations = useRelationOperations(workspaceSlug, issueId);
@@ -73,15 +51,15 @@ export const RelationsCollapsibleContent = observer(function RelationsCollapsibl
   // derived values
   const relations = getRelationsByIssueId(issueId);
 
-  const handleIssueCrudState = (key: "update" | "delete", _issueId: string | null, issue: Issue | null = null) => {
-    setIssueCrudState((prevState) => ({
-      ...prevState,
-      [key]: {
-        toggle: !prevState[key].toggle,
-        issueId: _issueId,
-        issue: issue,
-      },
-    }));
+  const openRowDialog = (kind: TRowDialog["kind"], issue: Issue) => {
+    setRowDialog({ kind, issue });
+    if (kind === "update") toggleEditIssueModal(true);
+    else toggleDeleteIssueModal(issue.id);
+  };
+  const closeRowDialog = () => {
+    setRowDialog(null);
+    toggleEditIssueModal(false);
+    toggleDeleteIssueModal(null);
   };
 
   // if relations are not available, return null
@@ -115,18 +93,10 @@ export const RelationsCollapsibleContent = observer(function RelationsCollapsibl
   // filter out relations with no issues
   const filteredRelationsArray = relationsArray.filter((relation) => relation.issueIds.length > 0);
 
-  const shouldRenderIssueDeleteModal =
-    issueCrudState?.delete?.toggle &&
-    issueCrudState?.delete?.issue &&
-    issueCrudState.delete.issueId &&
-    issueCrudState.delete.issue.id;
-
-  const shouldRenderIssueUpdateModal = issueCrudState?.update?.toggle && issueCrudState?.update?.issue;
-
   return (
     <>
       {error}
-      <div className="gap- flex flex-col">
+      <div className="flex flex-col">
         {filteredRelationsArray.map((relation) => (
           <div key={relation.relationKey}>
             <Collapsible
@@ -149,7 +119,7 @@ export const RelationsCollapsibleContent = observer(function RelationsCollapsibl
                   relationKey={relation.relationKey}
                   issueIds={relation.issueIds}
                   disabled={disabled}
-                  handleIssueCrudState={handleIssueCrudState}
+                  openRowDialog={openRowDialog}
                 />
               </div>
             </Collapsible>
@@ -157,39 +127,17 @@ export const RelationsCollapsibleContent = observer(function RelationsCollapsibl
         ))}
       </div>
 
-      {shouldRenderIssueDeleteModal && (
+      {rowDialog?.kind === "delete" && (
         <DeleteIssueModal
-          isOpen={issueCrudState?.delete?.toggle}
-          handleClose={() => {
-            handleIssueCrudState("delete", null, null);
-            toggleDeleteIssueModal(null);
-          }}
-          data={issueCrudState?.delete?.issue as Issue}
-          onSubmit={async () => {
-            if (
-              issueCrudState.delete.issue &&
-              issueCrudState.delete.issue.id &&
-              issueCrudState.delete.issue.project_id
-            ) {
-              await issueOperations.remove(
-                workspaceSlug,
-                issueCrudState.delete.issue?.project_id,
-                issueCrudState?.delete?.issue?.id
-              );
-            }
-          }}
+          isOpen
+          handleClose={closeRowDialog}
+          data={rowDialog.issue}
+          onSubmit={() => issueOperations.remove(workspaceSlug, rowDialog.issue.project_id, rowDialog.issue.id)}
         />
       )}
 
-      {shouldRenderIssueUpdateModal && (
-        <CreateUpdateIssueModal
-          isOpen={issueCrudState?.update?.toggle}
-          onClose={() => {
-            handleIssueCrudState("update", null, null);
-            toggleCreateIssueModal(false);
-          }}
-          data={issueCrudState?.update?.issue ?? undefined}
-        />
+      {rowDialog?.kind === "update" && (
+        <CreateUpdateIssueModal isOpen onClose={closeRowDialog} data={rowDialog.issue} />
       )}
     </>
   );

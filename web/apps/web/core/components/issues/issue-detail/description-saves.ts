@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { ComponentProps } from "react";
 import type { DescriptionInput } from "@/components/editor/rich-text/description-input";
-import type { TIssueOperations } from "./root";
+import type { TIssueOperations } from "./use-issue-operations";
 
 type Saves = Pick<ComponentProps<typeof DescriptionInput>, "onSubmit" | "prepareSubmit">;
 
@@ -21,6 +21,6 @@ export function descriptionSaves(
       (await send(workspaceSlug, projectId, issueId, change)).description_html;
   return {
     onSubmit: submitBy(update),
-    prepareSubmit: prepareUpdate && (() => submitBy(prepareUpdate())),
+    prepareSubmit: () => submitBy(prepareUpdate()),
   };
 }

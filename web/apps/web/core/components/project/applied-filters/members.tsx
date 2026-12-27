@@ -5,6 +5,7 @@
  */
 
 import { observer } from "mobx-react";
+import { useParams } from "react-router";
 import { useTranslation } from "@nerve/i18n";
 import { ProfileAvatar } from "@/components/assets/profile-image";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
@@ -24,14 +25,17 @@ export const AppliedMembersFilters = observer(function AppliedMembersFilters(pro
   const imageWorkspace = useRouteWorkspace();
   // store hooks
   const {
-    workspace: { getWorkspaceMemberDetails },
+    workspace: { getMemberships },
   } = useMember();
   const { t } = useTranslation();
+  // router
+  const { workspaceSlug } = useParams();
+  const memberships = workspaceSlug ? getMemberships(workspaceSlug) : undefined;
 
   return (
     <>
       {values.map((memberId) => {
-        const memberDetails = getWorkspaceMemberDetails(memberId)?.member;
+        const memberDetails = memberships?.[memberId]?.member;
 
         if (!memberDetails) return null;
 

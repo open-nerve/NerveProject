@@ -95,7 +95,7 @@ export const SubWorkItemTitleActions = observer(function SubWorkItemTitleActions
         states={projectStates}
         availableFilters={SUB_WORK_ITEM_AVAILABLE_FILTERS_FOR_WORK_ITEM_PAGE}
       />
-      {!disabled && <SubIssuesActionButton issueId={parentId} disabled={disabled} />}
+      {!disabled && <SubIssuesActionButton issueId={parentId} />}
     </div>
   );
 });

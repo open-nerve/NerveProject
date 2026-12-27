@@ -24,7 +24,7 @@ import { useNavigate, useOutletContext } from "react-router";
 // layouts
 import { ProjectAuthWrapper } from "@/layouts/auth-layout/project-wrapper";
 // components
-import { WorkItemDetailRoot } from "@/components/browse/workItem-detail";
+import { IssueDetailRoot } from "@/components/issues/issue-detail";
 
 import type { Route } from "./+types/page";
 import type { IssueRouteRead } from "./layout";
@@ -103,7 +103,7 @@ export const IssueDetailsPage = observer(function IssueDetailsPage({ params }: P
       <PageHead title={pageTitle} />
       {workspaceSlug && projectId && issueId && (
         <ProjectAuthWrapper projectId={projectId}>
-          <WorkItemDetailRoot workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} issue={issue} />
+          <IssueDetailRoot workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} />
         </ProjectAuthWrapper>
       )}
     </>

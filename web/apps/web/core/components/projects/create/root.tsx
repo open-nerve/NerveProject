@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { observer } from "mobx-react";
 import { FormProvider, useForm } from "react-hook-form";
+import { useTranslation } from "@nerve/i18n";
 import { CoverImage } from "@/components/common/cover-image";
 import ProjectCommonAttributes from "@/components/project/create/common-attributes";
 import ProjectCreateHeader from "@/components/project/create/header";
@@ -39,6 +40,7 @@ const ProjectCreationFields = observer(function ProjectCreationFields({
   onClose,
   handleNextStep,
 }: TCreateProjectFormProps & { workspaceID?: string }) {
+  const { t } = useTranslation();
   const create = useCreateProject();
   const upload = useProfileUpload(
     { purpose: "PROJECT_COVER", scope: { kind: "new_project", id: workspaceID ?? "" } },
@@ -161,7 +163,14 @@ const ProjectCreationFields = observer(function ProjectCreationFields({
               busyBinding={creating || isSubmitting}
               onBusyChange={setCoverBusyState}
               onClose={() => setCoverOpen(false)}
-              currentImage={<CoverImage src={coverURL} showDefaultWhenEmpty className="max-h-52 rounded-md" />}
+              currentImage={
+                <CoverImage
+                  src={coverURL}
+                  showDefaultWhenEmpty
+                  alt={t("project_cover_image_alt")}
+                  className="max-h-52 rounded-md"
+                />
+              }
             />
           )}
           <fieldset disabled={creating || isSubmitting} className="space-y-6">

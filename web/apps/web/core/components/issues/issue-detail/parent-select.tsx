@@ -55,8 +55,7 @@ export const IssueParentSelect = observer(function IssueParentSelect(props: TIss
   const {
     issue: { getIssueById },
   } = useIssueDetail();
-  const { toggleParentIssueModal } = useIssueDetailModals();
-  const { isParentIssueModalOpen } = useIssueDetailModals();
+  const { isParentIssueModalOpen, toggleParentIssueModal } = useIssueDetailModals();
 
   // derived values
   const issue = getIssueById(issueId);

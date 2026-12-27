@@ -98,12 +98,12 @@ it.each(Object.keys(layouts) as Layout[])(
 
 it("keeps a row's copy dialog open with the copy on a cycle's page while the row is checked and gone", async () => {
   const list = await cyclePage("list");
-  await outlivesTheRow("common.actions.make_a_copy", "first (copy)", list);
+  await outlivesTheRow("common.actions.make_a_copy", "common.copy_name", list);
 });
 
 it.each([
   ["edit", "common.actions.edit", "first"],
-  ["copy", "common.actions.make_a_copy", "first (copy)"],
+  ["copy", "common.actions.make_a_copy", "common.copy_name"],
 ])("keeps a row's %s dialog open on the project's page while the row is checked and gone", async (_, name, title) => {
   const list = await projectPage();
   await outlivesTheRow(name, title, list);
