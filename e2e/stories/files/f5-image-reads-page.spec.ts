@@ -1,11 +1,14 @@
 import type { Page, TestInfo } from "@playwright/test";
 
 import { addProjectMembers, inviteAndAccept, type Api } from "../../fixtures/api";
-import { bearer, login } from "../../fixtures/auth";
+import { bearer, login, password } from "../../fixtures/auth";
+import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { onboard } from "../../fixtures/cycle-progress-pages";
 import { fileWorld } from "../../fixtures/file-world";
 import { createIssue } from "../../fixtures/issues";
-import { holdAnswer } from "../../fixtures/settings-pages";
+import { expectDecoded } from "../../fixtures/profile-images-page";
+import { s3Test } from "../../fixtures/s3-world";
+import { answerTo, holdAnswer } from "../../fixtures/settings-pages";
 import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect, test } from "../../fixtures/test";
 
@@ -21,8 +24,9 @@ const busy = {
 
 const storedImage = 'img[src^="/static/local/"]';
 
-async function giveAvatar(api: Api, token: string): Promise<void> {
-  const avatar = await storedFile(api, token, "USER_AVATAR", { kind: "user" }, filePixel, "image/png", "avatar.png");
+async function giveAvatar(api: Api, token: string, uploadStatus: 200 | 204 = 204): Promise<void> {
+  const scope = { kind: "user" } as const;
+  const avatar = await storedFile(api, token, "USER_AVATAR", scope, filePixel, "image/png", "avatar.png", uploadStatus);
   const saved = await api.PATCH("/api/v0/me", { headers: bearer(token), body: { avatar_asset_id: avatar.id } });
   expect(saved.response.status).toBe(200);
 }
@@ -170,3 +174,33 @@ test("F5 (page): images whose addresses run out while nerve is busy leave the pa
   await expect(page.locator(storedImage)).toHaveCount(0);
   await expect(name).toHaveValue("Not saved yet");
 });
+
+s3Test(
+  "F5 (page): on S3 storage, which signs a new address for the same avatar in each answer, the avatar shown is not loaded again",
+  async ({ page, s3World: { api, nerve } }, info) => {
+    const { owner } = await fileWorld(api, info);
+    await onboard(api, owner.token);
+    await giveAvatar(api, owner.token, 200);
+    await page.goto(`${nerve.baseURL}${signInPath("/settings/profile/general")}`);
+    expect(await submitSignIn(page, owner.email, password)).toBe(200);
+    const avatar = page.getByRole("button", { name: "Change avatar", exact: true }).locator("img");
+    await expectDecoded(avatar);
+    const address = await avatar.getAttribute("src");
+    const loads: string[] = [];
+    page.on("request", (request) => {
+      if (request.resourceType() === "image") loads.push(request.url());
+    });
+    // an address signed in the same second is the same
+    await page.waitForTimeout(1_500);
+
+    await page.locator("#first_name").fill("Ada");
+    const saved = await answerTo(page, "PATCH", "/api/v0/me", () =>
+      page.getByRole("button", { name: "Save changes", exact: true }).click()
+    );
+    expect(((await saved.json()) as { avatar_url: string }).avatar_url).not.toBe(address);
+    await expect(page.getByText("Ada", { exact: true }).first()).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(await avatar.getAttribute("src")).toBe(address);
+    expect(loads).toEqual([]);
+  }
+);

@@ -2,9 +2,10 @@
 import { makeObservable, observable, runInAction } from "mobx";
 import type { RootStore } from "@/store/root.store";
 import { ScopeLifetime } from "./scope-lifetime";
-import type { ImageSource } from "./image-source";
+import type { ImageFact, ImageSource } from "./image-source";
 
-type Projection = { refs: number; blocked?: string; armed?: string; retried: boolean };
+/** One image of the scope and its views. shown is what they show by, once they do. */
+type Projection = { refs: number; blocked?: string; armed?: string; shown?: ImageFact; retried: boolean };
 
 /**
  * Permission proof is per active scope, even when several workspaces share their directory's HTTP read. A proof in hand

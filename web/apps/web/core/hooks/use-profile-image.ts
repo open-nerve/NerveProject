@@ -94,8 +94,8 @@ export function useProfileImage(source: ProfileImageSource): ProfileImageView {
       if (lease.expire(stamp)) {
         redraw((value) => value + 1);
         refresh();
-      } else if (lease.url && lease.stamp === stamp)
-        timer = setTimeout(check, Math.min(Math.max(1, expiry - Date.now()), 2_147_483_647));
+      } else if (lease.stamp !== stamp) redraw((value) => value + 1);
+      else if (lease.url) timer = setTimeout(check, Math.min(Math.max(1, expiry - Date.now()), 2_147_483_647));
     };
     check();
     document.addEventListener("visibilitychange", check);

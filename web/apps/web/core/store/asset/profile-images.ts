@@ -3,10 +3,13 @@ import { observable, makeObservable, runInAction } from "mobx";
 import type { RootStore } from "@/store/root.store";
 import { isDenied } from "@/lib/api-error";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { ImageSource, type ProfileImageSource } from "./image-source";
+import { ImageSource, type ImageFact, type ProfileImageSource } from "./image-source";
 import { ImageReadEntry, ImageReadGroup } from "./profile-image-read";
 import { imageOwnerKey, type ObserveProfileRead } from "./image-owner-read";
 export type { ProfileImageSource } from "./image-source";
+
+/** When fact's address runs out; NaN where that is not said. */
+const endOf = (fact: ImageFact): number => (fact.expiresAt ? Date.parse(fact.expiresAt) : NaN);
 
 export class ProfileImageLease {
   private disposed = false;
@@ -21,12 +24,22 @@ export class ProfileImageLease {
   get current(): boolean {
     return !this.disposed && this.entry.lifetime.current;
   }
+  /**
+   * What the image shows by: the owner's newest answer, or, while that names the same file, the one shown already. Each
+   * answer of S3 storage signs a new address for the file, which the browser would load anew. The newest takes its
+   * place as the address shown runs out, if it is good for longer.
+   */
+  private get fact(): ImageFact | undefined {
+    const latest = this.source.fact;
+    const shown = this.state?.shown;
+    if (!latest || !shown || shown.asset === null || shown.asset !== latest.asset) return latest;
+    return endOf(shown) <= Date.now() && endOf(latest) > Date.now() ? latest : shown;
+  }
   get stamp(): string {
-    return JSON.stringify([this.entry.version, this.source.projection, this.source.fact]);
+    return JSON.stringify([this.entry.version, this.source.projection, this.fact]);
   }
   get expiry(): number | undefined {
-    const value = this.source.fact?.expiresAt;
-    const time = value ? Date.parse(value) : NaN;
+    const time = this.fact ? endOf(this.fact) : NaN;
     return Number.isFinite(time) ? time : undefined;
   }
   /** Whether the answer held still authorizes the address, whatever became of the picture there. */
@@ -34,7 +47,7 @@ export class ProfileImageLease {
     return this.current && this.entry.proof && this.expiry !== undefined && this.expiry > Date.now();
   }
   get url(): string | undefined {
-    return this.authorized && this.state?.blocked !== this.stamp ? this.source.fact?.url || undefined : undefined;
+    return this.authorized && this.state?.blocked !== this.stamp ? this.fact?.url || undefined : undefined;
   }
   get loading(): boolean {
     return this.current && this.entry.loading;
@@ -44,7 +57,7 @@ export class ProfileImageLease {
     if (!this.current || this.url) return undefined;
     if (this.entry.error !== undefined) return this.entry.error;
     if (this.state?.blocked === this.stamp) return new Error("Image could not be loaded");
-    if (this.entry.proof && this.source.fact?.url && (this.expiry === undefined || this.expiry <= Date.now()))
+    if (this.entry.proof && this.fact?.url && (this.expiry === undefined || this.expiry <= Date.now()))
       return new Error("Image authorization has expired");
     return undefined;
   }
@@ -71,7 +84,7 @@ export class ProfileImageLease {
     this.entry.request();
   }
   arm(): void {
-    if (this.url) this.entry.change(this.source.projection, { armed: this.stamp });
+    if (this.url) this.entry.change(this.source.projection, { armed: this.stamp, shown: this.fact });
   }
   expire(stamp: string): boolean {
     if (
@@ -88,7 +101,7 @@ export class ProfileImageLease {
   fail(stamp: string): boolean {
     if (!this.current || stamp !== this.stamp || !this.entry.proof || this.state?.blocked === stamp) return false;
     const retry = !this.state?.retried && this.entry.errorRefreshVersion !== this.entry.version;
-    this.entry.change(this.source.projection, { blocked: stamp, retried: true, armed: undefined });
+    this.entry.change(this.source.projection, { blocked: stamp, retried: true, armed: undefined, shown: undefined });
     if (retry) {
       this.entry.errorRefreshVersion = this.entry.version;
       this.entry.request();
@@ -136,7 +149,10 @@ export class ProfileImages {
     }
     const first = !entry.projections.size;
     const lease = new ProfileImageLease(source, entry, this);
-    if (first && !lease.authorized) entry.request();
+    // Without a proof, the scope's first view asks for one, whichever it is. With one, a view asks if its own address ran
+    // out while it was away; where a read has failed since, only as the scope's first, as each mount of a page tries once.
+    const asks = entry.proof ? lease.canRead && !lease.authorized && (first || entry.error === undefined) : first;
+    if (asks) entry.request();
     return lease;
   }
   /** Returns the host's original result/error. Only the latest actual read can publish image proof. */
