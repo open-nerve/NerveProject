@@ -18,12 +18,17 @@ var errTakenPort = errors.New("start container: container start: Error response 
 	"driver failed programming external connectivity on endpoint nerve-s3-test-hjxtqy3yheiagvtblsnkngrpjy " +
 	"(1195ba7d8970a60653a77d259064b5cbac4bf2e41a4e22aaf72bf70ee23ad4fe): failed to listen on TCP socket: address already in use")
 
-// errDesktopRefusal is Docker Desktop's refusal to publish a port on
-// 127.0.0.1 at a host port a socket on the Mac held there (bound only),
-// recorded in M8/P1a T7 (t7-probe-refusal-text-4) as GenericContainer
-// returns it.
-var errDesktopRefusal = errors.New("start container: container start: Error response from daemon: " +
-	"ports are not available: exposing port TCP 127.0.0.1:29490 -> 127.0.0.1:0: listen tcp4 127.0.0.1:29490: bind: address already in use")
+// Docker Desktop's refusals of a host port that a socket on the Mac held
+// (bound only), recorded in M8/P1a T7 (t7-probe-refusal-text-4). It names the
+// address the container publishes on, so each package's reads its own way:
+// s3test publishes on 127.0.0.1, pgtest without a host IP. Reading only the
+// one of them leaves the other package's containers without a second start.
+var (
+	errDesktopRefusalOnLocalhost = errors.New("start container: container start: Error response from daemon: " +
+		"ports are not available: exposing port TCP 127.0.0.1:29490 -> 127.0.0.1:0: listen tcp4 127.0.0.1:29490: bind: address already in use")
+	errDesktopRefusalOnEveryAddress = errors.New("run postgres: generic container: start container: container start: Error response from daemon: " +
+		"ports are not available: exposing port TCP 0.0.0.0:32611 -> 127.0.0.1:0: listen tcp 0.0.0.0:32611: bind: address already in use")
+)
 
 func TestHostPortRefused(t *testing.T) {
 	for _, tc := range []struct {
@@ -33,14 +38,19 @@ func TestHostPortRefused(t *testing.T) {
 	}{
 		{"the daemon's refusal of a taken host port", errTakenPort, true},
 		{"the same refusal, wrapped", fmt.Errorf("start: %w", errTakenPort), true},
+		{"the same refusal of pgtest's container, as its module wraps it", fmt.Errorf("run postgres: generic container: %w", errTakenPort), true},
 		{"another refusal of the same step", errors.New("start container: container start: Error response from daemon: " +
 			"failed to set up container networking: network 4f1c2e not found"), false},
 		// Docker no longer picks the port: this is another process having
 		// published the same port first, and a start on a new port gets by.
-		{"a host port Docker had already given out", errors.New("start container: container start: Error response from daemon: " +
+		{"a host port Docker had already given out, of s3test's container", errors.New("start container: container start: Error response from daemon: " +
 			"driver failed programming external connectivity on endpoint nerve-s3-test-x (1195ba7d): Bind for 127.0.0.1:8333 failed: " +
 			"port is already allocated"), true},
-		{"Docker Desktop's refusal of a port held on the Mac", errDesktopRefusal, true},
+		{"a host port Docker had already given out, of pgtest's container", errors.New("start container: container start: Error response from daemon: " +
+			"driver failed programming external connectivity on endpoint nerve-pg-x (1195ba7d): Bind for 0.0.0.0:5432 failed: " +
+			"port is already allocated"), true},
+		{"Docker Desktop's refusal of a port held on the Mac, of s3test's container", errDesktopRefusalOnLocalhost, true},
+		{"Docker Desktop's refusal of a port held on the Mac, of pgtest's container", errDesktopRefusalOnEveryAddress, true},
 		// M6-M8-05 as M8/P1a T7 reproduced it (t7-probe-vm-range): no refusal
 		// to start again on; the band keeps Docker from picking such a port.
 		{"the wait for a mapped port running out", errors.New("start container: started hook: " +
