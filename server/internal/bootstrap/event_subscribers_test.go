@@ -5,10 +5,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
-	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
-	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -56,8 +52,7 @@ func TestTheAppsEventSubscribers(t *testing.T) {
 			"planning.module_created", "planning.module_updated", "planning.module_deleted", "planning.module_archived",
 			"planning.module_unarchived", "project.created", "project.updated", "project.deleted", "project.archived", "project.unarchived"}},
 	}
-	subscribers := eventSubscribers(issue.Provide(nil, nil), asset.Provide(nil), notification.Provide(nil), navigation.Provide(nil),
-		webhook.Provide(nil), jobInserter{}, webhook.Enqueueing{})
+	subscribers := eventSubscribers(provide(nil), jobInserter{}, webhook.Enqueueing{})
 
 	t.Run("the fifteen, in their order", func(t *testing.T) {
 		takes := func(s shared.EventSubscriber) string {

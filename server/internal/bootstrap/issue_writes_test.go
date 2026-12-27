@@ -114,7 +114,7 @@ func newIssueModuleWithConfig(t *testing.T, pool *pgxpool.Pool, tx shared.TxMana
 		WriteGate: gate, Clock: clock,
 		Authorizer: authorizerOn(pool), Projects: issueProjects{projects: project.Provide(pool, nil).IssueProjects},
 		Planning:   issuePlanning{targets: planningPorts.IssueTargets, directory: planningPorts.IssueDirectory},
-		Workspaces: issueWorkspaces{directory: workspace.Provide(pool, nil).WorkspaceDirectory},
+		Workspaces: workspaceIDs{directory: workspace.Provide(pool, nil).WorkspaceDirectory},
 		Members:    issueMembers{members: workspace.Provide(pool, nil).WorkspaceMemberDirectory},
 		Profiles:   issueProfiles{profiles: identity.Provide(pool).PublicProfiles}})
 }

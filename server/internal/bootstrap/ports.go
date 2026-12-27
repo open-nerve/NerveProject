@@ -17,6 +17,27 @@ import (
 // import each other, so where an implementation answers its own type, a few
 // lines here convert it (M3 design 6.5).
 
+// workspaceIDs is workspace's WorkspaceDirectory for the modules that take a
+// workspace by its id alone: the same read without a lock, and the same locks.
+type workspaceIDs struct {
+	directory workspace.WorkspaceDirectory
+}
+
+func (d workspaceIDs) WorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
+	w, found, err := d.directory.WorkspaceBySlug(ctx, slug)
+	return w.ID, found, err
+}
+
+func (d workspaceIDs) ShareWorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
+	w, found, err := d.directory.ShareWorkspaceBySlug(ctx, slug)
+	return w.ID, found, err
+}
+
+func (d workspaceIDs) ShareWorkspaceByID(ctx context.Context, id uuid.UUID) (bool, error) {
+	_, found, err := d.directory.ShareWorkspaceByID(ctx, id)
+	return found, err
+}
+
 // workspaceAccounts is identity's Accounts as workspace's port: the same
 // locks, identity's AccountState converted into workspace's.
 type workspaceAccounts struct {
@@ -239,17 +260,6 @@ func (p issueProjects) Identifiers(ctx context.Context, workspaceID uuid.UUID) (
 	return out, nil
 }
 
-// issueWorkspaces is workspace's WorkspaceDirectory as issue's: the same
-// read without a lock, the workspace's id alone.
-type issueWorkspaces struct {
-	directory workspace.WorkspaceDirectory
-}
-
-func (d issueWorkspaces) WorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
-	w, found, err := d.directory.WorkspaceBySlug(ctx, slug)
-	return w.ID, found, err
-}
-
 // issueMembers exposes workspace's lock-free historical membership lookup.
 type issueMembers struct {
 	members workspace.WorkspaceMemberDirectory
@@ -354,11 +364,6 @@ func (p issueProjects) UndeletedIDs(ctx context.Context, wid uuid.UUID) ([]uuid.
 
 func (p issueProjects) ShareMany(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
 	return p.projects.ShareIssueProjects(ctx, ids)
-}
-
-func (d issueWorkspaces) ShareWorkspaceByID(ctx context.Context, id uuid.UUID) (bool, error) {
-	_, found, err := d.directory.ShareWorkspaceByID(ctx, id)
-	return found, err
 }
 
 // UndeletedProjectIDs bridges the complete project directory for retention.

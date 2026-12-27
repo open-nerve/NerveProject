@@ -22,12 +22,13 @@ import (
 // sessions is identity's store, or one a gate stops; memberships the
 // workspace store, or one a gate stops. Its commit and its rollback have 2s
 // each; the caller's context bounds its waits.
-func deactivating(pool *pgxpool.Pool, sessions identityapp.SessionRevoker, memberships workspaceapp.AllMembershipsEnder) *identityapp.Deactivate {
+func deactivating(pool *pgxpool.Pool, sessions identityapp.SessionRevoker, memberships workspaceapp.AllMembershipsEnder) *identityapp.DeactivateByEmail {
 	store := identitypg.New(pool)
-	return identityapp.NewDeactivate(identityapp.DeactivateDeps{
-		Accounts: store, Users: store, Profiles: store, Sessions: sessions,
-		Memberships: workspaceapp.NewDeactivator(memberships, cascadeOn(pool), clock.System{}),
-		Tx:          postgres.NewTxManager(pool, 2*time.Second), Clock: clock.System{}, Logger: slog.New(slog.DiscardHandler),
+	return identityapp.NewDeactivateByEmail(identityapp.DeactivateByEmailDeps{
+		Accounts: store,
+		Writes: identityapp.DeactivationDeps{Users: store, Profiles: store, Sessions: sessions,
+			Memberships: workspaceapp.NewDeactivator(memberships, cascadeOn(pool), clock.System{})},
+		Tx: postgres.NewTxManager(pool, 2*time.Second), Clock: clock.System{}, Logger: slog.New(slog.DiscardHandler),
 	})
 }
 

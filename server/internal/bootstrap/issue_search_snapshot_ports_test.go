@@ -48,7 +48,7 @@ func snapshotSearchUseCase(w issueWorld, p *listSnapshotProbe) *issueapp.SearchI
 	auth := snapshotListAuth{authorizerOn(w.pool), p}
 	return issueapp.NewSearchIssues(issueapp.SearchIssuesDeps{
 		ReadTx: postgres.NewTxManager(w.pool, 3*time.Second, postgres.ReadOnlySnapshot()), Authorizer: auth,
-		Workspaces: snapshotListWorkspace{issueWorkspaces{directory: workspaces.WorkspaceDirectory}, p},
+		Workspaces: snapshotListWorkspace{workspaceIDs{directory: workspaces.WorkspaceDirectory}, p},
 		Projects:   dirs, Identifiers: dirs, Issues: store, Locks: issueapp.NewLocks(dirs, store, auth, nil, nil, attachmentCounterOn(w.pool), clock.System{}), Rows: store,
 	})
 }

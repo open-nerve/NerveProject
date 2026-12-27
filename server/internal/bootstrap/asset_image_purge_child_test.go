@@ -24,7 +24,7 @@ import (
 // cursor progress. It uses the runtime clock or the real work-context deadline
 // to pause at a committed page, a failed page, or a cancelled initial attempt.
 type imageProcessPurger struct {
-	Purger
+	purger
 	pool        *pgxpool.Pool
 	mode        string
 	paused      atomic.Bool
@@ -41,7 +41,7 @@ func (p *imageProcessPurger) Page(ctx context.Context, cutoff time.Time, batch i
 		<-ctx.Done()
 		return purge.Progress{Cursor: cursor}, ctx.Err()
 	}
-	page, err := p.Purger.Page(ctx, cutoff, batch, cursor)
+	page, err := p.purger.Page(ctx, cutoff, batch, cursor)
 	if _, recordErr := p.pool.Exec(ctx, "UPDATE image_purge_calls SET committed_after=$2,failed=$3 WHERE n=$1", n, page.Cursor.After, err != nil); recordErr != nil {
 		return page, recordErr
 	}
@@ -97,13 +97,13 @@ func runImagePurgeChild(t *testing.T, mode string) {
 	var elapsed atomic.Int64
 	runtimeNow := func() time.Time { return now.Add(time.Duration(elapsed.Load())) }
 	modules := imagePurgeModules(pool)
-	pages := &imageProcessPurger{Purger: modules[0].rows, pool: pool, mode: mode, elapsed: &elapsed}
+	pages := &imageProcessPurger{purger: modules[0].rows, pool: pool, mode: mode, elapsed: &elapsed}
 	pages.expireFirst.Store(os.Getenv(imageProcessExpireFirst) == "true")
 	modules[0].rows = pages
 	uc := newPurgeDeleted(modules, clockAt(now), runtimeNow, 60*24*time.Hour, 1, 5*time.Second)
 	var logs lockedBuffer
 	runner, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, ShutdownTimeout: 100 * time.Millisecond, Logger: slog.New(slog.NewTextHandler(&logs, nil))},
-		[]jobs.Job{{Worker: jobs.Register(&imageProcessWorker{purgeWorker: &purgeWorker{uc: uc}, id: id})}}, []string{purgeArgs{}.Kind()})
+		[]jobs.Job{{Worker: jobs.Register(&imageProcessWorker{purgeWorker: &purgeWorker{uc: uc}, id: id})}}, river.NewWorkers())
 	if err != nil {
 		t.Fatal(err)
 	}

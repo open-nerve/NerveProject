@@ -72,13 +72,14 @@ type Runner struct {
 	release context.CancelFunc
 }
 
-// New builds the client on pool for jobs; Start runs it.
-func New(pool *pgxpool.Pool, cfg Config, definitions []Job, enqueuedKinds []string) (*Runner, error) {
+// New registers the workers of definitions with workers and builds the client
+// on pool for them; Start runs it.
+func New(pool *pgxpool.Pool, cfg Config, definitions []Job, workers *river.Workers) (*Runner, error) {
 	queues, err := queueConfigs(cfg)
 	if err != nil {
 		return nil, err
 	}
-	workers, periodic, err := registerJobs(definitions, enqueuedKinds, cfg.Queues)
+	periodic, err := registerJobs(definitions, workers, cfg.Queues)
 	if err != nil {
 		return nil, err
 	}

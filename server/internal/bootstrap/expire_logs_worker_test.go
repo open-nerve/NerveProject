@@ -110,7 +110,7 @@ func TestExpireLogsJobIsDiscardedAndTheNextOneRuns(t *testing.T) {
 	uc := newExpireLogs([]expiringLogs{{"failing", failing, time.Hour}, {"healthy", expirerFunc(shortBatch), time.Hour}}, stoppedClock{}, time.Now, 1000,
 		time.Minute)
 	r, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, ShutdownTimeout: 100 * time.Millisecond,
-		Logger: logger}, []jobs.Job{expireLogsJob(uc, time.Second)}, nil)
+		Logger: logger}, []jobs.Job{expireLogsJob(uc, time.Second)}, river.NewWorkers())
 	if err != nil {
 		t.Fatal(err)
 	}

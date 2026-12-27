@@ -118,7 +118,7 @@ func TestAssetProtectedParentsProgressAndConverge(t *testing.T) {
 				}
 				assets := []assetdomain.Asset{trees[0].attach(t, pool, user, table, now.Add(-59*24*time.Hour)), trees[2].attach(t, pool, user, table, now.Add(-59*24*time.Hour))}
 				refs := protectedAssetReferences()
-				var p Purger
+				var p purger
 				switch target {
 				case "states", "projects":
 					p = project.Provide(pool, refs).Purger
@@ -155,7 +155,7 @@ func TestAssetProtectedParentsProgressAndConverge(t *testing.T) {
 	}
 }
 
-func drainAssetParentTable(t *testing.T, p Purger, table string, cutoff time.Time, batch int) (scanned, deleted, blocked int) {
+func drainAssetParentTable(t *testing.T, p purger, table string, cutoff time.Time, batch int) (scanned, deleted, blocked int) {
 	t.Helper()
 	cursor := purge.Cursor{Table: table}
 	for page := 0; page < 10; page++ {

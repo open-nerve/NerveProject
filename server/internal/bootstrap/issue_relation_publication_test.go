@@ -109,7 +109,7 @@ func TestRelatingThreeWorkItemsPublishesThemAtOnce(t *testing.T) {
 	}
 	slices.SortFunc(others, uuid.UUID.Compare)
 	waitForFanouts(t, w.pool)
-	client, err := jobs.NewInserter(w.pool)
+	client, err := jobs.NewInserter(w.pool, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

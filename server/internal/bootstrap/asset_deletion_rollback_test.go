@@ -22,7 +22,7 @@ func TestAssetParentEventRollsBackAfterSynchronousMark(t *testing.T) {
 	w := newIssueWorld(t)
 	id := w.newWorkItem(t)
 	a := assetRowForHost(t, w, assetdomain.ScopeIssue, id, id)
-	client, err := jobs.NewInserter(w.pool)
+	client, err := jobs.NewInserter(w.pool, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestAssetParentEventRollsBackAfterSynchronousMark(t *testing.T) {
 func TestAssetParentJobsUseOriginalTransaction(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)
-	client, err := jobs.NewInserter(w.pool)
+	client, err := jobs.NewInserter(w.pool, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

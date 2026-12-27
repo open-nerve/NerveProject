@@ -103,12 +103,12 @@ func (a snapshotListAuth) Authorize(ctx context.Context, actor shared.Actor, act
 }
 
 type snapshotListWorkspace struct {
-	issueWorkspaces
+	workspaceIDs
 	p *listSnapshotProbe
 }
 
 func (d snapshotListWorkspace) WorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
-	id, found, err := d.issueWorkspaces.WorkspaceBySlug(ctx, slug)
+	id, found, err := d.workspaceIDs.WorkspaceBySlug(ctx, slug)
 	if err == nil {
 		err = d.p.after(ctx, "workspace")
 	}
@@ -186,6 +186,6 @@ func snapshotListUseCases(w issueWorld, p *listSnapshotProbe) (*issueapp.ListIss
 	tx := postgres.NewTxManager(w.pool, 3*time.Second, postgres.ReadOnlySnapshot())
 	return issueapp.NewListIssues(issueapp.ListIssuesDeps{ReadTx: tx, Locks: issueapp.NewLocks(dirs, store, auth, nil, nil, attachmentCounterOn(w.pool), clock.System{}), Listing: listing}),
 		issueapp.NewListMemberIssues(issueapp.ListMemberIssuesDeps{ReadTx: tx, Authorizer: auth, Projects: dirs, Listing: listing,
-			Workspaces: snapshotListWorkspace{issueWorkspaces{directory: workspaces.WorkspaceDirectory}, p},
+			Workspaces: snapshotListWorkspace{workspaceIDs{directory: workspaces.WorkspaceDirectory}, p},
 			Members:    snapshotListMembers{issueMembers{members: workspaces.WorkspaceMemberDirectory}, p}})
 }

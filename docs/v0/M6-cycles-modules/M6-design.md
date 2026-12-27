@@ -206,7 +206,7 @@ M2 交接第 1 节要求列出每个跨模块的写入与查询；全部走端�
 ## 9. 运行与观察
 
 - 周期任务 `planning.freeze_cycles`（§3.5）：配置 `planning.freeze_interval`，默认 1h（测试环境 2s，bootstrap 测试 1h、只有启动时的一次），`RunOnStart`；进入 `all_periodic_jobs_test` 与其余五处周期种类清单；不进写闸门，每项目一个事务、先锁后读时钟（[P4 spec](specs/P4-progress-transfer.md) §2.5）。
-- 请求触发的任务：`planning.delete_rows`（项目/工作区删除）、`planning.crawl_link`（模块链接元数据），登记 `EnqueuedKinds` 并各有 worker。
+- 请求触发的任务：`planning.delete_rows`（项目/工作区删除）、`planning.crawl_link`（模块链接元数据），各有 worker。
 - 启动时运行的任务可能插到持锁的测试后面（M5 P8 的教训）：新的周期任务进入 `waitForStartupRuns`。
 
 ## 10. 验证策略

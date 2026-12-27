@@ -10,9 +10,3 @@ import (
 func (m *Module) Jobs() []jobs.Job {
 	return []jobs.Job{riveradapter.FanoutJob(m.fanout), {Worker: jobs.Register(m.deleteRows)}}
 }
-
-// EnqueuedKinds declares kinds that require a registered request-driven
-// worker.
-func EnqueuedKinds() []string {
-	return []string{riveradapter.FanoutKind, riveradapter.DeleteRowsKind}
-}

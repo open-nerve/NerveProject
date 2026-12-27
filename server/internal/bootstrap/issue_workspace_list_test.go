@@ -169,7 +169,7 @@ func workspaceListSnapshot(t *testing.T, w workspaceListWorld, want []uuid.UUID)
 	store := issuepg.New(one)
 	listing := issueapp.NewListing(issueapp.ListingDeps{Attachments: attachmentCounterOn(one), Rows: store, States: dirs, Labels: dirs, Assignees: store, Profiles: issueProfiles{profiles: identity.Provide(one).PublicProfiles}, Issues: store})
 	tx := &checkedListSnapshot{t: t, pool: one, tx: postgres.NewTxManager(one, 3*time.Second, postgres.ReadOnlySnapshot())}
-	u := issueapp.NewListWorkspaceIssues(issueapp.ListWorkspaceIssuesDeps{ReadTx: tx, Authorizer: auth, Workspaces: issueWorkspaces{directory: workspaces.WorkspaceDirectory}, Projects: dirs, Listing: listing})
+	u := issueapp.NewListWorkspaceIssues(issueapp.ListWorkspaceIssuesDeps{ReadTx: tx, Authorizer: auth, Workspaces: workspaceIDs{directory: workspaces.WorkspaceDirectory}, Projects: dirs, Listing: listing})
 	ctx, cancel := context.WithTimeout(shared.WithActor(context.Background(), shared.Actor{UserID: w.ids["walt"]}), 5*time.Second)
 	defer cancel()
 	page, err := u.Execute(ctx, "acme", nil)

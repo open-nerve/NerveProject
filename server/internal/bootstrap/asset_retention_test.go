@@ -44,7 +44,7 @@ func TestAssetConfiguredRetentionWired(t *testing.T) {
 			if err := w.pool.QueryRow(t.Context(), "SELECT coalesce(max(id),0) FROM river_job WHERE kind='asset.cleanup'").Scan(&marker); err != nil {
 				t.Fatal(err)
 			}
-			inserter, err := jobs.NewInserter(w.pool)
+			inserter, err := jobs.NewInserter(w.pool, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

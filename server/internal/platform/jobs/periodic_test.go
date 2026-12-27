@@ -47,7 +47,7 @@ func TestAPeriodicJobThatKeepsFailingComesAgain(t *testing.T) {
 		Worker:   Register(&eagerWorker{probeWorker{work: func(context.Context, *river.Job[probeArgs]) error { return errors.New("the probe failed") }}}),
 		Periodic: &PeriodicSpec{Args: probeArgs{}, Interval: time.Second, ID: "jobs_test.probe", RunOnStart: true, MaxAttempts: 2},
 	}
-	r, err := New(pool, runnerConfig(), []Job{failing}, nil)
+	r, err := New(pool, runnerConfig(), []Job{failing}, river.NewWorkers())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func runsAfterFourIntervals(t *testing.T, job Job) []jobRow {
 	cfg := runnerConfig()
 	cfg.Queues[PeriodicQueue] = 5
 	cfg.Logger = slog.New(slog.DiscardHandler)
-	r, err := New(pool, cfg, []Job{job, other}, nil)
+	r, err := New(pool, cfg, []Job{job, other}, river.NewWorkers())
 	if err != nil {
 		t.Fatal(err)
 	}

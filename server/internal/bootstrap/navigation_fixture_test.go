@@ -3,21 +3,17 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
-	"log/slog"
-	"slices"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/riverqueue/river"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
 	navigationriver "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
@@ -182,33 +178,6 @@ func waitNavigationDeletion(t *testing.T, pool *pgxpool.Pool, scope string, id u
 		}
 		return complete
 	})
-}
-
-// The navigation module declares its one request kind, the deletion of the
-// views, and registers its worker, with no periodic schedule; leaving the
-// worker out fails the registration.
-func TestNewAppNavigationJobCatalog(t *testing.T) {
-	t.Parallel()
-	kinds := []string{"navigation.delete_rows"}
-	if got := navigation.EnqueuedKinds(); !slices.Equal(got, kinds) {
-		t.Fatalf("enqueued kinds=%v; want %v", got, kinds)
-	}
-	pool, err := postgres.NewPool(t.Context(), config.DatabaseConfig{URL: unreachableDB, MaxConns: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
-	definitions := navigation.New(navigation.Deps{Pool: pool, Deletions: newDeletions(newTransactions(pool, testDatabaseConfig), testCleanupConfig)}).Jobs()
-	if len(definitions) != 1 || definitions[0].Worker == nil || definitions[0].Periodic != nil {
-		t.Fatalf("navigation jobs=%+v; want the deletion's worker alone", definitions)
-	}
-	cfg := jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, Logger: slog.New(slog.DiscardHandler)}
-	if _, err := jobs.New(pool, cfg, definitions, kinds); err != nil {
-		t.Fatalf("module request worker registration: %v", err)
-	}
-	if _, err := jobs.New(pool, cfg, nil, kinds); err == nil {
-		t.Fatal("navigation.delete_rows declared without its worker registered")
-	}
 }
 
 // navigationDeletionJobsForTest are the navigation module's request workers

@@ -10,7 +10,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -62,18 +61,6 @@ func (p notificationProjects) State(ctx context.Context, projectID, stateID uuid
 
 func (p notificationProjects) Identifier(ctx context.Context, workspaceID, projectID uuid.UUID) (string, bool, error) {
 	return p.names.NotificationIdentifier(ctx, workspaceID, projectID)
-}
-
-// notificationWorkspaces is workspace's WorkspaceDirectory as the
-// notification module's (M7 P1c spec 2.2): the same lookup by slug,
-// without a lock, answering the workspace's id.
-type notificationWorkspaces struct {
-	directory workspace.WorkspaceDirectory
-}
-
-func (d notificationWorkspaces) WorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
-	w, found, err := d.directory.WorkspaceBySlug(ctx, slug)
-	return w.ID, found, err
 }
 
 // notificationReadable is access's ReadableProjects as the notification

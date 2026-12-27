@@ -208,12 +208,6 @@ func (m *Module) Jobs() []jobs.Job {
 	return []jobs.Job{riveradapter.DrainJob(m.drain), riveradapter.RelinkJob(m.relink, m.relinkInterval)}
 }
 
-// EnqueuedKinds declares the kinds the module enqueues, each of which needs
-// its worker: the chains' drains.
-func EnqueuedKinds() []string {
-	return []string{riveradapter.DrainKind}
-}
-
 // Register mounts the module's routes on router behind api's middlewares.
 func (m *Module) Register(router *httpserver.Router, api *httpserver.API) {
 	httpadapter.Register(router, api, m.uc)

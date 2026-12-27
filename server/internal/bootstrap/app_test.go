@@ -18,12 +18,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/riverqueue/river"
-
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
-	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
@@ -400,37 +396,6 @@ func TestNewAppLogsTheDatabaseTarget(t *testing.T) {
 	}
 	if !strings.Contains(out, `msg="database pool created" host=127.0.0.1 port=1 database=nowhere user=nobody`) {
 		t.Errorf("log output lacks the database target: %s", out)
-	}
-}
-
-// Leaving either request worker out must fail independently of the declared kinds.
-func TestNewAppCrawlJobCatalog(t *testing.T) {
-	t.Parallel()
-	if got := issue.EnqueuedKinds(); !slices.Equal(got, []string{"issue.crawl_link", "issue.delete_rows"}) {
-		t.Fatalf("enqueued kinds=%v; want issue.crawl_link and issue.delete_rows", got)
-	}
-	pool, err := postgres.NewPool(t.Context(), config.DatabaseConfig{URL: unreachableDB, MaxConns: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
-	module := issue.New(issue.Deps{AttachmentReader: attachmentCounterOn(pool), AttachmentCounter: attachmentCounterOn(pool), AttachmentCatalog: attachmentCounterOn(pool), Pool: pool, AutoArchiveInterval: time.Hour, TrimVersionsInterval: time.Hour, Deletions: newDeletions(newTransactions(pool, testDatabaseConfig), testCleanupConfig)})
-	definitions := module.Jobs()
-	var periodic int
-	for _, job := range definitions {
-		if job.Periodic != nil {
-			periodic++
-			if job.Periodic.Args.Kind() == "issue.crawl_link" {
-				t.Fatal("crawl must not have a periodic schedule")
-			}
-		}
-	}
-	if periodic != 2 {
-		t.Fatalf("periodic jobs=%d; want archival and retention", periodic)
-	}
-	_, err = jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, Logger: slog.New(slog.DiscardHandler)}, definitions, []string{"issue.crawl_link", "issue.delete_rows"})
-	if err != nil {
-		t.Fatalf("module request worker registration: %v", err)
 	}
 }
 

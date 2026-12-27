@@ -16,10 +16,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
-	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
-	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
@@ -97,12 +93,11 @@ func chainOf(ctx context.Context, w issueWorld, hook uuid.UUID) (string, error) 
 // (eventSubscribers, testEnqueueing), followed by after.
 func appPublisher(t *testing.T, w issueWorld, after ...shared.EventSubscriber) shared.EventBatchPublisher {
 	t.Helper()
-	client, err := jobs.NewInserter(w.pool)
+	client, err := jobs.NewInserter(w.pool, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	subscribers := eventSubscribers(issue.Provide(w.pool, protectedAssetReferences()), asset.Provide(w.pool), notification.Provide(w.pool),
-		navigation.Provide(w.pool), webhook.Provide(w.pool), jobInserter{client: client}, testEnqueueing(t))
+	subscribers := eventSubscribers(provide(w.pool), jobInserter{client: client}, testEnqueueing(t))
 	d, err := newDispatcher(eventTypes(), append(subscribers, after...))
 	if err != nil {
 		t.Fatal(err)

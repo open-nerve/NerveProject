@@ -37,6 +37,6 @@ func (projectFixtureImages) ReadProjectImages(_ context.Context, _ uuid.UUID, re
 	}
 	return nil, nil
 }
-func fixtureProjectImageGate() projectImageGate {
-	return projectImageGate{gate: newWriteGate(config.WriteGateConfig{PerProject: 1, MaxQueue: 32, MaxWait: 5 * time.Second})}
+func fixtureProjectImageGate() outermostGate {
+	return outermostGate{gate: newWriteGate(config.WriteGateConfig{PerProject: 1, MaxQueue: 32, MaxWait: 5 * time.Second})}
 }

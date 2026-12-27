@@ -1,7 +1,6 @@
 package navigation
 
 import (
-	riveradapter "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 )
 
@@ -10,10 +9,4 @@ import (
 // own (P3d spec 2.6).
 func (m *Module) Jobs() []jobs.Job {
 	return []jobs.Job{{Worker: jobs.Register(m.deleteRows)}}
-}
-
-// EnqueuedKinds declares kinds that require a registered request-driven
-// worker.
-func EnqueuedKinds() []string {
-	return []string{riveradapter.DeleteRowsKind}
 }

@@ -65,8 +65,7 @@ func (m otherFoundHolding) HasOtherAdmin(ctx context.Context, workspaceID, userI
 // leave is user's leaving of acme, over workspaces, with project's cascade,
 // identity's profiles and the Authorizer as bootstrap wires them.
 func (r adminRace) leave(ctx context.Context, user uuid.UUID, workspaces workspaceapp.WorkspaceLeaver) error {
-	return workspaceapp.NewLeaveWorkspace(workspaces, workspaceProfiles{profiles: identity.Provide(r.pool).PublicProfiles},
-		cascadeOn(r.pool), authorizerOn(r.pool), postgres.NewTxManager(r.pool, 2*time.Second), clock.System{}).
+	return workspaceapp.NewLeaveWorkspace(workspaceapp.LeaveWorkspaceDeps{Workspaces: workspaces, Profiles: workspaceProfiles{profiles: identity.Provide(r.pool).PublicProfiles}, Projects: cascadeOn(r.pool), Auth: authorizerOn(r.pool), Tx: postgres.NewTxManager(r.pool, 2*time.Second), Clock: clock.System{}}).
 		Execute(shared.WithActor(ctx, shared.Actor{UserID: user}), "acme")
 }
 
@@ -140,8 +139,7 @@ func TestTwoAdminsLeavingLeaveAnAdmin(t *testing.T) {
 // cascade, identity's profiles and the Authorizer as bootstrap wires them,
 // on the system's clock: its time is read when it reads it.
 func (r growthRace) remove(ctx context.Context, members workspaceapp.MemberRemover) error {
-	return workspaceapp.NewRemoveWorkspaceMember(members, workspaceProfiles{profiles: identity.Provide(r.pool).PublicProfiles},
-		cascadeOn(r.pool), r.authorizer(), postgres.NewTxManager(r.pool, 2*time.Second), clock.System{}).
+	return workspaceapp.NewRemoveWorkspaceMember(workspaceapp.RemoveMemberDeps{Members: members, Profiles: workspaceProfiles{profiles: identity.Provide(r.pool).PublicProfiles}, Projects: cascadeOn(r.pool), Auth: r.authorizer(), Tx: postgres.NewTxManager(r.pool, 2*time.Second), Clock: clock.System{}}).
 		Execute(shared.WithActor(ctx, shared.Actor{UserID: r.alice}), r.bobIn)
 }
 

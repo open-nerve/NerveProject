@@ -73,8 +73,7 @@ func TestPublishSnapshotIgnoresPeriodicProgress(t *testing.T) {
 	}
 }
 
-// This kind is deliberately absent from EnqueuedKinds: a new or incorrectly
-// wired request job must remain visible to the refusal/rollback assertions.
+// This kind is no module's: a new or incorrectly wired request job must remain visible to the refusal/rollback assertions.
 type snapshotJobArgs struct {
 	JobKind string `json:"-"`
 	Value   string `json:"value,omitempty"`
@@ -89,7 +88,7 @@ func TestPublishSnapshotKeepsRequestJobs(t *testing.T) {
 	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	w := issueWorld{pool: pool}
-	inserter, err := jobs.NewInserter(pool)
+	inserter, err := jobs.NewInserter(pool, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

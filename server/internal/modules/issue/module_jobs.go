@@ -14,8 +14,3 @@ type LinkCrawler = app.LinkCrawler
 func (m *Module) Jobs() []jobs.Job {
 	return []jobs.Job{riveradapter.TrimVersionsJob(m.trimVersions, m.trimVersionsInterval), riveradapter.AutoArchiveJob(m.autoArchive, m.autoArchiveInterval), riveradapter.CrawlLinkJob(m.crawlLink), {Worker: jobs.Register(m.deleteRows)}}
 }
-
-// EnqueuedKinds declares kinds that require a registered request-driven worker.
-func EnqueuedKinds() []string {
-	return []string{riveradapter.CrawlLinkKind, riveradapter.DeleteRowsKind}
-}

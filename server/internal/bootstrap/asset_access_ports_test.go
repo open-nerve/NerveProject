@@ -145,7 +145,7 @@ func TestAssetHostRouting(t *testing.T) {
 func TestAssetAndIssueShareWriteGate(t *testing.T) {
 	t.Parallel()
 	gate := newWriteGate(config.WriteGateConfig{PerProject: 1, MaxQueue: 0, MaxWait: time.Second})
-	files := forAssetWrites(gate)
+	files := outermostGate{gate: gate}
 	id := uuid.New()
 	leave, err := gate.Enter(t.Context(), id)
 	if err != nil {

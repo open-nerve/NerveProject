@@ -486,7 +486,7 @@ func TestIssueDraftDirectoryPorts(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := &fakeWorkspaceDirectory{names: map[uuid.UUID]string{wid: "acme"}, workspaces: map[string]workspace.DirectoryEntry{"acme": {ID: wid}}}
-	w := issueWorkspaces{directory: dir}
+	w := workspaceIDs{directory: dir}
 	found, err := w.ShareWorkspaceByID(ctx, wid)
 	if err != nil || !found || !slices.Equal(dir.asked, []string{"share by id acme"}) {
 		t.Fatalf("found=%v err=%v calls=%v", found, err, dir.asked)

@@ -8,4 +8,3 @@ import (
 func (m *Module) Jobs() []jobs.Job {
 	return []jobs.Job{riveradapter.CleanupJob(m.cleanup, m.cleanupInterval, m.cleanupBudget), riveradapter.DeleteScopeJob(m.deleteScope, m.cleanupBudget)}
 }
-func EnqueuedKinds() []string { return []string{riveradapter.DeleteScopeKind} }

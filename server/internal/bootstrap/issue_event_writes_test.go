@@ -53,7 +53,7 @@ func issueEventRoute(t *testing.T, w issueWorld, c interface{ Now() time.Time },
 
 func issueEventRouteFor(t *testing.T, w issueWorld, c interface{ Now() time.Time }, received *[]shared.Event, fail *error, types []string, inspect func(context.Context, shared.Event) error) moduleRoute {
 	t.Helper()
-	client, err := jobs.NewInserter(w.pool)
+	client, err := jobs.NewInserter(w.pool, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

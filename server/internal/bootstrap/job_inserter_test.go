@@ -43,7 +43,7 @@ func TestInserterCommitRollback(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = observer.Close(context.Background()) })
-			client, err := jobs.NewInserter(pool)
+			client, err := jobs.NewInserter(pool, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

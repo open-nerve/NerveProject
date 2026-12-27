@@ -12,27 +12,16 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/access"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
-	assetapp "github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/audit"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
-	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
-	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
-	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
-	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
-	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/buildinfo"
-	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
-	"github.com/open-nerve/NerveProject/server/internal/platform/outbound"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/ratelimit"
-	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -81,94 +70,20 @@ type app struct {
 // newApp wires the server described by cfg around the given migrations and
 // built web frontend. close releases it.
 func newApp(ctx context.Context, cfg config.Config, logger *slog.Logger, migrationFiles, webFiles fs.FS) (*app, error) {
-	return newAppWithPoolFactory(ctx, cfg, logger, migrationFiles, webFiles, postgres.NewPool)
+	return newAppWith(ctx, cfg, logger, migrationFiles, webFiles, appFactories{pool: postgres.NewPool, assets: newAssets})
 }
 
-// newAppWithPoolFactory preserves one composition and the app's pool ownership.
-func newAppWithPoolFactory(ctx context.Context, cfg config.Config, logger *slog.Logger, migrationFiles, webFiles fs.FS, factory func(context.Context, config.DatabaseConfig) (*pgxpool.Pool, error)) (*app, error) {
-	return newAppWithFactories(ctx, cfg, logger, migrationFiles, webFiles, appFactories{pool: factory, assets: newAssets})
-}
-
-// Each factory transfers one explicit resource to the app. This keeps the same
-// composition and cleanup path for normal startup and later constructor errors.
+// appFactories open the two resources the app owns, each its own but for
+// tests.
 type appFactories struct {
 	pool   func(context.Context, config.DatabaseConfig) (*pgxpool.Pool, error)
 	assets func(context.Context, config.FilesConfig, *identity.Keys, *slog.Logger) (assetComponents, error)
 }
 
-// wiring carries the values newAppWithFactories's steps hand one another.
-// newAppWithFactories fills the first group, the webhook module's sealer and
-// outbound client among them; app_ports.go's provide,
-// dispatchEvents and share the next three; app_modules.go's modules the
-// last; app_serve.go's schedule and route give the modules' jobs and routes
-// to the app.
-type wiring struct {
-	cfg           config.Config
-	logger        *slog.Logger
-	pool          *pgxpool.Pool
-	keys          *identity.Keys
-	invitations   identity.MAC
-	assets        assetComponents
-	limiter       *ratelimit.Limiter
-	businessClock clock.Offset
-	tx            transactions
-	// The webhook module's sealer of its secrets and its own instance of the
-	// outbound client, which the link preview never gets (M8 P2b spec §2.10).
-	webhookSealer   identity.Sealer
-	webhookOutbound *outbound.Client
-
-	// provide: the adapters each module offers the others, and what is
-	// built from them alone.
-	identityPorts     identity.Provided
-	assetPorts        asset.Provided
-	workspacePorts    workspace.Provided
-	projectPorts      project.Provided
-	issuePorts        issue.Provided
-	planningPorts     planning.Provided
-	notificationPorts notification.Provided
-	navigationPorts   navigation.Provided
-	webhookPorts      webhook.Provided
-	auditPorts        audit.Provided
-	imageBindings     asset.ImageBindings
-	imageReader       asset.ImageReader
-	assetPurger       *assetapp.Purger
-	authorizer        shared.Authorizer
-	decider           *access.Decider
-	readable          *access.ReadableProjects
-
-	// dispatchEvents: the job inserter and the dispatcher on it.
-	inserter jobInserter
-	events   *dispatcher
-
-	// share: what more than one module takes.
-	projectWrites writeGate
-	previews      linkPreviews
-	deletions     *rowdeletion.Runner
-
-	// modules: the modules, in the order modules builds them.
-	issues *issue.Module
-	plans  *planning.Module
-	notes  *notification.Module
-	views  *navigation.Module
-	proj   *project.Module
-	hooks  *webhook.Module
-	ws     *workspace.Module
-	ident  *identity.Module
-	files  *asset.Module
-	calls  *audit.Module
-}
-
-// newAppWithFactories builds the app step by step, keeping eight orders:
-// (1) every module's Provide before any module's New (wire: provide,
-// dispatchEvents and share before modules); (2) planning after issue, (3)
-// webhook after issue, planning and project, (4) project before
-// workspace, (5) workspace before identity and (6) asset after issue,
-// project and workspace (modules); (7) the order of the purge's modules,
-// of the jobs and their kinds (schedule) and of the routes (route); (8)
-// the cleanup of each failure: none before the pool, the pool's close when
-// the migrator fails, and once the app exists its close, here, as soon as
-// a step fails, so nothing after it is built.
-func newAppWithFactories(ctx context.Context, cfg config.Config, logger *slog.Logger, migrationFiles, webFiles fs.FS, factories appFactories) (*app, error) {
+// newAppWith builds the app: its signing key and the keys derived from it
+// before anything is opened, the pool and the migrator, then the rest
+// (build). A failure leaves nothing open.
+func newAppWith(ctx context.Context, cfg config.Config, logger *slog.Logger, migrationFiles, webFiles fs.FS, factories appFactories) (*app, error) {
 	signingKey, err := readSigningKey(cfg.Auth.JWT.PrivateKeyFile)
 	if err != nil {
 		return nil, err
@@ -202,52 +117,59 @@ func newAppWithFactories(ctx context.Context, cfg config.Config, logger *slog.Lo
 		pool.Close()
 		return nil, err
 	}
-	a := &app{cfg: cfg, logger: logger, pool: pool, migrator: migrator, poolCloseTimeout: poolCloseTimeout, callLogStopTimeout: callLogStopTimeout}
-	assets, err := factories.assets(ctx, cfg.Files, keys, logger)
-	a.assetClose = assets.close
+	a := &app{cfg: cfg, logger: logger, pool: pool, migrator: migrator,
+		poolCloseTimeout: poolCloseTimeout, callLogStopTimeout: callLogStopTimeout, callFlushEvery: audit.FlushInterval}
+	storage, err := factories.assets(ctx, cfg.Files, keys, logger)
+	a.assetClose = storage.close
+	if err == nil {
+		err = a.build(keys, invitations, webhookSealer, storage, webFiles)
+	}
 	if err != nil {
-		a.close()
-		return nil, err
-	}
-	outboundClient, err := newOutbound(cfg, buildinfo.Get().Version)
-	if err != nil {
-		a.close()
-		return nil, err
-	}
-	// The webhook instance, from its own allow list, beside the link
-	// preview's (M8 P2b spec §2.10): one the fixed deny table overlaps
-	// stops the app here.
-	webhookOutbound, err := newWebhookOutbound(cfg)
-	if err != nil {
-		a.close()
-		return nil, err
-	}
-	// Every rate-limit bucket lives on this limiter (M2 design 3.10). It reads
-	// time.Now, not the Clock: the monotonic reading keeps a step of the wall
-	// clock from filling or draining the buckets.
-	limiter := ratelimit.New(time.Now)
-	businessClock := newClock(cfg)
-	tx := newTransactions(pool, cfg.Database)
-
-	// The modules in two steps (M3 design 6.6): first the adapters each
-	// offers the others, built from the pool alone; then the modules, each
-	// with every port it needs, so no construction waits on another.
-	w := &wiring{cfg: cfg, logger: logger, pool: pool, keys: keys, invitations: invitations, assets: assets, limiter: limiter, businessClock: businessClock, tx: tx,
-		webhookSealer: webhookSealer, webhookOutbound: webhookOutbound}
-	if err = w.wire(outboundClient); err != nil {
-		a.close()
-		return nil, err
-	}
-	a.callLog, a.callFlushEvery = w.calls, audit.FlushInterval
-	if err = a.schedule(w); err != nil {
-		a.close()
-		return nil, err
-	}
-	if err = a.route(w, webFiles); err != nil {
 		a.close()
 		return nil, err
 	}
 	return a, nil
+}
+
+// build composes the modules and gives the app what it runs: its jobs, its
+// router and the call log.
+func (a *app) build(keys *identity.Keys, invitations identity.MAC, webhookSealer identity.Sealer, storage assetComponents, webFiles fs.FS) error {
+	previewClient, err := newOutbound(a.cfg, buildinfo.Get().Version)
+	if err != nil {
+		return err
+	}
+	// The webhook instance, from its own allow list, beside the link
+	// preview's (M8 P2b spec §2.10): one the fixed deny table overlaps
+	// stops the app here.
+	webhookOutbound, err := newWebhookOutbound(a.cfg)
+	if err != nil {
+		return err
+	}
+	c, err := compose(base{
+		a.cfg, a.logger, a.pool, keys, invitations, storage,
+		// Every rate-limit bucket lives on this limiter (M2 design 3.10). It
+		// reads time.Now, not the Clock: the monotonic reading keeps a step of
+		// the wall clock from filling or draining the buckets.
+		ratelimit.New(time.Now),
+		newClock(a.cfg), newTransactions(a.pool, a.cfg.Database),
+		newLinkPreviews(previewClient, a.logger), webhookSealer, webhookOutbound,
+	})
+	if err != nil {
+		return err
+	}
+	m, err := c.modules()
+	if err != nil {
+		return err
+	}
+	a.callLog = m.audit
+	all := m.served(asset.TransferLimiters{
+		Upload: bucket(c.limiter, "file_upload", a.cfg.Files.UploadRate),
+		Read:   bucket(c.limiter, "file_read", a.cfg.Files.ReadRate),
+	})
+	if a.jobs, err = c.schedule(all); err != nil {
+		return err
+	}
+	return a.route(c, m, all, webFiles)
 }
 
 // run applies pending migrations when database.auto_migrate is on, and

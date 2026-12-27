@@ -16,9 +16,6 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
-	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
-	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
-	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
@@ -237,7 +234,7 @@ func TestIssueDeletionEventsCascade(t *testing.T) {
 			// The preparation app has stopped, so no unobserved worker can consume
 			// this test's deletion jobs. The assertion pool outlives both runners.
 			cfg := testConfig(t, dbURL, false)
-			client, err := jobs.NewInserter(pool)
+			client, err := jobs.NewInserter(pool, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -256,8 +253,7 @@ func TestIssueDeletionEventsCascade(t *testing.T) {
 			}
 			runner, err := jobs.New(pool, jobs.Config{ShutdownTimeout: cfg.Jobs.ShutdownTimeout,
 				Logger: slog.New(slog.DiscardHandler), Queues: map[string]int{river.QueueDefault: cfg.Jobs.DefaultWorkers, "periodic": cfg.Jobs.PeriodicWorkers}}, slices.Concat(module.Jobs(), []jobs.Job{assetDeletionJobForTest(pool, cfg)}, planningDeletionJobsForTest(pool, cfg), notificationJobsForTest(pool, cfg),
-				navigationDeletionJobsForTest(pool, cfg)), slices.Concat(issue.EnqueuedKinds(), []string{"asset.delete_scope"}, planning.EnqueuedKinds(), notification.EnqueuedKinds(),
-				navigation.EnqueuedKinds()))
+				navigationDeletionJobsForTest(pool, cfg)), river.NewWorkers())
 			if err != nil {
 				t.Fatal(err)
 			}

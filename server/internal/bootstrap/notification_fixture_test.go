@@ -148,7 +148,7 @@ func notificationDeps(pool *pgxpool.Pool, cfg config.Config) notification.Deps {
 		Projects: notificationProjects{names: projects.NotificationNames}, Readers: notificationReaders{decider: decider},
 		JobTx: tx.jobs, RuntimeNow: time.Now, Logger: slog.New(slog.DiscardHandler),
 		Deletions:  newDeletions(tx, cfg.Cleanup),
-		Workspaces: notificationWorkspaces{directory: workspaces.WorkspaceDirectory}, Authorizer: authorizer,
+		Workspaces: workspaceIDs{directory: workspaces.WorkspaceDirectory}, Authorizer: authorizer,
 		Readable:  notificationReadable{readable: readable},
 		IssueRefs: notificationIssueRefs{issues: issues.IssueRefs, projects: projects.NotificationIdentifiers},
 		Clock:     newClock(cfg), ReadTx: tx.snapshots, Tx: tx.requests}

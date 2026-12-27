@@ -74,9 +74,8 @@ func purgeTables(t *testing.T, pool *pgxpool.Pool) []string {
 // wiredPurge are the modules the app's purge goes through (purgeModules), on
 // pool.
 func wiredPurge(pool *pgxpool.Pool) []purgeModule {
-	w := &wiring{pool: pool, tx: newTransactions(pool, config.DatabaseConfig{CommitTimeout: 5 * time.Second, LockTimeout: 5 * time.Second})}
-	w.provide()
-	return w.purgeModules()
+	return composition{base: base{pool: pool, tx: newTransactions(pool, config.DatabaseConfig{CommitTimeout: 5 * time.Second, LockTimeout: 5 * time.Second})},
+		ports: provide(pool)}.purgeModules()
 }
 
 // providedPurgeTables are the tables the app's purge cleans.

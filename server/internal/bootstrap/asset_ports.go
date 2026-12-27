@@ -2,14 +2,12 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 )
 
 type assetWorkspaceLocks struct{ parents workspace.AssetParents }
@@ -36,16 +34,6 @@ func (l assetProjectLocks) LockMany(ctx context.Context, ids []uuid.UUID) ([]uui
 		out = append(out, id)
 	}
 	return sortedAssetParents(out), nil
-}
-
-type assetWriteGate struct{ gate writeGate }
-
-func forAssetWrites(g writeGate) assetWriteGate { return assetWriteGate{gate: g} }
-func (g assetWriteGate) Enter(ctx context.Context, ids ...uuid.UUID) (func(), error) {
-	if _, nested := postgres.Tx(ctx); nested {
-		return nil, errors.New("asset operation cannot join an existing transaction")
-	}
-	return g.gate.Enter(ctx, ids...)
 }
 
 func sortedAssetParents(ids []uuid.UUID) []uuid.UUID {

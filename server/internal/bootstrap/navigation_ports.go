@@ -9,7 +9,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -28,27 +27,6 @@ func (p navigationProjects) Facts(ctx context.Context, id uuid.UUID) (navigation
 func (p navigationProjects) Share(ctx context.Context, id uuid.UUID) (navigation.ProjectFacts, bool, error) {
 	f, found, err := p.projects.ShareNavigation(ctx, id)
 	return navigation.ProjectFacts(f), found, err
-}
-
-// navigationWorkspaces is workspace's WorkspaceDirectory as navigation's
-// Workspaces: the same read and locks, the workspace's id alone.
-type navigationWorkspaces struct {
-	directory workspace.WorkspaceDirectory
-}
-
-func (d navigationWorkspaces) WorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
-	w, found, err := d.directory.WorkspaceBySlug(ctx, slug)
-	return w.ID, found, err
-}
-
-func (d navigationWorkspaces) ShareWorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
-	w, found, err := d.directory.ShareWorkspaceBySlug(ctx, slug)
-	return w.ID, found, err
-}
-
-func (d navigationWorkspaces) ShareWorkspaceByID(ctx context.Context, id uuid.UUID) (bool, error) {
-	_, found, err := d.directory.ShareWorkspaceByID(ctx, id)
-	return found, err
 }
 
 // navigationReadable is access's ReadableProjects as navigation's Readable

@@ -71,7 +71,7 @@ func runProbe(t *testing.T, maxAttempts int, work func(context.Context, *river.J
 	cfg.ShutdownTimeout = 100 * time.Millisecond
 	cfg.Logger = slog.New(slog.NewJSONHandler(p.logs, nil))
 	var err error
-	if p.runner, err = New(p.pool, cfg, []Job{{Worker: Register(&eagerWorker{probeWorker{work: work}})}}, []string{"jobs_test.probe"}); err != nil {
+	if p.runner, err = New(p.pool, cfg, []Job{{Worker: Register(&eagerWorker{probeWorker{work: work}})}}, river.NewWorkers()); err != nil {
 		t.Fatal(err)
 	}
 	inserted, err := p.runner.client.(*river.Client[pgx.Tx]).Insert(context.Background(), probeArgs{}, &river.InsertOpts{MaxAttempts: maxAttempts})

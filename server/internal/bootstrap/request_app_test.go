@@ -77,7 +77,7 @@ func (r *requestQueries) pool(ctx context.Context, cfg config.DatabaseConfig) (*
 }
 func startObservedApp(t *testing.T, cfg config.Config, r *requestQueries) string {
 	t.Helper()
-	a, err := newAppWithPoolFactory(t.Context(), cfg, slog.New(slog.DiscardHandler), migrations.FS(), testWebUI, r.pool)
+	a, err := newAppWith(t.Context(), cfg, slog.New(slog.DiscardHandler), migrations.FS(), testWebUI, appFactories{pool: r.pool, assets: newAssets})
 	if err != nil {
 		t.Fatal(err)
 	}

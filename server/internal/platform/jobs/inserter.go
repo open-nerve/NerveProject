@@ -14,9 +14,12 @@ import (
 // the pool or any worker lifecycle.
 type Inserter struct{ client *river.Client[pgx.Tx] }
 
-// NewInserter creates an insert-only client: no workers, queues or Start.
-func NewInserter(pool *pgxpool.Pool) (*Inserter, error) {
-	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{})
+// NewInserter creates an insert-only client: no queues or Start. It refuses a
+// job of a kind that none of workers works, which would wait there for ever:
+// they are the runner's, which New registers before the first insert. Nil
+// workers let every kind in.
+func NewInserter(pool *pgxpool.Pool, workers *river.Workers) (*Inserter, error) {
+	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{Workers: workers})
 	if err != nil {
 		return nil, fmt.Errorf("create the jobs inserter: %w", err)
 	}

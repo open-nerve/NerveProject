@@ -44,13 +44,13 @@ func TestIssueProjectsConvertsProjectIdentifiers(t *testing.T) {
 	}
 }
 
-// issueWorkspaces hands issue workspace's answer to its read without a
+// workspaceIDs hands issue workspace's answer to its read without a
 // lock: the workspace's id, found and the error as they came.
 func TestIssueWorkspacesConvertsWorkspacesAnswer(t *testing.T) {
 	t.Parallel()
 	acme := workspace.DirectoryEntry{ID: uuid.NewV7(), Timezone: "Asia/Shanghai"}
 	fake := &fakeWorkspaceDirectory{workspaces: map[string]workspace.DirectoryEntry{"acme": acme}}
-	d := issueWorkspaces{directory: fake}
+	d := workspaceIDs{directory: fake}
 	ctx := context.Background()
 	if id, found, err := d.WorkspaceBySlug(ctx, "acme"); err != nil || !found || id != acme.ID {
 		t.Errorf("WorkspaceBySlug(acme) = %s, %v, %v; want %s, found", id, found, err, acme.ID)

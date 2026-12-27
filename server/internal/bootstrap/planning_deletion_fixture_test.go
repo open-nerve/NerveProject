@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
-	"log/slog"
 	"slices"
 	"testing"
 	"time"
@@ -11,13 +10,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/riverqueue/river"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	planningriver "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
@@ -140,40 +137,22 @@ func waitPlanningDeletion(t *testing.T, pool *pgxpool.Pool, project uuid.UUID) {
 	})
 }
 
-// The planning module declares its request kinds and registers their
-// workers, with no periodic schedule, and the freeze's worker with its
-// schedule, which is no request kind (M6 P4 spec 2.5); leaving a request
-// worker out fails the registration.
-func TestNewAppPlanningJobCatalog(t *testing.T) {
+// The freeze runs when the server starts, then every planning.freeze_interval
+// (M6 P4 spec 2.5).
+func TestTheFreezesSchedule(t *testing.T) {
 	t.Parallel()
-	kinds := []string{"planning.crawl_link", "planning.delete_rows"}
-	if got := planning.EnqueuedKinds(); !slices.Equal(got, kinds) {
-		t.Fatalf("enqueued kinds=%v; want %v", got, kinds)
-	}
-	pool, err := postgres.NewPool(t.Context(), config.DatabaseConfig{URL: unreachableDB, MaxConns: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
-	module := planning.New(planning.Deps{Pool: pool, Deletions: newDeletions(newTransactions(pool, testDatabaseConfig), testCleanupConfig), FreezeInterval: 7 * time.Second})
-	definitions := module.Jobs()
-	requests := slices.DeleteFunc(slices.Clone(definitions), func(j jobs.Job) bool { return j.Periodic != nil })
-	if len(definitions) != 3 || len(requests) != 2 || slices.ContainsFunc(definitions, func(j jobs.Job) bool { return j.Worker == nil }) {
-		t.Fatalf("planning jobs=%+v; want the crawl and the deletion workers alone and the freeze's worker on its schedule", definitions)
-	}
-	i := slices.IndexFunc(definitions, func(j jobs.Job) bool { return j.Periodic != nil })
-	if p := definitions[i].Periodic; p.Args.Kind() != "planning.freeze_cycles" || p.ID != "planning.freeze_cycles" || p.Interval != 7*time.Second ||
-		!p.RunOnStart || p.MaxAttempts != 1 {
-		t.Fatalf("the freeze's schedule = %+v; want planning.freeze_cycles every planning.freeze_interval on the periodic queue, at start too", p)
-	}
-	cfg := jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, Logger: slog.New(slog.DiscardHandler)}
-	if _, err := jobs.New(pool, cfg, definitions, kinds); err != nil {
-		t.Fatalf("module request worker registration: %v", err)
-	}
-	for _, kind := range kinds {
-		if _, err := jobs.New(pool, cfg, nil, []string{kind}); err == nil {
-			t.Fatalf("%s declared without its worker registered", kind)
+	var schedules []jobs.PeriodicSpec
+	for _, j := range planning.New(planning.Deps{Deletions: newDeletions(newTransactions(nil, testDatabaseConfig), testCleanupConfig), FreezeInterval: 7 * time.Second}).Jobs() {
+		if j.Periodic != nil {
+			schedules = append(schedules, *j.Periodic)
 		}
+	}
+	if len(schedules) != 1 {
+		t.Fatalf("the module's schedules %+v, want the freeze's alone", schedules)
+	}
+	if p := schedules[0]; p.Args.Kind() != "planning.freeze_cycles" || p.ID != "planning.freeze_cycles" || p.Interval != 7*time.Second ||
+		!p.RunOnStart || p.MaxAttempts != 1 {
+		t.Fatalf("the freeze's schedule = %+v; want planning.freeze_cycles every planning.freeze_interval, at start too", p)
 	}
 }
 
