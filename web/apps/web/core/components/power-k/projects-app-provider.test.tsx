@@ -28,7 +28,7 @@ vi.mock("@/hooks/store/use-power-k", () => ({
       setActivePage: ui.setPage,
     },
 }));
-vi.mock("./config/commands", () => ({ useProjectsAppPowerKCommands: () => [] }));
+vi.mock("./config/registered-commands", () => ({ RegisteredCommands: () => null }));
 vi.mock("./global-shortcuts", () => ({ GlobalShortcutsProvider: () => <span data-shortcuts /> }));
 vi.mock("./ui/modal/commands-list", () => ({ ProjectsAppPowerKCommandsList: () => null }));
 vi.mock("./ui/modal/wrapper", () => ({ ProjectsAppPowerKModalWrapper: () => <span data-palette /> }));

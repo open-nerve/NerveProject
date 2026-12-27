@@ -83,7 +83,7 @@ describe("the shortcuts of the commands", () => {
     ran = [];
     opened = 0;
     const registry = new PowerKCommandRegistry();
-    registry.registerMultiple([
+    registry.register([
       command("help", { modifierShortcut: "cmd+/" }),
       command("copy id", { modifierShortcut: "cmd+." }),
       command("copy url", { modifierShortcut: "cmd+shift+," }),
@@ -201,6 +201,43 @@ describe("the shortcuts of the commands", () => {
       expect(press({ key: "i" })).toEqual({ ran: ["assign to me"], prevented: true });
     }
   );
+
+  it("runs a command by the key pressed right after a wrong one: by itself, and in a row begun anew", () => {
+    const runs = (...keys: string[]) => keys.map((key) => press({ key }).ran).flat();
+    expect(runs("x", "i")).toEqual(["assign to me"]);
+    expect(runs("g", "x", "i")).toEqual(["assign to me"]);
+    expect(runs("g", "x", "g", "h")).toEqual(["go home"]);
+    // the wrong key may be the one that begins the row, or the one that runs by itself
+    expect(runs("g", "g", "h")).toEqual(["go home"]);
+    expect(runs("g", "i")).toEqual(["assign to me"]);
+    expect(runs("i", "h")).toEqual(["assign to me"]);
+  });
+
+  it("takes no part in a keydown that names no key, as the browser's autofill sends one", () => {
+    expect(() => handler.handleKeyDown(new Event("keydown") as KeyboardEvent)).not.toThrow();
+  });
+
+  it("leaves the keys to whatever is edited, however it says so, and to what is in it", () => {
+    for (const written of ["true", "TRUE", "", "plaintext-only"]) {
+      const editable = document.createElement("div");
+      editable.setAttribute("contenteditable", written);
+      const link = editable.appendChild(document.createElement("a"));
+      document.body.append(editable);
+      onTestFinished(() => editable.remove());
+      for (const target of [editable, link])
+        expect(press({ key: "i" }, target), `contenteditable="${written}"`).toEqual({ ran: [], prevented: false });
+    }
+  });
+
+  it("hears the keys pressed on what is not edited, a control in an editor too", () => {
+    const editable = document.createElement("div");
+    editable.setAttribute("contenteditable", "true");
+    const control = editable.appendChild(document.createElement("button"));
+    control.setAttribute("contenteditable", "false");
+    document.body.append(editable);
+    onTestFinished(() => editable.remove());
+    expect(press({ key: "i" }, control)).toEqual({ ran: ["assign to me"], prevented: true });
+  });
 
   it.each(["dialog", "menu", "listbox"])(
     "leaves an open %s the letters pressed in it, with Shift or without, and runs what Ctrl or Cmd is held for",

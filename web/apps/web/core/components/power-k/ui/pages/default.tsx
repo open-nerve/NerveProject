@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
+import { observer } from "mobx-react";
 // hooks
 import { usePowerK } from "@/hooks/store/use-power-k";
 // local imports
@@ -16,7 +16,7 @@ type Props = {
   onCommandSelect: (command: TPowerKCommandConfig) => void;
 };
 
-export function PowerKModalDefaultPage(props: Props) {
+export const PowerKModalDefaultPage = observer(function PowerKModalDefaultPage(props: Props) {
   const { context, onCommandSelect } = props;
   // store hooks
   const { commandRegistry } = usePowerK();
@@ -24,4 +24,4 @@ export function PowerKModalDefaultPage(props: Props) {
   const commands = commandRegistry.getVisibleCommands(context).filter((command) => !command.isShortcutOnly);
 
   return <CommandRenderer context={context} commands={commands} onCommandSelect={onCommandSelect} />;
-}
+});

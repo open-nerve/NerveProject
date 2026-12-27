@@ -301,7 +301,7 @@ it.each([
 /** The keys of the page, heard by the palette's shortcuts over the work item's commands, until the test ends. */
 function hearShortcuts() {
   const registry = new PowerKCommandRegistry();
-  registry.registerMultiple(commands);
+  registry.register(commands);
   const handler = new ShortcutHandler(
     registry,
     () => ctx,
