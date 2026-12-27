@@ -42,16 +42,16 @@ func (q *Queries) SetParents(ctx context.Context, arg SetParentsParams) (int64, 
 }
 
 const subIssueCounts = `-- name: SubIssueCounts :many
-SELECT parent_id::uuid AS parent_id, count(*)::int AS all_count,
-       (count(*) FILTER (WHERE created_by_id = $1::uuid))::int AS own_count
-FROM issues
-WHERE parent_id = ANY ($2::uuid[]) AND deleted_at IS NULL AND archived_at IS NULL
-GROUP BY parent_id
+SELECT c.parent_id::uuid AS parent_id, count(*)::int AS all_count,
+       (count(*) FILTER (WHERE (NOT true OR c.created_by_id = $1::uuid)))::int AS own_count
+FROM issues c
+WHERE c.parent_id = ANY ($2::uuid[]) AND c.deleted_at IS NULL AND c.archived_at IS NULL
+GROUP BY c.parent_id
 `
 
 type SubIssueCountsParams struct {
-	Actor uuid.UUID
-	Ids   []uuid.UUID
+	ActorID uuid.UUID
+	Ids     []uuid.UUID
 }
 
 type SubIssueCountsRow struct {
@@ -61,10 +61,11 @@ type SubIssueCountsRow struct {
 }
 
 // For each of the work items ids that has any, the number of its undeleted, unarchived direct sub-items, and of those
-// the account actor created (M4 design 3.9): a work item's sub_issues_count as its reader sees it. Read without a lock,
+// those a caller who sees only his own is shown (the guest rule, domain.HiddenFrom; M4 design 3.9): a work item's
+// sub_issues_count as its reader sees it, whichever his grant on its project makes him. Read without a lock,
 // or under the project's lock of the write that answers. issues_parent_id_idx serves it.
 func (q *Queries) SubIssueCounts(ctx context.Context, arg SubIssueCountsParams) ([]SubIssueCountsRow, error) {
-	rows, err := q.db.Query(ctx, subIssueCounts, arg.Actor, arg.Ids)
+	rows, err := q.db.Query(ctx, subIssueCounts, arg.ActorID, arg.Ids)
 	if err != nil {
 		return nil, err
 	}
@@ -96,13 +97,14 @@ SELECT i.id, i.workspace_id, i.project_id, i.sequence_id, i.name, i.state_id, i.
        (SELECT count(*) FROM issue_links l WHERE l.issue_id=i.id AND l.deleted_at IS NULL)::bigint AS link_count
 FROM issues i LEFT JOIN cycle_issues ci ON ci.issue_id = i.id AND ci.deleted_at IS NULL
 WHERE i.parent_id = $1::uuid AND i.deleted_at IS NULL AND i.archived_at IS NULL
-  AND ($2::uuid IS NULL OR i.created_by_id = $2::uuid)
+  AND (NOT $2::boolean OR i.created_by_id = $3::uuid)
 ORDER BY i.created_at, i.id
 `
 
 type SubIssuesParams struct {
-	ParentID  uuid.UUID
-	CreatedBy *uuid.UUID
+	ParentID uuid.UUID
+	OwnOnly  bool
+	ActorID  uuid.UUID
 }
 
 type SubIssuesRow struct {
@@ -131,10 +133,10 @@ type SubIssuesRow struct {
 }
 
 // The undeleted, unarchived work items directly under the work item parent_id, each as IssueSummaries reads it, those the
-// account created_by created when it is given, in the order of their creation (M4 design 3.4, 3.9): listSubIssues',
+// caller created alone when he sees only his own, in the order of their creation (M4 design 3.4, 3.9): listSubIssues',
 // read without a lock. issues_parent_id_idx serves it.
 func (q *Queries) SubIssues(ctx context.Context, arg SubIssuesParams) ([]SubIssuesRow, error) {
-	rows, err := q.db.Query(ctx, subIssues, arg.ParentID, arg.CreatedBy)
+	rows, err := q.db.Query(ctx, subIssues, arg.ParentID, arg.OwnOnly, arg.ActorID)
 	if err != nil {
 		return nil, err
 	}

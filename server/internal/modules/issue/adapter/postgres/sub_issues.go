@@ -14,7 +14,7 @@ import (
 // of the work items ids that has any, all of them and those the account
 // actor created (M4 design 3.9).
 func (s *Store) SubIssueCounts(ctx context.Context, actor uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]app.SubIssueCount, error) {
-	rows, err := s.queries(ctx).SubIssueCounts(ctx, gen.SubIssueCountsParams{Actor: actor, Ids: ids})
+	rows, err := s.queries(ctx).SubIssueCounts(ctx, gen.SubIssueCountsParams{ActorID: actor, Ids: ids})
 	if err != nil {
 		return nil, fmt.Errorf("count the sub-items of %d work items: %w", len(ids), err)
 	}
@@ -29,7 +29,8 @@ func (s *Store) SubIssueCounts(ctx context.Context, actor uuid.UUID, ids []uuid.
 // work item parent, those the account by created when by is not nil, in
 // the order of their creation (M4 design 3.9).
 func (s *Store) SubIssues(ctx context.Context, parent uuid.UUID, by *uuid.UUID) ([]domain.IssueSummary, error) {
-	rows, err := s.queries(ctx).SubIssues(ctx, gen.SubIssuesParams{ParentID: parent, CreatedBy: by})
+	ownOnly, actor := onlyThoseOf(by)
+	rows, err := s.queries(ctx).SubIssues(ctx, gen.SubIssuesParams{ParentID: parent, OwnOnly: ownOnly, ActorID: actor})
 	if err != nil {
 		return nil, fmt.Errorf("read the sub-items of work item %s: %w", parent, err)
 	}

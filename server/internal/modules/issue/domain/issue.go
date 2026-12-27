@@ -133,7 +133,8 @@ func (i IssueSummary) HiddenFrom(actor uuid.UUID, ownOnly bool) bool {
 // its project is ownOnly. The project's guest who sees only his own work
 // items does not see one another created, nor one whose creator is not known;
 // it hides nothing from any other caller. The module's statements that choose
-// a caller's work items themselves say the same in SQL.
+// a caller's work items themselves say the same in SQL, in the one spelling
+// the postgres adapter's guest_rule_test.go holds them, and this, to.
 func HiddenFrom(creator *uuid.UUID, actor uuid.UUID, ownOnly bool) bool {
 	return ownOnly && !createdBy(creator, actor)
 }

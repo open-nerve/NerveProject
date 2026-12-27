@@ -13,10 +13,9 @@ import (
 func (s *Store) Activities(ctx context.Context, issueID, actorID uuid.UUID, projects []app.VisibleProject, after *domain.RowCursor, limit int) ([]app.ActivityRecord, error) {
 	p := gen.ActivitiesParams{IssueID: issueID, ActorID: actorID, PageLimit: int32(limit), ProjectIds: []uuid.UUID{}, OwnOnlyProjectIds: []uuid.UUID{}}
 	for _, project := range projects {
+		p.ProjectIds = append(p.ProjectIds, project.ID)
 		if project.OwnOnly {
 			p.OwnOnlyProjectIds = append(p.OwnOnlyProjectIds, project.ID)
-		} else {
-			p.ProjectIds = append(p.ProjectIds, project.ID)
 		}
 	}
 	if after != nil {

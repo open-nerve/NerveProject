@@ -1,16 +1,17 @@
 -- name: SubIssueCounts :many
 -- For each of the work items ids that has any, the number of its undeleted, unarchived direct sub-items, and of those
--- the account actor created (M4 design 3.9): a work item's sub_issues_count as its reader sees it. Read without a lock,
+-- those a caller who sees only his own is shown (the guest rule, domain.HiddenFrom; M4 design 3.9): a work item's
+-- sub_issues_count as its reader sees it, whichever his grant on its project makes him. Read without a lock,
 -- or under the project's lock of the write that answers. issues_parent_id_idx serves it.
-SELECT parent_id::uuid AS parent_id, count(*)::int AS all_count,
-       (count(*) FILTER (WHERE created_by_id = sqlc.arg(actor)::uuid))::int AS own_count
-FROM issues
-WHERE parent_id = ANY (sqlc.arg(ids)::uuid[]) AND deleted_at IS NULL AND archived_at IS NULL
-GROUP BY parent_id;
+SELECT c.parent_id::uuid AS parent_id, count(*)::int AS all_count,
+       (count(*) FILTER (WHERE (NOT true OR c.created_by_id = sqlc.arg(actor_id)::uuid)))::int AS own_count
+FROM issues c
+WHERE c.parent_id = ANY (sqlc.arg(ids)::uuid[]) AND c.deleted_at IS NULL AND c.archived_at IS NULL
+GROUP BY c.parent_id;
 
 -- name: SubIssues :many
 -- The undeleted, unarchived work items directly under the work item parent_id, each as IssueSummaries reads it, those the
--- account created_by created when it is given, in the order of their creation (M4 design 3.4, 3.9): listSubIssues',
+-- caller created alone when he sees only his own, in the order of their creation (M4 design 3.4, 3.9): listSubIssues',
 -- read without a lock. issues_parent_id_idx serves it.
 SELECT i.id, i.workspace_id, i.project_id, i.sequence_id, i.name, i.state_id, i.priority, i.start_date, i.target_date, i.parent_id,
        i.sort_order, i.completed_at, i.archived_at, i.created_by_id, i.updated_by_id, i.created_at, i.updated_at,
@@ -24,7 +25,7 @@ SELECT i.id, i.workspace_id, i.project_id, i.sequence_id, i.name, i.state_id, i.
        (SELECT count(*) FROM issue_links l WHERE l.issue_id=i.id AND l.deleted_at IS NULL)::bigint AS link_count
 FROM issues i LEFT JOIN cycle_issues ci ON ci.issue_id = i.id AND ci.deleted_at IS NULL
 WHERE i.parent_id = sqlc.arg(parent_id)::uuid AND i.deleted_at IS NULL AND i.archived_at IS NULL
-  AND (sqlc.narg(created_by)::uuid IS NULL OR i.created_by_id = sqlc.narg(created_by)::uuid)
+  AND (NOT sqlc.arg(own_only)::boolean OR i.created_by_id = sqlc.arg(actor_id)::uuid)
 ORDER BY i.created_at, i.id;
 
 -- name: SetParents :execrows
