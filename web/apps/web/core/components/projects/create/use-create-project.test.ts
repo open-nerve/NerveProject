@@ -5,6 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
+import { ApiError, UnansweredError } from "@/lib/api-error";
 import { heldChange, lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
 import { SessionUnavailableError } from "@/lib/auth/token-manager";
 import { refusal, underFields } from "@/lib/fake-refusal";
@@ -138,6 +139,15 @@ describe("useCreateProject", () => {
     page.createProject.mockRejectedValueOnce(error);
     expect(await create()).toBeUndefined();
     expect([underFields(page.setError), toasts]).toEqual([[], [{ type: "error", title: "toast.error", message }]]);
+  });
+
+  it.each([
+    { answered: "no answer", error: new UnansweredError(new TypeError("Failed to fetch")) },
+    { answered: "a proxy's answer in nerve's place", error: new ApiError(502, undefined) },
+  ])("says on the form that $answered leaves the creation unknown", async ({ error }) => {
+    page.createProject.mockRejectedValueOnce(error);
+    expect(await create()).toBeUndefined();
+    expect([underFields(page.setError), toasts]).toEqual([[["root.creation", "project_creation_unknown"]], []]);
   });
 
   // answered with the project created, which the form must not get once the tab is another account's

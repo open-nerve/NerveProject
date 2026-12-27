@@ -6,6 +6,7 @@
 import { createClient } from "@nerve/api-client";
 import type { ApiClient } from "@nerve/api-client";
 import { keepsSiteData, siteStorage } from "@nerve/hooks";
+import { answerOf } from "@/lib/api-error";
 import { authMiddleware } from "./auth-middleware";
 import { leaseLock, webLock } from "./refresh-lock";
 import type { RefreshLock } from "./refresh-lock";
@@ -14,8 +15,11 @@ import { AUTH_KEY, TokenManager } from "./token-manager";
 // The web app's clients of nerve's API and its token manager (M2 design 7.1). The clients send to the
 // page's own origin, where nerve serves both the app and the API.
 
+/** A client whose requests that bring no answer fail as such (UnansweredError). */
+const newClient = () => createClient({ fetch: (request) => answerOf(fetch(request)) });
+
 /** The client of the operations that need no token: the instance, sign-in and sign-up, and the token manager's own. */
-export const publicClient = createClient();
+export const publicClient = newClient();
 
 /** n random bytes as hexadecimal, from crypto.getRandomValues, which pages on plain HTTP have too. */
 function randomHex(bytes: number): string {
@@ -62,7 +66,7 @@ void tokenManager.start();
  * token on each request, a 401 renewed once, and nothing sent once the tab is in another session.
  */
 export function apiFor(loginId: string | undefined): ApiClient {
-  const api = createClient();
+  const api = newClient();
   api.use(authMiddleware(tokenManager, loginId));
   return api;
 }

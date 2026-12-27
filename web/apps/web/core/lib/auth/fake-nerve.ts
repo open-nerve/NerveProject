@@ -10,6 +10,7 @@ import { expect } from "vitest";
 import { createClient } from "@nerve/api-client";
 import type { ApiClient, AuthTokens } from "@nerve/api-client";
 import { settle, until } from "./fake-time";
+import { answerOf } from "@/lib/api-error";
 import { SessionChangedError } from "./token-manager";
 
 /** A request the fake received and has not answered yet. */
@@ -27,7 +28,7 @@ export type Call = {
   /** Whether the client gave the request up (its signal aborted). */
   aborted: () => boolean;
   answer: (response: Response) => void;
-  /** Rejects the request as a browser's fetch does when the network fails: with a TypeError. */
+  /** Rejects the request as a browser's fetch does when the network fails, which the client gives as UnansweredError. */
   fail: () => void;
 };
 
@@ -73,7 +74,7 @@ export class FakeNerve {
       baseUrl: BASE_URL,
       fetch: function browserFetch(this: unknown, request: Request) {
         if (this !== undefined && this !== globalThis) return Promise.reject(new TypeError("Illegal invocation"));
-        return fetch(request);
+        return answerOf(fetch(request));
       },
     });
   }

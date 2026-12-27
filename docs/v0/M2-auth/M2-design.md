@@ -1360,6 +1360,7 @@ files:
   - 成功：令牌交给令牌管理器，它在续期的那把锁下写入新记录（新的 `login_id`，7.1），然后取当前账户，由 `AuthenticationWrapper` 按规则跳转。
 - **错误就地显示**（M1-P3 交接）：不跳转，邮箱留在输入框里。
   - `problem.code` 映射到 `t()` 的文案；`validation_failed` 和 `bad_request` 的字段错误显示在对应字段下方（`weak_password` 显示规则，`common_password` 显示"密码太常见"，`required` 显示"必填"）；429 显示"尝试次数过多，请稍后再试"；503 `server_busy` 显示"服务器繁忙，请稍后再试"；403 `signup_disabled` 显示"注册已关闭"。
+  - 请求没有得到回答（断网、超时、nerve 不在），或 nerve 前面的代理自己答了 502、503、504（没有 nerve 的 `problem`）：全应用都显示"暂时连不上服务器，请稍后再试"，不显示"出错了"，也不说改动没有存上（2026-12-27，`core/lib/api-error.ts` 的 `isUnanswered`）。
   - `auth-root.tsx` 不再读地址里的 `error_code`、`email`。
   - 保留 `next_path`，以及工作区邀请的 `invitation_id`、`slug`：它们属于 M3 的"加入某个工作区"标题。
 - **`authentication.helper.tsx`**：

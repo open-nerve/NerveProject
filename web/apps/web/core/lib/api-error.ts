@@ -17,6 +17,32 @@ export class ApiError extends Error {
 }
 
 /**
+ * A request that brought no answer: no network, nerve not there, or an answer too long in coming. A TypeError, as what
+ * the browser's fetch fails with is, but told from the TypeError of a fault of the page's own.
+ */
+export class UnansweredError extends TypeError {
+  constructor(cause: unknown) {
+    super("The request brought no answer", { cause });
+    this.name = "UnansweredError";
+  }
+}
+
+/** The answer of a client's fetch, its failure an UnansweredError; a request its caller gave up fails as it was. */
+export const answerOf = (response: Promise<Response>): Promise<Response> =>
+  response.catch((cause: unknown) => {
+    throw cause instanceof DOMException && cause.name === "AbortError" ? cause : new UnansweredError(cause);
+  });
+
+/**
+ * Whether nerve itself said nothing to a request: it brought no answer, or a proxy answered in nerve's place that nerve
+ * is not there. A change so sent may have been made all the same.
+ */
+export function isUnanswered(error: unknown): boolean {
+  if (error instanceof ApiError) return error.problem === undefined && [502, 503, 504].includes(error.status);
+  return error instanceof UnansweredError;
+}
+
+/**
  * A refusal the web foresees and so does not send: nerve's problem code of the refusal it would answer (M6/P7b spec
  * R4), which problemCode gives, so that it is said, and followed, as nerve's refusal by that code.
  */

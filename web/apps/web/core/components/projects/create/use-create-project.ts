@@ -12,8 +12,9 @@ import { useProjectRefusal } from "@/components/project/project-refusal";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 // lib
-import { followInSession } from "@/lib/in-session";
+import { isUnanswered } from "@/lib/api-error";
 import { errorMessageKey } from "@/lib/error-messages";
+import { followInSession } from "@/lib/in-session";
 
 /** A creation form's values: the fields of ProjectCreate the form asks for, no lead until one is picked. */
 export type ProjectCreationForm = Pick<
@@ -62,7 +63,7 @@ export function useCreateProject(): (
       },
       failed: (error) => {
         if (!current()) return;
-        if (errorMessageKey(error) === "errors.unknown") {
+        if (isUnanswered(error) || errorMessageKey(error) === "errors.unknown") {
           setError("root.creation", { type: "unknown", message: t("project_creation_unknown") });
         } else showRefusal(error, (field, message) => setError(field, { type: "server", message }));
       },
