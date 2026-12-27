@@ -4,8 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import type { IssueDetail } from "@nerve/api-client";
-
 import type { RefObject } from "react";
 import { observer } from "mobx-react";
 // nerve imports
@@ -20,16 +18,13 @@ type TInboxIssueDescription = {
   workspaceSlug: string;
   projectId: string;
   workspaceId: string;
-  data: Partial<IssueDetail>;
-  handleData: (
-    issueKey: keyof Partial<IssueDetail>,
-    issueValue: Partial<IssueDetail>[keyof Partial<IssueDetail>]
-  ) => void;
+  value: string;
+  onChange: (html: string) => void;
   editorRef: RefObject<EditorRefApi | null>;
 };
 
 export const InboxIssueDescription = observer(function InboxIssueDescription(props: TInboxIssueDescription) {
-  const { containerClassName, workspaceSlug, projectId, workspaceId, data, handleData, editorRef } = props;
+  const { containerClassName, workspaceSlug, projectId, workspaceId, value, onChange, editorRef } = props;
   // i18n
   const { t } = useTranslation();
 
@@ -37,13 +32,13 @@ export const InboxIssueDescription = observer(function InboxIssueDescription(pro
     <RichTextEditor
       editable
       id="inbox-modal-editor"
-      initialValue={!data?.description_html || data?.description_html === "" ? "<p></p>" : data?.description_html}
+      initialValue={value || "<p></p>"}
       ref={editorRef}
       workspaceSlug={workspaceSlug}
       workspaceId={workspaceId}
       projectId={projectId}
       dragDropEnabled={false}
-      onChange={(_description: object, description_html: string) => handleData("description_html", description_html)}
+      onChange={(_description, html) => onChange(html)}
       placeholder={(isFocused, isEmpty) => t(getDescriptionPlaceholderI18n(isFocused, isEmpty))}
       containerClassName={containerClassName}
       // A field of the form: its wrapper is no Tab stop of its own (-1; the editor itself is the description's stop),

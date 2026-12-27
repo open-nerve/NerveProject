@@ -85,6 +85,7 @@ const nothing = async () => {};
 const project = projectOf("A", "id-ws", { id: "A" });
 const cycle = cycleOf(project, "Sprint", { status: "current", start_date: "2026-10-12", end_date: "2026-10-20" });
 const notification = notificationOf("one");
+const submission = { name: "", description_html: "", label_ids: [], assignee_ids: [], target_date: "" };
 
 it.each([
   [
@@ -105,7 +106,7 @@ it.each([
   ],
   [
     "a submission's due date",
-    () => <InboxIssueProperties projectId="A" data={{}} handleData={nothing} />,
+    () => <InboxIssueProperties projectId="A" data={{ ...submission, priority: "none" }} change={nothing} />,
     "2026-10-12",
     "2026-10-13",
   ],

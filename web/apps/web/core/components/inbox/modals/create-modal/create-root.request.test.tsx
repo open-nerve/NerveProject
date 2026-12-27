@@ -59,7 +59,7 @@ vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => app.issue.intake }
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => app.workspaceRoot }));
 vi.mock("./issue-properties", () => ({
   InboxIssueProperties: (props: React.ComponentProps<typeof InboxIssueProperties>) => (
-    <button type="button" aria-label="due date" onClick={() => props.handleData("target_date", "2026-12-01")} />
+    <button type="button" aria-label="due date" onClick={() => props.change({ target_date: "2026-12-01" })} />
   ),
 }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
