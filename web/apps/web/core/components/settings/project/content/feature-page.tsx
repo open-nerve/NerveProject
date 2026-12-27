@@ -19,16 +19,47 @@ import { ProjectSettingsFeatureControlItem } from "@/components/settings/project
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 
-/** The features a project turns on and off, each by its page of the project's settings, and the field that says so. */
-const FEATURE_FIELDS = {
-  cycles: "cycle_view",
-  modules: "module_view",
-  views: "issue_views_view",
-  intake: "intake_view",
+/**
+ * The features a project turns on and off, each by its page of the project's settings: the field that says so, and the
+ * page's texts. Their keys are written whole, for tools/i18n-keys.mjs checks a whole key, but a template by its start.
+ */
+const FEATURES = {
+  cycles: {
+    field: "cycle_view",
+    i18n_title: "project_settings.features.cycles.title",
+    i18n_short_title: "project_settings.features.cycles.short_title",
+    i18n_description: "project_settings.features.cycles.description",
+    i18n_toggle_title: "project_settings.features.cycles.toggle_title",
+    i18n_toggle_description: "project_settings.features.cycles.toggle_description",
+  },
+  modules: {
+    field: "module_view",
+    i18n_title: "project_settings.features.modules.title",
+    i18n_short_title: "project_settings.features.modules.short_title",
+    i18n_description: "project_settings.features.modules.description",
+    i18n_toggle_title: "project_settings.features.modules.toggle_title",
+    i18n_toggle_description: "project_settings.features.modules.toggle_description",
+  },
+  views: {
+    field: "issue_views_view",
+    i18n_title: "project_settings.features.views.title",
+    i18n_short_title: "project_settings.features.views.short_title",
+    i18n_description: "project_settings.features.views.description",
+    i18n_toggle_title: "project_settings.features.views.toggle_title",
+    i18n_toggle_description: "project_settings.features.views.toggle_description",
+  },
+  intake: {
+    field: "intake_view",
+    i18n_title: "project_settings.features.intake.title",
+    i18n_short_title: "project_settings.features.intake.short_title",
+    i18n_description: "project_settings.features.intake.description",
+    i18n_toggle_title: "project_settings.features.intake.toggle_title",
+    i18n_toggle_description: "project_settings.features.intake.toggle_description",
+  },
 } as const;
 
 type Props = {
-  feature: keyof typeof FEATURE_FIELDS;
+  feature: keyof typeof FEATURES;
   projectId: string;
   workspaceSlug: string;
 };
@@ -42,7 +73,7 @@ export const ProjectFeatureSettingsPage = observer(function ProjectFeatureSettin
   // translation
   const { t } = useTranslation();
   // derived values
-  const field = FEATURE_FIELDS[feature];
+  const settings = FEATURES[feature];
   const canPerformProjectAdminActions = allowPermissions(
     [EUserPermissions.ADMIN],
     EUserPermissionsLevel.PROJECT,
@@ -56,21 +87,16 @@ export const ProjectFeatureSettingsPage = observer(function ProjectFeatureSettin
 
   return (
     <SettingsContentWrapper header={<SettingsBreadcrumbHeader scope="project" tab={`features_${feature}`} />}>
-      <PageHead
-        title={project?.name ? `${project.name} - ${t(`project_settings.features.${feature}.short_title`)}` : undefined}
-      />
+      <PageHead title={project?.name ? `${project.name} - ${t(settings.i18n_short_title)}` : undefined} />
       <section className="w-full">
-        <SettingsHeading
-          title={t(`project_settings.features.${feature}.title`)}
-          description={t(`project_settings.features.${feature}.description`)}
-        />
+        <SettingsHeading title={t(settings.i18n_title)} description={t(settings.i18n_description)} />
         <div className="mt-7">
           <ProjectSettingsFeatureControlItem
-            title={t(`project_settings.features.${feature}.toggle_title`)}
-            description={t(`project_settings.features.${feature}.toggle_description`)}
-            featureProperty={field}
+            title={t(settings.i18n_toggle_title)}
+            description={t(settings.i18n_toggle_description)}
+            featureProperty={settings.field}
             projectId={projectId}
-            value={!!project?.[field]}
+            value={!!project?.[settings.field]}
             workspaceSlug={workspaceSlug}
           />
         </div>
