@@ -142,7 +142,7 @@ func (l Locks) reach(ctx context.Context, actor shared.Actor, from domain.Issue,
 	case !found || i.ID == from.ID || i.WorkspaceID != from.WorkspaceID:
 		return end{}, nil
 	}
-	grant, err := l.decide(ctx, actor, domain.ActionRead, i.WorkspaceID, i.ProjectID, &i.IssueSummary, domain.ErrIssueNotFound)
+	grant, err := l.decide(ctx, actor, domain.ActionRead, i.WorkspaceID, i.ProjectID, i.CreatedByID, domain.ErrIssueNotFound)
 	var refused *shared.Error
 	switch {
 	case errors.As(err, &refused):

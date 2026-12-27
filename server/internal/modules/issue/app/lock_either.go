@@ -92,7 +92,7 @@ func (w eitherWrite) lockAndDecide(ctx context.Context, l Locks, actor shared.Ac
 func (w eitherWrite) decide(ctx context.Context, l Locks, actor shared.Actor, items [2]domain.Issue) (shared.Grant, error) {
 	var refusal error
 	for _, i := range items {
-		grant, err := l.decide(ctx, actor, w.action, i.WorkspaceID, i.ProjectID, &i.IssueSummary, domain.ErrIssueNotFound)
+		grant, err := l.decide(ctx, actor, w.action, i.WorkspaceID, i.ProjectID, i.CreatedByID, domain.ErrIssueNotFound)
 		var refused *shared.Error
 		switch {
 		case err == nil:

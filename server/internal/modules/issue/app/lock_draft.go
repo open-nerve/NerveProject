@@ -84,7 +84,7 @@ func (l DraftLocks) read(ctx context.Context, actor shared.Actor, id uuid.UUID) 
 const readProject shared.Action = "project.read"
 
 func (l DraftLocks) allowProject(ctx context.Context, actor shared.Actor, wid, pid uuid.UUID) error {
-	_, err := l.base.decide(ctx, actor, readProject, wid, pid, nil, draftProjectInvalid())
+	_, err := l.base.authorize(ctx, actor, readProject, shared.Target{WorkspaceID: wid, ProjectID: pid}, draftProjectInvalid())
 	var e *shared.Error
 	if errors.As(err, &e) && e.Kind == shared.KindForbidden {
 		return draftProjectInvalid()

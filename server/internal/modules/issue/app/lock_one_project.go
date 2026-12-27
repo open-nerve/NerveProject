@@ -38,7 +38,7 @@ func (w projectWrite) see(ctx context.Context, l Locks, actor shared.Actor) (sha
 	case !found:
 		return shared.Grant{}, w.gone
 	}
-	return l.decide(ctx, actor, w.action, workspaceID, w.project, nil, w.unseen)
+	return l.authorize(ctx, actor, w.action, shared.Target{WorkspaceID: workspaceID, ProjectID: w.project}, w.unseen)
 }
 
 func (w projectWrite) precheck(ctx context.Context, l Locks, actor shared.Actor) (scope, error) {
@@ -56,7 +56,7 @@ func (w projectWrite) lockAndDecide(ctx context.Context, l Locks, actor shared.A
 	case !found:
 		return held{}, w.gone
 	}
-	grant, err := l.decide(ctx, actor, w.action, p.WorkspaceID, w.project, nil, w.unseen)
+	grant, err := l.authorize(ctx, actor, w.action, shared.Target{WorkspaceID: p.WorkspaceID, ProjectID: w.project}, w.unseen)
 	if err != nil {
 		return held{}, err
 	}
@@ -122,7 +122,7 @@ func (w issueWrite) decideUnder(ctx context.Context, l Locks, actor shared.Actor
 	case !found || i.ProjectID != projectID:
 		return held{}, w.notFound
 	}
-	grant, err := l.decide(ctx, actor, w.action, p.WorkspaceID, projectID, &i.IssueSummary, w.notFound)
+	grant, err := l.decide(ctx, actor, w.action, p.WorkspaceID, projectID, i.CreatedByID, w.notFound)
 	if err != nil {
 		return held{}, err
 	}
