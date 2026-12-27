@@ -12,15 +12,16 @@ type Host = {
   workspaceSlug: string;
   projectId: string;
   issueId: string;
-  /** Where the host goes once the work item it shows is deleted, or restored. */
-  onDeleted: () => void;
+  /** Where a page goes once the work item it shows is deleted; a peek needs none, as it goes with its work item. */
+  onDeleted?: () => void;
+  /** Where the host goes once it is restored. */
   onRestored: () => void;
 };
 
 /**
  * What the header of a work item's detail does to it, on its page and in the peek alike: gives its link and copies it,
- * deletes it, archives it, restores it. A refusal is thrown on to the dialog or the menu that asked. Once deleted, the
- * host goes on only while it still shows the work item to the same user.
+ * deletes it, archives it, restores it. A refusal is thrown on to the dialog or the menu that asked. A page goes on once
+ * it is deleted only while it still shows the work item to the same user.
  */
 export function useIssueHostActions({ restore }: Pick<TIssueOperations, "restore">, host: Host) {
   const { workspaceSlug, projectId, issueId, onDeleted, onRestored } = host;
@@ -52,7 +53,7 @@ export function useIssueHostActions({ restore }: Pick<TIssueOperations, "restore
       const current = capture();
       if (!current()) throw new SessionChangedError();
       await removeIssue(workspaceSlug, projectId, issueId);
-      if (current()) onDeleted();
+      if (current()) onDeleted?.();
     },
     handleArchive: () => archiveIssue(workspaceSlug, projectId, issueId),
     handleRestore: async () => {

@@ -90,7 +90,6 @@ export const IssuePeekOverviewHeader = observer(function IssuePeekOverviewHeader
     workspaceSlug,
     projectId,
     issueId,
-    onDeleted: removeRoutePeekId,
     onRestored: removeRoutePeekId,
   });
   // derived values
