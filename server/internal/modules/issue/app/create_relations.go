@@ -77,7 +77,7 @@ func (u *CreateIssueRelations) Execute(ctx context.Context, id uuid.UUID, t doma
 	if err := domain.CheckNewRelations(t, ids); err != nil {
 		return nil, err
 	}
-	w := write{issue: &id, action: domain.ActionUpdate, notFound: domain.ErrIssueNotFound, reach: ids, check: refuseTriage}
+	w := reachingWrite{issueWrite: issueWrite{issue: id, action: domain.ActionUpdate, notFound: domain.ErrIssueNotFound, check: refuseTriage}, reach: ids}
 	var created []IssueRelation
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		switch {

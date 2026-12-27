@@ -229,7 +229,7 @@ func TestDeleteIssueRelationRefusals(t *testing.T) {
 // and the decision on far before the locks, the decision on near there
 // when far is refused, the lock and the three writes; and, once the
 // precheck's calls have passed, far's and near's reads and the decision on
-// far again under the locks (eitherUnder), the decision on near there when
+// far again under the locks (eitherWrite.lockAndDecide), the decision on near there when
 // far is refused there, and the relation's read again, after unrelating's
 // calls up to it.
 func TestDeleteIssueRelationStopsAtAFailingPort(t *testing.T) {

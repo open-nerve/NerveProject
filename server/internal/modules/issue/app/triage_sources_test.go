@@ -86,7 +86,7 @@ func sourceWrites() []sourceWrite {
 // Each of the six writes refuses its own work item while it is in its
 // project's intake, its row pending or declined, any status but accepted
 // (M7 P2a spec 2.6, R4): 409 issue.in_triage, the guard each of them takes
-// (write.check), before any lock, and again under it. It comes after the
+// (issueWrite.check), before any lock, and again under it. It comes after the
 // 404 of a work item the guest rule hides and the 403 of a role not
 // allowed, and before every refusal under the lock: an archived project's,
 // an archived work item's, and an archiving's or unarchiving's of a work

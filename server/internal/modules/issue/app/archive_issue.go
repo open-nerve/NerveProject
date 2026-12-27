@@ -77,7 +77,7 @@ func (d ArchiveIssueDeps) archive(ctx context.Context, id uuid.UUID, on bool) (d
 	if err != nil {
 		return domain.Issue{}, err
 	}
-	w := write{issue: &id, action: domain.ActionArchive, notFound: domain.ErrIssueNotFound, check: refuseTriage}
+	w := issueWrite{issue: id, action: domain.ActionArchive, notFound: domain.ErrIssueNotFound, check: refuseTriage}
 	var answer domain.Issue
 	err = d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		switch {

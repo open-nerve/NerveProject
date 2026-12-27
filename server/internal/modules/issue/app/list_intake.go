@@ -58,7 +58,7 @@ func (u *ListIntakeIssues) Execute(ctx context.Context, projectID uuid.UUID, raw
 	}
 	var page IntakeIssuePage
 	err = u.d.ReadTx.WithinTx(ctx, func(ctx context.Context) error {
-		grant, err := u.d.Locks.seeProject(ctx, actor, domain.ActionReadIntake, projectID, domain.ErrProjectNotFound)
+		grant, err := u.d.Locks.seeProject(ctx, actor, domain.ActionReadIntake, projectID)
 		if err != nil {
 			return err
 		}

@@ -32,7 +32,7 @@ func (u *DeleteIssueLink) Execute(ctx context.Context, id uuid.UUID) error {
 	if !found {
 		return domain.ErrLinkNotFound
 	}
-	w := write{issue: &current.IssueID, action: domain.ActionUpdate, notFound: domain.ErrLinkNotFound, check: linkTargetCheck(u.d.Links, id, &current)}
+	w := issueWrite{issue: current.IssueID, action: domain.ActionUpdate, notFound: domain.ErrLinkNotFound, check: linkTargetCheck(u.d.Links, id, &current)}
 	return u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		if h.project.Archived {
 			return domain.ErrProjectArchived

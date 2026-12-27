@@ -29,7 +29,7 @@ func (u *AddIssueReaction) Execute(ctx context.Context, id uuid.UUID, reaction s
 		return domain.IssueReaction{}, err
 	}
 	var created domain.IssueReaction
-	err = u.d.Locks.run(ctx, actor, write{issue: &id, action: domain.ActionWriteReaction, notFound: domain.ErrIssueNotFound}, func(ctx context.Context, h held) error {
+	err = u.d.Locks.run(ctx, actor, issueWrite{issue: id, action: domain.ActionWriteReaction, notFound: domain.ErrIssueNotFound}, func(ctx context.Context, h held) error {
 		if h.project.Archived {
 			return domain.ErrProjectArchived
 		}
@@ -76,7 +76,7 @@ func (u *RemoveIssueReaction) Execute(ctx context.Context, id uuid.UUID, reactio
 	if reaction, err = domain.ParseReaction(reaction); err != nil {
 		return err
 	}
-	return u.d.Locks.run(ctx, actor, write{issue: &id, action: domain.ActionWriteReaction, notFound: domain.ErrIssueNotFound}, func(ctx context.Context, h held) error {
+	return u.d.Locks.run(ctx, actor, issueWrite{issue: id, action: domain.ActionWriteReaction, notFound: domain.ErrIssueNotFound}, func(ctx context.Context, h held) error {
 		if h.project.Archived {
 			return domain.ErrProjectArchived
 		}

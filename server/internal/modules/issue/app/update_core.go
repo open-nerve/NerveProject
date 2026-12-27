@@ -54,7 +54,7 @@ type named struct {
 // checked (domain.CheckIssuePatch), by the caller actorID, of the work item
 // that h, his write's lock and decision, holds, in its transaction. It
 // owns no authorization, gate or transaction boundary, and no guard of its
-// caller's write (write.check): an update's and a triage's accept each
+// caller's write (issueWrite.check): an update's and a triage's accept each
 // decide their own action before it. Under the lock, in this order: an
 // archived project refuses it (409 project.archived), then an archived work
 // item (409 issue.archived), a change of nothing too; what p changes in

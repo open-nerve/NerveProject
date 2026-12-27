@@ -56,7 +56,7 @@ func (u *SubmitIntakeIssue) Execute(ctx context.Context, projectID uuid.UUID, in
 	if err != nil {
 		return domain.Issue{}, err
 	}
-	w := write{project: projectID, action: domain.ActionSubmitIntake, notFound: domain.ErrProjectNotFound}
+	w := onProject(projectID, domain.ActionSubmitIntake)
 	var submitted domain.Issue
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		if err := refuseIntakeOff(h.project); err != nil {

@@ -110,7 +110,7 @@ func (u *AddSubIssues) Execute(ctx context.Context, id uuid.UUID, ids []uuid.UUI
 	if err := domain.CheckSubIssueIDs(ids); err != nil {
 		return nil, err
 	}
-	w := write{issue: &id, action: domain.ActionUpdate, notFound: domain.ErrIssueNotFound, check: refuseTriage}
+	w := issueWrite{issue: id, action: domain.ActionUpdate, notFound: domain.ErrIssueNotFound, check: refuseTriage}
 	var added []domain.IssueSummary
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		switch {

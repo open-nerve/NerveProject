@@ -75,7 +75,7 @@ func (u *TriageIntakeIssue) Execute(ctx context.Context, id uuid.UUID, t domain.
 	if err := domain.CheckTriage(t); err != nil {
 		return domain.Issue{}, err
 	}
-	w := write{issue: &id, action: domain.ActionTriageIntake, notFound: domain.ErrIntakeNotFound, check: hasIntakeRow}
+	w := issueWrite{issue: id, action: domain.ActionTriageIntake, notFound: domain.ErrIntakeNotFound, check: hasIntakeRow}
 	var triaged domain.Issue
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		if err := refuseIntakeOff(h.project); err != nil {
@@ -123,7 +123,7 @@ func (u *TriageIntakeIssue) Execute(ctx context.Context, id uuid.UUID, t domain.
 	return triaged, nil
 }
 
-// hasIntakeRow is the check (write.check) of the work item i of a write
+// hasIntakeRow is the check (issueWrite.check) of the work item i of a write
 // on an intake item, as read before the lock and again under it: one
 // without an undeleted intake row is 404 issue.intake_not_found, the value
 // of one not there. A triage's and a deletion's check (M7 P2a spec 2.5,

@@ -39,7 +39,7 @@ func (u *CreateIssueComment) Execute(ctx context.Context, id uuid.UUID, in domai
 		return domain.Comment{}, domain.RequiredComment()
 	}
 	var created domain.Comment
-	err = u.d.Locks.run(ctx, actor, write{issue: &id, action: domain.ActionCreateComment, notFound: domain.ErrIssueNotFound}, func(ctx context.Context, h held) error {
+	err = u.d.Locks.run(ctx, actor, issueWrite{issue: id, action: domain.ActionCreateComment, notFound: domain.ErrIssueNotFound}, func(ctx context.Context, h held) error {
 		if h.project.Archived {
 			return domain.ErrProjectArchived
 		}

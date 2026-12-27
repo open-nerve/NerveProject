@@ -668,7 +668,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 - **一个搜索接口**：`GET /workspaces/{slug}/issue-search` 只接受 `q/project_id/for/issue_id/start_date/target_date/limit`；响应完整 `Issue` 的 `{data:[]}`，无分页、total、page。q可省略，TrimSpace后至多100个Unicode字符，非法UTF-8/NUL为422 `q/invalid_format`；limit默认50、1–100（不是整数、越界都是422；前者2026-12-25之前是400）。未知键/重复标量422，畸形原始百分号400优先。`for`只接受parent/sub_issue/relation且需要source issue_id，仅给issue_id或空for422。完整契约与拒绝顺序见[P8 spec §2.6](specs/P8-drafts-search.md#26-搜索端口词汇与同快照-sql)。
   - **空词**：按 `updated_at DESC,id DESC` 给最近更新项，排除照旧；兼容选择器初开空词，页面接入仍留P14/P15。
   - **日期**：单日/含两端区间/none，复用列表词汇；重复非none条件AND，none不能与同字段另一条件并用，错误带首个none的下标路径。
-- **范围与快照**：工作区授权后，取调用者有效加入、未删除未归档项目目录，逐项目OwnOnly；workspace admin在project guest时也保留OwnOnly。排除已删/归档工作项。显式project不在目录404；source不在同工作区目录、OwnOnly隐藏/删除/归档均issue404，之后才判parent/sub项目冲突422。目录、标识、source、静态SQL、`Locks.seen`的隐藏父/可见子数在同一ReadOnlySnapshot，全部授权/日期/排除先于LIMIT。
+- **范围与快照**：工作区授权后，取调用者有效加入、未删除未归档项目目录，逐项目OwnOnly；workspace admin在project guest时也保留OwnOnly。排除已删/归档工作项。显式project不在目录404；source不在同工作区目录、OwnOnly隐藏/删除/归档均issue404，之后才判parent/sub项目冲突422。目录、标识、source、静态SQL、`Answers.seen`的隐藏父/可见子数在同一ReadOnlySnapshot，全部授权/日期/排除先于LIMIT。
 - **匹配与顺序**：非空候选为完整编号、纯数字编号和标题字面包含的OR，每行只一次；rank为精确0、数字1、标题2，再 `similarity DESC,created_at DESC,id DESC`。完整编号复用3.7的Unicode标识折叠与原编号规则；纯ASCII数字允许前导零，0/超过2147483647只无数字分支，仍可匹配标题。标题不分大小写，`%/_/反斜线`按字面转义，不搜索description_stripped。Plane全局/选择器两路的数字提取与简要响应分别核源码，差异见[清单](../plane-diff.md)，不把本项目rank归因Plane。
 - **选择器的排除**（`for` 与 `issue_id`；`issue_id` 看不到时 404 `issue.not_found`）：
   - `parent`（给 `issue_id` 选父工作项）：只在它的项目里；排除它自己、它现在的父工作项、它的全部后代（Plane 只排除直接的子工作项，从页面就能造出环，R2 第 2 节）。
@@ -1318,6 +1318,8 @@ modules/issue/
   app/
     ports.go                仓储（按用例拆成小接口）、Clock、EventPublisher、ProjectGate、Sequences、StateCatalog、LabelCatalog、ProjectMembers、VisibleProjects、ArchivePolicies、WorkspaceDirectory、PublicProfiles、WriteGate、LinkCrawls、RowDeletions、HTMLSanitizer（消费方的小接口，返回领域纯值）
     lock.go                 工作项一侧的写共用的一步：读资源 → 预检 → 写闸门 → 项目 N → 重读 → 判定 → 访客规则（3.5）
+    lock_one_project.go  lock_across.go  lock_either.go  写的四种形态，各一个类型：在项目上、在工作项上、跨项目、两个工作项之一
+    answers.go              工作项作为回答：子工作项数、看不见的父项、附件数、收集箱当时的状态、是否关注
     create_issue.go         创建、快速添加、发布草稿共用的核心（createCore），和 createIssue 的入口
     get_issue.go  get_issue_by_identifier.go  update_issue.go  delete_issue.go  archive_issue.go
     issue_writes.go         修改共用的写：负责人、标签的差集，关注，提及，动态，版本，事件（update、create、addSubIssues 都用它）
@@ -1336,7 +1338,7 @@ modules/issue/
     purge.go                本模块的 Purger（3.21）
   adapter/
     content/                HTMLSanitizer 的实现；bluemonday 的唯一放行表、非空元素的自闭合改成对、`</br>` 改成 `<br>`、没闭合的格式标签与表格、链接的上限、顺着标签取文字（块之间有分隔）、提及与图片；描述和评论共用（3.7、3.12）
-    postgres/               仓储；queries/*.sql（按表、按用例分文件，列表引擎三个文件）；gen/（sqlc）；delete_rows.go：删除的任务每张表的一批（`queries/delete_rows.sql`，键集），清理的批同一种写法
+    postgres/               仓储；queries/*.sql（按表、按用例分文件，列表引擎一条语句 list_issues.sql）；gen/（sqlc）；delete_rows.go：删除的任务每张表的一批（`queries/delete_rows.sql`，键集），清理的批同一种写法
     http/                   handler，按资源分文件；原query深拷贝后交domain/list_query.go解析，三形状typed映射；gen/
     river/                  任务的参数和 worker：crawl_link、delete_rows（default 队列）、auto_archive、trim_versions（periodic 队列）；LinkCrawls、RowDeletions 的实现（经投递端口）
     crawler/                抓取：经 platform/outbound 取页面和图标、解析 title 和 link（3.11）
