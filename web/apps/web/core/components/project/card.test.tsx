@@ -20,7 +20,7 @@ import { ProjectCard } from "./card";
 // guests among them); its other guests are told they joined it, and one who is no member of it is offered joining it.
 // The card renders on the server, at the workspace's projects, with stand-ins for its menu, its buttons and its
 // tooltips (fake-controls.ts, which keeps the items and props it was given, a tooltip's label shown beside what it is
-// the tooltip of), for its dialogs and for @nerve/i18n, whose text is its key, then the values it was given
+// the tooltip of), for @nerve/i18n, whose text is its key, then the values it was given
 // (fake-i18n-values.ts); the caller's permissions are the store's own, over acme and its project web as nerve lists
 // them to him (fake-permissions.ts).
 
@@ -33,9 +33,6 @@ vi.mock("@/components/assets/project-cover", () => ({ ProjectCover: () => null }
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => caller.permissions }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("@/components/favorites/favorite-star", () => ({ FavoriteStar: () => null }));
-vi.mock("./delete-project-modal", () => ({ DeleteProjectModal: () => null }));
-vi.mock("./join-project-modal", () => ({ JoinProjectModal: () => null }));
-vi.mock("./archive-restore-modal", () => ({ ArchiveRestoreProjectModal: () => null }));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
@@ -55,7 +52,7 @@ async function offeredTo(workspaceRole: WorkspaceRole, projectRole: ProjectRole 
   const card = renderToStaticMarkup(
     <MemoryRouter initialEntries={[`/${acme.slug}/projects`]}>
       <Routes>
-        <Route path=":workspaceSlug/projects" element={<ProjectCard project={project} />} />
+        <Route path=":workspaceSlug/projects" element={<ProjectCard project={project} openDialog={() => {}} />} />
       </Routes>
     </MemoryRouter>
   );
@@ -97,7 +94,7 @@ describe("a project's card", () => {
       renderToStaticMarkup(
         <MemoryRouter initialEntries={[`/${acme.slug}/projects`]}>
           <Routes>
-            <Route path=":workspaceSlug/projects" element={<ProjectCard project={project} />} />
+            <Route path=":workspaceSlug/projects" element={<ProjectCard project={project} openDialog={() => {}} />} />
           </Routes>
         </MemoryRouter>
       );
