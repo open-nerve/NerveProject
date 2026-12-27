@@ -6,7 +6,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { observer } from "mobx-react";
-import { CloseOutline, FilterOutline, SearchOutline } from "@makeplane/propel/icons";
+import { FilterOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { INTAKE_DATE_PRESETS, INTAKE_STATUS_LABELS, ISSUE_PRIORITIES } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
@@ -15,7 +15,7 @@ import { toggledOptions } from "@nerve/utils";
 // components
 import { DateFilterModal } from "@/components/core/filters/date-filter-modal";
 import { ButtonAvatars } from "@/components/dropdowns/member/avatar";
-import { FilterHeader, FilterOption, FiltersDropdown } from "@/components/common/filter-menu";
+import { FilterHeader, FilterOption, FilterSearch, FiltersDropdown } from "@/components/common/filter-menu";
 // hooks
 import { useLabel } from "@/hooks/store/use-label";
 import { useMember } from "@/hooks/store/use-member";
@@ -147,29 +147,7 @@ const IntakeFilterSelection = observer(function IntakeFilterSelection({ projectI
           onSelect={(values) => setFilters((current) => ({ ...current, [custom]: customRange(values) }))}
         />
       )}
-      <div className="bg-surface-1 p-2.5 pb-0">
-        <div className="flex items-center gap-1.5 rounded-sm border-[0.5px] border-subtle bg-surface-2 px-1.5 py-1 text-11">
-          <SearchOutline className="text-placeholder" width={12} height={12} aria-hidden="true" />
-          <input
-            type="text"
-            className="w-full bg-surface-2 outline-none placeholder:text-placeholder"
-            placeholder={t("common.filter_options.search")}
-            aria-label={t("common.filter_options.search")}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          {search !== "" && (
-            <button
-              type="button"
-              className="grid place-items-center"
-              aria-label={t("common.search.clear")}
-              onClick={() => setSearch("")}
-            >
-              <CloseOutline className="text-tertiary" height={12} width={12} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </div>
+      <FilterSearch label={t("common.filter_options.search")} query={search} onSearch={setSearch} />
       <div className="vertical-scrollbar scrollbar-sm h-full w-full divide-y divide-subtle-1 overflow-y-auto px-2.5">
         <Section
           title={t("intake_issue.filters.status")}

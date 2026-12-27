@@ -9,13 +9,17 @@ import { useTheme } from "next-themes";
 import { Languages } from "lucide-react";
 import { CalendarOutline, GlobeOutline, PaletteOutline } from "@makeplane/propel/icons";
 // nerve imports
-import type { Language, ProfileUpdate, StartOfTheWeek, Theme } from "@nerve/api-client";
-import { THEME_OPTIONS } from "@nerve/constants";
+import type { ProfileUpdate, Theme } from "@nerve/api-client";
 import { followInSession, sessionGuard } from "@/lib/in-session";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { useTranslation } from "@nerve/i18n";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 // components
+import { PowerKPreferencesLanguagesMenu } from "@/components/power-k/ui/pages/preferences/languages-menu";
+import { PowerKPreferencesStartOfWeekMenu } from "@/components/power-k/ui/pages/preferences/start-of-week-menu";
+import { PowerKPreferencesThemesMenu } from "@/components/power-k/ui/pages/preferences/themes-menu";
+import { PowerKPreferencesTimezonesMenu } from "@/components/power-k/ui/pages/preferences/timezone-menu";
+import { pageOf } from "@/components/power-k/utils/page";
 import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 // hooks
 import { useUser, useUserProfile } from "@/hooks/store/user";
@@ -85,13 +89,10 @@ export const usePowerKPreferencesCommands = (): TPowerKCommandConfig[] => {
       id: "update_interface_theme",
       group: "preferences",
       type: "change-page",
-      page: "update-theme",
+      i18n_placeholder: "power_k.page_placeholders.update_theme",
+      page: pageOf(PowerKPreferencesThemesMenu, handleUpdateTheme),
       i18n_title: "power_k.preferences_actions.update_theme",
       icon: PaletteOutline,
-      onSelect: (data) => {
-        const theme = THEME_OPTIONS.find((option) => option.value === data);
-        if (theme) return handleUpdateTheme(theme.value);
-      },
       isEnabled: () => true,
       isVisible: () => true,
       closeOnSelect: true,
@@ -99,14 +100,11 @@ export const usePowerKPreferencesCommands = (): TPowerKCommandConfig[] => {
     {
       id: "update_timezone",
       group: "preferences",
-      page: "update-timezone",
+      i18n_placeholder: "power_k.page_placeholders.update_timezone",
+      page: pageOf(PowerKPreferencesTimezonesMenu, handleUpdateTimezone),
       type: "change-page",
       i18n_title: "power_k.preferences_actions.update_timezone",
       icon: GlobeOutline,
-      onSelect: (data) => {
-        const timezone = data as string;
-        return handleUpdateTimezone(timezone);
-      },
       isEnabled: () => true,
       isVisible: () => true,
       closeOnSelect: true,
@@ -114,14 +112,11 @@ export const usePowerKPreferencesCommands = (): TPowerKCommandConfig[] => {
     {
       id: "update_start_of_week",
       group: "preferences",
-      page: "update-start-of-week",
+      i18n_placeholder: "power_k.page_placeholders.update_start_of_week",
+      page: pageOf(PowerKPreferencesStartOfWeekMenu, (day) => handleUpdateUserProfile({ start_of_the_week: day })),
       type: "change-page",
       i18n_title: "power_k.preferences_actions.update_start_of_week",
       icon: CalendarOutline,
-      onSelect: (data) => {
-        const startOfWeek = data as StartOfTheWeek;
-        return handleUpdateUserProfile({ start_of_the_week: startOfWeek });
-      },
       isEnabled: () => true,
       isVisible: () => true,
       closeOnSelect: true,
@@ -129,14 +124,11 @@ export const usePowerKPreferencesCommands = (): TPowerKCommandConfig[] => {
     {
       id: "update_interface_language",
       group: "preferences",
-      page: "update-language",
+      i18n_placeholder: "power_k.page_placeholders.update_language",
+      page: pageOf(PowerKPreferencesLanguagesMenu, (language) => handleUpdateUserProfile({ language })),
       type: "change-page",
       i18n_title: "power_k.preferences_actions.update_language",
       icon: Languages,
-      onSelect: (data) => {
-        const language = data as Language;
-        return handleUpdateUserProfile({ language });
-      },
       isEnabled: () => true,
       isVisible: () => true,
       closeOnSelect: true,

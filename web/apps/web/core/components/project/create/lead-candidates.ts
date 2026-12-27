@@ -4,7 +4,7 @@
  */
 
 import type { WorkspaceMember } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
+import { isMemberOrAdmin } from "@/lib/permissions";
 
 /**
  * Who the creation's form offers as a new project's lead, of the workspace's members by id, each by its membership
@@ -17,6 +17,6 @@ export function leadCandidates(
 ): string[] {
   return memberIds.filter((id) => {
     const membership = membershipOf(id);
-    return membership !== undefined && membership.is_active && membership.role >= EUserPermissions.MEMBER;
+    return membership !== undefined && membership.is_active && isMemberOrAdmin(membership.role);
   });
 }

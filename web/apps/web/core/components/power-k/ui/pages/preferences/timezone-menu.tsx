@@ -13,11 +13,11 @@ import useTimezone from "@/hooks/use-timezone";
 import { PowerKModalCommandItem } from "../../modal/command-item";
 
 type Props = {
-  onSelect: (timezone: string) => void;
+  handleSelect: (timezone: string) => void;
 };
 
 export const PowerKPreferencesTimezonesMenu = observer(function PowerKPreferencesTimezonesMenu(props: Props) {
-  const { onSelect } = props;
+  const { handleSelect } = props;
   // timezones
   const { timezones } = useTimezone();
 
@@ -26,7 +26,7 @@ export const PowerKPreferencesTimezonesMenu = observer(function PowerKPreference
       {timezones.map((timezone) => (
         <PowerKModalCommandItem
           key={timezone.value}
-          onSelect={() => onSelect(timezone.value)}
+          onSelect={() => handleSelect(timezone.value)}
           label={timezone.content}
         />
       ))}

@@ -4,41 +4,10 @@
  * See the LICENSE file for details.
  */
 
-import { observer } from "mobx-react";
-// i18n
 import { useTranslation } from "@nerve/i18n";
-// ui
-import {
-  DueDateOutline,
-  LabelsOutline,
-  MembersOutline,
-  ParentOutline,
-  PriorityOutline,
-  StartDateOutline,
-  StateOutline,
-  UserOutline,
-} from "@makeplane/propel/icons";
-import { cn, getDate, renderFormattedPayloadDate } from "@nerve/utils";
-// components
-import { DateDropdown } from "@/components/dropdowns/date";
-import { ButtonAvatars } from "@/components/dropdowns/member/avatar";
-import { MemberDropdown } from "@/components/dropdowns/member/dropdown";
-import { PriorityDropdown } from "@/components/dropdowns/priority";
-import { StateDropdown } from "@/components/dropdowns/state/dropdown";
-// hooks
-import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useMember } from "@/hooks/store/use-member";
-import { useProjectState } from "@/hooks/store/use-project-state";
-import { setChange } from "@/lib/set-change";
-import { isDue } from "@/lib/today";
-import { inIntake } from "@/lib/intake/status";
-// components
-import { IssueParentSelectRoot } from "@/components/issues/parent-select-root";
-import { SidebarPropertyListItem } from "@/components/common/layout/sidebar/property-list-item";
-import { IssueLabel } from "./label";
-import { IssuePlanningProperties } from "./planning-properties";
+// local imports
+import { IssueProperties } from "./properties";
 import type { TIssueOperations } from "./use-issue-operations";
-import { useSetChangesOut } from "@/components/issues/use-set-changes-out";
 
 type Props = {
   workspaceSlug: string;
@@ -48,170 +17,15 @@ type Props = {
   isEditable: boolean;
 };
 
-export const IssueDetailsSidebar = observer(function IssueDetailsSidebar(props: Props) {
+export function IssueDetailsSidebar({ isEditable, ...issue }: Props) {
   const { t } = useTranslation();
-  const { workspaceSlug, projectId, issueId, issueOperations, isEditable } = props;
-  // Terminal property events have no success follow-up; the operation reports native refusals.
-  const updateProperty = (...args: Parameters<TIssueOperations["update"]>) =>
-    issueOperations.update(...args).catch(() => undefined);
-  // store hooks
-  const {
-    issue: { getIssueById, getIssueDetailById },
-  } = useIssueDetail();
-  const changing = useSetChangesOut(issueId);
-  const { getUserDetails } = useMember();
-  const { getStateById } = useProjectState();
-  const issue = getIssueById(issueId);
-  if (!issue) return <></>;
-
-  const createdByDetails = issue.created_by_id ? getUserDetails(issue.created_by_id) : undefined;
-
-  // derived values
-  const stateDetails = getStateById(issue.state_id);
 
   return (
-    <>
-      <div className="flex h-full w-full flex-col items-center divide-y-2 divide-subtle-1 overflow-hidden">
-        <div className="h-full w-full overflow-y-auto px-6">
-          <h5 className="mt-5 text-body-xs-medium">{t("common.properties")}</h5>
-          <div className={`mt-4 mb-2 space-y-2.5 truncate ${!isEditable ? "opacity-60" : ""}`}>
-            {/* none for a work item in its project's intake, in the project's hidden Triage state (P5b spec R13) */}
-            {!inIntake(getIssueDetailById(issueId)) && (
-              <SidebarPropertyListItem icon={StateOutline} label={t("common.state")}>
-                <StateDropdown
-                  value={issue?.state_id}
-                  onChange={(val) => updateProperty(workspaceSlug, projectId, issueId, { state_id: val })}
-                  projectId={projectId}
-                  disabled={!isEditable}
-                  buttonVariant="transparent-with-text"
-                  className="group w-full grow"
-                  buttonContainerClassName="w-full text-left h-7.5"
-                  buttonClassName="text-body-xs-regular"
-                  dropdownArrow
-                  dropdownArrowClassName="h-3.5 w-3.5 hidden group-hover:inline"
-                />
-              </SidebarPropertyListItem>
-            )}
-
-            <SidebarPropertyListItem icon={MembersOutline} label={t("common.assignees")}>
-              <MemberDropdown
-                value={issue?.assignee_ids ?? undefined}
-                changing={changing}
-                onChange={(val) =>
-                  updateProperty(workspaceSlug, projectId, issueId, {
-                    assignees: setChange(issue.assignee_ids, val),
-                  })
-                }
-                disabled={!isEditable}
-                projectId={projectId}
-                placeholder={t("issue.add.assignee")}
-                multiple
-                buttonVariant={issue?.assignee_ids?.length > 1 ? "transparent-without-text" : "transparent-with-text"}
-                className="group w-full grow"
-                buttonContainerClassName="w-full text-left h-7.5"
-                buttonClassName={`text-body-xs-regular justify-between ${issue?.assignee_ids?.length > 0 ? "" : "text-placeholder"}`}
-                hideIcon={issue.assignee_ids?.length === 0}
-                dropdownArrow
-                dropdownArrowClassName="h-3.5 w-3.5 hidden group-hover:inline"
-              />
-            </SidebarPropertyListItem>
-
-            <SidebarPropertyListItem icon={PriorityOutline} label={t("common.priority")}>
-              <PriorityDropdown
-                value={issue?.priority}
-                onChange={(val) => updateProperty(workspaceSlug, projectId, issueId, { priority: val })}
-                disabled={!isEditable}
-                buttonVariant="transparent-with-text"
-                className="h-7.5 w-full grow rounded-sm"
-                buttonContainerClassName="size-full text-left"
-                buttonClassName="size-full px-2 py-0.5 whitespace-nowrap [&_svg]:size-3.5"
-              />
-            </SidebarPropertyListItem>
-
-            {createdByDetails && (
-              <SidebarPropertyListItem icon={UserOutline} label={t("common.created_by")}>
-                <div className="flex gap-2 px-2">
-                  <ButtonAvatars userIds={createdByDetails.id} />
-                  <span className="grow truncate text-body-xs-regular leading-5">{createdByDetails?.display_name}</span>
-                </div>
-              </SidebarPropertyListItem>
-            )}
-
-            <SidebarPropertyListItem icon={StartDateOutline} label={t("common.order_by.start_date")}>
-              <DateDropdown
-                placeholder={t("issue.add.start_date")}
-                value={issue.start_date}
-                onChange={(val) =>
-                  updateProperty(workspaceSlug, projectId, issueId, {
-                    start_date: val ? renderFormattedPayloadDate(val) : null,
-                  })
-                }
-                maxDate={getDate(issue.target_date)}
-                disabled={!isEditable}
-                buttonVariant="transparent-with-text"
-                className="group w-full grow"
-                buttonContainerClassName="w-full text-left h-7.5"
-                buttonClassName={`text-body-xs-regular ${issue?.start_date ? "" : "text-placeholder"}`}
-                hideIcon
-                clearIconClassName="h-3 w-3 hidden group-hover:inline"
-              />
-            </SidebarPropertyListItem>
-
-            <SidebarPropertyListItem icon={DueDateOutline} label={t("common.order_by.due_date")}>
-              <div className="flex w-full items-center gap-2">
-                <DateDropdown
-                  placeholder={t("issue.add.due_date")}
-                  value={issue.target_date}
-                  onChange={(val) =>
-                    updateProperty(workspaceSlug, projectId, issueId, {
-                      target_date: val ? renderFormattedPayloadDate(val) : null,
-                    })
-                  }
-                  minDate={getDate(issue.start_date)}
-                  disabled={!isEditable}
-                  buttonVariant="transparent-with-text"
-                  className="group w-full grow"
-                  buttonContainerClassName="w-full text-left h-7.5"
-                  buttonClassName={cn("text-body-xs-regular", {
-                    "text-placeholder": !issue.target_date,
-                    "text-danger-primary": isDue(issue.target_date, stateDetails?.group),
-                  })}
-                  hideIcon
-                  clearIconClassName="h-3 w-3 hidden group-hover:inline text-primary"
-                />
-              </div>
-            </SidebarPropertyListItem>
-
-            <IssuePlanningProperties
-              workspaceSlug={workspaceSlug}
-              projectId={projectId}
-              issueId={issueId}
-              issueOperations={issueOperations}
-              disabled={!isEditable}
-            />
-
-            <SidebarPropertyListItem icon={ParentOutline} label={t("common.parent")}>
-              <IssueParentSelectRoot
-                className="h-7.5 w-full grow"
-                workspaceSlug={workspaceSlug}
-                projectId={projectId}
-                issueId={issueId}
-                issueOperations={issueOperations}
-                disabled={!isEditable}
-              />
-            </SidebarPropertyListItem>
-
-            <SidebarPropertyListItem icon={LabelsOutline} label={t("common.labels")}>
-              <IssueLabel
-                workspaceSlug={workspaceSlug}
-                projectId={projectId}
-                issueId={issueId}
-                disabled={!isEditable}
-              />
-            </SidebarPropertyListItem>
-          </div>
-        </div>
+    <div className="flex h-full w-full flex-col items-center divide-y-2 divide-subtle-1 overflow-hidden">
+      <div className="h-full w-full overflow-y-auto px-6">
+        <h5 className="mt-5 text-body-xs-medium">{t("common.properties")}</h5>
+        <IssueProperties look="sidebar" {...issue} disabled={!isEditable} />
       </div>
-    </>
+    </div>
   );
-});
+}

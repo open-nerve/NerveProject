@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
 import {
   CloseOutline,
@@ -21,9 +21,7 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { EModalPosition, EModalWidth, Loader, ModalCore, ModalTitle } from "@nerve/ui";
 // hooks
 import { useCycles } from "@/hooks/store/use-cycles";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
-// lib
-import { followInSession } from "@/lib/in-session";
+import { useFollowedChange } from "@/hooks/use-followed-change";
 
 /** The cycles that may take an ended cycle's work items: those that have not ended (nerve refuses an ended one). */
 const TAKING: ReadonlySet<CycleStatus> = new Set<CycleStatus>(["draft", "upcoming", "current"]);
@@ -42,7 +40,7 @@ type Props = {
  * nerve moved (none is an answer too) only once nerve has, the store then reading the counts of both cycles again;
  * refused (the cycle chosen no longer may take them, either is archived, cycles turned off, a role that may not, nerve
  * busy), it stays and says nerve's reason, never success. While the transfer is out nothing closes it (Escape, the
- * backdrop, its close button). Its follow-ups are those of the session it was sent in (followInSession) and of its
+ * backdrop, its close button). Its follow-ups are those of the session it was sent in (useFollowedChange) and of its
  * page, whose host holds it: once the page has gone (a Back, another project), nerve's late answer reaches the store
  * alone.
  */
@@ -52,25 +50,12 @@ export const TransferIssuesModal = observer(function TransferIssuesModal(props: 
   const { t } = useTranslation();
   // store hooks
   const { transfer } = useCycles();
-  const toastRefusal = useRefusalToast();
-  // states
-  const [busy, setBusy] = useState(false);
-  const out = useRef(false);
-  const mounted = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const { busy, send } = useFollowedChange();
 
   const submit = async (target: Cycle) => {
-    if (!cycle || out.current) return;
-    out.current = true;
-    setBusy(true);
-    await followInSession(() => transfer(cycle.id, target.id), {
+    if (!cycle) return;
+    await send(() => transfer(cycle.id, target.id), {
       done: ({ transferred_issues }) => {
-        if (!mounted.current) return;
         setToast({
           type: TOAST_TYPE.SUCCESS,
           title: t("project_cycles.action.transfer.success.title"),
@@ -81,12 +66,7 @@ export const TransferIssuesModal = observer(function TransferIssuesModal(props: 
         });
         handleClose();
       },
-      failed: (error) => {
-        if (mounted.current) toastRefusal(error);
-      },
     });
-    out.current = false;
-    if (mounted.current) setBusy(false);
   };
 
   return (

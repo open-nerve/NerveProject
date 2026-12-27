@@ -7,7 +7,6 @@ import { observer } from "mobx-react";
 import { useNavigate } from "react-router";
 import { useTheme } from "next-themes";
 // nerve imports
-import { EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // assets
 import darkViewsAsset from "@/app/assets/empty-state/disabled-feature/views-dark.webp?url";
@@ -28,8 +27,7 @@ export const ViewsDisabled = observer(function ViewsDisabled({ workspaceSlug, pr
   const navigate = useNavigate();
   const { resolvedTheme } = useTheme();
   const { t } = useTranslation();
-  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
-  const role = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
+  const { can } = useUserPermissions();
   return (
     <div className="flex h-full w-full items-center justify-center">
       <DetailedEmptyState
@@ -39,7 +37,7 @@ export const ViewsDisabled = observer(function ViewsDisabled({ workspaceSlug, pr
         primaryButton={{
           text: t("disabled_project.empty_state.view.primary_button.text"),
           onClick: () => navigate(`/${workspaceSlug}/settings/projects/${projectId}/features/views`),
-          disabled: role !== EUserPermissions.ADMIN,
+          disabled: !can("project.update", workspaceSlug, projectId),
         }}
       />
     </div>

@@ -6,7 +6,6 @@
 
 import { observer } from "mobx-react";
 // nerve imports
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
@@ -67,19 +66,14 @@ type Props = {
 export const ProjectFeatureSettingsPage = observer(function ProjectFeatureSettingsPage(props: Props) {
   const { feature, projectId, workspaceSlug } = props;
   // store hooks
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { getProjectById } = useProject();
   const project = getProjectById(projectId);
   // translation
   const { t } = useTranslation();
   // derived values
   const settings = FEATURES[feature];
-  const canPerformProjectAdminActions = allowPermissions(
-    [EUserPermissions.ADMIN],
-    EUserPermissionsLevel.PROJECT,
-    workspaceSlug,
-    projectId
-  );
+  const canPerformProjectAdminActions = can("project.update", workspaceSlug, projectId);
 
   if (!canPerformProjectAdminActions) {
     return <NotAuthorizedView section="settings" isProjectView className="h-auto" />;

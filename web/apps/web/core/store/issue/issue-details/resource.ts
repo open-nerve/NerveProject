@@ -1,4 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { isGuest, isMemberOrAdmin } from "@/lib/permissions";
 import { Reconciled, type Change } from "@/lib/reconciled";
 import { makeObservable, observable, runInAction } from "mobx";
 import { SessionChangedError } from "@/lib/auth/token-manager";
@@ -58,10 +59,10 @@ export class DetailResource<V> implements DetailRegistration {
     const ofProjects = this.scope.projectIDs.length > 0;
     return (
       !!workspace &&
-      (!this.scope.member || ofProjects || workspace.role !== 5) &&
+      (!this.scope.member || ofProjects || !isGuest(workspace.role)) &&
       projects.every((projectID) => {
         const role = stores.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspace.slug, projectID);
-        return role !== undefined && (!this.scope.member || role === 15 || role === 20);
+        return role !== undefined && (!this.scope.member || isMemberOrAdmin(role));
       })
     );
   }

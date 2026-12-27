@@ -236,7 +236,7 @@ it.each([
         toggleDeleteIssueModal={() => {}}
         toggleArchiveIssueModal={() => {}}
         toggleEditIssueModal={() => {}}
-        handleRestoreIssue={async () => {}}
+        issueOperations={{ restore: async () => {} }}
         isSubmitting="saved"
       />
     ),

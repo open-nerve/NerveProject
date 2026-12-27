@@ -2,7 +2,6 @@
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 // hooks
 import type { PlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -22,19 +21,13 @@ export const PlanningPageKanBanLayout = observer(function PlanningPageKanBanLayo
   // router
   const { workspaceSlug } = useParams();
   // hooks
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { useListState } = PLANNING_PAGE_LAYOUTS[props.storeType];
   const { readOnly } = useListState();
 
   if (!workspaceSlug) return null;
 
-  const canEditPropertiesBasedOnProject = (projectId: string) =>
-    allowPermissions(
-      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      projectId
-    );
+  const canEditPropertiesBasedOnProject = (projectId: string) => can("issue.update", workspaceSlug, projectId);
 
   return (
     <BaseKanBanRoot

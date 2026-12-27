@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { useLayoutEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import type { CycleCreate, CycleUpdate } from "@nerve/api-client";
@@ -13,9 +12,8 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { EModalPosition, EModalWidth, ModalCore } from "@nerve/ui";
 // hooks
 import { useCycles } from "@/hooks/store/use-cycles";
-// lib
+import { useFollowedChange } from "@/hooks/use-followed-change";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
-import { followInSession } from "@/lib/in-session";
 // local imports
 import { CycleForm, type CycleFormField, type CycleFormValues, type CycleUnderField } from "./form";
 
@@ -64,7 +62,7 @@ type CycleModalProps = {
  * the cycle or the change, and says so; refused, it stays with what it holds, nerve's reason under the field it names
  * (422) or in a toast (an overlap of days, cycles turned off, an archived project, a role that may not, nerve busy).
  * While what it sent is out, nothing closes it (Escape, the backdrop, Cancel). Its follow-ups are those of the session
- * and the page it was sent from (followInSession): once the dialog has gone with its project's page (its host's key,
+ * and the page it was sent from (useFollowedChange): once the dialog has gone with its project's page (its host's key,
  * a Back), nerve's late answer reaches the store alone. Closed, the dialog gives the focus back to what opened it.
  */
 export const CycleCreateUpdateModal = observer(function CycleCreateUpdateModal(props: CycleModalProps) {
@@ -74,30 +72,17 @@ export const CycleCreateUpdateModal = observer(function CycleCreateUpdateModal(p
   // store hooks
   const { getCycleById, create, update } = useCycles();
   const showRefusal = useFormRefusal(FIELDS);
-  // states
-  const [busy, setBusy] = useState(false);
-  const out = useRef(false);
-  const mounted = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const { busy, send } = useFollowedChange();
   // derived values
   const editing = cycleId !== undefined;
   const cycle = editing ? getCycleById(cycleId) : undefined;
 
   const submit = async (values: CycleFormValues, initial: CycleFormValues, underField: CycleUnderField) => {
-    if (out.current) return;
-    out.current = true;
-    setBusy(true);
-    await followInSession(
+    await send(
       () =>
         cycleId === undefined ? create(values.project_id, creation(values)) : update(cycleId, changes(initial, values)),
       {
         done: () => {
-          if (!mounted.current) return;
           setToast({
             type: TOAST_TYPE.SUCCESS,
             title: editing
@@ -109,13 +94,9 @@ export const CycleCreateUpdateModal = observer(function CycleCreateUpdateModal(p
           });
           handleClose();
         },
-        failed: (error) => {
-          if (mounted.current) showRefusal(error, underField);
-        },
+        failed: (error) => showRefusal(error, underField),
       }
     );
-    out.current = false;
-    if (mounted.current) setBusy(false);
   };
 
   return (

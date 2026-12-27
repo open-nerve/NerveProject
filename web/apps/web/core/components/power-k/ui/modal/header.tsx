@@ -9,31 +9,27 @@ import { Command } from "cmdk";
 import { CloseOutline, SearchOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 // lib
-import type { TPowerKContext, TPowerKPageType } from "@/lib/power-k/types";
+import type { TPowerKContext } from "@/lib/power-k/types";
 // local imports
-import { POWER_K_MODAL_PAGE_DETAILS } from "./constants";
 import { PowerKModalContextIndicator } from "./context-indicator";
 
 type Props = {
-  activePage: TPowerKPageType | null;
   context: TPowerKContext;
   onSearchChange: (value: string) => void;
   searchTerm: string;
 };
 
 export function PowerKModalHeader(props: Props) {
-  const { context, searchTerm, onSearchChange, activePage } = props;
+  const { context, searchTerm, onSearchChange } = props;
   // translation
   const { t } = useTranslation();
   // derived values
-  const placeholder = activePage
-    ? t(POWER_K_MODAL_PAGE_DETAILS[activePage].i18n_placeholder)
-    : t("power_k.page_placeholders.default");
+  const placeholder = t(context.activeCommand?.i18n_placeholder ?? "power_k.page_placeholders.default");
 
   return (
     <div className="border-b border-subtle">
       {/* Context Indicator */}
-      {context.shouldShowContextBasedActions && !activePage && (
+      {context.shouldShowContextBasedActions && !context.activeCommand && (
         <PowerKModalContextIndicator
           activeContext={context.activeContext}
           handleClearContext={() => context.setShouldShowContextBasedActions(false)}

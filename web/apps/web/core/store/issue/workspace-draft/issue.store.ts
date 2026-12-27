@@ -5,6 +5,7 @@ import type { TLoader } from "@nerve/types";
 import { oneAtATime } from "@/lib/one-at-a-time";
 import { compareCodePoints, compareIssueTime } from "@/lib/issue-list/issue-order";
 import { SessionChangedError } from "@/lib/auth/token-manager";
+import { allows } from "@/lib/permissions";
 import { DetailResource } from "../issue-details/resource";
 import type { IssueReadToken, IssueRootStore } from "../root.store";
 
@@ -33,7 +34,7 @@ export class WorkspaceDraftIssues {
   constructor(readonly issueStore: IssueRootStore) {}
   canRead = (ws: string): boolean => {
     const workspace = this.issueStore.rootStore.workspaceRoot.getWorkspaceBySlug(ws);
-    return this.issueStore.active && !!workspace && (workspace.role === 15 || workspace.role === 20);
+    return this.issueStore.active && !!workspace && allows("issue_draft.write", workspace.role);
   };
   private held(ws: string | undefined) {
     const workspace = ws && this.issueStore.rootStore.workspaceRoot.getWorkspaceBySlug(ws);

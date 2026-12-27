@@ -3,9 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 // nerve imports
 import type { View } from "@nerve/api-client";
+// hooks
+import { useDialogs } from "@/hooks/use-dialogs";
+import { useMounted } from "@/hooks/use-followed-change";
 // store
 import type { ViewContainer } from "@/store/views/view-container";
 // local imports
@@ -27,53 +30,27 @@ type Props = {
  * change it or delete it; and the page's lifetime. They are the page's, not the row's: a deletion takes the view's row
  * away as nerve confirms it (a change too, a rename the page's search no longer finds), before the page follows nerve's
  * answer; the host stays, so its dialog closes and says so. Each follows the answer only in the session it was sent in
- * (followInSession), and while the page is the one shown: mounted by the page, the host goes with it (a Back, another
+ * (useFollowedChange), and while the page is the one shown: mounted by the page, the host goes with it (a Back, another
  * project or workspace), and nerve's late answer then reaches the store alone.
  */
 export function ViewActionsHost(props: Props) {
   const { workspaceSlug, container, children } = props;
-  // states
-  const [shown, setShown] = useState<{ dialog: "create" | ViewDialog; view?: View; open: boolean }>();
-  const mounted = useRef(false);
-  const leaving = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-
+  // hooks
+  const { subject: view, open, close, isOpen } = useDialogs<"create" | ViewDialog, View | undefined>();
+  const pageMounted = useMounted();
+  const pageLeaving = useRef(false);
   // the page as its header, its list and its rows have it, the same for its lifetime
   const page = useMemo<ViewsPage>(
-    () => ({
-      openCreate: () => setShown({ dialog: "create", open: true }),
-      openDialog: (dialog, view) => setShown({ dialog, view, open: true }),
-      pageMounted: mounted,
-      pageLeaving: leaving,
-    }),
-    []
+    () => ({ openCreate: () => open("create", undefined), openDialog: open, pageMounted, pageLeaving }),
+    [open, pageMounted]
   );
-  // a dialog closed keeps its view while it fades out
-  const close = () => setShown((current) => current && { ...current, open: false });
-  const isOpen = (dialog: "create" | ViewDialog) => shown?.open === true && shown.dialog === dialog;
+  const ofContainer = { handleClose: close, workspaceSlug, container };
 
   return (
     <ViewsPageContext.Provider value={page}>
       {children}
-      <CreateUpdateViewModal
-        isOpen={isOpen("create") || isOpen("edit")}
-        handleClose={close}
-        workspaceSlug={workspaceSlug}
-        container={container}
-        viewId={shown?.dialog === "edit" ? shown.view?.id : undefined}
-      />
-      <DeleteViewModal
-        isOpen={isOpen("delete")}
-        handleClose={close}
-        view={shown?.view}
-        workspaceSlug={workspaceSlug}
-        container={container}
-      />
+      <CreateUpdateViewModal {...ofContainer} isOpen={isOpen("create") || isOpen("edit")} viewId={view?.id} />
+      <DeleteViewModal {...ofContainer} isOpen={isOpen("delete")} view={view} />
     </ViewsPageContext.Provider>
   );
 }

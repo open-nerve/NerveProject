@@ -8,7 +8,7 @@
 import { observer } from "mobx-react";
 import { useParams, useNavigate } from "react-router";
 import { ChevronDownOutline, RightSidePaneOutline, YourWorkOutline } from "@makeplane/propel/icons";
-import { PROFILE_TABS, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { PROFILE_TABS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { Breadcrumbs, Header, CustomMenu } from "@nerve/ui";
 // components
@@ -35,15 +35,11 @@ export const UserProfileHeader = observer(function UserProfileHeader(props: TUse
   const { toggleProfileSidebar, profileSidebarCollapsed } = useAppTheme();
   const workspace = useRouteWorkspace();
   const { data: currentUser } = useUser();
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { member } = useProfileMember(workspace, userId ?? "");
   const { t } = useTranslation();
   // derived values
-  const isAuthorized = allowPermissions(
-    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-    EUserPermissionsLevel.WORKSPACE,
-    workspaceSlug
-  );
+  const isAuthorized = can("member_issue.list", workspaceSlug);
 
   const tabsList = isAuthorized ? PROFILE_TABS : [];
 

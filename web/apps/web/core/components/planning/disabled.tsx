@@ -7,7 +7,6 @@ import { observer } from "mobx-react";
 import { useNavigate } from "react-router";
 import { useTheme } from "next-themes";
 // nerve imports
-import { EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // assets
 import darkCycles from "@/app/assets/empty-state/disabled-feature/cycles-dark.webp?url";
@@ -50,8 +49,7 @@ export const PlanningDisabled = observer(function PlanningDisabled({ workspaceSl
   const navigate = useNavigate();
   const { resolvedTheme } = useTheme();
   const { t } = useTranslation();
-  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
-  const role = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
+  const { can } = useUserPermissions();
   const off = TURNED_OFF[domain];
   return (
     <div className="flex h-full w-full items-center justify-center">
@@ -62,7 +60,7 @@ export const PlanningDisabled = observer(function PlanningDisabled({ workspaceSl
         primaryButton={{
           text: t(off.action),
           onClick: () => navigate(`/${workspaceSlug}/settings/projects/${projectId}/features/${domain}`),
-          disabled: role !== EUserPermissions.ADMIN,
+          disabled: !can("project.update", workspaceSlug, projectId),
         }}
       />
     </div>

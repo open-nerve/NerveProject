@@ -21,9 +21,9 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
+import { allows } from "@/lib/permissions";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { EUserPermissions } from "@nerve/constants";
 import type { Project } from "@nerve/api-client";
 import type { EIssueLayoutTypes, IGroupByColumn } from "@nerve/types";
 import { cn } from "@nerve/utils";
@@ -99,13 +99,7 @@ export const QuickAddIssueRoot = observer(function QuickAddIssueRoot(props: TQui
       : undefined;
   const workspace = workspaceSlug ? root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug) : undefined;
   const identity = root.permissionReads.identity(workspace?.id, projectId ? [projectId] : []);
-  if (
-    !workspaceSlug ||
-    !projectId ||
-    !root.active ||
-    (role !== EUserPermissions.MEMBER && role !== EUserPermissions.ADMIN)
-  )
-    return null;
+  if (!workspaceSlug || !projectId || !root.active || !allows("issue.create", role)) return null;
   return (
     <QuickAddIssueScope
       key={JSON.stringify([

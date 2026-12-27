@@ -7,48 +7,34 @@
 import { observer } from "mobx-react";
 // nerve types
 import type { Cycle } from "@nerve/api-client";
-import { Spinner } from "@nerve/ui";
 // components
-import type { TPowerKContext } from "@/lib/power-k/types";
 import { PowerKCyclesMenu } from "@/components/power-k/menus/cycles";
-import { PowerKMenuEmptyState } from "@/components/power-k/menus/empty-state";
-import { PowerKPlanningListRefusal } from "@/components/power-k/menus/planning-list-refusal";
+import { PowerKPlanningList } from "@/components/power-k/menus/planning-list";
+import type { TPowerKMenuProps } from "@/components/power-k/utils/page";
 // hooks
 import { useCycles } from "@/hooks/store/use-cycles";
-import { usePlanningReads } from "@/hooks/use-planning-reads";
-import { useRefusalMessage } from "@/hooks/use-refusal-toast";
-// lib
-import { useSessionSWR } from "@/lib/use-session-swr";
 
-type Props = {
-  context: TPowerKContext;
-  handleSelect: (cycle: Cycle) => void;
-};
-
-/**
- * The cycles of the route's project, to open one of (P5a spec 2.7): nerve's list of its cycles not archived, by the
- * read the project's pages make (its wrapper's, use-project-fetch.ts, whose key this one shares: the archives' pages
- * have no wrapper), a member's of a project not archived whose cycles are on. It waits for nerve's first answer, or
- * says why nerve could not give it; to any other caller, or while the project is archived or its cycles turned off,
- * it says at once why it lists none (PowerKPlanningListRefusal, P7c spec 2.2), the cycles the store may still hold
- * too.
- */
-export const PowerKOpenProjectCyclesMenu = observer(function PowerKOpenProjectCyclesMenu(props: Props) {
+/** The cycles of the address's project, to open one of (P5a spec 2.7), as nerve orders them (PowerKPlanningList). */
+export const PowerKOpenProjectCyclesMenu = observer(function PowerKOpenProjectCyclesMenu(
+  props: TPowerKMenuProps<Cycle>
+) {
   const { context, handleSelect } = props;
   const { workspaceSlug, projectId } = context.params;
   // store hooks
   const { getProjectCycleIds, getCycleById, fetchCycles } = useCycles();
-  const refusalMessage = useRefusalMessage();
-  // a member's read, of a project not archived whose cycles are on: as the project's wrapper reads them
-  const { listed } = usePlanningReads(workspaceSlug, projectId, "cycles");
-  const read = useSessionSWR(listed ? ["PROJECT_CYCLES", projectId] : null, (id) => fetchCycles(id));
-  const cycleIds = getProjectCycleIds(projectId);
+  const cycles = getProjectCycleIds(projectId)
+    ?.map((cycleId) => getCycleById(cycleId))
+    .filter((cycle) => cycle !== undefined);
 
-  // while the gate is closed, why (P7c spec 2.2, R2): before any list the store still holds, and waiting for nothing
-  if (!listed) return <PowerKPlanningListRefusal workspaceSlug={workspaceSlug} projectId={projectId} domain="cycles" />;
-  if (cycleIds === undefined)
-    return read.error === undefined ? <Spinner /> : <PowerKMenuEmptyState emptyText={refusalMessage(read.error)} />;
-
-  const cycles = cycleIds.map((cycleId) => getCycleById(cycleId)).filter((cycle) => cycle !== undefined);
-  return <PowerKCyclesMenu cycles={cycles} onSelect={handleSelect} />;
+  return (
+    <PowerKPlanningList
+      domain="cycles"
+      workspaceSlug={workspaceSlug}
+      projectId={projectId}
+      fetch={fetchCycles}
+      items={cycles}
+    >
+      {(listed) => <PowerKCyclesMenu cycles={listed} onSelect={handleSelect} />}
+    </PowerKPlanningList>
+  );
 });

@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { observable, reaction } from "mobx";
 import type { RootStore } from "@/store/root.store";
+import { isGuest } from "@/lib/permissions";
 
 type Fact = {
   workspaceID: string;
@@ -35,7 +36,7 @@ export class PermissionReads {
       const memberFact: Fact = {
         workspaceID: workspace.id,
         kind: "member",
-        signature: workspace.role === 5 ? undefined : String(workspace.role),
+        signature: isGuest(workspace.role) ? undefined : String(workspace.role),
       };
       const projects = this.stores.projectRoot.project.knownProjectIds(workspace.id).map((projectID): Fact => {
         const project = this.stores.projectRoot.project.getProjectById(projectID);
@@ -52,7 +53,7 @@ export class PermissionReads {
               ? JSON.stringify([
                   effective,
                   project.member_role,
-                  project.member_role === 5 ? project.guest_view_all_features : null,
+                  isGuest(project.member_role) ? project.guest_view_all_features : null,
                 ])
               : undefined,
         };

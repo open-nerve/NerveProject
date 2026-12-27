@@ -20,11 +20,12 @@ interface ICalendarHeader {
   calendarLayout: TCalendarLayouts;
   showWeekends: boolean;
   updateCalendar: TUpdateCalendarDisplay;
-  setSelectedDate: (date: Date) => void;
+  /** Tells that today is gone back to. */
+  onToday: () => void;
 }
 
 export const CalendarHeader = observer(function CalendarHeader(props: ICalendarHeader) {
-  const { calendarLayout, showWeekends, updateCalendar, setSelectedDate } = props;
+  const { calendarLayout, showWeekends, updateCalendar, onToday } = props;
 
   const { t } = useTranslation();
 
@@ -81,14 +82,8 @@ export const CalendarHeader = observer(function CalendarHeader(props: ICalendarH
   };
 
   const handleToday = () => {
-    const today = new Date();
-    const firstDayOfCurrentMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-
-    issueCalendarView.updateCalendarFilters({
-      activeMonthDate: firstDayOfCurrentMonth,
-      activeWeekDate: today,
-    });
-    setSelectedDate(today);
+    issueCalendarView.goToToday();
+    onToday();
   };
 
   return (

@@ -44,7 +44,8 @@ export const IssueParentSiblings = observer(function IssueParentSiblings(props: 
     (_identity, ws, project, id) => fetchSubIssues(ws, project, id)
   );
 
-  const subIssueIds = getIssueById(parentId) && subIssuesByIssueId(parentId);
+  // the parent's others; undefined until they are read
+  const siblingIds = getIssueById(parentId) && subIssuesByIssueId(parentId)?.filter((id) => id !== currentIssue.id);
 
   return (
     <div className="my-1">
@@ -56,17 +57,14 @@ export const IssueParentSiblings = observer(function IssueParentSiblings(props: 
           projectId={projectId}
           issueId={parentId}
         />
-      ) : !subIssueIds ? (
+      ) : !siblingIds ? (
         <div className="flex items-center gap-2 px-1 py-1 text-left text-11 whitespace-nowrap text-secondary">
           {t("common.loading")}
         </div>
-      ) : subIssueIds.length > 0 ? (
-        subIssueIds.map(
-          (issueId) =>
-            currentIssue.id != issueId && (
-              <IssueParentSiblingItem key={issueId} workspaceSlug={workspaceSlug} issueId={issueId} />
-            )
-        )
+      ) : siblingIds.length > 0 ? (
+        siblingIds.map((issueId) => (
+          <IssueParentSiblingItem key={issueId} workspaceSlug={workspaceSlug} issueId={issueId} />
+        ))
       ) : (
         <div className="flex items-center gap-2 px-1 py-1 text-left text-11 whitespace-nowrap text-secondary">
           {t("common.no_sibling_work_items")}

@@ -4,7 +4,7 @@
  */
 
 import type { WorkspaceRole } from "@nerve/api-client";
-import { EUserWorkspaceRoles } from "@nerve/types";
+import { allows } from "@/lib/permissions";
 
 /**
  * Whether the caller reads and writes his favorites in a workspace (M7 design 3.8; M7/P7 spec 2.2, R2): his role there
@@ -14,5 +14,5 @@ import { EUserWorkspaceRoles } from "@nerve/types";
  * favorites by it (useFavoritesRead). A store-free module of lib, as views-entry.ts is.
  */
 export function favoritesOn(role: WorkspaceRole | undefined): boolean {
-  return role === EUserWorkspaceRoles.ADMIN || role === EUserWorkspaceRoles.MEMBER;
+  return allows("favorite.read", role);
 }

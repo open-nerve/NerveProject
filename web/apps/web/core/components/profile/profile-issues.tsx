@@ -9,7 +9,6 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { useUserPermissions } from "@/hooks/store/user";
-import { EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { errorMessageKey } from "@/lib/error-messages";
 // nerve imports
@@ -44,9 +43,7 @@ export const ProfileIssuesPage = observer(function ProfileIssuesPage(props: Prop
   // derived values
   const activeLayout = issueFilters?.displayFilters?.layout || undefined;
 
-  const permission = useUserPermissions();
-  const role = workspaceSlug ? permission.getWorkspaceRoleByWorkspaceSlug(workspaceSlug) : undefined;
-  const allowed = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
+  const allowed = useUserPermissions().can("member_issue.list", workspaceSlug);
   const { t } = useTranslation();
   const { error } = useSessionSWR(allowed ? ["PROFILE_ISSUE_FILTERS", workspaceSlug, userId] : null, (slug, user) =>
     fetchFilters(slug, user)

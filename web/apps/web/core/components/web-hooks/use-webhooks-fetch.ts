@@ -5,11 +5,11 @@
 
 import type { SWRResponse } from "swr";
 import type { Webhook } from "@nerve/api-client";
-import { EUserWorkspaceRoles } from "@nerve/types";
 // hooks
 import { useWebhooks } from "@/hooks/store/use-webhooks";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // lib
+import { allows } from "@/lib/permissions";
 import { useSessionSWR } from "@/lib/use-session-swr";
 
 /**
@@ -22,7 +22,7 @@ export function useWebhooksFetch(): SWRResponse<Webhook[] | undefined> {
   const workspace = useRouteWorkspace();
   const { fetchWebhooks } = useWebhooks();
   return useSessionSWR(
-    workspace?.role === EUserWorkspaceRoles.ADMIN ? ["WEBHOOKS", workspace.id, workspace.slug] : null,
+    workspace && allows("webhook.read", workspace.role) ? ["WEBHOOKS", workspace.id, workspace.slug] : null,
     (id, slug) => fetchWebhooks({ id, slug })
   );
 }

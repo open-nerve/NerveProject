@@ -7,7 +7,6 @@ import { useRef, useState, type RefObject } from "react";
 import { useNavigate } from "react-router";
 // nerve imports
 import type { IntakeTriage } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { generateWorkItemLink } from "@nerve/utils";
 // components
@@ -63,7 +62,7 @@ export function useIntakeActions(
     rootIssueStore: root,
     issue: { getIssueDetailById },
   } = useIssueDetail();
-  const { canDeleteIssue, getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { can, canDeleteIssue } = useUserPermissions();
   const { getProjectById } = useProject();
   const focus = useDetailFocus(selection.region);
   const [modal, setModal] = useState<OpenModal>();
@@ -77,7 +76,7 @@ export function useIntakeActions(
   const project = getProjectById(projectId);
   const may = {
     // nerve's intake.triage: the project's admin, a workspace admin who is its member too
-    triage: getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId) === EUserPermissions.ADMIN,
+    triage: can("intake.triage", workspaceSlug, projectId),
     // its intake.delete, decided as issue.delete
     delete: !!detail && canDeleteIssue(workspaceSlug, detail),
   };

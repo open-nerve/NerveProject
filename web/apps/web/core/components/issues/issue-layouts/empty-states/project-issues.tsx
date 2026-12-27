@@ -8,10 +8,9 @@ import { useContext } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
-import { EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { EmptyStateDetailed } from "@nerve/propel/empty-state";
-import { EIssuesStoreType, EUserProjectRoles } from "@nerve/types";
+import { EIssuesStoreType } from "@nerve/types";
 // hooks
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -36,21 +35,13 @@ export const ProjectListEmptyState = observer(function ProjectListEmptyState(pro
   // store hooks
   const { toggleCreateIssueModal } = useCommandPalette();
   const busy = useContext(DraftBusyContext);
-  const { allowPermissions, getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { can, getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   // derived values
   const projectWorkItemFilter = useWorkItemFilterInstance(storeType, filterId);
   const canReadProject =
     !!workspaceSlug && !!projectId && getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId) !== undefined;
 
-  const canPerformEmptyStateActions =
-    !!workspaceSlug &&
-    !!projectId &&
-    allowPermissions(
-      [EUserProjectRoles.ADMIN, EUserProjectRoles.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      projectId
-    );
+  const canPerformEmptyStateActions = !!workspaceSlug && !!projectId && can("issue.create", workspaceSlug, projectId);
 
   return (
     <div className="relative h-full w-full overflow-y-auto">

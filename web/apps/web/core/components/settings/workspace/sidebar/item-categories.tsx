@@ -8,7 +8,6 @@ import { observer } from "mobx-react";
 import { matchPath, useParams, useLocation } from "react-router";
 // nerve imports
 import {
-  EUserPermissionsLevel,
   GROUPED_WORKSPACE_SETTINGS,
   WORKSPACE_SETTINGS_CATEGORIES,
   WORKSPACE_SETTINGS_CATEGORY_LABELS,
@@ -21,13 +20,15 @@ import { SettingsSidebarItem } from "@/components/settings/sidebar/item";
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
 import { WORKSPACE_SETTINGS_ICONS } from "./item-icon";
+import { isOpenTo } from "@/lib/permissions";
 
 export const WorkspaceSettingsSidebarItemCategories = observer(function WorkspaceSettingsSidebarItemCategories() {
   // params
   const { workspaceSlug } = useParams();
   const { pathname } = useLocation();
   // store hooks
-  const { allowPermissions } = useUserPermissions();
+  const { getWorkspaceRoleByWorkspaceSlug } = useUserPermissions();
+  const role = workspaceSlug ? getWorkspaceRoleByWorkspaceSlug(workspaceSlug) : undefined;
   // translation
   const { t } = useTranslation();
 
@@ -35,9 +36,7 @@ export const WorkspaceSettingsSidebarItemCategories = observer(function Workspac
     <div className="mt-3 flex flex-col divide-y divide-subtle px-3">
       {WORKSPACE_SETTINGS_CATEGORIES.map((category) => {
         const categoryItems = GROUPED_WORKSPACE_SETTINGS[category];
-        const accessibleItems = categoryItems.filter((item) =>
-          allowPermissions(item.access, EUserPermissionsLevel.WORKSPACE, workspaceSlug)
-        );
+        const accessibleItems = categoryItems.filter((item) => isOpenTo(item, role));
 
         if (accessibleItems.length === 0) return null;
 

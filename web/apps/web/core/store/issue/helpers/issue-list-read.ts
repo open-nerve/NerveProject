@@ -1,5 +1,4 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { EUserPermissions } from "@nerve/constants";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import {
   confirmGroups,
@@ -10,6 +9,7 @@ import {
   type PagePart,
   type Boundary,
 } from "@/lib/issue-list/paged-groups";
+import { allows, type Role } from "@/lib/permissions";
 import type { IIssueRootStore } from "../root.store";
 import type { IssueListBinding } from "./issue-list-binding";
 
@@ -48,7 +48,7 @@ export type ReadRequest = Readonly<{
 }>;
 
 /** The user's role in the scope now; undefined without one, or when the slug no longer names the scope's workspace. */
-export function scopeRole(root: IIssueRootStore, scope: IssueListScope): number | undefined {
+export function scopeRole(root: IIssueRootStore, scope: IssueListScope): Role | undefined {
   const stores = root.rootStore;
   if (stores.workspaceRoot.getWorkspaceBySlug(scope.workspaceSlug)?.id !== scope.workspaceID) return undefined;
   const permission = stores.user.permission;
@@ -61,9 +61,10 @@ export function scopeRole(root: IIssueRootStore, scope: IssueListScope): number 
  * Archived and member lists need a member or an admin; any role reads a project's open list, and the workspace's list
  * (its guests too, M7/P6b spec 2.3).
  */
-export function allowsRole(scope: IssueListScope, role: number | undefined): boolean {
-  return scope.scope === "member" || (scope.scope === "project" && scope.query.archived === true)
-    ? role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER
+export function allowsRole(scope: IssueListScope, role: Role | undefined): boolean {
+  if (scope.scope === "member") return allows("member_issue.list", role);
+  return scope.scope === "project" && scope.query.archived === true
+    ? allows("issue.archive", role)
     : role !== undefined;
 }
 

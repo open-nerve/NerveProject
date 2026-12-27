@@ -6,7 +6,6 @@
 
 import { useMemo } from "react";
 // nerve imports
-import { EUserPermissions } from "@nerve/constants";
 import { CyclesOutline, IntakeOutline, ModuleOutline, ViewsOutline, WorkItemsOutline } from "@makeplane/propel/icons";
 import type { Project, ProjectNavigation } from "@nerve/api-client";
 import type { TNavigationItem } from "@/components/navigation/tab-navigation-root";
@@ -14,61 +13,50 @@ import type { TNavigationItem } from "@/components/navigation/tab-navigation-roo
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
 import { intakeEntryOn } from "@/lib/intake/intake-entry";
+import { isMemberOrAdmin, type Role } from "@/lib/permissions";
 import { viewEntryOn } from "@/lib/views/views-entry";
 
 /**
  * The tabs a project offers a caller of role in it (undefined: he has none), in their order: those it has turned on and
  * his role opens; the intake's and the views' by their entry rules (P5a spec R21; P6a spec R14).
  */
-function navigationItemsOf(
-  workspaceSlug: string,
-  project: Project,
-  role: EUserPermissions | undefined
-): TNavigationItem[] {
+function navigationItemsOf(workspaceSlug: string, project: Project, role: Role | undefined): TNavigationItem[] {
   const projectUrl = `/${workspaceSlug}/projects/${project.id}`;
-  const items: TNavigationItem[] = [
-    {
+  const items: (TNavigationItem | false)[] = [
+    role !== undefined && {
       i18n_key: "sidebar.work_items",
       key: "work_items",
       href: `${projectUrl}/issues`,
       icon: WorkItemsOutline,
-      access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
-      shouldRender: true,
     },
-    {
-      i18n_key: "sidebar.cycles",
-      key: "cycles",
-      href: `${projectUrl}/cycles`,
-      icon: CyclesOutline,
-      access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      shouldRender: project.cycle_view,
-    },
-    {
-      i18n_key: "sidebar.modules",
-      key: "modules",
-      href: `${projectUrl}/modules`,
-      icon: ModuleOutline,
-      access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      shouldRender: project.module_view,
-    },
-    {
+    project.cycle_view &&
+      isMemberOrAdmin(role) && {
+        i18n_key: "sidebar.cycles",
+        key: "cycles",
+        href: `${projectUrl}/cycles`,
+        icon: CyclesOutline,
+      },
+    project.module_view &&
+      isMemberOrAdmin(role) && {
+        i18n_key: "sidebar.modules",
+        key: "modules",
+        href: `${projectUrl}/modules`,
+        icon: ModuleOutline,
+      },
+    viewEntryOn(project, role) && {
       i18n_key: "sidebar.views",
       key: "views",
       href: `${projectUrl}/views`,
       icon: ViewsOutline,
-      access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
-      shouldRender: viewEntryOn(project, role),
     },
-    {
+    intakeEntryOn(project, role) && {
       i18n_key: "sidebar.intake",
       key: "intake",
       href: `${projectUrl}/intake`,
       icon: IntakeOutline,
-      access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
-      shouldRender: intakeEntryOn(project, role),
     },
   ];
-  return items.filter((item) => item.shouldRender && role !== undefined && item.access.includes(role));
+  return items.filter((item) => item !== false);
 }
 
 /**
@@ -78,7 +66,7 @@ function navigationItemsOf(
 export function openingUrlOf(
   workspaceSlug: string,
   project: Project,
-  role: EUserPermissions | undefined,
+  role: Role | undefined,
   navigation: ProjectNavigation | undefined
 ): string {
   const chosen = navigationItemsOf(workspaceSlug, project, role).find((item) => item.key === navigation?.default_tab);
