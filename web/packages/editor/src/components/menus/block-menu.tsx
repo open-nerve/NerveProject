@@ -130,23 +130,20 @@ export function BlockMenu(props: Props) {
 
   // Animation effect
   useEffect(() => {
-    if (isOpen) {
-      setIsAnimatedIn(false);
-      let frame: number | undefined;
-      // Add a small delay before starting the animation
-      const timeout = setTimeout(() => {
-        frame = requestAnimationFrame(() => {
-          setIsAnimatedIn(true);
-        });
-      }, 50);
+    setIsAnimatedIn(false);
+    if (!isOpen) return undefined;
+    let frame: number | undefined;
+    // Add a small delay before starting the animation
+    const timeout = setTimeout(() => {
+      frame = requestAnimationFrame(() => {
+        setIsAnimatedIn(true);
+      });
+    }, 50);
 
-      return () => {
-        clearTimeout(timeout);
-        if (frame !== undefined) cancelAnimationFrame(frame);
-      };
-    } else {
-      setIsAnimatedIn(false);
-    }
+    return () => {
+      clearTimeout(timeout);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
   }, [isOpen]);
 
   const MENU_ITEMS: BlockMenuOption[] = [

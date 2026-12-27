@@ -5,7 +5,6 @@
  */
 
 import { TickCircleOutline } from "@makeplane/propel/icons";
-import React from "react";
 import { E_PASSWORD_STRENGTH } from "@nerve/constants";
 import type { TPasswordCriterionKey } from "@nerve/utils";
 import { cn, getPasswordStrength, getPasswordCriteria } from "@nerve/utils";

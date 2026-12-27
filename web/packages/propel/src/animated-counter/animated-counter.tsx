@@ -28,23 +28,22 @@ export function AnimatedCounter({ count, className, size = "md" }: AnimatedCount
   const [animationKey, setAnimationKey] = useState(0);
 
   useEffect(() => {
-    if (count !== prevCount) {
-      setDirection(count > prevCount ? "up" : "down");
-      setIsAnimating(true);
-      setAnimationKey((prev) => prev + 1);
+    if (count === prevCount) return undefined;
+    setDirection(count > prevCount ? "up" : "down");
+    setIsAnimating(true);
+    setAnimationKey((prev) => prev + 1);
 
-      // Update the display count immediately, animation will show the transition
-      setDisplayCount(count);
+    // Update the display count immediately, animation will show the transition
+    setDisplayCount(count);
 
-      // End animation after CSS transition
-      const timer = setTimeout(() => {
-        setIsAnimating(false);
-        setDirection(null);
-        setPrevCount(count);
-      }, 250);
+    // End animation after CSS transition
+    const timer = setTimeout(() => {
+      setIsAnimating(false);
+      setDirection(null);
+      setPrevCount(count);
+    }, 250);
 
-      return () => clearTimeout(timer);
-    }
+    return () => clearTimeout(timer);
   }, [count, prevCount]);
 
   const sizeClass = sizeClasses[size];

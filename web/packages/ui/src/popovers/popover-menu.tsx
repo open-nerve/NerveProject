@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import React, { Fragment } from "react";
+import { Fragment } from "react";
 // components
 import { cn } from "../utils";
 import { Popover } from "./popover";

@@ -37,7 +37,7 @@ export function pasteHandler(options: PasteHandlerOptions): Plugin {
     props: {
       transformPasted: ({ content, openStart, openEnd }) =>
         new Slice(withoutUnderlinedLinks(content, options.type), openStart, openEnd),
-      handlePaste: (view, event, slice) => {
+      handlePaste: (view, _event, slice) => {
         const { state } = view;
         const { selection } = state;
         const { empty } = selection;

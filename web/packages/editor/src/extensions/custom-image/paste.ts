@@ -43,6 +43,7 @@ const trimEnds = (slice: Slice, doc: Node, isLeftOut: (node: Node) => boolean, i
       kept.push({ from: pos, to: pos + node.nodeSize });
       return false;
     }
+    return true;
   });
   const first = kept[0];
   const last = kept.at(-1);

@@ -7,7 +7,7 @@
 import { Popover as HeadlessReactPopover, Transition } from "@headlessui/react";
 import { MoreVerticalOutline } from "@makeplane/propel/icons";
 import type { Ref } from "react";
-import React, { Fragment, useState } from "react";
+import { Fragment, useState } from "react";
 import { usePopper } from "react-popper";
 // helpers
 import { cn } from "../utils";

@@ -36,13 +36,13 @@ function LayoutErrorFallback({ onRetry }: { onRetry: () => void }) {
 // Catches render crashes from a single issue layout (list/kanban/spreadsheet/calendar)
 // so a bad group/column shape degrades to a local fallback instead of taking down the whole page.
 export class LayoutErrorBoundary extends Component<Props, State> {
-  state: State = { hasError: false, retryKey: 0 };
+  override state: State = { hasError: false, retryKey: 0 };
 
   static getDerivedStateFromError(): Partial<State> {
     return { hasError: true };
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo) {
+  override componentDidCatch(error: Error, info: ErrorInfo) {
     // eslint-disable-next-line no-console
     console.error("Issue layout crashed", error, info);
   }
@@ -51,7 +51,7 @@ export class LayoutErrorBoundary extends Component<Props, State> {
     this.setState((prev) => ({ hasError: false, retryKey: prev.retryKey + 1 }));
   };
 
-  render() {
+  override render() {
     if (this.state.hasError) {
       return <LayoutErrorFallback onRetry={this.handleRetry} />;
     }
