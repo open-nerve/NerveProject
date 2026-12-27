@@ -9,14 +9,16 @@ import type { Workspace } from "@nerve/api-client";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 // lib
 import { useSessionSWR } from "@/lib/use-session-swr";
+import type { OwnReads } from "@/lib/use-session-swr";
 
 /**
  * The one fetch of the caller's workspaces (M3 design 7.1), which the landing, a workspace's pages, the onboarding and
  * the profile's settings share: the session's list, fetched as each mounts; nothing while wanted is false.
  */
-export function useWorkspacesFetch(wanted = true): SWRResponse<Workspace[] | undefined> {
+export function useWorkspacesFetch(wanted = true, config?: OwnReads): SWRResponse<Workspace[] | undefined> {
   const { fetchWorkspaces } = useWorkspace();
   return useSessionSWR(wanted ? ["WORKSPACES"] : null, () => fetchWorkspaces(), {
     revalidateOnReconnect: false,
+    ...config,
   });
 }

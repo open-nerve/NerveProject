@@ -9,6 +9,9 @@ import { ImageSource } from "@/store/asset/image-source";
 import type { ProfileImageLease, ProfileImageSource } from "@/store/asset/profile-images";
 import type { RootStore } from "@/store/root.store";
 
+/** The lease decides when its owner is read, by the proof in hand: neither a mount nor another image's key does. */
+const LEASE_READS = { revalidateOnMount: false, revalidateIfStale: false } as const;
+
 export type ProfileImageView = {
   url: string | undefined;
   loading: boolean;
@@ -51,12 +54,16 @@ export function useProfileImage(source: ProfileImageSource): ProfileImageView {
       : undefined;
   const kind = projection.source.kind;
   const wanted = !!lease?.canRead;
-  const selfRead = useCurrentUserFetch(wanted && kind === "self");
-  const workspaceRead = useWorkspacesFetch(wanted && kind === "workspace");
+  const selfRead = useCurrentUserFetch(wanted && kind === "self", LEASE_READS);
+  const workspaceRead = useWorkspacesFetch(wanted && kind === "workspace", LEASE_READS);
   const projectRead = useProjectRead(
-    wanted && projection.source.kind === "project" ? projection.source.projectID : undefined
+    wanted && projection.source.kind === "project" ? projection.source.projectID : undefined,
+    LEASE_READS
   );
-  const memberRead = useWorkspaceMembersFetch(wanted && kind === "member" ? (projection.workspace ?? null) : null);
+  const memberRead = useWorkspaceMembersFetch(
+    wanted && kind === "member" ? (projection.workspace ?? null) : null,
+    LEASE_READS
+  );
   const { mutate } =
     kind === "self" ? selfRead : kind === "workspace" ? workspaceRead : kind === "project" ? projectRead : memberRead;
   const stamp = lease?.stamp;
@@ -70,8 +77,8 @@ export function useProfileImage(source: ProfileImageSource): ProfileImageView {
       });
   }, [lease, mutate]);
   useEffect(() => {
-    if (lease?.needsRead && !lease.loading && lease.error === undefined) refresh();
-  }, [lease, lease?.needsRead, lease?.loading, lease?.error, refresh]);
+    if (lease?.needsRead) refresh();
+  }, [lease, lease?.needsRead, refresh]);
   useEffect(() => {
     if (!lease || !stamp) return;
     if (lease.expire(stamp)) {

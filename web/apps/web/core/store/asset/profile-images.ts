@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { observable, makeObservable, runInAction } from "mobx";
 import type { RootStore } from "@/store/root.store";
+import { isDenied } from "@/lib/api-error";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { ImageSource, type ProfileImageSource } from "./image-source";
 import { ImageReadEntry, ImageReadGroup } from "./profile-image-read";
@@ -28,20 +29,19 @@ export class ProfileImageLease {
     const time = value ? Date.parse(value) : NaN;
     return Number.isFinite(time) ? time : undefined;
   }
+  /** Whether the answer held still authorizes the address, whatever became of the picture there. */
+  get authorized(): boolean {
+    return this.current && this.entry.proof && this.expiry !== undefined && this.expiry > Date.now();
+  }
   get url(): string | undefined {
-    return this.current &&
-      this.entry.proof &&
-      this.state?.blocked !== this.stamp &&
-      this.expiry !== undefined &&
-      this.expiry > Date.now()
-      ? this.source.fact?.url || undefined
-      : undefined;
+    return this.authorized && this.state?.blocked !== this.stamp ? this.source.fact?.url || undefined : undefined;
   }
   get loading(): boolean {
     return this.current && this.entry.loading;
   }
+  /** Why the image does not show: one that does has none, though a later read of its owner failed. */
   get error(): unknown {
-    if (!this.current) return undefined;
+    if (!this.current || this.url) return undefined;
     if (this.entry.error !== undefined) return this.entry.error;
     if (this.state?.blocked === this.stamp) return new Error("Image could not be loaded");
     if (this.entry.proof && this.source.fact?.url && (this.expiry === undefined || this.expiry <= Date.now()))
@@ -55,7 +55,7 @@ export class ProfileImageLease {
     return this.entry.projections.get(this.source.projection);
   }
   get needsRead(): boolean {
-    return this.canRead && (!this.entry.attempted || this.entry.requested);
+    return this.canRead && this.entry.requested;
   }
   async read(revalidate: () => Promise<unknown>): Promise<void> {
     if (!this.canRead) return;
@@ -68,9 +68,7 @@ export class ProfileImageLease {
   requestRetry(): void {
     if (!this.canRead) return;
     this.entry.change(this.source.projection, { blocked: undefined, retried: false, armed: undefined });
-    runInAction(() => {
-      this.entry.requested = true;
-    });
+    this.entry.request();
   }
   arm(): void {
     if (this.url) this.entry.change(this.source.projection, { armed: this.stamp });
@@ -84,20 +82,17 @@ export class ProfileImageLease {
     )
       return false;
     this.entry.change(this.source.projection, { armed: undefined });
-    runInAction(() => {
-      this.entry.requested = true;
-    });
+    this.entry.request();
     return true;
   }
   fail(stamp: string): boolean {
     if (!this.current || stamp !== this.stamp || !this.entry.proof || this.state?.blocked === stamp) return false;
     const retry = !this.state?.retried && this.entry.errorRefreshVersion !== this.entry.version;
     this.entry.change(this.source.projection, { blocked: stamp, retried: true, armed: undefined });
-    if (retry)
-      runInAction(() => {
-        this.entry.requested = true;
-        this.entry.errorRefreshVersion = this.entry.version;
-      });
+    if (retry) {
+      this.entry.errorRefreshVersion = this.entry.version;
+      this.entry.request();
+    }
     return retry;
   }
   loaded(stamp: string): void {
@@ -139,7 +134,10 @@ export class ProfileImages {
       const pending = this.pending.get(source.group);
       if (pending && source.currentAt(pending.serial)) this.begin(created);
     }
-    return new ProfileImageLease(source, entry, this);
+    const first = !entry.projections.size;
+    const lease = new ProfileImageLease(source, entry, this);
+    if (first && !lease.authorized) entry.request();
+    return lease;
   }
   /** Returns the host's original result/error. Only the latest actual read can publish image proof. */
   observe: ObserveProfileRead = (owner, read) => {
@@ -174,14 +172,15 @@ export class ProfileImages {
   };
   private begin(entry: ImageReadEntry): void {
     runInAction(() => {
-      entry.attempted = true;
       entry.requested = false;
       entry.loading = true;
       entry.error = undefined;
-      entry.proof = false;
-      for (const [projection] of entry.projections) entry.change(projection, { armed: undefined });
     });
   }
+  /**
+   * An answer renews the proof, and a denial ends it. Any other failure says nothing of what is held: an image proven
+   * before shows on until its own address runs out.
+   */
   private finish(key: string, request: { serial: number }, error: unknown): void {
     if (this.disposed || this.pending.get(key) !== request) return;
     runInAction(() => {
@@ -189,8 +188,10 @@ export class ProfileImages {
         if (!entry.lifetime.current || !entry.source.currentAt(request.serial)) continue;
         entry.loading = false;
         entry.error = error;
-        entry.proof = error === undefined;
-        if (entry.proof) entry.version++;
+        if (error === undefined) {
+          entry.proof = true;
+          entry.version++;
+        } else if (isDenied(error)) entry.proof = false;
       }
     });
   }
@@ -201,7 +202,7 @@ export class ProfileImages {
       await pending.promise;
       return;
     }
-    if (entry.attempted && !entry.requested) return;
+    if (!entry.requested) return;
     const group = entry.group;
     if (group.refreshing) return group.refreshing;
     const refreshing = Promise.resolve()

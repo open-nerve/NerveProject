@@ -11,6 +11,7 @@ import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useWorkspaceMembersFetch } from "@/hooks/use-workspace-members-fetch";
 import { useWorkspacesFetch } from "@/hooks/use-workspaces-fetch";
 // lib
+import { isDenied } from "@/lib/api-error";
 import { useSessionSWR } from "@/lib/use-session-swr";
 
 /**
@@ -28,7 +29,7 @@ export type WorkspaceAccess =
  * The workspace side of what a page of a workspace fetches as it mounts (M3 design 3.1, 7.1), and the one decision
  * whether the address's workspace is the caller's: his workspaces, which decide it; once his list has it, its members,
  * his navigation settings in it, its projects that are not archived and the states of those he is a member of. Gives
- * what the wrapper shows.
+ * what the wrapper shows: a list held that has the address's workspace stands when nerve cannot give it again.
  */
 export function useWorkspaceFetch(workspaceSlug: string | undefined): WorkspaceAccess {
   const {
@@ -49,8 +50,8 @@ export function useWorkspaceFetch(workspaceSlug: string | undefined): WorkspaceA
   useSessionSWR(workspace && ["WORKSPACE_STATES", workspace.id, workspace.slug], (id, slug) =>
     fetchWorkspaceStates({ id, slug })
   );
+  if (workspace !== null && !isDenied(listed.error)) return { kind: "ready", workspace };
   if (listed.error) return { kind: "unavailable", retry: () => void listed.mutate() };
   if (workspaces === undefined) return { kind: "loading" };
-  if (workspace === null) return { kind: "not-found", hasWorkspaces: workspaces.length > 0 };
-  return { kind: "ready", workspace };
+  return { kind: "not-found", hasWorkspaces: workspaces.length > 0 };
 }

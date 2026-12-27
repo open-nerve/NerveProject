@@ -41,6 +41,14 @@ export function isRefusal(error: unknown): boolean {
   return problemCode(error) !== undefined;
 }
 
+/**
+ * Whether nerve said that the caller may not read something, or that it is not there for him. Any other failure of a
+ * read (no network, a timeout, 429, 5xx, a proxy's page) says nothing of what the page holds already.
+ */
+export function isDenied(error: unknown): boolean {
+  return problemCode(error) !== undefined && error instanceof ApiError && [401, 403, 404].includes(error.status);
+}
+
 /** The data of an answer of the generated client, or the answer as an ApiError when it is not a success. */
 export function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {
   if (result.response.ok) return result.data as T;
