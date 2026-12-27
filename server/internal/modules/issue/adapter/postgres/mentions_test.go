@@ -35,7 +35,7 @@ func TestMentions(t *testing.T) {
 		t.Fatal(got, err)
 	}
 	if after := rowsAsText(t, pool, "issue_mentions"); after[row.IDs[1]] != before[row.IDs[1]] {
-		t.Fatal("retained row rewritten")
+		t.Fatalf("retained row rewritten: after = %+v", after)
 	}
 	row.IDs, row.Targets = []uuid.UUID{uuid.NewV7()}, []uuid.UUID{b}
 	if err := s.InsertMentions(ctx, row); err != nil {

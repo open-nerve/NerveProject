@@ -22,7 +22,7 @@ func TestHierarchyEvents(t *testing.T) {
 			putUnder(w, k.mine, id)
 			p := &recordedEvents{t: t, before: func(shared.Event) {
 				if w.issues.parented == nil || len(w.issues.activities) != 2 {
-					t.Fatal("event preceded complete parent/activity batch")
+					t.Fatalf("event preceded complete parent/activity batch: w.issues.parented = %+v; len(w.issues.activities) = %d, want 2", w.issues.parented, len(w.issues.activities))
 				}
 			}}
 			if fail == "publisher" {
@@ -37,7 +37,7 @@ func TestHierarchyEvents(t *testing.T) {
 			}
 			if fail == "SetParents" || fail == "InsertActivities" {
 				if len(p.rows) != 0 {
-					t.Fatal("failed business batch published")
+					t.Fatalf("failed business batch published: len(p.rows) = %d, want 0", len(p.rows))
 				}
 				return
 			}
@@ -102,7 +102,7 @@ func TestRelationEvents(t *testing.T) {
 				}
 				p := &recordedEvents{t: t, before: func(shared.Event) {
 					if len(rel.inserted) != 2 || rel.marked == nil || len(rel.marked.IDs) != 3 || len(w.issues.activities) != 4 {
-						t.Fatal("event preceded all relation/audit/activity writes")
+						t.Fatalf("event preceded all relation/audit/activity writes: len(rel.inserted) = %d, want 2; rel.marked = %+v; len(w.issues.activities) = %d, want 4", len(rel.inserted), rel.marked, len(w.issues.activities))
 					}
 				}}
 				uc := app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: p, Locks: w.locks, Answers: w.answers, Relations: rel, Clock: clockAt{at: clockNow, log: w.log}})
@@ -125,7 +125,7 @@ func TestRelationEvents(t *testing.T) {
 					wantRelationEvent(t, p.rows[n], "issue.relation_added", rel.inserted[n].ID, storedProject, storedFrom, storedTo, storedType, from, string(kind))
 				}
 				if p.rows[0].ID == p.rows[1].ID || eventClockReads(w) != 1 {
-					t.Fatal("relation batch identity/clock")
+					t.Fatalf("relation batch identity/clock: p.rows = %+v", p.rows)
 				}
 			})
 		}
@@ -141,7 +141,7 @@ func TestRelationEvents(t *testing.T) {
 				}
 				p := &recordedEvents{t: t, before: func(shared.Event) {
 					if rel.deleted == nil || rel.marked == nil || len(w.issues.activities) != 2 {
-						t.Fatal("event preceded both relation ends")
+						t.Fatalf("event preceded both relation ends: rel.deleted = %+v; rel.marked = %+v; len(w.issues.activities) = %d, want 2", rel.deleted, rel.marked, len(w.issues.activities))
 					}
 				}}
 				uc := app.NewDeleteIssueRelation(app.DeleteIssueRelationDeps{Events: p, Locks: w.locks, Relations: rel, Clock: clockAt{at: clockNow, log: w.log}})
@@ -167,7 +167,7 @@ func TestRelatingSeveralPublishesTheirEventsAtOnce(t *testing.T) {
 	w.issues.others[third.ID] = third
 	p := &recordedEvents{t: t, before: func(shared.Event) {
 		if len(rel.inserted) != 3 || rel.marked == nil || len(rel.marked.IDs) != 4 || len(w.issues.activities) != 6 {
-			t.Fatal("event preceded all relation/audit/activity writes")
+			t.Fatalf("event preceded all relation/audit/activity writes: len(rel.inserted) = %d, want 3; rel.marked = %+v; len(w.issues.activities) = %d, want 6", len(rel.inserted), rel.marked, len(w.issues.activities))
 		}
 	}}
 	uc := app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: p, Locks: w.locks, Answers: w.answers, Relations: rel, Clock: clockAt{at: clockNow, log: w.log}})

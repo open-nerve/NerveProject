@@ -37,10 +37,10 @@ func TestCommentEvents(t *testing.T) {
 				}
 				p.before = func(shared.Event) {
 					if operation == "create" && f.inserted == nil || operation == "update" && f.updated == nil || operation == "delete" && f.deleted == nil {
-						t.Fatal("published before business write")
+						t.Fatalf("published before business write: operation = %q; f.inserted = %+v; f.updated = %+v; f.deleted = %+v", operation, f.inserted, f.updated, f.deleted)
 					}
 					if operation == "delete" && w.log.calls[len(w.log.calls)-1] != line("DeleteCommentReactionRows", f.current.ID) {
-						t.Fatal("published before child reaction deletion")
+						t.Fatalf("published before child reaction deletion: w.log.calls = %q", w.log.calls)
 					}
 				}
 				clock := clockAt{at: clockNow, log: w.log}
@@ -119,7 +119,7 @@ func TestReactionEvents(t *testing.T) {
 						d := app.AddCommentReactionDeps{Events: p, Locks: w.locks, Comments: f, Reactions: f, Clock: clockAt{at: clockNow, log: w.log}}
 						p.before = func(shared.Event) {
 							if remove && f.removed == nil || !remove && f.added == nil {
-								t.Fatal("event preceded reaction write")
+								t.Fatalf("event preceded reaction write: remove = %t; f.removed = %+v; f.added = %+v", remove, f.removed, f.added)
 							}
 						}
 						if remove {
@@ -132,7 +132,7 @@ func TestReactionEvents(t *testing.T) {
 							}
 						}
 						if f.marked != nil || f.updated != nil || w.issues.activities != nil {
-							t.Fatal("comment reaction touched parent audit")
+							t.Fatalf("comment reaction touched parent audit: f.marked = %+v; f.updated = %+v; w.issues.activities = %+v", f.marked, f.updated, w.issues.activities)
 						}
 					} else {
 						_, _, world, f, target := newReaction()
@@ -143,7 +143,7 @@ func TestReactionEvents(t *testing.T) {
 						d := app.AddIssueReactionDeps{Events: p, Locks: w.locks, Reactions: f, Clock: clockAt{at: clockNow, log: w.log}}
 						p.before = func(shared.Event) {
 							if remove && f.removed == nil || !remove && f.added == nil {
-								t.Fatal("event preceded reaction write")
+								t.Fatalf("event preceded reaction write: remove = %t; f.removed = %+v; f.added = %+v", remove, f.removed, f.added)
 							}
 						}
 						if remove {
@@ -157,7 +157,7 @@ func TestReactionEvents(t *testing.T) {
 						}
 					}
 					if id == container || id == alice || container == alice {
-						t.Fatal("fixture must distinguish row/container/actor")
+						t.Fatalf("fixture must distinguish row/container/actor: id = %+v; container = %+v; alice = %+v", id, container, alice)
 					}
 					if fail {
 						if !errors.Is(err, errDisk) {

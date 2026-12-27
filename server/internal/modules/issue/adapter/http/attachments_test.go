@@ -54,7 +54,7 @@ func TestAttachmentListsHTTP(t *testing.T) {
 			}
 			res, _ = apitest.Do(t, h, apitest.Request("GET", path, "", ""))
 			if res.StatusCode != 401 || f.calls != calls {
-				t.Fatal("anonymous reached use case")
+				t.Fatalf("anonymous reached use case: res.StatusCode = %d, want 401; f.calls = %d, want %d", res.StatusCode, f.calls, calls)
 			}
 			missing := map[string]error{"issues": domain.ErrIssueNotFound, "issue-comments": domain.ErrCommentNotFound, "drafts": domain.ErrDraftNotFound}[host]
 			for _, tc := range []struct {

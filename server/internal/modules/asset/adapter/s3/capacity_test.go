@@ -83,7 +83,7 @@ func TestS3Capacity1B5MiB100MiB(t *testing.T) {
 			}
 			uploaded := time.Since(start)
 			if tc.pause > 0 && (uploaded < tc.pause || !body.paused) {
-				t.Fatal("slow PUT did not cross the real 15-second API boundary")
+				t.Fatalf("slow PUT did not cross the real 15-second API boundary: tc.pause = %d; uploaded = %d; body.paused = %t", tc.pause, uploaded, body.paused)
 			}
 			info, err := store.Inspect(ctx, key)
 			if err != nil || info.Size != tc.size {

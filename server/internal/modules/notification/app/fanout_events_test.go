@@ -29,7 +29,7 @@ func recordFanouts(t *testing.T) (shared.EventSubscriber, *[][]shared.Event) {
 	var calls [][]shared.Event
 	sub := app.NewNotifyOnIssueEvents(enqueueFanouts(func(ctx context.Context, events []shared.Event) error {
 		if ctx != t.Context() {
-			t.Error("context replaced")
+			t.Errorf("context replaced: ctx = %+v", ctx)
 		}
 		calls = append(calls, events)
 		return nil

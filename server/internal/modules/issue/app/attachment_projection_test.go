@@ -22,7 +22,7 @@ type issueCountProbe struct {
 func (p *issueCountProbe) CountIssueAttachments(ctx context.Context, ids []uuid.UUID) ([]app.AttachmentCount, error) {
 	p.t.Helper()
 	if ctx != p.ctx {
-		p.t.Fatal("attachment count escaped caller snapshot")
+		p.t.Fatalf("attachment count escaped caller snapshot: ctx = %+v, want %+v", ctx, p.ctx)
 	}
 	p.calls = append(p.calls, slices.Clone(ids))
 	return slices.Clone(p.rows), p.err
@@ -56,7 +56,7 @@ func TestIssueAttachmentProjectionBatch(t *testing.T) {
 			}
 			if shape == "empty" {
 				if len(counts.calls) != 0 {
-					t.Fatal("empty output queried assets")
+					t.Fatalf("empty output queried assets: len(counts.calls) = %d, want 0", len(counts.calls))
 				}
 				return
 			}
@@ -72,7 +72,7 @@ func TestIssueAttachmentProjectionBatch(t *testing.T) {
 				}
 			}
 			if len(items) < 2 {
-				t.Fatal("empty projection fixture")
+				t.Fatalf("empty projection fixture: len(items) = %d", len(items))
 			}
 			for _, i := range items {
 				want, ok := map[uuid.UUID]int64{first: 9, second: 0}[i.ID]
@@ -82,7 +82,7 @@ func TestIssueAttachmentProjectionBatch(t *testing.T) {
 			}
 			for _, r := range f.pages[0] {
 				if r.Issue.AttachmentCount != 0 {
-					t.Fatal("mutated repository projection")
+					t.Fatalf("mutated repository projection: r.Issue.AttachmentCount = %d, want 0", r.Issue.AttachmentCount)
 				}
 			}
 		})
@@ -117,7 +117,7 @@ func TestIssueAttachmentProjectionRefusesBrokenCounter(t *testing.T) {
 				t.Fatal("swallowed source failure", err)
 			}
 			if fault == "unauthorized" && len(p.calls) != 0 {
-				t.Fatal("counted unauthorized row")
+				t.Fatalf("counted unauthorized row: len(p.calls) = %d, want 0", len(p.calls))
 			}
 		})
 	}

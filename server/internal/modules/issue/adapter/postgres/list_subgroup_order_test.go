@@ -105,7 +105,7 @@ func TestIssueSubgroupsLaneOrder(t *testing.T) {
 			}
 			// The earliest lane is deliberately missing from the first group.
 			if page.Groups[0].Subgroups[0].Key == tc.want[0] {
-				t.Fatal("fixture does not distinguish first-seen from global lane order")
+				t.Fatalf("fixture does not distinguish first-seen from global lane order: page.Groups = %+v", page.Groups)
 			}
 			for n, want := range tc.want {
 				total := int64(1)

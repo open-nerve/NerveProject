@@ -110,14 +110,14 @@ func TestAssetPurgePreservesObjects(t *testing.T) {
 	fault := domain.StorageErrorf("object device unavailable")
 	failing := deleteObjectFunc(func(ctx context.Context, key domain.ObjectKey) error {
 		if _, inside := postgres.Tx(ctx); inside || w.pool.Stat().AcquiredConns() != 0 {
-			t.Fatal("external Delete holds database resources")
+			t.Fatalf("external Delete holds database resources: inside = %t", inside)
 		}
 		current, err := w.store.FindAsset(ctx, a.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if current.Metadata.Final == nil || current.Metadata.Final.Phase != domain.ObjectReclaiming {
-			t.Fatal("Delete preceded committed reclaiming claim")
+			t.Fatalf("Delete preceded committed reclaiming claim: current.Metadata.Final = %+v", current.Metadata.Final)
 		}
 		return fault
 	})

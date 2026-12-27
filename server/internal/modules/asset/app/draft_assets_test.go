@@ -51,30 +51,30 @@ func TestDraftAssetTransfer(t *testing.T) {
 					project = *q.NewProjectID
 				}
 				if a.Placement.ProjectID != project || a.Placement.UserID != q.ActorID || a.Placement.WorkspaceID != q.WorkspaceID {
-					t.Fatal("scope parent or original applicant lost")
+					t.Fatalf("scope parent or original applicant lost: a.Placement.ProjectID = %+v, want %+v; a.Placement.UserID = %+v, want %+v; a.Placement.WorkspaceID = %+v, want %+v", a.Placement.ProjectID, project, a.Placement.UserID, q.ActorID, a.Placement.WorkspaceID, q.WorkspaceID)
 				}
 				if q.Publish && (a.Placement.IssueID != issue || a.Placement.DraftID != uuid.Nil() || a.Placement.Scope != (domain.Scope{Kind: domain.ScopeIssue, ID: issue})) {
 					t.Fatalf("not moved to issued host: %+v", a.Placement)
 				}
 				if !q.Publish && (a.Placement.DraftID != q.DraftID || a.Placement.IssueID != uuid.Nil()) {
-					t.Fatal("save changed draft host")
+					t.Fatalf("save changed draft host: a.Placement.DraftID = %+v, want %+v; a.Placement.IssueID = %+v", a.Placement.DraftID, q.DraftID, a.Placement.IssueID)
 				}
 				if slices.Contains(wantWrites, id) && (a.UpdatedAt != at || a.UpdatedByID == nil || *a.UpdatedByID != q.ActorID || a.StorageRevision != 1) {
 					t.Fatalf("write stamp/revision=%+v", a)
 				}
 			}
 			if got := f.rows[old.ID]; got.BoundAt == nil || !got.BoundAt.Equal(*old.BoundAt) || got.CreatedAt != old.CreatedAt || !reflect.DeepEqual(got.Metadata, old.Metadata) {
-				t.Fatal("old bound image lost original binding/creation or object")
+				t.Fatalf("old bound image lost original binding/creation or object: got.BoundAt = %+v; got.CreatedAt = %+v, want %+v; got.Metadata = %+v, want %+v", got.BoundAt, got.CreatedAt, old.CreatedAt, got.Metadata, old.Metadata)
 			}
 			if got := f.rows[unreferenced.ID]; got.BoundAt != nil || got.CreatedAt != unreferenced.CreatedAt || !reflect.DeepEqual(got.Metadata, unreferenced.Metadata) {
-				t.Fatal("unreferenced preparation was published or its age reset")
+				t.Fatalf("unreferenced preparation was published or its age reset: got.BoundAt = %+v; got.CreatedAt = %+v, want %+v; got.Metadata = %+v, want %+v", got.BoundAt, got.CreatedAt, unreferenced.CreatedAt, got.Metadata, unreferenced.Metadata)
 			}
 			image, attachment := f.rows[accessID(8)], f.rows[accessID(6)]
 			if image.BoundAt == nil || !image.BoundAt.Equal(at) || (attachment.BoundAt != nil) != q.Publish {
-				t.Fatal("current image / published ordinary attachment binding is wrong")
+				t.Fatalf("current image / published ordinary attachment binding is wrong: image.BoundAt = %+v; attachment.BoundAt != nil = %t", image.BoundAt, attachment.BoundAt != nil)
 			}
 			if q.Publish && (image.Purpose != domain.IssueDescription || attachment.Purpose != domain.IssueAttachment) {
-				t.Fatal("draft purpose was not migrated")
+				t.Fatalf("draft purpose was not migrated: image.Purpose = %q, want %q; attachment.Purpose = %q, want %q", image.Purpose, domain.IssueDescription, attachment.Purpose, domain.IssueAttachment)
 			}
 		})
 	}
@@ -136,7 +136,7 @@ func TestDraftAssetTransferPublicationStates(t *testing.T) {
 			}
 			got := f.rows[a.ID]
 			if got.Uploaded || got.BoundAt != nil || got.Placement.ProjectID != *q.NewProjectID {
-				t.Fatal("pending asset was lost, published or bound")
+				t.Fatalf("pending asset was lost, published or bound: got.Uploaded = %t; got.BoundAt = %+v; got.Placement.ProjectID = %+v", got.Uploaded, got.BoundAt, got.Placement.ProjectID)
 			}
 		})
 	}
@@ -156,7 +156,7 @@ func TestDraftAssetTransferPublicationStates(t *testing.T) {
 			t.Fatal(err)
 		}
 		if got := f.rows[a.ID]; got.BoundAt == nil || !reflect.DeepEqual(got.Metadata, a.Metadata) {
-			t.Fatal("successful final confused with a losing external attempt")
+			t.Fatalf("successful final confused with a losing external attempt: got.BoundAt = %+v; got.Metadata = %+v, want %+v", got.BoundAt, got.Metadata, a.Metadata)
 		}
 	})
 }

@@ -60,7 +60,7 @@ func TestDeleteRowsJobsOfADeletion(t *testing.T) {
 			var got []rowdeletion.Deletion
 			err := EnqueueDeleteRows(insertManyCall(func(ctx context.Context, params []river.InsertManyParams) error {
 				if ctx != t.Context() {
-					t.Error("not in the caller's context")
+					t.Errorf("not in the caller's context: ctx = %+v", ctx)
 				}
 				for _, p := range params {
 					if p.Args.Kind() != "planning.delete_rows" {

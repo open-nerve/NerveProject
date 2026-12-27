@@ -69,7 +69,7 @@ func TestUpdateIssueLink(t *testing.T) {
 			old := f.current
 			p.before = func(shared.Event) {
 				if f.updated == nil || tc.activity && len(w.issues.activities) != 1 {
-					t.Fatal("event preceded link/activity write")
+					t.Fatalf("event preceded link/activity write: f.updated = %+v; tc.activity = %t; len(w.issues.activities) = %d, want 1", f.updated, tc.activity, len(w.issues.activities))
 				}
 			}
 			got, err := u.Execute(as(alice), old.ID, tc.patch)
@@ -86,7 +86,7 @@ func TestUpdateIssueLink(t *testing.T) {
 					t.Fatal("URL activity", w.issues.activities)
 				}
 			} else if len(w.issues.activities) != 0 {
-				t.Fatal("title-only inserted URL activity")
+				t.Fatalf("title-only inserted URL activity: len(w.issues.activities) = %d, want 0", len(w.issues.activities))
 			}
 			calls := w.log.calls
 			mark, write, activity := -1, -1, -1
@@ -112,14 +112,14 @@ func TestDeleteIssueLink(t *testing.T) {
 	old := f.current
 	p.before = func(shared.Event) {
 		if f.deleted == nil || len(w.issues.activities) != 1 {
-			t.Fatal("event preceded deletion/activity write")
+			t.Fatalf("event preceded deletion/activity write: f.deleted = %+v; len(w.issues.activities) = %d, want 1", f.deleted, len(w.issues.activities))
 		}
 	}
 	if err := d.Execute(as(alice), old.ID); err != nil {
 		t.Fatal(err)
 	}
 	if f.deleted == nil || !reflect.DeepEqual(*f.deleted, app.LinkDeletion{ID: old.ID, By: alice, At: clockNow}) || f.marked == nil || f.reads != 3 || eventClockReads(w) != 1 {
-		t.Fatal("deletion stamp/reads")
+		t.Fatalf("deletion stamp/reads: f.deleted = %+v; f.marked = %+v; f.reads = %d, want 3", f.deleted, f.marked, f.reads)
 	}
 	want := domain.Activity{Field: evptr("link"), Verb: domain.VerbDeleted, OldValue: evptr(old.URL), NewValue: evptr(""), Comment: "deleted the link"}
 	if len(w.issues.activities) != 1 || !reflect.DeepEqual(w.issues.activities[0].Activity, want) {
@@ -149,7 +149,7 @@ func TestUpdateIssueLinkNoopAndArchiveOrder(t *testing.T) {
 				wantRefused(t, err, domain.ErrProjectArchived)
 			}
 			if f.updated != nil || f.marked != nil || len(p.rows) != 0 || eventClockReads(w) != 0 || slices.ContainsFunc(w.log.calls, func(s string) bool { return s == line("LinkURLExists", f.current.IssueID, f.current.ID, f.current.URL) }) {
-				t.Fatal("noop/refusal wrote or queried uniqueness")
+				t.Fatalf("noop/refusal wrote or queried uniqueness: f.updated = %+v; f.marked = %+v; len(p.rows) = %d, want 0", f.updated, f.marked, len(p.rows))
 			}
 		})
 	}
@@ -194,7 +194,7 @@ func TestUpdateIssueLinkAndDeleteIssueLinkTarget(t *testing.T) {
 						t.Fatal(err)
 					}
 					if !edit && *p.rows[0].Changes[0].Old != "http://169.254.169.254/locked" {
-						t.Fatal("event used stale pre-lock URL")
+						t.Fatalf("event used stale pre-lock URL: p.rows = %+v", p.rows)
 					}
 					return
 				}
@@ -203,7 +203,7 @@ func TestUpdateIssueLinkAndDeleteIssueLinkTarget(t *testing.T) {
 					noCommentResources(t, w)
 				}
 				if f.updated != nil || f.deleted != nil || f.marked != nil || len(p.rows) != 0 || eventClockReads(w) != 0 {
-					t.Fatal("refused target wrote/published")
+					t.Fatalf("refused target wrote/published: f.updated = %+v; f.deleted = %+v; f.marked = %+v; len(p.rows) = %d, want 0", f.updated, f.deleted, f.marked, len(p.rows))
 				}
 			})
 		}
@@ -235,7 +235,7 @@ func TestUpdateIssueLinkAndDeleteIssueLinkPortFailures(t *testing.T) {
 					t.Fatal("lost port error", err)
 				}
 				if port != "Publish" && len(p.rows) != 0 {
-					t.Fatal("published after failed port")
+					t.Fatalf(`published after failed port: port = %q, want "Publish"; len(p.rows) = %d, want 0`, port, len(p.rows))
 				}
 			})
 		}

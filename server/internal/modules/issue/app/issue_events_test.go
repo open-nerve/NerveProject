@@ -78,7 +78,7 @@ func TestIssueCreatedEvent(t *testing.T) {
 			_, w := newCreate()
 			p := &recordedEvents{t: t, before: func(e shared.Event) {
 				if len(w.issues.versions) != 1 {
-					t.Fatal("create event preceded initial version")
+					t.Fatalf("create event preceded initial version: len(w.issues.versions) = %d, want 1", len(w.issues.versions))
 				}
 			}}
 			in := domain.NewIssue{Name: "  Fix  "}
@@ -190,7 +190,7 @@ func TestIssueUpdatedEventSortOrder(t *testing.T) {
 		seen[e.ID] = true
 	}
 	if len(w.issues.activities) != 0 {
-		t.Fatal("sort-only event added activity")
+		t.Fatalf("sort-only event added activity: len(w.issues.activities) = %d, want 0", len(w.issues.activities))
 	}
 }
 
@@ -204,7 +204,7 @@ func TestIssueUpdatedEventDescriptionWindow(t *testing.T) {
 			p := &recordedEvents{t: t, before: func(e shared.Event) {
 				v := w.issues.versions[len(w.issues.versions)-1]
 				if v.HTML != "<p>New</p>" {
-					t.Fatal("published before description version")
+					t.Fatalf(`published before description version: v.HTML = %q, want "<p>New</p>"`, v.HTML)
 				}
 			}}
 			if _, err := eventUpdate(w, p).Execute(as(alice), id, domain.IssuePatch{DescriptionHTML: evptr("<p>New</p>")}); err != nil {
@@ -251,11 +251,11 @@ func TestIssueCreatedEventUniqueAndFailures(t *testing.T) {
 			t.Fatal(err)
 		}
 		if len(p.rows) != 1 {
-			t.Fatal("missing create event")
+			t.Fatalf("missing create event: len(p.rows) = %d, want 1", len(p.rows))
 		}
 		e := p.rows[0]
 		if e.ID == (uuid.UUID{}) || e.ID == got.ID || seen[e.ID] {
-			t.Fatal("invalid or reused event ID")
+			t.Fatalf("invalid or reused event ID: e.ID = %+v; got.ID = %+v; seen[e.ID] = %t", e.ID, got.ID, seen[e.ID])
 		}
 		seen[e.ID] = true
 	}

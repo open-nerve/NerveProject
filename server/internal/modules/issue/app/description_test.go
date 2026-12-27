@@ -50,7 +50,7 @@ func TestDescriptionCreateHasDefaultAndWriterVersion(t *testing.T) {
 			t.Fatal(err)
 		}
 		if len(w.issues.versions) != 1 {
-			t.Fatal("no initial version")
+			t.Fatalf("no initial version: len(w.issues.versions) = %d, want 1", len(w.issues.versions))
 		}
 		v := w.issues.versions[0]
 		if v.HTML != html || got.DescriptionHTML != html || v.OwnedByID != alice || v.CreatedByID != alice || v.UpdatedByID != alice || !v.LastSavedAt.Equal(clockNow) {

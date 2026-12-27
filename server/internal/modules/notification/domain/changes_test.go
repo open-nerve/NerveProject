@@ -218,7 +218,7 @@ func TestWithoutHTML(t *testing.T) {
 			before := slices.Clone(e.Changes)
 			got := WithoutHTML(e.Changes)
 			if !reflect.DeepEqual(e.Changes, before) {
-				t.Error("WithoutHTML() changed the event's changes")
+				t.Errorf("WithoutHTML() changed the event's changes: e.Changes = %+v, want %+v", e.Changes, before)
 			}
 			if len(got) != len(e.Changes) {
 				t.Errorf("WithoutHTML() kept %d of %d changes", len(got), len(e.Changes))

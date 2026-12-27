@@ -92,7 +92,7 @@ func TestLatestActivity(t *testing.T) {
 		}
 		after := textRows(t, pool, "SELECT row_to_json(a)::text FROM issue_activities a WHERE id <> $1 ORDER BY id", later)
 		if !reflect.DeepEqual(before, after) {
-			t.Fatal("merge changed a neighboring or deleted activity")
+			t.Fatalf("merge changed a neighboring or deleted activity: before = %q, want %q", before, after)
 		}
 	})
 

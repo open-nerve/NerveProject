@@ -259,7 +259,7 @@ func TestAutoArchiveCancellation(t *testing.T) {
 				t.Fatalf("cancel = %d,%v; want %d,Canceled", n, err, want)
 			}
 			if !before && len(f.rows) != 1 {
-				t.Fatal("cancelled next project still updated")
+				t.Fatalf("cancelled next project still updated: len(f.rows) = %d, want 1", len(f.rows))
 			}
 		})
 	}

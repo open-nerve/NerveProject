@@ -30,7 +30,7 @@ func TestAssetHostAccessMatrix(t *testing.T) {
 			}
 			if err == nil {
 				if h.WorkspaceID != wid {
-					t.Fatal("wrong host")
+					t.Fatalf("wrong host: h.WorkspaceID = %+v, want %+v", h.WorkspaceID, wid)
 				}
 				if err := a.Check(t.Context(), actor, q, h); err != nil {
 					t.Fatal(err)

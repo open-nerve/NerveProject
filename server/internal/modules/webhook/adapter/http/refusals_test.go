@@ -39,7 +39,7 @@ func refusals(t *testing.T) map[string]refusal {
 	_, long := domain.NormalizeURL("http://127.0.0.1/"+strings.Repeat("a", 1024), func(string) (string, error) { return "", nil })
 	_, size := shared.PageSize(new(int))
 	if blank == nil || long == nil || size == nil {
-		t.Fatal("a blank or a long URL, or a page of none, was not refused")
+		t.Fatalf("a blank or a long URL, or a page of none, was not refused: blank = %v; long = %v; size = %v", blank, long, size)
 	}
 	return map[string]refusal{
 		"blank": {blank, http.StatusUnprocessableEntity, `{"status":422,"code":"validation_failed","title":"Unprocessable Entity",` +

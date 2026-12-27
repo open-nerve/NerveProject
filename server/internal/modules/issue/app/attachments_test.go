@@ -100,14 +100,14 @@ func TestAttachmentListsOrderingAndErrors(t *testing.T) {
 			log.calls = nil
 			cursor := "invalid"
 			if _, err := u.Execute(as(alice), webSix, nil, &cursor); err == nil || len(log.calls) != 0 {
-				t.Fatal("invalid cursor reached snapshot")
+				t.Fatalf("invalid cursor reached snapshot: err = %v; len(log.calls) = %d, want 0", err, len(log.calls))
 			}
 			if _, err := u.Execute(t.Context(), webSix, nil, nil); err == nil || len(log.calls) != 0 {
-				t.Fatal("anonymous reached snapshot")
+				t.Fatalf("anonymous reached snapshot: err = %v; len(log.calls) = %d, want 0", err, len(log.calls))
 			}
 			for _, limit := range []int{0, 101} {
 				if _, err := u.Execute(as(alice), webSix, &limit, nil); err == nil || len(log.calls) != 0 {
-					t.Fatal("invalid limit reached snapshot")
+					t.Fatalf("invalid limit reached snapshot: err = %v; len(log.calls) = %d, want 0", err, len(log.calls))
 				}
 			}
 		})

@@ -92,7 +92,7 @@ func TestMembershipRemovalsOfADeletedCycleOrModule(t *testing.T) {
 				}
 			}
 			if rows.activities[0].ID == rows.activities[1].ID {
-				t.Error("two rows of activity share an id")
+				t.Errorf("two rows of activity share an id: rows.activities = %+v", rows.activities)
 			}
 			if !reflect.DeepEqual(rows.changed, []ChangedRows{{IDs: []uuid.UUID{a, b}, By: by, At: e.OccurredAt}}) {
 				t.Errorf("changed %+v, want both work items by the deleter at the deletion", rows.changed)

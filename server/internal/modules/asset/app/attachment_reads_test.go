@@ -39,7 +39,7 @@ func TestAttachmentCounts(t *testing.T) {
 	calls := 0
 	f := &attachmentReadRows{count: func(ctx context.Context, batch []uuid.UUID) ([]AttachmentCount, error) {
 		if ctx != t.Context() {
-			t.Fatal("lost caller snapshot context")
+			t.Fatalf("lost caller snapshot context: ctx = %+v", ctx)
 		}
 		calls++
 		if len(batch) == 0 || len(batch) > 1000 {
@@ -71,7 +71,7 @@ func TestAttachmentCounts(t *testing.T) {
 		}
 	}
 	if !slices.Equal(original, ids) || request[1] != ids[1000] {
-		t.Fatal("modified caller IDs")
+		t.Fatalf("modified caller IDs: original = %+v, want %+v; request = %+v", original, ids, request)
 	}
 	sentinel := errors.New("count database failed")
 	for _, tt := range []struct {
@@ -160,7 +160,7 @@ func TestAttachmentCountsCatalog(t *testing.T) {
 		}
 	}
 	if !reflect.DeepEqual(projects, saved) {
-		t.Fatal("mutated projects")
+		t.Fatalf("mutated projects: projects = %+v, want %+v", projects, saved)
 	}
 	f.catalog = func(context.Context, []uuid.UUID, uuid.UUID, int) ([]AttachmentCount, error) {
 		t.Fatal("empty/invalid scope reached SQL")

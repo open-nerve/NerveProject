@@ -82,7 +82,7 @@ func TestAssetPurgeRejectsInvalidProgress(t *testing.T) {
 			t.Fatalf("accepted invalid candidates: %v", tc.ids)
 		}
 		if len(rows.steps) != 1 {
-			t.Fatal("invalid candidates reached transaction")
+			t.Fatalf("invalid candidates reached transaction: len(rows.steps) = %d, want 1", len(rows.steps))
 		}
 	}
 	for _, ids := range [][]uuid.UUID{{b}, {a, a}} {
@@ -91,13 +91,13 @@ func TestAssetPurgeRejectsInvalidProgress(t *testing.T) {
 			t.Fatalf("accepted invalid deleted result: %v", ids)
 		}
 		if rows.steps[len(rows.steps)-1] != "rollback" {
-			t.Fatal("bad result committed")
+			t.Fatalf("bad result committed: rows.steps = %q", rows.steps)
 		}
 	}
 	for _, limit := range []int{0, -1, 1 << 32} {
 		rows := &assetPurgeRows{}
 		if _, err := rows.purger().Page(t.Context(), time.Now(), limit, app.PurgeCursor{}); err == nil || rows.calls != 0 {
-			t.Fatal("invalid batch reached repository")
+			t.Fatalf("invalid batch reached repository: err = %v; rows.calls = %d, want 0", err, rows.calls)
 		}
 	}
 }

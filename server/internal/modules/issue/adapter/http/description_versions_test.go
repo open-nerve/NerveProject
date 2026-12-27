@@ -104,7 +104,7 @@ func TestDescriptionVersionsHTTPBinding(t *testing.T) {
 		})
 	}
 	if f.calls != 0 || g.calls != 0 {
-		t.Fatal("bad request reached use cases")
+		t.Fatalf("bad request reached use cases: f.calls = %d, want 0; g.calls = %d, want 0", f.calls, g.calls)
 	}
 }
 

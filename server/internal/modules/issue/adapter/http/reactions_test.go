@@ -110,7 +110,7 @@ func TestIssueReactionsHTTPBinding(t *testing.T) {
 		}
 	}
 	if add.calls != 0 || remove.calls != 0 || list.calls != 0 {
-		t.Fatal("invalid request reached use case")
+		t.Fatalf("invalid request reached use case: add.calls = %d, want 0; remove.calls = %d, want 0; list.calls = %d, want 0", add.calls, remove.calls, list.calls)
 	}
 }
 func TestIssueReactionsHTTPRefusals(t *testing.T) {

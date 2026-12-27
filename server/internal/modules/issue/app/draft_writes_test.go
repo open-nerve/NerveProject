@@ -50,7 +50,7 @@ func TestDraftCRUD(t *testing.T) {
 		}
 		for _, call := range w.log.calls {
 			if call == line("Enter", web, "outside tx") {
-				t.Fatal("delete entered gate")
+				t.Fatalf("delete entered gate: call = %q", call)
 			}
 		}
 	})

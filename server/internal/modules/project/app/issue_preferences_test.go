@@ -39,7 +39,7 @@ func TestIssuePreferencesValidation(t *testing.T) {
 		}
 	}
 	if settings.calls != 0 || len(f.log.calls) != 0 {
-		t.Fatal("validation ran without actor")
+		t.Fatalf("validation ran without actor: settings.calls = %d, want 0; len(f.log.calls) = %d, want 0", settings.calls, len(f.log.calls))
 	}
 	_, err := uc.Execute(as(bob), webID, patch)
 	var refusal *shared.Error

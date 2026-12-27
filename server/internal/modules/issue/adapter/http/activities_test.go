@@ -160,6 +160,6 @@ func TestActivitiesHTTPBinding(t *testing.T) {
 		}
 	}
 	if f.calls != 0 {
-		t.Fatal("bad request reached use case")
+		t.Fatalf("bad request reached use case: f.calls = %d, want 0", f.calls)
 	}
 }

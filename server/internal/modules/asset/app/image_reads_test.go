@@ -66,7 +66,7 @@ func TestReadBoundImages(t *testing.T) {
 			}
 			after, err := json.Marshal(f.rows)
 			if err != nil || string(before) != string(after) || len(f.writes) != 0 {
-				t.Fatal("read changed asset/audit")
+				t.Fatalf("read changed asset/audit: err = %v; string(before) = %q, want %q; len(f.writes) = %d, want 0", err, string(before), string(after), len(f.writes))
 			}
 		})
 	}

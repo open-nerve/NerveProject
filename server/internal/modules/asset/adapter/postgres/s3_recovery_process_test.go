@@ -224,11 +224,11 @@ func TestS3RecoveryProcess(t *testing.T) {
 	decoder := json.NewDecoder(io.LimitReader(os.Stdin, 1<<20))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&in); err != nil {
-		t.Fatal("invalid recovery process fixture")
+		t.Fatalf("invalid recovery process fixture: %v", err)
 	}
 	pool, err := pgxpool.New(t.Context(), in.Database)
 	if err != nil {
-		t.Fatal("open owned recovery database")
+		t.Fatalf("open owned recovery database: %v", err)
 	}
 	t.Cleanup(pool.Close)
 	s := openRecoveryS3(t, in.Storage)

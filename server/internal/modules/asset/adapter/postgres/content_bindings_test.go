@@ -146,7 +146,7 @@ func TestContentBindingsAtomic(t *testing.T) {
 					}
 					if fail {
 						if !reflect.DeepEqual(got, old) {
-							t.Fatal("failed transaction left partial binding")
+							t.Fatalf("failed transaction left partial binding: got = %+v, want %+v", got, old)
 						}
 						continue
 					}

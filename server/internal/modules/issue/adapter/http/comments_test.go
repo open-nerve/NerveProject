@@ -108,7 +108,7 @@ func TestCommentsHTTPBinding(t *testing.T) {
 		}
 	}
 	if f.calls != 0 {
-		t.Fatal("bad input reached use case")
+		t.Fatalf("bad input reached use case: f.calls = %d, want 0", f.calls)
 	}
 	for path, status := range map[string]int{"/api/v0/issues/not-a-uuid/comments": 400, commentsPath + "?limit=abc": 422} {
 		t.Run("GET "+path, func(t *testing.T) {

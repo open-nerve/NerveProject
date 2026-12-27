@@ -16,7 +16,7 @@ func TestIssueDeletionEvents(t *testing.T) {
 			w.issues.subtree = []uuid.UUID{uuid.NewV7(), id, uuid.NewV7()}
 			p := &recordedEvents{t: t, before: func(shared.Event) {
 				if len(w.issues.deletions) != 14 || w.issues.relationWrites != 1 {
-					t.Fatal("event preceded complete subtree batch writes")
+					t.Fatalf("event preceded complete subtree batch writes: len(w.issues.deletions) = %d, want 14; w.issues.relationWrites = %d, want 1", len(w.issues.deletions), w.issues.relationWrites)
 				}
 			}}
 			if fail {
@@ -62,7 +62,7 @@ func TestIssueArchivalEvents(t *testing.T) {
 					}
 					p := &recordedEvents{t: t, before: func(shared.Event) {
 						if w.issues.archival == nil || len(w.issues.activities) != 1 {
-							t.Fatal("event preceded archival and activity writes")
+							t.Fatalf("event preceded archival and activity writes: w.issues.archival = %+v; len(w.issues.activities) = %d, want 1", w.issues.archival, len(w.issues.activities))
 						}
 					}}
 					if fail {

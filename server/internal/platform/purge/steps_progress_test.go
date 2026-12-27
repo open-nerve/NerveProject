@@ -41,7 +41,7 @@ func TestProtectedPurgeKeepsCommittedProgressOnError(t *testing.T) {
 				return ids, nil
 			}
 			if ids[0] != protectedID(2) {
-				t.Fatal("continued after unknown error")
+				t.Fatalf("continued after unknown error: ids = %+v", ids)
 			}
 			return nil, failure
 		}

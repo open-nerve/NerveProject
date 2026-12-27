@@ -188,7 +188,7 @@ func TestLoadIgnoresServers(t *testing.T) {
 func TestLoadParsesTheContractOnce(t *testing.T) {
 	first, second := Load(t), Load(t)
 	if first != second {
-		t.Error("Load parsed the contract again")
+		t.Errorf("Load parsed the contract again: first = %+v, want %+v", first, second)
 	}
 }
 

@@ -37,7 +37,7 @@ func TestADeletionEventReadsAsItWasBuilt(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			if tt.event.ID == uuid.Nil() {
-				t.Error("the event has no id of its own")
+				t.Errorf("the event has no id of its own: tt.event.ID = %+v", tt.event.ID)
 			}
 			tt.want.ID = tt.event.ID
 			if !reflect.DeepEqual(tt.event, tt.want) {

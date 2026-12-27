@@ -24,7 +24,7 @@ type oneBytePublishBody struct {
 func (b *oneBytePublishBody) Read(p []byte) (int, error) {
 	b.reads++
 	if b.reads > 1 {
-		b.t.Error("publish read past first byte")
+		b.t.Errorf("publish read past first byte: b.reads = %d", b.reads)
 		return 0, io.EOF
 	}
 	if len(p) != 1 {

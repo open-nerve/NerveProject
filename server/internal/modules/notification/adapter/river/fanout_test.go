@@ -146,7 +146,7 @@ func TestFanoutWorkerRunsTheRebuiltEvent(t *testing.T) {
 			worker := NewFanoutWorker(fanoutCall(func(got context.Context, e shared.Event) error {
 				calls++
 				if got != ctx {
-					t.Error("context replaced")
+					t.Errorf("context replaced: got = %+v, want %+v", got, ctx)
 				}
 				if !reflect.DeepEqual(e, tt.event) {
 					t.Errorf("rebuilt %+v\nwant    %+v", e, tt.event)

@@ -64,7 +64,7 @@ func TestCommentWritesHTTPBinding(t *testing.T) {
 		}
 	}
 	if f.calls != 0 || d.calls != 0 {
-		t.Fatal("invalid input reached use cases")
+		t.Fatalf("invalid input reached use cases: f.calls = %d, want 0; d.calls = %d, want 0", f.calls, d.calls)
 	}
 }
 func TestCommentWritesHTTPRefusals(t *testing.T) {

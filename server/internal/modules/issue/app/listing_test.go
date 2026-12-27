@@ -122,7 +122,7 @@ func TestListingDirectoriesAndPage(t *testing.T) {
 	// Parent pruning and response array edits must not mutate repository records.
 	page.Data[0].AssigneeIDs[0] = carol
 	if f.pages[0][0].Issue.ParentID == nil || f.pages[0][0].Issue.AssigneeIDs[0] != bob {
-		t.Fatal("mutated Rows storage")
+		t.Fatalf("mutated Rows storage: f.pages = %+v", f.pages)
 	}
 }
 
@@ -143,7 +143,7 @@ func TestListingAnswersTheRowsMemberships(t *testing.T) {
 	}
 	page.Data[0].ModuleIDs[0] = carol
 	if f.pages[0][0].Issue.ModuleIDs[0] != module {
-		t.Fatal("mutated Rows storage")
+		t.Fatalf("mutated Rows storage: f.pages = %+v", f.pages)
 	}
 }
 
@@ -174,7 +174,7 @@ func TestListingParents(t *testing.T) {
 				t.Fatalf("parents %v", f.parentIDs)
 			}
 			if !tc.own && slices.Contains(f.calls, "parents") {
-				t.Fatal("unnecessary parent read")
+				t.Fatalf("unnecessary parent read: f.calls = %q", f.calls)
 			}
 		})
 	}
@@ -197,7 +197,7 @@ func TestListingEmptyCursorTotal(t *testing.T) {
 				t.Fatalf("empty page %+v, %v", got, err)
 			}
 			if !reflect.DeepEqual(in.Query, before) {
-				t.Fatal("mutated original query")
+				t.Fatalf("mutated original query: in.Query = %+v, want %+v", in.Query, before)
 			}
 			if !hasCursor {
 				if len(f.reads) != 1 || got.Total != 0 {

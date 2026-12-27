@@ -32,7 +32,7 @@ type cascadeLog struct {
 
 func (c *cascadeLog) DeleteFavoritesOfTarget(ctx context.Context, kind domain.FavoriteKind, id uuid.UUID, at time.Time, by uuid.UUID) error {
 	if ctx != c.want {
-		c.t.Error("the publisher's context replaced")
+		c.t.Errorf("the publisher's context replaced: ctx = %+v, want %+v", ctx, c.want)
 	}
 	c.calls = append(c.calls, cascadeCall{kind, id, at, by})
 	return c.err
@@ -40,7 +40,7 @@ func (c *cascadeLog) DeleteFavoritesOfTarget(ctx context.Context, kind domain.Fa
 
 func (c *cascadeLog) DeleteFavoritesOfProject(ctx context.Context, project uuid.UUID, at time.Time, by uuid.UUID) error {
 	if ctx != c.want {
-		c.t.Error("the publisher's context replaced")
+		c.t.Errorf("the publisher's context replaced: ctx = %+v, want %+v", ctx, c.want)
 	}
 	c.calls = append(c.calls, cascadeCall{"", project, at, by})
 	return c.err

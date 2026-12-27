@@ -90,7 +90,7 @@ func TestIssueSubgroups(t *testing.T) {
 					t.Fatalf("cell counts %+v; want %+v", r, cell)
 				}
 				if r.Issue.LabelIDs == nil || r.Issue.AssigneeIDs == nil {
-					t.Fatal("nil row arrays")
+					t.Fatalf("nil row arrays: r.Issue.LabelIDs = %+v; r.Issue.AssigneeIDs = %+v", r.Issue.LabelIDs, r.Issue.AssigneeIDs)
 				}
 				if (r.Issue.ID == ids[1] || r.Issue.ID == ids[3]) && (!slices.Equal(r.Issue.LabelIDs, labels) || !slices.Equal(r.Issue.AssigneeIDs, people)) {
 					t.Fatalf("incomplete arrays %+v", r.Issue)
@@ -152,7 +152,7 @@ func checkCellPages(t *testing.T, s *postgresadapter.Store, in app.ListRead, wan
 		}
 		if n == len(want) {
 			if page.NextCursor != "" {
-				t.Fatal("past-end cursor")
+				t.Fatalf(`past-end cursor: page.NextCursor = %q, want ""`, page.NextCursor)
 			}
 			break
 		}

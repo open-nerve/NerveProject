@@ -121,14 +121,14 @@ func TestImageBindingsAtomicReplacement(t *testing.T) {
 				}
 				if fail {
 					if !reflect.DeepEqual(gotOld, old[i]) || !reflect.DeepEqual(gotNext, next[i]) || avatar != old[0].ID || cover != old[1].ID {
-						t.Fatal("failed transaction left partial owner/asset changes")
+						t.Fatalf("failed transaction left partial owner/asset changes: gotOld = %+v; gotNext = %+v; avatar = %+v; cover = %+v", gotOld, gotNext, avatar, cover)
 					}
 				} else {
 					if avatar != next[0].ID || cover != next[1].ID || gotOld.DeletedAt == nil || !gotOld.DeletedAt.Equal(w.now) || gotNext.BoundAt == nil || !gotNext.BoundAt.Equal(w.now) || gotNext.StorageRevision != next[i].StorageRevision+1 {
 						t.Fatalf("binding/audit mismatch old=%+v new=%+v", gotOld, gotNext)
 					}
 					if gotOld.Placement != old[i].Placement || gotNext.Placement != next[i].Placement || !reflect.DeepEqual(gotOld.Metadata, old[i].Metadata) || !reflect.DeepEqual(gotNext.Metadata, next[i].Metadata) {
-						t.Fatal("binding changed applicant, parent or recovery metadata")
+						t.Fatalf("binding changed applicant, parent or recovery metadata: gotOld.Placement = %+v; gotNext.Placement = %+v; gotOld.Metadata = %+v; gotNext.Metadata = %+v", gotOld.Placement, gotNext.Placement, gotOld.Metadata, gotNext.Metadata)
 					}
 				}
 			}

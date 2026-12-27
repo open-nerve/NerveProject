@@ -91,13 +91,13 @@ func TestIsMatchesKindAndCode(t *testing.T) {
 	wrapped := fmt.Errorf("register: %w", shared.NewError(shared.KindConflict, "identity.email_taken", "another detail"))
 
 	if !errors.Is(wrapped, taken) {
-		t.Error("errors.Is(wrapped identity.email_taken, identity.email_taken) = false, want true")
+		t.Errorf("errors.Is(wrapped identity.email_taken, identity.email_taken) = false, want true: wrapped = %v, want %+v", wrapped, taken)
 	}
 	if errors.Is(wrapped, shared.NewError(shared.KindForbidden, "identity.email_taken", "")) {
-		t.Error("errors.Is matched another kind")
+		t.Errorf("errors.Is matched another kind: wrapped = %v", wrapped)
 	}
 	if errors.Is(wrapped, shared.NewError(shared.KindConflict, "identity.other", "")) {
-		t.Error("errors.Is matched another code")
+		t.Errorf("errors.Is matched another code: wrapped = %v", wrapped)
 	}
 }
 

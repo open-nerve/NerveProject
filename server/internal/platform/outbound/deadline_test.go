@@ -70,7 +70,7 @@ func TestOutboundDeadlines(t *testing.T) {
 				deps.dial = func(ctx context.Context, _, _ string) (net.Conn, error) {
 					deadline, ok := ctx.Deadline()
 					if !ok || deadline.After(total) {
-						t.Error("dial outlives total GET deadline")
+						t.Errorf("dial outlives total GET deadline: ok = %t", ok)
 					}
 					close(entered)
 					<-ctx.Done()
@@ -172,7 +172,7 @@ func TestOutboundConnectsWithinItsOwnBudget(t *testing.T) {
 	deps.dial = func(ctx context.Context, _, _ string) (net.Conn, error) {
 		deadline, ok := ctx.Deadline()
 		if !ok || !deadline.Before(total) {
-			t.Error("connect has no shorter deadline")
+			t.Errorf("connect has no shorter deadline: ok = %t", ok)
 		}
 		<-ctx.Done()
 		return nil, ctx.Err()

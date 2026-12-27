@@ -41,7 +41,7 @@ func TestForgetDeletedIssue(t *testing.T) {
 		var calls []issueDeletion
 		sub := app.NewForgetDeletedIssue(deleteIssue(func(ctx context.Context, w, i uuid.UUID, s app.DeletionStamp) error {
 			if ctx != t.Context() {
-				t.Error("context replaced")
+				t.Errorf("context replaced: ctx = %+v", ctx)
 			}
 			calls = append(calls, issueDeletion{w, i, s})
 			return nil
