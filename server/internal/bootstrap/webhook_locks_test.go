@@ -136,10 +136,8 @@ func TestTwoCreationsInAWorkspaceTakeItsRowInTurn(t *testing.T) {
 		seedWebhook(t, w.pool, w.acme, alice)
 	}
 	const held = "http://127.0.0.1:9/held"
-	other := holding(t, w.pool, `INSERT INTO webhooks (id, workspace_id, url, secret_ciphertext, secret_key_id, owner_id, created_by_id,
-			updated_by_id, created_at, updated_at)
-		VALUES ($1, $2, $3, decode(repeat('01', 80), 'hex'), decode(repeat('ab', 16), 'hex'), $4, $4, $4, now(), now())`,
-		uuid.NewV7(), w.acme, held, alice)
+	other := holding(t, w.pool, "SELECT 1")
+	insertWebhook(t, other, uuid.NewV7(), w.acme, alice, held)
 	first := newRequest(t, http.MethodPost, w.base+hooksOf("acme"), w.tokens["alice"], []byte(hookBody(held)))
 	second := newRequest(t, http.MethodPost, w.base+hooksOf("acme"), w.tokens["alice"], []byte(hookBody("http://127.0.0.1:9/second")))
 	w.contract.CheckRequest(t, first)

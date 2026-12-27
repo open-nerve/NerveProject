@@ -33,12 +33,7 @@ import (
 func seedWebhook(t *testing.T, pool *pgxpool.Pool, workspace, owner uuid.UUID) {
 	t.Helper()
 	id := uuid.NewV7()
-	if tag, err := pool.Exec(pgtest.Soon(t), `INSERT INTO webhooks (id, workspace_id, url, secret_ciphertext, secret_key_id, owner_id, issue,
-			created_by_id, updated_by_id, created_at, updated_at)
-		VALUES ($1, $2, $3, decode(repeat('01', 80), 'hex'), decode(repeat('ab', 16), 'hex'), $4, true, $4, $4, now(), now())`,
-		id, workspace, "http://127.0.0.1:9/"+id.String(), owner); err != nil || tag.RowsAffected() != 1 {
-		t.Fatalf("seeding a webhook of %s: %d rows, %v; want 1", workspace, tag.RowsAffected(), err)
-	}
+	insertWebhook(t, pool, id, workspace, owner, "http://127.0.0.1:9/"+id.String(), columns{"issue": true})
 }
 
 // awaitCall waits, at most 10 s, for the row of requestID, and returns it:

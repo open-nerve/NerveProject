@@ -262,9 +262,7 @@ func TestTheWebhookPortsShareTheWorkspaceRow(t *testing.T) {
 	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	acme := uuid.NewV7()
-	if _, err := pool.Exec(pgtest.Soon(t), "INSERT INTO workspaces (id, name, slug) VALUES ($1, 'Acme', 'acme')", acme); err != nil {
-		t.Fatal(err)
-	}
+	insertWorkspace(t, pool, acme, "Acme")
 	provided := workspace.Provide(pool, protectedAssetReferences())
 	ports := webhookWorkspaces{workspaceIDs{directory: provided.WorkspaceDirectory}, provided.WorkspaceLocks}
 	tx := postgres.NewTxManager(pool, 5*time.Second)

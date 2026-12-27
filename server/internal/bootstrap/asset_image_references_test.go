@@ -37,9 +37,7 @@ func seedImageReferenceWorld(t *testing.T, pool *pgxpool.Pool) imageReferenceWor
 	t.Helper()
 	w := imageReferenceWorld{pool: pool, user: uuid.NewV7(), now: time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)}
 	w.cutoff = w.now.Add(-60 * 24 * time.Hour)
-	if _, err := w.pool.Exec(t.Context(), "INSERT INTO users(id,email,password,display_name) VALUES($1,$2,'x','Images')", w.user, w.user.String()+"@example.com"); err != nil {
-		t.Fatal(err)
-	}
+	insertUser(t, w.pool, w.user, "Images", columns{"email": w.user.String() + "@example.com"})
 	w.tree = seedAssetPurgeTree(t, w.pool, w.user)
 	old := w.now.Add(-61 * 24 * time.Hour)
 	for _, purpose := range []assetdomain.Purpose{assetdomain.UserAvatar, assetdomain.UserCover, assetdomain.WorkspaceLogo, assetdomain.ProjectCover} {

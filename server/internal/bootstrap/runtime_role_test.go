@@ -55,18 +55,9 @@ func TestTheRuntimeRoleServesWithTheGrantsFile(t *testing.T) {
 	roles := newSplitRoles(t)
 	ctx := context.Background()
 	user, expired, live := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	for _, insert := range []struct {
-		sql  string
-		args []any
-	}{
-		{"INSERT INTO users (id, email, password, display_name) VALUES ($1, 'runtime@example.com', 'x', 'runtime')", []any{user}},
-		{`INSERT INTO auth_sessions (id, user_id, token_hash, expires_at) VALUES
-			($1, $3, sha256('a'), now() - interval '1 minute'), ($2, $3, sha256('b'), now() + interval '1 hour')`, []any{expired, live, user}},
-	} {
-		if _, err := roles.owner.Exec(ctx, insert.sql, insert.args...); err != nil {
-			t.Fatal(err)
-		}
-	}
+	insertUser(t, roles.owner, user, "runtime")
+	insertSession(t, roles.owner, expired, user, time.Now().Add(-time.Minute))
+	insertSession(t, roles.owner, live, user, time.Now().Add(time.Hour))
 	var logs lockedBuffer
 	cfg := testConfig(t, roles.serverURL, false)
 	everySchedule(&cfg)

@@ -212,13 +212,8 @@ func TestWebhookDeliveryRendersInOneSnapshotAfterTheRecheck(t *testing.T) {
 	}
 	t.Cleanup(one.Close)
 	owner, workspace := uuid.NewV7(), uuid.NewV7()
-	if _, err := beside.Exec(pgtest.Soon(t), "INSERT INTO users (id, email, password, display_name) VALUES ($1, 'owner@example.com', 'x', 'Owner')",
-		owner); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := beside.Exec(pgtest.Soon(t), "INSERT INTO workspaces (id, name, slug) VALUES ($1, 'Acme', 'acme')", workspace); err != nil {
-		t.Fatal(err)
-	}
+	insertUser(t, beside, owner, "Owner")
+	insertWorkspace(t, beside, workspace, "Acme")
 	seedWebhook(t, beside, workspace, owner)
 	var hook uuid.UUID
 	if err := beside.QueryRow(pgtest.Soon(t), "SELECT id FROM webhooks").Scan(&hook); err != nil {

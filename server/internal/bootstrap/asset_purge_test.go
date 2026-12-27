@@ -26,14 +26,14 @@ type assetPurgeTree struct{ workspace, project, state, issue, comment, draft uui
 func seedAssetPurgeTree(t *testing.T, pool *pgxpool.Pool, user uuid.UUID) assetPurgeTree {
 	t.Helper()
 	r := assetPurgeTree{uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()}
+	insertWorkspace(t, pool, r.workspace, "Tree", columns{"slug": "a" + r.workspace.String()})
+	insertProject(t, pool, r.project, r.workspace, "TREE")
+	insertState(t, pool, r.state, r.workspace, r.project, "Todo")
+	insertIssue(t, pool, r.issue, issuePlace{r.workspace, r.project, r.state}, 1, "Tree")
 	for _, q := range []struct {
 		sql  string
 		args []any
 	}{
-		{"INSERT INTO workspaces(id,name,slug) VALUES($1,'Tree',$2)", []any{r.workspace, "a" + r.workspace.String()}},
-		{"INSERT INTO projects(id,workspace_id,name,identifier) VALUES($1,$2,'Tree','TREE')", []any{r.project, r.workspace}},
-		{"INSERT INTO states(id,workspace_id,project_id,name,color) VALUES($1,$2,$3,'Todo','#ffffff')", []any{r.state, r.workspace, r.project}},
-		{"INSERT INTO issues(id,workspace_id,project_id,state_id,name,sequence_id) VALUES($1,$2,$3,$4,'Tree',1)", []any{r.issue, r.workspace, r.project, r.state}},
 		{"INSERT INTO issue_comments(id,workspace_id,project_id,issue_id,actor_id) VALUES($1,$2,$3,$4,$5)", []any{r.comment, r.workspace, r.project, r.issue, user}},
 		{"INSERT INTO draft_issues(id,workspace_id,project_id,created_by_id) VALUES($1,$2,$3,$4)", []any{r.draft, r.workspace, r.project, user}},
 	} {
@@ -79,9 +79,7 @@ func (r assetPurgeTree) attach(t *testing.T, pool *pgxpool.Pool, user uuid.UUID,
 		purpose = assetdomain.DraftIssueAttachment
 	case "issue_self_cascade":
 		child := uuid.NewV7()
-		if _, err := pool.Exec(t.Context(), "INSERT INTO issues(id,workspace_id,project_id,state_id,parent_id,name,sequence_id) VALUES($1,$2,$3,$4,$5,'Child',2)", child, r.workspace, r.project, r.state, r.issue); err != nil {
-			t.Fatal(err)
-		}
+		insertIssue(t, pool, child, issuePlace{r.workspace, r.project, r.state}, 2, "Child", columns{"parent_id": r.issue})
 		p.IssueID = child
 		p.Scope.ID = child
 	}
@@ -100,9 +98,7 @@ func TestAssetProtectedParentsProgressAndConverge(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/batch%d", table, batch), func(t *testing.T) {
 				pool := openPool(t, pgtest.NewDatabase(t))
 				user := uuid.NewV7()
-				if _, err := pool.Exec(t.Context(), "INSERT INTO users(id,email,password,display_name) VALUES($1,'purge@example.com','x','Purge')", user); err != nil {
-					t.Fatal(err)
-				}
+				insertUser(t, pool, user, "Purge")
 				trees := []assetPurgeTree{seedAssetPurgeTree(t, pool, user), seedAssetPurgeTree(t, pool, user), seedAssetPurgeTree(t, pool, user)}
 				slices.SortFunc(trees, func(a, b assetPurgeTree) int { return a.parent(table).Compare(b.parent(table)) })
 				now := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)

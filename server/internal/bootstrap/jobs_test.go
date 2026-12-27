@@ -58,18 +58,9 @@ func TestTheSessionCleanupRunsAsConfigured(t *testing.T) {
 			url := pgtest.NewDatabase(t)
 			pool := openPool(t, url)
 			user, expired, live := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-			for _, insert := range []struct {
-				sql  string
-				args []any
-			}{
-				{"INSERT INTO users (id, email, password, display_name) VALUES ($1, 'cleanup@example.com', 'x', 'cleanup')", []any{user}},
-				{`INSERT INTO auth_sessions (id, user_id, token_hash, expires_at) VALUES
-					($1, $3, sha256('a'), now() - interval '1 minute'), ($2, $3, sha256('b'), now() + interval '1 hour')`, []any{expired, live, user}},
-			} {
-				if _, err := pool.Exec(context.Background(), insert.sql, insert.args...); err != nil {
-					t.Fatal(err)
-				}
-			}
+			insertUser(t, pool, user, "cleanup")
+			insertSession(t, pool, expired, user, time.Now().Add(-time.Minute))
+			insertSession(t, pool, live, user, time.Now().Add(time.Hour))
 			cfg := testConfig(t, url, false)
 			cfg.Auth.SessionCleanupInterval, cfg.Jobs.ShutdownTimeout = tt.interval, tt.shutdown
 			var logs lockedBuffer

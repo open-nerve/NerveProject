@@ -21,13 +21,9 @@ func TestBusinessClockWorkerKeepsRiverRealTime(t *testing.T) {
 	url := pgtest.NewDatabase(t)
 	pool := openPool(t, url)
 	user, expired, live := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	if _, err := pool.Exec(pgtest.Soon(t), "INSERT INTO users (id,email,password,display_name) VALUES ($1,'clock@example.com','x','clock')", user); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := pool.Exec(pgtest.Soon(t), `INSERT INTO auth_sessions(id,user_id,token_hash,expires_at) VALUES
- ($1,$3,sha256('a'),now()+interval '1 day'),($2,$3,sha256('b'),now()+interval '4 days')`, expired, live, user); err != nil {
-		t.Fatal(err)
-	}
+	insertUser(t, pool, user, "clock")
+	insertSession(t, pool, expired, user, time.Now().Add(24*time.Hour))
+	insertSession(t, pool, live, user, time.Now().Add(4*24*time.Hour))
 	cfg := testConfig(t, url, false)
 	cfg.Clock.Offset = 48 * time.Hour
 	cfg.Auth.SessionCleanupInterval = time.Second
