@@ -54,12 +54,7 @@ func TestPurgeConfiguration(t *testing.T) {
 		change func(*Config)
 		valid  bool
 	}
-	tests := []refusal{
-		{"cleanup.purge_interval", 999 * time.Millisecond, func(c *Config) { c.Cleanup.PurgeInterval = 999 * time.Millisecond }, false},
-		{"cleanup.purge_interval", time.Second, func(c *Config) { c.Cleanup.PurgeInterval = time.Second }, true},
-		{"issue.trim_versions_interval", 999 * time.Millisecond, func(c *Config) { c.Issue.TrimVersionsInterval = 999 * time.Millisecond }, false},
-		{"issue.trim_versions_interval", time.Second, func(c *Config) { c.Issue.TrimVersionsInterval = time.Second }, true},
-	}
+	var tests []refusal
 	for key, batch := range map[string]func(*Config) *int{
 		"cleanup.purge_batch":  func(c *Config) *int { return &c.Cleanup.PurgeBatch },
 		"cleanup.delete_batch": func(c *Config) *int { return &c.Cleanup.DeleteBatch },

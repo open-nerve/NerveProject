@@ -225,9 +225,9 @@ func TestDeliveryKeysRefuseMalformedValues(t *testing.T) {
 }
 
 // Each delivery key is checked under its own name (M8 P2c spec §2.3; M8 P2d
-// spec §2.3: webhook.disable_after from 1s to 720h, webhook.relink_interval
-// from 1s to 1h): the bounds are refused one past and accepted at, and the
-// refusal names this key alone.
+// spec §2.3: webhook.disable_after from 1s to 720h): the bounds are refused
+// one past and accepted at, and the refusal names this key alone. The
+// intervals' are TestIntervals'.
 func TestDeliveryKeysValidate(t *testing.T) {
 	seconds := func(n int) []time.Duration { return slices.Repeat([]time.Duration{time.Second}, n) }
 	for _, tt := range []struct {
@@ -252,11 +252,6 @@ func TestDeliveryKeysValidate(t *testing.T) {
 		{"webhook.disable_after", "1s", func(c *Config) { c.Webhook.DisableAfter = time.Second }, true},
 		{"webhook.disable_after", "720h", func(c *Config) { c.Webhook.DisableAfter = 720 * time.Hour }, true},
 		{"webhook.disable_after", "720h1ns", func(c *Config) { c.Webhook.DisableAfter = 720*time.Hour + 1 }, false},
-		{"webhook.relink_interval", "0s", func(c *Config) { c.Webhook.RelinkInterval = 0 }, false},
-		{"webhook.relink_interval", "999ms", func(c *Config) { c.Webhook.RelinkInterval = 999 * time.Millisecond }, false},
-		{"webhook.relink_interval", "1s", func(c *Config) { c.Webhook.RelinkInterval = time.Second }, true},
-		{"webhook.relink_interval", "1h", func(c *Config) { c.Webhook.RelinkInterval = time.Hour }, true},
-		{"webhook.relink_interval", "1h1ns", func(c *Config) { c.Webhook.RelinkInterval = time.Hour + 1 }, false},
 		{"webhook.log_retention", "0s", func(c *Config) { c.Webhook.LogRetention = 0 }, false},
 		{"webhook.log_retention", "1h-1ns", func(c *Config) { c.Webhook.LogRetention = time.Hour - time.Nanosecond }, false},
 		{"webhook.log_retention", "1h", func(c *Config) { c.Webhook.LogRetention = time.Hour }, true},
@@ -265,9 +260,6 @@ func TestDeliveryKeysValidate(t *testing.T) {
 		{"webhook.max_per_workspace", "1", func(c *Config) { c.Webhook.MaxPerWorkspace = 1 }, true},
 		{"webhook.max_per_workspace", "1000", func(c *Config) { c.Webhook.MaxPerWorkspace = 1000 }, true},
 		{"webhook.max_per_workspace", "1001", func(c *Config) { c.Webhook.MaxPerWorkspace = 1001 }, false},
-		{"cleanup.expire_logs_interval", "0s", func(c *Config) { c.Cleanup.ExpireLogsInterval = 0 }, false},
-		{"cleanup.expire_logs_interval", "999ms", func(c *Config) { c.Cleanup.ExpireLogsInterval = 999 * time.Millisecond }, false},
-		{"cleanup.expire_logs_interval", "1s", func(c *Config) { c.Cleanup.ExpireLogsInterval = time.Second }, true},
 		{"cleanup.expire_logs_batch", "0", func(c *Config) { c.Cleanup.ExpireLogsBatch = 0 }, false},
 		{"cleanup.expire_logs_batch", "1", func(c *Config) { c.Cleanup.ExpireLogsBatch = 1 }, true},
 		{"cleanup.expire_logs_batch", "10000", func(c *Config) { c.Cleanup.ExpireLogsBatch = 10000 }, true},
