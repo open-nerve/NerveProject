@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
+import { projectMatches } from "@nerve/utils";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssueSearch } from "@/hooks/use-issue-search";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
@@ -58,7 +59,7 @@ export const PowerKModalSearchMenu = observer(function PowerKModalSearchMenu(pro
       project.workspace_id === workspace.id &&
       !project.archived_at &&
       (isWorkspaceLevel || !projectId || id === projectId) &&
-      (project.name.toLowerCase().includes(needle) || project.identifier.toLowerCase().includes(needle))
+      projectMatches(project, searchTerm)
       ? [project]
       : [];
   });
