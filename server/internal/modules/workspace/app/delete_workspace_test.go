@@ -16,6 +16,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // deleteFixture is DeleteWorkspace over fakes sharing one log: alice is
@@ -38,7 +39,7 @@ var lockedInvitations, lockedProjects = []uuid.UUID{uuid.NewV7(), uuid.NewV7()},
 
 func newDelete() (*app.DeleteWorkspace, *deleteFixture) {
 	log := &callLog{}
-	f := &deleteFixture{log: log, tx: &fakeTx{}, workspaces: &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta},
+	f := &deleteFixture{log: log, tx: &fakeTx{log: log}, workspaces: &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta},
 		invitations: lockedInvitations}, projects: &fakeProjects{log: log, locked: lockedProjects},
 		auth: &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{
 			{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleAdmin},
@@ -100,9 +101,10 @@ func TestDeleteWorkspaceLocksThenDecidesThenCascades(t *testing.T) {
 		}
 		want := slices.Concat(lockedDecision(tt.user, tt.w, "LockWorkspaceBySlug", domain.ActionDelete), deletionLocks(tt.w),
 			cascadeCalls(tt.user, tt.w))
-		if !slices.Equal(f.log.calls, want) || f.tx.calls != 1 {
-			t.Errorf("%s, %s: calls = %q in %d transactions, want %q in one", tt.user.Email, tt.w.Slug, f.log.calls, f.tx.calls, want)
+		if f.tx.calls != 1 {
+			t.Errorf("%s, %s: %d transactions, want one", tt.user.Email, tt.w.Slug, f.tx.calls)
 		}
+		sharedtest.WantWrites(t, f.log.calls, want...)
 		if len(f.events) != 1 {
 			t.Fatal("missing workspace event", f.events)
 		}
@@ -128,64 +130,62 @@ func TestDeleteWorkspaceLocksThenDecidesThenCascades(t *testing.T) {
 // the log comes after the commit. Never a 404 for a failure.
 func TestDeleteWorkspaceRefusals(t *testing.T) {
 	failure := errors.New("connection reset")
-	decided := lockedDecision(alice, acme, "LockWorkspaceBySlug", domain.ActionDelete)
-	locks := deletionLocks(acme)
-	locked := slices.Concat(decided, locks)
-	steps := cascadeCalls(alice, acme)
+	all := slices.Concat(lockedDecision(alice, acme, "LockWorkspaceBySlug", domain.ActionDelete), deletionLocks(acme), cascadeCalls(alice, acme))
 	tests := []struct {
-		name  string
-		user  app.AccountState
-		slug  string
-		set   func(f *deleteFixture)
-		want  error
-		calls []string
+		name string
+		user app.AccountState
+		slug string
+		set  func(f *deleteFixture)
+		want error
+		at   string // where it stopped, as lockPath.Stopped has it
 	}{
-		{"no such workspace", alice, "nothing", nil, domain.ErrNotFound, []string{"LockWorkspaceBySlug nothing"}},
-		{"not visible", bob, "acme", nil, domain.ErrNotFound, lockedDecision(bob, acme, "LockWorkspaceBySlug", domain.ActionDelete)},
+		{"no such workspace", alice, "nothing", nil, domain.ErrNotFound, sharedtest.UnderTheLock},
+		{"not visible", bob, "acme", nil, domain.ErrNotFound, sharedtest.UnderTheLock},
 		{"forbidden", carol, "acme", func(f *deleteFixture) { f.auth.errs = map[grantKey]error{{carol.ID, acme.ID}: shared.Forbidden()} },
-			shared.Forbidden(), lockedDecision(carol, acme, "LockWorkspaceBySlug", domain.ActionDelete)},
-		{"the lock failed", alice, "acme", func(f *deleteFixture) { f.workspaces.lockErrs = map[string]error{"acme": failure} }, failure,
-			[]string{"LockWorkspaceBySlug acme"}},
+			shared.Forbidden(), sharedtest.UnderTheLock},
+		{"the lock failed", alice, "acme", func(f *deleteFixture) { f.workspaces.lockErrs = map[string]error{"acme": failure} }, failure, sharedtest.UnderTheLock},
 		{"the Authorizer failed", alice, "acme", func(f *deleteFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} },
-			failure, decided},
+			failure, sharedtest.UnderTheLock},
 		{"the invitations' lock failed", alice, "acme",
 			func(f *deleteFixture) {
 				f.workspaces.deleteErrs = map[string]error{"LockWorkspaceInvitations": failure}
 			},
-			failure, append(slices.Clone(decided), locks[0])},
+			failure, "LockWorkspaceInvitations"},
 		{"the projects' lock failed", alice, "acme",
 			func(f *deleteFixture) { f.projects.errs = map[string]error{"LockWorkspaceProjects": failure} },
-			failure, locked},
+			failure, "LockWorkspaceProjects"},
 		{"the workspace row failed", alice, "acme", func(f *deleteFixture) { f.workspaces.deleteErrs = map[string]error{"DeleteWorkspace": failure} },
-			failure, append(slices.Clone(locked), steps[0])},
+			failure, "DeleteWorkspace"},
 		{"the invitations failed", alice, "acme", func(f *deleteFixture) { f.workspaces.endErrs = map[string]error{"DeleteInvitations": failure} },
-			failure, append(slices.Clone(locked), steps[:2]...)},
+			failure, "DeleteInvitations"},
 		{"the members failed", alice, "acme", func(f *deleteFixture) { f.workspaces.deleteErrs = map[string]error{"DeleteWorkspaceMembers": failure} },
-			failure, append(slices.Clone(locked), steps[:3]...)},
+			failure, "DeleteWorkspaceMembers"},
 		{"the settings failed", alice, "acme",
 			func(f *deleteFixture) {
 				f.workspaces.deleteErrs = map[string]error{"DeleteWorkspacePreferences": failure}
 			},
-			failure, append(slices.Clone(locked), steps[:4]...)},
+			failure, "DeleteWorkspacePreferences"},
 		{"the projects failed", alice, "acme",
 			func(f *deleteFixture) { f.projects.errs = map[string]error{"DeleteWorkspaceProjects": failure} },
-			failure, append(slices.Clone(locked), steps[:5]...)},
-		{"the publication failed", alice, "acme", func(f *deleteFixture) { f.publishErr = failure }, failure, append(slices.Clone(locked), steps...)},
-		{"the commit failed", alice, "acme", func(f *deleteFixture) { f.tx.commitErr = failure }, failure,
-			append(slices.Clone(locked), steps...)},
+			failure, "DeleteWorkspaceProjects"},
+		{"the publication failed", alice, "acme", func(f *deleteFixture) { f.publishErr = failure }, failure, "Publish"},
+		{"the commit failed", alice, "acme", func(f *deleteFixture) { f.tx.commitErr = failure }, failure, "Publish"},
 	}
 	for _, tt := range tests {
-		uc, f := newDelete()
-		if tt.set != nil {
-			tt.set(f)
-		}
-		err := uc.Execute(as(tt.user), tt.slug)
-		if !errors.Is(err, tt.want) || (tt.want == failure && errors.Is(err, domain.ErrNotFound)) {
-			t.Errorf("%s: Execute() = %v, want %v", tt.name, err, tt.want)
-		}
-		if !slices.Equal(f.log.calls, tt.calls) || f.tx.calls != 1 || f.logs.Len() != 0 {
-			t.Errorf("%s: calls = %q in %d transactions, log %q; want %q in one, no log", tt.name, f.log.calls, f.tx.calls, f.logs, tt.calls)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			uc, f := newDelete()
+			if tt.set != nil {
+				tt.set(f)
+			}
+			err := uc.Execute(as(tt.user), tt.slug)
+			if !errors.Is(err, tt.want) || (tt.want == failure && errors.Is(err, domain.ErrNotFound)) {
+				t.Errorf("Execute() = %v, want %v", err, tt.want)
+			}
+			if f.tx.calls != 1 || f.logs.Len() != 0 {
+				t.Errorf("%d transactions, log %q; want one, no log", f.tx.calls, f.logs)
+			}
+			lockPath.WantGotTo(t, f.log.calls, lockPath.Stopped(all, tt.at)...)
+		})
 	}
 	uc, f := newDelete()
 	if err := uc.Execute(context.Background(), "acme"); !errors.Is(err, shared.Unauthenticated()) || len(f.log.calls) != 0 || f.tx.calls != 0 {

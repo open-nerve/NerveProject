@@ -26,7 +26,7 @@ type reactivateFixture struct {
 
 func newReactivate() (*app.ReactivateMember, *reactivateFixture) {
 	m := newMembers()
-	f := &reactivateFixture{membersFixture: m, tx: &fakeTx{}, accounts: &fakeAccounts{log: m.log, accounts: []app.AccountState{alice, bob, carol}},
+	f := &reactivateFixture{membersFixture: m, tx: &fakeTx{log: m.log}, accounts: &fakeAccounts{log: m.log, accounts: []app.AccountState{alice, bob, carol}},
 		counts: &fakeCounts{log: m.log, n: 2}, logs: &strings.Builder{}}
 	return app.NewReactivateMember(app.ReactivateMemberDeps{Accounts: f.accounts, Members: f.workspaces, Counts: f.counts, Tx: f.tx, Clock: clockAt{clockNow, m.log}, Logger: slog.New(slog.NewTextHandler(f.logs, nil))}), f
 }
@@ -35,7 +35,7 @@ func newReactivate() (*app.ReactivateMember, *reactivateFixture) {
 // read of his membership: his account's lock by his address, the
 // workspace's by its slug, the membership.
 func reactivationCalls(user app.AccountState, w domain.Workspace) []string {
-	return []string{"ShareAccountByEmail " + user.Email, "LockWorkspaceBySlug " + w.Slug, "MemberOf " + w.ID.String() + " " + user.ID.String()}
+	return []string{"Begin", "ShareAccountByEmail " + user.Email, "LockWorkspaceBySlug " + w.Slug, "MemberOf " + w.ID.String() + " " + user.ID.String()}
 }
 
 // reactivatedLog is the one line a reactivation logs.
@@ -119,21 +119,21 @@ func TestReactivateMemberRefusals(t *testing.T) {
 		want        error
 		calls       []string
 	}{
-		{"no such account", "acme", "nobody@corp.com", nil, domain.ErrAccountNotFound, []string{"ShareAccountByEmail nobody@corp.com"}},
-		{"no such workspace", "gone", carol.Email, nil, domain.ErrSlugNotFound, []string{"ShareAccountByEmail " + carol.Email, "LockWorkspaceBySlug gone"}},
-		{"a slug not UTF-8", "acm\xe9", carol.Email, nil, domain.ErrSlugNotFound, []string{"ShareAccountByEmail " + carol.Email}},
-		{"a slug with a NUL", "acme\x00", carol.Email, nil, domain.ErrSlugNotFound, []string{"ShareAccountByEmail " + carol.Email}},
-		{"a reserved slug, looked up", "static", carol.Email, nil, domain.ErrSlugNotFound, []string{"ShareAccountByEmail " + carol.Email,
+		{"no such account", "acme", "nobody@corp.com", nil, domain.ErrAccountNotFound, []string{"Begin", "ShareAccountByEmail nobody@corp.com"}},
+		{"no such workspace", "gone", carol.Email, nil, domain.ErrSlugNotFound, []string{"Begin", "ShareAccountByEmail " + carol.Email, "LockWorkspaceBySlug gone"}},
+		{"a slug not UTF-8", "acm\xe9", carol.Email, nil, domain.ErrSlugNotFound, []string{"Begin", "ShareAccountByEmail " + carol.Email}},
+		{"a slug with a NUL", "acme\x00", carol.Email, nil, domain.ErrSlugNotFound, []string{"Begin", "ShareAccountByEmail " + carol.Email}},
+		{"a reserved slug, looked up", "static", carol.Email, nil, domain.ErrSlugNotFound, []string{"Begin", "ShareAccountByEmail " + carol.Email,
 			"LockWorkspaceBySlug static"}},
 		{"deleted while the lock waited", "acme", carol.Email, func(f *reactivateFixture) {
 			f.workspaces.lockErrs = map[string]error{"acme": app.ErrNotFound}
-		}, domain.ErrSlugNotFound, []string{"ShareAccountByEmail " + carol.Email, "LockWorkspaceBySlug acme"}},
+		}, domain.ErrSlugNotFound, []string{"Begin", "ShareAccountByEmail " + carol.Email, "LockWorkspaceBySlug acme"}},
 		{"never a member", "beta", alice.Email, nil, domain.ErrNeverAMember, reactivationCalls(alice, beta)},
 		{"the account's lock failed", "acme", carol.Email, func(f *reactivateFixture) { f.accounts.err = failure }, failure,
-			[]string{"ShareAccountByEmail " + carol.Email}},
+			[]string{"Begin", "ShareAccountByEmail " + carol.Email}},
 		{"the workspace's lock failed", "acme", carol.Email, func(f *reactivateFixture) {
 			f.workspaces.lockErrs = map[string]error{"acme": failure}
-		}, failure, []string{"ShareAccountByEmail " + carol.Email, "LockWorkspaceBySlug acme"}},
+		}, failure, []string{"Begin", "ShareAccountByEmail " + carol.Email, "LockWorkspaceBySlug acme"}},
 		{"the membership's read failed", "acme", carol.Email, func(f *reactivateFixture) { f.workspaces.membersErr = failure }, failure,
 			reactivationCalls(carol, acme)},
 		{"the reactivation failed", "acme", carol.Email, func(f *reactivateFixture) { f.workspaces.restoreErr = failure }, failure, reactivating},

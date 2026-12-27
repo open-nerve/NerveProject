@@ -32,7 +32,7 @@ func TestListWorkspacesIsTheCallersList(t *testing.T) {
 		if err != nil || !slices.Equal(got, want) {
 			t.Errorf("%s: Execute() = %v, %v; want %v", user.Email, got, err, want)
 		}
-		if want := []string{callerCheckCall(user), "ListWorkspaces " + user.ID.String()}; !slices.Equal(log.calls, want) {
+		if want := []string{"Begin", callerCheckCall(user), "ListWorkspaces " + user.ID.String()}; !slices.Equal(log.calls, want) {
 			t.Errorf("%s: calls = %q, want %q", user.Email, log.calls, want)
 		}
 	}
@@ -77,7 +77,7 @@ func TestGetWorkspaceDecidesOnTheWorkspaceFound(t *testing.T) {
 			t.Errorf("%s, %s: Execute() = %+v, %v; want %+v", tt.user.Email, tt.w.Slug, got, err, want)
 		}
 		wantCalls := []string{
-			callerCheckCall(tt.user), "WorkspaceBySlug " + tt.w.Slug,
+			"Begin", callerCheckCall(tt.user), "WorkspaceBySlug " + tt.w.Slug,
 			"Authorize " + tt.user.ID.String() + " workspace.read on " + tt.w.ID.String() + "/" + uuid.Nil().String(),
 		}
 		if !slices.Equal(log.calls, wantCalls) {
@@ -100,26 +100,26 @@ func TestGetWorkspaceNotFound(t *testing.T) {
 	}}
 	uc := getWorkspace(store, auth)
 	tests := []struct {
-		name  string
-		user  app.AccountState
-		slug  string
-		want  error
-		calls int
+		name string
+		user app.AccountState
+		slug string
+		want error
+		at   string // where it stopped, his credential checked before it
 	}{
-		{"not visible", bob, "acme", domain.ErrNotFound, 3},
-		{"no such workspace", alice, "nothing", domain.ErrNotFound, 2},
-		{"forbidden", bob, "beta", shared.Forbidden(), 3},
-		{"the Authorizer failed", carol, "beta", failure, 3},
-		{"the store failed", alice, "gamma", failure, 2},
+		{"not visible", bob, "acme", domain.ErrNotFound, "Authorize"},
+		{"no such workspace", alice, "nothing", domain.ErrNotFound, "WorkspaceBySlug"},
+		{"forbidden", bob, "beta", shared.Forbidden(), "Authorize"},
+		{"the Authorizer failed", carol, "beta", failure, "Authorize"},
+		{"the store failed", alice, "gamma", failure, "WorkspaceBySlug"},
 	}
 	for _, tt := range tests {
-		log.calls = nil
-		if got, err := uc.Execute(as(tt.user), tt.slug); !errors.Is(err, tt.want) || got != (domain.Workspace{}) {
-			t.Errorf("%s: Execute() = %+v, %v; want no workspace and %v", tt.name, got, err, tt.want)
-		}
-		if len(log.calls) != tt.calls {
-			t.Errorf("%s: calls = %q, want %d", tt.name, log.calls, tt.calls)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			log.calls = nil
+			if got, err := uc.Execute(as(tt.user), tt.slug); !errors.Is(err, tt.want) || got != (domain.Workspace{}) {
+				t.Errorf("Execute() = %+v, %v; want no workspace and %v", got, err, tt.want)
+			}
+			lockPath.WantGotTo(t, log.calls, "Begin", "CheckCaller", tt.at)
+		})
 	}
 }
 

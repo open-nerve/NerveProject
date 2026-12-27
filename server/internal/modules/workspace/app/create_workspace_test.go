@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 var (
@@ -31,7 +31,7 @@ type createFixture struct {
 
 func newCreate(enabled bool) (*app.CreateWorkspace, *createFixture) {
 	log := &callLog{}
-	f := &createFixture{log: log, tx: &fakeTx{}, accounts: &fakeAccounts{log: log, accounts: []app.AccountState{alice, bob, carol}},
+	f := &createFixture{log: log, tx: &fakeTx{log: log}, accounts: &fakeAccounts{log: log, accounts: []app.AccountState{alice, bob, carol}},
 		workspaces: &fakeWorkspaces{log: log}, logs: &strings.Builder{}}
 	return app.NewCreateWorkspace(app.CreateWorkspaceDeps{
 		Accounts: f.accounts, Workspaces: f.workspaces, Tx: f.tx, Clock: clockAt{at: clockNow},
@@ -76,13 +76,11 @@ func TestExecuteCreatesTheWorkspaceWithTheCallerAsAdmin(t *testing.T) {
 		}
 		at := clockNow.Format(time.RFC3339Nano)
 		want := []string{
-			"ShareAccount " + user.ID.String(),
+			"Begin", "ShareAccount " + user.ID.String(),
 			"CreateWorkspace " + got.ID.String() + ` "Acme" acme 11-50 UTC by ` + user.ID.String() + " at " + at,
 			"CreateMember " + user.ID.String() + " in " + got.ID.String() + " as 20 by " + user.ID.String() + " at " + at,
 		}
-		if !slices.Equal(f.log.calls, want) || f.tx.calls != 1 {
-			t.Errorf("%s: calls = %q in %d transactions, want %q in one", user.Email, f.log.calls, f.tx.calls, want)
-		}
+		sharedtest.WantWrites(t, f.log.calls, want...)
 		if got.ID == uuid.Nil() || got.Name != "Acme" || got.Slug != "acme" || *got.OrganizationSize != "11-50" || got.Timezone != "UTC" ||
 			got.Role != shared.RoleAdmin || got.TotalMembers != 1 || !got.CreatedAt.Equal(now) || !got.UpdatedAt.Equal(now) {
 			t.Errorf("%s: Execute() = %+v, want acme as stored, with the caller its admin and only member", user.Email, got)
@@ -104,9 +102,7 @@ func TestExecuteStoresTheTimeZoneGiven(t *testing.T) {
 	if err != nil || got.Timezone != zone || got.OrganizationSize != nil {
 		t.Fatalf("Execute() = %+v, %v; want the time zone %s and no size", got, err, zone)
 	}
-	if call := f.log.calls[1]; call != "CreateWorkspace "+got.ID.String()+` "研发部" rd <nil> Asia/Shanghai by `+alice.ID.String()+" at "+clockNow.Format(time.RFC3339Nano) {
-		t.Errorf("CreateWorkspace call = %q", call)
-	}
+	sharedtest.WantOrder(t, f.log.calls, "CreateWorkspace "+got.ID.String()+` "研发部" rd <nil> Asia/Shanghai by `+alice.ID.String()+" at "+clockNow.Format(time.RFC3339Nano))
 }
 
 // While creation is off, the use case answers workspace.creation_disabled
@@ -151,9 +147,7 @@ func TestExecuteRefusesAnAccountNoLongerActive(t *testing.T) {
 		if !errors.Is(err, shared.Unauthenticated()) {
 			t.Errorf("%s: Execute() = %v, want 401 unauthorized", user.ID, err)
 		}
-		if want := []string{"ShareAccount " + user.ID.String()}; !slices.Equal(f.log.calls, want) {
-			t.Errorf("%s: calls = %q, want %q", user.ID, f.log.calls, want)
-		}
+		lockPath.WantGotTo(t, f.log.calls, "Begin", "ShareAccount "+user.ID.String())
 		if f.logs.Len() != 0 {
 			t.Errorf("%s: log = %q, want nothing", user.ID, f.logs)
 		}
@@ -167,8 +161,9 @@ func TestExecuteSlugTaken(t *testing.T) {
 	if _, err := uc.Execute(as(alice), domain.NewWorkspace{Name: "Acme", Slug: "acme"}); !errors.Is(err, domain.ErrSlugTaken) {
 		t.Errorf("Execute() = %v, want workspace.slug_taken", err)
 	}
-	if len(f.log.calls) != 2 || len(f.workspaces.members) != 0 || f.logs.Len() != 0 {
-		t.Errorf("calls = %q, log %q; want the lock and the insert only, and no log", f.log.calls, f.logs)
+	lockPath.WantGotTo(t, f.log.calls, "ShareAccount", "CreateWorkspace")
+	if f.logs.Len() != 0 {
+		t.Errorf("log = %q, want nothing", f.logs)
 	}
 }
 
@@ -180,9 +175,7 @@ func TestExecuteReturnsTheLocksError(t *testing.T) {
 	if _, err := uc.Execute(as(alice), domain.NewWorkspace{Name: "Acme", Slug: "acme"}); !errors.Is(err, failure) {
 		t.Errorf("Execute() = %v, want %v", err, failure)
 	}
-	if len(f.log.calls) != 1 {
-		t.Errorf("calls = %q, want the lock only", f.log.calls)
-	}
+	lockPath.WantGotTo(t, f.log.calls, "ShareAccount")
 }
 
 // The admin membership's failure is the use case's, from inside the
@@ -196,9 +189,7 @@ func TestExecuteReturnsTheMembershipsError(t *testing.T) {
 	if !errors.Is(err, failure) || got != (domain.Workspace{}) {
 		t.Errorf("Execute() = %+v, %v; want no workspace and %v", got, err, failure)
 	}
-	if len(f.log.calls) != 3 || !strings.HasPrefix(f.log.calls[2], "CreateMember ") || f.tx.calls != 1 {
-		t.Errorf("calls = %q in %d transactions, want the lock and both inserts in one", f.log.calls, f.tx.calls)
-	}
+	lockPath.WantGotTo(t, f.log.calls, "Begin", "ShareAccount", "CreateWorkspace", "CreateMember")
 	if f.logs.Len() != 0 {
 		t.Errorf("log = %q, want nothing", f.logs)
 	}
@@ -230,13 +221,11 @@ func TestExecuteForAdminCreatesForTheAccountOfTheAddress(t *testing.T) {
 		}
 		at := clockNow.Format(time.RFC3339Nano)
 		want := []string{
-			"ShareAccountByEmail bob@corp.com",
+			"Begin", "ShareAccountByEmail bob@corp.com",
 			"CreateWorkspace " + got.ID.String() + ` "Acme" acme <nil> UTC by ` + bob.ID.String() + " at " + at,
 			"CreateMember " + bob.ID.String() + " in " + got.ID.String() + " as 20 by " + bob.ID.String() + " at " + at,
 		}
-		if !slices.Equal(f.log.calls, want) || f.tx.calls != 1 {
-			t.Errorf("enabled %v: calls = %q in %d transactions, want %q in one", enabled, f.log.calls, f.tx.calls, want)
-		}
+		sharedtest.WantWrites(t, f.log.calls, want...)
 		if line, want := logged(f.logs), createdLog(got.ID, bob, "cli"); line != want {
 			t.Errorf("enabled %v: log = %q, want %q", enabled, line, want)
 		}
@@ -251,20 +240,23 @@ func TestExecuteForAdminRefuses(t *testing.T) {
 		email string
 		w     domain.NewWorkspace
 		want  error
-		calls int
+		at    string // where it stopped, as lockPath.WantGotTo has it
 	}{
-		{"no account", "dave@corp.com", domain.NewWorkspace{Name: "Acme", Slug: "acme"}, domain.ErrAccountNotFound, 1},
-		{"a deactivated account", "carol@corp.com", domain.NewWorkspace{Name: "Acme", Slug: "acme"}, domain.ErrAccountDeactivated, 1},
-		{"a reserved slug", "alice@corp.com", domain.NewWorkspace{Name: "Acme", Slug: "healthz"}, shared.Invalid(), 0},
+		{"no account", "dave@corp.com", domain.NewWorkspace{Name: "Acme", Slug: "acme"}, domain.ErrAccountNotFound, "ShareAccountByEmail"},
+		{"a deactivated account", "carol@corp.com", domain.NewWorkspace{Name: "Acme", Slug: "acme"}, domain.ErrAccountDeactivated, "ShareAccountByEmail"},
+		{"a reserved slug", "alice@corp.com", domain.NewWorkspace{Name: "Acme", Slug: "healthz"}, shared.Invalid(), sharedtest.AtItsInput},
 	}
 	for _, tt := range tests {
-		uc, f := newCreate(true)
-		if _, err := uc.ExecuteForAdmin(context.Background(), tt.email, tt.w); !errors.Is(err, tt.want) {
-			t.Errorf("%s: ExecuteForAdmin() = %v, want %v", tt.name, err, tt.want)
-		}
-		if len(f.log.calls) != tt.calls || len(f.workspaces.members) != 0 || f.logs.Len() != 0 {
-			t.Errorf("%s: calls = %q, log %q; want %d, no write and no log", tt.name, f.log.calls, f.logs, tt.calls)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			uc, f := newCreate(true)
+			if _, err := uc.ExecuteForAdmin(context.Background(), tt.email, tt.w); !errors.Is(err, tt.want) {
+				t.Errorf("ExecuteForAdmin() = %v, want %v", err, tt.want)
+			}
+			lockPath.WantGotTo(t, f.log.calls, tt.at)
+			if f.logs.Len() != 0 {
+				t.Errorf("log = %q, want nothing", f.logs)
+			}
+		})
 	}
 }
 
@@ -276,7 +268,8 @@ func TestExecuteForAdminReturnsTheLocksError(t *testing.T) {
 	if _, err := uc.ExecuteForAdmin(context.Background(), "bob@corp.com", domain.NewWorkspace{Name: "Acme", Slug: "acme"}); !errors.Is(err, failure) {
 		t.Errorf("ExecuteForAdmin() = %v, want %v", err, failure)
 	}
-	if len(f.log.calls) != 1 || len(f.workspaces.members) != 0 || f.logs.Len() != 0 {
-		t.Errorf("calls = %q, log %q; want the lock only, no write and no log", f.log.calls, f.logs)
+	lockPath.WantGotTo(t, f.log.calls, "ShareAccountByEmail")
+	if f.logs.Len() != 0 {
+		t.Errorf("log = %q, want nothing", f.logs)
 	}
 }

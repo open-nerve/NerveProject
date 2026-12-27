@@ -52,7 +52,7 @@ func TestWorkspaceImagesFollowTheList(t *testing.T) {
 		{ID: uuid.MustParse("00000000-0000-4000-8000-000000000002"), Name: "D", LogoAssetID: &one},
 	}
 	f := &fakeWorkspaces{log: &callLog{}, lists: map[uuid.UUID][]domain.Workspace{alice.ID: list}}
-	uc := app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: f, Caller: &fakeCallerCheck{log: f.log}, Images: &workspaceImageReader{unreadable: gone}, ReadTx: &fakeTx{}, Clock: clockAt{at: clockNow}})
+	uc := app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: f, Caller: &fakeCallerCheck{log: f.log}, Images: &workspaceImageReader{unreadable: gone}, ReadTx: &fakeTx{log: f.log}, Clock: clockAt{at: clockNow}})
 	got, err := uc.Execute(as(alice))
 	if err != nil || len(got) != len(list) {
 		t.Fatal(got, err)
@@ -77,7 +77,7 @@ func TestWorkspaceImagesReadErrors(t *testing.T) {
 		t.Run(stage, func(t *testing.T) {
 			f := &fakeWorkspaces{log: &callLog{}, workspaces: []domain.Workspace{acme}, lists: map[uuid.UUID][]domain.Workspace{alice.ID: {acme}}}
 			auth := &fakeAuthorizer{log: f.log, grants: map[grantKey]shared.Grant{{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleAdmin}}}
-			caller, images, tx := &fakeCallerCheck{log: f.log}, &workspaceImageReader{}, &fakeTx{}
+			caller, images, tx := &fakeCallerCheck{log: f.log}, &workspaceImageReader{}, &fakeTx{log: f.log}
 			switch stage {
 			case "caller":
 				caller.err = failure
@@ -96,7 +96,7 @@ func TestWorkspaceImagesReadErrors(t *testing.T) {
 			if !errors.Is(err, failure) || one != (domain.Workspace{}) {
 				t.Error("the workspace: a partial reply or another error", one, err)
 			}
-			if want := []string{callerCheckCall(alice), callerCheckCall(alice)}; stage == "caller" && !slices.Equal(f.log.calls, want) {
+			if want := []string{"Begin", callerCheckCall(alice), "Begin", callerCheckCall(alice)}; stage == "caller" && !slices.Equal(f.log.calls, want) {
 				t.Errorf("calls = %q after the credential was refused, want %q", f.log.calls, want)
 			}
 		})
