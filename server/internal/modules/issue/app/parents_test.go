@@ -124,7 +124,7 @@ func TestUpdateIssueMovesTheWorkItem(t *testing.T) {
 	}{
 		{"from up to top", func(k kin) *uuid.UUID { return &k.up.ID }, func(k kin) *uuid.UUID { return &k.top.ID },
 			func(k kin) []string {
-				return []string{line("GetIssue", k.top.ID), line("Ancestry", k.top.ID), line("GetIssues", []uuid.UUID{k.up.ID})}
+				return []string{line("GetIssue", k.top.ID), line("Ancestry", k.top.ID), line("IssueRefRows", []uuid.UUID{k.up.ID})}
 			},
 			func(k kin) domain.Changed[*domain.Ref] {
 				return domain.Changed[*domain.Ref]{Old: ref(k.up, "WEB-3"), New: ref(k.top, "WEB-12")}
@@ -133,7 +133,7 @@ func TestUpdateIssueMovesTheWorkItem(t *testing.T) {
 			func(k kin) []string { return []string{line("GetIssue", k.top.ID), line("Ancestry", k.top.ID)} },
 			func(k kin) domain.Changed[*domain.Ref] { return domain.Changed[*domain.Ref]{New: ref(k.top, "WEB-12")} }},
 		{"from up to none", func(k kin) *uuid.UUID { return &k.up.ID }, func(kin) *uuid.UUID { return nil },
-			func(k kin) []string { return []string{line("GetIssues", []uuid.UUID{k.up.ID})} },
+			func(k kin) []string { return []string{line("IssueRefRows", []uuid.UUID{k.up.ID})} },
 			func(k kin) domain.Changed[*domain.Ref] { return domain.Changed[*domain.Ref]{Old: ref(k.up, "WEB-3")} }},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -238,8 +238,8 @@ func TestUpdateIssueComparesTheParentAsItsCallerIsAnswered(t *testing.T) {
 	}
 	// up read under the lock, the parent before, and the answer's read of
 	// its parent (Locks.seen)
-	before := func(k kin) string { return line("GetIssues", []uuid.UUID{k.up.ID}) }
-	shown := func(parent uuid.UUID) string { return line("GetIssues", []uuid.UUID{parent}) }
+	before := func(k kin) string { return line("IssueRefRows", []uuid.UUID{k.up.ID}) }
+	shown := func(parent uuid.UUID) string { return line("IssueRefRows", []uuid.UUID{parent}) }
 	var refusals []error
 	for _, named := range []func(k kin) uuid.UUID{func(k kin) uuid.UUID { return k.up.ID }, func(kin) uuid.UUID { return uuid.NewV7() }} {
 		uc, w, id, k := underUp()
@@ -289,7 +289,7 @@ func TestAParentsFailingReadEndsTheWrite(t *testing.T) {
 			k := withKin(w)
 			w.issues.issue.ParentID = &k.up.ID
 			w.log.fail = map[string]string{"new": line("GetIssue", k.top.ID), "ancestry": line("Ancestry", k.top.ID),
-				"old": line("GetIssues", []uuid.UUID{k.up.ID})}[at]
+				"old": line("IssueRefRows", []uuid.UUID{k.up.ID})}[at]
 			_, err := uc.Execute(as(alice), id, domain.IssuePatch{SetParentID: true, ParentID: &k.top.ID})
 			wantStoppedOn(t, w, err, w.log.fail)
 		})
@@ -297,7 +297,7 @@ func TestAParentsFailingReadEndsTheWrite(t *testing.T) {
 	uc, w, id := newUpdate()
 	k = withKin(w)
 	w.issues.issue.By, w.issues.issue.ParentID, w.auth.grants = alice, &k.up.ID, []shared.Grant{adminGuest, adminGuest}
-	w.log.fail = line("GetIssues", []uuid.UUID{k.up.ID})
+	w.log.fail = line("IssueRefRows", []uuid.UUID{k.up.ID})
 	_, err = uc.Execute(as(alice), id, domain.IssuePatch{SetParentID: true})
 	if calls := append(locked(id), w.log.fail); !errors.Is(err, errDisk) || !slices.Equal(w.log.calls, calls) {
 		t.Errorf("Execute() = %v after the calls\n%q\nwant %v after\n%q", err, w.log.calls, errDisk, calls)

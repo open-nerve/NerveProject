@@ -61,11 +61,11 @@ func (l Locks) seen(ctx context.Context, actor uuid.UUID, g grants, items ...dom
 // places guarded in items that the guest rule hides from the caller actor
 // (M4 design 3.4): their grants hide others' work items from him
 // (Grant.OwnOnly), so their parents are read, in one read, where the count
-// is read, and one he did not create (domain.Issue.HiddenFrom), or one the
+// is read, and one he did not create (IssueRefRow.hiddenFrom), or one the
 // read does not find, is hidden. Nothing is read when no place is guarded,
 // as under a grant that shows him every work item. A failing read is its
 // error.
-func hideParents(ctx context.Context, issues IssueReader, actor uuid.UUID, items []domain.Issue, guarded []int) error {
+func hideParents(ctx context.Context, issues IssueRefReader, actor uuid.UUID, items []domain.Issue, guarded []int) error {
 	if len(guarded) == 0 {
 		return nil
 	}
@@ -73,13 +73,13 @@ func hideParents(ctx context.Context, issues IssueReader, actor uuid.UUID, items
 	for k, n := range guarded {
 		ids[k] = *items[n].ParentID
 	}
-	parents, err := issues.GetIssues(ctx, ascending(ids))
+	parents, err := issues.IssueRefRows(ctx, ascending(ids))
 	if err != nil {
 		return err
 	}
 	shown := make(map[uuid.UUID]bool, len(parents))
 	for _, p := range parents {
-		shown[p.ID] = !p.HiddenFrom(actor, true)
+		shown[p.ID] = !p.hiddenFrom(actor, true)
 	}
 	for _, n := range guarded {
 		if !shown[*items[n].ParentID] {

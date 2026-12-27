@@ -59,7 +59,7 @@ func TestAListRowAnswersItsIntakeRowAsItsDetailDoes(t *testing.T) {
 			rows := &intakeLister{log: w.log, pages: [][]app.IntakeRecord{{{Issue: stored, Total: 1,
 				Position: domain.IntakeCursor{Order: "-created_at", At: stored.CreatedAt, ID: id}}}}}
 			list := app.NewListIntakeIssues(app.ListIntakeIssuesDeps{ReadTx: fakeTx{log: w.log}, Locks: w.locks, Rows: rows,
-				Refs: app.NewIssueRefs(storeRefs{w.issues}), Clock: fixedAt(clockNow)})
+				Refs: app.NewIssueRefs(w.issues), Clock: fixedAt(clockNow)})
 			page, err := list.Execute(as(alice), web, nil)
 			if err != nil || len(page.Data) != 1 || !reflect.DeepEqual(page.Data[0].Intake, want.Intake) {
 				t.Errorf("the list's row %+v, %v; want its intake %+v, the detail's", page.Data, err, *want.Intake)

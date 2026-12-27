@@ -3,7 +3,8 @@
 -- paths intentionally traverse invisible, archived and deleted intermediate rows.
 -- A work item in triage, with an undeleted intake row that is not accepted, is no candidate (M7 P2a spec 2.6): the
 -- intake row is the authoritative mark (spec 2.3, R2), and intake_issues_issue_id_key serves the NOT EXISTS. The rows
--- read no intake columns: a search finds no work item in triage, and its answer carries none.
+-- read no intake columns: a search finds no work item in triage, and its answer carries none. Nor do they read the
+-- description, up to half a million characters of each of the hundred: the answer shows none.
 WITH RECURSIVE projects AS (
     SELECT * FROM ROWS FROM(unnest(sqlc.arg(project_ids)::uuid[]), unnest(sqlc.arg(project_own)::boolean[])) AS p(id, own_only)
 ), source AS (
@@ -50,7 +51,7 @@ WITH RECURSIVE projects AS (
              CASE WHEN sqlc.arg(query)::text<>'' THEN c.created_at END DESC, c.id DESC
     LIMIT sqlc.arg(page_size)::integer
 )
-SELECT i.id, i.workspace_id, i.project_id, i.sequence_id, i.name, i.description_html, i.description_stripped,
+SELECT i.id, i.workspace_id, i.project_id, i.sequence_id, i.name,
        i.state_id, i.priority, i.start_date, i.target_date, i.parent_id, i.sort_order, i.completed_at, i.archived_at,
        i.created_by_id, i.updated_by_id, i.created_at, i.updated_at,
        (SELECT array_agg(a.assignee_id ORDER BY a.assignee_id) FROM issue_assignees a WHERE a.issue_id=i.id AND a.deleted_at IS NULL)::uuid[] AS assignee_ids,

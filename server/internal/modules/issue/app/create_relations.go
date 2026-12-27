@@ -164,8 +164,8 @@ func (u *CreateIssueRelations) write(ctx context.Context, h held, by uuid.UUID, 
 	for n, o := range others {
 		relations[n] = domain.NewRelation(uuid.NewV7(), h.issue, o.issue, t, by, at)
 		changed = append(changed, o.issue.ID)
-		rows = append(rows, from.stamp(by, at).activity([]domain.Activity{domain.RelationAdded(t, *refOf(o.project, o.issue))})...)
-		rows = append(rows, o.stamp(by, at).activity([]domain.Activity{domain.RelationAdded(t.Reversed(), *refOf(h.project, h.issue))})...)
+		rows = append(rows, from.stamp(by, at).activity([]domain.Activity{domain.RelationAdded(t, *refOf(o.project, o.issue.ID, o.issue.SequenceID))})...)
+		rows = append(rows, o.stamp(by, at).activity([]domain.Activity{domain.RelationAdded(t.Reversed(), *refOf(h.project, h.issue.ID, h.issue.SequenceID))})...)
 	}
 	if err := u.d.Relations.InsertRelations(ctx, relations); err != nil {
 		return nil, err

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"uuid"
@@ -131,6 +132,19 @@ func TestAssetPlacement(t *testing.T) {
 		bad.Scope.ID = uuid.NewV7()
 		if bad.Validate(tc.purpose) == nil {
 			t.Fatal("scope id disagrees with host")
+		}
+		// Any other parent is refused, whichever field names it. A draft's
+		// project alone may be there or not.
+		for n := range reflect.TypeFor[Placement]().NumField() {
+			bad, name := tc.place, reflect.TypeFor[Placement]().Field(n).Name
+			field := reflect.ValueOf(&bad).Elem().Field(n)
+			if !field.IsZero() || name == "ProjectID" && tc.place.Scope.Kind == ScopeDraft {
+				continue
+			}
+			field.Set(reflect.ValueOf(uuid.NewV7()))
+			if bad.Validate(tc.purpose) == nil {
+				t.Errorf("%s of a %s with a stray %s accepted", tc.purpose, tc.place.Scope.Kind, name)
+			}
 		}
 	}
 	for _, change := range []func(*Placement){func(x *Placement) { x.WorkspaceID = uuid.Nil() }, func(x *Placement) { x.ProjectID = uuid.Nil() }, func(x *Placement) { x.CommentID = c }, func(x *Placement) { x.DraftID = d }} {

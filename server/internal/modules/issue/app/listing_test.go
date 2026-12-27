@@ -22,7 +22,7 @@ type listingPorts struct {
 	states    []app.StateRef
 	labels    []app.LabelRef
 	assignees []uuid.UUID
-	parents   []domain.Issue
+	parents   []app.IssueRefRow
 	pages     [][]app.ListRecord
 	reads     []app.ListRead
 	pids      []uuid.UUID
@@ -75,7 +75,7 @@ func (f *listingPorts) Flat(ctx context.Context, in app.ListRead) ([]app.ListRec
 	}
 	return f.pages[len(f.reads)-1], nil
 }
-func (f *listingPorts) GetIssues(ctx context.Context, ids []uuid.UUID) ([]domain.Issue, error) {
+func (f *listingPorts) IssueRefRows(ctx context.Context, ids []uuid.UUID) ([]app.IssueRefRow, error) {
 	f.parentIDs = slices.Clone(ids)
 	return f.parents, f.called(ctx, "parents")
 }
@@ -146,14 +146,14 @@ func TestListingAnswersTheRowsMemberships(t *testing.T) {
 
 func TestListingParents(t *testing.T) {
 	for _, tc := range []struct {
-		name                   string
-		own                    bool
-		creator                *uuid.UUID
-		found, archived, shown bool
+		name         string
+		own          bool
+		creator      *uuid.UUID
+		found, shown bool
 	}{
-		{"hidden", true, &bob, true, false, false}, {"unknown creator", true, nil, true, false, false},
-		{"missing", true, &alice, false, false, false}, {"own archived", true, &alice, true, true, true},
-		{"all visible", false, &bob, false, false, true},
+		{"hidden", true, &bob, true, false}, {"unknown creator", true, nil, true, false},
+		{"missing", true, &alice, false, false}, {"own", true, &alice, true, true},
+		{"all visible", false, &bob, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			l, f, in := listingFixture(t)
@@ -161,11 +161,7 @@ func TestListingParents(t *testing.T) {
 			in.Projects[0].OwnOnly = tc.own
 			f.pages = [][]app.ListRecord{{listRecord(uuid.NewV7(), &parent)}}
 			if tc.found {
-				p := domain.Issue{ID: parent, CreatedByID: tc.creator}
-				if tc.archived {
-					p.ArchivedAt = &earlier
-				}
-				f.parents = []domain.Issue{p}
+				f.parents = []app.IssueRefRow{{IssueRef: app.IssueRef{ID: parent}, CreatedByID: tc.creator}}
 			}
 			got, err := l.Read(f.ctx, in)
 			if err != nil || (got.Data[0].ParentID != nil) != tc.shown || got.NextCursor != "" || got.Data[0].SubIssuesCount != 7 {

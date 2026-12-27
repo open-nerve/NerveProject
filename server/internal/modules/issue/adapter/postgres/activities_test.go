@@ -3,10 +3,17 @@ package postgresadapter_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
+	"sync/atomic"
 	"testing"
+	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 )
@@ -103,5 +110,86 @@ func TestActivityVisibilityQuery(t *testing.T) {
 	cancel()
 	if _, err := s.Activities(cancelled, target, actor, nil, nil, 10); !errors.Is(err, context.Canceled) {
 		t.Fatal("query error lost", err)
+	}
+}
+
+// sentStatements counts the statements its pool's connections send.
+type sentStatements struct{ n atomic.Int64 }
+
+func (s *sentStatements) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	s.n.Add(1)
+	return ctx
+}
+
+func (*sentStatements) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+// A write's rows go in one statement however many they are, since it holds
+// its project's lock meanwhile and a cycle's end or a transfer writes one
+// for each of its work items; none for no rows. They are stored in their
+// order, each with what it has: no value and an empty one are not the same,
+// nor are the id of an account and nerve's own none.
+func TestInsertActivitiesIsOneStatement(t *testing.T) {
+	_, pool := newStore(t)
+	ctx := context.Background()
+	alice := newAccount(t, pool, "alice@corp.com")
+	web := newProject(t, pool, newWorkspace(t, pool, "acme"), "WEB")
+	item, other := uuid.NewV7(), uuid.NewV7()
+	newIssue(t, pool, web, item, 1, alice)
+	newIssue(t, pool, web, other, 2, alice)
+	cycle := domain.Named{ID: uuid.NewV7(), Name: "Sprint 1"}
+	row := func(issue uuid.UUID, by *uuid.UUID, at time.Time, a domain.Activity) app.ActivityRow {
+		return app.ActivityRow{ID: uuid.NewV7(), WorkspaceID: web.workspace, ProjectID: web.id, IssueID: issue, Activity: a, ActorID: by, At: at}
+	}
+	each := []app.ActivityRow{
+		row(item, &alice, now, domain.CreationActivity(nil)[0]),
+		row(item, &alice, now, domain.CreationJoins(&cycle)[0]),
+		row(other, &alice, now, domain.CycleLeft(cycle)),
+		row(item, nil, now.Add(time.Hour), domain.AutoArchiveActivity()),
+		row(other, &alice, now, domain.DescriptionActivity()),
+	}
+	// The rows' order is neither their ids' nor their moments'.
+	slices.Reverse(each)
+	var many []app.ActivityRow
+	for range 300 {
+		many = append(many, row(item, &alice, now, domain.CycleLeft(cycle)))
+	}
+	sent := &sentStatements{}
+	config := pool.Config()
+	config.ConnConfig.Tracer = sent
+	traced, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(traced.Close)
+	s := postgresadapter.New(traced)
+	for _, tt := range []struct {
+		name       string
+		rows       []app.ActivityRow
+		statements int64
+	}{{"none", nil, 0}, {"one of each", each, 1}, {"three hundred", many, 1}} {
+		exec(t, pool, "DELETE FROM issue_activities")
+		sent.n.Store(0)
+		if err := s.InsertActivities(ctx, tt.rows); err != nil {
+			t.Fatal(err)
+		}
+		if n := sent.n.Load(); n != tt.statements {
+			t.Errorf("%s: %d statements for %d rows; want %d", tt.name, n, len(tt.rows), tt.statements)
+		}
+		read, err := pool.Query(ctx, `SELECT id, workspace_id, project_id, issue_id, verb, field, old_value, new_value, old_identifier, new_identifier, comment,
+			actor_id, created_at FROM issue_activities
+			WHERE created_by_id IS NOT DISTINCT FROM actor_id AND updated_by_id IS NOT DISTINCT FROM actor_id AND updated_at = created_at ORDER BY ctid`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := pgx.CollectRows(read, func(row pgx.CollectableRow) (r app.ActivityRow, err error) {
+			a := &r.Activity
+			err = row.Scan(&r.ID, &r.WorkspaceID, &r.ProjectID, &r.IssueID, &a.Verb, &a.Field, &a.OldValue, &a.NewValue, &a.OldIdentifier, &a.NewIdentifier,
+				&a.Comment, &r.ActorID, &r.At)
+			r.At = r.At.UTC()
+			return r, err
+		})
+		if err != nil || len(got) != len(tt.rows) || len(got) > 0 && !reflect.DeepEqual(got, tt.rows) {
+			t.Errorf("%s: stored %+v, %v; want %+v", tt.name, got, err, tt.rows)
+		}
 	}
 }

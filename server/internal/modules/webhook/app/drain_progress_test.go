@@ -134,8 +134,8 @@ func TestAStepsErrorIsRecordedOnItsRowAndTheChainGoesOn(t *testing.T) {
 			len(w.logs), len(w.failures), want)
 	}
 	var backoffs []time.Duration
-	for _, seconds := range []time.Duration{2, 4, 8, 16, 32, 60, 60, 60, 60, 60} {
-		backoffs = append(backoffs, seconds*time.Second)
+	for _, seconds := range []int{2, 4, 8, 16, 32, 60, 60, 60, 60, 60} {
+		backoffs = append(backoffs, time.Duration(seconds)*time.Second)
 	}
 	if !slices.Equal(w.backoffs, backoffs) {
 		t.Errorf("backoffs %v; want %v, 2^errors seconds, at most a minute", w.backoffs, backoffs)

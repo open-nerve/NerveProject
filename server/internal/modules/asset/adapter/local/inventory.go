@@ -118,5 +118,5 @@ type nameWindow []string
 func (h nameWindow) Len() int           { return len(h) }
 func (h nameWindow) Less(i, j int) bool { return h[i] > h[j] }
 func (h nameWindow) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
-func (h *nameWindow) Push(v any)        { *h = append(*h, v.(string)) }
+func (h *nameWindow) Push(v any)        { *h = append(*h, v.(string)) } //nolint:forcetypeassert // container/heap gives back what it was given
 func (h *nameWindow) Pop() any          { old := *h; v := old[len(old)-1]; *h = old[:len(old)-1]; return v }

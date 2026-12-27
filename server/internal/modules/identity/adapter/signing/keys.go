@@ -67,5 +67,5 @@ func EphemeralKeys() *Keys {
 }
 
 func newKeys(private ed25519.PrivateKey) *Keys {
-	return &Keys{private: &private, public: private.Public().(ed25519.PublicKey)}
+	return &Keys{private: &private, public: private.Public().(ed25519.PublicKey)} //nolint:forcetypeassert // documented to be an ed25519.PublicKey
 }

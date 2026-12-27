@@ -43,12 +43,12 @@ func parentOf(ctx context.Context, issues IssueReader, h held, actor, projectID,
 // design 3.4, 3.9, the owner's ruling A of 2026-10-24): when p sets a
 // parent and his grant hides others' work items from him (Grant.OwnOnly),
 // the work item's parent is read under h (parentsOf), and one the guest
-// rule hides from him (domain.Issue.HiddenFrom) counts as none. So none,
+// rule hides from him (IssueRefRow.hiddenFrom) counts as none. So none,
 // as he was answered, changes nothing, and naming that parent is a change
 // to a work item he does not see. It answers the parent it read as the
 // change's activity names it (refOf), nil when it read none; otherwise the
 // work item is as stored, and nothing is read.
-func asAnswered(ctx context.Context, issues IssueReader, h held, actor uuid.UUID, p domain.IssuePatch) (domain.Issue, *domain.Ref, error) {
+func asAnswered(ctx context.Context, issues IssueRefReader, h held, actor uuid.UUID, p domain.IssuePatch) (domain.Issue, *domain.Ref, error) {
 	i := h.issue
 	if !p.SetParentID || !h.grant.OwnOnly || i.ParentID == nil {
 		return i, nil, nil
@@ -57,10 +57,10 @@ func asAnswered(ctx context.Context, issues IssueReader, h held, actor uuid.UUID
 	if err != nil {
 		return domain.Issue{}, nil, err
 	}
-	if parents[0].HiddenFrom(actor, h.grant.OwnOnly) {
+	if parents[0].hiddenFrom(actor, h.grant.OwnOnly) {
 		i.ParentID = nil
 	}
-	return i, refOf(h.project, *parents[0]), nil
+	return i, refOf(h.project, parents[0].ID, parents[0].SequenceID), nil
 }
 
 // parentChange checks the parent to, nil for none, that the caller actor's
@@ -83,7 +83,7 @@ func parentChange(ctx context.Context, issues IssueUpdater, h held, actor uuid.U
 		if err != nil || domain.Loops(i.ID, ancestry) {
 			return domain.Changed[*domain.Ref]{}, false, err
 		}
-		c.New = refOf(h.project, parent)
+		c.New = refOf(h.project, parent.ID, parent.SequenceID)
 	}
 	if old == nil {
 		before, err := parentsBefore(ctx, issues, h, []domain.Issue{i})
@@ -101,7 +101,7 @@ func parentChange(ctx context.Context, issues IssueUpdater, h held, actor uuid.U
 // (M4 design 3.9, 3.13), under the lock (parentsOf), and answers each work
 // item's as its activity names it, by its identifier (refOf), nil for
 // none.
-func parentsBefore(ctx context.Context, issues IssueReader, h held, items []domain.Issue) ([]*domain.Ref, error) {
+func parentsBefore(ctx context.Context, issues IssueRefReader, h held, items []domain.Issue) ([]*domain.Ref, error) {
 	parents, err := parentsOf(ctx, issues, items)
 	if err != nil {
 		return nil, err
@@ -109,7 +109,7 @@ func parentsBefore(ctx context.Context, issues IssueReader, h held, items []doma
 	before := make([]*domain.Ref, len(items))
 	for n, p := range parents {
 		if p != nil {
-			before[n] = refOf(h.project, *p)
+			before[n] = refOf(h.project, p.ID, p.SequenceID)
 		}
 	}
 	return before, nil
@@ -118,21 +118,21 @@ func parentsBefore(ctx context.Context, issues IssueReader, h held, items []doma
 // parentsOf reads the parents that the work items items are under, under
 // the lock of their project, which every write of a parent holds (M4
 // design 3.5, 3.9): each parent once, in one read in id order, none when
-// no work item is under one. It answers each work item's parent as read,
+// no work item is under one. It answers what names each work item's parent,
 // nil for none. A parent that is not there is an error: deleting a work
 // item deletes those under it (3.6).
-func parentsOf(ctx context.Context, issues IssueReader, items []domain.Issue) ([]*domain.Issue, error) {
+func parentsOf(ctx context.Context, issues IssueRefReader, items []domain.Issue) ([]*IssueRefRow, error) {
 	var ids []uuid.UUID
 	for _, i := range items {
 		if i.ParentID != nil {
 			ids = append(ids, *i.ParentID)
 		}
 	}
-	parents := make([]*domain.Issue, len(items))
+	parents := make([]*IssueRefRow, len(items))
 	if len(ids) == 0 {
 		return parents, nil
 	}
-	read, err := issues.GetIssues(ctx, ascending(ids))
+	read, err := issues.IssueRefRows(ctx, ascending(ids))
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +140,7 @@ func parentsOf(ctx context.Context, issues IssueReader, items []domain.Issue) ([
 		if i.ParentID == nil {
 			continue
 		}
-		at := slices.IndexFunc(read, func(p domain.Issue) bool { return p.ID == *i.ParentID })
+		at := slices.IndexFunc(read, func(p IssueRefRow) bool { return p.ID == *i.ParentID })
 		if at < 0 {
 			return nil, fmt.Errorf("work item %s is under %s, which is not there", i.ID, *i.ParentID)
 		}
@@ -149,8 +149,9 @@ func parentsOf(ctx context.Context, issues IssueReader, items []domain.Issue) ([
 	return parents, nil
 }
 
-// refOf is the work item i, of the project p, locked, as an activity names
-// it: by its identifier under the lock (M4 design 3.13).
-func refOf(p LockedProject, i domain.Issue) *domain.Ref {
-	return &domain.Ref{ID: i.ID, Identifier: domain.Identifier(p.Identifier, i.SequenceID)}
+// refOf is the work item id, of the number sequence in the project p,
+// locked, as an activity names it: by its identifier under the lock (M4
+// design 3.13).
+func refOf(p LockedProject, id uuid.UUID, sequence int) *domain.Ref {
+	return &domain.Ref{ID: id, Identifier: domain.Identifier(p.Identifier, sequence)}
 }

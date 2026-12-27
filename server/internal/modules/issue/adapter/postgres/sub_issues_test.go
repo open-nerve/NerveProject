@@ -225,6 +225,9 @@ func TestSetParents(t *testing.T) {
 			c.at = c.at.UTC()
 			out[id] = c
 		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
 		return out
 	}
 	want := changes()

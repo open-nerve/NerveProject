@@ -32,8 +32,8 @@ func (s snapshotSearchStore) GetIssue(ctx context.Context, id uuid.UUID) (domain
 	}
 	return row, found, err
 }
-func (s snapshotSearchStore) GetIssues(ctx context.Context, ids []uuid.UUID) ([]domain.Issue, error) {
-	return listObserved(ctx, s.p, "parents", func() ([]domain.Issue, error) { return s.Store.GetIssues(ctx, ids) })
+func (s snapshotSearchStore) IssueRefRows(ctx context.Context, ids []uuid.UUID) ([]issueapp.IssueRefRow, error) {
+	return listObserved(ctx, s.p, "parents", func() ([]issueapp.IssueRefRow, error) { return s.Store.IssueRefRows(ctx, ids) })
 }
 func (s snapshotSearchStore) SubIssueCounts(ctx context.Context, actor uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]issueapp.SubIssueCount, error) {
 	return listObserved(ctx, s.p, "counts", func() (map[uuid.UUID]issueapp.SubIssueCount, error) { return s.Store.SubIssueCounts(ctx, actor, ids) })
