@@ -38,7 +38,8 @@ export type Landing =
  * followed only once the account's workspaces have it (followedNextPath; M8 P5 spec §2.13, the owner's (c) of
  * 2026-12-10): else the account lands as without one, at the landing once onboarded, at /onboarding before. Any other
  * next_path is the wrapper's to follow (M2 design 3.18). The caller's workspaces are fetched, for the session, only when
- * one of these decides: the signed-in account's own, its session's store and fetch, never an account's before it.
+ * one of these decides: the signed-in account's own, its session's store and fetch, never an account's before it. When
+ * nerve cannot give them again, those held decide, but for a next_path into none of them: the next answer may have it.
  */
 export function useLanding(
   pageType: EPageTypes,
@@ -55,8 +56,9 @@ export function useLanding(
   const decides = sends && (validNextPath ? workspaceSlugOf(validNextPath) !== undefined : onboarded);
   const listed = useWorkspacesFetch(decides);
   if (!decides) return { kind: "none" };
-  if (listed.error) return { kind: "unavailable", retry: () => void listed.mutate() };
+  if (validNextPath && workspaces && followedNextPath(validNextPath, workspaceSlugOf, workspaces))
+    return { kind: "none" };
+  if (listed.error && (validNextPath || !workspaces)) return { kind: "unavailable", retry: () => void listed.mutate() };
   if (!workspaces) return { kind: "loading" };
-  if (validNextPath && followedNextPath(validNextPath, workspaceSlugOf, workspaces)) return { kind: "none" };
   return { kind: "go", to: onboarded ? landingPath(workspaces, profile.last_workspace_id) : "/onboarding" };
 }

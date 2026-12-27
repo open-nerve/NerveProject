@@ -82,7 +82,7 @@ describe("useProjectFetch", () => {
     { when: "he sees it and is no member", projects: [seen], data: seen },
     { when: "nerve has not read it yet, though its workspace's list has it", projects: [member] },
     { when: "nerve does not find it", projects: [], error: notFound },
-    { when: "nerve cannot read it again for a member", projects: [member], data: member, error: unreachable },
+    { when: "nerve no longer finds it for a member", projects: [member], data: member, error: notFound },
     { when: "it is a project of another of his workspaces", projects: [elsewhere], data: elsewhere },
     { when: "it is archived, though he is its member", projects: [archived], data: archived },
   ])("fetches the project alone when $when", ({ projects, data, error }) => {
@@ -149,10 +149,30 @@ describe("useProjectFetch", () => {
       shows: { kind: "unavailable", retry: expect.any(Function) },
     },
     {
-      when: "nerve cannot read it again: the refusal wins over its earlier answer and the store having it",
+      when: "nerve cannot read it the first time: no answer yet wins over its workspace's list having it",
+      projects: [member],
+      error: unreachable,
+      shows: { kind: "unavailable", retry: expect.any(Function) },
+    },
+    {
+      when: "nerve cannot read it again: its earlier answer stands, as the store has it",
       projects: [member],
       data: member,
       error: unreachable,
+      shows: { kind: "member", project: member },
+    },
+    {
+      when: "nerve cannot read it again and the store has it no more",
+      projects: [],
+      data: member,
+      error: unreachable,
+      shows: { kind: "unavailable", retry: expect.any(Function) },
+    },
+    {
+      when: "nerve now forbids it: the refusal wins over its earlier answer and the store having it",
+      projects: [member],
+      data: member,
+      error: refusal(403, "forbidden"),
       shows: { kind: "unavailable", retry: expect.any(Function) },
     },
     {
@@ -216,11 +236,11 @@ describe("useProjectFetch", () => {
       shows: { kind: "not-found" },
     },
     {
-      when: "nerve cannot read it again: the refusal wins over the store having it archived",
+      when: "nerve cannot read it again: its earlier answer stands, archived as the store has it",
       projects: [archived],
       data: archived,
       error: unreachable,
-      shows: { kind: "unavailable", retry: expect.any(Function) },
+      shows: { kind: "archived", project: archived },
     },
     {
       when: "nerve has not answered yet: no answer wins over the store having it archived",

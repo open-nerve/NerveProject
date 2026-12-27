@@ -101,7 +101,7 @@ async function render(Menu: ComponentType<IQuickActionProps>, modal = false) {
   await act(async () =>
     renderer.render(
       modal ? (
-        <ModalCore isOpen>
+        <ModalCore isOpen handleClose={undefined}>
           <ModalTitle>Outer editor</ModalTitle>
           {content}
         </ModalCore>

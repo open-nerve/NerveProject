@@ -13,10 +13,11 @@ import { LANGUAGE_STORAGE_KEY } from "../constants/language";
 
 const stored = new Map<string, string>();
 const html = { lang: "" };
-vi.stubGlobal("window", {});
-vi.stubGlobal("localStorage", {
-  getItem: (key: string) => stored.get(key) ?? null,
-  setItem: (key: string, value: string) => void stored.set(key, value),
+vi.stubGlobal("window", {
+  localStorage: {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => void stored.set(key, value),
+  },
 });
 vi.stubGlobal("document", { documentElement: html });
 

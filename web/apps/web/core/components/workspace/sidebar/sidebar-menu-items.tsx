@@ -15,7 +15,7 @@ import {
 import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 // hooks
-import useLocalStorage from "@/hooks/use-local-storage";
+import { useLocalStorage } from "@nerve/hooks";
 import { SidebarItemBase } from "./sidebar-item";
 
 export const SidebarMenuItems = observer(function SidebarMenuItems() {

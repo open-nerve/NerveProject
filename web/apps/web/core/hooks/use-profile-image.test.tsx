@@ -210,21 +210,30 @@ it("actual ProjectStore directory loss retires old nonmember image; recovery sta
   expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/fresh");
 });
 
-it("owner failure stops and retry remains a read; null image does not read until its owner supplies a URL", async () => {
+it("a null image reads nothing, and shows by the very read that gives it a URL", async () => {
   tab.nerve.respond = undefined;
   await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, logo_url: null }]);
   tab.nerve.calls.length = 0;
   await render();
+  await act(async () => vi.advanceTimersByTimeAsync(5_000));
   expect(tab.nerve.calls).toHaveLength(0);
   await act(async () => loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [tab.workspace]));
-  await act(async () => until(() => tab.nerve.calls.length === 2, "new nonnull capability read"));
-  await act(async () => tab.nerve.calls[1]!.answer(problem(403, "forbidden")));
+  await shown();
+  await act(async () => vi.advanceTimersByTimeAsync(5_000));
+  expect(tab.nerve.calls).toHaveLength(1);
+});
+
+it("owner failure stops and retry remains a read", async () => {
+  tab.nerve.respond = undefined;
+  await render();
+  await act(async () => until(() => tab.nerve.calls.length === 1, "the image's read"));
+  await act(async () => tab.nerve.calls[0]!.answer(problem(403, "forbidden")));
   expect(container.querySelector("img")).toBeNull();
   expect(container.textContent).toContain("failed");
   await act(async () => vi.advanceTimersByTimeAsync(180_000));
-  expect(tab.nerve.calls).toHaveLength(2);
+  expect(tab.nerve.calls).toHaveLength(1);
   tab.nerve.respond = (call) => call.answer(json(200, { data: [{ ...tab.workspace, logo_url_expires_at: expiry() }] }));
   await act(async () => view.retry());
   await shown();
-  expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
+  expect(tab.nerve.calls.map((call) => call.method)).toEqual(["GET", "GET"]);
 });

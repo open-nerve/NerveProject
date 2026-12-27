@@ -24,7 +24,7 @@ import { ReadFailure } from "@/components/common/read-failure";
 // hooks
 import { useCycles } from "@/hooks/store/use-cycles";
 import { useProject } from "@/hooks/store/use-project";
-import useLocalStorage from "@/hooks/use-local-storage";
+import { useLocalStorage } from "@nerve/hooks";
 import { usePlanningReads } from "@/hooks/use-planning-reads";
 // lib
 import { problemCode } from "@/lib/api-error";

@@ -2,16 +2,19 @@
 import { makeObservable, observable, runInAction } from "mobx";
 import type { RootStore } from "@/store/root.store";
 import { ScopeLifetime } from "./scope-lifetime";
-import type { ImageSource } from "./image-source";
+import type { ImageFact, ImageSource } from "./image-source";
 
-type Projection = { refs: number; blocked?: string; armed?: string; retried: boolean };
+/** One image of the scope and its views. shown is what they show by, once they do. */
+type Projection = { refs: number; blocked?: string; armed?: string; shown?: ImageFact; retried: boolean };
 
-/** Permission proof is per active scope, even when several workspaces share their directory's HTTP read. */
+/**
+ * Permission proof is per active scope, even when several workspaces share their directory's HTTP read. A proof in hand
+ * outlasts the last view of the scope, and ends with the scope's permission: a view mounted later shows by it.
+ */
 export class ImageReadEntry {
   readonly lifetime: ScopeLifetime;
   readonly projections = observable.map<string, Projection>(undefined, { deep: false });
   proof = false;
-  attempted = false;
   requested = false;
   loading = false;
   error: unknown;
@@ -26,7 +29,6 @@ export class ImageReadEntry {
   ) {
     makeObservable(this, {
       proof: observable,
-      attempted: observable,
       requested: observable,
       loading: observable,
       error: observable.ref,
@@ -47,7 +49,13 @@ export class ImageReadEntry {
       if (held.refs === 1) this.projections.delete(projection);
       else this.projections.set(projection, { ...held, refs: held.refs - 1 });
     });
-    if (!this.projections.size) this.lifetime.dispose();
+    if (!this.projections.size && !this.proof) this.lifetime.dispose();
+  }
+  /** Asks for a read of the owner, which the one out, if any, already is. */
+  request(): void {
+    runInAction(() => {
+      this.requested = !this.loading;
+    });
   }
   change(projection: string, fields: Partial<Projection>): void {
     const held = this.projections.get(projection);

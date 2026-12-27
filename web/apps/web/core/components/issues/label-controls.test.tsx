@@ -57,7 +57,7 @@ it.each(choices)(
   async (choice) => {
     await act(async () =>
       renderer.render(
-        <ModalCore isOpen>
+        <ModalCore isOpen handleClose={undefined}>
           <ModalTitle>Edit labels</ModalTitle>
           {choice.view()}
         </ModalCore>

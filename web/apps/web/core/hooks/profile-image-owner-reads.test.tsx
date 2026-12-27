@@ -50,13 +50,15 @@ function PageRead({ source }: { source: ProfileImageSource }) {
   useProjectRead(source.kind === "project" ? source.projectID : undefined);
   return null;
 }
-async function render(source: ProfileImageSource, page: boolean, image = true) {
+async function render(source: ProfileImageSource, page: boolean, images: boolean | number = true) {
   await act(async () =>
     renderer.render(
       <SWRConfig value={{ provider: () => cache, revalidateOnMount: true }}>
         <StoreContext.Provider value={tab.app}>
           {page && <PageRead source={source} />}
-          {image && <Image source={source} />}
+          {Array.from({ length: Number(images) }, (_, index) => (
+            <Image key={index} source={source} />
+          ))}
         </StoreContext.Provider>
       </SWRConfig>
     )
@@ -229,17 +231,260 @@ it.each(["self", "workspace", "project", "member"] as const)(
   "PC3 completed %s SWR cache cannot authorize a newly mounted image",
   async (kind) => {
     const source = sourceOf(kind);
-    await render(source, false);
+    await render(source, true, false);
     await act(async () => queries(source)[0]!.answer(json(200, body(source))));
-    expect(container.querySelector("img")).not.toBeNull();
-    await render(source, false, false);
-    await render(source, false);
+    await render(source, true);
     expect(container.querySelector("img")).toBeNull();
-    await act(async () => until(() => queries(source).length === 2, "fresh mount read"));
+    await act(async () => until(() => queries(source).length === 2, "the image's own read"));
     await act(async () => queries(source)[1]!.answer(json(200, body(source))));
     expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
   }
 );
+it.each(["self", "workspace", "project", "member"] as const)(
+  "a remounted %s image shows by the proof in hand, and reads again once its address has run out",
+  async (kind) => {
+    const source = sourceOf(kind);
+    await render(source, false);
+    await act(async () => queries(source)[0]!.answer(json(200, body(source))));
+    await render(source, false, false);
+    await act(async () => vi.advanceTimersByTimeAsync(5_000));
+    await render(source, false);
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+    await render(source, false, false);
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(queries(source)).toHaveLength(1);
+    await render(source, false);
+    expect(container.querySelector("img")).toBeNull();
+    expect(queries(source)).toHaveLength(2);
+    tab.workspace = { ...tab.workspace, logo_url_expires_at: expiry() };
+    await act(async () => queries(source)[1]!.answer(json(200, body(source))));
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+  }
+);
+it.each(["self", "workspace", "project", "member"] as const)(
+  "a %s image mounted beside a proven one reads nothing, past the time SWR joins reads in",
+  async (kind) => {
+    const source = sourceOf(kind);
+    await render(source, false);
+    await act(async () => queries(source)[0]!.answer(json(200, body(source))));
+    await act(async () => vi.advanceTimersByTimeAsync(5_000));
+    await render(source, false, 2);
+    // SWR defers a cached mount's read to the next animation frame.
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect(queries(source)).toHaveLength(1);
+    expect(container.querySelectorAll("img")).toHaveLength(2);
+  }
+);
+it.each(["self", "workspace", "project", "member"] as const)(
+  "a proven %s image stays while another reads its owner, and changes with the answer",
+  async (kind) => {
+    const source = sourceOf(kind);
+    await render(source, false);
+    await act(async () => queries(source)[0]!.answer(json(200, body(source))));
+    let next = track(Promise.resolve<unknown>(undefined));
+    await act(async () => {
+      next = track(fetchOwner(source));
+      await until(() => queries(source).length === 2, "another's read");
+    });
+    expect(view.loading).toBe(true);
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+    const fresh = JSON.parse(JSON.stringify(body(source)).replaceAll("/static/image", "/static/fresh"));
+    await act(async () => queries(source)[1]!.answer(json(200, fresh)));
+    await act(async () => until(() => next.settled, "another's answer"));
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/fresh");
+  }
+);
+it.each(["self", "workspace", "project", "member"] as const)(
+  "a proven %s image outlasts a failed read of its owner until its own address runs out, then asks once",
+  async (kind) => {
+    const source = sourceOf(kind);
+    await render(source, false);
+    await act(async () => queries(source)[0]!.answer(json(200, body(source))));
+    const next = track(fetchOwner(source));
+    await act(async () => until(() => queries(source).length === 2, "another's read"));
+    await act(async () => queries(source)[1]!.answer(problem(503, "server_busy")));
+    await act(async () => until(() => next.settled, "another's failure"));
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+    // An image that shows has nothing to retry.
+    expect(view.error).toBeUndefined();
+    await act(async () => vi.advanceTimersByTimeAsync(61_000));
+    expect(container.querySelector("img")).toBeNull();
+    expect(queries(source)).toHaveLength(3);
+    await act(async () => queries(source)[2]!.answer(problem(503, "server_busy")));
+    await act(async () => vi.advanceTimersByTimeAsync(180_000));
+    expect(queries(source)).toHaveLength(3);
+    expect(view.error).toBeDefined();
+  }
+);
+it.each(["self", "workspace", "project", "member"] as const)(
+  "a proven %s image goes once nerve denies the read of its owner",
+  async (kind) => {
+    const source = sourceOf(kind);
+    await render(source, false);
+    await act(async () => queries(source)[0]!.answer(json(200, body(source))));
+    const next = track(fetchOwner(source));
+    await act(async () => until(() => queries(source).length === 2, "another's read"));
+    await act(async () => queries(source)[1]!.answer(problem(403, "forbidden")));
+    await act(async () => until(() => next.settled, "nerve's refusal"));
+    expect(container.querySelector("img")).toBeNull();
+    expect(view.error).toBeDefined();
+  }
+);
+/** A workspace's members' avatars, mounted in the order of ids. */
+const Members = ({ ids }: { ids: string[] }) => ids.map((id) => <Member key={id} id={id} />);
+const Member = observer(function Member({ id }: { id: string }) {
+  const image = useProfileImage({ kind: "member", workspaceID: tab.workspace.id, memberID: id });
+  return image.url ? <img id={id} src={image.url} alt="" /> : <span>placeholder</span>;
+});
+async function renderMembers(...ids: string[]) {
+  await act(async () =>
+    renderer.render(
+      <SWRConfig value={{ provider: () => cache, revalidateOnMount: true }}>
+        <StoreContext.Provider value={tab.app}>
+          <Members ids={ids} />
+        </StoreContext.Provider>
+      </SWRConfig>
+    )
+  );
+  // SWR defers a cached mount's read to the next animation frame.
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+}
+const shown = (id: string) => container.querySelector(`#${id}`)?.getAttribute("src");
+/** The members' list: bob's avatar until his day, and carol's until hers, without one if she has none. */
+const memberList = (bobUntil: string, carolUntil: string | null) => {
+  const memberOf = (name: string, expires: string | null) =>
+    membershipOf(
+      name,
+      {
+        workspace_id: tab.workspace.id,
+        member: { ...userOf(name), avatar_url: expires && `/static/${name}`, avatar_url_expires_at: expires },
+      },
+      tab.workspace.slug
+    );
+  return { data: [memberOf("bob", bobUntil), memberOf("carol", carolUntil)] };
+};
+it("a member without a picture mounted first asks for nothing while the proof is in hand", async () => {
+  const members = sourceOf("member");
+  await renderMembers("u-bob");
+  await act(async () => queries(members)[0]!.answer(json(200, memberList(expiry(), null))));
+  expect(shown("u-bob")).toBe("/static/bob");
+  await renderMembers();
+  await act(async () => vi.advanceTimersByTimeAsync(5_000));
+  await renderMembers("u-carol", "u-bob");
+  expect(queries(members)).toHaveLength(1);
+  expect(shown("u-bob")).toBe("/static/bob");
+});
+it("an address that ran out is read again beside one still good, and once that read fails, no more by itself", async () => {
+  const members = sourceOf("member");
+  const later = new Date(Date.now() + 600_000).toISOString();
+  await renderMembers("u-bob");
+  await act(async () => queries(members)[0]!.answer(json(200, memberList(expiry(), later))));
+  await renderMembers();
+  await act(async () => vi.advanceTimersByTimeAsync(61_000));
+  await renderMembers("u-carol", "u-bob");
+  expect(shown("u-carol")).toBe("/static/carol");
+  expect(shown("u-bob")).toBeUndefined();
+  expect(queries(members)).toHaveLength(2);
+  await act(async () => queries(members)[1]!.answer(problem(503, "server_busy")));
+  await renderMembers("u-carol");
+  await renderMembers("u-carol", "u-bob");
+  await act(async () => vi.advanceTimersByTimeAsync(5_000));
+  expect(queries(members)).toHaveLength(2);
+  expect(shown("u-carol")).toBe("/static/carol");
+});
+it("a read sent before the permission was lost and restored does not prove the restored scope", async () => {
+  const members = sourceOf("member");
+  await renderMembers("u-bob");
+  await act(async () => queries(members)[0]!.answer(json(200, memberList(expiry(), null))));
+  await renderMembers();
+  const old = track(fetchOwner(members));
+  await act(async () => until(() => queries(members).length === 2, "another's read"));
+  await act(async () => loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: 5 }]));
+  await act(async () => loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [tab.workspace]));
+  // Carol has no picture to read for: the read sent before is still the newest as it answers.
+  await renderMembers("u-carol");
+  await act(async () => queries(members)[1]!.answer(json(200, memberList(expiry(), null))));
+  await act(async () => until(() => old.settled, "another's answer"));
+  await renderMembers("u-carol", "u-bob");
+  expect(shown("u-bob")).toBeUndefined();
+  expect(queries(members)).toHaveLength(3);
+  await act(async () => queries(members)[2]!.answer(json(200, memberList(expiry(), null))));
+  expect(shown("u-bob")).toBe("/static/bob");
+});
+
+/** The owner's answer that gives the image as the file of asset, at url until a day. A member's names no file. */
+function signed(kind: "self" | "workspace" | "project", asset: string, url: string, expires: string) {
+  if (kind === "self") return { ...user(), avatar_asset_id: asset, avatar_url: url, avatar_url_expires_at: expires };
+  if (kind === "workspace")
+    return { data: [{ ...tab.workspace, logo_asset_id: asset, logo_url: url, logo_url_expires_at: expires }] };
+  return { ...project(), cover_image_asset_id: asset, cover_image_url: url, cover_image_url_expires_at: expires };
+}
+const inSeconds = (seconds: number) => new Date(Date.now() + seconds * 1_000).toISOString();
+/** Another reader reads source's owner, and nerve answers body. */
+async function readBy(source: ProfileImageSource, answer: unknown) {
+  const sent = queries(source).length;
+  const read = track(fetchOwner(source));
+  await act(async () => until(() => queries(source).length === sent + 1, "another's read"));
+  await act(async () => queries(source)[sent]!.answer(json(200, answer)));
+  await act(async () => until(() => read.settled, "another's answer"));
+}
+const picture = () => container.querySelector("img");
+it.each(["self", "workspace", "project"] as const)(
+  "a %s image keeps its address while that is good and the file the same, then takes the one signed later without a read",
+  async (kind) => {
+    const source = sourceOf(kind);
+    await render(source, false);
+    await act(async () => queries(source)[0]!.answer(json(200, signed(kind, "one", "/static/first", inSeconds(60)))));
+    const element = picture();
+    expect(element?.getAttribute("src")).toBe("/static/first");
+    await readBy(source, signed(kind, "one", "/static/second", inSeconds(300)));
+    expect(picture()).toBe(element);
+    expect(element?.getAttribute("src")).toBe("/static/first");
+    await act(async () => vi.advanceTimersByTimeAsync(61_000));
+    expect(picture()?.getAttribute("src")).toBe("/static/second");
+    expect(queries(source)).toHaveLength(2);
+    // another file is another picture, whatever the address in hand is good for
+    await readBy(source, signed(kind, "two", "/static/third", inSeconds(300)));
+    expect(picture()?.getAttribute("src")).toBe("/static/third");
+  }
+);
+it.each(["self", "workspace", "project"] as const)(
+  "a %s image whose addresses all run out together reads once then, and shows by the answer",
+  async (kind) => {
+    const source = sourceOf(kind);
+    const until60 = inSeconds(60);
+    await render(source, false);
+    await act(async () => queries(source)[0]!.answer(json(200, signed(kind, "one", "/static/first", until60))));
+    await readBy(source, signed(kind, "one", "/static/second", until60));
+    expect(picture()?.getAttribute("src")).toBe("/static/first");
+    await act(async () => vi.advanceTimersByTimeAsync(61_000));
+    expect(picture()).toBeNull();
+    expect(queries(source)).toHaveLength(3);
+    await act(async () => queries(source)[2]!.answer(json(200, signed(kind, "one", "/static/third", inSeconds(300)))));
+    expect(picture()?.getAttribute("src")).toBe("/static/third");
+  }
+);
+it("an address kept that does not load gives way to the one signed later", async () => {
+  const source = sourceOf("self");
+  await render(source, false);
+  await act(async () => queries(source)[0]!.answer(json(200, signed("self", "one", "/static/first", inSeconds(60)))));
+  await readBy(source, signed("self", "one", "/static/second", inSeconds(60)));
+  expect(picture()?.getAttribute("src")).toBe("/static/first");
+  await act(async () => view.onError());
+  expect(picture()?.getAttribute("src")).toBe("/static/second");
+});
+it("an image that turns from the caller's own to another's and back reads the account once", async () => {
+  await render(sourceOf("self"), false);
+  await act(async () => queries(sourceOf("self"))[0]!.answer(json(200, body(sourceOf("self")))));
+  await act(async () => vi.advanceTimersByTimeAsync(5_000));
+  await render(sourceOf("member"), false);
+  await act(async () => queries(sourceOf("member"))[0]!.answer(json(200, body(sourceOf("member")))));
+  await act(async () => vi.advanceTimersByTimeAsync(5_000));
+  await render(sourceOf("self"), false);
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+  expect(queries(sourceOf("self"))).toHaveLength(1);
+});
 it("PC3 a restored member scope starts a new read despite an old same-key SWR request", async () => {
   const source = sourceOf("member");
   await render(source, false);
@@ -251,6 +496,19 @@ it("PC3 a restored member scope starts a new read despite an old same-key SWR re
   expect(queries(source)).toHaveLength(2);
   await act(async () => old.answer(json(200, body(source))));
   expect(container.querySelector("img")).toBeNull();
+  await act(async () => queries(source)[1]!.answer(json(200, body(source))));
+  expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
+});
+it("the proof in hand ends with its scope's permission while no image shows, and does not come back with it", async () => {
+  const source = sourceOf("member");
+  await render(source, false);
+  await act(async () => queries(source)[0]!.answer(json(200, body(source))));
+  await render(source, false, false);
+  await act(async () => loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: 5 }]));
+  await act(async () => loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [tab.workspace]));
+  await render(source, false);
+  expect(container.querySelector("img")).toBeNull();
+  expect(queries(source)).toHaveLength(2);
   await act(async () => queries(source)[1]!.answer(json(200, body(source))));
   expect(container.querySelector("img")?.getAttribute("src")).toBe("/static/image");
 });

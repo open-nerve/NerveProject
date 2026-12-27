@@ -49,8 +49,8 @@ export function authMiddleware(
       const token = await tokens.renew(first.token);
       if (token === undefined) return undefined;
       first.copy.headers.set("Authorization", `Bearer ${token}`);
-      // The client's fetch is the browser's, which takes no receiver but the window: called as a method of options,
-      // it throws before the copy leaves.
+      // The browser's own fetch takes no receiver but the window: called as a method of options, it throws before the
+      // copy leaves.
       const send = options.fetch;
       const again = await send(first.copy);
       // Refused again: the request's session ends, unless the record is no longer that session's by then.

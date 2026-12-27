@@ -17,6 +17,32 @@ export class ApiError extends Error {
 }
 
 /**
+ * A request that brought no answer: no network, nerve not there, or an answer too long in coming. A TypeError, as what
+ * the browser's fetch fails with is, but told from the TypeError of a fault of the page's own.
+ */
+export class UnansweredError extends TypeError {
+  constructor(cause: unknown) {
+    super("The request brought no answer", { cause });
+    this.name = "UnansweredError";
+  }
+}
+
+/** The answer of a client's fetch, its failure an UnansweredError; a request its caller gave up fails as it was. */
+export const answerOf = (response: Promise<Response>): Promise<Response> =>
+  response.catch((cause: unknown) => {
+    throw cause instanceof DOMException && cause.name === "AbortError" ? cause : new UnansweredError(cause);
+  });
+
+/**
+ * Whether nerve itself said nothing to a request: it brought no answer, or a proxy answered in nerve's place that nerve
+ * is not there. A change so sent may have been made all the same.
+ */
+export function isUnanswered(error: unknown): boolean {
+  if (error instanceof ApiError) return error.problem === undefined && [502, 503, 504].includes(error.status);
+  return error instanceof UnansweredError;
+}
+
+/**
  * A refusal the web foresees and so does not send: nerve's problem code of the refusal it would answer (M6/P7b spec
  * R4), which problemCode gives, so that it is said, and followed, as nerve's refusal by that code.
  */
@@ -39,6 +65,14 @@ export function problemCode(error: unknown): string | undefined {
 /** Whether nerve refuses a change (problemCode): after any other failure it may have made the change all the same. */
 export function isRefusal(error: unknown): boolean {
   return problemCode(error) !== undefined;
+}
+
+/**
+ * Whether nerve said that the caller may not read something, or that it is not there for him. Any other failure of a
+ * read (no network, a timeout, 429, 5xx, a proxy's page) says nothing of what the page holds already.
+ */
+export function isDenied(error: unknown): boolean {
+  return problemCode(error) !== undefined && error instanceof ApiError && [401, 403, 404].includes(error.status);
 }
 
 /** The data of an answer of the generated client, or the answer as an ApiError when it is not a success. */

@@ -81,3 +81,37 @@ describe("ProfileStore.updateUserProfile", () => {
     expect(store.data).toEqual(profileIn("en"));
   });
 });
+
+describe("ProfileStore.fetchUserProfile", () => {
+  it("keeps a change nerve confirmed while the fetch was out over its answer, read before the change", async () => {
+    const nerve = new FakeNerve();
+    const store = new ProfileStore(nerve.client());
+    const fetched = track(store.fetchUserProfile());
+    const changed = track(store.updateUserProfile({ language: "zh-CN" }));
+    await until(() => nerve.calls.length === 2, "the fetch and the change");
+
+    nerve.calls[1]?.answer(json(200, profileIn("zh-CN")));
+    await until(() => changed.settled, "the change's answer");
+    nerve.calls[0]?.answer(json(200, profileIn("en")));
+    await until(() => fetched.settled, "the fetch's answer");
+
+    expect(store.data).toEqual(profileIn("zh-CN"));
+    expect(fetched.value).toEqual(profileIn("zh-CN"));
+  });
+
+  it("leaves the older of two fetches out whatever it answers", async () => {
+    const nerve = new FakeNerve();
+    const store = new ProfileStore(nerve.client());
+    const older = track(store.fetchUserProfile());
+    const newer = track(store.fetchUserProfile());
+    await until(() => nerve.calls.length === 2, "both fetches");
+
+    nerve.calls[1]?.answer(json(200, profileIn("zh-CN")));
+    await until(() => newer.settled, "the newer answer");
+    nerve.calls[0]?.answer(json(200, profileIn("en")));
+    await until(() => older.settled, "the older answer");
+
+    expect(store.data).toEqual(profileIn("zh-CN"));
+    expect(older.value).toBeUndefined();
+  });
+});

@@ -223,7 +223,7 @@ S3来源主机使用DNS或IPv4；浏览器CSP不能精确允许IPv6字面量，�
 
 **M5/P6 PC3（负责人批准A）：** 资料图片共享既有CURRENT_USER/WORKSPACES/PROJECT/WORKSPACE_MEMBERS会话读取入口。宿主store经组合根的小接口发布实际读取完成，图片仅维护在途和视图证明；同一有效代次的在途读可加入，旧缓存不算新授权，旧完成不覆盖新证明。SWR继续管理页面请求，Reconciled继续管理事实，IssueRootStore继续唯一管理权限代次；workspaces-list-fetch守卫保持。详见[P6协议](specs/P6-image-lifecycle.md#pc3共享宿主读取与完成证明负责人批准a)。
 
-为保持既定的失败占位与明确重试，四个共享宿主hook关闭SWR隐式reconnect重读；图片仍由expiry/focus/online检查决定一次到期刷新，页面挂载、身份变化及显式mutate仍读取。useSessionSWR仅新增可关闭reconnect的窄选项，其他会话请求策略保持。代价：仅网络恢复本身不再独立触发这四种宿主读取，等待上述实际读取条件；避免网络事件绕过图片重试预算。
+为保持既定的失败占位与明确重试，四个共享宿主hook关闭SWR隐式reconnect重读；图片仍由expiry/focus/online检查决定一次到期刷新，页面挂载、身份变化及显式mutate仍读取。2026-12-27 修订：图片自己的挂载只在范围没有证明、或自己的地址已经到期时读取，已证明的图片不因别处的读取或它的失败撤下，见[P6协议的修订](specs/P6-image-lifecycle.md#2026-12-27-修订证明在手时不重读也不撤下)。useSessionSWR仅新增可关闭reconnect的窄选项，其他会话请求策略保持。代价：仅网络恢复本身不再独立触发这四种宿主读取，等待上述实际读取条件；避免网络事件绕过图片重试预算。
 
 **M5/P7b T13：** browse详情路由的读取拥有详情宿主及其保留的输入，同样关闭隐式reconnect重读；每次进入路由（含后退/前进）是一次访问，由访问自身以mutate发出唯一一次lookup，并关闭SWR的挂载读取（useSessionSWR再增一个窄选项`revalidateOnMount: false`），SWR温缓存中上一次访问的答案不当本次访问的读取，应答前不挂载交互子树。代价与上同：仅网络恢复不再刷新路由读取；页面挂载、身份变化与显式重试照常读取。
 

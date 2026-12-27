@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Workspace } from "@nerve/api-client";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
+import { refusal } from "@/lib/fake-refusal";
 import { fetchHanded, handed, response } from "@/lib/fake-session-swr";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 
@@ -55,17 +56,31 @@ describe("useWorkspaceFetch", () => {
     expect(handed.map(([fetch]) => fetch)).toEqual([["WORKSPACES"], null, null, null, null]);
   });
 
-  it.each<{ when: string; workspaces: Workspace[] | undefined; failed?: true; shows: object }>([
+  const unreachable = new Error("nerve cannot be reached");
+
+  it.each<{ when: string; workspaces: Workspace[] | undefined; error?: Error; shows: object }>([
     {
       when: "nerve cannot give the first list",
       workspaces: undefined,
-      failed: true,
+      error: unreachable,
       shows: { kind: "unavailable", retry: expect.any(Function) },
     },
     {
-      when: "nerve cannot give the list again",
+      when: "nerve cannot give the list again, and the one held has the address's",
       workspaces: [acme],
-      failed: true,
+      error: unreachable,
+      shows: { kind: "ready", workspace: acme },
+    },
+    {
+      when: "nerve cannot give the list again, and the one held has not the address's, which the next may",
+      workspaces: [workspaceOf("beta")],
+      error: unreachable,
+      shows: { kind: "unavailable", retry: expect.any(Function) },
+    },
+    {
+      when: "nerve denies him the list, though the one held has the address's",
+      workspaces: [acme],
+      error: refusal(403, "forbidden"),
       shows: { kind: "unavailable", retry: expect.any(Function) },
     },
     { when: "the list is not there yet", workspaces: undefined, shows: { kind: "loading" } },
@@ -76,13 +91,14 @@ describe("useWorkspaceFetch", () => {
     },
     { when: "the list has none", workspaces: [], shows: { kind: "not-found", hasWorkspaces: false } },
     { when: "the list has the address's", workspaces: [acme], shows: { kind: "ready", workspace: acme } },
-  ])("shows the wrapper what to render when $when", ({ workspaces, failed, shows }) => {
+  ])("shows the wrapper what to render when $when", ({ workspaces, error, shows }) => {
     stores.workspaces = workspaces;
-    if (failed) response.current = { error: new Error("nerve cannot be reached") };
+    response.current = { error };
     expect(useWorkspaceFetch("acme")).toEqual(shows);
   });
 
   it("fetches the list again when the page's retry asks", () => {
+    stores.workspaces = undefined;
     const mutate = vi.fn(() => Promise.resolve(undefined));
     response.current = { error: new Error("nerve cannot be reached"), mutate };
     const access = useWorkspaceFetch("acme");

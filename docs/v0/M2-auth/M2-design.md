@@ -1285,7 +1285,7 @@ files:
     | 200 | 已登录 | 照常 |
     | 401 | 未登录：清掉记录 | `AuthenticationWrapper` 跳到登录页 |
     | 429、5xx、网络错误 | **会话暂不可用**：保留记录 | 显示"暂时无法连接服务器"和"重试"按钮，同时自动退避重试（有 `Retry-After` 就按它，没有就 1、2、4……秒，最多 30 秒）；成功后进入"已登录"。不跳到登录页（控制者复核 N3） |
-    | 200，随后取账户（`/me` 和资料）失败 | 已登录 | 同样显示"暂时无法连接服务器"和"重试"按钮，但不自动重试，说明也不承诺自动重试；"重试"重新取账户。不跳到登录页 |
+    | 200，随后取账户（`/me` 和资料）失败 | 已登录 | 同样显示"暂时无法连接服务器"和"重试"按钮，但不自动重试，说明也不承诺自动重试；"重试"重新取账户。不跳到登录页。账户与资料已经取到过，后来再取时 429、5xx、网络错误：页面照旧，不换掉（2026-12-27） |
 
 - **续期**：
   - 同一个标签页内，同一时刻只有一次续期，其他调用共用同一个 Promise。
@@ -1360,6 +1360,7 @@ files:
   - 成功：令牌交给令牌管理器，它在续期的那把锁下写入新记录（新的 `login_id`，7.1），然后取当前账户，由 `AuthenticationWrapper` 按规则跳转。
 - **错误就地显示**（M1-P3 交接）：不跳转，邮箱留在输入框里。
   - `problem.code` 映射到 `t()` 的文案；`validation_failed` 和 `bad_request` 的字段错误显示在对应字段下方（`weak_password` 显示规则，`common_password` 显示"密码太常见"，`required` 显示"必填"）；429 显示"尝试次数过多，请稍后再试"；503 `server_busy` 显示"服务器繁忙，请稍后再试"；403 `signup_disabled` 显示"注册已关闭"。
+  - 请求没有得到回答（断网、超时、nerve 不在），或 nerve 前面的代理自己答了 502、503、504（没有 nerve 的 `problem`）：全应用都显示"暂时连不上服务器，请稍后再试"，不显示"出错了"，也不说改动没有存上（2026-12-27，`core/lib/api-error.ts` 的 `isUnanswered`）。
   - `auth-root.tsx` 不再读地址里的 `error_code`、`email`。
   - 保留 `next_path`，以及工作区邀请的 `invitation_id`、`slug`：它们属于 M3 的"加入某个工作区"标题。
 - **`authentication.helper.tsx`**：
@@ -1375,7 +1376,7 @@ files:
   - 未登录访问受保护的页面：跳到 `/?next_path=${encodeURIComponent(pathname + search + hash)}`。
   - 已登录：`next_path` 有效就去 `next_path`；未完成引导去 `/onboarding`；否则去 `/create-workspace`。M2 不取工作区落点的数据，M3 加回（3.1）。
   - "会话暂不可用"（7.1）：渲染等待和重试的界面，不跳转。
-- **`InstanceWrapper`**：改调 `GET /api/v0/instance`（M0-P5 交接）。请求失败时仍显示维护页。
+- **`InstanceWrapper`**：改调 `GET /api/v0/instance`（M0-P5 交接）。请求失败时仍显示维护页；实例信息已经取到过，后来（例如网络恢复时）再取失败，页面照旧（2026-12-27）。
 
 ### 7.5 类型、services 与 stores
 | 位置 | 现状 | M2 |

@@ -37,6 +37,7 @@
     "dev": {
       "cache": false,
       "dependsOn": ["^build"],
+      "passThroughEnv": ["NERVE_DEV_API_URL"],
       "persistent": true
     },
     "fix:format": {

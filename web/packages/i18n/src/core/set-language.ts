@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { siteStorage } from "@nerve/hooks";
 import { initPromise, i18nInstance } from "./instance";
 import { LANGUAGE_STORAGE_KEY } from "../constants/language";
 import type { TLanguage } from "../types";
@@ -18,7 +19,7 @@ export async function setLanguage(lng: TLanguage): Promise<void> {
   await i18nInstance.changeLanguage(lng);
   if (i18nInstance.language !== lng) return;
   if (typeof window !== "undefined") {
-    localStorage.setItem(LANGUAGE_STORAGE_KEY, lng);
+    siteStorage.setItem(LANGUAGE_STORAGE_KEY, lng);
     document.documentElement.lang = lng;
   }
 }

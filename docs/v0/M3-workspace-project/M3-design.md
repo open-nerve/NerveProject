@@ -1182,7 +1182,7 @@ modules/access/
 
 **M5/P6 PC3（负责人批准A）：** 资料图片共享既有CURRENT_USER/WORKSPACES/PROJECT/WORKSPACE_MEMBERS会话读取入口。宿主store经组合根的小接口发布实际读取完成，图片仅维护在途和视图证明；同一有效代次的在途读可加入，旧缓存不算新授权，旧完成不覆盖新证明。SWR继续管理页面请求，Reconciled继续管理事实，IssueRootStore继续唯一管理权限代次；workspaces-list-fetch守卫保持。详见[P6协议](../M5-files/specs/P6-image-lifecycle.md#pc3共享宿主读取与完成证明负责人批准a)。
 
-为保持既定的失败占位与明确重试，四个共享宿主hook关闭SWR隐式reconnect重读；图片仍由expiry/focus/online检查决定一次到期刷新，页面挂载、身份变化及显式mutate仍读取。useSessionSWR仅新增可关闭reconnect的窄选项，其他会话请求策略保持。代价：仅网络恢复本身不再独立触发这四种宿主读取，等待上述实际读取条件；避免网络事件绕过图片重试预算。
+为保持既定的失败占位与明确重试，四个共享宿主hook关闭SWR隐式reconnect重读；图片仍由expiry/focus/online检查决定一次到期刷新，页面挂载、身份变化及显式mutate仍读取（图片自己的挂载只在范围没有证明、或自己的地址已经到期时读取，2026-12-27 修订）。useSessionSWR仅新增可关闭reconnect的窄选项，其他会话请求策略保持。代价：仅网络恢复本身不再独立触发这四种宿主读取，等待上述实际读取条件；避免网络事件绕过图片重试预算。
 
 - **service 按代建**：M3 的 service 都是生成的客户端之上的薄封装，构造时接收这一代的 `ApiClient`，由 store 在构造时建（`ApiTokenStore` 的写法，`core/store/user/api-token.store.ts`）。M2 交接列出的 10 处模块级实例在 P8a（`WorkspaceService` 的 8 处）、P8b（`ProjectService`、`ProjectMemberService` 各 1 处）全部消失；只调公开操作的（注册页和邀请页查看邀请，`getWorkspaceInvitation`）用 `publicClient`，可以是模块级的。
 - **`RootStore` 的释放**：M3 是第一个接上注册在沿用对象上的反应的 M，按总体设计 7.7 给 `RootStore` 加上 `dispose()`，由 `store-context.tsx` 在换代时调用旧的一代。要释放的只有 `project_filter.store.ts:63` 观察 `router.workspaceSlug` 的 `reaction`：store 保存它返回的释放函数，`dispose()` 调用它。单元测试：换代之后改路由，旧一代的反应不再运行。`cycle_filter`、`module_filter` 的同类反应和 `issue/root.store.ts:170` 的 `autorun` 属于 M4、M6，照同一写法由它们接上（13.2）。`issue_calendar_view` 的反应只观察本代的资料，不用释放（总体设计 7.7；P8a 评审记录第 3 节 T12）。
@@ -1276,12 +1276,12 @@ R06 的来源记录只包含项目 ID、工作区 ID、最后有效归档类别�
   - 邀请只对管理员显示，也只为管理员取（决策点 4，与 Plane 的页面相同；7.1）：邀请弹窗（批量，每行邮箱和角色，422 的字段错误落到对应的行）；邀请列表的每一行有复制链接、改角色、删除。
   - 已忽略的邀请在列表中标"已忽略"，只能删除；再邀请这个邮箱得到的 422 `duplicate` 落到那一行，说明"这个邮箱已有一份邀请，先删除它"（3.8）。
 - **停用账户**（M2 的 general 页）：409 `workspace.sole_admin`、`project.sole_admin` 在弹窗里显示"先指定另一位管理员"（W9）。
-- **`WorkspaceAuthWrapper`**：按调用者的工作区列表显示工作区或"找不到工作区"（P8a 起，`useWorkspaceFetch` 的判断，P8a spec 2.6）：路由的工作区不在列表中就是找不到，不分不存在和不是成员（8.3），不另发 `GET /api/v0/workspaces/{slug}`，P9 也不加第二种判断。挂载着的包装层换 slug 时不重取列表，别的标签页加入的工作区要到下一次挂载才显示；要改时改这一个判断（P8a 评审记录第 6 节）；取收藏的 SWR 在 P8a 删除（3.1）；M2 改过的"找不到工作区"界面的退出按钮、`isLoading` 在这里核对（M2 交接第 13 节，9.7）。
+- **`WorkspaceAuthWrapper`**：按调用者的工作区列表显示工作区或"找不到工作区"（P8a 起，`useWorkspaceFetch` 的判断，P8a spec 2.6；手里的列表有这个工作区时，后来一次读列表 429、5xx 或断网不换掉页面，2026-12-27）：路由的工作区不在列表中就是找不到，不分不存在和不是成员（8.3），不另发 `GET /api/v0/workspaces/{slug}`，P9 也不加第二种判断。挂载着的包装层换 slug 时不重取列表，别的标签页加入的工作区要到下一次挂载才显示；要改时改这一个判断（P8a 评审记录第 6 节）；取收藏的 SWR 在 P8a 删除（3.1）；M2 改过的"找不到工作区"界面的退出按钮、`isLoading` 在这里核对（M2 交接第 13 节，9.7）。
 
 ### 7.6 项目的页面（P10、P11）
 - **项目列表**：按 `listProjects` 的结果（已按可见性过滤）；卡片上的"加入"对看得到而不是成员的项目显示（`member_role` 为 `null`）；已归档的项目在 archives 页（`?archived=true`），恢复、删除。
 - **创建项目**：名、标识（输入时转大写，只接受 3.19 的字符，`common-attributes.tsx:96-107` 的规则不变）、说明、公开或私密、负责人（从工作区的管理员和成员中选）、图标（表情或图标，表情数据见 7.7）；封面一步删除（3.2）。
-- **`ProjectAuthWrapper`**：按 `getProject` 的回答：404 → "找不到项目"；`member_role` 为 `null` → "加入项目"的界面（原来按 409、403 分支，`project-access-restriction.tsx`）；`archived_at` 有值 → 已归档的界面。取迭代、模块、视图、分诊状态的 SWR 在 P8a 删除（3.1）；显示设置、标签、成员、状态在确认是有效的项目成员之后才取（7.1，P8b）。
+- **`ProjectAuthWrapper`**：按 `getProject` 的回答（取到过之后再取时 429、5xx 或断网，仍按手里的那一份，2026-12-27）：404 → "找不到项目"；`member_role` 为 `null` → "加入项目"的界面（原来按 409、403 分支，`project-access-restriction.tsx`）；`archived_at` 有值 → 已归档的界面。取迭代、模块、视图、分诊状态的 SWR 在 P8a 删除（3.1）；显示设置、标签、成员、状态在确认是有效的项目成员之后才取（7.1，P8b）。
 - **项目设置**：
   - general：名、标识、说明、可见性、时区、图标。
   - members：成员列表（添加、改角色、移出；添加时只列出还不是成员的工作区成员）；负责人、默认负责人（从项目中不是访客的成员里选）、"访客可见全部"（`project-settings-member-defaults.tsx`，由 `…/members/page.tsx:50` 渲染，与 Plane 相同）。
