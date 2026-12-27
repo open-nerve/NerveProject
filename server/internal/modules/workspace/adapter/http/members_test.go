@@ -44,12 +44,10 @@ func TestUpdateWorkspaceMember(t *testing.T) {
 	role := &fakeUpdateMember{answer: aliceMember}
 	h := newServer(t, httpadapter.UseCases{UpdateMember: role})
 	for _, body := range []string{`{"role":20}`, `{"role":10}`} {
-		t.Run("PATCH "+body, func(t *testing.T) {
-			res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/workspace-members/"+aliceMember.ID.String(), "bob", body))
-			if res.StatusCode != http.StatusOK || got != aliceMemberJSON+"\n" {
-				t.Errorf("PATCH %s = %d %s, want 200 %s", body, res.StatusCode, got, aliceMemberJSON)
-			}
-		})
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/workspace-members/"+aliceMember.ID.String(), "bob", body))
+		if res.StatusCode != http.StatusOK || got != aliceMemberJSON+"\n" {
+			t.Errorf("PATCH %s = %d %s, want 200 %s", body, res.StatusCode, got, aliceMemberJSON)
+		}
 	}
 	id := aliceMember.ID.String()
 	if want := []string{"bob " + id + " 20", "bob " + id + " 10"}; !slices.Equal(role.calls, want) {
@@ -100,12 +98,10 @@ func TestListWorkspaceMembers(t *testing.T) {
 		{"alice", "acme", `{"data":[` + aliceMemberJSON + `,` + bobMemberJSON + `]}`},
 		{"bob", "beta", `{"data":[]}`},
 	} {
-		t.Run(tt.token+" "+tt.slug, func(t *testing.T) {
-			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/"+tt.slug+"/members", tt.token, ""))
-			if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
-				t.Errorf("%s GET %s's members = %d %s, want 200 %s", tt.token, tt.slug, res.StatusCode, body, tt.want)
-			}
-		})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/"+tt.slug+"/members", tt.token, ""))
+		if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
+			t.Errorf("%s GET %s's members = %d %s, want 200 %s", tt.token, tt.slug, res.StatusCode, body, tt.want)
+		}
 	}
 	if want := []string{"alice acme", "bob beta"}; !slices.Equal(members.calls, want) {
 		t.Errorf("calls = %q, want %q", members.calls, want)
@@ -123,12 +119,10 @@ func TestRemoveWorkspaceMember(t *testing.T) {
 	remove := &fakeRemoveMember{}
 	h := newServer(t, httpadapter.UseCases{RemoveMember: remove})
 	for _, token := range []string{"alice", "bob"} {
-		t.Run(token, func(t *testing.T) {
-			if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, "/api/v0/workspace-members/"+bobMember.ID.String(), token, "")); res.StatusCode != http.StatusNoContent ||
-				body != "" {
-				t.Errorf("%s's DELETE = %d %q, want 204 and no body", token, res.StatusCode, body)
-			}
-		})
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, "/api/v0/workspace-members/"+bobMember.ID.String(), token, "")); res.StatusCode != http.StatusNoContent ||
+			body != "" {
+			t.Errorf("%s's DELETE = %d %q, want 204 and no body", token, res.StatusCode, body)
+		}
 	}
 	if want := []string{"alice " + bobMember.ID.String(), "bob " + bobMember.ID.String()}; !slices.Equal(remove.calls, want) {
 		t.Errorf("calls = %q, want %q", remove.calls, want)
@@ -185,12 +179,10 @@ func TestLeaveWorkspace(t *testing.T) {
 	leave := &fakeLeave{}
 	h := newServer(t, httpadapter.UseCases{Leave: leave})
 	for _, tt := range []struct{ token, slug string }{{"alice", "acme"}, {"bob", "beta"}} {
-		t.Run(tt.token+" "+tt.slug, func(t *testing.T) {
-			if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces/"+tt.slug+"/leave", tt.token, "")); res.StatusCode != http.StatusNoContent ||
-				body != "" {
-				t.Errorf("%s's leaving %s = %d %q, want 204 and no body", tt.token, tt.slug, res.StatusCode, body)
-			}
-		})
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces/"+tt.slug+"/leave", tt.token, "")); res.StatusCode != http.StatusNoContent ||
+			body != "" {
+			t.Errorf("%s's leaving %s = %d %q, want 204 and no body", tt.token, tt.slug, res.StatusCode, body)
+		}
 	}
 	if want := []string{"alice acme", "bob beta"}; !slices.Equal(leave.calls, want) {
 		t.Errorf("calls = %q, want %q", leave.calls, want)

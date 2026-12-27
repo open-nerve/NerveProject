@@ -161,18 +161,14 @@ func TestUpdatePagePreferencesPassesTheChange(t *testing.T) {
 	f := pagePreferences{cycle: bobsCycle(), module: bobsModule()}
 	h := f.server(t)
 	for _, body := range bodies("module_id") {
-		t.Run("PATCH cycle "+body, func(t *testing.T) {
-			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/me/cycles/"+webID.String()+"/preferences", "alice", body)); res.StatusCode != http.StatusOK || got != cycleCustomJSON+"\n" {
-				t.Errorf("PATCH cycle %s = %d %s, want 200 %s", body, res.StatusCode, got, cycleCustomJSON)
-			}
-		})
+		if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/me/cycles/"+webID.String()+"/preferences", "alice", body)); res.StatusCode != http.StatusOK || got != cycleCustomJSON+"\n" {
+			t.Errorf("PATCH cycle %s = %d %s, want 200 %s", body, res.StatusCode, got, cycleCustomJSON)
+		}
 	}
 	for _, body := range bodies("cycle_id") {
-		t.Run("PATCH module "+body, func(t *testing.T) {
-			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/me/modules/"+webID.String()+"/preferences", "alice", body)); res.StatusCode != http.StatusOK || got != moduleCustomJSON+"\n" {
-				t.Errorf("PATCH module %s = %d %s, want 200 %s", body, res.StatusCode, got, moduleCustomJSON)
-			}
-		})
+		if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/me/modules/"+webID.String()+"/preferences", "alice", body)); res.StatusCode != http.StatusOK || got != moduleCustomJSON+"\n" {
+			t.Errorf("PATCH module %s = %d %s, want 200 %s", body, res.StatusCode, got, moduleCustomJSON)
+		}
 	}
 	wantCycles := []domain.CyclePreferencesPatch{
 		{Filters: &domain.CycleFilters{ListFilters: words, ModuleID: []string{"none", "bad-uuid"}}, DisplayFilters: &d, DisplayProperties: &p},

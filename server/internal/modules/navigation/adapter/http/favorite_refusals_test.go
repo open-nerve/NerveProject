@@ -72,24 +72,22 @@ func TestEveryFavoriteNotFoundIsOneAnswer(t *testing.T) {
 	for _, req := range []*http.Request{apitest.Request(http.MethodPatch, favoritePath, "alice", `{}`), apitest.Request(http.MethodDelete, favoritePath, "alice", ""),
 		apitest.Request(http.MethodPatch, "/api/v0/favorites/0199a2b4-0000-7000-8000-0000000000f7", "alice", `{"sequence":1}`),
 		apitest.Request(http.MethodDelete, "/api/v0/favorites/0199a2b4-0000-7000-8000-0000000000e1", "alice", "")} {
-		t.Run(req.Method+" "+req.URL.Path, func(t *testing.T) {
-			req.Header.Set("X-Request-Id", "req-1")
-			rec := httptest.NewRecorder()
-			h.ServeHTTP(rec, req)
-			res := rec.Result()
-			body, _ := io.ReadAll(res.Body)
-			got := answer{res.StatusCode, res.Header, string(body)}
-			if first == nil {
-				first = &got
-				if got.status != http.StatusNotFound || problemCode(t, got.body) != "navigation.favorite_not_found" {
-					t.Fatalf("%s %s = %d %s, want 404 navigation.favorite_not_found", req.Method, req.URL.Path, got.status, got.body)
-				}
-				return
+		req.Header.Set("X-Request-Id", "req-1")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		res := rec.Result()
+		body, _ := io.ReadAll(res.Body)
+		got := answer{res.StatusCode, res.Header, string(body)}
+		if first == nil {
+			first = &got
+			if got.status != http.StatusNotFound || problemCode(t, got.body) != "navigation.favorite_not_found" {
+				t.Fatalf("%s %s = %d %s, want 404 navigation.favorite_not_found", req.Method, req.URL.Path, got.status, got.body)
 			}
-			if !reflect.DeepEqual(got, *first) {
-				t.Errorf("%s %s = %+v, want %+v", req.Method, req.URL.Path, got, *first)
-			}
-		})
+			continue
+		}
+		if !reflect.DeepEqual(got, *first) {
+			t.Errorf("%s %s = %+v, want %+v", req.Method, req.URL.Path, got, *first)
+		}
 	}
 }
 

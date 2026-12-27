@@ -209,12 +209,10 @@ func TestGetProject(t *testing.T) {
 		{"alice", acmeID.String(), http.StatusNotFound, projectNotFoundJSON},
 	}
 	for _, tt := range tests {
-		t.Run(tt.token+" "+tt.id, func(t *testing.T) {
-			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/projects/"+tt.id, tt.token, ""))
-			if res.StatusCode != tt.status || body != tt.want+"\n" {
-				t.Errorf("%s GET %s = %d %s, want %d %s", tt.token, tt.id, res.StatusCode, body, tt.status, tt.want)
-			}
-		})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/projects/"+tt.id, tt.token, ""))
+		if res.StatusCode != tt.status || body != tt.want+"\n" {
+			t.Errorf("%s GET %s = %d %s, want %d %s", tt.token, tt.id, res.StatusCode, body, tt.status, tt.want)
+		}
 	}
 	if want := []string{"alice " + webID.String(), "bob " + webID.String(), "alice " + acmeID.String()}; !slices.Equal(get.calls, want) {
 		t.Errorf("calls = %q, want %q", get.calls, want)
@@ -234,12 +232,10 @@ func TestCheckProjectIdentifier(t *testing.T) {
 		"/api/v0/workspaces/acme/project-identifiers/%C3%87AY":  `{"available":true}`,
 		"/api/v0/workspaces/acme/project-identifiers/%20we%20b": `{"available":false}`,
 	} {
-		t.Run("GET "+path, func(t *testing.T) {
-			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "alice", ""))
-			if res.StatusCode != http.StatusOK || body != want+"\n" {
-				t.Errorf("GET %s = %d %s, want 200 %s", path, res.StatusCode, body, want)
-			}
-		})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "alice", ""))
+		if res.StatusCode != http.StatusOK || body != want+"\n" {
+			t.Errorf("GET %s = %d %s, want 200 %s", path, res.StatusCode, body, want)
+		}
 	}
 	if want := []string{"alice acme NEW", "alice acme WEB", "alice acme ÇAY", "alice acme " + " we b"}; !slices.Equal(
 		slices.Sorted(slices.Values(check.calls)), slices.Sorted(slices.Values(want))) {
@@ -253,13 +249,11 @@ func TestCheckProjectIdentifier(t *testing.T) {
 		{domain.ErrWorkspaceNotFound, http.StatusNotFound, workspaceNotFoundJSON},
 		{shared.Forbidden(), http.StatusForbidden, forbiddenJSON},
 	} {
-		t.Run(tt.err.Error(), func(t *testing.T) {
-			h := newServer(t, httpadapter.UseCases{CheckIdentifier: &fakeCheck{err: tt.err}})
-			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/acme/project-identifiers/NEW", "bob", ""))
-			if res.StatusCode != tt.status || body != tt.want+"\n" {
-				t.Errorf("GET = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
-			}
-		})
+		h := newServer(t, httpadapter.UseCases{CheckIdentifier: &fakeCheck{err: tt.err}})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/acme/project-identifiers/NEW", "bob", ""))
+		if res.StatusCode != tt.status || body != tt.want+"\n" {
+			t.Errorf("GET = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+		}
 	}
 }
 
@@ -276,12 +270,10 @@ func TestListProjects(t *testing.T) {
 		{"bob", "?archived=true", `{"data":[]}`},
 		{"bob", "?archived=false", `{"data":[]}`},
 	} {
-		t.Run(tt.token+" "+tt.query, func(t *testing.T) {
-			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/acme/projects"+tt.query, tt.token, ""))
-			if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
-				t.Errorf("%s GET %s = %d %s, want 200 %s", tt.token, tt.query, res.StatusCode, body, tt.want)
-			}
-		})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/acme/projects"+tt.query, tt.token, ""))
+		if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
+			t.Errorf("%s GET %s = %d %s, want 200 %s", tt.token, tt.query, res.StatusCode, body, tt.want)
+		}
 	}
 	if want := []string{"alice acme false", "bob acme true", "bob acme false"}; !slices.Equal(list.calls, want) {
 		t.Errorf("calls = %q, want %q", list.calls, want)

@@ -86,11 +86,9 @@ func TestUpdateProjectPreferencesPassesTheChange(t *testing.T) {
 		`{"navigation":{"default_tab":"pages","hide_in_more_menu":[]}}`,
 		`{"sort_order":0}`,
 	} {
-		t.Run("PATCH "+body, func(t *testing.T) {
-			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "alice", body)); res.StatusCode != http.StatusOK || got != tabsJSON+"\n" {
-				t.Errorf("PATCH %s = %d %s, want 200 %s", body, res.StatusCode, got, tabsJSON)
-			}
-		})
+		if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "alice", body)); res.StatusCode != http.StatusOK || got != tabsJSON+"\n" {
+			t.Errorf("PATCH %s = %d %s, want 200 %s", body, res.StatusCode, got, tabsJSON)
+		}
 	}
 	want := []domain.PreferencesPatch{
 		{Navigation: &domain.Navigation{DefaultTab: "cycles", HideInMoreMenu: []string{"intake", "views"}}, SortOrder: ptr(-2.5)},

@@ -30,30 +30,28 @@ func TestIssuePreferencesHTTPValues(t *testing.T) {
 	properties := `{"assignee":false,"start_date":true,"due_date":false,"labels":true,"key":false,"priority":true,"state":false,"sub_issue_count":true,"link":false,"attachment_count":true,"created_on":true,"updated_on":false,"cycle":false,"modules":true}`
 	body := `{"filters":{"state_id":["bad-uuid"],"state_group":["future"],"priority":["future"],"label_id":[],"assignee_id":["me"],"created_by_id":["me"],"mention_id":["me"],"subscriber_id":["me"],"start_date":["bad-date"],"target_date":["none"],"cycle_id":["none"],"module_id":["bad-uuid","none"]},"display_filters":` + display + `,"display_properties":` + properties + `}`
 	for _, b := range []string{body, `{"filters":{}}`, `{}`} {
-		t.Run(b, func(t *testing.T) {
-			res, answer := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "bob", b))
-			if res.StatusCode != 200 {
-				t.Fatalf("%d %s", res.StatusCode, answer)
-			}
-			var got map[string]json.RawMessage
-			if err := json.Unmarshal([]byte(answer), &got); err != nil {
-				t.Fatal(err)
-			}
-			if string(got["filters"]) != `{"cycle_id":["none"],"label_id":[],"module_id":[],"priority":["low"]}` {
-				t.Fatalf("filters: %s", answer)
-			}
-			var d map[string]any
-			if err := json.Unmarshal(got["display_filters"], &d); err != nil {
-				t.Fatal(err)
-			}
-			var props map[string]bool
-			if err := json.Unmarshal(got["display_properties"], &props); err != nil {
-				t.Fatal(err)
-			}
-			if d["group_by"] != "priority" || d["sub_group_by"] != nil || d["sub_issue"] != false || props["link"] != false || props["attachment_count"] != false || props["cycle"] != true || props["modules"] != false || len(props) != 14 {
-				t.Fatal(answer)
-			}
-		})
+		res, answer := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "bob", b))
+		if res.StatusCode != 200 {
+			t.Fatalf("%s: %d %s", b, res.StatusCode, answer)
+		}
+		var got map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(answer), &got); err != nil {
+			t.Fatal(err)
+		}
+		if string(got["filters"]) != `{"cycle_id":["none"],"label_id":[],"module_id":[],"priority":["low"]}` {
+			t.Fatalf("filters: %s", answer)
+		}
+		var d map[string]any
+		if err := json.Unmarshal(got["display_filters"], &d); err != nil {
+			t.Fatal(err)
+		}
+		var props map[string]bool
+		if err := json.Unmarshal(got["display_properties"], &props); err != nil {
+			t.Fatal(err)
+		}
+		if d["group_by"] != "priority" || d["sub_group_by"] != nil || d["sub_issue"] != false || props["link"] != false || props["attachment_count"] != false || props["cycle"] != true || props["modules"] != false || len(props) != 14 {
+			t.Fatal(answer)
+		}
 	}
 	wantFilters := domain.Filters{ListFilters: shared.ListFilters{StateID: []string{"bad-uuid"}, StateGroup: []string{"future"}, Priority: []string{"future"}, LabelID: []string{}, AssigneeID: []string{"me"}, CreatedByID: []string{"me"}, MentionID: []string{"me"}, SubscriberID: []string{"me"}, StartDate: []string{"bad-date"}, TargetDate: []string{"none"}},
 		CycleID: []string{"none"}, ModuleID: []string{"bad-uuid", "none"}}

@@ -60,13 +60,11 @@ func TestTransferCycleIssuesHoldsTheBodyToItsStructure(t *testing.T) {
 	next := uuid.NewV7().String()
 	for _, body := range []string{`{}`, `{"target_cycle_id":null}`, `{"target_cycle_id":"next"}`, `{"target_cycle_id":1}`,
 		`{"target_cycle_id":"` + next + `","new_cycle_id":"` + next + `"}`, `[]`} {
-		t.Run("POST "+body, func(t *testing.T) {
-			res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, transferPath(uuid.NewV7()), "alice", body))
-			var problem struct{ Code string }
-			if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
-				t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-			}
-		})
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, transferPath(uuid.NewV7()), "alice", body))
+		var problem struct{ Code string }
+		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
+			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+		}
 	}
 	if len(transfer.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", transfer.calls)

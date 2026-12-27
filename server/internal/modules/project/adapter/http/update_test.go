@@ -30,11 +30,9 @@ func TestUpdateProjectPassesThePatch(t *testing.T) {
 		{"bob", `{"project_lead_id":null,"default_assignee_id":"0199a2b4-0000-7000-8000-000000000001"}`},
 		{"bob", `{"cycle_view":false,"intake_view":true,"guest_view_all_features":true}`},
 	} {
-		t.Run("PATCH "+tt.body, func(t *testing.T) {
-			if res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, tt.token, tt.body)); res.StatusCode != http.StatusOK || body != webJSON+"\n" {
-				t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, webJSON)
-			}
-		})
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, tt.token, tt.body)); res.StatusCode != http.StatusOK || body != webJSON+"\n" {
+			t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, webJSON)
+		}
 	}
 	private := domain.NetworkPrivate
 	want := []domain.ProjectPatch{

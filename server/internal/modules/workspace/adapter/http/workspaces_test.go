@@ -41,12 +41,10 @@ func TestListWorkspacesAnswersTheCallersList(t *testing.T) {
 		"alice": `{"data":[` + acmeJSON + `,` + betaJSON + `]}` + "\n",
 		"bob":   `{"data":[]}` + "\n",
 	} {
-		t.Run(token, func(t *testing.T) {
-			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces", token, ""))
-			if res.StatusCode != http.StatusOK || body != want {
-				t.Errorf("GET /api/v0/workspaces = %d %s, want 200 %s", res.StatusCode, body, want)
-			}
-		})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces", token, ""))
+		if res.StatusCode != http.StatusOK || body != want {
+			t.Errorf("%s: GET /api/v0/workspaces = %d %s, want 200 %s", token, res.StatusCode, body, want)
+		}
 	}
 	if want := []string{"alice", "bob"}; !slices.Equal(slices.Sorted(slices.Values(list.calls)), want) {
 		t.Errorf("callers = %q, want %q", list.calls, want)
@@ -140,12 +138,10 @@ func TestGetWorkspace(t *testing.T) {
 			`{"status":404,"code":"workspace.not_found","title":"Not Found","detail":"The workspace does not exist, or you are not a member of it."}`},
 	}
 	for _, tt := range tests {
-		t.Run(tt.token+" "+tt.path, func(t *testing.T) {
-			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, tt.path, tt.token, ""))
-			if res.StatusCode != tt.status || body != tt.want+"\n" {
-				t.Errorf("%s GET %s = %d %s, want %d %s", tt.token, tt.path, res.StatusCode, body, tt.status, tt.want)
-			}
-		})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, tt.path, tt.token, ""))
+		if res.StatusCode != tt.status || body != tt.want+"\n" {
+			t.Errorf("%s GET %s = %d %s, want %d %s", tt.token, tt.path, res.StatusCode, body, tt.status, tt.want)
+		}
 	}
 	if want := []string{"alice acme", "bob beta", "bob acme"}; !slices.Equal(get.calls, want) {
 		t.Errorf("calls = %q, want %q", get.calls, want)
@@ -162,12 +158,10 @@ func TestUpdateWorkspace(t *testing.T) {
 		{"bob", "/api/v0/workspaces/beta", `{"timezone":"UTC"}`},
 		{"alice", "/api/v0/workspaces/acme", `{}`},
 	} {
-		t.Run(tt.token+" "+tt.path+" "+tt.body, func(t *testing.T) {
-			res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, tt.path, tt.token, tt.body))
-			if res.StatusCode != http.StatusOK || body != acmeJSON+"\n" {
-				t.Errorf("%s PATCH %s %s = %d %s, want 200 %s", tt.token, tt.path, tt.body, res.StatusCode, body, acmeJSON)
-			}
-		})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, tt.path, tt.token, tt.body))
+		if res.StatusCode != http.StatusOK || body != acmeJSON+"\n" {
+			t.Errorf("%s PATCH %s %s = %d %s, want 200 %s", tt.token, tt.path, tt.body, res.StatusCode, body, acmeJSON)
+		}
 	}
 	zone, utc := "Asia/Shanghai", "UTC"
 	want := []domain.WorkspacePatch{{Name: &acme.Name, OrganizationSize: &size, Timezone: &zone}, {Timezone: &utc}, {}}
@@ -265,11 +259,9 @@ func TestDeleteWorkspace(t *testing.T) {
 	del := &fakeDelete{}
 	h := newServer(t, httpadapter.UseCases{DeleteWorkspace: del})
 	for _, tt := range []struct{ token, path string }{{"alice", "/api/v0/workspaces/acme"}, {"bob", "/api/v0/workspaces/beta"}} {
-		t.Run(tt.token+" "+tt.path, func(t *testing.T) {
-			if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, tt.path, tt.token, "")); res.StatusCode != http.StatusNoContent || body != "" {
-				t.Errorf("%s DELETE %s = %d %q, want 204 and no body", tt.token, tt.path, res.StatusCode, body)
-			}
-		})
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, tt.path, tt.token, "")); res.StatusCode != http.StatusNoContent || body != "" {
+			t.Errorf("%s DELETE %s = %d %q, want 204 and no body", tt.token, tt.path, res.StatusCode, body)
+		}
 	}
 	if want := []string{"alice acme", "bob beta"}; !slices.Equal(del.calls, want) {
 		t.Errorf("calls = %q, want %q", del.calls, want)
@@ -283,12 +275,10 @@ func TestDeleteWorkspace(t *testing.T) {
 			`{"status":404,"code":"workspace.not_found","title":"Not Found","detail":"The workspace does not exist, or you are not a member of it."}`},
 		{shared.Forbidden(), http.StatusForbidden, `{"status":403,"code":"forbidden","title":"Forbidden","detail":"Your role does not allow this."}`},
 	} {
-		t.Run(tt.err.Error(), func(t *testing.T) {
-			h := newServer(t, httpadapter.UseCases{DeleteWorkspace: &fakeDelete{err: tt.err}})
-			if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, "/api/v0/workspaces/acme", "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
-				t.Errorf("DELETE refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
-			}
-		})
+		h := newServer(t, httpadapter.UseCases{DeleteWorkspace: &fakeDelete{err: tt.err}})
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, "/api/v0/workspaces/acme", "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+			t.Errorf("DELETE refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
+		}
 	}
 }
 
@@ -306,12 +296,10 @@ func TestCheckWorkspaceSlug(t *testing.T) {
 		{"/api/v0/workspace-slugs/my%20team", `{"available":false,"reason":"invalid"}`},
 	}
 	for _, tt := range tests {
-		t.Run("GET "+tt.path, func(t *testing.T) {
-			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, tt.path, "alice", ""))
-			if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
-				t.Errorf("GET %s = %d %s, want 200 %s", tt.path, res.StatusCode, body, tt.want)
-			}
-		})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, tt.path, "alice", ""))
+		if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
+			t.Errorf("GET %s = %d %s, want 200 %s", tt.path, res.StatusCode, body, tt.want)
+		}
 	}
 	if want := []string{"alice free", "alice acme", "alice settings", "alice my team"}; !slices.Equal(check.calls, want) {
 		t.Errorf("calls = %q, want %q", check.calls, want)

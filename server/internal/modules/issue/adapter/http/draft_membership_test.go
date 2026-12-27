@@ -52,13 +52,11 @@ func TestDraftPayloadTakesTheCycleAndTheModules(t *testing.T) {
 		apitest.Request(http.MethodPost, "/api/v0/workspaces/acme/drafts", "alice", `{"payload":`+payload+`}`),
 		apitest.Request(http.MethodPatch, "/api/v0/drafts/"+webSeven.ID.String(), "alice", `{"payload":`+payload+`}`),
 	} {
-		t.Run(req.Method+" "+req.URL.Path, func(t *testing.T) {
-			res, got := apitest.Do(t, h, req)
-			var answer struct{ Payload map[string]any }
-			if err := json.Unmarshal([]byte(got), &answer); err != nil || res.StatusCode >= 300 || !reflect.DeepEqual(answer.Payload, want) {
-				t.Errorf("%s %s = %d %s; want the payload %s", req.Method, req.URL.Path, res.StatusCode, got, payload)
-			}
-		})
+		res, got := apitest.Do(t, h, req)
+		var answer struct{ Payload map[string]any }
+		if err := json.Unmarshal([]byte(got), &answer); err != nil || res.StatusCode >= 300 || !reflect.DeepEqual(answer.Payload, want) {
+			t.Errorf("%s %s = %d %s; want the payload %s", req.Method, req.URL.Path, res.StatusCode, got, payload)
+		}
 	}
 	if len(kept.got) != 2 {
 		t.Fatalf("the use cases got %d payloads, want 2", len(kept.got))

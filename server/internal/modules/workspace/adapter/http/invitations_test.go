@@ -114,12 +114,10 @@ func TestListWorkspaceInvitations(t *testing.T) {
 		{"alice", "acme", `{"data":[` + carolInvitedJSON + `,` + daveDeclinedJSON + `]}`},
 		{"bob", "beta", `{"data":[]}`},
 	} {
-		t.Run(tt.token+" "+tt.slug, func(t *testing.T) {
-			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/"+tt.slug+"/invitations", tt.token, ""))
-			if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
-				t.Errorf("%s GET %s's invitations = %d %s, want 200 %s", tt.token, tt.slug, res.StatusCode, body, tt.want)
-			}
-		})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/"+tt.slug+"/invitations", tt.token, ""))
+		if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
+			t.Errorf("%s GET %s's invitations = %d %s, want 200 %s", tt.token, tt.slug, res.StatusCode, body, tt.want)
+		}
 	}
 	if want := []string{"list alice acme", "list bob beta"}; !slices.Equal(inv.calls, want) {
 		t.Errorf("calls = %q, want %q", inv.calls, want)
@@ -157,12 +155,10 @@ func TestCreateWorkspaceInvitations(t *testing.T) {
 		{"alice", "acme", `{"invitations":[{"email":" Carol@corp.com ","role":15},{"email":"dave","role":10}]}`, `{"data":[` + carolInvitedJSON + `]}`},
 		{"bob", "beta", `{"invitations":[{"email":"dave@corp.com","role":5}]}`, `{"data":[` + daveDeclinedJSON + `]}`},
 	} {
-		t.Run(tt.token+" "+tt.slug, func(t *testing.T) {
-			res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces/"+tt.slug+"/invitations", tt.token, tt.body))
-			if res.StatusCode != http.StatusCreated || body != tt.want+"\n" {
-				t.Errorf("%s POST to %s = %d %s, want 201 %s", tt.token, tt.slug, res.StatusCode, body, tt.want)
-			}
-		})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces/"+tt.slug+"/invitations", tt.token, tt.body))
+		if res.StatusCode != http.StatusCreated || body != tt.want+"\n" {
+			t.Errorf("%s POST to %s = %d %s, want 201 %s", tt.token, tt.slug, res.StatusCode, body, tt.want)
+		}
 	}
 	if want := []string{"create alice acme [{Email: Carol@corp.com  Role:15} {Email:dave Role:10}]",
 		"create bob beta [{Email:dave@corp.com Role:5}]"}; !slices.Equal(inv.calls, want) {
@@ -209,12 +205,10 @@ func TestUpdateWorkspaceInvitation(t *testing.T) {
 	inv := &fakeInvitations{one: carolInvited}
 	h := newServer(t, invitationsOf(inv))
 	for _, body := range []string{`{"role":20}`, `{"role":10}`} {
-		t.Run("PATCH "+body, func(t *testing.T) {
-			res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/workspace-invitations/"+carolInvited.ID.String(), "alice", body))
-			if res.StatusCode != http.StatusOK || got != carolInvitedJSON+"\n" {
-				t.Errorf("PATCH %s = %d %s, want 200 %s", body, res.StatusCode, got, carolInvitedJSON)
-			}
-		})
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/workspace-invitations/"+carolInvited.ID.String(), "alice", body))
+		if res.StatusCode != http.StatusOK || got != carolInvitedJSON+"\n" {
+			t.Errorf("PATCH %s = %d %s, want 200 %s", body, res.StatusCode, got, carolInvitedJSON)
+		}
 	}
 	id := carolInvited.ID.String()
 	if want := []string{"update alice " + id + " 20", "update alice " + id + " 10"}; !slices.Equal(inv.calls, want) {
@@ -310,11 +304,9 @@ func TestGetWorkspaceInvitation(t *testing.T) {
 	want := `{"declined":true,"id":"0199a2b4-0000-7000-8000-0000000000c1","role":15,"workspace_logo_url":null,"workspace_logo_url_expires_at":null,` +
 		`"workspace_name":"Acme","workspace_slug":"acme"}`
 	for _, token := range []string{"", "alice", "mallory"} {
-		t.Run("the bearer "+token, func(t *testing.T) {
-			if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, carolsLink, token, "")); res.StatusCode != http.StatusOK || body != want+"\n" {
-				t.Errorf("GET with the bearer %q = %d %s, want 200 %s", token, res.StatusCode, body, want)
-			}
-		})
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, carolsLink, token, "")); res.StatusCode != http.StatusOK || body != want+"\n" {
+			t.Errorf("GET with the bearer %q = %d %s, want 200 %s", token, res.StatusCode, body, want)
+		}
 	}
 	call := "get nobody " + carolInvited.ID.String() + " " + carolInvited.Token
 	if want := []string{call, call, call}; !slices.Equal(inv.calls, want) {
