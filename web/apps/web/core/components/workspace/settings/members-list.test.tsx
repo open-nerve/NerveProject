@@ -3,7 +3,6 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
 import { StoreContext } from "@/lib/store-context";
@@ -74,16 +73,14 @@ async function show(searchQuery = "") {
   await act(async () =>
     root.render(
       <StoreContext.Provider value={app}>
-        <SWRConfig value={{ provider: () => new Map() }}>
-          <MemoryRouter initialEntries={["/beta/settings/members"]}>
-            <Routes>
-              <Route
-                path="/:workspaceSlug/settings/members"
-                element={<WorkspaceMembersList searchQuery={searchQuery} isAdmin />}
-              />
-            </Routes>
-          </MemoryRouter>
-        </SWRConfig>
+        <MemoryRouter initialEntries={["/beta/settings/members"]}>
+          <Routes>
+            <Route
+              path="/:workspaceSlug/settings/members"
+              element={<WorkspaceMembersList searchQuery={searchQuery} isAdmin />}
+            />
+          </Routes>
+        </MemoryRouter>
       </StoreContext.Provider>
     )
   );
@@ -100,22 +97,22 @@ it("asks before it removes an invitation, by words of its own, and removes it on
   await loadWorkspaceMembers(nerve, app.memberRoot, beta, [membershipOf("bob", {}, "beta")]);
   await invited(beta.slug, "eve");
   await show();
-  const click = (button: HTMLElement | undefined) => act(async () => button!.click());
+  const click = (button: HTMLElement | undefined) => act(async () => button?.click());
   const saying = (text: string) =>
     [...document.querySelectorAll<HTMLElement>("button, [role=menuitem]")].find((one) => one.textContent === text);
   // the invitations' rows come after the members'
   await click([...host.querySelectorAll<HTMLElement>('[aria-label="common.item_options"]')].at(-1));
   await click(saying("common.remove"));
   await act(async () => vi.advanceTimersByTimeAsync(1_000));
-  const dialog = document.querySelector('[role="dialog"]')!;
-  expect(dialog.textContent).toContain("workspace_settings.settings.members.invitation_remove_title");
-  expect(dialog.textContent).toContain("workspace_settings.settings.members.invitation_remove_body");
-  expect(dialog.textContent).not.toContain("workspace_settings.settings.members.remove_confirmation");
+  const asked = document.querySelector('[role="dialog"]')?.textContent;
+  expect(asked).toContain("workspace_settings.settings.members.invitation_remove_title");
+  expect(asked).toContain("workspace_settings.settings.members.invitation_remove_body");
+  expect(asked).not.toContain("workspace_settings.settings.members.remove_confirmation");
   const sent = () => nerve.calls.filter((call) => call.method === "DELETE");
   expect(sent()).toEqual([]);
   await click(saying("remove"));
   expect(sent().map((call) => call.path)).toEqual(["/api/v0/workspace-invitations/i-eve"]);
-  await act(async () => sent()[0]!.answer(new Response(null, { status: 204 })));
+  await act(async () => sent()[0]?.answer(new Response(null, { status: 204 })));
   await act(async () => vi.advanceTimersByTimeAsync(1_000));
   expect(named()).toEqual(["bob"]);
   expect(document.querySelector('[role="dialog"]')).toBeNull();

@@ -60,12 +60,12 @@ describe("DeleteWorkspaceModal", () => {
     const onClose = vi.fn();
     const show = (isOpen: boolean) =>
       act(async () => root.render(<DeleteWorkspaceModal isOpen={isOpen} workspace={acme} onClose={onClose} />));
-    // the two inputs as they were rendered last
-    const inputs = () => shown.inputs.slice(-2) as { value?: string; onChange: (event: object) => void }[];
-    const type = (text: string) => act(async () => inputs()[0]!.onChange({ target: { value: text } }));
+    // the name's input as it was rendered last, before the words'
+    const name = () => shown.inputs.at(-2) as { value?: string; onChange: (event: object) => void };
+    const type = (text: string) => act(async () => name().onChange({ target: { value: text } }));
     const cancel = () =>
       act(async () =>
-        shown.buttons.findLast((button) => button.children === "cancel")!.onClick!({ preventDefault: () => {} })
+        shown.buttons.findLast((button) => button.children === "cancel")?.onClick?.({ preventDefault: () => {} })
       );
     await show(true);
     await type("Ac");
@@ -76,12 +76,12 @@ describe("DeleteWorkspaceModal", () => {
     await show(true);
     await type("Acme");
     await act(async () => vi.advanceTimersByTimeAsync(1_000));
-    expect(inputs()[0]!.value).toBe("Acme");
+    expect(name().value).toBe("Acme");
     await cancel();
     await show(false);
     await act(async () => vi.advanceTimersByTimeAsync(1_000));
     await show(true);
-    expect(inputs()[0]!.value).toBe("");
+    expect(name().value).toBe("");
     await act(async () => root.unmount());
     vi.useRealTimers();
   });

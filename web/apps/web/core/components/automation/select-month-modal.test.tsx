@@ -55,12 +55,12 @@ async function show(isOpen: boolean, months: number) {
 const field = () => document.querySelector<HTMLInputElement>("#archive_in");
 async function type(months: string) {
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field(), months);
-    field()!.dispatchEvent(new Event("input", { bubbles: true }));
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field(), months);
+    field()?.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
 async function submit() {
-  await act(async () => field()!.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await act(async () => field()?.form?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await settle();
 }
 
@@ -94,7 +94,7 @@ it("closes when the change says nerve made the range, not when it is sent, nor b
   });
   await show(true, 1);
   await submit();
-  await act(async () => field()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await act(async () => field()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   expect(handleClose).not.toHaveBeenCalled();
   await act(async () => {
     made?.();

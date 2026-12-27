@@ -61,7 +61,7 @@ describe("SendWorkspaceInvitationModal", () => {
     const type = (text: string) => act(async () => address().onChange({ target: { value: text } }));
     const cancel = () =>
       act(async () =>
-        shown.buttons.findLast((button) => button.children === "cancel")!.onClick!({ preventDefault: () => {} })
+        shown.buttons.findLast((button) => button.children === "cancel")?.onClick?.({ preventDefault: () => {} })
       );
     await show(true);
     await type("d");
