@@ -19,11 +19,11 @@ import (
 // it answers answer, or err.
 type fakeList struct {
 	calls  []string
-	answer []domain.Issue
+	answer []domain.IssueSummary
 	err    error
 }
 
-func (f *fakeList) Execute(ctx context.Context, id uuid.UUID) ([]domain.Issue, error) {
+func (f *fakeList) Execute(ctx context.Context, id uuid.UUID) ([]domain.IssueSummary, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return nil, err
@@ -37,11 +37,11 @@ func (f *fakeList) Execute(ctx context.Context, id uuid.UUID) ([]domain.Issue, e
 type fakeAdd struct {
 	calls  []string
 	got    [][]uuid.UUID
-	answer []domain.Issue
+	answer []domain.IssueSummary
 	err    error
 }
 
-func (f *fakeAdd) Execute(ctx context.Context, id uuid.UUID, ids []uuid.UUID) ([]domain.Issue, error) {
+func (f *fakeAdd) Execute(ctx context.Context, id uuid.UUID, ids []uuid.UUID) ([]domain.IssueSummary, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return nil, err
@@ -57,9 +57,9 @@ func (f *fakeAdd) Execute(ctx context.Context, id uuid.UUID, ids []uuid.UUID) ([
 var (
 	subIssuesPath = "/api/v0/issues/" + webSeven.ID.String() + "/sub-issues"
 	listed        = []struct {
-		items []domain.Issue
+		items []domain.IssueSummary
 		json  string
-	}{{[]domain.Issue{webSeven, webEight}, `{"data":[` + webSevenJSON + `,` + webEightJSON + `]}`}, {nil, `{"data":[]}`}}
+	}{{[]domain.IssueSummary{webSeven.IssueSummary, webEight.IssueSummary}, `{"data":[` + webSevenJSON + `,` + webEightJSON + `]}`}, {nil, `{"data":[]}`}}
 )
 
 // GET goes to the use case for the caller and the path's work item; the

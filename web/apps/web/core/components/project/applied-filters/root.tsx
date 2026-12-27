@@ -8,14 +8,15 @@ import { useTranslation } from "@nerve/i18n";
 import { PillButton } from "@makeplane/propel/components/pill";
 import { CloseOutline } from "@makeplane/propel/icons";
 // nerve imports
-import { PROJECT_FILTER_I18N_LABEL } from "@nerve/constants";
+import { PROJECT_CREATED_AT_FILTER_OPTIONS, PROJECT_FILTER_I18N_LABEL } from "@nerve/constants";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { TProjectAppliedDisplayFilterKeys, TProjectFilters } from "@nerve/types";
 import { EHeaderVariant, Header } from "@nerve/ui";
+// components
+import { AppliedDateFilters } from "@/components/common/applied-filters/date";
+import { AppliedMembersFilters } from "@/components/common/applied-filters/members";
 // local imports
 import { AppliedAccessFilters } from "./access";
-import { AppliedDateFilters } from "./date";
-import { AppliedMembersFilters } from "./members";
 import { AppliedProjectDisplayFilters } from "./project-display-filters";
 
 type Props = {
@@ -24,7 +25,6 @@ type Props = {
   handleClearAllFilters: () => void;
   handleRemoveFilter: (key: keyof TProjectFilters, value: string | null) => void;
   handleRemoveDisplayFilter: (key: TProjectAppliedDisplayFilterKeys) => void;
-  alwaysAllowEditing?: boolean;
   filteredProjects: number;
   totalProjects: number;
 };
@@ -40,15 +40,12 @@ export function ProjectAppliedFiltersList(props: Props) {
     handleClearAllFilters,
     handleRemoveFilter,
     handleRemoveDisplayFilter,
-    alwaysAllowEditing,
     filteredProjects,
     totalProjects,
   } = props;
 
   if (!appliedFilters && !appliedDisplayFilters) return null;
   if (Object.keys(appliedFilters).length === 0 && appliedDisplayFilters.length === 0) return null;
-
-  const isEditingAllowed = alwaysAllowEditing;
 
   return (
     <Header variant={EHeaderVariant.TERNARY}>
@@ -68,36 +65,26 @@ export function ProjectAppliedFiltersList(props: Props) {
             >
               <span className="text-11 text-tertiary">{label}</span>
               {filterKey === "access" && (
-                <AppliedAccessFilters
-                  editable={isEditingAllowed}
-                  handleRemove={(val) => handleRemoveFilter("access", val)}
-                  values={value}
-                />
+                <AppliedAccessFilters handleRemove={(val) => handleRemoveFilter("access", val)} values={value} />
               )}
               {DATE_FILTERS.has(filterKey) && (
                 <AppliedDateFilters
-                  editable={isEditingAllowed}
+                  presets={PROJECT_CREATED_AT_FILTER_OPTIONS}
                   handleRemove={(val) => handleRemoveFilter(filterKey, val)}
                   values={value}
                 />
               )}
               {MEMBERS_FILTERS.has(filterKey) && (
-                <AppliedMembersFilters
-                  editable={isEditingAllowed}
-                  handleRemove={(val) => handleRemoveFilter(filterKey, val)}
-                  values={value}
-                />
+                <AppliedMembersFilters handleRemove={(val) => handleRemoveFilter(filterKey, val)} values={value} />
               )}
-              {isEditingAllowed && (
-                <button
-                  type="button"
-                  className="grid place-items-center text-tertiary hover:text-secondary"
-                  onClick={() => handleRemoveFilter(filterKey, null)}
-                  aria-label={t("common.remove_item", { name: label })}
-                >
-                  <CloseOutline height={12} width={12} />
-                </button>
-              )}
+              <button
+                type="button"
+                className="grid place-items-center text-tertiary hover:text-secondary"
+                onClick={() => handleRemoveFilter(filterKey, null)}
+                aria-label={t("common.remove_item", { name: label })}
+              >
+                <CloseOutline height={12} width={12} />
+              </button>
             </div>
           );
         })}
@@ -109,22 +96,19 @@ export function ProjectAppliedFiltersList(props: Props) {
           >
             <span className="text-11 text-tertiary">{t("common.projects")}</span>
             <AppliedProjectDisplayFilters
-              editable={isEditingAllowed}
               values={appliedDisplayFilters}
               handleRemove={(key) => handleRemoveDisplayFilter(key)}
             />
           </div>
         )}
-        {isEditingAllowed && (
-          <PillButton
-            type="button"
-            size="md"
-            variant="outline"
-            label={t("common.clear_all")}
-            endIcon={<CloseOutline height={12} width={12} />}
-            onClick={handleClearAllFilters}
-          />
-        )}
+        <PillButton
+          type="button"
+          size="md"
+          variant="outline"
+          label={t("common.clear_all")}
+          endIcon={<CloseOutline height={12} width={12} />}
+          onClick={handleClearAllFilters}
+        />
       </Header.LeftItem>
       <Header.RightItem>
         <Tooltip

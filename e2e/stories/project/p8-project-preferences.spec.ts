@@ -18,6 +18,7 @@ import { accountId, bearer, emailFor, registeredPAT } from "../../fixtures/auth"
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import type { Database } from "../../fixtures/db";
 import { closedWithin, modalDialog, shownWithin } from "../../fixtures/dialogs";
+import { expectActive } from "../../fixtures/menus";
 import { dragOnto } from "../../fixtures/project-pages";
 import { answerTo, holdAnswer, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
@@ -328,32 +329,24 @@ test("P8 (page): the admin makes modules the tab Web opens on and moves its view
   await expect.poll(() => watch.apiFailures).toEqual([]);
   expect([watch.cspViolations, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch, { errors: [] });
-  // The header's more menu, by the keyboard: Enter on its button, which is named, opens it; the arrow keys reach
-  // Views, then its actions, each named by it and shown as it is reached; Enter on Views opens its page.
+  // The header's more menu, by the keyboard: Enter on its button, which is named, opens it on
+  // Views; the arrow keys reach its actions, each named by it and shown as it is reached; Enter on Views opens its page.
   const more = page.getByRole("button", { name: "More tabs", exact: true });
   await more.press("Enter");
   const views = page.getByRole("menuitem", { name: "Views", exact: true });
   await expect(views).toHaveAttribute("href", `/${slug}/projects/${web.id}/views`);
-  await expect
-    .poll(
-      async () => {
-        await page.keyboard.press("ArrowDown");
-        return views.evaluate((item) => item === document.activeElement);
-      },
-      { timeout: 5_000 }
-    )
-    .toBe(true);
+  await expectActive(views);
   const showViews = page.getByRole("menuitem", { name: "Show Views", exact: true });
   await page.keyboard.press("ArrowDown");
-  await expect(showViews).toBeFocused();
+  await expectActive(showViews);
   await expect(showViews).toHaveCSS("opacity", "1");
   const viewsDefault = page.getByRole("menuitem", { name: "Set Views as default", exact: true });
   await page.keyboard.press("ArrowDown");
-  await expect(viewsDefault).toBeFocused();
+  await expectActive(viewsDefault);
   await expect(viewsDefault).toHaveCSS("opacity", "1");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
-  await expect(views).toBeFocused();
+  await expectActive(views);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(`/${slug}/projects/${web.id}/views`);
 

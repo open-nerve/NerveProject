@@ -12,7 +12,7 @@ import { cn } from "@nerve/utils";
 // hooks
 import { useFavoritesOffered } from "@/hooks/use-favorites-offered";
 // store
-import type { WorkspaceRef } from "@/store/favorites/favorite-changes";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 // lib
 import type { TargetKind } from "@/lib/favorites/favorite-tree";
 // local imports

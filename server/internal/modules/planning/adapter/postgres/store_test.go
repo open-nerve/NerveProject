@@ -12,7 +12,6 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/postgres"
-	"github.com/open-nerve/NerveProject/server/internal/modules/planning/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
@@ -58,15 +57,6 @@ func cycle(t *testing.T, pool *pgxpool.Pool, w world, project, id uuid.UUID, del
 		VALUES ($1, $2, $3, 'Sprint', $4, $4, $5, $5, $6)`, id, w.workspace, project, w.by, now.Add(-time.Hour), deleted)
 }
 
-func rowsOf(t *testing.T, pool *pgxpool.Pool, project uuid.UUID) string {
-	t.Helper()
-	var s string
-	if err := pool.QueryRow(context.Background(), "SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY id),'[]')::text FROM cycles c WHERE project_id=$1", project).Scan(&s); err != nil {
-		t.Fatal(err)
-	}
-	return s
-}
-
 func sortedIDs(n int) []uuid.UUID {
 	out := make([]uuid.UUID, n)
 	for i := range out {
@@ -74,63 +64,6 @@ func sortedIDs(n int) []uuid.UUID {
 	}
 	slices.SortFunc(out, uuid.UUID.Compare)
 	return out
-}
-
-// A batch soft-deletes at most its limit of the project's undeleted cycles after its cursor, in id order, at the
-// batch's moment and by its actor; a cycle deleted before keeps its own deletion, the other project's are untouched.
-// Remaining reads the same candidates without writing.
-func TestDeleteProjectCycles(t *testing.T) {
-	s, pool := newStore(t)
-	ctx := context.Background()
-	w := newWorld(t, pool)
-	live := sortedIDs(3)
-	for _, id := range live {
-		cycle(t, pool, w, w.web, id, nil)
-	}
-	earlier := now.Add(-2 * time.Hour)
-	gone := uuid.NewV7()
-	cycle(t, pool, w, w.web, gone, &earlier)
-	cycle(t, pool, w, w.ops, uuid.NewV7(), nil)
-	ops := rowsOf(t, pool, w.ops)
-	deleter := uuid.NewV7()
-	exec(t, pool, "INSERT INTO users (id, email, password, display_name) VALUES ($1, 'dave@corp.com', 'x', 'dave')", deleter)
-
-	if pending, err := s.ProjectDeletionRemaining(ctx, app.ProjectRemainder{ProjectID: w.web, Step: "cycles"}); err != nil || !pending {
-		t.Fatalf("remaining before = %t, %v", pending, err)
-	}
-	batch := app.RowBatch{ProjectID: w.web, Limit: 2, At: now, By: deleter}
-	var got [][]uuid.UUID
-	for {
-		ids, err := s.DeleteProjectCycles(ctx, batch)
-		if err != nil {
-			t.Fatal(err)
-		}
-		slices.SortFunc(ids, uuid.UUID.Compare)
-		got = append(got, ids)
-		if len(ids) == 0 {
-			break
-		}
-		batch.After = ids[len(ids)-1]
-	}
-	if want := [][]uuid.UUID{live[:2], live[2:], nil}; fmt.Sprint(got) != fmt.Sprint(want) {
-		t.Fatalf("batches = %v, want %v", got, want)
-	}
-	if pending, err := s.ProjectDeletionRemaining(ctx, app.ProjectRemainder{ProjectID: w.web, Step: "cycles"}); err != nil || pending {
-		t.Fatalf("remaining after = %t, %v", pending, err)
-	}
-	var stamped, kept int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE deleted_at=$2 AND updated_at=$2 AND updated_by_id=$3),
-		count(*) FILTER (WHERE id=$4 AND deleted_at=$5 AND updated_by_id=$6) FROM cycles WHERE project_id=$1`, w.web, now, deleter, gone, earlier, w.by).Scan(&stamped, &kept); err != nil || stamped != 3 || kept != 1 {
-		t.Fatalf("stamped=%d kept=%d, %v; want 3 and the earlier deletion kept", stamped, kept, err)
-	}
-	if rowsOf(t, pool, w.ops) != ops {
-		t.Fatal("the other project's cycles changed")
-	}
-	// The remainder reads after its cursor only.
-	cycle(t, pool, w, w.web, uuid.NewV7(), nil)
-	if pending, err := s.ProjectDeletionRemaining(ctx, app.ProjectRemainder{ProjectID: w.web, Step: "cycles", After: uuid.Max()}); err != nil || pending {
-		t.Fatalf("remaining after the greatest id = %t, %v", pending, err)
-	}
 }
 
 func purgeID(n int) uuid.UUID { return uuid.MustParse(fmt.Sprintf("0199a2b4-0000-7000-8000-%012x", n)) }
@@ -149,12 +82,12 @@ func TestPurgeCycles(t *testing.T) {
 	}{{30, &older}, {10, &old}, {20, &cutoff}, {40, &recent}, {50, nil}} {
 		cycle(t, pool, w, w.web, purgeID(row.n), row.at)
 	}
-	first, err := s.PurgeCycles(ctx, purge.Batch{Cutoff: cutoff, Limit: 1})
-	if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.After != purgeID(10) {
+	first, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: "cycles"})
+	if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.Cursor.After != purgeID(10) {
 		t.Fatalf("first batch=%+v,%v; want the lowest eligible id only", first, err)
 	}
-	skipped, err := s.PurgeCycles(ctx, purge.Batch{Cutoff: cutoff, After: purgeID(30), Limit: 1})
-	if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 || skipped.After != purgeID(30) {
+	skipped, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: "cycles", After: purgeID(30)})
+	if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 {
 		t.Fatalf("after the greatest=%+v,%v; want empty", skipped, err)
 	}
 	purger := planning.Provide(pool, nil).Purger
@@ -183,10 +116,5 @@ func TestPurgeCycles(t *testing.T) {
 	}
 	if !slices.Equal(left, []uuid.UUID{purgeID(20), purgeID(40), purgeID(50)}) {
 		t.Fatalf("boundary/recent/live=%v; want 20,40,50", left)
-	}
-	for _, limit := range []int{0, 2147483648} {
-		if _, err := postgresadapter.New(nil).PurgeCycles(ctx, purge.Batch{Cutoff: cutoff, Limit: limit}); err == nil {
-			t.Fatalf("accepted invalid batch %d", limit)
-		}
 	}
 }

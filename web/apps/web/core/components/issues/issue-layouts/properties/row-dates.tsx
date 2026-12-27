@@ -13,7 +13,6 @@ import { getDate, renderFormattedPayloadDate } from "@nerve/utils";
 import { DateDropdown } from "@/components/dropdowns/date";
 import { DateRangeDropdown } from "@/components/dropdowns/date-range";
 import { useProjectState } from "@/hooks/store/use-project-state";
-import { usePlatformOS } from "@/hooks/use-platform-os";
 import { isDue } from "@/lib/today";
 import { RowControl, type RowPropertyProps } from "./row-property";
 
@@ -24,7 +23,6 @@ const inOne = (issue: Issue, shown: IIssueDisplayProperties) =>
 const RowDateRange = observer(function RowDateRange({ issue, disabled, change }: RowPropertyProps) {
   const { t } = useTranslation();
   const { getStateById } = useProjectState();
-  const { isMobile } = usePlatformOS();
   return (
     <RowControl>
       <DateRangeDropdown
@@ -46,7 +44,6 @@ const RowDateRange = observer(function RowDateRange({ issue, disabled, change }:
         buttonClassName={isDue(issue.target_date, getStateById(issue.state_id)?.group) ? "text-danger-primary" : ""}
         clearIconClassName="text-primary!"
         disabled={disabled}
-        renderByDefault={isMobile}
         showTooltip
         renderPlaceholder={false}
         customTooltipHeading={t("issue.date_range")}
@@ -59,7 +56,6 @@ const RowDateRange = observer(function RowDateRange({ issue, disabled, change }:
 export function RowStartDate(props: RowPropertyProps) {
   const { issue, shown, disabled, change } = props;
   const { t } = useTranslation();
-  const { isMobile } = usePlatformOS();
   if (inOne(issue, shown)) return <RowDateRange {...props} />;
   return (
     <RowControl>
@@ -72,7 +68,6 @@ export function RowStartDate(props: RowPropertyProps) {
         buttonVariant={issue.start_date ? "border-with-text" : "border-without-text"}
         optionsClassName="z-10"
         disabled={disabled}
-        renderByDefault={isMobile}
         showTooltip
         labelClassName="text-caption-sm-regular"
       />
@@ -84,7 +79,6 @@ export function RowStartDate(props: RowPropertyProps) {
 export const RowDueDate = observer(function RowDueDate({ issue, shown, disabled, change }: RowPropertyProps) {
   const { t } = useTranslation();
   const { getStateById } = useProjectState();
-  const { isMobile } = usePlatformOS();
   if (inOne(issue, shown)) return null;
   return (
     <RowControl>
@@ -99,7 +93,6 @@ export const RowDueDate = observer(function RowDueDate({ issue, shown, disabled,
         clearIconClassName="text-primary!"
         optionsClassName="z-10"
         disabled={disabled}
-        renderByDefault={isMobile}
         showTooltip
         labelClassName="text-caption-sm-regular"
       />

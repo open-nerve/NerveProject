@@ -9,7 +9,7 @@ import { Toast as BaseToast } from "@base-ui-components/react/toast";
 import { CloseOutline, InfoOutline, TickOutline, WarningTriangleOutline } from "@makeplane/propel/icons";
 // spinner
 import { CircularBarSpinner } from "../spinners/circular-bar-spinner";
-import { cn } from "../utils/classname";
+import { cn } from "@nerve/utils";
 
 export enum TOAST_TYPE {
   SUCCESS = "success",

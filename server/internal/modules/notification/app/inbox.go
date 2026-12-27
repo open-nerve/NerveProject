@@ -65,7 +65,7 @@ type NotificationView struct {
 // their order, none for none (spec 2.4, 2.6, R7): the work items their
 // changes name, asked for once with the projects of grants and only when
 // they name any, in the transaction ctx carries.
-func viewsOf(ctx context.Context, refs IssueRefs, reader uuid.UUID, grants []Grant, page []Notification) ([]NotificationView, error) {
+func viewsOf(ctx context.Context, refs IssueRefs, reader uuid.UUID, grants []shared.ProjectGrant, page []Notification) ([]NotificationView, error) {
 	data := make([]domain.Data, len(page))
 	for n, row := range page {
 		data[n] = row.Data

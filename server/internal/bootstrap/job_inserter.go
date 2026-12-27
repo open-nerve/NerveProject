@@ -6,12 +6,6 @@ import (
 
 	"github.com/riverqueue/river"
 
-	assetriver "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/river"
-	issueriver "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/river"
-	navigationriver "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/river"
-	notificationriver "github.com/open-nerve/NerveProject/server/internal/modules/notification/adapter/river"
-	planningriver "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/river"
-	webhookriver "github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 )
@@ -25,14 +19,7 @@ var errInserterRequiresTransaction = errors.New("job insert requires a transacti
 // that publishes it.
 type jobInserter struct{ client *jobs.Inserter }
 
-var (
-	_ issueriver.Inserter        = jobInserter{}
-	_ planningriver.Inserter     = jobInserter{}
-	_ assetriver.Inserter        = jobInserter{}
-	_ notificationriver.Inserter = jobInserter{}
-	_ navigationriver.Inserter   = jobInserter{}
-	_ webhookriver.Inserter      = jobInserter{}
-)
+func (i jobInserter) Enqueues(args river.JobArgs) { i.client.Enqueues(args) }
 
 func (i jobInserter) InsertTx(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) error {
 	tx, ok := postgres.Tx(ctx)

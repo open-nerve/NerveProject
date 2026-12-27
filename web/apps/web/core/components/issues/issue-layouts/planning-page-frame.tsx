@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { Fragment, type ReactNode } from "react";
+import { PageScrollArea } from "@/components/common/page-scroll-area";
 import { AppHeader } from "@/components/core/app-header";
-import { ContentWrapper } from "@/components/core/content-wrapper";
 import type { PlanningPageAddress, PlanningPageChrome } from "./planning-page-chrome";
 import { PlanningPageHeader } from "./planning-page-header";
 import { PlanningPageMobileHeader } from "./planning-page-mobile-header";
@@ -26,7 +26,7 @@ export function PlanningPageFrame({ chrome, children, ...address }: Props) {
           header={<PlanningPageHeader chrome={chrome} {...address} />}
           mobileHeader={<PlanningPageMobileHeader storeType={storeType} {...address} />}
         />
-        <ContentWrapper>{children}</ContentWrapper>
+        <PageScrollArea>{children}</PageScrollArea>
       </ActionsHost>
     </Fragment>
   );

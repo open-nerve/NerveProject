@@ -14,24 +14,23 @@ import { SideMenuExtension, SlashCommands } from "@/extensions";
 import type { EditorRefApi, IRichTextEditorProps } from "@/types";
 
 function RichTextEditor(props: IRichTextEditorProps) {
-  const { bubbleMenuEnabled = true, disabledExtensions, dragDropEnabled, extensions: externalExtensions } = props;
+  const { disabledExtensions, dragDropEnabled } = props;
 
   const extensions = useMemo(
     () => [
-      ...(externalExtensions ?? []),
       SideMenuExtension({
         dragDropEnabled: !!dragDropEnabled,
       }),
       ...(disabledExtensions.includes("slash-commands") ? [] : [SlashCommands({ disabledExtensions })]),
     ],
-    [dragDropEnabled, disabledExtensions, externalExtensions]
+    [dragDropEnabled, disabledExtensions]
   );
 
   return (
     <EditorWrapper {...props} extensions={extensions}>
       {(editor) => (
         <>
-          {editor && bubbleMenuEnabled && <EditorBubbleMenu editor={editor} />}
+          <EditorBubbleMenu editor={editor} />
           <BlockMenu editor={editor} />
         </>
       )}

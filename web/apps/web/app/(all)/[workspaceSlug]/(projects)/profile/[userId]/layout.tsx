@@ -8,10 +8,10 @@ import { Fragment } from "react";
 import { observer } from "mobx-react";
 import { Outlet } from "react-router";
 // components
-import { PROFILE_TABS, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { PROFILE_TABS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { AppHeader } from "@/components/core/app-header";
-import { ContentWrapper } from "@/components/core/content-wrapper";
+import { PageScrollArea } from "@/components/common/page-scroll-area";
 import { ProfileSidebar } from "@/components/profile/sidebar";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
@@ -27,14 +27,10 @@ function UseProfileLayout({ params }: Pick<Route.ComponentProps, "params">) {
   // router
   const { workspaceSlug, userId, profileViewId } = params;
   // store hooks
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { t } = useTranslation();
   // derived values
-  const isAuthorized = allowPermissions(
-    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-    EUserPermissionsLevel.WORKSPACE,
-    workspaceSlug
-  );
+  const isAuthorized = can("member_issue.list", workspaceSlug);
 
   const [windowWidth] = useSize();
   const isWideScreen = windowWidth >= 768;
@@ -52,7 +48,7 @@ function UseProfileLayout({ params }: Pick<Route.ComponentProps, "params">) {
             header={<UserProfileHeader currentTab={currentTab} showProfileIssuesFilter={showIssues} />}
             mobileHeader={showIssues && <ProfileIssuesMobileHeader />}
           />
-          <ContentWrapper>
+          <PageScrollArea>
             <div className="flex h-full w-full flex-row md:flex-col md:overflow-hidden">
               <div className="flex w-full flex-col md:h-full md:overflow-hidden">
                 <ProfileNavbar isAuthorized={!!isAuthorized} />
@@ -68,7 +64,7 @@ function UseProfileLayout({ params }: Pick<Route.ComponentProps, "params">) {
               </div>
               {!isWideScreen && <ProfileSidebar />}
             </div>
-          </ContentWrapper>
+          </PageScrollArea>
         </div>
         {isWideScreen && <ProfileSidebar />}
       </div>

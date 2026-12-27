@@ -6,9 +6,10 @@
 
 import { BoardOutline, CalendarOutline, ListOutline, TableOutline } from "@makeplane/propel/icons";
 import type { ISvgIcons } from "@nerve/propel/icons";
+import type { TIssueLayout } from "@nerve/types";
 import { EIssueLayoutTypes } from "@nerve/types";
 
-const ICONS: Record<EIssueLayoutTypes, typeof ListOutline> = {
+const ICONS: Record<TIssueLayout, typeof ListOutline> = {
   [EIssueLayoutTypes.LIST]: ListOutline,
   [EIssueLayoutTypes.KANBAN]: BoardOutline,
   [EIssueLayoutTypes.CALENDAR]: CalendarOutline,
@@ -19,7 +20,7 @@ export function IssueLayoutIcon({
   layout,
   size,
   ...props
-}: { layout: EIssueLayoutTypes; size?: number } & Omit<ISvgIcons, "width" | "height">) {
+}: { layout: TIssueLayout; size?: number } & Omit<ISvgIcons, "width" | "height">) {
   const Icon = ICONS[layout];
   return <Icon {...props} {...(size && { width: size, height: size })} />;
 }

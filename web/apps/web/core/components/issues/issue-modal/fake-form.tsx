@@ -44,7 +44,7 @@ vi.mock("@/hooks/store/user", () => ({
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.PROJECT }));
 vi.mock("@/hooks/use-issues-actions", () => ({
-  useIssuesActions: () => ({ createIssueAsGiven: create, updateIssue: update }),
+  useIssuesActions: () => ({ createIssueAsGiven: create, updateIssue: formUI.updates ? update : undefined }),
 }));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 vi.mock("./components/parent-tag", () => ({ IssueParentTag: () => null }));
@@ -82,8 +82,10 @@ vi.mock("@nerve/ui", async (original) => {
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
 
 export let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-export const formUI: { realDialogs: boolean; extra?: ComponentType } = {
+export const formUI: { realDialogs: boolean; updates: boolean; extra?: ComponentType } = {
   realDialogs: false,
+  /** Whether the list the form is opened from has an action that changes a work item. */
+  updates: true,
 };
 export let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -111,6 +113,7 @@ export const click = (name: string) => act(async () => button(name).click());
 export function useFormFixture({ realDialogs = false }: { realDialogs?: boolean } = {}) {
   beforeEach(async () => {
     formUI.realDialogs = realDialogs;
+    formUI.updates = true;
     formUI.extra = undefined;
     vi.useFakeTimers();
     if (realDialogs) vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
@@ -229,7 +232,7 @@ function Form({ overrides }: { overrides: Partial<IssueFormProps> }) {
       isCreateMoreToggleEnabled={false}
       onCreateMoreToggleChange={() => {}}
       onClose={close}
-      onSubmit={async () => {}}
+      onSubmit={async () => true}
       workspaceSlug="ws"
       projectId={null}
       isDraft={false}

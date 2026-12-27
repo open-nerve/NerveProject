@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { useRef, useState } from "react";
 import { matchPath, useNavigate } from "react-router";
 // nerve imports
 import type { Webhook } from "@nerve/api-client";
@@ -14,6 +13,7 @@ import { AlertModalCore } from "@nerve/ui";
 // hooks
 import { useWebhooks } from "@/hooks/store/use-webhooks";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
+import { useSending } from "@/hooks/use-sending";
 // lib
 import { followInSession } from "@/lib/in-session";
 import { idle, useRouterNow } from "@/lib/router-now";
@@ -47,8 +47,7 @@ export function DeleteWebhookModal(props: Props) {
   const { t } = useTranslation();
   const { deleteWebhook } = useWebhooks();
   const toastRefusal = useRefusalToast();
-  const [busy, setBusy] = useState(false);
-  const out = useRef(false);
+  const { sending, send } = useSending();
   const list = `/${workspaceSlug}/settings/webhooks`;
   // whether the router is now at rest on the webhook's page, whatever the page has drawn since (idle, M8 P5 spec
   // §2.11): by the router's own rule (matchPath, as its routes match), in any case and with any trailing slashes, never
@@ -62,11 +61,8 @@ export function DeleteWebhookModal(props: Props) {
     );
   };
 
-  const submit = async () => {
-    if (out.current) return;
-    out.current = true;
-    setBusy(true);
-    await followInSession(() => deleteWebhook(webhook), {
+  const submit = () =>
+    followInSession(() => deleteWebhook(webhook), {
       done: () => {
         if (!onItsPage()) return;
         setToast({
@@ -78,15 +74,12 @@ export function DeleteWebhookModal(props: Props) {
       },
       failed: toastRefusal,
     });
-    out.current = false;
-    setBusy(false);
-  };
 
   return (
     <AlertModalCore
       handleClose={onClose}
-      handleSubmit={() => void submit()}
-      isSubmitting={busy}
+      handleSubmit={() => void send(submit)}
+      isSubmitting={sending}
       isOpen={isOpen}
       title={t("workspace_settings.settings.webhooks.delete.title")}
       content={t("workspace_settings.settings.webhooks.delete.body")}

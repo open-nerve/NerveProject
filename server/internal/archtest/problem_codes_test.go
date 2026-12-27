@@ -9,6 +9,7 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -63,6 +64,27 @@ func TestProblemCodesFileIsTheSources(t *testing.T) {
 	}
 	if !bytes.Equal(file, source.Bytes()) {
 		t.Errorf("%s is not what the source says of the problem codes: run make gen. The source says:\n%s", problemCodesPath, source.Bytes())
+	}
+}
+
+// TestANotFoundSaysOneThing holds a 404's code to one sentence. Modules do
+// not import each other, so each that answers another's 404, as
+// workspace.not_found, says its code and its sentence itself: a change of the
+// sentence in one of them is a change in all. Another code may say on purpose
+// what stands in the way each time, as planning.archived does.
+func TestANotFoundSaysOneThing(t *testing.T) {
+	checked := 0
+	for code, c := range sourceProblemCodes(t) {
+		if c.Status != http.StatusNotFound || len(c.Details) == 0 {
+			continue
+		}
+		checked++
+		if len(c.Details) > 1 {
+			t.Errorf("%s says %q: one sentence for one code", code, c.Details)
+		}
+	}
+	if checked < 15 {
+		t.Errorf("met %d not-found codes with a sentence: the rule checks nothing", checked)
 	}
 }
 

@@ -16,14 +16,15 @@ func (h handler) ListIssues(ctx context.Context, req gen.ListIssuesRequestObject
 	if err != nil {
 		return nil, err
 	}
-	grouped := req.Params.GroupBy != nil && req.Params.GroupKey == nil
-	lanes := req.Params.SubGroupBy != nil
-	return gen.ListIssues200JSONResponse(listPage(page, grouped, lanes)), nil
+	return gen.ListIssues200JSONResponse(listPage(page)), nil
 }
 
-func listPage(page app.IssueListPage, grouped, lanes bool) gen.IssueListPage {
-	out := gen.IssueListPage{Total: page.Total}
-	if !grouped {
+// listPage is page in its shape, a list's rows or its groups, with or without
+// lanes, as page has them.
+func listPage(page app.IssueListPage) gen.IssueListPage {
+	out := gen.IssueListPage{Total: page.Total, ListTotal: page.WholeTotal}
+	lanes := page.SubgroupTotals != nil
+	if page.Groups == nil {
 		data := listIssueRows(page.Data)
 		out.Data, out.NextCursor = &data, listCursor(page.NextCursor)
 		return out
@@ -58,7 +59,7 @@ func listCursor(cursor string) nullable.Nullable[string] {
 	}
 	return nullable.NewNullableWithValue(cursor)
 }
-func listIssueRows(items []domain.Issue) []gen.Issue {
+func listIssueRows(items []domain.IssueSummary) []gen.Issue {
 	data := make([]gen.Issue, len(items))
 	for n, item := range items {
 		data[n] = issueRow(item)

@@ -4,14 +4,11 @@
  * See the LICENSE file for details.
  */
 
-import React, { useState } from "react";
-import { observer } from "mobx-react";
-import { useTranslation } from "@nerve/i18n";
-// nerve imports
 import { STATE_GROUPS } from "@nerve/constants";
+import { useTranslation } from "@nerve/i18n";
 import { StateGroupIcon } from "@nerve/propel/icons";
 // components
-import { FilterHeader, FilterOption } from "@/components/common/filter-menu";
+import { FilterSection } from "@/components/common/filter-menu";
 
 type Props = {
   appliedFilters: string[] | null;
@@ -19,61 +16,21 @@ type Props = {
   searchQuery: string;
 };
 
-export const FilterStateGroup = observer(function FilterStateGroup(props: Props) {
-  const { appliedFilters, handleUpdate, searchQuery } = props;
+export function FilterStateGroup({ appliedFilters, handleUpdate, searchQuery }: Props) {
   const { t } = useTranslation();
 
-  const [itemsToRender, setItemsToRender] = useState(5);
-  const [previewEnabled, setPreviewEnabled] = useState(true);
-
-  const appliedFiltersCount = appliedFilters?.length ?? 0;
-
-  const filteredOptions = Object.values(STATE_GROUPS).filter((group) =>
-    t(group.i18n_label).toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const handleViewToggle = () => {
-    if (!filteredOptions) return;
-
-    if (itemsToRender === filteredOptions.length) setItemsToRender(5);
-    else setItemsToRender(filteredOptions.length);
-  };
-
   return (
-    <>
-      <FilterHeader
-        title={`${t("common.state_group")}${appliedFiltersCount > 0 ? ` (${appliedFiltersCount})` : ""}`}
-        isPreviewEnabled={previewEnabled}
-        handleIsPreviewEnabled={() => setPreviewEnabled(!previewEnabled)}
-      />
-      {previewEnabled && (
-        <div>
-          {filteredOptions.length > 0 ? (
-            <>
-              {filteredOptions.slice(0, itemsToRender).map((stateGroup) => (
-                <FilterOption
-                  key={stateGroup.key}
-                  isChecked={!!appliedFilters?.includes(stateGroup.key)}
-                  onClick={() => handleUpdate(stateGroup.key)}
-                  icon={<StateGroupIcon stateGroup={stateGroup.key} />}
-                  title={t(stateGroup.i18n_label)}
-                />
-              ))}
-              {filteredOptions.length > 5 && (
-                <button
-                  type="button"
-                  className="ml-8 text-11 font-medium text-accent-primary"
-                  onClick={handleViewToggle}
-                >
-                  {itemsToRender === filteredOptions.length ? t("common.view_less") : t("common.view_all")}
-                </button>
-              )}
-            </>
-          ) : (
-            <p className="text-11 text-placeholder italic">{t("common.search.no_matches_found")}</p>
-          )}
-        </div>
-      )}
-    </>
+    <FilterSection
+      title={t("common.state_group")}
+      chosen={appliedFilters?.length ?? 0}
+      searchQuery={searchQuery}
+      options={Object.values(STATE_GROUPS).map(({ key, i18n_label }) => ({
+        key,
+        label: t(i18n_label),
+        icon: <StateGroupIcon stateGroup={key} />,
+        checked: !!appliedFilters?.includes(key),
+        pick: () => handleUpdate(key),
+      }))}
+    />
   );
-});
+}

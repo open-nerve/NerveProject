@@ -41,7 +41,7 @@ func TestIssueGroups(t *testing.T) {
 	}{{"label_id", []string{l.String(), c.String(), "none"}}, {"assignee_id", []string{a.String(), b.String(), "none"}}} {
 		t.Run(string(tc.field), func(t *testing.T) {
 			in.Query.GroupBy = tc.field
-			rows, err := s.Groups(context.Background(), in)
+			rows, err := s.List(context.Background(), in)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -84,7 +84,7 @@ func TestIssueGroups(t *testing.T) {
 		checkGroupPages(t, s, in, ids[:2], 2)
 		missing := uuid.NewV7().String()
 		in.Query.GroupKey = &missing
-		rows, err := s.Groups(context.Background(), in)
+		rows, err := s.List(context.Background(), in)
 		if err != nil || len(rows) != 0 {
 			t.Fatalf("absent group %+v %v", rows, err)
 		}
@@ -120,7 +120,7 @@ func TestIssueGroupKeyOrder(t *testing.T) {
 	}{{"priority", priorities}, {"state_group", states}, {"state_id", stateKeys}, {"target_date", []string{"2025-01-01", "2026-02-01", "2026-03-01", "none"}}, {"created_by_id", []string{a.String(), "none"}}, {"project_id", []string{p.id.String()}}} {
 		t.Run(string(tc.field), func(t *testing.T) {
 			in.Query.GroupBy = tc.field
-			rows, err := s.Groups(context.Background(), in)
+			rows, err := s.List(context.Background(), in)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -172,14 +172,12 @@ func TestIssueGroupPrecision(t *testing.T) {
 
 // Each step goes through the public canonical cursor, checks the lookahead,
 // and compares fixed IDs rather than using the production ordering algorithm.
-func checkGroupPages(t *testing.T, s interface {
-	Groups(context.Context, app.ListRead) ([]app.ListRecord, error)
-}, in app.ListRead, want []uuid.UUID, total int64) {
+func checkGroupPages(t *testing.T, s app.ListRows, in app.ListRead, want []uuid.UUID, total int64) {
 	t.Helper()
 	in.Query.Limit = 1
 	in.Query.Cursor = nil
 	for n, id := range want {
-		rows, err := s.Groups(context.Background(), in)
+		rows, err := s.List(context.Background(), in)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -199,7 +197,7 @@ func checkGroupPages(t *testing.T, s interface {
 		}
 		in.Query.Cursor = &c
 	}
-	rows, err := s.Groups(context.Background(), in)
+	rows, err := s.List(context.Background(), in)
 	if err != nil || len(rows) != 0 {
 		t.Fatalf("past end %+v %v", rows, err)
 	}

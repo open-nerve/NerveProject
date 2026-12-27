@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { TFilterConditionNode, TFilterValue, TWorkItemFilterProperty } from "@nerve/types";
+import type { TFilterCondition, TFilterValue, TWorkItemFilterProperty } from "@nerve/types";
 import { toFilterArray } from "@nerve/utils";
 import { useCycles } from "@/hooks/store/use-cycles";
 import { useModules } from "@/hooks/store/use-modules";
@@ -9,7 +9,7 @@ import { useUnchanged } from "@/hooks/use-unchanged";
 import { listWordOn } from "@/lib/planning-switch";
 
 /** A condition of a list's filter: the values it holds of a cycle or a module stay options, by their names. */
-export type TPlanningFilterCondition = TFilterConditionNode<TWorkItemFilterProperty, TFilterValue>;
+export type TPlanningFilterCondition = TFilterCondition<TWorkItemFilterProperty, TFilterValue>;
 
 type Props = {
   workspaceSlug: string;

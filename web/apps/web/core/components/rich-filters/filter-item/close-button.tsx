@@ -9,12 +9,12 @@ import { observer } from "mobx-react";
 // nerve imports
 import { CloseOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
-import type { IFilterInstance } from "@nerve/shared-state";
+import type { FilterInstance } from "@nerve/shared-state";
 import type { TExternalFilter, TFilterProperty } from "@nerve/types";
 
 interface FilterItemCloseButtonProps<P extends TFilterProperty, E extends TExternalFilter> {
   conditionId: string;
-  filter: IFilterInstance<P, E>;
+  filter: FilterInstance<P, E>;
 }
 
 export const FilterItemCloseButton = observer(function FilterItemCloseButton<

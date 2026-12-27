@@ -3,6 +3,7 @@ package postgresadapter
 import (
 	"context"
 	"errors"
+	"fmt"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -19,7 +20,7 @@ func (s *Store) LatestActivity(ctx context.Context, issueID uuid.UUID) (app.Acti
 		return app.ActivityRecord{}, false, nil
 	}
 	if err != nil {
-		return app.ActivityRecord{}, false, err
+		return app.ActivityRecord{}, false, fmt.Errorf("read the latest activity of work item %s: %w", issueID, err)
 	}
 	return app.ActivityRecord{ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, IssueID: r.IssueID, ActorID: r.ActorID,
 		Activity: domain.Activity{Field: r.Field, Verb: domain.Verb(r.Verb), OldValue: r.OldValue, NewValue: r.NewValue,
@@ -28,5 +29,8 @@ func (s *Store) LatestActivity(ctx context.Context, issueID uuid.UUID) (app.Acti
 
 // MergeDescriptionActivity moves an existing description row to a later save: its time and its audit.
 func (s *Store) MergeDescriptionActivity(ctx context.Context, m app.DescriptionActivityMerge) error {
-	return s.queries(ctx).MergeDescriptionActivity(ctx, gen.MergeDescriptionActivityParams{ID: m.ID, By: m.By, At: m.At})
+	if err := s.queries(ctx).MergeDescriptionActivity(ctx, gen.MergeDescriptionActivityParams{ID: m.ID, By: m.By, At: m.At}); err != nil {
+		return fmt.Errorf("move description activity %s to a later save: %w", m.ID, err)
+	}
+	return nil
 }

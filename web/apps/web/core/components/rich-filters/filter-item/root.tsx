@@ -8,13 +8,13 @@ import React from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 // nerve imports
-import type { IFilterInstance } from "@nerve/shared-state";
+import type { FilterInstance } from "@nerve/shared-state";
 import type {
   SingleOrArray,
   TExternalFilter,
   TFilterProperty,
   TFilterValue,
-  TFilterConditionNode,
+  TFilterCondition,
   TSupportedOperators,
 } from "@nerve/types";
 import { CustomSearchSelect } from "@nerve/ui";
@@ -29,8 +29,8 @@ import { FilterItemLoader } from "./loader";
 import { FilterItemProperty } from "./property";
 
 export interface IFilterItemProps<P extends TFilterProperty, E extends TExternalFilter> {
-  condition: TFilterConditionNode<P, TFilterValue>;
-  filter: IFilterInstance<P, E>;
+  condition: TFilterCondition<P, TFilterValue>;
+  filter: FilterInstance<P, E>;
   isDisabled?: boolean;
   showTransition?: boolean;
 }

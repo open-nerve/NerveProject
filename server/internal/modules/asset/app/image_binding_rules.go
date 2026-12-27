@@ -43,7 +43,7 @@ func checkImageBindings(request ImageBindingRequest, rows map[uuid.UUID]domain.A
 		}
 		row, ok := rows[*change.NextID]
 		if !ok || row.DeletedAt != nil || row.Placement != imagePlacement(request.Host, request.Host.ApplicantID) ||
-			row.CreatedAt.Before(at.Add(-7*24*time.Hour)) {
+			row.CreatedAt.Before(at.Add(-domain.UnboundRetention)) {
 			return domain.ErrAssetNotFound
 		}
 	}
@@ -74,7 +74,7 @@ func checkImageBindings(request ImageBindingRequest, rows map[uuid.UUID]domain.A
 	for _, change := range request.Changes {
 		if change.NextID != nil && !sameImageID(change.CurrentID, change.NextID) {
 			row := rows[*change.NextID]
-			if !row.Uploaded || row.Metadata.Final == nil || row.Metadata.Final.Phase != domain.ObjectActive {
+			if !row.Published() {
 				return domain.ErrAssetNotUploaded
 			}
 		}

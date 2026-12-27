@@ -19,7 +19,7 @@ import darkLabelAsset from "@/app/assets/empty-state/active-cycle/label-dark.web
 import lightLabelAsset from "@/app/assets/empty-state/active-cycle/label-light.webp?url";
 // components
 import { AssigneeStats, LabelStats, useDistributionRows } from "@/components/core/sidebar/distribution-stats";
-import { SimpleEmptyState } from "@/components/empty-state/simple-empty-state-root";
+import { SimpleEmptyState } from "@/components/empty-state/simple-empty-state";
 // hooks
 import { useLocalStorage } from "@nerve/hooks";
 // local imports

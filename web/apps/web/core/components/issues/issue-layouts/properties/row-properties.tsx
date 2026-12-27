@@ -12,7 +12,6 @@ import { MemberDropdown } from "@/components/dropdowns/member/dropdown";
 import { PriorityDropdown } from "@/components/dropdowns/priority";
 import { StateDropdown } from "@/components/dropdowns/state/dropdown";
 import { useSetChangesOut } from "@/components/issues/use-set-changes-out";
-import { usePlatformOS } from "@/hooks/use-platform-os";
 import { setChange } from "@/lib/set-change";
 import { IssuePropertyLabels } from "./labels";
 import { RowAttachments, RowLinks, RowSubWorkItems } from "./row-counts";
@@ -21,7 +20,6 @@ import { RowCycle, RowModules } from "./row-planning-properties";
 import { RowControl, type RowPropertyProps } from "./row-property";
 
 function RowState({ issue, disabled, change }: RowPropertyProps) {
-  const { isMobile } = usePlatformOS();
   return (
     <RowControl>
       <StateDropdown
@@ -31,7 +29,6 @@ function RowState({ issue, disabled, change }: RowPropertyProps) {
         projectId={issue.project_id}
         disabled={disabled}
         buttonVariant="border-with-text"
-        renderByDefault={isMobile}
         showTooltip
       />
     </RowControl>
@@ -39,7 +36,6 @@ function RowState({ issue, disabled, change }: RowPropertyProps) {
 }
 
 function RowPriority({ issue, disabled, change }: RowPropertyProps) {
-  const { isMobile } = usePlatformOS();
   return (
     <RowControl>
       <PriorityDropdown
@@ -47,7 +43,6 @@ function RowPriority({ issue, disabled, change }: RowPropertyProps) {
         onChange={(priority) => change({ priority })}
         disabled={disabled}
         buttonVariant="border-without-text"
-        renderByDefault={isMobile}
         showTooltip
       />
     </RowControl>
@@ -56,7 +51,6 @@ function RowPriority({ issue, disabled, change }: RowPropertyProps) {
 
 const RowAssignees = observer(function RowAssignees({ issue, disabled, change }: RowPropertyProps) {
   const { t } = useTranslation();
-  const { isMobile } = usePlatformOS();
   const changing = useSetChangesOut(issue.id);
   const assigned = issue.assignee_ids.length > 0;
   return (
@@ -74,14 +68,12 @@ const RowAssignees = observer(function RowAssignees({ issue, disabled, change }:
         placeholder={t("common.assignees")}
         optionsClassName="z-10"
         tooltipContent=""
-        renderByDefault={isMobile}
       />
     </RowControl>
   );
 });
 
 const RowLabels = observer(function RowLabels({ issue, disabled, send }: RowPropertyProps) {
-  const { isMobile } = usePlatformOS();
   const changing = useSetChangesOut(issue.id);
   return (
     <RowControl className="max-w-full">
@@ -93,7 +85,6 @@ const RowLabels = observer(function RowLabels({ issue, disabled, send }: RowProp
         // the picker waits for its change, and keeps what was typed in it if that is refused
         onChange={(ids) => send({ labels: setChange(issue.label_ids, ids) })}
         disabled={disabled}
-        renderByDefault={isMobile}
         hideDropdownArrow
         maxRender={3}
       />

@@ -14,7 +14,7 @@ import { Loader } from "@nerve/ui";
 // assets
 import emptyView from "@/app/assets/empty-state/view.svg?url";
 // components
-import { EmptyState } from "@/components/common/empty-state";
+import { NotFoundState } from "@/components/empty-state/not-found-state";
 import { PageHead } from "@/components/core/page-title";
 import { WorkspaceViewLayoutRoot } from "@/components/issues/issue-layouts/roots/workspace-view-layout-root";
 import { ReadFailure } from "@/components/common/read-failure";
@@ -124,7 +124,7 @@ function ViewNotFound({ workspaceSlug }: { workspaceSlug: string }) {
   // nerve hooks
   const { t } = useTranslation();
   return (
-    <EmptyState
+    <NotFoundState
       image={emptyView}
       title={t("workspace_views.not_found.title")}
       description={t("workspace_views.not_found.description")}

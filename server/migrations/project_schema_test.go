@@ -124,7 +124,7 @@ func TestProjectChecksRejectCounterexamples(t *testing.T) {
 	}
 	// What the domain writes, and the edges of each rule, all accepted: the
 	// four logo_props values of 4.6 and the web app's create body, an emoji
-	// in use (core/components/projects/create/utils.ts:14-19); a name with a
+	// in use (core/components/project/create/utils.ts:14-19); a name with a
 	// backslash (the CHECK's \| is the bar, not a backslash); the upper-case
 	// letters of the identifier's set; every state group.
 	for _, stmt := range []string{

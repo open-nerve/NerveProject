@@ -10,7 +10,6 @@ import { computedFn } from "mobx-utils";
 // nerve imports
 import type {
   ApiClient,
-  Workspace,
   WorkspaceInvitation,
   WorkspaceInvitationUpdate,
   WorkspaceInvitationsCreate,
@@ -21,6 +20,7 @@ import type {
 import { oneAtATime } from "@/lib/one-at-a-time";
 import type { Change } from "@/lib/reconciled";
 import { ReconciledByKey, dropped, prepended, replaced } from "@/lib/reconciled";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 // services
 import { WorkspaceInvitationsService } from "@/services/workspace/workspace-invitations.service";
 import { WorkspaceMembersService } from "@/services/workspace/workspace-members.service";
@@ -49,10 +49,8 @@ export interface IWorkspaceMemberStore {
   getSearchedWorkspaceInvitationIds: (workspaceSlug: string, searchQuery: string) => string[] | undefined;
   getWorkspaceInvitationDetails: (workspaceSlug: string, invitationId: string) => WorkspaceInvitation | undefined;
   // fetch actions
-  fetchWorkspaceMembers: (workspace: Pick<Workspace, "id" | "slug">) => Promise<Memberships | undefined>;
-  fetchWorkspaceMemberInvitations: (
-    workspace: Pick<Workspace, "id" | "slug">
-  ) => Promise<WorkspaceInvitation[] | undefined>;
+  fetchWorkspaceMembers: (workspace: WorkspaceRef) => Promise<Memberships | undefined>;
+  fetchWorkspaceMemberInvitations: (workspace: WorkspaceRef) => Promise<WorkspaceInvitation[] | undefined>;
   // crud actions
   updateMember: (workspaceSlug: string, userId: string, data: WorkspaceMemberUpdate) => Promise<WorkspaceMember>;
   removeMemberFromWorkspace: (workspaceSlug: string, userId: string) => Promise<void>;
@@ -207,7 +205,7 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
    * cut (Reconciled.fetch).
    * @returns {Promise<Memberships | undefined>}
    */
-  fetchWorkspaceMembers = (workspace: Pick<Workspace, "id" | "slug">): Promise<Memberships | undefined> =>
+  fetchWorkspaceMembers = (workspace: WorkspaceRef): Promise<Memberships | undefined> =>
     this._rootStore.observeProfileRead({ kind: "member", id: workspace.id }, async () => {
       const memberships = await this.members.fetch(workspace.id, async () => {
         const listed = await this.service.list(workspace.slug);
@@ -264,9 +262,7 @@ export class WorkspaceMemberStore implements IWorkspaceMemberStore {
    * a change of session cut (Reconciled.fetch)
    * @returns {Promise<WorkspaceInvitation[] | undefined>}
    */
-  fetchWorkspaceMemberInvitations = (
-    workspace: Pick<Workspace, "id" | "slug">
-  ): Promise<WorkspaceInvitation[] | undefined> =>
+  fetchWorkspaceMemberInvitations = (workspace: WorkspaceRef): Promise<WorkspaceInvitation[] | undefined> =>
     this.invitations.fetch(workspace.id, () => this.invitationsService.list(workspace.slug));
 
   /**

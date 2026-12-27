@@ -94,7 +94,11 @@ export class IssueStore {
       // Publish content and its proof atomically; a rejected older answer keeps both.
       if (change.after && selected !== held) this.permissionProof.set(change.id, permission);
     });
-    if (change.after === null) this.root.verification.deleted(change.id);
+    if (change.after !== null) return;
+    this.root.verification.deleted(change.id);
+    // The peek at it has nothing left to show, wherever it was deleted from.
+    const { issueDetail } = this.root;
+    if (issueDetail.getIsIssuePeeked(change.id)) issueDetail.setPeekIssue(undefined);
   }
   /**
    * An ancestor of the item was deleted, by the parents this tab holds, which another's move may have outdated: it is

@@ -31,11 +31,11 @@ func TestListRecentVisitsSheSees(t *testing.T) {
 	gone := uuid.NewV7()
 	for _, tt := range []struct {
 		name   string
-		grants []app.ProjectGrant
+		grants []shared.ProjectGrant
 		listed []int
 	}{
-		{"she reads web and attic", []app.ProjectGrant{{ProjectID: web}, {ProjectID: attic}}, []int{0, 1, 2, 4, 5}},
-		{"she sees only her own in web", []app.ProjectGrant{{ProjectID: web, OwnOnly: true}, {ProjectID: attic}}, []int{1, 2, 4, 5}},
+		{"she reads web and attic", []shared.ProjectGrant{{ProjectID: web}, {ProjectID: attic}}, []int{0, 1, 2, 4, 5}},
+		{"she sees only her own in web", []shared.ProjectGrant{{ProjectID: web, OwnOnly: true}, {ProjectID: attic}}, []int{1, 2, 4, 5}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := newRecents()

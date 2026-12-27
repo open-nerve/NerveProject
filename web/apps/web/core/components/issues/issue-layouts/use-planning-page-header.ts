@@ -1,5 +1,4 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import type { PlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { useIssues } from "@/hooks/store/use-issues";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -35,20 +34,13 @@ export function usePlanningPageHeader(
 ): PlanningPageHeader {
   const { domain, useListState } = PLANNING_PAGE_LAYOUTS[storeType];
   const { issues, issuesFilter } = useIssues(storeType);
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { held, joinable } = useListState();
   const { listed } = usePlanningReads(workspaceSlug, projectId, domain);
   const shown = listed && held;
   return {
     count: shown ? issues.pageTotal(workspaceSlug, { projectID: projectId, entityID: entityId }) : undefined,
     preferencesShown: shown && issuesFilter.getIssueFilters(entityId) !== undefined,
-    canCreate:
-      joinable &&
-      allowPermissions(
-        [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-        EUserPermissionsLevel.PROJECT,
-        workspaceSlug,
-        projectId
-      ),
+    canCreate: joinable && can("issue.create", workspaceSlug, projectId),
   };
 }

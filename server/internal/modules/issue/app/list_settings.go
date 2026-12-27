@@ -67,14 +67,14 @@ func (s savedSettings) validate(filters map[string][]string, display *shared.Lis
 			refuse("filters." + key)
 			continue
 		}
-		values := filters[key]
+		values, date := filters[key], key == "start_date" || key == "target_date"
 		for i, value := range values {
-			allowed := domain.ListFilterValueAllowed(key, value)
-			if (key == "start_date" || key == "target_date") && value == "none" && len(values) > 1 {
-				allowed = false
-			}
-			if !allowed {
-				refuse(fmt.Sprintf("filters.%s[%d]", key, i))
+			place := fmt.Sprintf("filters.%s[%d]", key, i)
+			switch allowed := domain.ListFilterValueAllowed(key, value); {
+			case date && !allowed:
+				found = append(found, domain.UnreadableDate(place))
+			case !allowed || date && value == "none" && len(values) > 1:
+				refuse(place)
 			}
 		}
 	}

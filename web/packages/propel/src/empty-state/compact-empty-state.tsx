@@ -4,9 +4,8 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
 import { Button } from "../button/button";
-import { cn } from "../utils/classname";
+import { cn } from "@nerve/utils";
 import { getCompactAsset } from "./assets/asset-registry";
 import type { CompactAssetType } from "./assets/asset-types";
 import type { BaseEmptyStateCommonProps } from "./types";

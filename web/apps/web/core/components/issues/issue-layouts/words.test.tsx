@@ -27,7 +27,7 @@ vi.mock("@makeplane/propel/components/tooltip", () => import("@/lib/fake-control
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectIdentifierById: () => undefined }) }));
 vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => ({ getStateById: () => undefined }) }));
 vi.mock("@/hooks/store/user", () => ({
-  useUserPermissions: () => ({ allowPermissions: () => true }),
+  useUserPermissions: () => ({ can: () => true }),
   useUserProfile: () => ({ data: undefined }),
 }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({

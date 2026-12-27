@@ -21,7 +21,7 @@ import (
 
 func localClient(t *testing.T) *outbound.Client {
 	t.Helper()
-	c, err := outbound.New(outbound.Options{AllowCIDRs: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}, Version: "crawler-test"})
+	c, err := outbound.New(outbound.Options{AllowCIDRs: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}, UserAgent: "Nerve/crawler-test"})
 	if err != nil {
 		t.Fatal(err)
 	}

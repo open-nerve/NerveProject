@@ -4,10 +4,10 @@ import type { ApiClient, CommentReaction, IssueCommentPage } from "@nerve/api-cl
 import { FakeNerve, json, noContent, problem, type Endpoint } from "@/lib/auth/fake-nerve";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { issueCommentOf, issueReactionOf, issueActivityOf, requestedIssue } from "@/store/issue/fake-issues";
-import { IssueCommentService } from "./issue_comment.service";
-import { IssueActivityService } from "./issue_activity.service";
-import { IssueReactionService } from "./issue_reaction.service";
-import { WorkItemVersionService } from "./work_item_version.service";
+import { IssueCommentService } from "./issue-comment.service";
+import { IssueActivityService } from "./issue-activity.service";
+import { IssueReactionService } from "./issue-reaction.service";
+import { WorkItemVersionService } from "./work-item-version.service";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());

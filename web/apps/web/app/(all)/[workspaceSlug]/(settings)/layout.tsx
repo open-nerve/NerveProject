@@ -7,7 +7,7 @@
 import { Outlet } from "react-router";
 // components
 import { RegionErrorBoundary } from "@/components/common/region-error-boundary";
-import { ContentWrapper } from "@/components/core/content-wrapper";
+import { PageScrollArea } from "@/components/common/page-scroll-area";
 import { ProjectsAppPowerKProvider } from "@/components/power-k/projects-app-provider";
 
 export default function SettingsLayout() {
@@ -19,13 +19,13 @@ export default function SettingsLayout() {
       <div className="relative flex size-full overflow-hidden rounded-lg border border-subtle">
         <main className="relative flex size-full flex-col overflow-hidden">
           {/* Content */}
-          <ContentWrapper className="w-full bg-surface-1 md:flex">
+          <PageScrollArea className="w-full bg-surface-1 md:flex">
             <div className="size-full overflow-hidden">
               <RegionErrorBoundary>
                 <Outlet />
               </RegionErrorBoundary>
             </div>
-          </ContentWrapper>
+          </PageScrollArea>
         </main>
       </div>
     </>

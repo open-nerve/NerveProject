@@ -19,6 +19,7 @@ import type {
   Workspace,
 } from "@nerve/api-client";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 import { fakeRoot, withoutImageObservation } from "@/store/fake-root";
 import { FavoriteStore } from "@/store/favorites/favorite.store";
 import type { IMemberRootStore } from "@/store/member";
@@ -226,12 +227,7 @@ export function loadProjectMembers(
 }
 
 /** The store fetches the workspace's projects that are not archived, and nerve lists these. */
-export function loadProjects(
-  nerve: FakeNerve,
-  store: IProjectStore,
-  workspace: Pick<Workspace, "id" | "slug">,
-  projects: Project[]
-) {
+export function loadProjects(nerve: FakeNerve, store: IProjectStore, workspace: WorkspaceRef, projects: Project[]) {
   return answered(
     nerve,
     () => store.fetchProjects(workspace),
@@ -245,7 +241,7 @@ export function loadProjects(
 export function loadArchivedProjects(
   nerve: FakeNerve,
   store: IProjectStore,
-  workspace: Pick<Workspace, "id" | "slug">,
+  workspace: WorkspaceRef,
   projects: Project[]
 ) {
   return answered(

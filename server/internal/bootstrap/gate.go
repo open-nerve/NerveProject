@@ -9,6 +9,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	platformgate "github.com/open-nerve/NerveProject/server/internal/platform/gate"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -44,4 +45,16 @@ func (g writeGate) Enter(ctx context.Context, projectIDs ...uuid.UUID) (func(), 
 		return nil, fmt.Errorf("%w (the project's write gate: %w)", shared.ServerBusy(busyRetry), err)
 	}
 	return leave, err
+}
+
+// outermostGate is the write gate for a write that must begin its own
+// transaction, as an asset's and a project image's do: inside another's it
+// would wait at the gate with a connection and locks in hand.
+type outermostGate struct{ gate writeGate }
+
+func (g outermostGate) Enter(ctx context.Context, projectIDs ...uuid.UUID) (func(), error) {
+	if _, nested := postgres.Tx(ctx); nested {
+		return nil, errors.New("a write of an asset or an image cannot join an existing transaction")
+	}
+	return g.gate.Enter(ctx, projectIDs...)
 }

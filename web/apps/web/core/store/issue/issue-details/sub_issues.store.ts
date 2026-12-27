@@ -7,7 +7,7 @@ import type { ConfirmedIssueChange } from "@/lib/issue-list/paged-groups.changes
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { IssueReadToken, IssueWriteScope } from "../root.store";
 import { IssueResources } from "./resources";
-import type { DetailResource } from "./resource";
+import { readIssuesAgain, type Turn } from "./change";
 import type { IIssueDetail } from "./root.store";
 import { WorkItemSubIssueFiltersStore } from "./sub_issues_filter.store";
 
@@ -97,64 +97,51 @@ export class IssueSubIssuesStore {
     if (!value) throw new SessionChangedError();
     return value;
   }
-  private refresh(
-    resource: DetailResource<string[]>,
-    ids: string[],
-    scope: IssueWriteScope,
-    token: IssueReadToken,
-    reread?: () => Promise<unknown>
-  ) {
-    return resource.refreshAfterConfirmation(async () => {
-      this.root.assertPermitted(token, scope);
-      // Start all endpoint reads so every affected list is marked stale even if one read fails.
-      const results = await Promise.allSettled(
-        [...new Set(ids)].map((id) => this.root.issues.refreshAuthoritative(id, { afterWrite: true }))
-      );
-      this.root.assertPermitted(token, scope);
-      const failed = results.find((result) => result.status === "rejected");
-      if (failed?.status === "rejected") throw failed.reason;
-      await this.states(scope.projectID);
-      if (reread) await reread();
-    }, token);
+  /** Reads the parents again, whose counts nerve's answer does not tell, and what reread reads besides. */
+  private async rereadParents(ids: string[], turn: Turn<string[]>, reread?: () => Promise<unknown>): Promise<void> {
+    await readIssuesAgain(this.root, ids, turn);
+    await this.states(turn.scope.projectID);
+    await reread?.();
   }
-  createSubIssues = async (ws: string, project: string, parentID: string, ids: string[]): Promise<void> =>
-    this.root.writes.enqueueIssueChanges(
-      [parentID, ...ids],
-      async (answered) => {
-        const resource = this.resources.entry(ws, project, parentID);
-        const scope = this.root.scope(ws, project);
-        const token = this.root.captureRead();
-        const oldParents = ids.flatMap((id) => {
-          const old = this.root.issues.getIssueById(id)?.parent_id;
-          return old ? [old] : [];
-        });
-        const answer = await this.root.detailApi.addSubIssues(parentID, { sub_issue_ids: ids }).finally(answered);
-        this.accept(answer.data, parentID, scope, token);
-        // A batch answer does not contain the previous parent/version. Do not guess its list projection.
-        this.root.markScopeListsStale(scope);
-        const confirmedIDs = answer.data.map((child) => child.id);
-        resource.receive(confirmedIDs, token, (held, incoming) => [...new Set([...(held ?? []), ...incoming])]);
-        for (const old of oldParents)
-          if (old !== parentID)
-            this.resources.get(old)?.confirm((held) => held.filter((id) => !confirmedIDs.includes(id)), token);
-        await this.refresh(
-          resource,
-          [parentID, ...oldParents],
-          scope,
-          token,
+  createSubIssues = async (ws: string, project: string, parentID: string, ids: string[]): Promise<void> => {
+    let children: (() => Promise<unknown>) | undefined;
+    await this.resources.change(
+      ws,
+      project,
+      parentID,
+      {
+        send: async () => {
+          const oldParents = ids.flatMap((id) => {
+            const old = this.root.issues.getIssueById(id)?.parent_id;
+            return old ? [old] : [];
+          });
+          const answer = await this.root.detailApi.addSubIssues(parentID, { sub_issue_ids: ids });
+          return { children: answer.data, oldParents };
+        },
+        land: (answer, { resource, scope, token }) => {
+          this.accept(answer.children, parentID, scope, token);
+          // A batch answer does not contain the previous parent/version. Do not guess its list projection.
+          this.root.markScopeListsStale(scope);
+          const confirmedIDs = answer.children.map((child) => child.id);
+          resource.receive(confirmedIDs, token, (held, incoming) => [...new Set([...(held ?? []), ...incoming])]);
+          for (const old of answer.oldParents)
+            if (old !== parentID)
+              this.resources.get(old)?.confirm((held) => held.filter((id) => !confirmedIDs.includes(id)), token);
           // A deletion meanwhile kept the rows the answer brought out of the store, though the change is made.
-          this.root.isReadCurrent(token, [project], scope.workspaceID)
-            ? undefined
-            : () => this.readChildren(ws, project, parentID, false)
-        );
-        await Promise.all(
-          [...new Set([parentID, ...oldParents, ...ids])].map((id) =>
-            this.rootIssueDetailStore.refreshAfterChange(ws, project, id)
-          )
-        );
+          if (!this.root.isReadCurrent(token, [project], scope.workspaceID))
+            children = () => this.readChildren(ws, project, parentID, false);
+        },
+        reread: ({ oldParents }, turn) => this.rereadParents([parentID, ...oldParents], turn, children),
+        follow: ({ oldParents }) =>
+          Promise.all(
+            [...new Set([parentID, ...oldParents, ...ids])].map((id) =>
+              this.rootIssueDetailStore.refreshAfterChange(ws, project, id)
+            )
+          ),
       },
-      { workspaceSlug: ws, projectID: project }
+      ids
     );
+  };
   /** The root calls this once for its confirmed core change; never sends a second PATCH. */
   confirmCore = async (change: ConfirmedIssueChange, scope: IssueWriteScope): Promise<void> => {
     const before = change.beforeSnapshot.kind === "known" ? change.beforeSnapshot.issue.parent_id : null;
@@ -169,7 +156,7 @@ export class IssueSubIssuesStore {
     const resource = this.resources.entry(scope.workspaceSlug, scope.projectID, last);
     if (last === after)
       resource.receive([change.id], token, (held, added) => [...new Set([...(held ?? []), ...added])]);
-    await this.refresh(resource, parents, scope, token);
+    await resource.refreshAfterConfirmation(() => this.rereadParents(parents, { resource, scope, token }), token);
   };
   updateSubIssue = async (
     ws: string,

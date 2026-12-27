@@ -22,6 +22,7 @@ import { useIssues } from "@/hooks/store/use-issues";
 import { listPageOf } from "@/hooks/list-pages";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import useSize from "@/hooks/use-window-size";
+import { startOfToday } from "@/lib/today";
 // store
 import type { ICalendarStore } from "@/store/issue/issue_calendar_view.store";
 // local imports
@@ -68,7 +69,9 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
   } = props;
   const { language } = useTranslation();
   // states
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  // the day chosen; today until one is
+  const [chosenDate, setChosenDate] = useState<Date>();
+  const selectedDate = chosenDate ?? startOfToday();
   //refs
   const [scrollableContainer, setScrollableContainer] = useState<HTMLDivElement | null>(null);
   // store hooks: the quick add of the page's own list
@@ -80,8 +83,6 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
   const [windowWidth] = useSize();
 
   const { enableIssueCreation, enableQuickAdd } = viewFlags || {};
-
-  const calendarPayload = issueCalendarView.calendarPayload;
 
   const allWeeksOfActiveMonth = issueCalendarView.allWeeksOfActiveMonth;
 
@@ -100,7 +101,7 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
     );
   }, [scrollableContainer]);
 
-  if (!calendarPayload || !formattedDatePayload)
+  if (!formattedDatePayload)
     return (
       <div className="grid h-full w-full place-items-center">
         <Spinner />
@@ -113,7 +114,7 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
     <>
       <div className="flex h-full w-full flex-col overflow-hidden">
         <CalendarHeader
-          setSelectedDate={setSelectedDate}
+          onToday={() => setChosenDate(undefined)}
           calendarLayout={layout}
           showWeekends={showWeekends}
           updateCalendar={updateCalendar}
@@ -134,7 +135,7 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
                     Object.entries(allWeeksOfActiveMonth).map(([weekKey, week]: [string, ICalendarWeek]) => (
                       <CalendarWeekDays
                         selectedDate={selectedDate}
-                        setSelectedDate={setSelectedDate}
+                        setSelectedDate={setChosenDate}
                         handleDragAndDrop={handleDragAndDrop}
                         calendarLayout={layout}
                         showWeekends={showWeekends}
@@ -155,7 +156,7 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
               {layout === "week" && (
                 <CalendarWeekDays
                   selectedDate={selectedDate}
-                  setSelectedDate={setSelectedDate}
+                  setSelectedDate={setChosenDate}
                   handleDragAndDrop={handleDragAndDrop}
                   calendarLayout={layout}
                   showWeekends={showWeekends}

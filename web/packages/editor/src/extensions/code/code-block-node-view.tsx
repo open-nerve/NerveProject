@@ -10,6 +10,7 @@ import { CopyOutline, TickOutline } from "@makeplane/propel/icons";
 import { useEffect, useRef, useState } from "react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
+// oxlint-disable-next-line no-restricted-imports -- to retire: another look than the app's tooltip
 import { Tooltip } from "@nerve/propel/tooltip";
 import { cn, copyTextToClipboard } from "@nerve/utils";
 

@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { AppHeader } from "@/components/core/app-header";
-import { ContentWrapper } from "@/components/core/content-wrapper";
+import { PageScrollArea } from "@/components/common/page-scroll-area";
 import { PageHead } from "@/components/core/page-title";
 import { WorkspaceHomeView } from "@/components/home";
 // hooks
@@ -26,10 +26,10 @@ function WorkspaceDashboardPage() {
   return (
     <>
       <AppHeader header={<WorkspaceDashboardHeader />} />
-      <ContentWrapper>
+      <PageScrollArea>
         <PageHead title={pageTitle} />
         <WorkspaceHomeView />
-      </ContentWrapper>
+      </PageScrollArea>
     </>
   );
 }

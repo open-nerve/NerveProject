@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
 import { Switch } from "@makeplane/propel/components/switch";
 // nerve imports
@@ -13,6 +13,7 @@ import { AlertModalCore } from "@nerve/ui";
 // hooks
 import { useWebhooks } from "@/hooks/store/use-webhooks";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
+import { useSending } from "@/hooks/use-sending";
 // lib
 import { followInSession } from "@/lib/in-session";
 // local imports
@@ -41,31 +42,26 @@ export const WebhookActiveSwitch = observer(function WebhookActiveSwitch(props: 
   const note = useTakeoverNote(webhook);
   const tookOver = useTakeoverNotice();
   const toastRefusal = useRefusalToast();
-  const [busy, setBusy] = useState(false);
-  const out = useRef(false);
+  const { sending, send } = useSending();
   // the value a caller who does not own it chose, while he is asked whether to take it over
   const [asking, setAsking] = useState<boolean | null>(null);
 
-  const send = async (chosen: boolean) => {
-    if (out.current) return;
-    out.current = true;
-    setBusy(true);
-    await followInSession(() => updateWebhook(webhook.id, { is_active: chosen }), {
-      done: (answer) => tookOver(webhook, answer),
-      failed: (error) => toastRefusal(error),
+  const turn = (chosen: boolean) =>
+    send(async () => {
+      await followInSession(() => updateWebhook(webhook.id, { is_active: chosen }), {
+        done: (answer) => tookOver(webhook, answer),
+        failed: (error) => toastRefusal(error),
+      });
+      setAsking(null);
     });
-    out.current = false;
-    setBusy(false);
-    setAsking(null);
-  };
 
   return (
     <>
       <Switch
         size="sm"
         checked={webhook.is_active}
-        disabled={busy}
-        onCheckedChange={(chosen) => (askFirst && note !== null ? setAsking(chosen) : void send(chosen))}
+        disabled={sending}
+        onCheckedChange={(chosen) => (askFirst && note !== null ? setAsking(chosen) : void turn(chosen))}
         aria-label={t("workspace_settings.settings.webhooks.detail.switch", { url: webhook.url })}
       />
       {askFirst && (
@@ -73,9 +69,9 @@ export const WebhookActiveSwitch = observer(function WebhookActiveSwitch(props: 
           isOpen={asking !== null}
           handleClose={() => setAsking(null)}
           handleSubmit={() => {
-            if (asking !== null) void send(asking);
+            if (asking !== null) void turn(asking);
           }}
-          isSubmitting={busy}
+          isSubmitting={sending}
           variant="primary"
           title={t("workspace_settings.settings.webhooks.takeover.title")}
           content={note}

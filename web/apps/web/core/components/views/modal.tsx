@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { useLayoutEffect, useRef, useState } from "react";
 import { isEqual } from "lodash-es";
 import { observer } from "mobx-react";
 import { useNavigate } from "react-router";
@@ -15,9 +14,9 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { EModalPosition, EModalWidth, ModalCore } from "@nerve/ui";
 // hooks
 import { useViews } from "@/hooks/store/use-views";
-// lib
+import { useFollowedChange } from "@/hooks/use-followed-change";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
-import { followInSession } from "@/lib/in-session";
+// lib
 import { NEW_VIEW_CONTENT, WORKSPACE_VIEW_CONTENT, type ViewContent } from "@/lib/views/view-content";
 // store
 import type { ViewContainer } from "@/store/views/view-container";
@@ -80,7 +79,7 @@ type Props = {
  * holds, nerve's reason under the name (422) or in a toast. While what it sent is out, nothing closes it (Escape, the
  * backdrop, Cancel); else each does at once, through its handleClose (ModalCore), and an Escape the icon picker or an
  * input method takes is theirs. Its follow-ups are those of the session and the page it was sent from
- * (followInSession): once the dialog has gone with its page (its host's, ViewActionsHost, ProjectLevelModals or the
+ * (useFollowedChange): once the dialog has gone with its page (its host's, ViewActionsHost, ProjectLevelModals or the
  * filters' HOC), nerve's late answer reaches the store alone. Closed, the dialog gives the focus back to what opened it.
  */
 export const CreateUpdateViewModal = observer(function CreateUpdateViewModal(props: Props) {
@@ -92,32 +91,19 @@ export const CreateUpdateViewModal = observer(function CreateUpdateViewModal(pro
   // store hooks
   const { getViewById, create, update } = useViews();
   const showRefusal = useFormRefusal(FIELDS);
-  // states
-  const [busy, setBusy] = useState(false);
-  const out = useRef(false);
-  const mounted = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const { busy, send } = useFollowedChange();
   // derived values
   const editing = viewId !== undefined;
   const view = editing ? getViewById(viewId) : undefined;
 
   const submit = async (values: ViewFormValues, initial: ViewFormValues, underField: ViewUnderField) => {
-    if (out.current) return;
-    out.current = true;
-    setBusy(true);
-    await followInSession(
+    await send(
       () =>
         viewId === undefined
           ? create(container, creation(values, content))
           : update(viewId, () => changes(initial, values)),
       {
         done: (answer) => {
-          if (!mounted.current) return;
           setToast({
             type: TOAST_TYPE.SUCCESS,
             title: t("toast.success"),
@@ -126,13 +112,9 @@ export const CreateUpdateViewModal = observer(function CreateUpdateViewModal(pro
           handleClose();
           if (!editing) return navigate(viewPath(workspaceSlug, container, answer.id));
         },
-        failed: (error) => {
-          if (mounted.current) showRefusal(error, underField);
-        },
+        failed: (error) => showRefusal(error, underField),
       }
     );
-    out.current = false;
-    if (mounted.current) setBusy(false);
   };
 
   return (

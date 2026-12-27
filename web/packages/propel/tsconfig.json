@@ -2,8 +2,7 @@
   "extends": "@nerve/typescript-config/react-library.json",
   "include": ["src"],
   "compilerOptions": {
-    "exactOptionalPropertyTypes": false,
-    "noUnusedLocals": false
+    "exactOptionalPropertyTypes": false
   },
   "exclude": ["node_modules", "dist"]
 }

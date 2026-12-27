@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import type { ComponentType, ReactNode } from "react";
 import type { NavigateFunction, Params } from "react-router";
 
 export type TPowerKContextType = "work-item" | "cycle" | "module";
@@ -11,8 +12,8 @@ export type TPowerKContextType = "work-item" | "cycle" | "module";
 export type TPowerKContext = {
   // Route information
   params: Params;
-  // Current user
-  activeCommand: TPowerKCommandConfig | null;
+  // The command whose page is open
+  activeCommand: TPowerKPageCommand | null;
   // Active context
   activeContext: TPowerKContextType | null;
   shouldShowContextBasedActions: boolean;
@@ -21,34 +22,14 @@ export type TPowerKContext = {
   navigate: NavigateFunction;
   // UI control
   closePalette: () => void;
-  setActiveCommand: (command: TPowerKCommandConfig | null) => void;
-  setActivePage: (page: TPowerKPageType | null) => void;
+  setActiveCommand: (command: TPowerKPageCommand | null) => void;
 };
 
-export type TPowerKPageType =
-  // open entity based actions
-  | "open-workspace"
-  | "open-project"
-  | "open-workspace-setting"
-  | "open-project-cycle"
-  | "open-project-module"
-  | "open-project-view"
-  | "open-project-setting"
-  // work item context based actions
-  | "update-work-item-state"
-  | "update-work-item-priority"
-  | "update-work-item-assignee"
-  | "update-work-item-labels"
-  | "update-work-item-cycle"
-  | "update-work-item-module"
-  // module context based actions
-  | "update-module-member"
-  | "update-module-status"
-  // preferences
-  | "update-theme"
-  | "update-timezone"
-  | "update-start-of-week"
-  | "update-language";
+/**
+ * Draws a command's page to pick from. What a pick does goes through pick, by which the host runs it while it is open
+ * and then closes as the command says. pageOf makes one of a menu and of what the command does with the menu's pick.
+ */
+export type TPowerKPage = (ctx: TPowerKContext, pick: (act: () => void | Promise<void>) => void) => ReactNode;
 
 export type TPowerKCommandGroup =
   | "contextual"
@@ -65,8 +46,8 @@ export type TPowerKCommandConfig = {
   // Identity
   id: string;
   i18n_title: string;
-  icon?: React.ComponentType<{ className?: string }>;
-  iconNode?: React.ReactNode;
+  icon?: ComponentType<{ className?: string }>;
+  iconNode?: ReactNode;
 
   // Shortcuts (ONE of these)
   shortcut?: string; // Single key: "c", "p", "s"
@@ -92,11 +73,14 @@ export type TPowerKCommandConfig = {
   (
     | {
         type: "change-page";
-        page: TPowerKPageType; // Opens selection page
-        onSelect: (data: unknown, ctx: TPowerKContext) => void | Promise<void>; // Called after page selection
+        i18n_placeholder: string; // Of the search over the page
+        page: TPowerKPage; // Opens selection page
       }
     | {
         type: "action";
         action: (ctx: TPowerKContext) => void | Promise<void>; // Direct action
       }
   );
+
+/** A command that opens a page to pick from. */
+export type TPowerKPageCommand = Extract<TPowerKCommandConfig, { type: "change-page" }>;

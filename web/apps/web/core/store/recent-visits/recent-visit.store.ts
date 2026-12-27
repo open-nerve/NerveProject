@@ -4,16 +4,14 @@
  */
 
 // nerve imports
-import type { ApiClient, RecentVisit, RecentVisitCreate, Workspace } from "@nerve/api-client";
+import type { ApiClient, RecentVisit, RecentVisitCreate } from "@nerve/api-client";
 // lib
 import { oneAtATime } from "@/lib/one-at-a-time";
 import { ReconciledByKey } from "@/lib/reconciled";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 // services
 import type { RecentVisitsFilter } from "@/services/recent-visits/recent-visits.service";
 import { RecentVisitsService } from "@/services/recent-visits/recent-visits.service";
-
-/** A workspace as the lists take it: its id holds its lists, its slug names it to nerve. */
-type WorkspaceRef = Pick<Workspace, "id" | "slug">;
 
 export interface IRecentVisitStore {
   // computed actions

@@ -11,6 +11,7 @@ import { useEffect, useRef } from "react";
 import { useParams } from "react-router";
 import { useSession } from "@/lib/auth/use-session";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { IdentifierWidthScope } from "./identifier-width";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element";
@@ -60,8 +61,7 @@ export const List = observer(function List(props: IList) {
   const { loginId } = useSession();
   const { workspaceSlug, projectId, userId } = useParams();
   const { rootIssueStore: root } = useIssueDetail();
-  const workspace = workspaceSlug ? root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug) : undefined;
-  const identity = root.permissionReads.identity(workspace?.id, projectId ? [projectId] : []);
+  const identity = usePermissionIdentity(workspaceSlug, projectId);
   const scope = JSON.stringify([loginId, workspaceSlug, storeType, projectId, userId, props.viewId, identity]);
 
   const containerRef = useRef<HTMLDivElement | null>(null);

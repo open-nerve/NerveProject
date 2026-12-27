@@ -7,13 +7,7 @@ import { initPromise, setLanguage } from "@nerve/i18n";
 import { CustomSearchSelect } from "@nerve/ui";
 import { WorkItemFilterStore } from "@nerve/shared-state";
 import { getStartDateFilterConfig } from "@nerve/utils";
-import {
-  COLLECTION_OPERATOR,
-  EQUALITY_OPERATOR,
-  FILTER_FIELD_TYPE,
-  FILTER_NODE_TYPE,
-  EIssuesStoreType,
-} from "@nerve/types";
+import { COLLECTION_OPERATOR, EQUALITY_OPERATOR, FILTER_FIELD_TYPE, EIssuesStoreType } from "@nerve/types";
 import type { IFilterOption, TMultiSelectFilterFieldConfig, TWorkItemFilterProperty } from "@nerve/types";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { FilterValueInput } from "./filter-value-input/root";
@@ -66,7 +60,6 @@ async function render(field: Config, value: string | string[] = [], id = "condit
         filterFieldConfig={field}
         condition={{
           id,
-          type: FILTER_NODE_TYPE.CONDITION,
           property: "label_id",
           operator: COLLECTION_OPERATOR.IN,
           value,

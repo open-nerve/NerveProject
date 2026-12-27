@@ -8,9 +8,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// ArchiveProject archives a project, or unarchives it: POST
-// /api/v0/projects/{project_id}/archive and /unarchive (M3 design 3.4,
-// 3.19).
+// ArchiveProjectDeps are ArchiveProject's collaborators.
 type ArchiveProjectDeps struct {
 	Projects ProjectArchiver
 	Locks    Locks
@@ -23,14 +21,20 @@ type ArchiveProjectDeps struct {
 	Events shared.EventPublisher
 }
 
+// ArchiveProject archives a project, or unarchives it: POST
+// /api/v0/projects/{project_id}/archive and /unarchive (M3 design 3.4,
+// 3.19).
 type ArchiveProject struct {
 	d       ArchiveProjectDeps
 	archive bool
 }
 
+// NewArchiveProject returns the use case that archives.
 func NewArchiveProject(d ArchiveProjectDeps) *ArchiveProject {
 	return &ArchiveProject{d: d, archive: true}
 }
+
+// NewUnarchiveProject returns the use case that unarchives.
 func NewUnarchiveProject(d ArchiveProjectDeps) *ArchiveProject { return &ArchiveProject{d: d} }
 
 // Execute, in one transaction (M3 design 3.6): the caller's credential

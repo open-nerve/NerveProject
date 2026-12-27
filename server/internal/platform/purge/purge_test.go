@@ -18,7 +18,7 @@ func TestPurgeCursorResume(t *testing.T) {
 	lost := errors.New("later page failed")
 	calls := 0
 	steps := []Step{
-		{Table: "first", Protected: true, Delete: func(_ context.Context, b Batch) (Page, error) {
+		{Table: "first", protected: true, Delete: func(_ context.Context, b Batch) (Page, error) {
 			calls++
 			if b.Cutoff != cutoff || b.Limit != 2 {
 				t.Fatalf("batch=%+v", b)
@@ -95,5 +95,20 @@ func TestPurgeCursorRejectsInvalidInput(t *testing.T) {
 	cancel()
 	if _, err := p.Page(ctx, time.Now(), 1, Cursor{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancel=%v", err)
+	}
+}
+
+// A step that fails with a progress that cannot be still tells its own error.
+func TestPurgeInvalidProgressKeepsTheStepsError(t *testing.T) {
+	lost, after := errors.New("connection lost"), uuid.NewV7()
+	for name, step := range map[string]struct {
+		page Page
+		err  error
+	}{"no cursor": {Page{}, lost}, "more than scanned": {Page{Scanned: 1, Deleted: 2, After: uuid.Max()}, nil}} {
+		p := New([]Step{{Table: "one", Delete: func(context.Context, Batch) (Page, error) { return step.page, step.err }}})
+		got, err := p.Page(t.Context(), time.Now(), 5, Cursor{"one", after})
+		if err == nil || !errors.Is(err, step.err) && step.err != nil || got != (Progress{Cursor: Cursor{"one", after}}) {
+			t.Errorf("%s: %+v, %v", name, got, err)
+		}
 	}
 }

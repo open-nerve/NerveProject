@@ -5,7 +5,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueUpdate } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
+import { ROLE } from "@nerve/constants";
 import type { RootStore } from "@/store/root.store";
 import { loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
@@ -211,9 +211,9 @@ it.each([
   const { respond } = tab.nerve;
   tab.nerve.respond = undefined;
   // An administrator of the workspace is one of each of its projects.
-  await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: EUserPermissions.GUEST }]);
+  await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: ROLE.GUEST }]);
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [
-    { ...tab.project, member_role: EUserPermissions.GUEST, guest_view_all_features: true },
+    { ...tab.project, member_role: ROLE.GUEST, guest_view_all_features: true },
   ]);
   tab.nerve.respond = respond;
   await tab.setBody(tab.canonical().description_html + image);

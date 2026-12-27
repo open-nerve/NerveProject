@@ -1,5 +1,4 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { ISSUE_PRIORITIES } from "@nerve/constants";
 import { Signal } from "lucide-react";
 import {
   CyclesOutline,
@@ -11,10 +10,19 @@ import {
   UserMinusOutline,
   UserPlusOutline,
 } from "@makeplane/propel/icons";
+import { pageOf } from "@/components/power-k/utils/page";
 import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
 import type { WorkItemCommandContext } from "./context";
+import {
+  PowerKWorkItemAssigneesPage,
+  PowerKWorkItemCyclePage,
+  PowerKWorkItemLabelsPage,
+  PowerKWorkItemModulesPage,
+  PowerKWorkItemPriorityPage,
+  PowerKWorkItemStatePage,
+} from "./pages";
 import { useWorkItemWrites } from "./writes";
 
 /** Where a work item holds each of the sets a press puts something in or takes it out of. */
@@ -37,12 +45,11 @@ export function useWorkItemMutationCommands(context: WorkItemCommandContext): TP
   // A press puts the label, the person or the module on the work item, or takes off one it has as nerve confirmed it
   // (the page's ticks): a second press before nerve answers does not ask back someone taken off, whom nerve may assign
   // no more.
-  const toggle = (set: keyof typeof HELD) => (value: unknown) => {
+  const toggle = (set: keyof typeof HELD, value: string) => {
     const held = read()?.issue[HELD[set]];
-    if (typeof value !== "string" || !value || !held) return;
+    if (!held) return;
     return change({ [set]: held.includes(value) ? { remove: [value] } : { add: [value] } });
   };
-  const assign = toggle("assignees");
   return [
     {
       id: "change_work_item_state",
@@ -51,12 +58,12 @@ export function useWorkItemMutationCommands(context: WorkItemCommandContext): TP
       group: "contextual",
       contextType: "work-item",
       type: "change-page",
-      page: "update-work-item-state",
+      i18n_placeholder: "power_k.page_placeholders.update_work_item_state",
+      page: pageOf(PowerKWorkItemStatePage, (stateId) => change({ state_id: stateId })),
       shortcut: "s",
       closeOnSelect: true,
       isEnabled: editable,
       isVisible: editable,
-      onSelect: (value) => (typeof value === "string" && value ? change({ state_id: value }) : undefined),
     },
     {
       id: "change_work_item_priority",
@@ -65,15 +72,12 @@ export function useWorkItemMutationCommands(context: WorkItemCommandContext): TP
       group: "contextual",
       contextType: "work-item",
       type: "change-page",
-      page: "update-work-item-priority",
+      i18n_placeholder: "power_k.page_placeholders.update_work_item_priority",
+      page: pageOf(PowerKWorkItemPriorityPage, (priority) => change({ priority })),
       shortcut: "p",
       closeOnSelect: true,
       isEnabled: editable,
       isVisible: editable,
-      onSelect: (value) => {
-        const priority = ISSUE_PRIORITIES.find((item) => item.key === value);
-        if (priority) return change({ priority: priority.key });
-      },
     },
     {
       id: "change_work_item_assignees",
@@ -82,12 +86,12 @@ export function useWorkItemMutationCommands(context: WorkItemCommandContext): TP
       group: "contextual",
       contextType: "work-item",
       type: "change-page",
-      page: "update-work-item-assignee",
+      i18n_placeholder: "power_k.page_placeholders.update_work_item_assignee",
+      page: pageOf(PowerKWorkItemAssigneesPage, (memberId) => toggle("assignees", memberId)),
       shortcut: "a",
       closeOnSelect: false,
       isEnabled: editable,
       isVisible: editable,
-      onSelect: assign,
     },
     {
       id: "assign_work_item_to_me",
@@ -102,7 +106,10 @@ export function useWorkItemMutationCommands(context: WorkItemCommandContext): TP
       closeOnSelect: true,
       isEnabled: editable,
       isVisible: editable,
-      action: () => assign(root.rootStore.user.data?.id),
+      action: () => {
+        const callerId = root.rootStore.user.data?.id;
+        if (callerId) return toggle("assignees", callerId);
+      },
     },
     {
       // P7c spec 2.5: its page offers No cycle (null) and the cycles it may join; the cycle it is in sends nothing.
@@ -112,16 +119,14 @@ export function useWorkItemMutationCommands(context: WorkItemCommandContext): TP
       group: "contextual",
       contextType: "work-item",
       type: "change-page",
-      page: "update-work-item-cycle",
+      i18n_placeholder: "power_k.page_placeholders.update_work_item_cycle",
+      page: pageOf(PowerKWorkItemCyclePage, (cycleId) => {
+        if (cycleId !== read()?.issue.cycle_id) return change({ cycle_id: cycleId });
+      }),
       modifierShortcut: "shift+c",
       closeOnSelect: true,
       isEnabled: cyclesEditable,
       isVisible: cyclesEditable,
-      onSelect: (value) => {
-        const cycleId = value === null ? null : typeof value === "string" && value ? value : undefined;
-        if (cycleId === undefined || cycleId === read()?.issue.cycle_id) return;
-        return change({ cycle_id: cycleId });
-      },
     },
     {
       // P7c spec 2.5: its page offers the modules it may join and the archived ones it is in, and stays open. A pick
@@ -132,12 +137,12 @@ export function useWorkItemMutationCommands(context: WorkItemCommandContext): TP
       group: "contextual",
       contextType: "work-item",
       type: "change-page",
-      page: "update-work-item-module",
+      i18n_placeholder: "power_k.page_placeholders.update_work_item_module",
+      page: pageOf(PowerKWorkItemModulesPage, (moduleId) => toggle("modules", moduleId)),
       modifierShortcut: "shift+m",
       closeOnSelect: false,
       isEnabled: modulesEditable,
       isVisible: modulesEditable,
-      onSelect: toggle("modules"),
     },
     {
       id: "add_work_item_labels",
@@ -146,15 +151,12 @@ export function useWorkItemMutationCommands(context: WorkItemCommandContext): TP
       group: "contextual",
       contextType: "work-item",
       type: "change-page",
-      page: "update-work-item-labels",
+      i18n_placeholder: "power_k.page_placeholders.update_work_item_labels",
+      page: pageOf(PowerKWorkItemLabelsPage, (label) => toggle("labels", label.id)),
       shortcut: "l",
       closeOnSelect: false,
       isEnabled: editable,
       isVisible: editable,
-      onSelect: (value) => {
-        if (typeof value !== "object" || value === null || !("id" in value)) return;
-        return toggle("labels")(value.id);
-      },
     },
     {
       id: "delete_work_item",

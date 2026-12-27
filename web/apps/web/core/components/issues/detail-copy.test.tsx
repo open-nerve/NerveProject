@@ -147,7 +147,7 @@ function consumer(kind: Consumer): ReactNode {
       toggleDeleteIssueModal={() => {}}
       toggleArchiveIssueModal={() => {}}
       toggleEditIssueModal={() => {}}
-      handleRestoreIssue={async () => {}}
+      issueOperations={{ restore: async () => {} }}
       isSubmitting="saved"
     />
   );

@@ -14,7 +14,7 @@ import darkChartAsset from "@/app/assets/empty-state/active-cycle/chart-dark.web
 import lightChartAsset from "@/app/assets/empty-state/active-cycle/chart-light.webp?url";
 // components
 import { BurndownChart } from "@/components/core/sidebar/burndown-chart";
-import { SimpleEmptyState } from "@/components/empty-state/simple-empty-state-root";
+import { SimpleEmptyState } from "@/components/empty-state/simple-empty-state";
 
 type Props = {
   workspaceSlug: string;

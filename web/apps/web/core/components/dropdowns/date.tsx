@@ -4,22 +4,19 @@
  * See the LICENSE file for details.
  */
 
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "@nerve/i18n";
 import { observer } from "mobx-react";
-import { CalendarOutline, CloseOutline } from "@makeplane/propel/icons";
-import { Popover } from "@nerve/propel/popover";
-// ui
+import { CalendarOutline } from "@makeplane/propel/icons";
 import type { Matcher } from "@nerve/propel/calendar";
 import { Calendar } from "@nerve/propel/calendar";
-import { cn, renderFormattedDate, getDate, isComposing } from "@nerve/utils";
+import { cn, renderFormattedDate, getDate } from "@nerve/utils";
 // hooks
 import { useUserProfile } from "@/hooks/store/user";
-// components
+// local imports
 import { DropdownButton } from "./buttons";
-// constants
 import { BUTTON_VARIANTS_WITH_TEXT } from "./constants";
-// types
+import { DatePopover } from "./date-popover";
 import type { TDropdownProps } from "./types";
 
 type Props = TDropdownProps & {
@@ -28,7 +25,7 @@ type Props = TDropdownProps & {
   clearIconClassName?: string;
   defaultOpen?: boolean;
   optionsClassName?: string;
-  icon?: React.ReactNode;
+  icon?: ReactNode;
   isClearable?: boolean;
   minDate?: Date;
   maxDate?: Date;
@@ -36,20 +33,21 @@ type Props = TDropdownProps & {
   onClose?: () => void;
   value: Date | string | null;
   closeOnSelect?: boolean;
-  renderByDefault?: boolean;
   labelClassName?: string;
 };
 
 export const DateDropdown = observer(function DateDropdown(props: Props) {
   const { t, language } = useTranslation();
   const {
-    buttonClassName = "",
+    buttonClassName,
     buttonContainerClassName,
     buttonVariant,
-    className = "",
-    clearIconClassName = "",
+    className,
+    clearIconClassName,
     defaultOpen = false,
-    optionsClassName = "",
+    describedBy,
+    invalid,
+    optionsClassName,
     closeOnSelect = true,
     disabled = false,
     hideIcon = false,
@@ -64,13 +62,10 @@ export const DateDropdown = observer(function DateDropdown(props: Props) {
     showTooltip = false,
     tabIndex,
     value,
-    renderByDefault = true,
     labelClassName = "",
   } = props;
   // This is the Popover's sole controlled state. It also serves selection and public defaultOpen.
   const [isOpen, setIsOpen] = useState(defaultOpen && !disabled);
-  const returnFocus = useRef(true);
-  const trigger = useRef<HTMLButtonElement>(null);
   const { data } = useUserProfile();
   const startOfWeek = data?.start_of_the_week;
   useEffect(() => {
@@ -86,109 +81,53 @@ export const DateDropdown = observer(function DateDropdown(props: Props) {
   if (minDate) disabledDays.push({ before: minDate });
   if (maxDate) disabledDays.push({ after: maxDate });
 
-  const button = (
-    <Popover.Button
-      ref={trigger}
-      type="button"
-      className={cn(
-        // the keyboard's ring inside its edge, as the range's (date-range.tsx) and the selects' beside it in a row
-        "clickable block h-full max-w-full rounded-sm focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-accent-strong",
-        {
-          "cursor-not-allowed text-secondary": disabled,
-          "cursor-pointer": !disabled,
-        },
-        buttonContainerClassName
-      )}
-      aria-label={placeholder}
-      aria-invalid={props.invalid || undefined}
-      aria-describedby={props.describedBy}
+  return (
+    <DatePopover
+      label={placeholder}
+      isOpen={isOpen}
+      setIsOpen={setIsOpen}
+      onClosed={onClose}
+      onClear={isClearable && isDateSelected ? () => onChange(null) : undefined}
+      clearIconClassName={clearIconClassName}
+      className={className}
+      buttonContainerClassName={buttonContainerClassName}
+      panelClassName={cn("border-strong", optionsClassName)}
+      placement={placement}
       tabIndex={tabIndex}
       disabled={disabled}
-    >
-      <DropdownButton
-        presentation
-        className={buttonClassName}
-        isActive={isOpen}
-        tooltipHeading={placeholder}
-        tooltipContent={value ? renderFormattedDate(value, language) : t("common.none")}
-        showTooltip={showTooltip}
-        variant={buttonVariant}
-        renderToolTipByDefault={renderByDefault}
-      >
-        {!hideIcon && icon}
-        {BUTTON_VARIANTS_WITH_TEXT.includes(buttonVariant) && (
-          <span className={cn("flex-grow truncate text-left text-body-xs-medium", labelClassName)}>
-            {value ? renderFormattedDate(value, language) : placeholder}
-          </span>
-        )}
-      </DropdownButton>
-    </Popover.Button>
-  );
-
-  return (
-    <div className={cn("flex h-full items-center", className)}>
-      <Popover
-        open={isOpen}
-        modal={false}
-        onOpenChange={(open, detail) => {
-          if ((open && disabled) || (detail.reason === "escape-key" && isComposing(detail.event))) {
-            detail.cancel();
-            return;
-          }
-          // Leaving for another control must not let the closing calendar take its focus back (Safari too).
-          returnFocus.current = open || (detail.reason !== "outside-press" && detail.reason !== "focus-out");
-          setIsOpen(open);
-        }}
-        onOpenChangeComplete={(open) => {
-          if (!open) onClose?.();
-        }}
-      >
-        {button}
-        <Popover.Panel
-          aria-label={placeholder}
-          data-prevent-outside-click
-          placement={placement ?? "bottom-start"}
-          sideOffset={4}
-          initialFocus={false}
-          finalFocus={() => returnFocus.current}
-          positionerClassName="z-30"
-          className={cn(
-            "overflow-hidden rounded-md border-[0.5px] border-strong bg-surface-1 shadow-raised-200",
-            optionsClassName
+      invalid={invalid}
+      describedBy={describedBy}
+      button={
+        <DropdownButton
+          className={buttonClassName}
+          isActive={isOpen}
+          tooltipHeading={placeholder}
+          tooltipContent={value ? renderFormattedDate(value, language) : t("common.none")}
+          showTooltip={showTooltip}
+          variant={buttonVariant}
+        >
+          {!hideIcon && icon}
+          {BUTTON_VARIANTS_WITH_TEXT.includes(buttonVariant) && (
+            <span className={cn("flex-grow truncate text-left text-body-xs-medium", labelClassName)}>
+              {value ? renderFormattedDate(value, language) : placeholder}
+            </span>
           )}
-        >
-          <Calendar
-            className="rounded-md border border-subtle p-3"
-            captionLayout="dropdown"
-            selected={getDate(value)}
-            defaultMonth={getDate(value)}
-            onSelect={(date) => dropdownOnChange(date ?? null)}
-            showOutsideDays
-            initialFocus
-            disabled={disabledDays}
-            mode="single"
-            fixedWeeks
-            weekStartsOn={startOfWeek}
-          />
-        </Popover.Panel>
-      </Popover>
-      {isClearable && !disabled && isDateSelected && (
-        <button
-          type="button"
-          aria-label={`${t("common.clear_date")}: ${placeholder}`}
-          className={cn("rounded-sm p-0.5 text-placeholder hover:text-primary", clearIconClassName)}
-          onClick={(event) => {
-            // in a row's link, a press here is the date's alone: it neither opens the row nor follows the link
-            event.preventDefault();
-            event.stopPropagation();
-            onChange(null);
-            // this button goes once the date does, and would take the keyboard's focus with it
-            trigger.current?.focus();
-          }}
-        >
-          <CloseOutline className="h-2.5 w-2.5" />
-        </button>
-      )}
-    </div>
+        </DropdownButton>
+      }
+    >
+      <Calendar
+        className="rounded-md border border-subtle p-3"
+        captionLayout="dropdown"
+        selected={getDate(value)}
+        defaultMonth={getDate(value)}
+        onSelect={(date) => dropdownOnChange(date ?? null)}
+        showOutsideDays
+        initialFocus
+        disabled={disabledDays}
+        mode="single"
+        fixedWeeks
+        weekStartsOn={startOfWeek}
+      />
+    </DatePopover>
   );
 });

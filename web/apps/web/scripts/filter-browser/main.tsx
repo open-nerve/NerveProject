@@ -2,7 +2,7 @@
 import React, { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { initPromise, setLanguage } from "@nerve/i18n";
-import { COLLECTION_OPERATOR, EQUALITY_OPERATOR, FILTER_FIELD_TYPE, FILTER_NODE_TYPE } from "@nerve/types";
+import { COLLECTION_OPERATOR, EQUALITY_OPERATOR, FILTER_FIELD_TYPE } from "@nerve/types";
 import type { IFilterOption, TMultiSelectFilterFieldConfig } from "@nerve/types";
 import { MultiSelectFilterValueInput } from "../../core/components/rich-filters/filter-value-input/select/multi";
 
@@ -22,7 +22,6 @@ function Fixture() {
   }, []);
   const condition = {
     id: "browser-condition",
-    type: FILTER_NODE_TYPE.CONDITION,
     property: "label_id",
     operator: COLLECTION_OPERATOR.IN,
     value,

@@ -8,6 +8,7 @@ import React, { Fragment, cloneElement, useState } from "react";
 import { detectOverflow, type Boundary, type Modifier, type Placement } from "@popperjs/core";
 import { usePopper } from "react-popper";
 // headless ui
+// oxlint-disable-next-line no-restricted-imports -- the panel keeps within the page by modifiers of its own
 import { Popover, Transition } from "@headlessui/react";
 // ui
 import { Button } from "@nerve/propel/button";

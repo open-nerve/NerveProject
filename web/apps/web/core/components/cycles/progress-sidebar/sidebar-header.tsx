@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import { ChevronRightOutline } from "@makeplane/propel/icons";
@@ -12,16 +12,14 @@ import type { Cycle } from "@nerve/api-client";
 import { CYCLE_STATUS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import type { DateRange } from "@nerve/propel/calendar";
-import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { getDate, renderFormattedPayloadDate } from "@nerve/utils";
 // components
 import { DateRangeDropdown } from "@/components/dropdowns/date-range";
+import { usePlanningChange } from "@/components/planning/use-planning-change";
 // hooks
 import { useCycles } from "@/hooks/store/use-cycles";
 import { useUserPermissions } from "@/hooks/store/user";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
-import { followInSession } from "@/lib/in-session";
 import { startOfToday } from "@/lib/today";
 
 type Props = {
@@ -88,22 +86,15 @@ export const CycleSidebarHeader = observer(function CycleSidebarHeader(props: Pr
  * While the pair is out it shows, and no other range may be picked. Only once nerve has made the change does the sidebar
  * say so, the days then nerve's; refused (another cycle on those days, the cycle ended or archived meanwhile), it says
  * why, and the days are nerve's again (R12). It follows nerve's answer in the session it was sent in, while the sidebar
- * is still there (followInSession): late, the answer reaches the store alone.
+ * is still there (usePlanningChange): late, the answer reaches the store alone.
  */
 const CycleDates = observer(function CycleDates({ cycle, editable }: { cycle: Cycle; editable: boolean }) {
   // hooks
   const { t } = useTranslation();
   const { update } = useCycles();
-  const toastRefusal = useRefusalToast();
+  const { busy, send } = usePlanningChange("cycles");
   // states: the pair that is out
   const [out, setOut] = useState<DateRange>();
-  const mounted = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
 
   const select = async (range: DateRange) => {
     const start_date = renderFormattedPayloadDate(range.from);
@@ -111,20 +102,7 @@ const CycleDates = observer(function CycleDates({ cycle, editable }: { cycle: Cy
     if (start_date === undefined || end_date === undefined) return;
     if (start_date === cycle.start_date && end_date === cycle.end_date) return;
     setOut(range);
-    await followInSession(() => update(cycle.id, { start_date, end_date }), {
-      done: () => {
-        if (!mounted.current) return;
-        setToast({
-          type: TOAST_TYPE.SUCCESS,
-          title: t("project_cycles.action.update.success.title"),
-          message: t("project_cycles.action.update.success.description"),
-        });
-      },
-      failed: (error) => {
-        if (mounted.current) toastRefusal(error);
-      },
-    });
-    if (mounted.current) setOut(undefined);
+    if (await send(() => update(cycle.id, { start_date, end_date }))) setOut(undefined);
   };
 
   const shown = out ?? { from: getDate(cycle.start_date), to: getDate(cycle.end_date) };
@@ -142,7 +120,7 @@ const CycleDates = observer(function CycleDates({ cycle, editable }: { cycle: Cy
         }}
         mergeDates
         disabled={!editable}
-        busy={out !== undefined}
+        busy={busy}
       />
     </div>
   );

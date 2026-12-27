@@ -145,6 +145,42 @@ it.each(["item ABA", "open ABA", "permission ABA", "unmount", "retire"] as const
     expect(toasts).toEqual([]);
   }
 );
+it("sends nothing in a project that is the user's no more, and is not busy for it", async () => {
+  const given = issueDetailOf("old");
+  await tab.render(
+    <MemoryRouter>
+      <ArchiveIssueModal data={given} isOpen handleClose={close} onSubmit={async () => void submissions.push("old")} />
+    </MemoryRouter>
+  );
+  await act(async () => loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, []));
+  const changed = vi.fn();
+  const watch = new MutationObserver(changed);
+  watch.observe(dialog()!, { subtree: true, childList: true, characterData: true, attributeFilter: ["disabled"] });
+  await act(async () => button("common.archive").click());
+  watch.disconnect();
+  expect([changed.mock.calls, submissions]).toEqual([[], []]);
+});
+it("can be closed once nerve has answered, though the user's role changed meanwhile", async () => {
+  const given = issueDetailOf("old");
+  await tab.render(
+    <MemoryRouter>
+      <ArchiveIssueModal
+        data={given}
+        isOpen
+        handleClose={close}
+        onSubmit={() => tab.app.issue.projectIssues.archiveIssue("ws", "A", "old")}
+      />
+    </MemoryRouter>
+  );
+  await submit();
+  await act(async () => {
+    const promoted = { ...tab.project, member_role: 20 as const };
+    await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [promoted]);
+  });
+  await act(async () => writes()[0]!.answer(problem(403, "forbidden")));
+  await act(async () => button("common.cancel").click());
+  expect(close).toHaveBeenCalledOnce();
+});
 it("does not turn a missing item into a successful command", async () => {
   await expect(render("missing")).resolves.toBeUndefined();
   expect(dialog()).toBeNull();

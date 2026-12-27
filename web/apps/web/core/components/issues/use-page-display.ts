@@ -9,7 +9,7 @@ import { useParams } from "react-router";
 // nerve imports
 import type { TSupportedFilterTypeForUpdate } from "@nerve/constants";
 import { EIssueFilterType, ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
-import type { EIssueLayoutTypes, TListPageType, TSupportedFilterForUpdate } from "@nerve/types";
+import type { EIssueLayoutTypes, TIssueLayout, TListPageType, TSupportedFilterForUpdate } from "@nerve/types";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { useListPreferences } from "@/hooks/use-list-preferences";
@@ -21,7 +21,7 @@ import type { DisplayFiltersSelection } from "./issue-layouts/filters";
 /** What a list page's header's controls show of the page's preferences, and their changes. */
 type PageDisplay = {
   /** The page's layout, as its preferences hold it. */
-  layout: EIssueLayoutTypes | undefined;
+  layout: TIssueLayout | undefined;
   changeLayout: (layout: EIssueLayoutTypes) => void;
   /** The display panel's: the page's own options of its layout, the page's display and their changes. */
   display: ComponentProps<typeof DisplayFiltersSelection>;

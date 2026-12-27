@@ -2,7 +2,6 @@ package domain
 
 import (
 	"errors"
-	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -39,7 +38,7 @@ func ParseSearchQuery(raw map[string][]string) (SearchQuery, error) {
 		value := values[0]
 		switch key {
 		case "start_date", "target_date":
-			condition, invalid := parseSearchDates(key, values)
+			condition, invalid := parseDateConditions(key, values)
 			fields = append(fields, invalid...)
 			if key == "start_date" {
 				q.StartDate = condition
@@ -105,6 +104,9 @@ func searchField(field, code, message string) shared.FieldError {
 	return shared.FieldError{Field: field, Code: code, Message: message}
 }
 
+// maxSearchText is the length of a search's text, in characters.
+const maxSearchText = 100
+
 func validateSearchText(text string) *shared.FieldError {
 	var invalid shared.FieldError
 	switch {
@@ -112,34 +114,12 @@ func validateSearchText(text string) *shared.FieldError {
 		invalid = searchField("q", shared.FieldInvalidFormat, "must be valid UTF-8")
 	case strings.ContainsRune(text, 0):
 		invalid = searchField("q", shared.FieldInvalidFormat, "must not contain a NUL character")
-	case utf8.RuneCountInString(text) > 100:
-		invalid = searchField("q", shared.FieldTooLong, "must be at most 100 characters")
+	case utf8.RuneCountInString(text) > maxSearchText:
+		invalid = searchField("q", shared.FieldTooLong, atMostCharacters(maxSearchText))
 	default:
 		return nil
 	}
 	return &invalid
-}
-
-// parseSearchDates reads the conditions given on a date as the one they
-// make together, and refuses each wrong one at its place.
-func parseSearchDates(key string, values []string) (*DateFilter, []shared.FieldError) {
-	// Report the first none even if an earlier condition has bad syntax.
-	if len(values) > 1 {
-		if index := slices.Index(values, "none"); index >= 0 {
-			return nil, []shared.FieldError{searchField(fmt.Sprintf("%s[%d]", key, index), shared.FieldNotAllowed, "must not be combined with another date condition")}
-		}
-	}
-	conditions := make([]DateFilter, 0, len(values))
-	var fields []shared.FieldError
-	for i, value := range values {
-		condition, err := ParseListDateFilter(value)
-		if err != nil {
-			fields = append(fields, searchField(fmt.Sprintf("%s[%d]", key, i), shared.FieldInvalidFormat, "must be a date, date range, or none"))
-		} else {
-			conditions = append(conditions, condition)
-		}
-	}
-	return everyDateFilter(conditions), fields
 }
 
 // Pure sequence terms allow leading zeroes, unlike complete identifiers.

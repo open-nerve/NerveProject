@@ -1,7 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback } from "react";
 import { useParams } from "react-router";
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import type { TListPageType } from "@nerve/types";
 import { useIssues } from "@/hooks/store/use-issues";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -13,20 +12,12 @@ import { useUserPermissions } from "@/hooks/store/user";
  */
 export function useListEditing(storeType: TListPageType, readOnly: boolean) {
   const { workspaceSlug, projectId } = useParams();
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { enableInlineEditing, enableIssueCreation } = useIssues(storeType).issues.viewFlags;
 
   const mayWrite = useCallback(
-    (project: string | undefined) =>
-      !!workspaceSlug &&
-      !!project &&
-      allowPermissions(
-        [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-        EUserPermissionsLevel.PROJECT,
-        workspaceSlug,
-        project
-      ),
-    [allowPermissions, workspaceSlug]
+    (project: string | undefined) => !!workspaceSlug && !!project && can("issue.update", workspaceSlug, project),
+    [can, workspaceSlug]
   );
   /** Whether a row's properties may be changed, by its project; the route's, for a row of none. */
   const canEditProperties = useCallback(

@@ -8,7 +8,7 @@
 // the view page's own tests do).
 import { act } from "react";
 import type { View, WorkspaceRole } from "@nerve/api-client";
-import { COLLECTION_OPERATOR, EIssuesStoreType, LOGICAL_OPERATOR } from "@nerve/types";
+import { COLLECTION_OPERATOR, EIssuesStoreType } from "@nerve/types";
 import Layout from "@/app/(all)/[workspaceSlug]/(projects)/workspace-views/(detail)/layout";
 import Page from "@/app/(all)/[workspaceSlug]/(projects)/workspace-views/(detail)/[globalViewId]/page";
 import { settle, where } from "@/components/common/fake-quick-actions";
@@ -80,7 +80,7 @@ export async function workspaceSavingTab(opened: Opened = {}) {
       const lists = tab.lists().length;
       await act(async () => {
         filter(globalViewId).toggleVisibility(true);
-        filter(globalViewId).addCondition(LOGICAL_OPERATOR.AND, {
+        filter(globalViewId).addCondition({
           property: "priority",
           operator: COLLECTION_OPERATOR.IN,
           value: ["urgent"],

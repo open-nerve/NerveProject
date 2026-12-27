@@ -16,7 +16,7 @@ import { followInSession } from "@/lib/in-session";
 import type { TargetKind } from "@/lib/favorites/favorite-tree";
 import { targetKey } from "@/lib/favorites/favorite-tree";
 // store
-import type { WorkspaceRef } from "@/store/favorites/favorite-changes";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 
 /** A target in a workspace, whose favorite a star or a palette command offers. */
 type FavoriteTarget = { workspace: WorkspaceRef; kind: TargetKind; entityId: string };

@@ -65,22 +65,22 @@ func TestReadableAnswersEachAccount(t *testing.T) {
 		name      string
 		workspace uuid.UUID
 		account   uuid.UUID
-		want      []app.Grant // in any order
+		want      []shared.ProjectGrant // in any order
 	}{
 		{name: "the workspace's admin, a member of no project", workspace: w1, account: w.admin},
-		{name: "a member", workspace: w1, account: w.member, want: []app.Grant{{ProjectID: w.private}, {ProjectID: w.viewAll}}},
-		{name: "a guest", workspace: w1, account: w.guest, want: []app.Grant{{ProjectID: w.private, OwnOnly: true}, {ProjectID: w.viewAll}}},
+		{name: "a member", workspace: w1, account: w.member, want: []shared.ProjectGrant{{ProjectID: w.private}, {ProjectID: w.viewAll}}},
+		{name: "a guest", workspace: w1, account: w.guest, want: []shared.ProjectGrant{{ProjectID: w.private, OwnOnly: true}, {ProjectID: w.viewAll}}},
 		{name: "the workspace's admin, a project's guest", workspace: w1, account: w.adminGuest,
-			want: []app.Grant{{ProjectID: w.private, OwnOnly: true}}},
+			want: []shared.ProjectGrant{{ProjectID: w.private, OwnOnly: true}}},
 		{name: "a project's member, no member of the workspace", workspace: w1, account: w.outsider},
 		{name: "a role outside the three", workspace: w1, account: w.odd},
 		{name: "no one", workspace: w1, account: w.nobody},
-		{name: "another workspace's member", workspace: w2, account: w.member, want: []app.Grant{{ProjectID: w.other}}},
+		{name: "another workspace's member", workspace: w2, account: w.member, want: []shared.ProjectGrant{{ProjectID: w.other}}},
 		{name: "another workspace's project's guest, no member of it", workspace: w2, account: w.guest},
 	}
 	for _, tt := range tests {
 		got, err := r.Readable(context.Background(), shared.Actor{UserID: tt.account}, tt.workspace)
-		want := slices.SortedFunc(slices.Values(tt.want), func(a, b app.Grant) int { return a.ProjectID.Compare(b.ProjectID) })
+		want := slices.SortedFunc(slices.Values(tt.want), func(a, b shared.ProjectGrant) int { return a.ProjectID.Compare(b.ProjectID) })
 		if err != nil || !slices.Equal(got, want) {
 			t.Errorf("%s: Readable() = %+v, %v; want %+v", tt.name, got, err, want)
 		}
@@ -106,7 +106,7 @@ func TestReadableIsAuthorizeForEachAccount(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Readable(%s, %s) = %v", id, ws, err)
 			}
-			var want []app.Grant
+			var want []shared.ProjectGrant
 			for _, p := range projects {
 				grant, err := auth.Authorize(context.Background(), actor, "issue.read", shared.Target{WorkspaceID: ws, ProjectID: p})
 				switch {
@@ -120,7 +120,7 @@ func TestReadableIsAuthorizeForEachAccount(t *testing.T) {
 				default:
 					t.Fatalf("Authorize() = %v", err)
 				}
-				want = append(want, app.Grant{ProjectID: p, OwnOnly: grant.OwnOnly})
+				want = append(want, shared.ProjectGrant{ProjectID: p, OwnOnly: grant.OwnOnly})
 			}
 			if !slices.Equal(got, want) {
 				t.Errorf("%s in %s: Readable() = %+v, Authorize allows %+v", id, ws, got, want)

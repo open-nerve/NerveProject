@@ -25,9 +25,9 @@ export function UserGreetingsView(props: IUserGreetingsView) {
   const inZone = (options: Intl.DateTimeFormatOptions, locale = "en-US") =>
     new Intl.DateTimeFormat(locale, { ...options, timeZone: user.user_timezone || undefined }).format(currentTime);
 
-  const hour = inZone({ hour12: false, hour: "numeric" });
+  const hour = inZone({ hourCycle: "h23", hour: "numeric" });
   const day = inZone({ weekday: "long", month: "short", day: "numeric" }, language);
-  const timeString = inZone({ hour12: false, hour: "2-digit", minute: "2-digit" });
+  const timeString = inZone({ hourCycle: "h23", hour: "2-digit", minute: "2-digit" });
 
   const greeting = parseInt(hour, 10) < 12 ? "morning" : parseInt(hour, 10) < 18 ? "afternoon" : "evening";
 

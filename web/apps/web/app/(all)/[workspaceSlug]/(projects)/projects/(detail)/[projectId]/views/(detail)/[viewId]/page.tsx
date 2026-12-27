@@ -13,13 +13,13 @@ import { Loader } from "@nerve/ui";
 // assets
 import emptyView from "@/app/assets/empty-state/view.svg?url";
 // components
-import { EmptyState } from "@/components/common/empty-state";
+import { NotFoundState } from "@/components/empty-state/not-found-state";
 import { PageHead } from "@/components/core/page-title";
 import { ProjectViewLayoutRoot } from "@/components/issues/issue-layouts/roots/project-view-layout-root";
 import { ReadFailure } from "@/components/common/read-failure";
 import { useViewsPage } from "@/components/views/views-page";
 import { useViewPageRead } from "@/components/views/use-view-page-read";
-import { ViewsDisabled } from "@/components/views/views-disabled";
+import { FeatureOff } from "@/components/empty-state/feature-off";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useViews } from "@/hooks/store/use-views";
@@ -31,7 +31,7 @@ import type { Route } from "./+types/page";
 
 /**
  * A project's view's page (P6a spec 2.2, 2.6, R6), of the route's project and view (its layout is keyed by the view).
- * Its views turned off, it says so and reads nothing (ViewsDisabled). Else,
+ * Its views turned off, it says so and reads nothing (FeatureOff). Else,
  * for those the ways into the project's views are offered to (viewEntryOn), the view's visit: each session's its own.
  */
 function ProjectViewIssuesPage({ params }: Route.ComponentProps) {
@@ -47,7 +47,8 @@ function ProjectViewIssuesPage({ params }: Route.ComponentProps) {
 
   if (!project) return null;
 
-  if (!project.issue_views_view) return <ViewsDisabled workspaceSlug={workspaceSlug} projectId={projectId} />;
+  if (!project.issue_views_view)
+    return <FeatureOff workspaceSlug={workspaceSlug} projectId={projectId} feature="views" />;
 
   if (!viewEntryOn(project, role)) return null;
 
@@ -100,7 +101,7 @@ const ViewVisit = observer(function ViewVisit(props: VisitProps) {
   // nerve has no such view in the project: it said so, or gave one of another project
   if (read.state === "not-found" || !view)
     return (
-      <EmptyState
+      <NotFoundState
         image={emptyView}
         title={t("project_views.not_found.title")}
         description={t("project_views.not_found.description")}

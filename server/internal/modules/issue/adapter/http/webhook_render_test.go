@@ -53,10 +53,7 @@ func TestAVisibleRenderIsItsContractShape(t *testing.T) {
 	at := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	parent, twin, by := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	start := shared.DateOf(at)
-	item := domain.Issue{ID: uuid.NewV7(), WorkspaceID: uuid.NewV7(), ProjectID: uuid.NewV7(), SequenceID: 7, Name: "Ship it",
-		DescriptionHTML: "<p>now</p>", StateID: uuid.NewV7(), Priority: domain.PriorityHigh, StartDate: &start, ParentID: &parent, SortOrder: 65535,
-		AssigneeIDs: []uuid.UUID{by}, CreatedByID: &by, UpdatedByID: &by, CreatedAt: at, UpdatedAt: at, SubIssuesCount: 4, Subscribed: true,
-		LinkCount: 2, AttachmentCount: 3, Intake: &domain.IntakeFacts{Status: domain.IntakeDuplicate, DuplicateToID: &twin}}
+	item := domain.Issue{IssueSummary: domain.IssueSummary{ID: uuid.NewV7(), WorkspaceID: uuid.NewV7(), ProjectID: uuid.NewV7(), SequenceID: 7, Name: "Ship it", StateID: uuid.NewV7(), Priority: domain.PriorityHigh, StartDate: &start, ParentID: &parent, SortOrder: 65535, AssigneeIDs: []uuid.UUID{by}, CreatedByID: &by, UpdatedByID: &by, CreatedAt: at, UpdatedAt: at, SubIssuesCount: 4, LinkCount: 2, AttachmentCount: 3}, DescriptionHTML: "<p>now</p>", Subscribed: true, Intake: &domain.IntakeFacts{Status: domain.IntakeDuplicate, DuplicateToID: &twin}}
 	f := &fakeWebhookRender{issue: app.RenderedIssue{Seen: shared.RenderVisible, Issue: item}}
 	reader := uuid.NewV7()
 	got, err := httpadapter.NewWebhookRenderer(f).RenderIssue(context.Background(), reader, item.ID)

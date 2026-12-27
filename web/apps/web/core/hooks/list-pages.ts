@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { EUserPermissions } from "@nerve/constants";
 import { EIssuesStoreType, type TListPageType, type TProfileViews } from "@nerve/types";
+import { allows, type ProjectAction, type WorkspaceAction } from "@/lib/permissions";
 import { workspacePageId } from "@/lib/views/page-id";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
 import type { TStoreIssues } from "./store/use-issues";
@@ -29,8 +29,8 @@ type ListPage<Page> = {
   preferences: { keptBy: "nerve" | "browser"; id?: (workspaceSlug: string, value: string) => string };
   /** The page as its store's lists take it; none until its address names the whole of it. */
   page: (address: PageAddress, view?: TProfileViews) => Page | undefined;
-  /** What it lists the work items of, whose role opens the list, and whether a guest's does. */
-  opens: { by: "project" | "workspace"; guests: boolean };
+  /** What it lists the work items of, whose role opens the list: any there, or one that nerve allows the action. */
+  opens: { by: "project"; action?: ProjectAction } | { by: "workspace"; action?: WorkspaceAction };
   gives: Record<ListWrite, boolean>;
 };
 /** The page that the lists of the type take. */
@@ -59,7 +59,7 @@ export const LIST_PAGES: { [T in TListPageType]: ListPage<PageOf<T>> } = {
     param: "cycleId",
     preferences: { keptBy: "nerve" },
     page: ({ projectId, cycleId }) => (projectId && cycleId ? { projectID: projectId, entityID: cycleId } : undefined),
-    opens: { by: "project", guests: true },
+    opens: { by: "project" },
     gives: { ...PROJECT_WRITES, removeIssueFromView: true },
   },
   [EIssuesStoreType.MODULE]: {
@@ -67,7 +67,7 @@ export const LIST_PAGES: { [T in TListPageType]: ListPage<PageOf<T>> } = {
     preferences: { keptBy: "nerve" },
     page: ({ projectId, moduleId }) =>
       projectId && moduleId ? { projectID: projectId, entityID: moduleId } : undefined,
-    opens: { by: "project", guests: true },
+    opens: { by: "project" },
     gives: { ...PROJECT_WRITES, removeIssueFromView: true },
   },
   // its project's work items under its draft of the view (P6a spec 2.5)
@@ -75,7 +75,7 @@ export const LIST_PAGES: { [T in TListPageType]: ListPage<PageOf<T>> } = {
     param: "viewId",
     preferences: { keptBy: "nerve" },
     page: ({ projectId, viewId }) => (projectId && viewId ? { projectID: projectId, viewID: viewId } : undefined),
-    opens: { by: "project", guests: true },
+    opens: { by: "project" },
     gives: PROJECT_WRITES,
   },
   // the workspace's work items, of no one project, for any role of it; a table alone, which has no day to add to and
@@ -84,28 +84,28 @@ export const LIST_PAGES: { [T in TListPageType]: ListPage<PageOf<T>> } = {
     param: "globalViewId",
     preferences: { keptBy: "nerve", id: workspacePageId },
     page: ({ globalViewId }) => globalViewId,
-    opens: { by: "workspace", guests: true },
+    opens: { by: "workspace" },
     gives: { ...PROJECT_WRITES, dropIssue: false, addIssuesToView: false },
   },
   [EIssuesStoreType.PROFILE]: {
     param: "userId",
     preferences: { keptBy: "browser" },
     page: ({ userId }, view) => (userId ? { userID: userId, view } : undefined),
-    opens: { by: "workspace", guests: false },
+    opens: { by: "workspace", action: "member_issue.list" },
     gives: { ...PROJECT_WRITES, addIssuesToView: false },
   },
   [EIssuesStoreType.PROJECT]: {
     param: "projectId",
     preferences: { keptBy: "nerve" },
     page: inProject,
-    opens: { by: "project", guests: true },
+    opens: { by: "project" },
     gives: PROJECT_WRITES,
   },
   [EIssuesStoreType.ARCHIVED]: {
     param: "projectId",
     preferences: { keptBy: "browser" },
     page: inProject,
-    opens: { by: "project", guests: false },
+    opens: { by: "project", action: "issue.archive" },
     gives: {
       createIssue: false,
       updateIssue: false,
@@ -144,12 +144,12 @@ type Permissions = Pick<
 >;
 /** Whether the user's role opens the list of the page at the address. */
 export function mayReadList(type: TListPageType, permission: Permissions, address: PageAddress): boolean {
-  const { by, guests } = LIST_PAGES[type].opens;
+  const { by, action } = LIST_PAGES[type].opens;
   const { workspaceSlug, projectId } = address;
   if (!workspaceSlug) return false;
   const role =
     by === "workspace"
       ? permission.getWorkspaceRoleByWorkspaceSlug(workspaceSlug)
       : permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
-  return guests ? role !== undefined : role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
+  return action ? allows(action, role) : role !== undefined;
 }

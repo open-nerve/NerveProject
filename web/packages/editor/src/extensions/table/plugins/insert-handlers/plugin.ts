@@ -9,14 +9,9 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 // nerve imports
 import { onLanguageChange, translate } from "@nerve/i18n";
 // local imports
-import {
-  COL_DRAG_MARKER_CLASS,
-  DROP_MARKER_CLASS,
-  MARKER_CONTAINER_CLASS,
-  ROW_DRAG_MARKER_CLASS,
-} from "../drag-handles/marker-utils";
+import { DRAG_MARKER_CLASS, DROP_MARKER_CLASS, MARKER_CONTAINER_CLASS } from "../drag-handles/marker-utils";
 import type { TableInfo } from "./utils";
-import { createColumnInsertButton, createRowInsertButton, findAllTables } from "./utils";
+import { createInsertButton, findAllTables } from "./utils";
 
 const TABLE_INSERT_PLUGIN_KEY = new PluginKey("table-insert");
 
@@ -39,14 +34,14 @@ export const TableInsertPlugin = (editor: Editor): Plugin => {
 
     // Create and add column button if it doesn't exist
     if (!tableInfo.columnButtonElement) {
-      const columnButton = createColumnInsertButton(editor, tableInfo);
+      const columnButton = createInsertButton(editor, tableInfo, "column");
       tableElement.appendChild(columnButton);
       tableInfo.columnButtonElement = columnButton;
     }
 
     // Create and add row button if it doesn't exist
     if (!tableInfo.rowButtonElement) {
-      const rowButton = createRowInsertButton(editor, tableInfo);
+      const rowButton = createInsertButton(editor, tableInfo, "row");
       tableElement.appendChild(rowButton);
       tableInfo.rowButtonElement = rowButton;
     }
@@ -127,31 +122,17 @@ export const TableInsertPlugin = (editor: Editor): Plugin => {
 };
 
 const createMarkerContainer = (): HTMLElement => {
-  const el = document.createElement("div");
-  el.className = MARKER_CONTAINER_CLASS;
-  el.contentEditable = "false";
-  el.appendChild(createDropMarker());
-  el.appendChild(createColDragMarker());
-  el.appendChild(createRowDragMarker());
-  return el;
-};
-
-const createDropMarker = (): HTMLElement => {
-  const el = document.createElement("div");
-  el.className = DROP_MARKER_CLASS;
-  return el;
-};
-
-const createColDragMarker = (): HTMLElement => {
-  const el = document.createElement("div");
-  el.className = `${COL_DRAG_MARKER_CLASS} hidden`;
-
-  return el;
-};
-
-const createRowDragMarker = (): HTMLElement => {
-  const el = document.createElement("div");
-  el.className = `${ROW_DRAG_MARKER_CLASS} hidden`;
-
-  return el;
+  const container = document.createElement("div");
+  container.className = MARKER_CONTAINER_CLASS;
+  container.contentEditable = "false";
+  for (const className of [
+    DROP_MARKER_CLASS,
+    `${DRAG_MARKER_CLASS.column} hidden`,
+    `${DRAG_MARKER_CLASS.row} hidden`,
+  ]) {
+    const marker = document.createElement("div");
+    marker.className = className;
+    container.appendChild(marker);
+  }
+  return container;
 };

@@ -260,7 +260,7 @@ func TestTrimAndPurgeOfRecentVisitsTakeDisjointRows(t *testing.T) {
 				return rowIDs(live[:2])
 			}
 			purge := func() []uuid.UUID {
-				if page, err := s.PurgeUserRecentVisits(ctx, purge.Batch{Cutoff: cutoff, Limit: 100}); err != nil || page.Deleted != 2 {
+				if page, err := s.Purger().Page(ctx, cutoff, 100, purge.Cursor{Table: "user_recent_visits"}); err != nil || page.Deleted != 2 {
 					t.Fatalf("purged %+v, %v; want 2", page, err)
 				}
 				return rowIDs(old)

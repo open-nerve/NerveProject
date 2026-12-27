@@ -7,10 +7,10 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// refuseTriage is the check (write.check) of a write that changes its own
+// refuseTriage is the check (issueWrite.check) of a write that changes its own
 // work item i, as Locks reads it before the lock and again under it (M7
 // P2a spec 2.6, R4, DP-6): a work item in its project's intake, its intake
-// row not accepted (domain.Issue.InTriage), is 409 issue.in_triage. Locks
+// row not accepted (domain.IntakeFacts.InTriage), is 409 issue.in_triage. Locks
 // runs it after the decision, so after the 404 and the 403, and before
 // every refusal of the write's own under the lock: project.archived,
 // issue.archived, and an archiving's or unarchiving's answer as read of a

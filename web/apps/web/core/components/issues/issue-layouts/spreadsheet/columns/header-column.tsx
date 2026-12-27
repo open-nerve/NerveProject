@@ -44,7 +44,7 @@ export function HeaderColumn(props: Props) {
   return (
     <CustomMenu
       customButtonClassName="clickable !w-full"
-      customButtonTabIndex={-1}
+      tabIndex={-1}
       className="!w-full"
       disabled={busy}
       customButton={

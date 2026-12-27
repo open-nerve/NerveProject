@@ -32,9 +32,6 @@ vi.mock("@/hooks/store/use-workspace", () => ({
 }));
 vi.mock("@/hooks/store/use-favorites", () => ({ useFavorites: () => caller.favorites }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("./delete-project-modal", () => ({ DeleteProjectModal: () => null }));
-vi.mock("./join-project-modal", () => ({ JoinProjectModal: () => null }));
-vi.mock("./archive-restore-modal", () => ({ ArchiveRestoreProjectModal: () => null }));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
@@ -66,7 +63,7 @@ async function cardOf(
   const card = renderToStaticMarkup(
     <MemoryRouter initialEntries={[`/${acme.slug}/projects`]}>
       <Routes>
-        <Route path=":workspaceSlug/projects" element={<ProjectCard project={project} />} />
+        <Route path=":workspaceSlug/projects" element={<ProjectCard project={project} openDialog={() => {}} />} />
       </Routes>
     </MemoryRouter>
   );

@@ -13,11 +13,11 @@ import (
 
 const visibleIssueProjects = `-- name: VisibleIssueProjects :many
 SELECT p.id, pm.role,
-       (pm.role = 5 AND NOT p.guest_view_all_features)::boolean AS own_only
+       (pm.role = $1::smallint AND NOT p.guest_view_all_features)::boolean AS own_only
 FROM projects p
 JOIN project_members pm ON pm.project_id = p.id
-WHERE p.workspace_id = $1
-  AND pm.member_id = $2
+WHERE p.workspace_id = $2
+  AND pm.member_id = $3
   AND pm.is_active = true
   AND pm.deleted_at IS NULL
   AND p.deleted_at IS NULL
@@ -26,6 +26,7 @@ ORDER BY p.id
 `
 
 type VisibleIssueProjectsParams struct {
+	Guest       int16
 	WorkspaceID uuid.UUID
 	ActorID     uuid.UUID
 }
@@ -37,7 +38,7 @@ type VisibleIssueProjectsRow struct {
 }
 
 func (q *Queries) VisibleIssueProjects(ctx context.Context, arg VisibleIssueProjectsParams) ([]VisibleIssueProjectsRow, error) {
-	rows, err := q.db.Query(ctx, visibleIssueProjects, arg.WorkspaceID, arg.ActorID)
+	rows, err := q.db.Query(ctx, visibleIssueProjects, arg.Guest, arg.WorkspaceID, arg.ActorID)
 	if err != nil {
 		return nil, err
 	}

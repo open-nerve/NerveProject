@@ -6,10 +6,6 @@
 
 export interface ICalendarDate {
   date: Date;
-  year: number;
-  month: number;
-  day: number;
-  week: number; // week number wrt year, eg- 51, 52
   is_current_month: boolean;
 }
 

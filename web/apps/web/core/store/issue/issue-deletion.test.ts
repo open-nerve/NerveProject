@@ -651,3 +651,25 @@ it.each([
   expect(target.follows().getError("x")).toBeUndefined();
   expect(root().verification.isUnsettled("other")).toBe(false);
 });
+
+it("the peek goes with its work item, from wherever that is deleted, and stays at any other", async () => {
+  const peekAt = (issueId: string) => detail().setPeekIssue({ workspaceSlug: "ws", projectId: "A", issueId });
+  peekAt("loose");
+  await deletedIssue(tab, "other");
+  expect(detail().peekIssue?.issueId).toBe("loose");
+  await deletedIssue(tab, "loose");
+  expect(detail().peekIssue).toBeUndefined();
+});
+
+it("the peek stays at a work item whose deletion nerve refuses", async () => {
+  detail().setPeekIssue({ workspaceSlug: "ws", projectId: "A", issueId: "loose" });
+  const { call, promise } = await requestedIssue(
+    tab.nerve,
+    () => root().writes.deleteIssue("loose", root().scope("ws", "A")),
+    ["DELETE", "/api/v0/issues/loose"]
+  );
+  const refused = expect(promise).rejects.toMatchObject({ status: 403 });
+  call.answer(problem(403, "forbidden"));
+  await refused;
+  expect(detail().peekIssue?.issueId).toBe("loose");
+});

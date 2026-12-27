@@ -2,6 +2,7 @@
 import type { IssueLink, IssueLinkCreate, IssueLinkUpdate } from "@nerve/api-client";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { dropped, upserted } from "@/lib/reconciled";
+import { readIssuesAgain, type Turn } from "./change";
 import type { IIssueDetail } from "./root.store";
 import { IssueResources } from "./resources";
 
@@ -36,75 +37,66 @@ export class IssueLinkStore {
     if (!value) throw new SessionChangedError();
     return value;
   };
-  private write(
+  private change<A>(
     ws: string,
     project: string,
     id: string,
-    request: () => Promise<IssueLink | void>,
-    removed?: string
-  ): Promise<IssueLink | void> {
-    return this.root.writes.enqueueIssueChanges(
-      [id],
-      async (answered) => {
-        const resource = this.resources.entry(ws, project, id);
-        const scope = this.root.scope(ws, project);
-        const token = this.root.captureRead();
-        const answer = await request().finally(answered);
-        this.root.assertPermitted(token, scope);
-        if (answer) {
-          this.validate([answer], id);
-          resource.receive([answer], token, (held) => upserted(answer)(held ?? []));
-        } else if (removed) resource.confirm(dropped(removed), token);
-        await resource.refreshAfterConfirmation(async () => {
-          this.root.assertPermitted(token, scope);
-          await this.root.issues.refreshAuthoritative(id, { afterWrite: true });
-          this.root.assertPermitted(token, scope);
-          await this.rootIssueDetailStore.refreshAfterChange(ws, project, id);
-        }, token);
-        return answer;
+    send: () => Promise<A>,
+    land: (answer: A, turn: Turn<IssueLink[]>) => void
+  ): Promise<A> {
+    return this.resources.change(ws, project, id, {
+      send,
+      land,
+      reread: async (_, turn) => {
+        await readIssuesAgain(this.root, [id], turn);
+        await this.rootIssueDetailStore.refreshAfterChange(ws, project, id);
       },
-      { workspaceSlug: ws, projectID: project }
-    );
-  }
-  createLink = async (ws: string, project: string, id: string, body: IssueLinkCreate): Promise<IssueLink> => {
-    const result = await this.write(ws, project, id, () =>
-      this.root.detailApi.createLink(id, {
-        url: body.url,
-        ...(body.title !== undefined ? { title: body.title } : {}),
-      })
-    );
-    if (!result) throw new Error("Missing confirmed link");
-    return result;
-  };
-  updateLink = async (
-    ws: string,
-    project: string,
-    id: string,
-    linkId: string,
-    body: IssueLinkUpdate
-  ): Promise<IssueLink> => {
-    const result = await this.write(ws, project, id, async () => {
-      if (!this.getLinkById(id, linkId)) throw new Error("Link has not been read");
-      const answer = await this.root.detailApi.updateLink(linkId, {
-        ...(body.url !== undefined ? { url: body.url } : {}),
-        ...(body.title !== undefined ? { title: body.title } : {}),
-      });
-      this.validate([answer], id, linkId);
-      return answer;
     });
-    if (!result) throw new Error("Missing confirmed link");
-    return result;
-  };
-  removeLink = async (ws: string, project: string, id: string, linkId: string): Promise<void> => {
-    await this.write(
+  }
+  private requireLink(id: string, linkId: string) {
+    if (!this.getLinkById(id, linkId)) throw new Error("Link has not been read");
+  }
+  createLink = (ws: string, project: string, id: string, body: IssueLinkCreate): Promise<IssueLink> =>
+    this.change(
       ws,
       project,
       id,
-      async () => {
-        if (!this.getLinkById(id, linkId)) throw new Error("Link has not been read");
-        await this.root.detailApi.deleteLink(linkId);
-      },
-      linkId
+      () =>
+        this.root.detailApi.createLink(id, {
+          url: body.url,
+          ...(body.title !== undefined ? { title: body.title } : {}),
+        }),
+      (answer, { resource, token }) => {
+        this.validate([answer], id);
+        resource.receive([answer], token, (held) => upserted(answer)(held ?? []));
+      }
     );
-  };
+  updateLink = (ws: string, project: string, id: string, linkId: string, body: IssueLinkUpdate): Promise<IssueLink> =>
+    this.change(
+      ws,
+      project,
+      id,
+      () => {
+        this.requireLink(id, linkId);
+        return this.root.detailApi.updateLink(linkId, {
+          ...(body.url !== undefined ? { url: body.url } : {}),
+          ...(body.title !== undefined ? { title: body.title } : {}),
+        });
+      },
+      (answer, { resource, token }) => {
+        this.validate([answer], id, linkId);
+        resource.receive([answer], token, (held) => upserted(answer)(held ?? []));
+      }
+    );
+  removeLink = (ws: string, project: string, id: string, linkId: string): Promise<void> =>
+    this.change(
+      ws,
+      project,
+      id,
+      () => {
+        this.requireLink(id, linkId);
+        return this.root.detailApi.deleteLink(linkId);
+      },
+      (_, { resource, token }) => resource.confirm(dropped(linkId), token)
+    );
 }

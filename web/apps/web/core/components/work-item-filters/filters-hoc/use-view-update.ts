@@ -7,12 +7,12 @@ import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { isEqual } from "lodash-es";
 // nerve imports
 import type { View, ViewUpdate } from "@nerve/api-client";
-import type { TUpdateViewOptions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
+import type { TUpdateViewOptions } from "@nerve/shared-state";
 import type { IIssueFilters, TWorkItemFilterExpression } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
-import { deepCompareFilterExpressions } from "@nerve/utils";
+import { areSameConditions } from "@nerve/utils";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { useViews } from "@/hooks/store/use-views";
@@ -110,7 +110,7 @@ export function useViewUpdate(page: ViewPage): TUpdateViewOptions<TWorkItemFilte
         // the conditions nerve gave, where they are not the page's (equal ones keep their controls and the focus)
         const filter = getFilter(storeType, viewId);
         const answered = toFilterExpression(answer.filters);
-        if (filter && !deepCompareFilterExpressions(filter.expression, filter.adapter.toInternal(answered)))
+        if (filter && !areSameConditions(filter.allConditions, filter.adapter.toInternal(answered)))
           filter.resetExpression(answered);
       },
       failed: (error) => {

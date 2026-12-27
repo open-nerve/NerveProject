@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import React, { useRef } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import { useDetailCommand } from "./issue-detail/use-issue-operations";
@@ -14,6 +13,7 @@ import { IssueParentSelect } from "@/components/issues/issue-detail/parent-selec
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
+import { useSending } from "@/hooks/use-sending";
 
 type TIssueParentSelect = {
   className?: string;
@@ -27,7 +27,7 @@ type TIssueParentSelect = {
 export const IssueParentSelectRoot = observer(function IssueParentSelectRoot(props: TIssueParentSelect) {
   const { issueId, issueOperations, projectId, workspaceSlug } = props;
   const run = useDetailCommand(workspaceSlug, projectId, issueId);
-  const removing = useRef(false);
+  const { send } = useSending();
   // store hooks
   const {
     issue: { getIssueById },
@@ -45,17 +45,9 @@ export const IssueParentSelectRoot = observer(function IssueParentSelectRoot(pro
     await issueOperations.update(workspaceSlug, projectId, issueId, { parent_id: _issueId });
   };
 
-  const handleRemoveSubIssue = async (ws: string, project: string, parent: string, child: string) => {
-    if (removing.current) return;
-    removing.current = true;
-    try {
-      await run(() => removeSubIssue(ws, project, parent, child));
-    } catch {
-      // useDetailCommand reports native refusals and suppresses stale-host feedback.
-    } finally {
-      removing.current = false;
-    }
-  };
+  // useDetailCommand reports native refusals and suppresses stale-host feedback.
+  const handleRemoveSubIssue = (ws: string, project: string, parent: string, child: string) =>
+    send(() => run(() => removeSubIssue(ws, project, parent, child))).catch(() => undefined);
 
   const parentIdentifier = parentIssue ? getProjectIdentifierById(parentIssue.project_id) : undefined;
   const workItemLink =

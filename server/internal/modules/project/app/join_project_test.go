@@ -170,7 +170,7 @@ func TestJoinProjectReturnsEachFailure(t *testing.T) {
 		fail  func(f *writeFixture)
 		calls int // how many of the calls ran
 	}{
-		{"the project's workspace", hank, fail("ProjectWorkspace"), 2},
+		{"the project's workspace", hank, fail("FindProject"), 2},
 		{"the workspace's lock", hank, func(f *writeFixture) { f.workspaces.err = errDisk }, 3},
 		{"his membership's lock", hank, func(f *writeFixture) { f.members.err = errDisk }, 4},
 		{"the project's lock", hank, fail("LockProject"), 5},

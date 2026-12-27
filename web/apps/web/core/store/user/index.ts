@@ -14,11 +14,10 @@ import type {
   User,
   UserUpdate,
 } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
-import type { TUserPermissions } from "@nerve/types";
 // lib
 import { tokenManager } from "@/lib/auth/api-client";
 import { oneAtATime } from "@/lib/one-at-a-time";
+import { allows, type Role } from "@/lib/permissions";
 import { Reconciled } from "@/lib/reconciled";
 // store
 import type { RootStore } from "@/store/root.store";
@@ -55,7 +54,7 @@ export interface IUserStore {
   /** Whether the user is on their way out by a signOut, whoever asked for it: while it waits to be ready too. */
   readonly signingOut: boolean;
   // computed
-  projectsWithCreatePermissions: { [projectId: string]: TUserPermissions };
+  projectsWithCreatePermissions: { [projectId: string]: Role };
 }
 
 export class UserStore implements IUserStore {
@@ -195,10 +194,10 @@ export class UserStore implements IUserStore {
    */
   get projectsWithCreatePermissions() {
     const workspaceSlug = this.store.router.workspaceSlug ?? "";
-    const roles: { [projectId: string]: TUserPermissions } = {};
+    const roles: { [projectId: string]: Role } = {};
     for (const projectId of this.store.projectRoot.project.joinedProjectIds) {
       const role = this.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
-      if (role === EUserPermissions.MEMBER || role === EUserPermissions.ADMIN) roles[projectId] = role;
+      if (role !== undefined && allows("issue.create", role)) roles[projectId] = role;
     }
     return roles;
   }

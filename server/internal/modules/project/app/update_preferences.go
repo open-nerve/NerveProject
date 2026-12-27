@@ -8,19 +8,24 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// UpdatePreferencesDeps are UpdateProjectPreferences's collaborators.
+type UpdatePreferencesDeps struct {
+	Preferences PreferencesWriter
+	Locks       Locks
+	Tx          shared.TxManager
+	Clock       Clock
+	Settings    IssueListSettings
+}
+
 // UpdateProjectPreferences changes the caller's display settings in a
 // project: PATCH /api/v0/me/projects/{project_id}/preferences.
 type UpdateProjectPreferences struct {
-	preferences PreferencesWriter
-	settings    IssueListSettings
-	locks       Locks
-	tx          shared.TxManager
-	clock       Clock
+	d UpdatePreferencesDeps
 }
 
 // NewUpdateProjectPreferences returns the use case.
-func NewUpdateProjectPreferences(preferences PreferencesWriter, locks Locks, tx shared.TxManager, clock Clock, settings IssueListSettings) *UpdateProjectPreferences {
-	return &UpdateProjectPreferences{preferences: preferences, locks: locks, tx: tx, clock: clock, settings: settings}
+func NewUpdateProjectPreferences(d UpdatePreferencesDeps) *UpdateProjectPreferences {
+	return &UpdateProjectPreferences{d: d}
 }
 
 // Execute checks p, then in one transaction (M3 design 3.6): the project's
@@ -34,17 +39,17 @@ func (u *UpdateProjectPreferences) Execute(ctx context.Context, projectID uuid.U
 	if err != nil {
 		return domain.Preferences{}, err
 	}
-	if err := checkListSettings(p, u.settings); err != nil {
+	if err := checkListSettings(p, u.d.Settings); err != nil {
 		return domain.Preferences{}, err
 	}
 	var stored domain.Preferences
-	err = u.tx.WithinTx(ctx, func(ctx context.Context) error {
-		h, err := u.locks.lockAndDecide(ctx, actor, write{project: projectID, action: domain.ActionPreferencesUpdate, share: true})
+	err = u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		h, err := u.d.Locks.lockAndDecide(ctx, actor, write{project: projectID, action: domain.ActionPreferencesUpdate, share: true})
 		if err != nil {
 			return err
 		}
-		stored, err = u.preferences.UpsertPreferences(ctx, PreferencesChange{
-			ID: uuid.NewV7(), WorkspaceID: h.project.WorkspaceID, ProjectID: projectID, UserID: actor.UserID, Patch: p, Now: u.clock.Now(),
+		stored, err = u.d.Preferences.UpsertPreferences(ctx, PreferencesChange{
+			ID: uuid.NewV7(), WorkspaceID: h.project.WorkspaceID, ProjectID: projectID, UserID: actor.UserID, Patch: p, Now: u.d.Clock.Now(),
 		})
 		return err
 	})

@@ -25,7 +25,8 @@ type InvitationMAC interface {
 // checks under the lock that his account is active and his session or
 // personal access token valid at now; 401 unauthorized otherwise. It is the
 // first lock of a transaction that issues something with the caller's
-// credential (M3 design 3.6 convention 1, 3.8).
+// credential: an invitation's link, or the signed images of what it answers
+// (M3 design 3.6 convention 1, 3.8).
 type CallerLock interface {
 	LockCaller(ctx context.Context, actor shared.Actor, now time.Time) error
 }

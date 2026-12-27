@@ -91,7 +91,6 @@ export function ViewForm(props: Props) {
                   iconType="lucide"
                   isOpen={pickerOpen}
                   handleToggle={setPickerOpen}
-                  className="flex flex-shrink-0 items-center justify-center"
                   buttonClassName="flex items-center justify-center"
                   label={
                     <span className="grid h-9 w-9 place-items-center rounded-md bg-surface-2">

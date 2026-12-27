@@ -4,15 +4,15 @@
  * See the LICENSE file for details.
  */
 
+// oxlint-disable-next-line no-restricted-imports -- what wraps it
 import { Menu } from "@headlessui/react";
 import { ChevronDownOutline, MoreHorizontalOutline } from "@makeplane/propel/icons";
 import * as React from "react";
-import { isComposing } from "@nerve/utils";
+import { cn, isComposing } from "@nerve/utils";
 import ReactDOM from "react-dom";
 import { usePopper } from "react-popper";
 // helpers
 import { useInsideModal } from "../modals/modal-core";
-import { cn } from "../utils";
 import { busyButtonProps } from "./busy-button";
 // types
 import type { ICustomMenuDropdownProps, ICustomMenuItemProps } from "./helper";
@@ -42,7 +42,6 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
     ariaLabel,
     buttonClassName = "",
     customButtonClassName = "",
-    customButtonTabIndex = 0,
     placement,
     children,
     className = "",
@@ -56,11 +55,10 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
     noChevron = false,
     optionsClassName = "",
     menuItemsClassName = "",
-    verticalEllipsis = false,
     portalElement,
     menuButtonOnClick,
     onMenuClose,
-    tabIndex,
+    tabIndex = 0,
     closeOnSelect,
   } = props;
 
@@ -72,9 +70,6 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
     strategy: "fixed",
   });
 
-  // the menu's place in the Tab order, where its caller gives one, is its button's: the button is the menu's one stop
-  const buttonTabIndex = tabIndex ?? customButtonTabIndex;
-
   return (
     // A click on the menu's button or items is the menu's alone, not the row's or the link's around it. The element that
     // stops it is outside Headless UI's Menu: Headless UI skips a handler of an element it renders once the click's
@@ -84,7 +79,8 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
       role="presentation"
       onClick={(e) => {
         e.stopPropagation();
-        e.preventDefault();
+        // but an item that is a link is the browser's to follow, in another tab say
+        if (!(e.target instanceof Element && e.target.closest("a[role=menuitem]"))) e.preventDefault();
       }}
       onKeyDownCapture={(event) => {
         if (isComposing(event.nativeEvent)) {
@@ -147,7 +143,7 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
                     ref={setReferenceElement}
                     type="button"
                     className={busy ? cn(customButtonClassName, "cursor-progress") : customButtonClassName}
-                    tabIndex={buttonTabIndex}
+                    tabIndex={tabIndex}
                     disabled={disabled}
                     aria-label={ariaLabel}
                     {...busyButtonProps(busy)}
@@ -157,7 +153,7 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
                 </Menu.Button>
               ) : (
                 <>
-                  {ellipsis || verticalEllipsis ? (
+                  {ellipsis ? (
                     <Menu.Button as={React.Fragment} disabled={disabled}>
                       <button
                         ref={setReferenceElement}
@@ -170,11 +166,11 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
                               ? "cursor-progress"
                               : "cursor-pointer hover:bg-layer-transparent-hover"
                         } ${buttonClassName}`}
-                        tabIndex={buttonTabIndex}
+                        tabIndex={tabIndex}
                         aria-label={ariaLabel}
                         {...busyButtonProps(busy)}
                       >
-                        <MoreHorizontalOutline className={`h-3.5 w-3.5 ${verticalEllipsis ? "rotate-90" : ""}`} />
+                        <MoreHorizontalOutline className="h-3.5 w-3.5" />
                       </button>
                     </Menu.Button>
                   ) : (
@@ -191,7 +187,7 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
                               ? "cursor-progress"
                               : "cursor-pointer hover:bg-layer-transparent-hover"
                         } ${buttonClassName}`}
-                        tabIndex={buttonTabIndex}
+                        tabIndex={tabIndex}
                         disabled={disabled}
                         aria-label={ariaLabel}
                         {...busyButtonProps(busy)}
@@ -213,31 +209,36 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
 }
 
 function MenuItem(props: ICustomMenuItemProps) {
-  const { children, disabled = false, onClick, className } = props;
+  const { children, disabled = false, onClick, className, render, title } = props;
 
   return (
-    // the item is the button that acts: Enter and Space on the menu click its active item, which chooses it
+    // the item is the button or the link that acts: Enter and Space on the menu click its active item, which chooses it
     <Menu.Item disabled={disabled}>
-      {({ focus, close }) => (
-        <button
-          type="button"
-          className={cn(
-            "w-full truncate rounded-sm px-1 py-1.5 text-left text-secondary select-none",
-            {
-              "bg-layer-transparent-hover": focus && !disabled,
-              "text-placeholder": disabled,
-            },
-            className
-          )}
-          onClick={(e) => {
-            close();
-            onClick?.(e);
-          }}
-          disabled={disabled}
-        >
-          {children}
-        </button>
-      )}
+      {({ focus, close }) => {
+        const classes = cn(
+          "w-full truncate rounded-sm px-1 py-1.5 text-left text-secondary select-none",
+          {
+            "bg-layer-transparent-hover": focus && !disabled,
+            "text-placeholder": disabled,
+          },
+          className
+        );
+        if (render) return React.cloneElement(render, { className: classes, title, onClick: close }, children);
+        return (
+          <button
+            type="button"
+            className={classes}
+            title={title}
+            onClick={(e) => {
+              close();
+              onClick?.(e);
+            }}
+            disabled={disabled}
+          >
+            {children}
+          </button>
+        );
+      }}
     </Menu.Item>
   );
 }

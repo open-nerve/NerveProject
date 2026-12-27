@@ -19,6 +19,7 @@ import { PageHead } from "@/components/core/page-title";
 import { IssueDetailRoot } from "@/components/issues/issue-detail";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { useProject } from "@/hooks/store/use-project";
 import type { Route } from "./+types/page";
 
@@ -30,14 +31,12 @@ function ArchivedIssueDetailsPage({ params }: Pick<Route.ComponentProps, "params
   // hooks
   const { t } = useTranslation();
   const {
-    rootIssueStore: root,
     issue: { getIssueById, fetchIssue },
   } = useIssueDetail();
 
   const { getProjectById } = useProject();
 
-  const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
-  const identity = root.permissionReads.identity(workspace?.id, [projectId]);
+  const identity = usePermissionIdentity(workspaceSlug, projectId);
   const { isLoading, error, mutate } = useSessionSWR(
     ["ARCHIVED_ISSUE_DETAIL", identity, workspaceSlug, projectId, archivedIssueId],
     (_identity, ws, project, id) => fetchIssue(ws, project, id)

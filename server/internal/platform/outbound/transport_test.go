@@ -45,7 +45,7 @@ func fixtureDeps(t *testing.T, endpoint string) dependencies {
 }
 func fixtureClient(t *testing.T, deps dependencies) *Client {
 	t.Helper()
-	c, err := newClient(Options{Version: "test-version"}, deps)
+	c, err := newClient(Options{UserAgent: "Nerve/test-version"}, deps)
 	if err != nil {
 		t.Fatal(err)
 	}

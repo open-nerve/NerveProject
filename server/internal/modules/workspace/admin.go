@@ -40,7 +40,7 @@ func NewAdmin(d AdminDeps) *Admin {
 		create: app.NewCreateWorkspace(app.CreateWorkspaceDeps{
 			Accounts: d.Accounts, Workspaces: store, Tx: d.Tx, Clock: d.Clock, Logger: d.Logger,
 		}),
-		reactivate: app.NewReactivateMember(d.Accounts, store, d.Counts, d.Tx, d.Clock, d.Logger),
+		reactivate: app.NewReactivateMember(app.ReactivateMemberDeps{Accounts: d.Accounts, Members: store, Counts: d.Counts, Tx: d.Tx, Clock: d.Clock, Logger: d.Logger}),
 	}
 }
 

@@ -19,25 +19,23 @@ const (
 type Config struct {
 	// Env is the profile the configuration was loaded for. It comes from
 	// NERVE_ENV and is not a configuration key.
-	Env          string             `koanf:"-"`
-	Server       ServerConfig       `koanf:"server"`
-	Database     DatabaseConfig     `koanf:"database"`
-	Auth         AuthConfig         `koanf:"auth"`
-	RateLimit    RateLimitConfig    `koanf:"ratelimit"`
-	Clock        ClockConfig        `koanf:"clock"`
-	Outbound     OutboundConfig     `koanf:"outbound"`
-	Webhook      WebhookConfig      `koanf:"webhook"`
-	Audit        AuditConfig        `koanf:"audit"`
-	Jobs         JobsConfig         `koanf:"jobs"`
-	Workspace    WorkspaceConfig    `koanf:"workspace"`
-	Instance     InstanceConfig     `koanf:"instance"`
-	Issue        IssueConfig        `koanf:"issue"`
-	Planning     PlanningConfig     `koanf:"planning"`
-	Notification NotificationConfig `koanf:"notification"`
-	Navigation   NavigationConfig   `koanf:"navigation"`
-	Cleanup      CleanupConfig      `koanf:"cleanup"`
-	Files        FilesConfig        `koanf:"files"`
-	Log          LogConfig          `koanf:"log"`
+	Env       string          `koanf:"-"`
+	Server    ServerConfig    `koanf:"server"`
+	Database  DatabaseConfig  `koanf:"database"`
+	Auth      AuthConfig      `koanf:"auth"`
+	RateLimit RateLimitConfig `koanf:"ratelimit"`
+	Clock     ClockConfig     `koanf:"clock"`
+	Outbound  OutboundConfig  `koanf:"outbound"`
+	Webhook   WebhookConfig   `koanf:"webhook"`
+	Audit     AuditConfig     `koanf:"audit"`
+	Jobs      JobsConfig      `koanf:"jobs"`
+	Workspace WorkspaceConfig `koanf:"workspace"`
+	Instance  InstanceConfig  `koanf:"instance"`
+	Issue     IssueConfig     `koanf:"issue"`
+	Planning  PlanningConfig  `koanf:"planning"`
+	Cleanup   CleanupConfig   `koanf:"cleanup"`
+	Files     FilesConfig     `koanf:"files"`
+	Log       LogConfig       `koanf:"log"`
 }
 
 // ServerConfig configures the HTTP server. The timeouts bound the reads and
@@ -173,11 +171,18 @@ type WorkspaceConfig struct {
 	CreationEnabled bool `koanf:"creation_enabled"`
 }
 
-// CleanupConfig controls physical deletion of soft-deleted rows and old logs.
+// CleanupConfig controls the deletions that run in the background: the soft
+// deletion of the rows under a deleted project or workspace, the physical one
+// of soft-deleted rows, and that of old logs.
 type CleanupConfig struct {
-	PurgeAfter         time.Duration `koanf:"purge_after"`
-	PurgeInterval      time.Duration `koanf:"purge_interval"`
-	PurgeBatch         int           `koanf:"purge_batch"`
+	PurgeAfter    time.Duration `koanf:"purge_after"`
+	PurgeInterval time.Duration `koanf:"purge_interval"`
+	PurgeBatch    int           `koanf:"purge_batch"`
+	// DeleteBatch and DeleteBudget are every module's deletion of the rows of
+	// a deleted project or workspace: at most DeleteBatch rows a transaction,
+	// and at most DeleteBudget a run, after which River goes on with it later.
+	DeleteBatch        int           `koanf:"delete_batch"`
+	DeleteBudget       time.Duration `koanf:"delete_budget"`
 	ExpireLogsInterval time.Duration `koanf:"expire_logs_interval"`
 	ExpireLogsBatch    int           `koanf:"expire_logs_batch"`
 	ExpireLogsBudget   time.Duration `koanf:"expire_logs_budget"`
@@ -186,8 +191,6 @@ type CleanupConfig struct {
 // IssueConfig configures work-item writes and maintenance.
 type IssueConfig struct {
 	TrimVersionsInterval time.Duration `koanf:"trim_versions_interval"`
-	DeleteBatch          int           `koanf:"delete_batch"`
-	DeleteBudget         time.Duration `koanf:"delete_budget"`
 	// AutoArchiveInterval controls the periodic system archival scan.
 	AutoArchiveInterval time.Duration `koanf:"auto_archive_interval"`
 	// WriteGate bounds the writes on one project's work items that hold a
@@ -195,36 +198,11 @@ type IssueConfig struct {
 	WriteGate WriteGateConfig `koanf:"write_gate"`
 }
 
-// PlanningConfig configures the cycles' and modules' maintenance: the
-// asynchronous deletion of a deleted project's cycles soft-deletes at most
-// DeleteBatch of them per transaction and runs for at most DeleteBudget
-// before River snoozes it (M6 P1 spec 2.4); the periodic job that freezes
-// the progress of the cycles that have ended runs when the server starts,
-// then every FreezeInterval (M6 P4 spec 2.5).
+// PlanningConfig configures the cycles' maintenance: the periodic job that
+// freezes the progress of the cycles that have ended runs when the server
+// starts, then every FreezeInterval (M6 P4 spec 2.5).
 type PlanningConfig struct {
-	DeleteBatch    int           `koanf:"delete_batch"`
-	DeleteBudget   time.Duration `koanf:"delete_budget"`
 	FreezeInterval time.Duration `koanf:"freeze_interval"`
-}
-
-// NotificationConfig configures the notifications' maintenance: the
-// asynchronous deletion of a deleted project's notifications, once its work
-// items are deleted, soft-deletes at most DeleteBatch of them per
-// transaction and runs for at most DeleteBudget before River snoozes it (M7
-// P1b spec 2.8).
-type NotificationConfig struct {
-	DeleteBatch  int           `koanf:"delete_batch"`
-	DeleteBudget time.Duration `koanf:"delete_budget"`
-}
-
-// NavigationConfig configures the saved views' maintenance: the
-// asynchronous deletion of the views of a deleted project, or of a deleted
-// workspace's own, soft-deletes at most DeleteBatch of them per transaction
-// and runs for at most DeleteBudget before River snoozes it (M7 P3b spec
-// 2.7).
-type NavigationConfig struct {
-	DeleteBatch  int           `koanf:"delete_batch"`
-	DeleteBudget time.Duration `koanf:"delete_budget"`
 }
 
 // WriteGateConfig is the work items' write gate (platform/gate): at most
@@ -320,14 +298,14 @@ func (c Config) LogValue() slog.Value {
 			slog.Duration("purge_after", c.Cleanup.PurgeAfter),
 			slog.Duration("purge_interval", c.Cleanup.PurgeInterval),
 			slog.Int("purge_batch", c.Cleanup.PurgeBatch),
+			slog.Int("delete_batch", c.Cleanup.DeleteBatch),
+			slog.Duration("delete_budget", c.Cleanup.DeleteBudget),
 			slog.Duration("expire_logs_interval", c.Cleanup.ExpireLogsInterval),
 			slog.Int("expire_logs_batch", c.Cleanup.ExpireLogsBatch),
 			slog.Duration("expire_logs_budget", c.Cleanup.ExpireLogsBudget),
 		),
 		slog.Group("issue",
 			slog.Duration("trim_versions_interval", c.Issue.TrimVersionsInterval),
-			slog.Int("delete_batch", c.Issue.DeleteBatch),
-			slog.Duration("delete_budget", c.Issue.DeleteBudget),
 			slog.Group("write_gate",
 				slog.Int("per_project", c.Issue.WriteGate.PerProject),
 				slog.Duration("max_wait", c.Issue.WriteGate.MaxWait),
@@ -336,17 +314,7 @@ func (c Config) LogValue() slog.Value {
 			slog.Duration("auto_archive_interval", c.Issue.AutoArchiveInterval),
 		),
 		slog.Group("planning",
-			slog.Int("delete_batch", c.Planning.DeleteBatch),
-			slog.Duration("delete_budget", c.Planning.DeleteBudget),
 			slog.Duration("freeze_interval", c.Planning.FreezeInterval),
-		),
-		slog.Group("notification",
-			slog.Int("delete_batch", c.Notification.DeleteBatch),
-			slog.Duration("delete_budget", c.Notification.DeleteBudget),
-		),
-		slog.Group("navigation",
-			slog.Int("delete_batch", c.Navigation.DeleteBatch),
-			slog.Duration("delete_budget", c.Navigation.DeleteBudget),
 		),
 		slog.Any("files", c.Files),
 		slog.Group("log",

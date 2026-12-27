@@ -11,9 +11,8 @@ import type {
   TIssueOrderByOptions,
   IIssueDisplayProperties,
   IIssueFilterOptions,
+  TIssuePriorities,
 } from "@nerve/types";
-
-export type TIssuePriorities = "urgent" | "high" | "medium" | "low" | "none";
 
 /** The priorities, highest first, each named by the text of its own key. */
 export const ISSUE_PRIORITIES: { key: TIssuePriorities }[] = [

@@ -19,11 +19,11 @@ import (
 type fakeSearch struct {
 	raw  map[string][]string
 	slug string
-	rows []domain.Issue
+	rows []domain.IssueSummary
 	err  error
 }
 
-func (f *fakeSearch) Execute(_ context.Context, slug string, raw map[string][]string) ([]domain.Issue, error) {
+func (f *fakeSearch) Execute(_ context.Context, slug string, raw map[string][]string) ([]domain.IssueSummary, error) {
 	f.raw, f.slug = raw, slug
 	if _, err := domain.ParseSearchQuery(raw); err != nil {
 		return nil, err
@@ -37,10 +37,10 @@ const searchPath = "/api/v0/workspaces/acme/issue-search"
 func TestSearchIssuesHTTPCollection(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		rows []domain.Issue
+		rows []domain.IssueSummary
 		want string
 	}{
-		{"empty", nil, `{"data":[]}`}, {"rows", []domain.Issue{webSeven, webEight}, `{"data":[` + webSevenJSON + `,` + webEightJSON + `]}`},
+		{"empty", nil, `{"data":[]}`}, {"rows", []domain.IssueSummary{webSeven.IssueSummary, webEight.IssueSummary}, `{"data":[` + webSevenJSON + `,` + webEightJSON + `]}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &fakeSearch{rows: tc.rows}

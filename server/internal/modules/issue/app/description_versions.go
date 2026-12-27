@@ -32,12 +32,9 @@ func (u *ListDescriptionVersions) Execute(ctx context.Context, issueID uuid.UUID
 	if err != nil {
 		return DescriptionVersionPage{}, err
 	}
-	var after *domain.DescriptionVersionCursor
-	if cursor != nil {
-		after = &domain.DescriptionVersionCursor{}
-		if err := shared.DecodeCursor(*cursor, after); err != nil {
-			return DescriptionVersionPage{}, err
-		}
+	after, err := domain.ParseRowCursor(cursor)
+	if err != nil {
+		return DescriptionVersionPage{}, err
 	}
 	size, err := shared.PageSize(limit)
 	if err != nil {
@@ -55,7 +52,7 @@ func (u *ListDescriptionVersions) Execute(ctx context.Context, issueID uuid.UUID
 		if len(rows) > size {
 			rows = rows[:size]
 			last := rows[len(rows)-1]
-			page.NextCursor, err = shared.EncodeCursor(domain.DescriptionVersionCursor{LastSavedAt: last.LastSavedAt, ID: last.ID})
+			page.NextCursor, err = shared.EncodeCursor(domain.RowCursor{At: last.LastSavedAt, ID: last.ID})
 			if err != nil {
 				return err
 			}

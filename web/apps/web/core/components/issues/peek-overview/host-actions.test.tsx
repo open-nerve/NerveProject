@@ -4,7 +4,8 @@ import { act, type ComponentProps, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
-import { json } from "@/lib/auth/fake-nerve";
+import { json, noContent, problem } from "@/lib/auth/fake-nerve";
+import { until } from "@/lib/auth/fake-time";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { IssueDetailHost } from "../detail-host";
 import { IssueParentSelect } from "../issue-detail/parent-select";
@@ -54,7 +55,6 @@ beforeEach(async () => {
   pending = heldChange<void>();
   notificationClose.mockReset();
   for (const id of ["old", "new"]) tab.app.issue.issues.acceptRead(issueDetailOf(id), tab.app.issue.captureRead());
-  vi.spyOn(tab.app.issue.issueDetail.issue, "removeIssue").mockImplementation(() => pending.sent);
   vi.spyOn(tab.app.issue.issueDetail.issue, "archiveIssue").mockImplementation(() => pending.sent);
   container = document.createElement("div");
   document.body.append(container);
@@ -101,6 +101,17 @@ async function command(name: "handleDelete" | "handleArchive" | "handleRestore")
   await current[name]!();
   if (name === "handleArchive") current.onArchiveConfirmed?.();
 }
+/** nerve's request of the deletion of "old", which is sent for real: its answer takes the work item off the stores. */
+async function deletion() {
+  const sent = () => tab.nerve.calls.find((call) => call.method === "DELETE" && call.path === "/api/v0/issues/old");
+  await until(() => sent() !== undefined, "the deletion");
+  return sent()!;
+}
+/** nerve confirms what the command asked for. */
+const confirm = async (name: Parameters<typeof command>[0]) => {
+  if (name === "handleDelete") (await deletion()).answer(noContent());
+  else pending.answer();
+};
 it.each(["handleDelete", "handleArchive", "handleRestore"] as const)(
   "a late %s cannot close the next peek or notification",
   async (name) => {
@@ -111,7 +122,7 @@ it.each(["handleDelete", "handleArchive", "handleRestore"] as const)(
     });
     await render("new");
     await act(async () => {
-      pending.answer();
+      await confirm(name);
       await result;
     });
     expect(tab.app.issue.issueDetail.peekIssue?.issueId).toBe("new");
@@ -127,7 +138,7 @@ it.each(["handleDelete", "handleArchive", "handleRestore"] as const)(
       result = command(name);
     });
     await act(async () => {
-      pending.answer();
+      await confirm(name);
       await result;
     });
     expect(tab.app.issue.issueDetail.peekIssue).toBeUndefined();
@@ -135,15 +146,13 @@ it.each(["handleDelete", "handleArchive", "handleRestore"] as const)(
 );
 it("a refused deletion remains rejected for its confirmation dialog", async () => {
   await render("old");
-  const failure = new Error("refused");
-  const result = Promise.resolve(actions.handleDelete!());
-  const rejected = expect(result).rejects.toBe(failure);
-  await act(async () => pending.refuse(failure));
+  const rejected = expect(actions.handleDelete!()).rejects.toMatchObject({ status: 403 });
+  await act(async () => (await deletion()).answer(problem(403, "forbidden")));
   await rejected;
   expect(tab.app.issue.issueDetail.peekIssue?.issueId).toBe("old");
 });
 
-it.each(["handleDelete", "handleArchive", "handleRestore"] as const)(
+it.each(["handleArchive", "handleRestore"] as const)(
   "a late %s cannot close a reopened selection of the same issue",
   async (name) => {
     await render("old");
@@ -161,6 +170,20 @@ it.each(["handleDelete", "handleArchive", "handleRestore"] as const)(
     expect(notificationClose).not.toHaveBeenCalled();
   }
 );
+it("a late deletion closes a reopened selection of the same work item, which is gone", async () => {
+  await render("old");
+  let result!: Promise<unknown>;
+  await act(async () => {
+    result = command("handleDelete");
+  });
+  await render("old");
+  await act(async () => {
+    await confirm("handleDelete");
+    await result;
+  });
+  expect(tab.app.issue.issueDetail.peekIssue).toBeUndefined();
+  expect(notificationClose).not.toHaveBeenCalled();
+});
 it("Escape does not dismiss the peek underneath its local confirmation dialog", async () => {
   await render("old", false);
   await act(async () => actions.toggleDeleteIssueModal!(true));
@@ -254,7 +277,7 @@ it("a previous selection cannot restore focus after a same-issue replacement", a
     await render("old", false);
     let result!: Promise<unknown>;
     await act(async () => {
-      result = Promise.resolve(actions.handleDelete!());
+      result = command("handleArchive");
     });
     await render("old", false);
     const focus = vi.spyOn(trigger, "focus");

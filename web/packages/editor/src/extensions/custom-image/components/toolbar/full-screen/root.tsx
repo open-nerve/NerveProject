@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 // nerve imports
 import type { Editor } from "@tiptap/core";
 import { useTranslation } from "@nerve/i18n";
+// oxlint-disable-next-line no-restricted-imports -- to retire: another look than the app's tooltip
 import { Tooltip } from "@nerve/propel/tooltip";
 // local imports
 import { ImageFullScreenModal } from "./modal";
@@ -21,13 +22,12 @@ type Props = {
     src: string;
     width: string;
   };
-  isTouchDevice: boolean;
   toggleToolbarViewStatus: (val: boolean) => void;
 };
 
 export function ImageFullScreenActionRoot(props: Props) {
   const { t } = useTranslation();
-  const { editor, image, isTouchDevice, toggleToolbarViewStatus } = props;
+  const { editor, image, toggleToolbarViewStatus } = props;
   // states
   const [isFullScreenEnabled, setIsFullScreenEnabled] = useState(false);
   // derived values
@@ -56,7 +56,7 @@ export function ImageFullScreenActionRoot(props: Props) {
           close={() => setIsFullScreenEnabled(false)}
         />
       )}
-      <Tooltip tooltipContent={t("editor.image.full_screen")} disabled={isTouchDevice}>
+      <Tooltip tooltipContent={t("editor.image.full_screen")}>
         <button
           type="button"
           onClick={(e) => {

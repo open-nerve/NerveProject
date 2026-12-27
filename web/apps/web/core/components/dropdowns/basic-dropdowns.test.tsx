@@ -35,7 +35,6 @@ const factories = {
       onChange={changed}
       onClose={closed}
       disabled={disabled}
-      renderByDefault={false}
     />
   ),
   project: (disabled = false) => (
@@ -57,7 +56,6 @@ const factories = {
       onClose={closed}
       onDropdownOpen={opened}
       disabled={disabled}
-      renderByDefault={false}
       projectId={project.id}
       stateIds={[todo.id]}
       getStateById={(id) => (id === todo.id ? todo : undefined)}
@@ -197,7 +195,6 @@ it("date range uses one calendar panel and keeps the confirmed display after rej
       value={value}
       onSelect={changed}
       isClearable
-      renderByDefault={false}
       minDate={new Date(2026, 9, 19)}
       maxDate={new Date(2026, 9, 31)}
     />
@@ -309,7 +306,6 @@ it("a deferred icon-only member control stays named and preserves its native tri
       onChange={changed}
       buttonVariant="border-without-text"
       placeholder="Assignees"
-      renderByDefault={false}
     />
   );
   const trigger = host.querySelector<HTMLButtonElement>("button")!;

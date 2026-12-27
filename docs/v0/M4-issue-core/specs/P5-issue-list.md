@@ -63,7 +63,7 @@ P3 `ListIssueRelations` 改用普通目录过滤跨项目目标，替换逐项�
 | sub_issue | 是 | 是 | true 默认；false 排除有 parent_id 的行 |
 | archived | 是 | 否 | true/false，默认 false |
 
-CSV 内 OR，字段间 AND；none 与 UUID 可并列。日期范围闭合，缺日期仅满足 none，none 不与其他日期条件并存。非法日期、反向单个区间、空 CSV 项、错误 UUID/词、重复非日期参数均 422，field 为参数名，code=not_allowed。两个各自合法但交集为空的日期区间返回空列表，不额外判非法。me 按调用者解析。已删除/外项目但语法合法的筛选 ID 只影响结果，不产生对象存在性泄漏。
+CSV 内 OR，字段间 AND；none 与 UUID 可并列。日期范围闭合，缺日期仅满足 none，none 不与其他日期条件并存。空 CSV 项、错误 UUID/词、重复非日期参数均 422，field 为参数名，code=not_allowed；非法日期、反向单个区间也是 422，field 指到第几个条件（如 `start_date[1]`），code=invalid_format，none 与别的日期并存仍是 not_allowed（2026-12-28 改）。两个各自合法但交集为空的日期区间返回空列表，不额外判非法。me 按调用者解析。已删除/外项目但语法合法的筛选 ID 只影响结果，不产生对象存在性泄漏。
 
 未知参数（包括 cycle_id/module_id/link_count 相关参数）422 not_allowed；个人主页不接受项目专用参数。`limit` 沿 shared.PageSize：整数越界 422/out_of_range；非整数保留既有绑定的 400；非法 cursor 400/bad_request。必填 relation 缺失沿生成必填参数 400；给出未知 relation 422。HTTP 参数 schema 按下表固定，UUID/date/bool 的业务词值仍在领域解析。
 
@@ -114,9 +114,9 @@ P5 恰好 19 码：sort_order 仅升序；created_at/updated_at/start_date/targe
 
 ### 2.6 查询结构与性能完成线
 
-三条 SQL：list_issues.sql、list_issue_groups.sql、list_issue_subgroups.sql；参数目录采用 `ROWS FROM(unnest(...),unnest(...))` 并列数组，长度一致，不交叉相乘。接口类型为 interface{} 的列若选出需显式转型。所有数组适配端规整非 nil，SQL 同时 `coalesce(cardinality(...),0)=0` 防御。
+一条 SQL：list_issues.sql，三种形状由 `group_by`、`sub_group_by` 两个参数定（最初是三条，M8 收成一条，见 [M4 设计 3.16](../M4-design.md#316-列表引擎总体设计-3334架构问题-56) 的“SQL 的写法”；下面的实测是当时三条的）；参数目录采用 `ROWS FROM(unnest(...),unnest(...))` 并列数组，长度一致，不交叉相乘。接口类型为 interface{} 的列若选出需显式转型。所有数组适配端规整非 nil，SQL 同时 `coalesce(cardinality(...),0)=0` 防御。
 
-filtered AS MATERIALIZED 在分页前完成范围/可见性/全部过滤，每 issue 一行。窄键 CTE 计算 k_null/k_num/k_text，ORDER BY 与游标谓词每条 SQL 各一份；分组 LEFT JOIN LATERAL 展开，row_number 按组/格全序取 limit+1。总体窗口在 filtered，分组的组窗口在组展开后；泳道只展开一次（每个工作项每个组键 × 子组键一行，两边各带序号），组、泳道、格三个窗口都在这一条流上，组与泳道只数另一方向上的第一行，不把分别计数的两条流相连（M7 插入段取代了原来“泳道窗口在独立子组展开层、格窗口在两路按 id 连接之后”的写法，见 [M4 设计 3.16](../M4-design.md#316-列表引擎总体设计-3334架构问题-56) 第 5 条）。完整数组及非排序计数仅对返回行计算；排序用名/计数才对候选行算键。
+filtered AS MATERIALIZED 在分页前完成范围/可见性/全部过滤，每 issue 一行。窄键 CTE 计算 k_null/k_num/k_text，ORDER BY 与游标谓词各一份；分组 LEFT JOIN LATERAL 展开，row_number 按组/格全序取 limit+1。总体窗口在 filtered，分组的组窗口在组展开后；泳道只展开一次（每个工作项每个组键 × 子组键一行，两边各带序号），组、泳道、格三个窗口都在这一条流上，组与泳道只数另一方向上的第一行，不把分别计数的两条流相连（M7 插入段取代了原来“泳道窗口在独立子组展开层、格窗口在两路按 id 连接之后”的写法，见 [M4 设计 3.16](../M4-design.md#316-列表引擎总体设计-3334架构问题-56) 第 5 条）。完整数组及非排序计数仅对返回行计算；排序用名/计数才对候选行算键。
 
 空的无 cursor 页 total=0；cursor 页没有行时同事务、同原筛选及组格选择、去 cursor、limit=1 再查 total。不得换目录、换连接、扩大查询范围。
 

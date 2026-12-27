@@ -24,8 +24,8 @@ import (
 // runs under the workspace's FOR NO KEY UPDATE and reads its time after it
 // (3.3): while a write holds the workspace FOR SHARE, no cascade touches
 // the rows it writes. project.New builds one Locks for every write: a
-// write holds no Authorizer of its own, so it decides only under these
-// locks.
+// write holds no Authorizer of its own, so what it writes by is decided under
+// these locks; precheck is a refusal before them, never a permission.
 type Locks struct {
 	projects   ProjectLocks
 	workspaces WorkspaceSharer
@@ -56,7 +56,7 @@ type write struct {
 // lock read it, the caller's grant, and the active roles in the workspace
 // of the write's targets, by account.
 type held struct {
-	project LockedProject
+	project ProjectFacts
 	grant   shared.Grant
 	roles   map[uuid.UUID]shared.Role
 }
@@ -67,21 +67,29 @@ type held struct {
 // whose workspace was deleted while its lock waited; a role the rule does
 // not allow is the Authorizer's shared.Forbidden.
 func (l Locks) lockAndDecide(ctx context.Context, actor shared.Actor, w write) (held, error) {
-	workspaceID, found, err := l.projects.ProjectWorkspace(ctx, w.project)
+	p, found, err := l.projects.FindProject(ctx, w.project)
 	switch {
 	case err != nil:
 		return held{}, err
 	case !found:
 		return held{}, domain.ErrNotFound
 	}
-	h, err := l.lock(ctx, workspaceID, w, domain.ErrNotFound)
+	h, err := l.lock(ctx, p.WorkspaceID, w, domain.ErrNotFound)
 	if err != nil {
 		return held{}, err
 	}
-	if h.grant, err = decide(ctx, l.auth, actor, w.action, workspaceID, w.project, domain.ErrNotFound); err != nil {
+	if h.grant, err = decide(ctx, l.auth, actor, w.action, p.WorkspaceID, w.project, domain.ErrNotFound); err != nil {
 		return held{}, err
 	}
 	return h, nil
+}
+
+// precheck decides action on the project id without a lock or a transaction,
+// for a write that waits for something else before it takes its locks: a
+// caller who may not write is refused before he waits. lockAndDecide decides
+// again.
+func (l Locks) precheck(ctx context.Context, actor shared.Actor, id uuid.UUID, action shared.Action) error {
+	return findAndDecide(ctx, l.projects, l.auth, actor, id, action)
 }
 
 // placed is a row under a project that a write names by its id, as the
@@ -207,14 +215,14 @@ func (l Locks) lock(ctx context.Context, workspaceID uuid.UUID, w write, notFoun
 // a role the rule does not allow is the Authorizer's shared.Forbidden.
 func findAndDecide(ctx context.Context, projects ProjectFinder, auth shared.Authorizer, actor shared.Actor, id uuid.UUID,
 	action shared.Action) error {
-	workspaceID, found, err := projects.ProjectWorkspace(ctx, id)
+	p, found, err := projects.FindProject(ctx, id)
 	switch {
 	case err != nil:
 		return err
 	case !found:
 		return domain.ErrNotFound
 	}
-	_, err = decide(ctx, auth, actor, action, workspaceID, id, domain.ErrNotFound)
+	_, err = decide(ctx, auth, actor, action, p.WorkspaceID, id, domain.ErrNotFound)
 	return err
 }
 

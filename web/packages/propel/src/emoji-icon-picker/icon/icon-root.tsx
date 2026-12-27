@@ -4,11 +4,11 @@
  * See the LICENSE file for details.
  */
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { InfoIcon } from "lucide-react";
 import { useTranslation } from "@nerve/i18n";
 import { SearchIcon } from "../../icons";
-import { cn } from "../../utils/classname";
+import { cn } from "@nerve/utils";
 import { adjustColorForContrast, DEFAULT_COLORS } from "../helper";
 import { LucideIconsList } from "./lucide-root";
 import { MaterialIconList } from "./material-root";

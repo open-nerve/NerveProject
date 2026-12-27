@@ -5,16 +5,12 @@
  */
 
 import { useNavigate } from "react-router";
-import {
-  ArchiveOutline,
-  LinkOutline,
-  LogOutOutline,
-  MoreHorizontalOutline,
-  SettingsOutline,
-} from "@makeplane/propel/icons";
+import { MoreHorizontalOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 import { CustomMenu } from "@nerve/ui";
+// components
+import { ProjectMenuItems } from "@/components/project/project-menu-items";
 
 type Props = {
   workspaceSlug: string;
@@ -45,43 +41,14 @@ export function ProjectActionsMenu({ workspaceSlug, project, isAuthorized, onCop
       ariaLabel={t("aria_labels.projects_sidebar.toggle_quick_actions_menu")}
       closeOnSelect
     >
-      <CustomMenu.MenuItem onClick={onCopyText}>
-        <span className="flex items-center justify-start gap-2">
-          <LinkOutline className="h-3.5 w-3.5 stroke-[1.5]" />
-          <span>{t("copy_link")}</span>
-        </span>
-      </CustomMenu.MenuItem>
-      {isAuthorized && (
-        <CustomMenu.MenuItem
-          onClick={() => {
-            navigate(`/${workspaceSlug}/projects/${project?.id}/archives/issues`);
-          }}
-        >
-          <div className="flex cursor-pointer items-center justify-start gap-2">
-            <ArchiveOutline className="h-3.5 w-3.5 stroke-[1.5]" />
-            <span>{t("archives")}</span>
-          </div>
-        </CustomMenu.MenuItem>
-      )}
-      <CustomMenu.MenuItem
-        onClick={() => {
-          navigate(`/${workspaceSlug}/settings/projects/${project?.id}`);
-        }}
-      >
-        <div className="flex cursor-pointer items-center justify-start gap-2">
-          <SettingsOutline className="h-3.5 w-3.5 stroke-[1.5]" />
-          <span>{t("settings")}</span>
-        </div>
-      </CustomMenu.MenuItem>
-      {/* Leave project */}
-      {!isAuthorized && (
-        <CustomMenu.MenuItem onClick={onLeaveProject}>
-          <div className="flex items-center justify-start gap-2">
-            <LogOutOutline className="h-3.5 w-3.5 stroke-[1.5]" />
-            <span>{t("leave_project")}</span>
-          </div>
-        </CustomMenu.MenuItem>
-      )}
+      <ProjectMenuItems
+        workspaceSlug={workspaceSlug}
+        projectId={project.id}
+        isAuthorized={isAuthorized}
+        onCopyLink={onCopyText}
+        onLeave={onLeaveProject}
+        goTo={(path) => void navigate(path)}
+      />
     </CustomMenu>
   );
 }

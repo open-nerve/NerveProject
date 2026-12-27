@@ -77,8 +77,23 @@ type Provided struct {
 	Purger *purge.Purger
 	// Logs expire the delivery log: bootstrap's cleanup.expire_logs (M8
 	// P2c spec §2.7, R16).
-	Logs  ExpiringLogs
-	store *postgresadapter.Store
+	Logs       ExpiringLogs
+	store      *postgresadapter.Store
+	scheduling Scheduling
+}
+
+// Scheduling is what the deliveries are scheduled by (M8 P2d spec §2.8): the
+// subscriber of the deliveries, a test delivery, the drain and the relink
+// must all go by the same, so the module takes it once, at Provide.
+type Scheduling struct {
+	// Enabled is webhook.delivery_enabled: off, nothing is inserted, sent or
+	// woken, and what is pending is dropped.
+	Enabled bool
+	// RuntimeNow is the runtime clock, at whose moment a delivery is first
+	// due and its chain starts (R13). The end of a chain relies on the
+	// drain's reading of it being no earlier than the writer's
+	// (app.DrainedChain, EndIfIdle).
+	RuntimeNow func() time.Time
 }
 
 // ExpiringLogs deletes the delivery log's rows past their retention (M8
@@ -89,27 +104,26 @@ type ExpiringLogs interface {
 	ExpireLogs(ctx context.Context, before time.Time, batch int) (int, error)
 }
 
-// Provide builds, over pool, the webhook module's purge, its one step: no
-// other table references webhooks but the delivery log, whose rows go with
-// them by its cascade, so the module purges after navigation and before
-// the issue module, its parents workspaces and users later still (M8
-// design 4.3, M8 P2b spec R13). The delivery log's expiry (M8 P2c spec
-// §2.7). And the store its two subscribers read and write through in the
-// publishing transaction (Subscribers): the deletion of a deleted
-// workspace's webhooks and the pending rows of a publication's deliveries
-// with their chains (M8 P2d spec §2.8).
-func Provide(pool *pgxpool.Pool) Provided {
+// Provide builds, over pool, the webhook module's purge; the delivery log's
+// expiry (M8 P2c spec §2.7); and the store its two subscribers read and write
+// through in the publishing transaction (Subscribers): the deletion of a
+// deleted workspace's webhooks and the pending rows of a publication's
+// deliveries with their chains (M8 P2d spec §2.8). New runs on the same store
+// and scheduling.
+func Provide(pool *pgxpool.Pool, scheduling Scheduling) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
-		Purger: purge.New([]purge.Step{{Table: "webhooks", Delete: store.PurgeWebhooks}}),
-		Logs:   store,
-		store:  store,
+		Purger:     store.Purger(),
+		Logs:       store,
+		store:      store,
+		scheduling: scheduling,
 	}
 }
 
 // Deps are what the module needs (M8 P2b spec §2.10, M8 P2c spec §2.10).
 type Deps struct {
-	Pool *pgxpool.Pool
+	// Ports are Provide's.
+	Ports Provided
 	// Tx are the transactions of the webhooks' writes, which enter no write
 	// gate and take no credential lock (spec R11): each lock wait at most
 	// database.lock_timeout, answered server_busy past it
@@ -141,12 +155,11 @@ type Deps struct {
 	// Poster is the webhook instance of the outbound client's Post, what
 	// came converted (bootstrap/webhook_ports.go).
 	Poster app.Poster
-	// DeliveryEnabled is webhook.delivery_enabled; RetryDelays
-	// webhook.retry_delays; DisableAfter webhook.disable_after, how long a
-	// webhook fails before a delivery used up turns it off (M8 P2d spec R7).
-	DeliveryEnabled bool
-	RetryDelays     []time.Duration
-	DisableAfter    time.Duration
+	// RetryDelays is webhook.retry_delays; DisableAfter
+	// webhook.disable_after, how long a webhook fails before a delivery used
+	// up turns it off (M8 P2d spec R7).
+	RetryDelays  []time.Duration
+	DisableAfter time.Duration
 	// WorkspaceInFlight is c, how many chains of a workspace may be in
 	// flight at once: jobs.webhook_workers less one, at least one; the slow
 	// chains at most c in all and c − 1 of a workspace, at least one (M8
@@ -186,21 +199,21 @@ type Module struct {
 // webhook's chain; and the relink of the chains, on the runtime clock with
 // the module's lease (§2.6).
 func New(d Deps) *Module {
-	store := postgresadapter.New(d.Pool)
+	store, scheduling := d.Ports.store, d.Ports.scheduling
 	deps := app.Deps{Workspaces: d.Workspaces, Store: store, HostNames: hostNames{}, Addresses: d.Addresses,
 		Sealer: d.Sealer, Clock: d.Clock, NewID: uuid.NewV7, Authorizer: d.Authorizer, Tx: d.Tx, ReadTx: d.ReadTx, MaxPerWorkspace: d.MaxPerWorkspace}
 	drains := riveradapter.NewDrains(d.Inserter)
 	drain := app.NewDrain(app.DrainDeps{Store: store, Authorizer: d.Authorizer, Sealer: d.Sealer, Renderer: d.Renderer, Poster: d.Poster,
-		Slots: app.NewLimiter(d.WorkspaceInFlight, slowHold, time.Now), Tx: d.JobTx, ReadTx: d.ReadTx, Clock: d.Clock, RuntimeNow: time.Now,
-		NewID: uuid.NewV7, Enabled: d.DeliveryEnabled, RetryDelays: d.RetryDelays, DisableAfter: d.DisableAfter, Version: d.Version,
+		Slots: app.NewLimiter(d.WorkspaceInFlight, slowHold, scheduling.RuntimeNow), Tx: d.JobTx, ReadTx: d.ReadTx, Clock: d.Clock, RuntimeNow: scheduling.RuntimeNow,
+		NewID: uuid.NewV7, Enabled: scheduling.Enabled, RetryDelays: d.RetryDelays, DisableAfter: d.DisableAfter, Version: d.Version,
 		Slice: slice, SlowAttempt: slowAttempt, StartedAt: d.Clock.Now(), Logger: d.Logger})
-	relink := app.NewRelink(app.RelinkDeps{Chains: store, Drains: drains, Tx: d.JobTx, RuntimeNow: time.Now, Lease: lease,
-		Enabled: d.DeliveryEnabled})
+	relink := app.NewRelink(app.RelinkDeps{Chains: store, Drains: drains, Tx: d.JobTx, RuntimeNow: scheduling.RuntimeNow, Lease: lease,
+		Enabled: scheduling.Enabled})
 	return &Module{uc: httpadapter.UseCases{
 		ListWebhooks: app.NewListWebhooks(deps), GetWebhook: app.NewGetWebhook(deps), CreateWebhook: app.NewCreateWebhook(deps),
 		UpdateWebhook: app.NewUpdateWebhook(deps), DeleteWebhook: app.NewDeleteWebhook(deps),
 		RegenerateWebhookSecret: app.NewRegenerateWebhookSecret(deps),
-		PingWebhook:             app.NewPing(deps, store, drains, d.DeliveryEnabled, time.Now),
+		PingWebhook:             app.NewPing(deps, store, drains, scheduling.Enabled, scheduling.RuntimeNow),
 		ListWebhookDeliveries:   app.NewListDeliveries(deps, store),
 	}, drain: drain, relink: relink, relinkInterval: d.RelinkInterval}
 }
@@ -210,12 +223,6 @@ func New(d Deps) *Module {
 // starts (§2.6).
 func (m *Module) Jobs() []jobs.Job {
 	return []jobs.Job{riveradapter.DrainJob(m.drain), riveradapter.RelinkJob(m.relink, m.relinkInterval)}
-}
-
-// EnqueuedKinds declares the kinds the module enqueues, each of which needs
-// its worker: the chains' drains.
-func EnqueuedKinds() []string {
-	return []string{riveradapter.DrainKind}
 }
 
 // Register mounts the module's routes on router behind api's middlewares.

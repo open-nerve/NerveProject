@@ -73,13 +73,13 @@ func (a *AssetAccess) Inspect(ctx context.Context, actor shared.Actor, q AssetRe
 // refusals, on the work item and the grant as they are now, so that one
 // accepted while the lock waited is decided on issue.update; a host other
 // than before, ErrAssetScopeChanged; then, for a write, its project not
-// there, the host's 404; for a write on a work item in its project's
-// intake (inIntake), the project archived (409 project.archived), then its
-// intake turned off (409 issue.intake_disabled) (refuseIntakeOff), then
-// the item declined or a duplicate (409 issue.intake_closed), by its
-// stored status alone, no clock read (domain.IntakeFacts.CheckOpen), so
-// that a snooze whose time has come is written; for any other host, the
-// project archived; then the work item archived (409 issue.archived).
+// there, the host's 404; the project archived (409 project.archived), then
+// the work item archived (409 issue.archived), which none in an intake is;
+// for a write on a work item in its project's intake (inIntake), then, the
+// intake turned off (409 issue.intake_disabled) (refuseIntakeOff), and the
+// item declined or a duplicate (409 issue.intake_closed), by its stored
+// status alone, no clock read (domain.IntakeFacts.CheckOpen), so that a
+// snooze whose time has come is written.
 func (a *AssetAccess) Check(ctx context.Context, actor shared.Actor, q AssetRequest, before AssetHost) error {
 	h, item, err := a.read(ctx, actor, q)
 	if err != nil {
@@ -101,29 +101,25 @@ func (a *AssetAccess) Check(ctx context.Context, actor shared.Actor, q AssetRequ
 		}
 		return domain.ErrIssueNotFound
 	}
-	switch {
-	case inIntake(q, item):
-		// AssetProject read p under the project's lock the asset's write
-		// holds, the one a submission, a triage and an edit take.
-		if err := refuseIntakeOff(LockedProject{Archived: p.Archived, IntakeView: p.IntakeView}); err != nil {
-			return err
-		}
-		if err := item.Intake.CheckOpen(); err != nil {
-			return err
-		}
-	case p.Archived:
-		return domain.ErrProjectArchived
+	// AssetProject read p under the project's lock the asset's write holds,
+	// the one a submission, a triage and an edit take.
+	locked := LockedProject{Archived: p.Archived, IntakeView: p.IntakeView}
+	if err := (held{project: locked, issue: item}).refuseArchived(); err != nil {
+		return err
 	}
-	if item.ArchivedAt != nil {
-		return domain.ErrIssueArchived
+	if !inIntake(q, item) {
+		return nil
 	}
-	return nil
+	if err := refuseIntakeOff(locked); err != nil {
+		return err
+	}
+	return item.Intake.CheckOpen()
 }
 
 // inIntake reports whether q, its work item read as i, is an asset's write
 // on a work item in its project's intake (M7 design 3.6, P2c spec 2.2):
 // on the work item itself (AssetIssue), not on its comments, which keep
-// their rules, while it is in the intake (domain.Issue.InTriage), not
+// their rules, while it is in the intake (domain.IntakeFacts.InTriage), not
 // accepted. intake.update and its submitter rule decide such a write, and,
 // under the lock, the intake's toggle and its item's status (Check).
 func inIntake(q AssetRequest, i domain.Issue) bool {

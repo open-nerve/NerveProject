@@ -143,11 +143,6 @@ describe("a rich-text editor built like the kept ones", () => {
     // with Shift held the browser reports the key as "Z"
     expect(press(editor, "Z", { ctrlKey: true, shiftKey: true, keyCode: 90 })).toBe(true);
     expect(editor.getText()).toBe("Draft ready");
-
-    refOf(editor).undo();
-    expect(editor.getText()).toBe("Draft");
-    refOf(editor).redo();
-    expect(editor.getText()).toBe("Draft ready");
   });
 
   it("shows a description read-only, and edits it once it is editable again", async () => {

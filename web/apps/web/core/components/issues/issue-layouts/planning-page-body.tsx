@@ -7,9 +7,9 @@ import { useTranslation } from "@nerve/i18n";
 import { Loader } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // components
-import { EmptyState } from "@/components/common/empty-state";
 import { ReadFailure } from "@/components/common/read-failure";
 import { PageHead } from "@/components/core/page-title";
+import { NotFoundState } from "@/components/empty-state/not-found-state";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 // lib
@@ -54,7 +54,7 @@ export const PlanningPageBody = observer(function PlanningPageBody(props: Props)
     (entity === undefined && reads[0].data !== undefined)
   )
     return (
-      <EmptyState
+      <NotFoundState
         image={notFound.image}
         title={t(notFound.title)}
         description={t(notFound.description)}

@@ -4,7 +4,7 @@ import { chmodSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import type { TestInfo } from "@playwright/test";
+import { expect, type TestInfo } from "@playwright/test";
 import type { QueryResultRow } from "pg";
 
 import type { Database } from "./db";
@@ -167,6 +167,19 @@ export function projectDb(project: ComposeProject): Pick<Database, "query"> {
       return JSON.parse(await project.compose(["exec", "-T", "db", ...psql, ...variables, "-f", "-"], script));
     },
   };
+}
+
+/**
+ * Waits until Docker lists none of project's containers as running. Before 28.3 its stop answers a moment before the
+ * list is written; an up that reads the list then takes the stopped db as running, starts nothing and fails with
+ * "db exited (0)". Between a person's two commands it has long been written.
+ */
+export async function expectListedStopped(project: Pick<ComposeProject, "compose">): Promise<void> {
+  await expect
+    .poll(() => project.compose(["ps", "--status", "running", "-q"]), {
+      message: "the project's containers Docker still lists as running after compose stop",
+    })
+    .toBe("");
 }
 
 /** Fails unless no container, volume or network of the project of name is left. */

@@ -45,6 +45,26 @@ func checkListPages(t *testing.T, w issueWorld, actor, path string, raw url.Valu
 	if order == "" {
 		order = "-created_at"
 	}
+	// A page of one group or cell says how many the whole list has, whatever
+	// that group holds: as many as the same list in no groups.
+	envelope := func(p issueListHTTP) {
+		if p.ListTotal != nil {
+			t.Fatalf("a flat list's page says the list's total twice: %+v", p)
+		}
+	}
+	if raw.Get("group_key") != "" {
+		flat := maps.Clone(raw)
+		for _, name := range []string{"group_by", "group_key", "sub_group_by", "sub_group_key", "cursor"} {
+			flat.Del(name)
+		}
+		whole := checkListEnvelope(t, w.send(t, actor, http.MethodGet, path+"?"+flat.Encode(), "", 200), false, false).Total
+		envelope = func(p issueListHTTP) {
+			t.Helper()
+			if p.ListTotal == nil || *p.ListTotal != whole {
+				t.Fatalf("the whole list's total %v; want %d", p.ListTotal, whole)
+			}
+		}
+	}
 	start := 0
 	if cursor := raw.Get("cursor"); cursor != "" {
 		// The first row was checked in the nested response; consume that
@@ -58,6 +78,7 @@ func checkListPages(t *testing.T, w issueWorld, actor, path string, raw url.Valu
 	for n := start; n < len(want); n += limit {
 		end := min(n+limit, len(want))
 		p := checkListEnvelope(t, w.send(t, actor, http.MethodGet, path+"?"+raw.Encode(), "", 200), false, false)
+		envelope(p)
 		if p.Total != int64(len(want)) || len(p.Data) != end-n {
 			t.Fatalf("page %d: %+v; want %d rows / total %d", n, p, end-n, len(want))
 		}
@@ -95,6 +116,7 @@ func checkListPages(t *testing.T, w issueWorld, actor, path string, raw url.Valu
 		raw.Set("cursor", cursor)
 	}
 	p := checkListEnvelope(t, w.send(t, actor, http.MethodGet, path+"?"+raw.Encode(), "", 200), false, false)
+	envelope(p)
 	if p.Total != int64(len(want)) || len(p.Data) != 0 || p.NextCursor != nil {
 		t.Fatalf("past end (original filter/selection must survive): %+v want total %d", p, len(want))
 	}

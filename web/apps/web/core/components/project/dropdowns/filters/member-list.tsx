@@ -11,10 +11,10 @@ import { ROLE_DETAILS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { getButtonStyling } from "@nerve/propel/button";
 import { ChevronDownOutline } from "@makeplane/propel/icons";
-import { EUserWorkspaceRoles } from "@nerve/types";
 import { cn } from "@nerve/utils";
 // components
 import { FilterHeader, FilterOption, FiltersDropdown } from "@/components/common/filter-menu";
+import { PROJECT_ROLES } from "@/components/project/project-roles";
 
 /** A role the members are filtered by: its value in the filter, and the key of its name. */
 interface IRoleOption {
@@ -28,12 +28,11 @@ type Props = {
   memberType: "project" | "workspace";
 };
 
-// a project's roles have the workspace's values (EUserProjectRoles), and the same names
-const PROJECT_ROLE_OPTIONS: IRoleOption[] = [
-  EUserWorkspaceRoles.ADMIN,
-  EUserWorkspaceRoles.MEMBER,
-  EUserWorkspaceRoles.GUEST,
-].map((role) => ({ value: String(role), i18n_label: ROLE_DETAILS[role].i18n_title }));
+// the highest first; a workspace's roles have a project's values, and the same names
+const PROJECT_ROLE_OPTIONS: IRoleOption[] = PROJECT_ROLES.toReversed().map((role) => ({
+  value: String(role),
+  i18n_label: ROLE_DETAILS[role].i18n_title,
+}));
 
 const WORKSPACE_ROLE_OPTIONS: IRoleOption[] = [
   ...PROJECT_ROLE_OPTIONS,

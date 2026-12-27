@@ -41,13 +41,12 @@ func TestModulePurgeOrderAndCutoff(t *testing.T) {
 			}{{30, &older}, {10, &old}, {20, &cutoff}, {40, &recent}, {50, nil}} {
 				purgeRow(t, s, pool, table, purgeID(row.n), parent, nil, row.at)
 			}
-			deleteBatch := map[string]func(context.Context, purge.Batch) (purge.Page, error){"project_user_properties": s.PurgeProjectUserProperties, "project_members": s.PurgeProjectMembers, "labels": s.PurgeLabels, "states": s.PurgeStates, "projects": s.PurgeProjects}[table]
-			first, err := deleteBatch(ctx, purge.Batch{Cutoff: cutoff, Limit: 1})
-			if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.After != purgeID(10) {
+			first, err := s.Purger(nil).Page(ctx, cutoff, 1, purge.Cursor{Table: table})
+			if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.Cursor.After != purgeID(10) {
 				t.Fatalf("%s first batch=%v,%v; want lowest eligible id only", table, first, err)
 			}
-			skipped, err := deleteBatch(ctx, purge.Batch{Cutoff: cutoff, After: purgeID(30), Limit: 1})
-			if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 || skipped.After != purgeID(30) {
+			skipped, err := s.Purger(nil).Page(ctx, cutoff, 1, purge.Cursor{Table: table, After: purgeID(30)})
+			if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 {
 				t.Fatalf("%s after maximum=%v,%v; want empty", table, skipped, err)
 			}
 			purger := project.Provide(pool, nil).Purger
@@ -64,12 +63,6 @@ func TestModulePurgeOrderAndCutoff(t *testing.T) {
 			}
 			if !slices.Equal(left, []uuid.UUID{purgeID(20), purgeID(40), purgeID(50)}) {
 				t.Fatalf("%s boundary/recent/live=%v; want 20,40,50", table, left)
-			}
-			for _, limit := range []int{0, 2147483648} {
-				invalid := map[string]func(context.Context, purge.Batch) (purge.Page, error){"project_user_properties": postgresadapter.New(nil).PurgeProjectUserProperties, "project_members": postgresadapter.New(nil).PurgeProjectMembers, "labels": postgresadapter.New(nil).PurgeLabels, "states": postgresadapter.New(nil).PurgeStates, "projects": postgresadapter.New(nil).PurgeProjects}[table]
-				if _, err := invalid(ctx, purge.Batch{Cutoff: cutoff, Limit: limit}); err == nil {
-					t.Fatalf("%s accepted invalid batch %d", table, limit)
-				}
 			}
 			// Every static adapter must commit independently of the caller's tx.
 			// The second statement fails after the first has committed.

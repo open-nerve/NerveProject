@@ -2,6 +2,7 @@ package postgresadapter
 
 import (
 	"context"
+	"fmt"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/postgres/gen"
@@ -12,9 +13,9 @@ import (
 // HistoricalIssueProjects reads active historical memberships in the caller's
 // transaction, retaining soft-deleted and archived projects and memberships.
 func (s *Store) HistoricalIssueProjects(ctx context.Context, workspaceID, actorID uuid.UUID) ([]app.HistoricalIssueProject, error) {
-	rows, err := s.queries(ctx).HistoricalIssueProjects(ctx, gen.HistoricalIssueProjectsParams{WorkspaceID: workspaceID, ActorID: actorID})
+	rows, err := s.queries(ctx).HistoricalIssueProjects(ctx, gen.HistoricalIssueProjectsParams{WorkspaceID: workspaceID, ActorID: actorID, Guest: int16(shared.RoleGuest)})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read the projects account %s was a member of in workspace %s: %w", actorID, workspaceID, err)
 	}
 	out := make([]app.HistoricalIssueProject, len(rows))
 	for i, row := range rows {

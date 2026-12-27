@@ -33,12 +33,9 @@ func (u *ListIssueActivities) Execute(ctx context.Context, issueID uuid.UUID, li
 	if err != nil {
 		return ActivityPage{}, err
 	}
-	var after *domain.ActivityCursor
-	if cursor != nil {
-		after = &domain.ActivityCursor{}
-		if err := shared.DecodeCursor(*cursor, after); err != nil {
-			return ActivityPage{}, err
-		}
+	after, err := domain.ParseRowCursor(cursor)
+	if err != nil {
+		return ActivityPage{}, err
 	}
 	size, err := shared.PageSize(limit)
 	if err != nil {
@@ -61,7 +58,7 @@ func (u *ListIssueActivities) Execute(ctx context.Context, issueID uuid.UUID, li
 		if len(rows) > size {
 			rows = rows[:size]
 			last := rows[len(rows)-1]
-			page.NextCursor, err = shared.EncodeCursor(domain.ActivityCursor{CreatedAt: last.CreatedAt, ID: last.ID})
+			page.NextCursor, err = shared.EncodeCursor(domain.RowCursor{At: last.CreatedAt, ID: last.ID})
 			if err != nil {
 				return err
 			}

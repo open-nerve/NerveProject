@@ -12,7 +12,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ViewFilters } from "@nerve/api-client";
-import { COLLECTION_OPERATOR, EIssuesStoreType, LOGICAL_OPERATOR } from "@nerve/types";
+import { COLLECTION_OPERATOR, EIssuesStoreType } from "@nerve/types";
 import { settle, where } from "@/components/common/fake-quick-actions";
 import { ProfileIssuesPage } from "@/components/profile/profile-issues";
 import { field, fill, submit } from "@/components/views/fake-view-dialog";
@@ -158,7 +158,7 @@ it("offers neither Save view nor Update view on the profile's work items, its ad
   // as a person picks it from the header's Add filter, which shows the filters row too
   await act(async () => {
     filter()!.toggleVisibility(true);
-    filter()!.addCondition(LOGICAL_OPERATOR.AND, {
+    filter()!.addCondition({
       property: "priority",
       operator: COLLECTION_OPERATOR.IN,
       value: ["urgent"],

@@ -129,8 +129,7 @@ func TestARemovalAndTheRemovedMembersProjectSerialize(t *testing.T) {
 // project's cascade, identity's profiles and the Authorizer as bootstrap
 // wires them.
 func (r adminRace) removeAlice(ctx context.Context, members workspaceapp.MemberRemover) error {
-	return workspaceapp.NewRemoveWorkspaceMember(members, workspaceProfiles{profiles: identity.Provide(r.pool).PublicProfiles},
-		cascadeOn(r.pool), authorizerOn(r.pool), postgres.NewTxManager(r.pool, 2*time.Second), clock.System{}).
+	return workspaceapp.NewRemoveWorkspaceMember(workspaceapp.RemoveMemberDeps{Members: members, Profiles: workspaceProfiles{profiles: identity.Provide(r.pool).PublicProfiles}, Projects: cascadeOn(r.pool), Auth: authorizerOn(r.pool), Tx: postgres.NewTxManager(r.pool, 2*time.Second), Clock: clock.System{}}).
 		Execute(shared.WithActor(ctx, shared.Actor{UserID: r.bob}), r.aliceIn)
 }
 

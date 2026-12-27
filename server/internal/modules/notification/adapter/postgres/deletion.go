@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/adapter/postgres/gen"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/app"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 )
 
 // DeleteIssueNotifications soft-deletes the undeleted notifications of a
@@ -25,16 +25,8 @@ func (s *Store) DeleteIssueNotifications(ctx context.Context, workspaceID, issue
 	return nil
 }
 
-// DeleteProjectNotifications soft-deletes a batch of a deleted project's
-// notifications in the transaction ctx carries and answers their ids
-// (app.ProjectNotifications, deletion.sql).
-func (s *Store) DeleteProjectNotifications(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	if b.Limit < 1 || b.Limit > math.MaxInt32 {
-		return nil, fmt.Errorf("notification deletion batch must be from 1 to 2147483647, got %d", b.Limit)
-	}
-	ids, err := s.queries(ctx).DeleteProjectNotifications(ctx, gen.DeleteProjectNotificationsParams{At: b.At, DeletedBy: b.By, ProjectID: b.ProjectID, After: b.After, Batch: int32(b.Limit)})
-	if err != nil {
-		return nil, fmt.Errorf("delete a batch of the project's notifications: %w", err)
-	}
-	return ids, nil
+// ProjectDeletion soft-deletes a deleted project's notifications
+// (deletion.sql, spec 2.8).
+func (s *Store) ProjectDeletion() []rowdeletion.Step {
+	return []rowdeletion.Step{rowdeletion.Rows("notifications", s.queries, (*gen.Queries).DeleteProjectNotifications)}
 }

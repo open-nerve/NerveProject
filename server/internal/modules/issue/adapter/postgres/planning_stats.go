@@ -16,7 +16,8 @@ import (
 // viewer only those he created, viewer nil for every one; in id order,
 // each with its undeleted assignees and labels, each once, in id order.
 func (s *Store) CycleItems(ctx context.Context, projectID, cycleID uuid.UUID, viewer *uuid.UUID) ([]app.PlanningItem, error) {
-	rows, err := s.queries(ctx).CycleItems(ctx, gen.CycleItemsParams{CycleID: cycleID, ProjectID: projectID, Viewer: viewer})
+	ownOnly, actor := onlyThoseOf(viewer)
+	rows, err := s.queries(ctx).CycleItems(ctx, gen.CycleItemsParams{CycleID: cycleID, ProjectID: projectID, OwnOnly: ownOnly, ActorID: actor})
 	if err != nil {
 		return nil, fmt.Errorf("read the work items of cycle %s: %w", cycleID, err)
 	}
@@ -29,7 +30,8 @@ func (s *Store) CycleItems(ctx context.Context, projectID, cycleID uuid.UUID, vi
 
 // ModuleItems is CycleItems of the module moduleID's work items.
 func (s *Store) ModuleItems(ctx context.Context, projectID, moduleID uuid.UUID, viewer *uuid.UUID) ([]app.PlanningItem, error) {
-	rows, err := s.queries(ctx).ModuleItems(ctx, gen.ModuleItemsParams{ModuleID: moduleID, ProjectID: projectID, Viewer: viewer})
+	ownOnly, actor := onlyThoseOf(viewer)
+	rows, err := s.queries(ctx).ModuleItems(ctx, gen.ModuleItemsParams{ModuleID: moduleID, ProjectID: projectID, OwnOnly: ownOnly, ActorID: actor})
 	if err != nil {
 		return nil, fmt.Errorf("read the work items of module %s: %w", moduleID, err)
 	}
@@ -49,7 +51,8 @@ func planningItem(r gen.CycleItemsRow) app.PlanningItem {
 // by cycle and state in id order, none of a cycle without any (M6 P4 spec
 // R2, R9).
 func (s *Store) CycleStateCounts(ctx context.Context, projectID uuid.UUID, cycleIDs []uuid.UUID, viewer *uuid.UUID) ([]app.PlanningStateCount, error) {
-	rows, err := s.queries(ctx).CycleStateCounts(ctx, gen.CycleStateCountsParams{CycleIds: cycleIDs, ProjectID: projectID, Viewer: viewer})
+	ownOnly, actor := onlyThoseOf(viewer)
+	rows, err := s.queries(ctx).CycleStateCounts(ctx, gen.CycleStateCountsParams{CycleIds: cycleIDs, ProjectID: projectID, OwnOnly: ownOnly, ActorID: actor})
 	if err != nil {
 		return nil, fmt.Errorf("count the work items of %d cycles: %w", len(cycleIDs), err)
 	}
@@ -63,7 +66,8 @@ func (s *Store) CycleStateCounts(ctx context.Context, projectID uuid.UUID, cycle
 // ModuleStateCounts is CycleStateCounts of the modules moduleIDs: a work
 // item in several of them counts in each.
 func (s *Store) ModuleStateCounts(ctx context.Context, projectID uuid.UUID, moduleIDs []uuid.UUID, viewer *uuid.UUID) ([]app.PlanningStateCount, error) {
-	rows, err := s.queries(ctx).ModuleStateCounts(ctx, gen.ModuleStateCountsParams{ModuleIds: moduleIDs, ProjectID: projectID, Viewer: viewer})
+	ownOnly, actor := onlyThoseOf(viewer)
+	rows, err := s.queries(ctx).ModuleStateCounts(ctx, gen.ModuleStateCountsParams{ModuleIds: moduleIDs, ProjectID: projectID, OwnOnly: ownOnly, ActorID: actor})
 	if err != nil {
 		return nil, fmt.Errorf("count the work items of %d modules: %w", len(moduleIDs), err)
 	}
@@ -78,7 +82,8 @@ func (s *Store) ModuleStateCounts(ctx context.Context, projectID uuid.UUID, modu
 // work items CycleItems reads of each of the cycles cycleIDs that is the
 // project's, each once, by cycle and assignee in id order (M6 P4 spec R9).
 func (s *Store) CycleAssignees(ctx context.Context, projectID uuid.UUID, cycleIDs []uuid.UUID, viewer *uuid.UUID) ([]app.PlanningAssignee, error) {
-	rows, err := s.queries(ctx).CycleAssignees(ctx, gen.CycleAssigneesParams{CycleIds: cycleIDs, ProjectID: projectID, Viewer: viewer})
+	ownOnly, actor := onlyThoseOf(viewer)
+	rows, err := s.queries(ctx).CycleAssignees(ctx, gen.CycleAssigneesParams{CycleIds: cycleIDs, ProjectID: projectID, OwnOnly: ownOnly, ActorID: actor})
 	if err != nil {
 		return nil, fmt.Errorf("read the assignees of %d cycles: %w", len(cycleIDs), err)
 	}
@@ -87,4 +92,14 @@ func (s *Store) CycleAssignees(ctx context.Context, projectID uuid.UUID, cycleID
 		assignees[n] = app.PlanningAssignee(r)
 	}
 	return assignees, nil
+}
+
+// onlyThoseOf are the guest rule's two parameters in a statement
+// (domain.HiddenFrom) that answers only the work items the account created,
+// or, account nil, everyone's.
+func onlyThoseOf(account *uuid.UUID) (ownOnly bool, actor uuid.UUID) {
+	if account == nil {
+		return false, uuid.UUID{}
+	}
+	return true, *account
 }

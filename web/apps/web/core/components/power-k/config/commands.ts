@@ -9,7 +9,7 @@ import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 // local imports
 import { usePowerKContextBasedActions } from "../ui/pages/context-based";
 import { usePowerKAccountCommands } from "./account-commands";
-import { usePowerKCreationCommands } from "./creation/root";
+import { usePowerKCreationCommands } from "./creation-commands";
 import { usePowerKHelpCommands } from "./help-commands";
 import { usePowerKMiscellaneousCommands } from "./miscellaneous-commands";
 import { usePowerKNavigationCommands } from "./navigation/root";

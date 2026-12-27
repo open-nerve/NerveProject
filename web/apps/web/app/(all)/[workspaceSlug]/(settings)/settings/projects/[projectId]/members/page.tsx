@@ -6,7 +6,6 @@
 
 import { observer } from "mobx-react";
 // nerve imports
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
@@ -21,6 +20,7 @@ import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
 import type { Route } from "./+types/page";
+import { isAdmin, isMemberOrAdmin } from "@/lib/permissions";
 
 function MembersSettingsPage({ params }: Route.ComponentProps) {
   // router: the route's project, as the store gives it
@@ -30,22 +30,12 @@ function MembersSettingsPage({ params }: Route.ComponentProps) {
   // store hooks
   const { getProjectById } = useProject();
   const project = getProjectById(projectId);
-  const { allowPermissions } = useUserPermissions();
+  const { getProjectRoleByWorkspaceSlugAndProjectId, getWorkspaceRoleByWorkspaceSlug } = useUserPermissions();
   // derived values
   const pageTitle = project?.name ? `${project.name} - ${t("common.members")}` : undefined;
-  const isProjectMemberOrAdmin = allowPermissions(
-    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-    EUserPermissionsLevel.PROJECT,
-    workspaceSlug,
-    projectId
-  );
-  const isWorkspaceAdmin = allowPermissions(
-    [EUserPermissions.ADMIN],
-    EUserPermissionsLevel.WORKSPACE,
-    workspaceSlug,
-    projectId
-  );
-  const canPerformProjectMemberActions = isProjectMemberOrAdmin || isWorkspaceAdmin;
+  const canPerformProjectMemberActions =
+    isMemberOrAdmin(getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId)) ||
+    isAdmin(getWorkspaceRoleByWorkspaceSlug(workspaceSlug));
 
   if (!canPerformProjectMemberActions) {
     return <NotAuthorizedView section="settings" isProjectView className="h-auto" />;

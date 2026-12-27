@@ -6,8 +6,8 @@
 
 import { useContext } from "react";
 // nerve imports
-import type { IWorkItemFilterStore } from "@nerve/shared-state";
+import type { WorkItemFilterStore } from "@nerve/shared-state";
 // context
 import { StoreContext } from "@/hooks/store/store-context";
 
-export const useWorkItemFilters = (): IWorkItemFilterStore => useContext(StoreContext).workItemFilters;
+export const useWorkItemFilters = (): WorkItemFilterStore => useContext(StoreContext).workItemFilters;

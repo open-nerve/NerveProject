@@ -29,8 +29,8 @@ func (u *PublishDraft) Execute(ctx context.Context, id uuid.UUID) (domain.Issue,
 	}
 	var created domain.Issue
 	err = u.d.Locks.publish(ctx, actor, id, func(ctx context.Context, h publishHeld) error {
-		if h.Issue.project.Archived {
-			return domain.ErrProjectArchived
+		if err := h.Issue.refuseArchived(); err != nil {
+			return err
 		}
 		in, err := u.d.Decoder.DecodeCreatePayload(h.Draft.Payload)
 		if err != nil {

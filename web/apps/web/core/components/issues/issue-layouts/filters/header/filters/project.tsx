@@ -4,14 +4,12 @@
  * See the LICENSE file for details.
  */
 
-import React, { useState } from "react";
 import { sortBy } from "lodash-es";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
-// ui
 import { Logo } from "@nerve/propel/emoji-icon-picker";
 // components
-import { FilterHeader, FilterOption } from "@/components/common/filter-menu";
+import { FilterSection } from "@/components/common/filter-menu";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 
@@ -24,64 +22,29 @@ type Props = {
 export const FilterProjects = observer(function FilterProjects(props: Props) {
   const { appliedFilters, handleUpdate, searchQuery } = props;
   const { t } = useTranslation();
-  // states
-  const [itemsToRender, setItemsToRender] = useState(5);
-  const [previewEnabled, setPreviewEnabled] = useState(true);
-  // store
   const { getProjectById, joinedProjectIds } = useProject();
-  // derived values
-  const projects = joinedProjectIds.map((projectId) => getProjectById(projectId)!);
-  const appliedFiltersCount = appliedFilters?.length ?? 0;
-
-  const sortedOptions = sortBy(
-    projects.filter((project) => project.name.toLowerCase().includes(searchQuery.toLowerCase())),
-    [(project) => !(appliedFilters ?? []).includes(project.id), (project) => project.name.toLowerCase()]
+  const projects = sortBy(
+    joinedProjectIds.map((projectId) => getProjectById(projectId)!),
+    [({ id }) => !appliedFilters?.includes(id), ({ name }) => name.toLowerCase()]
   );
 
-  const handleViewToggle = () => {
-    if (itemsToRender === sortedOptions.length) setItemsToRender(5);
-    else setItemsToRender(sortedOptions.length);
-  };
-
   return (
-    <>
-      <FilterHeader
-        title={`${t("common.project")}${appliedFiltersCount > 0 ? ` (${appliedFiltersCount})` : ""}`}
-        isPreviewEnabled={previewEnabled}
-        handleIsPreviewEnabled={() => setPreviewEnabled(!previewEnabled)}
-      />
-      {previewEnabled && (
-        <div>
-          {sortedOptions.length > 0 ? (
-            <>
-              {sortedOptions.slice(0, itemsToRender).map((project) => (
-                <FilterOption
-                  key={`project-${project.id}`}
-                  isChecked={!!appliedFilters?.includes(project.id)}
-                  onClick={() => handleUpdate(project.id)}
-                  icon={
-                    <span className="grid h-4 w-4 flex-shrink-0 place-items-center">
-                      <Logo logo={project.logo_props} size={12} />
-                    </span>
-                  }
-                  title={project.name}
-                />
-              ))}
-              {sortedOptions.length > 5 && (
-                <button
-                  type="button"
-                  className="ml-8 text-11 font-medium text-accent-primary"
-                  onClick={handleViewToggle}
-                >
-                  {itemsToRender === sortedOptions.length ? t("common.view_less") : t("common.view_all")}
-                </button>
-              )}
-            </>
-          ) : (
-            <p className="text-11 text-placeholder italic">{t("common.search.no_matches_found")}</p>
-          )}
-        </div>
-      )}
-    </>
+    <FilterSection
+      title={t("common.project")}
+      chosen={appliedFilters?.length ?? 0}
+      searchQuery={searchQuery}
+      abridged
+      options={projects.map(({ id, name, logo_props }) => ({
+        key: id,
+        label: name,
+        icon: (
+          <span className="grid h-4 w-4 flex-shrink-0 place-items-center">
+            <Logo logo={logo_props} size={12} />
+          </span>
+        ),
+        checked: !!appliedFilters?.includes(id),
+        pick: () => handleUpdate(id),
+      }))}
+    />
   );
 });

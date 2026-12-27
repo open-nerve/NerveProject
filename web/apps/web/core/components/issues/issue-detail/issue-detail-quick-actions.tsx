@@ -6,27 +6,19 @@
 
 import { useRef } from "react";
 import { observer } from "mobx-react";
-// nerve imports
-import { useTranslation } from "@nerve/i18n";
-import { LinkOutline } from "@makeplane/propel/icons";
-import { IconButton } from "@nerve/propel/icon-button";
-import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
-import { Tooltip } from "@makeplane/propel/components/tooltip";
-import { EIssuesStoreType } from "@nerve/types";
-import { generateWorkItemLink } from "@nerve/utils";
-// hooks
-import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useIssues } from "@/hooks/store/use-issues";
-import { useProject } from "@/hooks/store/use-project";
 import { useNavigate } from "react-router";
+// nerve imports
+import { Tooltip } from "@makeplane/propel/components/tooltip";
+import { LinkOutline } from "@makeplane/propel/icons";
+import { useTranslation } from "@nerve/i18n";
+import { IconButton } from "@nerve/propel/icon-button";
+// hooks
 import { usePlatformOS } from "@/hooks/use-platform-os";
-import { useCopyLink } from "@/hooks/use-copy-link";
 // local imports
-import { usePermissionScope } from "@/hooks/use-permission-scope";
-import { SessionChangedError } from "@/lib/auth/token-manager";
-import { useDetailCommand } from "./use-issue-operations";
-import { IssueSubscriptionButton } from "./subscription-button";
 import { WorkItemDetailQuickActions } from "../issue-layouts/quick-action-dropdowns";
+import { IssueSubscriptionButton } from "./subscription-button";
+import { useIssueHostActions } from "./use-issue-host-actions";
+import { useIssueOperations } from "./use-issue-operations";
 
 type Props = {
   workspaceSlug: string;
@@ -37,65 +29,22 @@ type Props = {
 export const IssueDetailQuickActions = observer(function IssueDetailQuickActions(props: Props) {
   const { workspaceSlug, projectId, issueId } = props;
   const { t } = useTranslation();
-  const copyLink = useCopyLink();
-
   // ref
   const parentRef = useRef<HTMLDivElement>(null);
-
   // router
   const navigate = useNavigate();
-  const run = useDetailCommand(workspaceSlug, projectId, issueId);
-  const capture = usePermissionScope(workspaceSlug, projectId, issueId);
-
+  const projectUrl = `/${workspaceSlug}/projects/${projectId}`;
   // hooks
   const { isMobile } = usePlatformOS();
-  const { getProjectIdentifierById } = useProject();
-  const {
-    issue: { getIssueById, removeIssue, archiveIssue },
-  } = useIssueDetail();
-  const {
-    issues: { restoreIssue, removeIssue: removeArchivedIssue },
-  } = useIssues(EIssuesStoreType.ARCHIVED);
-
-  // derived values
-  const issue = getIssueById(issueId);
-  if (!issue) return <></>;
-
-  const projectIdentifier = getProjectIdentifierById(projectId);
-
-  const workItemLink = generateWorkItemLink({
-    workspaceSlug: workspaceSlug,
+  const operations = useIssueOperations(workspaceSlug, projectId, issueId);
+  const { issue, link, handleCopyLink, ...actions } = useIssueHostActions(operations, {
+    workspaceSlug,
     projectId,
     issueId,
-    projectIdentifier,
-    sequenceId: issue?.sequence_id,
+    onDeleted: () => navigate(issue?.archived_at ? `${projectUrl}/archives/issues` : `${projectUrl}/issues`),
+    onRestored: () => navigate(link),
   });
-
-  // handlers
-  const handleCopyText = () => copyLink(workItemLink, t("common.copied_to_clipboard"));
-
-  const handleDeleteIssue = async () => {
-    const current = capture();
-    if (!current()) throw new SessionChangedError();
-    const deleteIssue = issue.archived_at ? removeArchivedIssue : removeIssue;
-    const redirectionPath = issue.archived_at
-      ? `/${workspaceSlug}/projects/${projectId}/archives/issues`
-      : `/${workspaceSlug}/projects/${projectId}/issues`;
-    await deleteIssue(workspaceSlug, projectId, issueId);
-    if (current()) navigate(redirectionPath);
-  };
-
-  const handleArchiveIssue = () => archiveIssue(workspaceSlug, projectId, issueId);
-
-  const handleRestore = async () => {
-    await run(() => restoreIssue(workspaceSlug, projectId, issueId));
-    setToast({
-      type: TOAST_TYPE.SUCCESS,
-      title: t("issue.restore.success.title"),
-      message: t("issue.restore.success.message"),
-    });
-    navigate(workItemLink);
-  };
+  if (!issue) return <></>;
 
   return (
     <>
@@ -107,7 +56,7 @@ export const IssueDetailQuickActions = observer(function IssueDetailQuickActions
               <IconButton
                 variant="secondary"
                 size="lg"
-                onClick={handleCopyText}
+                onClick={handleCopyLink}
                 icon={LinkOutline}
                 aria-label={t("common.actions.copy_link")}
               />
@@ -115,10 +64,8 @@ export const IssueDetailQuickActions = observer(function IssueDetailQuickActions
             <WorkItemDetailQuickActions
               parentRef={parentRef}
               issue={issue}
-              handleDelete={handleDeleteIssue}
-              handleArchive={handleArchiveIssue}
-              onArchiveConfirmed={() => navigate(`/${workspaceSlug}/projects/${projectId}/issues`)}
-              handleRestore={handleRestore}
+              {...actions}
+              onArchiveConfirmed={() => navigate(`${projectUrl}/issues`)}
             />
           </div>
         </div>

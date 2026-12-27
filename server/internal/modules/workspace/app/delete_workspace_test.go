@@ -44,7 +44,7 @@ func newDelete() (*app.DeleteWorkspace, *deleteFixture) {
 			{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleAdmin},
 			{bob.ID, beta.ID}:   {WorkspaceRole: shared.RoleAdmin},
 		}}, logs: &strings.Builder{}}
-	return app.NewDeleteWorkspace(f.workspaces, f.projects, f.auth, f.tx, ticking{clocktest.At(now)}, f, slog.New(slog.NewTextHandler(f.logs, nil))), f
+	return app.NewDeleteWorkspace(app.DeleteWorkspaceDeps{Workspaces: f.workspaces, Projects: f.projects, Auth: f.auth, Tx: f.tx, Clock: ticking{clocktest.At(now)}, Events: f, Logger: slog.New(slog.NewTextHandler(f.logs, nil))}), f
 }
 
 // ticking moves a microsecond on each read: a deletion that read the clock

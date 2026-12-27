@@ -10,7 +10,7 @@ import type { ProjectNavigation } from "@nerve/api-client";
 import { DefaultTabOutline, MoreHorizontalOutline, PinOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
-import { Menu } from "@nerve/propel/menu";
+import { CustomMenu } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // local imports
 import type { TNavigationItem } from "./tab-navigation-root";
@@ -24,10 +24,14 @@ type Props = {
   changes: TTabChanges | undefined;
 };
 
+// the item the pointer is over or the arrow keys are on
+const ITEM_CLASS = "cursor-pointer data-focus:bg-layer-1";
 // an action of a tab's row: its icon shows while the pointer is over the row or the arrow keys are on an item of it,
 // and always for the tab the project opens on (shown); never hidden from the arrow keys, which reach each action
-const ACTION_CLASS =
-  "w-auto shrink-0 p-1 text-tertiary opacity-0 transition-colors group-hover/menu-item:opacity-100 group-has-data-highlighted/menu-item:opacity-100 hover:text-primary data-highlighted:text-primary";
+const ACTION_CLASS = cn(
+  ITEM_CLASS,
+  "w-auto shrink-0 p-1 text-tertiary opacity-0 transition-colors group-hover/menu-item:opacity-100 group-has-data-focus/menu-item:opacity-100 hover:text-primary data-focus:text-primary"
+);
 
 /**
  * Overflow menu for tab navigation items: those that don't fit in the visible area, and those the caller hid. Each tab
@@ -39,11 +43,12 @@ export function TabNavigationOverflowMenu({ overflowItems, isActive, navigation,
   const { t } = useTranslation();
 
   return (
-    <Menu
-      ellipsis
+    <CustomMenu
       ariaLabel={t("tab_navigation.more_tabs")}
-      buttonClassName="!p-1.5"
-      optionsClassName="min-w-[200px] space-y-1"
+      placement="bottom-start"
+      customButtonClassName="block outline-none"
+      menuItemsClassName="outline-none"
+      optionsClassName="min-w-[200px] space-y-1 border-[0.5px] border-strong shadow-raised-200 ring-0"
       customButton={
         <div className="flex items-center justify-center rounded-md p-1 transition-colors hover:bg-layer-1">
           <MoreHorizontalOutline className="h-4 w-4 text-secondary" />
@@ -62,30 +67,33 @@ export function TabNavigationOverflowMenu({ overflowItems, isActive, navigation,
             key={`${item.key}-overflow-${itemIsActive ? "active" : "inactive"}`}
             className="group/menu-item flex w-full items-center justify-between"
           >
-            <Menu.MenuItem render={<Link to={item.href} />} className="min-w-0 flex-1 p-1">
+            <CustomMenu.MenuItem
+              render={<Link to={item.href} />}
+              className={cn(ITEM_CLASS, "min-w-0 flex-1 p-1 outline-none")}
+            >
               <span className="text-11">{tab}</span>
-            </Menu.MenuItem>
+            </CustomMenu.MenuItem>
             {changes && isHidden && (
-              <Menu.MenuItem
+              <CustomMenu.MenuItem
                 onClick={() => changes.show(item.key)}
                 className={ACTION_CLASS}
                 title={t("tab_navigation.show_tab", { tab })}
               >
                 <PinOutline className="size-3" />
-              </Menu.MenuItem>
+              </CustomMenu.MenuItem>
             )}
             {changes && (
-              <Menu.MenuItem
+              <CustomMenu.MenuItem
                 onClick={() => changes.toggleDefault(item.key)}
                 className={cn(ACTION_CLASS, { "opacity-100": isDefault })}
                 title={t(isDefault ? "tab_navigation.clear_tab_default" : "tab_navigation.set_tab_as_default", { tab })}
               >
                 <DefaultTabOutline className="size-3" />
-              </Menu.MenuItem>
+              </CustomMenu.MenuItem>
             )}
           </div>
         );
       })}
-    </Menu>
+    </CustomMenu>
   );
 }

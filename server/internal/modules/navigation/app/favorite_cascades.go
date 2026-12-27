@@ -24,8 +24,7 @@ type cascade struct {
 // cascades are the events of the cascades by their types (spec 2.6): planning
 // declares a cycle's and a module's deletion and archive, project a
 // project's archive. Neither module is imported: the types are the strings
-// they publish, as the deletion's of a project and of a workspace are
-// (NewDeleteRowsOnDeletion).
+// they publish.
 var cascades = map[string]cascade{
 	"planning.cycle_deleted":   {domain.FavoriteCycle, true},
 	"planning.module_deleted":  {domain.FavoriteModule, true},

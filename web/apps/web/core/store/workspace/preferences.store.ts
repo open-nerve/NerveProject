@@ -9,6 +9,7 @@ import type { ApiClient, Workspace, WorkspacePreferences, WorkspacePreferencesUp
 // lib
 import { oneAtATime } from "@/lib/one-at-a-time";
 import { ReconciledByKey } from "@/lib/reconciled";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 // services
 import { WorkspacePreferencesService } from "@/services/workspace/workspace-preferences.service";
 
@@ -17,7 +18,7 @@ export type PreferencesChange = (held: WorkspacePreferences) => WorkspacePrefere
 
 export interface IWorkspacePreferencesStore {
   getPreferences: (workspaceSlug: string) => WorkspacePreferences | undefined;
-  fetchPreferences: (workspace: Pick<Workspace, "id" | "slug">) => Promise<WorkspacePreferences | undefined>;
+  fetchPreferences: (workspace: WorkspaceRef) => Promise<WorkspacePreferences | undefined>;
   updatePreferences: (workspaceSlug: string, change: PreferencesChange) => Promise<WorkspacePreferences>;
 }
 
@@ -62,7 +63,7 @@ export class WorkspacePreferencesStore implements IWorkspacePreferencesStore {
    * a change of session cut (Reconciled.fetch)
    * @returns {Promise<WorkspacePreferences | undefined>}
    */
-  fetchPreferences = (workspace: Pick<Workspace, "id" | "slug">): Promise<WorkspacePreferences | undefined> =>
+  fetchPreferences = (workspace: WorkspaceRef): Promise<WorkspacePreferences | undefined> =>
     this.preferences.fetch(workspace.id, () => this.service.get(workspace.slug));
 
   /**

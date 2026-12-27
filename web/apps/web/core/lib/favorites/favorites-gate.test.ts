@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { expect, it } from "vitest";
-import { EUserWorkspaceRoles } from "@nerve/types";
+import { ROLE } from "@nerve/constants";
 import { favoritesOn } from "./favorites-gate";
 
 // Who reads and writes his favorites in a workspace (M7/P7 spec 2.2, R2): its admins and members, as nerve's
@@ -10,9 +10,9 @@ import { favoritesOn } from "./favorites-gate";
 const T = true,
   F = false;
 const roles = [
-  ["an admin", EUserWorkspaceRoles.ADMIN, T],
-  ["a member", EUserWorkspaceRoles.MEMBER, T],
-  ["a guest", EUserWorkspaceRoles.GUEST, F],
+  ["an admin", ROLE.ADMIN, T],
+  ["a member", ROLE.MEMBER, T],
+  ["a guest", ROLE.GUEST, F],
   ["one with no role", undefined, F],
 ] as const;
 

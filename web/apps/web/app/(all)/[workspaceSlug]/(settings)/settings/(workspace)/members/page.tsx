@@ -7,7 +7,6 @@
 import { useState } from "react";
 import { observer } from "mobx-react";
 // types
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { SearchOutline } from "@makeplane/propel/icons";
@@ -27,6 +26,8 @@ import { useUserPermissions } from "@/hooks/store/user";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // local imports
 import type { Route } from "./+types/page";
+import { isOpenTo } from "@/lib/permissions";
+import { WORKSPACE_SETTINGS } from "@nerve/constants";
 
 const WorkspaceMembersSettingsPage = observer(function WorkspaceMembersSettingsPage({ params }: Route.ComponentProps) {
   // states
@@ -35,7 +36,7 @@ const WorkspaceMembersSettingsPage = observer(function WorkspaceMembersSettingsP
   // router
   const { workspaceSlug } = params;
   // store hooks
-  const { allowPermissions } = useUserPermissions();
+  const { getWorkspaceRoleByWorkspaceSlug, can } = useUserPermissions();
   const {
     workspace: { getWorkspaceMemberIds, inviteMembersToWorkspace, getFilters, updateFilters },
   } = useMember();
@@ -44,15 +45,10 @@ const WorkspaceMembersSettingsPage = observer(function WorkspaceMembersSettingsP
   const { t } = useTranslation();
 
   // derived values
-  const canPerformWorkspaceAdminActions = allowPermissions(
-    [EUserPermissions.ADMIN],
-    EUserPermissionsLevel.WORKSPACE,
-    workspaceSlug
-  );
-  const canPerformWorkspaceMemberActions = allowPermissions(
-    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-    EUserPermissionsLevel.WORKSPACE,
-    workspaceSlug
+  const canPerformWorkspaceAdminActions = can("workspace_invitation.create", workspaceSlug);
+  const canPerformWorkspaceMemberActions = isOpenTo(
+    WORKSPACE_SETTINGS.members,
+    getWorkspaceRoleByWorkspaceSlug(workspaceSlug)
   );
 
   // Handler for role filter updates

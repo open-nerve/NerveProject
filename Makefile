@@ -26,7 +26,7 @@ SQLC := CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc
 REDOCLY := REDOCLY_TELEMETRY=off REDOCLY_SUPPRESS_UPDATE_NOTICE=true pnpm exec redocly
 # 每个模块一个描述文件 api/modules/<模块>.yaml，生成到该模块的 adapter/http/gen
 API_MODULES := $(basename $(notdir $(wildcard api/modules/*.yaml)))
-GEN_GO_OUT := server/internal/platform/httpserver/apigen server/internal/modules/*/adapter/http/gen server/internal/modules/*/adapter/postgres/gen api/problem-codes.json
+GEN_GO_OUT := server/internal/platform/httpserver/apigen server/internal/modules/*/adapter/http/gen server/internal/modules/*/adapter/postgres/gen api/problem-codes.json api/testdata/access-rules.json
 GEN_WEB_OUT := api/dist web/packages/api-client/src/schema.gen.ts server/internal/platform/apidoc/openapi.json
 # 生成物必须已提交且没有差异；$(1) 是生成物的路径
 check-committed = test -z "$$(git status --porcelain -- $(1))" || { git status --short -- $(1); git --no-pager diff -- $(1); echo "生成物与接口描述不一致：执行 make gen，并提交生成的文件"; exit 1; }
@@ -128,11 +128,11 @@ tools: ## 安装锁定版本的 golangci-lint 到 ./bin（发布的档案核过�
 	echo "golangci-lint $(GOLANGCI_LINT_VERSION)：解出 $(BIN_DIR)/golangci-lint"
 
 .PHONY: gen
-gen: gen-go gen-web ## 重新生成全部代码：Go 接口层、错误码的状态、api/dist、对外的接口文档、TS 客户端
+gen: gen-go gen-web ## 重新生成全部代码：Go 接口层、错误码的状态、授权规则的样例、api/dist、对外的接口文档、TS 客户端
 
-# 最后一步从源码导出每个错误码的状态，gen-web 写对外的接口文档时读它；平时由同一个测试核两边相等
+# 最后两步从源码导出每个错误码的状态（gen-web 写对外的接口文档时读它）与授权规则（前端的一条测试对着它）；平时由同一个测试核两边相等
 .PHONY: gen-go
-gen-go: ## 由 api/ 生成 Go 接口层、请求体结构表和查询参数表，由 server/sqlc.yaml 生成查询代码，由源码导出 api/problem-codes.json（只需要 Go）
+gen-go: ## 由 api/ 生成 Go 接口层、请求体结构表和查询参数表，由 server/sqlc.yaml 生成查询代码，由源码导出 api/problem-codes.json 与 api/testdata/access-rules.json（只需要 Go）
 	rm -f server/internal/platform/httpserver/apigen/*.gen.go server/internal/modules/*/adapter/http/gen/*.gen.go server/internal/modules/*/adapter/postgres/gen/*.go
 	cd server && $(OAPI_CODEGEN) -config internal/platform/httpserver/apigen/oapi-codegen.yaml ../api/common.yaml
 	@set -e; for m in $(API_MODULES); do \
@@ -144,6 +144,7 @@ gen-go: ## 由 api/ 生成 Go 接口层、请求体结构表和查询参数表�
 	done
 	cd server && $(SQLC) generate
 	cd server && go test ./internal/archtest -count=1 -run '^TestProblemCodesFileIsTheSources$$' -update-problem-codes
+	cd server && go test ./internal/modules/access/domain -count=1 -run '^TestAccessRulesFileIsTheRuleTable$$' -update-access-rules
 
 .PHONY: gen-web
 gen-web: ## 打包 api/dist/openapi.yaml，从它写出对外的接口文档 server/internal/platform/apidoc/openapi.json，生成 TS 客户端的类型（需要 Node）
@@ -179,19 +180,22 @@ lint-go: tools ## 运行 golangci-lint（server 和它的工具模块）
 # 应用和它的几个包，对等验收的检查（tools/parity.mjs，理由在 tools/parity.json）读各 M 设计与 e2e 的故事，三种浏览器的核
 # （tools/browsers.mjs，理由在它里面）以 playwright --list 核每条页面故事都在某一份三浏览器的配置里，不开浏览器，oxlint 名单的核（tools/oxlint-files.mjs）
 # 核 .oxlintrc.json 按文件生效的规则列的每一项都还对得上文件（oxlint 自己不说），并拿两个互相导入的样本核经别名的循环
-# 导入会被拦下，web 应用的分层（tools/web-layers.mjs，v0 设计 7.8）先判它的样本、再核每个文件只从自己这一层和下面的层导入，发布闸
+# 导入会被拦下，导入规则的核（tools/import-rules.mjs，例外与理由在它里面）先判它的样本、再核用注释关掉 no-restricted-imports 的
+# 每一处都登记过、登记的都还在，并拦下 oxlint 不看的 import("…")，web 应用的分层（tools/web-layers.mjs，v0 设计
+# 7.8）先判它的样本、再核每个文件只从自己这一层和下面的层导入，发布闸
 # （tools/release-gate.mjs，release.yml 的 gate 作业跑它）在这里只判自己的样本、不发请求，工作流的结构核
 # （tools/workflows.mjs，以 yaml 读 .github/workflows，M8 P7a 整分支审查 I2）核真的工作流、再判它的样本，部署文档的核
 # （tools/deploy-docs.mjs，M8 P7b spec §2.4）先判它的样本、再核 README 的安装步骤与配置参考对 config.yaml、compose
 # 与 Dockerfile，propel 的对应源码的核（tools/propel-source.mjs，M8 P7c spec §2.9）先判它的样本、再核
 # third_party/makeplane-propel-0.3.0 与锁定的 npm 包一致，都不属于任何工作区包，所以不经过 turbo
 .PHONY: lint-web
-lint-web: ## 关键词守卫；读到的翻译键都有定义；故事编号两版或有登记的理由；页面故事都进三种浏览器或有理由；oxlint 名单的每一项都对得上文件；web 应用每一层只从下面的层导入；发布闸的样本；make audit 查 pnpm 的样本；工作流的结构与它的样本；部署文档对配置、compose 的一致；propel 的对应源码与 npm 包一致；前端类型检查、oxlint（警告数等于上限）、格式检查、中英文翻译键一致（需要 Node）
+lint-web: ## 关键词守卫；读到的翻译键都有定义；故事编号两版或有登记的理由；页面故事都进三种浏览器或有理由；oxlint 名单的每一项都对得上文件；导入规则的例外都登记过；web 应用每一层只从下面的层导入；发布闸的样本；make audit 查 pnpm 的样本；工作流的结构与它的样本；部署文档对配置、compose 的一致；propel 的对应源码与 npm 包一致；前端类型检查、oxlint（警告数等于上限）、格式检查、中英文翻译键一致（需要 Node）
 	node tools/keywords.mjs
 	node tools/i18n-keys.mjs
 	node tools/parity.mjs
 	node tools/browsers.mjs
 	node tools/oxlint-files.mjs
+	node tools/import-rules.mjs
 	node tools/web-layers.mjs
 	node tools/release-gate.mjs --self-check
 	node tools/audit-pnpm.mjs --self-check

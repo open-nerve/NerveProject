@@ -33,7 +33,7 @@ type shelf struct {
 	*world
 	meanwhile func(s *shelf)
 	// grants are Readable's answer, by workspace.
-	grants map[uuid.UUID][]app.ProjectGrant
+	grants map[uuid.UUID][]shared.ProjectGrant
 	// projectTargets, cycles, modules and viewTargets are the undeleted targets, of any workspace.
 	projectTargets  map[uuid.UUID]app.ProjectTarget
 	cycles, modules map[uuid.UUID]app.PlanningTarget
@@ -70,7 +70,7 @@ func newShelf() *shelf {
 	}
 	return &shelf{
 		world:  w,
-		grants: map[uuid.UUID][]app.ProjectGrant{acme: {{ProjectID: web}, {ProjectID: ops}}},
+		grants: map[uuid.UUID][]shared.ProjectGrant{acme: {{ProjectID: web}, {ProjectID: ops}}},
 		projectTargets: map[uuid.UUID]app.ProjectTarget{
 			web: {WorkspaceID: acme, Name: "Web", LogoProps: icon}, ops: {WorkspaceID: acme, Name: "Ops"}, site: {WorkspaceID: beta, Name: "Site"}},
 		cycles:  map[uuid.UUID]app.PlanningTarget{sprint: {WorkspaceID: acme, ProjectID: web, Name: "Sprint 1"}},
@@ -112,7 +112,7 @@ func (s *shelf) ShareWorkspaceByID(ctx context.Context, id uuid.UUID) (bool, err
 	return s.world.ShareWorkspaceByID(ctx, id)
 }
 
-func (s *shelf) Readable(_ context.Context, actor shared.Actor, workspaceID uuid.UUID) ([]app.ProjectGrant, error) {
+func (s *shelf) Readable(_ context.Context, actor shared.Actor, workspaceID uuid.UUID) ([]shared.ProjectGrant, error) {
 	s.log("readable %s %s", s.name(actor.UserID), s.name(workspaceID))
 	return slices.Clone(s.grants[workspaceID]), nil
 }

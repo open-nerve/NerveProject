@@ -4,9 +4,9 @@
  * See the LICENSE file for details.
  */
 
-import { useContext, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller } from "react-hook-form";
 import { InfoOutline, LockOutline } from "@makeplane/propel/icons";
 import { Field, FieldError } from "@makeplane/propel/components/field";
 import { Input, InputGroup } from "@makeplane/propel/components/input";
@@ -22,97 +22,44 @@ import { CustomSelect } from "@nerve/ui";
 import { projectIdentifierSanitizer, renderFormattedDate } from "@nerve/utils";
 import { ProjectCover } from "@/components/assets/project-cover";
 import { ProfileImageRetry } from "@/components/assets/profile-image";
-import { StoreContext } from "@/hooks/store/store-context";
-import { useCoverDraft } from "./use-cover-draft";
-import { CoverDraftModal } from "./cover-draft-modal";
 import { TimezoneSelect } from "@/components/global";
 // hooks
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // lib
 import { useRefusedFocus } from "@/lib/refused-focus";
 // local imports
+import { CoverDraftModal } from "./cover-draft-modal";
 import { logoPropsOf } from "./logo-props";
 import { ProjectNetworkIcon } from "./project-network-icon";
-import { projectDetailsOf, useUpdateProjectDetails, type ProjectDetails } from "./use-update-project-details";
+import { useProjectDetailsForm } from "./use-project-details-form";
 
 export interface IProjectDetailsForm {
   project: Project;
   workspaceSlug: string;
-  isAdmin: boolean;
 }
 
 /**
  * A project's general settings (M3 design 7.6), as nerve last answered them when the page opened them: its page mounts
- * one per project. Its admin changes them; anyone else sees them, in a form he cannot change.
+ * one per project. Its admin changes them; anyone else sees them, in a form he cannot change (useProjectDetailsForm).
  */
 export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IProjectDetailsForm) {
-  const { project, workspaceSlug, isAdmin } = props;
+  const { project, workspaceSlug } = props;
   const { t, language } = useTranslation();
-  const root = useContext(StoreContext);
-  const canEdit = () => {
-    const current = root.projectRoot.project.getProjectById(project.id);
-    return (
-      isAdmin &&
-      root.issue.active &&
-      current?.workspace_id === project.workspace_id &&
-      !current.archived_at &&
-      root.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, project.id) === 20
-    );
-  };
-  const editable = canEdit();
-  const draft = useCoverDraft(project.id, editable);
-  const source = { kind: "project" as const, projectID: project.id, workspaceID: project.workspace_id };
-  const pending = useRef(false);
-  const life = useRef({ mounted: false });
-  useLayoutEffect(() => {
-    const current = { mounted: true };
-    life.current = current;
-    return () => {
-      current.mounted = false;
-    };
-  }, [root, project.id, workspaceSlug]);
-  // states
-  const [isOpen, setIsOpen] = useState(false);
-  // store hooks
-  const updateDetails = useUpdateProjectDetails();
-  const { isMobile } = usePlatformOS();
-
-  // form info
+  const { form, draft, editable, submit } = useProjectDetailsForm(project, workspaceSlug);
   const {
-    handleSubmit,
     watch,
     control,
-    setError,
     formState: { errors, isSubmitting, submitCount },
-  } = useForm<ProjectDetails>({ defaultValues: projectDetailsOf(project), shouldFocusError: false });
+  } = form;
   // the first field refused takes the focus once its message shows (useRefusedFocus), not react-hook-form's before
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
+  // states
+  const [isOpen, setIsOpen] = useState(false);
+  // hooks
+  const { isMobile } = usePlatformOS();
   // derived values
+  const source = { kind: "project" as const, projectID: project.id, workspaceID: project.workspace_id };
   const currentNetwork = NETWORK_CHOICES.find((n) => n.key === project.network);
-
-  // the page is busy until nerve has answered and the page has followed the answer
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (pending.current || !canEdit() || !draft.canSubmit()) return;
-    pending.current = true;
-    const mounted = life.current;
-    const permission = root.issue.permissionReads.capture();
-    const coverCurrent = draft.capture();
-    const current = () =>
-      mounted.mounted &&
-      canEdit() &&
-      coverCurrent() &&
-      root.issue.permissionReads.current(permission, project.workspace_id, [project.id], true);
-    try {
-      await handleSubmit(async (details) => {
-        if (!current() || !draft.canSubmit()) return;
-        const saved = await updateDetails(project, workspaceSlug, { ...details, ...draft.fields() }, setError, current);
-        if (saved && current()) draft.saved();
-      })(event);
-    } finally {
-      pending.current = false;
-    }
-  };
   const disabled = !editable || isSubmitting;
   const cover = draft.previewURL ? (
     <img src={draft.previewURL} alt="" className="h-44 w-full rounded-md object-cover" />
@@ -140,7 +87,6 @@ export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IP
                     closeOnSelect={false}
                     isOpen={isOpen}
                     handleToggle={(val: boolean) => setIsOpen(val)}
-                    className="flex items-center justify-center"
                     buttonClassName="flex h-[52px] w-[52px] flex-shrink-0 items-center justify-center rounded-lg bg-white/10"
                     label={<Logo logo={value} size={28} />}
                     onChange={(picked) => {

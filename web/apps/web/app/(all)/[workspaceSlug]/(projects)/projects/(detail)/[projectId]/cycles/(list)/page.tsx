@@ -14,7 +14,7 @@ import { calculateTotalFilters } from "@nerve/utils";
 import { PageHead } from "@/components/core/page-title";
 import { CycleAppliedFiltersList } from "@/components/cycles/applied-filters/root";
 import { CyclesView } from "@/components/cycles/cycles-view";
-import { PlanningDisabled } from "@/components/planning/disabled";
+import { FeatureOff } from "@/components/empty-state/feature-off";
 import { ReadFailure } from "@/components/common/read-failure";
 import { CycleModuleListLayoutLoader } from "@/components/ui/loader/cycle-module-list-loader";
 // hooks
@@ -60,7 +60,7 @@ function ProjectCyclesPage({ params }: Route.ComponentProps) {
     return (
       <>
         {pageHead}
-        <PlanningDisabled workspaceSlug={workspaceSlug} projectId={projectId} domain="cycles" />
+        <FeatureOff workspaceSlug={workspaceSlug} projectId={projectId} feature="cycles" />
       </>
     );
 

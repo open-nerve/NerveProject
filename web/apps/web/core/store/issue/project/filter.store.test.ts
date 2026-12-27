@@ -260,7 +260,7 @@ it("F01 saves and reads subscriber/date AND filters through UI and the actual li
   reload.call.answer(json(200, preferencesOf({ filters })));
   await reload.promise;
   const internal = workItemFiltersAdapter.toInternal(store.getIssueFilters("A")!.richFilters);
-  if (!internal) throw new Error("Missing UI expression");
+  expect(internal).not.toEqual([]);
   expect(toProjectFilters(workItemFiltersAdapter.toExternal(internal))).toEqual(filters);
   const list = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 20 }), [
     "GET",

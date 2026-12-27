@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
+import { contextOf, pickOn } from "@/lib/power-k/fake-power-k";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import { listedModules } from "@/components/modules/fake-module-lists";
 import { signedIn, switchAccount } from "@/lib/auth/fake-tab";
@@ -39,6 +40,8 @@ vi.mock("@nerve/utils", async (original) => ({
   ...(await original<typeof import("@nerve/utils")>()),
   copyUrlToClipboard: held.copy,
 }));
+// The commands bring their pages' menus with them, whose stores no test here opens.
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.permissions }));
 vi.mock("../use-favorite-command", () => ({
@@ -51,17 +54,7 @@ vi.mock("../use-favorite-command", () => ({
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>, commands: TPowerKCommandConfig[];
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const ctx = (): TPowerKContext => ({
-  params: held.params,
-  activeCommand: null,
-  activeContext: "module",
-  shouldShowContextBasedActions: true,
-  setShouldShowContextBasedActions: () => {},
-  navigate: () => {},
-  closePalette: () => {},
-  setActiveCommand: () => {},
-  setActivePage: () => {},
-});
+const ctx = (): TPowerKContext => contextOf({ params: held.params, activeContext: "module" });
 const Commands = observer(function Commands() {
   commands = usePowerKModuleContextBasedActions();
   return null;
@@ -116,9 +109,7 @@ const run = (id: string) =>
 /** The palette gives the page's choice, value, to the command of id, as it does once chosen on its page. */
 const choose = (id: string, value: unknown) =>
   act(async () => {
-    const found = command(id);
-    if (found.type !== "change-page") throw new Error(`no page ${id}`);
-    void found.onSelect(value, ctx());
+    void pickOn(command(id), value, ctx());
   });
 const offered = () => commands.map((one) => [one.id, one.isVisible(ctx()), one.isEnabled(ctx())]);
 

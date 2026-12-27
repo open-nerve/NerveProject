@@ -9,6 +9,7 @@ import type { ComponentType, SVGProps } from "react";
 import { CopyOutline, EditOutline, GlobeOutline, UnlinkOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
+// oxlint-disable-next-line no-restricted-imports -- to retire: another look than the app's tooltip
 import { Tooltip } from "@nerve/propel/tooltip";
 import { copyTextToClipboard } from "@nerve/utils";
 // components

@@ -7,13 +7,13 @@
 import { useState } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
-import { CloseOutline, SearchOutline } from "@makeplane/propel/icons";
 // nerve imports
+import { DATE_BEFORE_FILTER_OPTIONS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // components
-import { FilterCreatedDate } from "@/components/common/filters/created-at";
-import { FilterCreatedBy } from "@/components/common/filters/created-by";
-import { FilterOption } from "@/components/common/filter-menu";
+import { FilterOption, FilterSearch } from "@/components/common/filter-menu";
+import { FilterDate } from "@/components/common/filters/date";
+import { FilterMembers } from "@/components/common/filters/members";
 // hooks
 import { useFavoritesOffered } from "@/hooks/use-favorites-offered";
 import { usePlatformOS } from "@/hooks/use-platform-os";
@@ -80,36 +80,19 @@ export const ViewFiltersSelection = observer(function ViewFiltersSelection(props
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
-      <div className="bg-surface-1 p-2.5 pb-0">
-        <div className="flex items-center gap-1.5 rounded-sm border-[0.5px] border-subtle bg-surface-2 px-1.5 py-1 text-11">
-          <SearchOutline className="text-placeholder" width={12} height={12} aria-hidden="true" />
-          <input
-            type="text"
-            className="w-full bg-surface-2 outline-none placeholder:text-placeholder"
-            placeholder={t("common.search.label")}
-            aria-label={t("common.search.label")}
-            value={filtersSearchQuery}
-            onChange={(e) => setFiltersSearchQuery(e.target.value)}
-            // oxlint-disable-next-line jsx_a11y/no-autofocus
-            autoFocus={!isMobile}
-          />
-          {filtersSearchQuery !== "" && (
-            <button
-              type="button"
-              className="grid place-items-center"
-              aria-label={t("common.search.clear")}
-              onClick={() => setFiltersSearchQuery("")}
-            >
-              <CloseOutline className="text-tertiary" height={12} width={12} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </div>
+      <FilterSearch
+        label={t("common.search.label")}
+        query={filtersSearchQuery}
+        onSearch={setFiltersSearchQuery}
+        focusOnOpen={!isMobile}
+      />
       <div className="vertical-scrollbar scrollbar-sm h-full w-full divide-y divide-subtle-1 overflow-y-auto px-2.5">
         <FavoritesOption filters={filters} onChange={onChange} />
         {/* created date */}
         <div className="py-2">
-          <FilterCreatedDate
+          <FilterDate
+            title={t("intake_issue.filters.created_at")}
+            presets={DATE_BEFORE_FILTER_OPTIONS}
             appliedFilters={filters.created_at}
             handleUpdate={(value) => toggle("created_at", value)}
             searchQuery={filtersSearchQuery}
@@ -118,7 +101,8 @@ export const ViewFiltersSelection = observer(function ViewFiltersSelection(props
 
         {/* created by */}
         <div className="py-2">
-          <FilterCreatedBy
+          <FilterMembers
+            title={t("common.created_by")}
             appliedFilters={filters.owned_by}
             handleUpdate={(value) => toggle("owned_by", value)}
             searchQuery={filtersSearchQuery}

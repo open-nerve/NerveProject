@@ -26,13 +26,11 @@ func (w *world) CountWebhooks(_ context.Context, workspace uuid.UUID) (int, erro
 	return n, nil
 }
 
-// pings is the fake of a test delivery's chain: its Chains' EnqueuePing and StartChains, and the drains' Enqueue, each
-// logging its call in its world. EnqueuePing keeps the delivery and answers its id, or pending's while the webhook has
+// pings is the fake of a test delivery's chain: its PingChains, and the drains' Enqueue, each logging its call in its
+// world. EnqueuePing keeps the delivery and answers its id, or pending's while the webhook has
 // one pending; StartChains answers the webhook's chain, a token of its own, unless it has one (chained), and keeps its
-// moment; Enqueue keeps the chains. err answers the call fail names: "ping", "start" or "drains". Any other method of
-// Chains panics.
+// moment; Enqueue keeps the chains. err answers the call fail names: "ping", "start" or "drains".
 type pings struct {
-	app.Chains
 	w        *world
 	enqueued []app.PendingDelivery
 	pending  uuid.UUID

@@ -3,6 +3,7 @@ import { makeObservable, observable, reaction, runInAction } from "mobx";
 import type { RootStore } from "@/store/root.store";
 import type { DetailRegistration } from "@/store/issue/issue-details/resource";
 import { inIntake, intakeEditableBy } from "@/lib/intake/status";
+import { allows, isAdmin } from "@/lib/permissions";
 export type ContentHost =
   | { kind: "issue" | "new_comment"; workspaceID: string; projectID: string; issueID: string }
   | { kind: "comment"; workspaceID: string; projectID: string; issueID: string; commentID: string }
@@ -67,15 +68,26 @@ export class ContentView implements DetailRegistration {
     const issue = this.root.issue.issues.getIssueDetailById(host.issueID);
     const project = this.root.projectRoot.project.getProjectById(host.projectID);
     if (!issue || issue.archived_at || !project || project.archived_at) return false;
-    if (host.kind === "comment")
-      return this.root.issue.issueDetail.comment.getCommentById(host.issueID, host.commentID)?.actor_id === this.actor;
-    if (host.kind === "new_comment") return true;
+    switch (host.kind) {
+      case "comment":
+        return (
+          this.root.issue.issueDetail.comment.getCommentById(host.issueID, host.commentID)?.actor_id === this.actor
+        );
+      case "new_comment":
+        return true;
+      case "issue": {
+        const role = this.projectRole(host.projectID);
+        // A work item held in its project's intake takes files by the intake's rule, the intake detail's (P5b spec 2.2).
+        if (inIntake(issue)) return intakeEditableBy(issue, project, role, this.actor);
+        return allows("issue.update", role);
+      }
+      default:
+        return host satisfies never;
+    }
+  }
+  private projectRole(projectID: string) {
     const workspace = this.workspace();
-    const role =
-      workspace && this.root.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspace.slug, host.projectID);
-    // A work item held in its project's intake takes files by the intake's rule, the intake detail's (P5b spec 2.2).
-    if (inIntake(issue)) return intakeEditableBy(issue, project, role, this.actor);
-    return role === 15 || role === 20;
+    return workspace && this.root.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspace.slug, projectID);
   }
   canRemoveAttachment(): boolean {
     if (this.canWrite("attachment")) return true;
@@ -83,14 +95,8 @@ export class ContentView implements DetailRegistration {
     if (!this.current || host.kind !== "comment") return false;
     const issue = this.root.issue.issues.getIssueDetailById(host.issueID);
     const project = this.root.projectRoot.project.getProjectById(host.projectID);
-    const workspace = this.workspace();
     return (
-      !!issue &&
-      !issue.archived_at &&
-      !!project &&
-      !project.archived_at &&
-      !!workspace &&
-      this.root.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspace.slug, host.projectID) === 20
+      !!issue && !issue.archived_at && !!project && !project.archived_at && isAdmin(this.projectRole(host.projectID))
     );
   }
   affects(workspaceID: string, projectID?: string): boolean {

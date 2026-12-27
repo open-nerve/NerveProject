@@ -12,11 +12,12 @@ import { moduleOf, projectOf } from "@/store/project/fake-projects";
 import { callerInWeb, its } from "@/store/user/fake-permissions";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
-import { ModuleActionsHost, useModulePage } from "./actions-host";
+import { ModuleActionsHost } from "./actions-host";
+import { useModulesPage } from "./modules-page";
 import { emptyPickers } from "./fake-module-dialog";
 
 // What a module's page does with the change of a module its row asks for (P6a spec 2.7): the page's host opens the
-// module's dialog (useModulePage), and follows nerve's answer though the row has gone first (a rename the page's
+// module's dialog (useModulesPage), and follows nerve's answer though the row has gone first (a rename the page's
 // filters or search hide, say); once the page has gone (a Back, another project: its host with it), nerve's late
 // answer reaches the store alone. The dialog and its form are real; the store is a stand-in whose change nerve settles
 // when the test says, the pickers fake-module-dialog.tsx's, the caller web's admin (fake-permissions.ts). The module's
@@ -25,7 +26,7 @@ const ui = vi.hoisted(() => ({
   modules: new Map<string, Module>(),
   update: vi.fn(),
   permissions: undefined as IUserPermissionStore | undefined,
-  page: undefined as ReturnType<typeof useModulePage> | undefined,
+  page: undefined as ReturnType<typeof useModulesPage> | undefined,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
@@ -79,7 +80,7 @@ afterEach(async () => {
 
 /** A row of the page: its button asks the page for the module's change. */
 function Row({ module }: { module: Module }) {
-  const page = useModulePage();
+  const page = useModulesPage();
   ui.page = page;
   return (
     <button type="button" onClick={() => page.openDialog("edit", module)}>

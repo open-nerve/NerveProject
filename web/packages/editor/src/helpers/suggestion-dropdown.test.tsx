@@ -71,7 +71,7 @@ const mount = async (
       kind === "comment" ? (
         <LiteTextEditorWithRef {...props} onEnterKeyPress={send} />
       ) : (
-        <RichTextEditorWithRef {...props} bubbleMenuEnabled={false} />
+        <RichTextEditorWithRef {...props} />
       )
     )
   );

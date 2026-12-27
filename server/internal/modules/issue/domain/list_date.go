@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -53,6 +54,35 @@ func ParseListDateFilter(value string) (DateFilter, error) {
 		return DateFilter{}, fmt.Errorf("a date range must not end before it starts")
 	}
 	return filter, nil
+}
+
+// parseDateConditions reads the conditions a query gives on the date field as
+// the one they make together, and refuses each wrong one at its place.
+func parseDateConditions(field string, values []string) (*DateFilter, []shared.FieldError) {
+	// Report the first none even if an earlier condition has bad syntax.
+	if len(values) > 1 {
+		if index := slices.Index(values, "none"); index >= 0 {
+			return nil, []shared.FieldError{{Field: fmt.Sprintf("%s[%d]", field, index), Code: shared.FieldNotAllowed, Message: "must not be combined with another date condition"}}
+		}
+	}
+	conditions := make([]DateFilter, 0, len(values))
+	var wrong []shared.FieldError
+	for i, value := range values {
+		condition, err := ParseListDateFilter(value)
+		if err != nil {
+			wrong = append(wrong, UnreadableDate(fmt.Sprintf("%s[%d]", field, i)))
+		} else {
+			conditions = append(conditions, condition)
+		}
+	}
+	return everyDateFilter(conditions), wrong
+}
+
+// UnreadableDate refuses the condition on a date at place, which
+// ParseListDateFilter cannot read: the same in a list's query, a search's and
+// a page's saved filters.
+func UnreadableDate(place string) shared.FieldError {
+	return shared.FieldError{Field: place, Code: shared.FieldInvalidFormat, Message: "must be a date, date range, or none"}
 }
 
 // everyDateFilter is the one condition that holds when each of filters does,

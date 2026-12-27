@@ -6,8 +6,9 @@
 
 import * as React from "react";
 import { ChevronRightOutline } from "@makeplane/propel/icons";
+// oxlint-disable-next-line no-restricted-imports -- to retire: another look than the app's tooltip
 import { Tooltip } from "@nerve/propel/tooltip";
-import { cn } from "../utils";
+import { cn } from "@nerve/utils";
 
 type BreadcrumbsProps = {
   className?: string;
@@ -47,19 +48,9 @@ function Breadcrumbs({ className, children, onBack, isLoading = false }: Breadcr
       {!isSmallScreen && (
         <>
           {childrenArray.map((child, index) => {
-            if (isLoading) {
-              return (
-                <>
-                  <BreadcrumbItemLoader />
-                </>
-              );
-            }
-            if (React.isValidElement<BreadcrumbItemProps>(child)) {
-              return React.cloneElement(child, {
-                isLast: index === childrenArray.length - 1,
-              });
-            }
-            return child;
+            if (!React.isValidElement<BreadcrumbItemProps>(child)) return child;
+            if (isLoading) return <BreadcrumbItemLoader key={child.key} />;
+            return React.cloneElement(child, { isLast: index === childrenArray.length - 1 });
           })}
         </>
       )}

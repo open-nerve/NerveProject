@@ -112,8 +112,18 @@ func read(t *testing.T, s *postgresadapter.Store, ids ...uuid.UUID) []domain.Iss
 	return out
 }
 
+// summaries are the work items ids as a list shows each, in their order.
+func summaries(t *testing.T, s *postgresadapter.Store, ids ...uuid.UUID) []domain.IssueSummary {
+	t.Helper()
+	out := []domain.IssueSummary{}
+	for _, i := range read(t, s, ids...) {
+		out = append(out, i.IssueSummary)
+	}
+	return out
+}
+
 // A work item's sub-items as SubIssues reads them (M4 design 3.9): its
-// undeleted, unarchived direct sub-items, each as GetIssue reads it, its
+// undeleted, unarchived direct sub-items, each as a list shows it, its
 // assignees and labels too, in the order of their creation, then of their
 // ids; an account's, those it created, whoever changed them last: p's are
 // b, a, x, y and z, anyone's; a, alice's, though bob changed it last; b,
@@ -139,14 +149,14 @@ func TestSubIssues(t *testing.T) {
 		name   string
 		parent uuid.UUID
 		by     *uuid.UUID
-		want   []domain.Issue
+		want   []domain.IssueSummary
 	}{
-		{"p's, anyone's", f.p, nil, read(t, s, f.b, f.a, f.x, y, z)},
-		{"p's, alice's", f.p, &alice, read(t, s, f.a)},
-		{"p's, bob's", f.p, &bob, read(t, s, f.b, f.x, y, z)},
-		{"c's, though c is archived", f.c, nil, read(t, s, k)},
-		{"q's", f.q, nil, read(t, s)},
-		{"no work item's", uuid.NewV7(), nil, read(t, s)},
+		{"p's, anyone's", f.p, nil, summaries(t, s, f.b, f.a, f.x, y, z)},
+		{"p's, alice's", f.p, &alice, summaries(t, s, f.a)},
+		{"p's, bob's", f.p, &bob, summaries(t, s, f.b, f.x, y, z)},
+		{"c's, though c is archived", f.c, nil, summaries(t, s, k)},
+		{"q's", f.q, nil, summaries(t, s)},
+		{"no work item's", uuid.NewV7(), nil, summaries(t, s)},
 	} {
 		if got, err := s.SubIssues(ctx, tt.parent, tt.by); err != nil || !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("SubIssues(%s) = %+v, %v; want %+v", tt.name, got, err, tt.want)
@@ -159,8 +169,9 @@ func TestSubIssues(t *testing.T) {
 	}
 }
 
-// The work items GetIssues reads (M4 design 3.9): the undeleted ones among
-// the ids given, archived ones too, each as GetIssue reads it, in id
+// The work items GetIssues reads (M4 design 3.9), and UnfilteredIssueSummaries as a
+// list shows them: the undeleted ones among the ids given, archived ones
+// too, each as GetIssue reads it, in id
 // order, whatever the order given or stored; none for none. a, the first
 // of them by id, moves under q after the others are stored, which gives
 // its row a new place, the last of them both in the table and in the
@@ -184,11 +195,21 @@ func TestGetIssues(t *testing.T) {
 		if got, err := s.GetIssues(ctx, tt.ids); err != nil || !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("GetIssues(%s) = %+v, %v; want %+v", tt.name, got, err, tt.want)
 		}
+		want := make([]domain.IssueSummary, len(tt.want))
+		for n, i := range tt.want {
+			want[n] = i.IssueSummary
+		}
+		if got, err := s.UnfilteredIssueSummaries(ctx, tt.ids); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("UnfilteredIssueSummaries(%s) = %+v, %v; want %+v", tt.name, got, err, want)
+		}
 	}
 	cancelled, stop := context.WithCancel(ctx)
 	stop()
 	if got, err := s.GetIssues(cancelled, []uuid.UUID{f.a}); !errors.Is(err, context.Canceled) || got != nil {
 		t.Errorf("GetIssues() on a cancelled context = %+v, %v; want context.Canceled", got, err)
+	}
+	if got, err := s.UnfilteredIssueSummaries(cancelled, []uuid.UUID{f.a}); !errors.Is(err, context.Canceled) || got != nil {
+		t.Errorf("UnfilteredIssueSummaries() on a cancelled context = %+v, %v; want context.Canceled", got, err)
 	}
 }
 

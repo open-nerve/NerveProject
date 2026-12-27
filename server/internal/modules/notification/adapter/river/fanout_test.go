@@ -30,6 +30,8 @@ func fanoutEvent() shared.Event {
 // insertManyCalls is an Inserter that answers InsertManyTx with itself.
 type insertManyCalls func(context.Context, []river.InsertManyParams) error
 
+func (insertManyCalls) Enqueues(river.JobArgs) {}
+
 func (f insertManyCalls) InsertManyTx(ctx context.Context, params []river.InsertManyParams) error {
 	return f(ctx, params)
 }

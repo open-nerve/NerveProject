@@ -1,8 +1,6 @@
 package postgresadapter
 
 import (
-	"fmt"
-	"strings"
 	"time"
 	"uuid"
 
@@ -11,29 +9,15 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 )
 
-func flatParameters(in app.ListRead) (gen.FlatIssuesParams, error) {
-	q := in.Query
-	if q.GroupBy != "" || q.SubGroupBy != "" || q.GroupKey != nil || q.SubGroupKey != nil {
-		return gen.FlatIssuesParams{}, fmt.Errorf("invalid flat list query")
-	}
-	return listParameters(in)
-}
-
 // listParameters maps the shared filters, catalogs and exact cursor once.
 // Allocate even empty arrays; append each directory's parallel fields together.
-func listParameters(in app.ListRead) (gen.FlatIssuesParams, error) {
+func listParameters(in app.ListRead) (gen.ListIssuesParams, error) {
 	q, f, d := in.Query, in.Query.Filters, in.Directories
-	validRelation := q.Relation == "assigned" || q.Relation == "created" || q.Relation == "subscribed"
-	if (in.TargetMemberID == nil && q.Relation != "") || (in.TargetMemberID != nil && !validRelation) {
-		return gen.FlatIssuesParams{}, fmt.Errorf("list relation and target member do not match")
-	}
-	if !domain.ListOrderAllowed(q.Order) || q.Limit < 1 || q.Limit > 100 {
-		return gen.FlatIssuesParams{}, fmt.Errorf("invalid list query")
-	}
-	p := gen.FlatIssuesParams{
+	p := gen.ListIssuesParams{
 		AttachmentIds: make([]uuid.UUID, 0, len(d.AttachmentCounts)), AttachmentCounts: make([]int64, 0, len(d.AttachmentCounts)),
 		ActorID: in.ActorID, Relation: q.Relation, RelationUserID: in.TargetMemberID,
-		OrderKey: strings.TrimPrefix(string(q.Order), "-"), Descending: strings.HasPrefix(string(q.Order), "-"),
+		GroupBy: string(q.GroupBy), GroupKey: q.GroupKey, SubGroupBy: string(q.SubGroupBy), SubGroupKey: q.SubGroupKey,
+		OrderKey: q.Order.Field(), Descending: q.Order.Descending(),
 		PageSize: int32(q.Limit + 1), Archived: f.Archived, SubIssues: f.SubIssues,
 		FilterProjects: listArray(f.ProjectIDs), FilterStates: listArray(f.StateIDs),
 		FilterCreators: listArray(f.CreatorIDs), FilterMentions: listArray(f.MentionIDs), FilterSubscribers: listArray(f.SubscriberIDs),
@@ -49,12 +33,7 @@ func listParameters(in app.ListRead) (gen.FlatIssuesParams, error) {
 		CycleIds: make([]uuid.UUID, 0, len(d.Cycles)), CycleKeys: make([]string, 0, len(d.Cycles)),
 		ModuleIds: make([]uuid.UUID, 0, len(d.Modules)), ModuleKeys: make([]string, 0, len(d.Modules)),
 	}
-	seenCounts := make(map[uuid.UUID]bool, len(d.AttachmentCounts))
 	for _, v := range d.AttachmentCounts {
-		if v.IssueID == (uuid.UUID{}) || v.Count <= 0 || seenCounts[v.IssueID] {
-			return p, fmt.Errorf("invalid attachment count directory")
-		}
-		seenCounts[v.IssueID] = true
 		p.AttachmentIds = append(p.AttachmentIds, v.IssueID)
 		p.AttachmentCounts = append(p.AttachmentCounts, v.Count)
 	}
@@ -92,7 +71,7 @@ func listParameters(in app.ListRead) (gen.FlatIssuesParams, error) {
 	p.StartNone, p.StartFrom, p.StartTo = dateParameters(f.Start)
 	p.TargetNone, p.TargetFrom, p.TargetTo = dateParameters(f.Target)
 	if q.Cursor != nil {
-		if err := cursorParameters(&p, *q.Cursor, q.Order); err != nil {
+		if err := cursorParameters(&p, *q.Cursor); err != nil {
 			return p, err
 		}
 	}

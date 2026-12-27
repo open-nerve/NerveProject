@@ -8,20 +8,25 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// UpdateInvitationDeps are UpdateWorkspaceInvitation's collaborators.
+type UpdateInvitationDeps struct {
+	Invitations InvitationUpdater
+	Auth        shared.Authorizer
+	Tx          shared.TxManager
+	Clock       Clock
+	MAC         InvitationMAC
+}
+
 // UpdateWorkspaceInvitation changes an invitation's role: PATCH
 // /api/v0/workspace-invitations/{invitation_id}.
 type UpdateWorkspaceInvitation struct {
-	invitations InvitationUpdater
-	auth        shared.Authorizer
-	tx          shared.TxManager
-	clock       Clock
-	tokens      invitationTokens
+	d      UpdateInvitationDeps
+	tokens invitationTokens
 }
 
 // NewUpdateWorkspaceInvitation returns the use case.
-func NewUpdateWorkspaceInvitation(invitations InvitationUpdater, auth shared.Authorizer, tx shared.TxManager, clock Clock,
-	mac InvitationMAC) *UpdateWorkspaceInvitation {
-	return &UpdateWorkspaceInvitation{invitations: invitations, auth: auth, tx: tx, clock: clock, tokens: invitationTokens{mac: mac}}
+func NewUpdateWorkspaceInvitation(d UpdateInvitationDeps) *UpdateWorkspaceInvitation {
+	return &UpdateWorkspaceInvitation{d: d, tokens: invitationTokens{mac: d.MAC}}
 }
 
 // Execute checks role, then in one transaction (M3 design 3.6): the
@@ -40,21 +45,21 @@ func (u *UpdateWorkspaceInvitation) Execute(ctx context.Context, id uuid.UUID, r
 		return domain.InvitationWithToken{}, err
 	}
 	var updated domain.Invitation
-	err = u.tx.WithinTx(ctx, func(ctx context.Context) error {
-		inv, err := readInvitation(ctx, u.invitations, id)
+	err = u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		inv, err := readInvitation(ctx, u.d.Invitations, id)
 		if err != nil {
 			return err
 		}
-		if inv, err = lockInvitation(ctx, u.invitations, u.invitations.ShareWorkspace, inv); err != nil {
+		if inv, err = lockInvitation(ctx, u.d.Invitations, u.d.Invitations.ShareWorkspace, inv); err != nil {
 			return err
 		}
-		if _, err := decide(ctx, u.auth, actor, domain.ActionInvitationUpdate, inv.WorkspaceID, domain.ErrInvitationNotFound); err != nil {
+		if _, err := decide(ctx, u.d.Auth, actor, domain.ActionInvitationUpdate, inv.WorkspaceID, domain.ErrInvitationNotFound); err != nil {
 			return err
 		}
 		if inv.Responded() {
 			return domain.ErrInvitationResponded
 		}
-		updated, err = u.invitations.UpdateInvitationRole(ctx, inv.ID, role, actor.UserID, u.clock.Now())
+		updated, err = u.d.Invitations.UpdateInvitationRole(ctx, inv.ID, role, actor.UserID, u.d.Clock.Now())
 		return err
 	})
 	if err != nil {

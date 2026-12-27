@@ -4,58 +4,40 @@
  * See the LICENSE file for details.
  */
 
-import type { TPowerKCommandConfig, TPowerKContext, TPowerKPageType } from "@/lib/power-k/types";
-import { PowerKModalPagesList } from "../pages";
-import { PowerKContextBasedPagesList } from "../pages/context-based";
+import type { TPowerKCommandConfig, TPowerKContext, TPowerKPage } from "@/lib/power-k/types";
+import { PowerKModalDefaultPage } from "../pages/default";
 import { PowerKModalSearchMenu } from "./search-menu";
 
 export type TPowerKCommandsListProps = {
-  activePage: TPowerKPageType | null;
   context: TPowerKContext;
   handleCommandSelect: (command: TPowerKCommandConfig) => void;
-  handlePageDataSelection: (data: unknown) => void;
+  /** Runs what a pick on the active command's page does. */
+  handlePick: Parameters<TPowerKPage>[1];
   isWorkspaceLevel: boolean;
   searchTerm: string;
   setSearchTerm: (value: string) => void;
   isOpen: boolean;
 };
 
+/** The active command's page; with none, the commands, or in a workspace what the search finds in it. */
 export function ProjectsAppPowerKCommandsList(props: TPowerKCommandsListProps) {
-  const {
-    activePage,
-    context,
-    handleCommandSelect,
-    handlePageDataSelection,
-    isWorkspaceLevel,
-    searchTerm,
-    setSearchTerm,
-    isOpen,
-  } = props;
+  const { context, handleCommandSelect, handlePick, isWorkspaceLevel, searchTerm, setSearchTerm, isOpen } = props;
+  const { activeCommand } = context;
 
-  const searching = !activePage && !!context.params.workspaceSlug && searchTerm.trim().length > 0;
+  const searching = !!context.params.workspaceSlug && searchTerm.trim().length > 0;
 
   return (
     <>
       <PowerKModalSearchMenu
-        activePage={activePage}
         context={context}
         isWorkspaceLevel={!context.params.projectId || isWorkspaceLevel}
         searchTerm={searchTerm}
         updateSearchTerm={setSearchTerm}
         isOpen={isOpen}
       />
-      <PowerKContextBasedPagesList
-        activeContext={context.activeContext}
-        activePage={activePage}
-        handleSelection={handlePageDataSelection}
-      />
-      {!searching && (
-        <PowerKModalPagesList
-          activePage={activePage}
-          context={context}
-          onPageDataSelect={handlePageDataSelection}
-          onCommandSelect={handleCommandSelect}
-        />
+      {activeCommand?.page(context, handlePick)}
+      {!activeCommand && !searching && (
+        <PowerKModalDefaultPage context={context} onCommandSelect={handleCommandSelect} />
       )}
     </>
   );

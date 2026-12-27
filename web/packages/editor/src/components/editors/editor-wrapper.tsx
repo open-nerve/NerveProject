@@ -35,14 +35,11 @@ export function EditorWrapper(props: Props) {
     getEditorMetaData,
     id,
     initialValue,
-    isTouchDevice,
     images,
     label,
     forwardedRef,
     mentionHandler,
     onChange,
-    onEditorFocus,
-    onTransaction,
     handleEditorReady,
     autofocus,
     placeholder,
@@ -61,12 +58,9 @@ export function EditorWrapper(props: Props) {
     label,
     forwardedRef,
     getEditorMetaData,
-    isTouchDevice,
     initialValue,
     mentionHandler,
     onChange,
-    onEditorFocus,
-    onTransaction,
     handleEditorReady,
     autofocus,
     placeholder,
@@ -88,7 +82,6 @@ export function EditorWrapper(props: Props) {
       editor={editor}
       editorContainerClassName={editorContainerClassName}
       id={id}
-      isTouchDevice={!!isTouchDevice}
     >
       {children?.(editor)}
       <div className="flex flex-col">

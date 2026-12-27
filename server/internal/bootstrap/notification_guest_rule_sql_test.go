@@ -15,6 +15,7 @@ import (
 	notificationdomain "github.com/open-nerve/NerveProject/server/internal/modules/notification/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // guestCell is a cell of the guest rule's equivalence (M7 P1c spec R2):
@@ -77,13 +78,13 @@ func TestNotificationGuestRuleSQLIsHiddenFrom(t *testing.T) {
 	}
 
 	store := notificationpg.New(pool)
-	rule := notificationIssues{issues: issue.Provide(pool, nil).NotificationIssues}
+	rule := notificationIssues{issue.Provide(pool, nil).NotificationIssues}
 	tx := postgres.NewTxManager(pool, 5*time.Second)
 	filter := notificationdomain.Filter{Senders: notificationdomain.TabSenders(notificationdomain.TabAll)}
 	inbox := func(cells ...guestCell) notificationapp.Inbox {
-		grants := make([]notificationapp.Grant, len(cells))
+		grants := make([]shared.ProjectGrant, len(cells))
 		for n, c := range cells {
-			grants[n] = notificationapp.Grant{ProjectID: c.project, OwnOnly: c.ownOnly}
+			grants[n] = shared.ProjectGrant{ProjectID: c.project, OwnOnly: c.ownOnly}
 		}
 		return notificationapp.Inbox{ReceiverID: gail, WorkspaceID: acme, Grants: grants, Now: time.Now()}
 	}

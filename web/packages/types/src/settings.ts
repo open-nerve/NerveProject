@@ -4,9 +4,7 @@
  * See the LICENSE file for details.
  */
 
-// local imports
-import type { EUserProjectRoles } from ".";
-import type { EUserWorkspaceRoles } from "./workspace";
+import type { WorkspaceRole } from "@nerve/api-client";
 
 export type TProfileSettingsTabs = "general" | "preferences" | "security" | "api-tokens" | "api-calls";
 
@@ -15,7 +13,7 @@ export type TWorkspaceSettingsItem = {
   key: TWorkspaceSettingsTabs;
   i18n_label: string;
   href: string;
-  access: EUserWorkspaceRoles[];
+  access: WorkspaceRole[];
 };
 
 export type TProjectSettingsTabs =
@@ -32,5 +30,5 @@ export type TProjectSettingsItem = {
   key: TProjectSettingsTabs;
   i18n_label: string;
   href: string;
-  access: EUserProjectRoles[];
+  access: WorkspaceRole[];
 };

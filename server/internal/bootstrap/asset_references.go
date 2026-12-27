@@ -2,47 +2,36 @@ package bootstrap
 
 import (
 	"context"
+	"fmt"
 	"uuid"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
-	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
-type imageReferenceDetacher interface {
-	DetachAssetReferences(context.Context, []uuid.UUID) error
-}
-type imageReferenceDeclaration struct{ Schema, Table, Constraint, Column, Parent string }
-type imageReferenceStep struct {
-	owner      string
-	references []imageReferenceDeclaration
-	detach     imageReferenceDetacher
+// imageReferrer is a module whose rows name image assets.
+type imageReferrer struct {
+	owner string
+	purge.Referrer
 }
 
-// The same fixed steps drive execution and the catalog proof of their order.
-type assetImageReferences struct {
-	identity  identity.ImageReferences
-	workspace workspace.ImageReferences
-	project   project.ImageReferences
+// imageReferrers let go of the image assets the purge is about to delete, one
+// module after another in their order, the global order of their rows' locks:
+// the accounts, the workspaces, the projects. A test holds them to the
+// database's foreign keys.
+type imageReferrers []imageReferrer
+
+func (p ports) imageReferrers() imageReferrers {
+	return imageReferrers{
+		{"identity", p.identity.ImageReferences},
+		{"workspace", p.workspace.ImageReferences},
+		{"project", p.project.ImageReferences},
+	}
 }
 
-func (r assetImageReferences) steps() []imageReferenceStep {
-	steps := []imageReferenceStep{{owner: "identity", detach: r.identity}, {owner: "workspace", detach: r.workspace}, {owner: "project", detach: r.project}}
-	for _, v := range r.identity.References() {
-		steps[0].references = append(steps[0].references, imageReferenceDeclaration(v))
-	}
-	for _, v := range r.workspace.References() {
-		steps[1].references = append(steps[1].references, imageReferenceDeclaration(v))
-	}
-	for _, v := range r.project.References() {
-		steps[2].references = append(steps[2].references, imageReferenceDeclaration(v))
-	}
-	return steps
-}
-func (r assetImageReferences) DetachAssetReferences(ctx context.Context, ids []uuid.UUID) error {
-	for _, step := range r.steps() {
-		if err := step.detach.DetachAssetReferences(ctx, ids); err != nil {
-			return err
+func (r imageReferrers) DetachAssetReferences(ctx context.Context, ids []uuid.UUID) error {
+	for _, m := range r {
+		if err := m.Detach(ctx, ids); err != nil {
+			return fmt.Errorf("%s: %w", m.owner, err)
 		}
 	}
 	return nil

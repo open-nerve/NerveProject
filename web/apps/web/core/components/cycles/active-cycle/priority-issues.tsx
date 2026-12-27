@@ -13,7 +13,7 @@ import { renderFormattedDate, renderFormattedDateWithoutYear } from "@nerve/util
 import darkPriorityAsset from "@/app/assets/empty-state/active-cycle/priority-dark.webp?url";
 import lightPriorityAsset from "@/app/assets/empty-state/active-cycle/priority-light.webp?url";
 // components
-import { SimpleEmptyState } from "@/components/empty-state/simple-empty-state-root";
+import { SimpleEmptyState } from "@/components/empty-state/simple-empty-state";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 import { ReadFailure } from "@/components/common/read-failure";
 // hooks

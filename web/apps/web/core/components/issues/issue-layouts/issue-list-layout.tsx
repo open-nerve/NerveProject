@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { ComponentType } from "react";
 import { observer } from "mobx-react";
-import { EIssueLayoutTypes, type TProfileViews } from "@nerve/types";
+import { EIssueLayoutTypes, type TIssueLayout, type TProfileViews } from "@nerve/types";
 import { listPageOf } from "@/hooks/list-pages";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { layoutOf } from "@/lib/issue-list/page-layouts";
@@ -21,7 +21,7 @@ const LAYOUTS: Record<EIssueLayoutTypes, ComponentType<ListLayoutProps>> = {
 
 type Props = {
   /** The layout that the page's preferences hold. */
-  held: EIssueLayoutTypes | undefined;
+  held: TIssueLayout | undefined;
   /** The view of a person's page: the work items assigned to them, made by them or that they watch. */
   viewId?: TProfileViews;
 };

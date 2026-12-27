@@ -24,7 +24,7 @@ func newSubmit() (*app.SubmitIntakeIssue, *world, *fakeIntake) {
 	creation := app.NewIssueCreation(app.IssueCreationDeps{Attachments: noIssueAttachments{}, Events: discardEvents{}, Sanitizer: descriptionSanitizer{},
 		Issues: w.issues, Sequences: w.project, States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles,
 		Clock: clockAt{at: clockNow, log: w.log}})
-	uc := app.NewSubmitIntakeIssue(app.SubmitIntakeIssueDeps{Locks: w.locks, Creation: creation, Intake: intake, Issues: intake})
+	uc := app.NewSubmitIntakeIssue(app.SubmitIntakeIssueDeps{Locks: w.locks, Answers: w.answers, Creation: creation, Intake: intake, Issues: intake})
 	return uc, w, intake
 }
 

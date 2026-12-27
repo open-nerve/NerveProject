@@ -73,7 +73,7 @@ func newLocalAssets(files config.FilesConfig, keys *identity.Keys, logger *slog.
 	}
 	transfer := assethttp.Deps{
 		UploadVerifier: store, ReadVerifier: store, Uploader: store, Reader: store,
-		Files: files, RuntimeNow: time.Now, Errors: httpserver.NewAPIErrors(logger),
+		Files: files.TransferConfig, RuntimeNow: time.Now, Errors: httpserver.NewAPIErrors(logger),
 	}
 	return assetComponents{store: store, transfer: &transfer, close: store.Close}, nil
 }

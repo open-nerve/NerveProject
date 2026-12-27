@@ -7,20 +7,25 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// DeclineInvitationDeps are DeclineWorkspaceInvitation's collaborators.
+type DeclineInvitationDeps struct {
+	Accounts    Accounts
+	Invitations InvitationDecliner
+	Tx          shared.TxManager
+	Clock       Clock
+	MAC         InvitationMAC
+}
+
 // DeclineWorkspaceInvitation answers an invitation to the caller's address
 // with no: POST /api/v0/workspace-invitations/{invitation_id}/decline.
 type DeclineWorkspaceInvitation struct {
-	invitations InvitationDecliner
-	tx          shared.TxManager
-	clock       Clock
-	responder   responder
+	d         DeclineInvitationDeps
+	responder responder
 }
 
 // NewDeclineWorkspaceInvitation returns the use case.
-func NewDeclineWorkspaceInvitation(accounts Accounts, invitations InvitationDecliner, tx shared.TxManager, clock Clock,
-	mac InvitationMAC) *DeclineWorkspaceInvitation {
-	return &DeclineWorkspaceInvitation{invitations: invitations, tx: tx, clock: clock,
-		responder: responder{accounts: accounts, invitations: invitations, tokens: invitationTokens{mac: mac}}}
+func NewDeclineWorkspaceInvitation(d DeclineInvitationDeps) *DeclineWorkspaceInvitation {
+	return &DeclineWorkspaceInvitation{d: d, responder: responder{accounts: d.Accounts, invitations: d.Invitations, tokens: invitationTokens{mac: d.MAC}}}
 }
 
 // Execute takes responder's locks, the workspace FOR SHARE: declining adds
@@ -37,11 +42,11 @@ func (u *DeclineWorkspaceInvitation) Execute(ctx context.Context, id uuid.UUID, 
 	if err := u.responder.checkToken(id, token); err != nil {
 		return err
 	}
-	return u.tx.WithinTx(ctx, func(ctx context.Context) error {
-		account, inv, err := u.responder.lock(ctx, actor, id, u.invitations.ShareWorkspace)
+	return u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		account, inv, err := u.responder.lock(ctx, actor, id, u.d.Invitations.ShareWorkspace)
 		if err != nil {
 			return err
 		}
-		return u.invitations.DeclineInvitation(ctx, inv.ID, account.ID, u.clock.Now())
+		return u.d.Invitations.DeclineInvitation(ctx, inv.ID, account.ID, u.d.Clock.Now())
 	})
 }

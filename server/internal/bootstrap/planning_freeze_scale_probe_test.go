@@ -201,7 +201,7 @@ func freezeScaleRun(t *testing.T, pool *pgxpool.Pool, at time.Time) freezeScaleR
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 	defer cancel()
 	holds := &freezeHolds{}
-	projects := planningProjects{projects: project.Provide(pool, nil).PlanningProjects}
+	projects := newPlanningProjects(project.Provide(pool, nil))
 	tx := newTransactions(pool, testDatabaseConfig).jobs
 	uc := planningapp.NewFreezeCycles(planningapp.FreezeCyclesDeps{Projects: timedFreezeLocks{projects, holds}, Groups: projects, Cycles: planningpg.New(pool),
 		Stats: planningIssues{stats: issue.Provide(pool, nil).PlanningStats}, Tx: timedFreezeTx{tx, holds}, Clock: clocktest.At(at)})

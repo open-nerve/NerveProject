@@ -10,11 +10,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	issuepg "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres"
-	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
-	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -191,7 +189,7 @@ func logRelationLockPlan(t *testing.T, w issueWorld, pid uint32, p uuid.UUID) {
 func testDeletionCandidateProgress(t *testing.T) {
 	// Old's worker stays at its barrier while Web's job is picked up and completes.
 	w := newIssueWorldWith(t, func(c *config.Config) {
-		c.Issue.DeleteBatch = 2
+		c.Cleanup.DeleteBatch = 2
 		barriersOutlasted(c)
 	})
 	old := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Old", "OLD")
@@ -240,7 +238,7 @@ func TestDeletionInterleaving25(t *testing.T) {
 			// Old's worker stays at its barrier while the workspace's jobs are
 			// picked up, wait for one another and complete.
 			w := newIssueWorldWith(t, func(c *config.Config) {
-				c.Issue.DeleteBatch = 2
+				c.Cleanup.DeleteBatch = 2
 				barriersOutlasted(c)
 			})
 			old := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Old", "OLD")
@@ -346,9 +344,9 @@ func TestDeletionInterleaving25(t *testing.T) {
 			}
 			before := registrationRows(t, w.pool)
 			// A direct repeat is an idempotency check only, not a River retry.
-			uc := newDeletionRowsForTest(w)
+			runner, steps := rowdeletion.NewRunner(newTransactions(w.pool, testDatabaseConfig).jobs, time.Now, 2, time.Second), issueDeletionSteps(w.pool)
 			for _, j := range []deletionJob{oldJob, pj, qj, wj} {
-				r, err := uc.Execute(context.Background(), j.Scope, j.Parent, j.At, j.By)
+				r, err := runner.Run(context.Background(), steps[j.Scope], rowdeletion.Deletion{Scope: j.Scope, Parent: j.Parent, At: j.At, By: j.By})
 				if err != nil || !r.Complete || r.Deleted != 0 {
 					t.Fatal("repeat changed deletion", r, err)
 				}
@@ -381,10 +379,4 @@ func furnishDeletionIssue(t *testing.T, w issueWorld, projectID, issueID uuid.UU
 	w.send(t, "alice", "POST", reactionsOf(issueID), `{"reaction":"128077"}`, 201)
 	comment := w.newComment(t, "alice", issueID)
 	addCommentReaction(t, w, "alice", comment.ID, "128077")
-}
-
-// Ordinary paths retain the production wall-clock budget and raw JobTx.
-func newDeletionRowsForTest(w issueWorld) *issueapp.DeleteRows {
-	store := issuepg.New(w.pool)
-	return issueapp.NewDeleteRows(issueapp.DeleteRowsDeps{Rows: store, Relations: issueapp.NewRelationDeletions(store, issueProjects{projects: project.Provide(w.pool, nil).IssueProjects}), Remaining: store, Tx: newTransactions(w.pool, testDatabaseConfig).jobs, RuntimeNow: time.Now, Batch: 2, Budget: time.Second})
 }

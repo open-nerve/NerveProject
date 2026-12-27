@@ -59,7 +59,7 @@ func publishAttachmentChange(ctx context.Context, events shared.EventPublisher, 
 // ordinary attachment. That is the winning result of the operation, not a
 // content edit or a move. All other placement and binding changes still fail.
 func completionPlacement(before, row domain.Asset, host Host) error {
-	if before.BoundAt == nil && row.BoundAt != nil && row.IsOrdinaryAttachment() && isPublished(row) {
+	if before.BoundAt == nil && row.BoundAt != nil && row.IsOrdinaryAttachment() && row.Published() {
 		before.BoundAt = row.BoundAt
 	}
 	return currentPlacement(before, row, host)

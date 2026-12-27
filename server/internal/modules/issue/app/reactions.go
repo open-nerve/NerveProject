@@ -29,13 +29,7 @@ func (u *AddIssueReaction) Execute(ctx context.Context, id uuid.UUID, reaction s
 		return domain.IssueReaction{}, err
 	}
 	var created domain.IssueReaction
-	err = u.d.Locks.run(ctx, actor, write{issue: &id, action: domain.ActionWriteReaction, notFound: domain.ErrIssueNotFound}, func(ctx context.Context, h held) error {
-		if h.project.Archived {
-			return domain.ErrProjectArchived
-		}
-		if h.issue.ArchivedAt != nil {
-			return domain.ErrIssueArchived
-		}
+	err = u.d.Locks.run(ctx, actor, issueWrite{issue: id, action: domain.ActionWriteReaction, notFound: domain.ErrIssueNotFound}, func(ctx context.Context, h held) error {
 		key := ReactionKey{ResourceID: id, ActorID: actor.UserID, Reaction: reaction}
 		if _, found, err := u.d.Reactions.IssueReaction(ctx, key); err != nil {
 			return err
@@ -76,13 +70,7 @@ func (u *RemoveIssueReaction) Execute(ctx context.Context, id uuid.UUID, reactio
 	if reaction, err = domain.ParseReaction(reaction); err != nil {
 		return err
 	}
-	return u.d.Locks.run(ctx, actor, write{issue: &id, action: domain.ActionWriteReaction, notFound: domain.ErrIssueNotFound}, func(ctx context.Context, h held) error {
-		if h.project.Archived {
-			return domain.ErrProjectArchived
-		}
-		if h.issue.ArchivedAt != nil {
-			return domain.ErrIssueArchived
-		}
+	return u.d.Locks.run(ctx, actor, issueWrite{issue: id, action: domain.ActionWriteReaction, notFound: domain.ErrIssueNotFound}, func(ctx context.Context, h held) error {
 		key := ReactionKey{ResourceID: id, ActorID: actor.UserID, Reaction: reaction}
 		current, found, err := u.d.Reactions.IssueReaction(ctx, key)
 		if err != nil {

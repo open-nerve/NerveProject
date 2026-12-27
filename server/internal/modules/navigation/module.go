@@ -24,16 +24,16 @@
 package navigation
 
 import (
-	"time"
-
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/http"
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/postgres"
+	riveradapter "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -43,35 +43,26 @@ type Provided struct {
 	store  *postgresadapter.Store
 }
 
-// Provide builds, over pool, the navigation module's purge: the views,
-// then the favorites (P3c spec 2.6), then the recent visits (P3d spec
-// 2.6). No other table references any of them, a folder's favorites
-// referencing the folder within its own table, so the module purges before
-// the issue module (M7 design 4.3, P3b spec 2.7).
-// And the store its subscribers write through in the publishing
-// transaction: the favorites' cascades and the forgetting of a deleted work
-// item's recent visits (Subscribers).
+// Provide builds, over pool, the navigation module's purge, and the store its
+// subscribers write through in the publishing transaction: the favorites'
+// cascades and the forgetting of a deleted work item's recent visits
+// (Subscribers).
 func Provide(pool *pgxpool.Pool) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
-		Purger: purge.New([]purge.Step{
-			{Table: "issue_views", Delete: store.PurgeIssueViews},
-			{Table: "user_favorites", Delete: store.PurgeUserFavorites},
-			{Table: "user_recent_visits", Delete: store.PurgeUserRecentVisits},
-		}),
-		store: store,
+		Purger: store.Purger(),
+		store:  store,
 	}
 }
 
 // ProjectFacts are the facts of a project the module reads (Projects):
-// bootstrap converts project's NavigationFacts into them.
+// bootstrap converts project's ProjectFacts into them.
 type ProjectFacts = app.ProjectFacts
 
-// ProjectGrant, ProjectTarget and PlanningTarget are the values the
-// favorites' ports answer (P3c spec 2.5): bootstrap converts access's
-// grants, project's and planning's navigation targets into them.
+// ProjectTarget and PlanningTarget are the values the favorites' ports answer
+// (P3c spec 2.5): bootstrap converts project's and planning's navigation
+// targets into them.
 type (
-	ProjectGrant   = app.ProjectGrant
 	ProjectTarget  = app.ProjectTarget
 	PlanningTarget = app.PlanningTarget
 )
@@ -98,8 +89,7 @@ type Deps struct {
 	ReadTx     shared.TxManager
 	Clock      app.Clock
 	Authorizer shared.Authorizer
-	// Projects are project's NavigationProjects, converted
-	// (bootstrap/navigation_ports.go).
+	// Projects are project's Projects, converted (bootstrap/project_ports.go).
 	Projects app.Projects
 	// Workspaces are workspace's WorkspaceDirectory, converted
 	// (bootstrap/navigation_ports.go).
@@ -119,21 +109,14 @@ type Deps struct {
 	// workspace's views' words: the issue module's two, as issue.Provide
 	// offers them (P3b spec 2.4).
 	ListSettings, WorkspaceListSettings app.ListSettings
-	// JobTx runs the deletion job's short transactions: each lock wait at
-	// most database.lock_timeout, no write gate, and a lock failure kept
-	// as PostgreSQL's for River's retry (bootstrap/transactions.go).
-	JobTx shared.TxManager
-	// RuntimeNow is the monotonic clock of the deletion job's budget.
-	RuntimeNow   func() time.Time
-	DeleteBatch  int
-	DeleteBudget time.Duration
+	// Deletions run the module's deletion job, as every module's.
+	Deletions *rowdeletion.Runner
 }
 
 // Module is the navigation module.
 type Module struct {
-	uc           httpadapter.UseCases
-	deleteRows   *app.DeleteRows
-	deleteBudget time.Duration
+	uc         httpadapter.UseCases
+	deleteRows *rowdeletion.Worker[riveradapter.DeleteRowsArgs]
 }
 
 // New builds the module from d: the views' use cases, and the favorites',
@@ -166,9 +149,8 @@ func New(d Deps) *Module {
 			ListRecentVisits: app.NewListRecentVisits(app.ListRecentVisitsDeps{Workspaces: d.Workspaces, Authorizer: d.Authorizer, Visits: store,
 				Targets: recent, Tx: d.ReadTx}),
 		},
-		deleteRows: app.NewDeleteRows(app.DeleteRowsDeps{Views: store, Favorites: store, RecentVisits: store, Tx: d.JobTx,
-			RuntimeNow: d.RuntimeNow, Batch: d.DeleteBatch, Budget: d.DeleteBudget}),
-		deleteBudget: d.DeleteBudget,
+		deleteRows: &rowdeletion.Worker[riveradapter.DeleteRowsArgs]{Runner: d.Deletions,
+			Steps: rowdeletion.Steps{rowdeletion.ProjectScope: store.ProjectDeletion(), riveradapter.WorkspaceScope: store.WorkspaceDeletion()}},
 	}
 }
 

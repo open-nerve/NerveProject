@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
+	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
@@ -74,9 +75,8 @@ func purgeTables(t *testing.T, pool *pgxpool.Pool) []string {
 // wiredPurge are the modules the app's purge goes through (purgeModules), on
 // pool.
 func wiredPurge(pool *pgxpool.Pool) []purgeModule {
-	w := &wiring{pool: pool, tx: newTransactions(pool, config.DatabaseConfig{CommitTimeout: 5 * time.Second, LockTimeout: 5 * time.Second})}
-	w.provide()
-	return w.purgeModules()
+	return composition{base: base{pool: pool, tx: newTransactions(pool, config.DatabaseConfig{CommitTimeout: 5 * time.Second, LockTimeout: 5 * time.Second})},
+		ports: provide(pool, webhook.Scheduling{})}.purgeModules()
 }
 
 // providedPurgeTables are the tables the app's purge cleans.
@@ -113,7 +113,7 @@ func inspectedPurgeKeys(t *testing.T, pool *pgxpool.Pool, tables []string) map[f
 func purgeCatalogGaps(t *testing.T, pool *pgxpool.Pool, tables, provided []string, inspected map[foreignKey]string) []string {
 	t.Helper()
 	protected, gaps := assetProtectionGaps(t, pool, tables, asset.ProtectedParentReferences(), protectedPurgeSteps(pool))
-	images, imageGaps := imageReferenceCatalog(t, pool, providedImageReferences(pool).steps())
+	images, imageGaps := imageReferenceCatalog(t, pool, providedImageReferences(pool))
 	gaps = append(gaps, imageGaps...)
 	seen := map[string]int{}
 	for _, table := range provided {

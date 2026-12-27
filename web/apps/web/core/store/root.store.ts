@@ -7,7 +7,6 @@
 import { enableStaticRendering } from "mobx-react";
 // nerve imports
 import type { ApiClient } from "@nerve/api-client";
-import type { IWorkItemFilterStore } from "@nerve/shared-state";
 import { WorkItemFilterStore } from "@nerve/shared-state";
 // store
 import type { IPowerKStore } from "@/store/power-k.store";
@@ -68,7 +67,7 @@ export class RootStore {
   notification: INotificationStore;
   favorites: IFavoriteStore;
   recentVisits: IRecentVisitStore;
-  workItemFilters: IWorkItemFilterStore;
+  workItemFilters: WorkItemFilterStore;
   powerK: IPowerKStore;
 
   observeProfileRead: ObserveProfileRead = (owner, read) => this.asset.images.observe(owner, read);

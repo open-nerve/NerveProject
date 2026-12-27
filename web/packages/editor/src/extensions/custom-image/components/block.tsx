@@ -131,7 +131,6 @@ export function CustomImageBlock({
           handleAlignmentChange={(nextAlignment) => {
             if (current()) updateAttributes({ alignment: nextAlignment });
           }}
-          isTouchDevice={!!editor.storage.utility.isTouchDevice}
         />
         {selected && <div className="pointer-events-none absolute inset-0 bg-accent-primary/30" />}
         {editor.isEditable && (

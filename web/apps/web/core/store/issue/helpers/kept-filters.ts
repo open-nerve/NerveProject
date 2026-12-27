@@ -6,6 +6,7 @@
 
 import { isEmpty } from "lodash-es";
 import { ISSUE_DISPLAY_PROPERTIES_KEYS, type EIssueFilterType } from "@nerve/constants";
+import { siteStorage } from "@nerve/hooks";
 import type {
   EIssuesStoreType,
   IIssueDisplayFilterOptions,
@@ -16,7 +17,6 @@ import type {
   TIssueOrderByOptions,
 } from "@nerve/types";
 import { isGrouping, isLayout, isOrderWord } from "@/lib/issue-list/display-words";
-import { storage } from "@/lib/local-storage";
 
 const strings = (value: unknown): string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string") ? value : [];
@@ -72,7 +72,7 @@ const KEPT = "issue_local_filters";
 
 function entries(): Entry[] {
   try {
-    const parsed: unknown = JSON.parse(storage.get(KEPT) || "[]");
+    const parsed: unknown = JSON.parse(siteStorage.getItem(KEPT) || "[]");
     return Array.isArray(parsed)
       ? parsed.filter((entry): entry is Entry => isRecord(entry) && isRecord(entry.filters))
       : [];
@@ -99,7 +99,7 @@ export const keptFilters = {
     const all = entries();
     const entry = entryOf(all, owner);
     if (!entry) return undefined;
-    if (renamed(entry)) storage.set(KEPT, JSON.stringify(all));
+    if (renamed(entry)) siteStorage.setItem(KEPT, JSON.stringify(all));
     const { display_filters, display_properties, kanban_filters: kanban, ...rest } = entry.filters;
     return {
       ...rest,
@@ -120,7 +120,7 @@ export const keptFilters = {
     }
     renamed(entry);
     entry.filters = { ...entry.filters, [part]: value };
-    storage.set(KEPT, JSON.stringify(all));
+    siteStorage.setItem(KEPT, JSON.stringify(all));
   },
 };
 

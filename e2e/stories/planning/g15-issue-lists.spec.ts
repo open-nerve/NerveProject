@@ -1,7 +1,7 @@
 import type { IssueListOrder } from "@nerve/api-client";
 
 import { projectMembershipOf, projectMemberWrites } from "../../fixtures/api";
-import { expectIssuePage } from "../../fixtures/assert/issue";
+import { expectGroupPage, expectIssuePage } from "../../fixtures/assert/issue";
 import { validationFailed } from "../../fixtures/issue-planning";
 import { listIssues, listMemberIssues, memberIssuesListed, type IssueQuery } from "../../fixtures/issues";
 import {
@@ -87,7 +87,7 @@ test("G15 (API): Web's work items filtered by Alpha, by Old, archived, by none, 
         await prior;
         if (!cursor) throw new Error(`the group ${key} has no next page`);
         const next = await listed({ ...query, limit: 1, group_key: key, cursor });
-        expectIssuePage(next, [item.id], items.length, n < items.length - 2);
+        expectGroupPage(next, [item.id], items.length, total, n < items.length - 2);
         cursor = next.next_cursor ?? undefined;
       }, Promise.resolve());
     }, Promise.resolve());
@@ -164,7 +164,7 @@ test("G15 (API): Web's work items filtered by Alpha, by Old, archived, by none, 
       await before;
       const cursor = lanes.groups?.find((g) => g.key === group)?.subgroups?.find((c) => c.key === cell)?.next_cursor;
       if (!cursor) throw new Error(`the cell ${group}/${cell} has no next page`);
-      expectIssuePage(await listed({ ...query, group_key: group, sub_group_key: cell, cursor }), [item.id], 2);
+      expectGroupPage(await listed({ ...query, group_key: group, sub_group_key: cell, cursor }), [item.id], 2, 6);
     }, Promise.resolve());
   });
 

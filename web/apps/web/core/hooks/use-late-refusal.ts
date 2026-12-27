@@ -30,11 +30,9 @@ function sinceNow(
   shown: () => boolean
 ) {
   const inSession = sessionGuard();
-  const permission = () => root.permissionReads.identity(workspaceID, projectIDs, true);
-  const now = permission();
   return {
     inSession: () => root.active && inSession(),
-    permitted: () => permission() === now,
+    permitted: root.permissionReads.since(workspaceID, projectIDs, true),
     shown: () => shown() && !root.rootStore.user.signingOut,
   };
 }

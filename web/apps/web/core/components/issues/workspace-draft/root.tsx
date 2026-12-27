@@ -1,10 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { observer } from "mobx-react";
-import { EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 import { useWorkspaceLabelCatalog } from "@/hooks/use-workspace-label-catalog";
+import { isGuest } from "@/lib/permissions";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { DetailResourceError } from "../issue-detail-widgets/resource-error";
 import { DraftIssueBlock } from "./draft-issue-block";
@@ -20,7 +21,7 @@ export const WorkspaceDraftIssuesRoot = observer(function WorkspaceDraftIssuesRo
   const drafts = useWorkspaceDraftIssues();
   const { rootIssueStore: root } = useIssueDetail();
   const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(ws);
-  const identity = root.permissionReads.identity(workspace?.id, [], true);
+  const identity = usePermissionIdentity(ws, undefined, { member: true });
   const { error, isLoading, mutate } = useSessionSWR(
     drafts.canRead(ws) ? ["WORKSPACE_DRAFTS", identity, ws] : null,
     (_identity, slug) => drafts.fetchIssues(slug),
@@ -28,7 +29,7 @@ export const WorkspaceDraftIssuesRoot = observer(function WorkspaceDraftIssuesRo
   );
   useWorkspaceLabelCatalog(ws, drafts.canRead(ws));
   if (!drafts.canRead(ws))
-    return workspace?.role === EUserPermissions.GUEST ? (
+    return isGuest(workspace?.role) ? (
       <div className="grid h-full place-items-center text-secondary">
         {t("you_do_not_have_the_permission_to_access_this_page")}
       </div>

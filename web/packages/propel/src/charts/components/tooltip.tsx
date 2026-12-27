@@ -7,7 +7,7 @@
 import React from "react";
 import type { NameType, Payload, ValueType } from "recharts/types/component/DefaultTooltipContent";
 import { Card, ECardSpacing } from "../../card";
-import { cn } from "../../utils/classname";
+import { cn } from "@nerve/utils";
 
 type Props = {
   active: boolean | undefined;

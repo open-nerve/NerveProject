@@ -2,6 +2,7 @@
 import type { IssueReaction } from "@nerve/api-client";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { upserted } from "@/lib/reconciled";
+import { readIssuesAgain } from "./change";
 import type { IIssueDetail } from "./root.store";
 import { IssueResources } from "./resources";
 
@@ -43,33 +44,24 @@ export class IssueReactionStore {
     if (!value) throw new SessionChangedError();
     return value;
   };
-  private write<T>(
+  private change<T>(
     ws: string,
     project: string,
     id: string,
     send: () => Promise<T>,
     confirm: (answer: T, rows: IssueReaction[]) => IssueReaction[]
   ): Promise<T> {
-    return this.root.writes.enqueueIssueChanges(
-      [id],
-      async (answered) => {
-        const resource = this.resources.entry(ws, project, id);
-        const scope = this.root.scope(ws, project);
-        const token = this.root.captureRead();
-        const answer = await send().finally(answered);
-        this.root.assertPermitted(token, scope);
-        resource.receive([], token, (held) => confirm(answer, held ?? []));
-        await resource.refreshAfterConfirmation(async () => {
-          await this.root.issues.refreshAuthoritative(id, { afterWrite: true });
-          await this.rootIssueDetailStore.refreshAfterChange(ws, project, id);
-        }, token);
-        return answer;
+    return this.resources.change(ws, project, id, {
+      send,
+      land: (answer, { resource, token }) => resource.receive([], token, (held) => confirm(answer, held ?? [])),
+      reread: async (_, turn) => {
+        await readIssuesAgain(this.root, [id], turn);
+        await this.rootIssueDetailStore.refreshAfterChange(ws, project, id);
       },
-      { workspaceSlug: ws, projectID: project }
-    );
+    });
   }
-  createReaction = async (ws: string, project: string, id: string, reaction: string): Promise<IssueReaction> =>
-    this.write(
+  createReaction = (ws: string, project: string, id: string, reaction: string): Promise<IssueReaction> =>
+    this.change(
       ws,
       project,
       id,
@@ -81,10 +73,10 @@ export class IssueReactionStore {
         return upserted(answer)(held);
       }
     );
-  removeReaction = async (ws: string, project: string, id: string, reaction: string): Promise<void> => {
+  removeReaction = (ws: string, project: string, id: string, reaction: string): Promise<void> => {
     const actorId = this.root.currentUserId;
     if (!actorId) return Promise.reject(new SessionChangedError());
-    return this.write(
+    return this.change(
       ws,
       project,
       id,

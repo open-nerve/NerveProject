@@ -7,8 +7,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { observer } from "mobx-react";
 // nerve imports
-import type { TSaveViewOptions, TUpdateViewOptions } from "@nerve/constants";
-import type { IWorkItemFilterInstance } from "@nerve/shared-state";
+import type { IWorkItemFilterInstance, TSaveViewOptions, TUpdateViewOptions } from "@nerve/shared-state";
 import type { IIssueFilters, TWorkItemFilterExpression } from "@nerve/types";
 // store hooks
 import { useWorkItemFilters } from "@/hooks/store/work-item-filters/use-work-item-filters";
