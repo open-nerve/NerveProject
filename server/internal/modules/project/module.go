@@ -28,7 +28,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/http"
@@ -269,18 +268,12 @@ type Provided struct {
 }
 
 // Provide builds project's adapters for the other modules.
-func Provide(pool *pgxpool.Pool, protected []postgres.ProtectedReference) Provided {
-	store := postgresadapter.NewPurgeStore(pool, protected)
+func Provide(pool *pgxpool.Pool, protected []purge.Reference) Provided {
+	store := postgresadapter.New(pool)
 	return Provided{
 		ImageReferences: ImageReferences{rows: store},
-		Purger: purge.New([]purge.Step{
-			{Table: "project_user_properties", Delete: store.PurgeProjectUserProperties},
-			{Table: "project_members", Delete: store.PurgeProjectMembers},
-			{Table: "labels", Delete: store.PurgeLabels},
-			{Table: "states", Protected: true, Delete: store.PurgeStates},
-			{Table: "projects", Protected: true, Delete: store.PurgeProjects},
-		}),
-		AssetParents: store, ArchivePolicies: store, ProjectAccess: store, ProjectAccessMany: store, MemberProjectAccess: store,
+		Purger:          store.Purger(protected),
+		AssetParents:    store, ArchivePolicies: store, ProjectAccess: store, ProjectAccessMany: store, MemberProjectAccess: store,
 		ProjectMembershipCounts: store, IssueProjects: store, PlanningProjects: store, NavigationProjects: store, NotificationNames: store,
 		NotificationIdentifiers: store, NavigationTargets: store,
 	}

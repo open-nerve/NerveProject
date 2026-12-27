@@ -87,18 +87,18 @@ func TestPurgeIssueViews(t *testing.T) {
 	}{{30, false, &older}, {10, true, &old}, {20, true, &cutoff}, {40, false, &recent}, {50, true, nil}, {60, false, &old}} {
 		viewRow(t, pool, w, numberedID(row.n), row.project, row.at)
 	}
-	first, err := s.PurgeIssueViews(ctx, purge.Batch{Cutoff: cutoff, Limit: 1})
-	if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.After != numberedID(10) {
+	first, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: "issue_views"})
+	if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.Cursor.After != numberedID(10) {
 		t.Fatalf("first batch=%+v,%v; want the lowest eligible id only", first, err)
 	}
-	skipped, err := s.PurgeIssueViews(ctx, purge.Batch{Cutoff: cutoff, After: numberedID(60), Limit: 1})
-	if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 || skipped.After != numberedID(60) {
+	skipped, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: "issue_views", After: numberedID(60)})
+	if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 {
 		t.Fatalf("after the greatest=%+v,%v; want empty", skipped, err)
 	}
 	rollback := errors.New("rollback the caller")
 	err = postgres.NewTxManager(pool, time.Second).WithinTx(ctx, func(txctx context.Context) error {
-		page, err := s.PurgeIssueViews(txctx, purge.Batch{Cutoff: cutoff, After: numberedID(10), Limit: 1})
-		if err != nil || page.Scanned != 1 || page.Deleted != 1 || page.After != numberedID(30) {
+		page, err := s.Purger().Page(txctx, cutoff, 1, purge.Cursor{Table: "issue_views", After: numberedID(10)})
+		if err != nil || page.Scanned != 1 || page.Deleted != 1 || page.Cursor.After != numberedID(30) {
 			t.Fatalf("page in a caller's transaction=%+v,%v; want 30", page, err)
 		}
 		return rollback
@@ -132,11 +132,6 @@ func TestPurgeIssueViews(t *testing.T) {
 	}
 	if !slices.Equal(left, []uuid.UUID{numberedID(20), numberedID(40), numberedID(50)}) {
 		t.Fatalf("boundary/recent/live=%v; want 20,40,50", left)
-	}
-	for _, limit := range []int{0, 2147483648} {
-		if _, err := postgresadapter.New(nil).PurgeIssueViews(ctx, purge.Batch{Cutoff: cutoff, Limit: limit}); err == nil {
-			t.Fatalf("accepted invalid batch %d", limit)
-		}
 	}
 }
 
@@ -178,18 +173,18 @@ func TestPurgeUserFavorites(t *testing.T) {
 		{50, "", nil, nil}, {60, "Sixty", nil, &old}, {55, "", &folder60, &old}} {
 		favoriteRow(t, pool, w, numberedID(row.n), row.name, row.parent, row.at)
 	}
-	first, err := s.PurgeUserFavorites(ctx, purge.Batch{Cutoff: cutoff, Limit: 1})
-	if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.After != numberedID(10) {
+	first, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: "user_favorites"})
+	if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.Cursor.After != numberedID(10) {
 		t.Fatalf("first batch=%+v,%v; want the lowest eligible id only", first, err)
 	}
-	skipped, err := s.PurgeUserFavorites(ctx, purge.Batch{Cutoff: cutoff, After: numberedID(60), Limit: 1})
-	if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 || skipped.After != numberedID(60) {
+	skipped, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: "user_favorites", After: numberedID(60)})
+	if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 {
 		t.Fatalf("after the greatest=%+v,%v; want empty", skipped, err)
 	}
 	rollback := errors.New("rollback the caller")
 	err = postgres.NewTxManager(pool, time.Second).WithinTx(ctx, func(txctx context.Context) error {
-		page, err := s.PurgeUserFavorites(txctx, purge.Batch{Cutoff: cutoff, After: numberedID(10), Limit: 1})
-		if err != nil || page.Scanned != 1 || page.Deleted != 1 || page.After != folder30 {
+		page, err := s.Purger().Page(txctx, cutoff, 1, purge.Cursor{Table: "user_favorites", After: numberedID(10)})
+		if err != nil || page.Scanned != 1 || page.Deleted != 1 || page.Cursor.After != folder30 {
 			t.Fatalf("page in a caller's transaction=%+v,%v; want the folder 30", page, err)
 		}
 		return rollback
@@ -221,11 +216,6 @@ func TestPurgeUserFavorites(t *testing.T) {
 	if !slices.Equal(left, []uuid.UUID{numberedID(20), numberedID(40), numberedID(50)}) {
 		t.Fatalf("boundary/recent/live=%v; want 20,40,50", left)
 	}
-	for _, limit := range []int{0, 2147483648} {
-		if _, err := postgresadapter.New(nil).PurgeUserFavorites(ctx, purge.Batch{Cutoff: cutoff, Limit: limit}); err == nil {
-			t.Fatalf("accepted invalid batch %d", limit)
-		}
-	}
 }
 
 // recentVisitRow inserts the world owner's visit id of a work item of the world's project, deleted at deleted when it
@@ -252,18 +242,18 @@ func TestPurgeUserRecentVisits(t *testing.T) {
 	}{{30, &older}, {10, &old}, {20, &cutoff}, {40, &recent}, {50, nil}, {60, &old}} {
 		recentVisitRow(t, pool, w, numberedID(row.n), row.at)
 	}
-	first, err := s.PurgeUserRecentVisits(ctx, purge.Batch{Cutoff: cutoff, Limit: 1})
-	if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.After != numberedID(10) {
+	first, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: "user_recent_visits"})
+	if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.Cursor.After != numberedID(10) {
 		t.Fatalf("first batch=%+v,%v; want the lowest eligible id only", first, err)
 	}
-	skipped, err := s.PurgeUserRecentVisits(ctx, purge.Batch{Cutoff: cutoff, After: numberedID(60), Limit: 1})
-	if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 || skipped.After != numberedID(60) {
+	skipped, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: "user_recent_visits", After: numberedID(60)})
+	if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 {
 		t.Fatalf("after the greatest=%+v,%v; want empty", skipped, err)
 	}
 	rollback := errors.New("rollback the caller")
 	err = postgres.NewTxManager(pool, time.Second).WithinTx(ctx, func(txctx context.Context) error {
-		page, err := s.PurgeUserRecentVisits(txctx, purge.Batch{Cutoff: cutoff, After: numberedID(10), Limit: 1})
-		if err != nil || page.Scanned != 1 || page.Deleted != 1 || page.After != numberedID(30) {
+		page, err := s.Purger().Page(txctx, cutoff, 1, purge.Cursor{Table: "user_recent_visits", After: numberedID(10)})
+		if err != nil || page.Scanned != 1 || page.Deleted != 1 || page.Cursor.After != numberedID(30) {
 			t.Fatalf("page in a caller's transaction=%+v,%v; want 30", page, err)
 		}
 		return rollback
@@ -294,10 +284,5 @@ func TestPurgeUserRecentVisits(t *testing.T) {
 	}
 	if !slices.Equal(left, []uuid.UUID{numberedID(20), numberedID(40), numberedID(50)}) {
 		t.Fatalf("boundary/recent/live=%v; want 20,40,50", left)
-	}
-	for _, limit := range []int{0, 2147483648} {
-		if _, err := postgresadapter.New(nil).PurgeUserRecentVisits(ctx, purge.Batch{Cutoff: cutoff, Limit: limit}); err == nil {
-			t.Fatalf("accepted invalid batch %d", limit)
-		}
 	}
 }

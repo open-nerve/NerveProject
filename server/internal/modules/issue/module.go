@@ -27,7 +27,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 
@@ -78,26 +77,9 @@ type Provided struct {
 }
 
 // Provide builds issue's adapters for the other modules.
-func Provide(pool *pgxpool.Pool, protected []postgres.ProtectedReference) Provided {
-	store := postgresadapter.NewPurgeStore(pool, protected)
-	return Provided{attachmentChanges: store, membershipRemovals: store, AssetParents: store, Purger: purge.New([]purge.Step{
-		{Table: "comment_reactions", Delete: store.PurgeCommentReactions},
-		{Table: "issue_reactions", Delete: store.PurgeIssueReactions},
-		{Table: "issue_mentions", Delete: store.PurgeIssueMentions},
-		{Table: "issue_description_versions", Delete: store.PurgeIssueDescriptionVersions},
-		{Table: "issue_activities", Delete: store.PurgeIssueActivities},
-		{Table: "issue_comments", Protected: true, Delete: store.PurgeIssueComments},
-		{Table: "issue_links", Delete: store.PurgeIssueLinks},
-		{Table: "issue_relations", Delete: store.PurgeIssueRelations},
-		{Table: "issue_assignees", Delete: store.PurgeIssueAssignees},
-		{Table: "issue_labels", Delete: store.PurgeIssueLabels},
-		{Table: "issue_subscribers", Delete: store.PurgeIssueSubscribers},
-		{Table: "draft_issues", Protected: true, Delete: store.PurgeDraftIssues},
-		{Table: "module_issues", Delete: store.PurgeModuleIssues},
-		{Table: "cycle_issues", Delete: store.PurgeCycleIssues},
-		{Table: "intake_issues", Delete: store.PurgeIntakeIssues},
-		{Table: "issues", Protected: true, Delete: store.PurgeIssues},
-	}), IssueCascade: app.NewCascade(store), ListSettings: app.ListSettings{},
+func Provide(pool *pgxpool.Pool, protected []purge.Reference) Provided {
+	store := postgresadapter.New(pool)
+	return Provided{attachmentChanges: store, membershipRemovals: store, AssetParents: store, Purger: store.Purger(protected), IssueCascade: app.NewCascade(store), ListSettings: app.ListSettings{},
 		WorkspaceListSettings: app.WorkspaceListSettings{}, IssueRefs: app.NewIssueRefs(store), NavigationIssues: app.NewNavigationIssues(store),
 		NotificationIssues: notificationIssues{store}, PlanningStats: store}
 }

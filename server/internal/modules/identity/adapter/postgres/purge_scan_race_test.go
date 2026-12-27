@@ -54,7 +54,7 @@ func testPurgeCandidateChange(t *testing.T, removed bool) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	type result struct {
-		page purge.Page
+		page purge.Progress
 		err  error
 	}
 	done := make(chan result, 1)
@@ -67,7 +67,7 @@ func testPurgeCandidateChange(t *testing.T, removed bool) {
 		}
 	}()
 	go func() {
-		page, err := postgresadapter.New(request).PurgeAPITokens(ctx, purge.Batch{Cutoff: cutoff, Limit: 1})
+		page, err := postgresadapter.New(request).Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: "api_tokens"})
 		done <- result{page, err}
 	}()
 	pgtest.WaitForLockWaitBehind(t, pool, holder.Conn().PgConn(), 3*time.Second)
@@ -80,11 +80,11 @@ func testPurgeCandidateChange(t *testing.T, removed bool) {
 	}
 	got := <-done
 	finished = true
-	if got.err != nil || got.page.Scanned != 1 || got.page.Deleted != 0 || got.page.After != low {
+	if got.err != nil || got.page.Scanned != 1 || got.page.Deleted != 0 || got.page.Cursor.After != low {
 		t.Fatalf("lost scanned candidate: %+v %v", got.page, got.err)
 	}
-	next, err := s.PurgeAPITokens(t.Context(), purge.Batch{Cutoff: cutoff, After: got.page.After, Limit: 1})
-	if err != nil || next.Scanned != 1 || next.Deleted != 1 || next.After != high {
+	next, err := s.Purger().Page(t.Context(), cutoff, 1, purge.Cursor{Table: "api_tokens", After: got.page.Cursor.After})
+	if err != nil || next.Scanned != 1 || next.Deleted != 1 || next.Cursor.After != high {
 		t.Fatalf("later candidate skipped: %+v %v", next, err)
 	}
 	var retained bool

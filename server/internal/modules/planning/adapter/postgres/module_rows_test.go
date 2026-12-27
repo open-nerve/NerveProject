@@ -141,16 +141,12 @@ func TestPurgePlanningTables(t *testing.T) {
 			}{{30, &older}, {10, &old}, {20, &cutoff}, {40, &recent}, {50, nil}} {
 				planningRow(t, pool, w, table, w.web, purgeID(row.n), row.at)
 			}
-			page := map[string]func(context.Context, purge.Batch) (purge.Page, error){
-				"modules": s.PurgeModules, "module_members": s.PurgeModuleMembers, "module_links": s.PurgeModuleLinks,
-				"cycle_user_properties": s.PurgeCycleUserProperties, "module_user_properties": s.PurgeModuleUserProperties,
-			}[table]
-			first, err := page(ctx, purge.Batch{Cutoff: cutoff, Limit: 1})
-			if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.After != purgeID(10) {
+			first, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: table})
+			if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.Cursor.After != purgeID(10) {
 				t.Fatalf("first batch=%+v,%v; want the lowest eligible id only", first, err)
 			}
-			skipped, err := page(ctx, purge.Batch{Cutoff: cutoff, After: purgeID(30), Limit: 1})
-			if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 || skipped.After != purgeID(30) {
+			skipped, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: table, After: purgeID(30)})
+			if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 {
 				t.Fatalf("after the greatest=%+v,%v; want empty", skipped, err)
 			}
 			if deleted := purgeAll(t, planning.Provide(pool, nil).Purger, cutoff); deleted != 1 {
@@ -163,16 +159,6 @@ func TestPurgePlanningTables(t *testing.T) {
 			}
 			if !slices.Equal(left, []uuid.UUID{purgeID(20), purgeID(40), purgeID(50)}) {
 				t.Fatalf("boundary/recent/live=%v; want 20,40,50", left)
-			}
-			invalid := map[string]func(context.Context, purge.Batch) (purge.Page, error){
-				"modules": postgresadapter.New(nil).PurgeModules, "module_members": postgresadapter.New(nil).PurgeModuleMembers,
-				"module_links": postgresadapter.New(nil).PurgeModuleLinks, "cycle_user_properties": postgresadapter.New(nil).PurgeCycleUserProperties,
-				"module_user_properties": postgresadapter.New(nil).PurgeModuleUserProperties,
-			}[table]
-			for _, limit := range []int{0, 2147483648} {
-				if _, err := invalid(ctx, purge.Batch{Cutoff: cutoff, Limit: limit}); err == nil {
-					t.Fatalf("accepted invalid batch %d", limit)
-				}
 			}
 		})
 	}

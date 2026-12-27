@@ -6,7 +6,6 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
 	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
@@ -16,10 +15,10 @@ func (d issueDraftAssets) DeleteDraftAssets(ctx context.Context, row issueapp.Dr
 	return d.assets.DeleteDraftAssets(ctx, row.ID, row.At, row.By)
 }
 
-func protectedAssetReferences() []postgres.ProtectedReference {
-	var refs []postgres.ProtectedReference
+func protectedAssetReferences() []purge.Reference {
+	var refs []purge.Reference
 	for _, r := range asset.ProtectedParentReferences() {
-		refs = append(refs, postgres.ProtectedReference{Schema: r.Schema, Table: r.Table, Constraint: r.Constraint})
+		refs = append(refs, purge.Reference{Schema: r.Schema, Table: r.Table, Constraint: r.Constraint})
 	}
 	return refs
 }

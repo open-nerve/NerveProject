@@ -74,7 +74,7 @@ func Provide(pool *pgxpool.Pool) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
 		ImageReferences: ImageReferences{rows: store},
-		Purger:          purge.New([]purge.Step{{Table: "api_tokens", Delete: store.PurgeAPITokens}}),
+		Purger:          store.Purger(),
 		Accounts:        store, PublicProfiles: store,
 		CredentialLock: callerLock{lock: credentialLock(store)}, CredentialCheck: credentialCheck(store),
 	}

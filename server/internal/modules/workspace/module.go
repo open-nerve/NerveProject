@@ -14,7 +14,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/workspace/adapter/http"
@@ -104,18 +103,13 @@ type Provided struct {
 }
 
 // Provide builds workspace's adapters for the other modules.
-func Provide(pool *pgxpool.Pool, protected []postgres.ProtectedReference) Provided {
+func Provide(pool *pgxpool.Pool, protected []purge.Reference) Provided {
 	directory := postgresadapter.NewDirectory(pool)
-	store := postgresadapter.NewPurgeStore(pool, protected)
+	store := postgresadapter.New(pool)
 	return Provided{
 		ImageReferences: ImageReferences{rows: store},
-		Purger: purge.New([]purge.Step{
-			{Table: "workspace_user_properties", Delete: store.PurgeWorkspaceUserProperties},
-			{Table: "workspace_member_invites", Delete: store.PurgeWorkspaceMemberInvites},
-			{Table: "workspace_members", Delete: store.PurgeWorkspaceMembers},
-			{Table: "workspaces", Protected: true, Delete: store.PurgeWorkspaces},
-		}),
-		AssetParents: store, WorkspaceRoles: store, WorkspaceRolesMany: store, WorkspaceDirectory: directory,
+		Purger:          store.Purger(protected),
+		AssetParents:    store, WorkspaceRoles: store, WorkspaceRolesMany: store, WorkspaceDirectory: directory,
 		WorkspaceLocks: directory, WorkspaceMembers: directory, WorkspaceMemberDirectory: directory,
 	}
 }

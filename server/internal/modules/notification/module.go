@@ -35,14 +35,12 @@ type Provided struct {
 	store  *postgresadapter.Store
 }
 
-// Provide builds, over pool, the notification module's purge: its one
-// table, which no other table references, so the module purges before the
-// issue module (M7 design 4.3); and the store its subscribers write through
-// in the publishing transaction.
+// Provide builds, over pool, the notification module's purge, and the store
+// its subscribers write through in the publishing transaction.
 func Provide(pool *pgxpool.Pool) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
-		Purger: purge.New([]purge.Step{{Table: "notifications", Delete: store.PurgeNotifications}}),
+		Purger: store.Purger(),
 		store:  store,
 	}
 }

@@ -43,23 +43,15 @@ type Provided struct {
 	store  *postgresadapter.Store
 }
 
-// Provide builds, over pool, the navigation module's purge: the views,
-// then the favorites (P3c spec 2.6), then the recent visits (P3d spec
-// 2.6). No other table references any of them, a folder's favorites
-// referencing the folder within its own table, so the module purges before
-// the issue module (M7 design 4.3, P3b spec 2.7).
-// And the store its subscribers write through in the publishing
-// transaction: the favorites' cascades and the forgetting of a deleted work
-// item's recent visits (Subscribers).
+// Provide builds, over pool, the navigation module's purge, and the store its
+// subscribers write through in the publishing transaction: the favorites'
+// cascades and the forgetting of a deleted work item's recent visits
+// (Subscribers).
 func Provide(pool *pgxpool.Pool) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
-		Purger: purge.New([]purge.Step{
-			{Table: "issue_views", Delete: store.PurgeIssueViews},
-			{Table: "user_favorites", Delete: store.PurgeUserFavorites},
-			{Table: "user_recent_visits", Delete: store.PurgeUserRecentVisits},
-		}),
-		store: store,
+		Purger: store.Purger(),
+		store:  store,
 	}
 }
 

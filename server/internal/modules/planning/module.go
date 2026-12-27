@@ -118,23 +118,14 @@ type Provided struct {
 	NavigationTargets NavigationTargets
 }
 
-// Provide builds, over pool, planning's purge: its tables, children before
-// parents, so no parent's CASCADE takes a child's rows first (M6 P2 spec
-// 2.4, P3b spec 2.5); its issue targets, which read a project's facts through projects,
-// project's PlanningProjects converted; its issue directory; and its
-// navigation targets (M7 P3c spec 2.5). None but the issue targets uses
-// projects.
+// Provide builds, over pool, planning's purge; its issue targets, which read a
+// project's facts through projects, project's PlanningProjects converted; its
+// issue directory; and its navigation targets (M7 P3c spec 2.5). None but the
+// issue targets uses projects.
 func Provide(pool *pgxpool.Pool, projects app.FactsReader) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
-		Purger: purge.New([]purge.Step{
-			{Table: "module_user_properties", Delete: store.PurgeModuleUserProperties},
-			{Table: "module_links", Delete: store.PurgeModuleLinks},
-			{Table: "module_members", Delete: store.PurgeModuleMembers},
-			{Table: "modules", Delete: store.PurgeModules},
-			{Table: "cycle_user_properties", Delete: store.PurgeCycleUserProperties},
-			{Table: "cycles", Delete: store.PurgeCycles},
-		}),
+		Purger:            store.Purger(),
 		IssueTargets:      app.NewIssueTargets(projects, store),
 		IssueDirectory:    app.NewIssueDirectory(store),
 		NavigationTargets: store,
