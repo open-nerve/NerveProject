@@ -14,7 +14,7 @@ paths:
       summary: List a project's cycles
       description: >-
         For the project's admins, members and guests, also a caller who sees
-        only his own work items there, whether its cycles are turned on or
+        only their own work items there, whether its cycles are turned on or
         off and whether it is archived. The undeleted cycles that are not
         archived, by sort_order, then creation, then id; or, when archived is
         true, the archived ones alone, the latest archived first, then by id.
@@ -22,7 +22,7 @@ paths:
         the assignees of its work items that the caller sees, and the counts
         it was frozen with (CycleListItem). A project that does not exist,
         is deleted, or that the caller does not see answers
-        project.not_found; one he sees but whose cycles he may not read,
+        project.not_found; one they see but whose cycles they may not read,
         forbidden. The whole collection at once: collections are not
         paginated.
       security: [{bearer: []}]
@@ -48,23 +48,23 @@ paths:
       tags: [planning]
       summary: Create a cycle in a project
       description: >-
-        For the project's admins and members, not its guests, and not a
-        caller who sees only his own work items there. The name has 1–255
-        characters without its surrounding white space, which is dropped,
-        and no NUL; the description has no NUL and is empty when it is left
-        out; the start and end dates are days of the project's calendar,
-        both or neither, the start not after the end (validation_failed).
-        The values are checked before the project is looked at. A project
-        that does not exist, is deleted, or that the caller does not see
-        answers project.not_found; one he sees but whose cycles he may not
-        change, forbidden; an archived project, project.archived; a project
-        whose cycles are turned off (Project.cycle_view), planning.cycles_disabled.
-        A dated cycle may not share a day with another undeleted cycle of
-        the project, archived ones too (planning.cycle_dates_overlap). The
-        new cycle comes first: its sort order is the lowest of the project's
-        undeleted cycles, archived ones too, less 10000, or 65535 when it has
-        none. Its owner is the caller. Everything is decided after the
-        project's row is locked, and written at one moment by the caller.
+        For the project's admins and members, not its guests, and not a caller
+        who sees only their own work items there. The name has 1–255 characters
+        without its surrounding white space, which is dropped, and no NUL; the
+        description has no NUL and is empty when it is left out; the start and
+        end dates are days of the project's calendar, both or neither, the start
+        not after the end (validation_failed). The values are checked before the
+        project is looked at. A project that does not exist, is deleted, or that
+        the caller does not see answers project.not_found; one they see but
+        whose cycles they may not change, forbidden; an archived project,
+        project.archived; a project whose cycles are turned off
+        (Project.cycle_view), planning.cycles_disabled. A dated cycle may not
+        share a day with another undeleted cycle of the project, archived ones
+        too (planning.cycle_dates_overlap). The new cycle comes first: its sort
+        order is the lowest of the project's undeleted cycles, archived ones
+        too, less 10000, or 65535 when it has none. Its owner is the caller.
+        Everything is decided after the project's row is locked, and written at
+        one moment by the caller.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, project.not_found, forbidden, project.archived, planning.cycles_disabled, planning.cycle_dates_overlap, server_busy]
       requestBody:
@@ -91,12 +91,12 @@ paths:
       summary: Read a cycle
       description: >-
         For its project's admins, members and guests, also a caller who sees
-        only his own work items there, whether the project's cycles are
+        only their own work items there, whether the project's cycles are
         turned on or off and whether the project or the cycle is archived;
         with its status on the project's calendar day. A cycle that does not
         exist or is deleted, one whose project is deleted, and one whose
         project the caller does not see answer planning.cycle_not_found; one
-        whose project he sees but whose cycles he may not read, forbidden.
+        whose project they see but whose cycles they may not read, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [planning.cycle_not_found, forbidden]
       responses:
@@ -114,7 +114,7 @@ paths:
       summary: Change a cycle
       description: >-
         For its project's admins and members, not its guests, and not a
-        caller who sees only his own work items there. Each field given is
+        caller who sees only their own work items there. Each field given is
         changed, each left out kept; start_date and end_date may each be
         given alone or null. The name has 1–255 characters without its
         surrounding white space, which is dropped, and no NUL; the
@@ -158,7 +158,7 @@ paths:
       summary: Delete a cycle
       description: >-
         For its project's admins, and for the member who created it; not
-        another member, not a guest, and not a caller who sees only his own
+        another member, not a guest, and not a caller who sees only their own
         work items there. Whatever its status and archive. A cycle that does
         not exist or is deleted, one whose project is deleted, and one whose
         project the caller does not see answer planning.cycle_not_found; a
@@ -182,7 +182,7 @@ paths:
       summary: Archive a completed cycle
       description: >-
         For its project's admins and members, not its guests, and not a
-        caller who sees only his own work items there. Only a cycle
+        caller who sees only their own work items there. Only a cycle
         completed on the project's calendar day is archived
         (planning.cycle_not_completed); one archived already is answered as
         it is, nothing written. A cycle that does not exist or is deleted,
@@ -212,7 +212,7 @@ paths:
       summary: Unarchive a cycle
       description: >-
         For its project's admins and members, not its guests, and not a
-        caller who sees only his own work items there; whatever the cycle's
+        caller who sees only their own work items there; whatever the cycle's
         status. One not archived is answered as it is, nothing written. A
         cycle that does not exist or is deleted, one whose project is
         deleted, and one whose project the caller does not see answer
@@ -240,15 +240,15 @@ paths:
       summary: Read a cycle's progress
       description: >-
         For its project's admins, members and guests, also a caller who sees
-        only his own work items there, whether the project's cycles are turned
+        only their own work items there, whether the project's cycles are turned
         on or off and whether the project or the cycle is archived. The cycle's
         status on the project's calendar day; its live progress, of the work
         items the caller sees in it; and its progress as frozen once it ended,
-        of every work item, which a caller who sees only his own work items is
+        of every work item, which a caller who sees only their own work items is
         not shown. A cycle that does not exist or is deleted, one whose project
         is deleted, and one whose project the caller does not see answer
-        planning.cycle_not_found; one whose project he sees but whose cycles he
-        may not read, forbidden.
+        planning.cycle_not_found; one whose project they see but whose cycles
+        they may not read, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [planning.cycle_not_found, forbidden]
       responses:
@@ -269,7 +269,7 @@ paths:
       summary: Move a completed cycle's unfinished work items to another cycle
       description: >-
         For its project's admins and members, not its guests, and not a
-        caller who sees only his own work items there. The work items in the
+        caller who sees only their own work items there. The work items in the
         cycle by an undeleted membership, undeleted and not archived, whose
         state is of the backlog, unstarted or started group, whoever made
         them, leave it and join the target cycle; completed, cancelled and
@@ -316,14 +316,14 @@ paths:
       summary: List a project's modules
       description: >-
         For the project's admins, members and guests, also a caller who sees
-        only his own work items there, whether its modules are turned on or
+        only their own work items there, whether its modules are turned on or
         off and whether it is archived. The undeleted modules that are not
         archived, by sort_order, then creation, then id; or, when archived is
         true, the archived ones alone, the latest archived first, then by id.
         Each with its undeleted members, ascending, and the counts of its
         work items that the caller sees (ModuleListItem). A project that
         does not exist, is deleted, or that the caller does not see answers
-        project.not_found; one he sees but whose modules he may not read,
+        project.not_found; one they see but whose modules they may not read,
         forbidden. The whole collection at once: collections are not
         paginated.
       security: [{bearer: []}]
@@ -350,7 +350,7 @@ paths:
       summary: Create a module in a project
       description: >-
         For the project's admins and members, not its guests, and not a
-        caller who sees only his own work items there. The name has 1–255
+        caller who sees only their own work items there. The name has 1–255
         characters without its surrounding white space, which is dropped,
         and no NUL; the description has no NUL and is empty when it is left
         out; the status is one of ModuleStatus, planned when it is left out;
@@ -359,7 +359,7 @@ paths:
         accounts, each once (validation_failed). The values are checked
         before the project is looked at. A project that does not exist, is
         deleted, or that the caller does not see answers project.not_found;
-        one he sees but whose modules he may not change, forbidden; an
+        one they see but whose modules they may not change, forbidden; an
         archived project, project.archived; a project whose modules are
         turned off (Project.module_view), planning.modules_disabled. After
         the project's row is locked, the lead and each member must be an
@@ -397,12 +397,12 @@ paths:
       summary: Read a module
       description: >-
         For its project's admins, members and guests, also a caller who sees
-        only his own work items there, whether the project's modules are
+        only their own work items there, whether the project's modules are
         turned on or off and whether the project or the module is archived;
         with its undeleted members, ascending. A module that does not exist
         or is deleted, one whose project is deleted, and one whose project
         the caller does not see answer planning.module_not_found; one whose
-        project he sees but whose modules he may not read, forbidden.
+        project they see but whose modules they may not read, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [planning.module_not_found, forbidden]
       responses:
@@ -420,7 +420,7 @@ paths:
       summary: Change a module
       description: >-
         For its project's admins and members, not its guests, and not a
-        caller who sees only his own work items there. Each field given is
+        caller who sees only their own work items there. Each field given is
         changed, each left out kept; start_date, target_date and lead_id may
         each be given alone, and null clears it. member_ids, given, is the
         module's whole set of members: those it leaves out are removed,
@@ -472,7 +472,7 @@ paths:
       summary: Delete a module
       description: >-
         For its project's admins, and for the member who created it; not
-        another member, not a guest, and not a caller who sees only his own
+        another member, not a guest, and not a caller who sees only their own
         work items there. Whatever its status and archive. A module that does
         not exist or is deleted, one whose project is deleted, and one whose
         project the caller does not see answer planning.module_not_found; a
@@ -497,7 +497,7 @@ paths:
       summary: Archive a completed or cancelled module
       description: >-
         For its project's admins and members, not its guests, and not a
-        caller who sees only his own work items there. Only a module whose
+        caller who sees only their own work items there. Only a module whose
         status is completed or cancelled is archived
         (planning.module_not_closed); one archived already is answered as it
         is, nothing written. A module that does not exist or is deleted, one
@@ -527,7 +527,7 @@ paths:
       summary: Unarchive a module
       description: >-
         For its project's admins and members, not its guests, and not a
-        caller who sees only his own work items there; whatever the module's
+        caller who sees only their own work items there; whatever the module's
         status. One not archived is answered as it is, nothing written. A
         module that does not exist or is deleted, one whose project is
         deleted, and one whose project the caller does not see answer
@@ -555,13 +555,14 @@ paths:
       summary: Read a module's progress
       description: >-
         For its project's admins, members and guests, also a caller who sees
-        only his own work items there, whether the project's modules are turned
-        on or off and whether the project or the module is archived: the live
-        progress of the work items the caller sees in the module, its burndown
-        from its start to its target day. A module is never frozen. A module
-        that does not exist or is deleted, one whose project is deleted, and one
-        whose project the caller does not see answer planning.module_not_found;
-        one whose project he sees but whose modules he may not read, forbidden.
+        only their own work items there, whether the project's modules are
+        turned on or off and whether the project or the module is archived: the
+        live progress of the work items the caller sees in the module, its
+        burndown from its start to its target day. A module is never frozen. A
+        module that does not exist or is deleted, one whose project is deleted,
+        and one whose project the caller does not see answer
+        planning.module_not_found; one whose project they see but whose modules
+        they may not read, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [planning.module_not_found, forbidden]
       responses:
@@ -582,13 +583,13 @@ paths:
       summary: List a module's links
       description: >-
         For its project's admins, members and guests, also a caller who sees
-        only his own work items there, whether the project's modules are
+        only their own work items there, whether the project's modules are
         turned on or off and whether the project or the module is archived.
         Its undeleted links, the latest created first, then by id
         descending. A module that does not exist or is deleted, one whose
         project is deleted, and one whose project the caller does not see
-        answer planning.module_not_found; one whose project he sees but
-        whose modules he may not read, forbidden. The whole collection at
+        answer planning.module_not_found; one whose project they see but
+        whose modules they may not read, forbidden. The whole collection at
         once: collections are not paginated.
       security: [{bearer: []}]
       x-problem-codes: [planning.module_not_found, forbidden]
@@ -607,7 +608,7 @@ paths:
       summary: Add a link to a module
       description: >-
         For its project's admins and members, not its guests, and not a
-        caller who sees only his own work items there. The URL has its
+        caller who sees only their own work items there. The URL has its
         surrounding white space dropped and http:// added when it names no
         scheme; it is an HTTP or HTTPS URL without credentials, zones or
         control characters, of at most 2048 characters; the title, null or
@@ -649,7 +650,7 @@ paths:
       summary: Change a module's link
       description: >-
         For its project's admins and members, not its guests, and not a
-        caller who sees only his own work items there, whoever added it. The
+        caller who sees only their own work items there, whoever added it. The
         URL and the title are checked as createModuleLink's, each when given,
         before the link is looked at; the title may be given alone, null
         clears it. A link that does not exist or is deleted, one whose module
@@ -686,7 +687,7 @@ paths:
       summary: Remove a module's link
       description: >-
         For its project's admins and members, not its guests, and not a
-        caller who sees only his own work items there, whoever added it. A
+        caller who sees only their own work items there, whoever added it. A
         link that does not exist or is deleted, one whose module or project
         is deleted, and one whose project the caller does not see answer
         planning.module_link_not_found; a caller who may not change it,
@@ -710,13 +711,13 @@ paths:
       summary: Read the caller's display settings on a cycle's page
       description: >-
         The caller's own list settings on the cycle's page, for its project's
-        admins, members and guests, also a caller who sees only his own work
+        admins, members and guests, also a caller who sees only their own work
         items there, whether the project's cycles are turned on or off and
-        whether the project or the cycle is archived. While he has none
+        whether the project or the cycle is archived. While they have none
         stored they are the defaults; reading them writes nothing. A cycle
         that does not exist or is deleted, one whose project is deleted, and
         one whose project the caller does not see answer
-        planning.cycle_not_found; one whose project he sees but is not a
+        planning.cycle_not_found; one whose project they see but are not a
         member of, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [planning.cycle_not_found, forbidden]
@@ -735,7 +736,7 @@ paths:
       summary: Change the caller's display settings on a cycle's page
       description: >-
         For its project's admins, members and guests, their own settings,
-        also a caller who sees only his own work items there, whether the
+        also a caller who sees only their own work items there, whether the
         project's cycles are turned on or off and whether the project or the
         cycle is archived. The fields given change and the others stay; each
         top-level field is replaced whole, and the first change stores the
@@ -746,7 +747,7 @@ paths:
         filters object clears filtering, and empty arrays are retained. A
         cycle that does not exist or is deleted, one whose project is
         deleted, and one whose project the caller does not see answer
-        planning.cycle_not_found; one whose project he sees but is not a
+        planning.cycle_not_found; one whose project they see but are not a
         member of, forbidden. Decided after the project's row is locked for
         share, which the cycle's deletion waits for or is waited for by: the
         settings of a deleted cycle are deleted with it. Written at one
@@ -777,13 +778,13 @@ paths:
       summary: Read the caller's display settings on a module's page
       description: >-
         The caller's own list settings on the module's page, for its
-        project's admins, members and guests, also a caller who sees only his
+        project's admins, members and guests, also a caller who sees only their
         own work items there, whether the project's modules are turned on or
-        off and whether the project or the module is archived. While he has
+        off and whether the project or the module is archived. While they have
         none stored they are the defaults; reading them writes nothing. A
         module that does not exist or is deleted, one whose project is
         deleted, and one whose project the caller does not see answer
-        planning.module_not_found; one whose project he sees but is not a
+        planning.module_not_found; one whose project they see but are not a
         member of, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [planning.module_not_found, forbidden]
@@ -802,7 +803,7 @@ paths:
       summary: Change the caller's display settings on a module's page
       description: >-
         For its project's admins, members and guests, their own settings,
-        also a caller who sees only his own work items there, whether the
+        also a caller who sees only their own work items there, whether the
         project's modules are turned on or off and whether the project or the
         module is archived. The fields given change and the others stay; each
         top-level field is replaced whole, and the first change stores the
@@ -813,7 +814,7 @@ paths:
         filters object clears filtering, and empty arrays are retained. A
         module that does not exist or is deleted, one whose project is
         deleted, and one whose project the caller does not see answer
-        planning.module_not_found; one whose project he sees but is not a
+        planning.module_not_found; one whose project they see but are not a
         member of, forbidden. Decided after the project's row is locked for
         share, which the module's deletion waits for or is waited for by: the
         settings of a deleted module are deleted with it. Written at one
@@ -974,8 +975,8 @@ components:
       description: >-
         A cycle of a project as its list shows it: every field of Cycle, and
         the numbers of its work items that the caller sees, those in it by an
-        undeleted membership, undeleted and not archived, sub-items too; his
-        own alone for a caller who sees only his own work items. A cycle
+        undeleted membership, undeleted and not archived, sub-items too; their
+        own alone for a caller who sees only their own work items. A cycle
         without any has every count 0 and no assignee.
       type: object
       additionalProperties: false
@@ -1071,7 +1072,7 @@ components:
             The counts of the cycle's progress as it was frozen once after it
             ended, of every work item, and when (CycleProgress's
             progress_snapshot). null while it is not frozen, and always for a
-            caller who sees only his own work items.
+            caller who sees only their own work items.
           oneOf:
             - $ref: '#/components/schemas/FrozenCounts'
             - type: 'null'
@@ -1195,7 +1196,7 @@ components:
         A module of a project as its list shows it: every field of Module,
         and the counts of its work items that the caller sees, those in it by
         an undeleted membership, undeleted and not archived, sub-items too;
-        his own alone for a caller who sees only his own work items. A work
+        their own alone for a caller who sees only their own work items. A work
         item in several modules counts in each; a module without any has
         every count 0.
       type: object
@@ -1596,7 +1597,7 @@ components:
             periodic freeze or a transfer of its work items, whichever came
             first, then never rewritten; of every work item, whoever reads
             it. null while it is not frozen, and always for a caller who sees
-            only his own work items, whom it would show others'. A reader
+            only their own work items, whom it would show others'. A reader
             shows it only while status is completed.
           oneOf:
             - $ref: '#/components/schemas/FrozenProgress'
@@ -1605,7 +1606,7 @@ components:
       description: >-
         The numbers of a cycle's or a module's work items: those in it by an
         undeleted membership, undeleted and not archived, sub-items too, that
-        the caller sees; his own alone for a caller who sees only his own
+        the caller sees; their own alone for a caller who sees only their own
         work items.
       type: object
       additionalProperties: false

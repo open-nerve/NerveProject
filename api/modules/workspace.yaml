@@ -142,7 +142,7 @@ paths:
         Every membership of the workspace, those that ended too (is_active
         false), in the order they began, then by id, each with the member's
         public profile. For any active member. The addresses are shown to
-        admins and members; to a guest every address is null, his own too.
+        admins and members; to a guest every address is null, their own too.
         A workspace that does not exist, is deleted, or of which the caller
         is not an active member answers workspace.not_found. The whole
         collection at once: collections are not paginated.
@@ -165,15 +165,15 @@ paths:
       tags: [workspace]
       summary: Leave a workspace
       description: >-
-        Every active member leaves a workspace himself. A workspace that does
+        Every active member leaves a workspace themselves. A workspace that does
         not exist, is deleted, or of which the caller is not an active member
         answers workspace.not_found. Its only active admin is refused
-        workspace.sole_admin, also when he is its only member: he makes
+        workspace.sole_admin, also when they are its only member: they make
         another member an admin first. The workspace's pending invitation to
-        his address is deleted, so that he needs a new one to come back; a
-        declined one stays. His membership ends, its row kept, and so do his
+        their address is deleted, so that they need a new one to come back; a
+        declined one stays. Their membership ends, its row kept, and so do their
         memberships of the workspace's projects, all at the same moment, in
-        one transaction. Were he the only active admin of a project of the
+        one transaction. Were they the only active admin of a project of the
         workspace that has other active members, project.sole_admin, and
         nothing changes.
       security: [{bearer: []}]
@@ -268,12 +268,12 @@ paths:
         or whose workspace the caller cannot see, answers
         workspace.member_not_found; a member or a guest, forbidden, whatever
         the membership. To a caller who may change roles, a membership that
-        has ended answers workspace.member_not_found, and his own
-        workspace.own_membership: nobody changes his own role. The role is
+        has ended answers workspace.member_not_found, and their own
+        workspace.own_membership: nobody changes their own role. The role is
         decided after the workspace row is locked, so of two admins who
         demote each other at once only the first succeeds and the workspace
         keeps an admin. A change to guest also makes the member a guest in
-        every project of the workspace he has a membership of, ended ones
+        every project of the workspace they have a membership of, ended ones
         too, in the same transaction.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, workspace.member_not_found, forbidden, workspace.own_membership, server_busy]
@@ -301,13 +301,13 @@ paths:
         deleted, or whose workspace the caller cannot see, answers
         workspace.member_not_found; a member or a guest, forbidden, whatever
         the membership. To a caller who may remove members, a membership that
-        has ended answers workspace.member_not_found, and his own
+        has ended answers workspace.member_not_found, and their own
         workspace.own_membership: one leaves a workspace through
         leaveWorkspace. The workspace's pending invitation to the member's
-        address is deleted, so that he needs a new one to come back; a
-        declined one stays. His membership ends, its row kept, and so do his
+        address is deleted, so that they need a new one to come back; a
+        declined one stays. Their membership ends, its row kept, and so do their
         memberships of the workspace's projects, all at the same moment, in
-        one transaction. Were he the only active admin of a project of the
+        one transaction. Were they the only active admin of a project of the
         workspace that has other active members, project.sole_admin, and
         nothing changes.
       security: [{bearer: []}]
@@ -408,8 +408,8 @@ paths:
         when the request runs, must be the invitation's; another answers
         workspace.invitation_email_mismatch, which does not say whose, and
         nothing changes. The caller becomes a member with the invitation's
-        role, or a former member has his membership back with it; an active
-        member stays as he is, his role too, and only the invitation is
+        role, or a former member has their membership back with it; an active
+        member stays as they are, their role too, and only the invitation is
         used. The invitation is then accepted and deleted: its link stops
         working. A token that is not the invitation's, and an invitation
         that does not exist, is deleted or accepted, answer the same
@@ -417,7 +417,7 @@ paths:
         workspace.invitation_responded. An account deactivated meanwhile
         answers unauthorized. The answer is the workspace, with the caller's
         role in it. A former member whose membership comes back as a guest is
-        also made a guest in every project of the workspace he has a
+        also made a guest in every project of the workspace they have a
         membership of, ended ones too, in the same transaction.
       security: [{bearer: []}]
       x-problem-codes: [workspace.invitation_not_found, workspace.invitation_email_mismatch, workspace.invitation_responded, server_busy]
@@ -429,7 +429,7 @@ paths:
               $ref: '#/components/schemas/InvitationResponse'
       responses:
         '200':
-          description: The workspace the caller is a member of, with his role.
+          description: The workspace the caller is a member of, with their role.
           content:
             application/json:
               schema:

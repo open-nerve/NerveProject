@@ -23,12 +23,12 @@ paths:
       description: >-
         For the project's admins, members and guests, whether its views are
         turned on or off (Project.issue_views_view) and whether it is
-        archived. A caller who sees only his own work items there, a guest
+        archived. A caller who sees only their own work items there, a guest
         while the project does not show its guests everything, lists only
-        the views he owns. The project's undeleted views, the newest first
+        the views they own. The project's undeleted views, the newest first
         by created_at, then by id, both descending. A project that does not
         exist, is deleted, or that the caller does not see answers
-        project.not_found; one he sees but is not a member of, forbidden.
+        project.not_found; one they see but are not a member of, forbidden.
         The whole collection at once: collections are not paginated.
       security: [{bearer: []}]
       x-problem-codes: [project.not_found, forbidden]
@@ -52,7 +52,7 @@ paths:
         list's (ViewFilters), every problem in one validation_failed,
         checked before the project is looked at. A project that does not
         exist, is deleted, or that the caller does not see answers
-        project.not_found; one he sees but may not create a view in,
+        project.not_found; one they see but may not create a view in,
         forbidden; a project whose views are turned off
         (Project.issue_views_view), navigation.views_disabled. An archived
         project takes views as any other. The caller owns the new view.
@@ -145,9 +145,9 @@ paths:
         turned on or off and whether it is archived; a workspace's view for
         the workspace's admins and members. A view that does not exist or is
         deleted, one whose project or workspace is deleted or the caller
-        does not see, and another's while he sees only his own work items in
+        does not see, and another's while they see only their own work items in
         its project answer navigation.view_not_found, the same answer as an
-        id that never was. One he sees but whose views he may not read
+        id that never was. One they see but whose views they may not read
         answers forbidden.
       security: [{bearer: []}]
       x-problem-codes: [navigation.view_not_found, forbidden]
@@ -165,7 +165,7 @@ paths:
       tags: [navigation]
       summary: Change a view
       description: >-
-        For its owner alone, while his role still lets him change the views
+        For its owner alone, while their role still lets them change the views
         of its project, or of its workspace for a workspace's view, as
         createProjectView and createWorkspaceView. Each field given replaces
         that field whole, each left out is kept; null is no value of any. A
@@ -201,10 +201,10 @@ paths:
       tags: [navigation]
       summary: Delete a view
       description: >-
-        For its owner, while his role still lets him change the views of its
+        For its owner, while their role still lets them change the views of its
         project or of its workspace, and for its admin: a project's view's,
         the project's admin, or the workspace's admin who is the project's
-        member or guest (a guest who sees only his own work items there
+        member or guest (a guest who sees only their own work items there
         sees no other's view); a workspace's view's, the workspace's admin.
         A view getView would answer navigation.view_not_found answers it
         here too; then a caller who may not delete it, forbidden. The view
@@ -228,13 +228,13 @@ paths:
       summary: List one's favorites in a workspace
       description: >-
         For the workspace's admins and members, not its guests: the caller's own
-        undeleted favorites in the workspace, those his folders hold too, the
+        undeleted favorites in the workspace, those their folders hold too, the
         greatest sequence first, then by id, both descending. Each folder is
-        listed, and each favorite of a target he sees now, with the target's
-        name and icon as they are now. A favorite whose target he no longer sees
-        is kept and not listed: a project he reads no work items of, or an
+        listed, and each favorite of a target they see now, with the target's
+        name and icon as they are now. A favorite whose target they no longer
+        see is kept and not listed: a project they read no work items of, or an
         archived one; an archived cycle or module, or one of such a project; a
-        project's view of such a project, or another's while he sees only his
+        project's view of such a project, or another's while they see only their
         own work items there; a deleted target. Whether a project's cycles,
         modules or views are turned on does not matter. A workspace that does
         not exist, is deleted, or of which the caller is not an active member
@@ -274,9 +274,9 @@ paths:
         that favorite as it is, its folder and its sequence kept, and
         writes nothing. Else the new favorite is written at one moment by
         the caller, its project the target's (none for a workspace's view
-        and a folder), its sequence 10000 past the greatest of his
-        undeleted favorites in the workspace (65535 for his first), and
-        answers 201; a folder whose name, in any case, another of his
+        and a folder), its sequence 10000 past the greatest of their
+        undeleted favorites in the workspace (65535 for their first), and
+        answers 201; a folder whose name, in any case, another of their
         undeleted folders in the workspace has answers
         navigation.favorite_folder_name_taken.
       security: [{bearer: []}]
@@ -289,7 +289,7 @@ paths:
               $ref: '#/components/schemas/FavoriteCreate'
       responses:
         '200':
-          description: The caller's favorite of the target, which he had already, as it is.
+          description: The caller's favorite of the target, which they had already, as it is.
           content:
             application/json:
               schema:
@@ -310,9 +310,9 @@ paths:
       tags: [navigation]
       summary: Move, place or rename a favorite
       description: >-
-        For its owner alone, while he is the workspace's admin or member. A
+        For its owner alone, while they are the workspace's admin or member. A
         favorite that does not exist or is deleted, another's, and one of a
-        workspace of which he is no longer an active member answer
+        workspace of which they are no longer an active member answer
         navigation.favorite_not_found; then a guest of the workspace,
         forbidden; then one whose target listFavorites would not list,
         navigation.favorite_not_found too: each the same answer as an id
@@ -327,7 +327,7 @@ paths:
         left out is kept. A change that leaves the favorite as it is, {}
         among them, writes nothing and answers it as it is; any other is
         written at one moment by the caller, and a folder's name, in any
-        case, that another of his undeleted folders in the workspace has
+        case, that another of their undeleted folders in the workspace has
         answers navigation.favorite_folder_name_taken, its own in another
         case not.
       security: [{bearer: []}]
@@ -352,7 +352,7 @@ paths:
       tags: [navigation]
       summary: Delete a favorite
       description: >-
-        For its owner alone, while he is the workspace's admin or member. A
+        For its owner alone, while they are the workspace's admin or member. A
         favorite updateFavorite would answer navigation.favorite_not_found
         answers it here too, in the same order; a guest of the workspace,
         forbidden. The favorite is then read again under the locks of its
@@ -380,19 +380,19 @@ paths:
         none of the two answers validation_failed, invalid_format on
         entity_type, before the target is looked at. Then a target that is
         not there, is deleted, is of a workspace of which the caller is not
-        an active member, or that he does not see answers its own
+        an active member, or that they do not see answers its own
         issue.not_found or project.not_found, the same answer as an id that
-        never was: a project he is not a member of, a workspace's admin
-        among them; a work item of such a project, or another's while he
-        sees only his own work items there. An archived target, a work item
+        never was: a project they are not a member of, a workspace's admin
+        among them; a work item of such a project, or another's while they
+        see only their own work items there. An archived target, a work item
         of an archived project and one in its project's intake are
         recorded. The same is decided again after the workspace's row and
-        the target's project's are locked, and then his visits in the
-        workspace are locked, so that his recordings there run one after
-        another. His visit of the target is written at one moment by him, a
-        new one or his visit of it revisited, its id and its creation kept;
-        either answers 204. Then those of his visits in the workspace past
-        the 20 latest, whether he sees their targets or not, are deleted
+        the target's project's are locked, and then their visits in the
+        workspace are locked, so that their recordings there run one after
+        another. Their visit of the target is written at one moment by them, a
+        new one or their visit of it revisited, its id and its creation kept;
+        either answers 204. Then those of their visits in the workspace past
+        the 20 latest, whether they see their targets or not, are deleted
         for good.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.not_found, project.not_found, server_busy]
@@ -418,10 +418,10 @@ paths:
         For the workspace's admins, members and guests: the caller's own recent
         visits in the workspace, of entity_type alone when it is given, the
         latest visit first, then by id, both descending; at most 20. Each of a
-        target he sees now, as recordRecentVisit decides, answered with its
+        target they see now, as recordRecentVisit decides, answered with its
         project and, a work item's, the work item as they are now; an archived
-        target is listed. A visit whose target he no longer sees is kept and not
-        listed, nor one of a work item in its project's intake until it is
+        target is listed. A visit whose target they no longer see is kept and
+        not listed, nor one of a work item in its project's intake until it is
         accepted; those not listed are left out before the 20 are taken. A kind
         none of the two answers validation_failed, invalid_format on
         entity_type, before the workspace is looked at; a workspace that does
@@ -688,8 +688,8 @@ components:
       enum: [project, cycle, module, view, folder]
     Favorite:
       description: >-
-        One of the caller's favorites in a workspace, which only he reads
-        and writes: of a target, answered with the target's name now and,
+        One of the caller's favorites in a workspace, which only they read
+        and write: of a target, answered with the target's name now and,
         a project's or a view's, its icon now, logo_props {} for a cycle and
         a module, which have none; or a folder, answered with its own name
         and logo_props {}.
@@ -808,8 +808,8 @@ components:
           format: uuid
     RecentVisit:
       description: >-
-        One of the caller's recent visits in a workspace, which only he
-        records and lists: his latest visit of a target, answered with the
+        One of the caller's recent visits in a workspace, which only they
+        record and list: their latest visit of a target, answered with the
         target as it is now.
       type: object
       additionalProperties: false
@@ -825,7 +825,7 @@ components:
           type: string
           format: uuid
         visited_at:
-          description: When he last visited the target.
+          description: When they last visited the target.
           type: string
           format: date-time
         project:

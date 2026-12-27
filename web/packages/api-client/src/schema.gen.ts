@@ -16,7 +16,7 @@ export interface paths {
         };
         /**
          * List the files prepared for a draft
-         * @description The files the caller prepared for one of his own drafts that the draft does not use yet: attachments not confirmed, and description images, confirmed or not. By id, ascending, a page at a time; read from the first page again to see one prepared meanwhile. A draft that does not exist, is deleted or is another account's answers asset.not_found, to the workspace's admins too.
+         * @description The files the caller prepared for one of their own drafts that the draft does not use yet: attachments not confirmed, and description images, confirmed or not. By id, ascending, a page at a time; read from the first page again to see one prepared meanwhile. A draft that does not exist, is deleted or is another account's answers asset.not_found, to the workspace's admins too.
          */
         get: operations["listDraftAssetPreparations"];
         put?: never;
@@ -38,7 +38,7 @@ export interface paths {
         put?: never;
         /**
          * Prepare an upload
-         * @description The first of three steps: prepare the file here, send its bytes with the request the answer gives (Upload), and confirm them with completeAsset. A caller prepares a file for what he may change: a work item, as updateIssue decides; a comment of his own; a new comment, where he may write one (createIssueComment); a draft of his own; his account; a workspace's logo, as updateWorkspace decides; a project's cover, as updateProject or createProject does. What he does not see answers asset.not_found. An archived project refuses it (project.archived), and so does an archived work item (issue.archived). For a work item still in its project's intake, only the project's admins and the one who submitted it may prepare one (forbidden), while the project's intake is turned on (issue.intake_disabled) and the work item is pending or snoozed (issue.intake_closed). Until something uses it, the file is the caller's alone, and one that nothing uses 7 days after it was prepared is deleted.
+         * @description The first of three steps: prepare the file here, send its bytes with the request the answer gives (Upload), and confirm them with completeAsset. A caller prepares a file for what they may change: a work item, as updateIssue decides; a comment of their own; a new comment, where they may write one (createIssueComment); a draft of their own; their account; a workspace's logo, as updateWorkspace decides; a project's cover, as updateProject or createProject does. What they do not see answers asset.not_found. An archived project refuses it (project.archived), and so does an archived work item (issue.archived). For a work item still in its project's intake, only the project's admins and the one who submitted it may prepare one (forbidden), while the project's intake is turned on (issue.intake_disabled) and the work item is pending or snoozed (issue.intake_closed). Until something uses it, the file is the caller's alone, and one that nothing uses 7 days after it was prepared is deleted.
          */
         post: operations["createAsset"];
         delete?: never;
@@ -111,7 +111,7 @@ export interface paths {
         put?: never;
         /**
          * Copy a file
-         * @description Makes a new file of the bytes of one the caller may read (getAsset), for a purpose and a scope he may prepare a file for (createAsset). It needs no upload: the new file is uploaded, and attached or waiting to be used as after completeAsset. The source is looked at first; one not confirmed answers asset.not_uploaded. Every request makes a new file: one sent again because its answer was lost makes a second. An archived project refuses it (project.archived), and so does an archived work item (issue.archived). For a work item still in its project's intake, only the project's admins and the one who submitted it may copy one to it (forbidden), while the project's intake is turned on (issue.intake_disabled) and the work item is pending or snoozed (issue.intake_closed).
+         * @description Makes a new file of the bytes of one the caller may read (getAsset), for a purpose and a scope they may prepare a file for (createAsset). It needs no upload: the new file is uploaded, and attached or waiting to be used as after completeAsset. The source is looked at first; one not confirmed answers asset.not_uploaded. Every request makes a new file: one sent again because its answer was lost makes a second. An archived project refuses it (project.archived), and so does an archived work item (issue.archived). For a work item still in its project's intake, only the project's admins and the one who submitted it may copy one to it (forbidden), while the project's intake is turned on (issue.intake_disabled) and the work item is pending or snoozed (issue.intake_closed).
          */
         post: operations["duplicateAsset"];
         delete?: never;
@@ -485,7 +485,7 @@ export interface paths {
         };
         /**
          * List a workspace's members
-         * @description Every membership of the workspace, those that ended too (is_active false), in the order they began, then by id, each with the member's public profile. For any active member. The addresses are shown to admins and members; to a guest every address is null, his own too. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. The whole collection at once: collections are not paginated.
+         * @description Every membership of the workspace, those that ended too (is_active false), in the order they began, then by id, each with the member's public profile. For any active member. The addresses are shown to admins and members; to a guest every address is null, their own too. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. The whole collection at once: collections are not paginated.
          */
         get: operations["listWorkspaceMembers"];
         put?: never;
@@ -510,7 +510,7 @@ export interface paths {
         put?: never;
         /**
          * Leave a workspace
-         * @description Every active member leaves a workspace himself. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. Its only active admin is refused workspace.sole_admin, also when he is its only member: he makes another member an admin first. The workspace's pending invitation to his address is deleted, so that he needs a new one to come back; a declined one stays. His membership ends, its row kept, and so do his memberships of the workspace's projects, all at the same moment, in one transaction. Were he the only active admin of a project of the workspace that has other active members, project.sole_admin, and nothing changes.
+         * @description Every active member leaves a workspace themselves. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. Its only active admin is refused workspace.sole_admin, also when they are its only member: they make another member an admin first. The workspace's pending invitation to their address is deleted, so that they need a new one to come back; a declined one stays. Their membership ends, its row kept, and so do their memberships of the workspace's projects, all at the same moment, in one transaction. Were they the only active admin of a project of the workspace that has other active members, project.sole_admin, and nothing changes.
          */
         post: operations["leaveWorkspace"];
         delete?: never;
@@ -561,14 +561,14 @@ export interface paths {
         post?: never;
         /**
          * Remove a member
-         * @description For the workspace's admins. A membership that does not exist or is deleted, or whose workspace the caller cannot see, answers workspace.member_not_found; a member or a guest, forbidden, whatever the membership. To a caller who may remove members, a membership that has ended answers workspace.member_not_found, and his own workspace.own_membership: one leaves a workspace through leaveWorkspace. The workspace's pending invitation to the member's address is deleted, so that he needs a new one to come back; a declined one stays. His membership ends, its row kept, and so do his memberships of the workspace's projects, all at the same moment, in one transaction. Were he the only active admin of a project of the workspace that has other active members, project.sole_admin, and nothing changes.
+         * @description For the workspace's admins. A membership that does not exist or is deleted, or whose workspace the caller cannot see, answers workspace.member_not_found; a member or a guest, forbidden, whatever the membership. To a caller who may remove members, a membership that has ended answers workspace.member_not_found, and their own workspace.own_membership: one leaves a workspace through leaveWorkspace. The workspace's pending invitation to the member's address is deleted, so that they need a new one to come back; a declined one stays. Their membership ends, its row kept, and so do their memberships of the workspace's projects, all at the same moment, in one transaction. Were they the only active admin of a project of the workspace that has other active members, project.sole_admin, and nothing changes.
          */
         delete: operations["removeWorkspaceMember"];
         options?: never;
         head?: never;
         /**
          * Change a member's role
-         * @description For the workspace's admins. The role is checked first (validation_failed). A membership that does not exist or is deleted, or whose workspace the caller cannot see, answers workspace.member_not_found; a member or a guest, forbidden, whatever the membership. To a caller who may change roles, a membership that has ended answers workspace.member_not_found, and his own workspace.own_membership: nobody changes his own role. The role is decided after the workspace row is locked, so of two admins who demote each other at once only the first succeeds and the workspace keeps an admin. A change to guest also makes the member a guest in every project of the workspace he has a membership of, ended ones too, in the same transaction.
+         * @description For the workspace's admins. The role is checked first (validation_failed). A membership that does not exist or is deleted, or whose workspace the caller cannot see, answers workspace.member_not_found; a member or a guest, forbidden, whatever the membership. To a caller who may change roles, a membership that has ended answers workspace.member_not_found, and their own workspace.own_membership: nobody changes their own role. The role is decided after the workspace row is locked, so of two admins who demote each other at once only the first succeeds and the workspace keeps an admin. A change to guest also makes the member a guest in every project of the workspace they have a membership of, ended ones too, in the same transaction.
          */
         patch: operations["updateWorkspaceMember"];
         trace?: never;
@@ -618,7 +618,7 @@ export interface paths {
         put?: never;
         /**
          * Accept an invitation to one's own address
-         * @description For the account the invitation was sent to: its address, as it is when the request runs, must be the invitation's; another answers workspace.invitation_email_mismatch, which does not say whose, and nothing changes. The caller becomes a member with the invitation's role, or a former member has his membership back with it; an active member stays as he is, his role too, and only the invitation is used. The invitation is then accepted and deleted: its link stops working. A token that is not the invitation's, and an invitation that does not exist, is deleted or accepted, answer the same workspace.invitation_not_found; a declined one, workspace.invitation_responded. An account deactivated meanwhile answers unauthorized. The answer is the workspace, with the caller's role in it. A former member whose membership comes back as a guest is also made a guest in every project of the workspace he has a membership of, ended ones too, in the same transaction.
+         * @description For the account the invitation was sent to: its address, as it is when the request runs, must be the invitation's; another answers workspace.invitation_email_mismatch, which does not say whose, and nothing changes. The caller becomes a member with the invitation's role, or a former member has their membership back with it; an active member stays as they are, their role too, and only the invitation is used. The invitation is then accepted and deleted: its link stops working. A token that is not the invitation's, and an invitation that does not exist, is deleted or accepted, answer the same workspace.invitation_not_found; a declined one, workspace.invitation_responded. An account deactivated meanwhile answers unauthorized. The answer is the workspace, with the caller's role in it. A former member whose membership comes back as a guest is also made a guest in every project of the workspace they have a membership of, ended ones too, in the same transaction.
          */
         post: operations["acceptWorkspaceInvitation"];
         delete?: never;
@@ -712,7 +712,7 @@ export interface paths {
         };
         /**
          * List a workspace's projects that the caller sees
-         * @description The workspace's projects that the caller sees, each as he sees it: every one, to its admins; to its members, the public ones and those they are members of; to its guests, those they are members of. The archived projects are left out, unless archived is true, which lists them alone. By each project's place in the caller's sidebar, the projects without a place in it last, then by name. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. The whole collection at once: collections are not paginated.
+         * @description The workspace's projects that the caller sees, each as they see it: every one, to its admins; to its members, the public ones and those they are members of; to its guests, those they are members of. The archived projects are left out, unless archived is true, which lists them alone. By each project's place in the caller's sidebar, the projects without a place in it last, then by name. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. The whole collection at once: collections are not paginated.
          */
         get: operations["listProjects"];
         put?: never;
@@ -764,21 +764,21 @@ export interface paths {
         };
         /**
          * Read a project
-         * @description For whoever sees the project: its active members, the workspace's admins, and for a public project the workspace's members too; a caller who is not its member reads it with member_role and sort_order null. An archived project is read as any other, with its archived_at. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; so does one whose workspace he is not an active member of.
+         * @description For whoever sees the project: its active members, the workspace's admins, and for a public project the workspace's members too; a caller who is not its member reads it with member_role and sort_order null. An archived project is read as any other, with its archived_at. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; so does one whose workspace they are not an active member of.
          */
         get: operations["getProject"];
         put?: never;
         post?: never;
         /**
          * Delete a project
-         * @description For the project's admins, and its members who are the workspace's admins; an archived project is deleted as any other. The project is deleted with all it has, its memberships, states, labels, work items and drafts among it, by the caller at the moment of the request. None of it can be read any more once the request is answered, and its name and identifier are free again in the workspace; the work items and the drafts are deleted in the background after it. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but may not delete, forbidden. The role is decided after the project row is locked.
+         * @description For the project's admins, and its members who are the workspace's admins; an archived project is deleted as any other. The project is deleted with all it has, its memberships, states, labels, work items and drafts among it, by the caller at the moment of the request. None of it can be read any more once the request is answered, and its name and identifier are free again in the workspace; the work items and the drafts are deleted in the background after it. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but may not delete, forbidden. The role is decided after the project row is locked.
          */
         delete: operations["deleteProject"];
         options?: never;
         head?: never;
         /**
          * Change a project
-         * @description For the project's admins, and its members who are the workspace's admins. The fields given change and the others stay; the values follow createProject's rules, and archive_in is 0–12 (validation_failed), checked before the project is looked at. An archived project cannot be changed (project.archived): unarchive it first. The lead and the default assignee, null to clear either, must be active members of the project who are not its guests (project_lead_id, default_assignee_id not_allowed), which is checked after the caller's role. Neither the name nor the identifier may be another undeleted project's of the workspace (project.name_taken, project.identifier_taken). A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but may not change, forbidden. The role is decided after the project row is locked, so a caller demoted meanwhile is refused.
+         * @description For the project's admins, and its members who are the workspace's admins. The fields given change and the others stay; the values follow createProject's rules, and archive_in is 0–12 (validation_failed), checked before the project is looked at. An archived project cannot be changed (project.archived): unarchive it first. The lead and the default assignee, null to clear either, must be active members of the project who are not its guests (project_lead_id, default_assignee_id not_allowed), which is checked after the caller's role. Neither the name nor the identifier may be another undeleted project's of the workspace (project.name_taken, project.identifier_taken). A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but may not change, forbidden. The role is decided after the project row is locked, so a caller demoted meanwhile is refused.
          */
         patch: operations["updateProject"];
         trace?: never;
@@ -797,7 +797,7 @@ export interface paths {
         put?: never;
         /**
          * Archive a project
-         * @description For the project's admins, and its members who are the workspace's admins. The project is archived as of the request: listProjects lists it among the archived ones, and until it is unarchived updateProject refuses it (project.archived). Work-item mutations also enforce their project.archived checks. Deleting the project, changing one's display settings in it, adding members to it and joining it work as on any project. An archived project archived again takes the new time. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but may not archive, forbidden. The role is decided after the project row is locked.
+         * @description For the project's admins, and its members who are the workspace's admins. The project is archived as of the request: listProjects lists it among the archived ones, and until it is unarchived updateProject refuses it (project.archived). Work-item mutations also enforce their project.archived checks. Deleting the project, changing one's display settings in it, adding members to it and joining it work as on any project. An archived project archived again takes the new time. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but may not archive, forbidden. The role is decided after the project row is locked.
          */
         post: operations["archiveProject"];
         delete?: never;
@@ -820,7 +820,7 @@ export interface paths {
         put?: never;
         /**
          * Unarchive a project
-         * @description For the project's admins, and its members who are the workspace's admins. The project is no longer archived (archived_at null), and can be changed again; one that is not archived stays so. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but may not unarchive, forbidden. The role is decided after the project row is locked.
+         * @description For the project's admins, and its members who are the workspace's admins. The project is no longer archived (archived_at null), and can be changed again; one that is not archived stays so. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but may not unarchive, forbidden. The role is decided after the project row is locked.
          */
         post: operations["unarchiveProject"];
         delete?: never;
@@ -843,7 +843,7 @@ export interface paths {
         put?: never;
         /**
          * Join a project
-         * @description For the workspace's admins and members who see the project: its admins join any project, its members a public one. The caller becomes its member with his workspace role; one who was its member before has his membership back, with the lesser of the role it had and his workspace role. He is given display settings in the project unless he has them. One who is an active member already is left as he is. An archived project is joined as any other. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; a workspace guest who sees it, as its member, forbidden.
+         * @description For the workspace's admins and members who see the project: its admins join any project, its members a public one. The caller becomes its member with their workspace role; one who was its member before has their membership back, with the lesser of the role it had and their workspace role. They are given display settings in the project unless they have them. One who is an active member already is left as they are. An archived project is joined as any other. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; a workspace guest who sees it, as its member, forbidden.
          */
         post: operations["joinProject"];
         delete?: never;
@@ -866,7 +866,7 @@ export interface paths {
         put?: never;
         /**
          * Leave a project
-         * @description Every active member of the project leaves it himself. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but is not a member of, forbidden. Its only active admin is refused project.sole_admin, also when he is its only member: the project gets another admin first, or is deleted. A member who is a workspace admin but no admin of the project leaves as any member. His membership ends, its row and its role kept, at the moment of the request; his display settings in the project stay. An archived project is left as any other. The role is decided after the workspace and project rows are locked.
+         * @description Every active member of the project leaves it themselves. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but are not a member of, forbidden. Its only active admin is refused project.sole_admin, also when they are its only member: the project gets another admin first, or is deleted. A member who is a workspace admin but no admin of the project leaves as any member. Their membership ends, its row and its role kept, at the moment of the request; their display settings in the project stay. An archived project is left as any other. The role is decided after the workspace and project rows are locked.
          */
         post: operations["leaveProject"];
         delete?: never;
@@ -887,13 +887,13 @@ export interface paths {
         };
         /**
          * List a project's members
-         * @description For the project's active members: its active members, each with his role in it, in the order they became members. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but is not a member of, forbidden.
+         * @description For the project's active members: its active members, each with their role in it, in the order they became members. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but are not a member of, forbidden.
          */
         get: operations["listProjectMembers"];
         put?: never;
         /**
          * Add workspace members to a project
-         * @description For the project's admins, and its members who are the workspace's admins. Adds 1–100 accounts, each an active member of the workspace, with the role given: a workspace admin as an admin (20), a workspace guest as a guest (5), a workspace member as any of the three. One who was a member of the project before has his membership back, with the role given. Each is given display settings in the project, the project first in his sidebar, unless he has them. Refused from the request alone, before the project is looked at (validation_failed): no account, or more than 100 (members too_short, too_long; more than 100 is the one problem named), an account named twice (members[i].member_id duplicate), and a role not one of the three (members[i].role invalid_format). Then, after the caller's role, so that who may not add learns nothing of the accounts, refused each by its place in members (validation_failed): an account that is not an active member of the workspace (member_id not_allowed), one that is an active member of the project already (member_id duplicate), and a role his workspace role does not allow (role not_allowed). An archived project's members are added as any other's. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but may not add to, forbidden.
+         * @description For the project's admins, and its members who are the workspace's admins. Adds 1–100 accounts, each an active member of the workspace, with the role given: a workspace admin as an admin (20), a workspace guest as a guest (5), a workspace member as any of the three. One who was a member of the project before has their membership back, with the role given. Each is given display settings in the project, the project first in their sidebar, unless they have them. Refused from the request alone, before the project is looked at (validation_failed): no account, or more than 100 (members too_short, too_long; more than 100 is the one problem named), an account named twice (members[i].member_id duplicate), and a role not one of the three (members[i].role invalid_format). Then, after the caller's role, so that who may not add learns nothing of the accounts, refused each by its place in members (validation_failed): an account that is not an active member of the workspace (member_id not_allowed), one that is an active member of the project already (member_id duplicate), and a role their workspace role does not allow (role not_allowed). An archived project's members are added as any other's. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but may not add to, forbidden.
          */
         post: operations["addProjectMembers"];
         delete?: never;
@@ -917,14 +917,14 @@ export interface paths {
         post?: never;
         /**
          * Remove a member from a project
-         * @description For the project's admins, and its members who are the workspace's admins. A membership that does not exist or is deleted, or whose project the caller does not see, answers project.member_not_found; a caller who sees the project but may not remove its members, forbidden, whatever the membership. To a caller who may remove members, a membership that has ended answers project.member_not_found; his own, project.own_membership; and one whose role in the project is above his own, project.role_too_high, the workspace's admins included. The membership ends, its row and its role kept, at the moment of the request, by the caller; the member's display settings in the project stay. An archived project's members are removed as any other's. The role is decided after the workspace and project rows are locked.
+         * @description For the project's admins, and its members who are the workspace's admins. A membership that does not exist or is deleted, or whose project the caller does not see, answers project.member_not_found; a caller who sees the project but may not remove its members, forbidden, whatever the membership. To a caller who may remove members, a membership that has ended answers project.member_not_found; their own, project.own_membership; and one whose role in the project is above their own, project.role_too_high, the workspace's admins included. The membership ends, its row and its role kept, at the moment of the request, by the caller; the member's display settings in the project stay. An archived project's members are removed as any other's. The role is decided after the workspace and project rows are locked.
          */
         delete: operations["removeProjectMember"];
         options?: never;
         head?: never;
         /**
          * Change a project member's role
-         * @description For the project's admins, and its members who are the workspace's admins. The role is checked first (validation_failed). A membership that does not exist or is deleted, or whose project the caller does not see, answers project.member_not_found; a caller who sees the project but may not change roles in it, forbidden, whatever the membership. To a caller who may change roles, a membership that has ended answers project.member_not_found. One who is not a workspace admin cannot change his own role (project.own_membership), nor the role of a member whose role is not below his own, nor give a role that is not below his own (project.role_too_high): through this operation a project admin who is not a workspace admin makes nobody an admin and changes no admin's role. The rule is this operation's alone: addProjectMembers has none, so he can still add a workspace member as an admin, or remove a member whose role is not above his own and add him back with any role his workspace role allows. A workspace guest's role stays a guest's, whoever changes it (validation_failed, role not_allowed). An archived project's members have their roles changed as any other's. The role is decided after the workspace and project rows are locked.
+         * @description For the project's admins, and its members who are the workspace's admins. The role is checked first (validation_failed). A membership that does not exist or is deleted, or whose project the caller does not see, answers project.member_not_found; a caller who sees the project but may not change roles in it, forbidden, whatever the membership. To a caller who may change roles, a membership that has ended answers project.member_not_found. One who is not a workspace admin cannot change their own role (project.own_membership), nor the role of a member whose role is not below their own, nor give a role that is not below their own (project.role_too_high): through this operation a project admin who is not a workspace admin makes nobody an admin and changes no admin's role. The rule is this operation's alone: addProjectMembers has none, so they can still add a workspace member as an admin, or remove a member whose role is not above their own and add them back with any role their workspace role allows. A workspace guest's role stays a guest's, whoever changes it (validation_failed, role not_allowed). An archived project's members have their roles changed as any other's. The role is decided after the workspace and project rows are locked.
          */
         patch: operations["updateProjectMember"];
         trace?: never;
@@ -941,13 +941,13 @@ export interface paths {
         };
         /**
          * List a project's states
-         * @description For the project's active members: its states, by sequence, the lowest first, then by id. The intake's triage state is none of them. An archived project's states are listed as any other's, to its active members. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but is not a member of, forbidden. The whole collection at once: collections are not paginated.
+         * @description For the project's active members: its states, by sequence, the lowest first, then by id. The intake's triage state is none of them. An archived project's states are listed as any other's, to its active members. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but are not a member of, forbidden. The whole collection at once: collections are not paginated.
          */
         get: operations["listStates"];
         put?: never;
         /**
          * Create a state in a project
-         * @description For the project's admins, and its members who are the workspace's admins; an archived project's states are created as any other's. The name and the color have 1–255 characters, not blank, without NUL; the group is one of the five, and triage is refused (group not_allowed): the intake's state is not made here; the description has no NUL (validation_failed). The values are checked before the project is looked at. The new state comes after the project's others: its sequence is the greatest of theirs, the intake's triage state's left out, plus 15000, or 65535 when the project has none. It is not the default. Its name may not be another undeleted state's of the project, the intake's triage state's too, compared as written (project.state_name_taken). A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but may not change, forbidden. The role is decided after the workspace and project rows are locked.
+         * @description For the project's admins, and its members who are the workspace's admins; an archived project's states are created as any other's. The name and the color have 1–255 characters, not blank, without NUL; the group is one of the five, and triage is refused (group not_allowed): the intake's state is not made here; the description has no NUL (validation_failed). The values are checked before the project is looked at. The new state comes after the project's others: its sequence is the greatest of theirs, the intake's triage state's left out, plus 15000, or 65535 when the project has none. It is not the default. Its name may not be another undeleted state's of the project, the intake's triage state's too, compared as written (project.state_name_taken). A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but may not change, forbidden. The role is decided after the workspace and project rows are locked.
          */
         post: operations["createState"];
         delete?: never;
@@ -1064,13 +1064,13 @@ export interface paths {
         };
         /**
          * List a project's labels
-         * @description For the project's active members: its labels, those at the top and those under them alike, by sort order, the lowest first, then by id; an archived project's as any other's. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but is not a member of, forbidden. The whole collection at once: collections are not paginated.
+         * @description For the project's active members: its labels, those at the top and those under them alike, by sort order, the lowest first, then by id; an archived project's as any other's. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but are not a member of, forbidden. The whole collection at once: collections are not paginated.
          */
         get: operations["listLabels"];
         put?: never;
         /**
          * Create a label in a project
-         * @description For the project's admins, and its members who are the workspace's admins; an archived project's labels are created as any other's. The name has 1–255 characters, not blank, without NUL; the color has at most 255, without NUL, and is empty when it is left out (validation_failed). The values are checked before the project is looked at. The parent, when it is given, is a label of the project at the top, not one under another: labels have two levels (parent_id not_allowed). The new label comes after the project's others: its sort order is the greatest of theirs plus 10000, or 65535 when the project has none; updateLabel moves it. The name may not be another undeleted label's of the project, in any case (project.label_name_taken). A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but may not change, forbidden. The role is decided after the workspace and project rows are locked, and the parent is checked after it.
+         * @description For the project's admins, and its members who are the workspace's admins; an archived project's labels are created as any other's. The name has 1–255 characters, not blank, without NUL; the color has at most 255, without NUL, and is empty when it is left out (validation_failed). The values are checked before the project is looked at. The parent, when it is given, is a label of the project at the top, not one under another: labels have two levels (parent_id not_allowed). The new label comes after the project's others: its sort order is the greatest of theirs plus 10000, or 65535 when the project has none; updateLabel moves it. The name may not be another undeleted label's of the project, in any case (project.label_name_taken). A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but may not change, forbidden. The role is decided after the workspace and project rows are locked, and the parent is checked after it.
          */
         post: operations["createLabel"];
         delete?: never;
@@ -1118,7 +1118,7 @@ export interface paths {
         };
         /**
          * Search a workspace's work items
-         * @description For the workspace's admins, members and guests: the work items that match q, in the projects the caller is a member of, archived ones aside; a guest who sees only his own work items finds those alone. Archived work items and those in their project's intake (IssueDetail.intake) are not found. First comes the work item with the identifier q, then those with the number q, then those whose name has q in it, the most similar first; without q, the latest updated first. With `for` and issue_id, only the work items that can be picked for that one. It answers at most limit of them, and has no pages. An issue_id that is archived, in its project's intake or that the caller does not see answers issue.not_found.
+         * @description For the workspace's admins, members and guests: the work items that match q, in the projects the caller is a member of, archived ones aside; a guest who sees only their own work items finds those alone. Archived work items and those in their project's intake (IssueDetail.intake) are not found. First comes the work item with the identifier q, then those with the number q, then those whose name has q in it, the most similar first; without q, the latest updated first. With `for` and issue_id, only the work items that can be picked for that one. It answers at most limit of them, and has no pages. An issue_id that is archived, in its project's intake or that the caller does not see answers issue.not_found.
          */
         get: operations["searchIssues"];
         put?: never;
@@ -1286,14 +1286,14 @@ export interface paths {
             path: {
                 /** @description A workspace's slug, as in the web app's address. */
                 slug: components["parameters"]["Slug"];
-                /** @description The member's account id (MemberUser.id), not the id of his membership. */
+                /** @description The member's account id (MemberUser.id), not the id of their membership. */
                 user_id: string;
             };
             cookie?: never;
         };
         /**
          * List the work items of a workspace's member
-         * @description The work items a member of the workspace is assigned to, created or subscribes to (relation), for the workspace's admins and members; a guest is forbidden. They are those the caller sees: in the projects he is himself a member of, archived ones aside, and as a guest who sees only his own work items, those he created. Archived work items and those in their project's intake are left out. One who left the workspace can still be asked for; an account that never was its member answers workspace.member_not_found. Values of one filter are alternatives, and every filter given must hold. A value a filter does not take answers validation_failed, not_allowed on the filter. With group_by the answer has groups, each with its first page. To read on in one, send the same query again with its key as group_key and its next_cursor as cursor: the answer is then one flat page (IssueListPage).
+         * @description The work items a member of the workspace is assigned to, created or subscribes to (relation), for the workspace's admins and members; a guest is forbidden. They are those the caller sees: in the projects they are themselves a member of, archived ones aside, and as a guest who sees only their own work items, those they created. Archived work items and those in their project's intake are left out. One who left the workspace can still be asked for; an account that never was its member answers workspace.member_not_found. Values of one filter are alternatives, and every filter given must hold. A value a filter does not take answers validation_failed, not_allowed on the filter. With group_by the answer has groups, each with its first page. To read on in one, send the same query again with its key as group_key and its next_cursor as cursor: the answer is then one flat page (IssueListPage).
          */
         get: operations["listMemberIssues"];
         put?: never;
@@ -1316,7 +1316,7 @@ export interface paths {
         };
         /**
          * List the work items of a workspace's projects
-         * @description The work items of all the workspace's projects the caller is a member of, archived ones aside, for the workspace's admins, members and guests; in a project where he is a guest who sees only his own work items, those he created. The workspace's admins see no more projects here than those, and a public project is not added. Archived work items and those in their project's intake are left out. Values of one filter are alternatives, and every filter given must hold. A value a filter does not take answers validation_failed, not_allowed on the filter. The answer is always one flat page.
+         * @description The work items of all the workspace's projects the caller is a member of, archived ones aside, for the workspace's admins, members and guests; in a project where they are a guest who sees only their own work items, those they created. The workspace's admins see no more projects here than those, and a public project is not added. Archived work items and those in their project's intake are left out. Values of one filter are alternatives, and every filter given must hold. A value a filter does not take answers validation_failed, not_allowed on the filter. The answer is always one flat page.
          */
         get: operations["listWorkspaceIssues"];
         put?: never;
@@ -1339,13 +1339,13 @@ export interface paths {
         };
         /**
          * List a project's work items
-         * @description The project's work items, for its admins, members and guests; a guest of a project that does not show its guests every work item (guest_view_all_features false) lists those he created. An archived project's are listed as any other's. The archived work items are listed with archived=true alone, for the project's admins and members (forbidden to its guests); those in the project's intake, by listIntakeIssues alone. Values of one filter are alternatives, and every filter given must hold. A value a filter does not take answers validation_failed, not_allowed on the filter. With group_by the answer has groups, each with its first page; with sub_group_by too, each group has lanes, each with its first page. To read on in one, send the same query again with its key as group_key, a lane's as sub_group_key too, and its next_cursor as cursor: the answer is then one flat page (IssueListPage).
+         * @description The project's work items, for its admins, members and guests; a guest of a project that does not show its guests every work item (guest_view_all_features false) lists those they created. An archived project's are listed as any other's. The archived work items are listed with archived=true alone, for the project's admins and members (forbidden to its guests); those in the project's intake, by listIntakeIssues alone. Values of one filter are alternatives, and every filter given must hold. A value a filter does not take answers validation_failed, not_allowed on the filter. With group_by the answer has groups, each with its first page; with sub_group_by too, each group has lanes, each with its first page. To read on in one, send the same query again with its key as group_key, a lane's as sub_group_key too, and its next_cursor as cursor: the answer is then one flat page (IssueListPage).
          */
         get: operations["listIssues"];
         put?: never;
         /**
          * Create a work item in a project
-         * @description For the project's admins and members; not in an archived project (project.archived). The name, without the white space around it, has 1–255 characters, without NUL, and is stored so; at most 100 assignees and 100 labels, each named once; the start date not after the target date (validation_failed), checked before the project is looked at. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but may not create work items in, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. Then the state, when it is given, is one of the project's, not its triage state; each assignee is an active member of the project who is not its guest; each label is one of the project's; the parent, when it is given, is a work item of the project that is not archived, that the caller sees and that is not in the project's intake (validation_failed, every problem at once). A work item created in a cycle needs the project's cycles turned on (planning.cycles_disabled), then a cycle that is not archived (planning.archived); one that is not an undeleted cycle of the project is refused with the other problems (validation_failed, cycle_id); one that has ended on the day of the write in the project's time zone is refused last, after the description's images (planning.cycle_completed). A work item created in modules, at most 100, each named once (validation_failed, before the project is looked at), needs the project's modules turned on (planning.modules_disabled), after its cycles; then modules that are not archived (planning.archived); one that is not an undeleted module of the project is refused at its place in module_ids with the other problems (validation_failed, module_ids[i]). Left out, the state is the project's default, the priority none, and the assignee the project's default assignee while he is still an active member of it who is not its guest, else no one, and the work item is in no cycle and no module. The description of a new work item has no uploaded image: one is prepared for a work item that exists (createAsset), then put in by updateIssue; one in it answers asset.not_found. The work item takes the project's next number, never used again, also after a deletion; it comes after its state's work items, archived ones too: its sort order is their greatest plus 10000, or 65535 for the state's first; in a state of the completed group it is completed at its creation. The caller and the assignees subscribe to it; its activity says it was created, assigned to each assignee, added to its cycle, and added to each module. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
+         * @description For the project's admins and members; not in an archived project (project.archived). The name, without the white space around it, has 1–255 characters, without NUL, and is stored so; at most 100 assignees and 100 labels, each named once; the start date not after the target date (validation_failed), checked before the project is looked at. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but may not create work items in, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. Then the state, when it is given, is one of the project's, not its triage state; each assignee is an active member of the project who is not its guest; each label is one of the project's; the parent, when it is given, is a work item of the project that is not archived, that the caller sees and that is not in the project's intake (validation_failed, every problem at once). A work item created in a cycle needs the project's cycles turned on (planning.cycles_disabled), then a cycle that is not archived (planning.archived); one that is not an undeleted cycle of the project is refused with the other problems (validation_failed, cycle_id); one that has ended on the day of the write in the project's time zone is refused last, after the description's images (planning.cycle_completed). A work item created in modules, at most 100, each named once (validation_failed, before the project is looked at), needs the project's modules turned on (planning.modules_disabled), after its cycles; then modules that are not archived (planning.archived); one that is not an undeleted module of the project is refused at its place in module_ids with the other problems (validation_failed, module_ids[i]). Left out, the state is the project's default, the priority none, and the assignee the project's default assignee while they are still an active member of it who is not its guest, else no one, and the work item is in no cycle and no module. The description of a new work item has no uploaded image: one is prepared for a work item that exists (createAsset), then put in by updateIssue; one in it answers asset.not_found. The work item takes the project's next number, never used again, also after a deletion; it comes after its state's work items, archived ones too: its sort order is their greatest plus 10000, or 65535 for the state's first; in a state of the completed group it is completed at its creation. The caller and the assignees subscribe to it; its activity says it was created, assigned to each assignee, added to its cycle, and added to each module. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
          */
         post: operations["createIssue"];
         delete?: never;
@@ -1366,13 +1366,13 @@ export interface paths {
         };
         /**
          * List a project's intake
-         * @description For the project's admins, members and guests, the project archived or not, its intake turned on or off. The query is checked first: values of one filter are alternatives, and every filter given must hold; a value a filter does not take answers validation_failed, not_allowed on the filter. Then a project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but whose intake he may not read, forbidden. The work items listed are the project's undeleted ones with an intake row: pending, snoozed, declined and duplicate ones, in the project's triage state, and accepted ones, out of the intake into the project's work, archived ones too. A guest of a project that does not show its guests every work item (guest_view_all_features false) lists only those he created, none of no known creator. Each status is the one at the moment of the request: a snooze whose time has come is pending, filtered and shown so. The rows are in the order of order_by, -created_at when it is left out, work items of equal keys by their id the same way; total is the number the filters select, the cursor aside. Each row is the project list's (Issue), its sub-items counted and its parent shown as the caller sees them, with its intake row as the work item's detail shows it at the moment of the request (IssueDetail.intake).
+         * @description For the project's admins, members and guests, the project archived or not, its intake turned on or off. The query is checked first: values of one filter are alternatives, and every filter given must hold; a value a filter does not take answers validation_failed, not_allowed on the filter. Then a project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but whose intake they may not read, forbidden. The work items listed are the project's undeleted ones with an intake row: pending, snoozed, declined and duplicate ones, in the project's triage state, and accepted ones, out of the intake into the project's work, archived ones too. A guest of a project that does not show its guests every work item (guest_view_all_features false) lists only those they created, none of no known creator. Each status is the one at the moment of the request: a snooze whose time has come is pending, filtered and shown so. The rows are in the order of order_by, -created_at when it is left out, work items of equal keys by their id the same way; total is the number the filters select, the cursor aside. Each row is the project list's (Issue), its sub-items counted and its parent shown as the caller sees them, with its intake row as the work item's detail shows it at the moment of the request (IssueDetail.intake).
          */
         get: operations["listIntakeIssues"];
         put?: never;
         /**
          * Submit a work item to a project's intake
-         * @description For the project's admins, members and guests, while its intake is turned on. The body is createIssue's but for the state, the start date, the parent, the cycle and the modules, which a triage's acceptance leaves to the project: its values follow createIssue's rules (validation_failed), checked before the project is looked at. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but may not submit to, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. Then an archived project refuses it (project.archived), then a project whose intake is turned off (issue.intake_disabled), as the project locked reads it; then each assignee and each label, as createIssue checks them (validation_failed, every problem at once). Description images follow createIssue's rule (asset.not_found). The work item is created as createIssue creates it, with the project's next number, its default assignee, its subscribers, its activity and the notifications of its assignees and of those it mentions, but in the project's triage state: it is in the project's intake, out of the project's lists and of searches, and a write on it answers issue.in_triage, until a triage accepts it (triageIntakeIssue). With it, its intake row, pending, the caller's. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
+         * @description For the project's admins, members and guests, while its intake is turned on. The body is createIssue's but for the state, the start date, the parent, the cycle and the modules, which a triage's acceptance leaves to the project: its values follow createIssue's rules (validation_failed), checked before the project is looked at. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but may not submit to, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. Then an archived project refuses it (project.archived), then a project whose intake is turned off (issue.intake_disabled), as the project locked reads it; then each assignee and each label, as createIssue checks them (validation_failed, every problem at once). Description images follow createIssue's rule (asset.not_found). The work item is created as createIssue creates it, with the project's next number, its default assignee, its subscribers, its activity and the notifications of its assignees and of those it mentions, but in the project's triage state: it is in the project's intake, out of the project's lists and of searches, and a write on it answers issue.in_triage, until a triage accepts it (triageIntakeIssue). With it, its intake row, pending, the caller's. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
          */
         post: operations["submitIntakeIssue"];
         delete?: never;
@@ -1395,7 +1395,7 @@ export interface paths {
         put?: never;
         /**
          * Triage a work item of a project's intake
-         * @description For the project's admins, and the workspace's admins who are members of the project. Refused from the request alone, before the work item is looked at (validation_failed): a status that is none of the five (status invalid_format, the one problem then); snoozed_till left out for snoozed (required) or given for another status (not_allowed); duplicate_to_id the same for duplicate. A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.intake_not_found, whatever his role may do; one whose project he sees but whose intake he may not triage, forbidden; then one without an intake row, never submitted, issue.intake_not_found again, the same answer; each before the project is locked, and with the project locked the role and the intake row are decided again. Then an archived project refuses it (project.archived), then a project whose intake is turned off (issue.intake_disabled), as the project locked reads it. The status moves from the intake row's status at the moment of the request, a snooze whose time has come being pending: from pending to snoozed, accepted, declined or duplicate; from snoozed to any of the five, snoozed with another time, or pending to end the snooze; never from accepted, declined or duplicate (issue.intake_transition_not_allowed, pending to pending too, and a request repeated once it moved). Then snoozed_till, at the microsecond, is after the moment of the request (snoozed_till must_be_future); duplicate_to_id names another work item of the project, archived or not, that the caller sees and that is not in the project's intake (duplicate_to_id not_allowed, the one answer whatever it is not). The intake row takes the status, and the time or the work item it is given; the activity of the work item says its intake status moved, from the status at the moment to the new one, and names no work item. An acceptance then moves the work item to the project's default state as updateIssue would, its activity after the triage's: it is completed in a state of the completed group, its subscribers are notified, and it is out of the intake, in the project's lists and searches, changed as any other. Any other triage changes no work item and notifies no one. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
+         * @description For the project's admins, and the workspace's admins who are members of the project. Refused from the request alone, before the work item is looked at (validation_failed): a status that is none of the five (status invalid_format, the one problem then); snoozed_till left out for snoozed (required) or given for another status (not_allowed); duplicate_to_id the same for duplicate. A work item that does not exist, is deleted, whose project the caller does not see, or that they did not create as a guest who sees only their own (getIssue) answers issue.intake_not_found, whatever their role may do; one whose project they see but whose intake they may not triage, forbidden; then one without an intake row, never submitted, issue.intake_not_found again, the same answer; each before the project is locked, and with the project locked the role and the intake row are decided again. Then an archived project refuses it (project.archived), then a project whose intake is turned off (issue.intake_disabled), as the project locked reads it. The status moves from the intake row's status at the moment of the request, a snooze whose time has come being pending: from pending to snoozed, accepted, declined or duplicate; from snoozed to any of the five, snoozed with another time, or pending to end the snooze; never from accepted, declined or duplicate (issue.intake_transition_not_allowed, pending to pending too, and a request repeated once it moved). Then snoozed_till, at the microsecond, is after the moment of the request (snoozed_till must_be_future); duplicate_to_id names another work item of the project, archived or not, that the caller sees and that is not in the project's intake (duplicate_to_id not_allowed, the one answer whatever it is not). The intake row takes the status, and the time or the work item it is given; the activity of the work item says its intake status moved, from the status at the moment to the new one, and names no work item. An acceptance then moves the work item to the project's default state as updateIssue would, its activity after the triage's: it is completed in a state of the completed group, its subscribers are notified, and it is out of the intake, in the project's lists and searches, changed as any other. Any other triage changes no work item and notifies no one. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
          */
         post: operations["triageIntakeIssue"];
         delete?: never;
@@ -1419,14 +1419,14 @@ export interface paths {
         post?: never;
         /**
          * Delete a work item of a project's intake
-         * @description For the project's admins, and for the member of it who submitted the work item, which he created (created_by_id), while he is an admin or a member of the project; whatever its intake row's status. A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.intake_not_found, whatever his role may do; one whose project he sees but that he may not delete, forbidden, one he did not submit too; then one without an intake row, never submitted, issue.intake_not_found again, the same answer; each before the project is locked, and with the project locked the role and the intake row are decided again. Then an archived project refuses it (project.archived), then a project whose intake is turned off (issue.intake_disabled), as the project locked reads it. A work item whose intake row is pending, snoozed, declined or duplicate is deleted as deleteIssue deletes one, its intake row with it: it and each work item under it, however deep, archived ones too, with their assignees, labels, relations, subscribers and activity, by the caller at one moment; their numbers are not used again. An accepted one, out of the intake into the project's work, archived or not, stays as it is: its intake row alone is deleted, by the caller, and it is listed in the intake no more. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
+         * @description For the project's admins, and for the member of it who submitted the work item, which they created (created_by_id), while they are an admin or a member of the project; whatever its intake row's status. A work item that does not exist, is deleted, whose project the caller does not see, or that they did not create as a guest who sees only their own (getIssue) answers issue.intake_not_found, whatever their role may do; one whose project they see but that they may not delete, forbidden, one they did not submit too; then one without an intake row, never submitted, issue.intake_not_found again, the same answer; each before the project is locked, and with the project locked the role and the intake row are decided again. Then an archived project refuses it (project.archived), then a project whose intake is turned off (issue.intake_disabled), as the project locked reads it. A work item whose intake row is pending, snoozed, declined or duplicate is deleted as deleteIssue deletes one, its intake row with it: it and each work item under it, however deep, archived ones too, with their assignees, labels, relations, subscribers and activity, by the caller at one moment; their numbers are not used again. An accepted one, out of the intake into the project's work, archived or not, stays as it is: its intake row alone is deleted, by the caller, and it is listed in the intake no more. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
          */
         delete: operations["deleteIntakeIssue"];
         options?: never;
         head?: never;
         /**
          * Change a work item of a project's intake
-         * @description For the project's admins, and for the member or guest who submitted the work item, which he created (created_by_id): one of no known creator has no submitter. A guest changes its name and its description alone. The fields given change and the others stay; a list given is the work item's new list, empty for none, and add_label_ids, remove_label_ids and their like for the assignees change the list as it is when the change is made. The values follow updateIssue's rules (validation_failed), checked before the work item is looked at. A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.intake_not_found, whatever his role may do; one whose project he sees but whose intake he may not change, forbidden; then one without an intake row, never submitted, issue.intake_not_found again, the same answer; then, but for the project's admins, one the caller did not submit, forbidden, and a guest's field but the name and the description, forbidden, given even as it is; each before the project is locked, and with the project locked the role, the intake row and the submitter are decided again. Then an archived project refuses it (project.archived), then a project whose intake is turned off (issue.intake_disabled), as the project locked reads it; then a work item whose intake row is stored accepted, declined or duplicate (issue.intake_closed): pending and snoozed ones are changed, a snooze whose time has come too. Then each account the work item is newly assigned to, each label added and the description's images, as updateIssue checks them (validation_failed, asset.not_found, asset.not_uploaded). A change that changes nothing writes nothing, and the work item is answered as it is. Otherwise it is changed last by the caller, with the activity, the subscriptions, the notifications and the description versions updateIssue writes; it stays in the intake, its intake row as it was. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
+         * @description For the project's admins, and for the member or guest who submitted the work item, which they created (created_by_id): one of no known creator has no submitter. A guest changes its name and its description alone. The fields given change and the others stay; a list given is the work item's new list, empty for none, and add_label_ids, remove_label_ids and their like for the assignees change the list as it is when the change is made. The values follow updateIssue's rules (validation_failed), checked before the work item is looked at. A work item that does not exist, is deleted, whose project the caller does not see, or that they did not create as a guest who sees only their own (getIssue) answers issue.intake_not_found, whatever their role may do; one whose project they see but whose intake they may not change, forbidden; then one without an intake row, never submitted, issue.intake_not_found again, the same answer; then, but for the project's admins, one the caller did not submit, forbidden, and a guest's field but the name and the description, forbidden, given even as it is; each before the project is locked, and with the project locked the role, the intake row and the submitter are decided again. Then an archived project refuses it (project.archived), then a project whose intake is turned off (issue.intake_disabled), as the project locked reads it; then a work item whose intake row is stored accepted, declined or duplicate (issue.intake_closed): pending and snoozed ones are changed, a snooze whose time has come too. Then each account the work item is newly assigned to, each label added and the description's images, as updateIssue checks them (validation_failed, asset.not_found, asset.not_uploaded). A change that changes nothing writes nothing, and the work item is answered as it is. Otherwise it is changed last by the caller, with the activity, the subscriptions, the notifications and the description versions updateIssue writes; it stays in the intake, its intake row as it was. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
          */
         patch: operations["updateIntakeIssue"];
         trace?: never;
@@ -1443,7 +1443,7 @@ export interface paths {
         };
         /**
          * Count the pending work items of a workspace's intakes
-         * @description For the workspace's admins, members and guests. A workspace that does not exist, is deleted, or that the caller is no active member of answers workspace.not_found. Each project of the workspace the caller is an active member of that is undeleted, unarchived and has its intake turned on is listed once, in id order, one without a pending work item too, with its undeleted work items whose intake row is pending at the moment of the request, a snooze whose time has come among them; a guest of a project that does not show its guests every work item (guest_view_all_features false) counts only those he created. The projects and their numbers are read at that one moment.
+         * @description For the workspace's admins, members and guests. A workspace that does not exist, is deleted, or that the caller is no active member of answers workspace.not_found. Each project of the workspace the caller is an active member of that is undeleted, unarchived and has its intake turned on is listed once, in id order, one without a pending work item too, with its undeleted work items whose intake row is pending at the moment of the request, a snooze whose time has come among them; a guest of a project that does not show its guests every work item (guest_view_all_features false) counts only those they created. The projects and their numbers are read at that one moment.
          */
         get: operations["getIntakeCounts"];
         put?: never;
@@ -1466,21 +1466,21 @@ export interface paths {
         };
         /**
          * Read a work item
-         * @description For the admins, members and guests of its project, archived or not; an archived work item is read as any other. A guest of a project that does not show its guests every work item (guest_view_all_features false) reads only the work items he created. A work item that does not exist, is deleted, whose project the caller does not see, or that he, such a guest, did not create, answers issue.not_found; one he sees the project of but may not read, forbidden.
+         * @description For the admins, members and guests of its project, archived or not; an archived work item is read as any other. A guest of a project that does not show its guests every work item (guest_view_all_features false) reads only the work items they created. A work item that does not exist, is deleted, whose project the caller does not see, or that they, such a guest, did not create, answers issue.not_found; one they see the project of but may not read, forbidden.
          */
         get: operations["getIssue"];
         put?: never;
         post?: never;
         /**
          * Delete a work item
-         * @description For the admins of its project, and for the member of it who created the work item, while he is an admin or a member of the project. A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.not_found, whatever his role may do; one whose project he sees but that he may not delete, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. A work item in its project's intake (IssueDetail.intake, not accepted) cannot be deleted (issue.in_triage), answered after them, before the project is locked and again with it locked. A work item of an archived project cannot be deleted (project.archived); an archived work item is deleted as any other. The work item and each work item under it, however deep, archived ones too, with their assignees, labels, relations, subscribers and activity, are deleted by the caller at one moment; their numbers are not used again. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
+         * @description For the admins of its project, and for the member of it who created the work item, while they are an admin or a member of the project. A work item that does not exist, is deleted, whose project the caller does not see, or that they did not create as a guest who sees only their own (getIssue) answers issue.not_found, whatever their role may do; one whose project they see but that they may not delete, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. A work item in its project's intake (IssueDetail.intake, not accepted) cannot be deleted (issue.in_triage), answered after them, before the project is locked and again with it locked. A work item of an archived project cannot be deleted (project.archived); an archived work item is deleted as any other. The work item and each work item under it, however deep, archived ones too, with their assignees, labels, relations, subscribers and activity, are deleted by the caller at one moment; their numbers are not used again. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
          */
         delete: operations["deleteIssue"];
         options?: never;
         head?: never;
         /**
          * Change a work item
-         * @description For the admins and members of its project. The fields given change and the others stay; a list given is the work item's new list, empty for none, whatever someone else has changed in it meanwhile. To add to a list or take from it, and leave the rest of it alone, give add_label_ids and remove_label_ids, or their like for the assignees and the modules, instead of the list: they change it as it is when the change is made. The values follow createIssue's rules, but for the order of the dates (validation_failed), checked before the work item is looked at. A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.not_found, whatever his role may do; one whose project he sees but whose work items he may not change, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. A work item in its project's intake (IssueDetail.intake, not accepted) cannot be changed (issue.in_triage), answered after them, before the project is locked and again with it locked. A work item of an archived project cannot be changed (project.archived), nor then an archived work item (issue.archived), even by a change that changes nothing. Then the state, when it changes, is one of the project's, not its triage state; each account the work item is newly assigned to is an active member of the project who is not its guest, while one it keeps stays assigned whatever has become of him; each label added is one of the project's; the start date the work item then has is not after its target date, each as given or, not given, as it is: at start_date when the start date alone is given, else at target_date; the parent, when it changes to a work item, is one of the project's that is not archived, that the caller sees and that is not in the project's intake, and neither the work item nor one under it (validation_failed, every problem at once). An uploaded image that the description never had is one the caller prepared for it and confirmed (createAsset, completeAsset): any other answers asset.not_found, one not confirmed asset.not_uploaded. A change that changes nothing writes nothing, and the work item is answered as it is; giving the cycle it is in changes nothing. A change of its cycle, its leaving one too, needs the project's cycles turned on (planning.cycles_disabled), checked before the values; a cycle it joins, the one it moves to, is not archived (planning.archived), is an undeleted cycle of the project (validation_failed, cycle_id, with the other problems), and has not ended on the day of the write in the project's time zone, refused last, after the description's images (planning.cycle_completed); the cycle it leaves is not checked, archived or ended too. A change of its modules, a new set replacing the whole, at most 100, each named once, its leaving one too, needs the project's modules turned on (planning.modules_disabled), after its cycles; each module it joins is not archived (planning.archived) and is an undeleted module of the project (validation_failed, module_ids[i], at its place in module_ids, with the other problems); the modules it keeps and leaves are not checked, archived too, and giving the modules it is in, in any order, changes nothing. Otherwise the work item is changed last by the caller; moved into a state of the completed group, it is completed at the change, and moved into another, not completed; the accounts newly assigned subscribe to it; its activity says what changed: the name, the parent, the priority, the state, the start and the target dates, each label and each assignee added and removed, the cycle it joins, moves to or leaves, and each module it joins and leaves. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
+         * @description For the admins and members of its project. The fields given change and the others stay; a list given is the work item's new list, empty for none, whatever someone else has changed in it meanwhile. To add to a list or take from it, and leave the rest of it alone, give add_label_ids and remove_label_ids, or their like for the assignees and the modules, instead of the list: they change it as it is when the change is made. The values follow createIssue's rules, but for the order of the dates (validation_failed), checked before the work item is looked at. A work item that does not exist, is deleted, whose project the caller does not see, or that they did not create as a guest who sees only their own (getIssue) answers issue.not_found, whatever their role may do; one whose project they see but whose work items they may not change, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. A work item in its project's intake (IssueDetail.intake, not accepted) cannot be changed (issue.in_triage), answered after them, before the project is locked and again with it locked. A work item of an archived project cannot be changed (project.archived), nor then an archived work item (issue.archived), even by a change that changes nothing. Then the state, when it changes, is one of the project's, not its triage state; each account the work item is newly assigned to is an active member of the project who is not its guest, while one it keeps stays assigned whatever has become of them; each label added is one of the project's; the start date the work item then has is not after its target date, each as given or, not given, as it is: at start_date when the start date alone is given, else at target_date; the parent, when it changes to a work item, is one of the project's that is not archived, that the caller sees and that is not in the project's intake, and neither the work item nor one under it (validation_failed, every problem at once). An uploaded image that the description never had is one the caller prepared for it and confirmed (createAsset, completeAsset): any other answers asset.not_found, one not confirmed asset.not_uploaded. A change that changes nothing writes nothing, and the work item is answered as it is; giving the cycle it is in changes nothing. A change of its cycle, its leaving one too, needs the project's cycles turned on (planning.cycles_disabled), checked before the values; a cycle it joins, the one it moves to, is not archived (planning.archived), is an undeleted cycle of the project (validation_failed, cycle_id, with the other problems), and has not ended on the day of the write in the project's time zone, refused last, after the description's images (planning.cycle_completed); the cycle it leaves is not checked, archived or ended too. A change of its modules, a new set replacing the whole, at most 100, each named once, its leaving one too, needs the project's modules turned on (planning.modules_disabled), after its cycles; each module it joins is not archived (planning.archived) and is an undeleted module of the project (validation_failed, module_ids[i], at its place in module_ids, with the other problems); the modules it keeps and leaves are not checked, archived too, and giving the modules it is in, in any order, changes nothing. Otherwise the work item is changed last by the caller; moved into a state of the completed group, it is completed at the change, and moved into another, not completed; the accounts newly assigned subscribe to it; its activity says what changed: the name, the parent, the priority, the state, the start and the target dates, each label and each assignee added and removed, the cycle it joins, moves to or leaves, and each module it joins and leaves. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
          */
         patch: operations["updateIssue"];
         trace?: never;
@@ -1499,7 +1499,7 @@ export interface paths {
         put?: never;
         /**
          * Archive a work item
-         * @description For the admins and members of its project. A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.not_found, whatever his role may do; one whose project he sees but whose work items he may not archive, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. A work item in its project's intake (IssueDetail.intake, not accepted) cannot be archived (issue.in_triage), answered after them, before the project is locked and again with it locked. A work item of an archived project cannot be archived (project.archived). An archived work item is answered as it is, and nothing is written. Only a work item in a state of the completed or the cancelled group is archived (issue.not_archivable). It is archived at the moment of the request, and changed last by the caller then; its activity says it was archived, by the caller then. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
+         * @description For the admins and members of its project. A work item that does not exist, is deleted, whose project the caller does not see, or that they did not create as a guest who sees only their own (getIssue) answers issue.not_found, whatever their role may do; one whose project they see but whose work items they may not archive, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. A work item in its project's intake (IssueDetail.intake, not accepted) cannot be archived (issue.in_triage), answered after them, before the project is locked and again with it locked. A work item of an archived project cannot be archived (project.archived). An archived work item is answered as it is, and nothing is written. Only a work item in a state of the completed or the cancelled group is archived (issue.not_archivable). It is archived at the moment of the request, and changed last by the caller then; its activity says it was archived, by the caller then. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
          */
         post: operations["archiveIssue"];
         delete?: never;
@@ -1545,7 +1545,7 @@ export interface paths {
         put?: never;
         /**
          * Subscribe to a work item
-         * @description For the admins, members and guests of its project, as getIssue: the caller subscribes himself to the work item. A work item that does not exist, is deleted, whose project the caller does not see, whose project or workspace is being deleted, or that he did not create as a guest who sees only his own answers issue.not_found, whatever his role may do; one whose project he sees but whose work items he may not read, forbidden; both are answered before any lock. Then, with the work item's row locked, and not its project, the work item and the caller's sight of it and role are decided again. A caller who subscribes already is answered the same, and nothing is written. An archived work item, or one of an archived project, is subscribed to as any other. The subscription is made by the caller at the moment of the request; the work item itself is not changed and has no activity for it. A wait for the work item's row that lasts too long answers server_busy, with Retry-After: try again then.
+         * @description For the admins, members and guests of its project, as getIssue: the caller subscribes themselves to the work item. A work item that does not exist, is deleted, whose project the caller does not see, whose project or workspace is being deleted, or that they did not create as a guest who sees only their own answers issue.not_found, whatever their role may do; one whose project they see but whose work items they may not read, forbidden; both are answered before any lock. Then, with the work item's row locked, and not its project, the work item and the caller's sight of it and role are decided again. A caller who subscribes already is answered the same, and nothing is written. An archived work item, or one of an archived project, is subscribed to as any other. The subscription is made by the caller at the moment of the request; the work item itself is not changed and has no activity for it. A wait for the work item's row that lasts too long answers server_busy, with Retry-After: try again then.
          */
         post: operations["subscribeIssue"];
         delete?: never;
@@ -1568,7 +1568,7 @@ export interface paths {
         put?: never;
         /**
          * Unsubscribe from a work item
-         * @description For whom subscribeIssue is, with its refusals in its order and its lock: the caller's subscription to the work item is deleted, by him at the moment of the request. A caller who does not subscribe is answered the same, and nothing is written. An archived work item, or one of an archived project, is unsubscribed from as any other; the work item itself is not changed and has no activity for it. A wait for the work item's row that lasts too long answers server_busy, with Retry-After: try again then.
+         * @description For whom subscribeIssue is, with its refusals in its order and its lock: the caller's subscription to the work item is deleted, by them at the moment of the request. A caller who does not subscribe is answered the same, and nothing is written. An archived work item, or one of an archived project, is unsubscribed from as any other; the work item itself is not changed and has no activity for it. A wait for the work item's row that lasts too long answers server_busy, with Retry-After: try again then.
          */
         post: operations["unsubscribeIssue"];
         delete?: never;
@@ -1589,13 +1589,13 @@ export interface paths {
         };
         /**
          * List the work items under a work item
-         * @description For the admins, members and guests of its project, as getIssue, which answers the same refusals: issue.not_found, forbidden. The work items directly under it, not those under them, that are not archived and that the caller sees: a guest of a project that does not show its guests every work item sees only those he created. They come in the order they were created in, the first first, all of them, without pages; an archived work item's too.
+         * @description For the admins, members and guests of its project, as getIssue, which answers the same refusals: issue.not_found, forbidden. The work items directly under it, not those under them, that are not archived and that the caller sees: a guest of a project that does not show its guests every work item sees only those they created. They come in the order they were created in, the first first, all of them, without pages; an archived work item's too.
          */
         get: operations["listSubIssues"];
         put?: never;
         /**
          * Put work items under a work item
-         * @description For the admins and members of its project. Refused from the request alone, before the work item is looked at (validation_failed): no work item, or more than 100 (sub_issue_ids too_short, too_long; more than 100 is the one problem named), and a work item named twice (sub_issue_ids[i] duplicate). A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.not_found, whatever his role may do; one whose project he sees but whose work items he may not change, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. A work item in its project's intake (IssueDetail.intake, not accepted) takes none under it (issue.in_triage), answered after them, before the project is locked and again with it locked. A work item of an archived project takes none under it (project.archived), nor then an archived work item (issue.archived). Then each work item named is one of the project's that is not archived, that the caller sees and that is not in the project's intake, and neither this work item nor one above it (sub_issue_ids[i] not_allowed, every problem at once). One under another work item moves under this one; one under it already stays as it is. Each that moves is changed last by the caller, and its activity says its parent changed, from the one it was under. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
+         * @description For the admins and members of its project. Refused from the request alone, before the work item is looked at (validation_failed): no work item, or more than 100 (sub_issue_ids too_short, too_long; more than 100 is the one problem named), and a work item named twice (sub_issue_ids[i] duplicate). A work item that does not exist, is deleted, whose project the caller does not see, or that they did not create as a guest who sees only their own (getIssue) answers issue.not_found, whatever their role may do; one whose project they see but whose work items they may not change, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. A work item in its project's intake (IssueDetail.intake, not accepted) takes none under it (issue.in_triage), answered after them, before the project is locked and again with it locked. A work item of an archived project takes none under it (project.archived), nor then an archived work item (issue.archived). Then each work item named is one of the project's that is not archived, that the caller sees and that is not in the project's intake, and neither this work item nor one above it (sub_issue_ids[i] not_allowed, every problem at once). One under another work item moves under this one; one under it already stays as it is. Each that moves is changed last by the caller, and its activity says its parent changed, from the one it was under. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
          */
         post: operations["addSubIssues"];
         delete?: never;
@@ -1899,7 +1899,7 @@ export interface paths {
         put?: never;
         /**
          * Relate a work item to others
-         * @description For the admins and members of its project. Refused from the request alone, before the work item is looked at (validation_failed): a type that is none of the four (relation_type invalid_format), no work item or more than 20 (issue_ids too_short, too_long; more than 20 is the one problem of issue_ids named), and a work item named twice (issue_ids[i] duplicate). A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.not_found, whatever his role may do; one whose project he sees but whose work items he may not change, forbidden. Both are answered before any project is locked, and so is whether he sees each work item named: one he does not takes no lock, and is refused below. A work item in its project's intake (IssueDetail.intake, not accepted) relates to none (issue.in_triage), answered after the 404 and the 403, before any project is locked and again with them locked. Then the work item's project and those of the work items named are locked together, and his role is decided again. A work item of an archived project relates to none (project.archived), nor then an archived work item (issue.archived). Each work item named is another work item of the workspace, of any of its projects, that the caller sees, as getIssue would answer it, not archived, of a project not archived, not in its project's intake (issue_ids[i] not_allowed), and that does not relate to this one yet, of any type, either way (issue_ids[i] duplicate): every problem at once. Two work items have one relation at most. A work item blocking another is stored the other way round, as the other's blocked_by, and reads as blocking from this one alone. Both work items of each relation are changed last by the caller, and the activity of each says it relates to the other, with the type it reads. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
+         * @description For the admins and members of its project. Refused from the request alone, before the work item is looked at (validation_failed): a type that is none of the four (relation_type invalid_format), no work item or more than 20 (issue_ids too_short, too_long; more than 20 is the one problem of issue_ids named), and a work item named twice (issue_ids[i] duplicate). A work item that does not exist, is deleted, whose project the caller does not see, or that they did not create as a guest who sees only their own (getIssue) answers issue.not_found, whatever their role may do; one whose project they see but whose work items they may not change, forbidden. Both are answered before any project is locked, and so is whether they see each work item named: one they do not takes no lock, and is refused below. A work item in its project's intake (IssueDetail.intake, not accepted) relates to none (issue.in_triage), answered after the 404 and the 403, before any project is locked and again with them locked. Then the work item's project and those of the work items named are locked together, and their role is decided again. A work item of an archived project relates to none (project.archived), nor then an archived work item (issue.archived). Each work item named is another work item of the workspace, of any of its projects, that the caller sees, as getIssue would answer it, not archived, of a project not archived, not in its project's intake (issue_ids[i] not_allowed), and that does not relate to this one yet, of any type, either way (issue_ids[i] duplicate): every problem at once. Two work items have one relation at most. A work item blocking another is stored the other way round, as the other's blocked_by, and reads as blocking from this one alone. Both work items of each relation are changed last by the caller, and the activity of each says it relates to the other, with the type it reads. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
          */
         post: operations["createIssueRelations"];
         delete?: never;
@@ -1923,7 +1923,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a relation
-         * @description For whoever may change either of its work items, as updateIssue: the admins and members of the project of one of them, each work item decided on its own project, the guest rule first. If either work item or its project does not exist or is deleted, the relation answers issue.relation_not_found before authorization, write gates or locks, even if the caller may change the other work item. A relation that does not exist, is deleted, or neither of whose work items the caller sees answers issue.relation_not_found, whatever his role may do; one of which he sees a work item but may change neither, forbidden. Both are answered before any project is locked. Then the projects of both work items are locked together, and his role is decided again, after checking both work items and their projects still exist and are not deleted. Either work item of an archived project answers project.archived; then either archived work item, issue.archived. Both work items are changed last by the caller, and the activity of each says it no longer relates to the other, with the type it read. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
+         * @description For whoever may change either of its work items, as updateIssue: the admins and members of the project of one of them, each work item decided on its own project, the guest rule first. If either work item or its project does not exist or is deleted, the relation answers issue.relation_not_found before authorization, write gates or locks, even if the caller may change the other work item. A relation that does not exist, is deleted, or neither of whose work items the caller sees answers issue.relation_not_found, whatever their role may do; one of which they see a work item but may change neither, forbidden. Both are answered before any project is locked. Then the projects of both work items are locked together, and their role is decided again, after checking both work items and their projects still exist and are not deleted. Either work item of an archived project answers project.archived; then either archived work item, issue.archived. Both work items are changed last by the caller, and the activity of each says it no longer relates to the other, with the type it read. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
          */
         delete: operations["deleteIssueRelation"];
         options?: never;
@@ -1945,7 +1945,7 @@ export interface paths {
         };
         /**
          * Read a work item by its identifier
-         * @description For the workspace's active members, then as getIssue. The identifier is the project's identifier, a hyphen and the work item's number: WEB-12. The number is written in decimal with the digits 0 to 9, without a sign or a leading zero, from 1 to 2147483647. The project's identifier is compared with those of the workspace's undeleted projects in any case, i, ı, I and İ as one letter; when more than one project's identifier matches it, the one that is it upper-cased letter for letter (i and ı as I, İ as İ) is taken, and when none is, none. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. An identifier that is not one, that names no project of the workspace, or a number of no undeleted work item of the project answers issue.not_found, as does a work item whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue): the same answer for each. One whose project he sees but may not read answers forbidden. An archived work item is read as any other.
+         * @description For the workspace's active members, then as getIssue. The identifier is the project's identifier, a hyphen and the work item's number: WEB-12. The number is written in decimal with the digits 0 to 9, without a sign or a leading zero, from 1 to 2147483647. The project's identifier is compared with those of the workspace's undeleted projects in any case, i, ı, I and İ as one letter; when more than one project's identifier matches it, the one that is it upper-cased letter for letter (i and ı as I, İ as İ) is taken, and when none is, none. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. An identifier that is not one, that names no project of the workspace, or a number of no undeleted work item of the project answers issue.not_found, as does a work item whose project the caller does not see, or that they did not create as a guest who sees only their own (getIssue): the same answer for each. One whose project they see but may not read answers forbidden. An archived work item is read as any other.
          */
         get: operations["getIssueByIdentifier"];
         put?: never;
@@ -1968,7 +1968,7 @@ export interface paths {
         };
         /**
          * Read the caller's display settings in a project
-         * @description The caller's own settings in the project, for its active members: the tab bar, sidebar place, and issue-list display settings. While he has none stored they are the defaults; reading them writes nothing. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but is not a member of, forbidden.
+         * @description The caller's own settings in the project, for its active members: the tab bar, sidebar place, and issue-list display settings. While they have none stored they are the defaults; reading them writes nothing. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but are not a member of, forbidden.
          */
         get: operations["getProjectPreferences"];
         put?: never;
@@ -1978,7 +1978,7 @@ export interface paths {
         head?: never;
         /**
          * Change the caller's display settings in a project
-         * @description For the project's active members, their own settings. The fields given change and the others stay; each top-level field is replaced whole, and the first change stores the caller's settings, the defaults with the change applied. A tab the web app does not have, work_items hidden, and a tab hidden twice are refused (validation_failed), before the project is looked at. Invalid saved filter or display words are also refused with indexed field paths (validation_failed). An empty filters object clears filtering, and empty arrays are retained. An archived project's settings change as any other's. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but is not a member of, forbidden.
+         * @description For the project's active members, their own settings. The fields given change and the others stay; each top-level field is replaced whole, and the first change stores the caller's settings, the defaults with the change applied. A tab the web app does not have, work_items hidden, and a tab hidden twice are refused (validation_failed), before the project is looked at. Invalid saved filter or display words are also refused with indexed field paths (validation_failed). An empty filters object clears filtering, and empty arrays are retained. An archived project's settings change as any other's. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but are not a member of, forbidden.
          */
         patch: operations["updateProjectPreferences"];
         trace?: never;
@@ -1995,13 +1995,13 @@ export interface paths {
         };
         /**
          * List a project's cycles
-         * @description For the project's admins, members and guests, also a caller who sees only his own work items there, whether its cycles are turned on or off and whether it is archived. The undeleted cycles that are not archived, by sort_order, then creation, then id; or, when archived is true, the archived ones alone, the latest archived first, then by id. Each with its status on the project's calendar day, the counts and the assignees of its work items that the caller sees, and the counts it was frozen with (CycleListItem). A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but whose cycles he may not read, forbidden. The whole collection at once: collections are not paginated.
+         * @description For the project's admins, members and guests, also a caller who sees only their own work items there, whether its cycles are turned on or off and whether it is archived. The undeleted cycles that are not archived, by sort_order, then creation, then id; or, when archived is true, the archived ones alone, the latest archived first, then by id. Each with its status on the project's calendar day, the counts and the assignees of its work items that the caller sees, and the counts it was frozen with (CycleListItem). A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but whose cycles they may not read, forbidden. The whole collection at once: collections are not paginated.
          */
         get: operations["listCycles"];
         put?: never;
         /**
          * Create a cycle in a project
-         * @description For the project's admins and members, not its guests, and not a caller who sees only his own work items there. The name has 1–255 characters without its surrounding white space, which is dropped, and no NUL; the description has no NUL and is empty when it is left out; the start and end dates are days of the project's calendar, both or neither, the start not after the end (validation_failed). The values are checked before the project is looked at. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but whose cycles he may not change, forbidden; an archived project, project.archived; a project whose cycles are turned off (Project.cycle_view), planning.cycles_disabled. A dated cycle may not share a day with another undeleted cycle of the project, archived ones too (planning.cycle_dates_overlap). The new cycle comes first: its sort order is the lowest of the project's undeleted cycles, archived ones too, less 10000, or 65535 when it has none. Its owner is the caller. Everything is decided after the project's row is locked, and written at one moment by the caller.
+         * @description For the project's admins and members, not its guests, and not a caller who sees only their own work items there. The name has 1–255 characters without its surrounding white space, which is dropped, and no NUL; the description has no NUL and is empty when it is left out; the start and end dates are days of the project's calendar, both or neither, the start not after the end (validation_failed). The values are checked before the project is looked at. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but whose cycles they may not change, forbidden; an archived project, project.archived; a project whose cycles are turned off (Project.cycle_view), planning.cycles_disabled. A dated cycle may not share a day with another undeleted cycle of the project, archived ones too (planning.cycle_dates_overlap). The new cycle comes first: its sort order is the lowest of the project's undeleted cycles, archived ones too, less 10000, or 65535 when it has none. Its owner is the caller. Everything is decided after the project's row is locked, and written at one moment by the caller.
          */
         post: operations["createCycle"];
         delete?: never;
@@ -2022,21 +2022,21 @@ export interface paths {
         };
         /**
          * Read a cycle
-         * @description For its project's admins, members and guests, also a caller who sees only his own work items there, whether the project's cycles are turned on or off and whether the project or the cycle is archived; with its status on the project's calendar day. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; one whose project he sees but whose cycles he may not read, forbidden.
+         * @description For its project's admins, members and guests, also a caller who sees only their own work items there, whether the project's cycles are turned on or off and whether the project or the cycle is archived; with its status on the project's calendar day. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; one whose project they see but whose cycles they may not read, forbidden.
          */
         get: operations["getCycle"];
         put?: never;
         post?: never;
         /**
          * Delete a cycle
-         * @description For its project's admins, and for the member who created it; not another member, not a guest, and not a caller who sees only his own work items there. Whatever its status and archive. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; a caller who may not delete it, forbidden; an archived project, project.archived; cycles turned off, planning.cycles_disabled. Decided after the project's row is locked; its deletion and its last change are one moment, the caller's. It is read no more.
+         * @description For its project's admins, and for the member who created it; not another member, not a guest, and not a caller who sees only their own work items there. Whatever its status and archive. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; a caller who may not delete it, forbidden; an archived project, project.archived; cycles turned off, planning.cycles_disabled. Decided after the project's row is locked; its deletion and its last change are one moment, the caller's. It is read no more.
          */
         delete: operations["deleteCycle"];
         options?: never;
         head?: never;
         /**
          * Change a cycle
-         * @description For its project's admins and members, not its guests, and not a caller who sees only his own work items there. Each field given is changed, each left out kept; start_date and end_date may each be given alone or null. The name has 1–255 characters without its surrounding white space, which is dropped, and no NUL; the description no NUL; the sort order is a number (validation_failed); these are checked before the cycle is looked at. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; a caller who may not change it, forbidden; an archived project, project.archived; cycles turned off, planning.cycles_disabled; an archived cycle refuses any change, one of nothing too (planning.archived); a completed cycle, any field but sort_order, even given as it is (planning.cycle_completed). The dates given, each else the cycle's, must be both or neither with the start not after the end (validation_failed, at the date given alone, or where they part when both are given), and may not share a day with another undeleted cycle of the project, archived ones too (planning.cycle_dates_overlap). A change of nothing writes nothing and answers the cycle as it is. Everything is decided after the project's row is locked, and written at one moment by the caller.
+         * @description For its project's admins and members, not its guests, and not a caller who sees only their own work items there. Each field given is changed, each left out kept; start_date and end_date may each be given alone or null. The name has 1–255 characters without its surrounding white space, which is dropped, and no NUL; the description no NUL; the sort order is a number (validation_failed); these are checked before the cycle is looked at. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; a caller who may not change it, forbidden; an archived project, project.archived; cycles turned off, planning.cycles_disabled; an archived cycle refuses any change, one of nothing too (planning.archived); a completed cycle, any field but sort_order, even given as it is (planning.cycle_completed). The dates given, each else the cycle's, must be both or neither with the start not after the end (validation_failed, at the date given alone, or where they part when both are given), and may not share a day with another undeleted cycle of the project, archived ones too (planning.cycle_dates_overlap). A change of nothing writes nothing and answers the cycle as it is. Everything is decided after the project's row is locked, and written at one moment by the caller.
          */
         patch: operations["updateCycle"];
         trace?: never;
@@ -2055,7 +2055,7 @@ export interface paths {
         put?: never;
         /**
          * Archive a completed cycle
-         * @description For its project's admins and members, not its guests, and not a caller who sees only his own work items there. Only a cycle completed on the project's calendar day is archived (planning.cycle_not_completed); one archived already is answered as it is, nothing written. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; a caller who may not change it, forbidden; an archived project, project.archived; cycles turned off, planning.cycles_disabled. Decided after the project's row is locked; archived_at and the cycle's last change are one moment, the caller's.
+         * @description For its project's admins and members, not its guests, and not a caller who sees only their own work items there. Only a cycle completed on the project's calendar day is archived (planning.cycle_not_completed); one archived already is answered as it is, nothing written. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; a caller who may not change it, forbidden; an archived project, project.archived; cycles turned off, planning.cycles_disabled. Decided after the project's row is locked; archived_at and the cycle's last change are one moment, the caller's.
          */
         post: operations["archiveCycle"];
         delete?: never;
@@ -2078,7 +2078,7 @@ export interface paths {
         put?: never;
         /**
          * Unarchive a cycle
-         * @description For its project's admins and members, not its guests, and not a caller who sees only his own work items there; whatever the cycle's status. One not archived is answered as it is, nothing written. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; a caller who may not change it, forbidden; an archived project, project.archived; cycles turned off, planning.cycles_disabled. Decided after the project's row is locked; the cycle's last change is the caller's at that moment.
+         * @description For its project's admins and members, not its guests, and not a caller who sees only their own work items there; whatever the cycle's status. One not archived is answered as it is, nothing written. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; a caller who may not change it, forbidden; an archived project, project.archived; cycles turned off, planning.cycles_disabled. Decided after the project's row is locked; the cycle's last change is the caller's at that moment.
          */
         post: operations["unarchiveCycle"];
         delete?: never;
@@ -2099,7 +2099,7 @@ export interface paths {
         };
         /**
          * Read a cycle's progress
-         * @description For its project's admins, members and guests, also a caller who sees only his own work items there, whether the project's cycles are turned on or off and whether the project or the cycle is archived. The cycle's status on the project's calendar day; its live progress, of the work items the caller sees in it; and its progress as frozen once it ended, of every work item, which a caller who sees only his own work items is not shown. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; one whose project he sees but whose cycles he may not read, forbidden.
+         * @description For its project's admins, members and guests, also a caller who sees only their own work items there, whether the project's cycles are turned on or off and whether the project or the cycle is archived. The cycle's status on the project's calendar day; its live progress, of the work items the caller sees in it; and its progress as frozen once it ended, of every work item, which a caller who sees only their own work items is not shown. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; one whose project they see but whose cycles they may not read, forbidden.
          */
         get: operations["getCycleProgress"];
         put?: never;
@@ -2124,7 +2124,7 @@ export interface paths {
         put?: never;
         /**
          * Move a completed cycle's unfinished work items to another cycle
-         * @description For its project's admins and members, not its guests, and not a caller who sees only his own work items there. The work items in the cycle by an undeleted membership, undeleted and not archived, whose state is of the backlog, unstarted or started group, whoever made them, leave it and join the target cycle; completed, cancelled and archived ones stay. Each moved work item gets one row of activity naming both cycles and is last changed by the caller. First, unless it is frozen already, the cycle's progress is frozen with the numbers it has before the move (CycleProgress.progress_snapshot). With none left to move, the answer is 0, the freeze written all the same; a transfer may be repeated. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; a caller who may not change it, forbidden; an archived project, project.archived; cycles turned off, planning.cycles_disabled; an archived cycle, planning.archived. The target must be another undeleted cycle of the same project (validation_failed at target_cycle_id), not archived (planning.archived). Then, on the project's calendar day, the cycle must be completed (planning.cycle_not_completed) and the target not (planning.cycle_completed). Everything is decided after the project's row is locked, and written at one moment by the caller.
+         * @description For its project's admins and members, not its guests, and not a caller who sees only their own work items there. The work items in the cycle by an undeleted membership, undeleted and not archived, whose state is of the backlog, unstarted or started group, whoever made them, leave it and join the target cycle; completed, cancelled and archived ones stay. Each moved work item gets one row of activity naming both cycles and is last changed by the caller. First, unless it is frozen already, the cycle's progress is frozen with the numbers it has before the move (CycleProgress.progress_snapshot). With none left to move, the answer is 0, the freeze written all the same; a transfer may be repeated. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; a caller who may not change it, forbidden; an archived project, project.archived; cycles turned off, planning.cycles_disabled; an archived cycle, planning.archived. The target must be another undeleted cycle of the same project (validation_failed at target_cycle_id), not archived (planning.archived). Then, on the project's calendar day, the cycle must be completed (planning.cycle_not_completed) and the target not (planning.cycle_completed). Everything is decided after the project's row is locked, and written at one moment by the caller.
          */
         post: operations["transferCycleIssues"];
         delete?: never;
@@ -2145,13 +2145,13 @@ export interface paths {
         };
         /**
          * List a project's modules
-         * @description For the project's admins, members and guests, also a caller who sees only his own work items there, whether its modules are turned on or off and whether it is archived. The undeleted modules that are not archived, by sort_order, then creation, then id; or, when archived is true, the archived ones alone, the latest archived first, then by id. Each with its undeleted members, ascending, and the counts of its work items that the caller sees (ModuleListItem). A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but whose modules he may not read, forbidden. The whole collection at once: collections are not paginated.
+         * @description For the project's admins, members and guests, also a caller who sees only their own work items there, whether its modules are turned on or off and whether it is archived. The undeleted modules that are not archived, by sort_order, then creation, then id; or, when archived is true, the archived ones alone, the latest archived first, then by id. Each with its undeleted members, ascending, and the counts of its work items that the caller sees (ModuleListItem). A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but whose modules they may not read, forbidden. The whole collection at once: collections are not paginated.
          */
         get: operations["listModules"];
         put?: never;
         /**
          * Create a module in a project
-         * @description For the project's admins and members, not its guests, and not a caller who sees only his own work items there. The name has 1–255 characters without its surrounding white space, which is dropped, and no NUL; the description has no NUL and is empty when it is left out; the status is one of ModuleStatus, planned when it is left out; the start and target dates are days, each given alone or neither, the start not after the target; member_ids names at most 100 accounts, each once (validation_failed). The values are checked before the project is looked at. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but whose modules he may not change, forbidden; an archived project, project.archived; a project whose modules are turned off (Project.module_view), planning.modules_disabled. After the project's row is locked, the lead and each member must be an active member of the project who is not its guest (validation_failed, at lead_id or member_ids[i]); and no other undeleted module of the project, archived ones too, may have the name, in any case (planning.module_name_taken). The new module comes first: its sort order is the lowest of the project's undeleted modules, archived ones too, less 10000, or 65535 when it has none. It and its members' rows are written at one moment by the caller.
+         * @description For the project's admins and members, not its guests, and not a caller who sees only their own work items there. The name has 1–255 characters without its surrounding white space, which is dropped, and no NUL; the description has no NUL and is empty when it is left out; the status is one of ModuleStatus, planned when it is left out; the start and target dates are days, each given alone or neither, the start not after the target; member_ids names at most 100 accounts, each once (validation_failed). The values are checked before the project is looked at. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but whose modules they may not change, forbidden; an archived project, project.archived; a project whose modules are turned off (Project.module_view), planning.modules_disabled. After the project's row is locked, the lead and each member must be an active member of the project who is not its guest (validation_failed, at lead_id or member_ids[i]); and no other undeleted module of the project, archived ones too, may have the name, in any case (planning.module_name_taken). The new module comes first: its sort order is the lowest of the project's undeleted modules, archived ones too, less 10000, or 65535 when it has none. It and its members' rows are written at one moment by the caller.
          */
         post: operations["createModule"];
         delete?: never;
@@ -2172,21 +2172,21 @@ export interface paths {
         };
         /**
          * Read a module
-         * @description For its project's admins, members and guests, also a caller who sees only his own work items there, whether the project's modules are turned on or off and whether the project or the module is archived; with its undeleted members, ascending. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; one whose project he sees but whose modules he may not read, forbidden.
+         * @description For its project's admins, members and guests, also a caller who sees only their own work items there, whether the project's modules are turned on or off and whether the project or the module is archived; with its undeleted members, ascending. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; one whose project they see but whose modules they may not read, forbidden.
          */
         get: operations["getModule"];
         put?: never;
         post?: never;
         /**
          * Delete a module
-         * @description For its project's admins, and for the member who created it; not another member, not a guest, and not a caller who sees only his own work items there. Whatever its status and archive. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; a caller who may not delete it, forbidden; an archived project, project.archived; modules turned off, planning.modules_disabled. Decided after the project's row is locked; its deletion, the deletion of its members and of its links, and its last change are one moment, the caller's. It is read no more, nor are its links.
+         * @description For its project's admins, and for the member who created it; not another member, not a guest, and not a caller who sees only their own work items there. Whatever its status and archive. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; a caller who may not delete it, forbidden; an archived project, project.archived; modules turned off, planning.modules_disabled. Decided after the project's row is locked; its deletion, the deletion of its members and of its links, and its last change are one moment, the caller's. It is read no more, nor are its links.
          */
         delete: operations["deleteModule"];
         options?: never;
         head?: never;
         /**
          * Change a module
-         * @description For its project's admins and members, not its guests, and not a caller who sees only his own work items there. Each field given is changed, each left out kept; start_date, target_date and lead_id may each be given alone, and null clears it. member_ids, given, is the module's whole set of members: those it leaves out are removed, those it adds are added, those it keeps are left as they are. The name has 1–255 characters without its surrounding white space, which is dropped, and no NUL; the description no NUL; the status is one of ModuleStatus; member_ids names at most 100 accounts, each once; the sort order is a number (validation_failed); these are checked before the module is looked at. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; a caller who may not change it, forbidden; an archived project, project.archived; modules turned off, planning.modules_disabled; an archived module refuses any change, one of nothing too (planning.archived). After the project's row is locked: the dates given, each else the module's, may not put the start after the target (validation_failed, at start_date when it is given alone, else at target_date); a lead given anew and each member added must be an active member of the project who is not its guest (validation_failed, at lead_id or member_ids[i]), while a lead or a member kept is not looked at, even one who has left the project; and no other undeleted module of the project, archived ones too, may have the name, in any case (planning.module_name_taken), while its own name in another case is its to take. A change of nothing, member_ids naming its members in any order too, writes nothing and answers the module as it is. The module's change and its removed and added members' rows are written at one moment by the caller.
+         * @description For its project's admins and members, not its guests, and not a caller who sees only their own work items there. Each field given is changed, each left out kept; start_date, target_date and lead_id may each be given alone, and null clears it. member_ids, given, is the module's whole set of members: those it leaves out are removed, those it adds are added, those it keeps are left as they are. The name has 1–255 characters without its surrounding white space, which is dropped, and no NUL; the description no NUL; the status is one of ModuleStatus; member_ids names at most 100 accounts, each once; the sort order is a number (validation_failed); these are checked before the module is looked at. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; a caller who may not change it, forbidden; an archived project, project.archived; modules turned off, planning.modules_disabled; an archived module refuses any change, one of nothing too (planning.archived). After the project's row is locked: the dates given, each else the module's, may not put the start after the target (validation_failed, at start_date when it is given alone, else at target_date); a lead given anew and each member added must be an active member of the project who is not its guest (validation_failed, at lead_id or member_ids[i]), while a lead or a member kept is not looked at, even one who has left the project; and no other undeleted module of the project, archived ones too, may have the name, in any case (planning.module_name_taken), while its own name in another case is its to take. A change of nothing, member_ids naming its members in any order too, writes nothing and answers the module as it is. The module's change and its removed and added members' rows are written at one moment by the caller.
          */
         patch: operations["updateModule"];
         trace?: never;
@@ -2205,7 +2205,7 @@ export interface paths {
         put?: never;
         /**
          * Archive a completed or cancelled module
-         * @description For its project's admins and members, not its guests, and not a caller who sees only his own work items there. Only a module whose status is completed or cancelled is archived (planning.module_not_closed); one archived already is answered as it is, nothing written. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; a caller who may not change it, forbidden; an archived project, project.archived; modules turned off, planning.modules_disabled. Decided after the project's row is locked; archived_at and the module's last change are one moment, the caller's.
+         * @description For its project's admins and members, not its guests, and not a caller who sees only their own work items there. Only a module whose status is completed or cancelled is archived (planning.module_not_closed); one archived already is answered as it is, nothing written. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; a caller who may not change it, forbidden; an archived project, project.archived; modules turned off, planning.modules_disabled. Decided after the project's row is locked; archived_at and the module's last change are one moment, the caller's.
          */
         post: operations["archiveModule"];
         delete?: never;
@@ -2228,7 +2228,7 @@ export interface paths {
         put?: never;
         /**
          * Unarchive a module
-         * @description For its project's admins and members, not its guests, and not a caller who sees only his own work items there; whatever the module's status. One not archived is answered as it is, nothing written. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; a caller who may not change it, forbidden; an archived project, project.archived; modules turned off, planning.modules_disabled. Decided after the project's row is locked; the module's last change is the caller's at that moment.
+         * @description For its project's admins and members, not its guests, and not a caller who sees only their own work items there; whatever the module's status. One not archived is answered as it is, nothing written. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; a caller who may not change it, forbidden; an archived project, project.archived; modules turned off, planning.modules_disabled. Decided after the project's row is locked; the module's last change is the caller's at that moment.
          */
         post: operations["unarchiveModule"];
         delete?: never;
@@ -2249,7 +2249,7 @@ export interface paths {
         };
         /**
          * Read a module's progress
-         * @description For its project's admins, members and guests, also a caller who sees only his own work items there, whether the project's modules are turned on or off and whether the project or the module is archived: the live progress of the work items the caller sees in the module, its burndown from its start to its target day. A module is never frozen. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; one whose project he sees but whose modules he may not read, forbidden.
+         * @description For its project's admins, members and guests, also a caller who sees only their own work items there, whether the project's modules are turned on or off and whether the project or the module is archived: the live progress of the work items the caller sees in the module, its burndown from its start to its target day. A module is never frozen. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; one whose project they see but whose modules they may not read, forbidden.
          */
         get: operations["getModuleProgress"];
         put?: never;
@@ -2272,13 +2272,13 @@ export interface paths {
         };
         /**
          * List a module's links
-         * @description For its project's admins, members and guests, also a caller who sees only his own work items there, whether the project's modules are turned on or off and whether the project or the module is archived. Its undeleted links, the latest created first, then by id descending. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; one whose project he sees but whose modules he may not read, forbidden. The whole collection at once: collections are not paginated.
+         * @description For its project's admins, members and guests, also a caller who sees only their own work items there, whether the project's modules are turned on or off and whether the project or the module is archived. Its undeleted links, the latest created first, then by id descending. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; one whose project they see but whose modules they may not read, forbidden. The whole collection at once: collections are not paginated.
          */
         get: operations["listModuleLinks"];
         put?: never;
         /**
          * Add a link to a module
-         * @description For its project's admins and members, not its guests, and not a caller who sees only his own work items there. The URL has its surrounding white space dropped and http:// added when it names no scheme; it is an HTTP or HTTPS URL without credentials, zones or control characters, of at most 2048 characters; the title, null or empty too, has at most 255 characters and no NUL (validation_failed), checked before the module is looked at. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; a caller who may not change it, forbidden; an archived project, project.archived; modules turned off, planning.modules_disabled; an archived module, planning.archived. Another undeleted link of the module may not have the URL, as it is spelt (planning.module_link_exists). Decided after the project's row is locked, and written at one moment by the caller; its preview metadata is empty.
+         * @description For its project's admins and members, not its guests, and not a caller who sees only their own work items there. The URL has its surrounding white space dropped and http:// added when it names no scheme; it is an HTTP or HTTPS URL without credentials, zones or control characters, of at most 2048 characters; the title, null or empty too, has at most 255 characters and no NUL (validation_failed), checked before the module is looked at. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; a caller who may not change it, forbidden; an archived project, project.archived; modules turned off, planning.modules_disabled; an archived module, planning.archived. Another undeleted link of the module may not have the URL, as it is spelt (planning.module_link_exists). Decided after the project's row is locked, and written at one moment by the caller; its preview metadata is empty.
          */
         post: operations["createModuleLink"];
         delete?: never;
@@ -2302,14 +2302,14 @@ export interface paths {
         post?: never;
         /**
          * Remove a module's link
-         * @description For its project's admins and members, not its guests, and not a caller who sees only his own work items there, whoever added it. A link that does not exist or is deleted, one whose module or project is deleted, and one whose project the caller does not see answer planning.module_link_not_found; a caller who may not change it, forbidden; an archived project, project.archived; modules turned off, planning.modules_disabled; an archived module, planning.archived. Decided after the project's row is locked; its deletion and its last change are one moment, the caller's. It is read no more.
+         * @description For its project's admins and members, not its guests, and not a caller who sees only their own work items there, whoever added it. A link that does not exist or is deleted, one whose module or project is deleted, and one whose project the caller does not see answer planning.module_link_not_found; a caller who may not change it, forbidden; an archived project, project.archived; modules turned off, planning.modules_disabled; an archived module, planning.archived. Decided after the project's row is locked; its deletion and its last change are one moment, the caller's. It is read no more.
          */
         delete: operations["deleteModuleLink"];
         options?: never;
         head?: never;
         /**
          * Change a module's link
-         * @description For its project's admins and members, not its guests, and not a caller who sees only his own work items there, whoever added it. The URL and the title are checked as createModuleLink's, each when given, before the link is looked at; the title may be given alone, null clears it. A link that does not exist or is deleted, one whose module or project is deleted, and one whose project the caller does not see answer planning.module_link_not_found; a caller who may not change it, forbidden; an archived project, project.archived; modules turned off, planning.modules_disabled; an archived module, planning.archived, for a change of nothing too. Another undeleted link of the module may not have the URL (planning.module_link_exists). A change of nothing writes nothing and answers the link as it is. A changed URL empties its preview metadata; a title alone keeps it. Decided after the project's row is locked, and written at one moment by the caller.
+         * @description For its project's admins and members, not its guests, and not a caller who sees only their own work items there, whoever added it. The URL and the title are checked as createModuleLink's, each when given, before the link is looked at; the title may be given alone, null clears it. A link that does not exist or is deleted, one whose module or project is deleted, and one whose project the caller does not see answer planning.module_link_not_found; a caller who may not change it, forbidden; an archived project, project.archived; modules turned off, planning.modules_disabled; an archived module, planning.archived, for a change of nothing too. Another undeleted link of the module may not have the URL (planning.module_link_exists). A change of nothing writes nothing and answers the link as it is. A changed URL empties its preview metadata; a title alone keeps it. Decided after the project's row is locked, and written at one moment by the caller.
          */
         patch: operations["updateModuleLink"];
         trace?: never;
@@ -2326,7 +2326,7 @@ export interface paths {
         };
         /**
          * Read the caller's display settings on a cycle's page
-         * @description The caller's own list settings on the cycle's page, for its project's admins, members and guests, also a caller who sees only his own work items there, whether the project's cycles are turned on or off and whether the project or the cycle is archived. While he has none stored they are the defaults; reading them writes nothing. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; one whose project he sees but is not a member of, forbidden.
+         * @description The caller's own list settings on the cycle's page, for its project's admins, members and guests, also a caller who sees only their own work items there, whether the project's cycles are turned on or off and whether the project or the cycle is archived. While they have none stored they are the defaults; reading them writes nothing. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; one whose project they see but are not a member of, forbidden.
          */
         get: operations["getCyclePreferences"];
         put?: never;
@@ -2336,7 +2336,7 @@ export interface paths {
         head?: never;
         /**
          * Change the caller's display settings on a cycle's page
-         * @description For its project's admins, members and guests, their own settings, also a caller who sees only his own work items there, whether the project's cycles are turned on or off and whether the project or the cycle is archived. The fields given change and the others stay; each top-level field is replaced whole, and the first change stores the caller's settings, the defaults with the change applied. The filters have no cycle_id, the page's list being its cycle's (bad_request). Invalid saved filter or display words are refused with indexed field paths (validation_failed), before the cycle is looked at. An empty filters object clears filtering, and empty arrays are retained. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; one whose project he sees but is not a member of, forbidden. Decided after the project's row is locked for share, which the cycle's deletion waits for or is waited for by: the settings of a deleted cycle are deleted with it. Written at one moment by the caller.
+         * @description For its project's admins, members and guests, their own settings, also a caller who sees only their own work items there, whether the project's cycles are turned on or off and whether the project or the cycle is archived. The fields given change and the others stay; each top-level field is replaced whole, and the first change stores the caller's settings, the defaults with the change applied. The filters have no cycle_id, the page's list being its cycle's (bad_request). Invalid saved filter or display words are refused with indexed field paths (validation_failed), before the cycle is looked at. An empty filters object clears filtering, and empty arrays are retained. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; one whose project they see but are not a member of, forbidden. Decided after the project's row is locked for share, which the cycle's deletion waits for or is waited for by: the settings of a deleted cycle are deleted with it. Written at one moment by the caller.
          */
         patch: operations["updateCyclePreferences"];
         trace?: never;
@@ -2353,7 +2353,7 @@ export interface paths {
         };
         /**
          * Read the caller's display settings on a module's page
-         * @description The caller's own list settings on the module's page, for its project's admins, members and guests, also a caller who sees only his own work items there, whether the project's modules are turned on or off and whether the project or the module is archived. While he has none stored they are the defaults; reading them writes nothing. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; one whose project he sees but is not a member of, forbidden.
+         * @description The caller's own list settings on the module's page, for its project's admins, members and guests, also a caller who sees only their own work items there, whether the project's modules are turned on or off and whether the project or the module is archived. While they have none stored they are the defaults; reading them writes nothing. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; one whose project they see but are not a member of, forbidden.
          */
         get: operations["getModulePreferences"];
         put?: never;
@@ -2363,7 +2363,7 @@ export interface paths {
         head?: never;
         /**
          * Change the caller's display settings on a module's page
-         * @description For its project's admins, members and guests, their own settings, also a caller who sees only his own work items there, whether the project's modules are turned on or off and whether the project or the module is archived. The fields given change and the others stay; each top-level field is replaced whole, and the first change stores the caller's settings, the defaults with the change applied. The filters have no module_id, the page's list being its module's (bad_request). Invalid saved filter or display words are refused with indexed field paths (validation_failed), before the module is looked at. An empty filters object clears filtering, and empty arrays are retained. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; one whose project he sees but is not a member of, forbidden. Decided after the project's row is locked for share, which the module's deletion waits for or is waited for by: the settings of a deleted module are deleted with it. Written at one moment by the caller.
+         * @description For its project's admins, members and guests, their own settings, also a caller who sees only their own work items there, whether the project's modules are turned on or off and whether the project or the module is archived. The fields given change and the others stay; each top-level field is replaced whole, and the first change stores the caller's settings, the defaults with the change applied. The filters have no module_id, the page's list being its module's (bad_request). Invalid saved filter or display words are refused with indexed field paths (validation_failed), before the module is looked at. An empty filters object clears filtering, and empty arrays are retained. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; one whose project they see but are not a member of, forbidden. Decided after the project's row is locked for share, which the module's deletion waits for or is waited for by: the settings of a deleted module are deleted with it. Written at one moment by the caller.
          */
         patch: operations["updateModulePreferences"];
         trace?: never;
@@ -2380,7 +2380,7 @@ export interface paths {
         };
         /**
          * List the caller's notifications in a workspace
-         * @description The caller's own notifications in the workspace, for any active member: those of the projects he reads now, archived ones too, and in a project where he sees only his own work items, those of the work items he created; what he reads now decides, not what he read when they were sent. The newest first, by created_at, the moment of the change, then by id, both descending. A notification sent late keeps the moment of its change, so it can land on a page already read: the first page's cursor does not tell whether there are new ones. The filters are ANDed, but snoozed applies to the notifications not archived: archived=true lists every archived one, snoozed or not. A tab or a type that is none of those listed, an empty type member or one given twice answers 422 validation_failed, invalid_format on that parameter; type with tab=mentions, not_allowed on type; and snoozed=true with archived=true, not_allowed on snoozed. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. data is the work item and the change as they were when the notification was sent, but for the ids of its change, which NotificationChange answers as the caller reads them now.
+         * @description The caller's own notifications in the workspace, for any active member: those of the projects they read now, archived ones too, and in a project where they see only their own work items, those of the work items they created; what they read now decides, not what they read when they were sent. The newest first, by created_at, the moment of the change, then by id, both descending. A notification sent late keeps the moment of its change, so it can land on a page already read: the first page's cursor does not tell whether there are new ones. The filters are ANDed, but snoozed applies to the notifications not archived: archived=true lists every archived one, snoozed or not. A tab or a type that is none of those listed, an empty type member or one given twice answers 422 validation_failed, invalid_format on that parameter; type with tab=mentions, not_allowed on type; and snoozed=true with archived=true, not_allowed on snoozed. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. data is the work item and the change as they were when the notification was sent, but for the ids of its change, which NotificationChange answers as the caller reads them now.
          */
         get: operations["listNotifications"];
         put?: never;
@@ -2403,7 +2403,7 @@ export interface paths {
         };
         /**
          * Count the caller's unread notifications in a workspace
-         * @description How many of the caller's notifications in the workspace, of those he sees as listNotifications lists them, are unread, not archived and not snoozed at the moment of the read (one whose snooze is over counts): one count for each of its tabs. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found.
+         * @description How many of the caller's notifications in the workspace, of those they see as listNotifications lists them, are unread, not archived and not snoozed at the moment of the read (one whose snooze is over counts): one count for each of its tabs. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found.
          */
         get: operations["getNotificationUnreadCount"];
         put?: never;
@@ -2428,7 +2428,7 @@ export interface paths {
         put?: never;
         /**
          * Mark the caller's unread notifications in a workspace read
-         * @description Marks read the caller's unread notifications in the workspace that the body's filters select, as listNotifications' filters of the same names select them, of those he sees as it lists them. When it starts it reads its moment and what he sees, once: a notification of a change after that moment is not marked, nor one of a project he no longer reads, and read_at is that moment for every one it marks. It marks them in batches, each in a transaction of its own, and never waits for a notification another write holds: it passes over one being deleted, or being changed at that moment, which it may then leave unread. A notification of a change before its moment that is sent while it runs may be marked. When a batch fails it answers that error, and the batches before it stay marked: asking again marks the rest. A tab or a type that listNotifications would refuse answers 422 validation_failed on it, and snoozed true with archived true not_allowed on snoozed. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found.
+         * @description Marks read the caller's unread notifications in the workspace that the body's filters select, as listNotifications' filters of the same names select them, of those they see as it lists them. When it starts it reads its moment and what they see, once: a notification of a change after that moment is not marked, nor one of a project they no longer read, and read_at is that moment for every one it marks. It marks them in batches, each in a transaction of its own, and never waits for a notification another write holds: it passes over one being deleted, or being changed at that moment, which it may then leave unread. A notification of a change before its moment that is sent while it runs may be marked. When a batch fails it answers that error, and the batches before it stay marked: asking again marks the rest. A tab or a type that listNotifications would refuse answers 422 validation_failed on it, and snoozed true with archived true not_allowed on snoozed. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found.
          */
         post: operations["markAllNotificationsRead"];
         delete?: never;
@@ -2455,7 +2455,7 @@ export interface paths {
         head?: never;
         /**
          * Change the caller's notification
-         * @description Changes the states of the caller's own notification, each on its own: read true marks it read when it is not, with read_at the moment of the change, and keeps it as it is when it is; false marks it unread. archived does the same with archived_at. snoozed_till, a moment after now, snoozes it until then; null ends its snooze. A field left out stays as it is; {} changes nothing and answers the notification. A notification that does not exist, is deleted, is another's, is of a workspace of which the caller is not an active member, of a project he does not read now, or, in a project where he sees only his own work items, of a work item he did not create, answers notification.not_found, the same answer as an id that never was. That is decided before the values are: a snoozed_till that is not after now answers 422 must_be_future on snoozed_till on the caller's own notification that he sees, and notification.not_found on any other. null for read or archived, or a value of another type, answers 400 bad_request. The notification is locked and the moment read after the lock; a wait for the lock that lasts too long answers server_busy. The answer is the notification as listNotifications answers it.
+         * @description Changes the states of the caller's own notification, each on its own: read true marks it read when it is not, with read_at the moment of the change, and keeps it as it is when it is; false marks it unread. archived does the same with archived_at. snoozed_till, a moment after now, snoozes it until then; null ends its snooze. A field left out stays as it is; {} changes nothing and answers the notification. A notification that does not exist, is deleted, is another's, is of a workspace of which the caller is not an active member, of a project they do not read now, or, in a project where they see only their own work items, of a work item they did not create, answers notification.not_found, the same answer as an id that never was. That is decided before the values are: a snoozed_till that is not after now answers 422 must_be_future on snoozed_till on the caller's own notification that they see, and notification.not_found on any other. null for read or archived, or a value of another type, answers 400 bad_request. The notification is locked and the moment read after the lock; a wait for the lock that lasts too long answers server_busy. The answer is the notification as listNotifications answers it.
          */
         patch: operations["updateNotification"];
         trace?: never;
@@ -2472,13 +2472,13 @@ export interface paths {
         };
         /**
          * List a project's views
-         * @description For the project's admins, members and guests, whether its views are turned on or off (Project.issue_views_view) and whether it is archived. A caller who sees only his own work items there, a guest while the project does not show its guests everything, lists only the views he owns. The project's undeleted views, the newest first by created_at, then by id, both descending. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but is not a member of, forbidden. The whole collection at once: collections are not paginated.
+         * @description For the project's admins, members and guests, whether its views are turned on or off (Project.issue_views_view) and whether it is archived. A caller who sees only their own work items there, a guest while the project does not show its guests everything, lists only the views they own. The project's undeleted views, the newest first by created_at, then by id, both descending. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but are not a member of, forbidden. The whole collection at once: collections are not paginated.
          */
         get: operations["listProjectViews"];
         put?: never;
         /**
          * Create a view in a project
-         * @description For the project's admins and members, and the workspace's admins who are its guests; not its other guests. The values follow ViewCreate, the filters and the display filters as a project's list's (ViewFilters), every problem in one validation_failed, checked before the project is looked at. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but may not create a view in, forbidden; a project whose views are turned off (Project.issue_views_view), navigation.views_disabled. An archived project takes views as any other. The caller owns the new view. Everything is decided after the workspace's and the project's rows are locked, and written at one moment by the caller.
+         * @description For the project's admins and members, and the workspace's admins who are its guests; not its other guests. The values follow ViewCreate, the filters and the display filters as a project's list's (ViewFilters), every problem in one validation_failed, checked before the project is looked at. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one they see but may not create a view in, forbidden; a project whose views are turned off (Project.issue_views_view), navigation.views_disabled. An archived project takes views as any other. The caller owns the new view. Everything is decided after the workspace's and the project's rows are locked, and written at one moment by the caller.
          */
         post: operations["createProjectView"];
         delete?: never;
@@ -2526,21 +2526,21 @@ export interface paths {
         };
         /**
          * Read a view
-         * @description A view of either kind, read first to tell which: a project's view for the project's admins, members and guests, whether its views are turned on or off and whether it is archived; a workspace's view for the workspace's admins and members. A view that does not exist or is deleted, one whose project or workspace is deleted or the caller does not see, and another's while he sees only his own work items in its project answer navigation.view_not_found, the same answer as an id that never was. One he sees but whose views he may not read answers forbidden.
+         * @description A view of either kind, read first to tell which: a project's view for the project's admins, members and guests, whether its views are turned on or off and whether it is archived; a workspace's view for the workspace's admins and members. A view that does not exist or is deleted, one whose project or workspace is deleted or the caller does not see, and another's while they see only their own work items in its project answer navigation.view_not_found, the same answer as an id that never was. One they see but whose views they may not read answers forbidden.
          */
         get: operations["getView"];
         put?: never;
         post?: never;
         /**
          * Delete a view
-         * @description For its owner, while his role still lets him change the views of its project or of its workspace, and for its admin: a project's view's, the project's admin, or the workspace's admin who is the project's member or guest (a guest who sees only his own work items there sees no other's view); a workspace's view's, the workspace's admin. A view getView would answer navigation.view_not_found answers it here too; then a caller who may not delete it, forbidden. The view is then read again under the locks of its workspace's row, its project's and its own, and decided again; a project whose views are turned off answers navigation.views_disabled. The view is deleted at one moment by the caller.
+         * @description For its owner, while their role still lets them change the views of its project or of its workspace, and for its admin: a project's view's, the project's admin, or the workspace's admin who is the project's member or guest (a guest who sees only their own work items there sees no other's view); a workspace's view's, the workspace's admin. A view getView would answer navigation.view_not_found answers it here too; then a caller who may not delete it, forbidden. The view is then read again under the locks of its workspace's row, its project's and its own, and decided again; a project whose views are turned off answers navigation.views_disabled. The view is deleted at one moment by the caller.
          */
         delete: operations["deleteView"];
         options?: never;
         head?: never;
         /**
          * Change a view
-         * @description For its owner alone, while his role still lets him change the views of its project, or of its workspace for a workspace's view, as createProjectView and createWorkspaceView. Each field given replaces that field whole, each left out is kept; null is no value of any. A view getView would answer navigation.view_not_found answers it here too; then a caller whose role may not change it, or who is not its owner, forbidden; then the values, every problem in one validation_failed, the filters and the display filters as its kind's (ViewFilters). The view is then read again under the locks of its workspace's row, its project's and its own, and decided again; a project whose views are turned off answers navigation.views_disabled. A change that leaves the view as it is, {} among them, writes nothing and answers the view, its updated_at kept; any other is written at one moment by the caller.
+         * @description For its owner alone, while their role still lets them change the views of its project, or of its workspace for a workspace's view, as createProjectView and createWorkspaceView. Each field given replaces that field whole, each left out is kept; null is no value of any. A view getView would answer navigation.view_not_found answers it here too; then a caller whose role may not change it, or who is not its owner, forbidden; then the values, every problem in one validation_failed, the filters and the display filters as its kind's (ViewFilters). The view is then read again under the locks of its workspace's row, its project's and its own, and decided again; a project whose views are turned off answers navigation.views_disabled. A change that leaves the view as it is, {} among them, writes nothing and answers the view, its updated_at kept; any other is written at one moment by the caller.
          */
         patch: operations["updateView"];
         trace?: never;
@@ -2557,13 +2557,13 @@ export interface paths {
         };
         /**
          * List one's favorites in a workspace
-         * @description For the workspace's admins and members, not its guests: the caller's own undeleted favorites in the workspace, those his folders hold too, the greatest sequence first, then by id, both descending. Each folder is listed, and each favorite of a target he sees now, with the target's name and icon as they are now. A favorite whose target he no longer sees is kept and not listed: a project he reads no work items of, or an archived one; an archived cycle or module, or one of such a project; a project's view of such a project, or another's while he sees only his own work items there; a deleted target. Whether a project's cycles, modules or views are turned on does not matter. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; its guest, forbidden. The whole collection at once: collections are not paginated.
+         * @description For the workspace's admins and members, not its guests: the caller's own undeleted favorites in the workspace, those their folders hold too, the greatest sequence first, then by id, both descending. Each folder is listed, and each favorite of a target they see now, with the target's name and icon as they are now. A favorite whose target they no longer see is kept and not listed: a project they read no work items of, or an archived one; an archived cycle or module, or one of such a project; a project's view of such a project, or another's while they see only their own work items there; a deleted target. Whether a project's cycles, modules or views are turned on does not matter. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; its guest, forbidden. The whole collection at once: collections are not paginated.
          */
         get: operations["listFavorites"];
         put?: never;
         /**
          * Favor a target, or make a folder
-         * @description For the workspace's admins and members, not its guests: the caller's favorite of a target, a project, a cycle, a module or a view, or a folder to hold such favorites. The fields follow its kind (FavoriteCreate), every problem in one validation_failed, checked before the workspace is looked at. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; its guest, forbidden. The rest is decided after the workspace's row, the target's project's, a view's and the parent's are locked: a target that is not there, is another workspace's, is one listFavorites would not list, or is archived answers validation_failed, not_allowed on entity_id, whichever it is; a parent that is none of the caller's undeleted folders in the workspace, not_allowed on parent_id; both in one answer. Whether a project's cycles, modules or views are turned on does not matter. A target the caller has an undeleted favorite of answers 200 with that favorite as it is, its folder and its sequence kept, and writes nothing. Else the new favorite is written at one moment by the caller, its project the target's (none for a workspace's view and a folder), its sequence 10000 past the greatest of his undeleted favorites in the workspace (65535 for his first), and answers 201; a folder whose name, in any case, another of his undeleted folders in the workspace has answers navigation.favorite_folder_name_taken.
+         * @description For the workspace's admins and members, not its guests: the caller's favorite of a target, a project, a cycle, a module or a view, or a folder to hold such favorites. The fields follow its kind (FavoriteCreate), every problem in one validation_failed, checked before the workspace is looked at. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; its guest, forbidden. The rest is decided after the workspace's row, the target's project's, a view's and the parent's are locked: a target that is not there, is another workspace's, is one listFavorites would not list, or is archived answers validation_failed, not_allowed on entity_id, whichever it is; a parent that is none of the caller's undeleted folders in the workspace, not_allowed on parent_id; both in one answer. Whether a project's cycles, modules or views are turned on does not matter. A target the caller has an undeleted favorite of answers 200 with that favorite as it is, its folder and its sequence kept, and writes nothing. Else the new favorite is written at one moment by the caller, its project the target's (none for a workspace's view and a folder), its sequence 10000 past the greatest of their undeleted favorites in the workspace (65535 for their first), and answers 201; a folder whose name, in any case, another of their undeleted folders in the workspace has answers navigation.favorite_folder_name_taken.
          */
         post: operations["createFavorite"];
         delete?: never;
@@ -2587,14 +2587,14 @@ export interface paths {
         post?: never;
         /**
          * Delete a favorite
-         * @description For its owner alone, while he is the workspace's admin or member. A favorite updateFavorite would answer navigation.favorite_not_found answers it here too, in the same order; a guest of the workspace, forbidden. The favorite is then read again under the locks of its workspace's row, its target's project's, a view's and its own, a folder's then the favorites it holds, and decided again: the same navigation.favorite_not_found. It is deleted at one moment by the caller, a folder with every favorite it holds, whatever their targets.
+         * @description For its owner alone, while they are the workspace's admin or member. A favorite updateFavorite would answer navigation.favorite_not_found answers it here too, in the same order; a guest of the workspace, forbidden. The favorite is then read again under the locks of its workspace's row, its target's project's, a view's and its own, a folder's then the favorites it holds, and decided again: the same navigation.favorite_not_found. It is deleted at one moment by the caller, a folder with every favorite it holds, whatever their targets.
          */
         delete: operations["deleteFavorite"];
         options?: never;
         head?: never;
         /**
          * Move, place or rename a favorite
-         * @description For its owner alone, while he is the workspace's admin or member. A favorite that does not exist or is deleted, another's, and one of a workspace of which he is no longer an active member answer navigation.favorite_not_found; then a guest of the workspace, forbidden; then one whose target listFavorites would not list, navigation.favorite_not_found too: each the same answer as an id that never was. Then the values, every problem in one validation_failed, as a change of a favorite of its kind (FavoriteUpdate). The favorite is then read again under the locks of its workspace's row, its target's project's, a view's, the parent's it is moved into and its own, and decided again: the same navigation.favorite_not_found; a parent that is none of the caller's undeleted folders in the workspace, validation_failed, not_allowed on parent_id. Each field given replaces its own, each left out is kept. A change that leaves the favorite as it is, {} among them, writes nothing and answers it as it is; any other is written at one moment by the caller, and a folder's name, in any case, that another of his undeleted folders in the workspace has answers navigation.favorite_folder_name_taken, its own in another case not.
+         * @description For its owner alone, while they are the workspace's admin or member. A favorite that does not exist or is deleted, another's, and one of a workspace of which they are no longer an active member answer navigation.favorite_not_found; then a guest of the workspace, forbidden; then one whose target listFavorites would not list, navigation.favorite_not_found too: each the same answer as an id that never was. Then the values, every problem in one validation_failed, as a change of a favorite of its kind (FavoriteUpdate). The favorite is then read again under the locks of its workspace's row, its target's project's, a view's, the parent's it is moved into and its own, and decided again: the same navigation.favorite_not_found; a parent that is none of the caller's undeleted folders in the workspace, validation_failed, not_allowed on parent_id. Each field given replaces its own, each left out is kept. A change that leaves the favorite as it is, {} among them, writes nothing and answers it as it is; any other is written at one moment by the caller, and a folder's name, in any case, that another of their undeleted folders in the workspace has answers navigation.favorite_folder_name_taken, its own in another case not.
          */
         patch: operations["updateFavorite"];
         trace?: never;
@@ -2610,7 +2610,7 @@ export interface paths {
         put?: never;
         /**
          * Record one's visit of a work item or a project
-         * @description For the admins, members and guests of the target's workspace: the caller's visit of a work item or a project (RecentVisitCreate), in the target's workspace and project, which the target gives. A kind none of the two answers validation_failed, invalid_format on entity_type, before the target is looked at. Then a target that is not there, is deleted, is of a workspace of which the caller is not an active member, or that he does not see answers its own issue.not_found or project.not_found, the same answer as an id that never was: a project he is not a member of, a workspace's admin among them; a work item of such a project, or another's while he sees only his own work items there. An archived target, a work item of an archived project and one in its project's intake are recorded. The same is decided again after the workspace's row and the target's project's are locked, and then his visits in the workspace are locked, so that his recordings there run one after another. His visit of the target is written at one moment by him, a new one or his visit of it revisited, its id and its creation kept; either answers 204. Then those of his visits in the workspace past the 20 latest, whether he sees their targets or not, are deleted for good.
+         * @description For the admins, members and guests of the target's workspace: the caller's visit of a work item or a project (RecentVisitCreate), in the target's workspace and project, which the target gives. A kind none of the two answers validation_failed, invalid_format on entity_type, before the target is looked at. Then a target that is not there, is deleted, is of a workspace of which the caller is not an active member, or that they do not see answers its own issue.not_found or project.not_found, the same answer as an id that never was: a project they are not a member of, a workspace's admin among them; a work item of such a project, or another's while they see only their own work items there. An archived target, a work item of an archived project and one in its project's intake are recorded. The same is decided again after the workspace's row and the target's project's are locked, and then their visits in the workspace are locked, so that their recordings there run one after another. Their visit of the target is written at one moment by them, a new one or their visit of it revisited, its id and its creation kept; either answers 204. Then those of their visits in the workspace past the 20 latest, whether they see their targets or not, are deleted for good.
          */
         post: operations["recordRecentVisit"];
         delete?: never;
@@ -2631,7 +2631,7 @@ export interface paths {
         };
         /**
          * List one's recent visits in a workspace
-         * @description For the workspace's admins, members and guests: the caller's own recent visits in the workspace, of entity_type alone when it is given, the latest visit first, then by id, both descending; at most 20. Each of a target he sees now, as recordRecentVisit decides, answered with its project and, a work item's, the work item as they are now; an archived target is listed. A visit whose target he no longer sees is kept and not listed, nor one of a work item in its project's intake until it is accepted; those not listed are left out before the 20 are taken. A kind none of the two answers validation_failed, invalid_format on entity_type, before the workspace is looked at; a workspace that does not exist, is deleted, or of which the caller is not an active member, workspace.not_found. The whole collection at once: collections are not paginated.
+         * @description For the workspace's admins, members and guests: the caller's own recent visits in the workspace, of entity_type alone when it is given, the latest visit first, then by id, both descending; at most 20. Each of a target they see now, as recordRecentVisit decides, answered with its project and, a work item's, the work item as they are now; an archived target is listed. A visit whose target they no longer see is kept and not listed, nor one of a work item in its project's intake until it is accepted; those not listed are left out before the 20 are taken. A kind none of the two answers validation_failed, invalid_format on entity_type, before the workspace is looked at; a workspace that does not exist, is deleted, or of which the caller is not an active member, workspace.not_found. The whole collection at once: collections are not paginated.
          */
         get: operations["listRecentVisits"];
         put?: never;
@@ -2681,14 +2681,14 @@ export interface paths {
         };
         /**
          * Read a webhook
-         * @description For its workspace's admins alone: the webhook, with its owner and whether its secret is available, without its secret. A webhook that does not exist or is deleted, and one of a workspace that is deleted or of which the caller is not an active member, answer webhook.not_found, the same answer as an id that never was; one of his workspace while he is its member or guest, forbidden.
+         * @description For its workspace's admins alone: the webhook, with its owner and whether its secret is available, without its secret. A webhook that does not exist or is deleted, and one of a workspace that is deleted or of which the caller is not an active member, answer webhook.not_found, the same answer as an id that never was; one of their workspace while they are its member or guest, forbidden.
          */
         get: operations["getWebhook"];
         put?: never;
         post?: never;
         /**
          * Delete a webhook
-         * @description For its workspace's admins alone. A webhook getWebhook would answer webhook.not_found answers it here too; one of his workspace while he is its member or guest, forbidden. Then, under the locks of its workspace's row and its own, the decision is made again, and it is deleted at one moment by the caller; its owner stays: a deletion takes nothing over. It is gone for every reader at once, its URL free for another webhook of the workspace, and removed for good 60 days later. A workspace's deletion deletes its webhooks with it.
+         * @description For its workspace's admins alone. A webhook getWebhook would answer webhook.not_found answers it here too; one of their workspace while they are its member or guest, forbidden. Then, under the locks of its workspace's row and its own, the decision is made again, and it is deleted at one moment by the caller; its owner stays: a deletion takes nothing over. It is gone for every reader at once, its URL free for another webhook of the workspace, and removed for good 60 days later. A workspace's deletion deletes its webhooks with it.
          */
         delete: operations["deleteWebhook"];
         options?: never;
@@ -2714,7 +2714,7 @@ export interface paths {
         put?: never;
         /**
          * Give a webhook a new secret
-         * @description For its workspace's admins alone, its owner or not. A webhook getWebhook would answer webhook.not_found answers it here too; one of his workspace while he is its member or guest, forbidden. Then, under the locks of its workspace's row and its own, the decision is made again, and the webhook gets a new secret at one moment by the caller, who owns it from then on. The old secret stops at once. The new one is sealed under the instance's signing key now, so secret_available is true; a webhook off because its secret was unavailable is on again, its reason, failures and failing_since cleared, while one off for another reason stays off. Its URL and its kinds stay. The new secret is answered this once and cannot be read again.
+         * @description For its workspace's admins alone, its owner or not. A webhook getWebhook would answer webhook.not_found answers it here too; one of their workspace while they are its member or guest, forbidden. Then, under the locks of its workspace's row and its own, the decision is made again, and the webhook gets a new secret at one moment by the caller, who owns it from then on. The old secret stops at once. The new one is sealed under the instance's signing key now, so secret_available is true; a webhook off because its secret was unavailable is on again, its reason, failures and failing_since cleared, while one off for another reason stays off. Its URL and its kinds stay. The new secret is answered this once and cannot be read again.
          */
         post: operations["regenerateWebhookSecret"];
         delete?: never;
@@ -2737,7 +2737,7 @@ export interface paths {
         put?: never;
         /**
          * Send a webhook a test delivery
-         * @description For its workspace's admins alone, its owner or not, of a webhook on or off. A webhook getWebhook would answer webhook.not_found answers it here too; one of his workspace while he is its member or guest, forbidden; then, while the instance's deliveries are off, webhook.delivery_disabled. Then, under the locks of its workspace's row and its own, the decision is made again, and a test delivery is enqueued: an event of type webhook.ping, whose actor is the caller and whose data is the webhook's id (WebhookPingEvent), signed with the webhook's secret and logged for its owner as any delivery is. It is attempted once, never retried, and counts in none of the webhook's consecutive failures, succeeding or failing. The webhook is neither changed nor taken over. The answer is the delivery's id: the caller's one receipt when he is not the owner, as only the owner's log has its row. A webhook has at most one test delivery not yet sent: asked again before it is, this answers that delivery's id and enqueues no other, and its actor stays the admin who asked first.
+         * @description For its workspace's admins alone, its owner or not, of a webhook on or off. A webhook getWebhook would answer webhook.not_found answers it here too; one of their workspace while they are its member or guest, forbidden; then, while the instance's deliveries are off, webhook.delivery_disabled. Then, under the locks of its workspace's row and its own, the decision is made again, and a test delivery is enqueued: an event of type webhook.ping, whose actor is the caller and whose data is the webhook's id (WebhookPingEvent), signed with the webhook's secret and logged for its owner as any delivery is. It is attempted once, never retried, and counts in none of the webhook's consecutive failures, succeeding or failing. The webhook is neither changed nor taken over. The answer is the delivery's id: the caller's one receipt when they are not the owner, as only the owner's log has its row. A webhook has at most one test delivery not yet sent: asked again before it is, this answers that delivery's id and enqueues no other, and its actor stays the admin who asked first.
          */
         post: operations["pingWebhook"];
         delete?: never;
@@ -2758,7 +2758,7 @@ export interface paths {
         };
         /**
          * List a webhook's delivery log
-         * @description For its workspace's admins alone: the requests sent to the webhook whose events were rendered for the caller, newest first by created_at, then by id, both descending, a page at a time. Each row is the owner's the event was rendered for alone, as it holds what that owner reads: another admin never reads it, and an admin who takes the webhook over reads only the rows rendered for him since. An attempt that sent no request has no row. A row is kept for the instance's webhook.log_retention, 30 days by default. A webhook getWebhook would answer webhook.not_found answers it here too; one of his workspace while he is its member or guest, forbidden.
+         * @description For its workspace's admins alone: the requests sent to the webhook whose events were rendered for the caller, newest first by created_at, then by id, both descending, a page at a time. Each row is the owner's the event was rendered for alone, as it holds what that owner reads: another admin never reads it, and an admin who takes the webhook over reads only the rows rendered for them since. An attempt that sent no request has no row. A row is kept for the instance's webhook.log_retention, 30 days by default. A webhook getWebhook would answer webhook.not_found answers it here too; one of their workspace while they are its member or guest, forbidden.
          */
         get: operations["listWebhookDeliveries"];
         put?: never;
@@ -4933,7 +4933,7 @@ export interface components {
          * @enum {integer}
          */
         ProjectRole: 5 | 15 | 20;
-        /** @description A project, as the caller sees it: member_role and sort_order are his, null when he is not an active member. */
+        /** @description A project, as the caller sees it: member_role and sort_order are theirs, null when they are not an active member. */
         Project: {
             /** Format: uuid */
             id: string;
@@ -4948,7 +4948,7 @@ export interface components {
             project_lead_id: string | null;
             /**
              * Format: uuid
-             * @description The account set as the project's default assignee, kept as set; null for none. A work item created without assignees is assigned to him while he is an active member of the project who is not its guest.
+             * @description The account set as the project's default assignee, kept as set; null for none. A work item created without assignees is assigned to them while they are an active member of the project who is not its guest.
              */
             default_assignee_id: string | null;
             /** @description Whether the project shows cycles. */
@@ -4959,7 +4959,7 @@ export interface components {
             issue_views_view: boolean;
             /** @description Whether the project shows intake. */
             intake_view: boolean;
-            /** @description Whether the project's guests see every work item of it. When false, a guest of the project sees only the work items he created, and every other answers him as one that does not exist (issue.not_found). */
+            /** @description Whether the project's guests see every work item of it. When false, a guest of the project sees only the work items they created, and every other answers them as one that does not exist (issue.not_found). */
             guest_view_all_features: boolean;
             /** @description Automatic archival threshold, 0–12 months of 30 days each; 0 disables it. Inactive completed or cancelled work items are archived by a periodic job after this threshold, using their last update time. */
             archive_in: number;
@@ -4979,7 +4979,7 @@ export interface components {
             cover_image_url: string | null;
             /** Format: date-time */
             cover_image_url_expires_at: string | null;
-            /** @description The caller's role in the project; null when he is not an active member. */
+            /** @description The caller's role in the project; null when they are not an active member. */
             member_role: components["schemas"]["ProjectRole"] | null;
             /** @description The project's place in the caller's sidebar, lowest first; null when it has none there: the caller is not an active member of the project, or has no display settings in it. */
             sort_order: number | null;
@@ -5009,7 +5009,7 @@ export interface components {
             network?: components["schemas"]["ProjectNetwork"];
             /**
              * Format: uuid
-             * @description An active admin or member of the workspace; he becomes an admin of the project.
+             * @description An active admin or member of the workspace; they become an admin of the project.
              */
             project_lead_id?: string;
             logo_props?: components["schemas"]["LogoProps"];
@@ -5225,7 +5225,7 @@ export interface components {
             target_date: string | null;
             /**
              * Format: uuid
-             * @description The work item it is under, in the same project; null for none, or for one the caller does not see (a guest who sees only his own work items).
+             * @description The work item it is under, in the same project; null for none, or for one the caller does not see (a guest who sees only their own work items).
              */
             parent_id: string | null;
             /** @description Its place among its state's work items, the lowest first. */
@@ -5261,7 +5261,7 @@ export interface components {
              * @description How many links it has (listIssueLinks).
              */
             link_count: number;
-            /** @description The number of the work items directly under it that are not archived and that the caller sees: a guest of the project who sees only his own work items counts only his own. */
+            /** @description The number of the work items directly under it that are not archived and that the caller sees: a guest of the project who sees only their own work items counts only their own. */
             sub_issues_count: number;
             /**
              * Format: uuid
@@ -5403,7 +5403,7 @@ export interface components {
             target_date: string | null;
             /**
              * Format: uuid
-             * @description The work item it is under, in the same project; null for none, or for one the caller does not see (a guest who sees only his own work items).
+             * @description The work item it is under, in the same project; null for none, or for one the caller does not see (a guest who sees only their own work items).
              */
             parent_id: string | null;
             /** @description Its place among its state's work items, the lowest first. */
@@ -5439,7 +5439,7 @@ export interface components {
              * @description How many links it has (listIssueLinks).
              */
             link_count: number;
-            /** @description The number of the work items directly under it that are not archived and that the caller sees: a guest of the project who sees only his own work items counts only his own. */
+            /** @description The number of the work items directly under it that are not archived and that the caller sees: a guest of the project who sees only their own work items counts only their own. */
             sub_issues_count: number;
             /**
              * Format: uuid
@@ -5512,7 +5512,7 @@ export interface components {
              */
             state_id?: string;
             priority?: components["schemas"]["IssuePriority"];
-            /** @description At most 100 accounts, each named once, each an active member of the project who is not its guest; left out, or empty, for the project's default assignee while he is one, else no one. */
+            /** @description At most 100 accounts, each named once, each an active member of the project who is not its guest; left out, or empty, for the project's default assignee while they are one, else no one. */
             assignee_ids?: string[];
             /** @description At most 100 of the project's labels, each named once. */
             label_ids?: string[];
@@ -5566,7 +5566,7 @@ export interface components {
             target_date: string | null;
             /**
              * Format: uuid
-             * @description The work item it is under, in the same project; null for none, or for one the caller does not see (a guest who sees only his own work items).
+             * @description The work item it is under, in the same project; null for none, or for one the caller does not see (a guest who sees only their own work items).
              */
             parent_id: string | null;
             /** @description Its place among its state's work items, the lowest first. */
@@ -5602,7 +5602,7 @@ export interface components {
              * @description How many links it has (listIssueLinks).
              */
             link_count: number;
-            /** @description The number of the work items directly under it that are not archived and that the caller sees: a guest of the project who sees only his own work items counts only his own. */
+            /** @description The number of the work items directly under it that are not archived and that the caller sees: a guest of the project who sees only their own work items counts only their own. */
             sub_issues_count: number;
             /**
              * Format: uuid
@@ -5633,7 +5633,7 @@ export interface components {
             /** @description 1–255 characters without the white space around it, which is not stored. */
             name: string;
             priority?: components["schemas"]["IssuePriority"];
-            /** @description At most 100 accounts, each named once, each an active member of the project who is not its guest; left out, or empty, for the project's default assignee while he is one, else no one. */
+            /** @description At most 100 accounts, each named once, each an active member of the project who is not its guest; left out, or empty, for the project's default assignee while they are one, else no one. */
             assignee_ids?: string[];
             /** @description At most 100 of the project's labels, each named once. */
             label_ids?: string[];
@@ -5688,7 +5688,7 @@ export interface components {
             project_id: string;
             /**
              * Format: int64
-             * @description Its undeleted work items whose intake row is pending at the moment of the answer, a snooze whose time has come among them; a guest who sees only his own work items counts only his own.
+             * @description Its undeleted work items whose intake row is pending at the moment of the answer, a snooze whose time has come among them; a guest who sees only their own work items counts only their own.
              */
             pending: number;
         };
@@ -5734,7 +5734,7 @@ export interface components {
             target_date?: string | null;
             /**
              * Format: uuid
-             * @description The work item it is under, null for none: one of the project's that the caller sees, not archived, and neither this work item nor one under it. It is compared with the parent the caller is answered, a parent he does not see counting as none: sending back the null he was answered changes nothing, and naming a work item he does not see is refused as naming one not there.
+             * @description The work item it is under, null for none: one of the project's that the caller sees, not archived, and neither this work item nor one under it. It is compared with the parent the caller is answered, a parent they do not see counting as none: sending back the null they were answered changes nothing, and naming a work item they do not see is refused as naming one not there.
              */
             parent_id?: string | null;
             /**
@@ -6060,7 +6060,7 @@ export interface components {
              */
             frozen_at: string;
         };
-        /** @description A cycle of a project as its list shows it: every field of Cycle, and the numbers of its work items that the caller sees, those in it by an undeleted membership, undeleted and not archived, sub-items too; his own alone for a caller who sees only his own work items. A cycle without any has every count 0 and no assignee. */
+        /** @description A cycle of a project as its list shows it: every field of Cycle, and the numbers of its work items that the caller sees, those in it by an undeleted membership, undeleted and not archived, sub-items too; their own alone for a caller who sees only their own work items. A cycle without any has every count 0 and no assignee. */
         CycleListItem: {
             /** Format: uuid */
             id: string;
@@ -6134,7 +6134,7 @@ export interface components {
             cancelled_issues: number;
             /** @description The undeleted assignees of those work items, each once, ascending. */
             assignee_ids: string[];
-            /** @description The counts of the cycle's progress as it was frozen once after it ended, of every work item, and when (CycleProgress's progress_snapshot). null while it is not frozen, and always for a caller who sees only his own work items. */
+            /** @description The counts of the cycle's progress as it was frozen once after it ended, of every work item, and when (CycleProgress's progress_snapshot). null while it is not frozen, and always for a caller who sees only their own work items. */
             progress_snapshot: components["schemas"]["FrozenCounts"] | null;
         };
         CycleList: {
@@ -6290,7 +6290,7 @@ export interface components {
             /** @description One for every day from start_date to end_date, in order. */
             points: components["schemas"]["BurndownPoint"][];
         };
-        /** @description The numbers of a cycle's or a module's work items: those in it by an undeleted membership, undeleted and not archived, sub-items too, that the caller sees; his own alone for a caller who sees only his own work items. */
+        /** @description The numbers of a cycle's or a module's work items: those in it by an undeleted membership, undeleted and not archived, sub-items too, that the caller sees; their own alone for a caller who sees only their own work items. */
         Progress: {
             /**
              * Format: int64
@@ -6377,7 +6377,7 @@ export interface components {
         CycleProgress: {
             status: components["schemas"]["CycleStatus"];
             live: components["schemas"]["Progress"];
-            /** @description The cycle's progress as it was frozen once after it ended, by the periodic freeze or a transfer of its work items, whichever came first, then never rewritten; of every work item, whoever reads it. null while it is not frozen, and always for a caller who sees only his own work items, whom it would show others'. A reader shows it only while status is completed. */
+            /** @description The cycle's progress as it was frozen once after it ended, by the periodic freeze or a transfer of its work items, whichever came first, then never rewritten; of every work item, whoever reads it. null while it is not frozen, and always for a caller who sees only their own work items, whom it would show others'. A reader shows it only while status is completed. */
             progress_snapshot: components["schemas"]["FrozenProgress"] | null;
         };
         /** @description Where a transfer moves a completed cycle's unfinished work items. */
@@ -6401,7 +6401,7 @@ export interface components {
          * @enum {string}
          */
         ModuleStatus: "backlog" | "planned" | "in-progress" | "paused" | "completed" | "cancelled";
-        /** @description A module of a project as its list shows it: every field of Module, and the counts of its work items that the caller sees, those in it by an undeleted membership, undeleted and not archived, sub-items too; his own alone for a caller who sees only his own work items. A work item in several modules counts in each; a module without any has every count 0. */
+        /** @description A module of a project as its list shows it: every field of Module, and the counts of its work items that the caller sees, those in it by an undeleted membership, undeleted and not archived, sub-items too; their own alone for a caller who sees only their own work items. A work item in several modules counts in each; a module without any has every count 0. */
         ModuleListItem: {
             /** Format: uuid */
             id: string;
@@ -6674,7 +6674,7 @@ export interface components {
          */
         NotificationType: "assigned" | "created" | "subscribed";
         /**
-         * @description Why the caller was notified, settled when the notification was sent: mentioned, he was mentioned; else created, he created the work item; assigned, he was one of its assignees; subscribed, he subscribes to it.
+         * @description Why the caller was notified, settled when the notification was sent: mentioned, they were mentioned; else created, they created the work item; assigned, they were one of its assignees; subscribed, they subscribe to it.
          * @enum {string}
          */
         NotificationSender: "created" | "assigned" | "subscribed" | "mentioned";
@@ -6743,7 +6743,7 @@ export interface components {
             issue: components["schemas"]["NotificationIssue"];
             change: components["schemas"]["NotificationChange"];
         };
-        /** @description One of the caller's notifications, of one change of a work item: why he was notified, who made the change, the work item and the change as they were when it was sent, and its three states, each changed on its own. */
+        /** @description One of the caller's notifications, of one change of a work item: why they were notified, who made the change, the work item and the change as they were when it was sent, and its three states, each changed on its own. */
         Notification: {
             /** Format: uuid */
             id: string;
@@ -6788,7 +6788,7 @@ export interface components {
             data: components["schemas"]["Notification"][];
             next_cursor: components["schemas"]["NextCursor"];
         };
-        /** @description The caller's unread notifications that are neither archived nor snoozed, of those he sees: all, of the all tab, every sender but mentioned; mentions, of the mentions tab. */
+        /** @description The caller's unread notifications that are neither archived nor snoozed, of those they see: all, of the all tab, every sender but mentioned; mentions, of the mentions tab. */
         NotificationUnreadCount: {
             /** Format: int64 */
             all: number;
@@ -6900,7 +6900,7 @@ export interface components {
          * @enum {string}
          */
         FavoriteKind: "project" | "cycle" | "module" | "view" | "folder";
-        /** @description One of the caller's favorites in a workspace, which only he reads and writes: of a target, answered with the target's name now and, a project's or a view's, its icon now, logo_props {} for a cycle and a module, which have none; or a folder, answered with its own name and logo_props {}. */
+        /** @description One of the caller's favorites in a workspace, which only they read and write: of a target, answered with the target's name now and, a project's or a view's, its icon now, logo_props {} for a cycle and a module, which have none; or a folder, answered with its own name and logo_props {}. */
         Favorite: {
             /** Format: uuid */
             id: string;
@@ -6997,7 +6997,7 @@ export interface components {
             /** @description The accounts it is assigned to now, by id; empty for none. */
             assignee_ids: string[];
         };
-        /** @description One of the caller's recent visits in a workspace, which only he records and lists: his latest visit of a target, answered with the target as it is now. */
+        /** @description One of the caller's recent visits in a workspace, which only they record and list: their latest visit of a target, answered with the target as it is now. */
         RecentVisit: {
             /** Format: uuid */
             id: string;
@@ -7009,7 +7009,7 @@ export interface components {
             entity_id: string;
             /**
              * Format: date-time
-             * @description When he last visited the target.
+             * @description When they last visited the target.
              */
             visited_at: string;
             project: components["schemas"]["RecentVisitProject"];
@@ -7468,7 +7468,7 @@ export interface components {
             project_lead_id: string | null;
             /**
              * Format: uuid
-             * @description The account set as the project's default assignee, kept as set; null for none. A work item created without assignees is assigned to him while he is an active member of the project who is not its guest.
+             * @description The account set as the project's default assignee, kept as set; null for none. A work item created without assignees is assigned to them while they are an active member of the project who is not its guest.
              */
             default_assignee_id: string | null;
             /** @description Whether the project shows cycles. */
@@ -7479,7 +7479,7 @@ export interface components {
             issue_views_view: boolean;
             /** @description Whether the project shows intake. */
             intake_view: boolean;
-            /** @description Whether the project's guests see every work item of it. When false, a guest of the project sees only the work items he created, and every other answers him as one that does not exist (issue.not_found). */
+            /** @description Whether the project's guests see every work item of it. When false, a guest of the project sees only the work items they created, and every other answers them as one that does not exist (issue.not_found). */
             guest_view_all_features: boolean;
             /** @description Automatic archival threshold, 0–12 months of 30 days each; 0 disables it. Inactive completed or cancelled work items are archived by a periodic job after this threshold, using their last update time. */
             archive_in: number;
@@ -8829,7 +8829,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The workspace the caller is a member of, with his role. */
+            /** @description The workspace the caller is a member of, with their role. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -9865,7 +9865,7 @@ export interface operations {
     listMemberIssues: {
         parameters: {
             query: {
-                /** @description What the member has to do with the work items: they are assigned to him, he created them, or he subscribes to them. */
+                /** @description What the member has to do with the work items: they are assigned to them, they created them, or they subscribe to them. */
                 relation: "assigned" | "created" | "subscribed";
                 /** @description Only work items of one of these projects, by id, separated by commas; a project the caller does not list from adds none. */
                 project_id?: string[];
@@ -9896,7 +9896,7 @@ export interface operations {
             path: {
                 /** @description A workspace's slug, as in the web app's address. */
                 slug: components["parameters"]["Slug"];
-                /** @description The member's account id (MemberUser.id), not the id of his membership. */
+                /** @description The member's account id (MemberUser.id), not the id of their membership. */
                 user_id: string;
             };
             cookie?: never;
@@ -12002,7 +12002,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The caller's favorite of the target, which he had already, as it is. */
+            /** @description The caller's favorite of the target, which they had already, as it is. */
             200: {
                 headers: {
                     [name: string]: unknown;

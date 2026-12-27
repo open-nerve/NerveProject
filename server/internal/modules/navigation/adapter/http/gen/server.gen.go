@@ -65,7 +65,7 @@ func (e RecentVisitKind) Valid() bool {
 	}
 }
 
-// Favorite One of the caller's favorites in a workspace, which only he reads and writes: of a target, answered with the target's name now and, a project's or a view's, its icon now, logo_props {} for a cycle and a module, which have none; or a folder, answered with its own name and logo_props {}.
+// Favorite One of the caller's favorites in a workspace, which only they read and write: of a target, answered with the target's name now and, a project's or a view's, its icon now, logo_props {} for a cycle and a module, which have none; or a folder, answered with its own name and logo_props {}.
 type Favorite struct {
 	CreatedAt time.Time `json:"created_at"`
 
@@ -128,7 +128,7 @@ type FavoriteUpdate struct {
 	Sequence *float64 `json:"sequence,omitempty"`
 }
 
-// RecentVisit One of the caller's recent visits in a workspace, which only he records and lists: his latest visit of a target, answered with the target as it is now.
+// RecentVisit One of the caller's recent visits in a workspace, which only they record and list: their latest visit of a target, answered with the target as it is now.
 type RecentVisit struct {
 	// EntityID The target's id.
 	EntityID uuid.UUID `json:"entity_id"`
@@ -143,7 +143,7 @@ type RecentVisit struct {
 	// Project A recent visit's project as it is now: the project itself, a project's visit's; the work item's project, a work item's.
 	Project RecentVisitProject `json:"project"`
 
-	// VisitedAt When he last visited the target.
+	// VisitedAt When they last visited the target.
 	VisitedAt time.Time `json:"visited_at"`
 }
 

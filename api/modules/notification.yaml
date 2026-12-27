@@ -15,9 +15,9 @@ paths:
       summary: List the caller's notifications in a workspace
       description: >-
         The caller's own notifications in the workspace, for any active member:
-        those of the projects he reads now, archived ones too, and in a project
-        where he sees only his own work items, those of the work items he
-        created; what he reads now decides, not what he read when they were
+        those of the projects they read now, archived ones too, and in a project
+        where they see only their own work items, those of the work items they
+        created; what they read now decides, not what they read when they were
         sent. The newest first, by created_at, the moment of the change, then by
         id, both descending. A notification sent late keeps the moment of its
         change, so it can land on a page already read: the first page's cursor
@@ -95,8 +95,8 @@ paths:
       tags: [notification]
       summary: Count the caller's unread notifications in a workspace
       description: >-
-        How many of the caller's notifications in the workspace, of those he
-        sees as listNotifications lists them, are unread, not archived and
+        How many of the caller's notifications in the workspace, of those they
+        see as listNotifications lists them, are unread, not archived and
         not snoozed at the moment of the read (one whose snooze is over
         counts): one count for each of its tabs. A workspace that does not
         exist, is deleted, or of which the caller is not an active member
@@ -122,10 +122,10 @@ paths:
       description: >-
         Marks read the caller's unread notifications in the workspace that
         the body's filters select, as listNotifications' filters of the same
-        names select them, of those he sees as it lists them. When it starts
-        it reads its moment and what he sees, once: a notification of a
-        change after that moment is not marked, nor one of a project he no
-        longer reads, and read_at is that moment for every one it marks. It
+        names select them, of those they see as it lists them. When it starts
+        it reads its moment and what they see, once: a notification of a
+        change after that moment is not marked, nor one of a project they no
+        longer read, and read_at is that moment for every one it marks. It
         marks them in batches, each in a transaction of its own, and never
         waits for a notification another write holds: it passes over one
         being deleted, or being changed at that moment, which it may then
@@ -170,12 +170,12 @@ paths:
         field left out stays as it is; {} changes nothing and answers the
         notification. A notification that does not exist, is deleted, is
         another's, is of a workspace of which the caller is not an active
-        member, of a project he does not read now, or, in a project where he
-        sees only his own work items, of a work item he did not create,
+        member, of a project they do not read now, or, in a project where they
+        see only their own work items, of a work item they did not create,
         answers notification.not_found, the same answer as an id that never
         was. That is decided before the values are: a snoozed_till that is
         not after now answers 422 must_be_future on snoozed_till on the
-        caller's own notification that he sees, and notification.not_found
+        caller's own notification that they see, and notification.not_found
         on any other. null for read or archived, or a value of another type,
         answers 400 bad_request. The notification is locked and the moment
         read after the lock; a wait for the lock that lasts too long answers
@@ -249,9 +249,9 @@ components:
     NotificationSender:
       description: >-
         Why the caller was notified, settled when the notification was sent:
-        mentioned, he was mentioned; else created, he created the work item;
-        assigned, he was one of its assignees; subscribed, he subscribes to
-        it.
+        mentioned, they were mentioned; else created, they created the work
+        item; assigned, they were one of its assignees; subscribed, they
+        subscribe to it.
       type: string
       enum: [created, assigned, subscribed, mentioned]
     NotificationTab:
@@ -273,7 +273,7 @@ components:
     Notification:
       description: >-
         One of the caller's notifications, of one change of a work item: why
-        he was notified, who made the change, the work item and the change as
+        they were notified, who made the change, the work item and the change as
         they were when it was sent, and its three states, each changed on
         its own.
       type: object
@@ -447,7 +447,7 @@ components:
     NotificationUnreadCount:
       description: >-
         The caller's unread notifications that are neither archived nor
-        snoozed, of those he sees: all, of the all tab, every sender but
+        snoozed, of those they see: all, of the all tab, every sender but
         mentioned; mentions, of the mentions tab.
       type: object
       additionalProperties: false

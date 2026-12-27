@@ -94,8 +94,8 @@ paths:
         whether its secret is available, without its secret. A webhook that does
         not exist or is deleted, and one of a workspace that is deleted or of
         which the caller is not an active member, answer webhook.not_found, the
-        same answer as an id that never was; one of his workspace while he is
-        its member or guest, forbidden.
+        same answer as an id that never was; one of their workspace while they
+        are its member or guest, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [webhook.not_found, forbidden]
       responses:
@@ -153,8 +153,8 @@ paths:
       summary: Delete a webhook
       description: >-
         For its workspace's admins alone. A webhook getWebhook would answer
-        webhook.not_found answers it here too; one of his workspace while he
-        is its member or guest, forbidden. Then, under the locks of its
+        webhook.not_found answers it here too; one of their workspace while they
+        are its member or guest, forbidden. Then, under the locks of its
         workspace's row and its own, the decision is made again, and it is
         deleted at one moment by the caller; its owner stays: a deletion
         takes nothing over. It is gone for every reader at once, its URL
@@ -177,7 +177,7 @@ paths:
       description: >-
         For its workspace's admins alone, its owner or not. A webhook
         getWebhook would answer webhook.not_found answers it here too; one
-        of his workspace while he is its member or guest, forbidden. Then,
+        of their workspace while they are its member or guest, forbidden. Then,
         under the locks of its workspace's row and its own, the decision is
         made again, and the webhook gets a new secret at one moment by the
         caller, who owns it from then on. The old secret stops at once. The
@@ -208,7 +208,7 @@ paths:
       description: >-
         For its workspace's admins alone, its owner or not, of a webhook on
         or off. A webhook getWebhook would answer webhook.not_found answers
-        it here too; one of his workspace while he is its member or guest,
+        it here too; one of their workspace while they are its member or guest,
         forbidden; then, while the instance's deliveries are off,
         webhook.delivery_disabled. Then, under the locks of its workspace's
         row and its own, the decision is made again, and a test delivery is
@@ -218,7 +218,7 @@ paths:
         It is attempted once, never retried, and counts in none of the
         webhook's consecutive failures, succeeding or failing. The webhook
         is neither changed nor taken over. The answer is the delivery's id:
-        the caller's one receipt when he is not the owner, as only the
+        the caller's one receipt when they are not the owner, as only the
         owner's log has its row. A webhook has at most one test delivery
         not yet sent: asked again before it is, this answers that
         delivery's id and enqueues no other, and its actor stays the admin
@@ -249,10 +249,10 @@ paths:
         id, both descending, a page at a time. Each row is the owner's the event
         was rendered for alone, as it holds what that owner reads: another admin
         never reads it, and an admin who takes the webhook over reads only the
-        rows rendered for him since. An attempt that sent no request has no row.
-        A row is kept for the instance's webhook.log_retention, 30 days by
+        rows rendered for them since. An attempt that sent no request has no
+        row. A row is kept for the instance's webhook.log_retention, 30 days by
         default. A webhook getWebhook would answer webhook.not_found answers it
-        here too; one of his workspace while he is its member or guest,
+        here too; one of their workspace while they are its member or guest,
         forbidden.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, webhook.not_found, forbidden]
@@ -620,35 +620,33 @@ components:
       enum: [timeout, unreachable, blocked]
     WebhookURL:
       description: >-
-        A webhook's URL, as it is stored and answered: normalized, so that
-        two spellings of one URL are one. Surrounding white space dropped;
-        http or https, the scheme lower case; no credentials and no fragment;
-        a host name in lower-case ASCII, its Unicode labels in punycode, an
-        IPv6 literal in its canonical form, never a zone. Each label of a
-        host name holds only letters, digits and hyphens, does not start or
-        end with a hyphen and has no hyphens as both its third and fourth
-        bytes, counted in UTF-8 (a punycode label, xn--, is checked once
-        decoded); in ASCII a label is at most 63 bytes and the name at most
-        253, a trailing dot aside, and as given, before it is converted,
-        at most 1024 bytes; any other host name answers
-        webhook.url_not_allowed. So does a host name with an underscore (a
-        Compose service's name, say) or with -- as its third and fourth
-        characters (r3---sn-abcd, say), even where an HTTP client could dial
-        it: register a receiver on the local network by a name that keeps
-        these rules or by its IP address. So does one whose last label is a
-        number, which systems read as different addresses: an IPv4 address is
-        four decimal numbers without leading zeros. A port of 1 to 65535 as a
-        plain number, none for the scheme's default (80, 443); the path and the query
-        byte for byte, never decoded, re-cased or sorted. The path and the
-        query hold only what RFC 3986 lets them hold as they are, and
-        well-formed percent escapes: a space or a
-        character that is not ASCII must be percent-encoded, or the URL
-        answers webhook.url_not_allowed. At most 1024 bytes once normalized.
-        Every address its host resolves to must be one this instance posts
-        to: a public address, or one of a range the instance's
-        configuration allows (webhook.allow_cidrs); never a link-local
-        address or a cloud's metadata service. Within a workspace no two
-        undeleted webhooks have one URL.
+        A webhook's URL, as it is stored and answered: normalized, so that two
+        spellings of one URL are one. Surrounding white space dropped; http or
+        https, the scheme lower case; no credentials and no fragment; a host
+        name in lower-case ASCII, its Unicode labels in punycode, an IPv6
+        literal in its canonical form, never a zone. Each label of a host name
+        holds only letters, digits and hyphens, does not start or end with a
+        hyphen and has no hyphens as both its third and fourth bytes, counted in
+        UTF-8 (a punycode label, xn--, is checked once decoded); in ASCII a
+        label is at most 63 bytes and the name at most 253, a trailing dot
+        aside, and as given, before it is converted, at most 1024 bytes; any
+        other host name answers webhook.url_not_allowed. So does a host name
+        with an underscore (a Compose service's name, say) or with -- as its
+        third and fourth characters (r3---sn-abcd, say), even where an HTTP
+        client could dial it: register a receiver on the local network by a name
+        that keeps these rules or by its IP address. So does one whose last
+        label is a number, which systems read as different addresses: an IPv4
+        address is four decimal numbers without leading zeros. A port of 1 to
+        65535 as a plain number, none for the scheme's default (80, 443); the
+        path and the query byte for byte, never decoded, re-cased or sorted. The
+        path and the query hold only what RFC 3986 lets them hold as they are,
+        and well-formed percent escapes: a space or a character that is not
+        ASCII must be percent-encoded, or the URL answers
+        webhook.url_not_allowed. At most 1024 bytes once normalized. Every
+        address its host resolves to must be one this instance posts to: a
+        public address, or one of a range the instance's configuration allows
+        (webhook.allow_cidrs); never a link-local address or a cloud's metadata
+        service. Within a workspace no two undeleted webhooks have one URL.
       type: string
     WebhookCreate:
       description: >-
@@ -795,10 +793,10 @@ components:
           format: uuid
         data:
           description: >-
-            The work item as it is at the attempt, read anew on each, whatever its
-            reader (WebhookIssue); or, deleted by then, its id and its project's
-            alone (WebhookGone), without a name. Its updated_at tells an older
-            snapshot from a newer.
+            The work item as it is at the attempt, read anew on each, whatever
+            its reader (WebhookIssue); or, deleted by then, its id and its
+            project's alone (WebhookGone), without a name. Its updated_at tells
+            an older snapshot from a newer.
           anyOf:
             - $ref: 'issue.yaml#/components/schemas/WebhookIssue'
             - $ref: '#/components/schemas/WebhookGone'
@@ -839,9 +837,10 @@ components:
           format: uuid
         data:
           description: >-
-            The comment as it is at the attempt, read anew on each (IssueComment);
-            or, it or its work item deleted by then, its id, its project's and its
-            work item's alone (WebhookCommentGone), without a comment_html.
+            The comment as it is at the attempt, read anew on each
+            (IssueComment); or, it or its work item deleted by then, its id, its
+            project's and its work item's alone (WebhookCommentGone), without a
+            comment_html.
           anyOf:
             - $ref: 'issue.yaml#/components/schemas/IssueComment'
             - $ref: '#/components/schemas/WebhookCommentGone'

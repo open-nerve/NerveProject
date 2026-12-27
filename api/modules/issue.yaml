@@ -99,7 +99,7 @@ paths:
       description: >-
         For the workspace's admins, members and guests: the work items that
         match q, in the projects the caller is a member of, archived ones aside;
-        a guest who sees only his own work items finds those alone. Archived
+        a guest who sees only their own work items finds those alone. Archived
         work items and those in their project's intake (IssueDetail.intake) are
         not found. First comes the work item with the identifier q, then those
         with the number q, then those whose name has q in it, the most similar
@@ -325,7 +325,7 @@ paths:
       - name: user_id
         in: path
         required: true
-        description: The member's account id (MemberUser.id), not the id of his membership.
+        description: The member's account id (MemberUser.id), not the id of their membership.
         schema: {type: string, format: uuid}
     get:
       operationId: listMemberIssues
@@ -334,11 +334,11 @@ paths:
       description: >-
         The work items a member of the workspace is assigned to, created or
         subscribes to (relation), for the workspace's admins and members; a
-        guest is forbidden. They are those the caller sees: in the projects he
-        is himself a member of, archived ones aside, and as a guest who sees
-        only his own work items, those he created. Archived work items and those
-        in their project's intake are left out. One who left the workspace can
-        still be asked for; an account that never was its member answers
+        guest is forbidden. They are those the caller sees: in the projects they
+        are themselves a member of, archived ones aside, and as a guest who sees
+        only their own work items, those they created. Archived work items and
+        those in their project's intake are left out. One who left the workspace
+        can still be asked for; an account that never was its member answers
         workspace.member_not_found. Values of one filter are alternatives, and
         every filter given must hold. A value a filter does not take answers
         validation_failed, not_allowed on the filter. With group_by the answer
@@ -353,7 +353,7 @@ paths:
           required: true
           description: >-
             What the member has to do with the work items: they are assigned to
-            him, he created them, or he subscribes to them.
+            them, they created them, or they subscribe to them.
           schema: {type: string, enum: [assigned, created, subscribed]}
         - name: project_id
           in: query
@@ -464,10 +464,10 @@ paths:
       description: >-
         The work items of all the workspace's projects the caller is a member
         of, archived ones aside, for the workspace's admins, members and guests;
-        in a project where he is a guest who sees only his own work items, those
-        he created. The workspace's admins see no more projects here than those,
-        and a public project is not added. Archived work items and those in
-        their project's intake are left out. Values of one filter are
+        in a project where they are a guest who sees only their own work items,
+        those they created. The workspace's admins see no more projects here
+        than those, and a public project is not added. Archived work items and
+        those in their project's intake are left out. Values of one filter are
         alternatives, and every filter given must hold. A value a filter does
         not take answers validation_failed, not_allowed on the filter. The
         answer is always one flat page.
@@ -621,7 +621,7 @@ paths:
       description: >-
         The project's work items, for its admins, members and guests; a guest of
         a project that does not show its guests every work item
-        (guest_view_all_features false) lists those he created. An archived
+        (guest_view_all_features false) lists those they created. An archived
         project's are listed as any other's. The archived work items are listed
         with archived=true alone, for the project's admins and members
         (forbidden to its guests); those in the project's intake, by
@@ -824,47 +824,45 @@ paths:
       description: >-
         For the project's admins and members; not in an archived project
         (project.archived). The name, without the white space around it, has
-        1–255 characters, without NUL, and is stored so; at most 100
-        assignees and 100 labels, each named once; the start date not after
-        the target date (validation_failed), checked before the project is
-        looked at. A project that does not exist, is deleted, or that the
-        caller does not see answers project.not_found; one he sees but may
-        not create work items in, forbidden; both are answered before the
-        project is locked, and with the project locked the role is decided
-        again. Then the state, when it is given, is one of the project's,
-        not its triage state; each assignee is an active member of the
-        project who is not its guest; each label is one of the project's;
-        the parent, when it is given, is a work item of the project that is
-        not archived, that the caller sees and that is not in the project's
-        intake (validation_failed, every problem at once). A work item created
-        in a cycle needs the project's
-        cycles turned on (planning.cycles_disabled), then a cycle that is not
-        archived (planning.archived); one that is not an undeleted cycle of
-        the project is refused with the other problems (validation_failed,
-        cycle_id); one that has ended on the day of the write in the
-        project's time zone is refused last, after the description's images
-        (planning.cycle_completed). A work item created in modules, at most
-        100, each named once (validation_failed, before the project is looked
-        at), needs the project's modules turned on
-        (planning.modules_disabled), after its cycles; then modules that are
-        not archived (planning.archived); one that is not an undeleted module
-        of the project is refused at its place in module_ids with the other
-        problems (validation_failed, module_ids[i]). Left out, the state is
-        the project's default, the priority none, and the assignee the
-        project's default assignee while he is still an active member of it
-        who is not its guest, else no one, and the work item is in no cycle
-        and no module. The description of a new work item has no uploaded
-        image: one is prepared for a work item that exists (createAsset), then
-        put in by updateIssue; one in it answers asset.not_found. The work item
-        takes the project's next number, never used again, also after a
-        deletion; it comes after its state's work items,
-        archived ones too: its sort order is their greatest plus 10000, or
-        65535 for the state's first; in a state of the completed group it is
-        completed at its creation. The caller and the assignees subscribe to
-        it; its activity says it was created, assigned to each assignee,
-        added to its cycle, and added to each module. Every row it writes is
-        the caller's, at one moment. A project with too many writes on its work items at once
-        answers server_busy, with Retry-After: try again then.
+        1–255 characters, without NUL, and is stored so; at most 100 assignees
+        and 100 labels, each named once; the start date not after the target
+        date (validation_failed), checked before the project is looked at. A
+        project that does not exist, is deleted, or that the caller does not see
+        answers project.not_found; one they see but may not create work items
+        in, forbidden; both are answered before the project is locked, and with
+        the project locked the role is decided again. Then the state, when it is
+        given, is one of the project's, not its triage state; each assignee is
+        an active member of the project who is not its guest; each label is one
+        of the project's; the parent, when it is given, is a work item of the
+        project that is not archived, that the caller sees and that is not in
+        the project's intake (validation_failed, every problem at once). A work
+        item created in a cycle needs the project's cycles turned on
+        (planning.cycles_disabled), then a cycle that is not archived
+        (planning.archived); one that is not an undeleted cycle of the project
+        is refused with the other problems (validation_failed, cycle_id); one
+        that has ended on the day of the write in the project's time zone is
+        refused last, after the description's images (planning.cycle_completed).
+        A work item created in modules, at most 100, each named once
+        (validation_failed, before the project is looked at), needs the
+        project's modules turned on (planning.modules_disabled), after its
+        cycles; then modules that are not archived (planning.archived); one that
+        is not an undeleted module of the project is refused at its place in
+        module_ids with the other problems (validation_failed, module_ids[i]).
+        Left out, the state is the project's default, the priority none, and the
+        assignee the project's default assignee while they are still an active
+        member of it who is not its guest, else no one, and the work item is in
+        no cycle and no module. The description of a new work item has no
+        uploaded image: one is prepared for a work item that exists
+        (createAsset), then put in by updateIssue; one in it answers
+        asset.not_found. The work item takes the project's next number, never
+        used again, also after a deletion; it comes after its state's work
+        items, archived ones too: its sort order is their greatest plus 10000,
+        or 65535 for the state's first; in a state of the completed group it is
+        completed at its creation. The caller and the assignees subscribe to it;
+        its activity says it was created, assigned to each assignee, added to
+        its cycle, and added to each module. Every row it writes is the
+        caller's, at one moment. A project with too many writes on its work
+        items at once answers server_busy, with Retry-After: try again then.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, project.not_found, forbidden, project.archived, planning.cycles_disabled, planning.modules_disabled, planning.archived, planning.cycle_completed, server_busy, asset.not_found]
       requestBody:
@@ -896,13 +894,13 @@ paths:
         hold; a value a filter does not take answers validation_failed,
         not_allowed on the filter.
         Then a project that does not exist, is deleted, or that the caller
-        does not see answers project.not_found; one he sees but whose intake
-        he may not read, forbidden. The work items listed are the project's
+        does not see answers project.not_found; one they see but whose intake
+        they may not read, forbidden. The work items listed are the project's
         undeleted ones with an intake row: pending, snoozed, declined and
         duplicate ones, in the project's triage state, and accepted ones,
         out of the intake into the project's work, archived ones too. A
         guest of a project that does not show its guests every work item
-        (guest_view_all_features false) lists only those he created, none
+        (guest_view_all_features false) lists only those they created, none
         of no known creator. Each status is the one at the moment of the
         request: a snooze whose time has come is pending, filtered and
         shown so. The rows are in the order of order_by, -created_at when
@@ -1011,7 +1009,7 @@ paths:
         acceptance leaves to the project: its values follow createIssue's
         rules (validation_failed), checked before the project is looked at.
         A project that does not exist, is deleted, or that the caller does
-        not see answers project.not_found; one he sees but may not submit
+        not see answers project.not_found; one they see but may not submit
         to, forbidden; both are answered before the project is locked, and
         with the project locked the role is decided again. Then an archived
         project refuses it (project.archived), then a project whose intake
@@ -1060,10 +1058,10 @@ paths:
         (status invalid_format, the one problem then); snoozed_till left out
         for snoozed (required) or given for another status (not_allowed);
         duplicate_to_id the same for duplicate. A work item that does not
-        exist, is deleted, whose project the caller does not see, or that he
-        did not create as a guest who sees only his own (getIssue) answers
-        issue.intake_not_found, whatever his role may do; one whose project
-        he sees but whose intake he may not triage, forbidden; then one
+        exist, is deleted, whose project the caller does not see, or that they
+        did not create as a guest who sees only their own (getIssue) answers
+        issue.intake_not_found, whatever their role may do; one whose project
+        they see but whose intake they may not triage, forbidden; then one
         without an intake row, never submitted, issue.intake_not_found again,
         the same answer; each before the project is locked, and with the project
         locked the role and the intake row are decided again. Then an
@@ -1117,7 +1115,7 @@ paths:
       summary: Change a work item of a project's intake
       description: >-
         For the project's admins, and for the member or guest who submitted
-        the work item, which he created (created_by_id): one of no known
+        the work item, which they created (created_by_id): one of no known
         creator has no submitter. A guest changes its name and its
         description alone. The fields given change and the others stay; a
         list given is the work item's new list, empty for none, and
@@ -1125,10 +1123,10 @@ paths:
         change the list as it is when the change is made. The values
         follow updateIssue's rules (validation_failed), checked before the
         work item is looked at. A work item that does not exist,
-        is deleted, whose project the caller does not see, or that he did
-        not create as a guest who sees only his own (getIssue) answers
-        issue.intake_not_found, whatever his role may do; one whose project
-        he sees but whose intake he may not change, forbidden; then one
+        is deleted, whose project the caller does not see, or that they did
+        not create as a guest who sees only their own (getIssue) answers
+        issue.intake_not_found, whatever their role may do; one whose project
+        they see but whose intake they may not change, forbidden; then one
         without an intake row, never submitted, issue.intake_not_found
         again, the same answer; then, but for the project's admins, one the
         caller did not submit, forbidden, and a guest's field but the name
@@ -1173,13 +1171,13 @@ paths:
       summary: Delete a work item of a project's intake
       description: >-
         For the project's admins, and for the member of it who submitted
-        the work item, which he created (created_by_id), while he is an
+        the work item, which they created (created_by_id), while they are an
         admin or a member of the project; whatever its intake row's status.
         A work item that does not exist, is deleted, whose project the
-        caller does not see, or that he did not create as a guest who sees
-        only his own (getIssue) answers issue.intake_not_found, whatever his
-        role may do; one whose project he sees but that he may not delete,
-        forbidden, one he did not submit too; then one without an intake
+        caller does not see, or that they did not create as a guest who sees
+        only their own (getIssue) answers issue.intake_not_found, whatever their
+        role may do; one whose project they see but that they may not delete,
+        forbidden, one they did not submit too; then one without an intake
         row, never submitted, issue.intake_not_found again, the same answer;
         each before the project is locked, and with the project locked the
         role and the intake row are decided again. Then an archived project
@@ -1218,7 +1216,7 @@ paths:
         with its undeleted work items whose intake row is pending at the moment
         of the request, a snooze whose time has come among them; a guest of a
         project that does not show its guests every work item
-        (guest_view_all_features false) counts only those he created. The
+        (guest_view_all_features false) counts only those they created. The
         projects and their numbers are read at that one moment.
       security: [{bearer: []}]
       x-problem-codes: [workspace.not_found]
@@ -1242,10 +1240,10 @@ paths:
         For the admins, members and guests of its project, archived or not;
         an archived work item is read as any other. A guest of a project
         that does not show its guests every work item
-        (guest_view_all_features false) reads only the work items he
+        (guest_view_all_features false) reads only the work items they
         created. A work item that does not exist, is deleted, whose project
-        the caller does not see, or that he, such a guest, did not create,
-        answers issue.not_found; one he sees the project of but may not
+        the caller does not see, or that they, such a guest, did not create,
+        answers issue.not_found; one they see the project of but may not
         read, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [issue.not_found, forbidden]
@@ -1266,54 +1264,54 @@ paths:
         For the admins and members of its project. The fields given change and
         the others stay; a list given is the work item's new list, empty for
         none, whatever someone else has changed in it meanwhile. To add to a
-        list or take from it, and leave the rest of it alone, give
-        add_label_ids and remove_label_ids, or their like for the assignees and
-        the modules, instead of the list: they change it as it is when the
-        change is made. The values follow createIssue's rules, but for the order
-        of the dates (validation_failed), checked before the work item is
-        looked at. A work item that does not exist, is deleted, whose project the caller does
-        not see, or that he did not create as a guest who sees only his own
-        (getIssue) answers issue.not_found, whatever his role may do; one whose
-        project he sees but whose work items he may not change, forbidden; both
-        are answered before the project is locked, and with the project locked
-        the role is decided again. A work item in its project's intake
-        (IssueDetail.intake, not accepted) cannot be changed (issue.in_triage),
-        answered after them, before the project is locked and again with it
-        locked. A work item of an archived project cannot be changed
-        (project.archived), nor then an archived work item (issue.archived),
-        even by a change that changes nothing. Then the state, when it changes,
-        is one of the project's, not its triage state; each account the work
-        item is newly assigned to is an active member of the project who is not
-        its guest, while one it keeps stays assigned whatever has become of him;
-        each label added is one of the project's; the start date the work item
-        then has is not after its target date, each as given or, not given, as
-        it is: at start_date when the start date alone is given, else at
-        target_date; the parent, when it changes to a work item, is one of the
-        project's that is not archived, that the caller sees and that is not in
-        the project's intake, and neither the work item nor one under it
-        (validation_failed, every problem at once). An uploaded image that the
-        description never had is one the caller prepared for it and confirmed
-        (createAsset, completeAsset): any other answers asset.not_found, one not
-        confirmed asset.not_uploaded. A change that changes nothing writes
-        nothing, and the work item is answered as it is; giving the cycle it is
-        in changes nothing. A change of its cycle, its leaving one too, needs
-        the project's cycles turned on (planning.cycles_disabled), checked
-        before the values; a cycle it joins, the one it moves to, is not
-        archived (planning.archived), is an undeleted cycle of the project
-        (validation_failed, cycle_id, with the other problems), and has not
-        ended on the day of the write in the project's time zone, refused last,
-        after the description's images (planning.cycle_completed); the cycle it
-        leaves is not checked, archived or ended too. A change of its modules, a
-        new set replacing the whole, at most 100, each named once, its leaving
-        one too, needs the project's modules turned on
-        (planning.modules_disabled), after its cycles; each module it joins is
-        not archived (planning.archived) and is an undeleted module of the
-        project (validation_failed, module_ids[i], at its place in module_ids,
-        with the other problems); the modules it keeps and leaves are not
-        checked, archived too, and giving the modules it is in, in any order,
-        changes nothing. Otherwise the work item is changed last by the caller;
-        moved into a state of the completed group, it is completed at the
-        change, and moved into another, not completed; the accounts newly
+        list or take from it, and leave the rest of it alone, give add_label_ids
+        and remove_label_ids, or their like for the assignees and the modules,
+        instead of the list: they change it as it is when the change is made.
+        The values follow createIssue's rules, but for the order of the dates
+        (validation_failed), checked before the work item is looked at. A work
+        item that does not exist, is deleted, whose project the caller does not
+        see, or that they did not create as a guest who sees only their own
+        (getIssue) answers issue.not_found, whatever their role may do; one
+        whose project they see but whose work items they may not change,
+        forbidden; both are answered before the project is locked, and with the
+        project locked the role is decided again. A work item in its project's
+        intake (IssueDetail.intake, not accepted) cannot be changed
+        (issue.in_triage), answered after them, before the project is locked and
+        again with it locked. A work item of an archived project cannot be
+        changed (project.archived), nor then an archived work item
+        (issue.archived), even by a change that changes nothing. Then the state,
+        when it changes, is one of the project's, not its triage state; each
+        account the work item is newly assigned to is an active member of the
+        project who is not its guest, while one it keeps stays assigned whatever
+        has become of them; each label added is one of the project's; the start
+        date the work item then has is not after its target date, each as given
+        or, not given, as it is: at start_date when the start date alone is
+        given, else at target_date; the parent, when it changes to a work item,
+        is one of the project's that is not archived, that the caller sees and
+        that is not in the project's intake, and neither the work item nor one
+        under it (validation_failed, every problem at once). An uploaded image
+        that the description never had is one the caller prepared for it and
+        confirmed (createAsset, completeAsset): any other answers
+        asset.not_found, one not confirmed asset.not_uploaded. A change that
+        changes nothing writes nothing, and the work item is answered as it is;
+        giving the cycle it is in changes nothing. A change of its cycle, its
+        leaving one too, needs the project's cycles turned on
+        (planning.cycles_disabled), checked before the values; a cycle it joins,
+        the one it moves to, is not archived (planning.archived), is an
+        undeleted cycle of the project (validation_failed, cycle_id, with the
+        other problems), and has not ended on the day of the write in the
+        project's time zone, refused last, after the description's images
+        (planning.cycle_completed); the cycle it leaves is not checked, archived
+        or ended too. A change of its modules, a new set replacing the whole, at
+        most 100, each named once, its leaving one too, needs the project's
+        modules turned on (planning.modules_disabled), after its cycles; each
+        module it joins is not archived (planning.archived) and is an undeleted
+        module of the project (validation_failed, module_ids[i], at its place in
+        module_ids, with the other problems); the modules it keeps and leaves
+        are not checked, archived too, and giving the modules it is in, in any
+        order, changes nothing. Otherwise the work item is changed last by the
+        caller; moved into a state of the completed group, it is completed at
+        the change, and moved into another, not completed; the accounts newly
         assigned subscribe to it; its activity says what changed: the name, the
         parent, the priority, the state, the start and the target dates, each
         label and each assignee added and removed, the cycle it joins, moves to
@@ -1343,11 +1341,11 @@ paths:
       summary: Delete a work item
       description: >-
         For the admins of its project, and for the member of it who created
-        the work item, while he is an admin or a member of the project. A
+        the work item, while they are an admin or a member of the project. A
         work item that does not exist, is deleted, whose project the caller
-        does not see, or that he did not create as a guest who sees only
-        his own (getIssue) answers issue.not_found, whatever his role may
-        do; one whose project he sees but that he may not delete,
+        does not see, or that they did not create as a guest who sees only
+        their own (getIssue) answers issue.not_found, whatever their role may
+        do; one whose project they see but that they may not delete,
         forbidden; both are answered before the project is locked, and with
         the project locked the role is decided again. A work item in its
         project's intake (IssueDetail.intake, not accepted) cannot be deleted
@@ -1376,10 +1374,10 @@ paths:
       summary: Archive a work item
       description: >-
         For the admins and members of its project. A work item that does not
-        exist, is deleted, whose project the caller does not see, or that he
-        did not create as a guest who sees only his own (getIssue) answers
-        issue.not_found, whatever his role may do; one whose project he sees
-        but whose work items he may not archive, forbidden; both are
+        exist, is deleted, whose project the caller does not see, or that they
+        did not create as a guest who sees only their own (getIssue) answers
+        issue.not_found, whatever their role may do; one whose project they see
+        but whose work items they may not archive, forbidden; both are
         answered before the project is locked, and with the project locked
         the role is decided again. A work item in its project's intake
         (IssueDetail.intake, not accepted) cannot be archived
@@ -1442,11 +1440,11 @@ paths:
       summary: Subscribe to a work item
       description: >-
         For the admins, members and guests of its project, as getIssue: the
-        caller subscribes himself to the work item. A work item that does
+        caller subscribes themselves to the work item. A work item that does
         not exist, is deleted, whose project the caller does not see, whose
-        project or workspace is being deleted, or that he did not create as
-        a guest who sees only his own answers issue.not_found, whatever his
-        role may do; one whose project he sees but whose work items he may
+        project or workspace is being deleted, or that they did not create as
+        a guest who sees only their own answers issue.not_found, whatever their
+        role may do; one whose project they see but whose work items they may
         not read, forbidden; both are answered before any lock. Then, with
         the work item's row locked, and not its project, the work item and
         the caller's sight of it and role are decided again. A caller who
@@ -1472,7 +1470,7 @@ paths:
       summary: Unsubscribe from a work item
       description: >-
         For whom subscribeIssue is, with its refusals in its order and its
-        lock: the caller's subscription to the work item is deleted, by him
+        lock: the caller's subscription to the work item is deleted, by them
         at the moment of the request. A caller who does not subscribe is
         answered the same, and nothing is written. An archived work item,
         or one of an archived project, is unsubscribed from as any other;
@@ -1498,7 +1496,7 @@ paths:
         which answers the same refusals: issue.not_found, forbidden. The
         work items directly under it, not those under them, that are not
         archived and that the caller sees: a guest of a project that does
-        not show its guests every work item sees only those he created.
+        not show its guests every work item sees only those they created.
         They come in the order they were created in, the first first, all
         of them, without pages; an archived work item's too.
       security: [{bearer: []}]
@@ -1523,9 +1521,9 @@ paths:
         more than 100 is the one problem named), and a work item named
         twice (sub_issue_ids[i] duplicate). A work item that does not
         exist, is deleted, whose project the caller does not see, or that
-        he did not create as a guest who sees only his own (getIssue)
-        answers issue.not_found, whatever his role may do; one whose
-        project he sees but whose work items he may not change, forbidden;
+        they did not create as a guest who sees only their own (getIssue)
+        answers issue.not_found, whatever their role may do; one whose
+        project they see but whose work items they may not change, forbidden;
         both are answered before the project is locked, and with the
         project locked the role is decided again. A work item in its
         project's intake (IssueDetail.intake, not accepted) takes none under
@@ -1598,17 +1596,17 @@ paths:
         item or more than 20 (issue_ids too_short, too_long; more than 20 is
         the one problem of issue_ids named), and a work item named twice
         (issue_ids[i] duplicate). A work item that does not exist, is
-        deleted, whose project the caller does not see, or that he did not
-        create as a guest who sees only his own (getIssue) answers
-        issue.not_found, whatever his role may do; one whose project he
-        sees but whose work items he may not change, forbidden. Both are
-        answered before any project is locked, and so is whether he sees
-        each work item named: one he does not takes no lock, and is refused
+        deleted, whose project the caller does not see, or that they did not
+        create as a guest who sees only their own (getIssue) answers
+        issue.not_found, whatever their role may do; one whose project they
+        see but whose work items they may not change, forbidden. Both are
+        answered before any project is locked, and so is whether they see
+        each work item named: one they do not takes no lock, and is refused
         below. A work item in its project's intake (IssueDetail.intake, not
         accepted) relates to none (issue.in_triage), answered after the 404
         and the 403, before any project is locked and again with them
         locked. Then the work item's project and those of the work items
-        named are locked together, and his role is decided again. A work
+        named are locked together, and their role is decided again. A work
         item of an archived project relates to none (project.archived), nor
         then an archived work item (issue.archived). Each work item named is
         another work item of the workspace, of any of its projects, that the
@@ -1649,25 +1647,25 @@ paths:
       tags: [issue]
       summary: Delete a relation
       description: >-
-        For whoever may change either of its work items, as updateIssue:
-        the admins and members of the project of one of them, each work
-        item decided on its own project, the guest rule first. If either
-        work item or its project does not exist or is deleted, the relation
-        answers issue.relation_not_found before authorization, write gates
-        or locks, even if the caller may change the other work item.
-        A relation that does not exist, is deleted, or neither of whose work
-        items the caller sees answers issue.relation_not_found, whatever his role may
-        do; one of which he sees a work item but may change neither,
-        forbidden. Both are answered before any project is locked. Then the
-        projects of both work items are locked together, and his role is
-        decided again, after checking both work items and their projects
-        still exist and are not deleted. Either work item of an archived
-        project answers project.archived; then either archived work item, issue.archived.
-        Both work items are changed last by the caller, and the activity of
-        each says it no longer relates to the other, with the type it
-        read. Every row it writes is the caller's, at one moment. A project
-        with too many writes on its work items at once answers server_busy,
-        with Retry-After: try again then.
+        For whoever may change either of its work items, as updateIssue: the
+        admins and members of the project of one of them, each work item decided
+        on its own project, the guest rule first. If either work item or its
+        project does not exist or is deleted, the relation answers
+        issue.relation_not_found before authorization, write gates or locks,
+        even if the caller may change the other work item. A relation that does
+        not exist, is deleted, or neither of whose work items the caller sees
+        answers issue.relation_not_found, whatever their role may do; one of
+        which they see a work item but may change neither, forbidden. Both are
+        answered before any project is locked. Then the projects of both work
+        items are locked together, and their role is decided again, after
+        checking both work items and their projects still exist and are not
+        deleted. Either work item of an archived project answers
+        project.archived; then either archived work item, issue.archived. Both
+        work items are changed last by the caller, and the activity of each says
+        it no longer relates to the other, with the type it read. Every row it
+        writes is the caller's, at one moment. A project with too many writes on
+        its work items at once answers server_busy, with Retry-After: try again
+        then.
       security: [{bearer: []}]
       x-problem-codes: [issue.relation_not_found, forbidden, project.archived, issue.archived, server_busy]
       responses:
@@ -1697,9 +1695,9 @@ paths:
         workspace.not_found. An identifier that is not one, that names no
         project of the workspace, or a number of no undeleted work item of
         the project answers issue.not_found, as does a work item whose
-        project the caller does not see, or that he did not create as a
-        guest who sees only his own (getIssue): the same answer for each.
-        One whose project he sees but may not read answers forbidden. An
+        project the caller does not see, or that they did not create as a
+        guest who sees only their own (getIssue): the same answer for each.
+        One whose project they see but may not read answers forbidden. An
         archived work item is read as any other.
       security: [{bearer: []}]
       x-problem-codes: [workspace.not_found, issue.not_found, forbidden]
@@ -2408,7 +2406,7 @@ components:
         parent_id:
           description: >-
             The work item it is under, in the same project; null for none, or
-            for one the caller does not see (a guest who sees only his own
+            for one the caller does not see (a guest who sees only their own
             work items).
           type: [string, 'null']
           format: uuid
@@ -2463,7 +2461,7 @@ components:
           description: >-
             The number of the work items directly under it that are not
             archived and that the caller sees: a guest of the project who
-            sees only his own work items counts only his own.
+            sees only their own work items counts only their own.
           type: integer
         created_by_id:
           description: The account that created it; null for none.
@@ -2646,7 +2644,7 @@ components:
           description: >-
             At most 100 accounts, each named once, each an active member of
             the project who is not its guest; left out, or empty, for the
-            project's default assignee while he is one, else no one.
+            project's default assignee while they are one, else no one.
           type: array
           items:
             type: string
@@ -2725,7 +2723,7 @@ components:
         parent_id:
           description: >-
             The work item it is under, in the same project; null for none, or
-            for one the caller does not see (a guest who sees only his own
+            for one the caller does not see (a guest who sees only their own
             work items).
           type: [string, 'null']
           format: uuid
@@ -2780,7 +2778,7 @@ components:
           description: >-
             The number of the work items directly under it that are not
             archived and that the caller sees: a guest of the project who
-            sees only his own work items counts only his own.
+            sees only their own work items counts only their own.
           type: integer
         created_by_id:
           description: The account that created it; null for none.
@@ -2911,7 +2909,7 @@ components:
           description: >-
             Its undeleted work items whose intake row is pending at the
             moment of the answer, a snooze whose time has come among them;
-            a guest who sees only his own work items counts only his own.
+            a guest who sees only their own work items counts only their own.
           type: integer
           format: int64
           minimum: 0
@@ -2953,7 +2951,7 @@ components:
         parent_id:
           description: >-
             The work item it is under, in the same project; null for none, or
-            for one the caller does not see (a guest who sees only his own
+            for one the caller does not see (a guest who sees only their own
             work items).
           type: [string, 'null']
           format: uuid
@@ -3008,7 +3006,7 @@ components:
           description: >-
             The number of the work items directly under it that are not
             archived and that the caller sees: a guest of the project who
-            sees only his own work items counts only his own.
+            sees only their own work items counts only their own.
           type: integer
         created_by_id:
           description: The account that created it; null for none.
@@ -3195,7 +3193,7 @@ components:
           description: >-
             At most 100 accounts, each named once, each an active member of
             the project who is not its guest; left out, or empty, for the
-            project's default assignee while he is one, else no one.
+            project's default assignee while they are one, else no one.
           type: array
           items:
             type: string
@@ -3328,9 +3326,9 @@ components:
             The work item it is under, null for none: one of the project's
             that the caller sees, not archived, and neither this work item
             nor one under it. It is compared with the parent the caller is
-            answered, a parent he does not see counting as none: sending
-            back the null he was answered changes nothing, and naming a work
-            item he does not see is refused as naming one not there.
+            answered, a parent they do not see counting as none: sending
+            back the null they were answered changes nothing, and naming a work
+            item they do not see is refused as naming one not there.
           type: [string, 'null']
           format: uuid
         cycle_id:
@@ -3595,17 +3593,18 @@ components:
           type: [string, 'null']
         old_value:
           description: >-
-            The field's value before the change; null or empty for none. A change of
-            the description carries no content, both of its values null: what
-            the description said is in the work item's description versions
-            (listDescriptionVersions), for those who may read them.
+            The field's value before the change; null or empty for none. A
+            change of the description carries no content, both of its values
+            null: what the description said is in the work item's description
+            versions (listDescriptionVersions), for those who may read them.
           type: [string, 'null']
         new_value:
           description: >-
             The field's value after the change; null or empty for none. For
-            archived_at it is manual_archive when someone archived the work item,
-            archive when nerve did (Project.archive_in), and restore when it was
-            unarchived. Null for a change of the description, as old_value says.
+            archived_at it is manual_archive when someone archived the work
+            item, archive when nerve did (Project.archive_in), and restore when
+            it was unarchived. Null for a change of the description, as
+            old_value says.
           type: [string, 'null']
         old_identifier:
           type: [string, 'null']

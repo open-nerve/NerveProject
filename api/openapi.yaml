@@ -200,7 +200,7 @@ tags:
   - name: notification
     description: The caller's own notifications of changes of work items.
   - name: navigation
-    description: Saved views of a project's or a workspace's work items, and the caller's own favorites in a workspace and his recent visits.
+    description: Saved views of a project's or a workspace's work items, and the caller's own favorites in a workspace and their recent visits.
   - name: webhook
     description: |-
       A workspace's webhooks, which post its events to the URLs its admins

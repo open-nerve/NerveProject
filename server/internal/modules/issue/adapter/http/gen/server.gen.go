@@ -271,7 +271,7 @@ type DraftUpdate struct {
 
 // IntakeCount A project's number of pending work items in its intake, as the caller counts them.
 type IntakeCount struct {
-	// Pending Its undeleted work items whose intake row is pending at the moment of the answer, a snooze whose time has come among them; a guest who sees only his own work items counts only his own.
+	// Pending Its undeleted work items whose intake row is pending at the moment of the answer, a snooze whose time has come among them; a guest who sees only their own work items counts only their own.
 	Pending   int64     `json:"pending"`
 	ProjectID uuid.UUID `json:"project_id"`
 }
@@ -316,7 +316,7 @@ type IntakeIssue struct {
 	ModuleIds []uuid.UUID `json:"module_ids"`
 	Name      string      `json:"name"`
 
-	// ParentID The work item it is under, in the same project; null for none, or for one the caller does not see (a guest who sees only his own work items).
+	// ParentID The work item it is under, in the same project; null for none, or for one the caller does not see (a guest who sees only their own work items).
 	ParentID nullable.Nullable[uuid.UUID] `json:"parent_id"`
 
 	// Priority A work item's priority, from the most to the least urgent.
@@ -333,7 +333,7 @@ type IntakeIssue struct {
 	StartDate nullable.Nullable[shared.Date] `json:"start_date"`
 	StateID   uuid.UUID                      `json:"state_id"`
 
-	// SubIssuesCount The number of the work items directly under it that are not archived and that the caller sees: a guest of the project who sees only his own work items counts only his own.
+	// SubIssuesCount The number of the work items directly under it that are not archived and that the caller sees: a guest of the project who sees only their own work items counts only their own.
 	SubIssuesCount int `json:"sub_issues_count"`
 
 	// TargetDate The day it is due, not before its start date; null for none.
@@ -347,7 +347,7 @@ type IntakeIssue struct {
 
 // IntakeIssueCreate A work item submitted to a project's intake: createIssue's body but for the state, the start date, the parent, the cycle and the modules.
 type IntakeIssueCreate struct {
-	// AssigneeIds At most 100 accounts, each named once, each an active member of the project who is not its guest; left out, or empty, for the project's default assignee while he is one, else no one.
+	// AssigneeIds At most 100 accounts, each named once, each an active member of the project who is not its guest; left out, or empty, for the project's default assignee while they are one, else no one.
 	AssigneeIds *[]uuid.UUID `json:"assignee_ids,omitempty"`
 
 	// DescriptionHTML Sanitized rich text HTML; at most 500000 characters on input, no NUL.
@@ -455,7 +455,7 @@ type Issue struct {
 	ModuleIds []uuid.UUID `json:"module_ids"`
 	Name      string      `json:"name"`
 
-	// ParentID The work item it is under, in the same project; null for none, or for one the caller does not see (a guest who sees only his own work items).
+	// ParentID The work item it is under, in the same project; null for none, or for one the caller does not see (a guest who sees only their own work items).
 	ParentID nullable.Nullable[uuid.UUID] `json:"parent_id"`
 
 	// Priority A work item's priority, from the most to the least urgent.
@@ -472,7 +472,7 @@ type Issue struct {
 	StartDate nullable.Nullable[shared.Date] `json:"start_date"`
 	StateID   uuid.UUID                      `json:"state_id"`
 
-	// SubIssuesCount The number of the work items directly under it that are not archived and that the caller sees: a guest of the project who sees only his own work items counts only his own.
+	// SubIssuesCount The number of the work items directly under it that are not archived and that the caller sees: a guest of the project who sees only their own work items counts only their own.
 	SubIssuesCount int `json:"sub_issues_count"`
 
 	// TargetDate The day it is due, not before its start date; null for none.
@@ -555,7 +555,7 @@ type IssueCommentUpdate struct {
 
 // IssueCreate defines model for IssueCreate.
 type IssueCreate struct {
-	// AssigneeIds At most 100 accounts, each named once, each an active member of the project who is not its guest; left out, or empty, for the project's default assignee while he is one, else no one.
+	// AssigneeIds At most 100 accounts, each named once, each an active member of the project who is not its guest; left out, or empty, for the project's default assignee while they are one, else no one.
 	AssigneeIds *[]uuid.UUID `json:"assignee_ids,omitempty"`
 
 	// CycleID The cycle it is created in: one of the project's, not archived, not ended on the day of the write in the project's time zone, while the project's cycles are turned on; left out for none.
@@ -630,7 +630,7 @@ type IssueDetail struct {
 	ModuleIds []uuid.UUID `json:"module_ids"`
 	Name      string      `json:"name"`
 
-	// ParentID The work item it is under, in the same project; null for none, or for one the caller does not see (a guest who sees only his own work items).
+	// ParentID The work item it is under, in the same project; null for none, or for one the caller does not see (a guest who sees only their own work items).
 	ParentID nullable.Nullable[uuid.UUID] `json:"parent_id"`
 
 	// Priority A work item's priority, from the most to the least urgent.
@@ -647,7 +647,7 @@ type IssueDetail struct {
 	StartDate nullable.Nullable[shared.Date] `json:"start_date"`
 	StateID   uuid.UUID                      `json:"state_id"`
 
-	// SubIssuesCount The number of the work items directly under it that are not archived and that the caller sees: a guest of the project who sees only his own work items counts only his own.
+	// SubIssuesCount The number of the work items directly under it that are not archived and that the caller sees: a guest of the project who sees only their own work items counts only their own.
 	SubIssuesCount int `json:"sub_issues_count"`
 
 	// TargetDate The day it is due, not before its start date; null for none.
@@ -843,7 +843,7 @@ type IssueUpdate struct {
 	// Name 1–255 characters without the white space around it, which is not stored.
 	Name *string `json:"name,omitempty"`
 
-	// ParentID The work item it is under, null for none: one of the project's that the caller sees, not archived, and neither this work item nor one under it. It is compared with the parent the caller is answered, a parent he does not see counting as none: sending back the null he was answered changes nothing, and naming a work item he does not see is refused as naming one not there.
+	// ParentID The work item it is under, null for none: one of the project's that the caller sees, not archived, and neither this work item nor one under it. It is compared with the parent the caller is answered, a parent they do not see counting as none: sending back the null they were answered changes nothing, and naming a work item they do not see is refused as naming one not there.
 	ParentID nullable.Nullable[uuid.UUID] `json:"parent_id,omitempty"`
 
 	// Priority A work item's priority, from the most to the least urgent.
@@ -1221,7 +1221,7 @@ type ListWorkspaceIssuesParams struct {
 
 // ListMemberIssuesParams defines parameters for ListMemberIssues.
 type ListMemberIssuesParams struct {
-	// Relation What the member has to do with the work items: they are assigned to him, he created them, or he subscribes to them.
+	// Relation What the member has to do with the work items: they are assigned to them, they created them, or they subscribe to them.
 	Relation ListMemberIssuesParamsRelation `form:"relation" json:"relation"`
 
 	// ProjectID Only work items of one of these projects, by id, separated by commas; a project the caller does not list from adds none.
