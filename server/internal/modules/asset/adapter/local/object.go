@@ -173,5 +173,8 @@ func (s *Store) Delete(ctx context.Context, key domain.ObjectKey) error {
 	if err := opCtx.Err(); err != nil {
 		return err
 	}
-	return storageError("delete object", root.RemoveAll(path))
+	if err := root.RemoveAll(path); err != nil {
+		return storageError("delete object", err)
+	}
+	return s.syncDirectory(root.Open("objects"))
 }

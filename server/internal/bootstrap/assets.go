@@ -68,6 +68,9 @@ func newLocalAssets(files config.FilesConfig, keys *identity.Keys, logger *slog.
 	if err != nil {
 		return assetComponents{}, err
 	}
+	if !store.SyncsDirectories() {
+		logger.Warn("file storage cannot sync directories: a power cut may take the files confirmed just before it")
+	}
 	transfer := assethttp.Deps{
 		UploadVerifier: store, ReadVerifier: store, Uploader: store, Reader: store,
 		Files: files, RuntimeNow: time.Now, Errors: httpserver.NewAPIErrors(logger),

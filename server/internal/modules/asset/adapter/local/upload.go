@@ -68,20 +68,20 @@ func (s *Store) writeObject(ctx context.Context, key domain.ObjectKey, size int6
 	if err := opCtx.Err(); err != nil {
 		return info, err
 	}
-	if err := file.Sync(); err != nil {
+	if err := s.sync(file); err != nil {
 		return info, storageError("sync upload", err)
 	}
 	if err := file.Close(); err != nil {
 		return info, storageError("close upload", err)
 	}
 	meta := objectMetadata{Version: 1, Key: key, Size: n, ContentType: contentType, ETag: etag, StoredAt: s.deps.RuntimeNow().UTC()}
-	if err := writeMetadata(root, temporary+"/meta.json", meta); err != nil {
+	if err := s.writeMetadata(root, temporary+"/meta.json", meta); err != nil {
 		return info, err
 	}
 	if err := opCtx.Err(); err != nil {
 		return info, err
 	}
-	if err := publishObject(root, temporary, destination); err != nil {
+	if err := s.publishObject(root, temporary, destination); err != nil {
 		return info, err
 	}
 	return meta.info(), nil
@@ -108,7 +108,7 @@ func (r contextReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
-func writeMetadata(root *os.Root, path string, meta objectMetadata) error {
+func (s *Store) writeMetadata(root *os.Root, path string, meta objectMetadata) error {
 	data, err := json.Marshal(meta)
 	if err != nil {
 		return errors.New("invalid local object metadata")
@@ -119,16 +119,24 @@ func writeMetadata(root *os.Root, path string, meta objectMetadata) error {
 	}
 	_, writeErr := file.Write(data)
 	if writeErr == nil {
-		writeErr = file.Sync()
+		writeErr = s.sync(file)
 	}
 	return storageError("write metadata", errors.Join(writeErr, file.Close()))
 }
 
-func publishObject(root *os.Root, temporary, destination string) error {
+// publishObject moves a complete object to where it is read. It is not there
+// for certain until the syncs around the rename have gone through: with an error
+// from one after it, the object may be there, but it is not confirmed; its row
+// has the key, and the clean-up takes it.
+func (s *Store) publishObject(root *os.Root, temporary, destination string) error {
 	if _, err := root.Lstat(destination); err == nil {
 		return domain.ErrObjectExists
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return storageError("inspect publish destination", err)
+	}
+	// Before the rename, or a power cut could leave the object without its files.
+	if err := s.syncDirectory(root.Open(temporary)); err != nil {
+		return err
 	}
 	if err := root.Rename(temporary, destination); err != nil {
 		// Every complete destination is nonempty; a directory rename cannot replace
@@ -138,5 +146,8 @@ func publishObject(root *os.Root, temporary, destination string) error {
 		}
 		return storageError("publish object", err)
 	}
-	return nil
+	if err := s.syncDirectory(root.Open("objects")); err != nil {
+		return err
+	}
+	return s.syncDirectory(root.Open("tmp"))
 }
