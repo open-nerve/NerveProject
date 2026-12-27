@@ -6,13 +6,19 @@
 
 // hooks
 import { useNavigate } from "react-router";
+import { useTranslation } from "@nerve/i18n";
+import { Button } from "@nerve/propel/button";
+// lib
+import { isStaleAssetError } from "@/lib/stale-asset-error";
 // layouts
 import { DevErrorComponent } from "./dev";
 import { ProdErrorComponent } from "./prod";
+import { UnloadedPage } from "./unloaded";
 
 export function CustomErrorComponent({ error }: { error: unknown }) {
   // router
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const handleGoHome = () => navigate("/");
   const handleReload = () => window.location.reload();
@@ -21,5 +27,13 @@ export function CustomErrorComponent({ error }: { error: unknown }) {
     return <DevErrorComponent error={error} onGoHome={handleGoHome} onReload={handleReload} />;
   }
 
-  return <ProdErrorComponent onGoHome={handleGoHome} />;
+  if (isStaleAssetError(error)) return <UnloadedPage onGoHome={handleGoHome} />;
+
+  return (
+    <ProdErrorComponent title={t("page_error.title")} description={t("page_error.description")}>
+      <Button variant="primary" size="lg" onClick={handleGoHome}>
+        {t("page_error.go_home")}
+      </Button>
+    </ProdErrorComponent>
+  );
 }
