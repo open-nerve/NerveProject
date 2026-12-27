@@ -121,7 +121,7 @@ func TestValidateResponse(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			req := httptest.NewRequest(tt.method, tt.path, nil)
 			header := http.Header{"Content-Type": {tt.contentType}}
-			err := c.validateResponse(req, tt.status, header, []byte(tt.body))
+			err := c.validateResponse(t.Name(), req, tt.status, header, []byte(tt.body))
 			if (err == nil) != tt.valid {
 				t.Errorf("validateResponse() = %v, want valid = %v", err, tt.valid)
 			}

@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"flag"
+	"os"
 	"strconv"
 	"testing"
 
@@ -63,7 +64,7 @@ func TestMain(m *testing.M) {
 			panic(err)
 		}
 	}
-	m.Run()
+	os.Exit(checkAnsweredCodes(m.Run()))
 }
 
 // whyAlone is why a test runs alone.
