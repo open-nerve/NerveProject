@@ -65,7 +65,7 @@ export const OnboardingHeader = observer(function OnboardingHeader(props: Onboar
       <div className={cn("flex w-full items-center justify-between gap-6 px-6", canGoBack && "pr-6 pl-4")}>
         <div className="flex items-center gap-2.5">
           {canGoBack && (
-            <button onClick={handleStepBack} className="cursor-pointer" type="button" disabled={!canGoBack}>
+            <button onClick={handleStepBack} className="cursor-pointer" type="button">
               <ChevronLeftOutline className="size-6 text-placeholder" />
             </button>
           )}

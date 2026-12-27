@@ -179,9 +179,9 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
           </div>
           <div className="flex flex-col gap-1">
             <div className="mb:-my-5 text-h5-semibold leading-6">{watch("name")}</div>
-            <button type="button" onClick={handleCopyUrl} className="text-left text-body-xs-regular tracking-tight">{`${
-              typeof window !== "undefined" && window.location.origin.replace("http://", "").replace("https://", "")
-            }/${workspace.slug}`}</button>
+            <button type="button" onClick={handleCopyUrl} className="text-left text-body-xs-regular tracking-tight">
+              {`${window.location.host}/${workspace.slug}`}
+            </button>
             {isAdmin && (
               <button
                 type="button"
@@ -264,10 +264,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
                     id="url"
                     name="url"
                     type="url"
-                    value={`${
-                      typeof window !== "undefined" &&
-                      window.location.origin.replace("http://", "").replace("https://", "")
-                    }/${workspace.slug}`}
+                    value={`${window.location.host}/${workspace.slug}`}
                     readOnly
                     disabled
                   />
