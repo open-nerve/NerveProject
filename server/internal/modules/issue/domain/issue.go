@@ -191,10 +191,10 @@ func CheckNewIssue(n NewIssue) (NewIssue, error) {
 		n.Priority = ptr(PriorityNone)
 	}
 	found := []*shared.FieldError{checkName(n.Name), checkPriority(*n.Priority), checkDescription(n.DescriptionHTML)}
-	found = append(found, checkIDs("assignee_ids", n.AssigneeIDs, MaxAssignees)...)
-	found = append(found, checkIDs("label_ids", n.LabelIDs, MaxLabels)...)
+	found = append(found, checkIDs(fieldAssignees, n.AssigneeIDs, MaxAssignees)...)
+	found = append(found, checkIDs(fieldLabels, n.LabelIDs, MaxLabels)...)
 	found = append(found, checkNewDates(n.StartDate, n.TargetDate))
-	found = append(found, checkIDs("module_ids", n.ModuleIDs, MaxModules)...)
+	found = append(found, checkIDs(fieldModules, n.ModuleIDs, MaxModules)...)
 	if err := invalid(found...); err != nil {
 		return NewIssue{}, err
 	}
@@ -229,7 +229,7 @@ func Assignees(asked []uuid.UUID, defaultAssignee *uuid.UUID, roles map[uuid.UUI
 	var refused []shared.FieldError
 	for i, id := range asked {
 		if !CanAssign(roles[id]) {
-			refused = append(refused, unassignable(i))
+			refused = append(refused, unassignable(fieldAssignees, i))
 		}
 	}
 	if len(refused) > 0 {
@@ -238,17 +238,17 @@ func Assignees(asked []uuid.UUID, defaultAssignee *uuid.UUID, roles map[uuid.UUI
 	return slices.SortedFunc(slices.Values(asked), uuid.UUID.Compare), nil
 }
 
-// unassignable is the problem of the i-th account asked for, who may not
-// be assigned (CanAssign).
-func unassignable(i int) shared.FieldError {
-	return shared.FieldError{Field: fmt.Sprintf("assignee_ids[%d]", i), Code: shared.FieldNotAllowed,
+// unassignable is the problem of the i-th account that field asks for, who
+// may not be assigned (CanAssign).
+func unassignable(field string, i int) shared.FieldError {
+	return shared.FieldError{Field: fmt.Sprintf("%s[%d]", field, i), Code: shared.FieldNotAllowed,
 		Message: "must be an active member of the project who is not its guest"}
 }
 
-// UnknownLabel is the problem of the i-th label asked for, which is not an
-// undeleted label of the project (M4 design 3.7).
-func UnknownLabel(i int) shared.FieldError {
-	return shared.FieldError{Field: fmt.Sprintf("label_ids[%d]", i), Code: shared.FieldNotAllowed, Message: "must be a label of the project"}
+// UnknownLabel is the problem of the i-th label that field asks for, which
+// is not an undeleted label of the project (M4 design 3.7).
+func UnknownLabel(field string, i int) shared.FieldError {
+	return shared.FieldError{Field: fmt.Sprintf("%s[%d]", field, i), Code: shared.FieldNotAllowed, Message: "must be a label of the project"}
 }
 
 // CycleNotAllowed is the problem of a cycle a write joins that is not an
@@ -258,11 +258,11 @@ func CycleNotAllowed() shared.FieldError {
 	return shared.FieldError{Field: "cycle_id", Code: shared.FieldNotAllowed, Message: "must be a cycle of the project"}
 }
 
-// ModuleNotAllowed is the problem of the i-th module asked for, which a
-// write adds and which is not an undeleted module of the work item's
-// project, archived or not (M6 P3a spec 2.3, R2).
-func ModuleNotAllowed(i int) shared.FieldError {
-	return shared.FieldError{Field: fmt.Sprintf("module_ids[%d]", i), Code: shared.FieldNotAllowed, Message: "must be a module of the project"}
+// ModuleNotAllowed is the problem of the i-th module that field asks for,
+// which a write adds and which is not an undeleted module of the work
+// item's project, archived or not (M6 P3a spec 2.3, R2).
+func ModuleNotAllowed(field string, i int) shared.FieldError {
+	return shared.FieldError{Field: fmt.Sprintf("%s[%d]", field, i), Code: shared.FieldNotAllowed, Message: "must be a module of the project"}
 }
 
 // StateNotAllowed is the problem of a state asked for that is not an

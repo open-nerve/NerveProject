@@ -29,7 +29,7 @@ import { StateDropdown } from "@/components/dropdowns/state/dropdown";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
 import { useProjectState } from "@/hooks/store/use-project-state";
-import { assigneeSetChange } from "@/lib/assignee-set";
+import { setChange } from "@/lib/set-change";
 import { isDue } from "@/lib/today";
 import { inIntake } from "@/store/issue/intake/status";
 // components
@@ -38,6 +38,7 @@ import { SidebarPropertyListItem } from "@/components/common/layout/sidebar/prop
 import { IssueLabel } from "./label";
 import { IssuePlanningProperties } from "./planning-properties";
 import type { TIssueOperations } from "./use-issue-operations";
+import { useSetChangesOut } from "@/components/issues/use-set-changes-out";
 
 type Props = {
   workspaceSlug: string;
@@ -57,6 +58,7 @@ export const IssueDetailsSidebar = observer(function IssueDetailsSidebar(props: 
   const {
     issue: { getIssueById, getIssueDetailById },
   } = useIssueDetail();
+  const changing = useSetChangesOut(issueId);
   const { getUserDetails } = useMember();
   const { getStateById } = useProjectState();
   const issue = getIssueById(issueId);
@@ -94,9 +96,10 @@ export const IssueDetailsSidebar = observer(function IssueDetailsSidebar(props: 
             <SidebarPropertyListItem icon={MembersOutline} label={t("common.assignees")}>
               <MemberDropdown
                 value={issue?.assignee_ids ?? undefined}
+                changing={changing}
                 onChange={(val) =>
                   updateProperty(workspaceSlug, projectId, issueId, {
-                    assignees: assigneeSetChange(issue.assignee_ids, val),
+                    assignees: setChange(issue.assignee_ids, val),
                   })
                 }
                 disabled={!isEditable}

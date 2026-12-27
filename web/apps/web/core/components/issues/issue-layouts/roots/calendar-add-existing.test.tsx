@@ -176,14 +176,14 @@ it("gives each chosen one the day and the cycle in one change, two at most at on
   expect(cardsOf(DAY).toSorted(), "the day's cards, of those confirmed").toEqual(["issue-v", "issue-w"]);
 });
 
-it("gives a chosen one the day and the module in one change, its other modules kept", async () => {
+it("gives a chosen one the day and the module in one change", async () => {
   await calendarOf(EIssuesStoreType.MODULE);
   await searched(DAY, [item("u", 1, { module_ids: [BETA, GAMMA] }), item("in", 2, { module_ids: [M1] })]);
   expect(page.searches()[0]!.query).toEqual({ project_id: "A", target_date: "none", limit: "100" });
   expect(listed()).toEqual(["u"]);
   await addAll();
   await until(() => writes().length === 1, "the write");
-  expect(writes()[0]!.body).toEqual({ target_date: DAY, module_ids: [BETA, GAMMA, M1] });
+  expect(writes()[0]!.body).toEqual({ target_date: DAY, add_module_ids: [M1] });
   await answer(0, confirmed("u", 1, { module_ids: [BETA, GAMMA, M1] }));
   await act(async () => vi.advanceTimersByTimeAsync(300));
   expect(dialog(), "the dialog, all confirmed").toBeNull();

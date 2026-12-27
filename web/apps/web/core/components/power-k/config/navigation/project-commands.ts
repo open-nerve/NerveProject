@@ -17,7 +17,7 @@ import { EUserPermissionsLevel } from "@nerve/constants";
 import type { Cycle, Module, View } from "@nerve/api-client";
 import { EUserProjectRoles } from "@nerve/types";
 // components
-import type { TPowerKCommandConfig, TPowerKContext } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import { handlePowerKNavigate } from "@/components/power-k/utils/navigation";
 // hooks
 import { useProject } from "@/hooks/store/use-project";

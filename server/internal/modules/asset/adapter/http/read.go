@@ -28,7 +28,7 @@ func (t *Transfer) read(w http.ResponseWriter, r *http.Request) {
 	defer release()
 	info, reader, err := t.deps.Reader.OpenTransfer(r.Context(), grant.Key)
 	if err != nil {
-		t.failed(w, r, err)
+		t.storageFailed(w, r, err)
 		return
 	}
 	defer func() { _ = reader.Close() }()

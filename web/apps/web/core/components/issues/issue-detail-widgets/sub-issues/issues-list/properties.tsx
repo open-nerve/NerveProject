@@ -21,8 +21,9 @@ import { StateDropdown } from "@/components/dropdowns/state/dropdown";
 // hooks
 import { WithDisplayPropertiesHOC } from "@/components/issues/issue-layouts/properties/with-display-properties-HOC";
 import { useProjectState } from "@/hooks/store/use-project-state";
-import { assigneeSetChange } from "@/lib/assignee-set";
+import { setChange } from "@/lib/set-change";
 import { isDue } from "@/lib/today";
+import { useSetChangesOut } from "@/components/issues/use-set-changes-out";
 
 type Props = {
   workspaceSlug: string;
@@ -45,6 +46,7 @@ export const SubIssuesListItemProperties = observer(function SubIssuesListItemPr
   const { workspaceSlug, parentIssueId, issueId, canEdit, updateSubIssue, displayProperties, issue } = props;
   const { t } = useTranslation();
   const { getStateById } = useProjectState();
+  const changing = useSetChangesOut(issueId);
 
   const handleStartDate = (date: Date | null) => {
     if (issue.project_id) {
@@ -203,10 +205,11 @@ export const SubIssuesListItemProperties = observer(function SubIssuesListItemPr
           <MemberDropdown
             value={issue.assignee_ids}
             projectId={issue.project_id ?? undefined}
+            changing={changing}
             onChange={(val) =>
               issue.project_id &&
               updateSubIssue(workspaceSlug, issue.project_id, parentIssueId, issueId, {
-                assignees: assigneeSetChange(issue.assignee_ids, val),
+                assignees: setChange(issue.assignee_ids, val),
               })
             }
             disabled={!canEdit}

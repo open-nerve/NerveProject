@@ -4,9 +4,9 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
 import { observer } from "mobx-react";
-// helpers
+// nerve imports
+import { useTranslation } from "@nerve/i18n";
 import { formatDateRange, getDate } from "@nerve/utils";
 
 type Props = {
@@ -15,21 +15,11 @@ type Props = {
   className?: string;
 };
 
-/**
- * Formats merged date range display with smart formatting
- * - Single date: "Jan 24, 2025"
- * - Same year, same month: "Jan 24 - 28, 2025"
- * - Same year, different month: "Jan 24 - Feb 6, 2025"
- * - Different year: "Dec 28, 2024 - Jan 4, 2025"
- */
+/** A range of days as formatDateRange writes it in the page's language, what the two share said once; nothing of none. */
 export const MergedDateDisplay = observer(function MergedDateDisplay(props: Props) {
   const { startDate, endDate, className = "" } = props;
-
-  // Parse dates
-  const parsedStartDate = getDate(startDate);
-  const parsedEndDate = getDate(endDate);
-
-  const displayText = formatDateRange(parsedStartDate, parsedEndDate);
+  const { language } = useTranslation();
+  const displayText = formatDateRange(getDate(startDate), getDate(endDate), language);
 
   if (!displayText) {
     return null;

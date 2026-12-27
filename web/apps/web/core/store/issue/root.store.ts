@@ -38,6 +38,7 @@ import { GlobalIssuesFilter } from "./workspace/filter.store";
 import type { IWorkspaceDraftIssues } from "./workspace-draft";
 import { WorkspaceDraftIssues } from "./workspace-draft";
 import { IssueWrites } from "./issue-writes";
+import { Sends } from "./sends";
 import { UnansweredChanges } from "./unanswered-changes";
 import { membershipFields } from "./issue-write-fields";
 import type { IIntakeStore } from "./intake/intake.store";
@@ -169,6 +170,8 @@ export class IssueRootStore {
   readonly listCatalog: ListCatalog;
   /** The user's changes of this generation that nerve has yet to answer. */
   readonly unanswered = new UnansweredChanges();
+  /** Of those, the presses that take no second until they are over. */
+  readonly sends = new Sends();
   /** This generation's writes: the queues, the writes in flight, the confirmation and the commands (P6b R1). */
   readonly writes = new IssueWrites(this);
   /** Which of the work items read are still held. */

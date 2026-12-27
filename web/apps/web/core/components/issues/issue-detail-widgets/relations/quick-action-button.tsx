@@ -39,7 +39,13 @@ export const RelationActionButton = observer(function RelationActionButton(props
   const customButtonElement = customButton ? <>{customButton}</> : <AddOutline className="h-4 w-4" />;
 
   return (
-    <CustomMenu customButton={customButtonElement} placement="bottom-start" maxHeight="lg" closeOnSelect>
+    <CustomMenu
+      ariaLabel={t("issue.add.relation")}
+      customButton={customButtonElement}
+      placement="bottom-start"
+      maxHeight="lg"
+      closeOnSelect
+    >
       {Object.values(ISSUE_RELATION_OPTIONS).map((item, index) => {
         if (!item) return <></>;
 

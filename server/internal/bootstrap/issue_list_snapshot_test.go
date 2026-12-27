@@ -155,7 +155,7 @@ func TestIssueListSnapshot(t *testing.T) {
 		if old.Data[1].Name != "Second" {
 			t.Fatal("old project scope combined with new issue", old)
 		}
-		if !slices.Equal(p.steps, []string{"workspace", "auth", "member", "visible", "states", "labels", "assignees", "names", "rows"}) {
+		if !slices.Equal(p.steps, []string{"workspace", "auth", "member", "visible", "states", "rows"}) {
 			t.Fatal("incomplete member snapshot chain", p.steps)
 		}
 		_, next := snapshotListUseCases(w, newListProbe(w, ""))

@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 // nerve imports
+import { useTranslation } from "@nerve/i18n";
 import { renderFormattedDate } from "@nerve/utils";
 // components
 import { MemberHeaderColumn } from "@/components/project/member-header-column";
@@ -33,6 +34,7 @@ export const useProjectColumns = (props: TUseProjectColumnsProps) => {
   // states
   const [removeMemberModal, setRemoveMemberModal] = useState<IProjectMemberDetails | null>(null);
 
+  const { language } = useTranslation();
   // store hooks
   const { data: currentUser } = useUser();
   const { getWorkspaceRoleByWorkspaceSlug } = useUserPermissions();
@@ -63,9 +65,7 @@ export const useProjectColumns = (props: TUseProjectColumnsProps) => {
 
   const columns = [
     {
-      key: "Full Name",
-      content: "Full name",
-      thClassName: "text-left",
+      key: "full_name",
       thRender: () => (
         <MemberHeaderColumn
           property="full_name"
@@ -84,8 +84,7 @@ export const useProjectColumns = (props: TUseProjectColumnsProps) => {
       ),
     },
     {
-      key: "Display Name",
-      content: "Display name",
+      key: "display_name",
       thRender: () => (
         <MemberHeaderColumn
           property="display_name"
@@ -96,8 +95,7 @@ export const useProjectColumns = (props: TUseProjectColumnsProps) => {
       tdRender: (rowData: IProjectMemberDetails) => <div className="w-32">{rowData.member.display_name}</div>,
     },
     {
-      key: "Email",
-      content: "Email",
+      key: "email",
       thRender: () => (
         <MemberHeaderColumn
           property="email"
@@ -108,8 +106,7 @@ export const useProjectColumns = (props: TUseProjectColumnsProps) => {
       tdRender: (rowData: IProjectMemberDetails) => <div className="w-48 text-secondary">{rowData.member.email}</div>,
     },
     {
-      key: "Account Type",
-      content: "Account type",
+      key: "role",
       thRender: () => (
         <MemberHeaderColumn
           property="role"
@@ -127,8 +124,7 @@ export const useProjectColumns = (props: TUseProjectColumnsProps) => {
       ),
     },
     {
-      key: "Joining Date",
-      content: "Joining date",
+      key: "joining_date",
       thRender: () => (
         <MemberHeaderColumn
           property="joining_date"
@@ -136,7 +132,7 @@ export const useProjectColumns = (props: TUseProjectColumnsProps) => {
           handleDisplayFilterUpdate={handleDisplayFilterUpdate}
         />
       ),
-      tdRender: (rowData: IProjectMemberDetails) => <div>{renderFormattedDate(rowData.created_at)}</div>,
+      tdRender: (rowData: IProjectMemberDetails) => <div>{renderFormattedDate(rowData.created_at, language)}</div>,
     },
   ];
   return {

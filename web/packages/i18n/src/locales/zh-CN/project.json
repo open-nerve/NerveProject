@@ -286,6 +286,7 @@
       "title": "删除项目",
       "body": "确定要删除项目 {name} 吗？这个项目的全部数据将被永久删除。此操作无法撤销。",
       "deleted": "项目已删除。",
+      "confirmation": "删除我的项目",
       "description": "删除项目时，项目中的全部数据和资源将被永久删除，且无法恢复。"
     },
     "leave": {
@@ -293,6 +294,7 @@
       "body": "确定要离开项目 {name} 吗？与您相关的全部工作项将无法访问。",
       "name_placeholder": "输入项目名称",
       "name_mismatch": "请输入说明中显示的项目名称。",
+      "confirmation": "离开项目",
       "confirmation_mismatch": "请输入“{confirmation}”以确认离开项目。"
     },
     "join": {

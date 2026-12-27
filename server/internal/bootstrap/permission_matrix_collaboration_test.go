@@ -168,7 +168,7 @@ func ownReaction(t *testing.T, c caller, s seeded, url string) {
 	t.Helper()
 	pool := openPool(t, url)
 	defer pool.Close()
-	if _, err := pool.Exec(pgtest.Soon(t), `INSERT INTO issue_reactions(id,workspace_id,project_id,issue_id,actor_id,reaction,created_by_id,updated_by_id) SELECT $1,workspace_id,project_id,id,$3,'128077',$3,$3 FROM issues WHERE id=$2`, uuid.NewV7(), s.issue(projectOf(c), issueOf(c)), s.account(accountOf(c))); err != nil {
+	if _, err := pool.Exec(pgtest.Soon(t), `INSERT INTO issue_reactions(id,workspace_id,project_id,issue_id,actor_id,reaction,created_by_id,updated_by_id) SELECT $1,workspace_id,project_id,id,$3,'128077-65039',$3,$3 FROM issues WHERE id=$2`, uuid.NewV7(), s.issue(projectOf(c), issueOf(c)), s.account(accountOf(c))); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -177,7 +177,7 @@ func ownCommentReaction(t *testing.T, c caller, s seeded, url string) {
 	t.Helper()
 	pool := openPool(t, url)
 	defer pool.Close()
-	if _, err := pool.Exec(pgtest.Soon(t), `INSERT INTO comment_reactions(id,workspace_id,project_id,comment_id,actor_id,reaction,created_by_id,updated_by_id) SELECT $1,workspace_id,project_id,id,$3,'128077',$3,$3 FROM issue_comments WHERE id=$2`, uuid.NewV7(), s.comment(projectOf(c), issueOf(c)), s.account(accountOf(c))); err != nil {
+	if _, err := pool.Exec(pgtest.Soon(t), `INSERT INTO comment_reactions(id,workspace_id,project_id,comment_id,actor_id,reaction,created_by_id,updated_by_id) SELECT $1,workspace_id,project_id,id,$3,'128077-65039',$3,$3 FROM issue_comments WHERE id=$2`, uuid.NewV7(), s.comment(projectOf(c), issueOf(c)), s.account(accountOf(c))); err != nil {
 		t.Fatal(err)
 	}
 }

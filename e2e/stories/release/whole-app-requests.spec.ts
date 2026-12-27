@@ -1,39 +1,18 @@
-import type { Page, TestInfo } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
-import {
-  addProjectMembers,
-  archiveProject,
-  changeProject,
-  createLabel,
-  createProject,
-  createWorkspace,
-  inviteAndAccept,
-  slugFor,
-  type Api,
-} from "../../fixtures/api";
-import { accountId, bearer, createPAT, emailFor, register, type AuthTokens } from "../../fixtures/auth";
 import { watchPage, type PageWatch } from "../../fixtures/browser";
-import { createCycle } from "../../fixtures/cycles";
-import { tourTaken } from "../../fixtures/home-pages";
-import { submitIntakeIssue } from "../../fixtures/intake";
-import { createDraft, createIssue, issueArchived, updateIssue } from "../../fixtures/issues";
-import { createModule } from "../../fixtures/modules";
-import { notificationsSent } from "../../fixtures/notifications";
+import { unnamedControls } from "../../fixtures/names";
 import { manifestRoutes } from "../../fixtures/route-modules";
-import { registerOnboarded } from "../../fixtures/settings-pages";
-import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
-import { createProjectView, createWorkspaceView } from "../../fixtures/views";
-import { createWebhook } from "../../fixtures/webhook";
 import {
   addressIn,
   expectNothingElsewhere,
-  NAMES,
   stopsOf,
   TOUR,
   type Tour,
   type TourWorld,
 } from "../../fixtures/whole-app-pages";
+import { onboard, settingsWorld, workspaceWorld } from "../../fixtures/whole-app-world";
 
 // The whole app's tour (M8 P7c spec §2.10, R8; M4-06*): no page of the build sends anything to another origin or meets a
 // Content-Security-Policy violation. Three layers keep the web app from third parties: the CSP (webui's csp.go, which
@@ -41,9 +20,6 @@ import {
 // page of the build's route manifest (fixtures/whole-app-pages.ts's table, checked against it here), one watch for each
 // of its three page tests. The default suite runs it in Chromium, playwright.m8-pages.config.ts in each browser.
 // What the pages show comes from the API (the fixtures' calls); none of it from another origin.
-
-/** The callout of the work item's description, whose icon opens the emoji picker (the editor's callout block). */
-const callout = `<div data-block-type="callout-component" data-logo-in-use="emoji" data-emoji-unicode="128161"><p>${NAMES.callout}</p></div>`;
 
 /** The message expectNothingElsewhere throws for page, watch and where, or "" if it throws none. */
 function thrown(page: Page, watch: PageWatch, where: string): string {
@@ -57,7 +33,7 @@ function thrown(page: Page, watch: PageWatch, where: string): string {
 
 /**
  * Visits the stops of tour on page, one after another, each a step: its address, where it sends, its main area, what
- * it does; then nothing elsewhere. after runs once a stop is judged, with its route.
+ * it does; then nothing elsewhere, and no control without a name. after runs once a stop is judged, with its route.
  */
 async function visit(page: Page, watch: PageWatch, tour: Tour, w: TourWorld, after?: (route: string) => Promise<void>) {
   await stopsOf(tour).reduce(async (prior, stop) => {
@@ -69,78 +45,12 @@ async function visit(page: Page, watch: PageWatch, tour: Tour, w: TourWorld, aft
       await expect(stop.shown(page), `${stop.page}: its main area`).toBeVisible({ timeout: 30_000 });
       await stop.act?.(page, watch);
       expectNothingElsewhere(page, watch, stop.page);
+      // the API docs' page is RapiDoc's, whose controls are not the app's
+      if (stop.route !== "/api-docs")
+        expect.soft(await unnamedControls(page), `${stop.page}: the controls without a name`).toEqual([]);
     });
     await after?.(stop.route);
   }, Promise.resolve());
-}
-
-/**
- * The world of ②: ada, not onboarded yet, the admin of her workspace; its project Web with its cycles, modules, intake
- * and views on, a cycle, a module and a view, the work item Fix the login (its description a callout) in both, another
- * done and archived, one submitted to the intake; her draft; her archived project Old; her view of the workspace; and
- * bob, a member of Web, who assigns her a work item, which sends her a notification.
- */
-async function workspaceWorld(api: Api, testInfo: TestInfo): Promise<{ ada: AuthTokens; w: TourWorld }> {
-  const ada = await register(api, emailFor(testInfo, "ada"));
-  const token = ada.access_token;
-  const slug = slugFor(testInfo);
-  await createWorkspace(api, token, { name: "Acme", slug });
-  const userId = await accountId(api, token);
-  const web = await createProject(api, token, slug, { name: NAMES.project, identifier: "WEB" });
-  const turned = await changeProject(api, token, web.id, {
-    cycle_view: true,
-    module_view: true,
-    intake_view: true,
-    issue_views_view: true,
-  });
-  expect(turned.status, "Web's cycles, modules, intake and views turned on").toBe(200);
-  const cycle = await createCycle(api, token, web.id, { name: NAMES.cycle });
-  const module = await createModule(api, token, web.id, { name: NAMES.module });
-  const view = await createProjectView(api, token, web.id, { name: NAMES.view, filters: { priority: ["urgent"] } });
-  const everywhere = await createWorkspaceView(api, token, slug, {
-    name: NAMES.workspaceView,
-    filters: { priority: ["urgent"] },
-  });
-  const fix = await createIssue(api, token, web.id, { name: NAMES.issue, description_html: callout });
-  await updateIssue(api, token, fix.id, { cycle_id: cycle.id, module_ids: [module.id] });
-  const { Done: done } = await stateIds(api, token, web.id);
-  const old = await createIssue(api, token, web.id, { name: NAMES.archivedIssue, state_id: done });
-  expect((await issueArchived(api, token, old.id)).status, `${NAMES.archivedIssue} archived`).toBe(200);
-  await submitIntakeIssue(api, token, web.id, { name: NAMES.intake });
-  await createDraft(api, token, slug, { payload: { name: NAMES.draft } });
-  await archiveProject(
-    api,
-    token,
-    (await createProject(api, token, slug, { name: NAMES.archivedProject, identifier: "OLD" })).id
-  );
-  const bobEmail = emailFor(testInfo, "bob");
-  const bob = await register(api, bobEmail);
-  await inviteAndAccept(api, token, slug, { email: bobEmail, token: bob.access_token }, 15);
-  await addProjectMembers(api, token, web.id, [{ member_id: await accountId(api, bob.access_token), role: 15 }]);
-  await createIssue(api, bob.access_token, web.id, { name: NAMES.assigned, assignee_ids: [userId] });
-  await notificationsSent(api, token, slug, 1);
-  return {
-    ada,
-    w: {
-      workspaceSlug: slug,
-      userId,
-      projectId: web.id,
-      issueId: fix.id,
-      workItem: `WEB-${fix.sequence_id}`,
-      archivedIssueId: old.id,
-      cycleId: cycle.id,
-      moduleId: module.id,
-      viewId: view.id,
-      globalViewId: everywhere.id,
-    },
-  };
-}
-
-/** Marks the account of token onboarded, its home's tour taken, as its onboarding and its home would. */
-async function onboard(api: Api, token: string): Promise<void> {
-  const { response } = await api.PATCH("/api/v0/me/profile", { body: { is_onboarded: true }, headers: bearer(token) });
-  expect(response.status, "onboarded").toBe(200);
-  await tourTaken(api, token);
 }
 
 test("whole app: every page route of the build is in the tour's table", async () => {
@@ -230,14 +140,7 @@ test("whole app (page): signed in, the workspace's settings, its members and web
   signedInPage,
 }, testInfo) => {
   test.setTimeout(180_000);
-  const tokens = await registerOnboarded(api, emailFor(testInfo));
-  const token = tokens.access_token;
-  const slug = slugFor(testInfo);
-  await createWorkspace(api, token, { name: "Acme", slug });
-  const web = await createProject(api, token, slug, { name: NAMES.project, identifier: "WEB" });
-  await createLabel(api, token, web.id, { name: NAMES.label });
-  const hook = await createWebhook(api, token, slug, { url: `http://127.0.0.1:9/${slug}` });
-  await createPAT(api, token, { label: NAMES.token });
-  const page = await signedInPage(tokens);
-  await visit(page, await watchPage(page), "settings", { workspaceSlug: slug, projectId: web.id, webhookId: hook.id });
+  const { ada, w } = await settingsWorld(api, testInfo);
+  const page = await signedInPage(ada);
+  await visit(page, await watchPage(page), "settings", w);
 });

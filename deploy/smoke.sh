@@ -20,8 +20,9 @@
 #   image     docker load 镜像档案；在跑任何容器之前核配置的 linux/<arch> 与 OCI 标签（version、revision 恰是参数，有
 #             source），再核 User 65532:65532、NERVE_ENV=prod、有健康检查；/licenses（0755）恰三个文件、属 root、0644；
 #             签名密钥照 README 与 compose 的话 chown 65532:65532、600 后只读挂入（Linux 上 sudo -n 可用时；Docker Desktop
-#             的挂载不保留属主，改 0644 并打印，spec R9）；同一镜像跑 migrate up，再以镜像自己的 CMD 起 serve（端口只发
-#             布到 127.0.0.1）：120 秒内 healthy，/api/v0/instance 与 GET / 同上，docker stop -t 45 之后退出码 0。
+#             的挂载不保留属主，改 0644 并打印，spec R9）；照 compose 限住（根文件系统只读、没有 capability、取不得新的
+#             特权，只有文件目录是卷），同一镜像跑 migrate up，再以镜像自己的 CMD 起 serve（端口只发布到 127.0.0.1）：
+#             120 秒内 healthy，/api/v0/instance 与 GET / 同上，docker stop -t 45 之后退出码 0。
 # 打印的每一行以“smoke: <步>: ”开头、接 ok 或 FAILED（检查运行的日志只摘这些行）。网络与容器都叫 nerve-smoke-<随机>[-…]，
 # trap 只删这些与自己的临时目录；载入的镜像留着（就是 make image 建的那一个）。
 # 要 docker、curl、tar、sha256sum、python3（两种 runner 与 macOS 都有；不用 file 与 openssl，re-119 o10）。
@@ -364,11 +365,14 @@ else
   ok image "key: mode 0644, not chown 65532:65532 + 600: $why (spec R9)"
 fi
 iurl="postgres://nerve:$pw@db:5432/nerve_image?sslmode=disable"
-out=$(docker run --rm --name "$p-image-migrate" --network "$p" -e "NERVE_DATABASE__URL=$iurl" \
+# 与 deploy/compose.yaml 给 migrate、nerve 的相同；文件目录是匿名卷，docker rm -v 时一起删掉
+limits='--read-only --cap-drop=ALL --security-opt=no-new-privileges:true'
+ok image "limits: $limits (as deploy/compose.yaml has them)"
+out=$(docker run --rm --name "$p-image-migrate" $limits --network "$p" -e "NERVE_DATABASE__URL=$iurl" \
   -e NERVE_AUTH__JWT__PRIVATE_KEY_FILE=/run/secrets/nerve-signing-key -v "$ikey:/run/secrets/nerve-signing-key:ro" \
   "$img" migrate up 2>&1) || fail image "migrate up: exit $?: $(printf '%s\n' "$out" | tail -n 5)"
 ok image "migrate up: $(printf '%s\n' "$out" | tail -n 1 | cut -c1-160)"
-out=$(docker run -d --name "$p-image" -p 127.0.0.1::8080 --network "$p" -e "NERVE_DATABASE__URL=$iurl" \
+out=$(docker run -d --name "$p-image" $limits -v /var/lib/nerve/files -p 127.0.0.1::8080 --network "$p" -e "NERVE_DATABASE__URL=$iurl" \
   -e NERVE_AUTH__JWT__PRIVATE_KEY_FILE=/run/secrets/nerve-signing-key -v "$ikey:/run/secrets/nerve-signing-key:ro" \
   "$img" 2>&1) || fail image "serve: docker run: $out"
 probes() { py probes "$(docker inspect -f '{{json .State.Health.Log}}' "$p-image" 2>&1)"; }

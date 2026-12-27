@@ -1,6 +1,7 @@
 {
   "aria_labels": {
     "settings_menu": "Settings menu",
+    "help_menu": "Help",
     "toggle_sort_order": "Toggle sort order",
     "toggle_details": "Toggle details",
     "add_reaction": "Add reaction",

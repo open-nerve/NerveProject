@@ -12,6 +12,8 @@ import type { TMentionExtensionOptions } from "./extension-config";
 import type { TMentionComponentAttributes } from "./types";
 import { EMentionComponentAttributeNames } from "./types";
 
+export const MENTION_CLASS = "mention-component inline w-fit";
+
 export type MentionNodeViewProps = NodeViewProps & {
   node: NodeViewProps["node"] & {
     attrs: TMentionComponentAttributes;
@@ -25,7 +27,7 @@ export function MentionNodeView(props: MentionNodeViewProps) {
   } = props;
 
   return (
-    <NodeViewWrapper key={attrs[EMentionComponentAttributeNames.ID]} className="mention-component inline w-fit">
+    <NodeViewWrapper key={attrs[EMentionComponentAttributeNames.ID]} className={MENTION_CLASS}>
       {(extension.options as TMentionExtensionOptions).renderComponent({
         entity_identifier: attrs[EMentionComponentAttributeNames.ENTITY_IDENTIFIER] ?? "",
         entity_name: attrs[EMentionComponentAttributeNames.ENTITY_NAME] ?? "user_mention",

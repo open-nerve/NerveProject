@@ -82,10 +82,10 @@ beforeEach(() => {
 describe("the state settings' creation and change", () => {
   it("creates a state in the page's project and the form's group, with what the form holds", async () => {
     const form = formOf(<StateCreate projectId={web.id} groupKey="started" handleClose={handleClose} />);
-    expect(form.data).toEqual({ name: "", description: "", color: "#f59e0b" });
+    expect(form.data).toEqual({ name: "", description: "", color: "#F59E0B" });
     await form.onSubmit({ ...form.data, name: "Review" }, underField);
     expect(store.createState.mock.calls).toEqual([
-      [web.id, { name: "Review", description: "", color: "#f59e0b", group: "started" }],
+      [web.id, { name: "Review", description: "", color: "#F59E0B", group: "started" }],
     ]);
   });
 

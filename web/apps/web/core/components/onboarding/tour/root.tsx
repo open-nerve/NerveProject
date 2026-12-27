@@ -126,6 +126,7 @@ export const TourRoot = observer(function TourRoot(props: TOnboardingTourProps) 
           <button
             type="button"
             className="fixed top-[19%] right-[9%] z-10 translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border border-strong bg-surface-1 p-1 sm:top-[11.5%] md:right-[24%] lg:right-[19%]"
+            aria-label={t("close")}
             onClick={onComplete}
           >
             <CloseOutline className="border-strong- h-3 w-3 text-primary" />

@@ -53,10 +53,10 @@ func TestIssueReactions(t *testing.T) {
 	})
 	t.Run("order", func(t *testing.T) {
 		a, _, w, _, id := newReaction()
-		if _, e := a.Execute(as(alice), id, "128077"); e != nil {
+		if _, e := a.Execute(as(alice), id, "128077-65039"); e != nil {
 			t.Fatal(e)
 		}
-		key := app.ReactionKey{ResourceID: id, ActorID: alice, Reaction: "128077"}
+		key := app.ReactionKey{ResourceID: id, ActorID: alice, Reaction: "128077-65039"}
 		want := append(lockedAs(shared.Action("issue_reaction.write"), id), line("IssueReaction", key), "Now", line("MarkChanged", []uuid.UUID{id}), line("InsertIssueReaction", id))
 		if !slices.Equal(w.log.calls, want) {
 			t.Fatal(w.log.calls, want)

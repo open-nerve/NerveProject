@@ -16,7 +16,7 @@ import remarkGfm from "remark-gfm";
 import remarkStringify from "remark-stringify";
 import { unified } from "unified";
 // local imports
-import { parseCustomComponents } from "./custom-components-handler";
+import { mentionsAsLinks, parseCustomComponents } from "./custom-components-handler";
 import { parseMarks } from "./marks-handler";
 import type { TCustomComponentsMetaData } from "./types";
 
@@ -108,6 +108,7 @@ export function convertHTMLToMarkdown(args: TArgs): string {
   const result = unified()
     .use(rehypeParse, { fragment: true })
     .use(addSpacesToCheckboxes)
+    .use(() => mentionsAsLinks(metaData))
     .use(rehypeRemark, {
       handlers: {
         ...parseCustomComponents({

@@ -11,6 +11,8 @@ import { CustomImageBlock } from "./block";
 import { CustomImageUploader } from "./uploader";
 import { useImageRead } from "./use-image-read";
 import { useImageTransfer } from "./use-image-transfer";
+export const IMAGE_NODE_CLASS = "mx-0 my-2 p-0";
+
 export type CustomImageNodeViewProps = Omit<NodeViewProps, "extension" | "updateAttributes"> & {
   extension: CustomImageExtensionType;
   node: NodeViewProps["node"] & { attrs: TCustomImageAttributes };
@@ -25,7 +27,7 @@ export function CustomImageNodeView(props: CustomImageNodeViewProps) {
   const current = () => !!images && !images.signal.aborted && read.getSnapshot() === snapshot;
   return (
     <NodeViewWrapper>
-      <div className="mx-0 my-2 p-0" data-drag-handle>
+      <div className={IMAGE_NODE_CLASS} data-drag-handle>
         {available && snapshot.phase === "ready" ? (
           <CustomImageBlock
             key={snapshot.url}

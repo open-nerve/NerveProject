@@ -19,9 +19,10 @@ import type { TIssueOperations } from "@/components/issues/issue-detail/use-issu
 import { IssueLabel } from "@/components/issues/issue-detail/label";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { assigneeSetChange } from "@/lib/assignee-set";
+import { setChange } from "@/lib/set-change";
 // local imports
 import { IntakeDuplicateOf } from "./duplicate-of";
+import { useSetChangesOut } from "@/components/issues/use-set-changes-out";
 
 type Props = {
   workspaceSlug: string;
@@ -42,6 +43,7 @@ export const InboxIssueContentProperties = observer(function InboxIssueContentPr
   const {
     issue: { getIssueDetailById },
   } = useIssueDetail();
+  const changing = useSetChangesOut(issueId);
   const issue = getIssueDetailById(issueId);
   if (!issue) return null;
   // A property's change has no follow-up; the operation says its refusal.
@@ -81,7 +83,8 @@ export const InboxIssueContentProperties = observer(function InboxIssueContentPr
             </div>
             <MemberDropdown
               value={issue.assignee_ids}
-              onChange={(ids) => void update({ assignees: assigneeSetChange(issue.assignee_ids, ids) })}
+              changing={changing}
+              onChange={(ids) => void update({ assignees: setChange(issue.assignee_ids, ids) })}
               disabled={!isEditable}
               projectId={projectId}
               placeholder={t("issue.add.assignee")}

@@ -7,8 +7,9 @@
 import { CloseOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
+// lib
+import type { TPowerKContextType } from "@/lib/power-k/types";
 // local imports
-import type { TPowerKContextType } from "../../core/types";
 import { useContextIndicator } from "../../hooks/use-context-indicator";
 import { CONTEXT_ENTITY_MAP } from "../pages/context-based";
 
@@ -40,8 +41,8 @@ export function PowerKModalContextIndicator(props: Props) {
           type="button"
           onClick={handleClearContext}
           className="grid shrink-0 place-items-center p-1 text-secondary transition-colors hover:text-primary"
-          title="Clear context (Backspace)"
-          aria-label="Clear context (Backspace)"
+          title={t("power_k.clear_context")}
+          aria-label={t("power_k.clear_context")}
           tabIndex={-1}
         >
           <CloseOutline className="size-2.5" />

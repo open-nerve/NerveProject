@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { TPowerKCommandGroup } from "../../core/types";
+import type { TPowerKCommandGroup } from "@/lib/power-k/types";
 
 export const POWER_K_GROUP_PRIORITY: Record<TPowerKCommandGroup, number> = {
   contextual: 1,

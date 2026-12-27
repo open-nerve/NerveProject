@@ -1,5 +1,6 @@
-import type { TProfileViews } from "@nerve/types";
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+
+import type { TProfileViews } from "@nerve/types";
 import { useParams } from "react-router";
 import { EUserPermissions } from "@nerve/constants";
 import { EIssuesStoreType } from "@nerve/types";

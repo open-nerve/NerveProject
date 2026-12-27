@@ -6,8 +6,9 @@
 
 import React from "react";
 import { observer } from "mobx-react";
+// lib
+import type { TPowerKCommandConfig, TPowerKContext, TPowerKPageType } from "@/lib/power-k/types";
 // local imports
-import type { TPowerKCommandConfig, TPowerKContext, TPowerKPageType } from "../../core/types";
 import { PowerKModalDefaultPage } from "./default";
 import { PowerKOpenEntityPages } from "./open-entity/root";
 import { PowerKAccountPreferencesPages } from "./preferences";

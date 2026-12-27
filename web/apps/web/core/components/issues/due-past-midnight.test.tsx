@@ -104,14 +104,7 @@ it.each<[string, () => ReactNode]>([
   [
     "a list, its two dates in one",
     () => (
-      <IssueProperties
-        issue={both}
-        updateIssue={undefined}
-        displayProperties={dates}
-        isReadOnly={false}
-        className=""
-        activeLayout="list"
-      />
+      <IssueProperties issue={both} updateIssue={undefined} displayProperties={dates} isReadOnly={false} className="" />
     ),
   ],
   [

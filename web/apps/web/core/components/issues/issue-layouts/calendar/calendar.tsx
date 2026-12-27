@@ -1,13 +1,11 @@
-import type { IssueCreate } from "@nerve/api-client";
-import type { Group } from "@/lib/paged-groups";
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
 
-import type { Issue } from "@nerve/api-client";
-
+import type { Issue, IssueCreate } from "@nerve/api-client";
+import type { Group } from "@/lib/paged-groups";
 import { useEffect, useState } from "react";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element";
@@ -17,9 +15,8 @@ import type { ICalendarWeek, TCalendarLayouts } from "@nerve/types";
 import { EIssueLayoutTypes } from "@nerve/types";
 // ui
 import { Spinner } from "@nerve/ui";
-import { renderFormattedPayloadDate, cn } from "@nerve/utils";
-// constants
-import { MONTHS_LIST } from "@nerve/constants";
+import { useTranslation } from "@nerve/i18n";
+import { renderFormattedPayloadDate, renderLongDate, cn } from "@nerve/utils";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
@@ -41,7 +38,7 @@ type Props = {
   /** The page's calendar display, resolved from its display filters, and how to change it (P5b spec 2.5). */
   layout: TCalendarLayouts;
   showWeekends: boolean;
-  updateCalendar?: TUpdateCalendarDisplay;
+  updateCalendar: TUpdateCalendarDisplay;
   issueCalendarView: ICalendarStore;
   loadMoreIssues: (dateString: string) => void;
   getPaginationData: (groupId: string | undefined) => Group | undefined;
@@ -74,6 +71,7 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
     canEditProperties,
     readOnly = false,
   } = props;
+  const { language } = useTranslation();
   // states
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   //refs
@@ -185,11 +183,7 @@ export const CalendarChart = observer(function CalendarChart(props: Props) {
 
             {/* mobile view */}
             <div className="md:hidden">
-              <p className="p-4 text-18 font-semibold">
-                {`${selectedDate.getDate()} ${
-                  MONTHS_LIST[selectedDate.getMonth() + 1].title
-                }, ${selectedDate.getFullYear()}`}
-              </p>
+              <p className="p-4 text-18 font-semibold">{renderLongDate(selectedDate, language)}</p>
               <CalendarIssueBlocks
                 date={selectedDate}
                 issueIdList={issueIdList}

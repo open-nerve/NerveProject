@@ -14,6 +14,7 @@ import { ChevronDownOutline, TickOutline } from "@makeplane/propel/icons";
 import { useInsideModal } from "../modals/modal-core";
 import { isComposing } from "@nerve/utils";
 import { cn } from "../utils";
+import { busyButtonProps } from "./busy-button";
 import { fieldButtonProps } from "./field-button";
 // types
 import type { ICustomSelectItemProps, ICustomSelectProps } from "./helper";
@@ -38,6 +39,7 @@ function CustomSelect<T>(props: ICustomSelectProps<T>) {
     children,
     className = "",
     customButton,
+    busy = false,
     disabled = false,
     input = false,
     label,
@@ -84,8 +86,13 @@ function CustomSelect<T>(props: ICustomSelectProps<T>) {
                 tabIndex={tabIndex}
                 onKeyDown={openOnEnter}
                 {...described}
+                {...busyButtonProps(busy)}
                 className={`flex items-center justify-between gap-1 rounded text-11 ${
-                  disabled ? "cursor-not-allowed text-secondary" : "cursor-pointer hover:bg-layer-transparent-hover"
+                  disabled
+                    ? "cursor-not-allowed text-secondary"
+                    : busy
+                      ? "cursor-progress"
+                      : "cursor-pointer hover:bg-layer-transparent-hover"
                 } ${customButtonClassName}`}
               >
                 {customButton}
@@ -99,13 +106,15 @@ function CustomSelect<T>(props: ICustomSelectProps<T>) {
                 tabIndex={tabIndex}
                 onKeyDown={openOnEnter}
                 {...described}
+                {...busyButtonProps(busy)}
                 className={cn(
                   "flex w-full items-center justify-between gap-1 rounded border border-strong",
                   {
                     "px-3 py-2 text-13": input,
                     "px-2 py-1 text-11": !input,
                     "cursor-not-allowed text-secondary": disabled,
-                    "cursor-pointer hover:bg-layer-transparent-hover": !disabled,
+                    "cursor-progress": busy && !disabled,
+                    "cursor-pointer hover:bg-layer-transparent-hover": !busy && !disabled,
                   },
                   buttonClassName
                 )}

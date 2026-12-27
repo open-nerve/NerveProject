@@ -15,13 +15,13 @@ export type FormRefusal<F extends string> = { kind: "fields"; fields: Partial<Re
 
 /**
  * The messages of the field errors nerve's refusal names (fieldErrorKeys), by the form's field each is under: a field's
- * own, and an element of a list, which nerve names by its place in it (member_ids[2]), the list's (member_ids), the
- * first of its elements' messages.
+ * own; and an element of a list, which nerve names by its place in it (member_ids[2]), in what is added to it or taken
+ * out of it as well (add_module_ids[2]), the list's (member_ids, module_ids), the first of its elements' messages.
  */
 function messagesByField(error: unknown): Partial<Record<string, string>> {
   const messages: Partial<Record<string, string>> = {};
   for (const [path, message] of Object.entries(fieldErrorKeys(error)))
-    messages[path.replace(/\[\d+\]$/, "")] ??= message;
+    messages[path.replace(/^(?:add|remove)_(?=\w+_ids\b)/, "").replace(/\[\d+\]$/, "")] ??= message;
   return messages;
 }
 

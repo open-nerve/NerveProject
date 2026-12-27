@@ -7,6 +7,10 @@ import (
 	"uuid"
 )
 
+// Every answer that shows a member names his avatar's file besides the
+// address to read it at, which is signed anew each time: a client tells by it
+// that the file is still the same one. A guest of the workspace is shown it
+// too, and it stays once the member's account is deactivated.
 func TestMemberAvatarReplies(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)
@@ -32,7 +36,7 @@ func TestMemberAvatarReplies(t *testing.T) {
 				t.Fatal("guest email boundary changed", m)
 			}
 			if m.ID == w.ids["bob"] {
-				checkSignedImageReply(t, w, string(entry.Member), "avatar", data)
+				checkImageReply(t, w, string(entry.Member), "avatar", id, data)
 				found = true
 			}
 		}
@@ -46,7 +50,7 @@ func TestMemberAvatarReplies(t *testing.T) {
 		Member json.RawMessage `json:"member"`
 	}
 	decodeAnswer(t, w.send(t, "alice", "PATCH", "/api/v0/workspace-members/"+membership.String(), `{"role":20}`, 200), &updated)
-	checkSignedImageReply(t, w, string(updated.Member), "avatar", data)
+	checkImageReply(t, w, string(updated.Member), "avatar", id, data)
 	guest := queryIDs(t, w.pool, "SELECT id FROM workspace_members WHERE workspace_id=$1 AND member_id=$2", w.acme, w.ids["walt"])[0]
 	w.send(t, "alice", "PATCH", "/api/v0/workspace-members/"+guest.String(), `{"role":5}`, 200)
 	read("walt", false)

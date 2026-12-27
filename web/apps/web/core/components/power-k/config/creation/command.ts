@@ -10,7 +10,7 @@ import { CreateFolderOutline, CyclesOutline, ModuleOutline, WorkItemsOutline } f
 import { EUserPermissionsLevel } from "@nerve/constants";
 // components
 import { EUserProjectRoles } from "@nerve/types";
-import type { TPowerKCommandConfig, TPowerKContext } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 // hooks
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useProject } from "@/hooks/store/use-project";

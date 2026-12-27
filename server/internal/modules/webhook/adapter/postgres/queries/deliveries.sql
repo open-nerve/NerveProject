@@ -17,18 +17,33 @@ WHERE id = sqlc.arg(id);
 -- name: DisableForOwner :execrows
 -- The undeleted webhook id, on, turned off because its owner, as the attempt read him, is no longer an admin (M8 P2c
 -- spec §2.7): only while he still owns it, as the attempt read the row without a lock; the rows it wrote tell
--- whether it did (M8 P2d spec §2.3). The admin's last write stays (R9).
-UPDATE webhooks
+-- whether it did (M8 P2d spec §2.3). The admin's last write stays (R9). The row is locked FOR UPDATE, as the end's
+-- fence locks it (LockChain), before the chain's rows, which the same transaction then ends: a request's record, of a
+-- chain this one took over, goes from the webhook's row, FOR KEY SHARE by its log's foreign key, to its pending row
+-- and back to change the webhook's. FOR NO KEY UPDATE, the change's own lock, would let it by, to wait in a cycle.
+WITH held AS MATERIALIZED (
+    SELECT h.id FROM webhooks AS h
+    WHERE h.id = sqlc.arg(id) AND h.deleted_at IS NULL AND h.is_active AND h.owner_id = sqlc.arg(owner_id)
+    FOR UPDATE
+)
+UPDATE webhooks AS w
 SET is_active = false, disabled_reason = 'owner_not_admin'
-WHERE id = sqlc.arg(id) AND deleted_at IS NULL AND is_active AND owner_id = sqlc.arg(owner_id);
+FROM held
+WHERE w.id = held.id;
 
 -- name: DisableForSecret :execrows
 -- The undeleted webhook id, on, turned off because its secret, sealed under the key id the attempt read, no longer
 -- opens (M8 P2c spec §2.7): only while it is still sealed under that key; the rows it wrote tell whether it did (M8
--- P2d spec §2.3). The admin's last write stays (R9).
-UPDATE webhooks
+-- P2d spec §2.3). The admin's last write stays (R9). FOR UPDATE, as DisableForOwner.
+WITH held AS MATERIALIZED (
+    SELECT h.id FROM webhooks AS h
+    WHERE h.id = sqlc.arg(id) AND h.deleted_at IS NULL AND h.is_active AND h.secret_key_id = sqlc.arg(secret_key_id)
+    FOR UPDATE
+)
+UPDATE webhooks AS w
 SET is_active = false, disabled_reason = 'secret_unavailable'
-WHERE id = sqlc.arg(id) AND deleted_at IS NULL AND is_active AND secret_key_id = sqlc.arg(secret_key_id);
+FROM held
+WHERE w.id = held.id;
 
 -- name: RecordFailure :exec
 -- One more failed request of the undeleted webhook id at at, on the business clock (M8 P2d spec §2.3, R7, R13): every

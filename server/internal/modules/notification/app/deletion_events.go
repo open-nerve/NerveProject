@@ -32,12 +32,7 @@ func NewDeleteRowsOnDeletion(rows RowDeletions) shared.EventSubscriber {
 		if err != nil {
 			return err
 		}
-		for _, id := range projects {
-			if err := rows.Enqueue(ctx, id, e.OccurredAt, *e.ActorID); err != nil {
-				return err
-			}
-		}
-		return nil
+		return rows.Enqueue(ctx, projects, e.OccurredAt, *e.ActorID)
 	}}
 }
 

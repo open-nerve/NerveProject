@@ -8,6 +8,7 @@ import { projectOf, loadProjects } from "@/store/project/fake-projects";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
+import { setAfter } from "@/lib/set-change";
 import { IssueLabelSelect } from "./select/dropdown";
 import { IssueLabel } from "./issue-detail/label/root";
 import { LabelDropdown } from "./issue-layouts/properties/label-dropdown";
@@ -46,7 +47,9 @@ export const choices = [
     view: (project = "A") => {
       // the detail's labels change by the work item's own writes, whose request is changed here, as the others' change is
       let made = 0;
-      vi.spyOn(tab.app.issue.api, "update").mockImplementation(async (issue, { label_ids = [] }) => {
+      vi.spyOn(tab.app.issue.api, "update").mockImplementation(async (issue, { add_label_ids, remove_label_ids }) => {
+        const held = tab.app.issue.issues.getIssueById(issue)!;
+        const label_ids = setAfter(held.label_ids, { add: add_label_ids, remove: remove_label_ids });
         await changed(label_ids);
         return { ...issueDetailOf(issue), label_ids, updated_at: `2027-01-01T00:00:0${++made}Z` };
       });

@@ -125,7 +125,7 @@ func TestCreateIssueRefusesTheModules(t *testing.T) {
 			domain.ErrPlanningArchived, []string{targets([]uuid.UUID{cycleGone}, moduleGone, moduleAuth.ID, moduleOld.ID)}},
 		{"modules not the project's, at their places, a cycle and a label not either", func(*world, *fakePlanning) {},
 			domain.NewIssue{Name: "Fix", CycleID: &cycleGone, ModuleIDs: []uuid.UUID{moduleAuth.ID, moduleGone, moduleLost}, LabelIDs: []uuid.UUID{ghost}},
-			shared.Invalid(domain.UnknownLabel(0), domain.CycleNotAllowed(), domain.ModuleNotAllowed(1), domain.ModuleNotAllowed(2)),
+			shared.Invalid(domain.UnknownLabel("label_ids", 0), domain.CycleNotAllowed(), domain.ModuleNotAllowed("module_ids", 1), domain.ModuleNotAllowed("module_ids", 2)),
 			[]string{targets([]uuid.UUID{cycleGone}, moduleGone, moduleAuth.ID, moduleLost), line("States", web), line("Labels", web, []uuid.UUID{ghost})}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -261,7 +261,7 @@ func TestUpdateIssueRefusesTheModules(t *testing.T) {
 		{"modules not the project's, at their places, keeping an archived one, a cycle and a label not either", func(*world, *fakePlanning) {},
 			[]app.PlanningTarget{moduleOld},
 			domain.IssuePatch{SetCycleID: true, CycleID: &cycleGone, ModuleIDs: set(moduleOld.ID, moduleAuth.ID, moduleGone, moduleLost), LabelIDs: set(ghost)},
-			shared.Invalid(domain.UnknownLabel(0), domain.CycleNotAllowed(), domain.ModuleNotAllowed(2), domain.ModuleNotAllowed(3)),
+			shared.Invalid(domain.UnknownLabel("label_ids", 0), domain.CycleNotAllowed(), domain.ModuleNotAllowed("module_ids", 2), domain.ModuleNotAllowed("module_ids", 3)),
 			[]string{targets([]uuid.UUID{cycleGone}, moduleGone, moduleAuth.ID, moduleLost), line("Labels", web, []uuid.UUID{bug, ghost})}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

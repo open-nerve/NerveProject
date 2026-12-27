@@ -12,6 +12,9 @@ import { blankImages } from "@/extensions/image";
 // helpers
 import { processAssetDuplication } from "@/helpers/paste-asset";
 
+/** How the text of every editor looks. */
+export const TEXT_CLASS = "prose-brand prose-headings:font-display font-default max-w-full prose focus:outline-none";
+
 type TArgs = {
   editorClassName: string;
   attributes?: EditorProps["attributes"];
@@ -30,11 +33,7 @@ export const CoreEditorProps = (props: TArgs): EditorProps & Pick<DirectEditorPr
         : {
             role: "textbox",
             ...attributes,
-            class: cn(
-              "prose-brand prose-headings:font-display font-default max-w-full prose focus:outline-none",
-              editorClassName,
-              attributes?.class
-            ),
+            class: cn(TEXT_CLASS, editorClassName, attributes?.class),
           },
     handleDOMEvents: {
       // Leave IME keys to the browser before suggestion/keymap handlers run. Returning true here

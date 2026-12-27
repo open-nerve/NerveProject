@@ -27,6 +27,7 @@ export type WritesRoot = Pick<
   | "issueDetail"
   | "permissionReads"
   | "registeredLists"
+  | "captureRead"
   | "observeRead"
   | "assertActive"
   | "scope"
@@ -35,6 +36,7 @@ export type WritesRoot = Pick<
   | "intakeApi"
   | "verification"
   | "unanswered"
+  | "sends"
 >;
 
 /**

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -119,6 +120,31 @@ func TestLocalTransferDeadlines(t *testing.T) {
 		}
 		w.nextUploadWorks(t)
 	})
+	for how, leave := range map[string]func(*net.TCPConn) error{
+		"resets its connection": func(c *net.TCPConn) error { return errors.Join(c.SetLinger(0), c.Close()) },
+		"ends its half":         (*net.TCPConn).CloseWrite,
+	} {
+		t.Run("a client that "+how+" halfway has gone away, nothing failed", func(t *testing.T) {
+			w := newBudgetWorld(t, budgetTestFiles(), 5*time.Second, 5*time.Second)
+			g, signed := w.grant(t, 1024)
+			conn := w.beginUpload(t, signed, g.Size)
+			if _, err := conn.Write([]byte("half")); err != nil {
+				t.Fatal(err)
+			}
+			if err := leave(conn); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-w.finished:
+			case <-time.After(5 * time.Second):
+				t.Fatal("the upload goes on without its client")
+			}
+			if logs := w.logs.String(); strings.Contains(logs, "level=ERROR") || strings.Contains(logs, "level=WARN") {
+				t.Errorf("logged as a failure:\n%s", logs)
+			}
+			w.nextUploadWorks(t)
+		})
+	}
 	t.Run("busy and all early exits release their slots", func(t *testing.T) {
 		w := newBudgetWorld(t, budgetTestFiles(), 5*time.Second, 5*time.Second)
 		g, first := w.grant(t, 3)
@@ -149,8 +175,8 @@ func TestLocalTransferDeadlines(t *testing.T) {
 		if err := os.WriteFile(tmp, []byte("cannot create temporary directory"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if status := w.put(t, second, "new", false); status != 500 {
-			t.Fatalf("storage failure = %d", status)
+		if status := w.put(t, second, "new", false); status != 500 || !strings.Contains(w.logs.String(), `level=ERROR msg="API handler failed"`) {
+			t.Fatalf("storage failure = %d, logged:\n%s", status, w.logs)
 		}
 		if err := os.Remove(tmp); err != nil {
 			t.Fatal(err)

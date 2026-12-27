@@ -1,4 +1,3 @@
-import type { ObserveProfileRead } from "./asset/image-owner-read";
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
@@ -20,6 +19,7 @@ import { CommandPaletteStore } from "@/store/command-palette.store";
 import { WorkspaceRootStore } from "@/store/workspace";
 import { RootAssetStore } from "@/store/asset/root.store";
 // stores
+import type { ObserveProfileRead } from "./asset/image-owner-read";
 import type { IFavoriteStore } from "./favorites/favorite.store";
 import { FavoriteStore } from "./favorites/favorite.store";
 import type { IInstanceStore } from "./instance.store";

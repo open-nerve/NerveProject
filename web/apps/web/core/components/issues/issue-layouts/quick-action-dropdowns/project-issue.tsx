@@ -22,6 +22,7 @@ import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 // helper
 import { useArchiveRequest, useDeleteRequest, useWorkItemDialogRequest } from "../command-host";
 import type { IQuickActionProps } from "../list/list-view-types";
+import { useRowMoves } from "../row-move";
 import type { MenuItemFactoryProps } from "./helper";
 import { useProjectIssueMenuItems } from "./helper";
 
@@ -61,6 +62,7 @@ export const WorkItemQuickActions = observer(function WorkItemQuickActions(
   const requestDelete = useDeleteRequest();
   const requestArchive = useArchiveRequest();
   const requestDialog = useWorkItemDialogRequest();
+  const moves = useRowMoves(issue.id);
   // store hooks
   const { canDeleteIssue, canWriteIssue } = useUserPermissions();
   const { getStateById } = useProjectState();
@@ -87,6 +89,7 @@ export const WorkItemQuickActions = observer(function WorkItemQuickActions(
       if (!requestDialog) throw new Error("Project issue actions require an IssueListCommandHost");
       requestDialog(kind, issue, storeType);
     },
+    moves: isEditingAllowed ? moves : undefined,
     removeFromView,
     setDeleteIssueModal: () => {
       if (!requestDelete) throw new Error("Project issue actions require an IssueListCommandHost");
@@ -122,7 +125,7 @@ export const WorkItemQuickActions = observer(function WorkItemQuickActions(
         portalElement={portalElement}
         ariaLabel={`${t("common.options")}: ${issue.name}`}
         menuItemsClassName="z-20"
-        maxHeight="lg"
+        maxHeight="2xl"
         closeOnSelect
       >
         {MENU_ITEMS.map((item) => {

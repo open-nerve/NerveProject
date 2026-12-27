@@ -87,11 +87,11 @@ for (const host of ["detail", "peek"] as const)
       };
 
       // What is pressed keeps the focus, though what it says has changed.
-      await stays(button("👍 1"), reads, async () => {
-        await button("👍 1").press("Enter");
-        await expect(button("👍 2")).toBeVisible();
+      await stays(button("👍\uFE0F 1"), reads, async () => {
+        await button("👍\uFE0F 1").press("Enter");
+        await expect(button("👍\uFE0F 2")).toBeVisible();
       });
-      await expect(button("👍 2")).toBeFocused();
+      await expect(button("👍\uFE0F 2")).toBeFocused();
       await stays(button("Subscribe"), reads.slice(0, 1), async () => {
         await button("Subscribe").press("Enter");
         await expect(button("Unsubscribe")).toBeVisible();
@@ -170,7 +170,7 @@ for (const [cause, host] of [
     const reactions = `/api/v0/issues/${issue.id}/reactions`;
     const stored = deferred();
     const release = await holdAnswer(page, "POST", reactions, 1, stored.resolve);
-    await region.getByRole("button", { name: "👍 1", exact: true }).press("Enter");
+    await region.getByRole("button", { name: "👍\uFE0F 1", exact: true }).press("Enter");
     // nerve has the emoji before it no longer has the work item for the member; the page knows neither yet.
     await stored.promise;
     if (host === "peek") expect(await issueDeleted(api, owner.token, issue.id)).toEqual({ status: 204 });

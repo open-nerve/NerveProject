@@ -4,12 +4,9 @@
  * See the LICENSE file for details.
  */
 
-import type { Issue } from "@nerve/api-client";
-
-import React from "react";
 import { observer } from "mobx-react";
-// types
-
+import type { Issue } from "@nerve/api-client";
+import { useTranslation } from "@nerve/i18n";
 import { Row } from "@nerve/ui";
 
 type Props = {
@@ -18,10 +15,11 @@ type Props = {
 
 export const SpreadsheetLinkColumn = observer(function SpreadsheetLinkColumn(props: Props) {
   const { issue } = props;
+  const { t } = useTranslation();
 
   return (
     <Row className="flex h-11 w-full items-center border-b-[0.5px] border-subtle px-2.5 px-page-x py-1 text-11 hover:bg-layer-1">
-      {issue?.link_count ?? 0} {issue?.link_count === 1 ? "link" : "links"}
+      {t("common.link_count", { count: issue.link_count ?? 0 })}
     </Row>
   );
 });

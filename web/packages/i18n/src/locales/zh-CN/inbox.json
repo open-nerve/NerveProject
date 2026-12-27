@@ -53,12 +53,12 @@
       "move": "将 {value} 移至项目工作项"
     },
     "activity": {
-      "pending": "结束了这个工作项的暂缓。",
-      "snoozed": "暂缓了这个工作项。",
-      "accepted": "从收集箱接受了这个工作项。",
-      "declined": "从收集箱拒绝了这个工作项。",
-      "duplicate": "将这个工作项标为重复。",
-      "updated": "更新了这个工作项在收集箱中的状态。"
+      "pending": "{actor} 结束了这个工作项的暂缓。",
+      "snoozed": "{actor} 暂缓了这个工作项。",
+      "accepted": "{actor} 从收集箱接受了这个工作项。",
+      "declined": "{actor} 从收集箱拒绝了这个工作项。",
+      "duplicate": "{actor} 将这个工作项标为重复。",
+      "updated": "{actor} 更新了这个工作项在收集箱中的状态。"
     },
     "order_by": {
       "created_at": "创建时间",

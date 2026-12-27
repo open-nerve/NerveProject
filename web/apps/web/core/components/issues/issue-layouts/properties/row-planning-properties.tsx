@@ -8,6 +8,7 @@ import { ModuleDropdown } from "@/components/dropdowns/module/dropdown";
 import { usePlanningNames } from "@/hooks/use-planning-names";
 import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
 import { WithDisplayPropertiesHOC } from "./with-display-properties-HOC";
+import { useSetChangesOut } from "@/components/issues/use-set-changes-out";
 
 type Props = {
   workspaceSlug: string | undefined;
@@ -29,12 +30,14 @@ function keepInProperty(event: SyntheticEvent<HTMLDivElement>) {
 /** The row's modules, by their names (an archived one captioned); a pick adds the work item to one or takes it out. */
 const RowModules = observer(function RowModules({ workspaceSlug, issue, isReadOnly, onChange }: Props) {
   usePlanningNames(workspaceSlug, issue.project_id, "modules", issue.module_ids);
+  const changing = useSetChangesOut(issue.id);
   return (
     // oxlint-disable-next-line jsx_a11y/click-events-have-key-events oxlint-disable-next-line jsx_a11y/no-static-element-interactions
     <div className="h-5" onFocus={keepInProperty} onClick={keepInProperty}>
       <ModuleDropdown
         issueName={issue.name}
         value={issue.module_ids}
+        changing={changing}
         onChange={(modules) => onChange({ modules })}
         projectId={issue.project_id}
         disabled={isReadOnly}

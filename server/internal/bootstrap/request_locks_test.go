@@ -36,6 +36,7 @@ type requestProbe struct {
 	before      *gate
 	mu          sync.Mutex
 	sequence    uint64
+	statements  map[string]int // how often each was sent, by listStatementName; a COPY's is "COPY" and its table
 	active      uint64
 	id          string
 	waitTimeout time.Duration
@@ -214,6 +215,14 @@ func (p *requestProbe) snapshot() (uint32, uint64) {
 	return p.pid.Load(), p.active
 }
 func (tr requestQueryTracer) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	return tr.started(ctx, conn, data.SQL)
+}
+
+// A COPY, which River's fast batch insert is, does not pass for a query.
+func (tr requestQueryTracer) TraceCopyFromStart(ctx context.Context, conn *pgx.Conn, data pgx.TraceCopyFromStartData) context.Context {
+	return tr.started(ctx, conn, "COPY "+strings.Join(data.TableName, "."))
+}
+func (tr requestQueryTracer) started(ctx context.Context, conn *pgx.Conn, sql string) context.Context {
 	p, _ := ctx.Value(requestProbeKey{}).(*requestProbe)
 	if p == nil && tr.requests != nil {
 		p = tr.requests.lookup(httpserver.RequestID(ctx))
@@ -222,17 +231,27 @@ func (tr requestQueryTracer) TraceQueryStart(ctx context.Context, conn *pgx.Conn
 		return ctx
 	}
 	if p.stop != nil {
-		ctx = p.stop.started(ctx, data.SQL)
+		ctx = p.stop.started(ctx, sql)
 	}
 	p.mu.Lock()
 	p.sequence++
 	p.active = p.sequence
+	if p.statements == nil {
+		p.statements = map[string]int{}
+	}
+	p.statements[listStatementName(sql)]++
 	p.pid.Store(conn.PgConn().PID())
 	identity := requestQueryIdentity{p, p.active}
 	p.mu.Unlock()
 	return context.WithValue(ctx, requestQueryIdentityKey{}, identity)
 }
 func (requestQueryTracer) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryEndData) {
+	ended(ctx)
+}
+func (requestQueryTracer) TraceCopyFromEnd(ctx context.Context, _ *pgx.Conn, _ pgx.TraceCopyFromEndData) {
+	ended(ctx)
+}
+func ended(ctx context.Context) {
 	endedInSnapshot(ctx)
 	if identity, ok := ctx.Value(requestQueryIdentityKey{}).(requestQueryIdentity); ok {
 		p := identity.probe

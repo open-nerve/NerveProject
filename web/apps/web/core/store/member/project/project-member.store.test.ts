@@ -100,6 +100,11 @@ describe("ProjectMemberStore, the members", () => {
     store.filters.updateFilters(web.id, { order_by: "-display_name" });
     const byPage = ["u-cat", "u-bob", "u-ann"];
     expect(store.getFilteredProjectMemberIds(web.id)).toEqual(byPage);
+    // by role as far as each may go: ann is an admin, bob a member, cat a guest
+    store.filters.updateFilters(web.id, { order_by: "role" });
+    expect(store.getFilteredProjectMemberIds(web.id)).toEqual(["u-cat", "u-bob", "u-ann"]);
+    store.filters.updateFilters(web.id, { order_by: "-role" });
+    expect(store.getFilteredProjectMemberIds(web.id)).toEqual(["u-ann", "u-bob", "u-cat"]);
     store.filters.updateFilters(web.id, { roles: ["5"] });
     expect(store.getFilteredProjectMemberDetails("u-cat", web.id)).toEqual({ ...cat, member: userOf("cat") });
     expect(store.getFilteredProjectMemberDetails("u-bob", web.id)).toBeNull();

@@ -14,47 +14,36 @@ export type TDraggableData = {
 export const STATE_GROUPS: {
   [key in StateGroup]: {
     key: StateGroup;
-    label: string;
     /** The key of the group's name in the page's language. */
     i18n_label: string;
-    defaultStateName: string;
+    /** What nerve gives the group's own state of a new project, and an icon of the group has. */
     color: string;
   };
 } = {
   backlog: {
     key: "backlog",
-    label: "Backlog",
     i18n_label: "project_settings.states.groups.backlog",
-    defaultStateName: "Backlog",
-    color: "#d9d9d9",
+    color: "#60646C",
   },
   unstarted: {
     key: "unstarted",
-    label: "Unstarted",
     i18n_label: "project_settings.states.groups.unstarted",
-    defaultStateName: "Todo",
-    color: "#3f76ff",
+    color: "#60646C",
   },
   started: {
     key: "started",
-    label: "Started",
     i18n_label: "project_settings.states.groups.started",
-    defaultStateName: "In Progress",
-    color: "#f59e0b",
+    color: "#F59E0B",
   },
   completed: {
     key: "completed",
-    label: "Completed",
     i18n_label: "project_settings.states.groups.completed",
-    defaultStateName: "Done",
-    color: "#16a34a",
+    color: "#46A758",
   },
   cancelled: {
     key: "cancelled",
-    label: "Canceled",
     i18n_label: "project_settings.states.groups.cancelled",
-    defaultStateName: "Cancelled",
-    color: "#dc2626",
+    color: "#9AA4BC",
   },
 };
 

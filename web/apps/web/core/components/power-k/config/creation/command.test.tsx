@@ -3,9 +3,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectRole, WorkspaceRole } from "@nerve/api-client";
-import { PowerKCommandRegistry } from "@/components/power-k/core/registry";
-import { ShortcutHandler } from "@/components/power-k/core/shortcut-handler";
-import type { TPowerKContext } from "@/components/power-k/core/types";
+import { PowerKCommandRegistry } from "@/lib/power-k/registry";
+import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
+import type { TPowerKContext } from "@/lib/power-k/types";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";

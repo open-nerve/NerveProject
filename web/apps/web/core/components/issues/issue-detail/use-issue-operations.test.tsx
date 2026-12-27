@@ -51,19 +51,19 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-it("adds and removes modules in the work item's turn, from the set it then holds", async () => {
+it("adds and removes modules in the work item's turn", async () => {
   const { nerve } = tab;
   await act(async () => renderer.render(<Host />));
   const first = track(operations!.update("ws", "A", "x", { modules: { add: [MB] } }));
   await act(async () => until(() => nerve.calls.length === 1, "the first change"));
   expect(nerve.calls[0]).toMatchObject({ method: "PATCH", path: "/api/v0/issues/x" });
-  expect(nerve.calls[0]?.body).toEqual({ module_ids: [MA, MG, MB] });
+  expect(nerve.calls[0]?.body).toEqual({ add_module_ids: [MB] });
   const second = track(operations!.update("ws", "A", "x", { modules: { remove: [MA] } }));
   await act(async () => vi.advanceTimersByTimeAsync(1_000));
   expect(nerve.calls, "the second change waits for the first").toHaveLength(1);
   await act(async () => nerve.calls[0]?.answer(json(200, answerOf([MA, MG, MB], "2026-10-30T00:00:00Z"))));
   await act(async () => until(() => nerve.calls.length === 2, "the second change"));
-  expect(nerve.calls[1]?.body, "worked out from the first one's answer").toEqual({ module_ids: [MG, MB] });
+  expect(nerve.calls[1]?.body).toEqual({ remove_module_ids: [MA] });
   await act(async () => nerve.calls[1]?.answer(json(200, answerOf([MG, MB], "2026-10-31T00:00:00Z"))));
   await act(async () => until(() => first.settled && second.settled, "both changes"));
   expect([first.error, second.error]).toEqual([undefined, undefined]);

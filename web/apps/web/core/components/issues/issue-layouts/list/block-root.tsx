@@ -25,6 +25,7 @@ import { usePlatformOS } from "@/hooks/use-platform-os";
 import { HIGHLIGHT_CLASS, getIssueBlockId, isIssueNew } from "../utils";
 import { IssueBlock } from "./block";
 import { useRowExpansion } from "../row-expansion";
+import { OrderedRows } from "../row-move";
 import { useRegisterIdentifierWidth } from "./identifier-width";
 import type { TRenderQuickActions } from "./list-view-types";
 
@@ -118,7 +119,8 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
 
   const subIssues = subIssuesStore.subIssuesByIssueId(issueId);
   return (
-    <div className="relative" ref={issueBlockRef} id={getIssueBlockId(issueId, groupId)}>
+    // clear of the group's header and its quick add, which stay over the rows as they scroll
+    <div className="relative scroll-my-12" ref={issueBlockRef} id={getIssueBlockId(issueId, groupId)}>
       <DropIndicator classNames="absolute top-0 z-[2]" isVisible={instruction === "DRAG_OVER"} />
       <RenderIfVisible
         key={`${issueId}`}
@@ -146,25 +148,29 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
         />
       </RenderIfVisible>
 
-      {isExpanded &&
-        subIssues?.map((subIssueId) => (
-          <IssueBlockRoot
-            key={`${subIssueId}`}
-            issueId={subIssueId}
-            updateIssue={updateIssue}
-            quickActions={quickActions}
-            canEditProperties={canEditProperties}
-            displayProperties={displayProperties}
-            nestingLevel={nestingLevel + 1}
-            spacingLeft={spacingLeft + 12}
-            containerRef={containerRef}
-            groupId={groupId}
-            isDragAllowed={isDragAllowed}
-            canDropOverIssue={canDropOverIssue}
-            isParentIssueBeingDragged={isParentIssueBeingDragged || isCurrentBlockDragging}
-            shouldRenderByDefault={isExpanded}
-          />
-        ))}
+      {isExpanded && (
+        // these rows are no rows of the group's, which one of these work items may have too
+        <OrderedRows ordered={false}>
+          {subIssues?.map((subIssueId) => (
+            <IssueBlockRoot
+              key={`${subIssueId}`}
+              issueId={subIssueId}
+              updateIssue={updateIssue}
+              quickActions={quickActions}
+              canEditProperties={canEditProperties}
+              displayProperties={displayProperties}
+              nestingLevel={nestingLevel + 1}
+              spacingLeft={spacingLeft + 12}
+              containerRef={containerRef}
+              groupId={groupId}
+              isDragAllowed={isDragAllowed}
+              canDropOverIssue={canDropOverIssue}
+              isParentIssueBeingDragged={isParentIssueBeingDragged || isCurrentBlockDragging}
+              shouldRenderByDefault={isExpanded}
+            />
+          ))}
+        </OrderedRows>
+      )}
       <DropIndicator classNames="absolute bottom-0 z-[2]" isVisible={instruction === "DRAG_BELOW"} />
     </div>
   );

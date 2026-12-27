@@ -4,7 +4,6 @@ package local
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -149,7 +148,7 @@ func (s *Store) operation(ctx context.Context) (*os.Root, context.Context, func(
 		return nil, nil, nil, err
 	}
 	if s.closed.Load() {
-		return nil, nil, nil, fs.ErrClosed
+		return nil, nil, nil, storageError("begin operation", fs.ErrClosed)
 	}
 	root, err := s.root.OpenRoot(".")
 	if err != nil {
@@ -171,7 +170,7 @@ func storageError(operation string, err error) error {
 	} else if errors.As(err, &linkErr) {
 		err = linkErr.Err
 	}
-	return fmt.Errorf("local storage %s: %w", operation, err)
+	return domain.StorageErrorf("local storage %s: %w", operation, err)
 }
 
 func nilMAC(mac app.MAC) bool {

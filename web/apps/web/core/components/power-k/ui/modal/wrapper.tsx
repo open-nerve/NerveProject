@@ -11,8 +11,9 @@ import { EModalPosition, EModalWidth, ModalCore } from "@nerve/ui";
 import { isComposing } from "@nerve/utils";
 // hooks
 import { usePowerK } from "@/hooks/store/use-power-k";
+// lib
+import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 // local imports
-import type { TPowerKCommandConfig, TPowerKContext } from "../../core/types";
 import type { TPowerKCommandsListProps } from "./commands-list";
 import { powerKFilter } from "./filter";
 import { PowerKModalFooter } from "./footer";

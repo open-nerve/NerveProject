@@ -27,13 +27,14 @@ import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { Link, useParams } from "react-router";
 import { usePlatformOS } from "@/hooks/use-platform-os";
-import { assigneeSetChange } from "@/lib/assignee-set";
+import { setChange } from "@/lib/set-change";
 import { isDue } from "@/lib/today";
 // local components
 import { IssuePropertyLabels } from "./labels";
 import { useDetailCommand } from "../../issue-detail/use-issue-operations";
 import { IssueRowPlanningProperties } from "./row-planning-properties";
 import { WithDisplayPropertiesHOC } from "./with-display-properties-HOC";
+import { useSetChangesOut } from "@/components/issues/use-set-changes-out";
 
 interface IIssueProperties {
   issue: Issue;
@@ -41,7 +42,6 @@ interface IIssueProperties {
   displayProperties: IIssueDisplayProperties | undefined;
   isReadOnly: boolean;
   className: string;
-  activeLayout: string;
 }
 
 export const IssueProperties = observer(function IssueProperties(props: IIssueProperties) {
@@ -62,6 +62,7 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
     if (updateIssue) await run(() => updateIssue(issue.project_id, issue.id, data));
   };
   const change = (data: IssueChange) => void send(data).catch(() => undefined);
+  const changing = useSetChangesOut(issue.id);
 
   // derived values
   const stateDetails = getStateById(issue.state_id);
@@ -71,8 +72,8 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
   const handleState = (stateId: string) => change({ state_id: stateId });
   const handlePriority = (value: TIssuePriorities) => change({ priority: value });
   // The label picker waits for its change, and keeps what was typed in it if that is refused.
-  const handleLabel = (ids: string[]) => send({ label_ids: ids });
-  const handleAssignee = (ids: string[]) => change({ assignees: assigneeSetChange(issue.assignee_ids, ids) });
+  const handleLabel = (ids: string[]) => send({ labels: setChange(issue.label_ids, ids) });
+  const handleAssignee = (ids: string[]) => change({ assignees: setChange(issue.assignee_ids, ids) });
   const handleStartDate = (date: Date | null) => change({ start_date: date ? renderFormattedPayloadDate(date) : null });
   const handleTargetDate = (date: Date | null) =>
     change({ target_date: date ? renderFormattedPayloadDate(date) : null });
@@ -243,6 +244,7 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
           <MemberDropdown
             projectId={issue?.project_id}
             value={issue?.assignee_ids}
+            changing={changing}
             onChange={handleAssignee}
             disabled={isReadOnly}
             multiple
@@ -329,16 +331,20 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
 
       {/* label */}
       <WithDisplayPropertiesHOC displayProperties={displayProperties} displayPropertyKey="labels">
-        <IssuePropertyLabels
-          issueName={issue.name}
-          projectId={issue?.project_id || null}
-          value={issue?.label_ids || []}
-          onChange={handleLabel}
-          disabled={isReadOnly}
-          renderByDefault={isMobile}
-          hideDropdownArrow
-          maxRender={3}
-        />
+        {/* oxlint-disable-next-line jsx_a11y/click-events-have-key-events oxlint-disable-next-line jsx_a11y/no-static-element-interactions */}
+        <div className="max-w-full" onFocus={handleEventPropagation} onClick={handleEventPropagation}>
+          <IssuePropertyLabels
+            issueName={issue.name}
+            projectId={issue?.project_id || null}
+            value={issue?.label_ids || []}
+            changing={changing}
+            onChange={handleLabel}
+            disabled={isReadOnly}
+            renderByDefault={isMobile}
+            hideDropdownArrow
+            maxRender={3}
+          />
+        </div>
       </WithDisplayPropertiesHOC>
     </div>
   );

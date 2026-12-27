@@ -13,6 +13,7 @@ import { usePopper } from "react-popper";
 // helpers
 import { useInsideModal } from "../modals/modal-core";
 import { cn } from "../utils";
+import { busyButtonProps } from "./busy-button";
 // types
 import type { ICustomMenuDropdownProps, ICustomMenuItemProps } from "./helper";
 
@@ -46,6 +47,7 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
     children,
     className = "",
     customButton,
+    busy = false,
     disabled = false,
     ellipsis = false,
     label,
@@ -118,6 +120,7 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
                 className={cn(
                   "shadow-md my-1 min-w-[12rem] overflow-y-scroll rounded-md border border-strong-1 bg-surface-1 px-2 py-2.5 text-11 whitespace-nowrap ring-1 ring-strong-1/15 outline-none focus:outline-none",
                   {
+                    "max-h-96": maxHeight === "2xl",
                     "max-h-60": maxHeight === "lg",
                     "max-h-48": maxHeight === "md",
                     "max-h-36": maxHeight === "rg",
@@ -143,10 +146,11 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
                   <button
                     ref={setReferenceElement}
                     type="button"
-                    className={customButtonClassName}
+                    className={busy ? cn(customButtonClassName, "cursor-progress") : customButtonClassName}
                     tabIndex={buttonTabIndex}
                     disabled={disabled}
                     aria-label={ariaLabel}
+                    {...busyButtonProps(busy)}
                   >
                     {customButton}
                   </button>
@@ -160,10 +164,15 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
                         type="button"
                         disabled={disabled}
                         className={`relative grid place-items-center rounded-sm p-1 text-secondary hover:text-primary ${
-                          disabled ? "cursor-not-allowed" : "cursor-pointer hover:bg-layer-transparent-hover"
+                          disabled
+                            ? "cursor-not-allowed"
+                            : busy
+                              ? "cursor-progress"
+                              : "cursor-pointer hover:bg-layer-transparent-hover"
                         } ${buttonClassName}`}
                         tabIndex={buttonTabIndex}
                         aria-label={ariaLabel}
+                        {...busyButtonProps(busy)}
                       >
                         <MoreHorizontalOutline className={`h-3.5 w-3.5 ${verticalEllipsis ? "rotate-90" : ""}`} />
                       </button>
@@ -178,11 +187,14 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
                         } ${noBorder ? "" : "shadow-sm border border-strong focus:outline-none"} ${
                           disabled
                             ? "cursor-not-allowed text-secondary"
-                            : "cursor-pointer hover:bg-layer-transparent-hover"
+                            : busy
+                              ? "cursor-progress"
+                              : "cursor-pointer hover:bg-layer-transparent-hover"
                         } ${buttonClassName}`}
                         tabIndex={buttonTabIndex}
                         disabled={disabled}
                         aria-label={ariaLabel}
+                        {...busyButtonProps(busy)}
                       >
                         {label}
                         {!noChevron && <ChevronDownOutline className="h-3.5 w-3.5" />}

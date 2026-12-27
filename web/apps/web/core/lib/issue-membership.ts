@@ -26,6 +26,12 @@ const SEVERAL = {
 };
 /** Whether a work item may be in several groups of a list grouped by the field. */
 export const mayBeInSeveral = (field: IssueListGroupField): field is keyof typeof SEVERAL => field in SEVERAL;
+/**
+ * Whether the groups of a list, or a board's cells, may share work items: what they hold together is then no sum of what
+ * each does, and only a read of the whole list counts it.
+ */
+export const mayShare = (fields: { group_by?: IssueListGroupField; sub_group_by?: IssueListGroupField }): boolean =>
+  [fields.group_by, fields.sub_group_by].some((field) => field && mayBeInSeveral(field));
 function groupKeys(issue: Issue, field: IssueListGroupField | undefined, context: ListContext): string[] | undefined {
   if (field === undefined) return [""];
   if (mayBeInSeveral(field)) {

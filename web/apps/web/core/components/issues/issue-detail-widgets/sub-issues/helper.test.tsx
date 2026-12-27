@@ -12,7 +12,7 @@ import { calendarDay, clearButton, datesButton } from "@/components/dropdowns/fa
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { StoreContext } from "@/lib/store-context";
-import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { issueDetailOf, issueStoreTab, updatedBy } from "@/store/issue/fake-issues";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { projectMemberOf, stateOf } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
@@ -131,7 +131,7 @@ async function pick([label, option]: readonly [string, string]) {
 /** nerve makes the change out, and the next one in the queue goes. */
 async function made() {
   const call = patches().at(-1)!;
-  row = { ...row, ...(call.body as Partial<IssueDetail>), updated_at: `2026-10-30T0${patches().length}:00:00Z` };
+  row = { ...updatedBy(row, call.body), updated_at: `2026-10-30T0${patches().length}:00:00Z` };
   await act(async () => {
     call.answer(json(200, row));
     await vi.advanceTimersByTimeAsync(50);
@@ -163,7 +163,7 @@ it.each([
       ["members", "Ann"],
       ["members", "Bo"],
     ],
-    sent: [{ assignee_ids: ["u-Ann"] }, { assignee_ids: ["u-Ann", "u-Bo"] }],
+    sent: [{ add_assignee_ids: ["u-Ann"] }, { add_assignee_ids: ["u-Bo"] }],
     shown: { members: "membersAB" }, // the button's name, then the two avatars' initials
   },
 ] as const)("picks in a row are both sent, each in its turn, and both kept ($name)", async ({ picks, sent, shown }) => {

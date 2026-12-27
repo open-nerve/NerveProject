@@ -11,8 +11,9 @@ type Key = string | number | null;
 
 /** The groups of a field the work item is in. */
 const keysOf = (issue: Issue, field: string): string[] => {
-  const value = field === "label_id" ? issue.label_ids : [issue[field as keyof Issue] as string | null];
-  return value.length ? value.map((key) => key ?? "none") : ["none"];
+  const several: Query = { label_id: "label_ids", assignee_id: "assignee_ids", module_id: "module_ids" };
+  const value = issue[(several[field] ?? field) as keyof Issue] as string[] | string | null;
+  return value?.length ? [value].flat() : ["none"];
 };
 const FILTERS = ["state_id", "priority", "label_id", "cycle_id"];
 

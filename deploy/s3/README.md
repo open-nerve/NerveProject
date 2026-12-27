@@ -21,6 +21,8 @@ files:
     secret_access_key_file: /run/secrets/nerve-s3-secret
 ```
 
+上传后的确认要在一个 `operation_timeout`（至多 10 秒）里把文件从桶里读两遍（核对原件、核对封存的那份）：`size_limit` 调到多大，nerve 到桶的带宽就要跟得上，例如 100 MiB 约需持续 20 MiB/s；跟不上的文件每次确认都超时，答 503 `asset.storage_unavailable`。
+
 等价环境变量为 `NERVE_FILES__DRIVER=s3` 和 `NERVE_FILES__S3__ENDPOINT` 等双下划线键。秘密仅用显式环境值或 `_file`，同一字段不能两者并存；YAML 不接受非空明文秘密。可显式配置 `session_token` 或 `session_token_file`，程序不自动刷新临时凭据；部署方应确保其有效期覆盖待使用的签名和在途操作。
 
 Access ID、secret、session token 分别最多 256、4096、16384 字节；文件允许一个尾部 LF 或 CRLF，不能有其他空白。秘密文件应只允许运行账户读取。程序不读取 AWS profile、共享配置、IMDS 或默认凭据链，错误及配置日志不输出秘密值或秘密文件路径。

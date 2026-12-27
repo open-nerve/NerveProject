@@ -13,7 +13,7 @@ import { useLocalStorage } from "@nerve/hooks";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { RegionErrorBoundary } from "@/components/common/region-error-boundary";
-import { isInOverlay } from "@/components/power-k/core/shortcut-handler";
+import { isInOverlay } from "@/lib/power-k/shortcut-handler";
 import { ResizableSidebar } from "@/components/sidebar/resizable-sidebar";
 import { focusSidebarToggle } from "@/components/sidebar/sidebar-toggle-button";
 // hooks
@@ -40,9 +40,6 @@ export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
   const { pathname } = useLocation();
   // derived values
   const isOpenOverPage = isWindowNarrow && !sidebarCollapsed;
-
-  // handlers
-  const handleWidthChange = (width: number) => setValue(width);
 
   // Its own links close it as they are pressed, one to the page shown already too. This is for the other ways to a page:
   // a dialog opened from it, the palette, the browser's Back. As the cleanup, it closes it too as it goes itself, to a page
@@ -84,7 +81,7 @@ export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
       <ResizableSidebar
         width={sidebarWidth}
         setWidth={setSidebarWidth}
-        onWidthChange={handleWidthChange}
+        onResized={setValue}
         isCollapsed={sidebarCollapsed}
         isOverPage={isWindowNarrow}
         toggleCollapsed={toggleSidebar}

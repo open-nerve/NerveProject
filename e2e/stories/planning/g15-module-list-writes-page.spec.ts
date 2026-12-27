@@ -67,8 +67,8 @@ test("G15 (page): on the module Now's page the header's new work item and a quic
     "the writes of the two"
   ).toEqual([`POST ${created}`, `POST ${created}`]);
 
-  // Leave removed from Now: one change to the modules it is in but Now, Gone's kept though it is archived; its row
-  // leaves and the page says so; in the database Leave's row of Now alone is removed, by mem, at that change.
+  // Leave removed from Now: one change that names no other module it is in; its row leaves and the page says so; in the
+  // database Leave's row of Now alone is removed, by mem, at that change.
   const changes = await bodiesSent(page, browserName, "PATCH", `/api/v0/issues/${leave.id}`);
   await chooseFromRow(page, "Leave", "Remove from module");
   await expect(toast(page, "Work item removed from the module successfully.")).toBeVisible();
@@ -92,7 +92,7 @@ test("G15 (page): on the module Now's page the header's new work item and a quic
     { target: "Now", added: joined.at, removed: removal.at, adder: w.admin.email, by: w.mem.email },
     { target: "Other", added: joined.at, removed: null, adder: w.admin.email, by: w.admin.email },
   ]);
-  expect(changes).toEqual([{ module_ids: ascendingIds(other, gone) }]);
+  expect(changes).toEqual([{ remove_module_ids: [now.id] }]);
   await quiet();
 
   // Keep's edit dialog: it reads Keep alone, the list as it was behind it; its one change renames Keep, with no

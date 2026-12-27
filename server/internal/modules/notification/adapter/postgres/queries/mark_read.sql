@@ -13,8 +13,8 @@
 -- place in the LIMIT, so a batch short of it is the last. The locked rows are a MATERIALIZED CTE, read once: an IN
 -- subquery the plan rescans for each row of the table locks again on each scan, passing over the rows this
 -- statement updated, so it marks past its LIMIT (T5's probe). RETURNING has no order: the caller's next `after` is
--- the greatest id it returns. The unread index (receiver_id, workspace_id) serves it but for archived ones; the id
--- order is a sort of the rows left (re-84 m7).
+-- the greatest id it returns. The unread index, in id order, serves it but for the archived ones, whose rows are
+-- sorted.
 WITH locked AS MATERIALIZED (
     SELECT r.id FROM notifications r
     WHERE r.receiver_id = sqlc.arg(receiver_id)::uuid AND r.workspace_id = sqlc.arg(workspace_id) AND r.deleted_at IS NULL AND r.read_at IS NULL
@@ -23,7 +23,8 @@ WITH locked AS MATERIALIZED (
                   WHERE g.project_id = r.project_id AND (NOT g.own_only OR r.issue_created_by_id = sqlc.arg(receiver_id)::uuid))
       AND r.sender = ANY(sqlc.arg(senders)::text[])
       AND (r.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
-      AND (sqlc.arg(archived)::boolean OR coalesce(r.snoozed_till > sqlc.arg(now)::timestamptz, false) = sqlc.arg(snoozed)::boolean)
+      AND (sqlc.arg(archived)::boolean OR (sqlc.arg(snoozed)::boolean AND r.snoozed_till > sqlc.arg(now)::timestamptz)
+           OR (NOT sqlc.arg(snoozed)::boolean AND (r.snoozed_till IS NULL OR r.snoozed_till <= sqlc.arg(now)::timestamptz)))
       AND r.id > sqlc.arg(after)::uuid
     ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE SKIP LOCKED
 )

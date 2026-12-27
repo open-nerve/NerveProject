@@ -28,6 +28,7 @@ import type { EnterFiltered } from "./use-enter-filtered";
 
 /** The card's tabs, in their order (P5b spec 2.7), each as the browser keeps it (localStorage activeCycleTab). */
 const TABS = ["Priority-Issues", "Assignees", "Labels"] as const;
+const FIRST_SHOWN: (typeof TABS)[number] = "Assignees";
 /** The priorities of the tab of priority work items, which its row sets the cycle's page to (P5b spec 2.7). */
 const URGENT_AND_HIGH = ["urgent", "high"];
 
@@ -58,15 +59,15 @@ export const ActiveCycleStats = observer(function ActiveCycleStats(props: Props)
   const { t } = useTranslation();
   const { assignees, labels } = useDistributionRows(progress, projectId);
   // local storage
-  const { storedValue: tab, setValue: setTab } = useLocalStorage<(typeof TABS)[number]>("activeCycleTab", "Assignees");
+  const { storedValue: tab, setValue: setTab } = useLocalStorage<(typeof TABS)[number]>("activeCycleTab", FIRST_SHOWN);
   // derived values
   const light = resolvedTheme === "light";
 
   return (
     <div className="col-span-1 flex min-h-[17rem] flex-col gap-4 overflow-hidden rounded-lg border border-subtle bg-surface-1 p-4 lg:col-span-2 xl:col-span-1">
       <Tab.Group
-        selectedIndex={Math.max(0, TABS.indexOf(tab ?? "Assignees"))}
-        onChange={(index: number) => setTab(TABS[index] ?? "Assignees")}
+        selectedIndex={Math.max(0, TABS.indexOf(tab ?? FIRST_SHOWN))}
+        onChange={(index: number) => setTab(TABS[index] ?? FIRST_SHOWN)}
       >
         <Tab.List
           as="div"

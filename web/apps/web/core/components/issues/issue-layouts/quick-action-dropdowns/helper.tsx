@@ -9,9 +9,13 @@ import type { Issue } from "@nerve/api-client";
 import { useMemo } from "react";
 import {
   ArchiveOutline,
+  ChevronDownOutline,
+  ChevronUpOutline,
   CloseCircleOutline,
   CopyOutline,
   DeleteOutline,
+  DoubleChevronLeftOutline,
+  DoubleChevronRightOutline,
   EditOutline,
   LinkOutline,
   NewTabOutline,
@@ -23,6 +27,7 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import type { TContextMenuItem } from "@nerve/ui";
 import { generateWorkItemLink } from "@nerve/utils";
 import { useCopyLink } from "@/hooks/use-copy-link";
+import type { RowMove, useRowMoves } from "../row-move";
 
 /** The toast of a menu item whose caller gave it no action, in the page's language (P8 spec 2.3). */
 type UnavailableToast = { title: string; message: string };
@@ -110,7 +115,18 @@ export type ArchivedIssueMenuProps = {
 };
 
 /** What a menu that edits and copies the work item is given. */
-export type MenuItemFactoryProps = Editing & ArchivedIssueMenuProps;
+export type MenuItemFactoryProps = Editing &
+  ArchivedIssueMenuProps & {
+    /** The moves of the work item within its group, where the rows are ordered by hand and the caller may move it. */
+    moves?: ReturnType<typeof useRowMoves>;
+  };
+
+const MOVES: ({ move: RowMove } & Pick<TContextMenuItem, "icon" | "iconClassName">)[] = [
+  { move: "to_top", icon: DoubleChevronLeftOutline, iconClassName: "rotate-90" },
+  { move: "up", icon: ChevronUpOutline },
+  { move: "down", icon: ChevronDownOutline },
+  { move: "to_bottom", icon: DoubleChevronRightOutline, iconClassName: "rotate-90" },
+];
 
 /** Opens the dialog of kind for issue as the menu's caller holds it (DialogOpening). */
 function openDialogOf(dialog: DialogOpening, issue: Issue, kind: "edit" | "copy") {
@@ -205,6 +221,18 @@ const useMenuItemFactory = (props: ArchivedIssueMenuProps) => {
     action: actionHandlers.handleCopyIssueLink,
   });
 
+  const createMoveMenuItems = (moves: ReturnType<typeof useRowMoves>): TContextMenuItem[] =>
+    moves
+      ? MOVES.map(({ move, icon, iconClassName }) => ({
+          key: `move-${move}`,
+          title: t(`issue.move.${move}`),
+          icon,
+          iconClassName,
+          action: () => moves[move]?.(),
+          disabled: !moves[move],
+        }))
+      : [];
+
   const createRemoveFromViewMenuItem = (): TContextMenuItem => ({
     key: "remove-from-view",
     title: removeFromView ? t(removeFromView.label) : "",
@@ -246,6 +274,7 @@ const useMenuItemFactory = (props: ArchivedIssueMenuProps) => {
     createCopyMenuItem,
     createOpenInNewTabMenuItem,
     createCopyLinkMenuItem,
+    createMoveMenuItems,
     createRemoveFromViewMenuItem,
     createArchiveMenuItem,
     createRestoreMenuItem,
@@ -263,6 +292,7 @@ export const useProjectIssueMenuItems = (props: MenuItemFactoryProps): TContextM
       factory.createCopyMenuItem(props),
       factory.createOpenInNewTabMenuItem(),
       factory.createCopyLinkMenuItem(),
+      ...factory.createMoveMenuItems(props.moves),
       factory.createRemoveFromViewMenuItem(),
       factory.createArchiveMenuItem(),
       factory.createDeleteMenuItem(),

@@ -108,7 +108,6 @@ const KanbanIssueDetailsBlock = observer(function KanbanIssueDetailsBlock(props:
         className="flex flex-wrap items-center gap-2 pt-1.5 whitespace-nowrap text-tertiary"
         issue={issue}
         displayProperties={displayProperties}
-        activeLayout="Kanban"
         updateIssue={updateIssue}
         isReadOnly={isReadOnly}
       />
@@ -244,7 +243,7 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
           href={workItemLink}
           ref={cardRef}
           className={cn(
-            "block w-full rounded-lg border border-subtle bg-layer-2 p-3 text-13 shadow-raised-100 outline-[0.5px] outline-transparent transition-all hover:border-strong hover:shadow-raised-200",
+            "block w-full scroll-my-12 rounded-lg border border-subtle bg-layer-2 p-3 text-13 shadow-raised-100 outline-[0.5px] outline-transparent transition-all hover:border-strong hover:shadow-raised-200",
             { "hover:cursor-pointer": isDragAllowed },
             { "border border-accent-strong hover:border-accent-strong": getIsIssuePeeked(issue.id) },
             { "z-10 bg-layer-1": isCurrentBlockDragging }
@@ -258,6 +257,8 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
             horizontalOffset={100}
             verticalOffset={200}
             defaultValue={shouldRenderByDefault}
+            // out of sight it is a link still, which the keyboard and a screen reader come to
+            placeholderChildren={<span className="sr-only">{issue.name}</span>}
           >
             <KanbanIssueDetailsBlock
               cardRef={cardRef}

@@ -7,6 +7,7 @@ import { runInAction } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RootStore } from "@/store/root.store";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
+import { editorDOM } from "@/components/editor/fake-editor-dom";
 import { bodyImagesTab } from "@/components/issues/fake-body-images";
 import { contentAssetOf } from "@/store/asset/fake-assets";
 import { json } from "@/lib/auth/fake-nerve";
@@ -27,27 +28,7 @@ let revision: number;
 beforeEach(async () => {
   vi.useFakeTimers();
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.stubGlobal(
-    "ClipboardEvent",
-    class extends Event {
-      readonly clipboardData = null;
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  const unlaidOut = document.createElement("div");
-  // oxlint-disable-next-line no-extend-native -- declares what the test environment lacks; tests only
-  Object.defineProperties(Range.prototype, {
-    getClientRects: { configurable: true, value: () => unlaidOut.getClientRects() },
-    getBoundingClientRect: { configurable: true, value: () => unlaidOut.getBoundingClientRect() },
-  });
+  editorDOM();
   tab = await bodyImagesTab();
   toasts.length = 0;
   revision = 0;

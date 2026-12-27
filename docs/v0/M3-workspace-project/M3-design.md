@@ -1305,7 +1305,7 @@ R06 的来源记录只包含项目 ID、工作区 ID、最后有效归档类别�
   - 一个小的 Vite 插件在构建时把 `en/data.json`、`en/messages.json` 输出到 `/assets/emojibase/15.3.2/en/`（`/assets/` 已由 nerve 提供，与其他构建产物同一路径）；
   - `EmojiPicker.Root`（`web/packages/propel/src/emoji-icon-picker/emoji/emoji.tsx`）传 `emojibaseUrl="/assets/emojibase/15.3.2"`，版本固定，不再请求 `cdn.jsdelivr.net`；
   - CSP 不放开任何外部来源；构建产物多约 707 KB 的 JSON（只在打开表情选择器时下载，之后由 `frimousse` 缓存在 localStorage）；
-  - 只支持英文的表情名称搜索（与 Plane 相同：它不传 `locale`，`frimousse` 默认取 `en`）；
+  - 只支持英文的表情名称搜索（与 Plane 相同：它不传 `locale`，`frimousse` 默认取 `en`）；2026-12-27 起跟着界面的语言：构建另输出 `zh/data.json`（中文的名字与搜索词，并留着英文的词，两种都能找到）与 `zh/messages.json`（与英文的一样，分组的名字由选择器自己翻）；
   - `frimousse` 先发 `HEAD` 比对 ETag 再决定用不用缓存（0.3 的 spike）。`webui` 对嵌入的文件回答 `HEAD`，是否带 ETag 决定它每次打开都重新下载还是用缓存，功能不受影响；P10 核对并写进 review。
   - 守卫：一个 vitest 核对传入的地址和版本；故事 P1、P3 打开表情选择器，`watchPage` 断言没有 CSP 违规、没有发往外部的请求（总体设计 8.2 的 `cspViolations`）。
 

@@ -9,8 +9,30 @@ import type { Plugin } from "vite";
 
 const require = createRequire(import.meta.url);
 
-/** The emoji picker's data: its emoji, and the names of their groups, in the one locale it reads (frimousse's en). */
-const FILES = ["en/data.json", "en/messages.json"];
+type Emoji = { hexcode: string; label: string; tags?: string[] };
+
+const read = (file: string) => readFileSync(require.resolve(`emojibase-data/${file}`), "utf8");
+
+/** The emoji under their Chinese names, found by their English words too, as the editor's commands are. */
+function chineseEmoji(): string {
+  const english = new Map(
+    (JSON.parse(read("en/data.json")) as Emoji[]).map(({ hexcode, label, tags = [] }) => [hexcode, [label, ...tags]])
+  );
+  const chinese = JSON.parse(read("zh/data.json")) as Emoji[];
+  for (const emoji of chinese) emoji.tags = [...(emoji.tags ?? []), ...(english.get(emoji.hexcode) ?? [])];
+  return JSON.stringify(chinese);
+}
+
+/**
+ * The emoji picker's data in the page's languages, as frimousse reads it: its emoji, and the names of their groups, which
+ * are English in both. The picker names the groups itself, by those (propel's EMOJI_GROUPS).
+ */
+const FILES: Record<string, () => string> = {
+  "en/data.json": () => read("en/data.json"),
+  "en/messages.json": () => read("en/messages.json"),
+  "zh/data.json": chineseEmoji,
+  "zh/messages.json": () => read("en/messages.json"),
+};
 
 /**
  * The version of emojibase-data installed for the web app, as its own package.json names it; the catalog in
@@ -38,9 +60,9 @@ export const emojibaseUrl = `/assets/emojibase/${installedVersion()}`;
 
 /** The picker's data files, each as the build writes it: its name under the client's build, and what it holds. */
 export function emojibaseFiles(): { fileName: string; source: string }[] {
-  return FILES.map((file) => ({
+  return Object.entries(FILES).map(([file, source]) => ({
     fileName: `${emojibaseUrl.slice(1)}/${file}`,
-    source: readFileSync(require.resolve(`emojibase-data/${file}`), "utf8"),
+    source: source(),
   }));
 }
 

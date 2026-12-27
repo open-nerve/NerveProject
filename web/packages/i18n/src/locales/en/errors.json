@@ -98,6 +98,8 @@
     "webhook_limit_reached": "This workspace already has as many webhooks as it may have.",
     "webhook_delivery_disabled": "Webhook deliveries are turned off on this instance.",
     "unreachable": "Cannot reach the server for now. Please try again.",
+    "outcome_unknown": "No answer came back: this may or may not have been saved. Look again in a moment.",
+    "not_made": "No answer came back. We checked again, and it has not been saved. Please try again.",
     "unknown": "Something went wrong. Please try again.",
     "field": {
       "required": "Required",

@@ -26,10 +26,10 @@ type Props = {
  * (re-93 m15); a priority by its text.
  */
 export const NotificationSentence = observer(function NotificationSentence({ notification }: Props) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const actor = useActorName(notification.triggered_by_id);
   const format: ChangeFormat = {
-    date: (day) => renderFormattedDate(day) ?? day,
+    date: (day) => renderFormattedDate(day, language) ?? day,
     priority: (priority) => t(priority),
   };
   const { key, params } = describeChange(notification.data.change, format);

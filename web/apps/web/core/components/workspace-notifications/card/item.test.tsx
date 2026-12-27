@@ -276,6 +276,6 @@ describe("NotificationItem, in a zone and a language of the page's (whole-branch
   it("says the time it is snoozed till in 24 hours in Chinese, as the custom snooze's half hours (slotLabel)", async () => {
     fixture.language = "zh-CN";
     await listed(snoozed);
-    expect(said()).toContain("notification.card.till Nov 21, 2026 20:30");
+    expect(said()).toContain("notification.card.till 2026年11月21日 20:30");
   });
 });

@@ -635,8 +635,10 @@ components:
         Compose service's name, say) or with -- as its third and fourth
         characters (r3---sn-abcd, say), even where an HTTP client could dial
         it: register a receiver on the local network by a name that keeps
-        these rules or by its IP address. A port of 1 to 65535 as a plain number,
-        none for the scheme's default (80, 443); the path and the query
+        these rules or by its IP address. So does one whose last label is a
+        number, which systems read as different addresses: an IPv4 address is
+        four decimal numbers without leading zeros. A port of 1 to 65535 as a
+        plain number, none for the scheme's default (80, 443); the path and the query
         byte for byte, never decoded, re-cased or sorted. The path and the
         query hold only what RFC 3986 lets them hold as they are, and
         well-formed percent escapes: a space or a

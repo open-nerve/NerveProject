@@ -23,7 +23,7 @@ export enum TOAST_TYPE {
 type SetToastProps =
   | {
       type: TOAST_TYPE.LOADING;
-      title?: string;
+      title: string;
     }
   | {
       type: Exclude<TOAST_TYPE, TOAST_TYPE.LOADING>;
@@ -43,7 +43,7 @@ type PromiseToastData<ToastData> = {
 };
 
 type PromiseToastOptions<ToastData> = {
-  loading?: string;
+  loading: string;
   success: PromiseToastData<ToastData>;
   error: PromiseToastData<ToastData>;
 };
@@ -192,9 +192,7 @@ function ToastRender({
           )}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <BaseToast.Title className="text-h6-medium text-primary">
-            {toastData.type === TOAST_TYPE.LOADING ? (toastData.title ?? "Loading...") : toastData.title}
-          </BaseToast.Title>
+          <BaseToast.Title className="text-h6-medium text-primary">{toastData.title}</BaseToast.Title>
           {toastData.type !== TOAST_TYPE.LOADING && toastData.message && (
             <BaseToast.Description className="text-body-xs-regular text-tertiary">
               {toastData.message}
@@ -209,21 +207,34 @@ function ToastRender({
   );
 }
 
+/** What the toasts shown say, each once, and since when. */
+const said = new Map<string, { id: string; since: number }>();
+/** What is said again within it is one thing said by several, such as each request that nerve is too busy for. */
+const AT_ONCE_MS = 1_000;
+
 /**
  * Shows a toast, and gives its id. It goes by itself after a while, but for one that says that something is going on
- * (TOAST_TYPE.LOADING): that one stays until the caller, who knows when it ends, takes it away (dismissToast).
+ * (TOAST_TYPE.LOADING): that one stays until the caller, who knows when it ends, takes it away (dismissToast). One that
+ * says what another still says takes its place, or, at once after it, leaves it there: Base UI loses the close of a
+ * toast that has only just come, which would then stay for good.
  */
 export const setToast = (props: SetToastProps) => {
   let toastId: string | undefined;
   if (props.type !== TOAST_TYPE.LOADING) {
+    const { type, title, message, actionItems } = props;
+    const says = actionItems ? undefined : JSON.stringify([type, title, message]);
+    const before = says && said.get(says);
+    if (before) {
+      if (Date.now() - before.since < AT_ONCE_MS) return before.id;
+      toastManager.close(before.id);
+    }
     toastId = toastManager.add({
-      data: {
-        type: props.type,
-        title: props.title,
-        message: props.message,
-        actionItems: props.actionItems,
+      data: { type, title, message, actionItems },
+      onClose: () => {
+        if (says && said.get(says)?.id === toastId) said.delete(says);
       },
     });
+    if (says) said.set(says, { id: toastId, since: Date.now() });
   } else {
     toastId = toastManager.add({
       // Base UI's own, which no timer closes
@@ -250,7 +261,7 @@ export const setPromiseToast = <ToastData,>(
   const toasted = toastManager.promise(promise, {
     loading: {
       data: {
-        title: options.loading ?? "Loading...",
+        title: options.loading,
         type: TOAST_TYPE.LOADING,
         message: undefined,
         actionItems: undefined,

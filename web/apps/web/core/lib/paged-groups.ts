@@ -300,7 +300,10 @@ export function mergePages(value: PagedGroups, answer: PageAnswer, context: List
     for (const row of answer.read.first ? [] : (old?.rows ?? [])) rows.set(row.id, row);
     for (const row of raw.rows) rows.set(row.id, row);
     target.rows = sorted(rows.values(), context);
-    target.boundary = farther(old?.boundary ?? null, raw.boundary, context);
+    // Read from its start, a part reaches as far as that read did: past it are rows that nobody has shown the user yet.
+    target.boundary = answer.read.first
+      ? copyBoundary(raw.boundary)
+      : farther(old?.boundary ?? null, raw.boundary, context);
     target.cursorBoundary = copyBoundary(raw.cursorBoundary);
     target.nextCursor = raw.nextCursor;
     // A later page says nothing of the rows before it: those to be read again still are.

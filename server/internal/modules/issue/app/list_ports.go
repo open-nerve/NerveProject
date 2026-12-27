@@ -40,9 +40,9 @@ type ListName struct {
 }
 
 // ListDirectories contains the complete project scope and name catalogs of
-// a list read, independently of the page's filters and returned rows. The
-// cycles' and the modules' names are read only for a list ordered by them
-// (M6 P3b spec R2), as the attachment counts only for one ordered by those.
+// a list read, independently of the page's filters and returned rows. But
+// for the states, each is read only for a list ordered by it (M6 P3b spec
+// R2), and nil for any other.
 type ListDirectories struct {
 	Projects          []VisibleProject
 	States            []ListState

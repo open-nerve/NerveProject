@@ -13,19 +13,18 @@ import (
 )
 
 type deletionCall struct {
-	scope app.DeletionScope
-	id    uuid.UUID
-	at    time.Time
-	by    uuid.UUID
+	parents []app.DeletedParent
+	at      time.Time
+	by      uuid.UUID
 }
-type deletionEnqueue func(context.Context, app.DeletionScope, uuid.UUID, time.Time, uuid.UUID) error
+type deletionEnqueue func(context.Context, []app.DeletedParent, time.Time, uuid.UUID) error
 
-func (f deletionEnqueue) Enqueue(ctx context.Context, scope app.DeletionScope, id uuid.UUID, at time.Time, by uuid.UUID) error {
-	return f(ctx, scope, id, at, by)
+func (f deletionEnqueue) Enqueue(ctx context.Context, parents []app.DeletedParent, at time.Time, by uuid.UUID) error {
+	return f(ctx, parents, at, by)
 }
 
 // A project's deletion enqueues the deletion of its views; a workspace's, of each project's it deleted, then of the
-// workspace's own views, those without a project, even with no project deleted (P3b spec 2.7). Each in the
+// workspace's own views, those without a project, even with no project deleted (P3b spec 2.7). All at once in the
 // publisher's context, its transaction, with the event's moment and actor: the views are deleted as of the request,
 // not of the worker's run. The whole event is validated before the first insert, and a failed insert is the
 // publisher's.
@@ -40,19 +39,19 @@ func TestDeleteRowsOnDeletion(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
 		event shared.Event
-		want  []deletionCall
+		want  []app.DeletedParent
 	}{
-		{"project", project, []deletionCall{{app.ProjectScope, p, at, by}}},
-		{"workspace", workspace, []deletionCall{{app.ProjectScope, p, at, by}, {app.ProjectScope, q, at, by}, {app.WorkspaceScope, ws, at, by}}},
-		{"workspace without projects", empty, []deletionCall{{app.WorkspaceScope, ws, at, by}}},
+		{"project", project, []app.DeletedParent{{Scope: app.ProjectScope, ID: p}}},
+		{"workspace", workspace, []app.DeletedParent{{Scope: app.ProjectScope, ID: p}, {Scope: app.ProjectScope, ID: q}, {Scope: app.WorkspaceScope, ID: ws}}},
+		{"workspace without projects", empty, []app.DeletedParent{{Scope: app.WorkspaceScope, ID: ws}}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var calls []deletionCall
-			sub := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(ctx context.Context, s app.DeletionScope, id uuid.UUID, a time.Time, b uuid.UUID) error {
+			sub := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(ctx context.Context, parents []app.DeletedParent, a time.Time, b uuid.UUID) error {
 				if ctx != t.Context() {
 					t.Error("context replaced")
 				}
-				calls = append(calls, deletionCall{s, id, a, b})
+				calls = append(calls, deletionCall{parents, a, b})
 				return nil
 			}))
 			if sub.Name != "navigation_delete_rows_on_deletion" || !reflect.DeepEqual(sub.Types, []string{"project.deleted", "workspace.deleted"}) || sub.HandleAll != nil {
@@ -61,8 +60,8 @@ func TestDeleteRowsOnDeletion(t *testing.T) {
 			if err := sub.Handle(t.Context(), tt.event); err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(calls, tt.want) {
-				t.Fatalf("calls=%+v want=%+v", calls, tt.want)
+			if want := []deletionCall{{tt.want, at, by}}; !reflect.DeepEqual(calls, want) {
+				t.Fatalf("calls=%+v want=%+v", calls, want)
 			}
 		})
 	}
@@ -87,7 +86,7 @@ func TestDeleteRowsOnDeletion(t *testing.T) {
 			e := workspace
 			change(&e)
 			called := false
-			sub := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(context.Context, app.DeletionScope, uuid.UUID, time.Time, uuid.UUID) error {
+			sub := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(context.Context, []app.DeletedParent, time.Time, uuid.UUID) error {
 				called = true
 				return nil
 			}))
@@ -102,7 +101,7 @@ func TestDeleteRowsOnDeletion(t *testing.T) {
 	} {
 		e := project
 		bad(&e)
-		if err := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(context.Context, app.DeletionScope, uuid.UUID, time.Time, uuid.UUID) error {
+		if err := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(context.Context, []app.DeletedParent, time.Time, uuid.UUID) error {
 			t.Fatalf("%s: enqueued", name)
 			return nil
 		})).Handle(t.Context(), e); err == nil {
@@ -111,7 +110,7 @@ func TestDeleteRowsOnDeletion(t *testing.T) {
 	}
 	failed := errors.New("insert failed")
 	for _, e := range []shared.Event{project, empty} {
-		if err := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(context.Context, app.DeletionScope, uuid.UUID, time.Time, uuid.UUID) error {
+		if err := app.NewDeleteRowsOnDeletion(deletionEnqueue(func(context.Context, []app.DeletedParent, time.Time, uuid.UUID) error {
 			return failed
 		})).Handle(t.Context(), e); !errors.Is(err, failed) {
 			t.Fatalf("%s: enqueue failure = %v", e.Type, err)

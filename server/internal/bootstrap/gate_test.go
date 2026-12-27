@@ -126,9 +126,11 @@ func busyFor(cause error) func(err error) bool {
 
 // A request's transaction that a wait for a lock ended (lock_not_available,
 // 55P03), however wrapped, is server_busy, and says which wait it was; one
-// that ended otherwise ends as it did.
-func TestABusyTransactionIsServerBusy(t *testing.T) {
+// whose COMMIT got no answer is outcome_unknown, to retry at no given time,
+// and says why; one that ended otherwise ends as it did.
+func TestARequestsTransactionAnswersHowItEnded(t *testing.T) {
 	t.Parallel()
+	unanswered := fmt.Errorf("commit transaction: %w: %w", postgres.ErrOutcomeUnknown, context.DeadlineExceeded)
 	deadlock := &pgconn.PgError{Code: "40P01"}
 	waited := fmt.Errorf("lock the project: %w", &pgconn.PgError{Severity: "ERROR", Message: "canceling statement due to lock timeout", Code: "55P03"})
 	for _, tt := range []struct {
@@ -137,11 +139,16 @@ func TestABusyTransactionIsServerBusy(t *testing.T) {
 		wants func(err error) bool
 	}{
 		{"at its lock timeout", waited, busyFor(waited)},
+		{"without an answer to its commit", unanswered, func(err error) bool {
+			var e *shared.Error
+			return errors.As(err, &e) && e.Code == shared.CodeOutcomeUnknown && e.RetryDelay == 0 && errors.Is(err, unanswered) &&
+				strings.Contains(err.Error(), unanswered.Error())
+		}},
 		{"in a deadlock", deadlock, func(err error) bool { return err == deadlock }},
 		{"committed", nil, func(err error) bool { return err == nil }},
 	} {
 		ran := false
-		err := busyTx{tx: endingIn{tt.end}}.WithinTx(context.Background(), func(context.Context) error {
+		err := answeredTx{tx: endingIn{tt.end}}.WithinTx(context.Background(), func(context.Context) error {
 			ran = true
 			return nil
 		})

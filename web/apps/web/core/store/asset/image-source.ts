@@ -9,7 +9,7 @@ export type ProfileImageSource =
   | { kind: "project"; workspaceID: string; projectID: string }
   | { kind: "member"; workspaceID: string; memberID: string };
 
-/** What an owner says of its image. asset is the file's id, null where the owner names none: a member's avatar. */
+/** What an owner says of its image; asset is the file's id, null with no image. */
 export type ImageFact = { url: string | null; expiresAt: string | null; asset: string | null };
 
 /** A projection of canonical owners, never a second entity cache or a permission observer. */
@@ -103,7 +103,7 @@ export class ImageSource {
     const workspace = this.workspace;
     const member =
       workspace && this.root.memberRoot.workspace.getMemberships(workspace.slug)?.[source.memberID]?.member;
-    return member && { url: member.avatar_url, expiresAt: member.avatar_url_expires_at, asset: null };
+    return member && { url: member.avatar_url, expiresAt: member.avatar_url_expires_at, asset: member.avatar_asset_id };
   }
   currentAt(serial: number): boolean {
     if (!this.allowed) return false;

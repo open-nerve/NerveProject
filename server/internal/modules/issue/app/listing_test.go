@@ -106,11 +106,11 @@ func TestListingDirectoriesAndPage(t *testing.T) {
 	if err != nil || position.ID != first {
 		t.Fatalf("cursor %+v, %v", position, err)
 	}
-	want := app.ListDirectories{Projects: in.Projects, States: []app.ListState{{ID: backlog.ID, Group: "backlog", Key: "backlog"}, {ID: done.ID, Group: "completed", Key: "unused"}}, Labels: []app.ListName{{ID: f.labels[0].ID, Key: "Äz"}}, Assignees: []app.ListName{{ID: carol, Key: "Äb"}, {ID: bob, Key: "zed"}}}
+	want := app.ListDirectories{Projects: in.Projects, States: []app.ListState{{ID: backlog.ID, Group: "backlog", Key: "backlog"}, {ID: done.ID, Group: "completed", Key: "unused"}}}
 	if !reflect.DeepEqual(f.reads[0].Directories, want) || !reflect.DeepEqual(f.reads[0].Query, in.Query) {
 		t.Fatalf("read %+v; want dirs %+v", f.reads[0], want)
 	}
-	if !slices.Equal(f.calls, []string{"states", "labels", "assignees", "profiles", "flat", "parents"}) {
+	if !slices.Equal(f.calls, []string{"states", "flat", "parents"}) {
 		t.Fatalf("calls %v", f.calls)
 	}
 	if !slices.Equal(f.parentIDs, []uuid.UUID{parent}) {
@@ -208,7 +208,7 @@ func TestListingEmptyCursorTotal(t *testing.T) {
 			if len(f.reads) != 2 || !reflect.DeepEqual(f.reads[1], want) || got.Total != 3 {
 				t.Fatalf("total page %+v; reads %+v", got, f.reads)
 			}
-			if !slices.Equal(f.calls, []string{"states", "labels", "assignees", "profiles", "flat", "total"}) {
+			if !slices.Equal(f.calls, []string{"states", "flat", "total"}) {
 				t.Fatalf("calls %v", f.calls)
 			}
 		})
@@ -216,7 +216,7 @@ func TestListingEmptyCursorTotal(t *testing.T) {
 }
 
 func TestListingFailuresAndScope(t *testing.T) {
-	for _, failure := range []string{"states", "labels", "assignees", "profiles", "flat", "parents", "total"} {
+	for _, failure := range []string{"states", "flat", "parents", "total"} {
 		t.Run(failure, func(t *testing.T) {
 			l, f, in := listingFixture(t)
 			f.fail = failure
@@ -312,7 +312,7 @@ func TestListingPageBoundaries(t *testing.T) {
 			t.Fatalf("empty cursor %+v, %v", got, err)
 		}
 		dirs := f.reads[0].Directories
-		if dirs.States == nil || dirs.Labels == nil || dirs.Assignees == nil {
+		if dirs.States == nil {
 			t.Fatalf("nil catalogs %+v", dirs)
 		}
 	})

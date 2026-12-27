@@ -9,6 +9,17 @@ import (
 )
 
 func (u *Cleanup) cleanRow(ctx context.Context, snapshot domain.Asset, facts map[ParentKey]DeletionStamp, cutoff, until time.Time) (int, bool, error) {
+	// settle marks what is to be done about a, and answers the objects to
+	// delete and whether it marked anything.
+	settle := func(a *domain.Asset) ([]domain.ObjectKey, bool) {
+		deleted := applyDeletionFacts(a, facts, cutoff)
+		keys, claimed := claimObjects(a, cutoff.Add(-u.d.PurgeAfter), u.d.RuntimeNow())
+		return keys, deleted || claimed
+	}
+	// Nothing, for most: they are not locked to find it out again.
+	if keys, changed := settle(&snapshot); len(keys) == 0 && !changed {
+		return 0, true, nil
+	}
 	var keys []domain.ObjectKey
 	err := u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
 		rows, err := u.d.Locks.LockAssets(ctx, []uuid.UUID{snapshot.ID})
@@ -22,11 +33,8 @@ func (u *Cleanup) cleanRow(ctx context.Context, snapshot domain.Asset, facts map
 		if a.Placement != snapshot.Placement || a.StorageRevision != snapshot.StorageRevision {
 			return nil
 		}
-		changed := applyDeletionFacts(&a, facts, cutoff)
-		claimed, altered := claimObjects(&a, cutoff.Add(-u.d.PurgeAfter), u.d.RuntimeNow())
-		keys = claimed
-		changed = changed || altered
-		if changed {
+		var changed bool
+		if keys, changed = settle(&a); changed {
 			_, err = u.d.Writer.SaveAsset(ctx, a)
 		}
 		return err
@@ -106,22 +114,36 @@ func markDeleted(a *domain.Asset, stamp DeletionStamp) bool {
 	return true
 }
 func claimObjects(a *domain.Asset, purgeCutoff, runtimeNow time.Time) ([]domain.ObjectKey, bool) {
-	var keys []domain.ObjectKey
-	changed := false
-	claim := func(record *domain.ObjectRecord, allowed bool) {
-		if record == nil || !allowed || !record.SafeAfter.Before(runtimeNow) {
-			return
+	var records []*domain.ObjectRecord
+	if a.Metadata.Staging != nil && (a.DeletedAt != nil || a.Uploaded) {
+		records = append(records, a.Metadata.Staging)
+	}
+	if a.Metadata.Final != nil && a.DeletedAt != nil && a.DeletedAt.Before(purgeCutoff) {
+		records = append(records, a.Metadata.Final)
+	}
+	return claim(append(records, candidateRecords(&a.Metadata)...), runtimeNow)
+}
+func candidateRecords(m *domain.StorageMetadata) []*domain.ObjectRecord {
+	records := make([]*domain.ObjectRecord, len(m.Candidates))
+	for i := range m.Candidates {
+		records[i] = &m.Candidates[i].ObjectRecord
+	}
+	return records
+}
+
+// claim marks those of records past their safe moment as being reclaimed. It
+// answers their keys, those marked before among them, and whether it marked
+// any.
+func claim(records []*domain.ObjectRecord, runtimeNow time.Time) (keys []domain.ObjectKey, changed bool) {
+	for _, record := range records {
+		if !record.SafeAfter.Before(runtimeNow) {
+			continue
 		}
 		keys = append(keys, record.Key)
 		if record.Phase != domain.ObjectReclaiming {
 			record.Phase = domain.ObjectReclaiming
 			changed = true
 		}
-	}
-	claim(a.Metadata.Staging, a.DeletedAt != nil || a.Uploaded)
-	claim(a.Metadata.Final, a.DeletedAt != nil && a.DeletedAt.Before(purgeCutoff))
-	for i := range a.Metadata.Candidates {
-		claim(&a.Metadata.Candidates[i].ObjectRecord, true)
 	}
 	return keys, changed
 }

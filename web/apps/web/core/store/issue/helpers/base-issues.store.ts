@@ -7,7 +7,6 @@ import { groupTotal, laneTotal } from "@/lib/paged-groups.totals";
 import type { IssueListOptions } from "@/lib/issue-filters";
 import { issueMembership } from "@/lib/issue-membership";
 import type { Outcomes } from "@/lib/settle-each";
-import { changeBody } from "../issue-write-fields";
 import type { IssueDrop } from "../issue-writes";
 import type { IIssueRootStore } from "../root.store";
 import type { IBaseIssueFilterStore } from "./issue-filter-helper.store";
@@ -79,8 +78,8 @@ export class BaseIssuesStore<TFilter = IBaseIssueFilterStore> {
   updateEach = async (slug: string, project: string, ids: readonly string[], change: IssueChange): Promise<Outcomes> =>
     this.rootIssueStore.writes.changeEach(ids, change, this.rootIssueStore.scope(slug, project));
   /**
-   * A drop of a work item: its change, made in the write's turn from the work item then held, its modules applied to
-   * the set it then holds (changeBody; P7b spec 2.7, R3), and its order among the drop's neighbors then (M4).
+   * A drop of a work item: its change, made in the write's turn from the work item then held (P7b spec
+   * 2.7, R3), and its order among the drop's neighbors then (M4).
    */
   dropIssue = async (
     slug: string,
@@ -96,9 +95,9 @@ export class BaseIssuesStore<TFilter = IBaseIssueFilterStore> {
       id,
       (held) => {
         if (!binding.value) throw new Error("Drop source requires a current list read");
-        const body = changeBody(makeChange(held), held);
+        const change = makeChange(held);
         // Calendar uses its date query; a day move does not reorder the issue.
-        if (binding.scope.query.group_by === "target_date") return body;
+        if (binding.scope.query.group_by === "target_date") return change;
         const group = binding.group(location.group, location.subgroup);
         const legal = (neighborID: string | undefined) => {
           if (!neighborID || neighborID === id) return undefined;
@@ -134,7 +133,7 @@ export class BaseIssuesStore<TFilter = IBaseIssueFilterStore> {
         } else if (!after && location.afterId && before) {
           after = neighbors().findLast((item) => item.sort_order < before!.sort_order);
         }
-        body.sort_order =
+        change.sort_order =
           before && after
             ? sortMidpoint(before.sort_order, after.sort_order)
             : before
@@ -142,7 +141,7 @@ export class BaseIssuesStore<TFilter = IBaseIssueFilterStore> {
               : after
                 ? after.sort_order + 65535
                 : 65535;
-        return body;
+        return change;
       },
       location,
       this.rootIssueStore.scope(slug, project)

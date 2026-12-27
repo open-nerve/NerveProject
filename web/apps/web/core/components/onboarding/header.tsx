@@ -5,6 +5,7 @@
  */
 
 import { observer } from "mobx-react";
+import { useTranslation } from "@nerve/i18n";
 // nerve imports
 import { ChevronLeftOutline } from "@makeplane/propel/icons";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
@@ -27,6 +28,7 @@ export const OnboardingHeader = observer(function OnboardingHeader(props: Onboar
   const { currentStep, updateCurrentStep } = props;
   // store hooks
   const { data: user } = useUser();
+  const { t } = useTranslation();
 
   // handle step back
   const handleStepBack = () => {
@@ -65,7 +67,7 @@ export const OnboardingHeader = observer(function OnboardingHeader(props: Onboar
       <div className={cn("flex w-full items-center justify-between gap-6 px-6", canGoBack && "pr-6 pl-4")}>
         <div className="flex items-center gap-2.5">
           {canGoBack && (
-            <button onClick={handleStepBack} className="cursor-pointer" type="button">
+            <button onClick={handleStepBack} className="cursor-pointer" type="button" aria-label={t("common.go_back")}>
               <ChevronLeftOutline className="size-6 text-placeholder" />
             </button>
           )}

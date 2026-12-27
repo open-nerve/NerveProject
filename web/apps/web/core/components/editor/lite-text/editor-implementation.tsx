@@ -15,6 +15,7 @@ import { cn, isCommentEmpty } from "@nerve/utils";
 import { EditorMentionsRoot } from "@/components/editor/embeds/mentions";
 import { EditorMentionsError } from "@/components/editor/mentions-error";
 import { IssueCommentToolbar } from "@/components/editor/lite-text/toolbar";
+import { commandOf } from "@/components/editor/lite-text/toolbar-command";
 // hooks
 import { useEditorMention } from "@/hooks/editor";
 import { useMember } from "@/hooks/store/use-member";
@@ -125,14 +126,7 @@ export const LiteTextEditor = React.forwardRef(function LiteTextEditor(
           )}
         >
           <IssueCommentToolbar
-            executeCommand={(item) => {
-              // TODO: update this while toolbar homogenization
-              // @ts-expect-error type mismatch here
-              editorRef?.executeMenuItemCommand({
-                itemKey: item.itemKey,
-                ...item.extraProps,
-              });
-            }}
+            executeCommand={(item) => editorRef?.executeMenuItemCommand(commandOf(item))}
             handleSubmit={(e) => rest.onEnterKeyPress?.(e)}
             isCommentEmpty={isEmpty}
             isSubmitting={isSubmitting}

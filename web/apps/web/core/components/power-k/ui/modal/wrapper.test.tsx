@@ -3,11 +3,11 @@
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { TPowerKCommandConfig, TPowerKContext } from "../../core/types";
+import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import type { TPowerKCommandsListProps } from "./commands-list";
 import { ProjectsAppPowerKModalWrapper } from "./wrapper";
-import { ShortcutHandler } from "../../core/shortcut-handler";
-import { PowerKCommandRegistry } from "../../core/registry";
+import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
+import { PowerKCommandRegistry } from "@/lib/power-k/registry";
 const ui = vi.hoisted(() => ({
   setPage: vi.fn(),
   command: vi.fn(),

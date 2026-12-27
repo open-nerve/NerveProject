@@ -12,6 +12,7 @@ import { useProject } from "@/hooks/store/use-project";
 import { usePlanningNames } from "@/hooks/use-planning-names";
 import { planningOn } from "@/lib/planning-switch";
 import type { TIssueOperations } from "./use-issue-operations";
+import { useSetChangesOut } from "@/components/issues/use-set-changes-out";
 
 type Props = {
   workspaceSlug: string;
@@ -38,6 +39,7 @@ export const IssuePlanningProperties = observer(function IssuePlanningProperties
   } = useIssueDetail();
   const { getProjectById } = useProject();
   const issue = getIssueById(issueId);
+  const changing = useSetChangesOut(issueId);
   const project = getProjectById(projectId);
   usePlanningNames(workspaceSlug, projectId, "modules", issue?.module_ids ?? []);
   usePlanningNames(workspaceSlug, projectId, "cycles", issue?.cycle_id ? [issue.cycle_id] : []);
@@ -51,6 +53,7 @@ export const IssuePlanningProperties = observer(function IssuePlanningProperties
         <SidebarPropertyListItem icon={ModuleOutline} label={t("common.modules")}>
           <ModuleDropdown
             value={issue.module_ids}
+            changing={changing}
             onChange={(modules) => change({ modules })}
             projectId={projectId}
             disabled={disabled}

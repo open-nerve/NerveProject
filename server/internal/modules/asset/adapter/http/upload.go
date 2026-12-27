@@ -35,7 +35,7 @@ func (t *Transfer) upload(w http.ResponseWriter, r *http.Request) {
 	r = r.WithContext(budget.ctx)
 	body := budgetReader{reader: http.MaxBytesReader(w, r.Body, grant.Size), budget: budget}
 	if err := t.deps.Uploader.Put(r.Context(), grant, body); err != nil {
-		t.failed(w, r, err)
+		t.storageFailed(w, r, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")

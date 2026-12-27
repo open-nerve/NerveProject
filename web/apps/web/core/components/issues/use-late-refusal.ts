@@ -1,8 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
-import { isRefusal } from "@/lib/api-error";
+import { useFailedChangeToast } from "@/hooks/use-refusal-toast";
+import { isRefusal, isUnanswered } from "@/lib/api-error";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { sessionGuard } from "@/lib/in-session";
 import type { IssueRootStore } from "@/store/issue/root.store";
@@ -50,8 +50,11 @@ const nowhere = () => false;
  */
 export function useRefusedChange() {
   const { rootIssueStore: root } = useIssueDetail();
-  const refuse = useRefusalToast();
-  const refuseLate = useRefusalToast("content_files.input.not_saved.change");
+  const refuse = useFailedChangeToast();
+  const refuseLate = useFailedChangeToast(
+    "content_files.input.not_saved.change",
+    "content_files.input.not_known.change"
+  );
   return useCallback(
     (issueId: string, shown: () => boolean = nowhere, tell: (error: unknown) => void = refuse) => {
       const issue = root.issues.held(issueId);
@@ -73,12 +76,13 @@ export function useRefusedChange() {
 /**
  * Gives, for the work items added to a page as they are sent, each by a change of its own, what hears which of them
  * nerve refused, and says in one toast why the first was. The dialog they were chosen in keeps them chosen while it is
- * shown; after that the toast tells how many they are too, by the rule of a single change (useRefusedChange).
+ * shown; after that the toast tells how many they are too, by the rule of a single change (useRefusedChange), and
+ * another how many nobody knows of.
  */
 export function useRefusedAdditions() {
   const { rootIssueStore: root } = useIssueDetail();
-  const refuse = useRefusalToast();
-  const refuseLate = useRefusalToast("issue.select.not_added");
+  const refuse = useFailedChangeToast();
+  const refuseLate = useFailedChangeToast("issue.select.not_added", "issue.select.not_known_added");
   return (workspaceID: string | undefined, projectIDs: readonly string[], shown: () => boolean) => {
     const still = sinceNow(root, workspaceID, projectIDs, shown);
     return (failures: readonly { id: string; error: unknown }[]) => {
@@ -87,8 +91,11 @@ export function useRefusedAdditions() {
         if (failures[0]) refuse(failures[0].error);
         return;
       }
-      const refused = failures.filter(({ id }) => !root.issues.isGone(id));
-      if (refused[0] && still.permitted()) refuseLate(refused[0].error, { count: refused.length });
+      const left = failures.filter(({ id }) => !root.issues.isGone(id));
+      const unknown = left.filter(({ error }) => isUnanswered(error));
+      const refused = left.filter(({ error }) => !isUnanswered(error));
+      for (const [first, ...others] of [refused, unknown])
+        if (first && still.permitted()) refuseLate(first.error, { count: others.length + 1 });
     };
   };
 }
@@ -99,9 +106,12 @@ export function useRefusedAdditions() {
  * left there to say so. While the detail is shown, it says so itself (useIssueOperations, the comment's form).
  */
 export function useLateRefusal(root: IssueRootStore, issueId: string) {
-  const title = useRefusalToast("content_files.input.not_saved.title");
-  const description = useRefusalToast("content_files.input.not_saved.description");
-  const comment = useRefusalToast("content_files.input.not_saved.comment");
+  const title = useFailedChangeToast("content_files.input.not_saved.title", "content_files.input.not_known.title");
+  const description = useFailedChangeToast(
+    "content_files.input.not_saved.description",
+    "content_files.input.not_known.description"
+  );
+  const comment = useFailedChangeToast("content_files.input.not_saved.comment");
   const say = useRef({ title, description, comment });
   useLayoutEffect(() => {
     say.current = { title, description, comment };

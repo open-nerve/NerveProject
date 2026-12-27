@@ -26,7 +26,7 @@ const (
 	KindNotFound                        // 404: missing, or not visible to the caller
 	KindConflict                        // 409
 	KindRateLimited                     // 429, with Retry-After
-	KindUnavailable                     // 503, with Retry-After
+	KindUnavailable                     // 503, with Retry-After when the same request may be sent again
 )
 
 // Codes of the platform problems that domain errors carry. Module codes are
@@ -38,6 +38,7 @@ const (
 	CodeForbidden        = "forbidden"
 	CodeRateLimited      = "rate_limited"
 	CodeServerBusy       = "server_busy"
+	CodeOutcomeUnknown   = "outcome_unknown"
 )
 
 // Field codes: the closed set of FieldError.Code values that clients
@@ -149,6 +150,14 @@ func RateLimited(retry time.Duration) *Error {
 // caller is: 503 server_busy with Retry-After.
 func ServerBusy(retry time.Duration) *Error {
 	return &Error{Kind: KindUnavailable, Code: CodeServerBusy, Detail: "The server is busy; retry shortly.", RetryDelay: retry}
+}
+
+// OutcomeUnknown reports that nerve asked its database to save a change and
+// got no answer: 503 outcome_unknown. Without a Retry-After, for a change
+// that was made would be made twice.
+func OutcomeUnknown() *Error {
+	return &Error{Kind: KindUnavailable, Code: CodeOutcomeUnknown,
+		Detail: "The change may have been saved: nerve got no answer from its database. Read it again before you send it again."}
 }
 
 func (e *Error) Error() string { return e.Detail }

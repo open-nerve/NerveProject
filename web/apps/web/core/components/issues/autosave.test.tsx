@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type TNameDescriptionLoader } from "@nerve/types";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
-import { ApiError } from "@/lib/api-error";
+import { ApiError, NotMadeError, UnansweredError } from "@/lib/api-error";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { DescriptionInput } from "@/components/editor/rich-text/description-input";
 import { detailInputs, Kept } from "./fake-detail-inputs";
@@ -166,6 +166,21 @@ for (const kind of ["title", "description"] as const) {
     expect(save).toHaveBeenCalledTimes(2);
     await act(async () => requests[1]!.answer());
     expect(host.querySelector("output")!.textContent).toBe("submitted");
+  });
+  it.each([
+    ["nobody knows of", "unknown", new UnansweredError(undefined), "errors.outcome_unknown"],
+    ["was read again and is not there", "failed", new NotMadeError(undefined), "errors.not_made"],
+  ])(`${kind} says so of a save that %s, and sends it again on request`, async (_what, status, error, message) => {
+    await render(kind);
+    await type("keep this");
+    await debounce();
+    await act(async () => requests[0]!.refuse(error));
+    expect(host.querySelector("output")!.textContent).toBe(status);
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain(message);
+    await act(async () =>
+      [...host.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!.click()
+    );
+    expect(save.mock.calls).toEqual([["keep this"], ["keep this"]]);
   });
   it(`${kind} does not let an older confirmation overwrite newer input or mark it saved`, async () => {
     await render(kind);

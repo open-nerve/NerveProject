@@ -184,6 +184,23 @@ it("removesOnlyMineAfterConfirmation and sends nothing for a repeated click whil
   expect([button.textContent, ...marks()]).toEqual(["1 Other", "false", null]);
   expect(binding.tab!.nerve.calls.map((call) => call.method)).toEqual(["GET", "DELETE"]);
 });
+it("still knows what is on its way once drawn again, as a peek closed and opened: no second goes", async () => {
+  await loaded();
+  await render();
+  await act(async () => container.querySelector<HTMLButtonElement>("[data-reaction]")!.click());
+  const sent = () => binding.tab!.nerve.to("/api/v0/issues/x/reactions/128077");
+  await act(async () => until(() => sent().length === 1, "one removal"));
+  await act(async () => renderer.render(null));
+  await render();
+  const button = container.querySelector<HTMLButtonElement>("[data-reaction]")!;
+  const marks = () => ["aria-busy", "aria-disabled"].map((name) => button.getAttribute(name));
+  expect(marks()).toEqual(["true", "true"]);
+  await act(async () => button.click());
+  expect(sent()).toHaveLength(1);
+  await act(async () => sent()[0]!.answer(noContent()));
+  expect([button.textContent, ...marks()]).toEqual(["1 Other", "false", null]);
+  expect(binding.tab!.nerve.calls.map((call) => call.method)).toEqual(["GET", "DELETE"]);
+});
 it("keepsCountsOnConflictOrRefusal for a 409 addition to someone else's reaction", async () => {
   const tab = binding.tab!;
   const sent = await requestedIssue(
