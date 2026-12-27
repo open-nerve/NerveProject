@@ -2,7 +2,7 @@
 // What day it is, as each part of a page that asks hears of it; here it is half a minute to midnight.
 import { autorun, computed } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { isDue, isToday, startOfToday } from "./today";
+import { isDue, isToday, startOfToday, thisMinute } from "./today";
 
 const asking: (() => void)[] = [];
 beforeEach(() => {
@@ -78,4 +78,14 @@ it("goes by the clock when it is asked at another time than while something is d
   expect(asked()).toEqual([false, 15]);
   minutes(3 * 24 * 60);
   expect(asked()).toEqual([true, 18]);
+});
+
+it("goes by the clock as it is for one who begins to ask, whatever others were told last", () => {
+  const others = told(() => thisMinute().getDate());
+  // set to another day, or gone on while the computer slept
+  vi.setSystemTime(new Date(2026, 9, 12, 12));
+  expect(told(() => startOfToday().getDate())).toEqual([12]);
+  expect(others).toEqual([15]);
+  minutes(1);
+  expect(others).toEqual([15, 12]);
 });
