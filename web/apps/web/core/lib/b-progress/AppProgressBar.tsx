@@ -71,6 +71,8 @@ export default function AppProgressBar(): null {
     return () => {
       if (timerRef.current !== null) {
         clearTimeout(timerRef.current);
+        // for the navigation's next state to start it again
+        timerRef.current = null;
       }
     };
   }, [navigation.state]);
