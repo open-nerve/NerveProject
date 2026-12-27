@@ -64,7 +64,7 @@ type DeleteIssueCommentReactionRowsParams struct {
 	IssueIds  []uuid.UUID
 }
 
-// DeleteIssueAssigneeRows' statement, of the deleted work items' reactions.
+// DeleteIssueAssigneeRows' statement, of the deleted work items' comments' reactions.
 func (q *Queries) DeleteIssueCommentReactionRows(ctx context.Context, arg DeleteIssueCommentReactionRowsParams) error {
 	_, err := q.db.Exec(ctx, deleteIssueCommentReactionRows, arg.At, arg.DeletedBy, arg.IssueIds)
 	return err
@@ -119,7 +119,7 @@ type DeleteIssueDescriptionVersionRowsParams struct {
 	IssueIds  []uuid.UUID
 }
 
-// DeleteIssueAssigneeRows' statement, of the deleted work items' subscribers.
+// DeleteIssueAssigneeRows' statement, of the deleted work items' description versions.
 func (q *Queries) DeleteIssueDescriptionVersionRows(ctx context.Context, arg DeleteIssueDescriptionVersionRowsParams) error {
 	_, err := q.db.Exec(ctx, deleteIssueDescriptionVersionRows, arg.At, arg.DeletedBy, arg.IssueIds)
 	return err
@@ -197,7 +197,7 @@ type DeleteIssueMentionRowsParams struct {
 	IssueIds  []uuid.UUID
 }
 
-// DeleteIssueAssigneeRows' statement, of the deleted work items' subscribers.
+// DeleteIssueAssigneeRows' statement, of the deleted work items' mentions.
 func (q *Queries) DeleteIssueMentionRows(ctx context.Context, arg DeleteIssueMentionRowsParams) error {
 	_, err := q.db.Exec(ctx, deleteIssueMentionRows, arg.At, arg.DeletedBy, arg.IssueIds)
 	return err
