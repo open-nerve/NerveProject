@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useLayoutEffect, useRef, useState } from "react";
 import { followInSession } from "@/lib/in-session";
+import { useSending } from "./use-sending";
 
 /** What a dialog does with nerve's answer, each told whether the opening that asked is still there. */
 type Followers<A, S> = {
@@ -18,8 +19,7 @@ type Followers<A, S> = {
  */
 export function useSecretOnce<S>(onClose: () => void) {
   const [secret, setSecret] = useState<S | null>(null);
-  const [busy, setBusy] = useState(false);
-  const out = useRef(false);
+  const { sending, isOut, send } = useSending();
   const open = useRef(true);
   useLayoutEffect(() => {
     open.current = true;
@@ -29,23 +29,19 @@ export function useSecretOnce<S>(onClose: () => void) {
   }, []);
 
   /** Settles once nerve's answer has been followed. */
-  const ask = async <A>(request: () => Promise<A>, { secretOf, done, failed }: Followers<A, S>): Promise<void> => {
-    if (out.current) return;
-    out.current = true;
-    setBusy(true);
-    await followInSession(request, {
-      done: (answer) => {
-        setSecret(secretOf(answer));
-        done?.(answer, open.current);
-      },
-      failed: (error) => failed(error, open.current),
-    });
-    out.current = false;
-    setBusy(false);
-  };
+  const ask = <A>(request: () => Promise<A>, { secretOf, done, failed }: Followers<A, S>): Promise<void> =>
+    send(() =>
+      followInSession(request, {
+        done: (answer) => {
+          setSecret(secretOf(answer));
+          done?.(answer, open.current);
+        },
+        failed: (error) => failed(error, open.current),
+      })
+    );
   /** Closes the dialog where Escape may: not while the request is out, nor once the secret shows. */
   const leave = () => {
-    if (secret === null && !out.current) onClose();
+    if (secret === null && !isOut()) onClose();
   };
-  return { secret, busy, ask, leave };
+  return { secret, busy: sending, ask, leave };
 }

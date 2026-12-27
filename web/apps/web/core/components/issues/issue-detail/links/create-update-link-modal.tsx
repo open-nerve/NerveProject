@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { FormEvent } from "react";
 import type { IssueLink } from "@nerve/api-client";
 import { observer } from "mobx-react";
@@ -18,6 +18,7 @@ import { followInSession } from "@/lib/in-session";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { useSending } from "@/hooks/use-sending";
 import { useRefusedChange } from "@/hooks/use-late-refusal";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 // nerve ui
@@ -98,8 +99,7 @@ function LinkForm({
   const { setIssueLinkData } = useIssueDetailModals();
   const capture = usePermissionScope(workspaceSlug, projectId, issueId, true);
   const host = useIssueDetailInput();
-  const sending = useRef(false);
-  const [isSubmitting, setSubmitting] = useState(false);
+  const { sending: isSubmitting, isOut, send } = useSending();
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
   const refusal = useFormRefusal(["url", "title"], { "issue.link_exists": "url" });
   const refusedChange = useRefusedChange();
@@ -109,7 +109,7 @@ function LinkForm({
     if (handleOnClose) handleOnClose();
   };
   const onClose = () => {
-    if (!sending.current) finishClose();
+    if (!isOut()) finishClose();
   };
 
   const handleFormSubmit = async (formData: TIssueLinkCreateFormFieldOptions) => {
@@ -140,23 +140,14 @@ function LinkForm({
       }
     );
   };
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const current = capture();
-    if (!current() || sending.current) return;
-    sending.current = true;
-    setSubmitting(true);
-    try {
-      await handleSubmit(handleFormSubmit)(event);
-    } finally {
-      sending.current = false;
-      if (current()) setSubmitting(false);
-    }
+    if (capture()()) void send(() => handleSubmit(handleFormSubmit)(event));
   };
 
   return (
     <ModalCore isOpen={isModalOpen} handleClose={onClose}>
-      <form ref={formRef} onSubmit={(event) => void submit(event)}>
+      <form ref={formRef} onSubmit={submit}>
         <div className="space-y-5 p-5">
           <ModalTitle className="text-h4-medium text-secondary">
             {preloadedData?.id ? t("common.update_link") : t("common.add_link")}

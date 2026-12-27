@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 // nerve imports
 import type { Webhook, WebhookUpdate } from "@nerve/api-client";
@@ -12,6 +12,7 @@ import { Button } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 // hooks
 import { useWebhooks } from "@/hooks/store/use-webhooks";
+import { useSending } from "@/hooks/use-sending";
 // lib
 import { followInSession } from "@/lib/in-session";
 import { useRefusedFocus } from "@/lib/refused-focus";
@@ -75,16 +76,15 @@ export function WebhookEditForm(props: Props) {
     setError,
     reset,
     watch,
-    formState: { errors, submitCount, isSubmitting },
+    formState: { errors, submitCount },
   } = useForm<FormValues>({ defaultValues: opened, shouldFocusError: false });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
-  const out = useRef(false);
+  const { sending, send } = useSending();
   const unchanged = Object.keys(changeOf(opened, watch())).length === 0;
 
   const save = async (values: FormValues) => {
     const change = changeOf(opened, values);
-    if (out.current || Object.keys(change).length === 0) return;
-    out.current = true;
+    if (Object.keys(change).length === 0) return;
     await followInSession(() => updateWebhook(webhook.id, change), {
       done: (answer) => {
         setOpened(valuesOf(answer));
@@ -98,11 +98,14 @@ export function WebhookEditForm(props: Props) {
       },
       failed: (error) => showRefusal(error, (field, message) => setError(field, { type: "server", message })),
     });
-    out.current = false;
   };
 
   return (
-    <form ref={formRef} onSubmit={(event) => void handleSubmit(save)(event)} className="space-y-5">
+    <form
+      ref={formRef}
+      onSubmit={(event) => void handleSubmit((values) => send(() => save(values)))(event)}
+      className="space-y-5"
+    >
       <Controller
         control={control}
         name="url"
@@ -116,8 +119,8 @@ export function WebhookEditForm(props: Props) {
         name="events"
         render={({ field: { value, onChange } }) => <WebhookEventSwitches value={value} onChange={onChange} />}
       />
-      <Button variant="primary" size="lg" type="submit" disabled={unchanged} loading={isSubmitting}>
-        {isSubmitting ? t("saving") : t("save")}
+      <Button variant="primary" size="lg" type="submit" disabled={unchanged} loading={sending}>
+        {sending ? t("saving") : t("save")}
       </Button>
     </form>
   );

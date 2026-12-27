@@ -4,6 +4,7 @@ import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
+import { useSending } from "@/hooks/use-sending";
 import type { ContentView } from "@/store/asset/content-view";
 import { errorMessageKey } from "@/lib/error-messages";
 export type DeleteAttachmentProps = {
@@ -29,12 +30,11 @@ export const DeleteAttachmentDialog = observer(function DeleteAttachmentDialog({
 }: DeleteAttachmentProps) {
   const { t } = useTranslation();
   useLayoutEffect(() => onDialogOpened?.(), [onDialogOpened]);
-  const [busy, setBusy] = useState(false);
+  const { sending: busy, isOut, send } = useSending();
   const [error, setError] = useState<string>();
   const [verified, setVerified] = useState(false);
   // The read found the file gone: nothing is left to delete, so the dialog only explains and closes.
   const [gone, setGone] = useState(false);
-  const pending = useRef(false);
   const mounted = useRef(false);
   const alert = useRef<HTMLParagraphElement>(null);
   const notice = useRef<HTMLParagraphElement>(null);
@@ -51,9 +51,7 @@ export const DeleteAttachmentDialog = observer(function DeleteAttachmentDialog({
     if (gone && view.current) notice.current?.focus({ preventScroll: true });
   }, [gone, view]);
   const perform = async (readOnly: boolean) => {
-    if (pending.current || gone || !view.current || (!readOnly && uncertain && !verified)) return;
-    pending.current = true;
-    setBusy(true);
+    if (gone || !view.current || (!readOnly && uncertain && !verified)) return;
     setError(undefined);
     try {
       if (readOnly) {
@@ -71,15 +69,10 @@ export const DeleteAttachmentDialog = observer(function DeleteAttachmentDialog({
         setVerified(false);
         setError(errorMessageKey(reason));
       }
-    } finally {
-      if (mounted.current && view.current) {
-        pending.current = false;
-        setBusy(false);
-      }
     }
   };
   const close = () => {
-    if (!pending.current) onClose();
+    if (!isOut()) onClose();
   };
   return (
     <ModalCore isOpen={view.current} handleClose={busy ? undefined : close} width={EModalWidth.MD}>
@@ -113,7 +106,7 @@ export const DeleteAttachmentDialog = observer(function DeleteAttachmentDialog({
               variant="secondary"
               disabled={busy}
               onClick={() => {
-                void perform(true);
+                void send(() => perform(true));
               }}
             >
               {t("content_files.verify")}
@@ -125,7 +118,7 @@ export const DeleteAttachmentDialog = observer(function DeleteAttachmentDialog({
               variant="error-fill"
               disabled={busy || (uncertain && !verified)}
               onClick={() => {
-                void perform(false);
+                void send(() => perform(false));
               }}
             >
               {t(discard ? "content_files.confirm_discard" : "content_files.confirm_delete")}

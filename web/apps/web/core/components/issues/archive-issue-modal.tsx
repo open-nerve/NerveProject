@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 import type { Issue } from "@nerve/api-client";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { useTranslation } from "@nerve/i18n";
@@ -15,6 +15,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { followInSession } from "@/lib/in-session";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { useSending } from "@/hooks/use-sending";
 import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 type Props = {
@@ -61,19 +62,16 @@ function ArchiveConfirmation({
 }: Omit<Props, "data" | "dataId"> & { workspaceSlug: string; issue: Snapshot }) {
   // One open owns its displayed identity and pending request, even if the canonical issue changes meanwhile.
   const [snapshot] = useState(issue);
-  const [isArchiving, setIsArchiving] = useState(false);
-  const sending = useRef(false);
+  const { sending: isArchiving, isOut, send } = useSending();
   const capture = usePermissionScope(workspaceSlug, snapshot.projectId, snapshot.id);
   const refusedChange = useRefusedChange();
   const { t } = useTranslation();
   const onClose = () => {
-    if (!sending.current) handleClose();
+    if (!isOut()) handleClose();
   };
   const handleArchiveIssue = async () => {
     const current = capture();
-    if (!isOpen || !current() || sending.current) return;
-    sending.current = true;
-    setIsArchiving(true);
+    if (!isOpen || !current()) return;
     await followInSession(async () => onSubmit(), {
       done: () => {
         if (!current()) return;
@@ -87,10 +85,6 @@ function ArchiveConfirmation({
       },
       failed: refusedChange(snapshot.id, current),
     });
-    if (current()) {
-      sending.current = false;
-      setIsArchiving(false);
-    }
   };
   return (
     <ModalCore
@@ -108,7 +102,7 @@ function ArchiveConfirmation({
           <Button variant="secondary" size="lg" disabled={isArchiving} onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button variant="primary" size="lg" onClick={() => void handleArchiveIssue()} loading={isArchiving}>
+          <Button variant="primary" size="lg" onClick={() => void send(handleArchiveIssue)} loading={isArchiving}>
             {isArchiving ? t("common.archiving") : t("common.archive")}
           </Button>
         </div>

@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { useRef, useState } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import type { Webhook } from "@nerve/api-client";
@@ -14,6 +13,7 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { useWebhooks } from "@/hooks/store/use-webhooks";
 import { useUser } from "@/hooks/store/user";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
+import { useSending } from "@/hooks/use-sending";
 // lib
 import { followInSession } from "@/lib/in-session";
 // local imports
@@ -36,16 +36,12 @@ export const WebhookPingButton = observer(function WebhookPingButton(props: Prop
   const { pingWebhook } = useWebhooks();
   const { data: user } = useUser();
   const toastRefusal = useRefusalToast();
-  const [busy, setBusy] = useState(false);
-  const out = useRef(false);
+  const { sending, send } = useSending();
 
-  const ping = async () => {
-    if (out.current) return;
-    out.current = true;
-    setBusy(true);
+  const ping = () => {
     // the log, and the record of this test delivery in it, are the owner's alone (M8 design 3.7)
     const owner = ownedBy(webhook, user?.id);
-    await followInSession(() => pingWebhook(webhook.id), {
+    return followInSession(() => pingWebhook(webhook.id), {
       done: () =>
         setToast({
           type: TOAST_TYPE.SUCCESS,
@@ -58,12 +54,10 @@ export const WebhookPingButton = observer(function WebhookPingButton(props: Prop
         }),
       failed: (error) => toastRefusal(error),
     });
-    out.current = false;
-    setBusy(false);
   };
 
   return (
-    <Button variant="secondary" disabled={busy} onClick={() => void ping()}>
+    <Button variant="secondary" disabled={sending} onClick={() => void send(ping)}>
       {t("workspace_settings.settings.webhooks.ping.action")}
     </Button>
   );
