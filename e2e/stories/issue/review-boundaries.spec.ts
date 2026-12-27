@@ -290,7 +290,10 @@ for (const language of ["en", "zh-CN"] as const) {
     await descriptionEditorMounted(page, issue);
     const path = `/api/v0/issues/${issue.id}/reactions/128077-65039`;
     expect((await answerTo(page, "DELETE", path, () => reaction.click())).status()).toBe(204);
-    await expect(page.getByRole("button", { name: "👍\uFE0F 5", exact: true })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("button", { name: "👍\uFE0F 5", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
     // A real copy action supplies a toast; only the clipboard boundary is substituted.
     await page.evaluate(() =>
       Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => {} } })
