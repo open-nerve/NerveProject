@@ -35,7 +35,8 @@ export class DetailResource<V> implements DetailRegistration {
   loading = false;
   constructor(
     private readonly root: IssueRootStore,
-    readonly scope: DetailScope
+    readonly scope: DetailScope,
+    private readonly onDispose?: () => void
   ) {
     this.scope = Object.freeze({ ...scope, projectIDs: Object.freeze([...new Set(scope.projectIDs)].toSorted()) });
     makeObservable<DetailResource<V>, "lifetime" | "disposed">(this, {
@@ -204,6 +205,7 @@ export class DetailResource<V> implements DetailRegistration {
     this.invalidate();
     runInAction(() => {
       this.disposed = true;
+      this.onDispose?.();
     });
     this.unregister();
   }

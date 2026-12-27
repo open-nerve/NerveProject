@@ -37,6 +37,10 @@ export class IssueWrites {
     this.confirmation = new IssueWriteConfirmation(root);
     this.intakeRoute = new IssueWriteIntake(root);
   }
+  /** Whether a change is out, or waits for its turn, or reads again what it has changed. */
+  get busy(): boolean {
+    return this.root.unanswered.saving || this.queues.size > 0;
+  }
   /** Keeps a read that arrived while a write to its issue is out, for that write's confirmation; false if none is out. */
   observePendingRead(after: Issue): boolean {
     return this.confirmation.observePendingRead(after);

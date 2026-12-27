@@ -54,7 +54,8 @@ import type { PagePart } from "@/lib/paged-groups";
 import type { IssueListBinding } from "./helpers/issue-list-binding";
 import { ListCatalog } from "./helpers/issue-list-catalog";
 import { PermissionReads } from "./permission-reads";
-import type { DetailRegistration } from "./issue-details/resource";
+import { DetailResource, type DetailRegistration } from "./issue-details/resource";
+import { IssueRetention } from "./issue-retention";
 import { IssueDetailService } from "@/services/issue/issue-detail.service";
 import { IssueCommentService } from "@/services/issue/issue_comment.service";
 import { WorkspaceDraftService } from "@/services/issue/workspace_draft.service";
@@ -170,6 +171,8 @@ export class IssueRootStore {
   readonly unanswered = new UnansweredChanges();
   /** This generation's writes: the queues, the writes in flight, the confirmation and the commands (P6b R1). */
   readonly writes = new IssueWrites(this);
+  /** Which of the work items read are still held. */
+  readonly retention = new IssueRetention(this);
   /** The lists registered in this generation, read by the writes; never a second copy. */
   get registeredLists(): ReadonlySet<IssueListBinding> {
     return this.lists;
@@ -266,6 +269,15 @@ export class IssueRootStore {
     return () => {
       this.lists.delete(list);
     };
+  }
+  /** What hangs on the work items (their comments, links, relations and so on), by work item. */
+  resourcesByIssue(): Map<string, DetailResource<unknown>[]> {
+    const found = new Map<string, DetailResource<unknown>[]>();
+    for (const resource of this.resources) {
+      const issueID = resource instanceof DetailResource ? resource.scope.issueID : undefined;
+      if (issueID) found.set(issueID, [...(found.get(issueID) ?? []), resource as DetailResource<unknown>]);
+    }
+    return found;
   }
   registerResource(resource: DetailRegistration): () => void {
     this.assertActive();
