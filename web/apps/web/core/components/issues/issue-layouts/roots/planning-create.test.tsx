@@ -12,8 +12,9 @@ import { act, createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Issue, Project } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import { CycleIssuesHeader } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/header";
-import { ModuleIssuesHeader } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/header";
+import { PlanningPageHeader } from "@/components/issues/issue-layouts/planning-page-header";
+import { CYCLE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/chrome";
+import { MODULE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/chrome";
 import { WorkItemLevelModals } from "@/components/modals/work-item-level";
 import type { PlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { json } from "@/lib/auth/fake-nerve";
@@ -98,12 +99,12 @@ const pages: Record<
 > = {
   [CYCLE]: {
     params: { cycleId: C1 },
-    header: <CycleIssuesHeader workspaceSlug="ws" projectId="A" cycleId={C1} />,
+    header: <PlanningPageHeader chrome={CYCLE_PAGE} workspaceSlug="ws" projectId="A" entityId={C1} />,
     preferences: cyclePreferencesOf,
   },
   [MODULE]: {
     params: { moduleId: M1 },
-    header: <ModuleIssuesHeader workspaceSlug="ws" projectId="A" moduleId={M1} />,
+    header: <PlanningPageHeader chrome={MODULE_PAGE} workspaceSlug="ws" projectId="A" entityId={M1} />,
     preferences: modulePreferencesOf,
   },
 };

@@ -10,7 +10,8 @@ import { act, createElement, type ComponentProps, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import { CycleIssuesHeader } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/header";
+import { PlanningPageHeader } from "@/components/issues/issue-layouts/planning-page-header";
+import { CYCLE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/chrome";
 import { WorkItemLevelModals } from "@/components/modals/work-item-level";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -94,7 +95,7 @@ afterEach(async () => page.close());
 const around = (
   <>
     <div data-header>
-      <CycleIssuesHeader workspaceSlug="ws" projectId="A" cycleId={C1} />
+      <PlanningPageHeader chrome={CYCLE_PAGE} workspaceSlug="ws" projectId="A" entityId={C1} />
     </div>
     <WorkItemLevelModals workItemIdentifier={undefined} />
   </>
