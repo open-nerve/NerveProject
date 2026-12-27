@@ -392,6 +392,15 @@ it("an address that ran out is read again beside one still good, and once that r
   expect(queries(members)).toHaveLength(2);
   expect(shown("u-carol")).toBe("/static/carol");
 });
+it("once the scope's first read fails, images mounted later ask for nothing by themselves", async () => {
+  const members = sourceOf("member");
+  await renderMembers("u-bob");
+  await act(async () => queries(members)[0]!.answer(problem(503, "server_busy")));
+  await renderMembers("u-bob", "u-carol");
+  await act(async () => vi.advanceTimersByTimeAsync(5_000));
+  expect(shown("u-bob")).toBeUndefined();
+  expect(queries(members)).toHaveLength(1);
+});
 it("a read sent before the permission was lost and restored does not prove the restored scope", async () => {
   const members = sourceOf("member");
   await renderMembers("u-bob");
