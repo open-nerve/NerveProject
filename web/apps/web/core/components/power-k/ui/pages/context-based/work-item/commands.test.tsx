@@ -343,7 +343,16 @@ const overlays: [string, string, () => ReactElement][] = [
     "a confirmation",
     "dialog",
     () => (
-      <AlertModalCore isOpen title="Delete" content="" isSubmitting={false} handleClose={noop} handleSubmit={noop} />
+      <AlertModalCore
+        isOpen
+        title="Delete"
+        content=""
+        isSubmitting={false}
+        handleClose={noop}
+        handleSubmit={noop}
+        primaryButtonText={{ default: "Delete", loading: "Deleting" }}
+        secondaryButtonText="Cancel"
+      />
     ),
   ],
   [

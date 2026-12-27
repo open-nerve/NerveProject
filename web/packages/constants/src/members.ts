@@ -30,50 +30,50 @@ export const MEMBER_PROPERTY_DETAILS: {
   [key in keyof IProjectMemberDisplayProperties]: {
     i18n_title: string;
     ascendingOrderKey: TMemberOrderByOptions;
-    ascendingOrderTitle: string;
+    i18n_ascending_title: string;
     descendingOrderKey: TMemberOrderByOptions;
-    descendingOrderTitle: string;
+    i18n_descending_title: string;
     isSortingAllowed: boolean;
   };
 } = {
   full_name: {
     i18n_title: "project_members.full_name",
     ascendingOrderKey: "full_name",
-    ascendingOrderTitle: "A",
+    i18n_ascending_title: "common.sort.ends.a",
     descendingOrderKey: "-full_name",
-    descendingOrderTitle: "Z",
+    i18n_descending_title: "common.sort.ends.z",
     isSortingAllowed: true,
   },
   display_name: {
     i18n_title: "project_members.display_name",
     ascendingOrderKey: "display_name",
-    ascendingOrderTitle: "A",
+    i18n_ascending_title: "common.sort.ends.a",
     descendingOrderKey: "-display_name",
-    descendingOrderTitle: "Z",
+    i18n_descending_title: "common.sort.ends.z",
     isSortingAllowed: true,
   },
   email: {
     i18n_title: "project_members.email",
     ascendingOrderKey: "email",
-    ascendingOrderTitle: "A",
+    i18n_ascending_title: "common.sort.ends.a",
     descendingOrderKey: "-email",
-    descendingOrderTitle: "Z",
+    i18n_descending_title: "common.sort.ends.z",
     isSortingAllowed: true,
   },
   joining_date: {
     i18n_title: "project_members.joining_date",
     ascendingOrderKey: "joining_date",
-    ascendingOrderTitle: "Old",
+    i18n_ascending_title: "common.sort.ends.old",
     descendingOrderKey: "-joining_date",
-    descendingOrderTitle: "New",
+    i18n_descending_title: "common.sort.ends.new",
     isSortingAllowed: true,
   },
   role: {
     i18n_title: "project_members.role",
     ascendingOrderKey: "role",
-    ascendingOrderTitle: "Guest",
+    i18n_ascending_title: "role_details.guest.title",
     descendingOrderKey: "-role",
-    descendingOrderTitle: "Admin",
+    i18n_descending_title: "role_details.admin.title",
     isSortingAllowed: true,
   },
 };

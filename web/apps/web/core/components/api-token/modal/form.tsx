@@ -66,7 +66,7 @@ export function CreateApiTokenForm(props: Props) {
     watch,
   } = useForm<TFormValues>({ defaultValues, shouldFocusError: false });
   // hooks
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const toastRefusal = useRefusalToast();
   // the first field refused takes the focus once its message shows (useRefusedFocus), not react-hook-form's before
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
@@ -215,7 +215,7 @@ export function CreateApiTokenForm(props: Props) {
               {!neverExpires && expiresAt && (
                 <span className="text-11 text-placeholder">
                   {t("account_settings.api_tokens.expires_at", {
-                    date: renderFormattedDate(expiresAt),
+                    date: renderFormattedDate(expiresAt, language),
                     time: renderFormattedTime(expiresAt),
                   })}
                 </span>

@@ -6,6 +6,7 @@
 
 import { Command } from "cmdk";
 import { observer } from "mobx-react";
+import { useTranslation } from "@nerve/i18n";
 
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 import { ProfileAvatar } from "@/components/assets/profile-image";
@@ -14,25 +15,37 @@ import { useFormerMembers } from "@/components/dropdowns/member/listed-members";
 import { useMember } from "@/hooks/store/use-member";
 // local imports
 import { PowerKModalCommandItem } from "../ui/modal/command-item";
+import { PowerKDirectoryRead } from "./directory-read";
+import { PowerKMenuEmptyState } from "./empty-state";
 
 type Props = {
   handleSelect: (assigneeId: string) => void;
+  /** The project whose members they are, which the menu reads while they are not read. */
+  projectId: string;
   /** The project's members, null while they are not read. */
   userIds: string[] | null;
   value: string[];
 };
 
 export const PowerKMembersMenu = observer(function PowerKMembersMenu(props: Props) {
-  const { handleSelect, userIds, value } = props;
+  const { handleSelect, projectId, userIds, value } = props;
+  const { t } = useTranslation();
   const imageWorkspace = useRouteWorkspace();
   // store hooks
-  const { getUserDetails } = useMember();
+  const {
+    getUserDetails,
+    project: { fetchProjectMembers },
+  } = useMember();
   // the menu is on the page only while its list is open
   const { former, takenOff } = useFormerMembers(userIds, value, true);
 
+  if (!userIds)
+    return <PowerKDirectoryRead directory="PROJECT_MEMBERS" projectId={projectId} fetch={fetchProjectMembers} />;
+  if (userIds.length + former.length === 0) return <PowerKMenuEmptyState emptyText={t("power_k.menus.no_members")} />;
+
   return (
     <Command.Group>
-      {[...(userIds ?? []), ...former].map((memberId) => {
+      {[...userIds, ...former].map((memberId) => {
         const memberDetails = getUserDetails(memberId);
         const isSelected = value.includes(memberId);
         const isTakenOff = takenOff.includes(memberId);

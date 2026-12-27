@@ -5,31 +5,19 @@
  */
 
 import { observer } from "mobx-react";
-// helpers
-import { getValidKeysFromObject } from "@nerve/utils";
+import { Link } from "react-router";
+import { Tooltip } from "@makeplane/propel/components/tooltip";
+// nerve imports
+import { useTranslation } from "@nerve/i18n";
+import { calculateTimeAgo, renderFormattedDate, renderFormattedTime } from "@nerve/utils";
+// components
+import { Translated } from "@/components/common/translated";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { ISSUE_RELATION_OPTIONS } from "@/components/relations";
-// local components
-import {
-  IssueDefaultActivity,
-  IssueNameActivity,
-  IssueDescriptionActivity,
-  IssueStateActivity,
-  IssueAssigneeActivity,
-  IssuePriorityActivity,
-  IssueParentActivity,
-  IssueRelationActivity,
-  IssueStartDateActivity,
-  IssueTargetDateActivity,
-  IssueCycleActivity,
-  IssueModuleActivity,
-  IssueLabelActivity,
-  IssueLinkActivity,
-  IssueAttachmentActivity,
-  IssueArchivedAtActivity,
-  IssueInboxActivity,
-} from "./actions";
+import { useActorName } from "@/hooks/use-actor-name";
+import { usePlatformOS } from "@/hooks/use-platform-os";
+// local imports
+import { sentenceOf } from "./sentences";
 
 type TIssueActivityItem = {
   activityId: string;
@@ -38,53 +26,59 @@ type TIssueActivityItem = {
   ends: "top" | "bottom" | undefined;
 };
 
+/** A row of a work item's activity: who did what (sentenceOf), and how long ago; nothing for a field it does not know. */
 export const IssueActivityItem = observer(function IssueActivityItem(props: TIssueActivityItem) {
   const { activityId, issueId, workspaceSlug, ends } = props;
   // hooks
+  const translation = useTranslation();
   const {
     activity: { getActivityById },
   } = useIssueDetail();
-  const activityRelations = getValidKeysFromObject(ISSUE_RELATION_OPTIONS);
+  const { isMobile } = usePlatformOS();
+  // derived values
+  const { t, language } = translation;
+  const activity = getActivityById(issueId, activityId);
+  const sentence = activity && sentenceOf(activity, { ...translation, workspaceSlug });
+  if (!sentence) return null;
 
-  const componentDefaultProps = { activityId, issueId, workspaceSlug, ends };
+  return (
+    <div
+      className={`relative flex items-center gap-3 text-caption-sm-regular ${
+        ends === "top" ? `pb-2` : ends === "bottom" ? `pt-2` : `py-2`
+      }`}
+    >
+      <div className="absolute top-0 bottom-0 left-[13px] w-px bg-layer-3" aria-hidden />
+      <div className="z-[4] flex h-7 w-7 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-subtle bg-layer-2 text-secondary shadow-raised-100">
+        {sentence.icon}
+      </div>
+      <div className="w-full truncate text-secondary">
+        <span>
+          <Translated
+            i18nKey={sentence.i18nKey}
+            values={{ ...sentence.values, actor: <Actor actorId={activity.actor_id} workspaceSlug={workspaceSlug} /> }}
+          />
+        </span>{" "}
+        <Tooltip
+          disabled={isMobile}
+          label={t("issue.activity.moment", {
+            date: renderFormattedDate(activity.created_at, language),
+            time: renderFormattedTime(activity.created_at),
+          })}
+        >
+          <span className="whitespace-nowrap text-tertiary">{calculateTimeAgo(activity.created_at, language)}</span>
+        </Tooltip>
+      </div>
+    </div>
+  );
+});
 
-  const activityField = getActivityById(issueId, activityId)?.field;
-  switch (activityField) {
-    case null: // default issue creation
-      return <IssueDefaultActivity {...componentDefaultProps} />;
-    case "state":
-      return <IssueStateActivity {...componentDefaultProps} showIssue={false} />;
-    case "name":
-      return <IssueNameActivity {...componentDefaultProps} />;
-    case "description":
-      return <IssueDescriptionActivity {...componentDefaultProps} showIssue={false} />;
-    case "assignees":
-      return <IssueAssigneeActivity {...componentDefaultProps} showIssue={false} />;
-    case "priority":
-      return <IssuePriorityActivity {...componentDefaultProps} showIssue={false} />;
-    case "parent":
-      return <IssueParentActivity {...componentDefaultProps} showIssue={false} />;
-    case activityRelations.find((field) => field === activityField):
-      return <IssueRelationActivity {...componentDefaultProps} />;
-    case "start_date":
-      return <IssueStartDateActivity {...componentDefaultProps} showIssue={false} />;
-    case "target_date":
-      return <IssueTargetDateActivity {...componentDefaultProps} showIssue={false} />;
-    case "cycles":
-      return <IssueCycleActivity {...componentDefaultProps} />;
-    case "modules":
-      return <IssueModuleActivity {...componentDefaultProps} />;
-    case "labels":
-      return <IssueLabelActivity {...componentDefaultProps} showIssue={false} />;
-    case "link":
-      return <IssueLinkActivity {...componentDefaultProps} showIssue={false} />;
-    case "attachment":
-      return <IssueAttachmentActivity {...componentDefaultProps} showIssue={false} />;
-    case "archived_at":
-      return <IssueArchivedAtActivity {...componentDefaultProps} />;
-    case "intake":
-      return <IssueInboxActivity {...componentDefaultProps} />;
-    default:
-      return null;
-  }
+/** Who did it, as useActorName shows him (P4 spec R22): a member links to his profile. */
+const Actor = observer(function Actor({ actorId, workspaceSlug }: { actorId: string | null; workspaceSlug: string }) {
+  const actor = useActorName(actorId);
+  if (!actor.member) return <span className="font-medium text-primary">{actor.name}</span>;
+  return (
+    <Link to={`/${workspaceSlug}/profile/${actorId}`} className="font-medium text-primary hover:underline">
+      {actor.name}
+    </Link>
+  );
 });

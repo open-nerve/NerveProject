@@ -25,7 +25,7 @@ export const useMemberColumns = (workspaceSlug: string) => {
   const {
     workspace: { getFilters, updateFilters },
   } = useMember();
-  const { t } = useTranslation();
+  const { language } = useTranslation();
 
   // derived values
   const filters = getFilters(workspaceSlug);
@@ -41,9 +41,7 @@ export const useMemberColumns = (workspaceSlug: string) => {
 
   const columns = [
     {
-      key: "Full name",
-      content: t("workspace_settings.settings.members.details.full_name"),
-      thClassName: "text-left",
+      key: "full_name",
       thRender: () => (
         <MemberHeaderColumn
           property="full_name"
@@ -63,8 +61,7 @@ export const useMemberColumns = (workspaceSlug: string) => {
     },
 
     {
-      key: "Display name",
-      content: t("workspace_settings.settings.members.details.display_name"),
+      key: "display_name",
       tdRender: (rowData: WorkspaceMember) => (
         <div className={`w-32 ${isSuspended(rowData) ? "text-placeholder" : ""}`}>{rowData.member.display_name}</div>
       ),
@@ -78,8 +75,7 @@ export const useMemberColumns = (workspaceSlug: string) => {
     },
 
     {
-      key: "Email address",
-      content: t("workspace_settings.settings.members.details.email_address"),
+      key: "email",
       tdRender: (rowData: WorkspaceMember) => (
         <div className={`w-48 truncate ${isSuspended(rowData) ? "text-placeholder" : ""}`}>{rowData.member.email}</div>
       ),
@@ -93,8 +89,7 @@ export const useMemberColumns = (workspaceSlug: string) => {
     },
 
     {
-      key: "Account type",
-      content: t("workspace_settings.settings.members.details.account_type"),
+      key: "role",
       thRender: () => (
         <MemberHeaderColumn
           property="role"
@@ -106,10 +101,9 @@ export const useMemberColumns = (workspaceSlug: string) => {
     },
 
     {
-      key: "Joining date",
-      content: t("workspace_settings.settings.members.details.joining_date"),
+      key: "joining_date",
       tdRender: (rowData: WorkspaceMember) =>
-        isSuspended(rowData) ? null : <div>{renderFormattedDate(rowData.created_at)}</div>,
+        isSuspended(rowData) ? null : <div>{renderFormattedDate(rowData.created_at, language)}</div>,
       thRender: () => (
         <MemberHeaderColumn
           property="joining_date"

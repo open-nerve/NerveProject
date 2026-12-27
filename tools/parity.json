@@ -240,7 +240,7 @@
       "id": "S7",
       "class": "ui",
       "source": "M3 收尾加的冒烟（`1c7ed38a`）",
-      "why": "纯界面：语言是中文的管理员看到中文的页面与弹窗（翻译）；不计入分母（M8 P6 spec R2）；页面版 10 条在 `e2e/stories/smoke/s7-chinese.spec.ts`、`s7-chinese-project.spec.ts`、`s7-chinese-editor.spec.ts`"
+      "why": "纯界面：语言是中文的管理员看到中文的页面与弹窗（翻译）；不计入分母（M8 P6 spec R2）；页面版 12 条在 `e2e/stories/smoke/s7-chinese.spec.ts`、`s7-chinese-project.spec.ts`、`s7-chinese-editor.spec.ts`、`s7-chinese-pages.spec.ts`"
     },
     {
       "id": "S8",

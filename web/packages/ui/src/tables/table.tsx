@@ -29,7 +29,7 @@ export function Table<T>(props: TTableData<T>) {
         <tr className={cn("divide-x divide-subtle text-13 text-primary", tHeadTrClassName)}>
           {columns.map((column) => (
             <th key={column.key} className={cn("px-2.5 py-2", thClassName)}>
-              {(column?.thRender && column?.thRender()) || column.content}
+              {column.thRender()}
             </th>
           ))}
         </tr>

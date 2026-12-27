@@ -52,6 +52,8 @@ export function PowerKModalHeader(props: Props) {
         />
         {searchTerm && (
           <button
+            type="button"
+            aria-label={t("common.search.clear")}
             onClick={() => onSearchChange("")}
             className="flex-shrink-0 rounded-sm p-1 text-placeholder hover:bg-layer-1 hover:text-secondary"
           >

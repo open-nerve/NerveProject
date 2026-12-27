@@ -90,7 +90,7 @@ describe("DeleteProjectModal", () => {
   });
 
   it("deletes the project once its name and the words are typed; its own page gives way to the projects", async () => {
-    const onClose = await confirm("Web", "delete my project");
+    const onClose = await confirm("Web", "project_dialogs.delete.confirmation");
     expect(store.deleteProject.mock.calls).toEqual([[web]]);
     expect([onClose.mock.calls.length, navigate.mock.calls]).toEqual([1, [["/acme/projects"]]]);
     expect(toasts).toEqual([deleted]);
@@ -101,14 +101,14 @@ describe("DeleteProjectModal", () => {
     { page: "another project's", projectId: "p-ops" },
   ])("stays on a page that is not the project's, $page, and says so", async ({ projectId }) => {
     params.projectId = projectId;
-    const onClose = await confirm("Web", "delete my project");
+    const onClose = await confirm("Web", "project_dialogs.delete.confirmation");
     expect(store.deleteProject.mock.calls).toEqual([[web]]);
     expect([onClose.mock.calls.length, navigate.mock.calls]).toEqual([1, []]);
     expect(toasts).toEqual([deleted]);
   });
 
   it.each([
-    { typed: "another name", name: "Web app", words: "delete my project" },
+    { typed: "another name", name: "Web app", words: "project_dialogs.delete.confirmation" },
     { typed: "other words", name: "Web", words: "delete it" },
   ])("deletes nothing when the form has $typed", async ({ name, words }) => {
     const onClose = await confirm(name, words);
@@ -117,7 +117,7 @@ describe("DeleteProjectModal", () => {
 
   it("shows nerve's reason when it refuses, and stays", async () => {
     store.deleteProject.mockRejectedValueOnce(refusal(403, "forbidden"));
-    const onClose = await confirm("Web", "delete my project");
+    const onClose = await confirm("Web", "project_dialogs.delete.confirmation");
     expect([onClose.mock.calls, navigate.mock.calls]).toEqual([[], []]);
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.forbidden" }]);
   });
@@ -127,7 +127,7 @@ describe("DeleteProjectModal", () => {
     async ({ settle }) => {
       const deletion = heldChange<undefined>();
       store.deleteProject.mockReturnValueOnce(deletion.sent);
-      const submitted = confirm("Web", "delete my project");
+      const submitted = confirm("Web", "project_dialogs.delete.confirmation");
       await vi.waitFor(() => expect(store.deleteProject).toHaveBeenCalledTimes(1));
       switchAccount();
       settle(deletion);

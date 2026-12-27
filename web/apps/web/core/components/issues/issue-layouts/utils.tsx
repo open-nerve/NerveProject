@@ -24,13 +24,7 @@ export const HIGHLIGHT_CLASS = "highlight";
 export const isWorkspaceLevel = (type: EIssuesStoreType) =>
   [EIssuesStoreType.PROFILE, EIssuesStoreType.WORKSPACE_DRAFT].includes(type);
 
-/**
- * Returns Sort order of the issue block at the position of drop
- * @param destinationIssues
- * @param destinationIssueId
- * @param getIssueById
- * @returns
- */
+/** The DOM id of a work item's row or card in one of the groups it is in: what a drop highlights. */
 export const getIssueBlockId = (issueId: string | undefined, groupId: string | undefined, subGroupId?: string) =>
   `issue_${issueId}_${groupId}_${subGroupId}`;
 

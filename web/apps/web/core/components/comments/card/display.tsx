@@ -19,6 +19,7 @@ import { useTranslation } from "@nerve/i18n";
 import type { TCommentsOperations } from "@nerve/types";
 import { calculateTimeAgo, cn, renderFormattedDate, renderFormattedTime } from "@nerve/utils";
 // components
+import { Translated } from "@/components/common/translated";
 import { LiteTextEditor } from "@/components/editor/lite-text";
 import { useCommentView } from "../use-comment-content";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
@@ -56,7 +57,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
     setIsEditing,
     renderQuickActions,
   } = props;
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const view = useCommentView(workspaceSlug, projectId, comment.issue_id, comment.id);
   const images = useEditorAssets(view, true);
   const editorRef = useRef<EditorRefApi>(null);
@@ -106,6 +107,23 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
     await sends.press(comment.id, emoji, () => activityOperations.react(comment.id, emoji, userReactions));
   };
 
+  const timeAgo = calculateTimeAgo(comment.created_at, language);
+  const ago = (
+    <Tooltip
+      label={t("issue.comments.moment", {
+        date: renderFormattedDate(comment.created_at, language),
+        time: renderFormattedTime(comment.created_at),
+      })}
+      side="bottom"
+      layout="single"
+      delay={200}
+    >
+      <span className="text-tertiary">
+        {comment.edited_at ? t("issue.comments.edited", { ago: timeAgo }) : timeAgo}
+      </span>
+    </Tooltip>
+  );
+
   return (
     <div className="relative flex flex-col gap-2">
       <div className="relative mb-3 flex w-full items-center gap-2">
@@ -118,18 +136,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
         <div className="flex flex-1 flex-wrap items-center gap-1">
           <div className="text-caption-sm-medium">{displayName}</div>
           <div className="text-caption-sm-regular text-tertiary">
-            commented{" "}
-            <Tooltip
-              label={`${renderFormattedDate(comment.created_at)} at ${renderFormattedTime(comment.created_at)}`}
-              side="bottom"
-              layout="single"
-              delay={200}
-            >
-              <span className="text-tertiary">
-                {calculateTimeAgo(comment.created_at)}
-                {comment.edited_at && " (edited)"}
-              </span>
-            </Tooltip>
+            <Translated i18nKey="issue.comments.commented" values={{ ago }} />
           </div>
         </div>
         {!disabled && (

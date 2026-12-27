@@ -37,7 +37,7 @@ const ACTION = "grid place-items-center rounded-sm p-1 text-secondary hover:bg-l
 export const ModuleLinkItem = observer(function ModuleLinkItem(props: Props) {
   const { link, editable, removing, onEdit, onRemove } = props;
   // nerve hooks
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   // store hooks
   const { getUserDetails } = useMember();
   // hooks
@@ -48,7 +48,7 @@ export const ModuleLinkItem = observer(function ModuleLinkItem(props: Props) {
   const Icon = getIconForLink(link.url);
   const name = link.title || link.metadata.title || link.url;
   const adder = link.created_by_id === null ? undefined : getUserDetails(link.created_by_id);
-  const ago = calculateTimeAgo(link.created_at);
+  const ago = calculateTimeAgo(link.created_at, language);
 
   return (
     <li className="relative flex flex-col rounded-md bg-layer-3 p-2.5">

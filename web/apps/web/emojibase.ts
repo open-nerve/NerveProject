@@ -9,8 +9,32 @@ import type { Plugin } from "vite";
 
 const require = createRequire(import.meta.url);
 
-/** The emoji picker's data: its emoji, and the names of their groups, in the one locale it reads (frimousse's en). */
-const FILES = ["en/data.json", "en/messages.json"];
+/** The text of a file of emojibase-data, by its path there. */
+const read = (file: string) => readFileSync(require.resolve(`emojibase-data/${file}`), "utf8");
+
+type Emoji = { hexcode: string; label: string; tags?: string[] };
+
+/** The emoji by their Chinese names, found by their English ones and those' tags too. */
+function chineseEmoji(): string {
+  const english = new Map((JSON.parse(read("en/data.json")) as Emoji[]).map((emoji) => [emoji.hexcode, emoji]));
+  const chinese = JSON.parse(read("zh/data.json")) as Emoji[];
+  for (const emoji of chinese) {
+    const { label, tags = [] } = english.get(emoji.hexcode) ?? emoji;
+    emoji.tags = [...(emoji.tags ?? []), label, ...tags];
+  }
+  return JSON.stringify(chinese);
+}
+
+/**
+ * The emoji picker's data in each of its languages (frimousse's locales): the emoji, and the names of their groups and
+ * skin tones. Those are English in both: they are what the picker knows a group and a tone by, to name it itself.
+ */
+const FILES: Record<string, () => string> = {
+  "en/data.json": () => read("en/data.json"),
+  "en/messages.json": () => read("en/messages.json"),
+  "zh/data.json": chineseEmoji,
+  "zh/messages.json": () => read("en/messages.json"),
+};
 
 /**
  * The version of emojibase-data installed for the web app, as its own package.json names it; the catalog in
@@ -38,9 +62,9 @@ export const emojibaseUrl = `/assets/emojibase/${installedVersion()}`;
 
 /** The picker's data files, each as the build writes it: its name under the client's build, and what it holds. */
 export function emojibaseFiles(): { fileName: string; source: string }[] {
-  return FILES.map((file) => ({
+  return Object.entries(FILES).map(([file, source]) => ({
     fileName: `${emojibaseUrl.slice(1)}/${file}`,
-    source: readFileSync(require.resolve(`emojibase-data/${file}`), "utf8"),
+    source: source(),
   }));
 }
 

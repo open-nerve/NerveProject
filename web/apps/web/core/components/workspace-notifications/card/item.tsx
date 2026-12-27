@@ -112,12 +112,12 @@ export const NotificationItem = observer(function NotificationItem({ notificatio
               <span className="flex flex-shrink-0 items-center gap-x-1 text-tertiary">
                 <ClockOutline className="h-4 w-4" />
                 {t("notification.card.till", {
-                  date: renderFormattedDate(new Date(till)),
+                  date: renderFormattedDate(new Date(till), language),
                   time: timeLabel(new Date(till), language),
                 })}
               </span>
             ) : (
-              <span className="flex-shrink-0 text-tertiary">{calculateTimeAgo(notification.created_at)}</span>
+              <span className="flex-shrink-0 text-tertiary">{calculateTimeAgo(notification.created_at, language)}</span>
             )}
           </span>
         </span>

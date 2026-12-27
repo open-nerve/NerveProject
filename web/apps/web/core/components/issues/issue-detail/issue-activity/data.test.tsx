@@ -17,7 +17,7 @@ const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
 vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => binding.tab!.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => ({ getLabelById: () => undefined }) }));
@@ -80,7 +80,7 @@ it("native creation with nullable fields renders without invented source details
   await loaded({ ...issueActivityOf("a"), field: null, verb: "created", old_value: null, new_value: null });
   await render(<IssueActivityItem workspaceSlug="ws" issueId="x" activityId="a" ends={undefined} />);
   expect(container.textContent).toContain("Actor");
-  expect(container.textContent).toContain("created the work item");
+  expect(container.textContent).toContain("issue.activity.created");
   expect(container.textContent).not.toContain("undefined");
 });
 function Activity() {

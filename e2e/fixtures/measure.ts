@@ -23,7 +23,7 @@ const root = path.resolve(import.meta.dirname, "../..");
 /** The web app's build, which the image embeds; not there on runtime-release, which builds nothing (re-124 o5). */
 const buildDir = path.join(root, "web/apps/web/build/client");
 /** The emoji picker's data under the path the build writes it at (FILES of web/apps/web/emojibase.ts). */
-const emojiFiles = ["en/data.json", "en/messages.json"];
+const emojiFiles = ["en/data.json", "en/messages.json", "zh/data.json", "zh/messages.json"];
 /** What README's compose.override.yaml adds to nerve's environment while it is measured. */
 const override: Record<string, string> = { GODEBUG: "gctrace=1" };
 /** ⑤'s requests of each class, one at a time (re-123 I5): within the anonymous bucket's burst of 100. */

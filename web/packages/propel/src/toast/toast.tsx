@@ -23,7 +23,7 @@ export enum TOAST_TYPE {
 type SetToastProps =
   | {
       type: TOAST_TYPE.LOADING;
-      title?: string;
+      title: string;
     }
   | {
       type: Exclude<TOAST_TYPE, TOAST_TYPE.LOADING>;
@@ -43,7 +43,7 @@ type PromiseToastData<ToastData> = {
 };
 
 type PromiseToastOptions<ToastData> = {
-  loading?: string;
+  loading: string;
   success: PromiseToastData<ToastData>;
   error: PromiseToastData<ToastData>;
 };
@@ -192,9 +192,7 @@ function ToastRender({
           )}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <BaseToast.Title className="text-h6-medium text-primary">
-            {toastData.type === TOAST_TYPE.LOADING ? (toastData.title ?? "Loading...") : toastData.title}
-          </BaseToast.Title>
+          <BaseToast.Title className="text-h6-medium text-primary">{toastData.title}</BaseToast.Title>
           {toastData.type !== TOAST_TYPE.LOADING && toastData.message && (
             <BaseToast.Description className="text-body-xs-regular text-tertiary">
               {toastData.message}
@@ -263,7 +261,7 @@ export const setPromiseToast = <ToastData,>(
   const toasted = toastManager.promise(promise, {
     loading: {
       data: {
-        title: options.loading ?? "Loading...",
+        title: options.loading,
         type: TOAST_TYPE.LOADING,
         message: undefined,
         actionItems: undefined,

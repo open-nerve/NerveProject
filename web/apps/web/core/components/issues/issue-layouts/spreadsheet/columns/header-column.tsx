@@ -80,9 +80,9 @@ export function HeaderColumn(props: Props) {
         >
           <div className="flex items-center gap-2">
             <SortDescendingOutline className="h-3 w-3 stroke-[1.5]" />
-            <span>{propertyDetails.ascendingOrderTitle}</span>
+            <span>{t(propertyDetails.i18n_ascending_title)}</span>
             <ArrowNarrowRightOutline className="h-3 w-3" />
-            <span>{propertyDetails.descendingOrderTitle}</span>
+            <span>{t(propertyDetails.i18n_descending_title)}</span>
           </div>
 
           {selectedOrder === propertyDetails.ascendingOrderKey && <TickOutline className="h-3 w-3" />}
@@ -96,9 +96,9 @@ export function HeaderColumn(props: Props) {
         >
           <div className="flex items-center gap-2">
             <SortAscendingOutline className="h-3 w-3 stroke-[1.5]" />
-            <span>{propertyDetails.descendingOrderTitle}</span>
+            <span>{t(propertyDetails.i18n_descending_title)}</span>
             <ArrowNarrowRightOutline className="h-3 w-3" />
-            <span>{propertyDetails.ascendingOrderTitle}</span>
+            <span>{t(propertyDetails.i18n_ascending_title)}</span>
           </div>
 
           {selectedOrder === propertyDetails.descendingOrderKey && <TickOutline className="h-3 w-3" />}

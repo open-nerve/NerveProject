@@ -1,13 +1,21 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  calculateTimeAgo,
   findHowManyDaysLeft,
+  formatDateRange,
+  formatMonthRange,
   getDate,
   parseDateFilter,
   renderFormattedDate,
   renderFormattedDateWithoutYear,
   renderFormattedPayloadDate,
   renderFormattedTime,
+  renderLongDate,
+  renderMonth,
+  renderMonthName,
+  renderMonthStart,
+  renderWeekdayName,
 } from "./datetime";
 
 const ZONES = ["Asia/Shanghai", "UTC", "America/Los_Angeles"];
@@ -74,22 +82,83 @@ it.each([
 ])("tells the moment $moment in $zone by one clock, its date and its time", ({ zone, moment, day, date, time }) => {
   vi.stubEnv("TZ", zone);
   expect(getDate(moment)).toEqual(new Date(moment));
-  expect([renderFormattedDate(moment), renderFormattedTime(moment)]).toEqual([date, time]);
-  expect(renderFormattedDate(new Date(moment))).toBe(date);
-  expect(renderFormattedDateWithoutYear(moment)).toBe(date.slice(0, 6));
+  expect([renderFormattedDate(moment, "en"), renderFormattedTime(moment)]).toEqual([date, time]);
+  expect(renderFormattedDate(new Date(moment), "en")).toBe(date);
+  expect(renderFormattedDateWithoutYear(moment, "en")).toBe(date.slice(0, 6));
   expect(renderFormattedPayloadDate(moment)).toBe(day);
 });
 
 it.each(ZONES)("reads a calendar day as that day in %s", (zone) => {
   vi.stubEnv("TZ", zone);
   expect(getDate("2026-12-24")).toEqual(new Date(2026, 11, 24));
-  expect(renderFormattedDate("2026-12-24")).toBe("Dec 24, 2026");
-  expect(renderFormattedDateWithoutYear("2026-12-24")).toBe("Dec 24");
+  expect(renderFormattedDate("2026-12-24", "en")).toBe("Dec 24, 2026");
+  expect(renderFormattedDateWithoutYear("2026-12-24", "en")).toBe("Dec 24");
   expect(renderFormattedPayloadDate("2026-12-24")).toBe("2026-12-24");
 });
 
 it.each([null, undefined, "", "none"])("shows no date for %j", (text) => {
-  expect([renderFormattedDate(text), renderFormattedPayloadDate(text)]).toEqual([undefined, undefined]);
+  expect([renderFormattedDate(text, "en"), renderFormattedPayloadDate(text)]).toEqual([undefined, undefined]);
+});
+
+// What each of the page's languages writes; the English is what it has always been.
+describe("a date in the page's language", () => {
+  const day = (text: string) => getDate(text)!;
+
+  it.each([
+    ["en", "Dec 04, 2026", "Dec 04", "4 December, 2026"],
+    ["zh-CN", "2026年12月4日", "12月4日", "2026年12月4日"],
+  ])("writes a day, with its year, without, and as a heading, in %s", (language, withYear, withoutYear, heading) => {
+    expect(renderLongDate(day("2026-12-04"), language)).toBe(heading);
+    expect(renderFormattedDate("2026-12-04", language)).toBe(withYear);
+    expect(renderFormattedDateWithoutYear("2026-12-04", language)).toBe(withoutYear);
+  });
+
+  it.each([
+    ["en", ["Nov 04 - 28, 2026", "Nov 04 - Dec 06, 2026", "Dec 28, 2026 - Jan 04, 2027", "Nov 04, 2026"]],
+    ["zh-CN", ["2026年11月4日 - 28日", "2026年11月4日 - 12月6日", "2026年12月28日 - 2027年1月4日", "2026年11月4日"]],
+  ])("writes a range, what its two days share said once, in %s", (language, [month, year, apart, alone]) => {
+    expect(formatDateRange(day("2026-11-04"), day("2026-11-28"), language)).toBe(month);
+    expect(formatDateRange(day("2026-11-04"), day("2026-12-06"), language)).toBe(year);
+    expect(formatDateRange(day("2026-12-28"), day("2027-01-04"), language)).toBe(apart);
+    expect(formatDateRange(day("2026-11-04"), null, language)).toBe(alone);
+    expect(formatDateRange(undefined, day("2026-11-04"), language)).toBe(alone);
+    expect(formatDateRange(null, null, language)).toBe("");
+  });
+
+  it.each([
+    ["en", ["December 2026", "Nov - Dec 2026", "Dec 2026 - Jan 2027"]],
+    ["zh-CN", ["2026年12月", "2026年11月 - 12月", "2026年12月 - 2027年1月"]],
+  ])("writes a month, and the months of a week, in %s", (language, [month, year, apart]) => {
+    expect(renderMonth(day("2026-12-24"), language)).toBe(month);
+    expect(formatMonthRange(day("2026-12-06"), day("2026-12-12"), language)).toBe(month);
+    expect(formatMonthRange(day("2026-11-29"), day("2026-12-05"), language)).toBe(year);
+    expect(formatMonthRange(day("2026-12-27"), day("2027-01-02"), language)).toBe(apart);
+  });
+
+  it.each([
+    ["en", "Dec 1"],
+    ["zh-CN", "12月1日"],
+  ])("marks the first day of a month in %s", (language, said) => {
+    expect(renderMonthStart(day("2026-12-01"), language)).toBe(said);
+  });
+
+  it.each([
+    ["en", "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", "Sun Mon Tue Wed Thu Fri Sat"],
+    ["zh-CN", "1月 2月 3月 4月 5月 6月 7月 8月 9月 10月 11月 12月", "周日 周一 周二 周三 周四 周五 周六"],
+  ])("names the months from January and the days from Sunday, in %s", (language, months, days) => {
+    expect(Array.from({ length: 12 }, (_, month) => renderMonthName(month, language)).join(" ")).toBe(months);
+    expect(Array.from({ length: 7 }, (_, weekday) => renderWeekdayName(weekday, language)).join(" ")).toBe(days);
+  });
+
+  it.each([
+    ["en", ["less than a minute ago", "about 1 hour ago", "3 days ago"]],
+    ["zh-CN", ["不到 1 分钟前", "大约 1 小时前", "3 天前"]],
+  ])("says how long ago a moment was, in %s", (language, said) => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 24, 12) });
+    const moments = ["2026-12-24T11:59:50Z", "2026-12-24T11:00:00Z", "2026-12-21T12:00:00Z"];
+    expect(moments.map((at) => calculateTimeAgo(at, language))).toEqual(said);
+    expect(calculateTimeAgo(null, language)).toBe("");
+  });
 });
 
 /** nerve's text of a local time of December 2026. */

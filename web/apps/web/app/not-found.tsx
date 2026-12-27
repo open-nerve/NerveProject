@@ -5,24 +5,25 @@
  */
 
 import { Link } from "react-router";
+import { SITE_NAME } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // ui
 import { Button } from "@nerve/propel/button";
+// components
+import { PageHead } from "@/components/core/page-title";
 // images
 import Image404 from "@/app/assets/404.svg?url";
 // types
 import type { Route } from "./+types/not-found";
 
-export const meta: Route.MetaFunction = () => [
-  { title: "404 - Page Not Found" },
-  { name: "robots", content: "noindex, nofollow" },
-];
+export const meta: Route.MetaFunction = () => [{ title: SITE_NAME }, { name: "robots", content: "noindex, nofollow" }];
 
 function PageNotFound() {
   const { t } = useTranslation();
 
   return (
     <div className="h-full w-full overflow-hidden bg-surface-1">
+      <PageHead title={`404 - ${t("page_not_found.title")}`} />
       <div className="grid h-full place-items-center p-4">
         <div className="space-y-8 text-center">
           <div className="relative mx-auto h-60 w-60 lg:h-80 lg:w-80">

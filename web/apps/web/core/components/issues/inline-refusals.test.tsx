@@ -79,7 +79,6 @@ async function change(kind: "row" | "table" | "range") {
           displayProperties={kind === "range" ? { start_date: true, due_date: true } : { priority: true }}
           isReadOnly={false}
           className=""
-          activeLayout="list"
           updateIssue={update}
         />
       )

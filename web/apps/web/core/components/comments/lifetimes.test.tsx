@@ -66,7 +66,7 @@ async function issueUpload() {
   )!;
   await act(async () => trigger.click());
   await waitForPickerDOM(() => document.querySelectorAll('input[type="file"]').length === 2, "issue picker");
-  const picker = document.querySelectorAll('input[type="file"]')[1]!.parentElement!;
+  const picker = document.querySelectorAll('input[type="file"]')[1]!.parentElement!.parentElement!;
   await tab.select([new File(["body"], "issue.txt", { type: "text/plain" })], picker);
   await tab.click("content_files.upload", picker);
   await act(async () => until(() => tab.puts.length === 1, "issue upload"));

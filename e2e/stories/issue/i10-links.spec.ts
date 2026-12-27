@@ -104,7 +104,7 @@ test("I10 (page): URL refusals are described before focus; a confirmed link firs
     await expect(anchor).toContainText("Release & notes", { timeout: 10000 });
     await c12Evidence(page, "B12", "link-worker-metadata");
     const row = anchor.locator("../..");
-    await expect(row.getByRole("img", { name: "favicon" })).toHaveAttribute("src", /^data:image\/png;base64,/);
+    await expect(row.locator('img[src^="data:image/png;base64,"]')).toBeVisible();
     expect(watch.requestUrls.some((requestURL) => requestURL.startsWith(new URL(source.url).origin))).toBe(false);
     const edit = async () => {
       await row.locator('button[aria-haspopup="menu"]').click();
@@ -139,7 +139,8 @@ test("I10 (page): URL refusals are described before focus; a confirmed link firs
     const nextJob = await completedLinkCrawl(db, link.id, nextURL);
     expect(nextJob.id).not.toBe(firstJob.id);
     await expect(anchor).toHaveCount(0);
-    await page.getByRole("button", { name: "Add link", exact: true }).click();
+    // the one beside the name of the section of links, which the first link brought
+    await page.getByRole("button", { name: "Add link", exact: true }).last().click();
     await form.getByRole("textbox", { name: "URL", exact: true }).fill(nextURL);
     await form.getByRole("textbox", { name: "Display title", exact: false }).focus();
     const duplicateFocus = await recordFocuses(page);

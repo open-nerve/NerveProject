@@ -14,7 +14,7 @@ export const DraftPreparations = observer(function DraftPreparations({
 }: {
   resource: DraftPreparationsResource;
 }) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [opened, setOpened] = useState<DraftPreparationsResource>();
   const [selection, setSelection] = useState<{ resource: DraftPreparationsResource; asset: Asset }>();
   const refresh = useRef<HTMLButtonElement>(null);
@@ -58,7 +58,7 @@ export const DraftPreparations = observer(function DraftPreparations({
                   {formatFileSize(asset.size)}
                 </p>
                 <time className="text-12 text-secondary" dateTime={asset.created_at}>
-                  {new Date(asset.created_at).toLocaleString()}
+                  {new Date(asset.created_at).toLocaleString(language)}
                 </time>
                 <div>
                   <Button

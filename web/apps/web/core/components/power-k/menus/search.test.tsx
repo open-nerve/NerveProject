@@ -31,7 +31,7 @@ vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => null })
 /** The members as the member store gives them, by their ids: the menu is given ids alone. */
 const members = vi.hoisted(() => new Map<string, MemberUser>());
 vi.mock("@/hooks/store/use-member", () => ({
-  useMember: () => ({ getUserDetails: (id: string) => members.get(id) }),
+  useMember: () => ({ getUserDetails: (id: string) => members.get(id), project: {} }),
 }));
 
 /** An item of a menu: its id, never its name, which another may share. */
@@ -71,7 +71,9 @@ const menus: [string, Menu][] = [
     "members",
     (rows, pick) => {
       for (const { id, name } of rows) members.set(id, { ...userOf(name), id });
-      return <PowerKMembersMenu userIds={rows.map(({ id }) => id)} value={[]} handleSelect={pick} />;
+      return (
+        <PowerKMembersMenu projectId={project.id} userIds={rows.map(({ id }) => id)} value={[]} handleSelect={pick} />
+      );
     },
   ],
   [

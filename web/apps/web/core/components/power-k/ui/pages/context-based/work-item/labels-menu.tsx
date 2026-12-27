@@ -4,14 +4,11 @@
  * See the LICENSE file for details.
  */
 
-import type { Issue } from "@nerve/api-client";
-
 import { observer } from "mobx-react";
 // nerve types
-import type { Label } from "@nerve/api-client";
-
-import { Spinner } from "@nerve/ui";
+import type { Issue, Label } from "@nerve/api-client";
 // components
+import { PowerKDirectoryRead } from "@/components/power-k/menus/directory-read";
 import { PowerKLabelsMenu } from "@/components/power-k/menus/labels";
 // hooks
 import { useLabel } from "@/hooks/store/use-label";
@@ -24,13 +21,20 @@ type Props = {
 export const PowerKWorkItemLabelsMenu = observer(function PowerKWorkItemLabelsMenu(props: Props) {
   const { handleSelect, workItemDetails } = props;
   // store hooks
-  const { getProjectLabelIds, getLabelById } = useLabel();
+  const { fetchProjectLabels, getProjectLabelIds, getLabelById } = useLabel();
   // derived values
-  const projectLabelIds = workItemDetails.project_id ? getProjectLabelIds(workItemDetails.project_id) : undefined;
+  const projectLabelIds = getProjectLabelIds(workItemDetails.project_id);
   const labelsList = projectLabelIds ? projectLabelIds.map((labelId) => getLabelById(labelId)) : undefined;
   const filteredLabelsList = labelsList ? labelsList.filter((label) => !!label) : undefined;
 
-  if (!filteredLabelsList) return <Spinner />;
+  if (!filteredLabelsList)
+    return (
+      <PowerKDirectoryRead
+        directory="PROJECT_LABELS"
+        projectId={workItemDetails.project_id}
+        fetch={fetchProjectLabels}
+      />
+    );
 
   return <PowerKLabelsMenu labels={filteredLabelsList} onSelect={handleSelect} value={workItemDetails.label_ids} />;
 });

@@ -6,6 +6,7 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { formatFileSize } from "@nerve/utils";
 import type { UploadSession } from "@/store/asset/upload-session";
+import { FileField } from "../file-field";
 import { useUploadCommand } from "../use-upload-command";
 export type AttachmentPickerProps = {
   upload: UploadSession;
@@ -68,17 +69,13 @@ export const AttachmentPicker = observer(function AttachmentPicker({
       >
         {t("content_files.drop")}
       </div>
-      <label className="block text-13" htmlFor={id}>
-        {t("content_files.choose")}
-      </label>
-      <input
+      <FileField
         ref={input}
         id={id}
-        type="file"
+        label={t("content_files.choose")}
         disabled={disabled}
         aria-invalid={!!error}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="block max-w-full text-13"
         onChange={command.onChange}
       />
       {choice?.file && upload.phase !== "idle" && (
