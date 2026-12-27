@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { createChainableState } from "@tiptap/core";
 import type { Editor } from "@tiptap/core";
-import { redoDepth } from "@tiptap/pm/history";
+import { redoDepth, undoDepth } from "@tiptap/pm/history";
 import { Slice } from "@tiptap/pm/model";
 import type { Attrs, Node } from "@tiptap/pm/model";
 import { EditorState, Plugin } from "@tiptap/pm/state";
@@ -133,7 +133,10 @@ export const inWholeTable =
           tr.setSelection(change.selection.getBookmark().resolve(tr.doc));
           if (change.scrolledIntoView) tr.scrollIntoView();
           // Where it only selects something, or has changed nothing in the end, there is nothing to undo or to save.
-          if (!change.docChanged) tr.setMeta(CORE_EDITOR_META.ADD_TO_HISTORY, false).setMeta("preventUpdate", true);
+          if (!change.docChanged)
+            tr.setMeta(CORE_EDITOR_META.ADD_TO_HISTORY, false)
+              .setMeta(CORE_EDITOR_META.REPAIRS, "made")
+              .setMeta("preventUpdate", true);
           dispatch(tr);
         })
     );
@@ -182,9 +185,15 @@ export const TableEditingPlugin = (editor: Editor, options: TableEditingOptions)
       const { tr } = state;
       const tables = changedTables(oldState.doc, state.doc);
       // An undo brings back what was there, places without a cell included. It alone adds something to redo. There may also
-      // be less to undo because the history has got too long, or the document is another one.
+      // be less to undo because the history has got too long, or the document is another one. A redo alone adds something to
+      // undo while there still is something to redo. What is appended to either becomes a part of it, without the steps on
+      // the other side being moved along, which would then change a wrong place.
       const isUndo = redoDepth(state) > redoDepth(oldState);
-      if (!isUndo && !needTooMuch(tables.map(({ table }) => table)))
+      const isRedo = redoDepth(state) > 0 && undoDepth(state) > undoDepth(oldState);
+      // the cells that tables were given are taken back for the redo that follows, which brings those that it needs
+      const isBeforeRedo = transactions.some((change) => change.getMeta(CORE_EDITOR_META.REPAIRS) === "undone");
+      const isHistory = isUndo || isRedo || isBeforeRedo;
+      if (!isHistory && !needTooMuch(tables.map(({ table }) => table)))
         for (const { pos } of tables.toReversed()) makeWhole(tr, pos);
 
       // Told that nothing has changed, it only sees to it that a selection stays within a cell.
@@ -195,7 +204,7 @@ export const TableEditingPlugin = (editor: Editor, options: TableEditingOptions)
       if (isOverGap(selection)) {
         const { $anchorCell, $headCell } = selection;
         // a text that is only read is not changed by selecting something in it
-        const staysRagged = !editor.isEditable || needTooMuch([$anchorCell.node(-1)]);
+        const staysRagged = isHistory || !editor.isEditable || needTooMuch([$anchorCell.node(-1)]);
         // A key that leads into the gap itself finds no cell to select up to. It does the next time.
         if (staysRagged || $headCell.nodeAfter?.type.spec.tableRole === "row")
           tr.setSelection(new CellSelection($anchorCell));
@@ -203,6 +212,8 @@ export const TableEditingPlugin = (editor: Editor, options: TableEditingOptions)
         // To select something is nothing to undo.
         tr.setMeta(CORE_EDITOR_META.ADD_TO_HISTORY, false);
       }
+      // all that it does to the text is to give tables what they lacked
+      if (tr.docChanged) tr.setMeta(CORE_EDITOR_META.REPAIRS, "made");
       return tr.docChanged || tr.selectionSet ? tr : undefined;
     },
   });
