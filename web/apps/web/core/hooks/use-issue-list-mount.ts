@@ -2,10 +2,10 @@
 
 import type { TProfileViews } from "@nerve/types";
 import { useParams } from "react-router";
-import { EUserPermissions } from "@nerve/constants";
 import { EIssuesStoreType } from "@nerve/types";
 import { toMemberFilters, toWorkspaceFilters, type IssueListOptions } from "@/lib/issue-list/issue-filters";
 import type { IssueRootStore } from "@/store/issue/root.store";
+import { allows } from "@/lib/permissions";
 import { workspacePageId } from "@/lib/views/page-id";
 import type { IssueActions } from "@/hooks/use-issues-actions";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -43,9 +43,10 @@ export function useIssueListMount(
       ? permission.getWorkspaceRoleByWorkspaceSlug(workspaceSlug)
       : permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId)
     : undefined;
-  const allowed =
-    profile || type === EIssuesStoreType.ARCHIVED
-      ? role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER
+  const allowed = profile
+    ? allows("member_issue.list", role)
+    : type === EIssuesStoreType.ARCHIVED
+      ? allows("issue.archive", role)
       : role !== undefined;
   const workspaceID = workspaceSlug ? root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug)?.id : undefined;
   const projectIDs = profile

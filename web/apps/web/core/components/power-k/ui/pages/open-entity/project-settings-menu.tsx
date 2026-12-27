@@ -6,7 +6,7 @@
 
 import { observer } from "mobx-react";
 // nerve imports
-import { EUserPermissionsLevel, PROJECT_SETTINGS } from "@nerve/constants";
+import { PROJECT_SETTINGS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { PowerKSettingsMenu } from "@/components/power-k/menus/settings";
@@ -14,6 +14,7 @@ import { PROJECT_SETTINGS_ICONS } from "@/components/settings/project/sidebar/it
 import type { TPowerKMenuProps } from "@/components/power-k/utils/page";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
+import { isOpenTo } from "@/lib/permissions";
 
 export const PowerKOpenProjectSettingsMenu = observer(function PowerKOpenProjectSettingsMenu(
   props: TPowerKMenuProps<string>
@@ -22,17 +23,15 @@ export const PowerKOpenProjectSettingsMenu = observer(function PowerKOpenProject
   // nerve hooks
   const { t } = useTranslation();
   // store hooks
-  const { allowPermissions } = useUserPermissions();
+  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   // derived values
   const settingsList = Object.values(PROJECT_SETTINGS).filter(
     (setting) =>
       context.params.workspaceSlug &&
       context.params.projectId &&
-      allowPermissions(
-        setting.access,
-        EUserPermissionsLevel.PROJECT,
-        context.params.workspaceSlug,
-        context.params.projectId
+      isOpenTo(
+        setting,
+        getProjectRoleByWorkspaceSlugAndProjectId(context.params.workspaceSlug, context.params.projectId)
       )
   );
   const settingsListWithIcons = settingsList.map((setting) => ({

@@ -65,8 +65,8 @@ export const usePowerKGoCommands = (): TPowerKCommandConfig[] => {
       icon: ActivityOutline,
       keySequence: "gy",
       action: (ctx) => handlePowerKNavigate(ctx, [ctx.params.workspaceSlug, "profile", currentUser?.id]),
-      isEnabled: offered.toWorkspaceMember,
-      isVisible: offered.toWorkspaceMember,
+      isEnabled: offered.yourWork,
+      isVisible: offered.yourWork,
       closeOnSelect: true,
     },
     // Project-Level Navigation (Only visible in project context)
@@ -156,8 +156,8 @@ export const usePowerKGoCommands = (): TPowerKCommandConfig[] => {
       keySequence: "gr",
       action: (ctx) =>
         handlePowerKNavigate(ctx, [ctx.params.workspaceSlug, "projects", ctx.params.projectId, "archives", "issues"]),
-      isEnabled: offered.toProjectMember,
-      isVisible: offered.toProjectMember,
+      isEnabled: offered.projectArchives,
+      isVisible: offered.projectArchives,
       closeOnSelect: true,
     },
     // Navigate to workspace-level pages
@@ -225,8 +225,8 @@ export const usePowerKGoCommands = (): TPowerKCommandConfig[] => {
       icon: EditOutline,
       keySequence: "gj",
       action: (ctx) => handlePowerKNavigate(ctx, [ctx.params.workspaceSlug, "drafts"]),
-      isEnabled: offered.toWorkspaceMember,
-      isVisible: offered.toWorkspaceMember,
+      isEnabled: offered.drafts,
+      isVisible: offered.drafts,
       closeOnSelect: true,
     },
     {
@@ -237,8 +237,8 @@ export const usePowerKGoCommands = (): TPowerKCommandConfig[] => {
       icon: ArchiveOutline,
       keySequence: "gr",
       action: (ctx) => handlePowerKNavigate(ctx, [ctx.params.workspaceSlug, "projects", "archives"]),
-      isEnabled: offered.toWorkspaceMemberOutsideProject,
-      isVisible: offered.toWorkspaceMemberOutsideProject,
+      isEnabled: offered.workspaceArchives,
+      isVisible: offered.workspaceArchives,
       closeOnSelect: true,
     },
     {

@@ -8,7 +8,6 @@ import { useContext, useLayoutEffect, useRef, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 // nerve imports
 import type { Project } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
 // hooks
 import { StoreContext } from "@/hooks/store/store-context";
 // local imports
@@ -31,8 +30,7 @@ export function useProjectDetailsForm(project: Project, workspaceSlug: string) {
       root.issue.active &&
       current?.workspace_id === project.workspace_id &&
       !current.archived_at &&
-      root.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, project.id) ===
-        EUserPermissions.ADMIN
+      root.user.permission.can("project.update", workspaceSlug, project.id)
     );
   };
   const editable = canEdit();

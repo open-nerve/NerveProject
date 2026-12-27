@@ -2,6 +2,7 @@
 import type { RootStore } from "@/store/root.store";
 import type { AssetReadScope } from "./scope-lifetime";
 import { imageOwnerKey } from "./image-owner-read";
+import { isMemberOrAdmin } from "@/lib/permissions";
 
 export type ProfileImageSource =
   | { kind: "self"; image: "avatar" | "cover" }
@@ -59,7 +60,7 @@ export class ImageSource {
     if (source.kind === "self") return !!this.root.user.data;
     const workspace = this.workspace;
     if (!workspace) return false;
-    if (source.kind === "member") return workspace.role === 15 || workspace.role === 20;
+    if (source.kind === "member") return isMemberOrAdmin(workspace.role);
     if (source.kind === "project")
       return this.root.projectRoot.project.getProjectById(source.projectID)?.workspace_id === workspace.id;
     return true;

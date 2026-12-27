@@ -6,7 +6,6 @@
 
 import { observer } from "mobx-react";
 // nerve imports
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { PageHead } from "@/components/core/page-title";
@@ -26,10 +25,10 @@ function ProjectSettingsPage({ params }: Route.ComponentProps) {
   // store hooks
   const { getProjectById } = useProject();
   const project = getProjectById(projectId);
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { t } = useTranslation();
   // derived values
-  const isAdmin = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, projectId);
+  const isAdmin = can("project.update", workspaceSlug, projectId);
 
   const pageTitle = project ? `${project.name} - ${t("general_settings")}` : undefined;
 

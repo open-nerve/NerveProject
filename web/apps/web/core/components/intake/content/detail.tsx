@@ -5,7 +5,6 @@
 
 import { observer } from "mobx-react";
 // nerve imports
-import { EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
 // components
@@ -19,6 +18,7 @@ import { useProject } from "@/hooks/store/use-project";
 import { useUser, useUserPermissions } from "@/hooks/store/user";
 // lib
 import { intakeEditableBy } from "@/lib/intake/status";
+import { isGuest } from "@/lib/permissions";
 // local imports
 import { IntakeIssueContentProperties } from "./issue-properties";
 import { IntakeWidgets } from "./widgets";
@@ -93,7 +93,7 @@ export const IntakeDetail = observer(function IntakeDetail(props: Props) {
           projectId={projectId}
           issueId={issueId}
           issueOperations={issueOperations}
-          isEditable={editable && role !== EUserPermissions.GUEST}
+          isEditable={editable && !isGuest(role)}
         />
       </div>
       <div className="py-4">

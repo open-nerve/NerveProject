@@ -11,7 +11,7 @@ import { useCallback } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
-import { EIssueFilterType, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
+import { EIssueFilterType } from "@nerve/constants";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useRefusedChange } from "@/hooks/use-late-refusal";
 import { useDropHighlight } from "@/hooks/use-drop-highlight";
@@ -57,7 +57,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
 
   // hooks
   const storeType = useIssueStoreType() as CalendarStoreType;
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { issues } = useIssues(storeType);
   const {
     issue: { getIssueById },
@@ -76,15 +76,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
 
   const issueCalendarView = useCalendarView();
 
-  const isEditingAllowed =
-    !!workspaceSlug &&
-    !!projectId &&
-    allowPermissions(
-      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      projectId
-    );
+  const isEditingAllowed = !!workspaceSlug && !!projectId && can("issue.update", workspaceSlug, projectId);
   // A read-only list or a caller who may not write here: no quick add, and no drag or drop of a day's row.
   const isCalendarReadOnly = readOnly || !isEditingAllowed;
 

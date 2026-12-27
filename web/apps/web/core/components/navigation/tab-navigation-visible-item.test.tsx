@@ -31,8 +31,6 @@ function Shown({ children }: { children?: ReactNode }) {
 const cycles: TNavigationItem = {
   href: "/acme/projects/p-web/cycles",
   icon: () => null,
-  access: [],
-  shouldRender: true,
   i18n_key: "sidebar.cycles",
   key: "cycles",
 };

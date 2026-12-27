@@ -8,7 +8,7 @@ import { observer } from "mobx-react";
 import { useNavigate } from "react-router";
 import { useTheme } from "next-themes";
 // nerve imports
-import { EUserPermissions, SITE_NAME } from "@nerve/constants";
+import { SITE_NAME } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // assets
 import darkIntakeAsset from "@/app/assets/empty-state/disabled-feature/intake-dark.webp?url";
@@ -38,11 +38,10 @@ function ProjectIntakePage({ params }: Route.ComponentProps) {
   const { t } = useTranslation();
   // hooks
   const { getProjectById } = useProject();
-  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { can } = useUserPermissions();
   // derived values
   const project = getProjectById(projectId);
-  const canPerformEmptyStateActions =
-    getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId) === EUserPermissions.ADMIN;
+  const canPerformEmptyStateActions = can("project.update", workspaceSlug, projectId);
   const resolvedPath = resolvedTheme === "light" ? lightIntakeAsset : darkIntakeAsset;
 
   // No access to intake

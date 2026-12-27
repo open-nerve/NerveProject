@@ -35,7 +35,7 @@ vi.mock("@/hooks/store/use-project", () => ({
     toggleAutoArchive: store.toggleAutoArchive,
   }),
 }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => ({ allowPermissions: () => true }) }));
+vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => ({ can: () => true }) }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "acme", projectId: web.id }) }));
 vi.mock("./select-month-modal", () => ({
   SelectMonthModal: (props: ComponentProps<typeof SelectMonthModal>) => {

@@ -7,9 +7,7 @@
 import { SquarePlus } from "lucide-react";
 import { CreateFolderOutline, CyclesOutline, ModuleOutline, WorkItemsOutline } from "@makeplane/propel/icons";
 // nerve imports
-import { EUserPermissionsLevel } from "@nerve/constants";
 // components
-import { EUserProjectRoles } from "@nerve/types";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 // hooks
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
@@ -25,7 +23,7 @@ export const usePowerKCreationCommands = (): TPowerKCommandConfig[] => {
   // store
   const { config } = useInstance();
   const {
-    permission: { allowPermissions, canCreateProject, canCreateView, canWriteCycles, canWriteModules },
+    permission: { can, canCreateProject, canCreateView, canWriteCycles, canWriteModules },
   } = useUser();
   const { knownProjectIds, getProjectById } = useProject();
   const { getWorkspaceBySlug } = useWorkspace();
@@ -42,16 +40,7 @@ export const usePowerKCreationCommands = (): TPowerKCommandConfig[] => {
     if (!workspace) return [];
     return knownProjectIds(workspace.id).filter((id) => {
       const project = getProjectById(id);
-      return (
-        project?.workspace_id === workspace.id &&
-        !project.archived_at &&
-        allowPermissions(
-          [EUserProjectRoles.ADMIN, EUserProjectRoles.MEMBER],
-          EUserPermissionsLevel.PROJECT,
-          workspace.slug,
-          id
-        )
-      );
+      return project?.workspace_id === workspace.id && !project.archived_at && can("issue.create", workspace.slug, id);
     });
   };
   const canCreateWorkItem = (ctx: TPowerKContext) => creatableProjects(ctx).length > 0;

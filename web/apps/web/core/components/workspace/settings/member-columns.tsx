@@ -8,7 +8,7 @@ import { observer } from "mobx-react";
 import { Link } from "react-router";
 
 // nerve imports
-import { EUserPermissions, EUserPermissionsLevel, ROLE_DETAILS } from "@nerve/constants";
+import { ROLE_DETAILS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { DeactivatedUserOutline, DeleteOutline } from "@makeplane/propel/icons";
 import { Pill, EPillVariant, EPillSize } from "@nerve/propel/pill";
@@ -92,14 +92,14 @@ export const NameColumn = observer(function NameColumn(props: NameProps) {
 export const AccountTypeColumn = observer(function AccountTypeColumn(props: AccountTypeProps) {
   const { rowData, workspaceSlug } = props;
   // store hooks
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { data: currentUser } = useUser();
   const { changeRole } = useMembershipChanges(workspaceSlug);
   const { t } = useTranslation();
 
   // derived values
   const isCurrentUser = currentUser?.id === rowData.member.id;
-  const isAdminRole = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.WORKSPACE, workspaceSlug);
+  const isAdminRole = can("workspace_member.update", workspaceSlug);
   const isRoleNonEditable = isCurrentUser || !isAdminRole;
   const isSuspended = rowData.is_active === false;
 

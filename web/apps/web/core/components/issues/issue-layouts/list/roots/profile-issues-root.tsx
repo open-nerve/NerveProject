@@ -7,7 +7,6 @@
 import type { TProfileViews } from "@nerve/types";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
@@ -22,15 +21,9 @@ export const ProfileIssuesListLayout = observer(function ProfileIssuesListLayout
   // router
   const { workspaceSlug } = useParams();
   // store
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
 
-  const canEditPropertiesBasedOnProject = (projectId: string) =>
-    allowPermissions(
-      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      projectId
-    );
+  const canEditPropertiesBasedOnProject = (projectId: string) => can("issue.update", workspaceSlug, projectId);
 
   return (
     <BaseListRoot

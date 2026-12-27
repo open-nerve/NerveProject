@@ -14,11 +14,11 @@ import type {
   User,
   UserUpdate,
 } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
 import type { TUserPermissions } from "@nerve/types";
 // lib
 import { tokenManager } from "@/lib/auth/api-client";
 import { oneAtATime } from "@/lib/one-at-a-time";
+import { allows } from "@/lib/permissions";
 import { Reconciled } from "@/lib/reconciled";
 // store
 import type { RootStore } from "@/store/root.store";
@@ -198,7 +198,7 @@ export class UserStore implements IUserStore {
     const roles: { [projectId: string]: TUserPermissions } = {};
     for (const projectId of this.store.projectRoot.project.joinedProjectIds) {
       const role = this.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
-      if (role === EUserPermissions.MEMBER || role === EUserPermissions.ADMIN) roles[projectId] = role;
+      if (role !== undefined && allows("issue.create", role)) roles[projectId] = role;
     }
     return roles;
   }

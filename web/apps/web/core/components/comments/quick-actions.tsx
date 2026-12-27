@@ -11,13 +11,13 @@ import { observer } from "mobx-react";
 import { DeleteOutline, EditOutline, LinkOutline, MoreHorizontalOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import type { TCommentsOperations } from "@nerve/types";
 import { CustomMenu } from "@nerve/ui";
 // hooks
 import { useUser, useUserPermissions } from "@/hooks/store/user";
 // local imports
 import { DeleteCommentModal } from "./delete-comment-modal";
+import { isAdmin } from "@/lib/permissions";
 
 type TCommentCard = {
   activityOperations: TCommentsOperations;
@@ -33,14 +33,13 @@ export const CommentQuickActions = observer(function CommentQuickActions(props: 
   const { activityOperations, comment, setEditMode, showCopyLinkOption, workspaceSlug, projectId, displayName } = props;
   // store hooks
   const { data: currentUser } = useUser();
-  const { allowPermissions } = useUserPermissions();
+  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   // states
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   // derived values
   const isAuthor = currentUser?.id === comment.actor_id;
   const canEdit = isAuthor;
-  const canDelete =
-    isAuthor || allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, projectId);
+  const canDelete = isAuthor || isAdmin(getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId));
   // translation
   const { t } = useTranslation();
 

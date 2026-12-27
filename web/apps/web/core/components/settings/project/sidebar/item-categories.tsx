@@ -8,7 +8,6 @@ import { observer } from "mobx-react";
 import { matchPath, useParams, useLocation } from "react-router";
 // nerve imports
 import {
-  EUserPermissionsLevel,
   GROUPED_PROJECT_SETTINGS,
   PROJECT_SETTINGS_CATEGORIES,
   PROJECT_SETTINGS_CATEGORY_LABELS,
@@ -20,6 +19,7 @@ import { SettingsSidebarItem } from "@/components/settings/sidebar/item";
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
 import { PROJECT_SETTINGS_ICONS } from "./item-icon";
+import { isOpenTo } from "@/lib/permissions";
 
 type Props = {
   projectId: string;
@@ -33,7 +33,8 @@ export const ProjectSettingsSidebarItemCategories = observer(function ProjectSet
   const { workspaceSlug } = useParams();
   const { pathname } = useLocation();
   // store hooks
-  const { allowPermissions } = useUserPermissions();
+  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const role = workspaceSlug ? getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId) : undefined;
   // translation
   const { t } = useTranslation();
 
@@ -41,9 +42,7 @@ export const ProjectSettingsSidebarItemCategories = observer(function ProjectSet
     <div className="mt-3 flex flex-col divide-y divide-subtle px-3">
       {PROJECT_SETTINGS_CATEGORIES.map((category) => {
         const categoryItems = GROUPED_PROJECT_SETTINGS[category];
-        const accessibleItems = categoryItems.filter((item) =>
-          allowPermissions(item.access, EUserPermissionsLevel.PROJECT, workspaceSlug, projectId)
-        );
+        const accessibleItems = categoryItems.filter((item) => isOpenTo(item, role));
 
         if (accessibleItems.length === 0) return null;
 

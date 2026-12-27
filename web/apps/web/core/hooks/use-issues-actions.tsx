@@ -15,9 +15,9 @@ import { useCallback, useMemo } from "react";
 // types
 import { useParams } from "react-router";
 import type { TSupportedFilterTypeForUpdate } from "@nerve/constants";
-import { EUserPermissions } from "@nerve/constants";
 import type { TProfileViews, TSupportedFilterForUpdate, IssueChange } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
+import { allows } from "@/lib/permissions";
 import type { Outcomes } from "@/lib/settle-each";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useIssues } from "./store/use-issues";
@@ -212,7 +212,7 @@ const useProfileIssueActions = () => {
   const { issues, issuesFilter } = useIssues(EIssuesStoreType.PROFILE);
   const permission = useUserPermissions();
   const role = workspaceSlug ? permission.getWorkspaceRoleByWorkspaceSlug(workspaceSlug) : undefined;
-  const allowed = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
+  const allowed = allows("member_issue.list", role);
 
   const selectIssues = useCallback(
     (options: IssueListOptions, viewId?: TProfileViews) => {
@@ -299,7 +299,7 @@ const useArchivedIssueActions = () => {
     workspaceSlug && routeProjectId
       ? permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, routeProjectId)
       : undefined;
-  const allowed = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
+  const allowed = allows("issue.archive", role);
 
   const selectIssues = useCallback(
     (options: IssueListOptions) => {

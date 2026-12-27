@@ -3,6 +3,7 @@ import type { DescriptionVersion, DescriptionVersionDetail, DescriptionVersionPa
 import { observable, runInAction } from "mobx";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { compareCodePoints, compareIssueTime } from "@/lib/issue-list/issue-order";
+import { allows, isGuest } from "@/lib/permissions";
 import type { IIssueDetail } from "./root.store";
 import { IssueResources } from "./resources";
 import { DetailResource } from "./resource";
@@ -21,7 +22,7 @@ export class DescriptionVersionsStore {
     const root = this.detail.rootIssueStore;
     const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(ws);
     const role = root.rootStore.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(ws, project);
-    return root.active && !!workspace && workspace.role !== 5 && (role === 15 || role === 20);
+    return root.active && !!workspace && !isGuest(workspace.role) && allows("issue_description_version.read", role);
   };
   getVersions = (id: string) => this.lists.get(id)?.value?.data;
   hasMore = (id: string) => this.lists.get(id)?.value?.next_cursor != null;

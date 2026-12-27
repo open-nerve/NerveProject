@@ -4,6 +4,7 @@ import { ScopeLifetime, type AssetReadScope } from "./scope-lifetime";
 import type { ContentUse, ContentView } from "./content-view";
 import { contentTarget } from "./content-target";
 import type { UploadPolicy } from "./upload-session";
+import { allows } from "@/lib/permissions";
 
 export type ProfileUploadTarget =
   | { purpose: "USER_AVATAR" | "USER_COVER"; scope: { kind: "user" } }
@@ -31,13 +32,13 @@ export function profileUploadPolicy(root: RootStore, input: ProfileUploadTarget)
     if (target.scope.kind === "user") return true;
     const workspace = root.workspaceRoot.workspaces?.find((row) => row.id === scope.workspaceID);
     if (!workspace) return false;
-    if (target.scope.kind === "workspace") return workspace.role === 20;
-    if (target.scope.kind === "new_project") return workspace.role === 15 || workspace.role === 20;
+    if (target.scope.kind === "workspace") return allows("workspace.update", workspace.role);
+    if (target.scope.kind === "new_project") return allows("project.create", workspace.role);
     const project = root.projectRoot.project.getProjectById(scope.projectID);
     return (
       project?.workspace_id === workspace.id &&
       !project.archived_at &&
-      root.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspace.slug, scope.projectID) === 20
+      root.user.permission.can("project.update", workspace.slug, scope.projectID)
     );
   };
   let lifetime: ScopeLifetime | undefined;

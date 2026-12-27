@@ -11,7 +11,6 @@ import scrollIntoView from "smooth-scroll-into-view-if-needed";
 import { ChevronRightOutline } from "@makeplane/propel/icons";
 import { Transition } from "@headlessui/react";
 // nerve imports
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { useOutsideClickDetector } from "@nerve/hooks";
 import { useTranslation } from "@nerve/i18n";
 import { Logo } from "@nerve/propel/emoji-icon-picker";
@@ -36,6 +35,7 @@ import { usePlatformOS } from "@/hooks/use-platform-os";
 // local imports
 import { ProjectNavigation } from "./project-navigation";
 import { useProjectRowDragAndDrop } from "./use-project-row-drag-and-drop";
+import { isMemberOrAdmin } from "@/lib/permissions";
 
 type Props = {
   workspaceSlug: string;
@@ -65,7 +65,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
   const { t } = useTranslation();
   const { getProjectById } = useProject();
   const { isMobile } = usePlatformOS();
-  const { allowPermissions, getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   const { getNavigation } = useProjectPreferences();
   const { getIsProjectListOpen, toggleProjectListOpen } = useCommandPalette();
   const { preferences: projectPreferences } = useProjectNavigationPreferences();
@@ -93,12 +93,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
     [projectId, toggleProjectListOpen]
   );
   // auth
-  const isAuthorized = allowPermissions(
-    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-    EUserPermissionsLevel.PROJECT,
-    workspaceSlug,
-    project?.id
-  );
+  const isAuthorized = isMemberOrAdmin(role);
 
   const { row, rowRef, gripRef, isDragging, place } = useProjectRowDragAndDrop({
     projectId,

@@ -16,11 +16,11 @@ import {
 } from "@makeplane/propel/icons";
 // nerve imports
 import type { Project } from "@nerve/api-client";
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 import { useCopyProjectLink } from "@/hooks/use-copy-link";
+import { isMemberOrAdmin } from "@/lib/permissions";
 
 /** The dialogs of a project that the list of the workspace's projects opens (ProjectCardList). */
 export type ProjectDialog = "join" | "restore" | "delete";
@@ -48,18 +48,17 @@ export function useProjectCardActions(project: Project, openDialog: (dialog: Pro
   const { workspaceSlug } = useParams();
   // hooks
   const { t } = useTranslation();
-  const { allowPermissions } = useUserPermissions();
+  const { can, getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   const copyProjectLink = useCopyProjectLink();
   // derived values
   const isArchived = !!project.archived_at;
-  // its admins, and its members who are the workspace's admins (M3 design 3.4), as its settings take them
-  const isAdmin = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, project.id);
+  const role = workspaceSlug ? getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, project.id) : undefined;
 
   return {
     settings: {
       title: t("settings"),
       icon: SettingsOutline,
-      offered: !isArchived && (isAdmin || project.member_role === EUserPermissions.MEMBER),
+      offered: !isArchived && isMemberOrAdmin(role),
       act: () => void navigate(`/${workspaceSlug}/settings/projects/${project.id}`),
     },
     join: {
@@ -83,13 +82,13 @@ export function useProjectCardActions(project: Project, openDialog: (dialog: Pro
     restore: {
       title: t("restore"),
       icon: RestoreOutline,
-      offered: isArchived && isAdmin,
+      offered: isArchived && can("project.unarchive", workspaceSlug, project.id),
       act: () => openDialog("restore"),
     },
     delete: {
       title: t("delete"),
       icon: DeleteOutline,
-      offered: isArchived && isAdmin,
+      offered: isArchived && can("project.delete", workspaceSlug, project.id),
       act: () => openDialog("delete"),
     },
   };

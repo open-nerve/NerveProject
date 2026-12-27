@@ -1,7 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { observer } from "mobx-react";
 // nerve imports
-import { EUserPermissions } from "@nerve/constants";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
@@ -17,12 +16,9 @@ import { BaseSpreadsheetRoot } from "../base-spreadsheet-root";
 export const WorkspaceSpreadsheetRoot = observer(function WorkspaceSpreadsheetRoot(props: { workspaceSlug: string }) {
   const { workspaceSlug } = props;
   // store hooks
-  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { can } = useUserPermissions();
   // the row's project's role
-  const canEditPropertiesBasedOnProject = (projectId: string) => {
-    const role = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
-    return role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
-  };
+  const canEditPropertiesBasedOnProject = (projectId: string) => can("issue.update", workspaceSlug, projectId);
 
   return (
     <BaseSpreadsheetRoot

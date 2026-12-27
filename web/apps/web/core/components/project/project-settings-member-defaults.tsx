@@ -7,7 +7,6 @@
 import type { ReactNode } from "react";
 import { observer } from "mobx-react";
 // nerve imports
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import type { ProjectUpdate } from "@nerve/api-client";
@@ -63,12 +62,12 @@ export const ProjectSettingsMemberDefaults = observer(function ProjectSettingsMe
   // nerve hooks
   const { t } = useTranslation();
   // store hooks
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { getProjectById, updateProject, toggleProject } = useProject();
   const toastRefusal = useRefusalToast();
   // derived values
   const project = getProjectById(projectId);
-  const isAdmin = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, projectId);
+  const isAdmin = can("project.update", workspaceSlug, projectId);
 
   const followers = {
     done: () =>

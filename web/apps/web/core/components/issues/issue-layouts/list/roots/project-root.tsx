@@ -7,7 +7,6 @@
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
@@ -18,17 +17,11 @@ export const ListLayout = observer(function ListLayout() {
   // router
   const { workspaceSlug } = useParams();
   // hooks
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
 
   if (!workspaceSlug) return null;
 
-  const canEditPropertiesBasedOnProject = (projectId: string) =>
-    allowPermissions(
-      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      projectId
-    );
+  const canEditPropertiesBasedOnProject = (projectId: string) => can("issue.update", workspaceSlug, projectId);
 
   return (
     <BaseListRoot
