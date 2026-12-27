@@ -15,7 +15,7 @@ vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one
 vi.mock("@/hooks/store/store-context", () => ({}));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/use-editor-mention", () => ({
-  useEditorMention: () => ({ fetchMentions: async () => ({ sections: [] }), mentionScope: "scope" }),
+  useEditorMention: () => ({ openMentions: () => async () => [], mentionScope: "scope" }),
 }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => ({ getWorkspaceBySlug: () => ({ id: "ws" }) }) }));
