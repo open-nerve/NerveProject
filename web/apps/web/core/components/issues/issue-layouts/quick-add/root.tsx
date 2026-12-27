@@ -21,6 +21,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { useSending } from "@/hooks/use-sending";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import { SessionChangedError } from "@/lib/auth/token-manager";
@@ -143,18 +144,10 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
   const { t } = useTranslation();
   // states
   const [isOpen, setIsOpen] = useState(isQuickAddOpen ?? false);
-  const [pending, setPending] = useState(false);
-  const busy = useRef(false);
+  const { sending: pending, isOut, send } = useSending();
   const capture = usePermissionScope(workspaceSlug, projectId, JSON.stringify([isOpen, prePopulatedData]));
   const refuse = useFormRefusal(["name"]);
   const focusAfterSuccess = useRef<(() => boolean) | null>(null);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
   // form info
   const {
     reset,
@@ -180,11 +173,11 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
   }, [isQuickAddOpen]);
 
   useEffect(() => {
-    if (!isOpen && !busy.current) reset({ ...defaultValues });
-  }, [isOpen, reset]);
+    if (!isOpen && !isOut()) reset({ ...defaultValues });
+  }, [isOpen, isOut, reset]);
 
   const handleIsOpen = (nextOpen: boolean) => {
-    if (!nextOpen && (busy.current || pending)) return;
+    if (!nextOpen && isOut()) return;
     if (isQuickAddOpen !== undefined && setIsQuickAddOpen) {
       setIsQuickAddOpen(nextOpen);
     } else {
@@ -196,53 +189,46 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
     const sameScope = capture();
     const sameSession = sessionGuard();
     const current = () => sameScope() && sameSession();
-    if (busy.current || !quickAddCallback || !current()) return;
-    busy.current = true;
-    setPending(true);
-    try {
-      // Only caller-owned editable values enter the existing create input contract.
-      const { state_id, priority, assignee_ids, label_ids, start_date, target_date, parent_id, cycle_id, module_ids } =
-        prePopulatedData ?? {};
-      await followInSession(
-        () =>
-          quickAddCallback(projectId, {
-            ...formData,
-            ...(state_id !== undefined && { state_id }),
-            ...(priority !== undefined && { priority }),
-            ...(assignee_ids !== undefined && { assignee_ids }),
-            ...(label_ids !== undefined && { label_ids }),
-            ...(start_date != null && { start_date }),
-            ...(target_date != null && { target_date }),
-            ...(parent_id != null && { parent_id }),
-            ...(cycle_id != null && { cycle_id }),
-            // a new work item is in no module unless given one: an empty set is as none given (P7b spec 2.5)
-            ...(!!module_ids?.length && { module_ids }),
-          }).then((issue) => {
-            if (!issue) throw new Error(t("common.error.message"));
-            return issue;
-          }),
-        {
-          done: (issue) => {
-            if (!current()) return;
-            setToast({
-              type: TOAST_TYPE.SUCCESS,
-              title: t("common.success"),
-              message: t("issue.create.success"),
-              actionItems: <CreateIssueToastActionItems workspaceSlug={workspaceSlug} issueId={issue.id} />,
-            });
-            reset(defaultValues);
-            focusAfterSuccess.current = current;
-          },
-          failed: (error) => {
-            if (!current() || error instanceof SessionChangedError) return;
-            refuse(error, (field, message) => setError(field, { type: "server", message }, { shouldFocus: false }));
-          },
-        }
-      );
-    } finally {
-      busy.current = false;
-      if (mounted.current) setPending(false);
-    }
+    if (!quickAddCallback || !current()) return;
+    // Only caller-owned editable values enter the existing create input contract.
+    const { state_id, priority, assignee_ids, label_ids, start_date, target_date, parent_id, cycle_id, module_ids } =
+      prePopulatedData ?? {};
+    await followInSession(
+      () =>
+        quickAddCallback(projectId, {
+          ...formData,
+          ...(state_id !== undefined && { state_id }),
+          ...(priority !== undefined && { priority }),
+          ...(assignee_ids !== undefined && { assignee_ids }),
+          ...(label_ids !== undefined && { label_ids }),
+          ...(start_date != null && { start_date }),
+          ...(target_date != null && { target_date }),
+          ...(parent_id != null && { parent_id }),
+          ...(cycle_id != null && { cycle_id }),
+          // a new work item is in no module unless given one: an empty set is as none given (P7b spec 2.5)
+          ...(!!module_ids?.length && { module_ids }),
+        }).then((issue) => {
+          if (!issue) throw new Error(t("common.error.message"));
+          return issue;
+        }),
+      {
+        done: (issue) => {
+          if (!current()) return;
+          setToast({
+            type: TOAST_TYPE.SUCCESS,
+            title: t("common.success"),
+            message: t("issue.create.success"),
+            actionItems: <CreateIssueToastActionItems workspaceSlug={workspaceSlug} issueId={issue.id} />,
+          });
+          reset(defaultValues);
+          focusAfterSuccess.current = current;
+        },
+        failed: (error) => {
+          if (!current() || error instanceof SessionChangedError) return;
+          refuse(error, (field, message) => setError(field, { type: "server", message }, { shouldFocus: false }));
+        },
+      }
+    );
   };
 
   return (
@@ -256,7 +242,7 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
             ref={formRef}
             error={errors.name?.message}
             register={register}
-            onSubmit={handleSubmit(onSubmitHandler)}
+            onSubmit={handleSubmit((values) => send(() => onSubmitHandler(values)))}
             onClose={() => handleIsOpen(false)}
           />
           {pending && <div role="status">{t("issue.adding")}</div>}
