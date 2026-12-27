@@ -42,6 +42,17 @@ export function OrderedRows(props: Partial<OrderedGroup> & { ordered: boolean; c
   return <OrderedGroupContext.Provider value={group}>{children}</OrderedGroupContext.Provider>;
 }
 
+/**
+ * Brings the row where its move took it into sight, from the frame it is drawn there on: a row left far out of sight is
+ * not drawn at all (RenderIfVisible), and its menu's button, which has the focus, would go with it. The rows it passes
+ * are drawn only as they come into sight, and push it on: so in each frame until they are.
+ */
+const showRow = (id: string, frames = 20) =>
+  requestAnimationFrame(() => {
+    document.getElementById(id)?.scrollIntoView({ block: "nearest" });
+    if (frames > 1) showRow(id, frames - 1);
+  });
+
 export type RowMove = "to_top" | "up" | "down" | "to_bottom";
 
 /**
@@ -71,17 +82,12 @@ export function useRowMoves(issueId: string): Record<RowMove, (() => void) | und
   const beside = (neighborOf: (read: string[], at: number) => string | undefined, below: boolean) => () => {
     const read = ids();
     const neighbor = neighborOf(read, read.indexOf(issueId));
+    if (!neighbor) return;
     void drop(
       { groupId, subGroupId, id: issueId },
       { groupId, subGroupId, id: neighbor, canAddIssueBelow: below }
-    ).then(showRow);
+    ).then(() => showRow(getIssueBlockId(issueId, groupId, subGroupId)));
   };
-  // At once, in the frame the row is drawn at its place: a row left far out of sight is not drawn at all
-  // (RenderIfVisible), and its menu's button, which has the focus, would go with it.
-  const showRow = () =>
-    requestAnimationFrame(() =>
-      document.getElementById(getIssueBlockId(issueId, groupId, subGroupId))?.scrollIntoView({ block: "nearest" })
-    );
   return {
     to_top: place.first ? undefined : beside((read) => read[0], false),
     up: place.first ? undefined : beside((read, at) => read[at - 1], false),
