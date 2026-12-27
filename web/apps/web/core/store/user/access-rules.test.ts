@@ -259,6 +259,11 @@ const PAGE_PROJECT_GATES: [name: string, actions: string[], offers: (page: Page)
   ["allowsRole, of a project's list,", ["issue.read"], (page) => reads(page, projectList(page, false))],
   ["allowsRole, of a project's archived list,", ["issue.archive"], (page) => reads(page, projectList(page, true))],
   [
+    "canRead, of a description's versions,",
+    ["issue_description_version.read"],
+    ({ app, workspace, project }) => app.issue.issueDetail.versions.canRead(workspace.slug, project.id),
+  ],
+  [
     "canWrite, of a work item's files,",
     ["issue.update"],
     ({ app, hosts }) => app.asset.openContent(hosts.issue).canWrite("attachment"),
@@ -275,8 +280,6 @@ const PAGE_PROJECT_GATES: [name: string, actions: string[], offers: (page: Page)
   ],
 ];
 
-const VERSIONS = "issue_description_version.read";
-
 describe("by the caller's roles, in an open page", () => {
   it.each(PAGE_WORKSPACE_GATES)("%s says as nerve's %j", async (_, actions, offers) => {
     const offered = await whom([...ROLES], (role) => inPage([role, 5], offers));
@@ -286,15 +289,6 @@ describe("by the caller's roles, in an open page", () => {
   it.each(PAGE_PROJECT_GATES)("%s says as nerve's %j", async (_, actions, offers) => {
     const offered = await whom(PAIRS, (pair) => inPage(pair, offers));
     for (const action of actions) expect(offered, action).toEqual(allowedIn(rules.project, action));
-  });
-
-  // The web asks one thing more than nerve does: that he is no guest of the workspace. nerve gives such a guest no role
-  // in a project but the guest's, so nobody is kept from what nerve would show him.
-  it(`canRead, of a description's versions, says as nerve's ${VERSIONS}, but to no guest of the workspace`, async () => {
-    const offered = await whom(PAIRS, (pair) =>
-      inPage(pair, ({ app, workspace, project }) => app.issue.issueDetail.versions.canRead(workspace.slug, project.id))
-    );
-    expect(offered).toEqual(allowedIn(rules.project, VERSIONS).filter(([workspaceRole]) => workspaceRole !== 5));
   });
 });
 
@@ -367,7 +361,6 @@ describe("the rules no check above is held to", () => {
         gates.flatMap(([, actions]) => actions)
       ),
       ...WAYS_IN.map(([, action]) => action),
-      VERSIONS,
     ]);
     const left = [...Object.keys(rules.workspace), ...Object.keys(rules.project)].filter((one) => !compared.has(one));
     expect(left.toSorted()).toEqual([...EVERYONES, ...NOT_COMPARED].toSorted());
