@@ -37,8 +37,6 @@ vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: fa
 vi.mock("@/hooks/context/use-issue-modal", () => ({
   useIssueModal: () => ({
     allowedProjectIds: ui.projects,
-    selectedParentIssue: null,
-    setSelectedParentIssue: () => {},
   }),
 }));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: tab.app.issue.workspaceDraftIssues }) }));
@@ -241,7 +239,7 @@ it.each([403, 422])("keepsDraftInputAndDialogAfterRefusal (%s)", async (status) 
 });
 it("clearing the selected project is saved as null and is not replaced by the first allowed project", async () => {
   ui.projects = ["A"];
-  row = { ...row, project_id: "A" };
+  row = { ...row, project_id: "A", payload: { ...row.payload, parent_id: undefined } };
   await render(row);
   const select = container.querySelector<HTMLSelectElement>('[aria-label="project"]')!;
   expect(select.disabled).toBe(false);

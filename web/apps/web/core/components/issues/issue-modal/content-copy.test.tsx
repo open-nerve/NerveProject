@@ -40,7 +40,7 @@ vi.mock("@/hooks/use-issues-actions", () => ({
   }),
 }));
 vi.mock("@/hooks/context/use-issue-modal", () => ({
-  useIssueModal: () => ({ allowedProjectIds: m.projects, selectedParentIssue: null, setSelectedParentIssue: () => {} }),
+  useIssueModal: () => ({ allowedProjectIds: m.projects }),
 }));
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ sidebarCollapsed: false }) }));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));

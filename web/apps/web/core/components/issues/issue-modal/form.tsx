@@ -31,13 +31,11 @@ import {
   IssueProjectSelect,
   IssueTitleInput,
 } from "@/components/issues/issue-modal/components";
-// hooks
-import { useIssueModal } from "@/hooks/context/use-issue-modal";
-import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { DraftFiles, type DraftContent } from "./draft-files";
 import { useFormSubmission } from "./form-submission";
 import { IssueFormFooter } from "./form-footer";
 import { useOwnOfProject } from "./use-own-of-project";
+import { useParentIssue } from "./use-parent-issue";
 
 /** What the modal asks of its form as it closes, answered from what the form holds at that moment. */
 export type IssueFormHandle = {
@@ -123,13 +121,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
 
   // states: the form's attempts beside its submit (saved to drafts, a draft published), for a refused field's focus
   const [draftSubmitCount, setDraftSubmitCount] = useState(0);
-
-  // store hooks
-  const { selectedParentIssue, setSelectedParentIssue } = useIssueModal();
-
-  const {
-    issue: { getIssueById },
-  } = useIssueDetail();
 
   // form info
   const methods = useForm<IssueFormValues>({
@@ -228,12 +219,8 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   };
   const editDescription = (html: string) => setValue("description_html", html, { shouldDirty: true });
 
-  const parentId = watch("parent_id");
-  const parent = parentId ? getIssueById(parentId) : undefined;
-  useEffect(() => {
-    if (selectedParentIssue === (parent ?? null)) return;
-    setSelectedParentIssue(parent ?? null);
-  }, [parent, selectedParentIssue, setSelectedParentIssue]);
+  const parentId = watch("parent_id") ?? null;
+  const parent = useParentIssue(workspaceSlug, projectId, parentId);
 
   return (
     <FormProvider {...methods}>
@@ -255,13 +242,9 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                   />
                 </div>
               </div>
-              {watch("parent_id") && selectedParentIssue && (
+              {parent && (
                 <div className="pb-4">
-                  <IssueParentTag
-                    control={control}
-                    selectedParentIssue={selectedParentIssue}
-                    setSelectedParentIssue={setSelectedParentIssue}
-                  />
+                  <IssueParentTag control={control} parent={parent} />
                 </div>
               )}
               <div className="space-y-1">
@@ -318,12 +301,11 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                   id={data?.id}
                   projectId={projectId}
                   workspaceSlug={workspaceSlug}
-                  selectedParentIssue={selectedParentIssue}
-                  parentId={watch("parent_id") ?? null}
+                  parentId={parentId}
+                  parent={parent}
                   isDraft={isDraft}
                   planningLoading={planningPending}
                   planningRefusals={projectId === defaultProjectId ? planningRefusals : undefined}
-                  setSelectedParentIssue={setSelectedParentIssue}
                 />
               </div>
               <IssueFormFooter

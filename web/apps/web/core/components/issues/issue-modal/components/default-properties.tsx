@@ -33,29 +33,18 @@ type TIssueDefaultPropertiesProps = {
   id: string | undefined;
   projectId: string | null;
   workspaceSlug: string;
-  selectedParentIssue: Issue | null;
   parentId: string | null;
+  /** The parent itself, once the form has it. */
+  parent: Issue | undefined;
   isDraft: boolean;
   /** Whether the form waits for its project's lists: its cycle and modules show loading. */
   planningLoading: boolean;
   /** Each of its project's lists nerve refused: its field says so, with a retry. */
   planningRefusals?: ComponentProps<typeof IssuePlanningFields>["refusals"];
-  setSelectedParentIssue: (issue: Issue) => void;
 };
 
 export const IssueDefaultProperties = observer(function IssueDefaultProperties(props: TIssueDefaultPropertiesProps) {
-  const {
-    control,
-    id,
-    projectId,
-    workspaceSlug,
-    selectedParentIssue,
-    parentId,
-    isDraft,
-    planningLoading,
-    planningRefusals,
-    setSelectedParentIssue,
-  } = props;
+  const { control, id, projectId, workspaceSlug, parentId, parent, isDraft, planningLoading, planningRefusals } = props;
   // states
   const issueName = useWatch({ control, name: "name" });
   const [parentIssueListModalOpen, setParentIssueListModalOpen] = useState(false);
@@ -137,12 +126,13 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
           <CustomMenu
             customButton={
               <span className="flex h-full cursor-pointer items-center justify-between gap-1 rounded-sm border-[0.5px] border-strong px-2 py-0.5 text-caption-sm-regular hover:bg-layer-1">
-                {selectedParentIssue?.project_id && (
-                  <IssueIdentifier
-                    projectId={selectedParentIssue.project_id}
-                    issueId={selectedParentIssue.id}
-                    size="xs"
-                  />
+                {parent ? (
+                  <IssueIdentifier projectId={parent.project_id} issueId={parent.id} size="xs" />
+                ) : (
+                  <>
+                    <ParentOutline className="h-3 w-3 flex-shrink-0" />
+                    <span className="whitespace-nowrap">{t("common.parent")}</span>
+                  </>
                 )}
               </span>
             }
@@ -183,10 +173,7 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
           <ParentIssuesListModal
             isOpen={parentIssueListModalOpen}
             handleClose={() => setParentIssueListModalOpen(false)}
-            onChange={(issue) => {
-              onChange(issue.id);
-              setSelectedParentIssue(issue);
-            }}
+            onChange={(issue) => onChange(issue.id)}
             projectId={projectId ?? undefined}
             issueId={isDraft ? undefined : id}
           />

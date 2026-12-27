@@ -62,7 +62,7 @@ vi.mock("@/hooks/use-issues-actions", () => ({
   }),
 }));
 vi.mock("@/hooks/context/use-issue-modal", () => ({
-  useIssueModal: () => ({ allowedProjectIds: m.projects, selectedParentIssue: null, setSelectedParentIssue: () => {} }),
+  useIssueModal: () => ({ allowedProjectIds: m.projects }),
 }));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 vi.mock("./components/parent-tag", () => ({ IssueParentTag: () => null }));

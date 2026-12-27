@@ -21,12 +21,11 @@ import { useProjectState } from "@/hooks/store/use-project-state";
 
 type TIssueParentTagProps = {
   control: Control<IssueFormValues>;
-  selectedParentIssue: Issue;
-  setSelectedParentIssue: (issue: Issue | null) => void;
+  parent: Issue;
 };
 
 export const IssueParentTag = observer(function IssueParentTag(props: TIssueParentTagProps) {
-  const { control, selectedParentIssue, setSelectedParentIssue } = props;
+  const { control, parent } = props;
   // store hooks
   const { t } = useTranslation();
   const { getStateById } = useProjectState();
@@ -41,26 +40,17 @@ export const IssueParentTag = observer(function IssueParentTag(props: TIssuePare
             <span
               className="block h-1.5 w-1.5 rounded-full bg-icon-placeholder"
               style={{
-                backgroundColor: getStateById(selectedParentIssue.state_id)?.color,
+                backgroundColor: getStateById(parent.state_id)?.color,
               }}
             />
             <span className="flex-shrink-0 text-secondary">
-              {selectedParentIssue?.project_id && (
-                <IssueIdentifier
-                  projectId={selectedParentIssue.project_id}
-                  issueId={selectedParentIssue.id}
-                  size="xs"
-                />
-              )}
+              <IssueIdentifier projectId={parent.project_id} issueId={parent.id} size="xs" />
             </span>
-            <span className="truncate font-medium">{selectedParentIssue.name.substring(0, 50)}</span>
+            <span className="truncate font-medium">{parent.name.substring(0, 50)}</span>
             <button
               type="button"
               className="grid place-items-center"
-              onClick={() => {
-                onChange(null);
-                setSelectedParentIssue(null);
-              }}
+              onClick={() => onChange(null)}
               aria-label={t("remove_parent_issue")}
             >
               <CloseOutline className="h-3 w-3 cursor-pointer" />
