@@ -102,13 +102,7 @@ export class EditorAssets {
     if (node?.pending) return node.pending;
     if (!node?.upload || node.upload.phase !== "failed") throw new Error(errorMessageKey(undefined));
     const upload = node.upload;
-    return this.perform(id, node, operation, () =>
-      upload.recovery === "confirm"
-        ? upload.retryComplete()
-        : upload.recovery === "restart"
-          ? upload.restart()
-          : upload.start()
-    );
+    return this.perform(id, node, operation, () => upload.resume());
   }
   private async duplicate(id: string, sourceID: string, operation: ImageOperation): Promise<string> {
     this.cancel(id);
