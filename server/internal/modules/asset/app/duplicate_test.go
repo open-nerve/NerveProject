@@ -145,9 +145,16 @@ func TestACopyThatFailsLeavesItsAttempt(t *testing.T) {
 		{"the storage is down", func(f *files) { f.fail = "seal" }, domain.AssetStorageUnavailable()},
 		{"sealed past its lease", meanwhile(func(f *files) { f.now = f.now.Add(domain.CandidateLease) }), domain.ErrAssetScopeChanged},
 		{"the file deleted meanwhile", editSource(func(a *domain.Asset) { a.MarkDeleted(domain.DeletionStamp{At: time.Unix(20, 0)}) }), domain.ErrAssetNotFound},
-		{"the file's content another's meanwhile", editSource(func(a *domain.Asset) { a.Metadata.Final.Key = objectKey('o', a.ID, 9) }), domain.ErrAssetScopeChanged},
+		{"the file's content in another object meanwhile", editSource(func(a *domain.Asset) { a.Metadata.Final.Key = objectKey('o', a.ID, 9) }), domain.ErrAssetScopeChanged},
+		{"the file's content of another checksum meanwhile", editSource(func(a *domain.Asset) { a.Metadata.Final.SHA256 = object{"other", "text/plain"}.sum() }), domain.ErrAssetScopeChanged},
+		{"the file's content of another version meanwhile", editSource(func(a *domain.Asset) { a.Metadata.Final.ETag = object{"other", "text/plain"}.etag() }), domain.ErrAssetScopeChanged},
 		{"the file bound elsewhere meanwhile", editSource(func(a *domain.Asset) { a.BoundAt = &a.CreatedAt }), domain.ErrAssetScopeChanged},
 		{"the file's content being reclaimed", editSource(func(a *domain.Asset) { a.Metadata.Final.Phase = domain.ObjectReclaiming }), domain.ErrAssetNotFound},
+		// Its owner still sees such a file.
+		{"the content of the caller's own file being reclaimed", func(f *files) {
+			f.edit(accessID(30), func(a *domain.Asset) { a.Placement.UserID = f.actor.UserID })
+			editSource(func(a *domain.Asset) { a.Metadata.Final.Phase = domain.ObjectReclaiming })(f)
+		}, domain.ErrAssetScopeChanged},
 		{"the write fails", func(f *files) { f.fail = "save uploaded" }, nil},
 		{"the binding fails", func(f *files) { f.fail = "bind" }, nil},
 		{"the event fails", func(f *files) { f.fail = "publish" }, nil},
