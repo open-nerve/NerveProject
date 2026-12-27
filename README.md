@@ -146,7 +146,7 @@ make          # 查看所有命令
 
 `e2e/` 是 Playwright 项目（工作区包 `@nerve/e2e`），一个用户故事一个测试文件，放在 `e2e/stories/` 下。被测对象是 `make build` 编译出的 `bin/nerve`（内嵌前端）加上 Postgres 18。
 
-M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filter @nerve/e2e run test:m4-list`；可追加 `--project=chromium`、`--project=firefox` 或 `--project=webkit` 串行运行。先以同一命令追加 `--list` 核每浏览器11项。WebKit按锁定的本地Playwright安装（`pnpm --filter @nerve/e2e exec playwright install webkit`），数据库仍由测试夹具管理；默认 `make e2e` 的浏览器范围不变。
+M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filter @nerve/e2e run test:m4-list`；可追加 `--project=chromium`、`--project=firefox` 或 `--project=webkit` 串行运行。先以同一命令追加 `--list` 看每种浏览器会跑哪些。WebKit按锁定的本地Playwright安装（`pnpm --filter @nerve/e2e exec playwright install webkit`），数据库仍由测试夹具管理；默认 `make e2e` 的浏览器范围不变。
 
 
 - **第一次运行之前**，安装 Playwright 用的 Chromium 和 Firefox（下载到本机的缓存目录；升级 Playwright 之后再执行一次）。故事都在 Chromium 中运行，A4 的页面测试另在 Firefox 中运行（`e2e/playwright.config.ts` 的 `firefox` 项目）：
