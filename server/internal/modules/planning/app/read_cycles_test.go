@@ -14,14 +14,14 @@ import (
 
 // ListCycles is the lock world's list: the project's cycles, archived or not as asked, in the map's id order (a
 // store orders them; the use case keeps its order).
-func (w *lockWorld) ListCycles(ctx context.Context, project uuid.UUID, archived bool) ([]domain.Cycle, error) {
+func (s *storedCycles) ListCycles(ctx context.Context, project uuid.UUID, archived bool) ([]domain.Cycle, error) {
 	if archived {
-		w.log(ctx, "ListCycles archived")
+		s.log(ctx, "ListCycles archived")
 	} else {
-		w.log(ctx, "ListCycles")
+		s.log(ctx, "ListCycles")
 	}
 	var out []domain.Cycle
-	for _, c := range w.cycles {
+	for _, c := range s.cycles {
 		if c.ProjectID == project && (c.ArchivedAt != nil) == archived {
 			out = append(out, c)
 		}

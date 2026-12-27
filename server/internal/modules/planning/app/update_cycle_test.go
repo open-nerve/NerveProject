@@ -12,10 +12,10 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-func (w *lockWorld) UpdateCycle(ctx context.Context, c domain.Cycle) error {
-	w.log(ctx, "UpdateCycle")
-	w.cycles[c.ID] = c
-	w.updated = append(w.updated, c)
+func (s *storedCycles) UpdateCycle(ctx context.Context, c domain.Cycle) error {
+	s.log(ctx, "UpdateCycle")
+	s.cycles[c.ID] = c
+	s.updated = append(s.updated, c)
 	return nil
 }
 

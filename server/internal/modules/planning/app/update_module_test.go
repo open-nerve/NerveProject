@@ -23,18 +23,18 @@ type removal struct {
 
 // The lock world's module store, for a change.
 
-func (w *lockWorld) UpdateModule(ctx context.Context, m domain.Module) error {
-	w.log(ctx, "UpdateModule")
-	if w.updateRefusal != nil {
-		return w.updateRefusal
+func (s *storedModules) UpdateModule(ctx context.Context, m domain.Module) error {
+	s.log(ctx, "UpdateModule")
+	if s.updateRefusal != nil {
+		return s.updateRefusal
 	}
-	w.updatedModules = append(w.updatedModules, m)
+	s.updatedModules = append(s.updatedModules, m)
 	return nil
 }
 
-func (w *lockWorld) RemoveModuleMembers(ctx context.Context, module uuid.UUID, accounts []uuid.UUID, at time.Time, by uuid.UUID) error {
-	w.log(ctx, "RemoveModuleMembers")
-	w.removals = append(w.removals, removal{module, accounts, at, by})
+func (s *storedModules) RemoveModuleMembers(ctx context.Context, module uuid.UUID, accounts []uuid.UUID, at time.Time, by uuid.UUID) error {
+	s.log(ctx, "RemoveModuleMembers")
+	s.removals = append(s.removals, removal{module, accounts, at, by})
 	return nil
 }
 

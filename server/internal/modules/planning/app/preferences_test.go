@@ -15,49 +15,60 @@ import (
 
 // The lock world's display settings on the pages (M6 P3b): their store, and the issue module's list settings.
 
-func (w *lockWorld) CyclePreferences(ctx context.Context, cycle, user uuid.UUID) (domain.CyclePreferences, bool, error) {
-	w.log(ctx, "CyclePreferences")
-	p, ok := w.pagePreferences[[2]uuid.UUID{cycle, user}].(domain.CyclePreferences)
+// pageSettings is the store of the pages' display settings (M6 P3b), each account's by the page and the account, with
+// the changes it was given; and the check of the list settings: the words it refuses, and what it was given last.
+type pageSettings struct {
+	*portLog
+	pagePreferences map[[2]uuid.UUID]any
+	pageChanges     []any
+	refusedWords    []shared.FieldError
+	checkedFilters  map[string][]string
+	checkedDisplay  *shared.ListDisplayFilters
+}
+
+func (s *pageSettings) CyclePreferences(ctx context.Context, cycle, user uuid.UUID) (domain.CyclePreferences, bool, error) {
+	s.log(ctx, "CyclePreferences")
+	p, ok := s.pagePreferences[[2]uuid.UUID{cycle, user}].(domain.CyclePreferences)
 	return p, ok, nil
 }
 
-func (w *lockWorld) ModulePreferences(ctx context.Context, module, user uuid.UUID) (domain.ModulePreferences, bool, error) {
-	w.log(ctx, "ModulePreferences")
-	p, ok := w.pagePreferences[[2]uuid.UUID{module, user}].(domain.ModulePreferences)
+func (s *pageSettings) ModulePreferences(ctx context.Context, module, user uuid.UUID) (domain.ModulePreferences, bool, error) {
+	s.log(ctx, "ModulePreferences")
+	p, ok := s.pagePreferences[[2]uuid.UUID{module, user}].(domain.ModulePreferences)
 	return p, ok, nil
 }
 
-func (w *lockWorld) UpsertCyclePreferences(ctx context.Context, c PreferencesChange[domain.CycleFilters]) (domain.CyclePreferences, error) {
-	w.log(ctx, "UpsertCyclePreferences")
-	return upsertPage(w, c), nil
+func (s *pageSettings) UpsertCyclePreferences(ctx context.Context, c PreferencesChange[domain.CycleFilters]) (domain.CyclePreferences, error) {
+	s.log(ctx, "UpsertCyclePreferences")
+	return upsertPage(s, c), nil
 }
 
-func (w *lockWorld) UpsertModulePreferences(ctx context.Context, c PreferencesChange[domain.ModuleFilters]) (domain.ModulePreferences, error) {
-	w.log(ctx, "UpsertModulePreferences")
-	return upsertPage(w, c), nil
+func (s *pageSettings) UpsertModulePreferences(ctx context.Context, c PreferencesChange[domain.ModuleFilters]) (domain.ModulePreferences, error) {
+	s.log(ctx, "UpsertModulePreferences")
+	return upsertPage(s, c), nil
 }
 
 // upsertPage records c, and stores the account's settings on its page: his stored ones, or the defaults, with the
 // change applied.
-func upsertPage[F domain.PageFilters](w *lockWorld, c PreferencesChange[F]) domain.Preferences[F] {
-	w.pageChanges = append(w.pageChanges, c)
-	if w.pagePreferences == nil {
-		w.pagePreferences = map[[2]uuid.UUID]any{}
+func upsertPage[F domain.PageFilters](s *pageSettings, c PreferencesChange[F]) domain.Preferences[F] {
+	s.pageChanges = append(s.pageChanges, c)
+	if s.pagePreferences == nil {
+		s.pagePreferences = map[[2]uuid.UUID]any{}
 	}
 	key := [2]uuid.UUID{c.Page, c.UserID}
-	p, ok := w.pagePreferences[key].(domain.Preferences[F])
+	p, ok := s.pagePreferences[key].(domain.Preferences[F])
 	if !ok {
 		p = domain.DefaultPreferences[F]()
 	}
 	p = p.Apply(c.Patch)
-	w.pagePreferences[key] = p
+	s.pagePreferences[key] = p
 	return p
 }
 
-func (w *lockWorld) Validate(filters map[string][]string, display *shared.ListDisplayFilters) []shared.FieldError {
-	w.calls = append(w.calls, "Validate")
-	w.checkedFilters, w.checkedDisplay = filters, display
-	return w.refusedWords
+func (s *pageSettings) Validate(filters map[string][]string, display *shared.ListDisplayFilters) []shared.FieldError {
+	s.calls = append(s.calls, "Validate")
+	s.checkedFilters, s.checkedDisplay = filters, display
+	return s.refusedWords
 }
 
 // page is the page of the lock world's cycle, or of its module, as the display settings' tests read and change it.

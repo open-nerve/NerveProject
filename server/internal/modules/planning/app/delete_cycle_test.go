@@ -13,14 +13,14 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-func (w *lockWorld) DeleteCycle(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error {
-	w.log(ctx, fmt.Sprintf("DeleteCycle %t %t %t", id == lockCycle, at.Equal(w.now), by == lockEditor))
-	delete(w.cycles, id)
+func (s *storedCycles) DeleteCycle(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error {
+	s.log(ctx, fmt.Sprintf("DeleteCycle %t %t %t", id == lockCycle, at.Equal(s.now), by == lockEditor))
+	delete(s.cycles, id)
 	return nil
 }
 
-func (w *lockWorld) DeleteCyclePreferenceRows(ctx context.Context, cycle uuid.UUID, at time.Time, by uuid.UUID) error {
-	w.log(ctx, fmt.Sprintf("DeleteCyclePreferenceRows %t %t %t", cycle == lockCycle, at.Equal(w.now), by == lockEditor))
+func (s *storedCycles) DeleteCyclePreferenceRows(ctx context.Context, cycle uuid.UUID, at time.Time, by uuid.UUID) error {
+	s.log(ctx, fmt.Sprintf("DeleteCyclePreferenceRows %t %t %t", cycle == lockCycle, at.Equal(s.now), by == lockEditor))
 	return nil
 }
 

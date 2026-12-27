@@ -14,10 +14,24 @@ import (
 
 // The lock world's module store, for the creation.
 
-func (w *lockWorld) LowestModuleSortOrder(ctx context.Context, project uuid.UUID) (*float64, error) {
-	w.log(ctx, "LowestModuleSortOrder")
+// storedModules is the modules' store: modules are its rows, by id. createdModules and memberRows are what CreateModule and
+// InsertModuleMembers were given, updatedModules and removals what UpdateModule and RemoveModuleMembers were;
+// createRefusal and updateRefusal are the refusals of the first and the third (a name taken).
+type storedModules struct {
+	*portLog
+	modules        map[uuid.UUID]domain.Module
+	createdModules []domain.Module
+	createRefusal  error
+	memberRows     []MemberRows
+	updatedModules []domain.Module
+	updateRefusal  error
+	removals       []removal
+}
+
+func (s *storedModules) LowestModuleSortOrder(ctx context.Context, project uuid.UUID) (*float64, error) {
+	s.log(ctx, "LowestModuleSortOrder")
 	var lowest *float64
-	for _, m := range w.modules {
+	for _, m := range s.modules {
 		if m.ProjectID == project && (lowest == nil || m.SortOrder < *lowest) {
 			v := m.SortOrder
 			lowest = &v
@@ -26,18 +40,18 @@ func (w *lockWorld) LowestModuleSortOrder(ctx context.Context, project uuid.UUID
 	return lowest, nil
 }
 
-func (w *lockWorld) CreateModule(ctx context.Context, m domain.Module) error {
-	w.log(ctx, "CreateModule")
-	if w.createRefusal != nil {
-		return w.createRefusal
+func (s *storedModules) CreateModule(ctx context.Context, m domain.Module) error {
+	s.log(ctx, "CreateModule")
+	if s.createRefusal != nil {
+		return s.createRefusal
 	}
-	w.createdModules = append(w.createdModules, m)
+	s.createdModules = append(s.createdModules, m)
 	return nil
 }
 
-func (w *lockWorld) InsertModuleMembers(ctx context.Context, r MemberRows) error {
-	w.log(ctx, "InsertModuleMembers")
-	w.memberRows = append(w.memberRows, r)
+func (s *storedModules) InsertModuleMembers(ctx context.Context, r MemberRows) error {
+	s.log(ctx, "InsertModuleMembers")
+	s.memberRows = append(s.memberRows, r)
 	return nil
 }
 

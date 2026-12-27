@@ -12,12 +12,19 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// The lock world's cycle store and clock, for the use cases.
+// storedCycles is the cycles' store: cycles are its rows, by id; created and updated what CreateCycle and a change of a
+// cycle were given.
+type storedCycles struct {
+	*portLog
+	*portClock
+	cycles           map[uuid.UUID]domain.Cycle
+	created, updated []domain.Cycle
+}
 
-func (w *lockWorld) ProjectCycleDates(ctx context.Context, project uuid.UUID) ([]domain.DatedCycle, error) {
-	w.log(ctx, "ProjectCycleDates")
+func (s *storedCycles) ProjectCycleDates(ctx context.Context, project uuid.UUID) ([]domain.DatedCycle, error) {
+	s.log(ctx, "ProjectCycleDates")
 	var out []domain.DatedCycle
-	for _, c := range w.cycles {
+	for _, c := range s.cycles {
 		if c.ProjectID == project {
 			out = append(out, domain.DatedCycle{ID: c.ID, Dates: c.Dates})
 		}
@@ -25,10 +32,10 @@ func (w *lockWorld) ProjectCycleDates(ctx context.Context, project uuid.UUID) ([
 	return out, nil
 }
 
-func (w *lockWorld) LowestCycleSortOrder(ctx context.Context, project uuid.UUID) (*float64, error) {
-	w.log(ctx, "LowestCycleSortOrder")
+func (s *storedCycles) LowestCycleSortOrder(ctx context.Context, project uuid.UUID) (*float64, error) {
+	s.log(ctx, "LowestCycleSortOrder")
 	var lowest *float64
-	for _, c := range w.cycles {
+	for _, c := range s.cycles {
 		if c.ProjectID == project && (lowest == nil || c.SortOrder < *lowest) {
 			v := c.SortOrder
 			lowest = &v
@@ -37,16 +44,11 @@ func (w *lockWorld) LowestCycleSortOrder(ctx context.Context, project uuid.UUID)
 	return lowest, nil
 }
 
-func (w *lockWorld) CreateCycle(ctx context.Context, c domain.Cycle) error {
-	w.log(ctx, "CreateCycle")
-	w.cycles[c.ID] = c
-	w.created = append(w.created, c)
+func (s *storedCycles) CreateCycle(ctx context.Context, c domain.Cycle) error {
+	s.log(ctx, "CreateCycle")
+	s.cycles[c.ID] = c
+	s.created = append(s.created, c)
 	return nil
-}
-
-func (w *lockWorld) Now() time.Time {
-	w.calls = append(w.calls, "Now")
-	return w.now
 }
 
 func date(t *testing.T, s string) *shared.Date {

@@ -15,14 +15,14 @@ import (
 
 // ListModules is the lock world's list: the project's modules, archived or not as asked, in the map's id order (a
 // store orders them; the use case keeps its order).
-func (w *lockWorld) ListModules(ctx context.Context, project uuid.UUID, archived bool) ([]domain.Module, error) {
+func (s *storedModules) ListModules(ctx context.Context, project uuid.UUID, archived bool) ([]domain.Module, error) {
 	if archived {
-		w.log(ctx, "ListModules archived")
+		s.log(ctx, "ListModules archived")
 	} else {
-		w.log(ctx, "ListModules")
+		s.log(ctx, "ListModules")
 	}
 	var out []domain.Module
-	for _, m := range w.modules {
+	for _, m := range s.modules {
 		if m.ProjectID == project && (m.ArchivedAt != nil) == archived {
 			out = append(out, m)
 		}

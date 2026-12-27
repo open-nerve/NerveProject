@@ -13,10 +13,10 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-func (w *lockWorld) SetCycleArchived(ctx context.Context, c domain.Cycle) error {
-	w.log(ctx, fmt.Sprintf("SetCycleArchived %t", c.ArchivedAt != nil))
-	w.cycles[c.ID] = c
-	w.updated = append(w.updated, c)
+func (s *storedCycles) SetCycleArchived(ctx context.Context, c domain.Cycle) error {
+	s.log(ctx, fmt.Sprintf("SetCycleArchived %t", c.ArchivedAt != nil))
+	s.cycles[c.ID] = c
+	s.updated = append(s.updated, c)
 	return nil
 }
 

@@ -17,39 +17,50 @@ import (
 // The lock world's module link store: an update keeps the stored metadata unless the address changes, as the
 // statement does. And its link crawls: each enqueue logged with its link and address.
 
-func (w *lockWorld) InsertModuleLink(ctx context.Context, l domain.ModuleLink) error {
-	w.log(ctx, "InsertModuleLink")
-	if w.linkRefusal != nil {
-		return w.linkRefusal
+// storedLinks is the module links' store and the crawl's queue: links are its rows, by id. It keeps what each write was
+// given, a deletion as "id at by"; linkRefusal is an insert's or an update's refusal (an address the module has).
+type storedLinks struct {
+	*portLog
+	links         map[uuid.UUID]domain.ModuleLink
+	insertedLinks []domain.ModuleLink
+	updatedLinks  []domain.ModuleLink
+	deletedLinks  []string
+	linkRefusal   error
+}
+
+func (s *storedLinks) InsertModuleLink(ctx context.Context, l domain.ModuleLink) error {
+	s.log(ctx, "InsertModuleLink")
+	if s.linkRefusal != nil {
+		return s.linkRefusal
 	}
-	w.insertedLinks = append(w.insertedLinks, l)
+	s.insertedLinks = append(s.insertedLinks, l)
 	return nil
 }
 
-func (w *lockWorld) UpdateModuleLink(ctx context.Context, l domain.ModuleLink, by uuid.UUID) (domain.ModuleLink, error) {
-	w.log(ctx, "UpdateModuleLink by "+by.String())
-	if w.linkRefusal != nil {
-		return domain.ModuleLink{}, w.linkRefusal
+func (s *storedLinks) UpdateModuleLink(ctx context.Context, l domain.ModuleLink, by uuid.UUID) (domain.ModuleLink, error) {
+	s.log(ctx, "UpdateModuleLink by "+by.String())
+	if s.linkRefusal != nil {
+		return domain.ModuleLink{}, s.linkRefusal
 	}
-	if stored := w.links[l.ID]; stored.URL == l.URL {
+	if stored := s.links[l.ID]; stored.URL == l.URL {
 		l.Metadata = stored.Metadata
 	} else {
 		l.Metadata = shared.LinkMetadata{}
 	}
-	w.updatedLinks = append(w.updatedLinks, l)
+	s.updatedLinks = append(s.updatedLinks, l)
 	return l, nil
 }
 
-func (w *lockWorld) DeleteModuleLink(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error {
-	w.log(ctx, "DeleteModuleLink")
-	w.deletedLinks = append(w.deletedLinks, fmt.Sprint(id, " ", at.Format(time.RFC3339), " ", by))
+func (s *storedLinks) DeleteModuleLink(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error {
+	s.log(ctx, "DeleteModuleLink")
+	s.deletedLinks = append(s.deletedLinks, fmt.Sprint(id, " ", at.Format(time.RFC3339), " ", by))
 	return nil
 }
 
-func (w *lockWorld) ListModuleLinks(ctx context.Context, module uuid.UUID) ([]domain.ModuleLink, error) {
-	w.log(ctx, "ListModuleLinks")
+func (s *storedLinks) ListModuleLinks(ctx context.Context, module uuid.UUID) ([]domain.ModuleLink, error) {
+	s.log(ctx, "ListModuleLinks")
 	var out []domain.ModuleLink
-	for _, l := range w.links {
+	for _, l := range s.links {
 		if l.ModuleID == module {
 			out = append(out, l)
 		}
@@ -57,8 +68,8 @@ func (w *lockWorld) ListModuleLinks(ctx context.Context, module uuid.UUID) ([]do
 	return out, nil
 }
 
-func (w *lockWorld) Enqueue(ctx context.Context, id uuid.UUID, url string) error {
-	w.log(ctx, fmt.Sprint("Enqueue ", id, " ", url))
+func (s *storedLinks) Enqueue(ctx context.Context, id uuid.UUID, url string) error {
+	s.log(ctx, fmt.Sprint("Enqueue ", id, " ", url))
 	return nil
 }
 

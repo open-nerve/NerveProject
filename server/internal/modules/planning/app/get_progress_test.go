@@ -13,50 +13,66 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// progressReads is what progress is computed from (M6 P4): the issue module's answers, the work items of each cycle and
+// module by its id, and, for a list, the counts by cycle or module and state and the cycles' assignees; and the cycles'
+// frozen progress, by cycle. ofCycles and ofModules have the project of each; viewers and pages are the viewer and the
+// ids each read was asked for.
+type progressReads struct {
+	*portLog
+	ofCycles  *storedCycles
+	ofModules *storedModules
+	items     map[uuid.UUID][]domain.WorkItem
+	counts    []domain.StateCount
+	assignees []domain.CycleAssignee
+	snapshots map[uuid.UUID]*domain.Frozen
+	viewers   []*uuid.UUID
+	pages     [][]uuid.UUID
+}
+
 // CycleItems is the lock world's IssueStats: the work items of the cycle, when it is of project, whoever views them
 // (the issue module filters them by viewer, whom the world records).
-func (w *lockWorld) CycleItems(ctx context.Context, project, cycle uuid.UUID, viewer *uuid.UUID) ([]domain.WorkItem, error) {
-	w.log(ctx, "CycleItems")
-	w.viewers = append(w.viewers, viewer)
-	if c, ok := w.cycles[cycle]; !ok || c.ProjectID != project {
+func (p *progressReads) CycleItems(ctx context.Context, project, cycle uuid.UUID, viewer *uuid.UUID) ([]domain.WorkItem, error) {
+	p.log(ctx, "CycleItems")
+	p.viewers = append(p.viewers, viewer)
+	if c, ok := p.ofCycles.cycles[cycle]; !ok || c.ProjectID != project {
 		return nil, nil
 	}
-	return w.items[cycle], nil
+	return p.items[cycle], nil
 }
 
 // ModuleItems is CycleItems of a module.
-func (w *lockWorld) ModuleItems(ctx context.Context, project, module uuid.UUID, viewer *uuid.UUID) ([]domain.WorkItem, error) {
-	w.log(ctx, "ModuleItems")
-	w.viewers = append(w.viewers, viewer)
-	if m, ok := w.modules[module]; !ok || m.ProjectID != project {
+func (p *progressReads) ModuleItems(ctx context.Context, project, module uuid.UUID, viewer *uuid.UUID) ([]domain.WorkItem, error) {
+	p.log(ctx, "ModuleItems")
+	p.viewers = append(p.viewers, viewer)
+	if m, ok := p.ofModules.modules[module]; !ok || m.ProjectID != project {
 		return nil, nil
 	}
-	return w.items[module], nil
+	return p.items[module], nil
 }
 
 // CycleCounts is the lock world's counts of a page of cycles: its counts of the cycles asked for, whoever views them
 // (the issue module filters them by viewer, whom the world records, with the page).
-func (w *lockWorld) CycleCounts(ctx context.Context, _ uuid.UUID, ids []uuid.UUID, viewer *uuid.UUID) ([]domain.StateCount, error) {
-	w.log(ctx, "CycleCounts")
-	return paged(w, ids, viewer, w.counts, func(c domain.StateCount) uuid.UUID { return c.TargetID }), nil
+func (p *progressReads) CycleCounts(ctx context.Context, _ uuid.UUID, ids []uuid.UUID, viewer *uuid.UUID) ([]domain.StateCount, error) {
+	p.log(ctx, "CycleCounts")
+	return paged(p, ids, viewer, p.counts, func(c domain.StateCount) uuid.UUID { return c.TargetID }), nil
 }
 
 // ModuleCounts is CycleCounts of a page of modules.
-func (w *lockWorld) ModuleCounts(ctx context.Context, _ uuid.UUID, ids []uuid.UUID, viewer *uuid.UUID) ([]domain.StateCount, error) {
-	w.log(ctx, "ModuleCounts")
-	return paged(w, ids, viewer, w.counts, func(c domain.StateCount) uuid.UUID { return c.TargetID }), nil
+func (p *progressReads) ModuleCounts(ctx context.Context, _ uuid.UUID, ids []uuid.UUID, viewer *uuid.UUID) ([]domain.StateCount, error) {
+	p.log(ctx, "ModuleCounts")
+	return paged(p, ids, viewer, p.counts, func(c domain.StateCount) uuid.UUID { return c.TargetID }), nil
 }
 
 // CycleAssignees is the lock world's assignees of a page of cycles, as CycleCounts reads its counts.
-func (w *lockWorld) CycleAssignees(ctx context.Context, _ uuid.UUID, ids []uuid.UUID, viewer *uuid.UUID) ([]domain.CycleAssignee, error) {
-	w.log(ctx, "CycleAssignees")
-	return paged(w, ids, viewer, w.assignees, func(a domain.CycleAssignee) uuid.UUID { return a.CycleID }), nil
+func (p *progressReads) CycleAssignees(ctx context.Context, _ uuid.UUID, ids []uuid.UUID, viewer *uuid.UUID) ([]domain.CycleAssignee, error) {
+	p.log(ctx, "CycleAssignees")
+	return paged(p, ids, viewer, p.assignees, func(a domain.CycleAssignee) uuid.UUID { return a.CycleID }), nil
 }
 
 // paged records a read of the page ids for viewer, and answers those of rows that are of a target of ids'.
-func paged[R any](w *lockWorld, ids []uuid.UUID, viewer *uuid.UUID, rows []R, target func(R) uuid.UUID) []R {
-	w.pages = append(w.pages, ids)
-	w.viewers = append(w.viewers, viewer)
+func paged[R any](p *progressReads, ids []uuid.UUID, viewer *uuid.UUID, rows []R, target func(R) uuid.UUID) []R {
+	p.pages = append(p.pages, ids)
+	p.viewers = append(p.viewers, viewer)
 	var out []R
 	for _, r := range rows {
 		if slices.Contains(ids, target(r)) {
@@ -67,19 +83,19 @@ func paged[R any](w *lockWorld, ids []uuid.UUID, viewer *uuid.UUID, rows []R, ta
 }
 
 // CycleSnapshot is the lock world's frozen progress of the cycle id, nil for none.
-func (w *lockWorld) CycleSnapshot(ctx context.Context, id uuid.UUID) (*domain.Frozen, error) {
-	w.log(ctx, "CycleSnapshot")
-	return w.snapshots[id], nil
+func (p *progressReads) CycleSnapshot(ctx context.Context, id uuid.UUID) (*domain.Frozen, error) {
+	p.log(ctx, "CycleSnapshot")
+	return p.snapshots[id], nil
 }
 
 // CycleSnapshotCounts is the lock world's counts and moments of the frozen progress of the cycles ids, by cycle, the
 // page recorded.
-func (w *lockWorld) CycleSnapshotCounts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]domain.FrozenCounts, error) {
-	w.log(ctx, "CycleSnapshotCounts")
-	w.pages = append(w.pages, ids)
+func (p *progressReads) CycleSnapshotCounts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]domain.FrozenCounts, error) {
+	p.log(ctx, "CycleSnapshotCounts")
+	p.pages = append(p.pages, ids)
 	out := map[uuid.UUID]domain.FrozenCounts{}
 	for _, id := range ids {
-		if f := w.snapshots[id]; f != nil {
+		if f := p.snapshots[id]; f != nil {
 			out[id] = domain.FrozenCounts{Counts: f.Counts, FrozenAt: f.FrozenAt}
 		}
 	}
