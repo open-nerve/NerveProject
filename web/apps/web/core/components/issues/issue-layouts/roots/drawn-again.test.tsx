@@ -246,6 +246,8 @@ describe("past midnight, the page open", () => {
 
   it("a calendar marks the new day, and draws again only the row that falls due, on whose card its date is", async () => {
     await open({ layout: "calendar", calendar: { layout: "month", show_weekends: true } });
+    // a day chosen, the one shown under the days on a narrow page, stays
+    await act(async () => document.querySelector<HTMLElement>('button[aria-label="2026-10-20"]')!.click());
     const card = await cardOf("i-3");
     expect([marked(), inRed(card)]).toEqual([["12"], false]);
     drawn.length = 0;
@@ -253,5 +255,14 @@ describe("past midnight, the page open", () => {
     expect([marked(), inRed(card)]).toEqual([["13"], true]);
     expect([...new Set(drawn)]).toEqual(["i-3"]);
     expect(inRed(await cardOf("done"))).toBe(false);
+  });
+
+  it("a calendar with no day chosen shows the new day's work items under the days, and draws no others", async () => {
+    await open({ layout: "calendar", calendar: { layout: "month", show_weekends: true } });
+    drawn.length = 0;
+    await midnight();
+    expect([...new Set(drawn)]).toEqual(["i-3", "done", "quick add"]);
+    // the one under the days, which its menu draws twice, and not each day's
+    expect(drawn.filter((part) => part === "quick add").length).toBeLessThanOrEqual(2);
   });
 });
