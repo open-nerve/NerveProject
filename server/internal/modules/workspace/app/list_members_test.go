@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
@@ -28,19 +27,6 @@ type membersFixture struct {
 	auth       *fakeAuthorizer
 	uc         *app.ListWorkspaceMembers
 }
-
-var (
-	aliceInAcme = domain.Membership{ID: uuid.NewV7(), WorkspaceID: acme.ID, MemberID: alice.ID, Role: shared.RoleAdmin, IsActive: true, CreatedAt: now}
-	bobInAcme   = domain.Membership{ID: uuid.NewV7(), WorkspaceID: acme.ID, MemberID: bob.ID, Role: shared.RoleMember, IsActive: true,
-		CreatedAt: now.Add(time.Minute)}
-	carolInAcme = domain.Membership{ID: uuid.NewV7(), WorkspaceID: acme.ID, MemberID: carol.ID, Role: shared.RoleGuest, CreatedAt: now.Add(time.Hour)}
-	bobInBeta   = domain.Membership{ID: uuid.NewV7(), WorkspaceID: beta.ID, MemberID: bob.ID, Role: shared.RoleGuest, IsActive: true, CreatedAt: now}
-	profiles    = []app.PublicProfile{
-		{ID: carol.ID, Email: carol.Email, DisplayName: "carol"},
-		{ID: alice.ID, Email: alice.Email, FirstName: "Alice", LastName: "Liddell", DisplayName: "al"},
-		{ID: bob.ID, Email: bob.Email, DisplayName: "bob"},
-	}
-)
 
 func newMembers() *membersFixture {
 	log := &callLog{}

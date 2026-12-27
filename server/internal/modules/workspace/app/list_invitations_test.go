@@ -5,23 +5,11 @@ import (
 	"errors"
 	"slices"
 	"testing"
-	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
-)
-
-var (
-	declined = now.Add(time.Hour)
-	// acme's invitations: carol's pending, dave's declined; beta's: erin's.
-	carolToAcme = domain.Invitation{ID: uuid.NewV7(), WorkspaceID: acme.ID, Email: "carol@corp.com", Role: shared.RoleMember, CreatedAt: now,
-		CreatedByID: &alice.ID}
-	daveToAcme = domain.Invitation{ID: uuid.NewV7(), WorkspaceID: acme.ID, Email: "dave@corp.com", Role: shared.RoleGuest, RespondedAt: &declined,
-		CreatedAt: now}
-	erinToBeta = domain.Invitation{ID: uuid.NewV7(), WorkspaceID: beta.ID, Email: "erin@corp.com", Role: shared.RoleAdmin, CreatedAt: now,
-		CreatedByID: &bob.ID}
 )
 
 // invitationsFixture is the invitations' use cases over fakes sharing one

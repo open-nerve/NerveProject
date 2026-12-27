@@ -14,14 +14,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// session is the caller's session: the credential CallerLock checks.
-var session = uuid.NewV7()
-
-// withSession is user as the caller, signed in with session.
-func withSession(user app.AccountState) context.Context {
-	return shared.WithActor(context.Background(), shared.Actor{UserID: user.ID, SessionID: session})
-}
-
 // create is CreateWorkspaceInvitations over f's fakes and clock.
 func (f *invitationsFixture) create(clock app.Clock) *app.CreateWorkspaceInvitations {
 	return app.NewCreateWorkspaceInvitations(app.CreateInvitationsDeps{Caller: f.caller, Invitations: f.invitations, Profiles: f.profiles,

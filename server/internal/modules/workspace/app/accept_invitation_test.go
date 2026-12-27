@@ -14,23 +14,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-var (
-	// The invitees: dave (declined in acme, daveToAcme), erin, whose
-	// membership of acme, an admin's, has ended, and frank, never a member.
-	dave       = app.AccountState{ID: uuid.NewV7(), Email: "dave@corp.com", Active: true}
-	erin       = app.AccountState{ID: uuid.NewV7(), Email: "erin@corp.com", Active: true}
-	frank      = app.AccountState{ID: uuid.NewV7(), Email: "frank@corp.com", Active: true}
-	erinInAcme = domain.Membership{ID: uuid.NewV7(), WorkspaceID: acme.ID, MemberID: erin.ID, Role: shared.RoleAdmin, CreatedAt: now}
-	// frankToAcme is the invitation the refusals answer, unless a case
-	// names another.
-	frankToAcme = invitationTo(frank, acme, shared.RoleMember)
-)
-
-// invitationTo is a pending invitation of user's address to w as role.
-func invitationTo(user app.AccountState, w domain.Workspace, role shared.Role) domain.Invitation {
-	return domain.Invitation{ID: uuid.NewV7(), WorkspaceID: w.ID, Email: user.Email, Role: role, CreatedAt: now, CreatedByID: &alice.ID}
-}
-
 // responding is invitationsFixture holding inv too, erin's ended membership
 // of acme, the accounts: alice, bob, carol (deactivated), dave, erin and
 // frank, and the projects' cascade.

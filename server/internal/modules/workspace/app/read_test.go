@@ -12,11 +12,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-var (
-	acme = domain.Workspace{ID: uuid.NewV7(), Name: "Acme", Slug: "acme", Timezone: "UTC", TotalMembers: 3, CreatedAt: now, UpdatedAt: now}
-	beta = domain.Workspace{ID: uuid.NewV7(), Name: "Beta", Slug: "beta", Timezone: "UTC", TotalMembers: 1, CreatedAt: now, UpdatedAt: now}
-)
-
 // ListWorkspaces is the caller's list, asked of the store for the caller,
 // once his credential has been checked, all in one transaction: two callers,
 // two lists. The store's failure is the answer, never an empty list; without

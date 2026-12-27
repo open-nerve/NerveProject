@@ -15,12 +15,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-var (
-	alice = app.AccountState{ID: uuid.NewV7(), Email: "alice@corp.com", Active: true}
-	bob   = app.AccountState{ID: uuid.NewV7(), Email: "bob@corp.com", Active: true}
-	carol = app.AccountState{ID: uuid.NewV7(), Email: "carol@corp.com", Active: false}
-)
-
 type createFixture struct {
 	log        *callLog
 	tx         *fakeTx
@@ -53,10 +47,6 @@ func logged(logs *strings.Builder) string {
 		out.WriteString(rest)
 	}
 	return out.String()
-}
-
-func as(user app.AccountState) context.Context {
-	return shared.WithActor(context.Background(), shared.Actor{UserID: user.ID})
 }
 
 // The caller's account row is locked first, in the transaction, then the
