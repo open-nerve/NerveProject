@@ -268,7 +268,7 @@ for (const language of ["en", "zh-CN"] as const) {
     const watch =
       language === "en" ? await openIssueDetail(page, seed, issue) : (await openIssueList(page, seed)).watch;
     if (language === "zh-CN") await moveWithinApp(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`);
-    const reaction = page.getByRole("button", { name: "👍 6", exact: true });
+    const reaction = page.getByRole("button", { name: "👍\uFE0F 6", exact: true });
     await expect(reaction).toHaveAttribute("aria-pressed", "true");
     const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
     await reaction.focus();
@@ -282,15 +282,15 @@ for (const language of ["en", "zh-CN"] as const) {
     await c12Evidence(page, "B16", `review-${language}-reaction-tooltip`);
     await page.keyboard.press("Escape");
     await expect(tooltip).toHaveCount(0);
-    await page.locator(`#comment-${comment.id}`).getByRole("button", { name: "👍 1", exact: true }).focus();
+    await page.locator(`#comment-${comment.id}`).getByRole("button", { name: "👍\uFE0F 1", exact: true }).focus();
     await expect(page.getByRole("tooltip")).toBeVisible();
     await c12Evidence(page, "B16", `review-${language}-comment-tooltip`);
     await page.keyboard.press("Escape");
     // The description's editor mounts late and moves the reactions down (M6-M8-13); click them once it is there.
     await descriptionEditorMounted(page, issue);
-    const path = `/api/v0/issues/${issue.id}/reactions/128077`;
+    const path = `/api/v0/issues/${issue.id}/reactions/128077-65039`;
     expect((await answerTo(page, "DELETE", path, () => reaction.click())).status()).toBe(204);
-    await expect(page.getByRole("button", { name: "👍 5", exact: true })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("button", { name: "👍\uFE0F 5", exact: true })).toHaveAttribute("aria-pressed", "false");
     // A real copy action supplies a toast; only the clipboard boundary is substituted.
     await page.evaluate(() =>
       Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => {} } })

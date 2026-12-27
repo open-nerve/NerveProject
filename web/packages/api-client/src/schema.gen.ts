@@ -1661,7 +1661,7 @@ export interface paths {
             path: {
                 /** @description A comment's id (IssueComment.id). */
                 comment_id: string;
-                /** @description The caller's reaction as it was added (ReactionCreate.reaction): one to sixteen decimal codes joined by hyphens. */
+                /** @description The caller's reaction (ReactionCreate.reaction), with its variation selectors or without: one to sixteen decimal codes joined by hyphens. */
                 reaction: string;
             };
             cookie?: never;
@@ -1713,7 +1713,7 @@ export interface paths {
             path: {
                 /** @description A work item's id (IssueDetail.id). */
                 issue_id: components["parameters"]["IssueID"];
-                /** @description The caller's reaction as it was added (ReactionCreate.reaction): one to sixteen decimal codes joined by hyphens. */
+                /** @description The caller's reaction (ReactionCreate.reaction), with its variation selectors or without: one to sixteen decimal codes joined by hyphens. */
                 reaction: string;
             };
             cookie?: never;
@@ -5785,7 +5785,7 @@ export interface components {
             reactions: components["schemas"]["CommentReaction"][];
         };
         ReactionCreate: {
-            /** @description The emoji: its Unicode code points in decimal, joined by hyphens. 128077 is a thumbs up, 128077-127997 the same with a skin tone. */
+            /** @description The emoji: its Unicode code points in decimal, joined by hyphens. 128077 is a thumbs up, 128077-127997 the same with a skin tone. The variation selector, 65039, can be left out: it is put where the web app's picker writes it, and the answer has it, as 128077-65039. */
             reaction: string;
         };
         IssueReaction: {
@@ -10543,7 +10543,7 @@ export interface operations {
             path: {
                 /** @description A comment's id (IssueComment.id). */
                 comment_id: string;
-                /** @description The caller's reaction as it was added (ReactionCreate.reaction): one to sixteen decimal codes joined by hyphens. */
+                /** @description The caller's reaction (ReactionCreate.reaction), with its variation selectors or without: one to sixteen decimal codes joined by hyphens. */
                 reaction: string;
             };
             cookie?: never;
@@ -10619,7 +10619,7 @@ export interface operations {
             path: {
                 /** @description A work item's id (IssueDetail.id). */
                 issue_id: components["parameters"]["IssueID"];
-                /** @description The caller's reaction as it was added (ReactionCreate.reaction): one to sixteen decimal codes joined by hyphens. */
+                /** @description The caller's reaction (ReactionCreate.reaction), with its variation selectors or without: one to sixteen decimal codes joined by hyphens. */
                 reaction: string;
             };
             cookie?: never;

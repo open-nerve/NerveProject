@@ -58,11 +58,11 @@ async function readOn(page: Page, group: Locator, ids: readonly string[]) {
 async function reactInPeek(page: Page, recorded: Recorded, issue: Issue, trigger: Locator) {
   const peek = page.locator("#full-screen-portal");
   await trigger.getByText(issue.name, { exact: true }).click();
-  await expect(peek.getByRole("button", { name: "👍 1", exact: true })).toBeVisible();
+  await expect(peek.getByRole("button", { name: "👍\uFE0F 1", exact: true })).toBeVisible();
   await settled(page, recorded);
   await readAgain(page, recorded, readsAfter(issue), async () => {
-    await peek.getByRole("button", { name: "👍 1", exact: true }).press("Enter");
-    await expect(peek.getByRole("button", { name: "👍 2", exact: true })).toBeVisible();
+    await peek.getByRole("button", { name: "👍\uFE0F 1", exact: true }).press("Enter");
+    await expect(peek.getByRole("button", { name: "👍\uFE0F 2", exact: true })).toBeVisible();
   });
   await peek.getByRole("button", { name: "Close the peek view", exact: true }).press("Enter");
   await expect(trigger).toBeFocused();

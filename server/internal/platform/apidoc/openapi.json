@@ -4937,7 +4937,7 @@
           "name": "reaction",
           "in": "path",
           "required": true,
-          "description": "The caller's reaction as it was added (ReactionCreate.reaction): one to sixteen decimal codes joined by hyphens.",
+          "description": "The caller's reaction (ReactionCreate.reaction), with its variation selectors or without: one to sixteen decimal codes joined by hyphens.",
           "schema": {
             "type": "string",
             "pattern": "^[0-9]{1,7}(-[0-9]{1,7}){0,15}$",
@@ -5071,7 +5071,7 @@
           "name": "reaction",
           "in": "path",
           "required": true,
-          "description": "The caller's reaction as it was added (ReactionCreate.reaction): one to sixteen decimal codes joined by hyphens.",
+          "description": "The caller's reaction (ReactionCreate.reaction), with its variation selectors or without: one to sixteen decimal codes joined by hyphens.",
           "schema": {
             "type": "string",
             "pattern": "^[0-9]{1,7}(-[0-9]{1,7}){0,15}$",
@@ -12863,7 +12863,7 @@
         ],
         "properties": {
           "reaction": {
-            "description": "The emoji: its Unicode code points in decimal, joined by hyphens. 128077 is a thumbs up, 128077-127997 the same with a skin tone.",
+            "description": "The emoji: its Unicode code points in decimal, joined by hyphens. 128077 is a thumbs up, 128077-127997 the same with a skin tone. The variation selector, 65039, can be left out: it is put where the web app's picker writes it, and the answer has it, as 128077-65039.",
             "type": "string",
             "pattern": "^[0-9]{1,7}(-[0-9]{1,7}){0,15}$",
             "maxLength": 128
