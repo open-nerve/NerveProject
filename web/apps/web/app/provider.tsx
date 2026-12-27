@@ -6,6 +6,7 @@
 
 import { lazy, Suspense } from "react";
 import { useTheme } from "next-themes";
+// oxlint-disable-next-line no-restricted-imports -- what every fetch is configured by
 import { SWRConfig } from "swr";
 // Nerve Imports
 import { WEB_SWR_CONFIG } from "@nerve/constants";

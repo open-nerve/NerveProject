@@ -6,6 +6,7 @@
 
 import type { ReactNode } from "react";
 import { observer } from "mobx-react";
+// oxlint-disable-next-line no-restricted-imports -- the instance's settings, which are no session's
 import useSWR from "swr";
 // components
 import { LogoSpinner } from "@/components/common/logo-spinner";

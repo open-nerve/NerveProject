@@ -4,6 +4,7 @@
  */
 
 import { useLayoutEffect, useMemo } from "react";
+// oxlint-disable-next-line no-restricted-imports -- public, the same for every session and for none
 import useSWR from "swr";
 // lib
 import { publicClient } from "@/lib/auth/api-client";

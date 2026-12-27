@@ -177,18 +177,20 @@ lint-go: tools ## 运行 golangci-lint（server 和它的工具模块）
 
 # 关键词守卫（tools/keywords.mjs，规则在 tools/keywords.json）检查整个仓库，翻译键的检查（tools/i18n-keys.mjs）读 web
 # 应用和它的几个包，对等验收的检查（tools/parity.mjs，理由在 tools/parity.json）读各 M 设计与 e2e 的故事，三种浏览器的核
-# （tools/browsers.mjs，理由在它里面）以 playwright --list 核每条页面故事都在某一份三浏览器的配置里，不开浏览器，发布闸
+# （tools/browsers.mjs，理由在它里面）以 playwright --list 核每条页面故事都在某一份三浏览器的配置里，不开浏览器，oxlint 名单的核（tools/oxlint-files.mjs）
+# 核 .oxlintrc.json 按文件生效的规则列的每一项都还对得上文件（oxlint 自己不说），发布闸
 # （tools/release-gate.mjs，release.yml 的 gate 作业跑它）在这里只判自己的样本、不发请求，工作流的结构核
 # （tools/workflows.mjs，以 yaml 读 .github/workflows，M8 P7a 整分支审查 I2）核真的工作流、再判它的样本，部署文档的核
 # （tools/deploy-docs.mjs，M8 P7b spec §2.4）先判它的样本、再核 README 的安装步骤与配置参考对 config.yaml、compose
 # 与 Dockerfile，propel 的对应源码的核（tools/propel-source.mjs，M8 P7c spec §2.9）先判它的样本、再核
 # third_party/makeplane-propel-0.3.0 与锁定的 npm 包一致，都不属于任何工作区包，所以不经过 turbo
 .PHONY: lint-web
-lint-web: ## 关键词守卫；读到的翻译键都有定义；故事编号两版或有登记的理由；页面故事都进三种浏览器或有理由；发布闸的样本；make audit 查 pnpm 的样本；工作流的结构与它的样本；部署文档对配置、compose 的一致；propel 的对应源码与 npm 包一致；前端类型检查、oxlint（警告数等于上限）、格式检查、中英文翻译键一致（需要 Node）
+lint-web: ## 关键词守卫；读到的翻译键都有定义；故事编号两版或有登记的理由；页面故事都进三种浏览器或有理由；oxlint 名单的每一项都对得上文件；发布闸的样本；make audit 查 pnpm 的样本；工作流的结构与它的样本；部署文档对配置、compose 的一致；propel 的对应源码与 npm 包一致；前端类型检查、oxlint（警告数等于上限）、格式检查、中英文翻译键一致（需要 Node）
 	node tools/keywords.mjs
 	node tools/i18n-keys.mjs
 	node tools/parity.mjs
 	node tools/browsers.mjs
+	node tools/oxlint-files.mjs
 	node tools/release-gate.mjs --self-check
 	node tools/audit-pnpm.mjs --self-check
 	node tools/workflows.mjs

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+// oxlint-disable-next-line no-restricted-imports -- the one the others go through
 import useSWR from "swr";
 import type { SWRConfiguration, SWRResponse } from "swr";
 import { useSession } from "@/lib/auth/use-session";
