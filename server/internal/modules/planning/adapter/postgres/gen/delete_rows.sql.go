@@ -287,7 +287,7 @@ func (q *Queries) DeleteProjectModules(ctx context.Context, arg DeleteProjectMod
 }
 
 const projectDeletionStepRemaining = `-- name: ProjectDeletionStepRemaining :one
-SELECT CASE $1::text
+SELECT (CASE $1::text
 WHEN 'cycles' THEN EXISTS (SELECT 1 FROM cycles r WHERE r.project_id = $2::uuid
     AND r.deleted_at IS NULL AND r.id > $3::uuid)
 WHEN 'modules' THEN EXISTS (SELECT 1 FROM modules r WHERE r.project_id = $2::uuid
@@ -300,7 +300,7 @@ WHEN 'cycle_user_properties' THEN EXISTS (SELECT 1 FROM cycle_user_properties r 
     AND r.deleted_at IS NULL AND r.id > $3::uuid)
 WHEN 'module_user_properties' THEN EXISTS (SELECT 1 FROM module_user_properties r WHERE r.project_id = $2::uuid
     AND r.deleted_at IS NULL AND r.id > $3::uuid)
-ELSE false END AS remaining
+END)::boolean AS remaining
 `
 
 type ProjectDeletionStepRemainingParams struct {
@@ -309,7 +309,8 @@ type ProjectDeletionStepRemainingParams struct {
 	After     uuid.UUID
 }
 
-// Candidate-only read of one step at a budget boundary: no lock, no write.
+// Candidate-only read of one step at a budget boundary: no lock, no write. A step without its
+// branch here answers NULL, which the store reads as an error, never as nothing left.
 func (q *Queries) ProjectDeletionStepRemaining(ctx context.Context, arg ProjectDeletionStepRemainingParams) (bool, error) {
 	row := q.db.QueryRow(ctx, projectDeletionStepRemaining, arg.Step, arg.ProjectID, arg.After)
 	var remaining bool
