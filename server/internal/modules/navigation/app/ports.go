@@ -26,7 +26,7 @@ type ProjectFacts struct {
 // SHARE, the project's lock of a write of its views, which the write takes
 // after its workspace's FOR SHARE (spec 2.6). found is false for a project
 // that is not there or is deleted, also one deleted while the lock waited.
-// project.Provide's NavigationProjects is it, converted (bootstrap).
+// project.Provide's Projects are it, converted (bootstrap).
 type Projects interface {
 	Facts(ctx context.Context, id uuid.UUID) (f ProjectFacts, found bool, err error)
 	Share(ctx context.Context, id uuid.UUID) (f ProjectFacts, found bool, err error)

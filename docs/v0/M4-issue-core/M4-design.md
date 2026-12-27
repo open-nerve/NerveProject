@@ -186,7 +186,7 @@ M4 是 v0 中最大的一个领域：工作项和它下面的一切（父子、�
     - `VisibleProjects`：`Visible` 给调用者有效加入、成员和项目均未删除且项目未归档的普通目录，逐项目返回角色/`OwnOnly`；P5个人主页及P3关联列表消费它。`Historical` 单独给动态引用过滤：只要求成员 `is_active`，忽略项目/成员 `deleted_at` 和项目归档（3.13），不合并成布尔开关。
     - `ArchivePolicies`：设了 `archive_in`、未归档、未删除的项目（自动归档，3.8）。
   - **向 `workspace` 要**：`WorkspaceDirectory`：`workspace.Provide` 今天交给 `project` 的同一个目录（`workspace/module.go:33-49`），已有 `WorkspaceBySlug`（不加锁，个人主页、搜索、草稿、按编号取）和 `ShareWorkspaceByID`（`FOR SHARE`，草稿的写的第一把锁，3.5），`workspace` 不必加方法。P5另以窄 `WorkspaceMemberDirectory.MemberExists` 消费 `WorkspaceMemberExists`，基于未删除成员记录判断目标账户存在，允许inactive，不用FOR SHARE。
-  - **向 `identity` 要**：`PublicProfiles`：按 id 批量读显示名。按负责人名排序的目录要它：目录是这个项目（个人主页：可读的项目）里**出现在负责人行上的每个账户**的显示名，含已离开、已降为访客的（他们仍是已有工作项的负责人，3.6），不只是有效成员（第二稿用 `ProjectMembers` 的有效成员，对他们排序键为空，与页面从含已结束的成员关系的成员列表取名字的本地重排对不上，对抗性评审 M22）。该端口已在P1a交付，P5复用；负责人ID先从所选项目未删除指派行取得，再由 `bootstrap/ports.go` 接 `identity` 的批量显示名。
+  - **向 `identity` 要**：`PublicProfiles`：按 id 批量读显示名。按负责人名排序的目录要它：目录是这个项目（个人主页：可读的项目）里**出现在负责人行上的每个账户**的显示名，含已离开、已降为访客的（他们仍是已有工作项的负责人，3.6），不只是有效成员（第二稿用 `ProjectMembers` 的有效成员，对他们排序键为空，与页面从含已结束的成员关系的成员列表取名字的本地重排对不上，对抗性评审 M22）。该端口已在P1a交付，P5复用；负责人ID先从所选项目未删除指派行取得，再由 `bootstrap/issue_ports.go` 接 `identity` 的批量显示名。
   - **`issue` 给 `project`**：两个端口，声明在 `project/app`，由 `issue.Provide` 交出（都不要 `issue.New` 的东西）：
     - `IssueCascade`，由 `issue/app` 的 `cascade.go` 实现，`project` 的状态、标签的写调用它：
       - `StateInUse(ctx, stateID) (bool, error)`：删除状态时，在项目 N 之下数用它的未删除工作项（含已归档的），有则 `project.state_in_use`（3.7）；
@@ -1315,7 +1315,7 @@ modules/issue/
     actions.go              本模块的操作名和 Actions()（3.4）
     errors.go               本模块的错误码（5.3）
   app/
-    ports.go                仓储（按用例拆成小接口）、Clock、EventPublisher、ProjectGate、Sequences、StateCatalog、LabelCatalog、ProjectMembers、VisibleProjects、ArchivePolicies、WorkspaceDirectory、PublicProfiles、WriteGate、LinkCrawls、RowDeletions、HTMLSanitizer（消费方的小接口，返回领域纯值）
+    ports.go                仓储（按用例拆成小接口）、Clock、EventPublisher、ProjectGate、Sequences、StateCatalog、LabelCatalog、ProjectMembers、VisibleProjects、ArchivePolicies、WorkspaceDirectory、PublicProfiles、WriteGate、LinkCrawls、HTMLSanitizer（消费方的小接口，返回领域纯值）
     lock.go                 工作项一侧的写共用的一步：读资源 → 预检 → 写闸门 → 项目 N → 重读 → 判定 → 访客规则（3.5）
     create_issue.go         创建、快速添加、发布草稿共用的核心（createCore），和 createIssue 的入口
     get_issue.go  get_issue_by_identifier.go  update_issue.go  delete_issue.go  archive_issue.go
@@ -1359,7 +1359,7 @@ modules/issue/
 ### 6.4 事件、任务和清理的接缝
 - **发布**：`issue/app` 的用例（P9 起还有 `project` 的删除项目、`workspace` 的删除工作区）在事务里调 `EventPublisher.Publish`，在全部写之后、事务提交之前。用例不知道谁订阅。
 - **分发**：`bootstrap/events.go` 的 `Dispatcher` 实现 `shared.EventPublisher`，由 `issue.Subscribers(Inserter)`（以后各模块的）建出，构造时检查类型（各模块的 `EventTypes()`：`issue`、P9 起 `project`、`workspace`）和名字（3.19），按登记的顺序同步调用；P6 起每个用例的发布点由用例测试经假的发布者核对（类型、`Entity`、`Changes`）。
-- **投递**：订阅者要投递任务时经一个端口（`issue/app` 的 `LinkCrawls`、P9 的 `RowDeletions`），实现在 `issue/adapter/river`，它要一个 `Inserter`（`InsertTx(ctx, args, opts) error`），由实际 `bootstrap/issue_inserter.go` 用 `postgres.Tx(ctx)` 加只投递的客户端（`jobs.NewInserter`，3.20）接成；不在事务里、种类没有 worker 时返回错误。
+- **投递**：订阅者要投递任务时经一个端口（`issue/app` 的 `LinkCrawls`、P9 的分批清理由 `platform/rowdeletion` 投递），实现在 `issue/adapter/river`，它要一个 `Inserter`（`InsertTx(ctx, args, opts) error`），由实际 `bootstrap/issue_inserter.go` 用 `postgres.Tx(ctx)` 加只投递的客户端（`jobs.NewInserter`，3.20）接成；不在事务里、种类没有 worker 时返回错误。
 - **任务**：模块经 `Jobs()` 交出 `jobs.Job`（M2 的写法，`identity/adapter/river/cleanup.go`），worker 只调用例；`bootstrap/app.go` 把各模块的 `Jobs()` 和 `purge.go` 的清理任务交给 `jobs.New`（P7已组合identity与issue的Jobs；purge任务仍归P9）。
 - **清理**：四个模块各交出一个 `Purger`（`Purge(ctx, cutoff, batch) (int, error)`，删完为止），`bootstrap/purge.go` 把它们按 3.21 的顺序组成一个任务。`Purger` 的接口声明在 `bootstrap`（消费方），模块只交出满足它的值，不互相导入。
 - **测试的时钟**：`bootstrap/app.go` 按配置建出 `clock.Offset` 或 `clock.System`，交给每个模块的 `Deps.Clock`（3.20）。
@@ -1376,8 +1376,8 @@ modules/issue/
 | `ProjectMembers`（一组账户在项目里的有效成员关系和角色） | `issue/app` | 同上 | 同上；交错 4、5、22 |
 | `VisibleProjects`（普通 `Visible`：有效成员、未删除/未归档项目、角色/OwnOnly；`Historical`：只要求active，忽略删除与归档，3.13） | `issue/app` | `project.Provide`，bootstrap转换各自app小值 | T4目录、T10个人、T11关联与T12八快照/T14回归；归档源同项目grant例外 |
 | `ListStateCatalog` / `ListLabelCatalog`（完整批量目录，列表状态排triage） | `issue/app` | project的IssueListStates/IssueListLabels，bootstrap转换本模块StateRef/LabelRef | T4完整/未使用目录，T5–7实际消费，T12快照/T14回归 |
-| `WorkspaceMemberDirectory.MemberExists`（目标账户未删除成员记录，允许inactive） | `issue/app` | workspace的WorkspaceMemberExists，复用MemberOf，无FOR SHARE | T10目标存在/不同caller与target、T14角色反例 |
-| `PublicProfiles`（按 id 批量读显示名） | `issue/app` | `identity` 的读（`bootstrap/ports.go` 接成） | 负责人名的目录含已离开、已降为访客的负责人（3.16） |
+| `WorkspaceMemberDirectory.MemberExists`（目标账户未删除成员记录，允许inactive） | `issue/app` | workspace的MemberExists，复用MemberOf，无FOR SHARE | T10目标存在/不同caller与target、T14角色反例 |
+| `PublicProfiles`（按 id 批量读显示名） | `issue/app` | `identity` 的读（`bootstrap/issue_ports.go` 接成） | 负责人名的目录含已离开、已降为访客的负责人（3.16） |
 | `WriteGate`（`Enter(ctx, projectIDs) (release, error)`；P1b 一次一个项目（`Enter(ctx, projectID) (leave, error)`），P3 加多个（P1b spec 第 3 节第 10 条）） | `issue/app` | `bootstrap/gate.go` 接 `platform/gate` | `platform/gate` 的单元测试；交错 20 经真实的连接池；满时 503 |
 | `ArchivePolicies`（设了 `archive_in`、未归档、未删除的项目） | `issue/app` | 同上 | 自动归档的集成测试 |
 | `WorkspaceDirectory`（已有的 `WorkspaceBySlug`；`ShareWorkspaceByID` 以 `FOR SHARE` 锁工作区行） | `issue/app`（照 `workspace/module.go:33-49` 的方法声明自己要的小接口） | `workspace.Provide` 交给 `project` 的同一个目录 | 已有的集成测试；交错 16、17 |
@@ -1386,10 +1386,10 @@ modules/issue/
 | `ProjectCascade.LockWorkspaceProjects` | `workspace/app` | `project/app`（委托 `ProjectGate` 的同一条查询） | 交错 3、20 |
 | `EventPublisher` | `internal/shared` | `bootstrap/events.go` | 分发器的单元测试；用例测试用假的发布者 |
 | `LinkCrawls`（`Enqueue(ctx, linkID, url)`） | `issue/app` | `issue/adapter/river`（经 `bootstrap` 用只投递的客户端接成的 `Inserter`） | 集成测试：提交的事务留下 `issue.crawl_link`，回滚的不留（S4 已在 River v0.47.0 上验证） |
-| `RowDeletions`（`Enqueue(ctx, scope, id, at, by)`，`scope` 是 `project` 或 `workspace_drafts`，P9） | `issue/app` | 同上 | 集成测试：删除项目、工作区提交时留下每个删除的项目一个 `issue.delete_rows`（工作区另加草稿的一个），回滚的不留；任务做完之后每一行是删除它的那次请求的时刻和删除者；交错 2、3、11、16、23、24、25；窗口期间的读与任务之后相同（3.6） |
+| `rowdeletion.Inserter`（删除上层对象之后分批清理的投递，P9） | `platform/rowdeletion`，四个模块共用 | `bootstrap` 用只投递的客户端接成 | 集成测试：删除项目、工作区提交时留下每个删除的项目一个 `issue.delete_rows`（工作区另加草稿的一个），回滚的不留；任务做完之后每一行是删除它的那次请求的时刻和删除者；交错 2、3、11、16、23、24、25；窗口期间的读与任务之后相同（3.6） |
 | `Purger` | `bootstrap` | 四个模块 | 清理的集成测试（3.21、9.3） |
 
-- **跨边界的值**：端口的参数和结果只用标准库、`shared` 的类型，或调用方 `app` 层声明的小值类型（`LockedProject`、`StateRef`、`LabelRef`、`MemberRole`、`VisibleProject`）；转换在 `bootstrap/ports.go`（M3 设计 6.5 的写法）。
+- **跨边界的值**：端口的参数和结果只用标准库、`shared` 的类型，或调用方 `app` 层声明的小值类型（`LockedProject`、`StateRef`、`LabelRef`、`MemberRole`、`VisibleProject`）；转换在 `bootstrap/issue_ports.go`（M3 设计 6.5 的写法）。
 - **每个端口只有一种真实的实现**；用例测试用手写的假实现。
 
 ### 6.6 组合：没有构造的环
@@ -1398,7 +1398,7 @@ modules/issue/
 2. **适配器**：`identity.Provide(pool)`、`workspace.Provide(pool)`、`project.Provide(pool)`（加6.5的相关窄端口）、`issue.Provide(pool)`（`IssueCascade`、`IssueListSettings`、`Purger`）。都只依赖连接池。
 3. **平台**：时钟（3.20）；只投递的 River 客户端 `jobs.NewInserter(pool, workers)`，和由它加 `postgres.Tx` 接成的 `Inserter`（3.20）；`outbound` 的客户端；写闸门（`platform/gate`，按配置的 K、等待的上限，3.5）。
 4. `access.New`（`WorkspaceRoles`、`ProjectAccess`）→ `Authorizer`。
-5. **分发器**：`bootstrap/events.go` 消费 `issue.Subscribers(Inserter)` 建出；LinkCrawls/RowDeletions在issue的River适配器构造，不依赖issue.New，因此先于issue/project/workspace三个模块用例构造并传入。两个订阅者只在请求事务中投递，登记守卫区分请求kind与周期kind。
+5. **分发器**：`bootstrap/events.go` 消费 `issue.Subscribers(Inserter)` 建出；LinkCrawls与分批清理的投递在issue的River适配器构造，不依赖issue.New，因此先于issue/project/workspace三个模块用例构造并传入。两个订阅者只在请求事务中投递，登记守卫区分请求kind与周期kind。
 6. `issue.New`（`Authorizer`、分发器、时钟、`project` 的相关窄端口、`WorkspaceDirectory`、P5的`WorkspaceMemberDirectory`、`PublicProfiles`、写闸门、`Inserter`、`outbound` 的客户端；事务端口按消费者区分：请求写的 `Tx` 带锁的期限并在 `bootstrap/gate.go` 将 `55P03` 换成503；列表 `ReadTx` 用只读快照（`postgres.ReadOnlySnapshot()`，3.16）；P6自动归档的 `JobTx` 用相同锁超时配置的原始事务，不经HTTP错误转换，保留PG错误给River。底层构造由bootstrap共用）。
 7. `project.New`（`Authorizer`、`WorkspaceDirectory`、`WorkspaceMembers`、`IssueCascade`、`IssueListSettings`；P9 起分发器）→ `Cascade()`。
 8. `workspace.New`（M3 照旧，`ProjectCascade` 多一个方法；P9 起分发器）→ `Deactivator()`、`SignupInvitations()`。

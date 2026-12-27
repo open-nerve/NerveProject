@@ -56,7 +56,7 @@ type Issues interface {
 	app.GuestRule
 }
 
-// LockedIssue, IssueColumns, StateName, Decision, Grant and IssueRef are
+// LockedIssue, IssueColumns, StateName, Decision and IssueRef are
 // the values the module's ports answer or take, which bootstrap converts
 // the issue, the project and the access modules' into and out of.
 type (
@@ -64,7 +64,6 @@ type (
 	IssueColumns = app.IssueColumns
 	StateName    = app.StateName
 	Decision     = domain.Decision
-	Grant        = app.Grant
 	IssueRef     = domain.IssueRef
 )
 

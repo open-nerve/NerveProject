@@ -56,14 +56,13 @@ func Provide(pool *pgxpool.Pool) Provided {
 }
 
 // ProjectFacts are the facts of a project the module reads (Projects):
-// bootstrap converts project's NavigationFacts into them.
+// bootstrap converts project's ProjectFacts into them.
 type ProjectFacts = app.ProjectFacts
 
-// ProjectGrant, ProjectTarget and PlanningTarget are the values the
-// favorites' ports answer (P3c spec 2.5): bootstrap converts access's
-// grants, project's and planning's navigation targets into them.
+// ProjectTarget and PlanningTarget are the values the favorites' ports answer
+// (P3c spec 2.5): bootstrap converts project's and planning's navigation
+// targets into them.
 type (
-	ProjectGrant   = app.ProjectGrant
 	ProjectTarget  = app.ProjectTarget
 	PlanningTarget = app.PlanningTarget
 )
@@ -90,8 +89,7 @@ type Deps struct {
 	ReadTx     shared.TxManager
 	Clock      app.Clock
 	Authorizer shared.Authorizer
-	// Projects are project's NavigationProjects, converted
-	// (bootstrap/navigation_ports.go).
+	// Projects are project's Projects, converted (bootstrap/project_ports.go).
 	Projects app.Projects
 	// Workspaces are workspace's WorkspaceDirectory, converted
 	// (bootstrap/navigation_ports.go).

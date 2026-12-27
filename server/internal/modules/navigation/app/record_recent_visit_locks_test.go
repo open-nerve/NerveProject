@@ -20,9 +20,9 @@ func TestARecordingDecidesUnderItsLocks(t *testing.T) {
 	gone := func(r *recents) {
 		r.underLock = map[uuid.UUID]*app.ProjectFacts{web: nil}
 		delete(r.projectTargets, web)
-		r.grants[acme] = []app.ProjectGrant{{ProjectID: ops}, {ProjectID: attic}}
+		r.grants[acme] = []shared.ProjectGrant{{ProjectID: ops}, {ProjectID: attic}}
 	}
-	left := func(r *recents) { r.grants[acme] = []app.ProjectGrant{{ProjectID: ops}, {ProjectID: attic}} }
+	left := func(r *recents) { r.grants[acme] = []shared.ProjectGrant{{ProjectID: ops}, {ProjectID: attic}} }
 	issue := []string{"issue places task"}
 	for _, tt := range []struct {
 		name       string
@@ -54,7 +54,7 @@ func TestARecordingDecidesUnderItsLocks(t *testing.T) {
 		{"she left the work item's project", domain.RecentVisitIssue, task, left, "issue summaries task", issue,
 			[]string{"readable alice acme", "issue summaries task"}},
 		{"she sees only her own now", domain.RecentVisitIssue, task, func(r *recents) {
-			r.grants[acme] = []app.ProjectGrant{{ProjectID: web, OwnOnly: true}}
+			r.grants[acme] = []shared.ProjectGrant{{ProjectID: web, OwnOnly: true}}
 		}, "issue summaries task", issue, []string{"readable alice acme", "issue summaries task"}},
 		{"the project deleted", domain.RecentVisitProject, web, gone, "share project web", []string{"project targets web"},
 			[]string{"readable alice acme"}},

@@ -28,7 +28,7 @@ func assetOwners(w issueWorld) assetHostAccess {
 	auth := access.New(access.Deps{WorkspaceRoles: wp.WorkspaceRoles, ProjectAccess: accessProjects{projects: pp.ProjectAccess}})
 	ws := workspace.New(workspace.Deps{Pool: w.pool, Authorizer: auth})
 	pr := project.New(project.Deps{Pool: w.pool, Authorizer: auth})
-	is := issue.New(issue.Deps{AttachmentReader: attachmentCounterOn(w.pool), AttachmentCounter: attachmentCounterOn(w.pool), Pool: w.pool, Authorizer: auth, Projects: issueProjects{projects: pp.IssueProjects}, Workspaces: workspaceIDs{directory: wp.WorkspaceDirectory}})
+	is := issue.New(issue.Deps{AttachmentReader: attachmentCounterOn(w.pool), AttachmentCounter: attachmentCounterOn(w.pool), Pool: w.pool, Authorizer: auth, Projects: newIssueProjects(pp), Workspaces: workspaceIDs{directory: wp.WorkspaceDirectory}})
 	return assetHostAccess{ws.AssetAccess(), pr.AssetAccess(), is.AssetAccess()}
 }
 
@@ -41,7 +41,7 @@ func checkAssetOwner(t *testing.T, w issueWorld, a assetHostAccess, actor shared
 			}
 		}
 		if h.ProjectID != uuid.Nil() {
-			if _, err := (assetProjectLocks{project.Provide(w.pool, nil).IssueProjects}).LockMany(ctx, []uuid.UUID{h.ProjectID}); err != nil {
+			if _, err := (assetProjectLocks{project.Provide(w.pool, nil).Projects}).LockMany(ctx, []uuid.UUID{h.ProjectID}); err != nil {
 				return err
 			}
 		}

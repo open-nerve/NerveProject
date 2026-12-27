@@ -155,7 +155,7 @@ func observedTrim(t *testing.T, pool *pgxpool.Pool, release func()) (*requestPro
 	t.Helper()
 	ports := project.Provide(pool, nil)
 	probe := &requestProbe{TxManager: newTransactions(pool, testDatabaseConfig).jobs}
-	uc := issueapp.NewTrimVersions(issueapp.TrimVersionsDeps{Projects: issueProjects{projects: ports.IssueProjects}, Gate: issueProjects{projects: ports.IssueProjects}, Rows: issuepostgres.New(pool), Tx: probe})
+	uc := issueapp.NewTrimVersions(issueapp.TrimVersionsDeps{Projects: newIssueProjects(ports), Gate: newIssueProjects(ports), Rows: issuepostgres.New(pool), Tx: probe})
 	collect := requestBackground(t, func() error { return riveradapter.NewTrimVersionsWorker(uc).Work(context.Background(), nil) }, release)
 	return probe, collect
 }

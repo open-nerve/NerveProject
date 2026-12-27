@@ -55,7 +55,7 @@ func byAccount(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String
 // listed are the calls of user's list of project's members: the project's
 // workspace, the decision, the list; none in a transaction.
 func listed(user, project uuid.UUID) []string {
-	return []string{"ProjectWorkspace " + project.String() + " outside tx",
+	return []string{"FindProject " + project.String() + " outside tx",
 		fmt.Sprintf("Authorize %s %s on %s/%s outside tx", user, domain.ActionMemberList, acme.ID, project),
 		fmt.Sprintf("ListMembers %s outside tx", project)}
 }

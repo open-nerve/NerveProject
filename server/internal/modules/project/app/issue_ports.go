@@ -23,31 +23,6 @@ type IssueCascade interface {
 	DetachLabel(ctx context.Context, labelIDs []uuid.UUID, by uuid.UUID, now time.Time) error
 }
 
-// IssueProject is a project as project.Provide's lock for the issue
-// module answers it (M4 design 6.5, ProjectGate.Lock): its workspace,
-// whether it is archived, its default assignee, nil for none, and its
-// identifier and archive policy in months (zero disables it), and whether
-// its intake is turned on (M7 P2a spec 2.4). bootstrap converts it into
-// issue's value by type, so the two keep their fields alike.
-type IssueProject struct {
-	WorkspaceID       uuid.UUID
-	Archived          bool
-	DefaultAssigneeID *uuid.UUID
-	Identifier        string
-	ArchiveIn         int
-	IntakeView        bool
-}
-
-// AssetProject is a project as project.Provide's read for the issue
-// module's asset hosts answers it (M7 P2c spec 2.4): whether it is
-// archived, and whether its intake is turned on, read in one statement.
-// bootstrap converts it into issue's value by type, so the two keep their
-// fields alike.
-type AssetProject struct {
-	Archived   bool
-	IntakeView bool
-}
-
 // IssueState is a state of a project as project.Provide's catalog for the
 // issue module reads it (M4 design 6.5, StateCatalog): its id, its name,
 // its group, and whether it is the project's default. bootstrap converts

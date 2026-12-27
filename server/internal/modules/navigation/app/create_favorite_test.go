@@ -218,11 +218,11 @@ func TestCreateAFavoriteOfATargetSheMayNot(t *testing.T) {
 		{"a project that is not there", nil, domain.FavoriteProject, uuid.NewV7(), false},
 		{"a cycle that is not there", nil, domain.FavoriteCycle, uuid.NewV7(), false},
 		{"a view that is not there", nil, domain.FavoriteView, uuid.NewV7(), false},
-		{"another workspace's project", func(s *shelf) { s.grants[acme] = append(s.grants[acme], app.ProjectGrant{ProjectID: site}) },
+		{"another workspace's project", func(s *shelf) { s.grants[acme] = append(s.grants[acme], shared.ProjectGrant{ProjectID: site}) },
 			domain.FavoriteProject, site, false},
 		{"another workspace's cycle", func(s *shelf) {
 			s.cycles[sprint] = app.PlanningTarget{WorkspaceID: beta, ProjectID: site, Name: "Elsewhere"}
-			s.grants[acme] = append(s.grants[acme], app.ProjectGrant{ProjectID: site})
+			s.grants[acme] = append(s.grants[acme], shared.ProjectGrant{ProjectID: site})
 		}, domain.FavoriteCycle, sprint, false},
 		{"another workspace's view", nil, domain.FavoriteView, elsewhere, false},
 	}, visibleRows...)
@@ -374,7 +374,7 @@ func TestCreateAFavoriteDecidesUnderItsLocks(t *testing.T) {
 		{"the cycle archived", nil, func(s *shelf) { archive(s.cycles, sprint) }, favor(domain.FavoriteCycle, sprint), []shared.FieldError{targetNotAllowed}},
 		{"the module deleted", nil, func(s *shelf) { delete(s.modules, docs) }, favor(domain.FavoriteModule, docs), []shared.FieldError{targetNotAllowed}},
 		{"she left the project", nil, func(s *shelf) { s.grants[acme] = s.grants[acme][1:] }, favor(domain.FavoriteCycle, sprint), []shared.FieldError{targetNotAllowed}},
-		{"she joined the project", func(s *shelf) { s.grants[acme] = s.grants[acme][1:] }, func(s *shelf) { s.grants[acme] = append(s.grants[acme], app.ProjectGrant{ProjectID: web}) },
+		{"she joined the project", func(s *shelf) { s.grants[acme] = s.grants[acme][1:] }, func(s *shelf) { s.grants[acme] = append(s.grants[acme], shared.ProjectGrant{ProjectID: web}) },
 			favor(domain.FavoriteCycle, sprint), nil},
 		{"she was made a guest who sees her own", nil, ownOnly, favor(domain.FavoriteView, theirs), []shared.FieldError{targetNotAllowed}},
 		{"the view deleted", nil, func(s *shelf) { delete(s.viewTargets, board) }, favor(domain.FavoriteView, board), []shared.FieldError{targetNotAllowed}},

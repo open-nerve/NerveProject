@@ -98,7 +98,7 @@ func (u *UpdateNotification) Execute(ctx context.Context, id uuid.UUID, p domain
 // project he does not read and a work item the rule hides are each
 // ErrNotificationNotFound, the same value; another refusal is the
 // Authorizer's.
-func (u *UpdateNotification) reach(ctx context.Context, actor shared.Actor, id uuid.UUID) ([]Grant, error) {
+func (u *UpdateNotification) reach(ctx context.Context, actor shared.Actor, id uuid.UUID) ([]shared.ProjectGrant, error) {
 	n, found, err := u.d.Rows.GetNotification(ctx, id, actor.UserID)
 	if err != nil {
 		return nil, err
@@ -117,7 +117,7 @@ func (u *UpdateNotification) reach(ctx context.Context, actor shared.Actor, id u
 	if err != nil {
 		return nil, err
 	}
-	at := slices.IndexFunc(grants, func(g Grant) bool { return g.ProjectID == n.ProjectID })
+	at := slices.IndexFunc(grants, func(g shared.ProjectGrant) bool { return g.ProjectID == n.ProjectID })
 	if at < 0 || u.d.GuestRule.HiddenFrom(n.IssueCreatedByID, actor.UserID, grants[at].OwnOnly) {
 		return nil, domain.ErrNotificationNotFound
 	}

@@ -30,13 +30,13 @@ import (
 
 func autoArchiveOn(w issueWorld, c issueapp.Clock, events shared.EventBatchPublisher) *issueapp.AutoArchive {
 	p := project.Provide(w.pool, nil)
-	return issueapp.NewAutoArchive(issueapp.AutoArchiveDeps{Policies: p.ArchivePolicies, Projects: issueProjects{projects: p.IssueProjects}, States: issueProjects{projects: p.IssueProjects}, Planning: archivePlanning(w), Issues: issuepostgres.New(w.pool), Tx: newTransactions(w.pool, testDatabaseConfig).jobs, Clock: c, Events: events})
+	return issueapp.NewAutoArchive(issueapp.AutoArchiveDeps{Policies: p.ArchivePolicies, Projects: newIssueProjects(p), States: newIssueProjects(p), Planning: archivePlanning(w), Issues: issuepostgres.New(w.pool), Tx: newTransactions(w.pool, testDatabaseConfig).jobs, Clock: c, Events: events})
 }
 
 // archivePlanning is planning's IssueTargets as the job's OpenPlanning, as
 // the app wires it (issue.Deps.Planning).
 func archivePlanning(w issueWorld) issueapp.OpenPlanning {
-	return issuePlanning{targets: planning.Provide(w.pool, planningProjects{projects: project.Provide(w.pool, nil).PlanningProjects}).IssueTargets}
+	return issuePlanning{IssueTargets: planning.Provide(w.pool, newPlanningProjects(project.Provide(w.pool, nil))).IssueTargets}
 }
 
 // The literal dates distinguish 30-day months from calendar months and 31 days.
@@ -219,7 +219,7 @@ func TestAutoArchiveJobLockTimeoutPreservesPostgresError(t *testing.T) {
 	p := project.Provide(w.pool, nil)
 	c := &eventCountingClock{base: clocktest.At(time.Now())}
 	probe := &requestProbe{TxManager: newTransactions(w.pool, config.DatabaseConfig{CommitTimeout: 2 * time.Second, LockTimeout: 300 * time.Millisecond}).jobs}
-	uc := issueapp.NewAutoArchive(issueapp.AutoArchiveDeps{Policies: p.ArchivePolicies, Projects: issueProjects{projects: p.IssueProjects}, States: issueProjects{projects: p.IssueProjects}, Planning: archivePlanning(w), Issues: issuepostgres.New(w.pool), Tx: probe, Clock: c, Events: discardIssueEvents{}})
+	uc := issueapp.NewAutoArchive(issueapp.AutoArchiveDeps{Policies: p.ArchivePolicies, Projects: newIssueProjects(p), States: newIssueProjects(p), Planning: archivePlanning(w), Issues: issuepostgres.New(w.pool), Tx: probe, Clock: c, Events: discardIssueEvents{}})
 	result := make(chan error, 1)
 	go func() {
 		result <- riveradapter.NewAutoArchiveWorker(uc).Work(context.Background(), &river.Job[riveradapter.AutoArchiveArgs]{})

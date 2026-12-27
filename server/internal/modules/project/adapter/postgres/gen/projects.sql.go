@@ -268,43 +268,6 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]L
 	return items, nil
 }
 
-const lockProject = `-- name: LockProject :one
-SELECT workspace_id, (archived_at IS NOT NULL)::boolean AS archived
-FROM projects
-WHERE id = $1 AND deleted_at IS NULL
-FOR NO KEY UPDATE
-`
-
-type LockProjectRow struct {
-	WorkspaceID uuid.UUID
-	Archived    bool
-}
-
-// The parent lock of a write that changes the project row or its memberships (M3 design 3.6 convention 2): FOR NO KEY
-// UPDATE waits for another FOR NO KEY UPDATE and for FOR SHARE, not for a foreign key's FOR KEY SHARE. After a wait,
-// Postgres evaluates deleted_at IS NULL again on the row's newest version, so a project deleted meanwhile reads no row.
-func (q *Queries) LockProject(ctx context.Context, id uuid.UUID) (LockProjectRow, error) {
-	row := q.db.QueryRow(ctx, lockProject, id)
-	var i LockProjectRow
-	err := row.Scan(&i.WorkspaceID, &i.Archived)
-	return i, err
-}
-
-const projectWorkspace = `-- name: ProjectWorkspace :one
-SELECT workspace_id
-FROM projects
-WHERE id = $1 AND deleted_at IS NULL
-`
-
-// The workspace of the undeleted project, archived or not, without a lock: what a read decides on (M3 design 6.4), and
-// what a write on the project reads first, to lock the workspace before the project (3.6 convention 2).
-func (q *Queries) ProjectWorkspace(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, projectWorkspace, id)
-	var workspace_id uuid.UUID
-	err := row.Scan(&workspace_id)
-	return workspace_id, err
-}
-
 const setArchived = `-- name: SetArchived :exec
 UPDATE projects
 SET archived_at   = CASE WHEN $1::boolean THEN $2::timestamptz END,
@@ -330,28 +293,6 @@ func (q *Queries) SetArchived(ctx context.Context, arg SetArchivedParams) error 
 		arg.ID,
 	)
 	return err
-}
-
-const shareProject = `-- name: ShareProject :one
-SELECT workspace_id, (archived_at IS NOT NULL)::boolean AS archived
-FROM projects
-WHERE id = $1 AND deleted_at IS NULL
-FOR SHARE
-`
-
-type ShareProjectRow struct {
-	WorkspaceID uuid.UUID
-	Archived    bool
-}
-
-// The parent lock of a write under the project that leaves the project row and its memberships as they are (M3 design
-// 3.6): FOR SHARE waits for FOR NO KEY UPDATE, not for another FOR SHARE. After a wait, Postgres evaluates deleted_at
-// IS NULL again on the row's newest version, so a project deleted meanwhile reads no row.
-func (q *Queries) ShareProject(ctx context.Context, id uuid.UUID) (ShareProjectRow, error) {
-	row := q.db.QueryRow(ctx, shareProject, id)
-	var i ShareProjectRow
-	err := row.Scan(&i.WorkspaceID, &i.Archived)
-	return i, err
 }
 
 const updateProject = `-- name: UpdateProject :exec

@@ -141,12 +141,13 @@ func (q *Queries) DeleteStates(ctx context.Context, arg DeleteStatesParams) erro
 
 const demoteMemberships = `-- name: DemoteMemberships :exec
 UPDATE project_members
-SET role = 5, updated_at = $1::timestamptz, updated_by_id = $2::uuid
-WHERE project_id = ANY ($3::uuid[]) AND member_id = $4 AND deleted_at IS NULL
-  AND role <> 5
+SET role = $1::smallint, updated_at = $2::timestamptz, updated_by_id = $3::uuid
+WHERE project_id = ANY ($4::uuid[]) AND member_id = $5 AND deleted_at IS NULL
+  AND role <> $1::smallint
 `
 
 type DemoteMembershipsParams struct {
+	Guest      int16
 	Now        time.Time
 	UpdatedBy  uuid.UUID
 	ProjectIds []uuid.UUID
@@ -157,6 +158,7 @@ type DemoteMembershipsParams struct {
 // projects, active or not, a guest's now, at the moment and by the account given; a guest's keeps its audit columns.
 func (q *Queries) DemoteMemberships(ctx context.Context, arg DemoteMembershipsParams) error {
 	_, err := q.db.Exec(ctx, demoteMemberships,
+		arg.Guest,
 		arg.Now,
 		arg.UpdatedBy,
 		arg.ProjectIds,
@@ -306,11 +308,11 @@ func (q *Queries) LockWorkspaceProjects(ctx context.Context, workspaceID uuid.UU
 const soleAdmin = `-- name: SoleAdmin :one
 SELECT EXISTS (
     SELECT 1 FROM project_members m
-    WHERE m.project_id = ANY ($1::uuid[]) AND m.member_id = $2 AND m.role = 20
+    WHERE m.project_id = ANY ($1::uuid[]) AND m.member_id = $2 AND m.role = $3::smallint
       AND m.is_active AND m.deleted_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM project_members a
-                      WHERE a.project_id = m.project_id AND a.member_id <> m.member_id AND a.role = 20 AND a.is_active
-                        AND a.deleted_at IS NULL)
+                      WHERE a.project_id = m.project_id AND a.member_id <> m.member_id AND a.role = $3::smallint
+                        AND a.is_active                        AND a.deleted_at IS NULL)
       AND EXISTS (SELECT 1 FROM project_members o
                   WHERE o.project_id = m.project_id AND o.member_id <> m.member_id AND o.is_active AND o.deleted_at IS NULL))
 `
@@ -318,13 +320,14 @@ SELECT EXISTS (
 type SoleAdminParams struct {
 	ProjectIds []uuid.UUID
 	MemberID   uuid.UUID
+	Admin      int16
 }
 
 // The second step, under the projects' locks: whether the account is the only active admin of one of the projects
 // that has another active member, whom ending his membership would leave without an admin (M3 design 3.7 rule 2). A
 // project where he is alone, or that has another active admin, does not count.
 func (q *Queries) SoleAdmin(ctx context.Context, arg SoleAdminParams) (bool, error) {
-	row := q.db.QueryRow(ctx, soleAdmin, arg.ProjectIds, arg.MemberID)
+	row := q.db.QueryRow(ctx, soleAdmin, arg.ProjectIds, arg.MemberID, arg.Admin)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err

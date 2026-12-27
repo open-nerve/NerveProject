@@ -5,15 +5,12 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// ProjectGrant is a project whose work items a reader may read, only those
-// he created when OwnOnly: the access module's answer for it (M7 P1c spec
-// 2.5), which bootstrap converts.
-type ProjectGrant struct {
-	ProjectID uuid.UUID
-	OwnOnly   bool
-}
+// ProjectGrant is a project whose work items a reader may read: the access
+// module's answer for it (M7 P1c spec 2.5).
+type ProjectGrant = shared.ProjectGrant
 
 // seenByGrants tells which work items reader sees by grants (M7 P1c spec
 // 2.5, P3d spec 2.5): one in a project among grants, archived or not, that

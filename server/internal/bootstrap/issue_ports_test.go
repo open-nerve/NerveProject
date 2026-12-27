@@ -13,7 +13,7 @@ import (
 )
 
 // The conversions of a read by identifier (M4 design 3.7): the ports
-// getIssueByIdentifier asks, as bootstrap/ports.go hands them to issue.
+// getIssueByIdentifier asks, as issue_ports.go hands them to issue.
 
 // ProjectIdentifiers answers fakeIssueProjects' identifiers, of whatever
 // workspace it is asked.
@@ -29,7 +29,7 @@ func TestIssueProjectsConvertsProjectIdentifiers(t *testing.T) {
 	t.Parallel()
 	acme, web, ops := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	fake := &fakeIssueProjects{identifiers: []project.IssueProjectIdentifier{{ID: web, Identifier: "WEB"}, {ID: ops, Identifier: "İŞ"}}}
-	p := issueProjects{projects: fake}
+	p := newIssueProjects(fake.provided())
 	got, err := p.Identifiers(context.Background(), acme)
 	if want := []issue.ProjectIdentifier{{ID: web, Identifier: "WEB"}, {ID: ops, Identifier: "İŞ"}}; err != nil || !slices.Equal(got, want) {
 		t.Errorf("Identifiers() = %+v, %v; want %+v", got, err, want)

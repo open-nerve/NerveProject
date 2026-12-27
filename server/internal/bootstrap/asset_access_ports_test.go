@@ -36,7 +36,7 @@ func TestAssetProjectLocksPreserveFailure(t *testing.T) {
 	t.Parallel()
 	lost := errors.New("project lock unavailable")
 	f := &fakeIssueProjects{web: uuid.New(), err: lost}
-	ids, err := (assetProjectLocks{f}).LockMany(t.Context(), []uuid.UUID{f.web})
+	ids, err := (assetProjectLocks{askedProjects(f.byID)}).LockMany(t.Context(), []uuid.UUID{f.web})
 	if ids != nil || err != lost || len(f.asked) != 1 {
 		t.Fatalf("failed project lock: ids=%v err=%v calls=%v", ids, err, f.asked)
 	}

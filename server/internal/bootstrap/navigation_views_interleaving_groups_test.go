@@ -15,7 +15,7 @@ import (
 // new one of its own each time, holds its row past its writes; her write
 // of a view under it, a project's view or a workspace's own, which passed
 // its check, waits for that row: under a deleted project at
-// ShareNavigationProject, after its workspace's FOR SHARE; under a deleted
+// ShareProjects, after its workspace's FOR SHARE; under a deleted
 // workspace at its first lock, the workspace's FOR SHARE, by its slug for
 // a creation of a workspace's view (ShareDirectoryWorkspace), else by its
 // id. Once the deletion has committed, the write finds its project or its
@@ -58,7 +58,7 @@ func viewsWaitForADeletion(t *testing.T, w issueWorld) {
 				views, absent, code, parents, parent = projectViewsPath(p), projectViewsPath(uuid.NewV7()), "project.not_found", "projects", p
 			}
 			deletion, table, statement := alicesProjectWrite(http.MethodDelete, "/api/v0/projects/"+parent.String(), ""), "projects",
-				"ShareNavigationProject"
+				"ShareProjects"
 			if c.workspace {
 				deletion, table, statement = alicesWorkspaceWrite(http.MethodDelete, "/api/v0/workspaces/"+slug, ""), "workspaces",
 					"ShareDirectoryWorkspaceByID"
@@ -91,7 +91,7 @@ func viewsWaitForADeletion(t *testing.T, w issueWorld) {
 
 // viewsWaitForTheToggle: alice's change of Web's issue_views_view holds
 // Web's row past its writes; bob's write of a view of Web, which passed
-// its check, waits for it at ShareNavigationProject. Turned off, the
+// its check, waits for it at ShareProjects. Turned off, the
 // write reads it off under its lock and is refused, 409
 // navigation.views_disabled, and wrote nothing; turned on, though off at
 // the write's check, which does not judge it, the write goes through, at a
@@ -122,7 +122,7 @@ func viewsWaitForTheToggle(t *testing.T, w issueWorld) {
 				body = ""
 			}
 			var turned, written exchange
-			w.viewWaits(t, "projects", "ShareNavigationProject", c.view, alicesProjectWrite(http.MethodPatch, "/api/v0/projects/"+w.web.String(),
+			w.viewWaits(t, "projects", "ShareProjects", c.view, alicesProjectWrite(http.MethodPatch, "/api/v0/projects/"+w.web.String(),
 				fmt.Sprintf(`{"issue_views_view":%t}`, c.on)), writesView("bob", c.method, path, body), &turned, &written)
 			w.answered(t, turned, http.StatusOK)
 			switch {
@@ -150,7 +150,7 @@ func viewsWaitForTheToggle(t *testing.T, w issueWorld) {
 // viewsWaitForAMember: alice's change of a member, or of what Vault shows
 // its guests, holds the row of Vault, private, or of acme past its writes;
 // his write of a view, which passed its check as he was, waits for it at
-// ShareNavigationProject or ShareDirectoryWorkspaceByID, and once the
+// ShareProjects or ShareDirectoryWorkspaceByID, and once the
 // change has committed is decided as he is now (spec 2.2, 2.5): bob, made
 // Vault's guest, may change his own view no more, 403 forbidden; walt,
 // removed from Vault, sees neither it nor his view of it, 404
@@ -187,11 +187,11 @@ func viewsWaitForAMember(t *testing.T, w issueWorld, vault uuid.UUID) {
 		code                 string
 	}{
 		{"made a guest", "bob", http.MethodPatch, bobs.ID, alicesProjectWrite(http.MethodPatch, ofVault("bob"), `{"role":5}`), http.StatusOK,
-			"projects", "ShareNavigationProject", http.StatusForbidden, "forbidden"},
+			"projects", "ShareProjects", http.StatusForbidden, "forbidden"},
 		{"removed", "walt", http.MethodDelete, walts.ID, alicesProjectWrite(http.MethodDelete, ofVault("walt"), ""), http.StatusNoContent,
-			"projects", "ShareNavigationProject", http.StatusNotFound, "navigation.view_not_found"},
+			"projects", "ShareProjects", http.StatusNotFound, "navigation.view_not_found"},
 		{"shown only his own", "adam", http.MethodDelete, forAdam.ID, alicesProjectWrite(http.MethodPatch, "/api/v0/projects/"+vault.String(),
-			`{"guest_view_all_features":false}`), http.StatusOK, "projects", "ShareNavigationProject", http.StatusNotFound, "navigation.view_not_found"},
+			`{"guest_view_all_features":false}`), http.StatusOK, "projects", "ShareProjects", http.StatusNotFound, "navigation.view_not_found"},
 		{"made a member of acme", "wanda", http.MethodDelete, forWanda.ID, alicesWorkspaceWrite(http.MethodPatch, ofAcme("wanda"), `{"role":15}`),
 			http.StatusOK, "workspaces", "ShareDirectoryWorkspaceByID", http.StatusForbidden, "forbidden"},
 		{"made an admin of acme", "walt", http.MethodPatch, waltsOfAcme.ID, alicesWorkspaceWrite(http.MethodPatch, ofAcme("walt"), `{"role":20}`),

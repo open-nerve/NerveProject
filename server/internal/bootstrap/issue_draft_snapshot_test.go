@@ -44,7 +44,7 @@ func TestPublishSnapshotIgnoresPeriodicProgress(t *testing.T) {
 	var waiterPID int
 	requestEventuallyWithin(t, "real trim running and waiting for held project", 5*time.Second, func(ctx context.Context) bool {
 		if err := w.pool.QueryRow(ctx, `SELECT coalesce((SELECT id FROM river_job WHERE kind='issue.trim_description_versions' AND state='running' ORDER BY id LIMIT 1),0),
-          coalesce((SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND $1::int=ANY(pg_blocking_pids(pid)) AND query LIKE '-- name: LockIssueProject :one%' LIMIT 1),0)`, int64(holderPID)).Scan(&jobID, &waiterPID); err != nil {
+          coalesce((SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND $1::int=ANY(pg_blocking_pids(pid)) AND query LIKE '-- name: LockProjects :many%' LIMIT 1),0)`, int64(holderPID)).Scan(&jobID, &waiterPID); err != nil {
 			t.Fatal(err)
 		}
 		return jobID != 0 && waiterPID != 0
@@ -67,7 +67,7 @@ func TestPublishSnapshotIgnoresPeriodicProgress(t *testing.T) {
 	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT to_jsonb(j)::text FROM river_job j WHERE id=$1", jobID).Scan(&result); err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("held PID=%d waiting LockIssueProject PID=%d actual completed trim=%s", holderPID, waiterPID, result)
+	t.Logf("held PID=%d waiting LockProjects PID=%d actual completed trim=%s", holderPID, waiterPID, result)
 	if !reflect.DeepEqual(before, after) {
 		t.Fatalf("periodic worker progress changed publishSnapshot: before=%v after=%v", before, after)
 	}

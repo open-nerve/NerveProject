@@ -294,28 +294,28 @@ M2 设计 3.5 的加锁顺序是全局约定。M3 的表接在它后面，另加
     - 项目一侧的增长要求他的工作区成员关系有效，并锁住那一行；收缩先改这一行、后列举项目。增长先提交，后面的列举看得到新的项目成员关系；收缩先改了这一行，增长等锁之后读到无效而拒绝（添加 422，建项目的负责人 422，加入 404）。
     - 项目一侧不锁账户行：工作区成员行已经把它与一切收缩串起来；而且添加成员、指定负责人是别人发起的，锁别人的账户行会让管理操作与那个人自己的凭证操作排队。
     - 不在锁住成员关系或项目之后再补锁新的工作区：那会违反全局顺序。
-  - **账户行上只重读 `is_active` 和邮箱，不复核凭证**：接受邀请不签发凭证，它给的是账户的成员关系；M2 的 `CallerLock` 复核调用者的会话或 PAT，用在以调用者的凭证发出新东西的写上（创建邀请，3.8）。所以这一步不叫凭证复核。重置密码之后被撤销的凭证在下一个请求就被拒绝（M2）。
+  - **`Accounts` 在账户行上只重读 `is_active` 和邮箱，不复核凭证**：它给的是账户的成员关系。M2 的 `CallerLock` 另外复核调用者的会话或 PAT，用在以调用者的凭证发出新东西的写上：创建邀请（3.8），以及回答里带着给他签发的图片读取地址的写（M5/P4 起：修改工作区、改工作区成员的角色、接受邀请、创建、修改、归档、恢复、加入项目）。这些写最先取它，下表写作"调用者的账户行（N，复核凭证）"。重置密码之后被撤销的凭证在下一个请求就被拒绝（M2）。
   - 交错测试 7、8、12–17 逐条核对这些路径（9.3）。
 - **各操作的取锁**（S 是 `FOR SHARE`，N 是 `FOR NO KEY UPDATE`，"判定"是调用 `Authorize`）。项目级的各行（修改项目及以下）都从工作区 S 开始：在这第一把锁之前，用例不加锁地读出项目所在的工作区（按项目 id 的写读项目行，按资源 id 的写读资源行，得到项目和它的工作区；没有时答资源的 404）；锁之后用锁读到的项目，并确认它仍属于这个工作区（P4b spec 第 3 节第 10 条）：
 
   | 操作 | 依次 |
   |---|---|
   | 创建工作区（接口、命令） | 管理员的账户行 S（锁下确认有效，约定六）→ 插入工作区 → 插入成员 |
-  | 修改工作区 | 工作区 N → 判定 → 改 |
+  | 修改工作区 | 调用者的账户行（N，复核凭证）→ 工作区 N → 判定 → 改 |
   | 删除工作区 | 工作区 N → 判定 → 邀请（N，`id` 升序，一条语句，回答它们的 `id`，约定五的例外）→ 这个工作区的全部未删除项目（N，`id` 升序，一条语句，`ProjectCascade.LockWorkspaceProjects`）→ 读时刻 → 软删除工作区 → 删除锁住的邀请 → 成员 → 显示设置 → `DeleteWorkspaceProjects`：项目 → 项目成员 → 项目显示设置 → 状态 → 标签（批量，约定五）→ 发布 `workspace.deleted`（Changes仅本次锁住项目；订阅者同事务投每项目一job及workspace_drafts，issue行异步写原请求戳）。邀请仍同步，投递失败整请求回滚。锁项目、在它之后读时刻是 M4/P1a 起的（M4 设计 3.5）：工作项的写只锁项目行、不锁工作区行，删除的时刻要不早于这些项目上已提交的每个写 |
-  | 改工作区成员的角色 | 读成员行（得到工作区）→ 工作区 N → 重读成员行 → 判定 → 目标的检查（已结束 404、自己 409）→ 改；改为访客时 `DemoteToGuest`：他在这个工作区的项目（N，`id` 升序）→ 项目成员（批量） |
+  | 改工作区成员的角色 | 调用者的账户行（N，复核凭证）→ 读成员行（得到工作区）→ 工作区 N → 重读成员行 → 判定 → 目标的检查（已结束 404、自己 409）→ 改；改为访客时 `DemoteToGuest`：他在这个工作区的项目（N，`id` 升序）→ 项目成员（批量） |
   | 移出成员、离开工作区 | 读成员行（移出按 id 指定成员关系；离开按 slug，没有这一步）→ 工作区 N → 重读成员行（移出）→ 判定 → 目标的检查（移出：已结束 404、自己 409 `workspace.own_membership`，与改角色同序）→ 查唯一管理员（离开）→ 软删除这个工作区里发给他邮箱的待接受邀请（邮箱经 `MemberProfiles`，不加锁，约定一；3.8）→ 成员行 → `EndMemberships`：列举他在这个工作区有效的项目成员关系（新的语句，约定六）→ 那些项目（N，`id` 升序）→ 查唯一管理员 → 项目成员 |
   | `nerve workspaces reactivate-member` | 账户行 S（取回状态，停用的也允许，3.11）→ 工作区 N → 成员行（恢复，角色不变）→ 数他无效的项目成员关系（不加锁） |
   | 修改工作区的显示设置 | 工作区 S → 判定 → 插入或更新 |
   | 创建邀请 | 邀请人的账户行（N，复核凭证，3.8）→ 工作区 S → 判定 → 校验（"已是有效成员"：有效成员的 id 经 `MemberProfiles` 换成邮箱比较，不加锁，约定一）→ 按规范化后的邮箱排序插入邀请（约定五；唯一索引的冲突翻译为 422 `duplicate`，3.8） |
   | 修改、删除邀请 | 读邀请 → 工作区 S → 重读邀请 → 判定 → 改 |
-  | 接受邀请 | 核对令牌（事务之前，不读库）→ 接收账户的行 S（锁下重读 `is_active`、邮箱，约定六；最先锁它，所以已停用的调用者在读到邀请的任何东西之前就得到 401）→ 读邀请（不加锁，得到工作区）→ 工作区 N → 邀请行 `FOR UPDATE`（确认未删除、仍属这个工作区，比较锁下的邮箱，再确认未回应）→ 已是有效成员：成员关系不变；否则插入或恢复成员（恢复为访客时 `DemoteToGuest`：他在这个工作区的项目 N → 项目成员）→ 记接受、软删除邀请 |
+  | 接受邀请 | 核对令牌（事务之前，不读库）→ 调用者的账户行（N，复核凭证）→ 接收账户的行（就是同一行，再以 S 要一次：锁下重读 `is_active`、邮箱，约定六；最先锁它，所以已停用的调用者在读到邀请的任何东西之前就得到 401）→ 读邀请（不加锁，得到工作区）→ 工作区 N → 邀请行 `FOR UPDATE`（确认未删除、仍属这个工作区，比较锁下的邮箱，再确认未回应）→ 已是有效成员：成员关系不变；否则插入或恢复成员（恢复为访客时 `DemoteToGuest`：他在这个工作区的项目 N → 项目成员）→ 记接受、软删除邀请 |
   | 忽略邀请 | 核对令牌（事务之前，不读库）→ 调用者的账户行 S（锁下读 `is_active`、邮箱，约定一；同上，已停用的调用者先得到 401）→ 读邀请（不加锁，得到工作区）→ 工作区 S → 邀请行 `FOR UPDATE`（确认未删除、仍属这个工作区，比较锁下的邮箱，再确认未回应）→ 记回应 |
   | 停用账户（3.9） | `users` N（锁下读邮箱）→ `profiles` → `auth_sessions`（M2 的部分）→ 列举他有效成员关系所在的工作区 → 那些工作区（N，`id` 升序；锁时已删除的跳过）→ 查唯一管理员 → 要删除的邀请：发给他邮箱的全部邀请、他之外没有有效成员的那些工作区的待接受邀请（N，`id` 升序，一条语句，回答它们的 `id`；等锁时已删除的跳过）→ 删除这些 `id` 的邀请 → 他的工作区成员行 → `EndMemberships`：列举这些工作区里他有效的项目成员关系（新的语句）→ 那些项目（N，`id` 升序；锁时已删除的跳过）→ 查唯一管理员 → 项目成员 |
-  | 创建项目 | 工作区 S → 判定 → 创建者、负责人的工作区成员行（S，`id` 升序）→ 插入项目 → 项目成员 → 项目显示设置 → 6 个状态 |
-  | 修改、归档、恢复项目 | 工作区 S → 项目 N → 判定 → 改 |
+  | 创建项目 | 调用者的账户行（N，复核凭证）→ 工作区 S → 判定 → 创建者、负责人的工作区成员行（S，`id` 升序）→ 插入项目 → 项目成员 → 项目显示设置 → 6 个状态 |
+  | 修改、归档、恢复项目 | （修改：先进项目的写闸门）→ 调用者的账户行（N，复核凭证）→ 工作区 S → 项目 N → 判定 → 改 |
   | 删除项目 | 工作区 S → 项目 N → 判定 → 最后锁后读时刻 → 软删除项目 → 项目成员 → 显示设置 → 状态 → 标签（批量）→ 原事务发布 `project.deleted` 并投issue删除任务；M3同步，issue行后台分批保留请求At/By（M4/P9） |
-  | 添加项目成员、加入项目 | 工作区 S → 目标（加入时是调用者自己）的工作区成员行（S，`id` 升序，取回是否有效和角色）→ 项目 N → 判定 → 目标的检查（添加：无效或角色不合规 422，约定三）→ 插入或恢复项目成员（恢复时的角色按约定六）→ 显示设置 |
+  | 添加项目成员、加入项目 | （加入：调用者的账户行，N，复核凭证）→ 工作区 S → 目标（加入时是调用者自己）的工作区成员行（S，`id` 升序，取回是否有效和角色）→ 项目 N → 判定 → 目标的检查（添加：无效或角色不合规 422，约定三）→ 插入或恢复项目成员（恢复时的角色按约定六）→ 显示设置 |
   | 改项目成员的角色、移出项目成员 | 工作区 S →（改角色）成员的工作区成员行 S → 项目 N → 重读项目成员 → 判定 → 改。改角色锁成员的工作区成员行，因为工作区访客的上限（3.5）读他的工作区角色；移出不读它，不锁 |
   | 离开项目 | 工作区 S → 项目 N → 判定 → 查唯一管理员 → 改 |
   | 修改项目的显示设置 | 工作区 S → 项目 S → 判定 → 改 |
@@ -1100,8 +1100,8 @@ modules/access/
 | `WorkspaceMembers`（按 `id` 升序 `FOR SHARE` 锁住若干人的工作区成员行，返回是否有效和角色；约定三） | `project/app` | 同上 | 集成测试；交错测试 4、5、17（3.6） |
 | `ProjectCascade`（`LockWorkspaceProjects`、`DeleteWorkspaceProjects`、`EndMemberships`、`DemoteToGuest`，3.3；`EndMemberships` 在调用时列举项目，3.6 约定六；`LockWorkspaceProjects` 返回本次锁住项目的ID集合；P9已移除 `DeleteWorkspaceProjects` 的 `projectIDs` 入参及末尾issue同步调用，仅M3同步，workspace用例自己将锁返回的集合用于 `workspace.deleted.Changes`，M4设计3.5–3.6） | `workspace/app` | `project/app` 的 `cascade.go`（`project.New` 的 `Cascade()`，或命令行的 `project.NewCascade`，后者随第一个调用连带的命令加入，6.3） | 用例测试；删除工作区、降为访客、移出的集成测试核对连带的行与工作区的写入在同一事务（连带失败时工作区的写入也回滚）；交错测试 1、4、5、6、13–15、17；跨工作区的 `EndMemberships` 按 `id` 升序锁项目、跳过上锁时已删除的项目（P6）；`LockWorkspaceProjects` 的存储测试（回答、按 `id` 加锁、锁的强度）和删除工作区等持它一个项目的写（`TestAWorkspacesDeletionWaitsForAWriteHoldingOneOfItsProjects`，M4/P1a） |
 | `ProjectMembershipCounts`（`CountInactive(ctx, workspaceID, userID) (int, error)`：他在这个工作区无效的项目成员关系个数，不加锁） | `workspace/app` | `project/adapter/postgres`（`project.Provide`） | 集成测试；W12 的输出 |
-| `Accounts`（按 id、按邮箱以 `FOR SHARE` 锁住账户行，交回 `AccountState{ID, Email, Active}`；没有这个账户时交回"不存在"。用例决定怎样对待停用的账户：建工作区、接受和忽略邀请要求有效，`reactivate-member` 允许，3.6 约定六。只作事务的第一把锁，约定一） | `workspace/app` | `identity`（`identity.Provide`，存储之上的薄实现；值在 `bootstrap/ports.go` 转换） | 集成测试（有效、停用、不存在三种）；交错测试 7、8、12、16、19 |
-| `MemberProfiles`（`PublicProfiles(ctx, ids) ([]PublicProfile, error)`：按 id 批量读显示名、名字、邮箱，不加锁，停用的账户也返回；`avatar_url` 在 M5 之前为空。成员列表用它；事务中途要读邮箱时也只用它，约定一） | `workspace/app` | `identity`（`identity.Provide`，一条查询；值在 `bootstrap/ports.go` 转换） | 集成测试（含停用的账户、不存在的 id）；`listWorkspaceMembers` 的用例测试核对访客看到的 `email` 为 `null` |
+| `Accounts`（按 id、按邮箱以 `FOR SHARE` 锁住账户行，交回 `AccountState{ID, Email, Active}`；没有这个账户时交回"不存在"。用例决定怎样对待停用的账户：建工作区、接受和忽略邀请要求有效，`reactivate-member` 允许，3.6 约定六。只作事务的第一把锁，约定一） | `workspace/app` | `identity`（`identity.Provide`，存储之上的薄实现；值在 `bootstrap/workspace_ports.go` 转换） | 集成测试（有效、停用、不存在三种）；交错测试 7、8、12、16、19 |
+| `MemberProfiles`（`PublicProfiles(ctx, ids) ([]PublicProfile, error)`：按 id 批量读显示名、名字、邮箱，不加锁，停用的账户也返回；`avatar_url` 在 M5 之前为空。成员列表用它；事务中途要读邮箱时也只用它，约定一） | `workspace/app` | `identity`（`identity.Provide`，一条查询；值在 `bootstrap/workspace_ports.go` 转换） | 集成测试（含停用的账户、不存在的 id）；`listWorkspaceMembers` 的用例测试核对访客看到的 `email` 为 `null` |
 | `CallerLock`（`LockCaller(ctx, actor, now) error`：锁调用者的账户行并复核凭证） | `workspace/app` | `identity` 的 `CredentialLock`（`identity.Provide`） | 交错测试 9 |
 | `CallerCheck`（`CheckCaller(ctx, actor, now) error`：同一项复核，不取锁，给签发图片地址的读在快照里用） | `workspace/app`、`project/app`、`asset/app` | `identity` 的 `CredentialCheck`（`identity.Provide`） | `signed_reads_test.go` |
 | `InvitationMAC`（`Tag`、`Verify`） | `workspace/app` | `identity/adapter/signing` 按用途派生的 MAC（`info = "nerve workspace-invitation mac v1"`，经 `identity.LoadKeys` 的结果） | 往返；改动邀请 id 任一字节不成立；换了签名密钥之后不成立；与刷新令牌的 MAC 密钥不同；比较用 `hmac.Equal` |
@@ -1109,7 +1109,7 @@ modules/access/
 | `SignupPolicy`（`AllowSignup(ctx, email, invitation)`） | `identity/app` | `bootstrap` 的 `signup_policy.go`：配置开关，关闭时交给 `workspace` 的 `SignupInvitations` | 用例测试；W6 |
 
 - **没有给 `access` 的 sqlc 例外**：两个读取端口由拥有那张表的模块实现（3.3）。
-- **跨边界的值**：端口的参数和结果只用标准库和 `shared` 的类型，或者调用方的 `app` 层声明的小值类型（`AccountState`、`PublicProfile`）。实现方返回它自己的类型时，由 `bootstrap/ports.go` 里几行的函数转换；模块之间不互相导入（架构测试）。一个模块的 SQL 不 JOIN 别的模块的表：sqlc 的 schema 按模块装载，JOIN `users` 的查询根本编译不出来（Codex S6），成员列表因此先读 `workspace_members`，再经 `MemberProfiles` 一次读齐资料，在用例里拼。
+- **跨边界的值**：端口的参数和结果只用标准库和 `shared` 的类型，或者调用方的 `app` 层声明的小值类型（`AccountState`、`PublicProfile`）。实现方返回它自己的类型时，由 `bootstrap` 里几行的函数转换（按使用方分文件：`workspace_ports.go`、`issue_ports.go` 等）；模块之间不互相导入（架构测试）。一个模块的 SQL 不 JOIN 别的模块的表：sqlc 的 schema 按模块装载，JOIN `users` 的查询根本编译不出来（Codex S6），成员列表因此先读 `workspace_members`，再经 `MemberProfiles` 一次读齐资料，在用例里拼。
 - **每个端口只有一种真实的实现**：总体设计 6.1 的里氏契约测试针对 `local`、`s3` 这样有两种实现的端口，这里不需要；用例测试用手写的假实现。
 
 ### 6.6 组合：没有构造的环
@@ -1122,7 +1122,7 @@ modules/access/
 2. **适配器**：`identity.Provide(pool)`（`Accounts`、`PublicProfiles`、`CredentialLock`、`CredentialCheck`）、`workspace.Provide(pool)`（`WorkspaceRoles`、`WorkspaceDirectory`、`WorkspaceMembers`）、`project.Provide(pool)`（`ProjectAccess`、`ProjectMembershipCounts`）。
 3. `access.New`（`WorkspaceRoles`、`ProjectAccess`）→ `Authorizer`。
 4. `project.New`（`Authorizer`、`WorkspaceDirectory`、`WorkspaceMembers`）→ 它的 `Cascade()`。
-5. `workspace.New`（`Authorizer`、`project` 的 `Cascade()` 和 `ProjectMembershipCounts`、`Accounts` 和 `MemberProfiles`（经 `bootstrap/ports.go` 转换）、`CallerLock`、邀请的 MAC、创建开关）→ 它的 `Deactivator()`、`SignupInvitations()`。
+5. `workspace.New`（`Authorizer`、`project` 的 `Cascade()` 和 `ProjectMembershipCounts`、`Accounts` 和 `MemberProfiles`（经 `bootstrap/workspace_ports.go` 转换）、`CallerLock`、邀请的 MAC、创建开关）→ 它的 `Deactivator()`、`SignupInvitations()`。
 6. `identity.New`（密钥、`SignupPolicy` = 配置开关加 `workspace` 的 `SignupInvitations`、`MembershipDeactivator` = `workspace` 的 `Deactivator`）。
 
 - 第三稿加的三个读取（`PublicProfiles`、`Accounts` 交回的状态、`ProjectMembershipCounts`）都是第 2 步的适配器，只依赖连接池，顺序不变、仍然没有环（Codex M-1 的核对）。

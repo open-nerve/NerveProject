@@ -90,7 +90,8 @@ func Provide(pool *pgxpool.Pool, protected []purge.Reference) Provided {
 // ordinary and historical memberships, and complete list state and label
 // catalogs; and which projects have their intake turned on, for the
 // pending counts (M7 P2b spec 2.6).
-// project.Provide's IssueProjects is them, converted (bootstrap/ports.go).
+// project.Provide's Projects, Members, Catalogs, Directory and IssueNumbers
+// are them, converted (bootstrap/issue_ports.go).
 type ProjectPorts interface {
 	app.AssetProjectReader
 	app.RetentionProjects
@@ -113,7 +114,7 @@ type ProjectPorts interface {
 // keep the project's work items from automatic archival; and the names of
 // the listed projects' cycles and modules, in the list's snapshot, which a
 // list ordered by them keys its work items by. planning.Provide's
-// IssueTargets and IssueDirectory are them, converted (bootstrap/ports.go).
+// IssueTargets and IssueDirectory are them, converted (bootstrap/issue_ports.go).
 type PlanningPorts interface {
 	app.PlanningTargets
 	app.OpenPlanning
@@ -180,19 +181,19 @@ type Deps struct {
 	WriteGate  app.WriteGate
 	Clock      app.Clock
 	Authorizer shared.Authorizer
-	// Projects are project's IssueProjects, converted (bootstrap/ports.go).
+	// Projects are project's ports, converted (bootstrap/issue_ports.go).
 	Projects ProjectPorts
 	// Planning is planning's IssueTargets and IssueDirectory, converted
-	// (bootstrap/ports.go).
+	// (bootstrap/issue_ports.go).
 	Planning PlanningPorts
 	// Workspaces is workspace's WorkspaceDirectory, converted
-	// (bootstrap/ports.go).
+	// (bootstrap/workspace_ports.go).
 	Workspaces interface {
 		app.WorkspaceDirectory
 		app.WorkspaceSharer
 	}
 	Members app.WorkspaceMemberDirectory
-	// Profiles is identity's PublicProfiles, converted (bootstrap/ports.go).
+	// Profiles is identity's PublicProfiles, converted (bootstrap/issue_ports.go).
 	Profiles app.PublicProfiles
 }
 

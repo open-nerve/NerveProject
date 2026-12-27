@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -142,4 +144,33 @@ func internalViolation(err error, constraint string) bool {
 	var se *shared.Error
 	var pgErr *pgconn.PgError
 	return !errors.As(err, &se) && errors.As(err, &pgErr) && pgErr.ConstraintName == constraint
+}
+
+// statements counts the statements its pool's connections send, and keeps
+// the last one.
+type statements struct {
+	n    atomic.Int64
+	last atomic.Pointer[pgx.TraceQueryStartData]
+}
+
+func (s *statements) TraceQueryStart(ctx context.Context, _ *pgx.Conn, d pgx.TraceQueryStartData) context.Context {
+	s.n.Add(1)
+	s.last.Store(&d)
+	return ctx
+}
+
+func (*statements) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+// traced is a store over pool's database whose statements are recorded.
+func traced(t *testing.T, pool *pgxpool.Pool) (*postgresadapter.Store, *statements) {
+	t.Helper()
+	sent := &statements{}
+	config := pool.Config()
+	config.ConnConfig.Tracer = sent
+	own, err := pgxpool.NewWithConfig(context.Background(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(own.Close)
+	return postgresadapter.New(own), sent
 }

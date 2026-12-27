@@ -18,11 +18,7 @@ import (
 // NO KEY UPDATE, which another creation waits for.
 type webhookWorkspaces struct {
 	workspaceIDs
-	locks workspace.WorkspaceLocks
-}
-
-func (d webhookWorkspaces) LockWorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
-	return d.locks.LockWorkspaceBySlug(ctx, slug)
+	workspace.WorkspaceLocks
 }
 
 // webhookSealer is identity's sealer of webhook.SecretSealerPurpose as

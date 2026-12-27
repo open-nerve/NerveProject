@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"uuid"
 
@@ -22,18 +23,20 @@ func (l assetDraftLocks) LockMany(ctx context.Context, ids []uuid.UUID) ([]uuid.
 	return l.parents.LockAssetDrafts(ctx, ids)
 }
 
-type assetProjectLocks struct{ projects project.IssueProjects }
+// projectLocker is the one thing the asset module asks of project's Projects:
+// the lock of its hosts' projects.
+type projectLocker interface {
+	LockProjects(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]project.ProjectFacts, error)
+}
+
+type assetProjectLocks struct{ projects projectLocker }
 
 func (l assetProjectLocks) LockMany(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := l.projects.LockIssueProjects(ctx, ids)
+	locked, err := l.projects.LockProjects(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]uuid.UUID, 0, len(rows))
-	for id := range rows {
-		out = append(out, id)
-	}
-	return sortedAssetParents(out), nil
+	return sortedAssetParents(slices.Collect(maps.Keys(locked))), nil
 }
 
 func sortedAssetParents(ids []uuid.UUID) []uuid.UUID {

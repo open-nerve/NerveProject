@@ -73,7 +73,7 @@ func (t inboxTx) WithinTx(ctx context.Context, fn func(context.Context) error) e
 // errInboxPort.
 type inboxPorts struct {
 	authErr   error
-	grants    []app.Grant
+	grants    []shared.ProjectGrant
 	rows      []app.Notification
 	counts    app.UnreadCounts
 	stored    *app.StoredNotification
@@ -92,7 +92,7 @@ type inboxPorts struct {
 // newInboxPorts are the ports where alice reads WEB and, only her own work items, OPS, and the parent is a work item
 // she reads.
 func newInboxPorts() *inboxPorts {
-	return &inboxPorts{grants: []app.Grant{{ProjectID: web}, {ProjectID: ops, OwnOnly: true}}, refs: map[uuid.UUID]domain.IssueRef{parentItem: parentRef}}
+	return &inboxPorts{grants: []shared.ProjectGrant{{ProjectID: web}, {ProjectID: ops, OwnOnly: true}}, refs: map[uuid.UUID]domain.IssueRef{parentItem: parentRef}}
 }
 
 func (f *inboxPorts) call(ctx context.Context, name string, args ...any) error {
@@ -128,7 +128,7 @@ func (f *inboxPorts) Authorize(ctx context.Context, actor shared.Actor, action s
 	return shared.Grant{}, f.authErr
 }
 
-func (f *inboxPorts) Readable(ctx context.Context, actor shared.Actor, workspaceID uuid.UUID) ([]app.Grant, error) {
+func (f *inboxPorts) Readable(ctx context.Context, actor shared.Actor, workspaceID uuid.UUID) ([]shared.ProjectGrant, error) {
 	if err := f.call(ctx, "Readable", actor.UserID, workspaceID); err != nil {
 		return nil, err
 	}
@@ -197,7 +197,7 @@ func (f *inboxPorts) MarkReadBatch(ctx context.Context, b app.ReadBatch) (app.Ma
 	return app.MarkedBatch{Last: b.After}, nil
 }
 
-func (f *inboxPorts) IssueRefs(ctx context.Context, reader uuid.UUID, grants []app.Grant, ids []uuid.UUID) (map[uuid.UUID]domain.IssueRef, error) {
+func (f *inboxPorts) IssueRefs(ctx context.Context, reader uuid.UUID, grants []shared.ProjectGrant, ids []uuid.UUID) (map[uuid.UUID]domain.IssueRef, error) {
 	if err := f.call(ctx, "IssueRefs", reader, grants, ids); err != nil {
 		return nil, err
 	}

@@ -165,7 +165,7 @@ func workspaceListSnapshot(t *testing.T, w workspaceListWorld, want []uuid.UUID)
 	one := poolOfOne(t, w.pool.Config().ConnString())
 	projects, workspaces := project.Provide(one, nil), workspace.Provide(one, nil)
 	auth := access.New(access.Deps{WorkspaceRoles: workspaces.WorkspaceRoles, ProjectAccess: accessProjects{projects: projects.ProjectAccess}})
-	dirs := issueProjects{projects: projects.IssueProjects}
+	dirs := newIssueProjects(projects)
 	store := issuepg.New(one)
 	listing := issueapp.NewListing(issueapp.ListingDeps{Attachments: attachmentCounterOn(one), Rows: store, States: dirs, Labels: dirs, Assignees: store, Profiles: issueProfiles{profiles: identity.Provide(one).PublicProfiles}, Issues: store})
 	tx := &checkedListSnapshot{t: t, pool: one, tx: postgres.NewTxManager(one, 3*time.Second, postgres.ReadOnlySnapshot())}

@@ -108,7 +108,7 @@ func provide(pool *pgxpool.Pool) ports {
 		workspace.Provide(pool, protected),
 		projects,
 		issue.Provide(pool, protected),
-		planning.Provide(pool, planningProjects{projects: projects.PlanningProjects}),
+		planning.Provide(pool, newPlanningProjects(projects)),
 		notification.Provide(pool),
 		navigation.Provide(pool),
 		webhook.Provide(pool),

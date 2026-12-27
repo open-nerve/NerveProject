@@ -8,19 +8,24 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// DeleteLabelDeps are DeleteLabel's collaborators.
+type DeleteLabelDeps struct {
+	Locks  Locks
+	Labels LabelDeleter
+	Issues IssueCascade
+	Tx     shared.TxManager
+	Clock  Clock
+}
+
 // DeleteLabel deletes a label and the labels under it: DELETE
 // /api/v0/labels/{label_id} (M3 design 3.16, M4 design 3.6).
 type DeleteLabel struct {
-	locks  Locks
-	labels LabelDeleter
-	issues IssueCascade
-	tx     shared.TxManager
-	clock  Clock
+	d DeleteLabelDeps
 }
 
 // NewDeleteLabel returns the use case.
-func NewDeleteLabel(locks Locks, labels LabelDeleter, issues IssueCascade, tx shared.TxManager, clock Clock) *DeleteLabel {
-	return &DeleteLabel{locks: locks, labels: labels, issues: issues, tx: tx, clock: clock}
+func NewDeleteLabel(d DeleteLabelDeps) *DeleteLabel {
+	return &DeleteLabel{d: d}
 }
 
 // Execute, in one transaction, in the order of M3 design 3.6 and M4 design
@@ -38,16 +43,16 @@ func (u *DeleteLabel) Execute(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	return u.tx.WithinTx(ctx, func(ctx context.Context) error {
-		_, l, err := lockRowAndDecide(ctx, u.locks, actor, labelWrite(id, domain.ActionLabelDelete, u.labels))
+	return u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		_, l, err := lockRowAndDecide(ctx, u.d.Locks, actor, labelWrite(id, domain.ActionLabelDelete, u.d.Labels))
 		if err != nil {
 			return err
 		}
-		now := u.clock.Now()
-		ids, err := u.labels.DeleteLabel(ctx, l.ID, actor.UserID, now)
+		now := u.d.Clock.Now()
+		ids, err := u.d.Labels.DeleteLabel(ctx, l.ID, actor.UserID, now)
 		if err != nil {
 			return err
 		}
-		return u.issues.DetachLabel(ctx, ids, actor.UserID, now)
+		return u.d.Issues.DetachLabel(ctx, ids, actor.UserID, now)
 	})
 }

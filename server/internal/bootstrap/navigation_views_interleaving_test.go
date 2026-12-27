@@ -77,11 +77,11 @@ func newNavigationRoute(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager) m
 		Projects: accessMemberProjects{projects: projects.MemberProjectAccess}})
 	return newRoute(t, navigation.New(navigation.Deps{Pool: pool, Tx: tx,
 		ReadTx: postgres.NewTxManager(pool, 2*time.Second, postgres.ReadOnlySnapshot()), Clock: clock.System{}, Authorizer: authorizerOn(pool),
-		Projects:     navigationProjects{projects: projects.NavigationProjects},
+		Projects:     projectsAs[navigation.ProjectFacts]{projects: projects.Projects, facts: navigationProjectFacts},
 		Workspaces:   workspaceIDs{directory: workspaces.WorkspaceDirectory},
 		ListSettings: issues.ListSettings, WorkspaceListSettings: issues.WorkspaceListSettings,
-		Readable: navigationReadable{readable: readable}, ProjectTargets: navigationProjectTargets{targets: projects.NavigationTargets},
-		PlanningTargets: navigationPlanningTargets{targets: planning.Provide(pool, planningProjects{projects: projects.PlanningProjects}).NavigationTargets},
+		Readable: readable, ProjectTargets: navigationProjectTargets{targets: projects.NavigationTargets},
+		PlanningTargets: navigationPlanningTargets{targets: planning.Provide(pool, newPlanningProjects(projects)).NavigationTargets},
 	}).Register)
 }
 

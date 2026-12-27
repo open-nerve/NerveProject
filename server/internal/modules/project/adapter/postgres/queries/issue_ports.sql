@@ -1,26 +1,3 @@
--- name: LockIssueProject :one
--- ProjectGate.Lock, what project.Provide offers the issue module (M4 design 6.5): the first lock of a write on the
--- work-item side (3.5, decision point 1: B), the project's row FOR NO KEY UPDATE, its workspace's row not locked.
--- After a wait Postgres evaluates deleted_at IS NULL again on the row's newest version, so a project deleted meanwhile
--- reads no row. The identifier names the project's work items in their activity (3.13), as it is under the lock. Whether
--- its intake is turned on is read under the lock alone: a submission's and a triage's toggle (M7 P2a spec 2.4), which
--- updateProject writes under the same row lock.
-SELECT workspace_id, (archived_at IS NOT NULL)::boolean AS archived, default_assignee_id, identifier, archive_in, intake_view
-FROM projects
-WHERE id = sqlc.arg(id) AND deleted_at IS NULL
-FOR NO KEY UPDATE;
-
--- name: LockIssueProjects :many
--- ProjectGate.LockMany (M4 design 6.5): the first locks of a write across projects (convention 7, 3.5), the undeleted
--- projects among ids FOR NO KEY UPDATE, as LockIssueProject, in one statement, in id order. The lock is taken as the
--- sorted rows come, so the order is the ids' (S5 E4). After a wait, Postgres evaluates deleted_at IS NULL again on the
--- row's newest version: a project deleted meanwhile is left out.
-SELECT id, workspace_id, (archived_at IS NOT NULL)::boolean AS archived, default_assignee_id, identifier, archive_in, intake_view
-FROM projects
-WHERE id = ANY (sqlc.arg(ids)::uuid[]) AND deleted_at IS NULL
-ORDER BY id
-FOR NO KEY UPDATE;
-
 -- name: NextIssueSequence :one
 -- Sequences.Next (M4 design 6.5), under the project's FOR NO KEY UPDATE: the project's next work-item number. The
 -- counter never goes back, so a number is never used again (3.7).
@@ -55,7 +32,7 @@ FROM projects
 WHERE workspace_id = sqlc.arg(workspace_id) AND deleted_at IS NULL
 ORDER BY id;
 
--- name: ActiveRoles :many
+-- name: Roles :many
 -- ProjectMembers (M4 design 6.5): the active memberships of the project of those of the accounts ids that have one,
 -- and their roles; stable under the project's FOR NO KEY UPDATE, as IssueStates.
 SELECT member_id, role
@@ -65,38 +42,30 @@ ORDER BY member_id;
 
 -- name: IssueMentionMembers :many
 -- Read active mention candidates and the guest flag in the same statement.
-SELECT m.member_id, m.role, (m.role = 5 AND NOT p.guest_view_all_features)::boolean AS own_only
+SELECT m.member_id, m.role, (m.role = sqlc.arg(guest)::smallint AND NOT p.guest_view_all_features)::boolean AS own_only
 FROM project_members m JOIN projects p ON p.id = m.project_id
 WHERE m.project_id = sqlc.arg(project_id) AND m.member_id = ANY (sqlc.arg(ids)::uuid[])
   AND m.is_active AND m.deleted_at IS NULL AND p.deleted_at IS NULL
 ORDER BY m.member_id;
 
--- name: UndeletedIssueProjectIDs :many
+-- name: UndeletedIDs :many
 -- Personal drafts remain reachable after project exit and archival.
 SELECT id FROM projects
 WHERE workspace_id = sqlc.arg(workspace_id) AND deleted_at IS NULL
 ORDER BY id;
 
--- name: ShareIssueProjects :many
--- Draft saves use SHARE, compatible with other saves but excluding project
--- lifecycle and membership writes. ANY deduplicates before ascending row locks.
-SELECT id, workspace_id FROM projects
-WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND deleted_at IS NULL
-ORDER BY id
-FOR SHARE;
-
--- name: AllUndeletedIssueProjectIDs :many
+-- name: UndeletedProjectIDs :many
 -- Retention includes archived projects, without policy or membership filters.
 SELECT id FROM projects
 WHERE deleted_at IS NULL
 ORDER BY id;
 
--- name: DeletedIssueProjects :many
+-- name: DeletedAt :many
 -- Facts only: no project locks, synthetic deletion times, or issue-table joins.
 SELECT id, deleted_at FROM projects
 WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND deleted_at IS NOT NULL;
 
--- name: IntakeIssueProjects :many
+-- name: IntakeOn :many
 -- The issue module's pending counts (M7 P2b spec 2.6, DP-20): which of the projects it sees, VisibleIssueProjects' in
 -- the same read transaction, are undeleted, unarchived and have their intake turned on, in id order. It reads no
 -- membership; which projects the caller sees is the one rule of VisibleIssueProjects.

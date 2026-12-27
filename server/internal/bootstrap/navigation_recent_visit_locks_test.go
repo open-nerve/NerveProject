@@ -43,7 +43,7 @@ import (
 //   - The project after its workspace: the other transaction holds Web's
 //     row FOR NO KEY UPDATE, as a work item's deletion, a member's removal,
 //     an archiving or the project's deletion does. The recording waits for
-//     Web's row (ShareNavigationProject), and meanwhile holds acme's row FOR
+//     Web's row (ShareProjects), and meanwhile holds acme's row FOR
 //     SHARE and no lock on the work item's.
 //   - The advisory lock after its parents: the other transaction holds the
 //     advisory lock of alice's visits in acme, taken through the navigation
@@ -115,7 +115,7 @@ func TestRecordingARecentVisitTakesItsLocks(t *testing.T) {
 	}{
 		{"its workspace first", "ShareDirectoryWorkspaceByID", holdingRow("SELECT 1 FROM workspaces WHERE id = $1 FOR NO KEY UPDATE", w.acme),
 			rowWait("workspaces"), nil, rows(web, itemRow)},
-		{"its project after its workspace", "ShareNavigationProject", holdingRow("SELECT 1 FROM projects WHERE id = $1 FOR NO KEY UPDATE", w.web),
+		{"its project after its workspace", "ShareProjects", holdingRow("SELECT 1 FROM projects WHERE id = $1 FOR NO KEY UPDATE", w.web),
 			rowWait("projects"), rows(acme), rows(itemRow)},
 		{"the advisory lock after its parents", "LockRecentVisits", func(t *testing.T) (*pgconn.PgConn, func()) {
 			return holdingRecentVisits(t, w.pool, alice, w.acme)

@@ -43,7 +43,7 @@ func (s snapshotSearchStore) Search(ctx context.Context, in issueapp.SearchRead)
 }
 func snapshotSearchUseCase(w issueWorld, p *listSnapshotProbe) *issueapp.SearchIssues {
 	projects, workspaces := project.Provide(w.pool, nil), workspace.Provide(w.pool, nil)
-	dirs := snapshotSearchProjects{snapshotListProjects{issueProjects{projects: projects.IssueProjects}, p}}
+	dirs := snapshotSearchProjects{snapshotListProjects{newIssueProjects(projects), p}}
 	store := snapshotSearchStore{issuepg.New(w.pool), p}
 	auth := snapshotListAuth{authorizerOn(w.pool), p}
 	return issueapp.NewSearchIssues(issueapp.SearchIssuesDeps{

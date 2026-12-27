@@ -130,7 +130,7 @@ func TestADeactivationFindsWhatChangedMeanwhile(t *testing.T) {
 				// the invitations, Docs's at its lock of Docs, bob's removal from
 				// beta at its end of his project memberships; bob's deactivation,
 				// behind it, at its lock of his workspaces.
-				pgtest.WaitForStatementLockWaitOn(t, w.pool, tt.waitsOn, 5*time.Second, "LockWorkspaceInvitations", "LockProject", "EndMemberships")
+				pgtest.WaitForStatementLockWaitOn(t, w.pool, tt.waitsOn, 5*time.Second, "LockWorkspaceInvitations", "LockProjects", "EndMemberships")
 				answer := p.sent(w, t, "bob")
 				pgtest.WaitForStatementLockWaitOn(t, w.pool, "workspaces", 5*time.Second, "LockMemberWorkspaces")
 				if err := holder.Rollback(context.Background()); err != nil {

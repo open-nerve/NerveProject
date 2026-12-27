@@ -33,7 +33,7 @@ import (
 // its label, its two subscribers, alice and bob, and its two activities,
 // in both of which alice acts, are seven rows, each made and last changed
 // by alice at one moment within the request. The second activity names
-// bob by his display name as identity has it (bootstrap/ports.go's
+// bob by his display name as identity has it (issue_ports.go's
 // issueProfiles).
 func TestCreatingAWorkItemStampsItsRows(t *testing.T) {
 	t.Parallel()
@@ -107,15 +107,15 @@ func newIssueRouteWithConfig(t *testing.T, pool *pgxpool.Pool, tx shared.TxManag
 // request and background use cases receive the same observable publisher.
 func newIssueModuleWithConfig(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events issueEvents, gate issueapp.WriteGate, cfg config.Config) *issue.Module {
 	t.Helper()
-	planningPorts := planning.Provide(pool, planningProjects{projects: project.Provide(pool, nil).PlanningProjects})
+	planningPorts := planning.Provide(pool, newPlanningProjects(project.Provide(pool, nil)))
 	return issue.New(issue.Deps{DraftAssetTransfer: issueDraftAssetTransfer{assets: asset.NewDraftAssetTransfer(asset.Provide(pool), clock, events)}, AttachmentReader: attachmentCounterOn(pool), AttachmentCounter: attachmentCounterOn(pool), AttachmentCatalog: attachmentCounterOn(pool), ContentBindings: issueContentBindings{bindings: asset.NewContentBindings(asset.Provide(pool), clock)}, DraftAssets: issueDraftAssets{assets: asset.Provide(pool).DraftAssets}, Events: events, BatchEvents: events, Pool: pool, Tx: tx, JobTx: newTransactions(pool, cfg.Database).jobs, ArchivePolicies: project.Provide(pool, nil).ArchivePolicies, AutoArchiveInterval: cfg.Issue.AutoArchiveInterval, TrimVersionsInterval: cfg.Issue.TrimVersionsInterval,
 		Deletions: newDeletions(newTransactions(pool, cfg.Database), cfg.Cleanup),
 		ReadTx:    postgres.NewTxManager(pool, cfg.Database.CommitTimeout, postgres.ReadOnlySnapshot()),
 		WriteGate: gate, Clock: clock,
-		Authorizer: authorizerOn(pool), Projects: issueProjects{projects: project.Provide(pool, nil).IssueProjects},
-		Planning:   issuePlanning{targets: planningPorts.IssueTargets, directory: planningPorts.IssueDirectory},
+		Authorizer: authorizerOn(pool), Projects: newIssueProjects(project.Provide(pool, nil)),
+		Planning:   issuePlanning{IssueTargets: planningPorts.IssueTargets, directory: planningPorts.IssueDirectory},
 		Workspaces: workspaceIDs{directory: workspace.Provide(pool, nil).WorkspaceDirectory},
-		Members:    issueMembers{members: workspace.Provide(pool, nil).WorkspaceMemberDirectory},
+		Members:    workspace.Provide(pool, nil).WorkspaceMemberDirectory,
 		Profiles:   issueProfiles{profiles: identity.Provide(pool).PublicProfiles}})
 }
 

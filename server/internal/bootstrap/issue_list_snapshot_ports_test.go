@@ -116,12 +116,12 @@ func (d snapshotListWorkspace) WorkspaceBySlug(ctx context.Context, slug string)
 }
 
 type snapshotListMembers struct {
-	issueMembers
+	workspace.WorkspaceMemberDirectory
 	p *listSnapshotProbe
 }
 
 func (d snapshotListMembers) MemberExists(ctx context.Context, wid, id uuid.UUID) (bool, error) {
-	return listObserved(ctx, d.p, "member", func() (bool, error) { return d.issueMembers.MemberExists(ctx, wid, id) })
+	return listObserved(ctx, d.p, "member", func() (bool, error) { return d.WorkspaceMemberDirectory.MemberExists(ctx, wid, id) })
 }
 
 type snapshotListProfiles struct {
@@ -178,7 +178,7 @@ func (s snapshotListRows) read(ctx context.Context, in issueapp.ListRead, fetch 
 
 func snapshotListUseCases(w issueWorld, p *listSnapshotProbe) (*issueapp.ListIssues, *issueapp.ListMemberIssues) {
 	projects, workspaces := project.Provide(w.pool, nil), workspace.Provide(w.pool, nil)
-	dirs := snapshotListProjects{issueProjects{projects: projects.IssueProjects}, p}
+	dirs := snapshotListProjects{newIssueProjects(projects), p}
 	store := snapshotListRows{issuepg.New(w.pool), p}
 	auth := snapshotListAuth{authorizerOn(w.pool), p}
 	listing := issueapp.NewListing(issueapp.ListingDeps{Attachments: attachmentCounterOn(w.pool), Rows: store, States: dirs, Labels: dirs, Assignees: store,
@@ -187,5 +187,5 @@ func snapshotListUseCases(w issueWorld, p *listSnapshotProbe) (*issueapp.ListIss
 	return issueapp.NewListIssues(issueapp.ListIssuesDeps{ReadTx: tx, Locks: issueapp.NewLocks(dirs, store, auth, nil, nil, attachmentCounterOn(w.pool), clock.System{}), Listing: listing}),
 		issueapp.NewListMemberIssues(issueapp.ListMemberIssuesDeps{ReadTx: tx, Authorizer: auth, Projects: dirs, Listing: listing,
 			Workspaces: snapshotListWorkspace{workspaceIDs{directory: workspaces.WorkspaceDirectory}, p},
-			Members:    snapshotListMembers{issueMembers{members: workspaces.WorkspaceMemberDirectory}, p}})
+			Members:    snapshotListMembers{workspaces.WorkspaceMemberDirectory, p}})
 }

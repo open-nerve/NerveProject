@@ -52,9 +52,9 @@ FOR NO KEY UPDATE;
 -- The second step, one statement under the projects' locks (convention 5): the account's undeleted memberships of the
 -- projects, active or not, a guest's now, at the moment and by the account given; a guest's keeps its audit columns.
 UPDATE project_members
-SET role = 5, updated_at = sqlc.arg(now)::timestamptz, updated_by_id = sqlc.arg(updated_by)::uuid
+SET role = sqlc.arg(guest)::smallint, updated_at = sqlc.arg(now)::timestamptz, updated_by_id = sqlc.arg(updated_by)::uuid
 WHERE project_id = ANY (sqlc.arg(project_ids)::uuid[]) AND member_id = sqlc.arg(member_id) AND deleted_at IS NULL
-  AND role <> 5;
+  AND role <> sqlc.arg(guest)::smallint;
 
 -- name: LockActiveMemberProjects :many
 -- The first step of ending an account's project memberships, EndMemberships' (M3 design 3.6 convention 6): run when
@@ -76,11 +76,11 @@ FOR NO KEY UPDATE;
 -- project where he is alone, or that has another active admin, does not count.
 SELECT EXISTS (
     SELECT 1 FROM project_members m
-    WHERE m.project_id = ANY (sqlc.arg(project_ids)::uuid[]) AND m.member_id = sqlc.arg(member_id) AND m.role = 20
+    WHERE m.project_id = ANY (sqlc.arg(project_ids)::uuid[]) AND m.member_id = sqlc.arg(member_id) AND m.role = sqlc.arg(admin)::smallint
       AND m.is_active AND m.deleted_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM project_members a
-                      WHERE a.project_id = m.project_id AND a.member_id <> m.member_id AND a.role = 20 AND a.is_active
-                        AND a.deleted_at IS NULL)
+                      WHERE a.project_id = m.project_id AND a.member_id <> m.member_id AND a.role = sqlc.arg(admin)::smallint
+                        AND a.is_active                        AND a.deleted_at IS NULL)
       AND EXISTS (SELECT 1 FROM project_members o
                   WHERE o.project_id = m.project_id AND o.member_id <> m.member_id AND o.is_active AND o.deleted_at IS NULL));
 

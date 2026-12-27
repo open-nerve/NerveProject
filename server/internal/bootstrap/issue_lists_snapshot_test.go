@@ -51,7 +51,7 @@ func TestIssueListReadSnapshot(t *testing.T) {
 	projects := project.Provide(one, nil)
 	workspaces := workspace.Provide(one, nil)
 	auth := access.New(access.Deps{WorkspaceRoles: workspaces.WorkspaceRoles, ProjectAccess: accessProjects{projects: projects.ProjectAccess}})
-	dirs := issueProjects{projects: projects.IssueProjects}
+	dirs := newIssueProjects(projects)
 	store := issuepg.New(one)
 	listing := issueapp.NewListing(issueapp.ListingDeps{Attachments: attachmentCounterOn(one), Rows: store, States: dirs, Labels: dirs, Assignees: store, Profiles: issueProfiles{profiles: identity.Provide(one).PublicProfiles}, Issues: store})
 	tx := &checkedListSnapshot{t: t, pool: one, tx: postgres.NewTxManager(one, 3*time.Second, postgres.ReadOnlySnapshot())}
@@ -96,11 +96,11 @@ func TestMemberIssueReadSnapshot(t *testing.T) {
 	one := poolOfOne(t, w.pool.Config().ConnString())
 	projects, workspaces := project.Provide(one, nil), workspace.Provide(one, nil)
 	auth := access.New(access.Deps{WorkspaceRoles: workspaces.WorkspaceRoles, ProjectAccess: accessProjects{projects: projects.ProjectAccess}})
-	dirs := issueProjects{projects: projects.IssueProjects}
+	dirs := newIssueProjects(projects)
 	store := issuepg.New(one)
 	listing := issueapp.NewListing(issueapp.ListingDeps{Attachments: attachmentCounterOn(one), Rows: store, States: dirs, Labels: dirs, Assignees: store, Profiles: issueProfiles{profiles: identity.Provide(one).PublicProfiles}, Issues: store})
 	tx := &checkedListSnapshot{t: t, pool: one, tx: postgres.NewTxManager(one, 3*time.Second, postgres.ReadOnlySnapshot())}
-	u := issueapp.NewListMemberIssues(issueapp.ListMemberIssuesDeps{ReadTx: tx, Authorizer: auth, Workspaces: workspaceIDs{directory: workspaces.WorkspaceDirectory}, Members: issueMembers{members: workspaces.WorkspaceMemberDirectory}, Projects: dirs, Listing: listing})
+	u := issueapp.NewListMemberIssues(issueapp.ListMemberIssuesDeps{ReadTx: tx, Authorizer: auth, Workspaces: workspaceIDs{directory: workspaces.WorkspaceDirectory}, Members: workspaces.WorkspaceMemberDirectory, Projects: dirs, Listing: listing})
 	ctx, cancel := context.WithTimeout(shared.WithActor(context.Background(), shared.Actor{UserID: w.ids["walt"]}), 5*time.Second)
 	defer cancel()
 	for _, grouped := range []bool{false, true} {

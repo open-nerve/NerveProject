@@ -44,7 +44,7 @@ import (
 )
 
 // ProjectFacts are a project's facts as the module reads them: bootstrap
-// converts project's PlanningFacts into them.
+// converts project's ProjectFacts into them.
 type ProjectFacts = app.ProjectFacts
 
 // IssueTargets is what the module tells the issue module about the cycles
@@ -119,7 +119,7 @@ type Provided struct {
 }
 
 // Provide builds, over pool, planning's purge; its issue targets, which read a
-// project's facts through projects, project's PlanningProjects converted; its
+// project's facts through projects, project's Projects converted; its
 // issue directory; and its navigation targets (M7 P3c spec 2.5). None but the
 // issue targets uses projects.
 func Provide(pool *pgxpool.Pool, projects app.FactsReader) Provided {
@@ -153,14 +153,15 @@ type Deps struct {
 	// archive in the archiving one (M7 P3c spec 2.6); and their creation,
 	// change and unarchive in each of theirs (M8 P2a spec 2.5).
 	Events shared.EventPublisher
-	// Projects are project's PlanningProjects, converted (bootstrap/ports.go).
+	// Projects are project's Projects, Members and Catalogs, converted
+	// (bootstrap/planning_ports.go).
 	Projects app.Projects
 	// IssueStats are the issue module's PlanningStats, converted
-	// (bootstrap/planning_issues.go): the facts of the work items of the
+	// (bootstrap/planning_ports.go): the facts of the work items of the
 	// project's cycles and modules (M6 P4 spec R2).
 	IssueStats app.IssueStats
 	// IssueTransfer is the issue module's PlanningTransfer, converted
-	// (bootstrap/planning_issues.go): a transfer's move of the work items,
+	// (bootstrap/planning_ports.go): a transfer's move of the work items,
 	// in its write (M6 P4 spec 2.6, R8).
 	IssueTransfer app.IssueTransfer
 	// ListSettings checks the words of the pages' display settings: the

@@ -104,48 +104,6 @@ type SortOrderReader interface {
 	LowestSortOrder(ctx context.Context, workspaceID, userID uuid.UUID) (*float64, error)
 }
 
-// LockedProject is a project as its lock reads it.
-type LockedProject struct {
-	WorkspaceID uuid.UUID
-	Archived    bool
-}
-
-// ProjectLocker takes the parent lock of a write on a project (M3 design
-// 3.6 convention 2).
-type ProjectLocker interface {
-	// LockProject locks the undeleted project id FOR NO KEY UPDATE until the
-	// transaction ctx carries ends; found is false when there is none, a
-	// project deleted while the lock waited too.
-	LockProject(ctx context.Context, id uuid.UUID) (p LockedProject, found bool, err error)
-}
-
-// ProjectSharer takes the parent lock of a write under a project that
-// leaves the project row and its memberships as they are (M3 design 3.6).
-type ProjectSharer interface {
-	// ShareProject locks the undeleted project id FOR SHARE until the
-	// transaction ctx carries ends; found is false when there is none, a
-	// project deleted while the lock waited too.
-	ShareProject(ctx context.Context, id uuid.UUID) (p LockedProject, found bool, err error)
-}
-
-// ProjectFinder finds the workspace of a project: what a read decides on,
-// and what a write on the project reads first, to lock the workspace
-// before the project (M3 design 3.6 convention 2).
-type ProjectFinder interface {
-	// ProjectWorkspace is the workspace of the undeleted project id, read
-	// without a lock; found is false when there is none.
-	ProjectWorkspace(ctx context.Context, id uuid.UUID) (workspaceID uuid.UUID, found bool, err error)
-}
-
-// ProjectLocks is the project store's side of the locks of a write on a
-// project (Locks): the project's workspace, read first without a lock, and
-// the project's own lock.
-type ProjectLocks interface {
-	ProjectFinder
-	ProjectLocker
-	ProjectSharer
-}
-
 // MemberLister is listProjectMembers' repository.
 type MemberLister interface {
 	ProjectFinder

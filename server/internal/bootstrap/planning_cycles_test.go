@@ -227,7 +227,7 @@ func newPlanningRouteWithSubscribers(t *testing.T, pool *pgxpool.Pool, tx shared
 	return newRoute(t, planning.New(planning.Deps{Pool: pool, Tx: tx, ReadTx: postgres.NewTxManager(pool, 2*time.Second, postgres.ReadOnlySnapshot()), JobTx: tx,
 		LinkCrawls: inserter, Events: events,
 		WriteGate: newWriteGate(testIssueConfig.WriteGate), Clock: c,
-		Authorizer: authorizerOn(pool), Projects: planningProjects{projects: project.Provide(pool, nil).PlanningProjects},
+		Authorizer: authorizerOn(pool), Projects: newPlanningProjects(project.Provide(pool, nil)),
 		IssueStats:    planningIssues{stats: issue.Provide(pool, nil).PlanningStats},
 		IssueTransfer: planningTransfer{transfer: issue.New(issue.Deps{Pool: pool, BatchEvents: events}).PlanningTransfer()}, ListSettings: issue.Provide(pool, nil).ListSettings}).Register)
 }

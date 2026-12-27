@@ -216,7 +216,7 @@ func result(t *testing.T, ctx context.Context, done <-chan error, what string) e
 func serializeOn(t *testing.T, ctx context.Context, pool *pgxpool.Pool, g *gate, first, second func() error) (opened time.Time,
 	firstErr, secondErr error) {
 	t.Helper()
-	return serializeOnTable(t, ctx, pool, g, "projects", "LockProject", first, second)
+	return serializeOnTable(t, ctx, pool, g, "projects", "LockProjects", first, second)
 }
 
 // serializeOnTable runs first, a write that waits at g holding its locks,

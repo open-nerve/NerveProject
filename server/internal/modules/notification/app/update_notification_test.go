@@ -95,10 +95,10 @@ func TestEveryNotificationSheCannotReachIsTheSameNotFound(t *testing.T) {
 	}{
 		{"another's, a deleted one or none", &bob, func(f *inboxPorts) { f.stored = nil }, []string{get}},
 		{"in a workspace she is not a member of", &bob, func(f *inboxPorts) { f.authErr = shared.ErrNotVisible }, []string{get, auth}},
-		{"of a project she does not read", &bob, func(f *inboxPorts) { f.grants = []app.Grant{{ProjectID: ops}} }, []string{get, auth, readable}},
-		{"of another's work item where she sees her own", &bob, func(f *inboxPorts) { f.grants = []app.Grant{{ProjectID: web, OwnOnly: true}} },
+		{"of a project she does not read", &bob, func(f *inboxPorts) { f.grants = []shared.ProjectGrant{{ProjectID: ops}} }, []string{get, auth, readable}},
+		{"of another's work item where she sees her own", &bob, func(f *inboxPorts) { f.grants = []shared.ProjectGrant{{ProjectID: web, OwnOnly: true}} },
 			reachedCalls(n.ID, bob.String(), true)},
-		{"of a work item of no known creator where she sees her own", nil, func(f *inboxPorts) { f.grants = []app.Grant{{ProjectID: web, OwnOnly: true}} },
+		{"of a work item of no known creator where she sees her own", nil, func(f *inboxPorts) { f.grants = []shared.ProjectGrant{{ProjectID: web, OwnOnly: true}} },
 			reachedCalls(n.ID, "-", true)},
 		{"deleted between the read and the lock", &bob, func(f *inboxPorts) { f.locked = nil },
 			append(reachedCalls(n.ID, bob.String(), false), "begin write", callIn("write", "LockNotification", n.ID, alice), "end write failed")},
@@ -124,7 +124,7 @@ func TestUpdateNotificationOfHerOwnWorkItemWhereSheSeesHerOwn(t *testing.T) {
 	f := newInboxPorts()
 	n := note(anHourAgo, renamedChange)
 	stored(f, n, &alice)
-	f.grants = []app.Grant{{ProjectID: web, OwnOnly: true}}
+	f.grants = []shared.ProjectGrant{{ProjectID: web, OwnOnly: true}}
 	if _, err := updateNotification(f).Execute(readerOf(alice), n.ID, domain.Patch{Archived: new(true)}); err != nil {
 		t.Fatal(err)
 	}

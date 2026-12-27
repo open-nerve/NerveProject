@@ -2,7 +2,6 @@ package postgresadapter_test
 
 import (
 	"context"
-	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -15,7 +14,7 @@ import (
 
 // Replacing SHARE with NO KEY UPDATE blocks a simultaneous SHARE, while
 // removing ORDER BY fails the held-smaller-row assertion with reversed input.
-func TestShareIssueProjects(t *testing.T) {
+func TestShareProjects(t *testing.T) {
 	s, pool := newStore(t)
 	acme := newWorkspace(t, pool, "acme")
 	beta := newWorkspace(t, pool, "beta")
@@ -28,17 +27,17 @@ func TestShareIssueProjects(t *testing.T) {
 	}
 	exec(t, pool, "UPDATE projects SET archived_at=now() WHERE id=$1", low)
 	exec(t, pool, "UPDATE projects SET deleted_at=now() WHERE id=$1", gone)
-	ids, err := s.UndeletedIssueProjectIDs(context.Background(), acme)
+	ids, err := s.UndeletedIDs(context.Background(), acme)
 	if err != nil || !slices.Equal(ids, []uuid.UUID{low, high}) {
 		t.Fatalf("ids=%v err=%v", ids, err)
 	}
 	t.Run("share mode duplicate and absent rows", func(t *testing.T) {
 		err := postgres.NewTxManager(pool, 2*time.Second).WithinTx(context.Background(), func(ctx context.Context) error {
-			got, err := s.ShareIssueProjects(ctx, []uuid.UUID{high, low, low, gone, uuid.NewV7()})
+			got, err := s.ShareProjects(ctx, []uuid.UUID{high, low, low, gone, uuid.NewV7()})
 			if err != nil {
 				return err
 			}
-			if !maps.Equal(got, map[uuid.UUID]uuid.UUID{low: acme, high: acme}) {
+			if len(got) != 2 || got[low].WorkspaceID != acme || got[high].WorkspaceID != acme {
 				t.Fatalf("shared=%v", got)
 			}
 			for _, id := range []uuid.UUID{low, high} {
@@ -58,7 +57,7 @@ func TestShareIssueProjects(t *testing.T) {
 	t.Run("nil and empty take no row locks", func(t *testing.T) {
 		for _, ids := range [][]uuid.UUID{nil, {}} {
 			err := postgres.NewTxManager(pool, 2*time.Second).WithinTx(context.Background(), func(ctx context.Context) error {
-				got, err := s.ShareIssueProjects(ctx, ids)
+				got, err := s.ShareProjects(ctx, ids)
 				if err != nil {
 					return err
 				}
@@ -84,7 +83,7 @@ func TestShareIssueProjects(t *testing.T) {
 		done := make(chan error, 1)
 		go func() {
 			done <- postgres.NewTxManager(pool, 10*time.Second).WithinTx(context.Background(), func(ctx context.Context) error {
-				_, err := s.ShareIssueProjects(ctx, []uuid.UUID{high, low})
+				_, err := s.ShareProjects(ctx, []uuid.UUID{high, low})
 				return err
 			})
 		}()

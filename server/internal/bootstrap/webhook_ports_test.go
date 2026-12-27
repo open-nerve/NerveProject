@@ -266,7 +266,7 @@ func TestTheWebhookPortsShareTheWorkspaceRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	provided := workspace.Provide(pool, protectedAssetReferences())
-	ports := webhookWorkspaces{workspaceIDs: workspaceIDs{directory: provided.WorkspaceDirectory}, locks: provided.WorkspaceLocks}
+	ports := webhookWorkspaces{workspaceIDs{directory: provided.WorkspaceDirectory}, provided.WorkspaceLocks}
 	tx := postgres.NewTxManager(pool, 5*time.Second)
 	for _, tt := range []struct {
 		name string
