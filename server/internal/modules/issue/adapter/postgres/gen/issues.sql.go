@@ -223,46 +223,62 @@ func (q *Queries) GreatestSortOrder(ctx context.Context, arg GreatestSortOrderPa
 	return sort_order, err
 }
 
-const insertActivity = `-- name: InsertActivity :exec
+const insertActivities = `-- name: InsertActivities :exec
 INSERT INTO issue_activities (id, workspace_id, project_id, issue_id, verb, field, old_value, new_value, old_identifier,
                               new_identifier, comment, actor_id, created_by_id, updated_by_id, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6,
-        $7, $8, $9, $10, $11,
-        $12::uuid, $12, $12, $13::timestamptz, $13)
+SELECT a.id, a.workspace_id, a.project_id, a.issue_id, a.verb, nullif(a.field, ''),
+       CASE WHEN a.has_old_value THEN a.old_value END, CASE WHEN a.has_new_value THEN a.new_value END,
+       nullif(a.old_identifier, '00000000-0000-0000-0000-000000000000'::uuid),
+       nullif(a.new_identifier, '00000000-0000-0000-0000-000000000000'::uuid), a.comment, p.id, p.id, p.id, a.at, a.at
+FROM ROWS FROM (unnest($1::uuid[]), unnest($2::uuid[]), unnest($3::uuid[]),
+                unnest($4::uuid[]), unnest($5::text[]), unnest($6::text[]),
+                unnest($7::boolean[]), unnest($8::text[]),
+                unnest($9::boolean[]), unnest($10::text[]),
+                unnest($11::uuid[]), unnest($12::uuid[]),
+                unnest($13::text[]), unnest($14::uuid[]), unnest($15::timestamptz[]))
+         AS a(id, workspace_id, project_id, issue_id, verb, field, has_old_value, old_value, has_new_value, new_value, old_identifier,
+              new_identifier, comment, actor_id, at),
+     LATERAL (SELECT nullif(a.actor_id, '00000000-0000-0000-0000-000000000000'::uuid) AS id) AS p
 `
 
-type InsertActivityParams struct {
-	ID            uuid.UUID
-	WorkspaceID   uuid.UUID
-	ProjectID     uuid.UUID
-	IssueID       uuid.UUID
-	Verb          string
-	Field         *string
-	OldValue      *string
-	NewValue      *string
-	OldIdentifier *uuid.UUID
-	NewIdentifier *uuid.UUID
-	Comment       string
-	ActorID       *uuid.UUID
-	At            time.Time
+type InsertActivitiesParams struct {
+	Ids            []uuid.UUID
+	WorkspaceIds   []uuid.UUID
+	ProjectIds     []uuid.UUID
+	IssueIds       []uuid.UUID
+	Verbs          []string
+	Fields         []string
+	HaveOldValues  []bool
+	OldValues      []string
+	HaveNewValues  []bool
+	NewValues      []string
+	OldIdentifiers []uuid.UUID
+	NewIdentifiers []uuid.UUID
+	Comments       []string
+	ActorIds       []uuid.UUID
+	Ats            []time.Time
 }
 
-// A row of a work item's activity (M4 design 3.13): its actor, who also creates it, at the moment given.
-func (q *Queries) InsertActivity(ctx context.Context, arg InsertActivityParams) error {
-	_, err := q.db.Exec(ctx, insertActivity,
-		arg.ID,
-		arg.WorkspaceID,
-		arg.ProjectID,
-		arg.IssueID,
-		arg.Verb,
-		arg.Field,
-		arg.OldValue,
-		arg.NewValue,
-		arg.OldIdentifier,
-		arg.NewIdentifier,
-		arg.Comment,
-		arg.ActorID,
-		arg.At,
+// Rows of work items' activity (M4 design 3.13), one statement, each array with an element per row, in the order given:
+// each row's actor, who also creates it, at its moment. The arrays hold no NULL: a row on no field has the empty text
+// here, no id and no actor the zero id, NULL in the row; its values, which may be empty texts, say whether they are there.
+func (q *Queries) InsertActivities(ctx context.Context, arg InsertActivitiesParams) error {
+	_, err := q.db.Exec(ctx, insertActivities,
+		arg.Ids,
+		arg.WorkspaceIds,
+		arg.ProjectIds,
+		arg.IssueIds,
+		arg.Verbs,
+		arg.Fields,
+		arg.HaveOldValues,
+		arg.OldValues,
+		arg.HaveNewValues,
+		arg.NewValues,
+		arg.OldIdentifiers,
+		arg.NewIdentifiers,
+		arg.Comments,
+		arg.ActorIds,
+		arg.Ats,
 	)
 	return err
 }
