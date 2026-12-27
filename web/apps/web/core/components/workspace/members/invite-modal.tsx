@@ -41,7 +41,7 @@ export const SendWorkspaceInvitationModal = observer(function SendWorkspaceInvit
   useEmptiedOnceClosed(isOpen, clear);
 
   return (
-    <ModalCore isOpen={isOpen} dismiss={handleClose} position={EModalPosition.TOP} width={EModalWidth.XXL}>
+    <ModalCore isOpen={isOpen} dismiss={onClose} position={EModalPosition.TOP} width={EModalWidth.XXL}>
       <InvitationForm
         title={t("workspace_settings.settings.members.modal.title")}
         description={t("workspace_settings.settings.members.modal.description")}
