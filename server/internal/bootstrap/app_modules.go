@@ -69,6 +69,7 @@ func (w *wiring) issueModule() *issue.Module {
 		Workspaces: issueWorkspaces{directory: w.workspacePorts.WorkspaceDirectory},
 		Members:    issueMembers{members: w.workspacePorts.WorkspaceMemberDirectory},
 		Profiles:   issueProfiles{profiles: w.identityPorts.PublicProfiles},
+		Logger:     w.logger,
 	})
 }
 

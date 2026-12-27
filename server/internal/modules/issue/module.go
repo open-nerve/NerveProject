@@ -22,6 +22,7 @@ package issue
 
 import (
 	"context"
+	"log/slog"
 	"time"
 	"uuid"
 
@@ -211,10 +212,13 @@ type Deps struct {
 	Members app.WorkspaceMemberDirectory
 	// Profiles is identity's PublicProfiles, converted (bootstrap/ports.go).
 	Profiles app.PublicProfiles
+	// Logger logs the drafts answered without a field they hold.
+	Logger *slog.Logger
 }
 
 // Module is the wired issue module.
 type Module struct {
+	logger               *slog.Logger
 	assets               *app.AssetAccess
 	deleteRows           *app.DeleteRows
 	deleteBudget         time.Duration
@@ -248,7 +252,7 @@ func New(d Deps) *Module {
 		Locks: locks, Issues: store, States: d.Projects, Labels: d.Projects, Members: d.Projects, Planning: d.Planning, Profiles: d.Profiles, Sanitizer: sanitizer, ContentBindings: d.ContentBindings,
 	})
 	removal := app.NewIssueRemoval(app.IssueRemovalDeps{Events: d.Events, Rows: store, Relations: app.NewRelationDeletions(store, d.Projects)})
-	return &Module{
+	return &Module{logger: d.Logger,
 		assets: assetAccess, deleteRows: app.NewDeleteRows(app.DeleteRowsDeps{Rows: store, Relations: app.NewRelationDeletions(store, d.Projects), Remaining: store, Tx: d.JobTx, RuntimeNow: d.RuntimeNow, Batch: d.DeleteBatch, Budget: d.DeleteBudget}), deleteBudget: d.DeleteBudget,
 		trimVersions: app.NewTrimVersions(app.TrimVersionsDeps{Projects: d.Projects, Gate: d.Projects, Rows: store, Tx: d.JobTx}), trimVersionsInterval: d.TrimVersionsInterval,
 		crawlLink: app.NewCrawlLink(app.CrawlLinkDeps{Crawler: d.LinkCrawler, Links: store}), autoArchive: app.NewAutoArchive(app.AutoArchiveDeps{Policies: d.ArchivePolicies, Projects: d.Projects, States: d.Projects, Planning: d.Planning, Issues: store, Tx: d.JobTx, Clock: d.Clock, Events: d.BatchEvents}), autoArchiveInterval: d.AutoArchiveInterval,
@@ -316,7 +320,7 @@ func New(d Deps) *Module {
 
 // Register mounts the module's API on router behind api's middlewares.
 func (m *Module) Register(router *httpserver.Router, api *httpserver.API) {
-	httpadapter.Register(router, api, m.uc)
+	httpadapter.Register(router, api, m.uc, m.logger)
 }
 
 // PlanningTransfer is the module's transfer for planning, which publishes

@@ -6,6 +6,7 @@ package httpadapter
 
 import (
 	"context"
+	"log/slog"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http/gen"
@@ -230,8 +231,8 @@ type UseCases struct {
 // Register mounts the module's routes on router behind api's per-route
 // middlewares; api.Errors answers binding, decoding and handler errors.
 // Every operation needs a token.
-func Register(router *httpserver.Router, api *httpserver.API, uc UseCases) {
-	strict := gen.NewStrictHandlerWithOptions(handler{uc: uc}, nil, gen.StrictHTTPServerOptions{
+func Register(router *httpserver.Router, api *httpserver.API, uc UseCases, logger *slog.Logger) {
+	strict := gen.NewStrictHandlerWithOptions(handler{uc: uc, logger: logger}, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  api.Errors.BodyError,
 		ResponseErrorHandlerFunc: api.Errors.Write,
 	})
@@ -248,5 +249,6 @@ func Register(router *httpserver.Router, api *httpserver.API, uc UseCases) {
 
 // handler implements gen.StrictServerInterface.
 type handler struct {
-	uc UseCases
+	uc     UseCases
+	logger *slog.Logger
 }
