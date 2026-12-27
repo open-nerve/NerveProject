@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Label } from "@nerve/api-client";
 import { heldChange, lateSettlingsAnswering, pageSettled, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { drawnOnce } from "@/lib/fake-component";
 import { refusal, underFields } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { labelOf, projectOf } from "@/store/project/fake-projects";
@@ -37,35 +38,35 @@ const underField = (field: string, message: string) => setError(field, { message
 const changes = {
   creation: {
     change: "a creation",
-    send: () => useLabelChanges().create(web.id, { name: "Bug", color: "#F59E0B" }, underField, done),
+    send: () => drawnOnce(useLabelChanges).create(web.id, { name: "Bug", color: "#F59E0B" }, underField, done),
     sent: () => store.createLabel,
     call: [web.id, { name: "Bug", color: "#F59E0B" }],
     answer: bug,
   },
   change: {
     change: "a change",
-    send: () => useLabelChanges().update(bug.id, { name: "Defect", color: "#F59E0B" }, underField, done),
+    send: () => drawnOnce(useLabelChanges).update(bug.id, { name: "Defect", color: "#F59E0B" }, underField, done),
     sent: () => store.updateLabel,
     call: [bug.id, { name: "Defect", color: "#F59E0B" }],
     answer: bug,
   },
   move: {
     change: "a move",
-    send: () => useLabelChanges().move(ui.id, bug.id, undefined, false),
+    send: () => drawnOnce(useLabelChanges).move(ui.id, bug.id, undefined, false),
     sent: () => store.updateLabelPosition,
     call: [ui.id, bug.id, undefined, false],
     answer: ui,
   },
   removal: {
     change: "a removal from its group",
-    send: () => useLabelChanges().removeFromGroup(ui.id),
+    send: () => drawnOnce(useLabelChanges).removeFromGroup(ui.id),
     sent: () => store.updateLabel,
     call: [ui.id, { parent_id: null }],
     answer: ui,
   },
   deletion: {
     change: "a deletion",
-    send: () => useLabelChanges().remove(bug.id, done),
+    send: () => drawnOnce(useLabelChanges).remove(bug.id, done),
     sent: () => store.deleteLabel,
     call: [bug.id],
     answer: undefined,

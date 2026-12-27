@@ -4,6 +4,7 @@
 // "Create more" switch, the natural Tab order, the texts through keys.
 import {
   answer,
+  button,
   click,
   createModal,
   description,
@@ -58,6 +59,14 @@ it("closes on success without asking, a changed form too: to the new work item, 
   expect(createModal.close).toHaveBeenCalledTimes(1);
   expect(createModal.navigate).toHaveBeenCalledExactlyOnceWith(selectedAddress(created.id));
   expect(toasts).toEqual([success]);
+});
+
+it("sends each of two choices made before the form is drawn again", async () => {
+  await openModal();
+  await type(nameField(), "Both");
+  await act(async () => ["priority", "labels"].forEach((choice) => button(choice)!.click()));
+  await submit();
+  expect((await submission()).body).toMatchObject({ name: "Both", priority: "high", label_ids: ["l-1"] });
 });
 
 it("with Create more on, a success empties the form and keeps it open", async () => {

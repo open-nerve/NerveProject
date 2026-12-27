@@ -37,7 +37,7 @@ export type TCommentCardDisplayProps = {
   activityOperations: TCommentsOperations;
   comment: IssueComment;
   disabled: boolean;
-  projectId?: string;
+  projectId: string;
   workspaceId: string;
   workspaceSlug: string;
   isEditing?: boolean;

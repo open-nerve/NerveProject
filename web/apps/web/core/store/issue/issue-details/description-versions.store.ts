@@ -52,7 +52,7 @@ export class DescriptionVersionsStore {
     const key = this.key(id, version);
     let resource = this.details.get(key);
     if (!resource) {
-      resource = new DetailResource(this.detail.rootIssueStore, list.scope);
+      resource = new DetailResource(this.detail.rootIssueStore, list.scope, () => this.details.delete(key));
       runInAction(() => this.details.set(key, resource!));
     }
     const value = await resource.fetch(async () => {

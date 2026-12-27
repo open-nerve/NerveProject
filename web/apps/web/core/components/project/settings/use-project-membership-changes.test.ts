@@ -5,15 +5,16 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { heldChange, lateSettlings, settledYet, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { drawnOnce } from "@/lib/fake-component";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { projectOf } from "@/store/project/fake-projects";
 import { useProjectMembershipChanges } from "./use-project-membership-changes";
 
 // What a project's pages send for each change of a membership, and what they do with nerve's answer (M3 design 7.1,
-// 7.6, M1-P4): the hook runs as a plain function, with stand-ins for the stores' changes, which nerve answers when the
-// test says, for the router's navigate, and for the closing of the dialog that sent a removal or the leaving. Its
-// session is fake-tab.ts's.
+// 7.6, M1-P4): the hook runs in a component drawn once, with stand-ins for the stores' changes, which nerve answers
+// when the test says, for the router's navigate, and for the closing of the dialog that sent a removal or the leaving.
+// Its session is fake-tab.ts's.
 
 const page = vi.hoisted(() => ({
   updateMemberRole: vi.fn(),
@@ -39,7 +40,7 @@ vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
-const changes = () => useProjectMembershipChanges("acme", web.id);
+const changes = () => drawnOnce(() => useProjectMembershipChanges("acme", web.id));
 /** Each change the pages make, by its store change: the role's, the removal's and the leaving's. */
 const made = [
   { change: "a role", store: page.updateMemberRole, make: () => changes().changeRole("u-bob", 5) },

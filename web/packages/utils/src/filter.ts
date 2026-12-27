@@ -30,18 +30,19 @@ export const calculateTotalFilters = <T>(filters: T): number =>
  * @description checks if the date satisfies the filter
  * @param {Date} date
  * @param {string} filter
+ * @param {Date} today any moment of the day it is
  * @returns {boolean}
  */
-export const satisfiesDateFilter = (date: Date, filter: string): boolean => {
+export const satisfiesDateFilter = (date: Date, filter: string, today: Date): boolean => {
   const [value, operator, from] = filter.split(";");
 
-  const differenceInDays = differenceInCalendarDays(date, new Date());
+  const differenceInDays = differenceInCalendarDays(date, today);
 
   if (operator === "custom" && from === "custom") {
     if (value === "today") return differenceInDays === 0;
     if (value === "yesterday") return differenceInDays === -1;
-    if (value === "last_7_days") return differenceInDays >= -7;
-    if (value === "last_30_days") return differenceInDays >= -30;
+    if (value === "last_7_days") return differenceInDays > -7;
+    if (value === "last_30_days") return differenceInDays > -30;
   }
 
   const customDay = from ? undefined : getDate(value);

@@ -5,12 +5,13 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { drawnOnce } from "@/lib/fake-component";
 import { refusal, underFields } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { projectOf } from "@/store/project/fake-projects";
 import { projectDetailsOf, useUpdateProjectDetails, type ProjectDetails } from "./use-update-project-details";
 
-// How a project's general page changes it (M3 design 2 P3, 7.1, 7.6): the hook runs as a plain function, with
+// How a project's general page changes it (M3 design 2 P3, 7.1, 7.6): the hook runs in a component drawn once, with
 // stand-ins for the project store's change and identifier check, which nerve answers when the test says, and for the
 // form's setError. Its session is fake-tab.ts's.
 
@@ -25,7 +26,7 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 const web = projectOf("WEB", "w-acme", { member_role: 20, description: "The site", timezone: "Asia/Shanghai" });
 const renamed: ProjectDetails = { ...projectDetailsOf(web), name: "Site", network: 0 };
 const update = (details = renamed, current = () => true) =>
-  useUpdateProjectDetails()(web, "acme", details, page.setError, current);
+  drawnOnce(useUpdateProjectDetails)(web, "acme", details, page.setError, current);
 
 beforeEach(() => {
   signedIn();

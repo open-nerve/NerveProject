@@ -4,6 +4,7 @@
  */
 
 import { useId } from "react";
+import { observer } from "mobx-react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Field, FieldError } from "@makeplane/propel/components/field";
 // nerve imports
@@ -21,6 +22,7 @@ import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 import { formRefusal } from "@/lib/form-refusal";
 import { followInSession } from "@/lib/in-session";
 import { useRefusedFocus } from "@/lib/refused-focus";
+import { startOfToday, thisMinute } from "@/lib/today";
 // local imports
 import { slotLabel, slotMoment, snoozeSlots } from "./snooze-time";
 import { useNotificationRefusal } from "./use-notification-refusal";
@@ -52,7 +54,7 @@ type Props = {
  * Cancel out of use). Closed, the focus goes back to what had it before it opened, the row's snooze button
  * (ModalCore). What follows nerve's answer is done only in the session it was sent in (followInSession).
  */
-export function NotificationSnoozeModal({ notification, onClose }: Props) {
+export const NotificationSnoozeModal = observer(function NotificationSnoozeModal({ notification, onClose }: Props) {
   const { t, language } = useTranslation();
   const workspace = useRouteWorkspace();
   const { update } = useNotifications();
@@ -69,9 +71,9 @@ export function NotificationSnoozeModal({ notification, onClose }: Props) {
   } = useForm<SnoozeForm>({ defaultValues: { day: null, time: null }, shouldFocusError: false });
   // the first field refused takes the focus once its message shows, after the rules' check and after nerve's refusal
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
-  const now = new Date();
+  const today = startOfToday();
   const chosenDay = useWatch({ control, name: "day" });
-  const slots = snoozeSlots(chosenDay, now);
+  const slots = snoozeSlots(chosenDay, thisMinute());
   const required = { required: t("common.errors.required") };
 
   const onSubmit = async ({ day, time }: SnoozeForm) => {
@@ -116,7 +118,7 @@ export function NotificationSnoozeModal({ notification, onClose }: Props) {
                       const time = getValues("time");
                       if (time !== null && !snoozeSlots(day, new Date()).includes(time)) setValue("time", null);
                     }}
-                    minDate={new Date(now.getFullYear(), now.getMonth(), now.getDate())}
+                    minDate={today}
                     isClearable={false}
                     buttonVariant="border-with-text"
                     buttonContainerClassName="w-full text-left"
@@ -191,4 +193,4 @@ export function NotificationSnoozeModal({ notification, onClose }: Props) {
       </form>
     </ModalCore>
   );
-}
+});

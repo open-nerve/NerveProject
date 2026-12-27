@@ -152,6 +152,19 @@ describe("useIntakeArrowKeys", () => {
     expect(selected()).toBe("i-Two");
   });
 
+  it("listens once however often the page is drawn, and steps through the list as it is by then", async () => {
+    const listening = vi.spyOn(document, "addEventListener");
+    const keys = () => listening.mock.calls.filter(([type]) => type === "keydown").length;
+    await render();
+    const first = keys();
+    await render();
+    await render();
+    expect(keys()).toBe(first);
+    await act(async () => tab.store.drop("p-web", "i-Three"));
+    await key("ArrowDown");
+    expect(selected()).toBe("i-One");
+  });
+
   it("steps nothing with nothing selected", async () => {
     await act(async () =>
       root.render(

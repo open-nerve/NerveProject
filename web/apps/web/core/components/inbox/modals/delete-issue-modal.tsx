@@ -6,7 +6,7 @@
 
 import type { IssueDetail } from "@nerve/api-client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
 // types
 import { useTranslation } from "@nerve/i18n";
@@ -18,26 +18,19 @@ import { AlertModalCore } from "@nerve/ui";
 import { useProject } from "@/hooks/store/use-project";
 
 type Props = {
-  data: Partial<IssueDetail>;
-  isOpen: boolean;
+  issue: IssueDetail;
   onClose: () => void;
   onSubmit: () => Promise<void>;
 };
 
-export const DeleteInboxIssueModal = observer(function DeleteInboxIssueModal({
-  isOpen,
-  onClose,
-  onSubmit,
-  data,
-}: Props) {
+export const DeleteInboxIssueModal = observer(function DeleteInboxIssueModal({ issue, onClose, onSubmit }: Props) {
   // states
   const [isDeleting, setIsDeleting] = useState(false);
   // store hooks
   const { getProjectById } = useProject();
   const { t } = useTranslation();
   // derived values
-  const projectDetails = data.project_id ? getProjectById(data?.project_id) : undefined;
-  const identifier = `${projectDetails?.identifier ?? ""}-${data.sequence_id ?? ""}`;
+  const identifier = `${getProjectById(issue.project_id)?.identifier ?? ""}-${issue.sequence_id}`;
 
   const handleClose = () => {
     setIsDeleting(false);
@@ -63,7 +56,7 @@ export const DeleteInboxIssueModal = observer(function DeleteInboxIssueModal({
       handleClose={handleClose}
       handleSubmit={handleDelete}
       isSubmitting={isDeleting}
-      isOpen={isOpen}
+      isOpen
       title={t("inbox_issue.modals.delete.title")}
       // the pending and snoozed work items the page offers to delete are deleted, their intake rows with them
       content={t("inbox_issue.modals.delete.content", { identifier })}

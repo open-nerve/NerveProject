@@ -21,6 +21,8 @@ import { useFavorites } from "@/hooks/store/use-favorites";
 import { useModuleFilters } from "@/hooks/store/use-module-filters";
 import { useModules } from "@/hooks/store/use-modules";
 import { useWorkspace } from "@/hooks/store/use-workspace";
+// lib
+import { startOfToday } from "@/lib/today";
 // local imports
 import { ModuleCardItem } from "./module-card-item";
 import { ModuleListItem } from "./module-list-item";
@@ -38,9 +40,10 @@ export function filterModuleRows(
   query: string
 ): ModuleRow[] {
   const searched = query.trim().toLowerCase();
+  const today = startOfToday();
   return moduleIds.flatMap((moduleId) => {
     const row = rowOf(moduleId);
-    return row && matchesModuleFilters(row, filters) && row.name.toLowerCase().includes(searched) ? [row] : [];
+    return row && matchesModuleFilters(row, filters, today) && row.name.toLowerCase().includes(searched) ? [row] : [];
   });
 }
 

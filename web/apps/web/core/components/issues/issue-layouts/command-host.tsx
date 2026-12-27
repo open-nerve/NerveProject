@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { pick } from "lodash-es";
 import { observer } from "mobx-react";
 import { useLocation, useParams } from "react-router";
@@ -113,12 +113,6 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
   const location = useLocation();
   const runCommand = useDetailCommand(workspaceSlug ?? "", projectId, location.key);
   const { t } = useTranslation();
-  // These are new each time the host is drawn; its commands read the latest and stay the same, as every row's menu holds
-  // them and would be drawn again with them.
-  const latest = useRef({ runCommand, t });
-  useEffect(() => {
-    latest.current = { runCommand, t };
-  });
   const owner = useMemo(() => ({ root, location: location.key, pending: new Set<string>() }), [root, location.key]);
   const [request, setRequest] = useState<{
     owner: typeof owner;
@@ -165,14 +159,14 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
       if (!root.active || !workspace || issue.workspace_id !== workspace.id) return;
       setDialog({
         owner,
-        data: kind === "edit" ? issue : copyOf(issue, latest.current.t),
+        data: kind === "edit" ? issue : copyOf(issue, t),
         sourceIssueId: kind === "copy" ? issue.id : undefined,
         storeType,
         projects: [issue.project_id],
         permission: root.permissionReads.identity(workspace.id, [issue.project_id], true),
       });
     },
-    [root, workspace, owner]
+    [root, workspace, owner, t]
   );
   const requestCreate = useCallback<RequestCreate>(
     (data, storeType) => {
@@ -216,35 +210,35 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
       if (owner.pending.has(key)) return false;
       owner.pending.add(key);
       try {
-        await latest.current.runCommand(submit, issue.id);
+        await runCommand(submit, issue.id);
         return true;
       } finally {
         owner.pending.delete(key);
       }
     },
-    [workspace, projectId, owner, permission]
+    [workspace, projectId, owner, permission, runCommand]
   );
   const requestRestore = useCallback<RequestCommand>(
     async (issue, submit) => {
       if (await runRowCommand("restore", issue, submit))
         setToast({
           type: TOAST_TYPE.SUCCESS,
-          title: latest.current.t("issue.restore.success.title"),
-          message: latest.current.t("issue.restore.success.message"),
+          title: t("issue.restore.success.title"),
+          message: t("issue.restore.success.message"),
         });
     },
-    [runRowCommand]
+    [runRowCommand, t]
   );
   const requestRemovalFromView = useCallback<RequestRemoval>(
     async (issue, submit, success) => {
       if (await runRowCommand("remove-from-view", issue, submit))
         setToast({
           type: TOAST_TYPE.SUCCESS,
-          title: latest.current.t("common.success"),
-          message: latest.current.t(success),
+          title: t("common.success"),
+          message: t(success),
         });
     },
-    [runRowCommand]
+    [runRowCommand, t]
   );
   // a confirmation or a dialog of another route, or of a permission since changed, has ended
   const holds = (held: { owner: typeof owner; permission: string }, projects: readonly string[]) =>

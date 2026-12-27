@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { makeObservable, observable, runInAction } from "mobx";
+import { getObserverTree, makeObservable, observable, runInAction } from "mobx";
 // lib
 import { SessionChangedError } from "@/lib/auth/token-manager";
 
@@ -198,6 +198,32 @@ export class ReconciledByKey<V> {
   /** The values of the keys fetched, whatever their keys (for one, to find an item in any of them). */
   values(): V[] {
     return [...this.entries.values()].flatMap((entry) => (entry.value === undefined ? [] : [entry.value]));
+  }
+
+  /** How many keys are held. */
+  get size(): number {
+    return this.entries.size;
+  }
+
+  /** The keys fetched, the one answered last first. */
+  latest(): string[] {
+    return [...this.entries.entries()]
+      .filter(([, entry]) => entry.value !== undefined)
+      .toSorted(([, one], [, other]) => other.answeredAt - one.answeredAt)
+      .map(([key]) => key);
+  }
+
+  /** Whether what is shown now follows the key's value. */
+  isFollowed(key: string): boolean {
+    const entry = this.entries.get(key);
+    return !!entry && !!getObserverTree(entry, "value").observers;
+  }
+
+  /** The key is one not fetched. */
+  forget(key: string): void {
+    runInAction(() => {
+      this.entries.delete(key);
+    });
   }
 
   /** Fetches the key's value with read (Reconciled.fetch). */

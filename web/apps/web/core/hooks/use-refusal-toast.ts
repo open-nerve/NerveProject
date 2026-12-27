@@ -18,7 +18,7 @@ import { changeMessageKey, errorMessageKey, problemMessageKey } from "@/lib/erro
  */
 export function useRefusalMessage(): (error: unknown) => string {
   const { t } = useTranslation();
-  return (error) => t(errorMessageKey(error));
+  return useCallback((error) => t(errorMessageKey(error)), [t]);
 }
 
 /**
@@ -31,9 +31,12 @@ export function useRefusalToast(
   messageKey: (error: unknown) => string = errorMessageKey
 ): (error: unknown, values?: Record<string, unknown>) => void {
   const { t } = useTranslation();
-  return (error, values) => {
-    setToast({ type: TOAST_TYPE.ERROR, title: t(titleKey, values), message: t(messageKey(error)) });
-  };
+  return useCallback(
+    (error, values) => {
+      setToast({ type: TOAST_TYPE.ERROR, title: t(titleKey, values), message: t(messageKey(error)) });
+    },
+    [titleKey, messageKey, t]
+  );
 }
 
 /**
@@ -46,7 +49,7 @@ export function useFailedChangeToast(
 ): ReturnType<typeof useRefusalToast> {
   const refuse = useRefusalToast(refused, changeMessageKey);
   const wonder = useRefusalToast(unknown, changeMessageKey);
-  return (error, values) => (isUnanswered(error) ? wonder : refuse)(error, values);
+  return useCallback((error, values) => (isUnanswered(error) ? wonder : refuse)(error, values), [refuse, wonder]);
 }
 
 /**

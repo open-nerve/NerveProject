@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useFailedChangeToast } from "@/hooks/use-refusal-toast";
 import { isRefusal, isUnanswered } from "@/lib/api-error";
@@ -55,19 +55,22 @@ export function useRefusedChange() {
     "content_files.input.not_saved.change",
     "content_files.input.not_known.change"
   );
-  return (issueId: string, shown: () => boolean = nowhere, tell: (error: unknown) => void = refuse) => {
-    const issue = root.issues.held(issueId);
-    const still = sinceNow(root, issue?.workspace_id, issue ? [issue.project_id] : [], shown);
-    return (error: unknown) => {
-      if (!still.inSession() || error instanceof SessionChangedError) return;
-      if (still.shown()) {
-        tell(error);
-        return;
-      }
-      const name = still.permitted() ? numberOf(root, issueId) : undefined;
-      if (name) refuseLate(error, { name });
-    };
-  };
+  return useCallback(
+    (issueId: string, shown: () => boolean = nowhere, tell: (error: unknown) => void = refuse) => {
+      const issue = root.issues.held(issueId);
+      const still = sinceNow(root, issue?.workspace_id, issue ? [issue.project_id] : [], shown);
+      return (error: unknown) => {
+        if (!still.inSession() || error instanceof SessionChangedError) return;
+        if (still.shown()) {
+          tell(error);
+          return;
+        }
+        const name = still.permitted() ? numberOf(root, issueId) : undefined;
+        if (name) refuseLate(error, { name });
+      };
+    },
+    [root, refuse, refuseLate]
+  );
 }
 
 /**

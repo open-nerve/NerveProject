@@ -5,6 +5,7 @@
  */
 
 import { useId, useState } from "react";
+import { observer } from "mobx-react";
 import { Controller, useForm } from "react-hook-form";
 // nerve imports
 import type { Cycle } from "@nerve/api-client";
@@ -23,6 +24,7 @@ import { useNameRule } from "@/components/planning/use-name-rule";
 import { useUserPermissions } from "@/hooks/store/user/user-permissions";
 // lib
 import { useRefusedFocus } from "@/lib/refused-focus";
+import { startOfToday } from "@/lib/today";
 
 /** What the form holds of a cycle: the project a new one goes to, its name, its description (plain text), its days. */
 export type CycleFormValues = Pick<Cycle, "project_id" | "name" | "description" | "start_date" | "end_date">;
@@ -55,7 +57,7 @@ type Props = {
  * Every control is in the natural Tab order. A name the rules refuse, or a field nerve refuses, shows its message under
  * it and takes the focus (useRefusedFocus).
  */
-export function CycleForm(props: Props) {
+export const CycleForm = observer(function CycleForm(props: Props) {
   const { workspaceSlug, projectId, cycle, editing, busy, onSubmit, onCancel } = props;
   // nerve hooks
   const { t } = useTranslation();
@@ -79,6 +81,7 @@ export function CycleForm(props: Props) {
   } = useForm<CycleFormValues>({ defaultValues: initial, shouldFocusError: false });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
   const datesMessageId = useId();
+  const today = startOfToday();
   // nerve refuses one day at a time (one given alone, or an end before the start): the range shows that one
   const datesMessage = errors.start_date?.message ?? errors.end_date?.message;
   const underField: CycleUnderField = (field, message) => setError(field, { type: "server", message });
@@ -170,7 +173,7 @@ export function CycleForm(props: Props) {
                     <DateRangeDropdown
                       buttonVariant="border-with-text"
                       className="h-7"
-                      minDate={new Date()}
+                      minDate={today}
                       value={{ from: getDate(start), to: getDate(end) }}
                       onSelect={(range) => {
                         onStart(renderFormattedPayloadDate(range.from) ?? null);
@@ -210,4 +213,4 @@ export function CycleForm(props: Props) {
       </div>
     </form>
   );
-}
+});

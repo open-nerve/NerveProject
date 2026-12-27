@@ -7,15 +7,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectNavigation } from "@nerve/api-client";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
 import { heldChange, lateSettlings, pageSettled, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { drawnOnce } from "@/lib/fake-component";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import type { NavigationChange } from "@/store/project/preferences.store";
 import { useTabPreferences } from "./use-tab-preferences";
 
 // The tab bar the project's header and the sidebar show (M3 design 3.18), and its changes (7.1): nerve's
-// ProjectNavigation, the caller's once the project wrapper has fetched it. The hook runs as a plain function, outside
-// React, with fake-store-hooks.ts for the tab bar store, whose changes record their arguments. Its session is
-// fake-tab.ts's.
+// ProjectNavigation, the caller's once the project wrapper has fetched it. The hook runs in a component drawn once,
+// with fake-store-hooks.ts for the tab bar store, whose changes record their arguments. Its session is fake-tab.ts's.
 
 const preferences = vi.hoisted(() => ({
   updateNavigation: vi.fn((_projectId: string, _change: NavigationChange): Promise<unknown> => Promise.resolve()),
@@ -58,18 +58,18 @@ beforeEach(() => {
 describe("useTabPreferences", () => {
   it("gives nerve's default tab bar and no change until the caller's is fetched, then his and its changes", () => {
     stores.navigations = {};
-    expect(useTabPreferences("p-web")).toEqual({
+    expect(drawnOnce(() => useTabPreferences("p-web"))).toEqual({
       navigation: { default_tab: "work_items", hide_in_more_menu: [] },
       changes: undefined,
     });
     stores.navigations = { "p-web": held };
-    const { navigation, changes } = useTabPreferences("p-web");
+    const { navigation, changes } = drawnOnce(() => useTabPreferences("p-web"));
     expect([navigation, changes && Object.keys(changes)]).toEqual([held, ["toggleDefault", "hide", "show"]]);
   });
 
   it("makes each change to the tab bar nerve last answered, in the change's turn", () => {
     // all asked for from one render, each after a change to the field it reads: the default, then the tabs under more
-    const { changes } = useTabPreferences("p-web");
+    const { changes } = drawnOnce(() => useTabPreferences("p-web"));
     changes?.toggleDefault("modules");
     changes?.toggleDefault("modules");
     changes?.show("views");
@@ -85,7 +85,7 @@ describe("useTabPreferences", () => {
   });
 
   it("says a new default once nerve has it, and nerve's reason for refusing a change", async () => {
-    const { changes } = useTabPreferences("p-web");
+    const { changes } = drawnOnce(() => useTabPreferences("p-web"));
     changes?.toggleDefault("modules");
     changes?.hide("modules");
     preferences.updateNavigation.mockImplementationOnce(() => Promise.reject(refusal(422, "validation_failed")));
@@ -100,7 +100,7 @@ describe("useTabPreferences", () => {
   it.each(lateSettlings)("says nothing when a change $settles after another tab moved this one", async ({ settle }) => {
     const change = heldChange<undefined>();
     preferences.updateNavigation.mockReturnValueOnce(change.sent);
-    useTabPreferences("p-web").changes?.toggleDefault("modules");
+    drawnOnce(() => useTabPreferences("p-web")).changes?.toggleDefault("modules");
     switchAccount();
     settle(change);
     await pageSettled();
