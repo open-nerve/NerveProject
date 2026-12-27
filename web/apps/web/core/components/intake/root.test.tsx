@@ -36,7 +36,6 @@ const held = vi.hoisted(() => ({
   loading: undefined as Promise<void> | undefined,
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/empty-state", () => ({

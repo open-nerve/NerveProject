@@ -9,7 +9,6 @@ import { contentAssetOf, contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "../fake-image-picker";
 import { DraftPreparations } from "./preparations";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let tab: Awaited<ReturnType<typeof fixture>>;
 async function fixture() {

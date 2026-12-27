@@ -12,12 +12,6 @@ import { projectPageTab } from "./fake-project-page";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/hooks/store/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 let app: Awaited<ReturnType<typeof projectPageTab>>["app"];
 let nerve: Awaited<ReturnType<typeof projectPageTab>>["nerve"];
 const ws = workspaceOf("ws");
@@ -25,7 +19,6 @@ const project = projectOf("A", ws.id, { id: "A" });
 beforeEach(async () => {
   vi.useFakeTimers();
   ({ app, nerve } = await projectPageTab());
-  binding.app = app;
 });
 afterEach(() => {
   app.dispose();

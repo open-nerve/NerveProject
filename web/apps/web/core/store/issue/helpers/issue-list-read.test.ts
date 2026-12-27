@@ -7,7 +7,6 @@ import { issuePageOf, issueStoreTab, listIssue, requestedIssue } from "../fake-i
 import { IssueListBinding } from "./issue-list-binding";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();

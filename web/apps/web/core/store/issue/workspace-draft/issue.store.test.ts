@@ -9,7 +9,6 @@ import { draftOf, issueDetailOf, issuePageOf, issueStoreTab, requestedIssue } fr
 import { IssueListBinding } from "../helpers/issue-list-binding";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const store = () => tab.app.issue.workspaceDraftIssues;
 const path = "/api/v0/workspaces/ws/drafts";

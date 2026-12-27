@@ -18,15 +18,9 @@ import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
 import { useIssueListRefresh } from "./use-issue-list-refresh";
 const binding = vi.hoisted(() => ({
-  app: undefined as unknown,
   toast: vi.fn(),
   session: { loginId: "A" },
   retry: undefined as undefined | (() => Promise<void>),
-}));
-vi.mock("@/hooks/store/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: binding.session }, publicClient: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
@@ -76,7 +70,6 @@ beforeEach(async () => {
   vi.useFakeTimers();
   nerve = new FakeIssueLists(page.groups.flatMap(({ data }) => data));
   tab = await issueStoreTab();
-  binding.app = tab.app;
   binding.toast.mockClear();
   binding.session.loginId = "A";
   await answered(

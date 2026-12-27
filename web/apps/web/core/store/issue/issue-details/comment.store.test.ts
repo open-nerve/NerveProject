@@ -11,7 +11,6 @@ import { loadProjects } from "@/store/project/fake-projects";
 import { issueCommentOf, issueStoreTab, requestedIssue } from "../fake-issues";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const store = () => tab.app.issue.issueDetail.comment;
 const reactions = () => tab.app.issue.issueDetail.commentReaction;

@@ -8,7 +8,6 @@ import { accountOf } from "@/store/member/fake-users";
 import { profileOf, seedAccount } from "@/store/user/fake-account";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 
 it("computedScopeClearsEmptyCatalogs and the signed-out user", async () => {
   vi.useFakeTimers();

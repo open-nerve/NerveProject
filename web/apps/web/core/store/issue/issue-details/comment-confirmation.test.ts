@@ -5,7 +5,6 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { loadProjects } from "@/store/project/fake-projects";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 let tab: Awaited<ReturnType<typeof contentAssetTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();

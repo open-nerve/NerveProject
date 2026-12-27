@@ -8,7 +8,6 @@ import { issueStoreTab, issuePageOf, requestedIssue } from "../fake-issues";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "profile" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 const data = new Map<string, string>();
 const localStorage = {
   getItem: (key: string) => data.get(key) ?? null,

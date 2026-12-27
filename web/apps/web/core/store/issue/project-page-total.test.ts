@@ -10,17 +10,10 @@ import { issueOf, issueStoreTab, requestedIssue } from "./fake-issues";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/hooks/store/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  binding.app = tab.app;
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [
     tab.project,
     projectOf("B", tab.workspace.id, { id: "B" }),

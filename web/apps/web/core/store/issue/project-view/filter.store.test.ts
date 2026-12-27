@@ -14,18 +14,11 @@ import { ProjectViewIssuesFilter } from "./filter.store";
 import { ViewDraftService } from "../helpers/view-draft.service";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/hooks/store/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  binding.app = tab.app;
 });
 afterEach(() => {
   tab.app.dispose();

@@ -29,7 +29,6 @@ import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/f
 
 const held = vi.hoisted(() => ({ workspace: null as Workspace | null }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@/lib/use-session-swr", () => import("@/lib/fake-session-swr"));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => held.workspace }));
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => tab.store }));

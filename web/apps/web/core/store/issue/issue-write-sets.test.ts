@@ -11,7 +11,6 @@ import { issueDetailOf, issueStoreTab } from "./fake-issues";
 import { acme, detailOf, holdDetail, writesTab } from "./intake/fake-intake";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 
 const SETS = [
   ["labels", "label"],

@@ -8,7 +8,6 @@ import { loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "./fake-workspaces";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 let tab: Awaited<ReturnType<typeof assetTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();

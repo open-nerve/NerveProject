@@ -8,9 +8,6 @@ import { IssueListBinding } from "./helpers/issue-list-binding";
 import { loadProject, loadProjects, projectOf } from "@/store/project/fake-projects";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({
-  rootStore: { projectRoot: { project: { getProjectIdentifierById: () => "A" } } },
-}));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();

@@ -9,7 +9,6 @@ import type { IssueChange } from "@nerve/types";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const version = (n: number) => `2026-10-28T00:00:00.00000000${n}Z`;
 beforeEach(async () => {

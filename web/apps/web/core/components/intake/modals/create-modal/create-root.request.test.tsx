@@ -14,12 +14,6 @@ import { workspaceOf, loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { projectOf, loadProjects } from "@/store/project/fake-projects";
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "intake" } }, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/hooks/store/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 const { RootStore } = await import("@/store/root.store");
 let app: InstanceType<typeof RootStore>;
 let nerve: FakeNerve;
@@ -33,7 +27,6 @@ beforeEach(async () => {
   vi.useFakeTimers();
   nerve = new FakeNerve();
   app = new RootStore(nerve.client());
-  binding.app = app;
   runInAction(() => {
     app.router.setQuery({ workspaceSlug: ws.slug, projectId: project.id });
   });

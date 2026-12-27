@@ -21,12 +21,6 @@ import { IssueListBinding } from "./issue-list-binding";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-const binding = vi.hoisted(() => ({ app: undefined as unknown }));
-vi.mock("@/hooks/store/store-context", () => ({
-  get rootStore() {
-    return binding.app;
-  },
-}));
 
 const LIST = "/api/v0/projects/A/issues";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
@@ -37,7 +31,6 @@ let holding: boolean;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
-  binding.app = tab.app;
   held = [];
   holding = false;
   tab.nerve.respond = (call) => {

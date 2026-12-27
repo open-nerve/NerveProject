@@ -22,7 +22,6 @@ import { cycleOf, loadProjects, moduleOf } from "@/store/project/fake-projects";
 import { usePlanningNames } from "./use-planning-names";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "names" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "names" }) }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => tab.app.planning.cycles }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => tab.app.planning.modules }));

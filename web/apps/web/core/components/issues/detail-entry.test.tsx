@@ -16,7 +16,6 @@ const ui = vi.hoisted(() => ({ navigate: vi.fn(), login: "entry-login" }));
 vi.mock("react-router", () => ({ useNavigate: () => ui.navigate, redirect: vi.fn() }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: ui.login }) }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "entry-login" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));

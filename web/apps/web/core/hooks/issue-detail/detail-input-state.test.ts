@@ -9,7 +9,6 @@ import { loadProjects } from "@/store/project/fake-projects";
 import { contentAssetTab } from "@/store/asset/fake-assets";
 import { IssueDetailInputState, type RetainedForm } from "./detail-input-state";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 const close: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {

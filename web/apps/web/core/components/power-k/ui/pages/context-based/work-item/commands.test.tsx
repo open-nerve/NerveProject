@@ -34,7 +34,6 @@ vi.stubGlobal(
   }
 );
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: auth, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => useContext(route) }));

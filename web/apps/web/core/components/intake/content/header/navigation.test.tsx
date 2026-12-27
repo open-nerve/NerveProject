@@ -17,7 +17,6 @@ import { IntakeNavigation, useIntakeArrowKeys } from "./navigation";
 
 const held = vi.hoisted(() => ({ where: undefined as { search: string; type: string } | undefined }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => tab.store }));
 

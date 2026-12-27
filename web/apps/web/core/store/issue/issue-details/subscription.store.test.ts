@@ -19,7 +19,6 @@ import { issueDetailOf, issueStoreTab } from "../fake-issues";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const store = () => tab.app.issue.issueDetail.subscription;
 const detail = (subscribed: boolean, changes: Partial<IssueDetail> = {}): IssueDetail => ({

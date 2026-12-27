@@ -13,7 +13,6 @@ vi.mock("@/lib/auth/api-client", () => ({
   tokenManager: { start: async () => {}, state: { status: "signed-in" } },
   publicClient: {},
 }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 const close: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers({ now: Date.parse("2026-11-04T10:00:00Z") }));
 afterEach(() => {

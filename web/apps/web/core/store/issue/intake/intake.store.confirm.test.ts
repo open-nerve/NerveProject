@@ -27,7 +27,6 @@ import type { IntakeFilters } from "@/lib/intake/filters";
 import type { IIntakeStore } from "@/store/issue/intake/intake.store";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
-vi.mock("@/hooks/store/store-context", () => ({ rootStore: {} }));
 
 // The confirmations of the intake store (P5a spec 2.3, 2.4, R8, R31; the contract's trap C7), which the write seam
 // makes once nerve answers a write of a work item of an intake. nerve's answer is written into every list the store
