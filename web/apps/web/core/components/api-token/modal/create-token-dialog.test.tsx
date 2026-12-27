@@ -241,10 +241,11 @@ it.each(lateSettlingsAnswering(created))(
   }
 );
 
-it("says nerve's refusal, the form as it was; while the create is out nothing closes it", async () => {
+it("says nerve's refusal, the form as it was; while the create is out nothing closes it nor sends a second", async () => {
   await sentOne();
+  await submit();
   await escape();
-  expect([close.mock.calls.length, button("cancel").disabled]).toEqual([0, true]);
+  expect([ui.create.mock.calls.length, close.mock.calls.length, button("cancel").disabled]).toEqual([1, 0, true]);
   await act(async () => sent.refuse(refusal(422, "validation_failed", [{ field: "label", code: "too_long" }])));
   await settle();
   expect([title(), label()!.value, label()!.getAttribute("aria-invalid")]).toEqual([FORM, created.label, "true"]);

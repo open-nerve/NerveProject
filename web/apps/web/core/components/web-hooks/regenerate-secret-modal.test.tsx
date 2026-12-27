@@ -50,10 +50,14 @@ const hook: Webhook = {
 const close = vi.fn();
 let sent: HeldChange<CreatedWebhook>;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
+/** What Headless UI waits for before a closed dialog's content goes: nothing, unless a test holds its leaving. */
+let leaving: { finished: Promise<void> }[];
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
+  leaving = [];
+  vi.stubGlobal("CSSTransition", Object);
+  vi.spyOn(Element.prototype, "getAnimations").mockImplementation(() => leaving as unknown as Animation[]);
   signedIn();
   toasts.length = 0;
   close.mockReset();
@@ -68,6 +72,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -177,6 +182,16 @@ it("tells a caller who is not the webhook's owner that he takes it over, and onc
   expect(toasts).toEqual([
     { type: "success", title: "toast.success", message: "workspace_settings.settings.webhooks.takeover.done" },
   ]);
+});
+
+it("asks again, with no secret, while what the last opening showed is still on its way out", async () => {
+  await confirmed();
+  await answer();
+  leaving = [{ finished: new Promise(() => undefined) }];
+  await press(button("close"));
+  expect(anywhere()).toBe(true);
+  await press(pageButton("opener"));
+  expect([title(), anywhere()]).toEqual([`${R}.title`, false]);
 });
 
 it("draws no secret of a new secret given after its dialog was closed and opened again", async () => {

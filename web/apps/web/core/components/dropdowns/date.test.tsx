@@ -312,12 +312,7 @@ it("the real API token form keeps tomorrow as its minimum and submits the custom
   await act(async () =>
     root.render(
       <ModalCore isOpen handleClose={() => undefined}>
-        <CreateApiTokenForm
-          handleClose={() => undefined}
-          neverExpires={false}
-          toggleNeverExpires={() => undefined}
-          onSubmit={submitted}
-        />
+        <CreateApiTokenForm handleClose={() => undefined} busy={false} onSubmit={submitted} />
       </ModalCore>
     )
   );

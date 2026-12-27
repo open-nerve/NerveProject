@@ -4,20 +4,21 @@
  * See the LICENSE file for details.
  */
 
-import { useLayoutEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Switch } from "@makeplane/propel/components/switch";
 // nerve imports
 import type { WebhookCreate } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
-import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
+import { EModalPosition, EModalWidth, ModalTitle } from "@nerve/ui";
+// components
+import { SecretModal } from "@/components/common/secret-modal";
 // hooks
 import { useWebhooks } from "@/hooks/store/use-webhooks";
 import useKeypress from "@/hooks/use-keypress";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
+import { useSecretOnce } from "@/hooks/use-secret-once";
 // lib
-import { followInSession } from "@/lib/in-session";
 import { useRefusedFocus } from "@/lib/refused-focus";
 // local imports
 import { NO_EVENT_KINDS, WebhookEventSwitches, type WebhookEventKinds } from "./form/event-switches";
@@ -29,18 +30,13 @@ type Props = {
   onClose: () => void;
 };
 
-/**
- * The dialog that creates a webhook in the workspace the route names (M8 P4 spec 2.4). The list page keeps it mounted:
- * what it holds, the new webhook's secret above all, is its content's (CreateWebhookDialog), which goes as it closes
- * (ModalCore unmounts what is inside its panel alone), so that an opening starts with an empty form and no secret.
- * Closed, it gives the focus back to what opened it.
- */
+/** The dialog that creates a webhook in the workspace the route names (M8 P4 spec 2.4). */
 export function CreateWebhookModal(props: Props) {
   const { isOpen, onClose } = props;
   return (
-    <ModalCore isOpen={isOpen} dismiss={onClose} position={EModalPosition.TOP} width={EModalWidth.XXL}>
+    <SecretModal isOpen={isOpen} onClose={onClose} position={EModalPosition.TOP} width={EModalWidth.XXL}>
       <CreateWebhookDialog onClose={onClose} />
-    </ModalCore>
+    </SecretModal>
   );
 }
 
@@ -54,9 +50,7 @@ type DialogProps = {
 /**
  * The dialog's content, for one opening: the form, and once nerve has created the webhook, its secret (M8 P4 spec R3),
  * which only the secret's Close closes. Refused, the form stays with what it holds, nerve's reason under the URL or in
- * a toast. The create's answer is followed only in the session it was sent in (followInSession, v0 design 7.7) and in
- * its phase, which moves on as the dialog closes and as it unmounts: a create answered once the tab is another
- * account's, or once its dialog closed, draws no secret. While the create is out, nothing closes the form.
+ * a toast.
  */
 function CreateWebhookDialog(props: DialogProps) {
   const { onClose } = props;
@@ -64,42 +58,17 @@ function CreateWebhookDialog(props: DialogProps) {
   const workspace = useRouteWorkspace();
   const { createWebhook } = useWebhooks();
   const showRefusal = useWebhookRefusal();
-  const [busy, setBusy] = useState(false);
-  const out = useRef(false);
-  // The secret of the webhook created: here alone, while the dialog shows it.
-  const [secret, setSecret] = useState<string | null>(null);
-  const phase = useRef(0);
-  useLayoutEffect(
-    () => () => {
-      phase.current += 1;
-    },
-    []
-  );
-
-  const close = () => {
-    phase.current += 1;
-    onClose();
-  };
-  // The form closes on Escape, but while its create is out; the secret's screen does not (only its Close does).
-  useKeypress("Escape", () => {
-    if (secret === null && !out.current) close();
-  });
+  const { secret, busy, ask, leave } = useSecretOnce<string>(onClose);
+  useKeypress("Escape", leave);
 
   const create = async (data: WebhookCreate, underField: UnderField) => {
-    if (!workspace || out.current) return;
-    out.current = true;
-    setBusy(true);
-    const opening = phase.current;
-    await followInSession(() => createWebhook(workspace.slug, data), {
-      done: (created) => {
-        if (phase.current === opening) setSecret(created.secret);
-      },
-      failed: (error) => {
-        if (phase.current === opening) showRefusal(error, underField);
+    if (!workspace) return;
+    await ask(() => createWebhook(workspace.slug, data), {
+      secretOf: (created) => created.secret,
+      failed: (error, open) => {
+        if (open) showRefusal(error, underField);
       },
     });
-    out.current = false;
-    if (phase.current === opening) setBusy(false);
   };
 
   if (secret !== null)
@@ -107,10 +76,10 @@ function CreateWebhookDialog(props: DialogProps) {
       <WebhookSecretPanel
         title={t("workspace_settings.settings.webhooks.created.title")}
         secret={secret}
-        onClose={close}
+        onClose={onClose}
       />
     );
-  return <CreateWebhookForm busy={busy} onSubmit={create} onCancel={close} />;
+  return <CreateWebhookForm busy={busy} onSubmit={create} onCancel={onClose} />;
 }
 
 /** What the form holds: the URL, the kinds of events, and whether the webhook is on. */

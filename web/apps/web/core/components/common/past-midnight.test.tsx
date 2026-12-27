@@ -158,7 +158,7 @@ it("a snooze opened just after the computer woke on another day offers that day'
 it("a token's last day is the day after the new day at the earliest", async () => {
   await show(
     <ModalCore isOpen handleClose={nothing}>
-      <CreateApiTokenForm neverExpires={false} handleClose={nothing} toggleNeverExpires={nothing} onSubmit={nothing} />
+      <CreateApiTokenForm busy={false} handleClose={nothing} onSubmit={nothing} />
     </ModalCore>
   );
   const pick = (label: string) =>
