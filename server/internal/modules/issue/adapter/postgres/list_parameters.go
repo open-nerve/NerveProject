@@ -11,28 +11,21 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 )
 
-func flatParameters(in app.ListRead) (gen.FlatIssuesParams, error) {
-	q := in.Query
-	if q.GroupBy != "" || q.SubGroupBy != "" || q.GroupKey != nil || q.SubGroupKey != nil {
-		return gen.FlatIssuesParams{}, fmt.Errorf("invalid flat list query")
-	}
-	return listParameters(in)
-}
-
 // listParameters maps the shared filters, catalogs and exact cursor once.
 // Allocate even empty arrays; append each directory's parallel fields together.
-func listParameters(in app.ListRead) (gen.FlatIssuesParams, error) {
+func listParameters(in app.ListRead) (gen.ListIssuesParams, error) {
 	q, f, d := in.Query, in.Query.Filters, in.Directories
 	validRelation := q.Relation == "assigned" || q.Relation == "created" || q.Relation == "subscribed"
 	if (in.TargetMemberID == nil && q.Relation != "") || (in.TargetMemberID != nil && !validRelation) {
-		return gen.FlatIssuesParams{}, fmt.Errorf("list relation and target member do not match")
+		return gen.ListIssuesParams{}, fmt.Errorf("list relation and target member do not match")
 	}
 	if !domain.ListOrderAllowed(q.Order) || q.Limit < 1 || q.Limit > 100 {
-		return gen.FlatIssuesParams{}, fmt.Errorf("invalid list query")
+		return gen.ListIssuesParams{}, fmt.Errorf("invalid list query")
 	}
-	p := gen.FlatIssuesParams{
+	p := gen.ListIssuesParams{
 		AttachmentIds: make([]uuid.UUID, 0, len(d.AttachmentCounts)), AttachmentCounts: make([]int64, 0, len(d.AttachmentCounts)),
 		ActorID: in.ActorID, Relation: q.Relation, RelationUserID: in.TargetMemberID,
+		GroupBy: string(q.GroupBy), GroupKey: q.GroupKey, SubGroupBy: string(q.SubGroupBy), SubGroupKey: q.SubGroupKey,
 		OrderKey: strings.TrimPrefix(string(q.Order), "-"), Descending: strings.HasPrefix(string(q.Order), "-"),
 		PageSize: int32(q.Limit + 1), Archived: f.Archived, SubIssues: f.SubIssues,
 		FilterProjects: listArray(f.ProjectIDs), FilterStates: listArray(f.StateIDs),

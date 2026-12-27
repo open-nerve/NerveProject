@@ -58,7 +58,7 @@ func TestIssueSubgroups(t *testing.T) {
 	s, _, in, ids, labels, people := subgroupFixture(t)
 	for _, limit := range []int{1, 100} {
 		in.Query.Limit = limit
-		rows, err := s.Subgroups(context.Background(), in)
+		rows, err := s.List(context.Background(), in)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -139,7 +139,7 @@ func checkCellPages(t *testing.T, s *postgresadapter.Store, in app.ListRead, wan
 	}
 	listing := app.NewListing(app.ListingDeps{Rows: s, States: catalog, Labels: catalog, Assignees: s, Profiles: catalog, Issues: s, Attachments: catalog})
 	for n := 0; n <= len(want); n++ {
-		rows, err := s.Subgroups(context.Background(), in)
+		rows, err := s.List(context.Background(), in)
 		if err != nil {
 			t.Fatal(err)
 		}

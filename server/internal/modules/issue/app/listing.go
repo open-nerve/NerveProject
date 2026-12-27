@@ -90,14 +90,7 @@ func (l *Listing) Read(ctx context.Context, input ListingInput) (IssueListPage, 
 		return IssueListPage{}, err
 	}
 	read := ListRead{ActorID: input.ActorID, TargetMemberID: input.TargetMemberID, Query: q, Directories: directories}
-	fetch := l.deps.Rows.Flat
-	if q.GroupBy != "" {
-		fetch = l.deps.Rows.Groups
-	}
-	if q.SubGroupBy != "" {
-		fetch = l.deps.Rows.Subgroups
-	}
-	rows, err := fetch(ctx, read)
+	rows, err := l.deps.Rows.List(ctx, read)
 	if err != nil {
 		return IssueListPage{}, err
 	}
@@ -105,7 +98,7 @@ func (l *Listing) Read(ctx context.Context, input ListingInput) (IssueListPage, 
 		if q.Cursor != nil {
 			read.Query.Cursor = nil
 			read.Query.Limit = 1
-			totals, err := fetch(ctx, read)
+			totals, err := l.deps.Rows.List(ctx, read)
 			if err != nil {
 				return IssueListPage{}, err
 			}

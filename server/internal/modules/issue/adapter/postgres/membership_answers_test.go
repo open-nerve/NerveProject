@@ -125,10 +125,9 @@ func TestEveryReadAnswersTheMemberships(t *testing.T) {
 	dirs := app.ListDirectories{Projects: scope, States: []app.ListState{{ID: web.state, Group: "backlog", Key: "backlog"}}}
 	for _, list := range []struct {
 		name            string
-		read            func(context.Context, app.ListRead) ([]app.ListRecord, error)
 		group, subgroup domain.ListGroup
-	}{{"Flat", s.Flat, "", ""}, {"Groups", s.Groups, "priority", ""}, {"Subgroups", s.Subgroups, "priority", "state_group"}} {
-		rows, err := list.read(ctx, app.ListRead{ActorID: alice, Directories: dirs, Query: domain.ListQuery{Order: "sort_order", Limit: 100,
+	}{{"Flat", "", ""}, {"Groups", "priority", ""}, {"Subgroups", "priority", "state_group"}} {
+		rows, err := s.List(ctx, app.ListRead{ActorID: alice, Directories: dirs, Query: domain.ListQuery{Order: "sort_order", Limit: 100,
 			GroupBy: list.group, SubGroupBy: list.subgroup, Filters: domain.ListFilters{SubIssues: true}}})
 		if err != nil {
 			t.Fatalf("%s: %v", list.name, err)

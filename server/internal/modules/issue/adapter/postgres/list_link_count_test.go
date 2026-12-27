@@ -30,14 +30,11 @@ func checkLinkCountPages(t *testing.T, shape string) {
 		}
 	}
 	in := app.ListRead{ActorID: actor, Directories: app.ListDirectories{Projects: []app.VisibleProject{{ID: p.id}}, States: []app.ListState{{ID: p.state, Group: "backlog", Key: "backlog"}}}, Query: domain.ListQuery{Limit: 2}}
-	read := s.Flat
 	if shape != "flat" {
 		in.Query.GroupBy = "label_id"
-		read = s.Groups
 	}
 	if shape == "subgroups" || shape == "cell" {
 		in.Query.SubGroupBy = "assignee_id"
-		read = s.Subgroups
 	}
 	for _, order := range []domain.ListOrder{"link_count", "-link_count"} {
 		t.Run(string(order), func(t *testing.T) {
@@ -52,7 +49,7 @@ func checkLinkCountPages(t *testing.T, shape string) {
 			// First request exercises the nested, unselected group/cell projection.
 			var seen []uuid.UUID
 			for start := 0; start <= len(want); start += 2 {
-				rows, err := read(context.Background(), in)
+				rows, err := s.List(context.Background(), in)
 				if err != nil {
 					t.Fatal(err)
 				}

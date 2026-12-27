@@ -132,7 +132,7 @@ type ListIntakeIssuesRow struct {
 // registered copy of the guest rule (list_issues.sql). A status is the row's effective one at the request's moment, a
 // snooze whose time has come pending (R3); the two time ranges are half-open instants the use case gives, so no day is
 // taken in the session's time zone (R8). All filters precede the total and the cursor. The order's key, the work item's
-// created_at or updated_at in microseconds or its number, then its id, the same way. Each row as a list row (FlatIssues),
+// created_at or updated_at in microseconds or its number, then its id, the same way. Each row as a list row (ListIssues),
 // its sub-items counted as the project list counts them, and its intake row as stored.
 func (q *Queries) ListIntakeIssues(ctx context.Context, arg ListIntakeIssuesParams) ([]ListIntakeIssuesRow, error) {
 	rows, err := q.db.Query(ctx, listIntakeIssues,

@@ -628,13 +628,13 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
   - 以名字、计数排序时，两页之间改了名字、加了子工作项，行会在页之间移动（Plane 相同）；游标只保证同一个全序上不重复地接着读。
 
 **SQL 的写法**（S1 已在 sqlc v1.31.1、PG 18.6 上验证，0.3）
-- **静态的 sqlc 查询**，不拼接 SQL（`TestModulesRunSQLOnlyThroughSQLC`，`server/internal/archtest/rawsql_test.go:19-26`：`gen` 之外的语句一律不许，所以没有"手写的查询"这条退路）：三条查询，不分组、分组、子分组；排序码、分组码是参数，筛选是数组参数（空数组表示不筛选）。
+- **静态的 sqlc 查询**，不拼接 SQL（`TestModulesRunSQLOnlyThroughSQLC`，`server/internal/archtest/rawsql_test.go:19-26`：`gen` 之外的语句一律不许，所以没有"手写的查询"这条退路）：一条查询 `ListIssues`，不分组、分组、子分组是它的三种形状；排序码、分组码是参数，筛选是数组参数（空数组表示不筛选）。每次调用都按当时的参数做计划（下面“连接的参数”），`CASE` 与连接条件里对分组码、排序码的判断在做计划之前就算完，这一形状用不着的窗口、连接与排序键不进计划：不分组的列表不为分组付代价。M8 之前是三条查询，筛选与排序键各抄一份，优化只落在不分组的一条上。
 - **一个快照**（对抗性评审 M10）：列表的读在一个只读的 `REPEATABLE READ` 事务里（`platform/postgres` 的 `TxManager` 的选项 `ReadOnlySnapshot()`，6.1）：经端口读目录和跑列表的查询用同一个快照。不这样做时，两次读之间新建了一个状态、把一个工作项改到它，这个工作项在这一页上消失（状态目录是内连接），总数也对不上。
 - **目录作为参数**（架构问题 5）：用例经端口读出状态（id、组、名字的比较键）、标签（id、比较键）、负责人（出现在负责人行上的账户的 id、显示名的比较键）、可读的项目（id、是否 `OwnOnly`），作为并列的数组传入。sqlc 不接受多个数组的 `unnest(a, b)`，写成 `ROWS FROM (unnest(@state_ids::uuid[]), unnest(@state_keys::text[])) AS st(id, key)`；它的列被定为 `interface{}`，只用来连接，要取出时在 `SELECT` 里转型。`issue` 的查询不读别的模块的表，sqlc 的守卫不开例外（3.3）。分诊状态不在目录里，连接时自然排除。
 - **数组参数从不为 `nil`**：Go 的 `nil` 切片作为 `NULL` 传出，`cardinality(NULL) = 0` 为假，会滤掉全部行（S1 验证过）。仓储把每个数组参数规整成非 `nil` 的空切片，查询里另写 `coalesce(cardinality(@x), 0) = 0` 作为"不筛选"；两样都有测试。
 - **形状**：
-  1. `filtered AS MATERIALIZED`：满足筛选、可见性（`OwnOnly` 的项目只有调用者建的）的工作项，每个一行，只带排序、分组要的列；`MATERIALIZED` 让后面的几次引用不重算它。
-  2. 窄的 CTE 算出排序键：每行 `(k_null, k_num, k_text)`：数值的键（时间的微秒数、日期的天数、排序值、优先级的等级、计数）在 `k_num`，名字的键在 `k_text`，空值时 `k_null` 为真。`ORDER BY k_null, CASE WHEN 升序 THEN k_num END, CASE WHEN 降序 THEN k_num END DESC, …, id` 和游标的谓词各只写一次，不为每个排序码写一份。
+  1. `filtered AS MATERIALIZED`：满足筛选、可见性（`OwnOnly` 的项目只有调用者建的）的工作项，每个一行，只带排序、分组要的列；名字与计数的排序键也在这里算，`MATERIALIZED` 让后面的几次引用不重算它们。
+  2. 窄的 CTE 算出排序键：每行 `(k_null, k_num, k_text)`：数值的键（时间的微秒数、日期的天数、排序值、优先级的等级、计数）在 `k_num`，名字的键在 `k_text`，空值时 `k_null` 为真。`ORDER BY CASE WHEN 升序 THEN k_num END NULLS LAST, CASE WHEN 降序 THEN k_num END DESC NULLS LAST, …, id`（空值在两个方向上都在最后）和游标的谓词各只写一次，不为每个排序码写一份。
   3. 多值的分组：`LEFT JOIN LATERAL` 取工作项的标签（负责人），没有时一行空值，就是 `none` 组。日期的组键用 `to_char(target_date, 'YYYY-MM-DD')`，与其余的键同是文本。
   4. 第一页：`row_number() OVER (PARTITION BY 组键[, 子组键] ORDER BY 全序)`，每组取前 `limit + 1` 行（多出的一行只用来判断有没有下一页、给出 `next_cursor`，不返回）。
   5. 总数是每一行上的窗口列，每一级都只数一个工作项一次：全部的总数在 `filtered` 上（每个工作项一行）；分组的组总数在按组键展开之后，`count(*) OVER (PARTITION BY 组键)`；泳道只展开一次，每个工作项每个（组键，子组键）一行（两个 `LEFT JOIN LATERAL unnest(…) WITH ORDINALITY`），三个总数都是这一条流上的窗口：组的总数只数工作项在子组方向上的第一行（`count(*) FILTER (WHERE first_lane) OVER (PARTITION BY 组键)`），子组（泳道）的总数只数它在组方向上的第一行，格的总数按（组键，子组键）分区；随行带出。不把分别计数的两条展开流按 `id` 相连：两边都是查询里算出的结果，没有统计、没有索引，连接方法全凭估计，估计一低就成平方的嵌套循环（M7 插入段，见下）。仍是一条 SQL（v0 3.4）。`UNION ALL` 拼"行"和"总数"、`GROUPING SETS` 都能生成，但运行时 pgx 不能把 `NULL` 扫进非空类型的列（S1），不用。

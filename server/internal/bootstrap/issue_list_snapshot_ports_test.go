@@ -144,16 +144,7 @@ func (s snapshotListRows) AssigneeIDs(ctx context.Context, ids []uuid.UUID) ([]u
 func (s snapshotListRows) IssueRefRows(ctx context.Context, ids []uuid.UUID) ([]issueapp.IssueRefRow, error) {
 	return listObserved(ctx, s.p, "parents", func() ([]issueapp.IssueRefRow, error) { return s.Store.IssueRefRows(ctx, ids) })
 }
-func (s snapshotListRows) Flat(ctx context.Context, in issueapp.ListRead) ([]issueapp.ListRecord, error) {
-	return s.read(ctx, in, s.Store.Flat)
-}
-func (s snapshotListRows) Groups(ctx context.Context, in issueapp.ListRead) ([]issueapp.ListRecord, error) {
-	return s.read(ctx, in, s.Store.Groups)
-}
-func (s snapshotListRows) Subgroups(ctx context.Context, in issueapp.ListRead) ([]issueapp.ListRecord, error) {
-	return s.read(ctx, in, s.Store.Subgroups)
-}
-func (s snapshotListRows) read(ctx context.Context, in issueapp.ListRead, fetch func(context.Context, issueapp.ListRead) ([]issueapp.ListRecord, error)) ([]issueapp.ListRecord, error) {
+func (s snapshotListRows) List(ctx context.Context, in issueapp.ListRead) ([]issueapp.ListRecord, error) {
 	s.p.mu.Lock()
 	if len(s.p.reads) == 1 && s.p.stage == "empty" {
 		want := s.p.reads[0]
@@ -165,7 +156,7 @@ func (s snapshotListRows) read(ctx context.Context, in issueapp.ListRead, fetch 
 	}
 	s.p.reads = append(s.p.reads, in)
 	s.p.mu.Unlock()
-	rows, err := fetch(ctx, in)
+	rows, err := s.Store.List(ctx, in)
 	if err != nil {
 		return nil, err
 	}

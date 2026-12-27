@@ -64,13 +64,16 @@ func (f *listingPorts) DisplayNames(ctx context.Context, ids []uuid.UUID) (map[u
 	}
 	return map[uuid.UUID]string{bob: "Zed", carol: "ÄB"}, f.called(ctx, "profiles")
 }
-func (f *listingPorts) Flat(ctx context.Context, in app.ListRead) ([]app.ListRecord, error) {
+func (f *listingPorts) List(ctx context.Context, in app.ListRead) ([]app.ListRecord, error) {
 	f.reads = append(f.reads, in)
-	name := "flat"
-	if len(f.reads) > 1 {
-		name = "total"
+	names := []string{"flat", "total"}
+	if in.Query.GroupBy != "" {
+		names = []string{"groups", "group total"}
 	}
-	if err := f.called(ctx, name); err != nil {
+	if in.Query.SubGroupBy != "" {
+		names = []string{"subgroups", "cell total"}
+	}
+	if err := f.called(ctx, names[min(len(f.reads)-1, 1)]); err != nil {
 		return nil, err
 	}
 	return f.pages[len(f.reads)-1], nil

@@ -8,15 +8,16 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 )
 
-// Flat reads a projected page and its lookahead in the caller's transaction.
-// Each total counts all matched issues before the cursor; child counts already
+// List reads the page, or the first page of each nonempty group or cell in
+// their order, each with its lookahead, in the caller's transaction. Each
+// total counts all matched issues before the cursor; child counts already
 // follow the caller's project scope and must not be recomputed by the caller.
-func (s *Store) Flat(ctx context.Context, in app.ListRead) ([]app.ListRecord, error) {
-	params, err := flatParameters(in)
+func (s *Store) List(ctx context.Context, in app.ListRead) ([]app.ListRecord, error) {
+	params, err := listParameters(in)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.queries(ctx).FlatIssues(ctx, params)
+	rows, err := s.queries(ctx).ListIssues(ctx, params)
 	if err != nil {
 		return nil, err
 	}
@@ -30,11 +31,10 @@ func (s *Store) Flat(ctx context.Context, in app.ListRead) ([]app.ListRecord, er
 	return out, nil
 }
 
-// listRecord consumes the identical narrow projection of each list query.
-// It reads no intake row: a list holds no work item in triage (its state
+// listRecord reads no intake row: a list holds no work item in triage (its state
 // catalog leaves the triage state out), and its rows leave Intake nil (M7
 // P2a spec 2.3).
-func listRecord(r gen.FlatIssuesRow, order domain.ListOrder) (app.ListRecord, error) {
+func listRecord(r gen.ListIssuesRow, order domain.ListOrder) (app.ListRecord, error) {
 	position, err := listPosition(r, order)
 	if err != nil {
 		return app.ListRecord{}, err

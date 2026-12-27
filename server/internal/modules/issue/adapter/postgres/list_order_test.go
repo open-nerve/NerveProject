@@ -159,7 +159,7 @@ func TestFlatIssueListOrders(t *testing.T) {
 					}
 					want = slices.DeleteFunc(slices.Clone(want), func(id uuid.UUID) bool { return id == absent })
 					in := app.ListRead{ActorID: actor, Directories: dirs, Query: domain.ListQuery{Order: domain.ListOrder(direction + sc.Order), Limit: 100, Filters: domain.ListFilters{SubIssues: true}}}
-					got, err := s.Flat(context.Background(), in)
+					got, err := s.List(context.Background(), in)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -188,7 +188,7 @@ func TestFlatIssueListCountOrder(t *testing.T) {
 	}
 	for _, order := range []domain.ListOrder{"sub_issues_count", "-sub_issues_count"} {
 		in := app.ListRead{ActorID: a, Directories: app.ListDirectories{Projects: []app.VisibleProject{{ID: p.id}}, States: []app.ListState{{ID: p.state, Group: "backlog", Key: "b"}}}, Query: domain.ListQuery{Order: order, Limit: 100}}
-		got, err := s.Flat(context.Background(), in)
+		got, err := s.List(context.Background(), in)
 		if err != nil {
 			t.Fatal(err)
 		}

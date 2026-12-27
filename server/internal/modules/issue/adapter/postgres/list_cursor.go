@@ -25,7 +25,7 @@ func sortOrderNumericKey(value float64) (int64, error) {
 	return key, nil
 }
 
-func cursorParameters(p *gen.FlatIssuesParams, c domain.ListCursor, order domain.ListOrder) error {
+func cursorParameters(p *gen.ListIssuesParams, c domain.ListCursor, order domain.ListOrder) error {
 	if c.Order != order {
 		return fmt.Errorf("list cursor ordering mismatch")
 	}
@@ -86,7 +86,7 @@ func cursorParameters(p *gen.FlatIssuesParams, c domain.ListCursor, order domain
 	return nil
 }
 
-func listPosition(r gen.FlatIssuesRow, order domain.ListOrder) (domain.ListCursor, error) {
+func listPosition(r gen.ListIssuesRow, order domain.ListOrder) (domain.ListCursor, error) {
 	var key any
 	switch strings.TrimPrefix(string(order), "-") {
 	case "sort_order":

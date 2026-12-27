@@ -73,7 +73,5 @@ type ListRecord struct {
 
 // ListRows reads projected rows with one lookahead per page, group or cell.
 type ListRows interface {
-	Flat(context.Context, ListRead) ([]ListRecord, error)
-	Groups(context.Context, ListRead) ([]ListRecord, error)
-	Subgroups(context.Context, ListRead) ([]ListRecord, error)
+	List(context.Context, ListRead) ([]ListRecord, error)
 }
