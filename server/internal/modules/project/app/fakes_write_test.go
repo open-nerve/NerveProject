@@ -135,6 +135,13 @@ type fakeStore struct {
 	lowest   map[uuid.UUID]*float64
 	moved    uuid.UUID
 	deleted  bool // each project's lock finds nothing, as if it was deleted while the lock waited
+	changed  bool // UpdateProject has run
+	// readBack is what GetProject answers once UpdateProject has run: err
+	// fails it, and gone finds nothing, as if the project was lost.
+	readBack struct {
+		err  error
+		gone bool
+	}
 	// The reads of a row under a project by its id, a membership's
 	// (fakes_member_test.go), a state's (fakes_state_test.go) or a label's
 	// (fakes_label_test.go): how many ran, how those after the first answer,
@@ -265,7 +272,7 @@ func (f *fakeStore) UpdateProject(ctx context.Context, id uuid.UUID, p domain.Pr
 	if err := f.fail("UpdateProject"); err != nil {
 		return err
 	}
-	f.projects[id].updated, f.projects[id].columns = now.Truncate(time.Microsecond), patched(f.projects[id].columns, p)
+	f.projects[id].updated, f.projects[id].columns, f.changed = now.Truncate(time.Microsecond), patched(f.projects[id].columns, p), true
 	return nil
 }
 
@@ -351,8 +358,11 @@ func (f *fakeStore) GetProject(ctx context.Context, id, userID uuid.UUID) (domai
 	if err := f.fail("GetProject"); err != nil {
 		return domain.Project{}, false, err
 	}
+	if f.changed && f.readBack.err != nil {
+		return domain.Project{}, false, f.readBack.err
+	}
 	p, ok := f.projects[id]
-	if !ok || f.missing {
+	if !ok || f.missing || f.changed && f.readBack.gone {
 		return domain.Project{}, false, nil
 	}
 	out := p.columns

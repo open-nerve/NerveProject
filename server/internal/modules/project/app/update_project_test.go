@@ -184,7 +184,8 @@ func TestUpdateProjectReturnsEachFailure(t *testing.T) {
 		{"the decision", func(f *writeFixture) { f.auth.errs = map[grantKey]error{{bob, acme.ID}: failure} }, 2},
 		{"the memberships", func(f *writeFixture) { f.store.errs = map[string]error{"Memberships": failure} }, 11},
 		{"the change", func(f *writeFixture) { f.store.errs = map[string]error{"UpdateProject": failure} }, 14},
-		{"the answer", func(f *writeFixture) { f.store.errs = map[string]error{"GetProject": failure} }, 12},
+		{"the project before the change", func(f *writeFixture) { f.store.errs = map[string]error{"GetProject": failure} }, 12},
+		{"the answer", func(f *writeFixture) { f.store.readBack.err = failure }, 15},
 		{"the commit", func(f *writeFixture) { f.tx.commitErr = failure }, 16},
 	}
 	for _, tt := range tests {
@@ -202,10 +203,10 @@ func TestUpdateProjectReturnsEachFailure(t *testing.T) {
 		})
 	}
 	uc, f := newUpdate()
-	f.store.missing = true
+	f.store.readBack.gone = true
 	var e *shared.Error
-	if got, err := uc.Execute(as(bob), webID, in); err == nil || errors.As(err, &e) || got.ID != (uuid.UUID{}) {
-		t.Errorf("Execute() with the project gone = %+v, %v; want an internal error", got, err)
+	if got, err := uc.Execute(as(bob), webID, in); err == nil || errors.As(err, &e) || got.ID != (uuid.UUID{}) || !f.store.changed {
+		t.Errorf("Execute() with the project gone after its change = %+v, %v; want an internal error", got, err)
 	}
 }
 
