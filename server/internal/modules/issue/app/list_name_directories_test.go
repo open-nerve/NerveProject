@@ -10,6 +10,8 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // A list reads the states' names, which it filters by, and the names it is
@@ -57,8 +59,12 @@ func TestListNameDirectories(t *testing.T) {
 					t.Fatal(err)
 				}
 				reads, want := names(f, order)
-				if calls := slices.Concat([]string{"states"}, reads, []string{"flat"}); !slices.Equal(f.calls, calls) {
-					t.Fatalf("calls %v; want %v", f.calls, calls)
+				// The names an order needs are read before the rows, and no other names.
+				sharedtest.WantOrder(t, f.calls, append(slices.Clone(reads), "flat")...)
+				for _, directory := range []string{"labels", "assignees", "profiles", "cycles", "modules"} {
+					if !slices.Contains(reads, directory) {
+						sharedtest.WantNone(t, f.calls, directory)
+					}
 				}
 				got := f.reads[0].Directories
 				want.Projects, want.States = in.Projects, got.States

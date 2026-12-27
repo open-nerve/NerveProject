@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -10,6 +9,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // fixedAt is a clock that answers its moment, its reads not logged: Locks'
@@ -102,16 +102,19 @@ func TestADetailAnswersItsIntakeRowAsOfItsMoment(t *testing.T) {
 			if err != nil || !reflect.DeepEqual(got.Intake, tt.want) {
 				t.Fatalf("Execute() = intake %+v, %v; want %+v", got.Intake, err, tt.want)
 			}
-			calls := []string{"Begin", line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web), counted(id)}
+			steps, not := []string{"Begin", line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web), counted(id)}, []string{}
 			if tt.stored != nil && tt.stored.Status == domain.IntakeSnoozed {
-				calls = append(calls, "Answers.Now")
+				steps = append(steps, "Answers.Now")
+			} else {
+				not = append(not, "Answers.Now")
 			}
 			if tt.read != nil {
-				calls = append(calls, line("IssueRefRows", []uuid.UUID{*tt.read}))
+				steps = append(steps, line("IssueRefRows", []uuid.UUID{*tt.read}))
+			} else {
+				not = append(not, "IssueRefRows")
 			}
-			if !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			sharedtest.WantWrites(t, w.log.calls, steps...)
+			sharedtest.WantNone(t, w.log.calls, not...)
 			if row, ok := intake.facts[id]; tt.stored != nil && (!ok || !reflect.DeepEqual(row, *tt.stored)) {
 				t.Errorf("the intake row is %+v after the answer, want %+v", row, *tt.stored)
 			}
@@ -130,11 +133,11 @@ func TestAWriteAnswersItsIntakeRowAtItsMoment(t *testing.T) {
 		name  string
 		asked domain.Triage
 		want  *domain.IntakeFacts
-		after []string
+		last  string
 	}{
-		{"snoozed", domain.Triage{Status: domain.IntakeSnoozed, SnoozedTill: &soon}, intakeOf(domain.IntakeSnoozed, &soonStored, nil), nil},
+		{"snoozed", domain.Triage{Status: domain.IntakeSnoozed, SnoozedTill: &soon}, intakeOf(domain.IntakeSnoozed, &soonStored, nil), "SubIssueCounts"},
 		{"a duplicate", domain.Triage{Status: domain.IntakeDuplicate, DuplicateToID: &dup}, intakeOf(domain.IntakeDuplicate, nil, &dup),
-			[]string{line("IssueRefRows", []uuid.UUID{dup})}},
+			line("IssueRefRows", []uuid.UUID{dup})},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			c := &answersClockAt{at: later.Add(time.Hour)}
@@ -144,10 +147,9 @@ func TestAWriteAnswersItsIntakeRowAtItsMoment(t *testing.T) {
 			if err != nil || !reflect.DeepEqual(got.Intake, tt.want) {
 				t.Fatalf("Execute() = intake %+v, %v; want %+v", got.Intake, err, tt.want)
 			}
-			at := slices.Index(w.log.calls, counted(w.id))
-			if at < 0 || !slices.Equal(w.log.calls[at+1:], tt.after) || slices.Contains(w.log.calls, "Answers.Now") {
-				t.Errorf("calls %q: want %q after the count, and no read of Answers' clock", w.log.calls, tt.after)
-			}
+			sharedtest.WantOrder(t, w.log.calls, "TriageIntake", line("GetIssue", w.id), counted(w.id))
+			sharedtest.WantStoppedAt(t, w.log.calls, tt.last)
+			sharedtest.WantNone(t, w.log.calls, "Answers.Now")
 		})
 	}
 }

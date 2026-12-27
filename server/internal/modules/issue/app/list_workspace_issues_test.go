@@ -11,6 +11,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // workspaceListProjects is the caller's scopes in acme: both are logged,
@@ -52,9 +53,7 @@ func TestListWorkspaceIssues(t *testing.T) {
 		t.Fatal(page, err)
 	}
 	want := []string{"Begin", line("WorkspaceBySlug", "acme"), line("Authorize", alice, domain.ActionListWorkspaceIssues, acme, uuid.Nil()), line("Visible", acme, alice)}
-	if !slices.Equal(w.log.calls, want) {
-		t.Fatal(w.log.calls, want)
-	}
+	sharedtest.WantOrder(t, w.log.calls, want...)
 	read := p.reads[0]
 	if read.ActorID != alice || read.TargetMemberID != nil || read.Query.Relation != "" || read.Query.GroupBy != "" || read.Query.Order != "sort_order" ||
 		!slices.Equal(read.Query.Filters.Assignees.IDs, []uuid.UUID{alice}) || !slices.Equal(read.Query.Filters.ProjectIDs, []uuid.UUID{ops}) ||
@@ -72,9 +71,7 @@ func TestListWorkspaceIssuesWithoutProjects(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(page, app.IssueListPage{Data: []domain.IssueSummary{}}) || len(p.calls) != 0 || len(p.reads) != 0 {
 		t.Fatal(page, err, p.calls)
 	}
-	if want := []string{"Begin", line("WorkspaceBySlug", "acme"), line("Authorize", alice, domain.ActionListWorkspaceIssues, acme, uuid.Nil()), line("Visible", acme, alice)}; !slices.Equal(w.log.calls, want) {
-		t.Fatal(w.log.calls, want)
-	}
+	wantGotTo(t, w, line("Visible", acme, alice))
 }
 
 // The refusal order (spec 2.3): the query before anything is read, so a
@@ -90,7 +87,7 @@ func TestListWorkspaceIssuesRefusals(t *testing.T) {
 		raw              map[string][]string
 		auth             error
 		want             error
-		calls            int
+		at               string // as wantGotTo has it
 	}{
 		{name: "no actor", ctx: context.Background(), want: shared.Unauthenticated()},
 		{name: "relation", ctx: as(alice), raw: map[string][]string{"relation": {"assigned"}}, want: notAllowed("relation")},
@@ -98,11 +95,11 @@ func TestListWorkspaceIssuesRefusals(t *testing.T) {
 		{name: "group", ctx: as(alice), raw: map[string][]string{"group_by": {"priority"}}, want: notAllowed("group_by")},
 		{name: "bad query in a workspace not seen", ctx: as(alice), raw: map[string][]string{"archived": {"false"}}, auth: shared.ErrNotVisible, want: notAllowed("archived")},
 		{name: "bad query in a workspace not there", ctx: as(alice), slug: "missing", raw: map[string][]string{"group_key": {"high"}}, want: notAllowed("group_key")},
-		{name: "missing workspace", ctx: as(alice), slug: "missing", want: domain.ErrWorkspaceNotFound, calls: 2},
-		{name: "hidden workspace", ctx: as(alice), auth: shared.ErrNotVisible, want: domain.ErrWorkspaceNotFound, calls: 3},
-		{name: "workspace error", ctx: as(alice), fail: "WorkspaceBySlug", want: errDisk, calls: 2},
-		{name: "auth error", ctx: as(alice), fail: "Authorize", want: errDisk, calls: 3},
-		{name: "projects error", ctx: as(alice), fail: "Visible", want: errDisk, calls: 4},
+		{name: "missing workspace", ctx: as(alice), slug: "missing", want: domain.ErrWorkspaceNotFound, at: "WorkspaceBySlug"},
+		{name: "hidden workspace", ctx: as(alice), auth: shared.ErrNotVisible, want: domain.ErrWorkspaceNotFound, at: "Authorize"},
+		{name: "workspace error", ctx: as(alice), fail: "WorkspaceBySlug", want: errDisk, at: "WorkspaceBySlug"},
+		{name: "auth error", ctx: as(alice), fail: "Authorize", want: errDisk, at: "Authorize"},
+		{name: "projects error", ctx: as(alice), fail: "Visible", want: errDisk, at: "Visible"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			u, w, p, _ := workspaceList(t)
@@ -113,9 +110,10 @@ func TestListWorkspaceIssuesRefusals(t *testing.T) {
 				slug = "acme"
 			}
 			page, err := u.Execute(tt.ctx, slug, tt.raw)
-			if !reflect.DeepEqual(err, tt.want) || !reflect.DeepEqual(page, app.IssueListPage{}) || len(w.log.calls) != tt.calls || len(p.reads) != 0 {
+			if !reflect.DeepEqual(err, tt.want) || !reflect.DeepEqual(page, app.IssueListPage{}) || len(p.reads) != 0 {
 				t.Fatal(page, err, tt.want, w.log.calls)
 			}
+			wantGotTo(t, w, tt.at)
 		})
 	}
 	for _, fail := range []string{"states", "flat", "parents", "total"} {

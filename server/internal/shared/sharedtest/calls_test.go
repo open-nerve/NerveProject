@@ -23,6 +23,9 @@ func TestTheAssertionsTellTheCallsApart(t *testing.T) {
 	none := func(steps ...string) func(testing.TB, []string) {
 		return func(t testing.TB, calls []string) { sharedtest.WantNone(t, calls, steps...) }
 	}
+	writes := func(steps ...string) func(testing.TB, []string) {
+		return func(t testing.TB, calls []string) { sharedtest.WantWrites(t, calls, steps...) }
+	}
 	stopped := func(step string) func(testing.TB, []string) {
 		return func(t testing.TB, calls []string) { sharedtest.WantStoppedAt(t, calls, step) }
 	}
@@ -50,6 +53,17 @@ func TestTheAssertionsTellTheCallsApart(t *testing.T) {
 		{"one outside the transaction", none("Find"), written[:2], []string{`"Find"`}},
 		{"outside the transaction is allowed", none("Lock outside tx"), written, nil},
 		{"outside the transaction is not", none("Find outside tx"), written, []string{`"Find outside tx"`}},
+
+		{"the writes, a read not named", writes("Lock web", "Now", "UpdateIssue", "Publish"), written, nil},
+		{"a write not named", writes("Lock web", "Now", "UpdateIssue"), written, []string{"\n  Publish issue.updated\nwant"}},
+		{"a write once more", writes("Now", "UpdateIssue", "Publish"), slices.Concat(written, []string{"UpdateIssue 7 a name"}),
+			[]string{"\n  UpdateIssue 7 a name\nwant"}},
+		{"a write not made", writes("Now", "UpdateIssue", "InsertActivities", "Publish"), written, []string{`no "InsertActivities"`, "readings were"}},
+		{"the clock read before the lock too", writes("Lock", "Now", "UpdateIssue", "Publish"), slices.Concat([]string{"Now"}, written),
+			[]string{"were:\n  Now\n  Now\n"}},
+		{"nothing written", writes("Begin", "Lock"), []string{"Begin", "Lock web", "DeletedAt", "Nowhere", "Settings", "End"}, nil},
+		{"something written", writes("Begin"), []string{"Begin", "Next web", "End"}, []string{"were:\n  Next web\nwant none"}},
+		{"written in lower case", writes("begin write", "now"), []string{"begin write", "now", "insert"}, []string{"were:\n  now\n  insert\nwant:\n  now"}},
 
 		{"stopped at its last call", stopped("Publish"), written, nil},
 		{"stopped outside the transaction", stopped("Authorize outside tx"), written[:2], nil},

@@ -9,6 +9,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func newReaction() (*app.AddIssueReaction, *app.RemoveIssueReaction, *world, *fakeReactions, uuid.UUID) {
@@ -58,9 +59,7 @@ func TestIssueReactions(t *testing.T) {
 		}
 		key := app.ReactionKey{ResourceID: id, ActorID: alice, Reaction: "128077-65039"}
 		want := append(lockedAs(shared.Action("issue_reaction.write"), id), line("IssueReaction", key), "Now", line("MarkChanged", []uuid.UUID{id}), line("InsertIssueReaction", id))
-		if !slices.Equal(w.log.calls, want) {
-			t.Fatal(w.log.calls, want)
-		}
+		sharedtest.WantWrites(t, w.log.calls, want...)
 	})
 	t.Run("snapshot starts before visibility", func(t *testing.T) {
 		_, _, w, f, id := newReaction()
@@ -69,9 +68,7 @@ func TestIssueReactions(t *testing.T) {
 		if e != nil || got == nil || len(got) != 0 {
 			t.Fatal(got, e)
 		}
-		if !slices.Equal(w.log.calls, []string{"Begin", line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web), line("IssueReactions", id)}) {
-			t.Fatal(w.log.calls)
-		}
+		sharedtest.WantOrder(t, w.log.calls, "Begin", line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web), line("IssueReactions", id))
 	})
 	for _, port := range []string{"GetIssue", "Authorize", "Lock", "IssueReaction", "MarkChanged", "InsertIssueReaction", "DeleteIssueReaction", "IssueReactions"} {
 		t.Run("port "+port, func(t *testing.T) {
@@ -106,9 +103,9 @@ func TestIssueReactions(t *testing.T) {
 			} else {
 				_, e = a.Execute(as(alice), id, "1")
 			}
-			wantRefused(t, e, domain.ErrIssueNotFound)
-			if len(w.log.calls) != 2 || f.marked != nil {
-				t.Fatal(w.log.calls)
+			wantRefusal(t, w, e, domain.ErrIssueNotFound, "Authorize outside tx")
+			if f.marked != nil {
+				t.Errorf("marked %+v, want nothing", f.marked)
 			}
 		})
 	}

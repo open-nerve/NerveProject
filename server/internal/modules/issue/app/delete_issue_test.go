@@ -9,6 +9,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // deleteOver is deleteIssue over w's locks and rows as they are when it is
@@ -65,9 +66,7 @@ func TestDeleteIssueDeletesTheWorkItemsSubtreeAndItsRows(t *testing.T) {
 				t.Fatal(err)
 			}
 			calls := slices.Concat(lockedAs(domain.ActionDelete, id), []string{line("Subtree", id), "Now"}, deletingRows(subtree))
-			if !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			sharedtest.WantWrites(t, w.log.calls, calls...)
 			deletion := app.IssueDeletion{IssueIDs: subtree, By: alice, At: clockNow}
 			if want := slices.Repeat([]app.IssueDeletion{deletion}, 14); !reflect.DeepEqual(w.issues.deletions, want) {
 				t.Errorf("the deletions %+v, want %+v", w.issues.deletions, want)
@@ -84,26 +83,26 @@ func TestDeleteIssueDeletesTheWorkItemsSubtreeAndItsRows(t *testing.T) {
 // a row.
 func TestDeleteIssueRefusals(t *testing.T) {
 	for _, tt := range []struct {
-		name  string
-		set   func(w *world, id *uuid.UUID)
-		want  error
-		calls int // of lockedAs'
+		name string
+		set  func(w *world, id *uuid.UUID)
+		want error
+		at   string // as wantGotTo has it
 	}{
-		{"no work item", func(_ *world, id *uuid.UUID) { *id = uuid.NewV7() }, domain.ErrIssueNotFound, 1},
-		{"a project not seen", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{shared.ErrNotVisible} }, domain.ErrIssueNotFound, 2},
-		{"a role not allowed", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{shared.Forbidden()} }, shared.Forbidden(), 2},
-		{"the project deleted while the lock waited", func(w *world, _ *uuid.UUID) { w.project.locked = nil }, domain.ErrIssueNotFound, 4},
+		{"no work item", func(_ *world, id *uuid.UUID) { *id = uuid.NewV7() }, domain.ErrIssueNotFound, "GetIssue outside tx"},
+		{"a project not seen", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{shared.ErrNotVisible} }, domain.ErrIssueNotFound, "Authorize outside tx"},
+		{"a role not allowed", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{shared.Forbidden()} }, shared.Forbidden(), "Authorize outside tx"},
+		{"the project deleted while the lock waited", func(w *world, _ *uuid.UUID) { w.project.locked = nil }, domain.ErrIssueNotFound, sharedtest.UnderTheLock},
 		{"the work item deleted meanwhile", func(w *world, _ *uuid.UUID) { w.project.waited = func() { w.issues.issue.ID = uuid.NewV7() } },
-			domain.ErrIssueNotFound, 5},
-		{"no longer seen", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{nil, shared.ErrNotVisible} }, domain.ErrIssueNotFound, 6},
-		{"no longer allowed", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{nil, shared.Forbidden()} }, shared.Forbidden(), 6},
-		{"archived", func(w *world, _ *uuid.UUID) { w.project.locked.Archived = true }, domain.ErrProjectArchived, 6},
+			domain.ErrIssueNotFound, sharedtest.UnderTheLock},
+		{"no longer seen", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{nil, shared.ErrNotVisible} }, domain.ErrIssueNotFound, sharedtest.UnderTheLock},
+		{"no longer allowed", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{nil, shared.Forbidden()} }, shared.Forbidden(), sharedtest.UnderTheLock},
+		{"archived", func(w *world, _ *uuid.UUID) { w.project.locked.Archived = true }, domain.ErrProjectArchived, sharedtest.UnderTheLock},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, w, id := newDelete()
 			tt.set(w, &id)
 			err := uc.Execute(as(alice), id)
-			wantRefusal(t, w, err, tt.want, lockedAs(domain.ActionDelete, id)[:tt.calls])
+			wantRefusal(t, w, err, tt.want, tt.at)
 			if len(w.issues.deletions) != 0 {
 				t.Errorf("the deletions %+v, want none", w.issues.deletions)
 			}

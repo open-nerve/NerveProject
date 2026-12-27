@@ -3,8 +3,10 @@
 package sharedtest
 
 import (
+	"slices"
 	"strings"
 	"testing"
+	"unicode"
 )
 
 // The assertions below read a log of port calls, as the fakes of a use
@@ -44,6 +46,21 @@ func WantOrder(t testing.TB, calls []string, steps ...string) {
 	}
 }
 
+// WantWrites checks the calls of a use case that writes: steps, in this order
+// (WantOrder), and no write and no reading of the clock but those among them
+// (mustBeNamed). So a row stored beside what the test names or stored twice,
+// and a moment read before the lock and again after it, still fail it, while
+// a read it does not name does not. With no write among steps, nothing was
+// written: a refusal, or a change that changes nothing.
+func WantWrites(t testing.TB, calls []string, steps ...string) {
+	t.Helper()
+	WantOrder(t, calls, steps...)
+	got, want := named(calls), named(steps)
+	if !slices.EqualFunc(got, want, isStep) {
+		t.Errorf("the writes and the clock's readings were%s\nwant%s", listed(got), listed(want))
+	}
+}
+
 // WantNone checks that calls has none of steps. A step that does not end in
 // OutsideTx is refused wherever it was called, in the transaction or not.
 func WantNone(t testing.TB, calls []string, steps ...string) {
@@ -67,16 +84,46 @@ func WantStoppedAt(t testing.TB, calls []string, step string) {
 	}
 }
 
+// writeVerbs begin the names of the port calls that change something: rows, a
+// project's counter, or, by publishing it, what an event's subscribers write.
+// A fake whose port writes under another verb adds it here.
+var writeVerbs = []string{"Accept", "Create", "Decline", "Delete", "Demote", "Detach", "End", "Ensure", "Freeze", "Insert", "Mark", "Next",
+	"Publish", "Reactivate", "Record", "Remove", "Restore", "Set", "Transfer", "Triage", "Trim", "Update", "Upsert"}
+
+// mustBeNamed reports whether WantWrites wants call among its steps: a
+// reading of the clock ("Now"), or a write, whose name is one of writeVerbs or
+// begins with one as a word ("DeleteIssue", not the read "DeletedAt"), in
+// either case of its first letter. "End" alone is the end of a transaction, as
+// "Begin" is its beginning.
+func mustBeNamed(call string) bool {
+	name, _, _ := strings.Cut(call, " ")
+	if name == "" {
+		return false
+	}
+	name = strings.ToUpper(name[:1]) + name[1:]
+	return name == "Now" || slices.ContainsFunc(writeVerbs, func(verb string) bool {
+		rest, ok := strings.CutPrefix(name, verb)
+		if rest == "" {
+			return ok && verb != "End"
+		}
+		return ok && unicode.IsUpper(rune(rest[0]))
+	})
+}
+
+func named(calls []string) []string {
+	return slices.DeleteFunc(slices.Clone(calls), func(call string) bool { return !mustBeNamed(call) })
+}
+
+// isStep reports whether call is a call of step.
+func isStep(call, step string) bool {
+	line, out := strings.CutSuffix(call, OutsideTx)
+	name, outside := strings.CutSuffix(step, OutsideTx)
+	return out == outside && (line == name || strings.HasPrefix(line, name+" "))
+}
+
 // indexOf is the index of the first of calls that is step, -1 for none.
 func indexOf(calls []string, step string) int {
-	name, outside := strings.CutSuffix(step, OutsideTx)
-	for i, call := range calls {
-		line, out := strings.CutSuffix(call, OutsideTx)
-		if out == outside && (line == name || strings.HasPrefix(line, name+" ")) {
-			return i
-		}
-	}
-	return -1
+	return slices.IndexFunc(calls, func(call string) bool { return isStep(call, step) })
 }
 
 // after says which step the one missed was looked for after.

@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 type versionReads struct {
@@ -69,9 +70,9 @@ func TestDescriptionVersionPages(t *testing.T) {
 				t.Fatal("full terminal page has cursor")
 			}
 			wantCalls := []string{"Begin", line("GetIssue", id), line("Authorize", alice, shared.Action("issue_description_version.read"), acme, web), line("DescriptionVersions", id)}
-			if !slices.Equal(w.log.calls, wantCalls) {
-				t.Fatal("snapshot must include first visibility read without write gate/lock", w.log.calls)
-			}
+			// The snapshot holds the first read, and no write gate or lock is taken.
+			sharedtest.WantOrder(t, w.log.calls, wantCalls...)
+			sharedtest.WantNone(t, w.log.calls, "Enter", "Lock")
 		})
 	}
 	_, w, id := newUpdate()

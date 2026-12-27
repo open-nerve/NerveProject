@@ -9,6 +9,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func sameError(a, b error) bool { return reflect.DeepEqual(a, b) }
@@ -23,9 +24,8 @@ func TestDraftCRUD(t *testing.T) {
 			t.Fatalf("draft=%+v err=%v", d, err)
 		}
 		want := []string{line("Workspace", "acme", "outside tx"), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}, "outside tx"), "Begin", line("ShareWorkspace", acme), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}), "Now", "InsertDraft"}
-		if !slices.Equal(w.log.calls, want) {
-			t.Fatalf("calls=%q want=%q", w.log.calls, want)
-		}
+		sharedtest.WantWrites(t, w.log.calls, want...)
+		sharedtest.WantNone(t, w.log.calls, "ShareMany", "LockDraft")
 	})
 	t.Run("replace payload and clear project", func(t *testing.T) {
 		w := newDraftWorld()

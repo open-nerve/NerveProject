@@ -9,6 +9,8 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The orchestration boundary records every ctx and input, while the existing
@@ -113,9 +115,7 @@ func TestListingDirectoriesAndPage(t *testing.T) {
 	if !reflect.DeepEqual(f.reads[0].Directories, want) || !reflect.DeepEqual(f.reads[0].Query, in.Query) {
 		t.Fatalf("read %+v; want dirs %+v", f.reads[0], want)
 	}
-	if !slices.Equal(f.calls, []string{"states", "flat", "parents"}) {
-		t.Fatalf("calls %v", f.calls)
-	}
+	sharedtest.WantOrder(t, f.calls, "states", "flat", "parents")
 	if !slices.Equal(f.parentIDs, []uuid.UUID{parent}) {
 		t.Fatalf("read lookahead parent: %v", f.parentIDs)
 	}
@@ -211,9 +211,7 @@ func TestListingEmptyCursorTotal(t *testing.T) {
 			if len(f.reads) != 2 || !reflect.DeepEqual(f.reads[1], want) || got.Total != 3 {
 				t.Fatalf("total page %+v; reads %+v", got, f.reads)
 			}
-			if !slices.Equal(f.calls, []string{"states", "flat", "total"}) {
-				t.Fatalf("calls %v", f.calls)
-			}
+			sharedtest.WantOrder(t, f.calls, "flat", "total")
 		})
 	}
 }

@@ -1,0 +1,76 @@
+package sharedtest
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+// Where a use case stopped, for LockPath.WantGotTo, when that is no step of
+// its own.
+const (
+	// AtItsInput is before any port is called.
+	AtItsInput = ""
+	// UnderTheLock is by the lock path, or by what the write then finds in what
+	// the lock path read, before a call of its own.
+	UnderTheLock = "under the lock"
+)
+
+// LockPath are the names of the ports that the lock path of a module's writes
+// calls in their transaction. A table of refusals names what refuses in it
+// UnderTheLock: how far the path got, call by call, is its own test's, so a
+// read added to it fails no other.
+type LockPath []string
+
+// WantGotTo checks how far a use case that logged calls got: through steps to
+// the last of them, its last call, with no write and no reading of the clock
+// but those among them (WantWrites, WantStoppedAt); or as the constants above
+// say. A write that entered its write gate has left it, last of all, unless it
+// stopped at the gate.
+func (p LockPath) WantGotTo(t testing.TB, calls []string, steps ...string) {
+	t.Helper()
+	calls = p.ended(t, calls)
+	switch last := steps[len(steps)-1]; last {
+	case AtItsInput:
+		if len(calls) != 0 {
+			t.Errorf("the calls were%s\nwant none", listed(calls))
+		}
+	case UnderTheLock:
+		begun := indexOf(calls, "Begin")
+		if begun < 0 {
+			t.Errorf("no transaction begun; the calls were%s", listed(calls))
+			return
+		}
+		if own := slices.DeleteFunc(slices.Clone(calls[begun+1:]), p.holds); len(own) > 0 {
+			t.Errorf("the write's own calls under the lock were%s\nwant none", listed(own))
+		}
+	default:
+		WantWrites(t, calls, steps...)
+		WantStoppedAt(t, calls, last)
+	}
+}
+
+// holds reports whether call is one of the path's.
+func (p LockPath) holds(call string) bool {
+	name, _, _ := strings.Cut(call, " ")
+	return slices.Contains(p, name)
+}
+
+// ended is calls without what a use case logs as it ends, whatever stopped it:
+// its transaction's end, then its leaving of the write gate, which it fails to
+// have done when it entered one and went on.
+func (p LockPath) ended(t testing.TB, calls []string) []string {
+	t.Helper()
+	entered := slices.IndexFunc(calls, func(call string) bool { return strings.HasPrefix(call, "Enter ") })
+	left := len(calls) > 0 && strings.HasPrefix(calls[len(calls)-1]+" ", "Leave ")
+	if entered >= 0 && entered < len(calls)-1 && !left {
+		t.Errorf("the write gate was not left last; the calls were%s", listed(calls))
+	}
+	if left {
+		calls = calls[:len(calls)-1]
+	}
+	if len(calls) > 0 && calls[len(calls)-1] == "End" {
+		calls = calls[:len(calls)-1]
+	}
+	return calls
+}

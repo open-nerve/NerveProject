@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 type activityReads struct {
@@ -52,9 +52,7 @@ func TestActivityPagesFilterBeforeLimit(t *testing.T) {
 		t.Fatal("page query scope", f)
 	}
 	calls := []string{"Begin", line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web), line("Historical", acme, alice), line("Activities", id)}
-	if !slices.Equal(w.log.calls, calls) {
-		t.Fatal("entire read must share snapshot", w.log.calls)
-	}
+	sharedtest.WantOrder(t, w.log.calls, calls...) // all of it in the one snapshot
 	f.rows = nil
 	page, err = activityList(w, f).Execute(as(alice), id, nil, &page.NextCursor)
 	if err != nil || page.Data == nil || page.NextCursor != "" || f.after.ID != bob || f.limit != 51 {
@@ -70,10 +68,7 @@ func TestActivityReferenceVisibility(t *testing.T) {
 		}
 		_, err := activityList(w, f).Execute(as(alice), id, nil, nil)
 		if hidden {
-			wantRefused(t, err, domain.ErrIssueNotFound)
-			if len(w.log.calls) != 3 {
-				t.Fatal(w.log.calls)
-			}
+			wantRefusal(t, w, err, domain.ErrIssueNotFound, "Authorize")
 		} else if err != nil {
 			t.Fatal(err)
 		}
