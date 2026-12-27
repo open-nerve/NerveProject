@@ -21,13 +21,3 @@ func NewForgetDeletedIssue(rows IssueNotifications) shared.EventSubscriber {
 		return rows.DeleteIssueNotifications(ctx, e.WorkspaceID, e.Entity.ID, DeletionStamp{At: e.OccurredAt, By: e.ActorID})
 	}}
 }
-
-// NewDeleteRowsOnDeletion enqueues, within the deletion's transaction, the
-// deletion of the notifications of each project the event deletes, at the
-// event's moment and by its actor (spec 2.8; M6 P1 spec 2.4's
-// planning.delete_rows).
-func NewDeleteRowsOnDeletion(rows RowDeletions) shared.EventSubscriber {
-	return shared.OnParentDeletion("notification_delete_rows_on_deletion", func(ctx context.Context, d shared.ParentDeletion) error {
-		return rows.Enqueue(ctx, d.Projects, d.At, d.By)
-	})
-}

@@ -16,6 +16,6 @@ import (
 // through ports' store in the publishing transaction. The module publishes
 // no event.
 func Subscribers(ports Provided, inserter riveradapter.Inserter) []shared.EventSubscriber {
-	return []shared.EventSubscriber{app.NewDeleteRowsOnDeletion(riveradapter.NewRowDeletions(inserter)), app.NewFavoriteCascades(ports.store),
+	return []shared.EventSubscriber{shared.OnParentDeletion("navigation_delete_rows_on_deletion", riveradapter.EnqueueDeleteRows(inserter)), app.NewFavoriteCascades(ports.store),
 		app.NewForgetDeletedIssueVisits(ports.store)}
 }

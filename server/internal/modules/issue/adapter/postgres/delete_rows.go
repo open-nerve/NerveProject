@@ -2,135 +2,44 @@ package postgresadapter
 
 import (
 	"context"
-	"fmt"
-	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres/gen"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 )
 
-// The batches of a deleted project's work-item side (app.ProjectRowsDeleter,
-// delete_rows.sql): each soft-deletes the batch's rows of one table and
-// returns their ids.
-
-// batch is b as the statements take it; their parameters are of one shape.
-func batch(b app.RowBatch) gen.DeleteProjectIssueRowsParams {
-	return gen.DeleteProjectIssueRowsParams{At: b.At, DeletedBy: b.By, ProjectID: b.ProjectID, After: b.After, Batch: int32(b.Limit)}
-}
-
-// deleted returns the batch's ids, or its failure named by what.
-func deleted(ids []uuid.UUID, err error, what string) ([]uuid.UUID, error) {
-	if err != nil {
-		return nil, fmt.Errorf("delete a batch of the project's %s: %w", what, err)
+// ProjectDeletion soft-deletes a deleted project's work-item side, archived
+// work items too (delete_rows.sql), in the global order of M4 design 3.5: the
+// drafts, the work items, then the rows under them, their intake rows first
+// (M7 P2a spec 2.10), the cycle and module memberships after the labels (M6
+// P3a spec 2.5). A relation hangs from two projects, so relations says which
+// of a batch go with this one.
+func (s *Store) ProjectDeletion(relations *app.RelationDeletions) []rowdeletion.Step {
+	return []rowdeletion.Step{
+		rowdeletion.Rows("draft_issues", s.queries, (*gen.Queries).DeleteProjectDraftRows),
+		rowdeletion.Rows("issues", s.queries, (*gen.Queries).DeleteProjectIssueRows),
+		rowdeletion.Rows("intake_issues", s.queries, (*gen.Queries).DeleteProjectIntakeRows),
+		rowdeletion.Rows("issue_assignees", s.queries, (*gen.Queries).DeleteProjectAssigneeRows),
+		rowdeletion.Rows("issue_labels", s.queries, (*gen.Queries).DeleteProjectLabelRows),
+		rowdeletion.Rows("cycle_issues", s.queries, (*gen.Queries).DeleteProjectCycleRows),
+		rowdeletion.Rows("module_issues", s.queries, (*gen.Queries).DeleteProjectModuleRows),
+		{Table: "issue_relations", Delete: func(ctx context.Context, b rowdeletion.Batch) (rowdeletion.Progress, error) {
+			progress, err := relations.ForProject(ctx, app.RowBatch{ProjectID: b.Parent, After: b.After, Limit: b.Limit, By: b.By, At: b.At})
+			return rowdeletion.Progress(progress), err
+		}},
+		rowdeletion.Rows("issue_links", s.queries, (*gen.Queries).DeleteProjectLinkRows),
+		rowdeletion.Rows("issue_subscribers", s.queries, (*gen.Queries).DeleteProjectSubscriberRows),
+		rowdeletion.Rows("issue_mentions", s.queries, (*gen.Queries).DeleteProjectMentionRows),
+		rowdeletion.Rows("issue_comments", s.queries, (*gen.Queries).DeleteProjectCommentRows),
+		rowdeletion.Rows("issue_reactions", s.queries, (*gen.Queries).DeleteProjectReactionRows),
+		rowdeletion.Rows("comment_reactions", s.queries, (*gen.Queries).DeleteProjectCommentReactionRows),
+		rowdeletion.Rows("issue_activities", s.queries, (*gen.Queries).DeleteProjectActivityRows),
+		rowdeletion.Rows("issue_description_versions", s.queries, (*gen.Queries).DeleteProjectDescriptionVersionRows),
 	}
-	return ids, nil
 }
 
-// DeleteProjectIssueRows soft-deletes a batch of the project's work items,
-// archived ones too.
-func (s *Store) DeleteProjectIssueRows(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	ids, err := s.queries(ctx).DeleteProjectIssueRows(ctx, batch(b))
-	return deleted(ids, err, "work items")
-}
-
-// DeleteProjectIntakeRows soft-deletes a batch of the project's work items'
-// intake rows.
-func (s *Store) DeleteProjectIntakeRows(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	ids, err := s.queries(ctx).DeleteProjectIntakeRows(ctx, gen.DeleteProjectIntakeRowsParams(batch(b)))
-	return deleted(ids, err, "intake rows")
-}
-
-// DeleteProjectAssigneeRows soft-deletes a batch of the project's work
-// items' assignees.
-func (s *Store) DeleteProjectAssigneeRows(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	ids, err := s.queries(ctx).DeleteProjectAssigneeRows(ctx, gen.DeleteProjectAssigneeRowsParams(batch(b)))
-	return deleted(ids, err, "assignees")
-}
-
-// DeleteProjectLabelRows soft-deletes a batch of the labels on the
-// project's work items.
-func (s *Store) DeleteProjectLabelRows(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	ids, err := s.queries(ctx).DeleteProjectLabelRows(ctx, gen.DeleteProjectLabelRowsParams(batch(b)))
-	return deleted(ids, err, "work items' labels")
-}
-
-// DeleteProjectCycleRows soft-deletes a batch of the project's work items'
-// cycle memberships.
-func (s *Store) DeleteProjectCycleRows(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	ids, err := s.queries(ctx).DeleteProjectCycleRows(ctx, gen.DeleteProjectCycleRowsParams(batch(b)))
-	return deleted(ids, err, "cycle memberships")
-}
-
-// DeleteProjectModuleRows soft-deletes a batch of the project's work items'
-// module memberships.
-func (s *Store) DeleteProjectModuleRows(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	ids, err := s.queries(ctx).DeleteProjectModuleRows(ctx, gen.DeleteProjectModuleRowsParams(batch(b)))
-	return deleted(ids, err, "module memberships")
-}
-
-// DeleteProjectLinkRows soft-deletes a batch of the project's links.
-func (s *Store) DeleteProjectLinkRows(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	ids, err := s.queries(ctx).DeleteProjectLinkRows(ctx, gen.DeleteProjectLinkRowsParams(batch(b)))
-	return deleted(ids, err, "links")
-}
-
-// DeleteProjectSubscriberRows soft-deletes a batch of the project's work
-// items' subscribers.
-func (s *Store) DeleteProjectSubscriberRows(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	ids, err := s.queries(ctx).DeleteProjectSubscriberRows(ctx, gen.DeleteProjectSubscriberRowsParams(batch(b)))
-	return deleted(ids, err, "subscribers")
-}
-
-// DeleteProjectActivityRows soft-deletes a batch of the project's work
-// items' activity.
-func (s *Store) DeleteProjectActivityRows(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	ids, err := s.queries(ctx).DeleteProjectActivityRows(ctx, gen.DeleteProjectActivityRowsParams(batch(b)))
-	return deleted(ids, err, "activity")
-}
-
-// DeleteProjectCommentRows soft-deletes comment rows in the existing deletion sequence.
-func (s *Store) DeleteProjectCommentRows(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	ids, err := s.queries(ctx).DeleteProjectCommentRows(ctx, gen.DeleteProjectCommentRowsParams(batch(b)))
-	return deleted(ids, err, "comments")
-}
-
-// DeleteProjectReactionRows soft-deletes reaction rows in the existing deletion sequence.
-func (s *Store) DeleteProjectReactionRows(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	ids, err := s.queries(ctx).DeleteProjectReactionRows(ctx, gen.DeleteProjectReactionRowsParams(batch(b)))
-	return deleted(ids, err, "reactions")
-}
-
-// DeleteProjectCommentReactionRows soft-deletes comment reaction rows in the existing deletion sequence.
-func (s *Store) DeleteProjectCommentReactionRows(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	ids, err := s.queries(ctx).DeleteProjectCommentReactionRows(ctx, gen.DeleteProjectCommentReactionRowsParams(batch(b)))
-	return deleted(ids, err, "comment reactions")
-}
-
-// DeleteProjectMentionRows soft deletes one keyset batch of live project rows.
-func (s *Store) DeleteProjectMentionRows(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	ids, err := s.queries(ctx).DeleteProjectMentionRows(ctx, gen.DeleteProjectMentionRowsParams(batch(b)))
-	return deleted(ids, err, "Mention")
-}
-
-// DeleteProjectDescriptionVersionRows soft deletes one keyset batch of live project rows.
-func (s *Store) DeleteProjectDescriptionVersionRows(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	ids, err := s.queries(ctx).DeleteProjectDescriptionVersionRows(ctx, gen.DeleteProjectDescriptionVersionRowsParams(batch(b)))
-	return deleted(ids, err, "DescriptionVersion")
-}
-
-// DeleteProjectDraftRows soft-deletes one keyset batch of live project drafts.
-func (s *Store) DeleteProjectDraftRows(ctx context.Context, b app.RowBatch) ([]uuid.UUID, error) {
-	ids, err := s.queries(ctx).DeleteProjectDraftRows(ctx, gen.DeleteProjectDraftRowsParams{At: b.At, DeletedBy: b.By, ProjectID: &b.ProjectID, After: b.After, Batch: int32(b.Limit)})
-	return deleted(ids, err, "drafts")
-}
-
-// DeleteWorkspaceDraftRows soft-deletes live drafts without a project.
-func (s *Store) DeleteWorkspaceDraftRows(ctx context.Context, b app.WorkspaceDraftBatch) ([]uuid.UUID, error) {
-	ids, err := s.queries(ctx).DeleteWorkspaceDraftRows(ctx, gen.DeleteWorkspaceDraftRowsParams{
-		At: b.At, DeletedBy: b.By, WorkspaceID: b.WorkspaceID, After: b.After, Batch: int32(b.Limit),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("delete a batch of workspace drafts: %w", err)
-	}
-	return ids, nil
+// WorkspaceDraftDeletion soft-deletes a deleted workspace's drafts of no
+// project; a project's go with the project.
+func (s *Store) WorkspaceDraftDeletion() []rowdeletion.Step {
+	return []rowdeletion.Step{rowdeletion.Rows("draft_issues", s.queries, (*gen.Queries).DeleteWorkspaceDraftRows)}
 }

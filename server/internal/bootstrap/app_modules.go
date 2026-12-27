@@ -61,7 +61,7 @@ func (w *wiring) issueModule() *issue.Module {
 		DraftAssets:        issueDraftAssets{assets: w.assetPorts.DraftAssets},
 		LinkCrawler:        w.previews, Events: w.events, BatchEvents: w.events,
 		Pool: w.pool, Tx: w.tx.requests, JobTx: w.tx.jobs, ArchivePolicies: w.projectPorts.ArchivePolicies, AutoArchiveInterval: w.cfg.Issue.AutoArchiveInterval, TrimVersionsInterval: w.cfg.Issue.TrimVersionsInterval,
-		DeleteBatch: w.cfg.Issue.DeleteBatch, DeleteBudget: w.cfg.Issue.DeleteBudget, RuntimeNow: time.Now,
+		Deletions: w.deletions,
 		ReadTx:    w.tx.snapshots,
 		WriteGate: w.projectWrites, Clock: w.businessClock, Authorizer: w.authorizer,
 		Projects:   issueProjects{projects: w.projectPorts.IssueProjects},
@@ -75,8 +75,8 @@ func (w *wiring) issueModule() *issue.Module {
 // planningModule takes issue's transfer (w.issues).
 func (w *wiring) planningModule() *planning.Module {
 	return planning.New(planning.Deps{
-		Pool: w.pool, Tx: w.tx.requests, ReadTx: w.tx.snapshots, JobTx: w.tx.jobs, RuntimeNow: time.Now,
-		DeleteBatch: w.cfg.Planning.DeleteBatch, DeleteBudget: w.cfg.Planning.DeleteBudget, FreezeInterval: w.cfg.Planning.FreezeInterval,
+		Pool: w.pool, Tx: w.tx.requests, ReadTx: w.tx.snapshots, JobTx: w.tx.jobs,
+		Deletions: w.deletions, FreezeInterval: w.cfg.Planning.FreezeInterval,
 		WriteGate: w.projectWrites, Clock: w.businessClock, Authorizer: w.authorizer, Events: w.events,
 		Projects:      planningProjects{projects: w.projectPorts.PlanningProjects},
 		IssueStats:    planningIssues{stats: w.issuePorts.PlanningStats},
@@ -90,7 +90,7 @@ func (w *wiring) notificationModule() *notification.Module {
 	return notification.New(notification.Deps{
 		Pool: w.pool, Issues: notificationIssues{issues: w.issuePorts.NotificationIssues}, JobTx: w.tx.jobs, RuntimeNow: time.Now, Logger: w.logger,
 		Projects: notificationProjects{names: w.projectPorts.NotificationNames}, Readers: notificationReaders{decider: w.decider},
-		DeleteBatch: w.cfg.Notification.DeleteBatch, DeleteBudget: w.cfg.Notification.DeleteBudget,
+		Deletions:  w.deletions,
 		Workspaces: notificationWorkspaces{directory: w.workspacePorts.WorkspaceDirectory}, Authorizer: w.authorizer,
 		Readable:  notificationReadable{readable: w.readable},
 		IssueRefs: notificationIssueRefs{issues: w.issuePorts.IssueRefs, projects: w.projectPorts.NotificationIdentifiers},
@@ -100,8 +100,8 @@ func (w *wiring) notificationModule() *notification.Module {
 
 func (w *wiring) navigationModule() *navigation.Module {
 	// A view's write enters no write gate (M7 P3b spec 2.4).
-	return navigation.New(navigation.Deps{Pool: w.pool, Tx: w.tx.requests, ReadTx: w.tx.snapshots, JobTx: w.tx.jobs, RuntimeNow: time.Now,
-		DeleteBatch: w.cfg.Navigation.DeleteBatch, DeleteBudget: w.cfg.Navigation.DeleteBudget, Clock: w.businessClock, Authorizer: w.authorizer,
+	return navigation.New(navigation.Deps{Pool: w.pool, Tx: w.tx.requests, ReadTx: w.tx.snapshots,
+		Deletions: w.deletions, Clock: w.businessClock, Authorizer: w.authorizer,
 		Projects: navigationProjects{projects: w.projectPorts.NavigationProjects}, Workspaces: navigationWorkspaces{directory: w.workspacePorts.WorkspaceDirectory},
 		ListSettings: w.issuePorts.ListSettings, WorkspaceListSettings: w.issuePorts.WorkspaceListSettings,
 		Readable: navigationReadable{readable: w.readable}, ProjectTargets: navigationProjectTargets{targets: w.projectPorts.NavigationTargets},

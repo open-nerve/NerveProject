@@ -84,15 +84,13 @@ func TestLoadAppliesLayersInOrder(t *testing.T) {
 		Outbound: OutboundConfig{AllowCIDRs: []string{}}, Webhook: WebhookConfig{DeliveryEnabled: true, RetryDelays: []time.Duration{time.Minute, 5 * time.Minute, 30 * time.Minute, 2 * time.Hour, 6 * time.Hour}, DisableAfter: 24 * time.Hour, RelinkInterval: 10 * time.Second, LogRetention: 720 * time.Hour, MaxPerWorkspace: 20}, Audit: AuditConfig{Retention: 720 * time.Hour}, Instance: InstanceConfig{SourceURL: "https://github.com/open-nerve/NerveProject/tree/{commit}"},
 		Jobs:      JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 2, WebhookWorkers: 5, ShutdownTimeout: 7 * time.Second}, // environment
 		Workspace: WorkspaceConfig{CreationEnabled: false},                                                                 // environment
-		Cleanup:   CleanupConfig{PurgeAfter: 1440 * time.Hour, PurgeInterval: 24 * time.Hour, PurgeBatch: 1000, ExpireLogsInterval: time.Hour, ExpireLogsBatch: 1000, ExpireLogsBudget: 30 * time.Second},
+		Cleanup:   CleanupConfig{PurgeAfter: 1440 * time.Hour, PurgeInterval: 24 * time.Hour, PurgeBatch: 1000, DeleteBatch: 1000, DeleteBudget: 45 * time.Second, ExpireLogsInterval: time.Hour, ExpireLogsBatch: 1000, ExpireLogsBudget: 30 * time.Second},
 		Issue: IssueConfig{
-			TrimVersionsInterval: 24 * time.Hour, DeleteBatch: 1000, DeleteBudget: 45 * time.Second,
-			WriteGate:           WriteGateConfig{PerProject: 2, MaxWait: 2 * time.Second, MaxQueue: 8}, // max_queue: environment
-			AutoArchiveInterval: 24 * time.Hour,
+			TrimVersionsInterval: 24 * time.Hour,
+			WriteGate:            WriteGateConfig{PerProject: 2, MaxWait: 2 * time.Second, MaxQueue: 8}, // max_queue: environment
+			AutoArchiveInterval:  24 * time.Hour,
 		},
-		Planning:     PlanningConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second, FreezeInterval: time.Hour},
-		Notification: NotificationConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second},
-		Navigation:   NavigationConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second},
+		Planning: PlanningConfig{FreezeInterval: time.Hour},
 		Files: FilesConfig{
 			UploadTTL: 15 * time.Minute, OperationTimeout: 10 * time.Second, CleanupInterval: time.Hour, CleanupBatch: 100, CleanupBudget: 10 * time.Second, SizeLimit: 1024, Driver: "local", Local: LocalFilesConfig{Root: "./data/files"}, // size: environment
 			MinTransferBytesPerSecond: 131072, TransferGrace: 15 * time.Second, TransferIdleTimeout: 30 * time.Second,

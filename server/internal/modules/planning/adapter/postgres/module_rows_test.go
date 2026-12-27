@@ -2,7 +2,6 @@ package postgresadapter_test
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -13,22 +12,21 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/postgres"
-	"github.com/open-nerve/NerveProject/server/internal/modules/planning/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 )
 
 // rowTables are the planning tables but cycles (store_test.go), in the purge's order, children first.
 var rowTables = []string{"module_user_properties", "module_links", "module_members", "modules", "cycle_user_properties"}
 
-// planningRow inserts the row id of table, a planning table but cycles, in project, deleted at deleted when it is
-// not nil. A member, a link or a page's preferences hangs from a live module, or cycle, of its own, named after the
+// planningRow inserts the row id of table, a planning table, in project, deleted at deleted when it is not nil. A member, a link or a page's preferences hangs from a live module, or cycle, of its own, named after the
 // row, so rows of one table never share a parent (a member, an address or an account's preferences is unique in its
 // parent); w.by is the member and the preferences' account.
 func planningRow(t *testing.T, pool *pgxpool.Pool, w world, table string, project, id uuid.UUID, deleted *time.Time) {
 	t.Helper()
 	parent := id
 	switch table {
-	case "modules":
+	case "cycles", "modules":
 	case "cycle_user_properties":
 		parent = uuid.NewV7()
 		cycle(t, pool, w, project, parent, nil)
@@ -38,6 +36,8 @@ func planningRow(t *testing.T, pool *pgxpool.Pool, w world, table string, projec
 			VALUES ($1, $2, $3, $4, $5, $5, $6, $6)`, parent, w.workspace, project, parent.String(), w.by, now.Add(-time.Hour))
 	}
 	switch table {
+	case "cycles":
+		cycle(t, pool, w, project, id, deleted)
 	case "modules":
 		exec(t, pool, `INSERT INTO modules (id, workspace_id, project_id, name, created_by_id, updated_by_id, created_at, updated_at, deleted_at)
 			VALUES ($1, $2, $3, $4, $5, $5, $6, $6, $7)`, id, w.workspace, project, id.String(), w.by, now.Add(-time.Hour), deleted)
@@ -66,13 +66,27 @@ func tableRows(t *testing.T, pool *pgxpool.Pool, table string, project uuid.UUID
 	return s
 }
 
+// A deleted project's tables are deleted each parent before its children, the pages' preferences after the module links
+// (M6/P3b spec 2.5).
+func TestProjectDeletionParentsFirst(t *testing.T) {
+	var tables []string
+	for _, step := range postgresadapter.New(nil).ProjectDeletion() {
+		tables = append(tables, step.Table)
+	}
+	if want := []string{"cycles", "modules", "module_members", "module_links", "cycle_user_properties", "module_user_properties"}; !slices.Equal(tables, want) {
+		t.Errorf("the steps %v, want %v", tables, want)
+	}
+}
+
 // Each table's step soft-deletes, a batch at a time after its cursor and in id order, at most its limit of the
 // project's undeleted rows, archived modules too, at the batch's moment and by its actor; a row deleted before keeps
 // its own deletion, the other project's rows are untouched.
 func TestDeleteProjectPlanningRows(t *testing.T) {
-	for _, table := range rowTables {
+	for n, step := range postgresadapter.New(nil).ProjectDeletion() {
+		table := step.Table
 		t.Run(table, func(t *testing.T) {
 			s, pool := newStore(t)
+			step := s.ProjectDeletion()[n]
 			ctx := context.Background()
 			w := newWorld(t, pool)
 			live := sortedIDs(3)
@@ -90,26 +104,13 @@ func TestDeleteProjectPlanningRows(t *testing.T) {
 			deleter := uuid.NewV7()
 			exec(t, pool, "INSERT INTO users (id, email, password, display_name) VALUES ($1, 'dave@corp.com', 'x', 'dave')", deleter)
 
-			step := map[string]func(context.Context, app.RowBatch) ([]uuid.UUID, error){
-				"modules": s.DeleteProjectModules, "module_members": s.DeleteProjectModuleMembers, "module_links": s.DeleteProjectModuleLinks,
-				"cycle_user_properties": s.DeleteProjectCycleUserProperties, "module_user_properties": s.DeleteProjectModuleUserProperties,
-			}[table]
-			batch := app.RowBatch{ProjectID: w.web, Limit: 2, At: now, By: deleter}
-			var got [][]uuid.UUID
-			for {
-				ids, err := step(ctx, batch)
-				if err != nil {
-					t.Fatal(err)
+			batch := rowdeletion.Batch{Parent: w.web, Limit: 2, At: now, By: deleter}
+			for _, want := range [][]uuid.UUID{live[:2], live[2:], nil} {
+				got, err := step.Delete(ctx, batch)
+				if err != nil || got != rowdeletion.Took(want...) {
+					t.Fatalf("the batch after %s = %+v, %v; want %v", batch.After, got, err, want)
 				}
-				slices.SortFunc(ids, uuid.UUID.Compare)
-				got = append(got, ids)
-				if len(ids) == 0 {
-					break
-				}
-				batch.After = ids[len(ids)-1]
-			}
-			if want := [][]uuid.UUID{live[:2], live[2:], nil}; fmt.Sprint(got) != fmt.Sprint(want) {
-				t.Fatalf("batches = %v, want %v", got, want)
+				batch.After = got.After
 			}
 			var stamped, kept int
 			if err := pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE deleted_at=$2 AND updated_at=$2 AND updated_by_id=$3 AND id=ANY($7)),
@@ -121,55 +122,6 @@ func TestDeleteProjectPlanningRows(t *testing.T) {
 				t.Fatal("the other project's rows changed")
 			}
 		})
-	}
-}
-
-// The remainder probe reads, without writing, its step after its cursor and every later step whole; the steps before
-// it are done and not read, nor are the other project's rows. An unknown step is an error. Each step in turn holds the
-// project's one undeleted row, so that each answers by its own table and none by a later one's.
-func TestProjectDeletionRemainingFromItsStep(t *testing.T) {
-	steps := app.DeletionRowSteps()
-	for i, step := range steps {
-		t.Run(string(step), func(t *testing.T) {
-			s, pool := newStore(t)
-			w := newWorld(t, pool)
-			id, others := uuid.NewV7(), uuid.NewV7()
-			for row, project := range map[uuid.UUID]uuid.UUID{id: w.web, others: w.ops} {
-				if step == "cycles" {
-					cycle(t, pool, w, project, row, nil)
-				} else {
-					planningRow(t, pool, w, string(step), project, row, nil)
-				}
-			}
-			// What the rows hang from is no candidate.
-			exec(t, pool, "UPDATE cycles SET deleted_at=now() WHERE id NOT IN ($1,$2)", id, others)
-			exec(t, pool, "UPDATE modules SET deleted_at=now() WHERE id NOT IN ($1,$2)", id, others)
-			check := func(from app.RowStep, after uuid.UUID, want bool) {
-				t.Helper()
-				got, err := s.ProjectDeletionRemaining(context.Background(), app.ProjectRemainder{ProjectID: w.web, Step: from, After: after})
-				if err != nil || got != want {
-					t.Errorf("remaining from %s after %s = %t, %v; want %t", from, after, got, err, want)
-				}
-			}
-			before := tableRows(t, pool, string(step), w.web)
-			check(step, uuid.Nil(), true)
-			check(step, id, false)
-			if i > 0 {
-				check(steps[i-1], uuid.Max(), true) // a later step starts from its first row
-			}
-			if i+1 < len(steps) {
-				check(steps[i+1], uuid.Nil(), false) // a step done is not read again
-			}
-			if tableRows(t, pool, string(step), w.web) != before {
-				t.Error("the probe wrote")
-			}
-			exec(t, pool, "UPDATE "+string(step)+" SET deleted_at=now() WHERE id=$1", id)
-			check(steps[0], uuid.Nil(), false)
-		})
-	}
-	s, _ := newStore(t)
-	if _, err := s.ProjectDeletionRemaining(context.Background(), app.ProjectRemainder{ProjectID: uuid.NewV7(), Step: "issues"}); err == nil {
-		t.Error("an unknown step was read")
 	}
 }
 

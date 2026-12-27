@@ -14,8 +14,10 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
+	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/outbound"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 )
 
 // wire runs the two steps (M3 design 6.6) in their order, the first of
@@ -86,10 +88,18 @@ func (w *wiring) dispatchEvents() error {
 	return err
 }
 
-// share builds what more than one module takes: the projects' write gate
-// and the link-preview crawler on the outbound client.
+// share builds what more than one module takes: the projects' write gate,
+// the link-preview crawler on the outbound client, and what runs their
+// deletions of the rows under a deleted project or workspace.
 func (w *wiring) share(outboundClient *outbound.Client) {
 	w.projectWrites = newWriteGate(w.cfg.Issue.WriteGate)
 	// One link-preview crawler for the links of the work items and of the modules (M6 P2 spec R12).
 	w.previews = newLinkPreviews(outboundClient, w.logger)
+	w.deletions = newDeletions(w.tx, w.cfg.Cleanup)
+}
+
+// newDeletions runs the modules' deletions of rows, in the jobs'
+// transactions and on the runtime clock.
+func newDeletions(tx transactions, c config.CleanupConfig) *rowdeletion.Runner {
+	return rowdeletion.NewRunner(tx.jobs, time.Now, c.DeleteBatch, c.DeleteBudget)
 }

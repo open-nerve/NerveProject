@@ -8,7 +8,7 @@ UPDATE cycles AS t
 SET deleted_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(deleted_by)::uuid
 WHERE t.id IN (
     SELECT r.id FROM cycles r
-    WHERE r.project_id = sqlc.arg(project_id) AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
+    WHERE r.project_id = sqlc.arg(parent_id) AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
     ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE)
 RETURNING t.id;
 
@@ -18,7 +18,7 @@ UPDATE modules AS t
 SET deleted_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(deleted_by)::uuid
 WHERE t.id IN (
     SELECT r.id FROM modules r
-    WHERE r.project_id = sqlc.arg(project_id) AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
+    WHERE r.project_id = sqlc.arg(parent_id) AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
     ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE)
 RETURNING t.id;
 
@@ -28,7 +28,7 @@ UPDATE module_members AS t
 SET deleted_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(deleted_by)::uuid
 WHERE t.id IN (
     SELECT r.id FROM module_members r
-    WHERE r.project_id = sqlc.arg(project_id) AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
+    WHERE r.project_id = sqlc.arg(parent_id) AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
     ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE)
 RETURNING t.id;
 
@@ -38,7 +38,7 @@ UPDATE module_links AS t
 SET deleted_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(deleted_by)::uuid
 WHERE t.id IN (
     SELECT r.id FROM module_links r
-    WHERE r.project_id = sqlc.arg(project_id) AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
+    WHERE r.project_id = sqlc.arg(parent_id) AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
     ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE)
 RETURNING t.id;
 
@@ -48,7 +48,7 @@ UPDATE cycle_user_properties AS t
 SET deleted_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(deleted_by)::uuid
 WHERE t.id IN (
     SELECT r.id FROM cycle_user_properties r
-    WHERE r.project_id = sqlc.arg(project_id) AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
+    WHERE r.project_id = sqlc.arg(parent_id) AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
     ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE)
 RETURNING t.id;
 
@@ -58,24 +58,6 @@ UPDATE module_user_properties AS t
 SET deleted_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(deleted_by)::uuid
 WHERE t.id IN (
     SELECT r.id FROM module_user_properties r
-    WHERE r.project_id = sqlc.arg(project_id) AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
+    WHERE r.project_id = sqlc.arg(parent_id) AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
     ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE)
 RETURNING t.id;
-
--- name: ProjectDeletionStepRemaining :one
--- Candidate-only read of one step at a budget boundary: no lock, no write. A step without its
--- branch here answers NULL, which the store reads as an error, never as nothing left.
-SELECT (CASE sqlc.arg(step)::text
-WHEN 'cycles' THEN EXISTS (SELECT 1 FROM cycles r WHERE r.project_id = sqlc.arg(project_id)::uuid
-    AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid)
-WHEN 'modules' THEN EXISTS (SELECT 1 FROM modules r WHERE r.project_id = sqlc.arg(project_id)::uuid
-    AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid)
-WHEN 'module_members' THEN EXISTS (SELECT 1 FROM module_members r WHERE r.project_id = sqlc.arg(project_id)::uuid
-    AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid)
-WHEN 'module_links' THEN EXISTS (SELECT 1 FROM module_links r WHERE r.project_id = sqlc.arg(project_id)::uuid
-    AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid)
-WHEN 'cycle_user_properties' THEN EXISTS (SELECT 1 FROM cycle_user_properties r WHERE r.project_id = sqlc.arg(project_id)::uuid
-    AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid)
-WHEN 'module_user_properties' THEN EXISTS (SELECT 1 FROM module_user_properties r WHERE r.project_id = sqlc.arg(project_id)::uuid
-    AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid)
-END)::boolean AS remaining;

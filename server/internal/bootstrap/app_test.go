@@ -63,6 +63,10 @@ var roomy = config.BucketConfig{PerMinute: 600000, Burst: 100000}
 // configurations are never validated.
 var testDatabaseConfig = config.DatabaseConfig{CommitTimeout: 2 * time.Second, LockTimeout: 4 * time.Second}
 
+// testCleanupConfig is the background deletions' configuration of the tests'
+// apps: the defaults, but the purge hourly.
+var testCleanupConfig = config.CleanupConfig{PurgeAfter: 60 * 24 * time.Hour, PurgeInterval: time.Hour, PurgeBatch: 1000, DeleteBatch: 1000, DeleteBudget: 45 * time.Second, ExpireLogsInterval: time.Hour, ExpireLogsBatch: 1000, ExpireLogsBudget: 30 * time.Second}
+
 // testConfig listens on a port the system picks and reports it through
 // server.addr_file. Password hashing is cheap: the tests hash many times.
 // The session cleanup runs when the app starts and then hourly: only the
@@ -104,17 +108,15 @@ func testConfig(t *testing.T, dbURL string, autoMigrate bool) config.Config {
 			Anonymous:     roomy, AuthFailure: roomy, Authenticated: roomy,
 			LoginIP: roomy, LoginIPEmail: roomy, RegisterIP: roomy, PasswordUser: roomy,
 		},
-		Cleanup:      config.CleanupConfig{PurgeAfter: 60 * 24 * time.Hour, PurgeInterval: time.Hour, PurgeBatch: 1000, ExpireLogsInterval: time.Hour, ExpireLogsBatch: 1000, ExpireLogsBudget: 30 * time.Second},
-		Jobs:         config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 4, WebhookWorkers: 5, ShutdownTimeout: 5 * time.Second},
-		Workspace:    config.WorkspaceConfig{CreationEnabled: true},
-		Issue:        testIssueConfig,
-		Planning:     config.PlanningConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second, FreezeInterval: time.Hour},
-		Notification: config.NotificationConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second},
-		Navigation:   config.NavigationConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second},
-		Webhook:      config.WebhookConfig{AllowCIDRs: []string{"127.0.0.1/32"}, DeliveryEnabled: true, RetryDelays: slices.Repeat([]time.Duration{time.Second}, 5), DisableAfter: time.Minute, RelinkInterval: time.Hour, LogRetention: 720 * time.Hour, MaxPerWorkspace: 5},
-		Audit:        config.AuditConfig{Retention: 720 * time.Hour},
-		Files:        testFilesConfig(t),
-		Log:          config.LogConfig{Level: "error", Format: "text"},
+		Cleanup:   testCleanupConfig,
+		Jobs:      config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 4, WebhookWorkers: 5, ShutdownTimeout: 5 * time.Second},
+		Workspace: config.WorkspaceConfig{CreationEnabled: true},
+		Issue:     testIssueConfig,
+		Planning:  config.PlanningConfig{FreezeInterval: time.Hour},
+		Webhook:   config.WebhookConfig{AllowCIDRs: []string{"127.0.0.1/32"}, DeliveryEnabled: true, RetryDelays: slices.Repeat([]time.Duration{time.Second}, 5), DisableAfter: time.Minute, RelinkInterval: time.Hour, LogRetention: 720 * time.Hour, MaxPerWorkspace: 5},
+		Audit:     config.AuditConfig{Retention: 720 * time.Hour},
+		Files:     testFilesConfig(t),
+		Log:       config.LogConfig{Level: "error", Format: "text"},
 	}
 }
 
@@ -412,7 +414,7 @@ func TestNewAppCrawlJobCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	module := issue.New(issue.Deps{AttachmentReader: attachmentCounterOn(pool), AttachmentCounter: attachmentCounterOn(pool), AttachmentCatalog: attachmentCounterOn(pool), Pool: pool, AutoArchiveInterval: time.Hour, TrimVersionsInterval: time.Hour, DeleteBatch: 1000, DeleteBudget: 45 * time.Second, RuntimeNow: time.Now})
+	module := issue.New(issue.Deps{AttachmentReader: attachmentCounterOn(pool), AttachmentCounter: attachmentCounterOn(pool), AttachmentCatalog: attachmentCounterOn(pool), Pool: pool, AutoArchiveInterval: time.Hour, TrimVersionsInterval: time.Hour, Deletions: newDeletions(newTransactions(pool, testDatabaseConfig), testCleanupConfig)})
 	definitions := module.Jobs()
 	var periodic int
 	for _, job := range definitions {

@@ -25,7 +25,7 @@ RETURNING t.id
 type DeleteProjectActivityRowsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -35,7 +35,7 @@ func (q *Queries) DeleteProjectActivityRows(ctx context.Context, arg DeleteProje
 	rows, err := q.db.Query(ctx, deleteProjectActivityRows,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -70,7 +70,7 @@ RETURNING t.id
 type DeleteProjectAssigneeRowsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -80,7 +80,7 @@ func (q *Queries) DeleteProjectAssigneeRows(ctx context.Context, arg DeleteProje
 	rows, err := q.db.Query(ctx, deleteProjectAssigneeRows,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -115,7 +115,7 @@ RETURNING t.id
 type DeleteProjectCommentReactionRowsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -125,7 +125,7 @@ func (q *Queries) DeleteProjectCommentReactionRows(ctx context.Context, arg Dele
 	rows, err := q.db.Query(ctx, deleteProjectCommentReactionRows,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -160,7 +160,7 @@ RETURNING t.id
 type DeleteProjectCommentRowsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -170,7 +170,7 @@ func (q *Queries) DeleteProjectCommentRows(ctx context.Context, arg DeleteProjec
 	rows, err := q.db.Query(ctx, deleteProjectCommentRows,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -205,7 +205,7 @@ RETURNING t.id
 type DeleteProjectCycleRowsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -215,7 +215,7 @@ func (q *Queries) DeleteProjectCycleRows(ctx context.Context, arg DeleteProjectC
 	rows, err := q.db.Query(ctx, deleteProjectCycleRows,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -250,7 +250,7 @@ RETURNING t.id
 type DeleteProjectDescriptionVersionRowsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -260,7 +260,7 @@ func (q *Queries) DeleteProjectDescriptionVersionRows(ctx context.Context, arg D
 	rows, err := q.db.Query(ctx, deleteProjectDescriptionVersionRows,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -287,7 +287,7 @@ UPDATE draft_issues AS t
 SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
 WHERE t.id IN (
     SELECT r.id FROM draft_issues r
-    WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
+    WHERE r.project_id = $3::uuid AND r.deleted_at IS NULL AND r.id > $4::uuid
     ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
 RETURNING t.id
 `
@@ -295,7 +295,7 @@ RETURNING t.id
 type DeleteProjectDraftRowsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID *uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -305,7 +305,7 @@ func (q *Queries) DeleteProjectDraftRows(ctx context.Context, arg DeleteProjectD
 	rows, err := q.db.Query(ctx, deleteProjectDraftRows,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -340,7 +340,7 @@ RETURNING t.id
 type DeleteProjectIntakeRowsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -350,7 +350,7 @@ func (q *Queries) DeleteProjectIntakeRows(ctx context.Context, arg DeleteProject
 	rows, err := q.db.Query(ctx, deleteProjectIntakeRows,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -385,7 +385,7 @@ RETURNING t.id
 type DeleteProjectIssueRowsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -400,7 +400,7 @@ func (q *Queries) DeleteProjectIssueRows(ctx context.Context, arg DeleteProjectI
 	rows, err := q.db.Query(ctx, deleteProjectIssueRows,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -435,7 +435,7 @@ RETURNING t.id
 type DeleteProjectLabelRowsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -445,7 +445,7 @@ func (q *Queries) DeleteProjectLabelRows(ctx context.Context, arg DeleteProjectL
 	rows, err := q.db.Query(ctx, deleteProjectLabelRows,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -480,7 +480,7 @@ RETURNING t.id
 type DeleteProjectLinkRowsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -490,7 +490,7 @@ func (q *Queries) DeleteProjectLinkRows(ctx context.Context, arg DeleteProjectLi
 	rows, err := q.db.Query(ctx, deleteProjectLinkRows,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -525,7 +525,7 @@ RETURNING t.id
 type DeleteProjectMentionRowsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -535,7 +535,7 @@ func (q *Queries) DeleteProjectMentionRows(ctx context.Context, arg DeleteProjec
 	rows, err := q.db.Query(ctx, deleteProjectMentionRows,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -570,7 +570,7 @@ RETURNING t.id
 type DeleteProjectModuleRowsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -580,7 +580,7 @@ func (q *Queries) DeleteProjectModuleRows(ctx context.Context, arg DeleteProject
 	rows, err := q.db.Query(ctx, deleteProjectModuleRows,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -615,7 +615,7 @@ RETURNING t.id
 type DeleteProjectReactionRowsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -625,7 +625,7 @@ func (q *Queries) DeleteProjectReactionRows(ctx context.Context, arg DeleteProje
 	rows, err := q.db.Query(ctx, deleteProjectReactionRows,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -660,7 +660,7 @@ RETURNING t.id
 type DeleteProjectSubscriberRowsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -670,7 +670,7 @@ func (q *Queries) DeleteProjectSubscriberRows(ctx context.Context, arg DeletePro
 	rows, err := q.db.Query(ctx, deleteProjectSubscriberRows,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -703,11 +703,11 @@ RETURNING t.id
 `
 
 type DeleteWorkspaceDraftRowsParams struct {
-	At          time.Time
-	DeletedBy   uuid.UUID
-	WorkspaceID uuid.UUID
-	After       uuid.UUID
-	Batch       int32
+	At        time.Time
+	DeletedBy uuid.UUID
+	ParentID  uuid.UUID
+	After     uuid.UUID
+	Batch     int32
 }
 
 // Project drafts are handled by their project's cascade; preserve old deletions.
@@ -715,7 +715,7 @@ func (q *Queries) DeleteWorkspaceDraftRows(ctx context.Context, arg DeleteWorksp
 	rows, err := q.db.Query(ctx, deleteWorkspaceDraftRows,
 		arg.At,
 		arg.DeletedBy,
-		arg.WorkspaceID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)

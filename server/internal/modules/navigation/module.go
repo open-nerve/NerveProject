@@ -24,16 +24,16 @@
 package navigation
 
 import (
-	"time"
-
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/http"
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/postgres"
+	riveradapter "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -119,21 +119,14 @@ type Deps struct {
 	// workspace's views' words: the issue module's two, as issue.Provide
 	// offers them (P3b spec 2.4).
 	ListSettings, WorkspaceListSettings app.ListSettings
-	// JobTx runs the deletion job's short transactions: each lock wait at
-	// most database.lock_timeout, no write gate, and a lock failure kept
-	// as PostgreSQL's for River's retry (bootstrap/transactions.go).
-	JobTx shared.TxManager
-	// RuntimeNow is the monotonic clock of the deletion job's budget.
-	RuntimeNow   func() time.Time
-	DeleteBatch  int
-	DeleteBudget time.Duration
+	// Deletions run the module's deletion job, as every module's.
+	Deletions *rowdeletion.Runner
 }
 
 // Module is the navigation module.
 type Module struct {
-	uc           httpadapter.UseCases
-	deleteRows   *app.DeleteRows
-	deleteBudget time.Duration
+	uc         httpadapter.UseCases
+	deleteRows *rowdeletion.Worker[riveradapter.DeleteRowsArgs]
 }
 
 // New builds the module from d: the views' use cases, and the favorites',
@@ -166,9 +159,8 @@ func New(d Deps) *Module {
 			ListRecentVisits: app.NewListRecentVisits(app.ListRecentVisitsDeps{Workspaces: d.Workspaces, Authorizer: d.Authorizer, Visits: store,
 				Targets: recent, Tx: d.ReadTx}),
 		},
-		deleteRows: app.NewDeleteRows(app.DeleteRowsDeps{Views: store, Favorites: store, RecentVisits: store, Tx: d.JobTx,
-			RuntimeNow: d.RuntimeNow, Batch: d.DeleteBatch, Budget: d.DeleteBudget}),
-		deleteBudget: d.DeleteBudget,
+		deleteRows: &rowdeletion.Worker[riveradapter.DeleteRowsArgs]{Runner: d.Deletions,
+			Steps: rowdeletion.Steps{rowdeletion.ProjectScope: store.ProjectDeletion(), riveradapter.WorkspaceScope: store.WorkspaceDeletion()}},
 	}
 }
 

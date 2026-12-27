@@ -5,66 +5,46 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/riverqueue/river"
-
-	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
-	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// DeleteRowsKind identifies the request-driven deletion of the views, the
-// favorites and the recent visits of a deleted project, or of a deleted
-// workspace's own.
+// DeleteRowsKind identifies the deletion of the views, the favorites and the
+// recent visits of a deleted project, or of a deleted workspace's own.
 const DeleteRowsKind = "navigation.delete_rows"
 
-// DeleteRowsArgs keeps the scope, the parent and the deletion's moment and
-// actor across retries.
+// WorkspaceScope is a deleted workspace's own views and favorites, those
+// without a project.
+const WorkspaceScope = "workspace"
+
+// DeleteRowsArgs keep the scope, the parent and its deletion's moment and
+// account across retries.
 type DeleteRowsArgs struct {
-	Scope app.DeletionScope `json:"scope"`
-	ID    uuid.UUID         `json:"id"`
-	At    time.Time         `json:"at"`
-	By    uuid.UUID         `json:"by"`
+	Scope string    `json:"scope"`
+	ID    uuid.UUID `json:"id"`
+	At    time.Time `json:"at"`
+	By    uuid.UUID `json:"by"`
 }
 
 func (DeleteRowsArgs) Kind() string { return DeleteRowsKind }
 
-// InsertOpts leaves MaxAttempts unset to keep River's default of 25.
-func (DeleteRowsArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{Queue: river.QueueDefault}
+// Deletion is what the job deletes.
+func (a DeleteRowsArgs) Deletion() rowdeletion.Deletion {
+	return rowdeletion.Deletion{Scope: a.Scope, Parent: a.ID, At: a.At, By: a.By}
 }
 
-// DeleteRowsUseCase keeps River out of the application layer.
-type DeleteRowsUseCase interface {
-	Execute(ctx context.Context, scope app.DeletionScope, id uuid.UUID, at time.Time, by uuid.UUID) (app.DeleteRowsResult, error)
-}
-
-// DeleteRowsWorker snoozes at the budget; its error makes River retry the job.
-type DeleteRowsWorker struct {
-	river.WorkerDefaults[DeleteRowsArgs]
-	uc     DeleteRowsUseCase
-	budget time.Duration
-}
-
-func NewDeleteRowsWorker(uc DeleteRowsUseCase, budget time.Duration) *DeleteRowsWorker {
-	return &DeleteRowsWorker{uc: uc, budget: budget}
-}
-
-func (w *DeleteRowsWorker) Work(ctx context.Context, job *river.Job[DeleteRowsArgs]) error {
-	a := job.Args
-	result, err := w.uc.Execute(ctx, a.Scope, a.ID, a.At, a.By)
-	if err != nil {
-		return err
+// EnqueueDeleteRows inserts, in a deletion's transaction, a job for each
+// project it deleted and, for a workspace, one for the workspace's own rows,
+// also when it had no project left.
+func EnqueueDeleteRows(inserter rowdeletion.Inserter) func(context.Context, shared.ParentDeletion) error {
+	return func(ctx context.Context, d shared.ParentDeletion) error {
+		jobs := make([]DeleteRowsArgs, len(d.Projects), len(d.Projects)+1)
+		for n, project := range d.Projects {
+			jobs[n] = DeleteRowsArgs{Scope: rowdeletion.ProjectScope, ID: project, At: d.At, By: d.By}
+		}
+		if d.WorkspaceID != uuid.Nil() {
+			jobs = append(jobs, DeleteRowsArgs{Scope: WorkspaceScope, ID: d.WorkspaceID, At: d.At, By: d.By})
+		}
+		return rowdeletion.Enqueue(ctx, inserter, jobs)
 	}
-	if !result.Complete {
-		return river.JobSnooze(0)
-	}
-	return nil
-}
-
-func (w *DeleteRowsWorker) Timeout(*river.Job[DeleteRowsArgs]) time.Duration {
-	return w.budget + 5*time.Second
-}
-
-// DeleteRowsJob declares the request-driven worker.
-func DeleteRowsJob(uc DeleteRowsUseCase, budget time.Duration) jobs.Job {
-	return jobs.Job{Worker: jobs.Register(NewDeleteRowsWorker(uc, budget))}
 }

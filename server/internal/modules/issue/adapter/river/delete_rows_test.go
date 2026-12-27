@@ -2,60 +2,83 @@ package riveradapter
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/riverqueue/river"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-type deleteRowsCall func(context.Context, string, uuid.UUID, time.Time, uuid.UUID) (app.DeleteRowsResult, error)
+// insertManyCall is an Inserter that answers InsertManyTx with itself.
+type insertManyCall func(context.Context, []river.InsertManyParams) error
 
-func (f deleteRowsCall) Execute(ctx context.Context, s string, id uuid.UUID, at time.Time, by uuid.UUID) (app.DeleteRowsResult, error) {
-	return f(ctx, s, id, at, by)
+func (f insertManyCall) InsertManyTx(ctx context.Context, params []river.InsertManyParams) error {
+	return f(ctx, params)
 }
-func TestDeleteRowsWorkerMapsBudgetAndTimeout(t *testing.T) {
-	args := DeleteRowsArgs{Scope: "project", ID: uuid.NewV7(), At: time.Now().Add(-61 * 24 * time.Hour), By: uuid.NewV7()}
-	failure := errors.New("database unavailable")
-	for _, tt := range []struct {
-		name     string
-		complete bool
-		err      error
-	}{{"complete", true, nil}, {"snooze", false, nil}, {"failed", false, failure}} {
-		t.Run(tt.name, func(t *testing.T) {
-			ctx, cancel := context.WithCancel(t.Context())
-			cancel()
-			uc := deleteRowsCall(func(got context.Context, s string, id uuid.UUID, at time.Time, by uuid.UUID) (app.DeleteRowsResult, error) {
-				if got != ctx || s != args.Scope || id != args.ID || at != args.At || by != args.By {
-					t.Error("lost arguments/context")
-				}
-				return app.DeleteRowsResult{Complete: tt.complete}, tt.err
-			})
-			worker := NewDeleteRowsWorker(uc, 45*time.Second)
-			job := &river.Job[DeleteRowsArgs]{Args: args}
-			if worker.Timeout(job) != 50*time.Second || NewDeleteRowsWorker(uc, time.Second).Timeout(job) != 6*time.Second {
-				t.Fatal("timeout")
-			}
-			err := worker.Work(ctx, job)
-			var snooze *river.JobSnoozeError
-			if tt.err != nil {
-				if err != failure || !errors.Is(err, failure) {
-					t.Fatal(err)
-				}
-			} else if !tt.complete {
-				if !errors.As(err, &snooze) || snooze.Duration != 0 {
-					t.Fatalf("want snooze(0), got %v", err)
-				}
-			} else if err != nil {
-				t.Fatal(err)
-			}
-			declaration := DeleteRowsJob(uc, 45*time.Second)
-			if declaration.Worker == nil || declaration.Periodic != nil {
-				t.Fatal(declaration)
-			}
-		})
+
+// A deletion enqueues, at once and in its transaction, a job for each
+// project it deleted and, for a workspace, one for the workspace's own
+// drafts, with the deletion's moment and account: the rows are deleted as of
+// the request, not of the worker's run.
+func TestDeleteRowsJobsOfADeletion(t *testing.T) {
+	t.Parallel()
+	at, by := time.Date(2026, 10, 28, 1, 2, 3, 123456000, time.UTC), uuid.NewV7()
+	workspace, projects := uuid.NewV7(), []uuid.UUID{uuid.NewV7(), uuid.NewV7()}
+	project := func(id uuid.UUID) rowdeletion.Deletion {
+		return rowdeletion.Deletion{Scope: "project", Parent: id, At: at, By: by}
 	}
+	own := rowdeletion.Deletion{Scope: "workspace_drafts", Parent: workspace, At: at, By: by}
+	failed := errors.New("insert failed")
+	for name, tt := range map[string]struct {
+		of   shared.ParentDeletion
+		want []rowdeletion.Deletion
+	}{
+		"a project":                    {shared.ParentDeletion{Projects: projects[:1], At: at, By: by}, []rowdeletion.Deletion{project(projects[0])}},
+		"a workspace":                  {shared.ParentDeletion{WorkspaceID: workspace, Projects: projects, At: at, By: by}, []rowdeletion.Deletion{project(projects[0]), project(projects[1]), own}},
+		"a workspace without projects": {shared.ParentDeletion{WorkspaceID: workspace, At: at, By: by}, []rowdeletion.Deletion{own}},
+	} {
+		var got []rowdeletion.Deletion
+		err := EnqueueDeleteRows(insertManyCall(func(ctx context.Context, params []river.InsertManyParams) error {
+			if ctx != t.Context() {
+				t.Errorf("%s: not in the caller's context", name)
+			}
+			for _, p := range params {
+				if p.Args.Kind() != "issue.delete_rows" {
+					t.Errorf("%s: a job of kind %s", name, p.Args.Kind())
+				}
+				got = append(got, asDecoded(t, p.Args.(DeleteRowsArgs)))
+			}
+			return failed
+		}))(t.Context(), tt.of)
+		if (len(tt.want) > 0) != errors.Is(err, failed) || !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s: enqueued %+v, %v, want %+v and the insert's failure", name, got, err, tt.want)
+		}
+	}
+}
+
+// asDecoded is what the worker is told to delete: args as River stores them,
+// its scope, parent, moment and account and nothing else, read back.
+func asDecoded(t *testing.T, args DeleteRowsArgs) rowdeletion.Deletion {
+	t.Helper()
+	raw, err := json.Marshal(args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]any
+	var back DeleteRowsArgs
+	if err := errors.Join(json.Unmarshal(raw, &fields), json.Unmarshal(raw, &back)); err != nil {
+		t.Fatal(err)
+	}
+	d := back.Deletion()
+	want := map[string]any{"scope": d.Scope, "id": d.Parent.String(), "at": d.At.Format(time.RFC3339Nano), "by": d.By.String()}
+	if !reflect.DeepEqual(fields, want) {
+		t.Errorf("a job's arguments %v, want %v", fields, want)
+	}
+	return d
 }

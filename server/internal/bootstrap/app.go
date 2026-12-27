@@ -32,6 +32,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/outbound"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/ratelimit"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -142,6 +143,7 @@ type wiring struct {
 	// share: what more than one module takes.
 	projectWrites writeGate
 	previews      linkPreviews
+	deletions     *rowdeletion.Runner
 
 	// modules: the modules, in the order modules builds them.
 	issues *issue.Module

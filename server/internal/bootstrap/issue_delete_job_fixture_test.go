@@ -23,49 +23,54 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 	"github.com/open-nerve/NerveProject/server/migrations"
 )
 
-type deletionRun struct {
-	Result issueapp.DeleteRowsResult
-	Err    error
-}
-type deletionExecution struct {
-	issueriver.DeleteRowsUseCase
-	mu   sync.Mutex
-	runs []deletionRun
-}
-
-func (o *deletionExecution) Execute(ctx context.Context, scope string, id uuid.UUID, at time.Time, by uuid.UUID) (issueapp.DeleteRowsResult, error) {
-	r, err := o.DeleteRowsUseCase.Execute(ctx, scope, id, at, by)
-	o.mu.Lock()
-	o.runs = append(o.runs, deletionRun{r, err})
-	o.mu.Unlock()
-	return r, err
-}
-func (o *deletionExecution) snapshot() []deletionRun {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	return append([]deletionRun(nil), o.runs...)
-}
-
 type deletionTxObservation struct{ Inside, Outside error }
+
+// deletionTransactions observes the deletion job's transactions: how many
+// rows those that committed deleted, as the steps count them (observed), and
+// each failure, as the batch had it and as the transaction gave it.
 type deletionTransactions struct {
 	shared.TxManager
-	mu     sync.Mutex
-	errors []deletionTxObservation
+	mu             sync.Mutex
+	written, total int
+	errors         []deletionTxObservation
 }
 
 func (o *deletionTransactions) WithinTx(ctx context.Context, fn func(context.Context) error) error {
 	var inside error
 	err := o.TxManager.WithinTx(ctx, func(ctx context.Context) error { inside = fn(ctx); return inside })
+	o.mu.Lock()
+	defer o.mu.Unlock()
 	if err != nil {
-		o.mu.Lock()
 		o.errors = append(o.errors, deletionTxObservation{inside, err})
-		o.mu.Unlock()
+	} else {
+		o.total += o.written
 	}
+	o.written = 0
 	return err
+}
+
+// observed is step, its batches' written rows noted for the transaction they
+// run in. One job runs at a time.
+func (o *deletionTransactions) observed(step rowdeletion.Step) rowdeletion.Step {
+	return rowdeletion.Step{Table: step.Table, Delete: func(ctx context.Context, b rowdeletion.Batch) (rowdeletion.Progress, error) {
+		progress, err := step.Delete(ctx, b)
+		o.mu.Lock()
+		defer o.mu.Unlock()
+		o.written = progress.Written
+		return progress, err
+	}}
+}
+
+// committed is how many rows the job's committed transactions deleted.
+func (o *deletionTransactions) committed() int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.total
 }
 func (o *deletionTransactions) failures() []deletionTxObservation {
 	o.mu.Lock()
@@ -74,10 +79,9 @@ func (o *deletionTransactions) failures() []deletionTxObservation {
 }
 
 type deletionLifecycle struct {
-	w         issueWorld
-	execution *deletionExecution
-	tx        *deletionTransactions
-	logs      *lockedBuffer
+	w    issueWorld
+	tx   *deletionTransactions
+	logs *lockedBuffer
 }
 
 // Only the unstarted Runner is replaced. HTTP, authentication, request gates,
@@ -105,18 +109,24 @@ func newDeletionLifecycle(t *testing.T, configure func(*config.Config), runtimeN
 		}
 	})
 	cfg := testConfig(t, db, false)
-	cfg.Issue.DeleteBatch = 1
-	cfg.Issue.DeleteBudget = time.Second
+	// The other modules' deletions keep the ordinary batch and budget.
+	others := cfg
+	cfg.Cleanup.DeleteBatch = 1
+	cfg.Cleanup.DeleteBudget = time.Second
 	configure(&cfg)
 	logs := &lockedBuffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
 	a := buildAppLogging(t, cfg, migrations.FS(), logger)
 	tx := &deletionTransactions{TxManager: newTransactions(a.pool, cfg.Database).jobs}
-	store := issuepg.New(a.pool)
-	uc := issueapp.NewDeleteRows(issueapp.DeleteRowsDeps{Rows: store, Relations: issueapp.NewRelationDeletions(store, issueProjects{projects: project.Provide(a.pool, nil).IssueProjects}), Remaining: store, Tx: tx, RuntimeNow: runtimeNow, Batch: cfg.Issue.DeleteBatch, Budget: cfg.Issue.DeleteBudget})
-	execution := &deletionExecution{DeleteRowsUseCase: uc}
-	definitions := slices.Concat([]jobs.Job{issueriver.DeleteRowsJob(execution, cfg.Issue.DeleteBudget), assetDeletionJobForTest(a.pool, cfg)}, planningDeletionJobsForTest(a.pool, cfg),
-		notificationJobsForTest(a.pool, cfg), navigationDeletionJobsForTest(a.pool, cfg))
+	steps := issueDeletionSteps(a.pool)
+	for _, scope := range steps {
+		for n, step := range scope {
+			scope[n] = tx.observed(step)
+		}
+	}
+	worker := &rowdeletion.Worker[issueriver.DeleteRowsArgs]{Runner: rowdeletion.NewRunner(tx, runtimeNow, cfg.Cleanup.DeleteBatch, cfg.Cleanup.DeleteBudget), Steps: steps}
+	definitions := slices.Concat([]jobs.Job{{Worker: jobs.Register(worker)}, assetDeletionJobForTest(a.pool, cfg)}, planningDeletionJobsForTest(a.pool, others),
+		notificationJobsForTest(a.pool, others), navigationDeletionJobsForTest(a.pool, others))
 	if extra != nil {
 		definitions = append(definitions, extra(a.pool)...)
 	}
@@ -129,7 +139,15 @@ func newDeletionLifecycle(t *testing.T, configure func(*config.Config), runtimeN
 	// pool belongs to app.close; Stop is only valid on the replacement we start.
 	a.jobs = runner
 	w := prepareIssueWorld(t, issueWorld{contract: apitest.Load(t), base: runBuiltApp(t, a), pool: pool, tokens: map[string]string{}, ids: map[string]uuid.UUID{}})
-	return deletionLifecycle{w, execution, tx, logs}
+	return deletionLifecycle{w, tx, logs}
+}
+
+// issueDeletionSteps are the issue module's deletion steps over pool, as
+// issue.New makes them.
+func issueDeletionSteps(pool *pgxpool.Pool) rowdeletion.Steps {
+	store := issuepg.New(pool)
+	relations := issueapp.NewRelationDeletions(store, issueProjects{projects: project.Provide(pool, nil).IssueProjects})
+	return rowdeletion.Steps{rowdeletion.ProjectScope: store.ProjectDeletion(relations), issueriver.WorkspaceDraftsScope: store.WorkspaceDraftDeletion()}
 }
 
 func setDeletionControl(t testing.TB, pool *pgxpool.Pool, insert, retry bool) {

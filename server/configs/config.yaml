@@ -144,12 +144,17 @@ workspace:
 instance:
   source_url: "https://github.com/open-nerve/NerveProject/tree/{commit}"
 
-# Physical deletion of rows whose soft-deletion retention has elapsed.
+# 后台的删除：已删除的项目与工作区名下的行的软删，软删满期的行的物理删除，过期记录的删除
 cleanup:
   # 软删的行与文件留多久，之后不可恢复地删掉。至少 1h5m：删除之前签出的文件地址最长活这么久，更短时 nerve serve 启动即失败
   purge_after: 1440h
   purge_interval: 24h
   purge_batch: 1000
+  # 已删除的项目与工作区名下的行（工作项一侧、迭代与模块、通知、视图与收藏等）由各模块的 <模块>.delete_rows 按批软删：每批一个事务、
+  # 至多 delete_batch 行，每次运行至多 delete_budget 后由 River 稍后续跑。这个预算至多 4m：一次运行连同收尾的 5 秒短于 5 分钟，
+  # 进程被强杀时 River 才在 5 分钟后就收回它
+  delete_batch: 1000
+  delete_budget: 45s
   # 删除过了保留期的记录（Webhook 的投递记录，webhook.log_retention；接口调用日志，audit.retention）的周期任务 cleanup.expire_logs：
   # 启动时与此后每 expire_logs_interval 运行一次（至少 1s），每批至多 expire_logs_batch 行（1–10000），每次运行至多 expire_logs_budget（至多 4m）
   expire_logs_interval: 1h
@@ -159,10 +164,6 @@ cleanup:
 # 工作项一侧的写（M4 设计 3.5、11.11）
 issue:
   trim_versions_interval: 24h
-  # 已删除项目的工作项按批软删，每次运行至多 delete_budget 后由 River 稍后续跑。这个预算（下面三节的同名键也是）至多 4m：
-  # 一次运行连同收尾的 5 秒短于 5 分钟，进程被强杀时 River 才在 5 分钟后就收回它
-  delete_batch: 1000
-  delete_budget: 45s
   auto_archive_interval: 24h
   # 按项目的写闸门：本进程里同一个项目上同时持有数据库连接的工作项写至多 per_project 个；
   # 其余的写不持连接地排队，至多 max_queue 个，各等至多 max_wait。超出时 503 server_busy，带 Retry-After
@@ -171,24 +172,9 @@ issue:
     max_wait: 2s
     max_queue: 64
 
-# 迭代与模块的维护（M6 P1、P2 spec 2.4，P3b spec 2.5）：已删除项目的迭代、模块、模块成员、模块链接与两页的个人偏好按批软删，每批一个事务，
-# 每次运行至多 delete_budget 后由 River 稍后续跑；
 # 冻结已结束迭代的进度的周期任务在启动时与此后每 freeze_interval 运行一次（M6 P4 spec 2.5），至少 1s
 planning:
-  delete_batch: 1000
-  delete_budget: 45s
   freeze_interval: 1h
-
-# 通知的维护（M7 P1b spec 2.8）：已删除项目的通知等它的工作项删完后按批软删，每批一个事务，每次运行至多 delete_budget 后由 River 稍后续跑
-notification:
-  delete_batch: 1000
-  delete_budget: 45s
-
-# 视图的维护（M7 P3b spec 2.7）：已删除项目的视图与已删除工作区自己的视图（不属于项目的）按批软删，不等工作项，每批一个事务，
-# 每次运行至多 delete_budget 后由 River 稍后续跑
-navigation:
-  delete_batch: 1000
-  delete_budget: 45s
 
 files:
   # 运行时期限，不使用业务时间偏移。测试覆盖可显式缩短，默认不变

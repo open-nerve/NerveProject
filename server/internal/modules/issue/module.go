@@ -29,10 +29,12 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/content"
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres"
+	riveradapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
@@ -185,9 +187,8 @@ type Deps struct {
 	ArchivePolicies      app.ArchivePolicies
 	AutoArchiveInterval  time.Duration
 	TrimVersionsInterval time.Duration
-	DeleteBatch          int
-	DeleteBudget         time.Duration
-	RuntimeNow           func() time.Time
+	// Deletions run the module's deletion job, as every module's.
+	Deletions *rowdeletion.Runner
 	// ReadTx supplies independent, read-only repeatable-read transactions for
 	// issue details and lists. The first target read, authorization, directories
 	// and list queries must all use its context; never call such a list from
@@ -216,8 +217,7 @@ type Deps struct {
 // Module is the wired issue module.
 type Module struct {
 	assets               *app.AssetAccess
-	deleteRows           *app.DeleteRows
-	deleteBudget         time.Duration
+	deleteRows           *rowdeletion.Worker[riveradapter.DeleteRowsArgs]
 	uc                   httpadapter.UseCases
 	trimVersions         *app.TrimVersions
 	trimVersionsInterval time.Duration
@@ -247,9 +247,12 @@ func New(d Deps) *Module {
 	update := app.NewIssueUpdate(app.IssueUpdateDeps{Events: d.Events,
 		Locks: locks, Issues: store, States: d.Projects, Labels: d.Projects, Members: d.Projects, Planning: d.Planning, Profiles: d.Profiles, Sanitizer: sanitizer, ContentBindings: d.ContentBindings,
 	})
-	removal := app.NewIssueRemoval(app.IssueRemovalDeps{Events: d.Events, Rows: store, Relations: app.NewRelationDeletions(store, d.Projects)})
+	relations := app.NewRelationDeletions(store, d.Projects)
+	removal := app.NewIssueRemoval(app.IssueRemovalDeps{Events: d.Events, Rows: store, Relations: relations})
 	return &Module{
-		assets: assetAccess, deleteRows: app.NewDeleteRows(app.DeleteRowsDeps{Rows: store, Relations: app.NewRelationDeletions(store, d.Projects), Remaining: store, Tx: d.JobTx, RuntimeNow: d.RuntimeNow, Batch: d.DeleteBatch, Budget: d.DeleteBudget}), deleteBudget: d.DeleteBudget,
+		assets: assetAccess,
+		deleteRows: &rowdeletion.Worker[riveradapter.DeleteRowsArgs]{Runner: d.Deletions, Steps: rowdeletion.Steps{
+			rowdeletion.ProjectScope: store.ProjectDeletion(relations), riveradapter.WorkspaceDraftsScope: store.WorkspaceDraftDeletion()}},
 		trimVersions: app.NewTrimVersions(app.TrimVersionsDeps{Projects: d.Projects, Gate: d.Projects, Rows: store, Tx: d.JobTx}), trimVersionsInterval: d.TrimVersionsInterval,
 		crawlLink: app.NewCrawlLink(app.CrawlLinkDeps{Crawler: d.LinkCrawler, Links: store}), autoArchive: app.NewAutoArchive(app.AutoArchiveDeps{Policies: d.ArchivePolicies, Projects: d.Projects, States: d.Projects, Planning: d.Planning, Issues: store, Tx: d.JobTx, Clock: d.Clock, Events: d.BatchEvents}), autoArchiveInterval: d.AutoArchiveInterval,
 		planningTransfer: app.NewCycleTransfers(store, d.BatchEvents),

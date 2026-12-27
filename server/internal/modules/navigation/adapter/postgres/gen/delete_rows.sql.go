@@ -25,7 +25,7 @@ RETURNING t.id
 type DeleteProjectFavoritesParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -37,7 +37,7 @@ func (q *Queries) DeleteProjectFavorites(ctx context.Context, arg DeleteProjectF
 	rows, err := q.db.Query(ctx, deleteProjectFavorites,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -72,7 +72,7 @@ RETURNING t.id
 type DeleteProjectRecentVisitsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -85,7 +85,7 @@ func (q *Queries) DeleteProjectRecentVisits(ctx context.Context, arg DeleteProje
 	rows, err := q.db.Query(ctx, deleteProjectRecentVisits,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -120,7 +120,7 @@ RETURNING t.id
 type DeleteProjectViewsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -133,7 +133,7 @@ func (q *Queries) DeleteProjectViews(ctx context.Context, arg DeleteProjectViews
 	rows, err := q.db.Query(ctx, deleteProjectViews,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -167,11 +167,11 @@ RETURNING t.id
 `
 
 type DeleteWorkspaceFavoriteFoldersParams struct {
-	At          time.Time
-	DeletedBy   uuid.UUID
-	WorkspaceID uuid.UUID
-	After       uuid.UUID
-	Batch       int32
+	At        time.Time
+	DeletedBy uuid.UUID
+	ParentID  uuid.UUID
+	After     uuid.UUID
+	Batch     int32
 }
 
 // DeleteProjectFavorites' batch, of a deleted workspace's folders: the first of its own favorites, those without a
@@ -180,7 +180,7 @@ func (q *Queries) DeleteWorkspaceFavoriteFolders(ctx context.Context, arg Delete
 	rows, err := q.db.Query(ctx, deleteWorkspaceFavoriteFolders,
 		arg.At,
 		arg.DeletedBy,
-		arg.WorkspaceID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -214,11 +214,11 @@ RETURNING t.id
 `
 
 type DeleteWorkspaceFavoriteItemsParams struct {
-	At          time.Time
-	DeletedBy   uuid.UUID
-	WorkspaceID uuid.UUID
-	After       uuid.UUID
-	Batch       int32
+	At        time.Time
+	DeletedBy uuid.UUID
+	ParentID  uuid.UUID
+	After     uuid.UUID
+	Batch     int32
 }
 
 // DeleteProjectFavorites' batch, of a deleted workspace's own favorites that are no folders (its views'), after its
@@ -227,7 +227,7 @@ func (q *Queries) DeleteWorkspaceFavoriteItems(ctx context.Context, arg DeleteWo
 	rows, err := q.db.Query(ctx, deleteWorkspaceFavoriteItems,
 		arg.At,
 		arg.DeletedBy,
-		arg.WorkspaceID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -260,11 +260,11 @@ RETURNING t.id
 `
 
 type DeleteWorkspaceViewsParams struct {
-	At          time.Time
-	DeletedBy   uuid.UUID
-	WorkspaceID uuid.UUID
-	After       uuid.UUID
-	Batch       int32
+	At        time.Time
+	DeletedBy uuid.UUID
+	ParentID  uuid.UUID
+	After     uuid.UUID
+	Batch     int32
 }
 
 // DeleteProjectViews' batch, of a deleted workspace's own views, those without a project: its projects' views are
@@ -273,7 +273,7 @@ func (q *Queries) DeleteWorkspaceViews(ctx context.Context, arg DeleteWorkspaceV
 	rows, err := q.db.Query(ctx, deleteWorkspaceViews,
 		arg.At,
 		arg.DeletedBy,
-		arg.WorkspaceID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)

@@ -16,11 +16,11 @@ import (
 // scalePlanningTables are the deletion scale's planning rows (M6 P8 spec
 // 2.8) and the job that deletes each. A project's eight cycles and six
 // modules, each module with three members and two links, go by
-// planning.delete_rows (planning/app/delete_rows.go, DeletionRowSteps). Its
+// planning.delete_rows (planning/adapter/postgres/delete_rows.go). Its
 // work items' memberships, each work item in one cycle and two modules, are
 // the issue module's rows: cycle_issues and module_issues go by
-// issue.delete_rows, with the work items' other rows (issue/app/
-// delete_rows.go, DeletionRowSteps; M6 P3a spec 2.5). A table has Rows rows
+// issue.delete_rows, with the work items' other rows (issue/adapter/
+// postgres/delete_rows.go; M6 P3a spec 2.5). A table has Rows rows
 // in each project, or PerParent for each of its work items; PerParent is
 // each parent's fan-out.
 var scalePlanningTables = []struct {

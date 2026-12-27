@@ -14,7 +14,7 @@ type LinkCrawler = app.LinkCrawler
 // deleted project's planning rows, and the scheduled freeze of the cycles
 // that have ended.
 func (m *Module) Jobs() []jobs.Job {
-	return []jobs.Job{riveradapter.CrawlLinkJob(m.crawlLink), riveradapter.DeleteRowsJob(m.deleteRows, m.deleteBudget),
+	return []jobs.Job{riveradapter.CrawlLinkJob(m.crawlLink), {Worker: jobs.Register(m.deleteRows)},
 		riveradapter.FreezeCyclesJob(m.freezeCycles, m.freezeInterval)}
 }
 

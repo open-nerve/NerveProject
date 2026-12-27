@@ -161,7 +161,7 @@ func TestNewAppDeleteRowsJobRuns(t *testing.T) {
 	t.Parallel()
 	var retention time.Duration
 	w := newIssueWorldWith(t, func(cfg *config.Config) {
-		cfg.Issue.DeleteBatch = 1
+		cfg.Cleanup.DeleteBatch = 1
 		retention = cfg.Cleanup.PurgeAfter
 	})
 	item := w.newWorkItem(t)

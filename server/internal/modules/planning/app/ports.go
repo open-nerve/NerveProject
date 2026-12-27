@@ -1,3 +1,5 @@
+// Package app holds the planning module's use cases and the ports they need
+// (M6 design 6).
 package app
 
 import (

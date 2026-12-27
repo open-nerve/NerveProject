@@ -37,7 +37,7 @@ func TestNewAppNotificationJobCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	definitions := notification.New(notification.Deps{Pool: pool, DeleteBatch: 1000, DeleteBudget: 45 * time.Second, RuntimeNow: time.Now,
+	definitions := notification.New(notification.Deps{Pool: pool, Deletions: newDeletions(newTransactions(pool, testDatabaseConfig), testCleanupConfig),
 		Logger: slog.New(slog.DiscardHandler)}).Jobs()
 	if len(definitions) != 2 || slices.ContainsFunc(definitions, func(j jobs.Job) bool { return j.Worker == nil || j.Periodic != nil }) {
 		t.Fatalf("notification jobs=%+v; want the fan-out's and the deletion's workers alone", definitions)

@@ -39,6 +39,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -182,15 +183,13 @@ type Deps struct {
 	// LinkCrawler is the link-preview crawler every module that has links
 	// shares, adapted by bootstrap (R12).
 	LinkCrawler app.LinkCrawler
-	// JobTx runs the deletion job's and the freeze job's short
-	// transactions: each lock wait at most database.lock_timeout, no write
-	// gate, and a lock failure kept as PostgreSQL's, which fails the job's
-	// attempt (bootstrap/transactions.go).
+	// JobTx runs the freeze job's short transactions: each lock wait at
+	// most database.lock_timeout, no write gate, and a lock failure kept as
+	// PostgreSQL's, which fails the job's attempt
+	// (bootstrap/transactions.go).
 	JobTx shared.TxManager
-	// RuntimeNow is the monotonic clock of the deletion job's budget.
-	RuntimeNow   func() time.Time
-	DeleteBatch  int
-	DeleteBudget time.Duration
+	// Deletions run the module's deletion job, as every module's.
+	Deletions *rowdeletion.Runner
 	// FreezeInterval is the freeze job's: it runs when the server starts,
 	// then every FreezeInterval (planning.freeze_interval).
 	FreezeInterval time.Duration
@@ -200,8 +199,7 @@ type Deps struct {
 type Module struct {
 	uc              httpadapter.UseCases
 	crawlLink       *app.CrawlLink
-	deleteRows      *app.DeleteRows
-	deleteBudget    time.Duration
+	deleteRows      *rowdeletion.Worker[riveradapter.DeleteRowsArgs]
 	freezeCycles    *app.FreezeCycles
 	freezeInterval  time.Duration
 	webhookRenderer httpadapter.WebhookRenderer
@@ -250,9 +248,9 @@ func New(d Deps) *Module {
 			GetModulePreferences:    app.NewGetModulePreferences(pageReads),
 			UpdateModulePreferences: app.NewUpdateModulePreferences(pageWrites),
 		},
-		crawlLink:    app.NewCrawlLink(app.CrawlLinkDeps{Crawler: d.LinkCrawler, Links: store}),
-		deleteRows:   app.NewDeleteRows(app.DeleteRowsDeps{Rows: store, Tx: d.JobTx, RuntimeNow: d.RuntimeNow, Batch: d.DeleteBatch, Budget: d.DeleteBudget}),
-		deleteBudget: d.DeleteBudget,
+		crawlLink: app.NewCrawlLink(app.CrawlLinkDeps{Crawler: d.LinkCrawler, Links: store}),
+		deleteRows: &rowdeletion.Worker[riveradapter.DeleteRowsArgs]{Runner: d.Deletions,
+			Steps: rowdeletion.Steps{rowdeletion.ProjectScope: store.ProjectDeletion()}},
 		freezeCycles: app.NewFreezeCycles(app.FreezeCyclesDeps{Projects: d.Projects, Groups: d.Projects, Cycles: store, Stats: d.IssueStats,
 			Tx: d.JobTx, Clock: d.Clock}),
 		freezeInterval: d.FreezeInterval,

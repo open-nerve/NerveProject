@@ -71,7 +71,7 @@ func TestCreatingAWorkItemStampsItsRows(t *testing.T) {
 
 // testIssueConfig is the work-item side's configuration of the tests'
 // apps: the write gate's defaults.
-var testIssueConfig = config.IssueConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second, AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 2, MaxWait: 2 * time.Second, MaxQueue: 64}}
+var testIssueConfig = config.IssueConfig{AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 2, MaxWait: 2 * time.Second, MaxQueue: 64}}
 
 // newIssueRoute is the issue module (issue.New) on pool, with tx its
 // transactions, the write gate of testIssueConfig, the Authorizer on pool
@@ -109,7 +109,7 @@ func newIssueModuleWithConfig(t *testing.T, pool *pgxpool.Pool, tx shared.TxMana
 	t.Helper()
 	planningPorts := planning.Provide(pool, planningProjects{projects: project.Provide(pool, nil).PlanningProjects})
 	return issue.New(issue.Deps{DraftAssetTransfer: issueDraftAssetTransfer{assets: asset.NewDraftAssetTransfer(asset.Provide(pool), clock, events)}, AttachmentReader: attachmentCounterOn(pool), AttachmentCounter: attachmentCounterOn(pool), AttachmentCatalog: attachmentCounterOn(pool), ContentBindings: issueContentBindings{bindings: asset.NewContentBindings(asset.Provide(pool), clock)}, DraftAssets: issueDraftAssets{assets: asset.Provide(pool).DraftAssets}, Events: events, BatchEvents: events, Pool: pool, Tx: tx, JobTx: newTransactions(pool, cfg.Database).jobs, ArchivePolicies: project.Provide(pool, nil).ArchivePolicies, AutoArchiveInterval: cfg.Issue.AutoArchiveInterval, TrimVersionsInterval: cfg.Issue.TrimVersionsInterval,
-		DeleteBatch: cfg.Issue.DeleteBatch, DeleteBudget: cfg.Issue.DeleteBudget, RuntimeNow: time.Now,
+		Deletions: newDeletions(newTransactions(pool, cfg.Database), cfg.Cleanup),
 		ReadTx:    postgres.NewTxManager(pool, cfg.Database.CommitTimeout, postgres.ReadOnlySnapshot()),
 		WriteGate: gate, Clock: clock,
 		Authorizer: authorizerOn(pool), Projects: issueProjects{projects: project.Provide(pool, nil).IssueProjects},

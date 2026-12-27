@@ -11,6 +11,6 @@ import (
 // project's (M7 P1b spec 2.8); the fan-out of each event's notifications
 // (spec 2.9). The module publishes no event.
 func Subscribers(ports Provided, inserter riveradapter.Inserter) []shared.EventSubscriber {
-	return []shared.EventSubscriber{app.NewForgetDeletedIssue(ports.store), app.NewDeleteRowsOnDeletion(riveradapter.NewRowDeletions(inserter)),
+	return []shared.EventSubscriber{app.NewForgetDeletedIssue(ports.store), shared.OnParentDeletion("notification_delete_rows_on_deletion", riveradapter.EnqueueDeleteRows(inserter)),
 		app.NewNotifyOnIssueEvents(riveradapter.NewFanouts(inserter))}
 }

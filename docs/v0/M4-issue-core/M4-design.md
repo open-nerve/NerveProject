@@ -369,8 +369,8 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 - **删除项目、删除工作区**（决策点 7，负责人裁定 A；P9 起）：
   - **请求的事务**：M3 的连带照旧（项目或工作区的行、成员、显示设置、状态、标签；删除工作区的邀请一步照旧同步，M3 交接第 1 节），然后发布 `project.deleted`（删除项目）或 `workspace.deleted`（删除工作区；`Changes` 是这次锁住、删除的每个项目一项，正是在这个时刻删除的那些，3.19）。`issue` 的订阅者在同一个事务里经只投递的客户端投递任务 `issue.delete_rows{scope, id, at, by}`，`at`、`by` 是请求的时刻和删除者：删除项目投递一个（`scope = project`）；删除工作区为每个这次删除的项目投递一个（`scope = project`），另加一个 `scope = workspace_drafts`（`id` 是工作区，只写 `project_id IS NULL AND workspace_id = $w` 的草稿）。事务回滚，任务也不在。
     - **一个已删除的项目只属于它自己的任务**（聚焦复核 I1）：更早删除的项目（时刻 `t0`）不在 `workspace.deleted` 的项目里，它的行只由它自己的任务写下 `t0` 和它的删除者。第三稿的"删除工作区是一个按 `workspace_id` 的任务"会把这样的项目里任务还没写到的行写成工作区的时刻和删除者（两个任务在 `default` 队列的 10 个 worker 上通常同时运行），打破下面的"一个改变一个时刻"，M3 的 W3（先删项目 Old、再删工作区，断言 Old 的行留着 Old 的删除）在 P9 时过时不过。按项目的任务也让每个任务有界：一个目标规模的项目约 66 万行（下面）。
-  - **任务**（worker 在 `issue/adapter/river`，调 `issue/app/delete_project_rows.go` 的编排，编排经仓储的端口调 `issue/adapter/postgres/delete_rows.go` 的语句；`default` 队列）：按全局顺序逐张表，每张表一个按 `id` 的键集循环，每批一个短事务、一条语句：`UPDATE t SET deleted_at = $at, updated_at = $at, updated_by_id = $by WHERE id IN (SELECT id FROM t WHERE project_id = $p AND deleted_at IS NULL AND id > $after ORDER BY id LIMIT $batch FOR NO KEY UPDATE) RETURNING id`，下一批的 `$after` 是这一批最大的 `id`，直到 0 行；主键的索引直接服务它，不加索引。第三稿的语句没有 `id > $after`，每批都从最小的 `id` 走过前面各批已删除的行：SP4 量到一个项目的 40 万行动态 53.9 秒（每批 7 → 295 ms），键集 1.8 秒（每批约 3 ms，聚焦复核 I2）。关联行另按 `related_issue_id` 匹配另一端在这个项目里的行（R1 第 4 节的陷阱），按 `id` 先锁，另一端的项目更早删除的跳过（3.5"一条关联行属于先删除的那一端"）。带 `deleted_at IS NULL` 所以幂等；重试从每张表第一个未删除的 `id` 重新开始（每次运行一遍扫描）。每批 `issue.delete_batch` 行（默认 1000）。
-    - **时间的预算**：worker 覆盖 River 的 `Timeout()`，取 `issue.delete_budget` 加 5 秒（预算默认 45 秒；River 默认的期限是 1 分钟，`river@v0.47.0/client.go:53`，`platform/jobs` 没有改它）。它在每批之前看已用的时间，预算用完而还有行时返回 `river.JobSnooze(0)`：任务重新排队、立即可取，不算一次尝试（`river@v0.47.0/error.go:31-40`），所以一个大的删除不会耗尽尝试的次数，也不会被期限打断在半批上。真的出错（数据库不可用一类）照 River 默认的重试（25 次，`attempt^4` 秒的退避）。
+  - **任务**（循环、每批的事务与预算由 `platform/rowdeletion` 给各模块一份，`issue/adapter/postgres/delete_rows.go` 按顺序交出每张表的语句；`default` 队列）：按全局顺序逐张表，每张表一个按 `id` 的键集循环，每批一个短事务、一条语句：`UPDATE t SET deleted_at = $at, updated_at = $at, updated_by_id = $by WHERE id IN (SELECT id FROM t WHERE project_id = $p AND deleted_at IS NULL AND id > $after ORDER BY id LIMIT $batch FOR NO KEY UPDATE) RETURNING id`，下一批的 `$after` 是这一批最大的 `id`，直到 0 行；主键的索引直接服务它，不加索引。第三稿的语句没有 `id > $after`，每批都从最小的 `id` 走过前面各批已删除的行：SP4 量到一个项目的 40 万行动态 53.9 秒（每批 7 → 295 ms），键集 1.8 秒（每批约 3 ms，聚焦复核 I2）。关联行另按 `related_issue_id` 匹配另一端在这个项目里的行（R1 第 4 节的陷阱），按 `id` 先锁，另一端的项目更早删除的跳过（3.5"一条关联行属于先删除的那一端"）。带 `deleted_at IS NULL` 所以幂等；重试从每张表第一个未删除的 `id` 重新开始（每次运行一遍扫描）。每批 `cleanup.delete_batch` 行（默认 1000，各模块共用）。
+    - **时间的预算**：worker 覆盖 River 的 `Timeout()`，取 `cleanup.delete_budget` 加 5 秒（预算默认 45 秒；River 默认的期限是 1 分钟，`river@v0.47.0/client.go:53`，`platform/jobs` 没有改它）。它在每批之前看已用的时间，预算用完时返回 `river.JobSnooze(0)`：任务重新排队、立即可取，不算一次尝试（`river@v0.47.0/error.go:31-40`），所以一个大的删除不会耗尽尝试的次数，也不会被期限打断在半批上。真的出错（数据库不可用一类）照 River 默认的重试（25 次，`attempt^4` 秒的退避）。
     - **规模**：键集之下每 1000 行约 3 ms（SP4），一个目标规模的项目的任务在一次运行里做完。P9 的量测是一条通过线：五个目标规模的项目的工作区，每个任务都在一次运行里做完（没有 snooze、没有重试），每个任务的耗时记进 spec。
   - **一个改变一个时刻仍成立**：每一行写的是删除它的那次请求的时刻和删除者，与同步的连带写下的相同，只是晚一些写：每个项目的行只由它自己的任务写；跨项目的关联行属于先删除的那一端，活的删除工作项和别的任务都跳过它（3.5）；请求先锁项目、再读时刻（3.5 重新推过），所以没有一行的时刻倒退。交错 24、25 断言每一行写下的是谁的删除。
   - **窗口期间的读写**：请求提交之后、任务做完之前，工作项一侧的行还是"活的"，但它们的项目已删除。每个读写都经项目的门（`ProjectGate`、`access` 的 `ProjectFacts` 都带 `deleted_at IS NULL`，`server/internal/modules/project/adapter/postgres/queries/access.sql:1-8`）或可读的项目的目录（`VisibleProjects` 只列未删除的项目），所以这些行对每个读写都等于不存在，**答案与任务做完之后相同**：按 id 的读和写（预检 404）、按编号取（只认未删除的项目的标识）、搜索和个人主页（`VisibleProjects`）、项目的列表（项目 404）、别的项目里的关联列表（对方看不到）、从别的项目加关联（422）和删除指向它的关联（404），删除别的项目里的工作项不写它与这里的工作项之间的关联行（3.5，交错 24）、草稿（草稿的读按这个工作区未删除的项目过滤：`project_id` 为空或在 `DraftProjects.UndeletedIDs` 给出的未删除项目里，否则当作不存在）、游标（每次按请求重新施加可见性，8.6）。动态里引用这些工作项的行按 3.13 的规则判定，那条规则本来就不看 `deleted_at`，任务前后答案相同。9.3 的"窗口"测试逐条核对：在任务跑之前和之后各问一次，答案相同。
@@ -1285,7 +1285,7 @@ M4 不加新的桶：需要登录的操作按凭证计数（`authenticated`，`s
 | `platform/clock` | `Offset{Base, Offset}`（3.20） | 只有标准库 |
 | `platform/outbound` | 新：防 SSRF 的 HTTP 客户端（6.8） | 标准库 |
 | `platform/gate` | 新：带 `context` 的按键的信号量（`Keyed[K comparable]`：每个键至多 K 个持有者、等待者至多若干个、等待有上限），工作项的写闸门用它（3.5，架构问题 11，P1b） | 标准库 |
-| `platform/config` | `jobs.default_workers`、`jobs.periodic_workers`；`clock.offset`（只在 `env = test`）；`outbound.allow_cidrs`（只在 `env = test`）；`issue.auto_archive_interval`、`issue.trim_versions_interval`、`issue.delete_batch`、`issue.delete_budget`；`issue.write_gate.per_project`、`issue.write_gate.max_wait`、`issue.write_gate.max_queue`、`database.lock_timeout`（3.5）；`cleanup.purge_after`、`cleanup.purge_interval`、`cleanup.purge_batch` | — |
+| `platform/config` | `jobs.default_workers`、`jobs.periodic_workers`；`clock.offset`（只在 `env = test`）；`outbound.allow_cidrs`（只在 `env = test`）；`issue.auto_archive_interval`、`issue.trim_versions_interval`；`issue.write_gate.per_project`、`issue.write_gate.max_wait`、`issue.write_gate.max_queue`、`database.lock_timeout`（3.5）；`cleanup.purge_after`、`cleanup.purge_interval`、`cleanup.purge_batch`、`cleanup.delete_batch`、`cleanup.delete_budget` | — |
 | `platform/httpserver/bodyshape` 与 `tools/bodyshapegen` | `FormatDate` 的检查器（`shared.Date` 的规格）；字段错误的路径按下标的数值排序；不限类型的节点检查数的范围；代价测试加上字符串的数组（M2 交接第 4 节，P2） | — |
 | `bootstrap` | 接线（6.6）；`events.go`（分发器，3.19）；`jobs.go`（投递端口的接合：`postgres.Tx` 加只投递的客户端的 `InsertTx`；建工作的客户端时核对各模块 `EnqueuedKinds()` 的种类都有 worker）；`gate.go`（`platform/gate` 接成 `issue` 的 `WriteGate`；给 `issue` 的写用例一个带 `LockTimeout` 的 `TxManager`，并把它的 `postgres.LockNotAvailable` 换成 `shared.ServerBusy`：闸门的 503 和锁的期限的 503 都在这一个文件里，3.5）；`purge.go`（一个清理任务，3.21）；`ports.go` 的转换；测试：操作名的完整性、权限矩阵、交错、取锁的形状、清理的目录 | 全部 |
 | `internal/archtest` | `issue` 在现有规则下检查；组合测试：命令行的组合不到达 `issue.New`、River 的 `InsertTx`（P1–P8 它为 `project.NewCascade` 拿 `issue.Provide` 交出的 `IssueCascade`，6.6） | — |
@@ -1329,15 +1329,15 @@ modules/issue/
     comments.go  reactions.go  activities.go  description_versions.go
     drafts.go               list、create、get、update、delete；publish_draft.go
     cascade.go              project 的 IssueCascade 的实现：StateInUse、DetachLabel（P1–P8 另有 DeleteProjectIssues、DeleteWorkspaceIssues，3.3）
-    delete_project_rows.go 共享rowSteps/键集短批扫描；delete_rows.go负责项目/workspace_drafts任务与运行预算，每批JobTx；关系归属另由relation_deletions.go先锁后判，SQL在adapter/postgres
+    relation_deletions.go   一条关联行归先删除的那一端，先锁后判；其余表的分批删除不经app：语句与表的顺序在adapter/postgres，循环与预算在platform/rowdeletion
     auto_archive.go         自动归档（3.8）；trim_versions.go（3.14）
-    crawl_on_link_change.go 链接的订阅者；delete_rows_on_deletion.go 删除的订阅者（3.19）
+    crawl_on_link_change.go 链接的订阅者
     purge.go                本模块的 Purger（3.21）
   adapter/
     content/                HTMLSanitizer 的实现；bluemonday 的唯一放行表、非空元素的自闭合改成对、`</br>` 改成 `<br>`、没闭合的格式标签与表格、链接的上限、顺着标签取文字（块之间有分隔）、提及与图片；描述和评论共用（3.7、3.12）
     postgres/               仓储；queries/*.sql（按表、按用例分文件，列表引擎三个文件）；gen/（sqlc）；delete_rows.go：删除的任务每张表的一批（`queries/delete_rows.sql`，键集），清理的批同一种写法
     http/                   handler，按资源分文件；原query深拷贝后交domain/list_query.go解析，三形状typed映射；gen/
-    river/                  任务的参数和 worker：crawl_link、delete_rows（default 队列）、auto_archive、trim_versions（periodic 队列）；LinkCrawls、RowDeletions 的实现（经投递端口）
+    river/                  任务的参数和 worker：crawl_link、delete_rows（default 队列）、auto_archive、trim_versions（periodic 队列）；LinkCrawls 的实现与 EnqueueDeleteRows（`shared.OnParentDeletion` 的订阅者交给它，3.19；经投递端口）
     crawler/                抓取：经 platform/outbound 取页面和图标、解析 title 和 link（3.11）
   module.go                 Provide(pool)（IssueCascade、IssueListSettings、Purger）；New(Deps)；Register；Actions()；EventTypes()；Subscribers()；Jobs()；EnqueuedKinds()
 ```

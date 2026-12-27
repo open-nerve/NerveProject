@@ -144,7 +144,7 @@ users ─────── cycles.owned_by_id、modules.lead_id                
 软删除与清理：
 - 删迭代/模块：软删本行，在同一事务发布 `planning.cycle_deleted` / `planning.module_deleted`；`issue` 订阅，软删归属并写动态（§3.3）。
 - 删工作项：`issue` 在 `issueRowSteps` 里软删本模块的两张归属表。
-- 删项目、工作区：`planning` 订阅 `project.deleted`/`workspace.deleted`，在原事务投递 `planning.delete_rows`（沿用请求的 At/By，先例 `issue/app/delete_rows_on_deletion.go`）；父范围立即隐藏。
+- 删项目、工作区：`planning` 订阅 `project.deleted`/`workspace.deleted`，在原事务投递 `planning.delete_rows`（沿用请求的 At/By，各模块同一份 `shared.OnParentDeletion` 与 `platform/rowdeletion`）；父范围立即隐藏。
 - 60 天物理清理：`planning` 加入 `cleanup.purge_deleted` 的模块顺序（asset → issue → planning → project → workspace → identity），每条语句有界并合 `TestPurgeScale` 的三种形状（M5-M6-03）；`purge_catalog_test` 的表数、删除目录守卫、`furnishIssueRows` 随每张表同步扩展。
 
 ## 5. 接口

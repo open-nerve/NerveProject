@@ -9,7 +9,7 @@ import (
 // and the recent visits of a deleted project, or of a deleted workspace's
 // own (P3d spec 2.6).
 func (m *Module) Jobs() []jobs.Job {
-	return []jobs.Job{riveradapter.DeleteRowsJob(m.deleteRows, m.deleteBudget)}
+	return []jobs.Job{{Worker: jobs.Register(m.deleteRows)}}
 }
 
 // EnqueuedKinds declares kinds that require a registered request-driven

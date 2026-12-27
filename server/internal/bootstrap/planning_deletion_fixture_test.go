@@ -155,7 +155,7 @@ func TestNewAppPlanningJobCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	module := planning.New(planning.Deps{Pool: pool, DeleteBatch: 1000, DeleteBudget: 45 * time.Second, FreezeInterval: 7 * time.Second, RuntimeNow: time.Now})
+	module := planning.New(planning.Deps{Pool: pool, Deletions: newDeletions(newTransactions(pool, testDatabaseConfig), testCleanupConfig), FreezeInterval: 7 * time.Second})
 	definitions := module.Jobs()
 	requests := slices.DeleteFunc(slices.Clone(definitions), func(j jobs.Job) bool { return j.Periodic != nil })
 	if len(definitions) != 3 || len(requests) != 2 || slices.ContainsFunc(definitions, func(j jobs.Job) bool { return j.Worker == nil }) {
@@ -182,6 +182,6 @@ func TestNewAppPlanningJobCatalog(t *testing.T) {
 // app's: the deletion events it publishes enqueue planning.delete_rows too.
 // Its periodic freeze is not among them.
 func planningDeletionJobsForTest(pool *pgxpool.Pool, cfg config.Config) []jobs.Job {
-	return slices.DeleteFunc(planning.New(planning.Deps{Pool: pool, JobTx: newTransactions(pool, cfg.Database).jobs, RuntimeNow: time.Now,
-		DeleteBatch: cfg.Planning.DeleteBatch, DeleteBudget: cfg.Planning.DeleteBudget}).Jobs(), func(j jobs.Job) bool { return j.Periodic != nil })
+	return slices.DeleteFunc(planning.New(planning.Deps{Pool: pool, JobTx: newTransactions(pool, cfg.Database).jobs,
+		Deletions: newDeletions(newTransactions(pool, cfg.Database), cfg.Cleanup)}).Jobs(), func(j jobs.Job) bool { return j.Periodic != nil })
 }
