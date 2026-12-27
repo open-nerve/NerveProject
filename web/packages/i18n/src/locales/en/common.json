@@ -420,6 +420,7 @@
     "modules": "Modules",
     "labels": "Labels",
     "label_count": "{count, plural, one {# Label} other {# Labels}}",
+    "select_labels": "Select labels",
     "assignees": "Assignees",
     "assignee": "Assignee",
     "created_by": "Created by",

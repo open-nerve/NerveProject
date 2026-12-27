@@ -420,6 +420,7 @@
     "modules": "模块",
     "labels": "标签",
     "label_count": "{count} 个标签",
+    "select_labels": "选择标签",
     "assignees": "负责人",
     "assignee": "负责人",
     "created_by": "创建者",

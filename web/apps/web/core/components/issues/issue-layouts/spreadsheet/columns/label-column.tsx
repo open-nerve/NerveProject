@@ -9,9 +9,7 @@ import type { IssueChange } from "@nerve/types";
 
 import React from "react";
 import { observer } from "mobx-react";
-// types
-
-// hooks
+import { useTranslation } from "@nerve/i18n";
 // components
 import { IssuePropertyLabels } from "../../properties";
 
@@ -24,7 +22,7 @@ type Props = {
 
 export const SpreadsheetLabelColumn = observer(function SpreadsheetLabelColumn(props: Props) {
   const { issue, onChange, disabled, onClose } = props;
-  // hooks
+  const { t } = useTranslation();
 
   return (
     <div className="h-11 w-full border-b-[0.5px] border-subtle">
@@ -38,7 +36,7 @@ export const SpreadsheetLabelColumn = observer(function SpreadsheetLabelColumn(p
         hideDropdownArrow
         maxRender={1}
         disabled={disabled}
-        placeholderText="Select labels"
+        placeholderText={t("common.select_labels")}
         onClose={onClose}
         noLabelBorder
         fullWidth

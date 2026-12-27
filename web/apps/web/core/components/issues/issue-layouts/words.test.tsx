@@ -12,6 +12,7 @@ import { FilterSubGroupBy } from "./filters/header/display-filters/sub-group-by"
 import { IssuePropertyLabels } from "./properties/labels";
 import { SpreadsheetAssigneeColumn } from "./spreadsheet/columns/assignee-column";
 import { SpreadsheetDueDateColumn } from "./spreadsheet/columns/due-date-column";
+import { SpreadsheetLabelColumn } from "./spreadsheet/columns/label-column";
 import { SpreadsheetStartDateColumn } from "./spreadsheet/columns/start-date-column";
 import { SpreadsheetSubIssueColumn } from "./spreadsheet/columns/sub-issue-column";
 
@@ -73,6 +74,7 @@ it.each<{ of: string; node: ReactNode; en: string; zh: string }>([
     zh: "2 个子工作项",
   },
   { of: "assignees", node: <SpreadsheetAssigneeColumn {...cell} />, en: "Assignees", zh: "负责人" },
+  { of: "labels", node: <SpreadsheetLabelColumn {...cell} />, en: "Select labels", zh: "选择标签" },
   { of: "a start date", node: <SpreadsheetStartDateColumn {...cell} />, en: "Start date", zh: "开始日期" },
   { of: "a due date", node: <SpreadsheetDueDateColumn {...cell} />, en: "Due date", zh: "截止日期" },
   {
