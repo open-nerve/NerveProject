@@ -42,13 +42,7 @@ import { UtilityExtension } from "./utility";
 
 type TArguments = Pick<
   IEditorProps,
-  | "disabledExtensions"
-  | "images"
-  | "getEditorMetaData"
-  | "isTouchDevice"
-  | "mentionHandler"
-  | "showPlaceholderOnEmpty"
-  | "tabIndex"
+  "disabledExtensions" | "images" | "getEditorMetaData" | "mentionHandler" | "showPlaceholderOnEmpty" | "tabIndex"
 > & {
   enableHistory: boolean;
   editable: boolean;
@@ -61,7 +55,6 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     enableHistory,
     images,
     getEditorMetaData,
-    isTouchDevice = false,
     mentionHandler,
     placeholder,
     showPlaceholderOnEmpty,
@@ -121,7 +114,6 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
       disabledExtensions,
       images,
       getEditorMetaData,
-      isTouchDevice,
     }),
   ];
 

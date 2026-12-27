@@ -38,15 +38,12 @@ declare module "@tiptap/core" {
 
 type UtilityExtensionStorage = {
   activeDropbarExtensions: TActiveDropbarExtensions[];
-  isTouchDevice: boolean;
 };
 
-type Props = Pick<IEditorProps, "disabledExtensions" | "getEditorMetaData" | "images"> & {
-  isTouchDevice: boolean;
-};
+type Props = Pick<IEditorProps, "disabledExtensions" | "getEditorMetaData" | "images">;
 
 export const UtilityExtension = (props: Props) => {
-  const { disabledExtensions, images, getEditorMetaData, isTouchDevice } = props;
+  const { disabledExtensions, images, getEditorMetaData } = props;
 
   return Extension.create<Record<string, unknown>, UtilityExtensionStorage>({
     name: CORE_EXTENSIONS.UTILITY,
@@ -70,7 +67,6 @@ export const UtilityExtension = (props: Props) => {
     addStorage() {
       return {
         activeDropbarExtensions: [],
-        isTouchDevice,
       };
     },
 

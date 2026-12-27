@@ -25,11 +25,10 @@ type Props = {
   editor: Editor;
   editorContainerClassName: string;
   id: string;
-  isTouchDevice: boolean;
 };
 
 export function EditorContainer(props: Props) {
-  const { children, displayConfig, editor, editorContainerClassName, id, isTouchDevice } = props;
+  const { children, displayConfig, editor, editorContainerClassName, id } = props;
   const { t } = useTranslation();
   // refs
   const containerRef = useRef<HTMLDivElement>(null);
@@ -103,7 +102,7 @@ export function EditorContainer(props: Props) {
         />
       )}
       <div className="pointer-events-none relative [&>*]:pointer-events-auto">{children}</div>
-      {!isTouchDevice && <LinkContainer editor={editor} containerRef={containerRef} />}
+      <LinkContainer editor={editor} containerRef={containerRef} />
     </div>
   );
 }

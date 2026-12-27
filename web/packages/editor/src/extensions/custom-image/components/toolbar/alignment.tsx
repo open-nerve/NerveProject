@@ -18,13 +18,12 @@ import { IMAGE_ALIGNMENT_OPTIONS } from "../../utils";
 type Props = {
   activeAlignment: TCustomImageAlignment;
   handleChange: (alignment: TCustomImageAlignment) => void;
-  isTouchDevice: boolean;
   toggleToolbarViewStatus: (val: boolean) => void;
 };
 
 export function ImageAlignmentAction(props: Props) {
   const { t } = useTranslation();
-  const { activeAlignment, handleChange, isTouchDevice, toggleToolbarViewStatus } = props;
+  const { activeAlignment, handleChange, toggleToolbarViewStatus } = props;
   // states
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   // refs
@@ -40,7 +39,7 @@ export function ImageAlignmentAction(props: Props) {
 
   return (
     <div ref={dropdownRef} className="relative h-full">
-      <Tooltip disabled={isTouchDevice} tooltipContent={t("editor.image.align")}>
+      <Tooltip tooltipContent={t("editor.image.align")}>
         <button
           type="button"
           aria-label={t("editor.image.align")}
@@ -54,7 +53,7 @@ export function ImageAlignmentAction(props: Props) {
       {isDropdownOpen && (
         <div className="absolute top-full left-1/2 mt-0.5 flex h-7 -translate-x-1/2 items-center gap-2 rounded-sm bg-black/80 px-2">
           {IMAGE_ALIGNMENT_OPTIONS.map((option) => (
-            <Tooltip disabled={isTouchDevice} key={option.value} tooltipContent={t(option.i18n_label)}>
+            <Tooltip key={option.value} tooltipContent={t(option.i18n_label)}>
               <button
                 type="button"
                 aria-label={t(option.i18n_label)}

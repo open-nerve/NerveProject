@@ -32,7 +32,7 @@ describe("the real editor's interactive hosts", () => {
     try {
       await act(async () =>
         root.render(
-          <EditorContainer editor={editor} id="image" displayConfig={{}} editorContainerClassName="" isTouchDevice>
+          <EditorContainer editor={editor} id="image" displayConfig={{}} editorContainerClassName="">
             <EditorContent editor={editor} />
           </EditorContainer>
         )
@@ -162,13 +162,7 @@ describe("the real editor's interactive hosts", () => {
           createElement(
             "form",
             { onSubmit: submit },
-            <EditorContainer
-              editor={editor}
-              id="description"
-              displayConfig={{}}
-              editorContainerClassName=""
-              isTouchDevice
-            >
+            <EditorContainer editor={editor} id="description" displayConfig={{}} editorContainerClassName="">
               <EditorContent editor={editor} />
             </EditorContainer>
           )

@@ -188,10 +188,6 @@ export const Emoji = Node.create<EmojiOptions, ExtendedEmojiStorage>({
   },
 
   addProseMirrorPlugins() {
-    const isTouchDevice = !!this.editor.storage.utility.isTouchDevice;
-    if (isTouchDevice) {
-      return [];
-    }
     return [
       Suggestion({
         editor: this.editor,
