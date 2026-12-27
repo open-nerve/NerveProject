@@ -17,7 +17,7 @@ import (
 )
 
 // TestModulesRunSQLOnlyThroughSQLC holds all of the server's SQL to M2 design
-// 3.14, not only the queries sqlc sees (M3 design 6.5; P1 final review M7):
+// 3.14, not only the queries sqlc sees (M3 design 6.5):
 // outside the gen packages that sqlc writes, production code neither runs a
 // statement of its own nor holds one. TestSQLCSchemaScope sees sqlc's
 // queries only, so a statement run through pgx directly could read another

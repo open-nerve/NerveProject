@@ -93,7 +93,7 @@ func TestApplyTakesOverOnARealChangeOnly(t *testing.T) {
 	}
 }
 
-// Turning a webhook on clears its failures, the moment of the first (M8 P2d spec §2.3, re-107 m7 ①) and the
+// Turning a webhook on clears its failures, the moment of the first (M8 P2d spec §2.3) and the
 // reason it was off, whatever the reason; turning it off leaves no reason and keeps its failures (M8 design 3.6,
 // M8 P2b spec R6).
 func TestApplyTurnsAWebhookOnAndOff(t *testing.T) {
@@ -114,7 +114,7 @@ func TestApplyTurnsAWebhookOnAndOff(t *testing.T) {
 
 // Another admin who changes a webhook that is off because its owner is no admin takes it over and
 // leaves it off for that reason: the reason is why it was turned off, cleared only by turning it on
-// (M8 P2b spec §2.6, re-105 m2). So does a new secret.
+// (M8 P2b spec §2.6). So does a new secret.
 func TestATakeoverLeavesTheReasonItWasOff(t *testing.T) {
 	was := off(aWebhook(), domain.DisabledOwnerNotAdmin, 0)
 	got, ok := was.Apply(domain.Patch{Module: ptr(true)}, another, changed)
@@ -132,8 +132,8 @@ func TestATakeoverLeavesTheReasonItWasOff(t *testing.T) {
 }
 
 // A new secret takes the webhook over and holds the new key id; it turns back on a webhook that was off
-// for its secret, clearing the reason, the failures and the moment of the first (M8 P2d spec §2.3, re-107
-// m7 ①), and leaves on or off any other (M8 design 3.4, M8 P2b spec §2.6, R6).
+// for its secret, clearing the reason, the failures and the moment of the first (M8 P2d spec §2.3), and
+// leaves on or off any other (M8 design 3.4, M8 P2b spec §2.6, R6).
 func TestRegeneratedTurnsOnOnlyAWebhookOffForItsSecret(t *testing.T) {
 	for _, tt := range []struct {
 		name     string
