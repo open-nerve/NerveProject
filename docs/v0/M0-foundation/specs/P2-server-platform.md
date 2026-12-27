@@ -330,7 +330,7 @@ func MigrateStatus(ctx context.Context, cfg config.Config, out io.Writer) error
   | 命令 | 输出 |
   |---|---|
   | `migrate up` | 每个执行的迁移一行 `applied <文件名>`；没有待执行的：`no pending migrations` |
-  | `migrate down` | `rolled back <文件名>`；没有可回滚的：`no applied migrations to roll back` |
+  | `migrate down` | `rolled back <文件名>`；没有可回滚的：`no applied migrations to roll back`；`prod` 档不带 `--destroy-data` 时拒绝（M8 起） |
   | `migrate status` | 没有迁移文件：`no migrations`；否则一张对齐的表，时间为 UTC RFC 3339，未执行的显示 `-` |
 
   `migrate status` 的表：

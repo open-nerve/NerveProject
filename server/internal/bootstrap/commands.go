@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -52,9 +53,14 @@ func MigrateUp(ctx context.Context, cfg config.Config, out io.Writer) error {
 }
 
 // MigrateDown implements `nerve migrate down`: it rolls back the latest
-// migration and prints "rolled back <file>".
-func MigrateDown(ctx context.Context, cfg config.Config, out io.Writer) error {
-	return runMigration(ctx, cfg, migrations.FS(), out, migrateDown)
+// migration and prints "rolled back <file>". In prod it only does so when
+// destroyData says that losing the data with it is meant.
+func MigrateDown(ctx context.Context, cfg config.Config, destroyData bool, out io.Writer) error {
+	down := migrateDown
+	if cfg.Env == config.EnvProd && !destroyData {
+		down = refuseMigrateDown
+	}
+	return runMigration(ctx, cfg, migrations.FS(), out, down)
 }
 
 // MigrateStatus implements `nerve migrate status`: it prints a table of every
@@ -106,6 +112,25 @@ func migrateDown(ctx context.Context, m *postgres.Migrator, out io.Writer) error
 		return writeLine(out, "no applied migrations to roll back")
 	}
 	return writeLine(out, "rolled back "+rolledBack.Source)
+}
+
+// refuseMigrateDown answers as migrateDown when there is nothing to roll back;
+// else its error says what migrateDown would delete and what to do instead.
+func refuseMigrateDown(ctx context.Context, m *postgres.Migrator, out io.Writer) error {
+	if err := m.CheckNotNewer(ctx); err != nil {
+		return fmt.Errorf("migrate down: %w", err)
+	}
+	statuses, err := m.Status(ctx)
+	if err != nil {
+		return err
+	}
+	for _, s := range slices.Backward(statuses) {
+		if s.Applied {
+			return fmt.Errorf("migrate down: rolling back %s deletes the tables and columns it added, with all the data in them. "+
+				"To undo an upgrade that went wrong, restore the backup taken before it. To roll back and lose the data, add --destroy-data", s.Source)
+		}
+	}
+	return writeLine(out, "no applied migrations to roll back")
 }
 
 func migrateStatus(ctx context.Context, m *postgres.Migrator, out io.Writer) error {
