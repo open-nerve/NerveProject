@@ -17,6 +17,8 @@ import (
 // reported, so the list holds no exception that is none.
 var partialDeps = map[string]string{
 	"internal/bootstrap/app_modules.go: internal/modules/asset/app.AccessDeps.Assets":                 "asset.New gives its own store",
+	"internal/modules/identity/admin.go: internal/modules/identity/app.DeactivateDeps.Lock":           "ExecuteByEmail, the command line's entry, locks with Accounts",
+	"internal/modules/identity/module.go: internal/modules/identity/app.DeactivateDeps.Accounts":      "Execute, the API's entry, locks with Lock",
 	"internal/modules/workspace/admin.go: internal/modules/workspace/app.CreateWorkspaceDeps.Enabled": "ExecuteForAdmin creates whatever the setting says",
 }
 

@@ -31,7 +31,7 @@ import (
 // deactivateBob is bob's deactivation on r's database (deactivating), over
 // memberships.
 func (r growthRace) deactivateBob(ctx context.Context, memberships workspaceapp.AllMembershipsEnder) error {
-	_, err := deactivating(r.pool, identitypg.New(r.pool), memberships).Execute(ctx, "bob@example.com")
+	_, err := deactivating(r.pool, identitypg.New(r.pool), memberships).ExecuteByEmail(ctx, "bob@example.com")
 	return err
 }
 
@@ -293,7 +293,7 @@ func TestTwoAdminsDeactivatedAtOnceLeaveAnAdmin(t *testing.T) {
 				}
 				deactivate := func(name string, memberships workspaceapp.AllMembershipsEnder) func() error {
 					return func() error {
-						_, err := deactivating(w.pool, identitypg.New(w.pool), memberships).Execute(ctx, name+"@example.com")
+						_, err := deactivating(w.pool, identitypg.New(w.pool), memberships).ExecuteByEmail(ctx, name+"@example.com")
 						return err
 					}
 				}

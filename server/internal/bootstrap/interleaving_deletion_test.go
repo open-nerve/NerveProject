@@ -43,7 +43,8 @@ func (r race) deleteAcme(ctx context.Context, workspaces workspaceapp.WorkspaceD
 	return r.deleteAcmeOn(ctx, workspaces, postgres.NewTxManager(r.pool, 2*time.Second))
 }
 func (r race) deleteAcmeOn(ctx context.Context, workspaces workspaceapp.WorkspaceDeleter, tx shared.TxManager) error {
-	return workspaceapp.NewDeleteWorkspace(workspaceapp.DeleteWorkspaceDeps{Workspaces: workspaces, Projects: cascadeOn(r.pool), Auth: authorizerOn(r.pool), Tx: tx, Clock: clock.System{}, Events: r.events, Logger: slog.New(slog.DiscardHandler)}).
+	return workspaceapp.NewDeleteWorkspace(workspaces, cascadeOn(r.pool), authorizerOn(r.pool),
+		tx, clock.System{}, r.events, slog.New(slog.DiscardHandler)).
 		Execute(shared.WithActor(ctx, shared.Actor{UserID: r.alice}), "acme")
 }
 

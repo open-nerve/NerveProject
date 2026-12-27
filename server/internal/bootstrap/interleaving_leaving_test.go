@@ -104,7 +104,8 @@ func (w memberWorld) leaveProjectOn(ctx context.Context, name string, project uu
 // members, with project's cascade, identity's profiles and the Authorizer
 // as bootstrap wires them. It takes no test, so it runs on any goroutine.
 func (w memberWorld) removeFromAcme(ctx context.Context, by string, id uuid.UUID, members workspaceapp.MemberRemover) error {
-	return workspaceapp.NewRemoveWorkspaceMember(workspaceapp.RemoveMemberDeps{Members: members, Profiles: workspaceProfiles{profiles: identity.Provide(w.pool).PublicProfiles}, Projects: cascadeOn(w.pool), Auth: authorizerOn(w.pool), Tx: w.tx(), Clock: clock.System{}}).
+	return workspaceapp.NewRemoveWorkspaceMember(members, workspaceProfiles{profiles: identity.Provide(w.pool).PublicProfiles},
+		cascadeOn(w.pool), authorizerOn(w.pool), w.tx(), clock.System{}).
 		Execute(shared.WithActor(ctx, shared.Actor{UserID: w.ids[by]}), id)
 }
 

@@ -105,7 +105,7 @@ func TestTwoDeactivationsWithCrossedInvitationsBothGoThrough(t *testing.T) {
 				g := newGate()
 				gated := deactivating(w.pool, identitypg.New(w.pool), deletedInvitations{workspacepg.New(w.pool), g})
 				done := run(func() error {
-					_, err := gated.Execute(ctx, first+"@example.com")
+					_, err := gated.ExecuteByEmail(ctx, first+"@example.com")
 					return err
 				})
 				held(t, ctx, g, done, "the first deactivation")
@@ -170,7 +170,7 @@ func TestAnInvitationCreatedAfterADeactivationsLockIsLeftToTheOther(t *testing.T
 			g := newGate()
 			gated := deactivating(w.pool, identitypg.New(w.pool), lockedInvitations{workspacepg.New(w.pool), g})
 			done := run(func() error {
-				_, err := gated.Execute(ctx, "bob@example.com")
+				_, err := gated.ExecuteByEmail(ctx, "bob@example.com")
 				return err
 			})
 			held(t, ctx, g, done, "bob's deactivation")

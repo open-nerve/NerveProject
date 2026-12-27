@@ -79,7 +79,7 @@ func SetEmail(email, newEmail string) UserCommand {
 // what it ended and the way back, the two commands of M3 design 3.9, 8.7.
 func DeactivateUser(email string) UserCommand {
 	return func(ctx context.Context, admin *identity.Admin) (string, error) {
-		r, err := admin.Deactivate.Execute(ctx, email)
+		r, err := admin.Deactivate.ExecuteByEmail(ctx, email)
 		return fmt.Sprintf("deactivated %s: revoked %d sessions and ended its memberships; to bring it back, run nerve users activate, "+
 			"then nerve workspaces reactivate-member in each workspace", r.Email, r.Sessions), err
 	}
