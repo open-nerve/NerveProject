@@ -212,16 +212,11 @@ export function RowDragHandle(props: RowDragHandleProps) {
         });
       };
 
-      try {
-        // Store references for cleanup
-        activeListenersRef.current.mouseup = handleFinish;
-        activeListenersRef.current.mousemove = handleMove;
-        window.addEventListener("mouseup", handleFinish);
-        window.addEventListener("mousemove", handleMove);
-      } catch (error) {
-        console.error("Error in RowDragHandle:", error);
-        handleFinish();
-      }
+      // Store references for cleanup
+      activeListenersRef.current.mouseup = handleFinish;
+      activeListenersRef.current.mousemove = handleMove;
+      window.addEventListener("mouseup", handleFinish);
+      window.addEventListener("mousemove", handleMove);
     },
     [editor, row]
   );

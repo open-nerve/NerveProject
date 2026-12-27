@@ -30,10 +30,6 @@ export const DropHandlerPlugin = ({ disabledExtensions, editor, images }: Props)
     imageInputError(editor, error);
     return error ? "rejected" : { files };
   };
-  const accept = (data: DataTransfer | null | undefined): File[] | undefined => {
-    const batch = classify(data);
-    return typeof batch === "object" ? batch.files : undefined;
-  };
   return new Plugin({
     key: new PluginKey("drop-handler-plugin"),
     props: {
@@ -64,26 +60,14 @@ export const DropHandlerPlugin = ({ disabledExtensions, editor, images }: Props)
           return true;
         },
       },
-      handlePaste(view, event) {
-        const files = accept(event.clipboardData);
-        if (!files) return false;
-        event.preventDefault();
-        return insertFilesSafely({
-          disabledExtensions,
-          editor,
-          files,
-          initialPos: view.state.selection.from,
-          event: "drop",
-        });
-      },
       handleDrop(view, event, _slice, moved) {
         if (moved) return false;
-        const files = accept(event.dataTransfer);
-        if (!files) return false;
+        const batch = classify(event.dataTransfer);
+        if (typeof batch !== "object") return false;
         const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
         if (pos === undefined) return false;
         event.preventDefault();
-        return insertFilesSafely({ disabledExtensions, editor, files, initialPos: pos, event: "drop" });
+        return insertFilesSafely({ disabledExtensions, editor, files: batch.files, initialPos: pos, event: "drop" });
       },
     },
   });
