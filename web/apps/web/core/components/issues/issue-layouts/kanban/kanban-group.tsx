@@ -182,7 +182,6 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
     columnRefusal,
     laneRefusal,
     warnRefusal,
-    t,
   ]);
 
   const isSubGroup = sub_group_id !== undefined;

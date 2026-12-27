@@ -65,10 +65,7 @@ const displayDiffers = (draft: Pick<View, "display_filters" | "display_propertie
 export function useViewUpdate(page: ViewPage): TUpdateViewOptions<TWorkItemFilterExpression> {
   const { storeType, workspaceSlug, viewId, enabled, writes, shown } = page;
   const { t } = useTranslation();
-  // the latest refusal toast, which a late answer's follow-up says with (a new one each render)
-  const refusal = useRefusalToast();
-  const toastRefusal = useRef(refusal);
-  toastRefusal.current = refusal;
+  const toastRefusal = useRefusalToast();
   const { data: currentUser } = useUser();
   const views = useViews();
   const { issuesFilter: drafts } = useIssues(storeType);
@@ -118,11 +115,11 @@ export function useViewUpdate(page: ViewPage): TUpdateViewOptions<TWorkItemFilte
       },
       failed: (error) => {
         refused = { error };
-        if (mounted.current) toastRefusal.current(error);
+        if (mounted.current) toastRefusal(error);
       },
     });
     if (refused) throw refused.error;
-  }, [drafts, viewId, views, t, storeType, workspaceSlug, getFilter]);
+  }, [drafts, viewId, views, t, toastRefusal, storeType, workspaceSlug, getFilter]);
 
   return useMemo(
     () => ({ isDisabled: !canUpdate, hasAdditionalChanges, onViewUpdate }),

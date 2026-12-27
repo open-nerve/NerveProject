@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Workspace } from "@nerve/api-client";
 import { heldChange, lateSettlings, lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { drawnOnce } from "@/lib/fake-component";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -18,9 +19,9 @@ import {
   type CreationRefusal,
 } from "./use-create-workspace";
 
-// How a creation form creates a workspace (M3 design 2 W1, 7.1): the hook runs as a plain function, with stand-ins
-// for the workspace store's check of the slug and its creation, which nerve answers when the test says, and for the
-// form's setError. Its session is fake-tab.ts's.
+// How a creation form creates a workspace (M3 design 2 W1, 7.1): the hook runs in a component drawn once, with
+// stand-ins for the workspace store's check of the slug and its creation, which nerve answers when the test says, and
+// for the form's setError. Its session is fake-tab.ts's.
 
 const page = vi.hoisted(() => ({ checkWorkspaceSlug: vi.fn(), createWorkspace: vi.fn(), setError: vi.fn() }));
 vi.mock("@/hooks/store/use-workspace", () => ({
@@ -32,7 +33,7 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const form: CreationForm = { name: "Acme", slug: "acme", organization_size: "2-10" };
 const acme = workspaceOf("acme", { name: "Acme", role: 20 });
-const create = (values = form) => useCreateWorkspace()(values, page.setError);
+const create = (values = form) => drawnOnce(useCreateWorkspace)(values, page.setError);
 
 beforeEach(() => {
   signedIn();

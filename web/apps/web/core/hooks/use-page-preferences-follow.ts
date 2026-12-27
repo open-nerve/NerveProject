@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useCallback, useRef } from "react";
+import { useCallback } from "react";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { followInSession } from "@/lib/in-session";
 
@@ -20,14 +20,12 @@ type PreferencesPage = {
  */
 export function usePagePreferencesFollow({ capture, listed, relist }: PreferencesPage) {
   const refusal = useRefusalToast();
-  const toast = useRef(refusal);
-  toast.current = refusal;
   return useCallback(
     async (slug: string, id: string, change: () => Promise<void>) => {
       const current = capture(slug, id);
       await followInSession(change, {
         failed: (error) => {
-          if (current()) toast.current(error);
+          if (current()) refusal(error);
         },
         done: async () => {
           if (!current() || listed(id)) return;
@@ -36,6 +34,6 @@ export function usePagePreferencesFollow({ capture, listed, relist }: Preference
         },
       });
     },
-    [capture, listed, relist]
+    [capture, listed, relist, refusal]
   );
 }

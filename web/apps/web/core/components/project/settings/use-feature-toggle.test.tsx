@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, ProjectUpdate } from "@nerve/api-client";
 import { ProjectSettingsFeatureControlItem } from "@/components/settings/project/content/feature-control-item";
 import { heldChange, lateSettlings, pageSettled, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { drawnOnce } from "@/lib/fake-component";
 import { emptyShown, shown } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -17,10 +18,10 @@ import { ProjectFeaturesList } from "./features-list";
 import { useFeatureToggle } from "./use-feature-toggle";
 
 // What a flip of a feature's switch asks the project store (v0 design 7.7: a change whose body depends on what the
-// store holds is built in its turn), and what the page says of it (M3 design 7.1): the hook runs as a plain function,
-// and the two pages that flip a feature render on the server, with stand-ins for their switches (fake-controls.ts),
-// which keep the props they were given, and for the project store, whose changes record their arguments. Its session
-// is fake-tab.ts's.
+// store holds is built in its turn), and what the page says of it (M3 design 7.1): the hook runs in a component drawn
+// once, and the two pages that flip a feature render on the server, with stand-ins for their switches
+// (fake-controls.ts), which keep the props they were given, and for the project store, whose changes record their
+// arguments. Its session is fake-tab.ts's.
 
 const web: Project = projectOf("WEB", "w-acme", { cycle_view: true, module_view: false });
 const store = vi.hoisted(() => ({
@@ -49,15 +50,15 @@ beforeEach(() => {
 
 describe("useFeatureToggle", () => {
   it("turns a feature with the store's toggle, from nerve's last answer: no body made of the project held", () => {
-    useFeatureToggle("acme", web.id)("module_view");
+    drawnOnce(() => useFeatureToggle("acme", web.id))("module_view");
     expect(store.toggleProject.mock.calls).toEqual([[web.id, "module_view"]]);
     expect(store.updateProject).not.toHaveBeenCalled();
   });
 
   it("says a turn is done, and nerve's reason for refusing one", async () => {
-    useFeatureToggle("acme", web.id)("module_view");
+    drawnOnce(() => useFeatureToggle("acme", web.id))("module_view");
     store.toggleProject.mockImplementationOnce(() => Promise.reject(refusal(403, "forbidden")));
-    useFeatureToggle("acme", web.id)("cycle_view");
+    drawnOnce(() => useFeatureToggle("acme", web.id))("cycle_view");
     await pageSettled();
     expect(toasts).toEqual([
       { type: "success", title: "toast.success", message: "project_dialogs.feature_updated" },
@@ -68,7 +69,7 @@ describe("useFeatureToggle", () => {
   it.each(lateSettlings)("says nothing when a turn $settles after another tab moved this one", async ({ settle }) => {
     const turn = heldChange<undefined>();
     store.toggleProject.mockReturnValueOnce(turn.sent);
-    useFeatureToggle("acme", web.id)("module_view");
+    drawnOnce(() => useFeatureToggle("acme", web.id))("module_view");
     switchAccount();
     settle(turn);
     await pageSettled();

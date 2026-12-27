@@ -17,7 +17,7 @@ import { errorMessageKey, problemMessageKey } from "@/lib/error-messages";
  */
 export function useRefusalMessage(): (error: unknown) => string {
   const { t } = useTranslation();
-  return (error) => t(errorMessageKey(error));
+  return useCallback((error) => t(errorMessageKey(error)), [t]);
 }
 
 /**
@@ -28,9 +28,12 @@ export function useRefusalMessage(): (error: unknown) => string {
 export function useRefusalToast(titleKey = "toast.error"): (error: unknown, values?: Record<string, unknown>) => void {
   const { t } = useTranslation();
   const refusalMessage = useRefusalMessage();
-  return (error, values) => {
-    setToast({ type: TOAST_TYPE.ERROR, title: t(titleKey, values), message: refusalMessage(error) });
-  };
+  return useCallback(
+    (error, values) => {
+      setToast({ type: TOAST_TYPE.ERROR, title: t(titleKey, values), message: refusalMessage(error) });
+    },
+    [titleKey, t, refusalMessage]
+  );
 }
 
 /**
