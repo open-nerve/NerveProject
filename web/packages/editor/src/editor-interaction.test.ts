@@ -375,6 +375,7 @@ it("a caller describes an invalid editor without losing its shared typography, i
   expect(editor.view.dom.classList.contains("caller-class")).toBe(true);
   editor.setOptions({
     editorProps: CoreEditorProps({
+      editable: true,
       editorClassName: "consumer-editor",
       attributes: { "aria-invalid": "false", "aria-describedby": "" },
       label: "Another",
