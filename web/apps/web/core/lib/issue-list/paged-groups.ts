@@ -3,11 +3,10 @@ import type { Issue, IssueListPage } from "@nerve/api-client";
 import type { MemberIssueQuery, ProjectIssueQuery, WorkspaceIssueQuery } from "./queries";
 import { compareIssueTime, compareRows, issueSortKey, type IssueCatalog } from "./issue-order";
 
-import { issueMembership } from "./issue-membership";
+import { issueMembership, mayShare } from "./issue-membership";
 
 import {
   checkedTotal,
-  counterRows,
   counters,
   counterSources,
   counterValue,
@@ -90,7 +89,7 @@ export function decodePage(page: IssueListPage, meta: PageReadMeta, context: Lis
     resetCounters: [],
     rowParts: [],
   };
-  // A selected page's total belongs to its group/cell, never to outer or its parent.
+  // A selected page's total belongs to its group/cell, never to its parent; it brings the whole list's beside it.
   const draft = new GroupsDraft({ total: meta.part === null ? page.total : 0, groups: new Map() });
   const counted = new Set<string>();
   function counter(ref: CounterRef) {
@@ -131,6 +130,11 @@ export function decodePage(page: IssueListPage, meta: PageReadMeta, context: Lis
   }
   if (meta.part !== null) {
     decodeRows(meta.part, page.total, page.data ?? [], page.next_cursor ?? null);
+    // How many the list has is what its groups have together (listTotal), unless they may share work items.
+    if (page.list_total !== undefined && mayShare(context.query)) {
+      draft.value.total = checkedTotal(page.list_total);
+      counter({ kind: "outer" });
+    }
     return { ...draft.value, read };
   }
   counter({ kind: "outer" });
@@ -220,11 +224,12 @@ export function mergePages(value: PagedGroups, answer: PageAnswer, context: List
     target.stale = raw.stale || (!answer.read.first && !!old?.stale);
   }
   const answered = counterSources(answer);
+  const earlier = answer.read.rowParts.flatMap((part) => groupAt(value, part)?.rows ?? []);
   for (const ref of answer.read.resetCounters) {
     setCounter(draft, ref, counterValue(answer, ref));
     const source = answered(ref);
     if (!answer.read.first) {
-      const held = Object.freeze({ ...source.held, earlier: counterRows(value, ref).rows });
+      const held = Object.freeze({ ...source.held, earlier });
       draft.counterEvidence.set(counterKey(ref), { ...source, held });
     } else if (answer.read.part !== null) draft.counterEvidence.set(counterKey(ref), source);
   }

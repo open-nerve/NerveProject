@@ -76,7 +76,10 @@ export function priorAnswerMembership(
   if (membership === false) return false;
   const relevant = before
     ? issueParts(before, context).filter((part) => countsPart(ref, part))
-    : parts.map((entry) => entry.part);
+    : // the list's own count, given with the page of one part, counts others that the page says nothing of
+      read.whole || ref.kind !== "outer"
+      ? parts.map((entry) => entry.part)
+      : [];
   if (
     relevant.length &&
     relevant.every((part) =>
@@ -162,14 +165,14 @@ export function priorCounterMembership(
   };
 }
 
-/** Only currently held source identities authorize a future operation's frozen Before. */
+/**
+ * Only currently held source identities authorize a future operation's frozen Before: those of the counters, and the
+ * whole read's, which gave none of a group that the list has yet to have (counterSources).
+ */
 export function heldCounterSources(value: PagedGroups | undefined): ReadonlySet<number> {
   if (!value) return new Set();
-  return new Set(
-    value.counterEvidence
-      ? [...value.counterEvidence.values()].map((source) => source.sourceID)
-      : [value.read?.sourceID ?? 0]
-  );
+  const sources = [...(value.counterEvidence?.values() ?? [])].map((source) => source.sourceID);
+  return new Set([value.read?.sourceID ?? 0, ...sources]);
 }
 
 /** Extract untouched raw evidence before any rows are merged or confirmed; frozen all through, as counters share it. */

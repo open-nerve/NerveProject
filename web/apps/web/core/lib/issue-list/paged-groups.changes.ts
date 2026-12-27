@@ -122,7 +122,10 @@ function adjustCounters(making: Making, refs: readonly CounterRef[]): { uncertai
       }
     // nerve has counted it as old says or, where its read does not tell, maybe as next does: the same, for some.
     const nobodyCanTell = told ? old === undefined : old !== next;
-    if (nobodyCanTell) leave(undefined);
+    if (!nobodyCanTell) continue;
+    leave(undefined);
+    // The page of one part counts the whole list too: the other parts, any of which may have it, are not its to mark.
+    if (basis.writes && ref.kind === "outer") draft.value.stale = true;
   }
   return { uncertain, inferred };
 }

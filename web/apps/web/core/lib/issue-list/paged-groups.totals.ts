@@ -38,6 +38,19 @@ export function listTotal(value: PagedGroups, grouping: Grouping): number {
     : value.total;
 }
 
+/**
+ * Whether the groups, and a board's lanes, can hold as many work items together as nerve counts in the list: they cannot
+ * once someone else has changed one that has not been read since.
+ */
+export function makeUpTheList(value: PagedGroups, grouping: Grouping): boolean {
+  const { sub_group_by } = grouping;
+  const lanes = [...(value.subgroupTotals?.keys() ?? [])].map((lane) => laneTotal(value, lane, grouping) ?? 0);
+  return (
+    listTotal(value, grouping) === value.total &&
+    (!sub_group_by || among(lanes, value.total, sub_group_by) === value.total)
+  );
+}
+
 /** How many work items a board's lane holds, across its columns; undefined for a lane the board does not have. */
 export function laneTotal(value: PagedGroups, lane: string, { group_by }: Grouping): number | undefined {
   const counted = value.subgroupTotals?.get(lane);

@@ -81,7 +81,9 @@ export function counterRows(value: PagedGroups, ref: CounterRef): RowEvidence {
   const groups = counterParts(value, ref).map((part) => groupAt(value, part));
   return Object.freeze({
     rows: Object.freeze(groups.flatMap((group) => group?.rows ?? [])),
-    complete: groups.every((group) => !group || group.nextCursor === null),
+    // A page of one part has the whole list's count too, and no row of the others.
+    complete:
+      !(value.read?.part && ref.kind === "outer") && groups.every((group) => !group || group.nextCursor === null),
   });
 }
 /**

@@ -398,6 +398,61 @@ describe.each([
     expect(await settled(issues, flat(issues))).toEqual([5, 4, 1]);
   });
 
+  /** nerve's list of a to d in L, d in the groups given, and of m in M. */
+  const inL = (d: string[]) =>
+    new FakeIssueLists([...["a", "b", "c"].map((id, n) => of(id, 10 * n, ["L"])), of("d", 30, d), of("m", 0, ["M"])]);
+  /** Someone else has a new work item come to L, and d in the groups given from now on. */
+  function swapped(d: string[], changes: Partial<Issue> = {}) {
+    nerve.set(of("d", 30, d, { ...at, ...changes }));
+    nerve.set(of("e", 40, ["L"]));
+  }
+  it.each([
+    { d: "stayed in M", was: ["L", "M"], is: ["M"], counts: [6, 4, 2], reads: 1 },
+    // more than its groups say: what M has gained is known once all is read again, L down to where it was
+    { d: "gone to M", was: ["L"], is: ["M"], counts: [6, 4, 2], reads: 3 },
+    { d: "been archived", was: ["L"], is: ["L"], changes: { archived_at: at.updated_at }, counts: [5, 4, 1], reads: 1 },
+    { d: "stayed in L", was: ["L"], is: ["L"], counts: [6, 5, 1], reads: 1 },
+  ])("has as many as nerve once one has come to L by its next page, and d has $d", async (one) => {
+    nerve = inL(one.was);
+    const issues = await page({ group_by: field }, 2);
+    const before = tab.nerve.calls.length;
+    swapped(one.is, one.changes);
+    await issues.fetchNextIssues("ws", "A", "L");
+    expect(await settled(issues, flat(issues))).toEqual(one.counts);
+    expect(tab.nerve.calls.length - before).toBe(one.reads);
+  });
+
+  it("a board's lane and column of a cell that one has come to and one left by its next page have as many too", async () => {
+    nerve = inL(["L", "M"]);
+    const lanes = await page({ group_by: field, sub_group_by: "priority" }, 2);
+    swapped(["M"]);
+    await lanes.fetchNextIssues("ws", "A", "L", "high");
+    expect(
+      await settled(lanes, () => [lanes.total, lanes.getGroupIssueCount(undefined, "high", true)]),
+      "the lane across its columns"
+    ).toEqual([6, 6]);
+    nerve = inL(["L", "M"]);
+    const columns = await page({ group_by: "state_id", sub_group_by: field }, 2);
+    swapped(["M"]);
+    await columns.fetchNextIssues("ws", "A", "A", "L");
+    expect(
+      await settled(columns, () => [columns.total, columns.getGroupIssueCount("A")]),
+      "the column across its lanes"
+    ).toEqual([6, 6]);
+  });
+
+  it("a board's lanes have as many as nerve once one has gone from a cell to the lane beside by its next page", async () => {
+    nerve = inL(["L"]);
+    // in both groups, for which they may hold more together than the list has
+    nerve.set(of("s", 50, ["L", "M"]));
+    const lanes = await page({ group_by: field, sub_group_by: "priority" }, 2);
+    nerve.set(of("d", 30, ["L"], { ...at, priority: "low" }));
+    await lanes.fetchNextIssues("ws", "A", "L", "high");
+    expect(
+      await settled(lanes, () => ["high", "low"].map((lane) => lanes.getGroupIssueCount(undefined, lane, true)))
+    ).toEqual([5, 1]);
+  });
+
   it("a board's lane and column that a work item may share have as many as nerve too", async () => {
     nerve = new FakeIssueLists([of("a", 10, ["L"]), of("b", 20, ["M"])]);
     const moved = of("a", 11, ["L"], at);

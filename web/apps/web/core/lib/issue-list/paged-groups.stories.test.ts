@@ -142,7 +142,8 @@ class Nerve {
   /** What nerve answers a read of the part from after there, or of the whole list. */
   answer(part: PagePart | null, after: Boundary | null, limit: number): IssueListPage {
     const { group_by, sub_group_by } = this.query;
-    if (part || !group_by) return this.page(group_by ? part! : {}, limit, after);
+    if (!group_by) return this.page({}, limit, after);
+    if (part) return { ...this.page(part, limit, after), list_total: this.rows().length };
     const groups = this.among(group_by).map((group) => {
       if (!sub_group_by) return this.page({ group }, limit);
       const cells = this.among(sub_group_by).map((subgroup) => this.page({ group, subgroup }, limit));
@@ -489,7 +490,10 @@ class Story {
     }
     for (const lane of before.subgroupTotals?.keys() ?? []) expect(after.subgroupTotals?.has(lane)).toBe(true);
     if (part && grouped) {
-      expect(after.total).toBe(before.total);
+      // the whole list's count too, where the counts of its groups do not tell it
+      const { group_by, sub_group_by } = this.nerve.query;
+      const total = isShared(group_by) || isShared(sub_group_by) ? page.list_total : before.total;
+      if (!since.length) expect(after.total).toBe(total);
       return;
     }
     // it shows each work item changed meanwhile, as it was or as it is
