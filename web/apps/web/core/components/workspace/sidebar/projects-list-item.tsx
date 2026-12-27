@@ -87,6 +87,9 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
   const [isDragging, setIsDragging] = useState(false);
   const isProjectListOpen = getIsProjectListOpen(projectId);
   const [instruction, setInstruction] = useState<"DRAG_OVER" | "DRAG_BELOW" | undefined>(undefined);
+  // the project's row here and the one in the other sidebar show at once, each by an id of its own
+  const rowIdOf = (id: string | undefined) =>
+    `${renderInExtendedSidebar ? "extended-sidebar" : "sidebar"}-${id}-${projectListType}`;
   // refs
   const highlightIssueOnDrop = useDropHighlight(JSON.stringify([workspaceSlug, projectId, projectListType]));
   const projectRef = useRef<HTMLDivElement | null>(null);
@@ -197,7 +200,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
 
           handleOnProjectDrop?.(sourceId, destinationId, currentInstruction === "DRAG_BELOW" ? "after" : "before");
 
-          highlightIssueOnDrop(`sidebar-${sourceId}-${projectListType}`);
+          highlightIssueOnDrop(rowIdOf(sourceId));
         },
       })
     );
@@ -260,7 +263,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
       <LeaveProjectModal project={project} isOpen={leaveProjectModalOpen} onClose={() => setLeaveProjectModal(false)} />
       <Disclosure key={`${project.id}_${URLProjectId}`} defaultOpen={isProjectListOpen} as="div">
         <div
-          id={`sidebar-${projectId}-${projectListType}`}
+          id={rowIdOf(projectId)}
           className={cn("relative", {
             "bg-layer-1 opacity-60": isDragging,
           })}
@@ -275,7 +278,6 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
                 "bg-layer-transparent-active": shouldHighlightProject,
               }
             )}
-            id={`${project?.id}`}
           >
             <Tooltip
               label={project.sort_order === null ? t("join_the_project_to_rearrange") : t("drag_to_rearrange")}

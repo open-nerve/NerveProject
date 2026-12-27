@@ -51,7 +51,8 @@ vi.mock("@/hooks/use-platform-os", () => ({
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
 
 const [acme, beta] = [workspaceOf("acme"), workspaceOf("beta")];
-const web = projectOf("WEB", acme.id);
+const web = projectOf("WEB", acme.id, { name: "Storefront" });
+const docs = projectOf("DOCS", acme.id, { name: "Handbook" });
 const [WIDE, NARROW] = [1280, 700];
 const KEPT = "app_sidebar_collapsed";
 const PHONE = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36";
@@ -120,22 +121,27 @@ type Opening = {
   phone?: boolean;
   /** Whether the caller has a project's pages in tabs on the page, not under it in the sidebar. */
   tabs?: boolean;
+  /** Whether the caller has docs too, and one project at most in the sidebar: the extended one has the rest. */
+  more?: boolean;
 };
 /** Opens the app in a window so wide, the caller with web in acme, a favorite of his too. */
-async function open(width: number, { path = "/acme/drafts", kept, phone = false, tabs = false }: Opening = {}) {
+async function open(
+  width: number,
+  { path = "/acme/drafts", kept, phone = false, tabs = false, more = false }: Opening = {}
+) {
   if (kept) localStorage.setItem(KEPT, kept);
   if (phone) vi.spyOn(Navigator.prototype, "userAgent", "get").mockReturnValue(PHONE);
   size(width);
   const nerve = new FakeNerve();
   app = new RootStore(nerve.client());
   await loadWorkspaces(nerve, app.workspaceRoot, [acme, beta]);
-  await loadProjects(nerve, app.projectRoot.project, acme, [web]);
+  await loadProjects(nerve, app.projectRoot.project, acme, more ? [web, docs] : [web]);
   await loadFavorites(nerve, app.favorites, [favoriteOfTarget("project", web.id, web.id)]);
   await answered(
     nerve,
     () => app.workspaceRoot.preferences.fetchPreferences(acme),
     ["GET", "/api/v0/me/workspaces/acme/preferences"],
-    { navigation_control_preference: tabs ? "TABBED" : "ACCORDION", navigation_project_limit: 10 },
+    { navigation_control_preference: tabs ? "TABBED" : "ACCORDION", navigation_project_limit: more ? 1 : 10 },
     "the caller's settings"
   );
   await act(async () =>
@@ -365,7 +371,7 @@ it("closes on a narrow window, the extended one with it, at a press on the scrim
   expect(shown()).toEqual({ sidebar: true, extended: true });
   // no stop of Tab's, and drawn under both sidebars, which come after it
   expect(scrim().tabIndex).toBe(-1);
-  for (const over of ["#main-sidebar", "#extended-project-sidebar-toggle"])
+  for (const over of ["#main-sidebar", "#extended-project-sidebar"])
     expect(scrim().compareDocumentPosition(host.querySelector(over)!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   await pressScrim();
   expect(shown()).toEqual({ sidebar: false, extended: false });
@@ -373,6 +379,38 @@ it("closes on a narrow window, the extended one with it, at a press on the scrim
   await settled();
   expect(document.activeElement).toBe(headersToggle());
   expect(headersToggle()).not.toBeNull();
+});
+
+it("opens the extended one by a button that closes it too, each with an id of its own", async () => {
+  await open(WIDE, { more: true });
+  const button = saying("sidebar.more_projects", "button");
+  await press(button);
+  await click(button);
+  expect(shown()).toEqual({ sidebar: true, extended: true });
+  const ids = [...host.querySelectorAll("[id]")].map(({ id }) => id);
+  expect(ids).toEqual([...new Set(ids)]);
+  // the press is the button's, not one outside that closes it for the click to open again
+  await press(button);
+  await click(button);
+  expect(shown()).toEqual({ sidebar: true, extended: false });
+});
+
+it.each([
+  { query: "store", found: [web] },
+  { query: "HAND", found: [docs] },
+  { query: "web", found: [web] },
+  { query: "Docs", found: [docs] },
+  { query: "o", found: [web, docs] },
+])("finds a project in the extended one by its name or its identifier, whatever the case: $query", async (row) => {
+  await open(WIDE, { more: true });
+  await act(async () => app.theme.toggleExtendedProjectSidebar(true));
+  const search = extendedSearch();
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, row.query);
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const names = [...search.closest("[id]")!.querySelectorAll("a, button")].map((control) => control.textContent);
+  expect([web, docs].filter(({ name }) => names.includes(name))).toEqual(row.found);
 });
 
 it("has a scrim behind it on a narrow window alone, while it shows", async () => {
@@ -573,7 +611,7 @@ async function everShownAt(go: () => unknown) {
   const { sidebar, extended } = shown();
   return {
     sidebar: sidebar || changed.has(host.querySelector("#main-sidebar")!),
-    extended: extended || changed.has(extendedSearch().closest("#extended-project-sidebar-toggle")!),
+    extended: extended || changed.has(extendedSearch().closest("#extended-project-sidebar")!),
   };
 }
 

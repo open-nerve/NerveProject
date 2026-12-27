@@ -20,6 +20,12 @@ import { satisfiesDateFilter } from "./filter";
 export const projectIdentifierSanitizer = (identifier: string): string =>
   identifier.toUpperCase().replace(/[^ÇŞĞİÖÜA-Z0-9]/g, "");
 
+/** Whether a search of projects finds project: query is in its name or its identifier, whatever the case. */
+export const projectMatches = (project: Pick<Project, "name" | "identifier">, query: string): boolean => {
+  const needle = query.toLowerCase();
+  return project.name.toLowerCase().includes(needle) || project.identifier.toLowerCase().includes(needle);
+};
+
 /**
  * @description filters projects based on the filter
  * @param {Project} project

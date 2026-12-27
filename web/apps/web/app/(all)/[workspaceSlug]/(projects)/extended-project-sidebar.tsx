@@ -12,6 +12,7 @@ import { useTranslation } from "@nerve/i18n";
 import { EmptyStateCompact } from "@nerve/propel/empty-state";
 import { AddOutline, SearchOutline } from "@makeplane/propel/icons";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
+import { projectMatches } from "@nerve/utils";
 // components
 import { CreateProjectModal } from "@/components/project/create-project-modal";
 import { SidebarProjectsListItem } from "@/components/workspace/sidebar/projects-list-item";
@@ -42,8 +43,7 @@ export const ExtendedProjectSidebar = observer(function ExtendedProjectSidebar()
   // filter projects based on search query
   const filteredProjects = joinedProjects.filter((projectId) => {
     const project = getProjectById(projectId);
-    if (!project) return false;
-    return project.name.toLowerCase().includes(searchQuery.toLowerCase()) || project.identifier.includes(searchQuery);
+    return project !== undefined && projectMatches(project, searchQuery);
   });
 
   // auth
@@ -70,7 +70,8 @@ export const ExtendedProjectSidebar = observer(function ExtendedProjectSidebar()
         isExtendedSidebarOpened={!!isExtendedProjectSidebarOpened}
         extendedSidebarRef={extendedProjectSidebarRef}
         handleClose={handleClose}
-        excludedElementId="extended-project-sidebar-toggle"
+        id="extended-project-sidebar"
+        toggleId="extended-project-sidebar-toggle"
         className="px-0"
       >
         <div className="sticky top-4 flex w-full flex-col gap-1 px-4">

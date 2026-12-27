@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
 import type { TProjectOrderByOptions } from "@nerve/types";
-import { orderProjects, projectIdentifierSanitizer, shouldFilterProject } from "./project";
+import { orderProjects, projectIdentifierSanitizer, projectMatches, shouldFilterProject } from "./project";
 
 /** A project of the caller's as nerve gives it, unless fields say otherwise. */
 const projectOf = (name: string, fields: Partial<Project> = {}): Project => ({
@@ -52,6 +52,18 @@ describe("projectIdentifierSanitizer", () => {
     { typed: "w.e.b", identifier: "WEB" },
   ])("makes $typed $identifier", ({ typed, identifier }) => {
     expect(projectIdentifierSanitizer(typed)).toBe(identifier);
+  });
+});
+
+describe("projectMatches", () => {
+  const project = { name: "Storefront", identifier: "WEB" };
+
+  it.each(["", "store", "FRONT", "web", "We"])("finds the project by %j", (query) => {
+    expect(projectMatches(project, query)).toBe(true);
+  });
+
+  it.each(["docs", "web-1"])("does not find it by %j", (query) => {
+    expect(projectMatches(project, query)).toBe(false);
   });
 });
 

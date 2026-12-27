@@ -17,7 +17,7 @@ import type {
   Workspace,
 } from "@nerve/api-client";
 import type { TLoader } from "@nerve/types";
-import { orderProjects, shouldFilterProject } from "@nerve/utils";
+import { orderProjects, projectMatches, shouldFilterProject } from "@nerve/utils";
 // lib
 import { oneAtATime } from "@/lib/one-at-a-time";
 import { placeAt } from "@/lib/place-between";
@@ -189,11 +189,8 @@ export class ProjectStore implements IProjectStore {
     } = this.filters;
     const { unarchived, archived } = this.currentLists;
     if (!displayFilters || !filters || !unarchived || !archived) return undefined;
-    const query = searchQuery.toLowerCase();
     const found = [...unarchived, ...archived].filter(
-      (project) =>
-        (project.name.toLowerCase().includes(query) || project.identifier.toLowerCase().includes(query)) &&
-        shouldFilterProject(project, displayFilters, filters)
+      (project) => projectMatches(project, searchQuery) && shouldFilterProject(project, displayFilters, filters)
     );
     return orderProjects(found, displayFilters.order_by).map((project) => project.id);
   }
