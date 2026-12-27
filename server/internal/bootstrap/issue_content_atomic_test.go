@@ -12,17 +12,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-func contentAssetState(t *testing.T, w issueWorld) map[string]string {
-	t.Helper()
-	out := allItemRows(t, w)
-	var projects string
-	if err := w.pool.QueryRow(t.Context(), "SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY id),'[]'::jsonb)::text FROM projects r").Scan(&projects); err != nil {
-		t.Fatal(err)
-	}
-	out["projects"] = projects
-	return out
-}
-
 func TestIssueContentAssetsRollback(t *testing.T) {
 	t.Parallel()
 	for _, stage := range []string{"body", "version", "asset", "commit", "subscriber"} {

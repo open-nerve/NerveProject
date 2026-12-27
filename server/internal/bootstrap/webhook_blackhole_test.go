@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"bufio"
-	"context"
 	"fmt"
 	"net"
 	"net/http"
@@ -12,14 +11,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
-	webhookpg "github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/postgres"
-	webhookriver "github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/river"
-	webhookapp "github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
-	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/migrations"
 )
@@ -99,42 +91,6 @@ func (h *blackHole) await(t *testing.T, n int) {
 			t.Fatalf("the black hole took %d requests within 15s; want %d", got, n)
 		}
 	}
-}
-
-// seedPending inserts n pending rows of the webhook hook, each an issue.updated of the work item item by actor without a
-// change, at the test process's now and due then (re-107 m13 ①), in a transaction of its own, beside any write; then,
-// in it, as the subscriber does, starts the webhook's chain unless it has one and enqueues the drain of the chain it
-// started (M8 P2d spec §2.8, re-107 I8 ②). The app, if any, drains it. It answers the chain started, the zero one when
-// the webhook had a chain.
-func seedPending(t *testing.T, pool *pgxpool.Pool, hook, item, actor uuid.UUID, n int) webhookapp.Chain {
-	t.Helper()
-	client, err := jobs.NewInserter(pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ids, now := make([]uuid.UUID, n), time.Now()
-	for i := range ids {
-		ids[i] = uuid.NewV7()
-	}
-	var started []webhookapp.Chain
-	if err := postgres.NewTxManager(pool, 10*time.Second).WithinTx(pgtest.Soon(t), func(ctx context.Context) (err error) {
-		if _, err = postgres.DB(ctx, pool).Exec(ctx, `INSERT INTO webhook_deliveries (id, webhook_id, event_id, event_type, occurred_at,
-				actor_id, resource_kind, resource_id, changes, ping, next_attempt_at)
-			SELECT id, $2, uuidv7(), 'issue.updated', $3, $4, 'issue', $5, '[]', false, $3 FROM unnest($1::uuid[]) AS id`, ids, hook, now, actor,
-			item); err != nil {
-			return err
-		}
-		if started, err = webhookpg.New(pool).StartChains(ctx, []uuid.UUID{hook}, now); err != nil {
-			return err
-		}
-		return webhookriver.NewDrains(jobInserter{client: client}).Enqueue(ctx, started)
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if len(started) == 0 {
-		return webhookapp.Chain{}
-	}
-	return started[0]
 }
 
 // arrivedAfter makes write, then returns how long r took to be sent its first request since, failing the test when

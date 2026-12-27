@@ -28,13 +28,6 @@ type answeredCommentReaction struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-func commentReactionsOf(id uuid.UUID) string { return commentPath(id) + "/reactions" }
-func (w issueWorld) newCommentReactionPath(t *testing.T) string {
-	t.Helper()
-	c := w.newComment(t, "alice", w.newWorkItem(t))
-	w.send(t, "alice", http.MethodPost, commentReactionsOf(c.ID), `{"reaction":"128077"}`, 201)
-	return commentReactionsOf(c.ID) + "/128077"
-}
 func commentRow(t *testing.T, w issueWorld, id uuid.UUID) string {
 	t.Helper()
 	var s string
@@ -51,12 +44,7 @@ func issueRow(t *testing.T, w issueWorld, id uuid.UUID) string {
 	}
 	return s
 }
-func addCommentReaction(t *testing.T, w issueWorld, actor string, id uuid.UUID, value string) answeredCommentReaction {
-	t.Helper()
-	var r answeredCommentReaction
-	decodeAnswer(t, w.send(t, actor, http.MethodPost, commentReactionsOf(id), fmt.Sprintf(`{"reaction":%q}`, value), 201), &r)
-	return r
-}
+
 func TestCommentReactions(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)

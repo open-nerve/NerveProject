@@ -22,64 +22,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// cycleAnswer is a cycle as the API answers it.
-type cycleAnswer struct {
-	ID          uuid.UUID  `json:"id"`
-	WorkspaceID uuid.UUID  `json:"workspace_id"`
-	ProjectID   uuid.UUID  `json:"project_id"`
-	Name        string     `json:"name"`
-	Description string     `json:"description"`
-	StartDate   *string    `json:"start_date"`
-	EndDate     *string    `json:"end_date"`
-	Status      string     `json:"status"`
-	OwnedByID   *uuid.UUID `json:"owned_by_id"`
-	SortOrder   float64    `json:"sort_order"`
-	ArchivedAt  *time.Time `json:"archived_at"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
-	CreatedByID *uuid.UUID `json:"created_by_id"`
-	UpdatedByID *uuid.UUID `json:"updated_by_id"`
-}
-
-// turnCyclesOn has alice turn project's cycles on through the API, its time
-// zone set to Shanghai's (M6 P1 spec R7).
-func (w issueWorld) turnCyclesOn(t *testing.T, project uuid.UUID) {
-	t.Helper()
-	w.send(t, "alice", http.MethodPatch, "/api/v0/projects/"+project.String(), `{"cycle_view":true,"timezone":"Asia/Shanghai"}`, http.StatusOK)
-}
-
-// createCycle has the account name create a cycle in Web with body through
-// the API, checks the answer is want, and returns its body.
-func (w issueWorld) createCycle(t *testing.T, name, body string, want int) string {
-	t.Helper()
-	return w.send(t, name, http.MethodPost, "/api/v0/projects/"+w.web.String()+"/cycles", body, want)
-}
-
-// refusedCycle has the account name create a cycle in project with body
-// and checks it is refused with status and the refusal (refusalOf: the code,
-// then each field's).
-func (w issueWorld) refusedCycle(t *testing.T, name string, project uuid.UUID, body string, status int, code string) {
-	t.Helper()
-	answer := w.send(t, name, http.MethodPost, "/api/v0/projects/"+project.String()+"/cycles", body, status)
-	if got := refusalOf(t, []byte(answer), false); got != code {
-		t.Errorf("POST cycles as %s with %s = %s, want %s", name, body, answer, code)
-	}
-}
-
-// shanghaiDay is the day at now plus days in Shanghai, as YYYY-MM-DD.
-func shanghaiDay(t *testing.T, now time.Time, days int) string {
-	t.Helper()
-	loc, err := time.LoadLocation("Asia/Shanghai")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return now.In(loc).AddDate(0, 0, days).Format(time.DateOnly)
-}
-
-func datesBody(name, start, end string) string {
-	return fmt.Sprintf(`{"name":%q,"start_date":%q,"end_date":%q}`, name, start, end)
-}
-
 // The app creates a cycle as the contract says, on the business clock (two
 // days ahead here) and in the project's time zone: bob, Web's member,
 // creates a draft, its name trimmed, his the owner and both writers, both
@@ -176,15 +118,6 @@ func TestCreateCycleRefusals(t *testing.T) {
 	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT count(*) FROM cycles").Scan(&rows); err != nil || rows != 1 {
 		t.Fatalf("cycles = %d, %v; want bob's one", rows, err)
 	}
-}
-
-// newPlanningRoute is the planning module as bootstrap wires it, on pool,
-// with tx its writes' transactions, its link crawls inserted in them, its
-// deletions published in them through the app's event directory to the
-// issue module's subscribers (M6 P3a spec R6).
-func newPlanningRoute(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager) moduleRoute {
-	t.Helper()
-	return newPlanningRouteObserved(t, pool, tx, nil)
 }
 
 // newPlanningRouteObserved is newPlanningRoute whose dispatcher, when observe

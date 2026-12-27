@@ -104,20 +104,6 @@ func TestArchivingAWorkItemStampsItsRows(t *testing.T) {
 	}
 }
 
-// archivalOf is the work item id's archived_at, nil for none, and its last
-// change's moment and account.
-func archivalOf(t *testing.T, w issueWorld, id uuid.UUID) (*time.Time, time.Time, uuid.UUID) {
-	t.Helper()
-	var archivedAt *time.Time
-	var changed time.Time
-	var by uuid.UUID
-	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT archived_at, updated_at, updated_by_id FROM issues WHERE id = $1", id).Scan(&archivedAt,
-		&changed, &by); err != nil {
-		t.Fatal(err)
-	}
-	return archivedAt, changed, by
-}
-
 // archivalRows are the work item id's activity rows on archived_at, in
 // their ids' order, each as "<verb> archived_at <old> → <new>, <comment>,
 // by <actor> at <moment>", each of whose made and last-changed stamps is

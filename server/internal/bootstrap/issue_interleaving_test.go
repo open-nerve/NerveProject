@@ -2,16 +2,12 @@ package bootstrap
 
 import (
 	"cmp"
-	"context"
-	"errors"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -25,46 +21,6 @@ import (
 // M3 design 3.6), or one of a table both write (serializeAt). Every wait
 // has a deadline.
 
-// heldTx holds the one transaction its write runs open past its writes:
-// once fn has done them, before the commit, it waits at its gate. A second
-// transaction through it would panic: gate.wait closes the gate's held.
-type heldTx struct {
-	shared.TxManager
-	gate *gate
-}
-
-func (h heldTx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	return h.TxManager.WithinTx(ctx, func(ctx context.Context) error {
-		if err := fn(ctx); err != nil {
-			return err
-		}
-		return h.gate.wait(ctx)
-	})
-}
-
-// exchange is a request through a route and its answer; released, for the
-// first of two writes (serialize), is the moment its gate let its
-// transaction go on to its commit.
-type exchange struct {
-	req      *http.Request
-	rec      *httptest.ResponseRecorder
-	released time.Time
-}
-
-// racingWrite is a write on Web of the world through its module's route,
-// built on the world's pool with tx its transactions: the sending of it
-// into e, for run.
-type racingWrite func(t *testing.T, w issueWorld, tx shared.TxManager, e *exchange) func() error
-
-// sending is the sending of method path with body as the account name
-// through route, into e, for run: it touches no test (moduleRoute.send).
-func (w issueWorld) sending(e *exchange, route moduleRoute, name, method, path, body string) func() error {
-	return func() error {
-		e.req, e.rec = route.send(method, path, w.ids[name], body)
-		return nil
-	}
-}
-
 // createsIssue is name's creation of a work item in Web with the body body
 // gives.
 func createsIssue(name string, body func(t *testing.T, w issueWorld) string) racingWrite {
@@ -73,34 +29,9 @@ func createsIssue(name string, body func(t *testing.T, w issueWorld) string) rac
 	}
 }
 
-// changesIssue is name's change of Web's one work item (workItem) with the
-// body body gives.
-func changesIssue(name string, body func(t *testing.T, w issueWorld) string) racingWrite {
-	return func(t *testing.T, w issueWorld, tx shared.TxManager, e *exchange) func() error {
-		return w.sending(e, newIssueRoute(t, w.pool, tx), name, http.MethodPatch, "/api/v0/issues/"+w.workItem(t).String(), body(t, w))
-	}
-}
-
 // named is the body of a work item named name, with no other field.
 func named(name string) func(*testing.T, issueWorld) string {
 	return func(*testing.T, issueWorld) string { return `{"name":"` + name + `"}` }
-}
-
-// aWorkItem is alice's work item Fix in Web, in Backlog, without assignees
-// or labels, through the API: four rows, the work item, alice's
-// subscription, its creation's activity and its description's version.
-func aWorkItem(t *testing.T, w issueWorld) {
-	w.newWorkItemIn(t, w.web, `{"name":"Fix"}`)
-}
-
-// workItem is the id of Web's one work item.
-func (w issueWorld) workItem(t *testing.T) uuid.UUID {
-	t.Helper()
-	var id uuid.UUID
-	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT id FROM issues WHERE project_id = $1", w.web).Scan(&id); err != nil {
-		t.Fatal(err)
-	}
-	return id
 }
 
 // itemWrite is a write on Web's work items that an interleaving runs as a
@@ -137,149 +68,9 @@ func (iw itemWrite) after(prepare func(t *testing.T, w issueWorld)) func(t *test
 	}
 }
 
-// wroteNothing checks that Web's work-item side still has iw's rows, each
-// undeleted: a write refused under its lock wrote none and deleted none.
-func (w issueWorld) wroteNothing(t *testing.T, iw itemWrite) {
-	t.Helper()
-	web := []uuid.UUID{w.web}
-	if n, undeleted := w.itemRowCount(t, web, false), w.itemRowCount(t, web, true); n != iw.rows || undeleted != iw.rows {
-		t.Errorf("Web's work-item side has %d rows, %d undeleted, after the refused write; want %d, each undeleted, as before it", n,
-			undeleted, iw.rows)
-	}
-}
-
-// aliceOnWeb is alice's write method path, with body, through the
-// project module's route.
-func aliceOnWeb(method string, path func(t *testing.T, w issueWorld) string, body string) racingWrite {
-	return func(t *testing.T, w issueWorld, tx shared.TxManager, e *exchange) func() error {
-		route := newProjectRouteOn(t, w.pool, tx, authorizerOn(w.pool), workspace.Provide(w.pool, nil).WorkspaceMembers)
-		return w.sending(e, route, "alice", method, path(t, w), body)
-	}
-}
-
 // webPath is the path of Web, then rest.
 func webPath(rest string) func(*testing.T, issueWorld) string {
 	return func(_ *testing.T, w issueWorld) string { return "/api/v0/projects/" + w.web.String() + rest }
-}
-
-// bobsMembership is the path of bob's membership of Web.
-func bobsMembership(t *testing.T, w issueWorld) string {
-	return "/api/v0/project-members/" + projectMemberships(t, w.pool, w.ids["bob"], w.web)[0].String()
-}
-
-// alice's writes on Web: its archiving, its deletion, bob's removal from
-// it and his demotion to a guest of it.
-var (
-	archivesWeb = aliceOnWeb(http.MethodPost, webPath("/archive"), "")
-	deletesWeb  = aliceOnWeb(http.MethodDelete, webPath(""), "")
-	removesBob  = aliceOnWeb(http.MethodDelete, bobsMembership, "")
-	demotesBob  = aliceOnWeb(http.MethodPatch, bobsMembership, `{"role":5}`)
-)
-
-// serialize is serializeAt on projects: the second write waits for a
-// project's row, Web's or another's.
-func (w issueWorld) serialize(t *testing.T, first, second racingWrite, a, b *exchange) {
-	t.Helper()
-	w.serializeAt(t, "projects", first, second, a, b)
-}
-
-// serializeAt sends first, through a route whose transaction a gate holds
-// open past its writes, then, once it is held, second; once the second
-// request's own transaction waits for the first on table, it opens the
-// gate, at a's released. Each answers into its exchange within 10 seconds.
-func (w issueWorld) serializeAt(t *testing.T, table string, first, second racingWrite, a, b *exchange) {
-	t.Helper()
-	w.serializeAtAfter(t, table, first, second, a, b, nil)
-}
-
-// serializeAtAfter also runs afterWait after proving the second's row wait,
-// before releasing the first. It lets a test advance a synchronized clock.
-func (w issueWorld) serializeAtAfter(t *testing.T, table string, first, second racingWrite, a, b *exchange, afterWait func()) {
-	t.Helper()
-	w.serializeAtObserved(t, table, first, second, a, b, func(*requestProbe, *requestProbe) {
-		if afterWait != nil {
-			afterWait()
-		}
-	})
-}
-
-// serializeAtObserved is serializeAtAfter whose afterWait gets the probes of
-// the first's transaction, held, and of the second's, waiting. It begins once
-// no fan-out of the world's writes is left to queue between the two.
-func (w issueWorld) serializeAtObserved(t *testing.T, table string, first, second racingWrite, a, b *exchange, afterWait func(holder, waiter *requestProbe)) {
-	t.Helper()
-	waitForFanouts(t, w.pool)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	g := newGate()
-	probe, secondProbe := requestTx(w.pool), requestTx(w.pool)
-	firstWrite, secondWrite := first(t, w, heldTx{probe, g}, a), second(t, w,
-		secondProbe, b)
-	opened, firstErr, secondErr := serializeWaiting(t, ctx, g, firstWrite, secondWrite, func() {
-		requestBlocked(t, w.pool, secondProbe, requestPID(t, probe), table)
-	}, func() { afterWait(probe, secondProbe) })
-	if err := errors.Join(firstErr, secondErr); err != nil {
-		t.Fatal(err)
-	}
-	a.released = opened
-}
-
-// inBothOrders is inBothOrdersAt on projects.
-func inBothOrders(t *testing.T, prepare func(t *testing.T, w issueWorld), aName string, a racingWrite, bName string, b racingWrite,
-	check func(t *testing.T, w issueWorld, aFirst bool, ea, eb exchange)) {
-	inBothOrdersAt(t, "projects", prepare, aName, a, bName, b, check)
-}
-
-// inBothOrdersAt runs a, then b, and b, then a, each on a world of its own
-// that prepare, when given, prepares first, the second waiting for a row
-// of table (serializeAt), and checks each order's answers with check.
-// aName and bName name the writes in the subtests' names.
-func inBothOrdersAt(t *testing.T, table string, prepare func(t *testing.T, w issueWorld), aName string, a racingWrite, bName string,
-	b racingWrite, check func(t *testing.T, w issueWorld, aFirst bool, ea, eb exchange)) {
-	for _, aFirst := range []bool{true, false} {
-		t.Run(map[bool]string{true: aName, false: bName}[aFirst]+" first", func(t *testing.T) {
-			w := newIssueWorld(t)
-			if prepare != nil {
-				prepare(t, w)
-			}
-			var ea, eb exchange
-			if aFirst {
-				w.serializeAt(t, table, a, b, &ea, &eb)
-			} else {
-				w.serializeAt(t, table, b, a, &eb, &ea)
-			}
-			check(t, w, aFirst, ea, eb)
-		})
-	}
-}
-
-// answered checks e's answer against the contract and that it is want,
-// and returns its body.
-func (w issueWorld) answered(t *testing.T, e exchange, want int) string {
-	t.Helper()
-	w.contract.CheckResponse(t, e.req, e.rec.Result())
-	if e.rec.Code != want {
-		t.Errorf("%s %s = %d %s, want %d", e.req.Method, e.req.URL.Path, e.rec.Code, e.rec.Body, want)
-	}
-	return e.rec.Body.String()
-}
-
-// refused checks that e answered want with the problem code.
-func (w issueWorld) refused(t *testing.T, e exchange, want int, code string) {
-	t.Helper()
-	if answer := w.answered(t, e, want); refusalOf(t, []byte(answer), false) != code {
-		t.Errorf("%s %s = %s; want %s", e.req.Method, e.req.URL.Path, answer, code)
-	}
-}
-
-// workItems counts Web's rows of issues, the deleted ones too.
-func (w issueWorld) workItems(t *testing.T) int {
-	t.Helper()
-	var n int
-	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT count(*) FROM issues WHERE project_id = $1", w.web).Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	return n
 }
 
 // createdIssue is what the interleavings read of a work item created.

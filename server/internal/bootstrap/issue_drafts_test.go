@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
@@ -14,38 +13,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-const draftsPath = "/api/v0/workspaces/acme/drafts"
-
-type draftHTTP struct {
-	ID          uuid.UUID      `json:"id"`
-	WorkspaceID uuid.UUID      `json:"workspace_id"`
-	ProjectID   *uuid.UUID     `json:"project_id"`
-	Payload     map[string]any `json:"payload"`
-	CreatedAt   time.Time      `json:"created_at"`
-	UpdatedAt   time.Time      `json:"updated_at"`
-}
-
-func draftPath(id uuid.UUID) string { return "/api/v0/drafts/" + id.String() }
-
-// Invalid bodies and raw queries deliberately bypass request-contract checking.
-func draftRequest(t *testing.T, w issueWorld, who, method, path, body string, want int) string {
-	t.Helper()
-	req := newRequest(t, method, w.base+path, w.tokens[who], []byte(body))
-	res, raw := send(t, req)
-	if res.StatusCode != want {
-		t.Fatalf("%s %s as %s = %d %s, want %d", method, path, who, res.StatusCode, raw, want)
-	}
-	w.contract.CheckResponse(t, req, res)
-	return string(raw)
-}
-func createDraftHTTP(t *testing.T, w issueWorld, who, body string) draftHTTP {
-	t.Helper()
-	raw := draftRequest(t, w, who, "POST", draftsPath, body, 201)
-	listKeys(t, []byte(raw), "id", "workspace_id", "project_id", "payload", "created_at", "updated_at")
-	var d draftHTTP
-	decodeAnswer(t, raw, &d)
-	return d
-}
 func draftState(t *testing.T, w issueWorld) map[string]string {
 	t.Helper()
 	out := allItemRows(t, w)

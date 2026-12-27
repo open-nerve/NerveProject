@@ -3,6 +3,9 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -14,6 +17,7 @@ import (
 	navigationriver "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
@@ -186,4 +190,184 @@ func waitNavigationDeletion(t *testing.T, pool *pgxpool.Pool, scope string, id u
 // too.
 func navigationDeletionJobsForTest(pool *pgxpool.Pool, cfg config.Config) []jobs.Job {
 	return navigation.New(navigation.Deps{Pool: pool, Deletions: newDeletions(newTransactions(pool, cfg.Database), cfg.Cleanup)}).Jobs()
+}
+
+// lockedRow is one row a probe looks at: a table and its WHERE clause over
+// the row's id.
+type lockedRow struct {
+	from string
+	id   uuid.UUID
+}
+
+func (r lockedRow) String() string { return strings.Fields(r.from)[0] + " " + r.id.String() }
+
+// racedWrite is one write of a race through the app: the account that
+// sends it, its method, its path and its body; the statement, its sqlc
+// query's name, at which it waits for the row held; and the rows it holds
+// no lock on meanwhile (free).
+type racedWrite struct {
+	actor, method, path, body, statement string
+	free                                 []lockedRow
+}
+
+// racedAnswer is what a racer answered: its request and its whole answer.
+type racedAnswer struct {
+	req   *http.Request
+	whole wholeAnswer
+}
+
+// answeredRace checks that a answered want and returns its body.
+func answeredRace(t *testing.T, a racedAnswer, want int) string {
+	t.Helper()
+	if a.whole.status != want {
+		t.Errorf("%s %s = %d %s; want %d", a.req.Method, a.req.URL.Path, a.whole.status, a.whole.body, want)
+	}
+	return a.whole.body
+}
+
+// bothFavor is the ids of alice's and bob's new favorites of the target id
+// of kind, in acme, at the top.
+func (w issueWorld) bothFavor(t *testing.T, kind string, id uuid.UUID) []uuid.UUID {
+	t.Helper()
+	return []uuid.UUID{w.favorID(t, "alice", "acme", favoriteBody(kind, id)), w.favorID(t, "bob", "acme", favoriteBody(kind, id))}
+}
+
+// race has another transaction hold the row id of table with lock, then
+// sends first and second through the app, each proven waiting for it at
+// its statement, the second behind the first, and neither holding a lock
+// on its free rows; the other transaction then ends, and each answers
+// within 10 seconds, checked against the contract. A cell that fails
+// before ends the other transaction and collects both answers once it is
+// over, so that no write of it is left to run into the next cell.
+func (w issueWorld) race(t *testing.T, table, lock string, id uuid.UUID, first, second racedWrite) (racedAnswer, racedAnswer) {
+	t.Helper()
+	waitForFanouts(t, w.pool)
+	racers := []racedWrite{first, second}
+	pending := make([]<-chan answer, len(racers))
+	t.Cleanup(func() {
+		for _, ch := range pending {
+			if ch == nil {
+				continue
+			}
+			select {
+			case <-ch:
+			case <-time.After(10 * time.Second):
+				t.Error("a raced write did not answer within 10s")
+			}
+		}
+	})
+	other := holding(t, w.pool, "SELECT 1 FROM "+table+" WHERE id = $1 "+lock, id)
+	holder := other.Conn().PgConn().PID()
+	reqs, probes := make([]*http.Request, len(racers)), make([]*requestProbe, len(racers))
+	var firstPID uint32
+	for n, r := range racers {
+		var body []byte
+		if r.body != "" {
+			body = []byte(r.body)
+		}
+		reqs[n] = newRequest(t, r.method, w.base+r.path, w.tokens[r.actor], body)
+		w.contract.CheckRequest(t, reqs[n])
+		probes[n] = w.requests.observe(reqs[n])
+		pending[n] = sendInBackground(reqs[n])
+		pid := requestBlocked(t, w.pool, probes[n], holder, table)
+		sample, waiting := readRequestLock(t, pgtest.Soon(t), w.pool, probes[n])
+		if !waiting || !strings.Contains(sample.query, "-- name: "+r.statement+" ") {
+			t.Errorf("%s %s waits (%v) in %q; want its %s", r.method, r.path, waiting, strings.Join(strings.Fields(sample.query), " "), r.statement)
+		}
+		if n == 0 {
+			firstPID = pid
+		} else if !slices.Contains(sample.blockers, int32(firstPID)) {
+			t.Errorf("%s %s waits behind %v; want behind the first write's PID %d", r.method, r.path, sample.blockers, firstPID)
+		}
+	}
+	for n, r := range racers {
+		for _, row := range r.free {
+			if got := requestRowLock(t, w.pool, w.pool, probes[n], row.from, row.id); got != "no lock" {
+				t.Errorf("%s %s holds %s %s while it waits at %s; want no lock", r.method, r.path, row, got, r.statement)
+			}
+		}
+	}
+	if err := other.Rollback(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	out := make([]racedAnswer, len(racers))
+	for n := range racers {
+		a := receiveWithin(t, pending[n], 10*time.Second, "the answer to "+reqs[n].Method+" "+reqs[n].URL.Path)
+		pending[n] = nil
+		if a.err != nil {
+			t.Fatal(a.err)
+		}
+		w.contract.CheckResponse(t, reqs[n], a.res)
+		out[n] = racedAnswer{reqs[n], wholeAnswerOf(a.res, a.body)}
+	}
+	return out[0], out[1]
+}
+
+// refusedRaceAsAbsent checks that a, the actor's change or deletion of a
+// favorite with body, answered 404 navigation.favorite_not_found, byte for
+// byte as the same write on an id no favorite has (spec 2.7).
+func (w issueWorld) refusedRaceAsAbsent(t *testing.T, a racedAnswer, actor, body string) {
+	t.Helper()
+	absent := w.whole(t, actor, a.req.Method, favoritePath(uuid.NewV7()), body)
+	if absent.status != http.StatusNotFound || problemCode(t, []byte(absent.body)) != "navigation.favorite_not_found" {
+		t.Fatalf("%s of an absent favorite as %s: %+v; want 404 navigation.favorite_not_found", a.req.Method, actor, absent)
+	}
+	if a.whole != absent {
+		t.Errorf("%s %s as %s:\n%+v\nwant, as an absent one's,\n%+v", a.req.Method, a.req.URL.Path, actor, a.whole, absent)
+	}
+}
+
+// recorded checks a, the answer to the recording req: 204, as the contract
+// declares it.
+func (w issueWorld) recorded(t *testing.T, req *http.Request, a answer) {
+	t.Helper()
+	if a.err != nil {
+		t.Fatal(a.err)
+	}
+	w.contract.CheckResponse(t, req, a.res)
+	if a.res.StatusCode != http.StatusNoContent {
+		t.Errorf("the recording = %d %s, want 204", a.res.StatusCode, a.body)
+	}
+}
+
+// undeletedVisits is how many undeleted recent visits owner has in acme.
+func (w issueWorld) undeletedVisits(t *testing.T, owner uuid.UUID) int {
+	t.Helper()
+	var n int
+	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT count(*) FROM user_recent_visits WHERE user_id = $1 AND workspace_id = $2 AND deleted_at IS NULL",
+		owner, w.acme).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// viewWaits is serializeAtObserved with a write of a view second: once the
+// first holds its row of table past its writes, the second waits for that
+// row at statement, its own sqlc query, and meanwhile holds no lock on the
+// row of view, when it names one: a view's row is its write's last lock
+// (P3b spec 2.6).
+func (w issueWorld) viewWaits(t *testing.T, table, statement string, view *uuid.UUID, first, second racingWrite, a, b *exchange) {
+	t.Helper()
+	w.serializeAtObserved(t, table, first, second, a, b, func(_, waiter *requestProbe) {
+		sample, waiting := readRequestLock(t, pgtest.Soon(t), w.pool, waiter)
+		if f := strings.Fields(sample.query); !waiting || len(f) < 3 || f[0] != "--" || f[1] != "name:" || f[2] != statement {
+			t.Errorf("the view's write waits (%v) running %q; want it waiting at %s", waiting, sample.query, statement)
+		}
+		if view != nil && heldBy(t, w.pool, "SELECT 1 FROM issue_views WHERE id = $1 FOR UPDATE", *view) {
+			t.Errorf("the view's write holds the view's row while it waits at %s", statement)
+		}
+	})
+}
+
+// refusedAsAbsent checks that e, the account name's write with body,
+// answered 404 code, byte for byte as the same write on absent, a path
+// that names nothing that ever was, answers (P3b spec 2.2, 2.5).
+func (w issueWorld) refusedAsAbsent(t *testing.T, e exchange, name, absent, body, code string) {
+	t.Helper()
+	got := w.answered(t, e, http.StatusNotFound)
+	none := newNavigationRoute(t, w.pool, postgres.NewTxManager(w.pool, 2*time.Second)).answerWithin(t, w.contract, e.req.Method, absent,
+		w.ids[name], body, http.StatusNotFound)
+	if got != none || refusalOf(t, []byte(got), false) != code {
+		t.Errorf("%s %s = %s; want 404 %s, byte for byte as on %s: %s", e.req.Method, e.req.URL.Path, got, code, absent, none)
+	}
 }

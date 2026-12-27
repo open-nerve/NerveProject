@@ -9,64 +9,10 @@ import (
 	"time"
 	"uuid"
 
-	assetgen "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/http/gen"
 	assetpg "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 )
-
-type preparedAssetAnswer struct {
-	Asset struct {
-		ID      uuid.UUID `json:"id"`
-		Purpose string    `json:"purpose"`
-		Scope   struct {
-			Kind string     `json:"kind"`
-			ID   *uuid.UUID `json:"id"`
-		} `json:"scope"`
-		Name        string    `json:"name"`
-		Size        int64     `json:"size"`
-		ContentType string    `json:"content_type"`
-		State       string    `json:"state"`
-		IsBound     bool      `json:"is_bound"`
-		CreatedAt   time.Time `json:"created_at"`
-		UpdatedAt   time.Time `json:"updated_at"`
-		Width       *int      `json:"width"`
-		Height      *int      `json:"height"`
-	} `json:"asset"`
-	Upload struct {
-		Method    string                  `json:"method"`
-		URL       string                  `json:"url"`
-		Headers   []assetgen.UploadHeader `json:"headers"`
-		ExpiresAt time.Time               `json:"expires_at"`
-	} `json:"upload"`
-}
-
-func (p preparedAssetAnswer) uploadRequest() domain.SignedRequest {
-	headers := make(map[string]string, len(p.Upload.Headers))
-	for _, header := range p.Upload.Headers {
-		headers[header.Name] = header.Value
-	}
-	return domain.SignedRequest{Method: p.Upload.Method, URL: p.Upload.URL, Headers: headers, ExpiresAt: p.Upload.ExpiresAt}
-}
-
-func assetPrepareBody(purpose, scope, name, contentType string, size int64) string {
-	return fmt.Sprintf(`{"purpose":%q,"scope":%s,"name":%q,"size":%d,"content_type":%q}`, purpose, scope, name, size, contentType)
-}
-
-func assetAPICall(t *testing.T, w issueWorld, actor, method, path, body string, status int) string {
-	t.Helper()
-	req := newRequest(t, method, w.base+path, w.tokens[actor], []byte(body))
-	res, data := send(t, req)
-	if res.StatusCode != status {
-		t.Fatalf("%s %s = %d %s, want %d", method, path, res.StatusCode, data, status)
-	}
-	if res.Header.Get("Cache-Control") != "no-store" {
-		t.Fatal("asset API response is cacheable")
-	}
-	assertAssetSecurityHeaders(t, res)
-	w.contract.CheckResponse(t, req, res)
-	return string(data)
-}
 
 // Each public purpose must persist its resolved host and a usable capability.
 // A fixed DTO, omitted required header, or a business-clock expiry cannot pass.

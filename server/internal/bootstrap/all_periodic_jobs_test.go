@@ -5,8 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/migrations"
 )
@@ -51,37 +49,5 @@ func TestAllPeriodicJobsRun(t *testing.T) {
 				t.Errorf("%d periodic jobs used a queue other than periodic", wrong)
 			}
 		})
-	}
-}
-
-func completedKind(t *testing.T, pool *pgxpool.Pool, kind string) int {
-	t.Helper()
-	var n int
-	if err := pool.QueryRow(pgtest.Soon(t), "SELECT count(*) FROM river_job WHERE kind=$1 AND state='completed'", kind).Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	return n
-}
-
-func waitForCompletedKinds(t *testing.T, pool *pgxpool.Pool, want map[string]int, logs *lockedBuffer) {
-	t.Helper()
-	tick := time.NewTicker(25 * time.Millisecond)
-	defer tick.Stop()
-	deadline := time.NewTimer(15 * time.Second)
-	defer deadline.Stop()
-	for {
-		got, ready := make(map[string]int), true
-		for kind, n := range want {
-			got[kind] = completedKind(t, pool, kind)
-			ready = ready && got[kind] >= n
-		}
-		if ready {
-			return
-		}
-		select {
-		case <-tick.C:
-		case <-deadline.C:
-			t.Fatalf("completed jobs = %v, want at least %v; logs:\n%s", got, want, logs.String())
-		}
 	}
 }

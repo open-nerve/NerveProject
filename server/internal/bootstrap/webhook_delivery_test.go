@@ -12,7 +12,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	webhookpg "github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/postgres"
@@ -35,73 +34,11 @@ type hookLog struct {
 	ErrorKind, Answer   *string
 }
 
-// awaitLogs returns the webhook hook's log rows, by attempt, once it has at least n, failing the test when it has not
-// within 15 s.
-func awaitLogs(t *testing.T, pool *pgxpool.Pool, hook uuid.UUID, n int) []hookLog {
-	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
-	for {
-		rows, err := pool.Query(pgtest.Soon(t), `SELECT owner_id, delivery_id, event_type, attempt, request_headers, request_body, response_status,
-			error_kind, response_body FROM webhook_logs WHERE webhook_id = $1 ORDER BY attempt, created_at, id`, hook)
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (hookLog, error) {
-			var l hookLog
-			var headers []byte
-			if err := row.Scan(&l.OwnerID, &l.DeliveryID, &l.EventType, &l.Attempt, &headers, &l.Body, &l.Status, &l.ErrorKind, &l.Answer); err != nil {
-				return l, err
-			}
-			return l, json.Unmarshal(headers, &l.Headers)
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(got) >= n {
-			return got
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("webhook %s logged %d requests within 15s; want %d", hook, len(got), n)
-		}
-		time.Sleep(25 * time.Millisecond)
-	}
-}
-
-// awaitCompleted returns once the webhook hook has no pending row and no chain, failing the test when it has either
-// within 15 s: its deliveries made, given up or ended, and its chain ended (M8 P2d spec §2.8, re-107 I8 ③). A write
-// that answered committed its rows and their chain, so none of its deliveries is missed; none needs a log row.
-func awaitCompleted(t *testing.T, pool *pgxpool.Pool, hook uuid.UUID) {
-	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
-	for {
-		var pending int
-		var chained bool
-		if err := pool.QueryRow(pgtest.Soon(t), `SELECT (SELECT count(*) FROM webhook_deliveries WHERE webhook_id = $1),
-			coalesce((SELECT chain_id IS NOT NULL FROM webhooks WHERE id = $1), false)`, hook).Scan(&pending, &chained); err != nil {
-			t.Fatal(err)
-		}
-		if pending == 0 && !chained {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("webhook %s has %d pending rows, a chain %t, after 15s; want none of either", hook, pending, chained)
-		}
-		time.Sleep(25 * time.Millisecond)
-	}
-}
-
 // sentHeaders are the headers a delivery's request may carry (M8 P2c spec §2.12, re-106 o2): its five and those
 // net/http adds itself, Connection among them, as the outbound transport keeps no connection alive, but no
 // Accept-Encoding, as Post turns compression off; no Cookie, no Authorization, nothing of the app's.
 var sentHeaders = []string{"Content-Type", "User-Agent", "X-Nerve-Event", "X-Nerve-Delivery", "X-Nerve-Signature", "Host",
 	"Content-Length", "Connection"}
-
-// hookTo is the webhook alice makes in the workspace slug taking kinds, the members of its body's object, as
-// `"issue":true`, its URL r's (M8 P2c spec R18).
-func (w issueWorld) hookTo(t *testing.T, slug, kinds string, r *receiver) hookAnswer {
-	t.Helper()
-	return w.newHook(t, "alice", slug, fmt.Sprintf(`{"url":%q,%s}`, r.url("/hook"), kinds))
-}
 
 // The first delivery end to end (M8 design 3.3, 3.4, 3.7, M8 P2c spec §2.10): alice's webhook of acme takes the work
 // items' events, its URL a receiver on a 127.0.0.1 literal (R18). Her PATCH of a work item is one issue.updated

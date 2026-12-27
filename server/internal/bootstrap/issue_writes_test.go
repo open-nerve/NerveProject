@@ -20,7 +20,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
-	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
@@ -68,35 +67,6 @@ func TestCreatingAWorkItemStampsItsRows(t *testing.T) {
 	if named != displayName {
 		t.Errorf("the activity assigning bob names him %q; want his display name %q", named, displayName)
 	}
-}
-
-// testIssueConfig is the work-item side's configuration of the tests'
-// apps: the write gate's defaults.
-var testIssueConfig = config.IssueConfig{AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 2, MaxWait: 2 * time.Second, MaxQueue: 64}}
-
-// newIssueRoute is the issue module (issue.New) on pool, with tx its
-// transactions, the write gate of testIssueConfig, the Authorizer on pool
-// and project's, workspace's and identity's ports converted, all as
-// bootstrap wires them.
-func newIssueRoute(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager) moduleRoute {
-	t.Helper()
-	return newIssueRouteWithClock(t, pool, tx, clock.System{})
-}
-
-// newIssueRouteWithClock keeps the production wiring and supplies a test clock.
-func newIssueRouteWithClock(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }) moduleRoute {
-	t.Helper()
-	return newIssueRouteWithPublisher(t, pool, tx, clock, discardIssueEvents{})
-}
-
-func newIssueRouteWithPublisher(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events issueEvents) moduleRoute {
-	t.Helper()
-	return newIssueRouteWithGate(t, pool, tx, clock, events, newWriteGate(testIssueConfig.WriteGate))
-}
-
-func newIssueRouteWithGate(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events issueEvents, gate issueapp.WriteGate) moduleRoute {
-	t.Helper()
-	return newIssueRouteWithConfig(t, pool, tx, clock, events, gate, config.Config{Server: config.ServerConfig{RequestTimeout: 3 * time.Second}, Database: testDatabaseConfig, Issue: testIssueConfig})
 }
 
 func newIssueRouteWithConfig(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events issueEvents, gate issueapp.WriteGate, cfg config.Config) moduleRoute {

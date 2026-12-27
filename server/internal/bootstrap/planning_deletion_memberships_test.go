@@ -20,28 +20,6 @@ type membershipSnapshot struct {
 	audit          string
 }
 
-// snapshot is item's membershipSnapshot, its rows of table, cycle_issues or
-// module_issues.
-func (n cycleNames) snapshot(t *testing.T, table string, item uuid.UUID) membershipSnapshot {
-	t.Helper()
-	rows := n.cycleRows(t, item)
-	if table == "module_issues" {
-		rows = n.moduleRows(t, item)
-	}
-	return membershipSnapshot{rows: rows, activity: n.cycleActivity(t, item), audit: n.audit(t, item)}
-}
-
-// wantSnapshot checks item's membershipSnapshot against want.
-func (n cycleNames) wantSnapshot(t *testing.T, what, table string, item uuid.UUID, want membershipSnapshot) {
-	t.Helper()
-	got := n.snapshot(t, table, item)
-	wantRows(t, what+": rows", got.rows, want.rows)
-	wantRows(t, what+": activity", got.activity, want.activity)
-	if got.audit != want.audit {
-		t.Errorf("%s: last changed %s, want %s", what, got.audit, want.audit)
-	}
-}
-
 // deletedThrough has alice delete the cycle or the module path names through
 // a planning route that observes the events its deletion publishes, and
 // answers them and the moment table's row of id was deleted at.

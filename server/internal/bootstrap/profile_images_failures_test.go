@@ -1,28 +1,12 @@
 package bootstrap
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
-
-	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 )
-
-func profileImageSnapshot(t *testing.T, w issueWorld) string {
-	t.Helper()
-	var data string
-	if err := w.pool.QueryRow(t.Context(), `SELECT jsonb_build_object(
- 'user',(SELECT to_jsonb(u) FROM users u WHERE id=$1),
- 'assets',(SELECT jsonb_agg(to_jsonb(a) ORDER BY id) FROM file_assets a))::text`, w.ids["alice"]).Scan(&data); err != nil {
-		t.Fatal(err)
-	}
-	return data
-}
 
 func TestProfileImagesRejectInvalidPreparations(t *testing.T) {
 	t.Parallel()
@@ -66,18 +50,6 @@ func TestProfileImagesRejectInvalidPreparations(t *testing.T) {
 			}
 		})
 	}
-}
-
-type profileSigningFault struct {
-	assetStore
-	fail atomic.Bool
-}
-
-func (s *profileSigningFault) SignRead(ctx context.Context, grant domain.ReadGrant) (domain.SignedRequest, error) {
-	if s.fail.Load() {
-		return domain.SignedRequest{}, errors.New("injected profile signing failure")
-	}
-	return s.assetStore.SignRead(ctx, grant)
 }
 
 func TestProfileImagesRollback(t *testing.T) {

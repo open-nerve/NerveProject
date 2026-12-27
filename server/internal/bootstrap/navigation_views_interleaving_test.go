@@ -1,9 +1,7 @@
 package bootstrap
 
 import (
-	"net/http"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -105,37 +103,6 @@ func alicesProjectWrite(method, path, body string) racingWrite {
 func alicesWorkspaceWrite(method, path, body string) racingWrite {
 	return func(t *testing.T, w issueWorld, tx shared.TxManager, e *exchange) func() error {
 		return w.sending(e, newWorkspaceRoute(t, w.pool, tx), "alice", method, path, body)
-	}
-}
-
-// viewWaits is serializeAtObserved with a write of a view second: once the
-// first holds its row of table past its writes, the second waits for that
-// row at statement, its own sqlc query, and meanwhile holds no lock on the
-// row of view, when it names one: a view's row is its write's last lock
-// (P3b spec 2.6).
-func (w issueWorld) viewWaits(t *testing.T, table, statement string, view *uuid.UUID, first, second racingWrite, a, b *exchange) {
-	t.Helper()
-	w.serializeAtObserved(t, table, first, second, a, b, func(_, waiter *requestProbe) {
-		sample, waiting := readRequestLock(t, pgtest.Soon(t), w.pool, waiter)
-		if f := strings.Fields(sample.query); !waiting || len(f) < 3 || f[0] != "--" || f[1] != "name:" || f[2] != statement {
-			t.Errorf("the view's write waits (%v) running %q; want it waiting at %s", waiting, sample.query, statement)
-		}
-		if view != nil && heldBy(t, w.pool, "SELECT 1 FROM issue_views WHERE id = $1 FOR UPDATE", *view) {
-			t.Errorf("the view's write holds the view's row while it waits at %s", statement)
-		}
-	})
-}
-
-// refusedAsAbsent checks that e, the account name's write with body,
-// answered 404 code, byte for byte as the same write on absent, a path
-// that names nothing that ever was, answers (P3b spec 2.2, 2.5).
-func (w issueWorld) refusedAsAbsent(t *testing.T, e exchange, name, absent, body, code string) {
-	t.Helper()
-	got := w.answered(t, e, http.StatusNotFound)
-	none := newNavigationRoute(t, w.pool, postgres.NewTxManager(w.pool, 2*time.Second)).answerWithin(t, w.contract, e.req.Method, absent,
-		w.ids[name], body, http.StatusNotFound)
-	if got != none || refusalOf(t, []byte(got), false) != code {
-		t.Errorf("%s %s = %s; want 404 %s, byte for byte as on %s: %s", e.req.Method, e.req.URL.Path, got, code, absent, none)
 	}
 }
 

@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -33,9 +32,6 @@ type answeredVersionPage struct {
 	Next *string           `json:"next_cursor"`
 }
 
-func versionsOf(id uuid.UUID) string {
-	return "/api/v0/issues/" + id.String() + "/description-versions"
-}
 func versionPath(id uuid.UUID) string { return "/api/v0/issue-description-versions/" + id.String() }
 func versionIDs(rows []answeredVersion) []uuid.UUID {
 	ids := make([]uuid.UUID, len(rows))
@@ -203,15 +199,6 @@ func (s versionSnapshotStore) GetIssue(ctx context.Context, id uuid.UUID) (domai
 		s.afterIssue()
 	}
 	return v, found, err
-}
-
-type versionReadOnly struct{}
-
-func (versionReadOnly) Enter(context.Context, ...uuid.UUID) (func(), error) {
-	return nil, errors.New("read used write gate")
-}
-func (versionReadOnly) WithinTx(context.Context, func(context.Context) error) error {
-	return errors.New("read used write transaction")
 }
 
 func TestDescriptionVersionsReadSnapshot(t *testing.T) {

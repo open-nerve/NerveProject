@@ -10,16 +10,10 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
-
 	notificationriver "github.com/open-nerve/NerveProject/server/internal/modules/notification/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
-
-// intakeItemPath is the path the intake work item item is changed and
-// deleted at.
-func intakeItemPath(item uuid.UUID) string { return "/api/v0/intake-issues/" + item.String() }
 
 // updateEffects are the rows an update of a work item writes besides the
 // work item's own, as the tests compare them: the activity of its last
@@ -32,39 +26,6 @@ type updateEffects struct {
 	mentioned, subscribers []uuid.UUID
 	versions               int
 	changes                []notificationriver.FanoutChange
-}
-
-func (w issueWorld) effectsOf(t *testing.T, item uuid.UUID) updateEffects {
-	t.Helper()
-	rows, err := w.pool.Query(pgtest.Soon(t), `SELECT format('%s: %s → %s (%s → %s)', coalesce(a.field, 'null'), coalesce(a.old_value, 'null'),
-		coalesce(a.new_value, 'null'), coalesce(a.old_identifier::text, 'null'), coalesce(a.new_identifier::text, 'null'))
-		FROM issue_activities a JOIN issues i ON i.id = a.issue_id AND a.created_at = i.updated_at WHERE a.issue_id = $1 ORDER BY a.id`, item)
-	if err != nil {
-		t.Fatal(err)
-	}
-	e := updateEffects{changes: fanoutOf(t, w.pool, "issue.updated", item).Changes}
-	if e.activity, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
-		t.Fatal(err)
-	}
-	e.mentioned = queryIDs(t, w.pool, "SELECT mention_id FROM issue_mentions WHERE issue_id = $1 AND deleted_at IS NULL ORDER BY mention_id", item)
-	e.subscribers = queryIDs(t, w.pool, "SELECT subscriber_id FROM issue_subscribers WHERE issue_id = $1 AND deleted_at IS NULL ORDER BY subscriber_id", item)
-	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT count(*) FROM issue_description_versions WHERE issue_id = $1 AND deleted_at IS NULL",
-		item).Scan(&e.versions); err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
-
-// intakeRowDeletion is when the intake row of item was deleted, nil while
-// it is not, and who changed it last.
-func (w issueWorld) intakeRowDeletion(t *testing.T, item uuid.UUID) (*time.Time, uuid.UUID) {
-	t.Helper()
-	var at *time.Time
-	var by uuid.UUID
-	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT deleted_at, updated_by_id FROM intake_issues WHERE issue_id = $1", item).Scan(&at, &by); err != nil {
-		t.Fatal(err)
-	}
-	return at, by
 }
 
 // refusedUnwritten has the account name send method path with body,

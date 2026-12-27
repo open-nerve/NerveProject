@@ -513,3 +513,34 @@ func TestIssueProjectsDeletedAt(t *testing.T) {
 		t.Fatal("original error lost", err)
 	}
 }
+
+// IntakeOn is project's answer: intakeOn, or its error, which has none.
+func (f *fakeIssueProjects) IntakeOn(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	f.askedContext, f.intakeIDs = ctx, slices.Clone(ids)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.intakeOn, nil
+}
+
+func (f *fakeIssueProjects) VisibleIssueProjects(ctx context.Context, wid, actor uuid.UUID) ([]project.VisibleIssueProject, error) {
+	f.visibleCtx, f.workspace, f.actor = ctx, wid, actor
+	return f.visible, f.err
+}
+
+func (f *fakeIssueProjects) IssueListStates(ctx context.Context, pids []uuid.UUID) ([]project.IssueState, error) {
+	f.statesCtx, f.stateProjects = ctx, slices.Clone(pids)
+	return f.listStates, f.err
+}
+
+func (f *fakeIssueProjects) IssueListLabels(ctx context.Context, pids []uuid.UUID) ([]project.IssueLabel, error) {
+	f.labelsCtx, f.labelProjects = ctx, slices.Clone(pids)
+	return f.listLabels, f.err
+}
+
+// ProjectIdentifiers answers fakeIssueProjects' identifiers, of whatever
+// workspace it is asked.
+func (f *fakeIssueProjects) ProjectIdentifiers(_ context.Context, workspaceID uuid.UUID) ([]project.IssueProjectIdentifier, error) {
+	f.asked = append(f.asked, "identifiers "+workspaceID.String())
+	return f.identifiers, f.err
+}

@@ -41,15 +41,6 @@ func (w favoriteLockWrite) waitingFor(id uuid.UUID) favoriteLockWrite {
 	return w
 }
 
-// lockedRow is one row a probe looks at: a table and its WHERE clause over
-// the row's id.
-type lockedRow struct {
-	from string
-	id   uuid.UUID
-}
-
-func (r lockedRow) String() string { return strings.Fields(r.from)[0] + " " + r.id.String() }
-
 // Each write of one's favorites, createFavorite, updateFavorite and
 // deleteFavorite, takes its locks in the one order of M7 P3c spec 2.8 (R6),
 // as bootstrap wires it: its workspace's row FOR SHARE first, in its

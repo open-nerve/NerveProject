@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"encoding/json"
 	"fmt"
 	"reflect"
 	"slices"
@@ -12,18 +11,6 @@ import (
 	assetpg "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/postgres"
 	assetdomain "github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 )
-
-func commentAssetsBody(t *testing.T, html string, ids ...uuid.UUID) string {
-	t.Helper()
-	body, err := json.Marshal(struct {
-		HTML string      `json:"comment_html"`
-		IDs  []uuid.UUID `json:"attachment_ids,omitempty"`
-	}{html, ids})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(body)
-}
 
 func commentAsset(t *testing.T, w issueWorld, who, kind string, id uuid.UUID, image bool) preparedAssetAnswer {
 	t.Helper()

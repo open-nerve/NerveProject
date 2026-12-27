@@ -508,13 +508,3 @@ func TestAWriteWhoseRequestEndsWhileItWaitsAtTheGateIsServerBusy(t *testing.T) {
 	w.send(t, "bob", http.MethodPatch, path, `{"name":"Mend"}`, http.StatusOK)
 	w.send(t, "alice", http.MethodPost, "/api/v0/projects/"+w.web.String()+"/issues", `{"name":"Fix"}`, http.StatusCreated)
 }
-
-// wantBusy checks that res, the answer to req with body, is as the
-// contract declares it and is 503 server_busy with Retry-After: 1.
-func (w issueWorld) wantBusy(t *testing.T, what string, req *http.Request, res *http.Response, body []byte) {
-	t.Helper()
-	w.contract.CheckResponse(t, req, res)
-	if res.StatusCode != http.StatusServiceUnavailable || problemCode(t, body) != shared.CodeServerBusy || res.Header.Get("Retry-After") != "1" {
-		t.Errorf("%s = %d %s, Retry-After %q; want 503 server_busy, Retry-After 1", what, res.StatusCode, body, res.Header.Get("Retry-After"))
-	}
-}

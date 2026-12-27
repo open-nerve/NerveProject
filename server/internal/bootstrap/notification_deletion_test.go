@@ -32,19 +32,6 @@ func notificationsOf(t *testing.T, pool *pgxpool.Pool, items ...uuid.UUID) strin
 	return s
 }
 
-// unstampedNotifications counts the notifications of the deleted work items
-// not deleted at their work item's deleted_at by its deleter, and all of
-// them.
-func unstampedNotifications(t *testing.T, pool *pgxpool.Pool, items ...uuid.UUID) (bad, all int) {
-	t.Helper()
-	if err := pool.QueryRow(pgtest.Soon(t), `SELECT count(*) FILTER (WHERE i.deleted_at IS NULL OR n.deleted_at IS DISTINCT FROM i.deleted_at OR n.updated_at IS DISTINCT FROM i.deleted_at
-			OR n.updated_by_id IS DISTINCT FROM i.updated_by_id), count(*)
-		FROM notifications n JOIN issues i ON i.id = n.issue_id WHERE n.issue_id = ANY ($1)`, items).Scan(&bad, &all); err != nil {
-		t.Fatal(err)
-	}
-	return bad, all
-}
-
 // A work item's deletion deletes the notifications of each work item it
 // deletes, in its transaction (M7 P1b spec 2.8): a subscriber after
 // notification's sees them deleted in the transaction at the event's moment

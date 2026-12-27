@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -202,19 +201,6 @@ func TestCollaborationSecurity(t *testing.T) {
 			t.Fatal("unsafe source persisted", got)
 		}
 	})
-}
-
-// These guards observe write-only resources; precheck queries may borrow and
-// return the real pool's connection, which is intentionally not forbidden.
-type collaborationWriteResources struct{ gates, transactions int }
-
-func (r *collaborationWriteResources) Enter(context.Context, ...uuid.UUID) (func(), error) {
-	r.gates++
-	return func() {}, nil
-}
-func (r *collaborationWriteResources) WithinTx(context.Context, func(context.Context) error) error {
-	r.transactions++
-	return fmt.Errorf("precheck acquired write transaction")
 }
 
 var _ shared.TxManager = (*collaborationWriteResources)(nil)

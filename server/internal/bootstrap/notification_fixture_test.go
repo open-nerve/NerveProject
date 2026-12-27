@@ -1,14 +1,19 @@
 package bootstrap
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"reflect"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
@@ -16,6 +21,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	notificationriver "github.com/open-nerve/NerveProject/server/internal/modules/notification/adapter/river"
+	notificationdomain "github.com/open-nerve/NerveProject/server/internal/modules/notification/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
@@ -272,4 +278,332 @@ func releaseFanouts(t *testing.T, pool *pgxpool.Pool) int {
 	}
 	nudgeFanouts(t, pool)
 	return int(tag.RowsAffected())
+}
+
+// unstampedNotifications counts the notifications of the deleted work items
+// not deleted at their work item's deleted_at by its deleter, and all of
+// them.
+func unstampedNotifications(t *testing.T, pool *pgxpool.Pool, items ...uuid.UUID) (bad, all int) {
+	t.Helper()
+	if err := pool.QueryRow(pgtest.Soon(t), `SELECT count(*) FILTER (WHERE i.deleted_at IS NULL OR n.deleted_at IS DISTINCT FROM i.deleted_at OR n.updated_at IS DISTINCT FROM i.deleted_at
+			OR n.updated_by_id IS DISTINCT FROM i.updated_by_id), count(*)
+		FROM notifications n JOIN issues i ON i.id = n.issue_id WHERE n.issue_id = ANY ($1)`, items).Scan(&bad, &all); err != nil {
+		t.Fatal(err)
+	}
+	return bad, all
+}
+
+// sentNotification is a notification as the table holds it, its id aside: its receiver, sender, position and snapshot,
+// and the columns every notification of one fan-out shares.
+type sentNotification struct {
+	Receiver                     uuid.UUID
+	Sender                       string
+	Seq                          int16
+	Data                         notificationdomain.Data
+	Workspace, Project, Issue    uuid.UUID
+	Event                        uuid.UUID
+	TriggeredBy, IssueCreatedBy  *uuid.UUID
+	Created, Updated             time.Time
+	Audit, Read, Archive, Delete bool
+}
+
+// sentNotifications reads the work item's notifications in the order of their events, receivers and positions, and
+// their ids.
+func sentNotifications(t *testing.T, pool *pgxpool.Pool, item uuid.UUID, events ...uuid.UUID) ([]uuid.UUID, []sentNotification) {
+	t.Helper()
+	rows, err := pool.Query(pgtest.Soon(t), `SELECT id, receiver_id, sender, change_seq, data, workspace_id, project_id, issue_id, event_id, triggered_by_id,
+		issue_created_by_id, created_at, updated_at, created_by_id IS NOT NULL OR updated_by_id IS NOT NULL, read_at IS NOT NULL,
+		archived_at IS NOT NULL OR snoozed_till IS NOT NULL, deleted_at IS NOT NULL
+		FROM notifications WHERE issue_id = $1 ORDER BY array_position($2::uuid[], event_id), receiver_id, change_seq`, item, events)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var ids []uuid.UUID
+	var got []sentNotification
+	for rows.Next() {
+		var id uuid.UUID
+		var n sentNotification
+		var data []byte
+		if err := rows.Scan(&id, &n.Receiver, &n.Sender, &n.Seq, &data, &n.Workspace, &n.Project, &n.Issue, &n.Event, &n.TriggeredBy,
+			&n.IssueCreatedBy, &n.Created, &n.Updated, &n.Audit, &n.Read, &n.Archive, &n.Delete); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(data, &n.Data); err != nil {
+			t.Fatal(err)
+		}
+		n.Created, n.Updated = n.Created.UTC(), n.Updated.UTC()
+		ids, got = append(ids, id), append(got, n)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return ids, got
+}
+
+// fanoutOf is the arguments of the one notification.fanout job of the event of type on the work item item: the event
+// as the issue module published it but its HTML (TestTheFanoutJobKeepsTheEventsPositionsWithoutItsHTML), its id, its
+// moment, its actor and every change at its position.
+func fanoutOf(t *testing.T, pool *pgxpool.Pool, eventType string, item uuid.UUID) notificationriver.FanoutArgs {
+	t.Helper()
+	rows, err := pool.Query(pgtest.Soon(t), `SELECT args FROM river_job WHERE kind = $1 AND args->>'type' = $2 AND args->>'entity_id' = $3`,
+		notificationriver.FanoutKind, eventType, item.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	raws, err := pgx.CollectRows(rows, pgx.RowTo[[]byte])
+	if err != nil || len(raws) != 1 {
+		t.Fatalf("the fan-outs of %s on %s: %d, %v; want one", eventType, item, len(raws), err)
+	}
+	var job notificationriver.FanoutArgs
+	if err := json.Unmarshal(raws[0], &job); err != nil {
+		t.Fatal(err)
+	}
+	return job
+}
+
+// assignedAt is the position of the job's change assigning the account, as positionOf reads an event's; mentionedAt,
+// of its first mention of the account.
+func assignedAt(t *testing.T, job notificationriver.FanoutArgs, account uuid.UUID) int16 {
+	t.Helper()
+	return namingAt(t, job, "assignees", account)
+}
+
+func mentionedAt(t *testing.T, job notificationriver.FanoutArgs, account uuid.UUID) int16 {
+	t.Helper()
+	return namingAt(t, job, "mention", account)
+}
+
+// madeIt is the change of a work item's creation itself; assigning, of its creation assigning it to the account of
+// the name (spec 2.3).
+var madeIt = notificationdomain.ChangeSnapshot{Field: "issue", Verb: "created"}
+
+func assigning(name *string, account *uuid.UUID) notificationdomain.ChangeSnapshot {
+	return notificationdomain.ChangeSnapshot{Field: "assignees", Verb: "created", NewValue: name, NewID: account}
+}
+
+// sending is a notification a fan-out sends: its receiver, its sender, its position and its change.
+type sending struct {
+	receiver uuid.UUID
+	sender   string
+	seq      int16
+	change   notificationdomain.ChangeSnapshot
+}
+
+// assertSent checks that the work item's notifications, deleted or not, are want and no other, in the order
+// sentNotifications reads them: by event, in the order of events, then by receiver and position.
+func assertSent(t *testing.T, pool *pgxpool.Pool, item uuid.UUID, events []uuid.UUID, want []sentNotification) {
+	t.Helper()
+	slices.SortStableFunc(want, func(a, b sentNotification) int {
+		return cmp.Or(cmp.Compare(slices.Index(events, a.Event), slices.Index(events, b.Event)), a.Receiver.Compare(b.Receiver), cmp.Compare(a.Seq, b.Seq))
+	})
+	if _, got := sentNotifications(t, pool, item, events...); !reflect.DeepEqual(got, want) {
+		shown, _ := json.Marshal(got)
+		wanted, _ := json.Marshal(want)
+		t.Errorf("the notifications of %s\n%s\nwant\n%s", item, shown, wanted)
+	}
+}
+
+// webState is one of Web's states: its id, name and group.
+type webState struct {
+	id          uuid.UUID
+	name, group string
+}
+
+// inboxPath is the path of the caller's notifications in acme.
+const inboxPath = "/api/v0/workspaces/acme/notifications"
+
+// changeNote is the account name's change of his notification id with
+// body, answered 200: the notification as answered, with every key.
+func (w issueWorld) changeNote(t *testing.T, name, id, body string) map[string]any {
+	t.Helper()
+	var note map[string]any
+	decodeAnswer(t, w.send(t, name, http.MethodPatch, notePath(id), body, http.StatusOK), &note)
+	return note
+}
+
+// noteIDOf is the id of the account name's one notification, deleted or
+// not, of the work item item whose change is change, its field and its
+// verb apart by a space.
+func (w issueWorld) noteIDOf(t *testing.T, name string, item uuid.UUID, change string) string {
+	t.Helper()
+	ids := queryIDs(t, w.pool, `SELECT id FROM notifications WHERE receiver_id = $1 AND issue_id = $2
+		AND concat_ws(' ', data->'change'->>'field', data->'change'->>'verb') = $3`, w.ids[name], item, change)
+	if len(ids) != 1 {
+		t.Fatalf("%s's notifications of %s's %s: %v; want one", name, item, change, ids)
+	}
+	return ids[0].String()
+}
+
+// storedNote is the row of the notification id as stored: its three
+// states, and the moment and the writer of its last write, each as
+// "name=value", null for none.
+func (w issueWorld) storedNote(t *testing.T, id string) string {
+	t.Helper()
+	var read, archived, snoozed *time.Time
+	var updated time.Time
+	var by *uuid.UUID
+	if err := w.pool.QueryRow(pgtest.Soon(t), `SELECT read_at, archived_at, snoozed_till, updated_at, updated_by_id FROM notifications WHERE id = $1`,
+		id).Scan(&read, &archived, &snoozed, &updated, &by); err != nil {
+		t.Fatal(err)
+	}
+	at := func(t *time.Time) string {
+		if t == nil {
+			return "null"
+		}
+		return t.UTC().Format(time.RFC3339Nano)
+	}
+	writer := "null"
+	if by != nil {
+		writer = w.names()[*by]
+	}
+	return fmt.Sprintf("read_at=%s archived_at=%s snoozed_till=%s updated_at=%s updated_by=%s", at(read), at(archived), at(snoozed), at(&updated), writer)
+}
+
+// wholeChange is the whole answer to the account name's change of the
+// notification id with body: its status, its body and every header but
+// Date, the transport's clock. The request carries one fixed
+// X-Request-Id, which the answer echoes, so that two such answers can
+// differ only by what they answer (the asset refusals' way of comparing a
+// hidden one with a missing one).
+func (w issueWorld) wholeChange(t *testing.T, name, id, body string) (int, string, http.Header) {
+	t.Helper()
+	req := newRequest(t, http.MethodPatch, w.base+notePath(id), w.tokens[name], []byte(body))
+	req.Header.Set("X-Request-Id", "00000000-0000-4000-8000-000000000001")
+	w.contract.CheckRequest(t, req)
+	res, raw := send(t, req)
+	w.contract.CheckResponse(t, req, res)
+	header := res.Header.Clone()
+	header.Del("Date")
+	return res.StatusCode, string(raw), header
+}
+
+// deleting sends alice's deletion of path through the API in the background; deleted checks that it answered 204.
+func (w issueWorld) deleting(t *testing.T, path string) func(t *testing.T) {
+	t.Helper()
+	req := newRequest(t, http.MethodDelete, w.base+path, w.tokens["alice"], nil)
+	answered := sendInBackground(req)
+	return func(t *testing.T) {
+		t.Helper()
+		got := receiveWithin(t, answered, 10*time.Second, "the deletion of "+path)
+		if got.err != nil {
+			t.Fatal(got.err)
+		}
+		w.contract.CheckResponse(t, req, got.res)
+		if got.res.StatusCode != http.StatusNoContent {
+			t.Fatalf("DELETE %s = %d %s; want 204", path, got.res.StatusCode, got.body)
+		}
+	}
+}
+
+// sentOf are the rows job's fan-out sends of the work item creator made, showing it as issue, written by actor, nil
+// for nerve: sends, each in Web of acme at the event's moment, with no audit account, unread, live.
+func (w issueWorld) sentOf(job notificationriver.FanoutArgs, actor, creator *uuid.UUID, issue notificationdomain.IssueSnapshot,
+	sends ...sending) []sentNotification {
+	rows := make([]sentNotification, len(sends))
+	for i, s := range sends {
+		rows[i] = sentNotification{Receiver: s.receiver, Sender: s.sender, Seq: s.seq, Data: notificationdomain.Data{Issue: issue, Change: s.change},
+			Workspace: w.acme, Project: w.web, Issue: issue.ID, Event: job.EventID, TriggeredBy: actor, IssueCreatedBy: creator,
+			Created: job.OccurredAt.UTC(), Updated: job.OccurredAt.UTC()}
+	}
+	return rows
+}
+
+// itemMade is the work item the account by creates in Web through the API, named name, in the state s and assigned to
+// the assignees, as its notifications show it.
+func (w issueWorld) itemMade(t *testing.T, by, name string, s webState, assignees ...uuid.UUID) notificationdomain.IssueSnapshot {
+	t.Helper()
+	var answer struct {
+		ID         uuid.UUID `json:"id"`
+		SequenceID int       `json:"sequence_id"`
+	}
+	body := fmt.Sprintf(`{"name":%q,"state_id":%q,"assignee_ids":%s}`, name, s.id, idArray(assignees...))
+	decodeAnswer(t, w.send(t, by, http.MethodPost, "/api/v0/projects/"+w.web.String()+"/issues", body, http.StatusCreated), &answer)
+	return notificationdomain.IssueSnapshot{ID: answer.ID, Name: name, SequenceID: answer.SequenceID, Identifier: "WEB", StateName: s.name,
+		StateGroup: s.group}
+}
+
+// inbox is the page of the account name's notifications in acme that
+// query asks for: its two keys and no other.
+func (w issueWorld) inbox(t *testing.T, name, query string) inboxPage {
+	t.Helper()
+	req := newRequest(t, http.MethodGet, w.base+inboxPath+query, w.tokens[name], nil)
+	w.contract.CheckRequest(t, req)
+	res, raw := send(t, req)
+	w.contract.CheckResponse(t, req, res)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("GET %s as %s = %d %s, want 200", inboxPath+query, name, res.StatusCode, raw)
+	}
+	listKeys(t, raw, "data", "next_cursor")
+	var page struct {
+		Data []map[string]any `json:"data"`
+		Next *string          `json:"next_cursor"`
+	}
+	decodeAnswer(t, string(raw), &page)
+	return inboxPage{page.Data, page.Next}
+}
+
+// bobsOf are the ids of bob's notifications of item, in id order.
+func (w issueWorld) bobsOf(t *testing.T, item uuid.UUID) []string {
+	t.Helper()
+	var ids []string
+	for _, id := range queryIDs(t, w.pool, "SELECT id FROM notifications WHERE receiver_id = $1 AND issue_id = $2 ORDER BY id", w.ids["bob"], item) {
+		ids = append(ids, id.String())
+	}
+	return ids
+}
+
+// markedBy is how many of the account name's notifications in acme his
+// mark-all-read with body marks, as its answer, {marked} and no other
+// key, says.
+func (w issueWorld) markedBy(t *testing.T, name, body string) int {
+	t.Helper()
+	answer := w.send(t, name, http.MethodPost, inboxPath+"/mark-all-read", body, http.StatusOK)
+	var marked int
+	decodeAnswer(t, string(listKeys(t, []byte(answer), "marked")["marked"]), &marked)
+	return marked
+}
+
+// unreadRows are the ids of the account name's undeleted unread
+// notifications in acme as stored, whether he reads them now or not,
+// sorted.
+func (w issueWorld) unreadRows(t *testing.T, name string) []string {
+	t.Helper()
+	var ids []string
+	for _, id := range queryIDs(t, w.pool, `SELECT id FROM notifications WHERE receiver_id = $1 AND workspace_id = $2 AND read_at IS NULL
+		AND deleted_at IS NULL`, w.ids[name], w.acme) {
+		ids = append(ids, id.String())
+	}
+	return slices.Sorted(slices.Values(ids))
+}
+
+// inboxIDs are the ids of the account name's notifications in acme that
+// query lists, sorted (inbox).
+func (w issueWorld) inboxIDs(t *testing.T, name, query string) []string {
+	t.Helper()
+	return slices.Sorted(slices.Values(noteIDs(w.inbox(t, name, query).rows)))
+}
+
+// unreadOf is the account name's unread counts in acme, the all tab's and
+// the mentions tab's.
+func (w issueWorld) unreadOf(t *testing.T, name string) (all, mentions int) {
+	t.Helper()
+	var counts struct {
+		All      int `json:"all"`
+		Mentions int `json:"mentions"`
+	}
+	decodeAnswer(t, w.send(t, name, http.MethodGet, inboxPath+"/unread-count", "", http.StatusOK), &counts)
+	return counts.All, counts.Mentions
+}
+
+// memberRow is the id of the account name's undeleted row of table, a
+// table of memberships whose column scope holds the project or the
+// workspace of id.
+func (w issueWorld) memberRow(t *testing.T, table, scope string, id uuid.UUID, name string) string {
+	t.Helper()
+	rows := queryIDs(t, w.pool, "SELECT id FROM "+table+" WHERE "+scope+" = $1 AND member_id = $2 AND deleted_at IS NULL", id, w.ids[name])
+	if len(rows) != 1 {
+		t.Fatalf("%s's memberships of %s in %s: %v; want one", name, id, table, rows)
+	}
+	return rows[0].String()
 }

@@ -10,17 +10,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// workItemNamed is the id of the world's one work item named name, of any
-// project: the test fails unless there is exactly one.
-func (w issueWorld) workItemNamed(t *testing.T, name string) uuid.UUID {
-	t.Helper()
-	ids := queryIDs(t, w.pool, "SELECT id FROM issues WHERE name = $1", name)
-	if len(ids) != 1 {
-		t.Fatalf("the work items named %s: %v; want one", name, ids)
-	}
-	return ids[0]
-}
-
 // movesUnder is name's change of Web's work item named child, which puts
 // it under Web's work item named parent (workItemNamed).
 func movesUnder(name, child, parent string) racingWrite {

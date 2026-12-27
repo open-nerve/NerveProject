@@ -10,42 +10,8 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/content"
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
-
-func descriptionRows(t *testing.T, w issueWorld, table string, id uuid.UUID) string {
-	t.Helper()
-	var text string
-	condition := "issue_id=$1"
-	if table == "issues" {
-		condition = "id=$1"
-	}
-	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY id),'[]')::text FROM "+table+" r WHERE "+condition, id).Scan(&text); err != nil {
-		t.Fatal(err)
-	}
-	return text
-}
-func descriptionAudit(t *testing.T, w issueWorld, id uuid.UUID) string {
-	t.Helper()
-	var text string
-	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT (to_jsonb(i)-'description_html'-'description_stripped')::text FROM issues i WHERE id=$1", id).Scan(&text); err != nil {
-		t.Fatal(err)
-	}
-	return text
-}
-func savedVersion(t *testing.T, w issueWorld, id uuid.UUID) domain.DescriptionVersion {
-	t.Helper()
-	var v domain.DescriptionVersion
-	if err := w.pool.QueryRow(pgtest.Soon(t), `SELECT id,owned_by_id,created_by_id,updated_by_id,description_html,coalesce(description_stripped,''),last_saved_at,created_at,updated_at FROM issue_description_versions WHERE issue_id=$1 AND deleted_at IS NULL ORDER BY last_saved_at DESC,id DESC LIMIT 1`, id).Scan(&v.ID, &v.OwnedByID, &v.CreatedByID, &v.UpdatedByID, &v.HTML, &v.Text, &v.LastSavedAt, &v.CreatedAt, &v.UpdatedAt); err != nil {
-		t.Fatal(err)
-	}
-	return v
-}
-func patchDescription(t *testing.T, w issueWorld, actor string, id uuid.UUID, html string) {
-	t.Helper()
-	w.send(t, actor, http.MethodPatch, "/api/v0/issues/"+id.String(), fmt.Sprintf(`{"description_html":%q}`, html), 200)
-}
 
 func TestDescriptionWriteIsAtomic(t *testing.T) {
 	t.Parallel()

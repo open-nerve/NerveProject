@@ -20,26 +20,6 @@ type issueMemberships struct {
 	modules []uuid.UUID
 }
 
-// seedPlanningTarget writes a cycle or a module (table) of Web named name,
-// directly, and returns its id: planning owns the table, the test writes
-// it as a fixture.
-func (w issueWorld) seedPlanningTarget(t *testing.T, table, name string) uuid.UUID {
-	t.Helper()
-	id := uuid.NewV7()
-	listSeedSQL(t, w, `INSERT INTO `+table+` (id, workspace_id, project_id, name) VALUES ($1, $2, $3, $4)`, id, w.acme, w.web, name)
-	return id
-}
-
-// seedMembership writes the row of table that puts the work item issue in
-// the cycle or module target (column its id's), directly, deleted when gone
-// is true: the membership writes come with the work item's fields (M6 P3a
-// spec 2.5), so the answers' test writes them as a fixture.
-func (w issueWorld) seedMembership(t *testing.T, table, column string, issue, target uuid.UUID, gone bool) {
-	t.Helper()
-	listSeedSQL(t, w, `INSERT INTO `+table+` (id, workspace_id, project_id, `+column+`, issue_id, deleted_at)
-		VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN now() END)`, uuid.NewV7(), w.acme, w.web, target, issue, gone)
-}
-
 // Every answer that has work items has each one's cycle_id and module_ids
 // (M6 P3a spec 2.3), the same in each: the detail of a write or a read, by
 // id or by identifier, the relations and sub-items written and read, the

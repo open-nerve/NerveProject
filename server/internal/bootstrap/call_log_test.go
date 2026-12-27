@@ -77,22 +77,6 @@ func callRows(t *testing.T, pool *pgxpool.Pool, actor uuid.UUID) []loggedCall {
 	return queryCalls(t, pool, "actor_id = $1", actor)
 }
 
-// awaitCall waits, at most 10 s, for the row of requestID, and returns it:
-// one row, or the test fails.
-func awaitCall(t *testing.T, pool *pgxpool.Pool, requestID string) loggedCall {
-	t.Helper()
-	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
-		switch rows := queryCalls(t, pool, "request_id = $1", requestID); {
-		case len(rows) == 1:
-			return rows[0]
-		case len(rows) > 1:
-			t.Fatalf("the call log has %d rows of %s, want one: %+v", len(rows), requestID, rows)
-		case time.Now().After(deadline):
-			t.Fatalf("the call log has no row of %s 10 s after its answer", requestID)
-		}
-	}
-}
-
 // expectNoCall checks that no row has any of requestIDs. Call it once a
 // later call's row is there (awaitCall).
 func expectNoCall(t *testing.T, pool *pgxpool.Pool, requestIDs ...string) {

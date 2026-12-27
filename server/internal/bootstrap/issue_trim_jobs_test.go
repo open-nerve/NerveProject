@@ -9,7 +9,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
@@ -54,19 +53,6 @@ func seedTrimVersions(t *testing.T, pool *pgxpool.Pool, item uuid.UUID, exclude 
 		}
 	}
 	if err := tx.Commit(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	return ids
-}
-
-func trimVersionIDs(t *testing.T, pool *pgxpool.Pool, item uuid.UUID) []uuid.UUID {
-	t.Helper()
-	rows, err := pool.Query(pgtest.Soon(t), "SELECT id FROM issue_description_versions WHERE issue_id=$1 ORDER BY id", item)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-	if err != nil {
 		t.Fatal(err)
 	}
 	return ids

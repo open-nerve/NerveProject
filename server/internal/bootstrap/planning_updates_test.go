@@ -26,17 +26,6 @@ func (w issueWorld) refusedChange(t *testing.T, name string, id uuid.UUID, body 
 	}
 }
 
-// cycleStamps are the cycle id's last change: when, and by whom.
-func (w issueWorld) cycleStamps(t *testing.T, id uuid.UUID) (time.Time, uuid.UUID) {
-	t.Helper()
-	var at time.Time
-	var by uuid.UUID
-	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT updated_at, updated_by_id FROM cycles WHERE id=$1", id).Scan(&at, &by); err != nil {
-		t.Fatal(err)
-	}
-	return at, by
-}
-
 // The app changes Web's cycles as the contract says (M6 P1 spec R2, R4, R5): bob, its member, changes alice's
 // Sprint, its owner kept and the change his; a change of nothing writes nothing; the dates given alone are held to
 // the cycle's, refused at the date given; a cycle may move onto its own days and not onto another's; a completed

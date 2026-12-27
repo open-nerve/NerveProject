@@ -43,13 +43,6 @@ func TestFavoritesFollowTheirTargets(t *testing.T) {
 	}
 }
 
-// bothFavor is the ids of alice's and bob's new favorites of the target id
-// of kind, in acme, at the top.
-func (w issueWorld) bothFavor(t *testing.T, kind string, id uuid.UUID) []uuid.UUID {
-	t.Helper()
-	return []uuid.UUID{w.favorID(t, "alice", "acme", favoriteBody(kind, id)), w.favorID(t, "bob", "acme", favoriteBody(kind, id))}
-}
-
 // followsEachTarget is the cascade of each target's deletion and archive
 // (spec 2.6, R3, R10, P3b spec 5): bob deletes his cycle and his module,
 // archives alice's cycle and module that have ended, and alice deletes

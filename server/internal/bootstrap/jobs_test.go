@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 	"uuid"
@@ -18,24 +17,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/migrations"
 )
-
-// lockedBuffer collects the log lines that the app's goroutines write.
-type lockedBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (b *lockedBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *lockedBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
-}
 
 // cleanupRuns counts the cleanup jobs that River has completed.
 func cleanupRuns(t *testing.T, pool *pgxpool.Pool) int {
@@ -225,17 +206,4 @@ func TestRunStopsTheJobsAfterHTTP(t *testing.T) {
 		t.Errorf("jobs stopped while the login was in flight: %v; the login %d; want the jobs stopped after HTTP, the login 200:\n%s",
 			stoppedEarly, status, out)
 	}
-}
-
-// receiveWithin fails the test unless ch yields within limit.
-func receiveWithin[T any](t *testing.T, ch <-chan T, limit time.Duration, what string) T {
-	t.Helper()
-	select {
-	case v := <-ch:
-		return v
-	case <-time.After(limit):
-		t.Fatalf("no %s within %s", what, limit)
-	}
-	var zero T
-	return zero
 }

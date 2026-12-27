@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"context"
 	"net/http"
 	"testing"
 	"time"
@@ -181,16 +180,6 @@ var issueWrites = []issueWrite{
 		body: func(*testing.T, issueWorld) string { return "" }, want: http.StatusNoContent, waits: "issues", mode: "SHARE"},
 }
 
-// issueTables are the tables a write on the work-item side reads or
-// writes but users, which it reads without a lock and key-shares only
-// through its foreign keys, after its project's lock: its project's, the
-// memberships its decision reads, the states, labels, cycles and modules it
-// checks, the drafts, and the work-item side's own
-// (TestIssueTablesNamesEachOfTheCatalogs).
-const issueTables = "workspaces, workspace_members, projects, project_members, states, labels, cycles, modules, issues, issue_assignees, issue_labels, " +
-	"cycle_issues, module_issues, draft_issues, issue_links, issue_relations, issue_subscribers, issue_mentions, issue_comments, issue_reactions, " +
-	"comment_reactions, issue_activities, issue_description_versions, intake_issues, file_assets"
-
 // Each write on the work-item side, as bootstrap wires it, takes its
 // project's row FOR NO KEY UPDATE as its first lock, and its workspace's
 // row no more than a foreign key's FOR KEY SHARE; a caller it refuses
@@ -367,30 +356,4 @@ func (iw issueWrite) checkProjectLocksWith(t *testing.T, w issueWorld, hold func
 	cascade := holding(t, w.pool, "SELECT 1 FROM workspaces WHERE id = $1 FOR NO KEY UPDATE", w.acme)
 	answers("alice", send("alice"), iw.want)
 	release(t, cascade)
-}
-
-// lockedTables begins a transaction on pool that holds tables, a list, in
-// mode until it is released or the test ends, once no fan-out of the fixture's
-// writes is left to queue on them, or to deadlock with them as they are locked
-// in turn (waitForFanouts).
-func lockedTables(t *testing.T, pool *pgxpool.Pool, tables, mode string) pgx.Tx {
-	t.Helper()
-	waitForFanouts(t, pool)
-	tx, err := pool.Begin(pgtest.Soon(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
-	if _, err := tx.Exec(pgtest.Soon(t), "LOCK TABLE "+tables+" IN "+mode+" MODE"); err != nil {
-		t.Fatal(err)
-	}
-	return tx
-}
-
-// release rolls tx back.
-func release(t *testing.T, tx pgx.Tx) {
-	t.Helper()
-	if err := tx.Rollback(context.Background()); err != nil {
-		t.Fatal(err)
-	}
 }

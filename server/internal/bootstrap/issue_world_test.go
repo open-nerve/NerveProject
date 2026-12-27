@@ -16,7 +16,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
-	"github.com/open-nerve/NerveProject/server/migrations"
 )
 
 // issueWorld is the wired app on a database of its own, as the tests of
@@ -56,22 +55,6 @@ func newIssueWorldWith(t *testing.T, configure func(cfg *config.Config)) issueWo
 func newIssueWorldOn(t *testing.T, dbURL string, pool *pgxpool.Pool, configure func(*config.Config)) issueWorld {
 	t.Helper()
 	return newIssueWorldOnRequests(t, dbURL, pool, configure, nil)
-}
-
-func newIssueWorldOnRequests(t *testing.T, dbURL string, pool *pgxpool.Pool, configure func(*config.Config), requests *requestQueries) issueWorld {
-	t.Helper()
-	contract := apitest.Load(t)
-	cfg := testConfig(t, dbURL, false)
-	configure(&cfg)
-	base := ""
-	if requests == nil {
-		base = startApp(t, cfg, migrations.FS())
-	} else {
-		base = startObservedApp(t, cfg, requests)
-	}
-	w := issueWorld{requests: requests, contract: contract, base: base, pool: pool, tokens: map[string]string{},
-		ids: map[string]uuid.UUID{}}
-	return prepareIssueWorld(t, w)
 }
 
 // prepareIssueWorld shares the original API and membership-store fixture with

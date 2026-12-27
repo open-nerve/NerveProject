@@ -13,8 +13,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	workspacepg "github.com/open-nerve/NerveProject/server/internal/modules/workspace/adapter/postgres"
-	workspaceapp "github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -231,35 +229,6 @@ func stampsOf(t *testing.T, pool *pgxpool.Pool, sql string, web, alice uuid.UUID
 	return stamps
 }
 
-// createdProject creates the project name with identifier in the workspace
-// slug through the API, by the caller of token, and returns its id
-// (createdProjectFrom).
-func createdProject(t *testing.T, contract *apitest.Contract, base, token, slug, name, identifier string) uuid.UUID {
-	t.Helper()
-	return createdProjectFrom(t, contract, base, token, slug, `{"name":"`+name+`","identifier":"`+identifier+`"}`)
-}
-
-// createdProjectFrom creates the project body describes in the workspace
-// slug through the API, by the caller of token, and returns its id.
-func createdProjectFrom(t *testing.T, contract *apitest.Contract, base, token, slug, body string) uuid.UUID {
-	t.Helper()
-	status, answer := call(t, contract, http.MethodPost, base+"/api/v0/workspaces/"+slug+"/projects", token, body)
-	if status != http.StatusCreated {
-		t.Fatalf("creating %s in %s = %d %s", body, slug, status, answer)
-	}
-	var p struct {
-		ID uuid.UUID `json:"id"`
-	}
-	decodeAnswer(t, answer, &p)
-	return p.ID
-}
-
-// stateID is the id of project's undeleted state name.
-func stateID(t *testing.T, pool *pgxpool.Pool, project uuid.UUID, name string) uuid.UUID {
-	t.Helper()
-	return namedRowID(t, pool, "states", project, name)
-}
-
 // labelID is the id of project's undeleted label name.
 func labelID(t *testing.T, pool *pgxpool.Pool, project uuid.UUID, name string) uuid.UUID {
 	t.Helper()
@@ -276,22 +245,6 @@ func namedRowID(t *testing.T, pool *pgxpool.Pool, table string, project uuid.UUI
 		t.Fatalf("%s: %s of %s: %v", table, name, project, err)
 	}
 	return id
-}
-
-// inWorkspaceOf makes user a member of the workspace of project with role,
-// by the account by, through the workspace store: no story of P4b invites
-// anyone. It returns the workspace's id.
-func inWorkspaceOf(t *testing.T, pool *pgxpool.Pool, project, user, by uuid.UUID, role shared.Role) uuid.UUID {
-	t.Helper()
-	var workspace uuid.UUID
-	if err := pool.QueryRow(context.Background(), "SELECT workspace_id FROM projects WHERE id = $1", project).Scan(&workspace); err != nil {
-		t.Fatal(err)
-	}
-	if err := workspacepg.New(pool).CreateMember(context.Background(), workspaceapp.MemberRow{ID: uuid.NewV7(), WorkspaceID: workspace,
-		MemberID: user, Role: role, CreatedBy: by, Now: time.Now()}); err != nil {
-		t.Fatal(err)
-	}
-	return workspace
 }
 
 // A project's lead and default assignee are active members of it who are

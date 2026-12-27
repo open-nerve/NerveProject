@@ -22,8 +22,7 @@ type collaborationClock struct {
 	fixed *clocktest.Fixed
 }
 
-func clockAt(at time.Time) *collaborationClock { return &collaborationClock{fixed: clocktest.At(at)} }
-func (c *collaborationClock) Now() time.Time   { c.mu.Lock(); defer c.mu.Unlock(); return c.fixed.Now() }
+func (c *collaborationClock) Now() time.Time { c.mu.Lock(); defer c.mu.Unlock(); return c.fixed.Now() }
 func (c *collaborationClock) advance(d time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

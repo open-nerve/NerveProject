@@ -12,53 +12,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// moduleAnswer is a module as the API answers it.
-type moduleAnswer struct {
-	ID          uuid.UUID   `json:"id"`
-	WorkspaceID uuid.UUID   `json:"workspace_id"`
-	ProjectID   uuid.UUID   `json:"project_id"`
-	Name        string      `json:"name"`
-	Description string      `json:"description"`
-	StartDate   *string     `json:"start_date"`
-	TargetDate  *string     `json:"target_date"`
-	Status      string      `json:"status"`
-	LeadID      *uuid.UUID  `json:"lead_id"`
-	MemberIDs   []uuid.UUID `json:"member_ids"`
-	SortOrder   float64     `json:"sort_order"`
-	ArchivedAt  *time.Time  `json:"archived_at"`
-	CreatedAt   time.Time   `json:"created_at"`
-	UpdatedAt   time.Time   `json:"updated_at"`
-	CreatedByID *uuid.UUID  `json:"created_by_id"`
-	UpdatedByID *uuid.UUID  `json:"updated_by_id"`
-}
-
-// turnModulesOn has alice turn project's modules on through the API (M6 P2
-// spec R7: they are off by default).
-func (w issueWorld) turnModulesOn(t *testing.T, project uuid.UUID) {
-	t.Helper()
-	w.send(t, "alice", http.MethodPatch, "/api/v0/projects/"+project.String(), `{"module_view":true}`, http.StatusOK)
-}
-
-// createModule has the account name create a module in Web with body
-// through the API, checks the answer is want, and returns the module.
-func (w issueWorld) createModule(t *testing.T, name, body string, want int) moduleAnswer {
-	t.Helper()
-	var m moduleAnswer
-	decodeAnswer(t, w.send(t, name, http.MethodPost, "/api/v0/projects/"+w.web.String()+"/modules", body, want), &m)
-	return m
-}
-
-// refusedModule has the account name create a module in project with body
-// and checks it is refused with status and the refusal (refusalOf: the
-// code, then each field's).
-func (w issueWorld) refusedModule(t *testing.T, name string, project uuid.UUID, body string, status int, refusal string) {
-	t.Helper()
-	answer := w.send(t, name, http.MethodPost, "/api/v0/projects/"+project.String()+"/modules", body, status)
-	if got := refusalOf(t, []byte(answer), false); got != refusal {
-		t.Errorf("POST modules as %s with %s = %s, want %s", name, body, answer, refusal)
-	}
-}
-
 // webModules counts Web's rows of modules, the deleted ones too.
 func (w issueWorld) webModules(t *testing.T) int {
 	t.Helper()

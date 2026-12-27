@@ -190,30 +190,6 @@ func (w issueWorld) recordingRequest(t *testing.T, kind string, id uuid.UUID) *h
 	return req
 }
 
-// recorded checks a, the answer to the recording req: 204, as the contract
-// declares it.
-func (w issueWorld) recorded(t *testing.T, req *http.Request, a answer) {
-	t.Helper()
-	if a.err != nil {
-		t.Fatal(a.err)
-	}
-	w.contract.CheckResponse(t, req, a.res)
-	if a.res.StatusCode != http.StatusNoContent {
-		t.Errorf("the recording = %d %s, want 204", a.res.StatusCode, a.body)
-	}
-}
-
-// undeletedVisits is how many undeleted recent visits owner has in acme.
-func (w issueWorld) undeletedVisits(t *testing.T, owner uuid.UUID) int {
-	t.Helper()
-	var n int
-	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT count(*) FROM user_recent_visits WHERE user_id = $1 AND workspace_id = $2 AND deleted_at IS NULL",
-		owner, w.acme).Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	return n
-}
-
 // pastTheCap writes past visits of owner's in acme (seedPastVisits) until he
 // has two undeleted visits there past the cap, and answers those two, by
 // visit, the newest first, then by id descending, as the trim orders them:

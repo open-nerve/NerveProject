@@ -6,7 +6,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -67,16 +66,6 @@ func answeredUnlessWaiting(t *testing.T, pool *pgxpool.Pool, answered <-chan ans
 			t.Fatalf("no answer, and no %s waiting for a row, within 5s", statement)
 		}
 	}
-}
-
-// bobsOf are the ids of bob's notifications of item, in id order.
-func (w issueWorld) bobsOf(t *testing.T, item uuid.UUID) []string {
-	t.Helper()
-	var ids []string
-	for _, id := range queryIDs(t, w.pool, "SELECT id FROM notifications WHERE receiver_id = $1 AND issue_id = $2 ORDER BY id", w.ids["bob"], item) {
-		ids = append(ids, id.String())
-	}
-	return ids
 }
 
 // Mark-all-read passes over the notifications a work item's deletion

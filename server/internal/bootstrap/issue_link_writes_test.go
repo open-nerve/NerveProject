@@ -17,8 +17,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-func linkPath(id uuid.UUID) string { return "/api/v0/issue-links/" + id.String() }
-
 func TestUpdateIssueLinkAPI(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)

@@ -13,7 +13,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	identitypg "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/postgres"
 	identityapp "github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
-	identitydomain "github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	workspacepg "github.com/open-nerve/NerveProject/server/internal/modules/workspace/adapter/postgres"
 	workspaceapp "github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
@@ -32,50 +31,6 @@ import (
 // account row, holds the transaction open, and pgtest.WaitForLockWaitOn
 // proves that the other side waits on that row before the gate opens. Every
 // wait has a deadline.
-
-// gate holds a transaction open: the first call of wait signals held and
-// waits until open is closed, the caller's context ends, or 10 seconds
-// after the gate was made, whichever comes first. The gate's own deadline
-// is for a side that lost the test's context, such as a use case that runs
-// a statement on context.Background(): its wait would never end, and the
-// test's cleanup, closing the pool, would wait for its connection forever.
-type gate struct {
-	held, open chan struct{}
-	deadline   time.Time
-}
-
-func newGate() *gate {
-	return &gate{held: make(chan struct{}), open: make(chan struct{}), deadline: time.Now().Add(10 * time.Second)}
-}
-
-func (g *gate) wait(ctx context.Context) error {
-	close(g.held)
-	expired := time.NewTimer(time.Until(g.deadline))
-	defer expired.Stop()
-	select {
-	case <-g.open:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-expired.C:
-		return errors.New("the gate was not opened within 10s")
-	}
-}
-
-// gatedSessions stops a use case before it revokes the sessions, holding
-// the account row: a deactivation before its memberships' step, a change of
-// address after its write.
-type gatedSessions struct {
-	identityapp.SessionRevoker
-	gate *gate
-}
-
-func (s gatedSessions) RevokeSessions(ctx context.Context, userID, keep uuid.UUID, reason identitydomain.RevokeReason, now time.Time) (int, error) {
-	if err := s.gate.wait(ctx); err != nil {
-		return 0, err
-	}
-	return s.SessionRevoker.RevokeSessions(ctx, userID, keep, reason, now)
-}
 
 // gatedWorkspaces stops the creation before its first insert, holding the
 // account row's lock.
@@ -159,16 +114,6 @@ func (r race) state(t *testing.T) (active bool, workspaces, members, activeMembe
 	return active, workspaces, members, activeMembers
 }
 
-// run starts fn and returns the channel of its result.
-func run(fn func() error) <-chan error {
-	done := make(chan error, 1)
-	go func() {
-		defer close(done)
-		done <- fn()
-	}()
-	return done
-}
-
 // A consumed result remains observable by failure cleanup after held returns.
 func TestInterleavingCompletionRemainsObservable(t *testing.T) {
 	alone(t, limitsAreShort)
@@ -186,28 +131,6 @@ func TestInterleavingCompletionRemainsObservable(t *testing.T) {
 		}
 	case <-ctx.Done():
 		t.Fatal("cleanup cannot observe already consumed completion")
-	}
-}
-
-func held(t *testing.T, ctx context.Context, g *gate, done <-chan error, what string) {
-	t.Helper()
-	select {
-	case <-g.held:
-	case err := <-done:
-		t.Fatalf("%s ended before its gate: %v", what, err)
-	case <-ctx.Done():
-		t.Fatalf("%s did not reach its gate within 10s", what)
-	}
-}
-
-func result(t *testing.T, ctx context.Context, done <-chan error, what string) error {
-	t.Helper()
-	select {
-	case err := <-done:
-		return err
-	case <-ctx.Done():
-		t.Fatalf("%s did not end within 10s", what)
-		return nil
 	}
 }
 
@@ -236,28 +159,6 @@ func serializeOnTableAfter(t *testing.T, ctx context.Context, pool *pgxpool.Pool
 	afterWait func()) (opened time.Time, firstErr, secondErr error) {
 	t.Helper()
 	return serializeWaiting(t, ctx, g, first, second, func() { pgtest.WaitForStatementLockWaitOn(t, pool, table, 5*time.Second, statement) }, afterWait)
-}
-
-// serializeWaiting holds the first write until probe proves the second waits.
-// Callers select the actual PostgreSQL row or unique-key wait for their operation.
-func serializeWaiting(t *testing.T, ctx context.Context, g *gate, first, second func() error, probe, afterWait func()) (opened time.Time, firstErr, secondErr error) {
-	t.Helper()
-	var done, answered <-chan error
-	defer func() { releaseAndJoinGate(t, g, done, answered) }()
-	done = run(first)
-	held(t, ctx, g, done, "the first write")
-	answered = run(second)
-	probe()
-	if afterWait != nil {
-		afterWait()
-	}
-	opened = time.Now().Truncate(time.Microsecond)
-	close(g.open)
-	firstErr = result(t, ctx, done, "the first write")
-	done = nil
-	secondErr = result(t, ctx, answered, "the second write")
-	answered = nil
-	return opened, firstErr, secondErr
 }
 
 // Deactivation first: it holds the account row; the creation waits on its
@@ -332,26 +233,5 @@ func TestCreationFirstHoldsOffTheDeactivation(t *testing.T) {
 					"her membership ended", active, workspaces, members, activeMembers)
 			}
 		})
-	}
-}
-
-// Release first, then join on a fresh deadline even if the assertion context ended.
-func releaseAndJoinGate(t *testing.T, g *gate, pending ...<-chan error) {
-	t.Helper()
-	select {
-	case <-g.open:
-	default:
-		close(g.open)
-	}
-	cleanup, cancel := context.WithTimeout(context.Background(), 4*time.Second)
-	defer cancel()
-	for _, done := range pending {
-		if done != nil {
-			select {
-			case <-done:
-			case <-cleanup.Done():
-				t.Error("interleaved request did not end during cleanup")
-			}
-		}
 	}
 }

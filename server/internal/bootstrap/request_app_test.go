@@ -2,97 +2,16 @@ package bootstrap
 
 import (
 	"context"
-	"fmt"
-	"log/slog"
 	"net/http"
-	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	issuepostgres "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres"
-	riveradapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/river"
-	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
-	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
-	"github.com/open-nerve/NerveProject/server/migrations"
 )
-
-// Only explicitly registered request IDs are observed. The tracer retains the
-// statements' names, but no parameters or credentials; background queries have
-// no identity.
-type requestQueries struct {
-	appPool *pgxpool.Pool
-	mu      sync.Mutex
-	byID    map[string]*requestProbe
-}
-
-func (r *requestQueries) new() *requestProbe {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.byID == nil {
-		r.byID = map[string]*requestProbe{}
-	}
-	p := &requestProbe{id: uuid.NewV7().String(), waitTimeout: 5 * time.Second}
-	r.byID[p.id] = p
-	return p
-}
-func (r *requestQueries) lookup(id string) *requestProbe {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.byID[id]
-}
-func (w issueWorld) observe(req *http.Request) *requestProbe { return w.requests.observe(req) }
-func (r *requestQueries) observe(req *http.Request) *requestProbe {
-	p := r.new()
-	req.Header.Set(httpserver.HeaderRequestID, p.id)
-	return p
-}
-func (r *requestQueries) forRequest(req *http.Request) *requestProbe {
-	return r.lookup(req.Header.Get(httpserver.HeaderRequestID))
-}
-
-func (r *requestQueries) pool(ctx context.Context, cfg config.DatabaseConfig) (*pgxpool.Pool, error) {
-	source, err := postgres.NewPool(ctx, cfg)
-	if err != nil {
-		return nil, err
-	}
-	pc := source.Config()
-	source.Close()
-	if pc.MinConns != 0 || pc.MinIdleConns != 0 || pc.ConnConfig.Tracer != nil {
-		return nil, fmt.Errorf("observed app requires a lazy pool without an existing tracer")
-	}
-	// Installed before any connection can be borrowed from the returned pool.
-	pc.ConnConfig.Tracer = requestQueryTracer{requests: r}
-	pool, err := pgxpool.NewWithConfig(ctx, pc)
-	if err == nil {
-		r.appPool = pool
-	}
-	return pool, err
-}
-func startObservedApp(t *testing.T, cfg config.Config, r *requestQueries) string {
-	t.Helper()
-	a, err := newAppWith(t.Context(), cfg, slog.New(slog.DiscardHandler), migrations.FS(), testWebUI, appFactories{pool: r.pool, assets: newAssets})
-	if err != nil {
-		t.Fatal(err)
-	}
-	closeAtEnd(t, a)
-	return runBuiltApp(t, a)
-}
-func newObservedIssueWorld(t *testing.T) issueWorld {
-	t.Helper()
-	return newObservedIssueWorldWith(t, func(*config.Config) {})
-}
-func newObservedIssueWorldWith(t *testing.T, configure func(*config.Config)) issueWorld {
-	t.Helper()
-	url := pgtest.NewDatabase(t)
-	return newIssueWorldOnRequests(t, url, openPool(t, url), configure, &requestQueries{})
-}
 
 // Select only among the 200 HTTP requests in this burst, before inspecting
 // their blockers. A worker waiting on the same project cannot supply a PID.
@@ -148,16 +67,6 @@ func TestFullAppRequestProbe(t *testing.T) {
 	if a.res.Header.Get(httpserver.HeaderRequestID) != probe.id || probe.pid.Load() != 0 {
 		t.Fatal("request ID response or query lifecycle mismatch")
 	}
-}
-
-// Run the real trim worker with the raw JobTx, while exposing only its own PID.
-func observedTrim(t *testing.T, pool *pgxpool.Pool, release func()) (*requestProbe, func()) {
-	t.Helper()
-	ports := project.Provide(pool, nil)
-	probe := &requestProbe{TxManager: newTransactions(pool, testDatabaseConfig).jobs}
-	uc := issueapp.NewTrimVersions(issueapp.TrimVersionsDeps{Projects: newIssueProjects(ports), Gate: newIssueProjects(ports), Rows: issuepostgres.New(pool), Tx: probe})
-	collect := requestBackground(t, func() error { return riveradapter.NewTrimVersionsWorker(uc).Work(context.Background(), nil) }, release)
-	return probe, collect
 }
 
 func TestRequestPoolPreservesProductionConfiguration(t *testing.T) {

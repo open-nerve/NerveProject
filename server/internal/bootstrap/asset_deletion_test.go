@@ -125,13 +125,3 @@ func TestAssetDraftPublicationDoesNotDeleteAssets(t *testing.T) {
 		t.Fatal("publication lost physical bytes")
 	}
 }
-
-// Explicit storage fixture until the asset API story lands in T10.
-func seedIssueAsset(t *testing.T, pool *pgxpool.Pool, item, user uuid.UUID) assetdomain.Asset {
-	t.Helper()
-	p := assetdomain.Placement{UserID: user, IssueID: item, Scope: assetdomain.Scope{Kind: assetdomain.ScopeIssue, ID: item}}
-	if err := pool.QueryRow(t.Context(), "SELECT workspace_id,project_id FROM issues WHERE id=$1", item).Scan(&p.WorkspaceID, &p.ProjectID); err != nil {
-		t.Fatal(err)
-	}
-	return assetRowAtPlacement(t, pool, p, assetdomain.IssueAttachment)
-}

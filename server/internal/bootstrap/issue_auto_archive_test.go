@@ -28,11 +28,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-func autoArchiveOn(w issueWorld, c issueapp.Clock, events shared.EventBatchPublisher) *issueapp.AutoArchive {
-	p := project.Provide(w.pool, nil)
-	return issueapp.NewAutoArchive(issueapp.AutoArchiveDeps{Policies: p.ArchivePolicies, Projects: newIssueProjects(p), States: newIssueProjects(p), Planning: archivePlanning(w), Issues: issuepostgres.New(w.pool), Tx: newTransactions(w.pool, testDatabaseConfig).jobs, Clock: c, Events: events})
-}
-
 // archivePlanning is planning's IssueTargets as the job's OpenPlanning, as
 // the app wires it (issue.Deps.Planning).
 func archivePlanning(w issueWorld) issueapp.OpenPlanning {

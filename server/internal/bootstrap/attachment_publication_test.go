@@ -9,10 +9,6 @@ import (
 	assetpg "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/postgres"
 )
 
-func attachmentScope(kind string, id uuid.UUID) string {
-	return fmt.Sprintf(`{"kind":%q,"id":%q}`, kind, id)
-}
-
 func TestAttachmentPublication(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)

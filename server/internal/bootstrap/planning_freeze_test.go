@@ -42,32 +42,6 @@ func freezeCyclesOn(pool *pgxpool.Pool, c planningapp.Clock) *planningapp.Freeze
 	return freezeCyclesWith(pool, planningpg.New(pool), tx, c)
 }
 
-// cycleIn is the id of the cycle alice creates in project with body.
-func (w issueWorld) cycleIn(t *testing.T, project uuid.UUID, body string) uuid.UUID {
-	t.Helper()
-	var c cycleAnswer
-	decodeAnswer(t, w.send(t, "alice", http.MethodPost, "/api/v0/projects/"+project.String()+"/cycles", body, http.StatusCreated), &c)
-	return c.ID
-}
-
-// frozenOf is the frozen progress of the cycle id as stored, nil when it is
-// not frozen.
-func frozenOf(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) *planningdomain.Frozen {
-	t.Helper()
-	var raw []byte
-	if err := pool.QueryRow(pgtest.Soon(t), "SELECT progress_snapshot FROM cycles WHERE id = $1", id).Scan(&raw); err != nil {
-		t.Fatal(err)
-	}
-	if raw == nil {
-		return nil
-	}
-	f, err := planningdomain.DecodeFrozen(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return &f
-}
-
 // cyclesBesideTheirFreeze are every cycle's columns but its frozen progress.
 func cyclesBesideTheirFreeze(t *testing.T, pool *pgxpool.Pool) string {
 	t.Helper()

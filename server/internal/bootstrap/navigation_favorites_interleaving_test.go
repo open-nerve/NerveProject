@@ -1,10 +1,6 @@
 package bootstrap
 
 import (
-	"context"
-	"net/http"
-	"slices"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -56,103 +52,8 @@ func TestFavoriteWritesInterleaveWithArchives(t *testing.T) {
 	t.Run("one's favorite deleted and created again", func(t *testing.T) { favoritesRaceARecreation(t, w) })
 }
 
-// racedWrite is one write of a race through the app: the account that
-// sends it, its method, its path and its body; the statement, its sqlc
-// query's name, at which it waits for the row held; and the rows it holds
-// no lock on meanwhile (free).
-type racedWrite struct {
-	actor, method, path, body, statement string
-	free                                 []lockedRow
-}
-
 // favoriteRowLocked is the lockedRow of the favorite id.
 func favoriteRowLocked(id uuid.UUID) lockedRow { return lockedRow{"user_favorites WHERE id = $1", id} }
-
-// racedAnswer is what a racer answered: its request and its whole answer.
-type racedAnswer struct {
-	req   *http.Request
-	whole wholeAnswer
-}
-
-// race has another transaction hold the row id of table with lock, then
-// sends first and second through the app, each proven waiting for it at
-// its statement, the second behind the first, and neither holding a lock
-// on its free rows; the other transaction then ends, and each answers
-// within 10 seconds, checked against the contract. A cell that fails
-// before ends the other transaction and collects both answers once it is
-// over, so that no write of it is left to run into the next cell.
-func (w issueWorld) race(t *testing.T, table, lock string, id uuid.UUID, first, second racedWrite) (racedAnswer, racedAnswer) {
-	t.Helper()
-	waitForFanouts(t, w.pool)
-	racers := []racedWrite{first, second}
-	pending := make([]<-chan answer, len(racers))
-	t.Cleanup(func() {
-		for _, ch := range pending {
-			if ch == nil {
-				continue
-			}
-			select {
-			case <-ch:
-			case <-time.After(10 * time.Second):
-				t.Error("a raced write did not answer within 10s")
-			}
-		}
-	})
-	other := holding(t, w.pool, "SELECT 1 FROM "+table+" WHERE id = $1 "+lock, id)
-	holder := other.Conn().PgConn().PID()
-	reqs, probes := make([]*http.Request, len(racers)), make([]*requestProbe, len(racers))
-	var firstPID uint32
-	for n, r := range racers {
-		var body []byte
-		if r.body != "" {
-			body = []byte(r.body)
-		}
-		reqs[n] = newRequest(t, r.method, w.base+r.path, w.tokens[r.actor], body)
-		w.contract.CheckRequest(t, reqs[n])
-		probes[n] = w.requests.observe(reqs[n])
-		pending[n] = sendInBackground(reqs[n])
-		pid := requestBlocked(t, w.pool, probes[n], holder, table)
-		sample, waiting := readRequestLock(t, pgtest.Soon(t), w.pool, probes[n])
-		if !waiting || !strings.Contains(sample.query, "-- name: "+r.statement+" ") {
-			t.Errorf("%s %s waits (%v) in %q; want its %s", r.method, r.path, waiting, strings.Join(strings.Fields(sample.query), " "), r.statement)
-		}
-		if n == 0 {
-			firstPID = pid
-		} else if !slices.Contains(sample.blockers, int32(firstPID)) {
-			t.Errorf("%s %s waits behind %v; want behind the first write's PID %d", r.method, r.path, sample.blockers, firstPID)
-		}
-	}
-	for n, r := range racers {
-		for _, row := range r.free {
-			if got := requestRowLock(t, w.pool, w.pool, probes[n], row.from, row.id); got != "no lock" {
-				t.Errorf("%s %s holds %s %s while it waits at %s; want no lock", r.method, r.path, row, got, r.statement)
-			}
-		}
-	}
-	if err := other.Rollback(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	out := make([]racedAnswer, len(racers))
-	for n := range racers {
-		a := receiveWithin(t, pending[n], 10*time.Second, "the answer to "+reqs[n].Method+" "+reqs[n].URL.Path)
-		pending[n] = nil
-		if a.err != nil {
-			t.Fatal(a.err)
-		}
-		w.contract.CheckResponse(t, reqs[n], a.res)
-		out[n] = racedAnswer{reqs[n], wholeAnswerOf(a.res, a.body)}
-	}
-	return out[0], out[1]
-}
-
-// answeredRace checks that a answered want and returns its body.
-func answeredRace(t *testing.T, a racedAnswer, want int) string {
-	t.Helper()
-	if a.whole.status != want {
-		t.Errorf("%s %s = %d %s; want %d", a.req.Method, a.req.URL.Path, a.whole.status, a.whole.body, want)
-	}
-	return a.whole.body
-}
 
 // refusedRace checks that a answered want with the refusal code (refusalOf:
 // the code, then each field's).
@@ -160,20 +61,6 @@ func refusedRace(t *testing.T, a racedAnswer, want int, code string) {
 	t.Helper()
 	if body := answeredRace(t, a, want); a.whole.status == want && refusalOf(t, []byte(body), false) != code {
 		t.Errorf("%s %s = %s; want %s", a.req.Method, a.req.URL.Path, body, code)
-	}
-}
-
-// refusedRaceAsAbsent checks that a, the actor's change or deletion of a
-// favorite with body, answered 404 navigation.favorite_not_found, byte for
-// byte as the same write on an id no favorite has (spec 2.7).
-func (w issueWorld) refusedRaceAsAbsent(t *testing.T, a racedAnswer, actor, body string) {
-	t.Helper()
-	absent := w.whole(t, actor, a.req.Method, favoritePath(uuid.NewV7()), body)
-	if absent.status != http.StatusNotFound || problemCode(t, []byte(absent.body)) != "navigation.favorite_not_found" {
-		t.Fatalf("%s of an absent favorite as %s: %+v; want 404 navigation.favorite_not_found", a.req.Method, actor, absent)
-	}
-	if a.whole != absent {
-		t.Errorf("%s %s as %s:\n%+v\nwant, as an absent one's,\n%+v", a.req.Method, a.req.URL.Path, actor, a.whole, absent)
 	}
 }
 

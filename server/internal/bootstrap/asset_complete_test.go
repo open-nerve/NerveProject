@@ -6,12 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"image"
-	"image/color"
-	"image/png"
 	"math"
-	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -20,56 +15,12 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	assetpg "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
-
-func prepareAssetHTTP(t *testing.T, w issueWorld, actor, purpose, scope, name, contentType string, size int) preparedAssetAnswer {
-	t.Helper()
-	var got preparedAssetAnswer
-	decodeAnswer(t, assetAPICall(t, w, actor, "POST", "/api/v0/assets", assetPrepareBody(purpose, scope, name, contentType, int64(size)), 201), &got)
-	return got
-}
-func putAssetHTTP(t *testing.T, w issueWorld, prepared preparedAssetAnswer, data []byte, status int) {
-	t.Helper()
-	assetRequest(t, w.base, prepared.uploadRequest(), string(data), status)
-}
-func readAssetHTTP(t *testing.T, w issueWorld, actor string, id uuid.UUID) (*http.Response, []byte) {
-	t.Helper()
-	var content struct {
-		URL string `json:"url"`
-	}
-	decodeAnswer(t, assetAPICall(t, w, actor, "GET", "/api/v0/assets/"+id.String()+"/content", "", 200), &content)
-	base, err := url.Parse(w.base)
-	if err != nil {
-		t.Fatal(err)
-	}
-	address, err := base.Parse(content.URL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	res, data := send(t, newRequest(t, "GET", address.String(), "", nil))
-	if res.StatusCode != 200 {
-		t.Fatalf("signed GET = %d %s", res.StatusCode, data)
-	}
-	return res, data
-}
-func completeAssetPath(id uuid.UUID) string { return "/api/v0/assets/" + id.String() + "/complete" }
-
-func assetTestPNG(t *testing.T) []byte {
-	t.Helper()
-	var out bytes.Buffer
-	im := image.NewNRGBA(image.Rect(0, 0, 2, 3))
-	im.SetNRGBA(1, 2, color.NRGBA{R: 30, G: 50, B: 70, A: 255})
-	if err := png.Encode(&out, im); err != nil {
-		t.Fatal(err)
-	}
-	return out.Bytes()
-}
 
 // A response-only implementation cannot satisfy the signed GET, database
 // proof, repeated-call audit and old PUT assertions against real local bytes.

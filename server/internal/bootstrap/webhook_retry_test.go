@@ -10,9 +10,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
@@ -34,20 +31,6 @@ func retryWorld(t *testing.T) issueWorld {
 type queuedRow struct {
 	ID       uuid.UUID
 	Attempts int
-}
-
-// queuedRows are the pending rows of the webhook hook, by id.
-func queuedRows(t *testing.T, pool *pgxpool.Pool, hook uuid.UUID) []queuedRow {
-	t.Helper()
-	rows, err := pool.Query(pgtest.Soon(t), "SELECT id, attempts FROM webhook_deliveries WHERE webhook_id = $1 ORDER BY id", hook)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (r queuedRow, err error) { return r, row.Scan(&r.ID, &r.Attempts) })
-	if err != nil {
-		t.Fatal(err)
-	}
-	return got
 }
 
 // usedUp returns once the webhook hook has no pending row, failing the test when it has one within 15 s: each of its

@@ -37,16 +37,6 @@ func (w issueWorld) projectWith(t *testing.T, identifier string) uuid.UUID {
 	return id
 }
 
-// deletedAt is the moment the row id of table was deleted.
-func (w issueWorld) deletedAt(t *testing.T, table string, id uuid.UUID) time.Time {
-	t.Helper()
-	var at time.Time
-	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT deleted_at FROM "+table+" WHERE id = $1", id).Scan(&at); err != nil {
-		t.Fatal(err)
-	}
-	return at
-}
-
 // relationRowOf is the id of the one row of the work item item's activity
 // on its relations.
 func (w issueWorld) relationRowOf(t *testing.T, item uuid.UUID) uuid.UUID {

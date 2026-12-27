@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"encoding/json"
 	"maps"
 	"net/http"
 	"slices"
@@ -11,7 +10,6 @@ import (
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -23,50 +21,6 @@ type querier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-// rowJSON is the row id of table as JSON, its columns by name; nil when
-// there is none.
-func rowJSON(t *testing.T, q querier, table string, id uuid.UUID) map[string]any {
-	t.Helper()
-	var text []byte
-	if err := q.QueryRow(pgtest.Soon(t), "SELECT coalesce((SELECT row_to_json(r) FROM "+table+" r WHERE r.id = $1)::text, 'null')", id).
-		Scan(&text); err != nil {
-		t.Fatal(err)
-	}
-	var row map[string]any
-	if err := json.Unmarshal(text, &row); err != nil {
-		t.Fatal(err)
-	}
-	return row
-}
-
-// rowsBut is every table's rows as tableRows has them, River's left out,
-// but the rows whose ids are in ids.
-func rowsBut(t *testing.T, pool *pgxpool.Pool, ids []uuid.UUID) map[string]string {
-	t.Helper()
-	all := map[string]string{}
-	for table := range tableRows(t, pool, writtenInTheBackground) {
-		var text string
-		if err := pool.QueryRow(pgtest.Soon(t), `SELECT coalesce(string_agg(t, E'\n' ORDER BY t), '') FROM (SELECT row_to_json(r)::text AS t
-			FROM `+table+` r WHERE NOT to_jsonb(r) ? 'id' OR (to_jsonb(r)->>'id') <> ALL ($1::text[])) s`, uuidTexts(ids)).Scan(&text); err != nil {
-			t.Fatalf("%s: %v", table, err)
-		}
-		all[table] = text
-	}
-	return all
-}
-
-// stampWriter stamps the rows of table that where selects, its arguments
-// from $2 on, as last written by the account by, each other column kept,
-// and fails the test unless it stamped want of them: so that a later
-// write's writer shows, the rows' earlier writer being by, not it.
-func stampWriter(t *testing.T, pool *pgxpool.Pool, by uuid.UUID, want int64, table, where string, args ...any) {
-	t.Helper()
-	tag, err := pool.Exec(pgtest.Soon(t), "UPDATE "+table+" SET updated_by_id = $1 WHERE "+where, append([]any{by}, args...)...)
-	if err != nil || tag.RowsAffected() != want {
-		t.Fatalf("%s WHERE %s last written by %s: %v, %v; want %d rows", table, where, by, tag, err, want)
-	}
-}
-
 // uuidTexts are ids as text.
 func uuidTexts(ids []uuid.UUID) []string {
 	out := make([]string, len(ids))
@@ -74,20 +28,6 @@ func uuidTexts(ids []uuid.UUID) []string {
 		out[i] = id.String()
 	}
 	return out
-}
-
-// projectMemberships are the ids of user's memberships of the projects, in
-// the order of projects.
-func projectMemberships(t *testing.T, pool *pgxpool.Pool, user uuid.UUID, projects ...uuid.UUID) []uuid.UUID {
-	t.Helper()
-	ids := make([]uuid.UUID, len(projects))
-	for i, p := range projects {
-		if err := pool.QueryRow(pgtest.Soon(t), "SELECT id FROM project_members WHERE project_id = $1 AND member_id = $2 AND deleted_at IS NULL",
-			p, user).Scan(&ids[i]); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return ids
 }
 
 // An ending of name's membership of acme on the wired app: alice's removal

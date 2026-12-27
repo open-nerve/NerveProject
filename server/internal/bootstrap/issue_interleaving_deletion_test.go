@@ -3,12 +3,9 @@ package bootstrap
 import (
 	"net/http"
 	"slices"
-	"strings"
 	"testing"
-	"time"
 	"uuid"
 
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -29,39 +26,6 @@ func deletesIssue(name string, _ func(*testing.T, issueWorld) string) racingWrit
 // fullBody is the world's fullIssue, as createsIssue takes a body.
 func fullBody(_ *testing.T, w issueWorld) string {
 	return w.fullIssue()
-}
-
-// deletedWith checks the deletion of the row id of table, the deleted work
-// item's, project's or workspace's: at a moment no earlier than since,
-// with the rows of Web's work-item side, n of them, each deleted and last
-// written at that moment, by alice, and not before it was made.
-func (w issueWorld) deletedWith(t *testing.T, table string, id uuid.UUID, since time.Time, n int) {
-	t.Helper()
-	var at time.Time
-	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT deleted_at FROM "+table+" WHERE id = $1", id).Scan(&at); err != nil || at.Before(since) {
-		t.Errorf("the row of %s deleted at %v (%v); want no earlier than %v", table, at, err, since)
-	}
-	switch table {
-	case "projects":
-		waitProjectDeletion(t, w.pool, id)
-	case "workspaces":
-		waitWorkspaceDeletion(t, w.pool, id)
-	}
-	var rows []string
-	var all, hers int
-	for table := range w.itemTables(t) {
-		rows = append(rows, "SELECT deleted_at, updated_at, updated_by_id, created_at FROM "+table+" WHERE project_id = $2")
-	}
-	if err := w.pool.QueryRow(pgtest.Soon(t), `
-		SELECT count(*), count(*) FILTER (WHERE r.deleted_at = d.at AND r.updated_at = d.at AND r.updated_by_id = $3 AND r.created_at <= d.at)
-		FROM (`+strings.Join(rows, " UNION ALL ")+`) r, (SELECT deleted_at AS at FROM `+table+` WHERE id = $1) d`, id, w.web, w.ids["alice"]).
-		Scan(&all, &hers); err != nil {
-		t.Fatal(err)
-	}
-	if all != n || hers != n {
-		t.Errorf("Web's work-item side has %d rows, %d of them deleted with the row of %s; want %d, each deleted with it", all, hers,
-			table, n)
-	}
 }
 
 // A work item's write and its project's deletion, or its workspace's,

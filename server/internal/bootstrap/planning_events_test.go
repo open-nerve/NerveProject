@@ -74,15 +74,6 @@ func (w issueWorld) wantPlanningEvents(t *testing.T, p *planningProbe, entity sh
 	}
 }
 
-// planningChanges is changes as "field old→new", a value or an id its text, none <nil>, to read a failure by.
-func planningChanges(changes []shared.Change) string {
-	text := ""
-	for _, c := range changes {
-		text += fmt.Sprintf("[%s %s→%s id %s→%s]", c.Field, textOf(c.Old), textOf(c.New), textOf(c.OldID), textOf(c.NewID))
-	}
-	return text
-}
-
 func textOf[T any](v *T) string {
 	if v == nil {
 		return "<nil>"

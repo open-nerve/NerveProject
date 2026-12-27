@@ -20,53 +20,6 @@ import (
 // notePath is the address of the change of the notification id.
 func notePath(id string) string { return "/api/v0/notifications/" + id }
 
-// changeNote is the account name's change of his notification id with
-// body, answered 200: the notification as answered, with every key.
-func (w issueWorld) changeNote(t *testing.T, name, id, body string) map[string]any {
-	t.Helper()
-	var note map[string]any
-	decodeAnswer(t, w.send(t, name, http.MethodPatch, notePath(id), body, http.StatusOK), &note)
-	return note
-}
-
-// noteIDOf is the id of the account name's one notification, deleted or
-// not, of the work item item whose change is change, its field and its
-// verb apart by a space.
-func (w issueWorld) noteIDOf(t *testing.T, name string, item uuid.UUID, change string) string {
-	t.Helper()
-	ids := queryIDs(t, w.pool, `SELECT id FROM notifications WHERE receiver_id = $1 AND issue_id = $2
-		AND concat_ws(' ', data->'change'->>'field', data->'change'->>'verb') = $3`, w.ids[name], item, change)
-	if len(ids) != 1 {
-		t.Fatalf("%s's notifications of %s's %s: %v; want one", name, item, change, ids)
-	}
-	return ids[0].String()
-}
-
-// storedNote is the row of the notification id as stored: its three
-// states, and the moment and the writer of its last write, each as
-// "name=value", null for none.
-func (w issueWorld) storedNote(t *testing.T, id string) string {
-	t.Helper()
-	var read, archived, snoozed *time.Time
-	var updated time.Time
-	var by *uuid.UUID
-	if err := w.pool.QueryRow(pgtest.Soon(t), `SELECT read_at, archived_at, snoozed_till, updated_at, updated_by_id FROM notifications WHERE id = $1`,
-		id).Scan(&read, &archived, &snoozed, &updated, &by); err != nil {
-		t.Fatal(err)
-	}
-	at := func(t *time.Time) string {
-		if t == nil {
-			return "null"
-		}
-		return t.UTC().Format(time.RFC3339Nano)
-	}
-	writer := "null"
-	if by != nil {
-		writer = w.names()[*by]
-	}
-	return fmt.Sprintf("read_at=%s archived_at=%s snoozed_till=%s updated_at=%s updated_by=%s", at(read), at(archived), at(snoozed), at(&updated), writer)
-}
-
 // answeredAt is a moment as an answer gives it, in RFC 3339.
 func answeredAt(t *testing.T, value any) time.Time {
 	t.Helper()
@@ -80,24 +33,6 @@ func answeredAt(t *testing.T, value any) time.Time {
 // snoozing is a change's body snoozing a notification till at.
 func snoozing(at time.Time) string {
 	return fmt.Sprintf(`{"snoozed_till":%q}`, at.Format(time.RFC3339Nano))
-}
-
-// wholeChange is the whole answer to the account name's change of the
-// notification id with body: its status, its body and every header but
-// Date, the transport's clock. The request carries one fixed
-// X-Request-Id, which the answer echoes, so that two such answers can
-// differ only by what they answer (the asset refusals' way of comparing a
-// hidden one with a missing one).
-func (w issueWorld) wholeChange(t *testing.T, name, id, body string) (int, string, http.Header) {
-	t.Helper()
-	req := newRequest(t, http.MethodPatch, w.base+notePath(id), w.tokens[name], []byte(body))
-	req.Header.Set("X-Request-Id", "00000000-0000-4000-8000-000000000001")
-	w.contract.CheckRequest(t, req)
-	res, raw := send(t, req)
-	w.contract.CheckResponse(t, req, res)
-	header := res.Header.Clone()
-	header.Del("Date")
-	return res.StatusCode, string(raw), header
 }
 
 // A receiver's change of his notification through the app (M7 P1c spec

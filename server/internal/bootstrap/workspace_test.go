@@ -1,11 +1,9 @@
 package bootstrap
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"testing"
 	"time"
@@ -125,31 +123,6 @@ func TestAnAccountDeactivatedMeanwhileCannotCreateAWorkspace(t *testing.T) {
 		t.Errorf("create = %d %q %s, %d workspaces; want 401 with a plain Bearer challenge, none created",
 			a.res.StatusCode, a.res.Header.Get("WWW-Authenticate"), a.body, workspaces)
 	}
-}
-
-// answer is what a request sent in the background got.
-type answer struct {
-	res  *http.Response
-	body []byte
-	err  error
-}
-
-// sendInBackground sends req with the tests' client and hands over its
-// answer, the body read and put back.
-func sendInBackground(req *http.Request) <-chan answer {
-	answered := make(chan answer, 1)
-	go func() {
-		res, err := client.Do(req)
-		if err != nil {
-			answered <- answer{err: err}
-			return
-		}
-		body, err := io.ReadAll(res.Body)
-		_ = res.Body.Close()
-		res.Body = io.NopCloser(bytes.NewReader(body))
-		answered <- answer{res, body, err}
-	}()
-	return answered
 }
 
 // The composed updateWorkspace decides after it has locked the workspace

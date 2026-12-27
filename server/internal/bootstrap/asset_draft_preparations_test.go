@@ -21,18 +21,6 @@ type preparationPageHTTP struct {
 
 func preparationsPath(id uuid.UUID) string { return draftPath(id) + "/asset-preparations" }
 
-func preparationsHTTP(t *testing.T, w issueWorld, who string, id uuid.UUID, query string) preparationPageHTTP {
-	t.Helper()
-	raw := assetAPICall(t, w, who, "GET", preparationsPath(id)+query, "", 200)
-	listKeys(t, []byte(raw), "data", "next_cursor")
-	var page preparationPageHTTP
-	decodeAnswer(t, raw, &page)
-	if page.Data == nil {
-		t.Fatal("empty preparation list must be []")
-	}
-	return page
-}
-
 func TestDraftAssetPreparationsHTTP(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)

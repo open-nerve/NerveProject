@@ -225,9 +225,3 @@ func TestPermissionMatrixDrafts(t *testing.T) {
 		}
 	}
 }
-func problemObject(t *testing.T, raw string) map[string]any {
-	t.Helper()
-	var obj map[string]any
-	decodeAnswer(t, raw, &obj)
-	return obj
-}

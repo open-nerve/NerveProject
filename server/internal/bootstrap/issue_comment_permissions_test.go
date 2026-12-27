@@ -12,14 +12,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
-func commentPath(id uuid.UUID) string { return "/api/v0/issue-comments/" + id.String() }
-func (w issueWorld) newComment(t *testing.T, by string, id uuid.UUID) answeredComment {
-	t.Helper()
-	var c answeredComment
-	decodeAnswer(t, w.send(t, by, http.MethodPost, commentsOf(id), `{"comment_html":"<p>Before</p>"}`, 201), &c)
-	return c
-}
-
 func TestCommentPermissions(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)
