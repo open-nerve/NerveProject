@@ -684,6 +684,21 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - `app/assets` 里的图片与 `styles/` 的样式谁都可以导入。测试与替身（`*.test.*`、`fake-*`）导入它们要查的，不论哪一层。应用根目录的配置与构建插件、`scripts/` 不属于哪一层，也没有哪一层导入它们。
 - 分层、组件目录与 `index.ts` 由 `tools/web-layers.mjs` 看住；循环由 oxlint 的 `import/no-cycle` 看住，类型的写法由 `typescript/no-import-type-side-effects` 看住（全部包）。都在 `make lint-web` 里。都没有例外名单：下层要用上层的一段，就把那一段搬下来。
 
+### 7.10 工作项列表：加一样东西改哪几张表（长期有效）
+列表的事实分两半写在表里：不碰组件的一半在 `packages/constants`、`core/lib`、`core/hooks`，画出来的一半在 `core/components`。每张表都是写全的 `Record`，键就是那一类的类型：先在类型里加一个成员，漏了哪张表，类型检查就在哪张表报错。别处从表里推，不另写 `switch`、条件链与名单。
+
+| 加什么 | 先改的类型 | 要填的表 |
+|---|---|---|
+| 一种列表页 | `@nerve/types` 的 `EIssuesStoreType`（`TListPageType` 由它推出） | `ISSUE_STORE_TO_FILTERS_MAP`（给哪些筛选、布局与显示）；`core/hooks/list-pages.ts` 的 `LIST_PAGES`（地址的哪个参数、谁能读、偏好存在哪、行上做得了哪几种写）；`core/hooks/store/use-issues.ts` 的 `stores`；`issue-layouts/list-page-parts.tsx` 的 `LIST_PAGE_PARTS`（行的菜单、空状态、何时只读） |
+| 一种布局 | `EIssueLayoutTypes` | `ISSUE_LAYOUT_MAP`（名字、小屏给不给）；`core/lib/issue-list/display-words.ts`（怎么分组）；`issue-layouts` 的 `issue-list-layout.tsx`（根组件）、`layout-icon.tsx`、`issue-layout-HOC.tsx`（等的时候画什么）、`quick-add/form/root.tsx` |
+| 一个显示属性 | `IIssueDisplayProperties` | `DISPLAY_PROPERTY_TITLES`、`SPREADSHEET_PROPERTY_DETAILS`（列的次序、标题与排序）；`issue-layouts/properties/row-properties.tsx`（行与卡片上的控件）、`spreadsheet/spreadsheet-columns.tsx`（表格的格子） |
+| 一个筛选词 | nerve 的接口（`make gen`） | 是筛选的写进 `core/lib/issue-list/filter-words.ts`（怎么核值、怎么判一个工作项合不合）与 `components/work-item-filters/filter-configs.tsx`（筛选栏的控件）；不是筛选的写进 `issue-membership.ts` 的 `OTHER_WORDS` |
+| 一条行命令 | —— | `quick-action-dropdowns/menu-commands.ts` 的 `COMMANDS`（字与图标）；给它的菜单里写上做什么，次序就是写的次序 |
+
+- **列表的计数**：哪一次修改让哪个计数加减，规则在 `core/lib/issue-list/paged-groups.*`：`refs` 说有哪几种计数，`counters` 说一次修改动哪几个，`changes` 说怎么放进手上的列表，`paged-groups` 只管读来的页。加一种计数，`refs` 的类型加一个成员，其余三处编译不过。
+- **行的能力**（能不能改、怎么改、显示哪些属性、做得了哪些命令）由 `RowCapabilitiesProvider` 给，行与卡片用 `useRowCapabilities` 读，不经布局一层层传。它包住整个布局，不放在随列表空了就卸载的里层：最后一行离开之后还有要跟进的。交给它的四样没变，就要是同一份，否则每一行都重画（`drawn-again.test.tsx` 看住）。
+- **迭代页与模块页**的页头、框架与正文各一份（`issue-layouts/planning-page-{header,frame,body}.tsx`），两边不同的写在各自路由的 `chrome.tsx`，不合成一张表：合了，一边的页面就带上另一边的弹窗与代码。
+
 ---
 
 ## 8. 测试策略
