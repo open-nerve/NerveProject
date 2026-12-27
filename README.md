@@ -215,7 +215,7 @@ M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filt
    docker compose logs nerve
    ```
 7. 打开 `http://127.0.0.1:8080`（地址与端口由 `NERVE_BIND`、`NERVE_PORT` 改；放在公网上要在前面加反向代理与 HTTPS，“运维”的“反向代理”“HTTPS”），登录，照新手引导填资料、建工作区。
-8. 停与起：`stop` 至多等 45 秒（`stop_grace_period`；停机最坏约 41 秒，“运维”的“停机”），库与文件留在两个卷里。`docker compose down -v` 会删掉这两个卷，要留的部署上不要用；它按项目名找、不按目录（`compose.yaml` 把项目名写死为 `nerve`，在别的目录里执行删的也是这一个部署）。
+8. 停与起：`stop` 至多等 45 秒（`stop_grace_period`；停机最坏约 41 秒，“运维”的“停机”），库与文件留在两个卷里。`docker compose down -v` 会删掉这两个卷，要留的部署上不要用；它按项目名找、不按目录（`compose.yaml` 把项目名写死为 `nerve`，在别的目录里执行删的也是这一个部署）。两行紧接着执行时，28.3 之前的 Docker 偶尔来不及把容器记成停了，`up` 说 `db` `exited (0)`：再执行一次 `up` 即可。
    ```bash
    docker compose stop
    docker compose up -d --wait
