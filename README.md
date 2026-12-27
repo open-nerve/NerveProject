@@ -181,7 +181,7 @@ M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filt
 
 ### 安装（示例 compose）
 
-示例 compose（`deploy/compose.yaml`）起 PostgreSQL 18.7（按摘要固定，以 `C.UTF-8` 初始化库，“运维”的“数据库的 locale”）、跑一次的 `migrate` 与 `nerve`，镜像的环境（`NERVE_ENV=prod`）、启动之前的迁移与停止的宽限期都已写好。
+示例 compose（`deploy/compose.yaml`）起 PostgreSQL 18.7（按摘要固定，以 `C.UTF-8` 初始化库，“运维”的“数据库的 locale”）、跑一次的 `migrate` 与 `nerve`，镜像的环境（`NERVE_ENV=prod`）、启动之前的迁移与停止的宽限期都已写好。`migrate` 与 `nerve` 的容器还限住了：根文件系统只读，没有 capability，取不得新的特权（`no-new-privileges`），`nerve` 能写的只有文件卷。
 
 `migrate` 与 `nerve` 以角色 `nerve` 连库，它是库的所有者，不是超级用户。超级用户是 `postgres`：口令在初始化时随机取，没有人知道，只能在 `db` 容器里用它，`docker compose exec db psql -U postgres`。
 
