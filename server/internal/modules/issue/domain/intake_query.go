@@ -135,11 +135,15 @@ func parseIntakeStatuses(value string) ([]IntakeStatus, error) {
 // parseInstantRange reads a day condition of field as the half-open
 // range of instants it covers in UTC (R8): from the first day's midnight,
 // in it, to the midnight after the last day, out of it, so that no
-// instant of the last day is missed. none is refused: every work item has
-// the two times.
+// instant of the last day is missed. A condition it cannot read is
+// invalid_format, as in the lists by start and target date; none is refused,
+// not_allowed: every work item has the two times.
 func parseInstantRange(field, value string) (InstantRange, error) {
 	days, err := ParseListDateFilter(value)
-	if err != nil || days.None {
+	if err != nil {
+		return InstantRange{}, shared.Invalid(shared.FieldError{Field: field, Code: shared.FieldInvalidFormat, Message: "must be a date or date range"})
+	}
+	if days.None {
 		return InstantRange{}, listNotAllowed(field)
 	}
 	var r InstantRange

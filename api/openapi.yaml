@@ -40,9 +40,11 @@ info:
     UUID (`invalid_format`). A value of the right type that the operation does
     not take answers 422 `validation_failed`, in a body as in a query.
 
-    The filter of a list that is given a value it does not take answers
-    `not_allowed` on its name. `searchIssues` answers a date it cannot read with
-    `invalid_format` on its place, such as `start_date[1]`.
+    A filter that is given a value it does not take answers `not_allowed` on
+    its name. A day, or days, that cannot be read answer `invalid_format`
+    instead, in a list, in `searchIssues` and in filters that are saved; where
+    several can be given, on the place of the wrong one, such as
+    `start_date[1]`, or `filters.start_date[1]` of saved ones.
 
     ## Changes
 

@@ -122,7 +122,7 @@ func TestIntakeListQuery(t *testing.T) {
 		query, field, code string
 		status             int
 	}{
-		{"status=open", "status", "not_allowed", 422}, {"created_at=none", "created_at", "not_allowed", 422},
+		{"status=open", "status", "not_allowed", 422}, {"created_at=none", "created_at", "not_allowed", 422}, {"created_at=2026-02-30", "created_at", "invalid_format", 422},
 		{"order_by=priority", "order_by", "not_allowed", 422}, {"limit=no", "limit", "invalid_format", 422}, {"limit=0", "limit", "out_of_range", 422},
 		{"cursor=bad", "cursor", "invalid_format", 400},
 	} {

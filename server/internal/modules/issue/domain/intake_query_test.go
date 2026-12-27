@@ -95,7 +95,7 @@ func TestParseIntakeQuery(t *testing.T) {
 		}
 	})
 	// Each refusal is one 422 not_allowed on its parameter, as the other
-	// lists answer; a limit that is no integer is the binding's 400, one
+	// lists answer, and invalid_format where a day cannot be read; a limit that is no integer is the binding's 400, one
 	// out of range the page size's 422.
 	t.Run("refusals", func(t *testing.T) {
 		for _, tc := range []struct {
@@ -113,9 +113,9 @@ func TestParseIntakeQuery(t *testing.T) {
 			{map[string][]string{"created_by_id": {"none"}}, "created_by_id", shared.FieldNotAllowed, shared.KindInvalid},
 			{map[string][]string{"created_at": {"none"}}, "created_at", shared.FieldNotAllowed, shared.KindInvalid},
 			{map[string][]string{"updated_at": {"none"}}, "updated_at", shared.FieldNotAllowed, shared.KindInvalid},
-			{map[string][]string{"created_at": {".."}}, "created_at", shared.FieldNotAllowed, shared.KindInvalid},
-			{map[string][]string{"created_at": {"2026-11-03..2026-11-01"}}, "created_at", shared.FieldNotAllowed, shared.KindInvalid},
-			{map[string][]string{"updated_at": {"2026-11-19T00:00:00Z"}}, "updated_at", shared.FieldNotAllowed, shared.KindInvalid},
+			{map[string][]string{"created_at": {".."}}, "created_at", shared.FieldInvalidFormat, shared.KindInvalid},
+			{map[string][]string{"created_at": {"2026-11-03..2026-11-01"}}, "created_at", shared.FieldInvalidFormat, shared.KindInvalid},
+			{map[string][]string{"updated_at": {"2026-11-19T00:00:00Z"}}, "updated_at", shared.FieldInvalidFormat, shared.KindInvalid},
 			{map[string][]string{"order_by": {"priority"}}, "order_by", shared.FieldNotAllowed, shared.KindInvalid},
 			{map[string][]string{"order_by": {"+sequence_id"}}, "order_by", shared.FieldNotAllowed, shared.KindInvalid},
 			{map[string][]string{"order_by": {"--created_at"}}, "order_by", shared.FieldNotAllowed, shared.KindInvalid},

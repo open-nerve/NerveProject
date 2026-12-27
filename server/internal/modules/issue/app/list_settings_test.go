@@ -2,7 +2,7 @@ package app_test
 
 import (
 	"fmt"
-	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,15 +18,7 @@ func TestIssueListSettings(t *testing.T) {
 	}
 	check := func(t *testing.T, filters map[string][]string, d *shared.ListDisplayFilters, want ...string) {
 		t.Helper()
-		got := validator.Validate(filters, d)
-		paths := make([]string, 0, len(got))
-		for _, e := range got {
-			paths = append(paths, e.Field)
-			if e.Code != shared.FieldNotAllowed {
-				t.Errorf("error code = %+v", e)
-			}
-		}
-		if len(paths) != len(want) || (len(want) > 0 && !reflect.DeepEqual(paths, want)) {
+		if got := refusedPaths(t, validator, filters, d); !slices.Equal(got, want) {
 			t.Errorf("errors = %v, want %v", got, want)
 		}
 	}
@@ -39,7 +31,7 @@ func TestIssueListSettings(t *testing.T) {
 			t.Run(field+"/"+value, func(t *testing.T) {
 				var want []string
 				if !domain.ListFilterValueAllowed(field, value) {
-					want = []string{"filters." + field + "[0]"}
+					want = []string{"filters." + field + "[0]" + dateCode(field)}
 				}
 				check(t, map[string][]string{field: {value}}, nil, want...)
 			})
@@ -49,6 +41,8 @@ func TestIssueListSettings(t *testing.T) {
 	check(t, map[string][]string{"label_id": {"bad-id", id + "," + id}, "start_date": {"none", "2026-10-25"}}, nil, "filters.label_id[0]", "filters.label_id[1]", "filters.start_date[0]")
 	check(t, map[string][]string{"target_date": {"none", "none"}}, nil, "filters.target_date[0]", "filters.target_date[1]")
 	check(t, map[string][]string{"start_date": {"2026-10-01..2026-10-02", "2026-10-04..2026-10-05"}}, nil)
+	check(t, map[string][]string{"start_date": {"2026-10-01", "2026-02-30"}, "target_date": {"bad", "none"}}, nil,
+		"filters.start_date[1] invalid_format", "filters.target_date[0] invalid_format", "filters.target_date[1]")
 	check(t, map[string][]string{"sub_issue": {}, "project_id": {}, "archived": {}}, nil, "filters.archived", "filters.project_id", "filters.sub_issue")
 	for _, word := range strings.Fields("created_at updated_at start_date target_date priority state_name label_name assignee_name cycle_name module_name sub_issues_count link_count sort_order") {
 		for _, prefix := range []string{"", "-"} {

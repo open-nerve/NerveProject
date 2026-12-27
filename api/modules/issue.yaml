@@ -341,10 +341,11 @@ paths:
         can still be asked for; an account that never was its member answers
         workspace.member_not_found. Values of one filter are alternatives, and
         every filter given must hold. A value a filter does not take answers
-        validation_failed, not_allowed on the filter. With group_by the answer
-        has groups, each with its first page. To read on in one, send the same
-        query again with its key as group_key and its next_cursor as cursor: the
-        answer is then one flat page (IssueListPage).
+        validation_failed, not_allowed on the filter, and a day it cannot read
+        invalid_format on its place, such as start_date[1]. With group_by the
+        answer has groups, each with its first page. To read on in one, send the
+        same query again with its key as group_key and its next_cursor as
+        cursor: the answer is then one flat page (IssueListPage).
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, workspace.not_found, workspace.member_not_found, forbidden]
       parameters:
@@ -469,7 +470,8 @@ paths:
         than those, and a public project is not added. Archived work items and
         those in their project's intake are left out. Values of one filter are
         alternatives, and every filter given must hold. A value a filter does
-        not take answers validation_failed, not_allowed on the filter. The
+        not take answers validation_failed, not_allowed on the filter, and a day
+        it cannot read invalid_format on its place, such as start_date[1]. The
         answer is always one flat page.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, workspace.not_found]
@@ -627,11 +629,12 @@ paths:
         (forbidden to its guests); those in the project's intake, by
         listIntakeIssues alone. Values of one filter are alternatives, and every
         filter given must hold. A value a filter does not take answers
-        validation_failed, not_allowed on the filter. With group_by the answer
-        has groups, each with its first page; with sub_group_by too, each group
-        has lanes, each with its first page. To read on in one, send the same
-        query again with its key as group_key, a lane's as sub_group_key too,
-        and its next_cursor as cursor: the answer is then one flat page
+        validation_failed, not_allowed on the filter, and a day it cannot read
+        invalid_format on its place, such as start_date[1]. With group_by the
+        answer has groups, each with its first page; with sub_group_by too, each
+        group has lanes, each with its first page. To read on in one, send the
+        same query again with its key as group_key, a lane's as sub_group_key
+        too, and its next_cursor as cursor: the answer is then one flat page
         (IssueListPage).
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, project.not_found, forbidden]
@@ -893,7 +896,7 @@ paths:
         or not, its intake turned on or off. The query is checked first:
         values of one filter are alternatives, and every filter given must
         hold; a value a filter does not take answers validation_failed,
-        not_allowed on the filter.
+        not_allowed on the filter, or invalid_format for days it cannot read.
         Then a project that does not exist, is deleted, or that the caller
         does not see answers project.not_found; one they see but whose intake
         they may not read, forbidden. The work items listed are the project's

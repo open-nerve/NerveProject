@@ -176,7 +176,7 @@ GET   /api/v0/issues/{issue_id}/comments
 ### 3.3 筛选
 - 用普通查询参数：`?state_id=a,b&assignee_id=me&priority=urgent,high&target_date=2026-09-01..2026-09-30`。
 - 不同参数之间是 AND 关系；CSV 内是 OR；`me` 表示当前账户。工作项列表的 `label_id`、`assignee_id` 可用 `none` 表示没有值，`priority=none` 是优先级枚举；`none` 可与合格 UUID 并列。
-- 工作项的 `start_date`、`target_date` 接受单日、闭区间 `a..b`、`..b`、`a..` 和 `none`；日期参数可重复，全部条件 AND。`none` 不与其他日期条件并存；两个合法范围交集为空返回空列表。非法日期、反向区间、空 CSV 项、错误 UUID/词值均 422 `validation_failed`，字段错误 `not_allowed`；没有声明的参数、给了两次的参数同样，这一条是全部操作的规则（2026-12-25 起，由契约生成名单，`platform/httpserver` 一处核对）；值不合参数声明的类型（布尔只收 `true`、`false`，整数，UUID）答 422 `invalid_format`；400 只剩读不出来的：路径参数不合类型、带空字节或不是 UTF-8，缺了必给的参数，查询串或 `cursor` 解不开。同一个日期上的几条没有条数的上限，服务端合成一段再查；具体页面允许的参数见 [M4/P5 spec §2.3](M4-issue-core/specs/P5-issue-list.md#23-查询语言与错误)。
+- 工作项的 `start_date`、`target_date` 接受单日、闭区间 `a..b`、`..b`、`a..` 和 `none`；日期参数可重复，全部条件 AND。`none` 不与其他日期条件并存；两个合法范围交集为空返回空列表。空 CSV 项、错误 UUID/词值均 422 `validation_failed`，字段错误 `not_allowed`；读不出来的日期条件（没有这一天、反向区间、两头都空）答 `invalid_format`，指到第几个（`start_date[1]`），列表、搜索与存下的筛选（`filters.start_date[1]`）都这样，收集箱的 `created_at`、`updated_at` 只收一个，指着名字；没有声明的参数、给了两次的参数同样，这一条是全部操作的规则（2026-12-25 起，由契约生成名单，`platform/httpserver` 一处核对）；值不合参数声明的类型（布尔只收 `true`、`false`，整数，UUID）答 422 `invalid_format`；400 只剩读不出来的：路径参数不合类型、带空字节或不是 UTF-8，缺了必给的参数，查询串或 `cursor` 解不开。同一个日期上的几条没有条数的上限，服务端合成一段再查；具体页面允许的参数见 [M4/P5 spec §2.3](M4-issue-core/specs/P5-issue-list.md#23-查询语言与错误)。
 - **归档**：列表默认不包含已归档的对象；传 `?archived=true` 只返回已归档的对象。
 - 依据：Plane 社区版前端的筛选器只会生成"多个条件全部满足"的组合，每个条件只有"等于 / 属于 / 范围"三种判断，上面的格式能完整表达。
 

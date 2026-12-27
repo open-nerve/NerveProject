@@ -3,22 +3,20 @@ package domain
 import (
 	"strings"
 	"uuid"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 func (f *ListFilters) parse(field string, values []string, actorID uuid.UUID) error {
 	if field == "start_date" || field == "target_date" {
-		conditions := make([]DateFilter, 0, len(values))
-		for _, value := range values {
-			condition, err := ParseListDateFilter(value)
-			if err != nil || (condition.None && len(values) > 1) {
-				return listNotAllowed(field)
-			}
-			conditions = append(conditions, condition)
+		condition, wrong := parseDateConditions(field, values)
+		if len(wrong) > 0 {
+			return shared.Invalid(wrong...)
 		}
 		if field == "start_date" {
-			f.Start = everyDateFilter(conditions)
+			f.Start = condition
 		} else {
-			f.Target = everyDateFilter(conditions)
+			f.Target = condition
 		}
 		return nil
 	}

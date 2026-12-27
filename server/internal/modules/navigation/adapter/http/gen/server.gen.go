@@ -202,7 +202,7 @@ type View struct {
 	DisplayFilters    externalRef0.IssueListDisplayFilters    `json:"display_filters"`
 	DisplayProperties externalRef0.IssueListDisplayProperties `json:"display_properties"`
 
-	// Filters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
+	// Filters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]; days that cannot be read, invalid_format there. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
 	Filters ViewFilters `json:"filters"`
 	ID      uuid.UUID   `json:"id"`
 
@@ -230,7 +230,7 @@ type ViewCreate struct {
 	DisplayFilters    *externalRef0.IssueListDisplayFilters    `json:"display_filters,omitempty"`
 	DisplayProperties *externalRef0.IssueListDisplayProperties `json:"display_properties,omitempty"`
 
-	// Filters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
+	// Filters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]; days that cannot be read, invalid_format there. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
 	Filters *ViewFilters `json:"filters,omitempty"`
 
 	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
@@ -240,7 +240,7 @@ type ViewCreate struct {
 	Name string `json:"name"`
 }
 
-// ViewFilters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
+// ViewFilters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]; days that cannot be read, invalid_format there. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
 type ViewFilters struct {
 	AssigneeID  *[]string `json:"assignee_id,omitempty"`
 	CreatedByID *[]string `json:"created_by_id,omitempty"`
@@ -277,7 +277,7 @@ type ViewUpdate struct {
 	DisplayFilters    *externalRef0.IssueListDisplayFilters    `json:"display_filters,omitempty"`
 	DisplayProperties *externalRef0.IssueListDisplayProperties `json:"display_properties,omitempty"`
 
-	// Filters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
+	// Filters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]; days that cannot be read, invalid_format there. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
 	Filters *ViewFilters `json:"filters,omitempty"`
 
 	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.

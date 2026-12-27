@@ -542,8 +542,9 @@ components:
         workspace's view the first ten and project_id, with the values
         listWorkspaceIssues takes. A key of the other kind, or a value that
         list does not take, answers validation_failed, not_allowed on
-        filters.<key> or filters.<key>[<index>]. Whether sub-issues are
-        shown is display_filters.sub_issue, not a filter.
+        filters.<key> or filters.<key>[<index>]; days that cannot be read,
+        invalid_format there. Whether sub-issues are shown is
+        display_filters.sub_issue, not a filter.
       type: object
       additionalProperties: false
       properties:
