@@ -41,8 +41,8 @@ export const satisfiesDateFilter = (date: Date, filter: string, today: Date): bo
   if (operator === "custom" && from === "custom") {
     if (value === "today") return differenceInDays === 0;
     if (value === "yesterday") return differenceInDays === -1;
-    if (value === "last_7_days") return differenceInDays >= -7;
-    if (value === "last_30_days") return differenceInDays >= -30;
+    if (value === "last_7_days") return differenceInDays > -7;
+    if (value === "last_30_days") return differenceInDays > -30;
   }
 
   const customDay = from ? undefined : getDate(value);

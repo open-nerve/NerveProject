@@ -18,4 +18,19 @@ describe("satisfiesDateFilter", () => {
     );
     expect(passed).toEqual(["2026-11-19;after", "2026-11-20;after", "2026-11-20;before", "2026-11-21;before"]);
   });
+
+  // each from the last moment of the day before its first to the last of today
+  it.each([
+    ["last_7_days", 7],
+    ["last_30_days", 30],
+  ])("counts today among the days of %s", (value, days) => {
+    const today = new Date(2026, 10, 20, 9);
+    const first = new Date(2026, 10, 20 - days + 1);
+    const passes = (date: Date) => satisfiesDateFilter(date, `${value};custom;custom`, today);
+    expect([new Date(first.getTime() - 1), first, new Date(2026, 10, 20, 23, 59)].map(passes)).toEqual([
+      false,
+      true,
+      true,
+    ]);
+  });
 });
