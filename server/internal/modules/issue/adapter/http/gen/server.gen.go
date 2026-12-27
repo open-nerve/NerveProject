@@ -741,10 +741,13 @@ type IssueListGroup struct {
 	Total      int64                                      `json:"total"`
 }
 
-// IssueListPage Work items as the lists answer them. One flat page has total, data and next_cursor. With group_by there are total and groups instead; with sub_group_by too, also subgroup_totals, each lane's total over all the groups. A property the answer does not have is left out.
+// IssueListPage Work items as the lists answer them. One flat page has total, data and next_cursor; that of one group or lane (group_key), whose total is of that group or lane, also list_total. With group_by there are total and groups instead; with sub_group_by too, also subgroup_totals, each lane's total over all the groups. A property the answer does not have is left out.
 type IssueListPage struct {
 	Data   *[]Issue          `json:"data,omitempty"`
 	Groups *[]IssueListGroup `json:"groups,omitempty"`
+
+	// ListTotal How many work items the whole list has, each counted once however many groups it is in.
+	ListTotal *int64 `json:"list_total,omitempty"`
 
 	// NextCursor The cursor of the next page; null on the last page.
 	NextCursor     nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor,omitempty"`

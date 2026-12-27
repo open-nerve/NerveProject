@@ -74,10 +74,11 @@ func TestIssueCellContinuation(t *testing.T) {
 				in.Query.Cursor = &r.Position
 			}
 			if mode == "absent" || mode == "empty first" {
-				f.pages = [][]app.ListRecord{nil, nil}
+				f.pages = [][]app.ListRecord{nil, nil, {r}}
 				want = 0
 			}
 			if mode == "empty first" {
+				f.pages = f.pages[1:]
 				in.Query.Cursor = nil
 			}
 			before := in.Query
@@ -85,17 +86,23 @@ func TestIssueCellContinuation(t *testing.T) {
 			if err != nil || page.Total != want || page.Data == nil || page.Groups != nil || page.SubgroupTotals != nil || page.NextCursor != "" {
 				t.Fatalf("selected cell %+v %v", page, err)
 			}
+			if page.WholeTotal == nil || *page.WholeTotal != r.Total {
+				t.Fatalf("the whole list's total %v, want %d", page.WholeTotal, r.Total)
+			}
 			if !reflect.DeepEqual(before, in.Query) {
 				t.Fatal("input query mutated")
 			}
+			wantReads := f.reads[:1:1]
 			if in.Query.Cursor != nil {
-				wantRead := f.reads[0]
-				wantRead.Query.Cursor, wantRead.Query.Limit = nil, 1
-				if len(f.reads) != 2 || !reflect.DeepEqual(f.reads[1], wantRead) {
-					t.Fatalf("retry lost selection/filter/catalog %+v", f.reads)
-				}
-			} else if len(f.reads) != 1 {
-				t.Fatalf("unnecessary query %v", f.calls)
+				first := f.reads[0]
+				first.Query.Cursor, first.Query.Limit = nil, 1
+				wantReads = append(wantReads, first)
+			}
+			if want == 0 {
+				wantReads = append(wantReads, ofTheWholeList(f.reads[0]))
+			}
+			if !reflect.DeepEqual(f.reads, wantReads) {
+				t.Fatalf("reads %+v; want %+v", f.reads, wantReads)
 			}
 		})
 	}

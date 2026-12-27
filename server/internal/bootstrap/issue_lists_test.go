@@ -12,8 +12,9 @@ import (
 )
 
 type issueListHTTP struct {
-	Total int64 `json:"total"`
-	Data  []struct {
+	Total     int64  `json:"total"`
+	ListTotal *int64 `json:"list_total"`
+	Data      []struct {
 		ID              uuid.UUID
 		ParentID        *uuid.UUID  `json:"parent_id"`
 		SubIssuesCount  int         `json:"sub_issues_count"`
@@ -78,7 +79,12 @@ func checkListEnvelope(t *testing.T, answer string, grouped, lanes bool) issueLi
 	var page issueListHTTP
 	decodeAnswer(t, answer, &page)
 	if !grouped {
-		obj := listKeys(t, []byte(answer), "total", "data", "next_cursor")
+		keys := []string{"total", "data", "next_cursor"}
+		if page.ListTotal != nil {
+			// a group's or a cell's page (checkListPages)
+			keys = append(keys, "list_total")
+		}
+		obj := listKeys(t, []byte(answer), keys...)
 		checkListRows(t, obj)
 		return page
 	}
