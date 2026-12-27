@@ -352,6 +352,11 @@ for (const edit of [false, true]) {
     expect(container.querySelector('[role="alert"]')?.textContent).toBe("content_files.image.unavailable");
     expect(container.querySelector("textarea")?.value).toBe(text);
     expect(writes()).toEqual([]);
+    // the form is free again: without the image, it is sent
+    await fill("<p>kept</p>");
+    await enter();
+    await act(async () => until(() => writes().length === 1, "the comment without its image"));
+    expect(writes()[0]!.body).toMatchObject({ comment_html: "<p>kept</p>" });
   });
 }
 
