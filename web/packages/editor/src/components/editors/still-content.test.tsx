@@ -69,10 +69,7 @@ it("has the text of a comment without an editor until it is seen, and then in on
   expect(ref.current).toBeNull();
 
   // at no time without the whole text, or with two of it
-  const shown = () =>
-    [...host.querySelectorAll(".ProseMirror")]
-      .filter((element) => !element.closest(".hidden"))
-      .map(({ textContent }) => textContent);
+  const shown = () => [...host.querySelectorAll(".ProseMirror")].map(({ textContent }) => textContent);
   const drawn: ReturnType<typeof shown>[] = [];
   const observer = new MutationObserver(() => drawn.push(shown()));
   observer.observe(host, { attributes: true, childList: true, subtree: true });

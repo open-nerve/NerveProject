@@ -5,6 +5,7 @@
  */
 
 import { forwardRef, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 // components
 import { EditorWrapper } from "@/components/editors/editor-wrapper";
 import { StillContent } from "@/components/editors/still-content";
@@ -34,21 +35,29 @@ function LiteTextEditorWhenSeen(props: ILiteTextEditorProps) {
   const [isNeeded, setIsNeeded] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const need = useCallback(() => setIsNeeded(true), []);
+  // An editor is without what React draws in it, such as its mentions, until it is ready. It is not in the page before,
+  // which would have the text twice.
+  const place = useRef<HTMLDivElement>(null);
+  const [frame] = useState(() => document.createElement("div"));
+  useLayoutEffect(() => {
+    if (!isReady) return;
+    place.current!.append(frame);
+    return () => frame.remove();
+  }, [frame, isReady]);
   return (
     <>
-      {!isReady && <StillContent {...props} onNeedEditor={need} />}
-      {isNeeded && (
-        // An editor is without what React draws in it, such as its mentions, until it is ready.
-        <div className={isReady ? "contents" : "hidden"}>
+      <div ref={place}>{!isReady && <StillContent {...props} onNeedEditor={need} />}</div>
+      {isNeeded &&
+        createPortal(
           <LiteTextEditor
             {...props}
             handleEditorReady={(value) => {
               setIsReady(value);
               handleEditorReady?.(value);
             }}
-          />
-        </div>
-      )}
+          />,
+          frame
+        )}
     </>
   );
 }
