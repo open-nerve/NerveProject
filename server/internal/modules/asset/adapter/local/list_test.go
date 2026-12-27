@@ -164,8 +164,9 @@ func TestLocalInventoryRejectsBadInputsAndLayout(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if page, err := s.List(t.Context(), "", 2); err == nil || len(page.Objects) != 0 {
-				t.Fatalf("damaged layout returned success or data: %+v %v", page, err)
+			var told domain.StorageError
+			if page, err := s.List(t.Context(), "", 2); !errors.As(err, &told) || told.Error() != err.Error() || len(page.Objects) != 0 {
+				t.Fatalf("damaged layout: %+v %v; want no data and a StorageError that says it all", page, err)
 			} else if want := `objects/o-00000000000000000000000000000001-*: invalid local object file "keep"`; tc == "unknown file" && err.Error() != want {
 				t.Fatalf("the unknown file: %v; want it and its object's asset named: %s", err, want)
 			}

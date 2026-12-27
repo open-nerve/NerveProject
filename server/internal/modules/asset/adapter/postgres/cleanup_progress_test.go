@@ -133,7 +133,7 @@ func TestAssetCleanupGoesOnPastAnObjectItCannotDelete(t *testing.T) {
 	slices.Sort(finals)
 	slices.Sort(orphans)
 	physical = w.now
-	stuck := map[domain.ObjectKey]error{finals[0]: errors.New("the first final is held"), orphans[0]: errors.New("the first orphan is held")}
+	stuck := map[domain.ObjectKey]error{finals[0]: domain.StorageErrorf("the first final is held"), orphans[0]: domain.StorageErrorf("the first orphan is held")}
 	faulting := faultingCleanupObjects{objects, deleteObjectFunc(func(ctx context.Context, key domain.ObjectKey) error {
 		if err := stuck[key]; err != nil {
 			return err

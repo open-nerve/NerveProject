@@ -107,7 +107,7 @@ func TestAssetPurgePreservesObjects(t *testing.T) {
 	if _, err := w.store.CreateAsset(t.Context(), a); err != nil {
 		t.Fatal(err)
 	}
-	fault := errors.New("object device unavailable")
+	fault := domain.StorageErrorf("object device unavailable")
 	failing := deleteObjectFunc(func(ctx context.Context, key domain.ObjectKey) error {
 		if _, inside := postgres.Tx(ctx); inside || w.pool.Stat().AcquiredConns() != 0 {
 			t.Fatal("external Delete holds database resources")

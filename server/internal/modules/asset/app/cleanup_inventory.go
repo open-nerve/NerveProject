@@ -81,12 +81,12 @@ func (u *Cleanup) inventoryPage(ctx context.Context, token string) (ObjectPage, 
 		return ObjectPage{}, err
 	}
 	if len(page.Objects) > u.d.Batch || !validSweepToken(page.Next) || (page.Next != "" && (page.Next == token || len(page.Objects) == 0)) {
-		return ObjectPage{}, errors.New("invalid asset inventory page")
+		return ObjectPage{}, domain.StorageErrorf("invalid asset inventory page")
 	}
 	var last domain.ObjectKey
 	for _, object := range page.Objects {
 		if object.Key.Kind() == 0 || object.Key <= last || object.ModifiedAt.IsZero() {
-			return ObjectPage{}, errors.New("invalid asset inventory object")
+			return ObjectPage{}, domain.StorageErrorf("invalid asset inventory object")
 		}
 		last = object.Key
 	}
@@ -129,7 +129,7 @@ func (u *Cleanup) cleanTemporaryPage(ctx context.Context, result *SweepResult) e
 	cursor.Token = next
 	result.Removed += removed
 	if err != nil {
-		return err
+		return storageCause(err)
 	}
 	if next == "" {
 		cursor.Stage = "done"

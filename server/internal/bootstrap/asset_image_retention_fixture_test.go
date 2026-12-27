@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"testing"
@@ -159,7 +158,7 @@ func purgeImageTree(t *testing.T, w imageRetentionWorld) purgeResult {
 	return total
 }
 
-var errImageDelete = errors.New("specific image key unavailable")
+var errImageDelete = assetdomain.StorageErrorf("specific image key unavailable")
 
 type imageDeleteFault struct {
 	assetStore
