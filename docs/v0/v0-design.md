@@ -570,7 +570,7 @@ server/configs/
 - **单文件部署**：配置文件通过 `go:embed` 编进程序，所以只带一个可执行文件也能运行；也可以用 `NERVE_CONFIG_DIR` 指向外部目录，作为内置文件之上的一层，按键覆盖，目录里缺失的文件会被跳过。
 - **实现**：用 koanf 分层加载（它比 viper 轻，而且没有全局状态），放在 `platform/config`。
 - **test 环境的典型设置**：降低 argon2 的计算强度、缩短定时任务的间隔、文件存到临时目录、日志输出为便于阅读的文本格式。
-- **前端**：不使用 Vite 的模式文件（`.env.development` 等）。前端和后端同源部署，接口地址为空即相对路径，不设置任何前端环境变量（M0/P5 已验证，见 [P5 spec](M0-foundation/specs/P5-web-import.md) 2.6）。
+- **前端**：不使用 Vite 的模式文件（`.env.development` 等）。前端和后端同源部署，接口地址为空即相对路径，不设置任何前端环境变量（M0/P5 已验证，见 [P5 spec](M0-foundation/specs/P5-web-import.md) 2.6）；开发服务器把 `/api` 与 `/static` 转给哪个后端由 `NERVE_DEV_API_URL` 说，默认 `http://127.0.0.1:8080`，不进构建产物。
 - 详见 [M0/P2 spec](M0-foundation/specs/P2-server-platform.md) 2.3 节。
 
 ### 6.9 其他
