@@ -15,6 +15,7 @@ import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { projectMatches } from "@nerve/utils";
 // components
 import { CreateProjectModal } from "@/components/project/create-project-modal";
+import { scrollsAsProjectsDrag } from "@/components/workspace/sidebar/project-drag-scroll";
 import { SidebarProjectsListItem } from "@/components/workspace/sidebar/projects-list-item";
 import { useProjectDrop } from "@/components/workspace/sidebar/use-project-drop";
 // hooks
@@ -114,7 +115,10 @@ export const ExtendedProjectSidebar = observer(function ExtendedProjectSidebar()
             />
           </div>
         ) : (
-          <div className="vertical-scrollbar mt-4 scrollbar-sm flex flex-grow flex-col gap-0.5 overflow-x-hidden overflow-y-auto pr-2 pl-9">
+          <div
+            ref={scrollsAsProjectsDrag}
+            className="vertical-scrollbar mt-4 scrollbar-sm flex flex-grow flex-col gap-0.5 overflow-x-hidden overflow-y-auto pr-2 pl-9"
+          >
             {workspaceSlug &&
               filteredProjects.map((projectId, index) => (
                 <SidebarProjectsListItem

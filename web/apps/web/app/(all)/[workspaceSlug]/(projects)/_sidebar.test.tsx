@@ -47,8 +47,14 @@ vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/use-platform-os", () => ({
   usePlatformOS: () => ({ isMobile: /Android/.test(navigator.userAgent), platform: "" }),
 }));
-// the sidebar's list has no size here to scroll within
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
+// nothing has a size here to scroll within: what scrolls as something is dragged is kept
+const scrolling = vi.hoisted(() => new Map<Element, (dragged: { source: { data: object } }) => boolean>());
+vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({
+  autoScrollForElements: ({ element, canScroll }: { element: Element; canScroll: () => boolean }) => {
+    scrolling.set(element, canScroll);
+    return () => scrolling.delete(element);
+  },
+}));
 
 const [acme, beta] = [workspaceOf("acme"), workspaceOf("beta")];
 const web = projectOf("WEB", acme.id, { name: "Storefront" });
@@ -411,6 +417,20 @@ it.each([
   });
   const names = [...search.closest("[id]")!.querySelectorAll("a, button")].map((control) => control.textContent);
   expect([web, docs].filter(({ name }) => names.includes(name))).toEqual(row.found);
+});
+
+it("scrolls the list a project is dragged in, near its edges: the sidebar's own scroll area, and the extended one's", async () => {
+  await open(WIDE, { more: true });
+  await act(async () => app.theme.toggleExtendedProjectSidebar(true));
+  const scrolls = (dragged: object) =>
+    [...scrolling].filter(([, canScroll]) => canScroll({ source: { data: dragged } })).map(([element]) => element);
+  const lists = scrolls({ dragInstanceId: "PROJECTS" });
+  expect(lists.map((list) => list.closest("[id]")!.id)).toEqual(["main-sidebar", "extended-project-sidebar"]);
+  for (const list of lists) {
+    expect(list.classList.contains("overflow-y-auto")).toBe(true);
+    expect(list.textContent).toContain(web.name);
+  }
+  expect(scrolls({ dragInstanceId: "KANBAN" })).toEqual([]);
 });
 
 it("has a scrim behind it on a narrow window alone, while it shows", async () => {
