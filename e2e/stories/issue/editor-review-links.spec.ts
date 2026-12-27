@@ -20,7 +20,7 @@ test("C12 (review): named alignment and link controls preserve selection, keyboa
   const path = `/api/v0/issues/${issue.id}`;
   await editor.click();
   await page.keyboard.press("ControlOrMeta+A");
-  const center = page.getByRole("button", { name: "Center align", exact: true });
+  const center = page.locator(".tippy-box").getByRole("button", { name: "Center align", exact: true });
   await expect(center).toBeVisible();
   const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
   await center.focus();

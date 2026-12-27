@@ -43,6 +43,7 @@ const trimEnds = (slice: Slice, doc: Node, isLeftOut: (node: Node) => boolean, i
       kept.push({ from: pos, to: pos + node.nodeSize });
       return false;
     }
+    return true;
   });
   const first = kept[0];
   const last = kept.at(-1);
@@ -176,9 +177,14 @@ export function imagePaste(editor: Editor, storage: CustomImageExtensionStorage)
       },
     },
     view() {
+      // Here, not where the storage is made: TipTap makes several of an extension, and only its editor's ends.
+      const signal = storage.images?.signal;
+      const end = () => storage.transfers.destroy();
+      signal?.addEventListener("abort", end, { once: true });
       return {
         destroy() {
-          storage.transfers.destroy();
+          signal?.removeEventListener("abort", end);
+          end();
           for (const id of storage.fileMap.keys()) storage.images?.write?.cancel(id);
           storage.fileMap.clear();
           storage.completed.clear();

@@ -61,14 +61,14 @@ export function autolink(options: AutolinkOptions): Plugin {
           const wordsBeforeWhitespace = textBeforeWhitespace.split(" ").filter((s) => s !== "");
 
           if (wordsBeforeWhitespace.length <= 0) {
-            return false;
+            return;
           }
 
           const lastWordBeforeSpace = wordsBeforeWhitespace[wordsBeforeWhitespace.length - 1];
           const lastWordAndBlockOffset = textBlock.pos + textBeforeWhitespace.lastIndexOf(lastWordBeforeSpace);
 
           if (!lastWordBeforeSpace) {
-            return false;
+            return;
           }
 
           findLinks(lastWordBeforeSpace)

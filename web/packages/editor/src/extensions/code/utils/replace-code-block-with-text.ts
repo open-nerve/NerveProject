@@ -16,40 +16,26 @@ type ReplaceCodeBlockParams = {
 };
 
 export function replaceCodeWithText(editor: Editor): void {
-  try {
-    const { from, to } = editor.state.selection;
-    const cursorPosInsideCodeblock = from;
-    let replaced = false;
+  const { from, to } = editor.state.selection;
 
-    editor.state.doc.nodesBetween(from, to, (node, pos) => {
-      if (node.type === editor.state.schema.nodes.codeBlock) {
-        const startPos = pos;
-        const endPos = pos + node.nodeSize;
-        const textContent = node.textContent;
+  editor.state.doc.nodesBetween(from, to, (node, pos) => {
+    if (node.type !== editor.state.schema.nodes.codeBlock) return;
+    const { textContent } = node;
 
-        if (textContent.length === 0) {
-          editor.chain().focus().toggleCodeBlock().run();
-        } else {
-          transformCodeBlockToParagraphs({
-            editor,
-            from: startPos,
-            to: endPos,
-            textContent,
-            cursorPosInsideCodeblock,
-          });
-        }
-
-        replaced = true;
-        return false;
-      }
-    });
-
-    if (!replaced) {
-      console.log("No code block to replace.");
+    if (textContent.length === 0) {
+      editor.chain().focus().toggleCodeBlock().run();
+    } else {
+      transformCodeBlockToParagraphs({
+        editor,
+        from: pos,
+        to: pos + node.nodeSize,
+        textContent,
+        cursorPosInsideCodeblock: from,
+      });
     }
-  } catch (error) {
-    console.error("An error occurred while replacing code block content:", error);
-  }
+
+    return false;
+  });
 }
 
 function transformCodeBlockToParagraphs({
@@ -61,12 +47,6 @@ function transformCodeBlockToParagraphs({
 }: ReplaceCodeBlockParams): void {
   const { schema } = editor.state;
   const { paragraph } = schema.nodes;
-  const docSize = editor.state.doc.content.size;
-
-  if (from < 0 || to > docSize || from > to) {
-    console.error("Invalid range for replacement: ", from, to, "in a document of size", docSize);
-    return;
-  }
 
   // Split the textContent by new lines to handle each line as a separate paragraph for Windows (\r\n) and Unix (\n)
   const lines = textContent.split(/\r?\n/);

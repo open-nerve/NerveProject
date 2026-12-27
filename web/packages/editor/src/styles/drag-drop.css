@@ -1,5 +1,5 @@
 /* side menu */
-#editor-side-menu {
+.editor-side-menu {
   position: fixed;
   display: flex;
   align-items: center;
@@ -14,7 +14,7 @@
 /* end side menu */
 
 /* drag handle */
-#drag-handle {
+.editor-drag-handle {
   opacity: 1;
 
   &.drag-handle-hidden {
@@ -32,10 +32,6 @@
 
   --horizontal-offset: 5px;
 
-  &.table-wrapper {
-    --horizontal-offset: 0px;
-  }
-
   &::after {
     content: "";
     position: absolute;
@@ -46,16 +42,6 @@
     background-color: --alpha(var(--background-color-accent-primary) / 20%);
     border-radius: 4px;
     pointer-events: none;
-  }
-
-  &.node-imageComponent,
-  &.node-image,
-  &.table-wrapper {
-    --horizontal-offset: 0px;
-
-    &::after {
-      background-color: --alpha(var(--background-color-surface-1) / 20%);
-    }
   }
 }
 
@@ -69,14 +55,8 @@ ul > li.ProseMirror-selectednode:not(.dragging)::after {
   margin-left: -10px; /* Adjust as needed */
 }
 
-/* Initialize a counter for the ordered list */
-ol {
-  counter-reset: item;
-}
-
 /* for targeting the ordered list items */
 ol > li.ProseMirror-selectednode:not(.dragging)::after {
-  counter-increment: item;
   margin-left: -18px;
 }
 
@@ -88,18 +68,4 @@ ol > li:nth-child(n + 10).ProseMirror-selectednode:not(.dragging)::after {
 /* for targeting the ordered list items after the 99th item */
 ol > li:nth-child(n + 100).ProseMirror-selectednode:not(.dragging)::after {
   margin-left: -35px;
-}
-
-.ProseMirror node-image,
-.ProseMirror node-imageComponent {
-  transition: filter 0.1s ease-in-out;
-  cursor: pointer;
-
-  &:hover {
-    filter: brightness(90%);
-  }
-
-  &.ProseMirror-selectednode {
-    filter: brightness(90%);
-  }
 }

@@ -30,6 +30,7 @@ export const backtickRules = (editor: Editor, type: MarkType) =>
         tr.delete(end, to).removeMark(start, end);
         for (const mark of type.create().addToSet(marks)) tr.addMark(start, end, mark);
         tr.delete(from, start).setStoredMarks(marks);
+        return undefined;
       },
     }),
     // The opening one, before a text that is there already. As with a selection, that becomes code besides what it is, such
@@ -49,6 +50,7 @@ export const backtickRules = (editor: Editor, type: MarkType) =>
           .delete(to - 1, to)
           .addMark(pos, to - 1, code)
           .setStoredMarks(code.addToSet(marks));
+        return undefined;
       },
     }),
   ]);

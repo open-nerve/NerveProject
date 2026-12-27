@@ -808,6 +808,20 @@
       "dark": "深肤色"
     },
     "contrast": "颜色会自动微调，保证看得清。",
+    "color": "颜色：{color}",
+    "color_code": "颜色代码",
+    "enter_code": "输入颜色代码",
+    "pick_color": "选择颜色",
+    "colors": {
+      "gray": "灰色",
+      "slate": "蓝灰色",
+      "indigo": "靛蓝色",
+      "sky": "天蓝色",
+      "green": "绿色",
+      "yellow": "黄色",
+      "orange": "橙色",
+      "coral": "珊瑚色"
+    },
     "groups": {
       "smileys": "笑脸与情绪",
       "people": "人物与身体",

@@ -31,7 +31,7 @@ export function IconRoot(props: IconRootProps) {
   const [query, setQuery] = useState("");
 
   useEffect(() => {
-    if (DEFAULT_COLORS.includes(defaultColor.toLowerCase() ?? "")) setShowHexInput(false);
+    if (Object.values(DEFAULT_COLORS).includes(defaultColor.toLowerCase())) setShowHexInput(false);
     else {
       setHexValue(defaultColor?.slice(1, 7) ?? "");
       setShowHexInput(true);
@@ -75,6 +75,7 @@ export function IconRoot(props: IconRootProps) {
               <span className="-mr-1 flex-shrink-0 text-11 text-secondary">#</span>
               <input
                 type="text"
+                aria-label={t("emoji_icon_picker.color_code")}
                 value={hexValue}
                 onChange={(e) => {
                   const value = e.target.value;
@@ -86,10 +87,12 @@ export function IconRoot(props: IconRootProps) {
               />
             </div>
           ) : (
-            DEFAULT_COLORS.map((curCol) => (
+            Object.entries(DEFAULT_COLORS).map(([name, curCol]) => (
               <button
                 key={curCol}
                 type="button"
+                aria-label={t("emoji_icon_picker.color", { color: t(`emoji_icon_picker.colors.${name}`) })}
+                aria-pressed={activeColor === curCol}
                 className="grid size-5 place-items-center"
                 onClick={() => {
                   setActiveColor(curCol);
@@ -102,6 +105,7 @@ export function IconRoot(props: IconRootProps) {
           )}
           <button
             type="button"
+            aria-label={t(showHexInput ? "emoji_icon_picker.pick_color" : "emoji_icon_picker.enter_code")}
             className={cn("grid h-4 w-4 place-items-center rounded-full border border-transparent", {
               "border-strong-1": !showHexInput,
             })}

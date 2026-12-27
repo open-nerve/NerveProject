@@ -55,12 +55,13 @@ export function CalloutBlockColorSelector(props: Props) {
           <ChevronDownOutline className="size-3 flex-shrink-0" />
         </button>
         {isOpen && (
-          <section className="animate-in fade-in slide-in-from-top-1 absolute top-full right-0 z-10 mt-1 rounded-md border-[0.5px] border-strong bg-surface-1 p-2 shadow-raised-200">
+          <section className="absolute top-full right-0 z-10 mt-1 rounded-md border-[0.5px] border-strong bg-surface-1 p-2 shadow-raised-200">
             <div className="flex items-center gap-2">
               {COLORS_LIST.map((color) => (
                 <button
                   key={color.key}
                   type="button"
+                  aria-label={t("editor.color_menu.background_color", { color: t(color.i18n_label) })}
                   className="size-6 flex-shrink-0 rounded-sm border-[0.5px] border-strong-1 transition-opacity hover:opacity-60"
                   style={{
                     backgroundColor: color.backgroundColor,
@@ -70,6 +71,7 @@ export function CalloutBlockColorSelector(props: Props) {
               ))}
               <button
                 type="button"
+                aria-label={t("editor.color_menu.clear_background")}
                 className="grid size-6 flex-shrink-0 place-items-center rounded-sm border-[0.5px] border-strong-1 text-tertiary transition-colors hover:bg-layer-1-hover"
                 onClick={() => handleColorSelect(null)}
               >

@@ -204,7 +204,7 @@ export const Emoji = Node.create<EmojiOptions, ExtendedEmojiStorage>({
         props: {
           // double click to select emoji doesn’t work by default
           // that’s why we simulate this behavior
-          handleDoubleClickOn: (view, pos, node) => {
+          handleDoubleClickOn: (_view, pos, node) => {
             if (node.type !== this.type) {
               return false;
             }

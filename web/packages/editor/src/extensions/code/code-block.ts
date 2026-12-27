@@ -282,27 +282,10 @@ export const CodeBlock = Node.create<CodeBlockOptions>({
                 event.preventDefault();
                 const text = trimLines(event.clipboardData.getData("text/plain"));
 
-                if (!text) {
-                  console.error("Pasted text is empty.");
-                  return false;
-                }
-
-                const { tr } = view.state;
-                const { $from, $to } = tr.selection;
-
-                if ($from.pos > $to.pos) {
-                  console.error("Invalid selection range.");
-                  return false;
-                }
-
-                const docSize = tr.doc.content.size;
-                if ($from.pos < 0 || $to.pos > docSize) {
-                  console.error("Selection range is out of document bounds.");
-                  return false;
-                }
+                if (!text) return false;
 
                 // The pasted text is part of the code, and of the link or the bold text that the code is in
-                view.dispatch(tr.insertText(text));
+                view.dispatch(view.state.tr.insertText(text));
                 return true;
               }
 
@@ -329,16 +312,11 @@ export const CodeBlock = Node.create<CodeBlockOptions>({
                   insertPos = $from.end($from.depth) + 1;
                 }
 
-                // Ensure insertPos is within document bounds
-                if (insertPos < 0 || insertPos > tr.doc.content.size) {
-                  console.error("Invalid insert position.");
-                  return false;
-                }
-
                 // Create a new code block node with the pasted content
                 const textNode = view.state.schema.text(text.replace(/\r\n?/g, "\n"));
                 const codeBlock = this.type.create({ language }, textNode);
-                if (insertPos <= tr.doc.content.size) {
+                // a block selected at the start of the document has no line to put it on
+                if (insertPos >= 0 && insertPos <= tr.doc.content.size) {
                   tr.insert(insertPos, codeBlock);
                   view.dispatch(tr);
                   return true;

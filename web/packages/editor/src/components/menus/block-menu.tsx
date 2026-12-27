@@ -84,14 +84,14 @@ export function BlockMenu(props: Props) {
     (event: MouseEvent) => {
       const target = event.target;
       if (!(target instanceof Element) || editor.isDestroyed) return;
-      const dragHandle = target.closest("#drag-handle");
+      const dragHandle = target.closest(".editor-drag-handle");
 
       // The side-menu plugin mounts its handle beside this editor's view. Several editors
       // can be mounted together, so a document event is not by itself proof of ownership.
       if (
         dragHandle instanceof HTMLElement &&
         editor.isEditable &&
-        dragHandle.closest("#editor-side-menu")?.parentElement === editor.view.dom.parentElement
+        dragHandle.closest(".editor-side-menu")?.parentElement === editor.view.dom.parentElement
       ) {
         event.preventDefault();
 
@@ -130,23 +130,20 @@ export function BlockMenu(props: Props) {
 
   // Animation effect
   useEffect(() => {
-    if (isOpen) {
-      setIsAnimatedIn(false);
-      let frame: number | undefined;
-      // Add a small delay before starting the animation
-      const timeout = setTimeout(() => {
-        frame = requestAnimationFrame(() => {
-          setIsAnimatedIn(true);
-        });
-      }, 50);
+    setIsAnimatedIn(false);
+    if (!isOpen) return undefined;
+    let frame: number | undefined;
+    // Add a small delay before starting the animation
+    const timeout = setTimeout(() => {
+      frame = requestAnimationFrame(() => {
+        setIsAnimatedIn(true);
+      });
+    }, 50);
 
-      return () => {
-        clearTimeout(timeout);
-        if (frame !== undefined) cancelAnimationFrame(frame);
-      };
-    } else {
-      setIsAnimatedIn(false);
-    }
+    return () => {
+      clearTimeout(timeout);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
   }, [isOpen]);
 
   const MENU_ITEMS: BlockMenuOption[] = [
@@ -167,41 +164,17 @@ export function BlockMenu(props: Props) {
         editor.state.selection.content().content.firstChild?.type.name === CORE_EXTENSIONS.IMAGE ||
         editor.isActive(CORE_EXTENSIONS.CUSTOM_IMAGE),
       onClick: (_e) => {
-        try {
-          const { state } = editor;
-          const { selection } = state;
-          const firstChild = selection.content().content.firstChild;
-          const docSize = state.doc.content.size;
+        const { selection } = editor.state;
+        const { firstChild } = selection.content().content;
+        if (!firstChild) return;
 
-          if (!firstChild) {
-            throw new Error("No content selected or content is not duplicable.");
-          }
-
-          // Directly use selection.to as the insertion position
-          const insertPos = selection.to;
-
-          // Ensure the insertion position is within the document's bounds
-          if (insertPos < 0 || insertPos > docSize) {
-            throw new Error("The insertion position is invalid or outside the document.");
-          }
-
-          const contentToInsert = firstChild.toJSON();
-
-          // Insert the content at the calculated position
-          editor
-            .chain()
-            .insertContentAt(insertPos, contentToInsert, {
-              updateSelection: true,
-            })
-            // insertContentAt already resolves a valid selection in the updated document.
-            // Clamping a text position against the old size can land between block nodes.
-            .focus(null, { scrollIntoView: false })
-            .run();
-        } catch (error) {
-          if (error instanceof Error) {
-            console.error(error.message);
-          }
-        }
+        editor
+          .chain()
+          .insertContentAt(selection.to, firstChild.toJSON(), { updateSelection: true })
+          // insertContentAt already resolves a valid selection in the updated document.
+          // Clamping a text position against the old size can land between block nodes.
+          .focus(null, { scrollIntoView: false })
+          .run();
       },
     },
   ];

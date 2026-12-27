@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { autorun } from "mobx";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // hooks
@@ -12,12 +13,11 @@ import { usePowerK } from "@/hooks/store/use-power-k";
 // local imports
 import { detectContextFromURL } from "./core/context-detector";
 import { ShortcutHandler } from "./core/shortcut-handler";
-import type { TPowerKCommandConfig, TPowerKContext } from "./core/types";
+import type { TPowerKContext } from "./core/types";
 import { ShortcutsModal } from "./ui/modal/shortcuts-root";
 
 type GlobalShortcutsProps = {
   context: TPowerKContext;
-  commands: TPowerKCommandConfig[];
 };
 
 /**
@@ -26,7 +26,7 @@ type GlobalShortcutsProps = {
  * layouts (within the workspace's content, keyed by the workspace) and the profile settings' layout
  */
 export const GlobalShortcutsProvider = observer(function GlobalShortcutsProvider(props: GlobalShortcutsProps) {
-  const { context, commands } = props;
+  const { context } = props;
   // router
   const params = useParams();
   // store hooks
@@ -43,11 +43,15 @@ export const GlobalShortcutsProvider = observer(function GlobalShortcutsProvider
     setActiveContext(detected);
   }, [params, setActiveContext]);
 
-  // Register commands on mount
-  useEffect(() => {
-    commandRegistry.clear();
-    commandRegistry.registerMultiple(commands);
-  }, [commandRegistry, commands]);
+  // Two commands offered at once with the same keys are a mistake: said as soon as they are, before anyone presses them
+  useEffect(
+    () =>
+      autorun(() => {
+        const shared = commandRegistry.getSharedKeys(context);
+        if (shared.length > 0) console.error(`Keys that several commands of the page have: ${shared.join("; ")}`);
+      }),
+    [commandRegistry, context]
+  );
 
   // Store context in ref to avoid recreation on context changes
   const contextRef = useRef(context);

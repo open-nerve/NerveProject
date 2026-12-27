@@ -95,7 +95,7 @@ export const CustomKeymap = Extension.create({
     return [
       new Plugin({
         key: new PluginKey("ordered-list-merging"),
-        appendTransaction(transactions, oldState, newState) {
+        appendTransaction(transactions, _oldState, newState) {
           const newTr = newState.tr;
 
           const joinableNodes = [
@@ -105,9 +105,7 @@ export const CustomKeymap = Extension.create({
           ];
 
           const ranges = collectRanges(transactions);
-          if (ranges.length && autoJoin(ranges, newTr, joinableNodes)) {
-            return newTr;
-          }
+          return ranges.length && autoJoin(ranges, newTr, joinableNodes) ? newTr : null;
         },
       }),
     ];

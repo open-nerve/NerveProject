@@ -90,6 +90,7 @@ export function IssueCommentToolbar(props: Props) {
                   <Tooltip key={item.renderKey} label={t(item.i18n_name)} shortcut={item.shortcut?.join(" + ")}>
                     <button
                       type="button"
+                      aria-label={t(item.i18n_name)}
                       onClick={() => executeCommand(item)}
                       className={cn(
                         "grid aspect-square place-items-center rounded-xs p-0.5 text-placeholder hover:bg-layer-1",

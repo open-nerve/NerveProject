@@ -15,7 +15,7 @@ import { ProjectLevelModals } from "@/components/modals/project-level";
 import { WorkItemLevelModals } from "@/components/modals/work-item-level";
 import { WorkspaceLevelModals } from "@/components/modals/workspace-level";
 // local imports
-import { useProjectsAppPowerKCommands } from "./config/commands";
+import { RegisteredCommands } from "./config/registered-commands";
 import type { TPowerKCommandConfig, TPowerKContext } from "./core/types";
 import { GlobalShortcutsProvider } from "./global-shortcuts";
 import { ProjectsAppPowerKCommandsList } from "./ui/modal/commands-list";
@@ -56,7 +56,6 @@ export const ProjectsAppPowerKProvider = observer(function ProjectsAppPowerKProv
   const workItemId = workItemIdentifier ? getIssueIdByIdentifier(workItemIdentifier) : undefined;
   const workItemDetails = workItemId ? getIssueById(workItemId) : undefined;
   const projectId = routerProjectId ?? workItemDetails?.project_id ?? undefined;
-  const commands = useProjectsAppPowerKCommands(hasSidebar);
   // Build command context from props and store
   const context: TPowerKContext = useMemo(
     () => ({
@@ -87,7 +86,8 @@ export const ProjectsAppPowerKProvider = observer(function ProjectsAppPowerKProv
 
   return (
     <>
-      <GlobalShortcutsProvider context={context} commands={commands} />
+      <RegisteredCommands hasSidebar={hasSidebar} />
+      <GlobalShortcutsProvider context={context} />
       {workspaceSlug && <WorkspaceLevelModals workspaceSlug={workspaceSlug} />}
       {/* keyed by its project: the host closes its dialogs as it goes (ProjectLevelModals) */}
       {workspaceSlug && projectId && (

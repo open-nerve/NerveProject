@@ -6,18 +6,12 @@
 
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { NodeViewWrapper, NodeViewContent } from "@tiptap/react";
-import ts from "highlight.js/lib/languages/typescript";
-import { common, createLowlight } from "lowlight";
 import { CopyOutline, TickOutline } from "@makeplane/propel/icons";
 import { useEffect, useRef, useState } from "react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 import { Tooltip } from "@nerve/propel/tooltip";
 import { cn } from "@nerve/utils";
-
-// we just have ts support for now
-const lowlight = createLowlight(common);
-lowlight.register("ts", ts);
 
 type Props = {
   node: ProseMirrorNode;

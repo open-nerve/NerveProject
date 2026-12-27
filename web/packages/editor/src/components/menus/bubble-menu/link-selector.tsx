@@ -127,9 +127,7 @@ export function BubbleMenuLinkSelector(props: Props) {
           )}
         </div>
         {error && (
-          <p className="animate-in fade-in slide-in-from-top-0 pointer-events-none my-1 px-2 text-11 text-danger-primary">
-            {t("editor.link.invalid")}
-          </p>
+          <p className="pointer-events-none my-1 px-2 text-11 text-danger-primary">{t("editor.link.invalid")}</p>
         )}
       </div>
     </FloatingMenuRoot>

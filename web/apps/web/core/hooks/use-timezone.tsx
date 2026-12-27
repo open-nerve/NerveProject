@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+// oxlint-disable-next-line no-restricted-imports -- the list is the same for every account
 import useSWR from "swr";
 import type { Timezone } from "@nerve/api-client";
 // services

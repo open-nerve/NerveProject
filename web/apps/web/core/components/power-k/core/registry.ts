@@ -5,143 +5,105 @@
  */
 
 import { action, observable, makeObservable } from "mobx";
-import { computedFn } from "mobx-utils";
-import type { TPowerKCommandConfig, TPowerKContext, TPowerKCommandGroup } from "./types";
+import type { TPowerKCommandConfig, TPowerKContext } from "./types";
+
+/** The ways a command is run by keys: one key, keys in a row, or a key with Ctrl or Cmd, Alt or Shift held. */
+const KEYS = ["shortcut", "keySequence", "modifierShortcut"] as const;
+type Keys = (typeof KEYS)[number];
 
 export interface IPowerKCommandRegistry {
-  // observables
-  commands: Map<string, TPowerKCommandConfig>;
-  // Registration
-  register(command: TPowerKCommandConfig): void;
-  registerMultiple(commands: TPowerKCommandConfig[]): void;
+  register(commands: TPowerKCommandConfig[]): void;
   // Retrieval
-  getCommand(id: string): TPowerKCommandConfig | undefined;
-  getAllCommands(): TPowerKCommandConfig[];
   getAllCommandsWithShortcuts(): TPowerKCommandConfig[];
   getVisibleCommands(ctx: TPowerKContext): TPowerKCommandConfig[];
-  getCommandsByGroup(group: TPowerKCommandGroup, ctx: TPowerKContext): TPowerKCommandConfig[];
+  getSharedKeys(ctx: TPowerKContext): string[];
   // Shortcut lookup
-  getShortcutMap: (ctx: TPowerKContext) => Map<string, string>; // key -> command id
-  getKeySequenceMap: (ctx: TPowerKContext) => Map<string, string>; // sequence -> command id
-  getModifierShortcutMap: (ctx: TPowerKContext) => Map<string, string>; // modifier shortcut -> command id
   findByShortcut(ctx: TPowerKContext, key: string): TPowerKCommandConfig | undefined;
   findByKeySequence(ctx: TPowerKContext, sequence: string): TPowerKCommandConfig | undefined;
+  beginsKeySequence(ctx: TPowerKContext, keys: string): boolean;
   findByModifierShortcut(ctx: TPowerKContext, shortcut: string): TPowerKCommandConfig | undefined;
-  // Utility
-  clear(): void;
 }
 
 /**
- * Stores commands and provides lookup by shortcuts, search, etc.
+ * Stores the page's commands and provides lookup by shortcuts, search, etc.
  */
 export class PowerKCommandRegistry implements IPowerKCommandRegistry {
   // observables
-  commands = new Map<string, TPowerKCommandConfig>();
+  private commands: TPowerKCommandConfig[] = [];
 
   constructor() {
-    makeObservable(this, {
-      // observables
-      commands: observable,
-      // actions
+    makeObservable<PowerKCommandRegistry, "commands">(this, {
+      // observed as a whole: deeper, MobX would put a copy in place of each command, its icon another component every time
+      commands: observable.ref,
       register: action,
-      registerMultiple: action,
-      clear: action,
     });
   }
 
-  // ============================================================================
-  // Registration
-  // ============================================================================
-
-  register: IPowerKCommandRegistry["register"] = action((command) => {
-    this.commands.set(command.id, command);
-  });
-
-  registerMultiple: IPowerKCommandRegistry["registerMultiple"] = action((commands) => {
-    commands.forEach((command) => this.register(command));
-  });
+  /** The commands of the page, in place of those registered before. */
+  register(commands: TPowerKCommandConfig[]): void {
+    this.commands = commands;
+  }
 
   // ============================================================================
   // Retrieval
   // ============================================================================
 
-  getCommand: IPowerKCommandRegistry["getCommand"] = (id) => this.commands.get(id);
+  getAllCommandsWithShortcuts(): TPowerKCommandConfig[] {
+    return this.commands.filter((command) => KEYS.some((kind) => command[kind]));
+  }
 
-  getAllCommands: IPowerKCommandRegistry["getAllCommands"] = () => Array.from(this.commands.values());
+  getVisibleCommands(ctx: TPowerKContext): TPowerKCommandConfig[] {
+    return this.commands.filter((command) => this.isCommandVisible(command, ctx));
+  }
 
-  getAllCommandsWithShortcuts: IPowerKCommandRegistry["getAllCommandsWithShortcuts"] = () =>
-    Array.from(this.commands.values()).filter(
-      (command) => command.shortcut || command.keySequence || command.modifierShortcut
-    );
-
-  getVisibleCommands: IPowerKCommandRegistry["getVisibleCommands"] = computedFn((ctx) =>
-    Array.from(this.commands.values()).filter((command) => this.isCommandVisible(command, ctx))
-  );
-
-  getCommandsByGroup: IPowerKCommandRegistry["getCommandsByGroup"] = computedFn((group, ctx) =>
-    this.getVisibleCommands(ctx).filter((command) => command.group === group)
-  );
+  /** The keys that several of the visible commands have, each with those commands. They run the first of them alone. */
+  getSharedKeys(ctx: TPowerKContext): string[] {
+    const visible = this.getVisibleCommands(ctx);
+    return KEYS.flatMap((kind) => {
+      const ids = new Map<string, string[]>();
+      for (const command of visible) {
+        const keys = command[kind]?.toLowerCase();
+        if (keys) ids.set(keys, [...(ids.get(keys) ?? []), command.id]);
+      }
+      return [...ids]
+        .filter(([, sharing]) => sharing.length > 1)
+        .map(([keys, sharing]) => `${keys}: ${sharing.join(", ")}`);
+    });
+  }
 
   // ============================================================================
   // Shortcut Lookup
   // ============================================================================
 
-  getShortcutMap: IPowerKCommandRegistry["getShortcutMap"] = computedFn((ctx) => {
-    const shortcutMap = new Map<string, string>();
-    this.getVisibleCommands(ctx).forEach((command) => {
-      if (command.shortcut) {
-        shortcutMap.set(command.shortcut.toLowerCase(), command.id);
-      }
-    });
-    return shortcutMap;
-  });
+  findByShortcut(ctx: TPowerKContext, key: string): TPowerKCommandConfig | undefined {
+    return this.find(ctx, "shortcut", key);
+  }
 
-  getKeySequenceMap: IPowerKCommandRegistry["getKeySequenceMap"] = computedFn((ctx) => {
-    const keySequenceMap = new Map<string, string>();
-    this.getVisibleCommands(ctx).forEach((command) => {
-      if (command.keySequence) {
-        keySequenceMap.set(command.keySequence.toLowerCase(), command.id);
-      }
-    });
-    return keySequenceMap;
-  });
+  findByKeySequence(ctx: TPowerKContext, sequence: string): TPowerKCommandConfig | undefined {
+    return this.find(ctx, "keySequence", sequence);
+  }
 
-  getModifierShortcutMap: IPowerKCommandRegistry["getModifierShortcutMap"] = computedFn((ctx) => {
-    const modifierShortcutMap = new Map<string, string>();
-    this.getVisibleCommands(ctx).forEach((command) => {
-      if (command.modifierShortcut) {
-        modifierShortcutMap.set(command.modifierShortcut.toLowerCase(), command.id);
-      }
-    });
-    return modifierShortcutMap;
-  });
+  /** Whether the keys, pressed in a row, are a visible command's sequence or the beginning of one. */
+  beginsKeySequence(ctx: TPowerKContext, keys: string): boolean {
+    return this.commands.some(
+      (command) =>
+        command.keySequence?.toLowerCase().startsWith(keys.toLowerCase()) && this.isCommandVisible(command, ctx)
+    );
+  }
 
-  findByShortcut: IPowerKCommandRegistry["findByShortcut"] = computedFn((ctx, key) => {
-    const commandId = this.getShortcutMap(ctx).get(key.toLowerCase());
-    return commandId ? this.commands.get(commandId) : undefined;
-  });
-
-  findByKeySequence: IPowerKCommandRegistry["findByKeySequence"] = computedFn((ctx, sequence) => {
-    const commandId = this.getKeySequenceMap(ctx).get(sequence.toLowerCase());
-    return commandId ? this.commands.get(commandId) : undefined;
-  });
-
-  findByModifierShortcut: IPowerKCommandRegistry["findByModifierShortcut"] = computedFn((ctx, shortcut) => {
-    const commandId = this.getModifierShortcutMap(ctx).get(shortcut.toLowerCase());
-    return commandId ? this.commands.get(commandId) : undefined;
-  });
-
-  // ============================================================================
-  // Utility
-  // ============================================================================
-
-  clear: IPowerKCommandRegistry["clear"] = action(() => {
-    this.commands.clear();
-  });
+  findByModifierShortcut(ctx: TPowerKContext, shortcut: string): TPowerKCommandConfig | undefined {
+    return this.find(ctx, "modifierShortcut", shortcut);
+  }
 
   // ============================================================================
   // Private Helpers
   // ============================================================================
+
+  private find(ctx: TPowerKContext, kind: Keys, keys: string): TPowerKCommandConfig | undefined {
+    return this.commands.find(
+      (command) => command[kind]?.toLowerCase() === keys.toLowerCase() && this.isCommandVisible(command, ctx)
+    );
+  }
 
   private isCommandVisible(command: TPowerKCommandConfig, ctx: TPowerKContext): boolean {
     // Check custom visibility function

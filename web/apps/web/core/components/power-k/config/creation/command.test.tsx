@@ -164,7 +164,7 @@ it.each([null, "2026-10-31T00:00:00Z"])(
     expect(offered).toEqual(made.map(() => (archived_at ? [false, false] : [true, true])));
 
     const registry = new PowerKCommandRegistry();
-    registry.registerMultiple(Object.values(commands));
+    registry.register(Object.values(commands));
     const shortcuts = new ShortcutHandler(
       registry,
       () => context,

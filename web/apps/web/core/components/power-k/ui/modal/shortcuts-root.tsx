@@ -5,6 +5,7 @@
  */
 
 import { useState } from "react";
+import { observer } from "mobx-react";
 // nerve imports
 import { Input, InputGroup } from "@makeplane/propel/components/input";
 import { CloseOutline, SearchOutline } from "@makeplane/propel/icons";
@@ -21,7 +22,7 @@ type Props = {
   onClose: () => void;
 };
 
-export function ShortcutsModal(props: Props) {
+export const ShortcutsModal = observer(function ShortcutsModal(props: Props) {
   const { isOpen, onClose } = props;
   // states
   const [query, setQuery] = useState("");
@@ -75,4 +76,4 @@ export function ShortcutsModal(props: Props) {
       </ScrollArea>
     </ModalCore>
   );
-}
+});

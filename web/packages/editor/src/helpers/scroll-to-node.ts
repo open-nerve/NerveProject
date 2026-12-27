@@ -12,16 +12,12 @@ export function scrollToNodeViaDOMCoordinates(editor: Editor, pos: number, behav
   // Get the coordinates of the position
   const coords = view.coordsAtPos(pos);
 
-  if (coords) {
-    // Scroll to the coordinates
-    window.scrollTo({
-      top: coords.top + window.scrollY - window.innerHeight / 2,
-      behavior: behavior,
-    });
+  // Scroll to the coordinates
+  window.scrollTo({
+    top: coords.top + window.scrollY - window.innerHeight / 2,
+    behavior: behavior,
+  });
 
-    // Optionally, you can also focus the editor
-    view.focus();
-  } else {
-    console.warn("Unable to find coordinates for the given position");
-  }
+  // Optionally, you can also focus the editor
+  view.focus();
 }

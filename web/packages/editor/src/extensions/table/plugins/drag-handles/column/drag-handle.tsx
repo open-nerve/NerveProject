@@ -212,16 +212,11 @@ export function ColumnDragHandle(props: ColumnDragHandleProps) {
         });
       };
 
-      try {
-        // Store references for cleanup
-        activeListenersRef.current.mouseup = handleFinish;
-        activeListenersRef.current.mousemove = handleMove;
-        window.addEventListener("mouseup", handleFinish);
-        window.addEventListener("mousemove", handleMove);
-      } catch (error) {
-        console.error("Error in ColumnDragHandle:", error);
-        handleFinish();
-      }
+      // Store references for cleanup
+      activeListenersRef.current.mouseup = handleFinish;
+      activeListenersRef.current.mousemove = handleMove;
+      window.addEventListener("mouseup", handleFinish);
+      window.addEventListener("mousemove", handleMove);
     },
     [col, editor]
   );

@@ -38,9 +38,7 @@ export class ImageTransfers {
   constructor(
     private readonly images: EditorImages | undefined,
     private readonly settled: { fileMap: Map<string, unknown>; completed: Map<string, string> }
-  ) {
-    images?.signal.addEventListener("abort", () => this.destroy(), { once: true });
-  }
+  ) {}
 
   state(id: string): ImageTransferState {
     return this.states.get(id) ?? idle;

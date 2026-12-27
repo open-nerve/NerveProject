@@ -83,7 +83,9 @@
     "link": {
       "address": "Link URL",
       "enter": "Enter or paste a link",
+      "edit": "Edit link",
       "remove": "Remove link",
+      "copy_failed": "The link could not be copied. Try again.",
       "invalid": "Please enter a valid URL",
       "form": {
         "url": "URL",

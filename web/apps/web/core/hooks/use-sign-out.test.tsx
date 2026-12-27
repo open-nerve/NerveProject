@@ -42,7 +42,7 @@ const render = (page: ReactNode) => act(async () => root.render(page));
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 /** Presses the page's control, and tells what became of the sign-out it asked for: undefined while it goes on. */
 async function press() {
-  host.querySelector("button")!.focus();
+  host.querySelector("button")?.focus();
   let result!: ReturnType<typeof track<boolean>>;
   await act(async () => {
     result = track(signOut());
