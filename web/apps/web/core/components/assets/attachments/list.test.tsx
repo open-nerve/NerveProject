@@ -6,6 +6,8 @@ import type { RootStore } from "@/store/root.store";
 import { StoreContext } from "@/lib/store-context";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
+import { gate } from "@/lib/auth/fake-browser";
+import { SessionChangedError } from "@/lib/auth/token-manager";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { withheld } from "@/lib/fake-screen-reader";
 import { toasts } from "@/lib/fake-toast";
@@ -339,6 +341,22 @@ describe("a file on its way as the user signs out, which waits for it", () => {
     expect(toasts).toEqual([
       { type: "error", title: "content_files.input.not_saved.removal file-a.txt", message: "errors.forbidden" },
     ]);
+  });
+  it("is not told of once another account has signed in in another tab: that page is not his", async () => {
+    await render();
+    await open();
+    const answered = gate();
+    vi.spyOn(tab.resource, "remove").mockImplementation(async () => {
+      await answered.promise;
+      throw new SessionChangedError();
+    });
+    await tab.click("content_files.confirm_delete");
+    await signingOut();
+    await act(async () => {
+      answered.open();
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(toasts).toEqual([]);
   });
   it("is told of by the page alone when he stays", async () => {
     await uploading();
