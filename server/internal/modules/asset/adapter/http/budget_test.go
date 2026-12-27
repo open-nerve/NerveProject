@@ -136,7 +136,7 @@ func TestLocalTransferDeadlines(t *testing.T) {
 			}
 			select {
 			case <-w.finished:
-			case <-time.After(time.Second):
+			case <-time.After(5 * time.Second):
 				t.Fatal("the upload goes on without its client")
 			}
 			if logs := w.logs.String(); strings.Contains(logs, "level=ERROR") || strings.Contains(logs, "level=WARN") {

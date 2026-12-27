@@ -9,9 +9,10 @@
 -- Every condition precedes the LIMIT, which includes the caller's lookahead. An index of (receiver_id, workspace_id,
 -- created_at DESC, id DESC) is walked in its order, each row's project looked up in the arrays, so nothing is sorted:
 -- that of the undeleted ones, or of them the mentions', the archived ones' or the snoozed ones', which are few of a
--- long inbox and may be its oldest. The planner sees which from the filter's values, each condition being written so
--- that its value leaves of it the index's: the snoozed ones' has rows of a snoozed_till alone. The row comparison
--- casts both parameters, or sqlc types the id as a time.
+-- long inbox and may be its oldest. The planner sees which from the filter's values, which the pool's
+-- plan_cache_mode=force_custom_plan has it plan with every time, each condition being written so that its value leaves
+-- of it the index's: the snoozed ones' has rows of a snoozed_till alone. The row comparison casts both parameters, or
+-- sqlc types the id as a time.
 SELECT n.id, n.workspace_id, n.project_id, n.issue_id, n.sender, n.triggered_by_id, n.data, n.read_at, n.archived_at, n.snoozed_till,
        n.created_at
 FROM notifications n

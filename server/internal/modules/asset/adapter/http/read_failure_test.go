@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 )
 
 type failingTransferReader struct {
@@ -19,21 +22,54 @@ type failingTransferReader struct {
 	closed chan struct{}
 }
 
-type unavailableTransferReader struct{}
+// brokenStorage fails at every transfer with err.
+type brokenStorage struct{ err error }
 
-func (unavailableTransferReader) OpenTransfer(context.Context, domain.ObjectKey) (domain.ObjectInfo, io.ReadSeekCloser, error) {
-	return domain.ObjectInfo{}, nil, io.ErrUnexpectedEOF
+func (s brokenStorage) Put(context.Context, domain.UploadGrant, io.Reader) error { return s.err }
+
+func (s brokenStorage) OpenTransfer(context.Context, domain.ObjectKey) (domain.ObjectInfo, io.ReadSeekCloser, error) {
+	return domain.ObjectInfo{}, nil, s.err
 }
 
-func TestLocalHTTPReadBackendFaultIsNotMissingOrInvalidUpload(t *testing.T) {
-	w := newTransferWorld(t, func(d *Deps) { d.Reader = unavailableTransferReader{} })
-	signed, err := w.store.SignRead(t.Context(), domain.ReadGrant{Key: transferKey(t, 'o'), Method: "GET", Name: "file.txt", ContentType: "text/plain", ExpiresAt: w.now().Add(time.Minute)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	response, data := request(t, w, "GET", signed.URL, nil, nil)
-	if response.StatusCode != 500 || !strings.Contains(string(data), `"code":"internal_error"`) || strings.Contains(string(data), "unexpected EOF") || response.Header.Get("Cache-Control") != "no-store" {
-		t.Fatalf("backend failure = %d %s", response.StatusCode, data)
+// What the storage fails at is a 500, not a missing object nor an invalid
+// upload, that does not say why. The log does, in the storage adapter's words;
+// of an error that is not in them, which may hold a path, it has the type.
+func TestAStorageFailureIsToldInTheLogAsTheAdapterTellsIt(t *testing.T) {
+	for _, tt := range []struct {
+		name, logged string
+		err          error
+	}{
+		{"in the adapter's words", `error="local storage open file: permission denied"`, domain.StorageErrorf("local storage open file: %w", fs.ErrPermission)},
+		{"not in them", `error="a storage failure of type *fs.PathError, not in its adapter's words"`, &fs.PathError{Op: "open", Path: "/srv/nerve/files", Err: fs.ErrPermission}},
+		{"an end it did not expect", `error="a storage failure of type *errors.errorString, not in its adapter's words"`, io.ErrUnexpectedEOF},
+	} {
+		logs := &transferLogs{}
+		w := newTransferWorld(t, func(d *Deps) {
+			d.Reader, d.Uploader = brokenStorage{tt.err}, brokenStorage{tt.err}
+			d.Errors = httpserver.NewAPIErrors(slog.New(slog.NewTextHandler(logs, nil)))
+		})
+		read, err := w.store.SignRead(t.Context(), domain.ReadGrant{Key: transferKey(t, 'o'), Method: "GET", Name: "file.txt", ContentType: "text/plain", ExpiresAt: w.now().Add(time.Minute)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		upload, err := w.store.SignUpload(t.Context(), domain.UploadGrant{Key: transferKey(t, 'u'), Size: 3, ContentType: "text/plain", ExpiresAt: w.now().Add(time.Minute)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, sent := range []domain.SignedRequest{read, upload} {
+			if sent.Method == "PUT" && errors.Is(tt.err, io.ErrUnexpectedEOF) {
+				continue // an upload's own: its body ended early
+			}
+			before := len(logs.String())
+			response, data := request(t, w, sent.Method, sent.URL, strings.NewReader("abc"), sent.Headers)
+			if response.StatusCode != 500 || !strings.Contains(string(data), `"code":"internal_error"`) || strings.Contains(string(data), tt.err.Error()) ||
+				response.Header.Get("Cache-Control") != "no-store" {
+				t.Errorf("%s: %s answers %d %s", tt.name, sent.Method, response.StatusCode, data)
+			}
+			if line := logs.String()[before:]; !strings.Contains(line, `level=ERROR msg="API handler failed"`) || !strings.Contains(line, tt.logged) || strings.Contains(line, "/srv/nerve") {
+				t.Errorf("%s: %s logs\n%swant %s", tt.name, sent.Method, line, tt.logged)
+			}
+		}
 	}
 }
 

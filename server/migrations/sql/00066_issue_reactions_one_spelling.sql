@@ -4,6 +4,9 @@
 -- the same emoji on one thing, the first stays.
 
 -- +goose Up
+-- The migrator's connections are of nerve's pool, whose force_custom_plan plans the function's body again at each of its
+-- calls, two for every reaction: some 135 seconds for a million of them, and 23 with one plan kept.
+SET LOCAL plan_cache_mode = auto;
 CREATE FUNCTION reaction_code(code text) RETURNS text LANGUAGE sql IMMUTABLE AS $$
     WITH points AS (
         SELECT point::int AS point, row_number() OVER w AS nth, lead(point::int) OVER w AS next, count(*) OVER () AS points

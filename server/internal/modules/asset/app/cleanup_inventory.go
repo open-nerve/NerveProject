@@ -129,7 +129,7 @@ func (u *Cleanup) cleanTemporaryPage(ctx context.Context, result *SweepResult) e
 	cursor.Token = next
 	result.Removed += removed
 	if err != nil {
-		return storageCause(err)
+		return StorageCause(err)
 	}
 	if next == "" {
 		cursor.Stage = "done"
