@@ -1,12 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { WorkspaceRole } from "@nerve/api-client";
+import { ROLE } from "@nerve/constants";
 
 /** A role in a workspace or in a project, which nerve numbers alike: an admin's, a member's, a guest's. */
 export type Role = WorkspaceRole;
 
-const ADMIN = 20;
-const MEMBER = 15;
-const GUEST = 5;
+const { ADMIN, MEMBER, GUEST } = ROLE;
 
 const inWorkspace = (...roles: Role[]) => ({ level: "workspace", roles }) as const;
 const inProject = (...roles: Role[]) => ({ level: "project", roles }) as const;

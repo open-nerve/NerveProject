@@ -4,7 +4,7 @@
 // offered only while the project is known and has the domain turned on; every other word always.
 import { describe, expect, it } from "vitest";
 import type { Project } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/types";
+import { ROLE } from "@nerve/constants";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
 import {
   listWordOn,
@@ -66,7 +66,7 @@ async function roleOf(caller: Caller) {
 
 describe("planningEntryOn", () => {
   it("takes the workspace's admin who is the project's guest for its admin, as the permission store does", async () => {
-    expect(await roleOf(its.guestAdmin)).toBe(EUserPermissions.ADMIN);
+    expect(await roleOf(its.guestAdmin)).toBe(ROLE.ADMIN);
   });
 
   it.each<{ when: string; caller: Caller; project: Held | undefined; cycles: boolean; modules: boolean }>([

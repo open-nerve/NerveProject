@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/types";
+import { ROLE } from "@nerve/constants";
 import { choose, dialog, dialogButton, row, settle, where } from "@/components/common/fake-quick-actions";
 import { type FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { signedIn } from "@/lib/auth/fake-tab";
@@ -74,7 +74,7 @@ afterEach(async () => {
 async function at(page: "list" | "own") {
   const roadmap = workspaceViewOf(workspaceOf("acme"), "Roadmap", "u-ann");
   const mine = workspaceViewOf(workspaceOf("acme"), "Mine", ME);
-  const { acme, nerve, views, permissions } = await workspaceViewsTab(EUserPermissions.ADMIN, [roadmap, mine]);
+  const { acme, nerve, views, permissions } = await workspaceViewsTab(ROLE.ADMIN, [roadmap, mine]);
   Object.assign(held, { views, permissions });
   const list = `/${acme.slug}/workspace-views`;
   const path = page === "own" ? `${list}/${roadmap.id}` : list;

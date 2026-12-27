@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { describe, expect, it } from "vitest";
-import { EUserPermissions } from "@nerve/types";
+import { ROLE } from "@nerve/constants";
 import { projectOf } from "@/store/project/fake-projects";
 import { viewEntryOn, workspaceViewsCreatableBy, workspaceViewsOn } from "./views-entry";
 
@@ -12,9 +12,9 @@ import { viewEntryOn, workspaceViewsCreatableBy, workspaceViewsOn } from "./view
 const T = true,
   F = false;
 const roles = [
-  ["an admin", EUserPermissions.ADMIN],
-  ["a member", EUserPermissions.MEMBER],
-  ["a guest", EUserPermissions.GUEST],
+  ["an admin", ROLE.ADMIN],
+  ["a member", ROLE.MEMBER],
+  ["a guest", ROLE.GUEST],
   ["one with no role", undefined],
 ] as const;
 
@@ -52,9 +52,9 @@ describe("viewEntryOn", () => {
 // A workspace's own views (M7/P6b spec 2.7, R13): no switch; its admins and members read them, as nerve's
 // workspace_view.read decides; its guests are refused, and one with no role in it (not its member) has none.
 const workspaceRoles = [
-  ["an admin", EUserPermissions.ADMIN, true],
-  ["a member", EUserPermissions.MEMBER, true],
-  ["a guest", EUserPermissions.GUEST, false],
+  ["an admin", ROLE.ADMIN, true],
+  ["a member", ROLE.MEMBER, true],
+  ["a guest", ROLE.GUEST, false],
   ["one with no role", undefined, false],
 ] as const;
 

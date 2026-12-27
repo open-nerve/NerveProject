@@ -7,7 +7,6 @@
 export * from "./calendar";
 export * from "./charts";
 export * from "./common";
-export * from "./enums";
 export * from "./issues";
 export * from "./issues/base";
 export * from "./issues/issue-identifier";

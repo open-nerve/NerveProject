@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, vi, type Mock } from "vitest";
-import { EUserPermissions } from "@nerve/types";
+import { ROLE } from "@nerve/constants";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { projectOf, loadProjects } from "@/store/project/fake-projects";
 import { json } from "@/lib/auth/fake-nerve";
@@ -73,8 +73,8 @@ beforeEach(async () => {
   toasts.length = 0;
   tab = await issueStoreTab();
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [
-    { ...tab.project, member_role: EUserPermissions.ADMIN },
-    projectOf("B", tab.workspace.id, { id: "B", member_role: EUserPermissions.ADMIN }),
+    { ...tab.project, member_role: ROLE.ADMIN },
+    projectOf("B", tab.workspace.id, { id: "B", member_role: ROLE.ADMIN }),
   ]);
   tab.nerve.calls.length = 0;
   tab.app.issue.issues.acceptRead(issueDetailOf("x"), tab.app.issue.captureRead());

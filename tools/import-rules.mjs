@@ -129,11 +129,15 @@ for (const [text, expected] of SAMPLES) {
   if (said.join() !== expected.join()) fail(`says ${said.join() || "nothing"} of its sample: ${text}`);
 }
 
-const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "web"], {
-  cwd: ROOT,
-  encoding: "utf8",
-  maxBuffer: 64 * 1024 * 1024,
-})
+const files = execFileSync(
+  "git",
+  ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate", "web"],
+  {
+    cwd: ROOT,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  }
+)
   .split("\0")
   .filter((file) => /\.[cm]?[jt]sx?$/.test(file) && !free.some((pattern) => path.matchesGlob(file, pattern)))
   .filter((file) => fs.existsSync(path.join(ROOT, file)));
