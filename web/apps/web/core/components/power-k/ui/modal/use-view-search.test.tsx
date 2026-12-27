@@ -6,6 +6,7 @@ import { Command } from "cmdk";
 import { SWRConfig, type SWRConfiguration } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, Project, View } from "@nerve/api-client";
+import { contextOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKContext } from "@/lib/power-k/types";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { useSessionSWR } from "@/lib/use-session-swr";
@@ -37,17 +38,7 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>, root: Root, host: HTMLDivElement, config: SWRConfiguration;
 let projects: Project[];
 const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
-const context = (): TPowerKContext => ({
-  params: ui.params,
-  activeCommand: null,
-  activeContext: null,
-  shouldShowContextBasedActions: true,
-  setShouldShowContextBasedActions: () => {},
-  navigate: ui.navigate,
-  closePalette: ui.close,
-  setActiveCommand: () => {},
-  setActivePage: () => {},
-});
+const context = (): TPowerKContext => contextOf({ params: ui.params, navigate: ui.navigate, closePalette: ui.close });
 const render = (searchTerm: string, isWorkspaceLevel = false, beside?: ReactNode) =>
   act(async () => {
     root.render(
@@ -57,7 +48,6 @@ const render = (searchTerm: string, isWorkspaceLevel = false, beside?: ReactNode
           <Command.List>
             <PowerKModalSearchMenu
               isOpen={ui.open}
-              activePage={null}
               context={context()}
               isWorkspaceLevel={isWorkspaceLevel}
               searchTerm={searchTerm}

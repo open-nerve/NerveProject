@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectRole, WorkspaceRole } from "@nerve/api-client";
 import { PowerKCommandRegistry } from "@/lib/power-k/registry";
 import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
+import { contextOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKContext } from "@/lib/power-k/types";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -24,17 +25,7 @@ function Consumer() {
   commands = usePowerKCreationCommandsRecord();
   return null;
 }
-const ctx = (slug: string): TPowerKContext => ({
-  params: { workspaceSlug: slug },
-  activeCommand: null,
-  activeContext: null,
-  shouldShowContextBasedActions: true,
-  setShouldShowContextBasedActions: () => {},
-  navigate: () => {},
-  closePalette: () => {},
-  setActiveCommand: () => {},
-  setActivePage: () => {},
-});
+const ctx = (slug: string): TPowerKContext => contextOf({ params: { workspaceSlug: slug } });
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();

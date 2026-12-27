@@ -5,7 +5,8 @@ import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Cycle, Favorite, Module, Workspace } from "@nerve/api-client";
-import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
+import { contextOf } from "@/lib/power-k/fake-power-k";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import { listedCycles } from "@/components/cycles/fake-cycle-lists";
 import { listedModules } from "@/components/modules/fake-module-lists";
 import { json, noContent } from "@/lib/auth/fake-nerve";
@@ -52,17 +53,7 @@ vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }))
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const ctx = {
-  params: {},
-  activeCommand: null,
-  activeContext: "cycle",
-  shouldShowContextBasedActions: true,
-  setShouldShowContextBasedActions: () => {},
-  navigate: () => {},
-  closePalette: () => {},
-  setActiveCommand: () => {},
-  setActivePage: () => {},
-} satisfies TPowerKContext;
+const ctx = contextOf({ activeContext: "cycle" });
 
 beforeEach(() => {
   vi.useFakeTimers();

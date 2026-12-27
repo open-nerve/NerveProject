@@ -7,8 +7,6 @@
 import { useLayoutEffect, useState, type KeyboardEvent } from "react";
 // nerve imports
 import { isComposing } from "@nerve/utils";
-// hooks
-import { usePowerK } from "@/hooks/store/use-power-k";
 // lib
 import type { TPowerKContext } from "@/lib/power-k/types";
 // local imports
@@ -28,20 +26,17 @@ type Host = {
  * of them: no timer from a previous opening may erase a new query or command, and an exiting one runs no command.
  */
 export function usePaletteHost({ context, isOpen, onClose, escapeEmptiesFirst }: Host) {
-  const { setActiveCommand, setShouldShowContextBasedActions } = context;
+  const { activeCommand, setActiveCommand, setShouldShowContextBasedActions } = context;
   // states
   const [searchTerm, setSearchTerm] = useState("");
   const [isWorkspaceLevel, setIsWorkspaceLevel] = useState(false);
-  // store hooks
-  const { activePage, setActivePage } = usePowerK();
 
   useLayoutEffect(() => {
     if (isOpen) return;
     setSearchTerm("");
-    setActivePage(null);
     setActiveCommand(null);
     setShouldShowContextBasedActions(true);
-  }, [isOpen, setActivePage, setActiveCommand, setShouldShowContextBasedActions]);
+  }, [isOpen, setActiveCommand, setShouldShowContextBasedActions]);
 
   const handleCommandSelect: TPowerKCommandsListProps["handleCommandSelect"] = (command) => {
     if (!isOpen) return;
@@ -51,15 +46,13 @@ export function usePaletteHost({ context, isOpen, onClose, escapeEmptiesFirst }:
       return;
     }
     setActiveCommand(command);
-    setActivePage(command.page);
     setSearchTerm("");
   };
 
-  const handlePageDataSelection: TPowerKCommandsListProps["handlePageDataSelection"] = (data) => {
-    if (!isOpen) return;
-    const command = context.activeCommand;
-    if (command?.type === "change-page") void command.onSelect(data, context);
-    if (command?.closeOnSelect) context.closePalette();
+  const handlePick: TPowerKCommandsListProps["handlePick"] = (act) => {
+    if (!isOpen || !activeCommand) return;
+    void act();
+    if (activeCommand.closeOnSelect) context.closePalette();
   };
 
   /** Takes a key pressed in the search, and says whether it was the host's or the input method's. */
@@ -86,10 +79,8 @@ export function usePaletteHost({ context, isOpen, onClose, escapeEmptiesFirst }:
     // back from a command's page to the commands; from there, the commands of what the page shows go
     if (event.key === "Backspace" && !searchTerm) {
       event.preventDefault();
-      if (activePage) {
-        setActivePage(null);
-        setActiveCommand(null);
-      } else setShouldShowContextBasedActions(false);
+      if (activeCommand) setActiveCommand(null);
+      else setShouldShowContextBasedActions(false);
       return true;
     }
 
@@ -97,10 +88,9 @@ export function usePaletteHost({ context, isOpen, onClose, escapeEmptiesFirst }:
   };
 
   const list: TPowerKCommandsListProps = {
-    activePage,
     context,
     handleCommandSelect,
-    handlePageDataSelection,
+    handlePick,
     isWorkspaceLevel,
     searchTerm,
     setSearchTerm,
@@ -111,6 +101,6 @@ export function usePaletteHost({ context, isOpen, onClose, escapeEmptiesFirst }:
     setIsWorkspaceLevel,
     handleKeyDown,
     // the commands are found by their names only where nothing else is searched: on a command's page, and in no workspace
-    shouldFilter: searchTerm.length > 0 && (!!activePage || !context.params.workspaceSlug),
+    shouldFilter: searchTerm.length > 0 && (!!activeCommand || !context.params.workspaceSlug),
   };
 }

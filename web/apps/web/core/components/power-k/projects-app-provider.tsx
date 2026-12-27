@@ -32,18 +32,15 @@ export const ProjectsAppPowerKProvider = observer(function ProjectsAppPowerKProv
   // router
   const { workspaceSlug, projectId: routerProjectId, workItem: workItemIdentifier } = useParams();
   // store hooks
-  const { isPowerKModalOpen, togglePowerKModal, setActivePage } = usePowerK();
+  const { isPowerKModalOpen, togglePowerKModal } = usePowerK();
   const closePalette = useCallback(() => togglePowerKModal(false), [togglePowerKModal]);
   const context = usePaletteContext(closePalette);
   const { projectId } = context.params;
   // The store outlives this host and the host survives project/item route changes. Retire its palette before the
   // new route paints, including Back to the previous route. Use route identity, not asynchronously loaded detail.
   useLayoutEffect(
-    () => () => {
-      togglePowerKModal(false);
-      setActivePage(null);
-    },
-    [workspaceSlug, routerProjectId, workItemIdentifier, togglePowerKModal, setActivePage]
+    () => () => togglePowerKModal(false),
+    [workspaceSlug, routerProjectId, workItemIdentifier, togglePowerKModal]
   );
 
   return (

@@ -2,6 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
+import { contextOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import type { IProjectStore } from "@/store/project/project.store";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
@@ -41,17 +42,9 @@ async function on(caller: Caller, fields: Partial<Project> = {}, inProject = tru
   });
   Object.assign(held, { permissions, projects });
   renderToStaticMarkup(<Consumer />);
-  return {
+  return contextOf({
     params: inProject ? { workspaceSlug: acme.slug, projectId: web.id } : { workspaceSlug: acme.slug },
-    activeCommand: null,
-    activeContext: null,
-    shouldShowContextBasedActions: true,
-    setShouldShowContextBasedActions: () => {},
-    navigate: () => {},
-    closePalette: () => {},
-    setActiveCommand: () => {},
-    setActivePage: () => {},
-  };
+  });
 }
 const offered = (context: TPowerKContext) => [createView.isVisible(context), createView.isEnabled(context)];
 

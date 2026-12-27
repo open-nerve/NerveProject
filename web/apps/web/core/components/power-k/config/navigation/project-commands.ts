@@ -14,11 +14,15 @@ import {
 } from "@makeplane/propel/icons";
 // nerve imports
 import { EUserPermissionsLevel } from "@nerve/constants";
-import type { Cycle, Module, View } from "@nerve/api-client";
 import { EUserProjectRoles } from "@nerve/types";
 // components
 import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
+import { PowerKOpenProjectCyclesMenu } from "@/components/power-k/ui/pages/open-entity/project-cycles-menu";
+import { PowerKOpenProjectModulesMenu } from "@/components/power-k/ui/pages/open-entity/project-modules-menu";
+import { PowerKOpenProjectSettingsMenu } from "@/components/power-k/ui/pages/open-entity/project-settings-menu";
+import { PowerKOpenProjectViewsMenu } from "@/components/power-k/ui/pages/open-entity/project-views-menu";
 import { handlePowerKNavigate } from "@/components/power-k/utils/navigation";
+import { pageOf } from "@/components/power-k/utils/page";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useUser } from "@/hooks/store/user";
@@ -98,17 +102,10 @@ export const usePowerKProjectNavigationCommandsRecord = (): Record<
       i18n_title: "power_k.navigation_actions.open_project_cycle",
       icon: CyclesOutline,
       keySequence: "oc",
-      page: "open-project-cycle",
-      onSelect: (data, ctx) => {
-        const cycleDetails = data as Cycle;
-        handlePowerKNavigate(ctx, [
-          ctx.params.workspaceSlug,
-          "projects",
-          ctx.params.projectId,
-          "cycles",
-          cycleDetails.id,
-        ]);
-      },
+      i18n_placeholder: "power_k.page_placeholders.open_project_cycle",
+      page: pageOf(PowerKOpenProjectCyclesMenu, (cycle, ctx) => {
+        handlePowerKNavigate(ctx, [ctx.params.workspaceSlug, "projects", ctx.params.projectId, "cycles", cycle.id]);
+      }),
       isEnabled: (ctx) => baseProjectConditions(ctx) && hasPlanningEntry(ctx, "cycles"),
       isVisible: (ctx) => baseProjectConditions(ctx) && hasPlanningEntry(ctx, "cycles"),
       closeOnSelect: true,
@@ -133,17 +130,10 @@ export const usePowerKProjectNavigationCommandsRecord = (): Record<
       i18n_title: "power_k.navigation_actions.open_project_module",
       icon: ModuleOutline,
       keySequence: "om",
-      page: "open-project-module",
-      onSelect: (data, ctx) => {
-        const moduleDetails = data as Module;
-        handlePowerKNavigate(ctx, [
-          ctx.params.workspaceSlug,
-          "projects",
-          ctx.params.projectId,
-          "modules",
-          moduleDetails.id,
-        ]);
-      },
+      i18n_placeholder: "power_k.page_placeholders.open_project_module",
+      page: pageOf(PowerKOpenProjectModulesMenu, (module, ctx) => {
+        handlePowerKNavigate(ctx, [ctx.params.workspaceSlug, "projects", ctx.params.projectId, "modules", module.id]);
+      }),
       isEnabled: (ctx) => baseProjectConditions(ctx) && hasPlanningEntry(ctx, "modules"),
       isVisible: (ctx) => baseProjectConditions(ctx) && hasPlanningEntry(ctx, "modules"),
       closeOnSelect: true,
@@ -168,17 +158,10 @@ export const usePowerKProjectNavigationCommandsRecord = (): Record<
       i18n_title: "power_k.navigation_actions.open_project_view",
       icon: WorkItemsOutline,
       keySequence: "ov",
-      page: "open-project-view",
-      onSelect: (data, ctx) => {
-        const viewDetails = data as View;
-        handlePowerKNavigate(ctx, [
-          ctx.params.workspaceSlug,
-          "projects",
-          ctx.params.projectId,
-          "views",
-          viewDetails.id,
-        ]);
-      },
+      i18n_placeholder: "power_k.page_placeholders.open_project_view",
+      page: pageOf(PowerKOpenProjectViewsMenu, (view, ctx) => {
+        handlePowerKNavigate(ctx, [ctx.params.workspaceSlug, "projects", ctx.params.projectId, "views", view.id]);
+      }),
       isEnabled: (ctx) => baseProjectConditions(ctx) && hasViewEntry(ctx),
       isVisible: (ctx) => baseProjectConditions(ctx) && hasViewEntry(ctx),
       closeOnSelect: true,
@@ -228,17 +211,10 @@ export const usePowerKProjectNavigationCommandsRecord = (): Record<
       i18n_title: "power_k.navigation_actions.open_project_setting",
       icon: SettingsOutline,
       keySequence: "os",
-      page: "open-project-setting",
-      onSelect: (data, ctx) => {
-        const settingsHref = data as string;
-        handlePowerKNavigate(ctx, [
-          ctx.params.workspaceSlug,
-          "settings",
-          "projects",
-          ctx.params.projectId,
-          settingsHref,
-        ]);
-      },
+      i18n_placeholder: "power_k.page_placeholders.open_project_setting",
+      page: pageOf(PowerKOpenProjectSettingsMenu, (href, ctx) => {
+        handlePowerKNavigate(ctx, [ctx.params.workspaceSlug, "settings", "projects", ctx.params.projectId, href]);
+      }),
       isEnabled: (ctx) => baseProjectConditions(ctx),
       isVisible: (ctx) => baseProjectConditions(ctx),
       closeOnSelect: true,

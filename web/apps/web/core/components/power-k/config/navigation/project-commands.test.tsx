@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { contextOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import type { IProjectStore } from "@/store/project/project.store";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
@@ -15,6 +16,9 @@ const held = vi.hoisted(() => ({
   permissions: undefined as IUserPermissionStore | undefined,
   projects: undefined as IProjectStore | undefined,
 }));
+vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
+// The commands bring their pages' menus with them, whose stores no test here opens.
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "me" }, permission: held.permissions }) }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => held.projects }));
 
@@ -33,17 +37,7 @@ async function on(caller: Caller): Promise<TPowerKContext> {
   });
   Object.assign(held, { permissions, projects });
   renderToStaticMarkup(<Consumer />);
-  return {
-    params: { workspaceSlug: acme.slug, projectId: web.id },
-    activeCommand: null,
-    activeContext: null,
-    shouldShowContextBasedActions: true,
-    setShouldShowContextBasedActions: () => {},
-    navigate: () => {},
-    closePalette: () => {},
-    setActiveCommand: () => {},
-    setActivePage: () => {},
-  };
+  return contextOf({ params: { workspaceSlug: acme.slug, projectId: web.id } });
 }
 
 it.each([its.member, its.guest])("offers the way into the intake to $who, shown as enabled", async (caller) => {

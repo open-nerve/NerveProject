@@ -15,6 +15,7 @@ import type { RootStore } from "@/store/root.store";
 import { seedAccount } from "@/store/user/fake-account";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { detectContextFromURL } from "@/lib/power-k/context-detector";
+import { contextOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKContext } from "@/lib/power-k/types";
 import { RegisteredCommands } from "./registered-commands";
 
@@ -88,17 +89,10 @@ async function on(page: keyof typeof pages): Promise<TPowerKContext> {
     )
   );
   await act(async () => root.unmount());
-  return {
+  return contextOf({
     params: route.params.workItem ? { ...route.params, projectId: "A" } : route.params,
-    activeCommand: null,
     activeContext: detectContextFromURL(route.params),
-    shouldShowContextBasedActions: true,
-    setShouldShowContextBasedActions: () => {},
-    navigate: () => {},
-    closePalette: () => {},
-    setActiveCommand: () => {},
-    setActivePage: () => {},
-  };
+  });
 }
 
 it("runs one command alone by the keys pressed on any page", async () => {

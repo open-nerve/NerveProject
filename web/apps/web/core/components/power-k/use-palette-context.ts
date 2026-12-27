@@ -10,7 +10,7 @@ import { useNavigate, useParams } from "react-router";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { usePowerK } from "@/hooks/store/use-power-k";
 // lib
-import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
+import type { TPowerKContext, TPowerKPageCommand } from "@/lib/power-k/types";
 
 /**
  * What a host of the commands, the palette or the top navigation's box, gives each command: the page's address (its
@@ -22,10 +22,10 @@ export function usePaletteContext(closePalette: () => void): TPowerKContext {
   const navigate = useNavigate();
   const params = useParams();
   // states
-  const [activeCommand, setActiveCommand] = useState<TPowerKCommandConfig | null>(null);
+  const [activeCommand, setActiveCommand] = useState<TPowerKPageCommand | null>(null);
   const [shouldShowContextBasedActions, setShouldShowContextBasedActions] = useState(true);
   // store hooks
-  const { activeContext, setActivePage } = usePowerK();
+  const { activeContext } = usePowerK();
   const {
     issue: { getIssueById, getIssueIdByIdentifier },
   } = useIssueDetail();
@@ -44,17 +44,7 @@ export function usePaletteContext(closePalette: () => void): TPowerKContext {
       navigate,
       closePalette,
       setActiveCommand,
-      setActivePage,
     }),
-    [
-      activeCommand,
-      activeContext,
-      shouldShowContextBasedActions,
-      params,
-      projectId,
-      navigate,
-      closePalette,
-      setActivePage,
-    ]
+    [activeCommand, activeContext, shouldShowContextBasedActions, params, projectId, navigate, closePalette]
   );
 }

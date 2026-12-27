@@ -15,8 +15,9 @@ import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fak
 import { loadModule } from "@/store/planning/fake-modules";
 import { loadProjectMembers, moduleOf, projectMemberOf } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
-import { PowerKModuleContextBasedPages } from "../ui/pages/context-based/module/root";
-import { PowerKWorkItemContextBasedPages } from "../ui/pages/context-based/work-item/root";
+import { contextOf } from "@/lib/power-k/fake-power-k";
+import { PowerKModuleMembersPage } from "../ui/pages/context-based/module/pages";
+import { PowerKWorkItemAssigneesPage } from "../ui/pages/context-based/work-item/pages";
 
 const M = "019a0000-0000-7000-8000-0000000000d1";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "people" } }, publicClient: {} }));
@@ -92,7 +93,7 @@ const pages = [
     of: "a work item's assignees",
     hold: async (assignee_ids: string[], updated_at = "2026-11-01T00:00:00Z") =>
       tab.app.issue.issues.acceptRead({ ...issueDetailOf("x"), assignee_ids, updated_at }, tab.app.issue.captureRead()),
-    page: <PowerKWorkItemContextBasedPages activePage="update-work-item-assignee" handleSelection={pressed} />,
+    page: <PowerKWorkItemAssigneesPage context={contextOf()} handleSelect={pressed} />,
   },
   {
     of: "a module's members",
@@ -100,7 +101,7 @@ const pages = [
       const module = moduleOf(tab.project, "Core", { id: M, member_ids, updated_at });
       await loadModule(tab.nerve, tab.app.planning.modules, module);
     },
-    page: <PowerKModuleContextBasedPages activePage="update-module-member" handleSelection={pressed} />,
+    page: <PowerKModuleMembersPage context={contextOf()} handleSelect={pressed} />,
   },
 ];
 const on = ["u-Leo", "u-Gil", "u-Gone"];

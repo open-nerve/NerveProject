@@ -54,12 +54,7 @@ export const ProjectsAppPowerKModalWrapper = observer(function ProjectsAppPowerK
         }}
         className="w-full"
       >
-        <PowerKModalHeader
-          activePage={list.activePage}
-          context={context}
-          onSearchChange={list.setSearchTerm}
-          searchTerm={list.searchTerm}
-        />
+        <PowerKModalHeader context={context} onSearchChange={list.setSearchTerm} searchTerm={list.searchTerm} />
         <Command.List className="vertical-scrollbar scrollbar-sm max-h-96 overflow-scroll outline-none">
           <CommandsListComponent {...list} />
         </Command.List>

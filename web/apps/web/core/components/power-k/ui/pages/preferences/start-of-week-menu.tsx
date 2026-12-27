@@ -14,18 +14,18 @@ import type { EStartOfTheWeek } from "@nerve/types";
 import { PowerKModalCommandItem } from "../../modal/command-item";
 
 type Props = {
-  onSelect: (day: EStartOfTheWeek) => void;
+  handleSelect: (day: EStartOfTheWeek) => void;
 };
 
 export function PowerKPreferencesStartOfWeekMenu(props: Props) {
-  const { onSelect } = props;
+  const { handleSelect } = props;
   // hooks
   const { t } = useTranslation();
 
   return (
     <Command.Group>
       {START_OF_THE_WEEK_OPTIONS.map((day) => (
-        <PowerKModalCommandItem key={day.value} onSelect={() => onSelect(day.value)} label={t(day.i18n_label)} />
+        <PowerKModalCommandItem key={day.value} onSelect={() => handleSelect(day.value)} label={t(day.i18n_label)} />
       ))}
     </Command.Group>
   );

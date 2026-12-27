@@ -9,7 +9,8 @@ import type { Issue, IssueDetail, IssueUpdate, ProjectRole, WorkspaceRole } from
 import { AlertModalCore, CustomMenu, CustomSelect } from "@nerve/ui";
 import { PowerKCommandRegistry } from "@/lib/power-k/registry";
 import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
-import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
+import { contextOf, pickOn } from "@/lib/power-k/fake-power-k";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { accountOf } from "@/store/member/fake-users";
 import { loadProject, loadProjects } from "@/store/project/fake-projects";
@@ -37,6 +38,8 @@ vi.mock("@/lib/auth/api-client", () => ({ tokenManager: auth, publicClient: {} }
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => useContext(route) }));
+// The commands bring their pages' menus with them, whose stores no test here opens.
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => tab.app.user }));
@@ -46,17 +49,7 @@ let tab: Awaited<ReturnType<typeof issueStoreTab>>, host: HTMLDivElement, root: 
 let commands: TPowerKCommandConfig[], issue: IssueDetail;
 const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 let clipboard: ReturnType<typeof heldChange<void>>, write: ReturnType<typeof vi.fn<(text: string) => Promise<void>>>;
-const ctx: TPowerKContext = {
-  params: { workspaceSlug: "ws", workItem: "A-1", projectId: "A" },
-  activeCommand: null,
-  activeContext: "work-item",
-  shouldShowContextBasedActions: true,
-  setShouldShowContextBasedActions: () => {},
-  navigate: () => {},
-  closePalette: () => {},
-  setActiveCommand: () => {},
-  setActivePage: () => {},
-};
+const ctx = contextOf({ params: { workspaceSlug: "ws", workItem: "A-1", projectId: "A" }, activeContext: "work-item" });
 const Consumer = observer(function Consumer() {
   commands = usePowerKWorkItemContextBasedCommands();
   return (
@@ -83,7 +76,7 @@ const render = (workItem = "A-1", workspaceSlug = "ws") =>
   act(async () => root.render(<RouteView workItem={workItem} workspaceSlug={workspaceSlug} />));
 const command = (id: string) => commands.find((item) => item.id === id)!;
 const invoke = (item: TPowerKCommandConfig, value?: unknown) =>
-  item.type === "action" ? item.action(ctx) : item.onSelect(value, ctx);
+  item.type === "action" ? item.action(ctx) : pickOn(item, value, ctx);
 const start = (id: string, value?: unknown) =>
   act(async () => {
     void invoke(command(id), value);

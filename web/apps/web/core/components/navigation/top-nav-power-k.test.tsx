@@ -9,6 +9,7 @@ import { projectOf, stateOf } from "@/store/project/fake-projects";
 import { json } from "@/lib/auth/fake-nerve";
 import { ModalCore } from "@nerve/ui";
 import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
+import { contextOf, pageCommandOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKContext } from "@/lib/power-k/types";
 import { TopNavPowerK } from "./top-nav-power-k";
 
@@ -26,13 +27,13 @@ vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectR
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 vi.mock("@/hooks/store/use-power-k", () => ({ usePowerK: () => tab.app.powerK }));
 // The unrelated command categories are not part of this search-host contract.
-vi.mock("@/components/power-k/ui/pages", () => ({
-  PowerKModalPagesList: (props: NonNullable<typeof ui.list>) => {
+vi.mock("@/components/power-k/ui/pages/default", () => ({
+  PowerKModalDefaultPage: (props: NonNullable<typeof ui.list>) => {
     ui.list = props;
     return null;
   },
 }));
-vi.mock("@/components/power-k/ui/pages/context-based", () => ({ PowerKContextBasedPagesList: () => null }));
+vi.mock("@/components/power-k/ui/pages/context-based", () => ({}));
 vi.mock("react-router", async (original) => {
   const { useSyncExternalStore } = await import("react");
   return {
@@ -183,17 +184,7 @@ it.each(["ctrlKey", "metaKey"] as const)(
   async (modifier) => {
     const handler = new ShortcutHandler(
       tab.app.powerK.commandRegistry,
-      () => ({
-        params: ui.params,
-        activeCommand: null,
-        activeContext: null,
-        shouldShowContextBasedActions: true,
-        setShouldShowContextBasedActions: () => {},
-        navigate: ui.navigate,
-        closePalette: () => {},
-        setActiveCommand: () => {},
-        setActivePage: tab.app.powerK.setActivePage,
-      }),
+      () => contextOf({ params: ui.params, navigate: ui.navigate }),
       () => tab.app.powerK.togglePowerKModal(true)
     );
     document.addEventListener("keydown", handler.handleKeyDown);
@@ -286,7 +277,10 @@ it("Backspace in the empty box takes the page's own commands away, until it open
 
 it("Backspace on a command's page goes back to the commands, the page's own among them", async () => {
   await act(async () => tab.app.powerK.openTopNavSearch!());
-  await act(async () => tab.app.powerK.setActivePage("open-project"));
+  const page = pageCommandOf("open_project", () => <span data-page />);
+  await act(async () => ui.list!.context.setActiveCommand(page));
+  expect(host.querySelector("[data-page]")).not.toBeNull();
   await key("Backspace");
-  expect([tab.app.powerK.activePage, ui.list?.context.shouldShowContextBasedActions]).toEqual([null, true]);
+  expect(host.querySelector("[data-page]")).toBeNull();
+  expect(ui.list!.context).toMatchObject({ activeCommand: null, shouldShowContextBasedActions: true });
 });

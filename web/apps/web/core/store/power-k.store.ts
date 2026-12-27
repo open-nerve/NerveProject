@@ -8,7 +8,7 @@ import { observable, action, makeObservable } from "mobx";
 // lib
 import type { IPowerKCommandRegistry } from "@/lib/power-k/registry";
 import { PowerKCommandRegistry } from "@/lib/power-k/registry";
-import type { TPowerKContextType, TPowerKPageType } from "@/lib/power-k/types";
+import type { TPowerKContextType } from "@/lib/power-k/types";
 
 export interface IPowerKStore {
   // observables
@@ -16,11 +16,9 @@ export interface IPowerKStore {
   isShortcutsListModalOpen: boolean;
   commandRegistry: IPowerKCommandRegistry;
   activeContext: TPowerKContextType | null;
-  activePage: TPowerKPageType | null;
   /** Opens the search box of the top navigation and puts the focus in it; null where the page has no such box. */
   openTopNavSearch: (() => void) | null;
   setActiveContext: (entity: TPowerKContextType | null) => void;
-  setActivePage: (page: TPowerKPageType | null) => void;
   setOpenTopNavSearch: (open: (() => void) | null) => void;
   // toggle actions
   togglePowerKModal: (value?: boolean) => void;
@@ -33,7 +31,6 @@ export class PowerKStore implements IPowerKStore {
   isShortcutsListModalOpen: boolean = false;
   commandRegistry: IPowerKCommandRegistry = new PowerKCommandRegistry();
   activeContext: TPowerKContextType | null = null;
-  activePage: TPowerKPageType | null = null;
   openTopNavSearch: (() => void) | null = null;
 
   constructor() {
@@ -43,13 +40,11 @@ export class PowerKStore implements IPowerKStore {
       isShortcutsListModalOpen: observable.ref,
       commandRegistry: observable.ref,
       activeContext: observable,
-      activePage: observable,
       openTopNavSearch: observable.ref,
       // toggle actions
       togglePowerKModal: action,
       toggleShortcutsListModal: action,
       setActiveContext: action,
-      setActivePage: action,
       setOpenTopNavSearch: action,
     });
   }
@@ -60,14 +55,6 @@ export class PowerKStore implements IPowerKStore {
    */
   setActiveContext = (entity: TPowerKContextType | null) => {
     this.activeContext = entity;
-  };
-
-  /**
-   * Sets the active page
-   * @param page
-   */
-  setActivePage = (page: TPowerKPageType | null) => {
-    this.activePage = page;
   };
 
   /**

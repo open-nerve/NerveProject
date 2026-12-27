@@ -16,11 +16,14 @@ import {
 } from "@makeplane/propel/icons";
 // nerve imports
 import { EUserPermissionsLevel } from "@nerve/constants";
-import type { Workspace, Project } from "@nerve/api-client";
 import { EUserWorkspaceRoles } from "@nerve/types";
 // components
 import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
+import { PowerKOpenProjectMenu } from "@/components/power-k/ui/pages/open-entity/projects-menu";
+import { PowerKOpenWorkspaceMenu } from "@/components/power-k/ui/pages/open-entity/workspaces-menu";
+import { PowerKOpenWorkspaceSettingsMenu } from "@/components/power-k/ui/pages/open-entity/workspace-settings-menu";
 import { handlePowerKNavigate } from "@/components/power-k/utils/navigation";
+import { pageOf } from "@/components/power-k/utils/page";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useUser } from "@/hooks/store/user";
@@ -75,14 +78,13 @@ export const usePowerKWorkspaceNavigationCommandsRecord = (): Record<
       i18n_title: "power_k.navigation_actions.open_workspace",
       icon: ProjectsOutline,
       keySequence: "ow",
-      page: "open-workspace",
-      onSelect: (data, ctx) => {
-        const workspaceDetails = data as Workspace;
+      i18n_placeholder: "power_k.page_placeholders.open_workspace",
+      page: pageOf(PowerKOpenWorkspaceMenu, (workspace, ctx) => {
         // before going, as the workspace menu does: the other workspace's sidebar is mounted in the very commit that takes
         // this one's away, too soon to find it closed by that
         closeNarrowSidebar();
-        handlePowerKNavigate(ctx, [workspaceDetails.slug]);
-      },
+        handlePowerKNavigate(ctx, [workspace.slug]);
+      }),
       isEnabled: (ctx) => baseWorkspaceConditions(ctx),
       isVisible: (ctx) => baseWorkspaceConditions(ctx),
       closeOnSelect: true,
@@ -141,11 +143,10 @@ export const usePowerKWorkspaceNavigationCommandsRecord = (): Record<
       i18n_title: "power_k.navigation_actions.open_project",
       icon: ProjectsOutline,
       keySequence: "op",
-      page: "open-project",
-      onSelect: (data, ctx) => {
-        const projectDetails = data as Project;
-        handlePowerKNavigate(ctx, [ctx.params.workspaceSlug, "projects", projectDetails.id, "issues"]);
-      },
+      i18n_placeholder: "power_k.page_placeholders.open_project",
+      page: pageOf(PowerKOpenProjectMenu, (project, ctx) => {
+        handlePowerKNavigate(ctx, [ctx.params.workspaceSlug, "projects", project.id, "issues"]);
+      }),
       isEnabled: (ctx) => baseWorkspaceConditions(ctx),
       isVisible: (ctx) => baseWorkspaceConditions(ctx),
       closeOnSelect: true,
@@ -239,11 +240,10 @@ export const usePowerKWorkspaceNavigationCommandsRecord = (): Record<
       i18n_title: "power_k.navigation_actions.open_workspace_setting",
       icon: SettingsOutline,
       keySequence: "os",
-      page: "open-workspace-setting",
-      onSelect: (data, ctx) => {
-        const settingsHref = data as string;
-        handlePowerKNavigate(ctx, [ctx.params.workspaceSlug, settingsHref]);
-      },
+      i18n_placeholder: "power_k.page_placeholders.open_workspace_setting",
+      page: pageOf(PowerKOpenWorkspaceSettingsMenu, (href, ctx) => {
+        handlePowerKNavigate(ctx, [ctx.params.workspaceSlug, href]);
+      }),
       isEnabled: (ctx) => baseWorkspaceConditions(ctx) && !baseProjectConditions(ctx),
       isVisible: (ctx) => baseWorkspaceConditions(ctx) && !baseProjectConditions(ctx),
       closeOnSelect: true,

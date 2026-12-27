@@ -9,18 +9,15 @@ import { observer } from "mobx-react";
 import { EUserPermissionsLevel, PROJECT_SETTINGS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // components
-import type { TPowerKContext } from "@/lib/power-k/types";
 import { PowerKSettingsMenu } from "@/components/power-k/menus/settings";
 import { PROJECT_SETTINGS_ICONS } from "@/components/settings/project/sidebar/item-icon";
+import type { TPowerKMenuProps } from "@/components/power-k/utils/page";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 
-type Props = {
-  context: TPowerKContext;
-  handleSelect: (href: string) => void;
-};
-
-export const PowerKOpenProjectSettingsMenu = observer(function PowerKOpenProjectSettingsMenu(props: Props) {
+export const PowerKOpenProjectSettingsMenu = observer(function PowerKOpenProjectSettingsMenu(
+  props: TPowerKMenuProps<string>
+) {
   const { context, handleSelect } = props;
   // nerve hooks
   const { t } = useTranslation();
