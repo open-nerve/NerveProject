@@ -48,7 +48,8 @@ func (h handler) GetIssueByIdentifier(ctx context.Context, req gen.GetIssueByIde
 // not given, a date, the parent or the cycle given null given as none; a
 // value given goes to the use case as it came, which checks it.
 func (h handler) UpdateIssue(ctx context.Context, req gen.UpdateIssueRequestObject) (gen.UpdateIssueResponseObject, error) {
-	p := domain.IssuePatch{SortOrder: req.Body.SortOrder, DescriptionHTML: req.Body.DescriptionHTML, Name: req.Body.Name, StateID: req.Body.StateID, Priority: (*domain.Priority)(req.Body.Priority),
+	p := domain.IssuePatch{SortOrder: req.Body.SortOrder, DescriptionHTML: req.Body.DescriptionHTML, Name: req.Body.Name,
+		StateID: req.Body.StateID, Priority: (*domain.Priority)(req.Body.Priority),
 		AssigneeIDs: req.Body.AssigneeIds, AddAssigneeIDs: req.Body.AddAssigneeIds, RemoveAssigneeIDs: req.Body.RemoveAssigneeIds,
 		LabelIDs: req.Body.LabelIds, AddLabelIDs: req.Body.AddLabelIds, RemoveLabelIDs: req.Body.RemoveLabelIds,
 		ModuleIDs: req.Body.ModuleIds, AddModuleIDs: req.Body.AddModuleIds, RemoveModuleIDs: req.Body.RemoveModuleIds}
@@ -94,13 +95,14 @@ func (h handler) UnarchiveIssue(ctx context.Context, req gen.UnarchiveIssueReque
 // subscribes to it and its intake row (intakeOf), which a list's row
 // (issueRow) does not show.
 func issueDetail(i domain.Issue) gen.IssueDetail {
-	return gen.IssueDetail{DescriptionHTML: i.DescriptionHTML, IsSubscribed: i.Subscribed, Intake: intakeOf(i.Intake), ID: i.ID, WorkspaceID: i.WorkspaceID, ProjectID: i.ProjectID, SequenceID: i.SequenceID, Name: i.Name,
+	return gen.IssueDetail{DescriptionHTML: i.DescriptionHTML, IsSubscribed: i.Subscribed, Intake: intakeOf(i.Intake),
+		ID: i.ID, WorkspaceID: i.WorkspaceID, ProjectID: i.ProjectID, SequenceID: i.SequenceID, Name: i.Name,
 		StateID: i.StateID, Priority: apigen.IssuePriority(i.Priority), StartDate: orNull(i.StartDate), TargetDate: orNull(i.TargetDate),
 		ParentID: orNull(i.ParentID), SortOrder: i.SortOrder,
 		CompletedAt: orNull(i.CompletedAt), ArchivedAt: orNull(i.ArchivedAt), AssigneeIds: orEmpty(i.AssigneeIDs), LabelIds: orEmpty(i.LabelIDs),
 		CycleID: orNull(i.CycleID), ModuleIds: orEmpty(i.ModuleIDs),
-		SubIssuesCount: i.SubIssuesCount, LinkCount: i.LinkCount, AttachmentCount: i.AttachmentCount, CreatedByID: orNull(i.CreatedByID), UpdatedByID: orNull(i.UpdatedByID), CreatedAt: i.CreatedAt,
-		UpdatedAt: i.UpdatedAt}
+		SubIssuesCount: i.SubIssuesCount, LinkCount: i.LinkCount, AttachmentCount: i.AttachmentCount,
+		CreatedByID: orNull(i.CreatedByID), UpdatedByID: orNull(i.UpdatedByID), CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
 }
 
 func issueRow(i domain.Issue) gen.Issue {
@@ -109,8 +111,8 @@ func issueRow(i domain.Issue) gen.Issue {
 		ParentID: orNull(i.ParentID), SortOrder: i.SortOrder,
 		CompletedAt: orNull(i.CompletedAt), ArchivedAt: orNull(i.ArchivedAt), AssigneeIds: orEmpty(i.AssigneeIDs), LabelIds: orEmpty(i.LabelIDs),
 		CycleID: orNull(i.CycleID), ModuleIds: orEmpty(i.ModuleIDs),
-		SubIssuesCount: i.SubIssuesCount, LinkCount: i.LinkCount, AttachmentCount: i.AttachmentCount, CreatedByID: orNull(i.CreatedByID), UpdatedByID: orNull(i.UpdatedByID), CreatedAt: i.CreatedAt,
-		UpdatedAt: i.UpdatedAt}
+		SubIssuesCount: i.SubIssuesCount, LinkCount: i.LinkCount, AttachmentCount: i.AttachmentCount,
+		CreatedByID: orNull(i.CreatedByID), UpdatedByID: orNull(i.UpdatedByID), CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
 }
 
 // given reports whether a body gives v, and its value: nil when it gives

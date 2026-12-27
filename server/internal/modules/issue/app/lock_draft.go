@@ -76,8 +76,14 @@ func (l DraftLocks) read(ctx context.Context, actor shared.Actor, id uuid.UUID) 
 	}
 	return d, nil
 }
+
+// readProject is the project module's action, which decides whose project a
+// draft may name. bootstrap's TestEveryActionNamedHasARule reads it here, and
+// fails when the module renames it.
+const readProject shared.Action = "project.read"
+
 func (l DraftLocks) allowProject(ctx context.Context, actor shared.Actor, wid, pid uuid.UUID) error {
-	_, err := l.base.auth.Authorize(ctx, actor, shared.Action("project.read"), shared.Target{WorkspaceID: wid, ProjectID: pid})
+	_, err := l.base.auth.Authorize(ctx, actor, readProject, shared.Target{WorkspaceID: wid, ProjectID: pid})
 	if errors.Is(err, shared.ErrNotVisible) {
 		return draftProjectInvalid()
 	}

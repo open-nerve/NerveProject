@@ -245,10 +245,10 @@ func (u *IssueCreation) check(ctx context.Context, h held, actor, projectID uuid
 		if err != nil {
 			return checked{}, err
 		}
-		problems = append(problems, unknownLabels(in.AskedLabels(), in.LabelIDs, known)...)
 		c.labels = slices.SortedFunc(slices.Values(in.LabelIDs), uuid.UUID.Compare)
-		c.labelNames, err = labelNames(known, c.labels)
-		if err != nil && len(problems) == 0 {
+		if unknown := unknownLabels(in.AskedLabels(), in.LabelIDs, known); len(unknown) > 0 {
+			problems = append(problems, unknown...)
+		} else if c.labelNames, err = labelNames(known, c.labels); err != nil {
 			return checked{}, err
 		}
 	}
