@@ -5,7 +5,9 @@ import (
 	"slices"
 	"testing"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -16,9 +18,9 @@ import (
 func TestArchiveAndUnarchiveProject(t *testing.T) {
 	for _, op := range []string{"archive", "unarchive"} {
 		archive, unarchive := &fakeOnProject{answer: web}, &fakeOnProject{answer: web}
-		h := newServer(t, fakes{archive: archive, unarchive: unarchive})
+		h := newServer(t, httpadapter.UseCases{ArchiveProject: archive, UnarchiveProject: unarchive})
 		path := "/api/v0/projects/" + webID.String() + "/" + op
-		if res, body := do(t, h, request(http.MethodPost, path, "bob", "")); res.StatusCode != http.StatusOK || body != webJSON+"\n" {
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "bob", "")); res.StatusCode != http.StatusOK || body != webJSON+"\n" {
 			t.Errorf("POST %s = %d %s, want 200 %s", path, res.StatusCode, body, webJSON)
 		}
 		called, idle := archive, unarchive
@@ -37,8 +39,8 @@ func TestArchiveAndUnarchiveProject(t *testing.T) {
 			{shared.Forbidden(), http.StatusForbidden, forbiddenJSON},
 		} {
 			refusing := &fakeOnProject{err: tt.err}
-			h := newServer(t, fakes{archive: refusing, unarchive: refusing})
-			if res, body := do(t, h, request(http.MethodPost, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+			h := newServer(t, httpadapter.UseCases{ArchiveProject: refusing, UnarchiveProject: refusing})
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
 				t.Errorf("%s: POST = %d %s, want %d %s", op, res.StatusCode, body, tt.status, tt.want)
 			}
 		}

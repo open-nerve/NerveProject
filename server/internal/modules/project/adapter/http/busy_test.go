@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/http"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -14,11 +16,12 @@ import (
 func TestABusyOperationAsksToBeSentAgain(t *testing.T) {
 	busy := shared.ServerBusy(time.Second)
 	one, gone := &fakeOnProject{err: busy}, &fakeDelete{err: busy}
-	h := newServer(t, fakes{create: &fakeCreate{err: busy}, update: &fakeUpdate{err: busy},
-		archive: one, unarchive: one, join: one, delete: gone, leave: gone, removeMember: gone, deleteState: gone, markDefault: gone, deleteLabel: gone,
-		prefs: &fakePreferences{err: busy}, add: &fakeAdd{err: busy}, updateMember: &fakeUpdateMember{err: busy},
-		createState: &fakeCreateState{err: busy}, updateState: &fakeUpdateState{err: busy},
-		createLabel: &fakeCreateLabel{err: busy}, updateLabel: &fakeUpdateLabel{err: busy}})
+	h := newServer(t, httpadapter.UseCases{
+		CreateProject: &fakeCreate{err: busy}, UpdateProject: &fakeUpdate{err: busy}, ArchiveProject: one, UnarchiveProject: one, JoinProject: one,
+		DeleteProject: gone, LeaveProject: gone, RemoveMember: gone, DeleteState: gone, MarkDefaultState: gone, DeleteLabel: gone,
+		UpdatePreferences: fakeUpdatePreferences{&fakePreferences{err: busy}}, AddMembers: &fakeAdd{err: busy}, UpdateMember: &fakeUpdateMember{err: busy},
+		CreateState: &fakeCreateState{err: busy}, UpdateState: &fakeUpdateState{err: busy},
+		CreateLabel: &fakeCreateLabel{err: busy}, UpdateLabel: &fakeUpdateLabel{err: busy}})
 	const projects, want = "/api/v0/workspaces/acme/projects",
 		`{"status":503,"code":"server_busy","title":"Service Unavailable","detail":"The server is busy; retry shortly."}`
 	web, member := "/api/v0/projects/"+webID.String(), "/api/v0/project-members/"+bobInWeb.ID.String()
@@ -43,7 +46,7 @@ func TestABusyOperationAsksToBeSentAgain(t *testing.T) {
 		{http.MethodPatch, label, `{}`},
 		{http.MethodDelete, label, ""},
 	} {
-		res, body := do(t, h, request(op.method, op.path, "alice", op.body))
+		res, body := apitest.Do(t, h, apitest.Request(op.method, op.path, "alice", op.body))
 		if res.StatusCode != http.StatusServiceUnavailable || body != want+"\n" || res.Header.Get("Retry-After") != "1" {
 			t.Errorf("%s %s = %d %s, Retry-After %q; want 503 %s, Retry-After 1", op.method, op.path, res.StatusCode, body, res.Header.Get("Retry-After"), want)
 		}

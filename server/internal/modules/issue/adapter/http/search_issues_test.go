@@ -45,7 +45,7 @@ func TestSearchIssuesHTTPCollection(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &fakeSearch{rows: tc.rows}
 			raw := "q=Fix&start_date=2026-01-01..&start_date=..2026-02-01&target_date=none"
-			res, body := do(t, newServer(t, httpadapter.UseCases{SearchIssues: f}), request("GET", searchPath+"?"+raw, "alice", ""))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{SearchIssues: f}), apitest.Request("GET", searchPath+"?"+raw, "alice", ""))
 			parsed, _ := url.ParseQuery(raw)
 			if res.StatusCode != 200 || body != tc.want+"\n" || f.slug != "acme" || !reflect.DeepEqual(f.raw, map[string][]string(parsed)) {
 				t.Fatal(res.StatusCode, body, f.raw)
@@ -70,14 +70,14 @@ func TestSearchIssuesHTTPRefusals(t *testing.T) {
 		{"internal", errGone, 500, `{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			res, body := do(t, newServer(t, httpadapter.UseCases{SearchIssues: &fakeSearch{err: tc.err}}), request("GET", searchPath, "alice", ""))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{SearchIssues: &fakeSearch{err: tc.err}}), apitest.Request("GET", searchPath, "alice", ""))
 			if res.StatusCode != tc.status || body != tc.body+"\n" {
 				t.Fatal(res.StatusCode, body, tc.body)
 			}
 		})
 	}
 	f := &fakeSearch{}
-	res, body := do(t, newServer(t, httpadapter.UseCases{SearchIssues: f}), request("GET", searchPath, "", ""))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{SearchIssues: f}), apitest.Request("GET", searchPath, "", ""))
 	if res.StatusCode != 401 || f.raw != nil {
 		t.Fatal(res.StatusCode, body)
 	}
@@ -106,7 +106,7 @@ func TestSearchIssuesHTTPQueryBoundary(t *testing.T) {
 		{"start_date=2026-02-30", "start_date[0]", "invalid_format"},
 	} {
 		t.Run(tc.query, func(t *testing.T) {
-			res, body := do(t, newServer(t, httpadapter.UseCases{SearchIssues: &fakeSearch{}}), request("GET", searchPath+"?"+tc.query, "alice", ""))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{SearchIssues: &fakeSearch{}}), apitest.Request("GET", searchPath+"?"+tc.query, "alice", ""))
 			var p struct{ Errors []shared.FieldError }
 			if json.Unmarshal([]byte(body), &p) != nil || res.StatusCode != 422 || len(p.Errors) != 1 || p.Errors[0].Field != tc.field || p.Errors[0].Code != tc.code {
 				t.Fatal(res.StatusCode, body)

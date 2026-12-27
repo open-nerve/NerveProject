@@ -10,6 +10,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 )
 
 // withFields is the JSON object obj with the fields of the JSON object more too, by key, as the server writes them.
@@ -55,7 +56,7 @@ func TestListCyclesAnswersTheNumbers(t *testing.T) {
 			Snapshot:    &domain.FrozenCounts{Counts: domain.Counts{Total: 15, Backlog: 1, Unstarted: 2, Started: 3, Completed: 4, Cancelled: 5}, FrozenAt: frozenAt}},
 		{ReadCycle: backlog, Live: domain.Counts{Total: 1, Started: 1}},
 	}}
-	res, body := do(t, newServer(t, httpadapter.UseCases{ListCycles: list}), request(http.MethodGet, "/api/v0/projects/"+webID.String()+"/cycles", "alice", ""))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListCycles: list}), apitest.Request(http.MethodGet, "/api/v0/projects/"+webID.String()+"/cycles", "alice", ""))
 	want := `{"data":[` + withFields(t, sprintJSON, `{"total_issues":21,"backlog_issues":1,"unstarted_issues":2,"started_issues":3,`+
 		`"completed_issues":7,"cancelled_issues":8,"assignee_ids":["`+bobID.String()+`","`+aliceID.String()+`"],"progress_snapshot":`+
 		`{"backlog_issues":1,"cancelled_issues":5,"completed_issues":4,"frozen_at":"2026-11-14T16:00:00.123456Z","started_issues":3,`+
@@ -74,7 +75,7 @@ func TestListModulesAnswersTheNumbers(t *testing.T) {
 		{Module: billing, Live: domain.Counts{Total: 21, Backlog: 1, Unstarted: 2, Started: 3, Completed: 7, Cancelled: 8}},
 		{Module: auth},
 	}}
-	res, body := do(t, newServer(t, httpadapter.UseCases{ListModules: list}), request(http.MethodGet, "/api/v0/projects/"+webID.String()+"/modules", "alice", ""))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListModules: list}), apitest.Request(http.MethodGet, "/api/v0/projects/"+webID.String()+"/modules", "alice", ""))
 	want := `{"data":[` + withFields(t, billingJSON, `{"total_issues":21,"backlog_issues":1,"unstarted_issues":2,"started_issues":3,`+
 		`"completed_issues":7,"cancelled_issues":8}`) + `,` + uncountedModule(t, authJSON) + `]}`
 	if res.StatusCode != http.StatusOK || body != want+"\n" {

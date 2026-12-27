@@ -13,6 +13,7 @@ import (
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -92,7 +93,7 @@ func TestListIntakeIssues(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := &fakeIntakeList{page: tt.page}
-			res, body := do(t, newServer(t, httpadapter.UseCases{ListIntakeIssues: f}), request(http.MethodGet, intakeListPath, "alice", ""))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListIntakeIssues: f}), apitest.Request(http.MethodGet, intakeListPath, "alice", ""))
 			var got, want any
 			if res.StatusCode != http.StatusOK || json.Unmarshal([]byte(body), &got) != nil || json.Unmarshal([]byte(tt.want), &want) != nil ||
 				!reflect.DeepEqual(got, want) || f.actor != aliceID || f.id != webID {
@@ -111,7 +112,7 @@ func TestIntakeListQuery(t *testing.T) {
 	check := func(t *testing.T, query, token string, status int, field, code string) {
 		t.Helper()
 		f := &fakeIntakeList{}
-		res, body := do(t, newServer(t, httpadapter.UseCases{ListIntakeIssues: f}), request(http.MethodGet, intakeListPath+"?"+query, token, ""))
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListIntakeIssues: f}), apitest.Request(http.MethodGet, intakeListPath+"?"+query, token, ""))
 		var p struct{ Errors []shared.FieldError }
 		_ = json.Unmarshal([]byte(body), &p)
 		if res.StatusCode != status || field != "" && (len(p.Errors) != 1 || p.Errors[0].Field != field || p.Errors[0].Code != code) {
@@ -132,7 +133,7 @@ func TestIntakeListQuery(t *testing.T) {
 	raw := "status=pending,snoozed&priority=high,none&label_id=" + bugID.String() + ",none&assignee_id=me&created_by_id=" + bobID.String() +
 		"&created_at=2026-10-01..2026-10-20&updated_at=..2026-10-20&order_by=-sequence_id&limit=20"
 	f := &fakeIntakeList{}
-	res, body := do(t, newServer(t, httpadapter.UseCases{ListIntakeIssues: f}), request(http.MethodGet, intakeListPath+"?"+raw, "alice", ""))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListIntakeIssues: f}), apitest.Request(http.MethodGet, intakeListPath+"?"+raw, "alice", ""))
 	if parsed, _ := url.ParseQuery(raw); res.StatusCode != http.StatusOK || !reflect.DeepEqual(f.raw, map[string][]string(parsed)) {
 		t.Fatalf("GET ?%s = %d %s, the use case got %v; want 200 and the query as it came", raw, res.StatusCode, body, f.raw)
 	}
@@ -155,7 +156,7 @@ func TestListIntakeIssuesRefusals(t *testing.T) {
 		{"a failure", errGone, http.StatusInternalServerError, failed},
 	} {
 		h := newServer(t, httpadapter.UseCases{ListIntakeIssues: &fakeIntakeList{err: tt.err}})
-		res, body := do(t, h, request(http.MethodGet, intakeListPath, "alice", ""))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, intakeListPath, "alice", ""))
 		if res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("%s: GET = %d %s; want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
 		}
@@ -176,7 +177,7 @@ func TestGetIntakeCounts(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := &fakeIntakeCounts{counts: tt.counts}
-			res, body := do(t, newServer(t, httpadapter.UseCases{CountIntakeIssues: f}), request(http.MethodGet, intakeCountsPath, "alice", ""))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{CountIntakeIssues: f}), apitest.Request(http.MethodGet, intakeCountsPath, "alice", ""))
 			if res.StatusCode != http.StatusOK || body != tt.want+"\n" || f.actor != aliceID || f.slug != "acme" {
 				t.Fatalf("GET = %d %s, the use case for %s in %q; want 200 %s, for alice in acme", res.StatusCode, body, f.actor, f.slug, tt.want)
 			}
@@ -197,7 +198,7 @@ func TestGetIntakeCountsRefusals(t *testing.T) {
 		{"a failure", errGone, http.StatusInternalServerError, failed},
 	} {
 		h := newServer(t, httpadapter.UseCases{CountIntakeIssues: &fakeIntakeCounts{err: tt.err}})
-		res, body := do(t, h, request(http.MethodGet, intakeCountsPath, "alice", ""))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, intakeCountsPath, "alice", ""))
 		if res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("%s: GET = %d %s; want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
 		}

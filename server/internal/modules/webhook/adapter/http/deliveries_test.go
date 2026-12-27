@@ -8,13 +8,14 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 )
 
 // A test delivery answers 202 and the id of the delivery it enqueued (M8 P2c spec §2.11), the webhook named by its
 // id given to the use case.
 func TestPingingAWebhook(t *testing.T) {
 	f := &fakes{delivery: uuid.MustParse("0199a2b4-0000-7000-8000-0000000000d1")}
-	res, body := do(t, newServer(t, f.useCases()), request(http.MethodPost, pingPath, ""))
+	res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPost, pingPath, "alice", ""))
 	if res.StatusCode != http.StatusAccepted || !sameJSON(t, body, `{"delivery_id":"0199a2b4-0000-7000-8000-0000000000d1"}`) {
 		t.Errorf("POST %s = %d %s; want 202 and the delivery's id", pingPath, res.StatusCode, body)
 	}
@@ -60,7 +61,7 @@ func TestListingAWebhooksDeliveries(t *testing.T) {
 		{"", `{"data":[],"next_cursor":null}`, app.DeliveryPage{}, nil, nil},
 	} {
 		f := &fakes{page: tt.page}
-		res, body := do(t, newServer(t, f.useCases()), request(http.MethodGet, deliveriesPath+tt.query, ""))
+		res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, deliveriesPath+tt.query, "alice", ""))
 		if res.StatusCode != http.StatusOK || !sameJSON(t, body, tt.want) {
 			t.Errorf("GET %s%s = %d %s\nwant %s", deliveriesPath, tt.query, res.StatusCode, body, tt.want)
 		}

@@ -13,6 +13,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -89,7 +90,7 @@ func TestSubmitIntakeIssue(t *testing.T) {
 		{`{"name":"Fix","assignee_ids":[],"label_ids":[]}`, domain.NewIntakeIssue{Name: "Fix", AssigneeIDs: []uuid.UUID{}, LabelIDs: []uuid.UUID{}}},
 	} {
 		submit := &fakeSubmit{answer: pending}
-		res, body := do(t, newServer(t, httpadapter.UseCases{SubmitIntakeIssue: submit}), request(http.MethodPost, submitPath, "alice", tt.body))
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{SubmitIntakeIssue: submit}), apitest.Request(http.MethodPost, submitPath, "alice", tt.body))
 		if res.StatusCode != http.StatusCreated || body != pendingJSON+"\n" {
 			t.Errorf("POST %s = %d %s, want 201 %s", tt.body, res.StatusCode, body, pendingJSON)
 		}
@@ -113,7 +114,7 @@ func TestSubmitIntakeIssueHoldsTheBodyToItsStructure(t *testing.T) {
 		`{"name":"A","cycle_id":"0199a2b4-0000-7000-8000-0000000000b1"}`, `{"name":"A","module_ids":[]}`, `{"name":"A","sequence_id":3}`,
 		`{"name":"A","sort_order":1}`, `{"name":"A","description_html":null}`, `{"name":"A","target_date":null}`, `{"name":"A","assignee_ids":"bob"}`,
 		`{"name":"A","label_ids":["Bug"]}`, `{"name":"A","target_date":"2026-02-30"}`} {
-		res, got := do(t, h, request(http.MethodPost, submitPath, "alice", body))
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, submitPath, "alice", body))
 		var problem struct{ Code string }
 		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
 			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
@@ -156,7 +157,7 @@ func TestSubmitIntakeIssueRefusals(t *testing.T) {
 		{"a failure", errGone, http.StatusInternalServerError, failed},
 	} {
 		h := newServer(t, httpadapter.UseCases{SubmitIntakeIssue: &fakeSubmit{err: tt.err}})
-		res, body := do(t, h, request(http.MethodPost, submitPath, "alice", `{"name":"Fix"}`))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, submitPath, "alice", `{"name":"Fix"}`))
 		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
 			t.Errorf("%s: POST = %d %s, Retry-After %q; want %d %s", tt.name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
 		}

@@ -9,7 +9,9 @@ import (
 	"time"
 	"uuid"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -62,9 +64,9 @@ func ptr[T any](v T) *T { return &v }
 // as null, [] and {}.
 func TestCreateProjectAnswers201(t *testing.T) {
 	create := &fakeCreate{answer: web}
-	h := newServer(t, fakes{create: create})
+	h := newServer(t, httpadapter.UseCases{CreateProject: create})
 
-	res, body := do(t, h, request(http.MethodPost, "/api/v0/workspaces/acme/projects", "alice",
+	res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces/acme/projects", "alice",
 		`{"name":"Web","identifier":"web","description":"The app","network":0,"project_lead_id":"0199a2b4-0000-7000-8000-000000000002",`+
 			`"logo_props":{"in_use":"icon","emoji":{"value":"128640"},`+
 			`"icon":{"name":"home","color":"#ffffff","background_color":"#000000"}},"timezone":"Asia/Shanghai"}`))
@@ -72,11 +74,11 @@ func TestCreateProjectAnswers201(t *testing.T) {
 		t.Errorf("POST = %d %s, want 201 %s", res.StatusCode, body, webJSON)
 	}
 	create.answer = bare
-	res, body = do(t, h, request(http.MethodPost, "/api/v0/workspaces/beta/projects", "bob", `{"name":"Web","identifier":"WEB"}`))
+	res, body = apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces/beta/projects", "bob", `{"name":"Web","identifier":"WEB"}`))
 	if res.StatusCode != http.StatusCreated || body != bareJSON+"\n" {
 		t.Errorf("POST without the optional fields = %d %s, want 201 %s", res.StatusCode, body, bareJSON)
 	}
-	if res, body := do(t, h, request(http.MethodPost, "/api/v0/workspaces/acme/projects", "alice",
+	if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces/acme/projects", "alice",
 		`{"name":"Web","identifier":"WEB","network":2}`)); res.StatusCode != http.StatusCreated {
 		t.Errorf("POST with network 2 = %d %s, want 201", res.StatusCode, body)
 	}
@@ -102,8 +104,8 @@ func TestCreateProjectAnswers201(t *testing.T) {
 func TestCreateProjectAnswersEachSwitchAndRoleAsItIs(t *testing.T) {
 	answer := func(p domain.Project) map[string]any {
 		t.Helper()
-		h := newServer(t, fakes{create: &fakeCreate{answer: p}})
-		_, body := do(t, h, request(http.MethodPost, "/api/v0/workspaces/acme/projects", "alice", `{"name":"Web","identifier":"WEB"}`))
+		h := newServer(t, httpadapter.UseCases{CreateProject: &fakeCreate{answer: p}})
+		_, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces/acme/projects", "alice", `{"name":"Web","identifier":"WEB"}`))
 		var got map[string]any
 		if err := json.Unmarshal([]byte(body), &got); err != nil {
 			t.Fatalf("POST answered %s: %v", body, err)
@@ -153,8 +155,8 @@ func TestCreateProjectRefusals(t *testing.T) {
 		{"a taken name", domain.ErrNameTaken, http.StatusConflict, nameTakenJSON},
 	}
 	for _, tt := range tests {
-		h := newServer(t, fakes{create: &fakeCreate{err: tt.err}})
-		res, body := do(t, h, request(http.MethodPost, "/api/v0/workspaces/acme/projects", "alice", `{"name":"Web","identifier":"WEB"}`))
+		h := newServer(t, httpadapter.UseCases{CreateProject: &fakeCreate{err: tt.err}})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces/acme/projects", "alice", `{"name":"Web","identifier":"WEB"}`))
 		if res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("%s: POST = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
 		}
@@ -167,12 +169,12 @@ func TestCreateProjectRefusals(t *testing.T) {
 // domain's to refuse, and reaches it.
 func TestCreateProjectHoldsTheLogoToItsStructure(t *testing.T) {
 	create := &fakeCreate{answer: bare}
-	h := newServer(t, fakes{create: create})
+	h := newServer(t, httpadapter.UseCases{CreateProject: create})
 	for _, logo := range []string{
 		`{"shape":"round"}`, `{"emoji":{"value":"1","size":2}}`, `{"icon":{"name":"home","shape":"round"}}`,
 		`{"in_use":17}`, `{"emoji":"x"}`, `{"emoji":{"value":1}}`, `{"icon":{"color":null}}`, `[]`, `"x"`,
 	} {
-		res, body := do(t, h, request(http.MethodPost, "/api/v0/workspaces/acme/projects", "alice",
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces/acme/projects", "alice",
 			`{"name":"Web","identifier":"WEB","logo_props":`+logo+`}`))
 		if res.StatusCode != http.StatusBadRequest {
 			t.Errorf("logo_props %s: POST = %d %s, want 400", logo, res.StatusCode, body)
@@ -181,7 +183,7 @@ func TestCreateProjectHoldsTheLogoToItsStructure(t *testing.T) {
 	if len(create.got) != 0 {
 		t.Fatalf("the use case got %+v, want nothing", create.got)
 	}
-	res, _ := do(t, h, request(http.MethodPost, "/api/v0/workspaces/acme/projects", "alice",
+	res, _ := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces/acme/projects", "alice",
 		`{"name":"Web","identifier":"WEB","logo_props":{"in_use":"other"}}`))
 	if res.StatusCode != http.StatusCreated || len(create.got) != 1 || create.got[0].LogoProps.InUse == nil || *create.got[0].LogoProps.InUse != "other" {
 		t.Errorf("in_use other: POST = %d, inputs %+v; want it passed to the use case", res.StatusCode, create.got)
@@ -192,7 +194,7 @@ func TestCreateProjectHoldsTheLogoToItsStructure(t *testing.T) {
 // find, or the caller does not see, is project.not_found.
 func TestGetProject(t *testing.T) {
 	get := &fakeGet{projects: map[string]domain.Project{"alice " + webID.String(): web, "bob " + webID.String(): bare}}
-	h := newServer(t, fakes{get: get})
+	h := newServer(t, httpadapter.UseCases{GetProject: get})
 	tests := []struct {
 		token, id string
 		status    int
@@ -203,7 +205,7 @@ func TestGetProject(t *testing.T) {
 		{"alice", acmeID.String(), http.StatusNotFound, projectNotFoundJSON},
 	}
 	for _, tt := range tests {
-		res, body := do(t, h, request(http.MethodGet, "/api/v0/projects/"+tt.id, tt.token, ""))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/projects/"+tt.id, tt.token, ""))
 		if res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("%s GET %s = %d %s, want %d %s", tt.token, tt.id, res.StatusCode, body, tt.status, tt.want)
 		}
@@ -219,14 +221,14 @@ func TestGetProject(t *testing.T) {
 // and its refusals as the contract declares them.
 func TestCheckProjectIdentifier(t *testing.T) {
 	check := &fakeCheck{available: map[string]bool{"NEW": true, "ÇAY": true}}
-	h := newServer(t, fakes{check: check})
+	h := newServer(t, httpadapter.UseCases{CheckIdentifier: check})
 	for path, want := range map[string]string{
 		"/api/v0/workspaces/acme/project-identifiers/NEW":       `{"available":true}`,
 		"/api/v0/workspaces/acme/project-identifiers/WEB":       `{"available":false}`,
 		"/api/v0/workspaces/acme/project-identifiers/%C3%87AY":  `{"available":true}`,
 		"/api/v0/workspaces/acme/project-identifiers/%20we%20b": `{"available":false}`,
 	} {
-		res, body := do(t, h, request(http.MethodGet, path, "alice", ""))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "alice", ""))
 		if res.StatusCode != http.StatusOK || body != want+"\n" {
 			t.Errorf("GET %s = %d %s, want 200 %s", path, res.StatusCode, body, want)
 		}
@@ -243,8 +245,8 @@ func TestCheckProjectIdentifier(t *testing.T) {
 		{domain.ErrWorkspaceNotFound, http.StatusNotFound, workspaceNotFoundJSON},
 		{shared.Forbidden(), http.StatusForbidden, forbiddenJSON},
 	} {
-		h := newServer(t, fakes{check: &fakeCheck{err: tt.err}})
-		res, body := do(t, h, request(http.MethodGet, "/api/v0/workspaces/acme/project-identifiers/NEW", "bob", ""))
+		h := newServer(t, httpadapter.UseCases{CheckIdentifier: &fakeCheck{err: tt.err}})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/acme/project-identifiers/NEW", "bob", ""))
 		if res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("GET = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
 		}
@@ -255,7 +257,7 @@ func TestCheckProjectIdentifier(t *testing.T) {
 // the use case; the answer is its list, empty as [].
 func TestListProjects(t *testing.T) {
 	list := &fakeList{lists: map[string][]domain.Project{"alice": {web, bare}}}
-	h := newServer(t, fakes{list: list})
+	h := newServer(t, httpadapter.UseCases{ListProjects: list})
 	for _, tt := range []struct {
 		token, query string
 		want         string
@@ -264,7 +266,7 @@ func TestListProjects(t *testing.T) {
 		{"bob", "?archived=true", `{"data":[]}`},
 		{"bob", "?archived=false", `{"data":[]}`},
 	} {
-		res, body := do(t, h, request(http.MethodGet, "/api/v0/workspaces/acme/projects"+tt.query, tt.token, ""))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/acme/projects"+tt.query, tt.token, ""))
 		if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
 			t.Errorf("%s GET %s = %d %s, want 200 %s", tt.token, tt.query, res.StatusCode, body, tt.want)
 		}
@@ -272,8 +274,8 @@ func TestListProjects(t *testing.T) {
 	if want := []string{"alice acme false", "bob acme true", "bob acme false"}; !slices.Equal(list.calls, want) {
 		t.Errorf("calls = %q, want %q", list.calls, want)
 	}
-	h = newServer(t, fakes{list: &fakeList{err: domain.ErrWorkspaceNotFound}})
-	res, body := do(t, h, request(http.MethodGet, "/api/v0/workspaces/acme/projects", "alice", ""))
+	h = newServer(t, httpadapter.UseCases{ListProjects: &fakeList{err: domain.ErrWorkspaceNotFound}})
+	res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/acme/projects", "alice", ""))
 	if res.StatusCode != http.StatusNotFound || body != workspaceNotFoundJSON+"\n" {
 		t.Errorf("GET = %d %s, want 404 %s", res.StatusCode, body, workspaceNotFoundJSON)
 	}

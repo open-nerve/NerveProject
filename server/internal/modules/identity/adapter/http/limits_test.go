@@ -12,6 +12,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/ratelimit"
 )
 
@@ -29,9 +30,9 @@ func tightLimits() httpadapter.Limits {
 	}
 }
 
-func limitedServer(t *testing.T, f fakes, limits httpadapter.Limits, logs *bytes.Buffer) http.Handler {
+func limitedServer(t *testing.T, uc httpadapter.UseCases, limits httpadapter.Limits, logs *bytes.Buffer) http.Handler {
 	t.Helper()
-	return serverWith(t, f, httpadapter.Settings{Limits: limits, RefreshDeadline: refreshDeadline, Logger: slog.New(slog.NewJSONHandler(logs, nil))})
+	return serverWith(t, uc, httpadapter.Settings{Limits: limits, RefreshDeadline: refreshDeadline, Logger: slog.New(slog.NewJSONHandler(logs, nil))})
 }
 
 // rateLimitLogs are the "rate limited" entries of logs.
@@ -57,9 +58,9 @@ func rateLimitLogs(t *testing.T, logs *bytes.Buffer) []map[string]any {
 func TestLoginLimitsByIPAndByIPWithAddress(t *testing.T) {
 	var logs bytes.Buffer
 	login := &fakeLogin{err: domain.ErrInvalidCredentials}
-	h := limitedServer(t, fakes{login: login}, tightLimits(), &logs)
+	h := limitedServer(t, httpadapter.UseCases{Login: login}, tightLimits(), &logs)
 	attempt := func(email string) *http.Response {
-		res, _ := do(t, h, postJSON("/api/v0/auth/login", `{"email":"`+email+`","password":"x"}`))
+		res, _ := apitest.Do(t, h, postJSON("/api/v0/auth/login", `{"email":"`+email+`","password":"x"}`))
 		return res
 	}
 
@@ -88,10 +89,10 @@ func TestLoginLimitsByIPAndByIPWithAddress(t *testing.T) {
 func TestRegisterLimitsByIP(t *testing.T) {
 	var logs bytes.Buffer
 	register := &fakeRegister{err: domain.ErrEmailTaken}
-	h := limitedServer(t, fakes{register: register}, tightLimits(), &logs)
+	h := limitedServer(t, httpadapter.UseCases{Register: register}, tightLimits(), &logs)
 
-	first, _ := do(t, h, registerRequest(`{"email":"a@b.co","password":"x"}`))
-	second, body := do(t, h, registerRequest(`{"email":"c@d.co","password":"x"}`))
+	first, _ := apitest.Do(t, h, registerRequest(`{"email":"a@b.co","password":"x"}`))
+	second, body := apitest.Do(t, h, registerRequest(`{"email":"c@d.co","password":"x"}`))
 
 	if first.StatusCode != 409 || second.StatusCode != 429 || !strings.Contains(body, `"code":"rate_limited"`) || second.Header.Get("Retry-After") != "60" {
 		t.Errorf("responses = %d, %d %s Retry-After %q; want 409, then 429 rate_limited Retry-After 60", first.StatusCode, second.StatusCode, body, second.Header.Get("Retry-After"))
@@ -108,12 +109,12 @@ func TestRegisterLimitsByIP(t *testing.T) {
 func TestChangePasswordLimitsByAccount(t *testing.T) {
 	var logs bytes.Buffer
 	change := &fakeChangePassword{err: domain.ErrCurrentPasswordIncorrect}
-	h := limitedServer(t, fakes{change: change}, tightLimits(), &logs)
+	h := limitedServer(t, httpadapter.UseCases{ChangePassword: change}, tightLimits(), &logs)
 	attempt := func(token, peer string) int {
 		req := postJSON("/api/v0/me/change-password", `{"current_password":"x","new_password":"y"}`)
 		req.Header.Set("Authorization", "Bearer "+token)
 		req.RemoteAddr = peer
-		res, _ := do(t, h, req)
+		res, _ := apitest.Do(t, h, req)
 		return res.StatusCode
 	}
 
@@ -136,11 +137,11 @@ func TestChangePasswordLimitsByAccount(t *testing.T) {
 func TestModuleLimitsCountByTheIPKey(t *testing.T) {
 	var logs bytes.Buffer
 	login := &fakeLogin{err: domain.ErrInvalidCredentials}
-	h := limitedServer(t, fakes{login: login, register: &fakeRegister{err: domain.ErrEmailTaken}}, tightLimits(), &logs)
+	h := limitedServer(t, httpadapter.UseCases{Login: login, Register: &fakeRegister{err: domain.ErrEmailTaken}}, tightLimits(), &logs)
 	from := func(peer, path string) int {
 		req := postJSON(path, `{"email":"alice@corp.com","password":"x"}`)
 		req.RemoteAddr = peer
-		res, _ := do(t, h, req)
+		res, _ := apitest.Do(t, h, req)
 		return res.StatusCode
 	}
 
@@ -168,12 +169,12 @@ func TestRefreshAndLogoutTakeNoUnitOfTheModule(t *testing.T) {
 	}
 	limits.Limiter.AllowAll(ratelimit.Check{Bucket: limits.RegisterIP, Key: "203.0.113.7"})
 	var logs bytes.Buffer
-	h := limitedServer(t, fakes{refresh: &fakeRefresh{tokens: sampleTokens}}, limits, &logs)
+	h := limitedServer(t, httpadapter.UseCases{Refresh: &fakeRefresh{tokens: sampleTokens}, Logout: &fakeLogout{}}, limits, &logs)
 
-	login, _ := do(t, h, postJSON("/api/v0/auth/login", `{"email":"a@b.co","password":"x"}`))
-	register, _ := do(t, h, registerRequest(`{"email":"a@b.co","password":"x"}`))
-	refresh, _ := do(t, h, postJSON("/api/v0/auth/refresh", `{"refresh_token":"nrv_rt_x"}`))
-	logout, _ := do(t, h, postJSON("/api/v0/auth/logout", `{"refresh_token":"nrv_rt_x"}`))
+	login, _ := apitest.Do(t, h, postJSON("/api/v0/auth/login", `{"email":"a@b.co","password":"x"}`))
+	register, _ := apitest.Do(t, h, registerRequest(`{"email":"a@b.co","password":"x"}`))
+	refresh, _ := apitest.Do(t, h, postJSON("/api/v0/auth/refresh", `{"refresh_token":"nrv_rt_x"}`))
+	logout, _ := apitest.Do(t, h, postJSON("/api/v0/auth/logout", `{"refresh_token":"nrv_rt_x"}`))
 
 	if login.StatusCode != 429 || register.StatusCode != 429 || refresh.StatusCode != 200 || logout.StatusCode != 204 {
 		t.Errorf("login %d, register %d, refresh %d, logout %d; want 429, 429, 200, 204", login.StatusCode, register.StatusCode, refresh.StatusCode, logout.StatusCode)

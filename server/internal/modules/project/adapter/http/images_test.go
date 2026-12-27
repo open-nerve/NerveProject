@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"testing"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/http"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -18,12 +20,12 @@ func TestProjectCoverImageProblems(t *testing.T) {
 	} {
 		t.Run(tc.code, func(t *testing.T) {
 			failure := shared.NewError(tc.kind, tc.code, "Image refused.")
-			h := newServer(t, fakes{create: &fakeCreate{err: failure}, update: &fakeUpdate{err: failure}})
+			h := newServer(t, httpadapter.UseCases{CreateProject: &fakeCreate{err: failure}, UpdateProject: &fakeUpdate{err: failure}})
 			for _, req := range []*http.Request{
-				request(http.MethodPost, "/api/v0/workspaces/acme/projects", "alice", `{"name":"New","identifier":"NEW"}`),
-				request(http.MethodPatch, "/api/v0/projects/"+webID.String(), "alice", `{}`),
+				apitest.Request(http.MethodPost, "/api/v0/workspaces/acme/projects", "alice", `{"name":"New","identifier":"NEW"}`),
+				apitest.Request(http.MethodPatch, "/api/v0/projects/"+webID.String(), "alice", `{}`),
 			} {
-				res, _ := do(t, h, req)
+				res, _ := apitest.Do(t, h, req)
 				if res.StatusCode != tc.status {
 					t.Fatalf("%s: %d", tc.code, res.StatusCode)
 				}

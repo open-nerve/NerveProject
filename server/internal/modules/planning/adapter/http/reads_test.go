@@ -10,6 +10,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -70,7 +71,7 @@ func TestListCycles(t *testing.T) {
 		{"?archived=true", true, []domain.CycleListItem{{ReadCycle: sprint}}, `{"data":[` + uncountedCycle(t, sprintJSON) + `]}`},
 	} {
 		list := &fakeList{list: tt.list}
-		res, body := do(t, newServer(t, httpadapter.UseCases{ListCycles: list}), request(http.MethodGet, path+tt.query, "alice", ""))
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListCycles: list}), apitest.Request(http.MethodGet, path+tt.query, "alice", ""))
 		if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
 			t.Errorf("GET %s = %d %s, want 200 %s", tt.query, res.StatusCode, body, tt.want)
 		}
@@ -86,14 +87,14 @@ func TestGetCycle(t *testing.T) {
 	sprint, _ := cycles(t)
 	get := &fakeGet{answer: sprint}
 	h := newServer(t, httpadapter.UseCases{GetCycle: get})
-	res, body := do(t, h, request(http.MethodGet, "/api/v0/cycles/"+sprint.ID.String(), "alice", ""))
+	res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/cycles/"+sprint.ID.String(), "alice", ""))
 	if res.StatusCode != http.StatusOK || body != sprintJSON+"\n" {
 		t.Errorf("GET = %d %s, want 200 %s", res.StatusCode, body, sprintJSON)
 	}
 	if want := []string{aliceID.String() + " " + sprint.ID.String()}; !slices.Equal(get.calls, want) {
 		t.Errorf("calls %q, want %q", get.calls, want)
 	}
-	res, body = do(t, h, request(http.MethodGet, "/api/v0/cycles/Sprint", "alice", ""))
+	res, body = apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/cycles/Sprint", "alice", ""))
 	if res.StatusCode != http.StatusBadRequest || len(get.calls) != 1 {
 		t.Errorf("GET Sprint = %d %s, the use case %q; want 400 before it", res.StatusCode, body, get.calls)
 	}
@@ -115,13 +116,13 @@ func TestReadRefusals(t *testing.T) {
 	} {
 		h := newServer(t, httpadapter.UseCases{ListCycles: &fakeList{err: tt.err}, GetCycle: &fakeGet{err: tt.err}})
 		if tt.list != "" {
-			res, body := do(t, h, request(http.MethodGet, "/api/v0/projects/"+webID.String()+"/cycles", "alice", ""))
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/projects/"+webID.String()+"/cycles", "alice", ""))
 			if res.StatusCode != tt.status || body != tt.list+"\n" {
 				t.Errorf("%s: list = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.list)
 			}
 		}
 		if tt.get != "" {
-			res, body := do(t, h, request(http.MethodGet, "/api/v0/cycles/"+uuid.NewV7().String(), "alice", ""))
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/cycles/"+uuid.NewV7().String(), "alice", ""))
 			if res.StatusCode != tt.status || body != tt.get+"\n" {
 				t.Errorf("%s: get = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.get)
 			}

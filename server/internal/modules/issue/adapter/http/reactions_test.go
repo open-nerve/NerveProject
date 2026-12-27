@@ -11,6 +11,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -59,22 +60,22 @@ var reactionsPath = "/api/v0/issues/" + webSixID.String() + "/reactions"
 func TestIssueReactionsHTTP(t *testing.T) {
 	add, remove, list := &fakeReactionAdd{}, &fakeReactionRemove{}, &fakeReactionList{}
 	h := newServer(t, httpadapter.UseCases{AddIssueReaction: add, RemoveIssueReaction: remove, ListIssueReactions: list})
-	res, body := do(t, h, request(http.MethodPost, reactionsPath, "alice", `{"reaction":"10084-65039"}`))
+	res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, reactionsPath, "alice", `{"reaction":"10084-65039"}`))
 	var got map[string]any
 	if e := json.Unmarshal([]byte(body), &got); e != nil || res.StatusCode != 201 || len(got) != 5 || got["reaction"] != "10084-65039" || got["issue_id"] != webSixID.String() || got["actor_id"] != aliceID.String() || add.actor != aliceID || add.id != webSixID || add.value != "10084-65039" {
 		t.Fatal(res.StatusCode, body, add)
 	}
-	res, body = do(t, h, request(http.MethodGet, reactionsPath, "alice", ""))
+	res, body = apitest.Do(t, h, apitest.Request(http.MethodGet, reactionsPath, "alice", ""))
 	if res.StatusCode != 200 || body != "{\"data\":[]}\n" || list.id != webSixID {
 		t.Fatal(res.StatusCode, body, list)
 	}
 	list.rows = []domain.IssueReaction{{ID: bobComment, IssueID: webSixID, ActorID: aliceID, Reaction: "128077", CreatedAt: created}}
-	res, body = do(t, h, request(http.MethodGet, reactionsPath, "alice", ""))
+	res, body = apitest.Do(t, h, apitest.Request(http.MethodGet, reactionsPath, "alice", ""))
 	got = nil
 	if e := json.Unmarshal([]byte(body), &got); e != nil || res.StatusCode != 200 || len(got) != 1 || len(got["data"].([]any)) != 1 || !strings.Contains(body, `"reaction":"128077"`) {
 		t.Fatal(res.StatusCode, body)
 	}
-	res, body = do(t, h, request(http.MethodDelete, reactionsPath+"/10084-65039", "alice", ""))
+	res, body = apitest.Do(t, h, apitest.Request(http.MethodDelete, reactionsPath+"/10084-65039", "alice", ""))
 	if res.StatusCode != 204 || body != "" || remove.id != webSixID || remove.value != "10084-65039" {
 		t.Fatal(res.StatusCode, body, remove)
 	}
@@ -83,7 +84,7 @@ func TestIssueReactionsHTTPBinding(t *testing.T) {
 	add, remove, list := &fakeReactionAdd{}, &fakeReactionRemove{}, &fakeReactionList{}
 	h := newServer(t, httpadapter.UseCases{AddIssueReaction: add, RemoveIssueReaction: remove, ListIssueReactions: list})
 	for _, body := range []string{`{}`, `{"reaction":null}`, `{"reaction":7}`, `{"reaction":"1","actor_id":"` + aliceID.String() + `"}`, `{"reaction":"1","extra":true}`} {
-		res, got := do(t, h, request(http.MethodPost, reactionsPath, "alice", body))
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, reactionsPath, "alice", body))
 		if res.StatusCode != 400 {
 			t.Fatal(body, res.StatusCode, got)
 		}
@@ -93,7 +94,7 @@ func TestIssueReactionsHTTPBinding(t *testing.T) {
 		if method == http.MethodDelete {
 			path += "/128077"
 		}
-		res, _ := do(t, h, request(method, path, "", `{"reaction":"128077"}`))
+		res, _ := apitest.Do(t, h, apitest.Request(method, path, "", `{"reaction":"128077"}`))
 		if res.StatusCode != 401 {
 			t.Fatal(res.StatusCode)
 		}
@@ -103,7 +104,7 @@ func TestIssueReactionsHTTPBinding(t *testing.T) {
 		if method == http.MethodDelete {
 			path += "/128077"
 		}
-		res, _ := do(t, h, request(method, path, "alice", `{"reaction":"128077"}`))
+		res, _ := apitest.Do(t, h, apitest.Request(method, path, "alice", `{"reaction":"128077"}`))
 		if res.StatusCode != 400 {
 			t.Fatal(res.StatusCode)
 		}
@@ -129,7 +130,7 @@ func TestIssueReactionsHTTPRefusals(t *testing.T) {
 			if method == http.MethodDelete {
 				path += "/128077"
 			}
-			res, body := do(t, h, request(method, path, "alice", `{"reaction":"128077"}`))
+			res, body := apitest.Do(t, h, apitest.Request(method, path, "alice", `{"reaction":"128077"}`))
 			if res.StatusCode != tt.status {
 				t.Fatal(method, tt.err, res.StatusCode, body)
 			}

@@ -10,6 +10,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -46,12 +47,12 @@ var commentReactionsPath = "/api/v0/issue-comments/" + webSixID.String() + "/rea
 func TestCommentReactionsHTTP(t *testing.T) {
 	add, remove := &fakeCommentReactionAdd{}, &fakeCommentReactionRemove{}
 	h := newServer(t, httpadapter.UseCases{AddCommentReaction: add, RemoveCommentReaction: remove})
-	res, body := do(t, h, request(http.MethodPost, commentReactionsPath, "alice", `{"reaction":"10084-65039"}`))
+	res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, commentReactionsPath, "alice", `{"reaction":"10084-65039"}`))
 	var got map[string]any
 	if e := json.Unmarshal([]byte(body), &got); e != nil || res.StatusCode != 201 || len(got) != 5 || got["reaction"] != "10084-65039" || got["comment_id"] != webSixID.String() || got["actor_id"] != aliceID.String() || add.actor != aliceID || add.id != webSixID || add.value != "10084-65039" {
 		t.Fatal(res.StatusCode, body, add)
 	}
-	res, body = do(t, h, request(http.MethodDelete, commentReactionsPath+"/10084-65039", "alice", ""))
+	res, body = apitest.Do(t, h, apitest.Request(http.MethodDelete, commentReactionsPath+"/10084-65039", "alice", ""))
 	if res.StatusCode != 204 || body != "" || remove.id != webSixID || remove.value != "10084-65039" {
 		t.Fatal(res.StatusCode, body, remove)
 	}
@@ -60,7 +61,7 @@ func TestCommentReactionsHTTPBinding(t *testing.T) {
 	add, remove := &fakeCommentReactionAdd{}, &fakeCommentReactionRemove{}
 	h := newServer(t, httpadapter.UseCases{AddCommentReaction: add, RemoveCommentReaction: remove})
 	for _, body := range []string{`{}`, `{"reaction":null}`, `{"reaction":7}`, `{"reaction":"1","actor_id":"` + aliceID.String() + `"}`, `{"reaction":"1","extra":true}`} {
-		res, got := do(t, h, request(http.MethodPost, commentReactionsPath, "alice", body))
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, commentReactionsPath, "alice", body))
 		if res.StatusCode != 400 {
 			t.Fatal(body, res.StatusCode, got)
 		}
@@ -70,7 +71,7 @@ func TestCommentReactionsHTTPBinding(t *testing.T) {
 		if method == http.MethodDelete {
 			path += "/128077"
 		}
-		res, _ := do(t, h, request(method, path, "", `{"reaction":"128077"}`))
+		res, _ := apitest.Do(t, h, apitest.Request(method, path, "", `{"reaction":"128077"}`))
 		if res.StatusCode != 401 {
 			t.Fatal(res.StatusCode)
 		}
@@ -80,7 +81,7 @@ func TestCommentReactionsHTTPBinding(t *testing.T) {
 		if method == http.MethodDelete {
 			path += "/128077"
 		}
-		res, _ := do(t, h, request(method, path, "alice", `{"reaction":"128077"}`))
+		res, _ := apitest.Do(t, h, apitest.Request(method, path, "alice", `{"reaction":"128077"}`))
 		if res.StatusCode != 400 {
 			t.Fatal(res.StatusCode)
 		}
@@ -106,7 +107,7 @@ func TestCommentReactionsHTTPRefusals(t *testing.T) {
 			if method == http.MethodDelete {
 				path += "/128077"
 			}
-			res, body := do(t, h, request(method, path, "alice", `{"reaction":"128077"}`))
+			res, body := apitest.Do(t, h, apitest.Request(method, path, "alice", `{"reaction":"128077"}`))
 			if res.StatusCode != tt.status {
 				t.Fatal(method, tt.err, res.StatusCode, body)
 			}

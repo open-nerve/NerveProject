@@ -10,7 +10,9 @@ import (
 	"testing"
 	"uuid"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -23,7 +25,7 @@ type fakeUpdateMember struct {
 }
 
 func (f *fakeUpdateMember) Execute(ctx context.Context, id uuid.UUID, role shared.Role) (domain.Member, error) {
-	f.calls = append(f.calls, fmt.Sprintf("%s %s %d", caller(ctx), id, role))
+	f.calls = append(f.calls, fmt.Sprintf("%s %s %d", accounts.Caller(ctx), id, role))
 	return f.answer, f.err
 }
 
@@ -51,11 +53,11 @@ var errGone = errors.New("the database is gone")
 func TestUpdateProjectMember(t *testing.T) {
 	for _, role := range []int{5, 10} {
 		update := &fakeUpdateMember{answer: bobInWeb}
-		h := newServer(t, fakes{updateMember: update})
+		h := newServer(t, httpadapter.UseCases{UpdateMember: update})
 		path := "/api/v0/project-members/" + bobInWeb.ID.String()
 		want := `{"created_at":"2026-10-01T10:00:00.123456Z","id":"0199a2b4-0000-7000-8000-0000000000b2",` +
 			`"member_id":"0199a2b4-0000-7000-8000-000000000002","project_id":"0199a2b4-0000-7000-8000-0000000000a1","role":5}`
-		if res, body := do(t, h, request(http.MethodPatch, path, "alice", fmt.Sprintf(`{"role":%d}`, role))); res.StatusCode != http.StatusOK ||
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "alice", fmt.Sprintf(`{"role":%d}`, role))); res.StatusCode != http.StatusOK ||
 			body != want+"\n" {
 			t.Errorf("PATCH role %d = %d %s, want 200 %s", role, res.StatusCode, body, want)
 		}
@@ -69,9 +71,9 @@ func TestUpdateProjectMember(t *testing.T) {
 // another type: refused as bad_request before the use case.
 func TestUpdateProjectMemberHoldsTheBodyToItsStructure(t *testing.T) {
 	update := &fakeUpdateMember{}
-	h := newServer(t, fakes{updateMember: update})
+	h := newServer(t, httpadapter.UseCases{UpdateMember: update})
 	for _, body := range []string{`{}`, `{"role":null}`, `{"role":"5"}`, `{"role":5,"member_id":"0199a2b4-0000-7000-8000-000000000002"}`} {
-		res, got := do(t, h, request(http.MethodPatch, "/api/v0/project-members/"+bobInWeb.ID.String(), "alice", body))
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/project-members/"+bobInWeb.ID.String(), "alice", body))
 		var problem struct{ Code string }
 		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
 			t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
@@ -105,8 +107,8 @@ func TestUpdateProjectMemberRefusals(t *testing.T) {
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	}
 	for _, tt := range tests {
-		h := newServer(t, fakes{updateMember: &fakeUpdateMember{err: tt.err}})
-		res, body := do(t, h, request(http.MethodPatch, "/api/v0/project-members/"+bobInWeb.ID.String(), "alice", `{"role":5}`))
+		h := newServer(t, httpadapter.UseCases{UpdateMember: &fakeUpdateMember{err: tt.err}})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/project-members/"+bobInWeb.ID.String(), "alice", `{"role":5}`))
 		if res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("%s: PATCH = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
 		}
@@ -118,9 +120,9 @@ func TestUpdateProjectMemberRefusals(t *testing.T) {
 // declares them, and its failure.
 func TestRemoveProjectMember(t *testing.T) {
 	remove := &fakeDelete{}
-	h := newServer(t, fakes{removeMember: remove})
+	h := newServer(t, httpadapter.UseCases{RemoveMember: remove})
 	path := "/api/v0/project-members/" + bobInWeb.ID.String()
-	if res, body := do(t, h, request(http.MethodDelete, path, "alice", "")); res.StatusCode != http.StatusNoContent || body != "" {
+	if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, path, "alice", "")); res.StatusCode != http.StatusNoContent || body != "" {
 		t.Errorf("DELETE = %d %q, want 204 and no body", res.StatusCode, body)
 	}
 	if want := []string{"alice " + bobInWeb.ID.String()}; !slices.Equal(remove.calls, want) {
@@ -138,8 +140,8 @@ func TestRemoveProjectMember(t *testing.T) {
 		{"a higher role", domain.ErrRoleTooHigh, http.StatusForbidden, roleTooHighJSON},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, fakes{removeMember: &fakeDelete{err: tt.err}})
-		if res, body := do(t, h, request(http.MethodDelete, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+		h := newServer(t, httpadapter.UseCases{RemoveMember: &fakeDelete{err: tt.err}})
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("%s: DELETE = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
 		}
 	}
@@ -150,9 +152,9 @@ func TestRemoveProjectMember(t *testing.T) {
 // declares for it is its problem, a failure a 500.
 func TestLeaveProject(t *testing.T) {
 	leave := &fakeDelete{}
-	h := newServer(t, fakes{leave: leave})
+	h := newServer(t, httpadapter.UseCases{LeaveProject: leave})
 	path := "/api/v0/projects/" + webID.String() + "/leave"
-	if res, body := do(t, h, request(http.MethodPost, path, "alice", "")); res.StatusCode != http.StatusNoContent || body != "" {
+	if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "alice", "")); res.StatusCode != http.StatusNoContent || body != "" {
 		t.Errorf("POST = %d %q, want 204 and no body", res.StatusCode, body)
 	}
 	if want := []string{"alice " + webID.String()}; !slices.Equal(leave.calls, want) {
@@ -171,8 +173,8 @@ func TestLeaveProject(t *testing.T) {
 			`membership cannot end while it has other active members. It must first be given another admin, or be deleted."}`},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, fakes{leave: &fakeDelete{err: tt.err}})
-		if res, body := do(t, h, request(http.MethodPost, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+		h := newServer(t, httpadapter.UseCases{LeaveProject: &fakeDelete{err: tt.err}})
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("%s: POST = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
 		}
 	}

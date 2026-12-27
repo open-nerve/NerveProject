@@ -10,6 +10,7 @@ import (
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -126,7 +127,7 @@ func TestListingTheFavorites(t *testing.T) {
 		{nil, `{"data":[]}`},
 	} {
 		f := &favoriteFakes{list: tt.list}
-		res, body := do(t, newServer(t, f.useCases()), request(http.MethodGet, favoritesPath, ""))
+		res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, favoritesPath, "alice", ""))
 		if res.StatusCode != http.StatusOK || !sameJSON(t, body, tt.want) {
 			t.Errorf("GET of %d = %d %s, want 200 %s", len(tt.list), res.StatusCode, body, tt.want)
 		}
@@ -158,7 +159,7 @@ func TestCreatingAFavorite(t *testing.T) {
 	} {
 		for _, created := range []bool{true, false} {
 			f := &favoriteFakes{favorite: viewFavorite(), created: created}
-			res, body := do(t, newServer(t, f.useCases()), request(http.MethodPost, favoritesPath, tt.body))
+			res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPost, favoritesPath, "alice", tt.body))
 			status := map[bool]int{true: http.StatusCreated, false: http.StatusOK}[created]
 			if res.StatusCode != status || !sameJSON(t, body, viewFavoriteJSON) {
 				t.Errorf("POST %s, created %v = %d %s, want %d %s", tt.body, created, res.StatusCode, body, status, viewFavoriteJSON)
@@ -190,7 +191,7 @@ func TestUpdatingAFavorite(t *testing.T) {
 			domain.FavoritePatch{SetParentID: true, ParentID: &pinned, Sequence: new(85535.0), Name: new("")}},
 	} {
 		f := &favoriteFakes{favorite: folderFavorite()}
-		res, body := do(t, newServer(t, f.useCases()), request(http.MethodPatch, favoritePath, tt.body))
+		res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPatch, favoritePath, "alice", tt.body))
 		if res.StatusCode != http.StatusOK || !sameJSON(t, body, folderJSON) {
 			t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, folderJSON)
 		}
@@ -204,7 +205,7 @@ func TestUpdatingAFavorite(t *testing.T) {
 // answer is 204 without a body.
 func TestDeletingAFavorite(t *testing.T) {
 	f := &favoriteFakes{}
-	res, body := do(t, newServer(t, f.useCases()), request(http.MethodDelete, favoritePath, ""))
+	res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodDelete, favoritePath, "alice", ""))
 	if res.StatusCode != http.StatusNoContent || body != "" {
 		t.Errorf("DELETE = %d %q, want 204 and no body", res.StatusCode, body)
 	}

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 )
 
 type brokenPublishBody struct{}
@@ -55,7 +56,7 @@ func TestDraftPublishBody(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			uc := &fakeGet{answer: webEight}
 			h := newServer(t, httpadapter.UseCases{PublishDraft: uc})
-			req := request(http.MethodPost, "/api/v0/drafts/"+webID.String()+"/publish", tc.token, tc.body)
+			req := apitest.Request(http.MethodPost, "/api/v0/drafts/"+webID.String()+"/publish", tc.token, tc.body)
 			if tc.chunked {
 				req.Body = io.NopCloser(strings.NewReader(tc.body))
 				req.ContentLength = -1
@@ -69,7 +70,7 @@ func TestDraftPublishBody(t *testing.T) {
 				req.Body = &oneBytePublishBody{t: t}
 				req.ContentLength = -1
 			}
-			res, raw := do(t, h, req)
+			res, raw := apitest.Do(t, h, req)
 			if res.StatusCode != tc.want {
 				t.Fatalf("status=%d %s want %d", res.StatusCode, raw, tc.want)
 			}

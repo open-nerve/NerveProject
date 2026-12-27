@@ -8,6 +8,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -15,8 +16,8 @@ import (
 // answer is 204, without a body.
 func TestDeleteIssue(t *testing.T) {
 	deletion := &fakeDelete{}
-	res, body := do(t, newServer(t, httpadapter.UseCases{DeleteIssue: deletion}),
-		request(http.MethodDelete, "/api/v0/issues/"+webSeven.ID.String(), "alice", ""))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{DeleteIssue: deletion}),
+		apitest.Request(http.MethodDelete, "/api/v0/issues/"+webSeven.ID.String(), "alice", ""))
 	if res.StatusCode != http.StatusNoContent || body != "" {
 		t.Errorf("DELETE = %d %q, want 204 without a body", res.StatusCode, body)
 	}
@@ -44,7 +45,7 @@ func TestDeleteIssueRefusals(t *testing.T) {
 			`{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	} {
 		h := newServer(t, httpadapter.UseCases{DeleteIssue: &fakeDelete{err: tt.err}})
-		res, body := do(t, h, request(http.MethodDelete, "/api/v0/issues/"+webSeven.ID.String(), "alice", ""))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, "/api/v0/issues/"+webSeven.ID.String(), "alice", ""))
 		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
 			t.Errorf("%s: DELETE = %d %s, Retry-After %q; want %d %s", tt.name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status,
 				tt.want)

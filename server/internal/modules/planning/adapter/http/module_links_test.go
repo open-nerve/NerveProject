@@ -12,6 +12,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -126,7 +127,7 @@ func TestCreateAndListModuleLinks(t *testing.T) {
 		{`{"url":"http://nerve.dev","title":""}`, domain.NewModuleLink{URL: "http://nerve.dev", Title: &empty}, bare, bareJSON},
 	} {
 		f := &fakeLinks{link: tt.link}
-		res, body := do(t, linkServer(t, f), request(http.MethodPost, path, "alice", tt.body))
+		res, body := apitest.Do(t, linkServer(t, f), apitest.Request(http.MethodPost, path, "alice", tt.body))
 		if res.StatusCode != http.StatusCreated || body != tt.want+"\n" {
 			t.Errorf("POST %s = %d %s, want 201 %s", tt.body, res.StatusCode, body, tt.want)
 		}
@@ -143,7 +144,7 @@ func TestCreateAndListModuleLinks(t *testing.T) {
 		{nil, `{"data":[]}`},
 	} {
 		f := &fakeLinks{list: tt.list}
-		res, body := do(t, linkServer(t, f), request(http.MethodGet, path, "alice", ""))
+		res, body := apitest.Do(t, linkServer(t, f), apitest.Request(http.MethodGet, path, "alice", ""))
 		if want := []string{"list " + aliceID.String() + " " + billingID.String()}; res.StatusCode != http.StatusOK || body != tt.want+"\n" ||
 			!slices.Equal(f.calls, want) {
 			t.Errorf("GET = %d %s, calls %q; want 200 %s", res.StatusCode, body, f.calls, tt.want)
@@ -169,14 +170,14 @@ func TestUpdateAndDeleteModuleLink(t *testing.T) {
 		{`{}`, domain.ModuleLinkPatch{}},
 	} {
 		f := &fakeLinks{link: spec}
-		res, body := do(t, linkServer(t, f), request(http.MethodPatch, path, "alice", tt.body))
+		res, body := apitest.Do(t, linkServer(t, f), apitest.Request(http.MethodPatch, path, "alice", tt.body))
 		if res.StatusCode != http.StatusOK || body != specJSON+"\n" || !reflect.DeepEqual(f.patched, []domain.ModuleLinkPatch{tt.patch}) ||
 			!slices.Equal(f.calls, []string{"update " + aliceID.String() + " " + specID.String()}) {
 			t.Errorf("PATCH %s = %d %s, the use case got %q %+v; want 200, %+v", tt.body, res.StatusCode, body, f.calls, f.patched, tt.patch)
 		}
 	}
 	f := &fakeLinks{}
-	if res, body := do(t, linkServer(t, f), request(http.MethodDelete, path, "alice", "")); res.StatusCode != http.StatusNoContent || body != "" ||
+	if res, body := apitest.Do(t, linkServer(t, f), apitest.Request(http.MethodDelete, path, "alice", "")); res.StatusCode != http.StatusNoContent || body != "" ||
 		!slices.Equal(f.calls, []string{"delete " + aliceID.String() + " " + specID.String()}) {
 		t.Errorf("DELETE = %d %s, calls %q; want 204", res.StatusCode, body, f.calls)
 	}
@@ -198,7 +199,7 @@ func TestModuleLinkBodiesHeldToTheirStructure(t *testing.T) {
 		{http.MethodPatch, "/api/v0/module-links/" + specID.String(), `{"module_id":"` + billingID.String() + `"}`},
 		{http.MethodPatch, "/api/v0/module-links/" + specID.String(), `{"title":[]}`},
 	} {
-		res, got := do(t, h, request(tt.method, tt.path, "alice", tt.body))
+		res, got := apitest.Do(t, h, apitest.Request(tt.method, tt.path, "alice", tt.body))
 		var problem struct{ Code string }
 		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
 			t.Errorf("%s %s = %d %s, want 400 bad_request", tt.method, tt.body, res.StatusCode, got)
@@ -242,7 +243,7 @@ func TestModuleLinkRefusals(t *testing.T) {
 	} {
 		for _, name := range tt.refusals {
 			r := refusals[name]
-			res, body := do(t, linkServer(t, &fakeLinks{err: r.err}), request(tt.method, tt.path, "alice", tt.body))
+			res, body := apitest.Do(t, linkServer(t, &fakeLinks{err: r.err}), apitest.Request(tt.method, tt.path, "alice", tt.body))
 			if res.StatusCode != r.status || body != r.want+"\n" || r.want == busy && res.Header.Get("Retry-After") != "1" {
 				t.Errorf("%s %s, %s = %d %s; want %d %s", tt.method, tt.path, name, res.StatusCode, body, r.status, r.want)
 			}

@@ -7,6 +7,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -21,7 +22,7 @@ func TestGetIssueByIdentifier(t *testing.T) {
 		{"/api/v0/workspaces/acme/issues/i%C5%9F-7", "acme", "iş-7"},
 	} {
 		get := &fakeGetByIdentifier{answer: webSeven}
-		res, body := do(t, newServer(t, httpadapter.UseCases{GetIssueByIdentifier: get}), request(http.MethodGet, tt.path, "alice", ""))
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{GetIssueByIdentifier: get}), apitest.Request(http.MethodGet, tt.path, "alice", ""))
 		if res.StatusCode != http.StatusOK || body != webSevenDetailJSON+"\n" {
 			t.Errorf("GET %s = %d %s, want 200 %s", tt.path, res.StatusCode, body, webSevenDetailJSON)
 		}
@@ -49,7 +50,7 @@ func TestGetIssueByIdentifierRefusals(t *testing.T) {
 			`{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	} {
 		h := newServer(t, httpadapter.UseCases{GetIssueByIdentifier: &fakeGetByIdentifier{err: tt.err}})
-		res, body := do(t, h, request(http.MethodGet, "/api/v0/workspaces/acme/issues/WEB-7", "alice", ""))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/acme/issues/WEB-7", "alice", ""))
 		if res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("%s: GET = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
 		}

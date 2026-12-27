@@ -12,6 +12,7 @@ import (
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -54,7 +55,7 @@ func TestWorkspaceIssueListEnvelope(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := &fakeWorkspaceList{page: tt.page}
-			res, body := do(t, newServer(t, httpadapter.UseCases{ListWorkspaceIssues: f}), request(http.MethodGet, workspaceListPath, "alice", ""))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListWorkspaceIssues: f}), apitest.Request(http.MethodGet, workspaceListPath, "alice", ""))
 			var got, want any
 			if json.Unmarshal([]byte(body), &got) != nil || json.Unmarshal([]byte(tt.want), &want) != nil || !reflect.DeepEqual(got, want) || res.StatusCode != 200 || f.actor != aliceID || f.slug != "acme" {
 				t.Fatal(res.StatusCode, body, tt.want)
@@ -70,8 +71,8 @@ func TestWorkspaceIssueListQueryBoundary(t *testing.T) {
 	check := func(t *testing.T, query, token string, status int, field, code string) {
 		t.Helper()
 		f := &fakeWorkspaceList{}
-		req := request(http.MethodGet, workspaceListPath+"?"+query, token, "")
-		res, body := do(t, newServer(t, httpadapter.UseCases{ListWorkspaceIssues: f}), req)
+		req := apitest.Request(http.MethodGet, workspaceListPath+"?"+query, token, "")
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListWorkspaceIssues: f}), req)
 		var p struct {
 			Code   string
 			Errors []shared.FieldError
@@ -102,7 +103,7 @@ func TestWorkspaceIssueListQueryBoundary(t *testing.T) {
 	raw := "assignee_id=me,none&created_by_id=me&subscriber_id=me&mention_id=" + aliceID.String() + "&project_id=" + webID.String() + "," + acmeID.String() +
 		"&state_group=started&start_date=2026-10-01..&start_date=..2026-10-20&target_date=none&order_by=-priority&limit=2"
 	f := &fakeWorkspaceList{}
-	res, body := do(t, newServer(t, httpadapter.UseCases{ListWorkspaceIssues: f}), request(http.MethodGet, workspaceListPath+"?"+raw, "alice", ""))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListWorkspaceIssues: f}), apitest.Request(http.MethodGet, workspaceListPath+"?"+raw, "alice", ""))
 	parsed, _ := url.ParseQuery(raw)
 	if res.StatusCode != 200 || !reflect.DeepEqual(f.raw, map[string][]string(parsed)) {
 		t.Fatal(res.StatusCode, body, f.raw)
@@ -117,7 +118,7 @@ func TestListWorkspaceIssuesHTTPRefusals(t *testing.T) {
 		status int
 	}{{domain.ErrWorkspaceNotFound, 404}, {shared.Invalid(shared.FieldError{Field: "priority", Code: "not_allowed", Message: "is not allowed for this list"}), 422}, {errGone, 500}} {
 		f := &fakeWorkspaceList{err: tt.err}
-		res, body := do(t, newServer(t, httpadapter.UseCases{ListWorkspaceIssues: f}), request(http.MethodGet, workspaceListPath, "alice", ""))
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListWorkspaceIssues: f}), apitest.Request(http.MethodGet, workspaceListPath, "alice", ""))
 		if res.StatusCode != tt.status {
 			t.Fatal(res.StatusCode, body)
 		}

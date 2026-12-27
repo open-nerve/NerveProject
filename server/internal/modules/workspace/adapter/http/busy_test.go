@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -13,9 +14,11 @@ import (
 // sent again after Retry-After.
 func TestABusyOperationAsksToBeSentAgain(t *testing.T) {
 	busy := shared.ServerBusy(time.Second)
-	h := newServer(t, fakes{create: &fakeCreate{err: busy}, update: &fakeUpdate{err: busy},
-		del: &fakeDelete{err: busy}, leave: &fakeLeave{err: busy}, role: &fakeUpdateMember{err: busy},
-		remove: &fakeRemoveMember{err: busy}, prefs: &fakePrefs{err: busy}, invitations: &fakeInvitations{err: busy}})
+	uc := invitationsOf(&fakeInvitations{err: busy})
+	uc.CreateWorkspace, uc.UpdateWorkspace, uc.DeleteWorkspace = &fakeCreate{err: busy}, &fakeUpdate{err: busy}, &fakeDelete{err: busy}
+	uc.Leave, uc.UpdateMember, uc.RemoveMember = &fakeLeave{err: busy}, &fakeUpdateMember{err: busy}, &fakeRemoveMember{err: busy}
+	uc.UpdatePreferences = fakeUpdatePrefs{&fakePrefs{err: busy}}
+	h := newServer(t, uc)
 	const acme, want = "/api/v0/workspaces/acme",
 		`{"status":503,"code":"server_busy","title":"Service Unavailable","detail":"The server is busy; retry shortly."}`
 	member := "/api/v0/workspace-members/" + bobMember.ID.String()
@@ -34,7 +37,7 @@ func TestABusyOperationAsksToBeSentAgain(t *testing.T) {
 		{http.MethodPost, invitation + "/accept", `{"token":"` + carolInvited.Token + `"}`},
 		{http.MethodPost, invitation + "/decline", `{"token":"` + carolInvited.Token + `"}`},
 	} {
-		res, body := do(t, h, request(op.method, op.path, "alice", op.body))
+		res, body := apitest.Do(t, h, apitest.Request(op.method, op.path, "alice", op.body))
 		if res.StatusCode != http.StatusServiceUnavailable || body != want+"\n" || res.Header.Get("Retry-After") != "1" {
 			t.Errorf("%s %s = %d %s, Retry-After %q; want 503 %s, Retry-After 1", op.method, op.path, res.StatusCode, body, res.Header.Get("Retry-After"), want)
 		}

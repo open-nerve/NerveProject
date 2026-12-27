@@ -3,11 +3,8 @@ package httpadapter_test
 import (
 	"context"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -18,6 +15,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/ratelimit"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // Every problem code the module's operations declare must be answered by a
@@ -30,50 +28,8 @@ var (
 	created = time.Date(2026, 9, 29, 10, 0, 0, 123456000, time.UTC)
 )
 
-// fakeAuth accepts the tokens "alice" and "bob" as those accounts.
-type fakeAuth struct{}
-
-func (fakeAuth) Authenticate(ctx context.Context, token string) (context.Context, string, error) {
-	switch token {
-	case "alice":
-		return shared.WithActor(ctx, shared.Actor{UserID: aliceID, SessionID: uuid.NewV7()}), "session:alice", nil
-	case "bob":
-		return shared.WithActor(ctx, shared.Actor{UserID: bobID, SessionID: uuid.NewV7()}), "session:bob", nil
-	}
-	return nil, "", shared.Unauthenticated()
-}
-
-// caller is the account the context's actor is, by name.
-func caller(ctx context.Context) string {
-	actor, err := shared.RequireActor(ctx)
-	switch {
-	case err != nil:
-		return "nobody"
-	case actor.UserID == aliceID:
-		return "alice"
-	case actor.UserID == bobID:
-		return "bob"
-	}
-	return "someone else"
-}
-
-// fakes are the use cases behind a test server: each records who called it
-// with what, and answers what it is given.
-type fakes struct {
-	list   *fakeList
-	create *fakeCreate
-	get    *fakeGet
-	update *fakeUpdate
-	del    *fakeDelete
-	leave  *fakeLeave
-	member *fakeMembers
-	role   *fakeUpdateMember
-	remove *fakeRemoveMember
-	check  *fakeCheck
-	prefs  *fakePrefs
-	// invitations are the invitations' use cases (invitations_test.go).
-	invitations *fakeInvitations
-}
+// accounts are the callers, each by his name as the token.
+var accounts = sharedtest.Accounts{"alice": aliceID, "bob": bobID}
 
 type fakeList struct {
 	calls []string
@@ -81,8 +37,8 @@ type fakeList struct {
 }
 
 func (f *fakeList) Execute(ctx context.Context) ([]domain.Workspace, error) {
-	f.calls = append(f.calls, caller(ctx))
-	return f.lists[caller(ctx)], nil
+	f.calls = append(f.calls, accounts.Caller(ctx))
+	return f.lists[accounts.Caller(ctx)], nil
 }
 
 type fakeCreate struct {
@@ -93,7 +49,7 @@ type fakeCreate struct {
 }
 
 func (f *fakeCreate) Execute(ctx context.Context, w domain.NewWorkspace) (domain.Workspace, error) {
-	f.callers = append(f.callers, caller(ctx))
+	f.callers = append(f.callers, accounts.Caller(ctx))
 	f.got = append(f.got, w)
 	return f.answer, f.err
 }
@@ -104,7 +60,7 @@ type fakeGet struct {
 }
 
 func (f *fakeGet) Execute(ctx context.Context, slug string) (domain.Workspace, error) {
-	key := caller(ctx) + " " + slug
+	key := accounts.Caller(ctx) + " " + slug
 	f.calls = append(f.calls, key)
 	w, ok := f.workspaces[key]
 	if !ok {
@@ -121,7 +77,7 @@ type fakeUpdate struct {
 }
 
 func (f *fakeUpdate) Execute(ctx context.Context, slug string, p domain.WorkspacePatch) (domain.Workspace, error) {
-	f.calls = append(f.calls, caller(ctx)+" "+slug)
+	f.calls = append(f.calls, accounts.Caller(ctx)+" "+slug)
 	f.got = append(f.got, p)
 	return f.answer, f.err
 }
@@ -132,7 +88,7 @@ type fakeDelete struct {
 }
 
 func (f *fakeDelete) Execute(ctx context.Context, slug string) error {
-	f.calls = append(f.calls, caller(ctx)+" "+slug)
+	f.calls = append(f.calls, accounts.Caller(ctx)+" "+slug)
 	return f.err
 }
 
@@ -142,7 +98,7 @@ type fakeLeave struct {
 }
 
 func (f *fakeLeave) Execute(ctx context.Context, slug string) error {
-	f.calls = append(f.calls, caller(ctx)+" "+slug)
+	f.calls = append(f.calls, accounts.Caller(ctx)+" "+slug)
 	return f.err
 }
 
@@ -153,7 +109,7 @@ type fakeMembers struct {
 }
 
 func (f *fakeMembers) Execute(ctx context.Context, slug string) ([]domain.Member, error) {
-	f.calls = append(f.calls, caller(ctx)+" "+slug)
+	f.calls = append(f.calls, accounts.Caller(ctx)+" "+slug)
 	return f.lists[slug], f.err
 }
 
@@ -164,7 +120,7 @@ type fakeUpdateMember struct {
 }
 
 func (f *fakeUpdateMember) Execute(ctx context.Context, id uuid.UUID, role shared.Role) (domain.Member, error) {
-	f.calls = append(f.calls, fmt.Sprintf("%s %s %d", caller(ctx), id, role))
+	f.calls = append(f.calls, fmt.Sprintf("%s %s %d", accounts.Caller(ctx), id, role))
 	return f.answer, f.err
 }
 
@@ -174,7 +130,7 @@ type fakeRemoveMember struct {
 }
 
 func (f *fakeRemoveMember) Execute(ctx context.Context, id uuid.UUID) error {
-	f.calls = append(f.calls, caller(ctx)+" "+id.String())
+	f.calls = append(f.calls, accounts.Caller(ctx)+" "+id.String())
 	return f.err
 }
 
@@ -190,16 +146,21 @@ type fakePrefs struct {
 type fakeGetPrefs struct{ *fakePrefs }
 
 func (f fakeGetPrefs) Execute(ctx context.Context, slug string) (domain.Preferences, error) {
-	f.calls = append(f.calls, "GET "+caller(ctx)+" "+slug)
+	f.calls = append(f.calls, "GET "+accounts.Caller(ctx)+" "+slug)
 	return f.answer, f.err
 }
 
 type fakeUpdatePrefs struct{ *fakePrefs }
 
 func (f fakeUpdatePrefs) Execute(ctx context.Context, slug string, p domain.PreferencesPatch) (domain.Preferences, error) {
-	f.calls = append(f.calls, "PATCH "+caller(ctx)+" "+slug)
+	f.calls = append(f.calls, "PATCH "+accounts.Caller(ctx)+" "+slug)
 	f.patches = append(f.patches, p)
 	return f.answer, f.err
+}
+
+// preferencesOf is both of the preferences' use cases, f.
+func preferencesOf(f *fakePrefs) httpadapter.UseCases {
+	return httpadapter.UseCases{GetPreferences: fakeGetPrefs{f}, UpdatePreferences: fakeUpdatePrefs{f}}
 }
 
 type fakeCheck struct {
@@ -208,19 +169,19 @@ type fakeCheck struct {
 }
 
 func (f *fakeCheck) Execute(ctx context.Context, slug string) (domain.SlugReason, error) {
-	f.calls = append(f.calls, caller(ctx)+" "+slug)
+	f.calls = append(f.calls, accounts.Caller(ctx)+" "+slug)
 	return f.reasons[slug], nil
 }
 
 // newServer serves the module with f; a fake left nil is an idle one.
-func newServer(t *testing.T, f fakes) http.Handler {
+func newServer(t *testing.T, uc httpadapter.UseCases) http.Handler {
 	t.Helper()
 	logger := slog.New(slog.DiscardHandler)
 	router := httpserver.NewRouter(logger)
 	limit := ratelimit.New(time.Now).Bucket("test", ratelimit.Rate{PerMinute: 600, Burst: 100})
 	api, err := httpserver.NewAPI(httpserver.APIConfig{
 		Logger:           logger,
-		Authenticator:    fakeAuth{},
+		Authenticator:    accounts,
 		PublicOperations: httpadapter.PublicOperations(),
 		MaxBodyBytes:     1024,
 		RequestTimeout:   5 * time.Second,
@@ -232,78 +193,6 @@ func newServer(t *testing.T, f fakes) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.list == nil {
-		f.list = &fakeList{}
-	}
-	if f.create == nil {
-		f.create = &fakeCreate{}
-	}
-	if f.get == nil {
-		f.get = &fakeGet{}
-	}
-	if f.update == nil {
-		f.update = &fakeUpdate{}
-	}
-	if f.del == nil {
-		f.del = &fakeDelete{}
-	}
-	if f.leave == nil {
-		f.leave = &fakeLeave{}
-	}
-	if f.member == nil {
-		f.member = &fakeMembers{}
-	}
-	if f.role == nil {
-		f.role = &fakeUpdateMember{}
-	}
-	if f.remove == nil {
-		f.remove = &fakeRemoveMember{}
-	}
-	if f.check == nil {
-		f.check = &fakeCheck{}
-	}
-	if f.prefs == nil {
-		f.prefs = &fakePrefs{}
-	}
-	if f.invitations == nil {
-		f.invitations = &fakeInvitations{}
-	}
-	httpadapter.Register(router, api, httpadapter.UseCases{
-		ListWorkspaces: f.list, CreateWorkspace: f.create, GetWorkspace: f.get, UpdateWorkspace: f.update, DeleteWorkspace: f.del, Leave: f.leave,
-		CheckSlug:   f.check,
-		ListMembers: f.member, UpdateMember: f.role, RemoveMember: f.remove, GetPreferences: fakeGetPrefs{f.prefs},
-		UpdatePreferences: fakeUpdatePrefs{f.prefs},
-		ListInvitations:   fakeListInvitations{f.invitations}, CreateInvitations: fakeCreateInvitations{f.invitations},
-		GetInvitation: fakeGetInvitation{f.invitations}, UpdateInvitation: fakeUpdateInvitation{f.invitations},
-		DeleteInvitation: fakeDeleteInvitation{f.invitations}, AcceptInvitation: fakeAcceptInvitation{f.invitations},
-		DeclineInvitation: fakeDeclineInvitation{f.invitations},
-	})
+	httpadapter.Register(router, api, uc)
 	return router
-}
-
-// do serves req and checks the answer against the contract.
-func do(t *testing.T, h http.Handler, req *http.Request) (*http.Response, string) {
-	t.Helper()
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	res := rec.Result()
-	apitest.Load(t).CheckResponse(t, req, res)
-	body, _ := io.ReadAll(res.Body)
-	return res, string(body)
-}
-
-// request is a request with token as its bearer and body as JSON, if any.
-func request(method, path, token, body string) *http.Request {
-	var r io.Reader
-	if body != "" {
-		r = strings.NewReader(body)
-	}
-	req := httptest.NewRequest(method, path, r)
-	if body != "" {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-	return req
 }

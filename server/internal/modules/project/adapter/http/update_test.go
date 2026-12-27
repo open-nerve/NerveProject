@@ -6,7 +6,9 @@ import (
 	"slices"
 	"testing"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -16,7 +18,7 @@ import (
 // The answer is 200 with the project the use case answers.
 func TestUpdateProjectPassesThePatch(t *testing.T) {
 	update := &fakeUpdate{answer: web}
-	h := newServer(t, fakes{update: update})
+	h := newServer(t, httpadapter.UseCases{UpdateProject: update})
 	path := "/api/v0/projects/" + webID.String()
 	for _, tt := range []struct {
 		token, body string
@@ -28,7 +30,7 @@ func TestUpdateProjectPassesThePatch(t *testing.T) {
 		{"bob", `{"project_lead_id":null,"default_assignee_id":"0199a2b4-0000-7000-8000-000000000001"}`},
 		{"bob", `{"cycle_view":false,"intake_view":true,"guest_view_all_features":true}`},
 	} {
-		if res, body := do(t, h, request(http.MethodPatch, path, tt.token, tt.body)); res.StatusCode != http.StatusOK || body != webJSON+"\n" {
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, tt.token, tt.body)); res.StatusCode != http.StatusOK || body != webJSON+"\n" {
 			t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, webJSON)
 		}
 	}
@@ -54,11 +56,11 @@ func TestUpdateProjectPassesThePatch(t *testing.T) {
 // before the use case.
 func TestUpdateProjectHoldsTheBodyToItsStructure(t *testing.T) {
 	update := &fakeUpdate{answer: web}
-	h := newServer(t, fakes{update: update})
+	h := newServer(t, httpadapter.UseCases{UpdateProject: update})
 	for _, body := range []string{`{"archived_at":null}`, `{"workspace_id":"0199a2b4-0000-7000-8000-00000000000a"}`, `{"member_role":20}`,
 		`{"id":"0199a2b4-0000-7000-8000-0000000000a1"}`, `{"name":null}`, `{"archive_in":"3"}`, `{"project_lead_id":"bob"}`,
 		`{"logo_props":{"shape":"round"}}`, `[]`} {
-		if res, got := do(t, h, request(http.MethodPatch, "/api/v0/projects/"+webID.String(), "alice", body)); res.StatusCode != http.StatusBadRequest {
+		if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/projects/"+webID.String(), "alice", body)); res.StatusCode != http.StatusBadRequest {
 			t.Errorf("PATCH %s = %d %s, want 400", body, res.StatusCode, got)
 		}
 	}
@@ -88,8 +90,8 @@ func TestUpdateProjectRefusals(t *testing.T) {
 		{"a taken name", domain.ErrNameTaken, http.StatusConflict, nameTakenJSON},
 	}
 	for _, tt := range tests {
-		h := newServer(t, fakes{update: &fakeUpdate{err: tt.err}})
-		res, body := do(t, h, request(http.MethodPatch, "/api/v0/projects/"+webID.String(), "alice", `{"name":"Site"}`))
+		h := newServer(t, httpadapter.UseCases{UpdateProject: &fakeUpdate{err: tt.err}})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/projects/"+webID.String(), "alice", `{"name":"Site"}`))
 		if res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("%s: PATCH = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
 		}

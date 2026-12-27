@@ -10,6 +10,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -37,7 +38,7 @@ func TestSubscribeAndUnsubscribeIssue(t *testing.T) {
 	for _, path := range subscriptionPaths {
 		subscribe, unsubscribe := &fakeSubscription{}, &fakeSubscription{}
 		h := newServer(t, httpadapter.UseCases{SubscribeIssue: subscribe, UnsubscribeIssue: unsubscribe})
-		res, body := do(t, h, request(http.MethodPost, "/api/v0/issues/"+webSeven.ID.String()+path, "alice", ""))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/issues/"+webSeven.ID.String()+path, "alice", ""))
 		if res.StatusCode != http.StatusNoContent || body != "" {
 			t.Errorf("POST %s = %d %q, want 204 without a body", path, res.StatusCode, body)
 		}
@@ -71,7 +72,7 @@ func TestSubscriptionRefusals(t *testing.T) {
 		for _, path := range subscriptionPaths {
 			uc := &fakeSubscription{err: tt.err}
 			h := newServer(t, httpadapter.UseCases{SubscribeIssue: uc, UnsubscribeIssue: uc})
-			res, body := do(t, h, request(http.MethodPost, "/api/v0/issues/"+webSeven.ID.String()+path, "alice", ""))
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/issues/"+webSeven.ID.String()+path, "alice", ""))
 			if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
 				t.Errorf("%s: POST %s = %d %s, Retry-After %q; want %d %s", tt.name, path, res.StatusCode, body, res.Header.Get("Retry-After"),
 					tt.status, tt.want)
@@ -86,10 +87,10 @@ func TestSubscriptionBinding(t *testing.T) {
 	for _, path := range subscriptionPaths {
 		uc := &fakeSubscription{}
 		h := newServer(t, httpadapter.UseCases{SubscribeIssue: uc, UnsubscribeIssue: uc})
-		if res, body := do(t, h, request(http.MethodPost, "/api/v0/issues/"+webSeven.ID.String()+path, "", "")); res.StatusCode != http.StatusUnauthorized {
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/issues/"+webSeven.ID.String()+path, "", "")); res.StatusCode != http.StatusUnauthorized {
 			t.Errorf("POST %s without a token = %d %s, want 401", path, res.StatusCode, body)
 		}
-		if res, body := do(t, h, request(http.MethodPost, "/api/v0/issues/not-a-uuid"+path, "alice", "")); res.StatusCode != http.StatusBadRequest {
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/issues/not-a-uuid"+path, "alice", "")); res.StatusCode != http.StatusBadRequest {
 			t.Errorf("POST %s of no id = %d %s, want 400", path, res.StatusCode, body)
 		}
 		if len(uc.calls) != 0 {

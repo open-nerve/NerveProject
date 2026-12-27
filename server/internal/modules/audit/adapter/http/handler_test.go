@@ -23,6 +23,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/ratelimit"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // Every problem code the module's operation declares must be answered by a
@@ -35,18 +36,11 @@ var (
 	logged  = time.Date(2026, 12, 8, 10, 0, 0, 123456000, time.UTC)
 )
 
+// accounts are the callers, each by his name as the token.
+var accounts = sharedtest.Accounts{"alice": aliceID}
+
 // callsPath is listApiCalls's path.
 const callsPath = "/api/v0/me/api-calls"
-
-// fakeAuth accepts the token "alice" as a session of her account.
-type fakeAuth struct{}
-
-func (fakeAuth) Authenticate(ctx context.Context, token string) (context.Context, string, error) {
-	if token == "alice" {
-		return shared.WithActor(ctx, shared.Actor{UserID: aliceID, SessionID: uuid.NewV7()}), "session:alice", nil
-	}
-	return nil, "", shared.Unauthenticated()
-}
 
 // newServer serves the module's API over uc, as bootstrap mounts it.
 func newServer(t *testing.T, uc httpadapter.ListCallsUseCase) http.Handler {
@@ -55,7 +49,7 @@ func newServer(t *testing.T, uc httpadapter.ListCallsUseCase) http.Handler {
 	router := httpserver.NewRouter(logger)
 	limit := ratelimit.New(time.Now).Bucket("test", ratelimit.Rate{PerMinute: 600, Burst: 100})
 	api, err := httpserver.NewAPI(httpserver.APIConfig{
-		Logger: logger, Authenticator: fakeAuth{}, MaxBodyBytes: 4096, RequestTimeout: 5 * time.Second, IPv6PrefixLen: 64,
+		Logger: logger, Authenticator: accounts, MaxBodyBytes: 4096, RequestTimeout: 5 * time.Second, IPv6PrefixLen: 64,
 		Anonymous: limit, Authenticated: limit, AuthFailure: limit,
 	})
 	if err != nil {

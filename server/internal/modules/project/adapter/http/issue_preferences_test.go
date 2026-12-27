@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -23,13 +24,13 @@ func TestIssuePreferencesHTTPValues(t *testing.T) {
 	p.DisplayProperties.AttachmentCount = false
 	p.DisplayProperties.Modules = false
 	prefs := &fakePreferences{answer: p}
-	h := newServer(t, fakes{prefs: prefs})
+	h := newServer(t, preferencesOf(prefs))
 	path := "/api/v0/me/projects/" + webID.String() + "/preferences"
 	display := `{"layout":"calendar","group_by":null,"sub_group_by":null,"order_by":"name","sub_issue":false,"show_empty_groups":false,"calendar":{"layout":"week","show_weekends":true}}`
 	properties := `{"assignee":false,"start_date":true,"due_date":false,"labels":true,"key":false,"priority":true,"state":false,"sub_issue_count":true,"link":false,"attachment_count":true,"created_on":true,"updated_on":false,"cycle":false,"modules":true}`
 	body := `{"filters":{"state_id":["bad-uuid"],"state_group":["future"],"priority":["future"],"label_id":[],"assignee_id":["me"],"created_by_id":["me"],"mention_id":["me"],"subscriber_id":["me"],"start_date":["bad-date"],"target_date":["none"],"cycle_id":["none"],"module_id":["bad-uuid","none"]},"display_filters":` + display + `,"display_properties":` + properties + `}`
 	for _, b := range []string{body, `{"filters":{}}`, `{}`} {
-		res, answer := do(t, h, request(http.MethodPatch, path, "bob", b))
+		res, answer := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "bob", b))
 		if res.StatusCode != 200 {
 			t.Fatalf("%s: %d %s", b, res.StatusCode, answer)
 		}
@@ -64,7 +65,7 @@ func TestIssuePreferencesHTTPValues(t *testing.T) {
 
 func TestIssuePreferencesHTTPStructure(t *testing.T) {
 	prefs := &fakePreferences{answer: domain.DefaultPreferences()}
-	h := newServer(t, fakes{prefs: prefs})
+	h := newServer(t, preferencesOf(prefs))
 	path := "/api/v0/me/projects/" + webID.String() + "/preferences"
 	bad := []string{}
 	for _, key := range []string{"filters", "display_filters", "display_properties"} {
@@ -113,7 +114,7 @@ func TestIssuePreferencesHTTPStructure(t *testing.T) {
 		bad = append(bad, string(b))
 	}
 	for _, body := range bad {
-		res, answer := do(t, h, request(http.MethodPatch, path, "bob", body))
+		res, answer := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "bob", body))
 		if res.StatusCode != 400 {
 			t.Errorf("%s = %d %s", body, res.StatusCode, answer)
 		}

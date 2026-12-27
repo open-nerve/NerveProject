@@ -12,6 +12,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -92,7 +93,7 @@ func TestCreateModule(t *testing.T) {
 			Status: &done}, auth, authJSON},
 	} {
 		create := &fakeCreateModule{answer: tt.answer}
-		res, body := do(t, newServer(t, httpadapter.UseCases{CreateModule: create}), request(http.MethodPost, path, "alice", tt.body))
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateModule: create}), apitest.Request(http.MethodPost, path, "alice", tt.body))
 		if res.StatusCode != http.StatusCreated || body != tt.want+"\n" {
 			t.Errorf("POST %s = %d %s, want 201 %s", tt.body, res.StatusCode, body, tt.want)
 		}
@@ -116,7 +117,7 @@ func TestCreateModuleHoldsTheBodyToItsStructure(t *testing.T) {
 		`{"name":"A","target_date":null}`, `{"name":"A","status":null}`, `{"name":"A","member_ids":null}`, `{"name":"A","status":1}`,
 		`{"name":"A","lead_id":"bob"}`, `{"name":"A","member_ids":["bob"]}`, `{"name":"A","member_ids":"` + bobID.String() + `"}`,
 		`{"name":"A","start_date":"2026-02-30"}`, `{"name":"A","target_date":"2026-11-13T00:00:00Z"}`} {
-		res, got := do(t, h, request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/modules", "alice", body))
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/modules", "alice", body))
 		var problem struct{ Code string }
 		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
 			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
@@ -154,7 +155,7 @@ func TestCreateModuleRefusals(t *testing.T) {
 		{"a failure", errGone, http.StatusInternalServerError, `{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	} {
 		h := newServer(t, httpadapter.UseCases{CreateModule: &fakeCreateModule{err: tt.err}})
-		res, body := do(t, h, request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/modules", "alice", `{"name":"A"}`))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/modules", "alice", `{"name":"A"}`))
 		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
 			t.Errorf("%s: POST = %d %s, Retry-After %q; want %d %s", tt.name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status,
 				tt.want)

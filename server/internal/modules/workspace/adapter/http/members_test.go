@@ -8,7 +8,9 @@ import (
 	"testing"
 	"uuid"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/workspace/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -40,9 +42,9 @@ const (
 // answers the membership; the role is the use case's to check.
 func TestUpdateWorkspaceMember(t *testing.T) {
 	role := &fakeUpdateMember{answer: aliceMember}
-	h := newServer(t, fakes{role: role})
+	h := newServer(t, httpadapter.UseCases{UpdateMember: role})
 	for _, body := range []string{`{"role":20}`, `{"role":10}`} {
-		res, got := do(t, h, request(http.MethodPatch, "/api/v0/workspace-members/"+aliceMember.ID.String(), "bob", body))
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/workspace-members/"+aliceMember.ID.String(), "bob", body))
 		if res.StatusCode != http.StatusOK || got != aliceMemberJSON+"\n" {
 			t.Errorf("PATCH %s = %d %s, want 200 %s", body, res.StatusCode, got, aliceMemberJSON)
 		}
@@ -72,14 +74,14 @@ func TestUpdateWorkspaceMemberRefusals(t *testing.T) {
 	}
 	path := "/api/v0/workspace-members/" + bobMember.ID.String()
 	for _, tt := range tests {
-		h := newServer(t, fakes{role: &fakeUpdateMember{err: tt.err}})
-		if res, body := do(t, h, request(http.MethodPatch, path, "alice", `{"role":5}`)); res.StatusCode != tt.status || body != tt.want+"\n" {
+		h := newServer(t, httpadapter.UseCases{UpdateMember: &fakeUpdateMember{err: tt.err}})
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "alice", `{"role":5}`)); res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("PATCH refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
 		}
 	}
 	role := &fakeUpdateMember{}
-	h := newServer(t, fakes{role: role})
-	if res, _ := do(t, h, request(http.MethodPatch, path, "alice", `{}`)); res.StatusCode != http.StatusBadRequest || len(role.calls) != 0 {
+	h := newServer(t, httpadapter.UseCases{UpdateMember: role})
+	if res, _ := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "alice", `{}`)); res.StatusCode != http.StatusBadRequest || len(role.calls) != 0 {
 		t.Errorf("PATCH without a role = %d, calls %q; want 400 and no call", res.StatusCode, role.calls)
 	}
 }
@@ -89,12 +91,12 @@ func TestUpdateWorkspaceMemberRefusals(t *testing.T) {
 // be signed for it, one null, an ended membership as it is.
 func TestListWorkspaceMembers(t *testing.T) {
 	members := &fakeMembers{lists: map[string][]domain.Member{"acme": {aliceMember, bobMember}}}
-	h := newServer(t, fakes{member: members})
+	h := newServer(t, httpadapter.UseCases{ListMembers: members})
 	for _, tt := range []struct{ token, slug, want string }{
 		{"alice", "acme", `{"data":[` + aliceMemberJSON + `,` + bobMemberJSON + `]}`},
 		{"bob", "beta", `{"data":[]}`},
 	} {
-		res, body := do(t, h, request(http.MethodGet, "/api/v0/workspaces/"+tt.slug+"/members", tt.token, ""))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/"+tt.slug+"/members", tt.token, ""))
 		if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
 			t.Errorf("%s GET %s's members = %d %s, want 200 %s", tt.token, tt.slug, res.StatusCode, body, tt.want)
 		}
@@ -102,8 +104,8 @@ func TestListWorkspaceMembers(t *testing.T) {
 	if want := []string{"alice acme", "bob beta"}; !slices.Equal(members.calls, want) {
 		t.Errorf("calls = %q, want %q", members.calls, want)
 	}
-	h = newServer(t, fakes{member: &fakeMembers{err: domain.ErrNotFound}})
-	res, body := do(t, h, request(http.MethodGet, "/api/v0/workspaces/acme/members", "bob", ""))
+	h = newServer(t, httpadapter.UseCases{ListMembers: &fakeMembers{err: domain.ErrNotFound}})
+	res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/workspaces/acme/members", "bob", ""))
 	if want := `{"status":404,"code":"workspace.not_found","title":"Not Found","detail":"The workspace does not exist, or you are not a member of it."}`; res.StatusCode != http.StatusNotFound || body != want+"\n" {
 		t.Errorf("GET refused = %d %s, want 404 %s", res.StatusCode, body, want)
 	}
@@ -113,9 +115,9 @@ func TestListWorkspaceMembers(t *testing.T) {
 // with no body.
 func TestRemoveWorkspaceMember(t *testing.T) {
 	remove := &fakeRemoveMember{}
-	h := newServer(t, fakes{remove: remove})
+	h := newServer(t, httpadapter.UseCases{RemoveMember: remove})
 	for _, token := range []string{"alice", "bob"} {
-		if res, body := do(t, h, request(http.MethodDelete, "/api/v0/workspace-members/"+bobMember.ID.String(), token, "")); res.StatusCode != http.StatusNoContent ||
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, "/api/v0/workspace-members/"+bobMember.ID.String(), token, "")); res.StatusCode != http.StatusNoContent ||
 			body != "" {
 			t.Errorf("%s's DELETE = %d %q, want 204 and no body", token, res.StatusCode, body)
 		}
@@ -153,15 +155,15 @@ func TestRemoveWorkspaceMemberRefusals(t *testing.T) {
 			`{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	}
 	for _, tt := range tests {
-		h := newServer(t, fakes{remove: &fakeRemoveMember{err: tt.err}})
-		res, body := do(t, h, request(http.MethodDelete, "/api/v0/workspace-members/"+bobMember.ID.String(), "alice", ""))
+		h := newServer(t, httpadapter.UseCases{RemoveMember: &fakeRemoveMember{err: tt.err}})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, "/api/v0/workspace-members/"+bobMember.ID.String(), "alice", ""))
 		if res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("DELETE refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
 		}
 	}
 	remove := &fakeRemoveMember{}
-	h := newServer(t, fakes{remove: remove})
-	if res, _ := do(t, h, request(http.MethodDelete, "/api/v0/workspace-members/not-a-uuid", "alice", "")); res.StatusCode != http.StatusBadRequest ||
+	h := newServer(t, httpadapter.UseCases{RemoveMember: remove})
+	if res, _ := apitest.Do(t, h, apitest.Request(http.MethodDelete, "/api/v0/workspace-members/not-a-uuid", "alice", "")); res.StatusCode != http.StatusBadRequest ||
 		len(remove.calls) != 0 {
 		t.Errorf("DELETE of no membership id = %d, calls %q; want 400 and no call", res.StatusCode, remove.calls)
 	}
@@ -171,9 +173,9 @@ func TestRemoveWorkspaceMemberRefusals(t *testing.T) {
 // path and answers 204 with no body.
 func TestLeaveWorkspace(t *testing.T) {
 	leave := &fakeLeave{}
-	h := newServer(t, fakes{leave: leave})
+	h := newServer(t, httpadapter.UseCases{Leave: leave})
 	for _, tt := range []struct{ token, slug string }{{"alice", "acme"}, {"bob", "beta"}} {
-		if res, body := do(t, h, request(http.MethodPost, "/api/v0/workspaces/"+tt.slug+"/leave", tt.token, "")); res.StatusCode != http.StatusNoContent ||
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces/"+tt.slug+"/leave", tt.token, "")); res.StatusCode != http.StatusNoContent ||
 			body != "" {
 			t.Errorf("%s's leaving %s = %d %q, want 204 and no body", tt.token, tt.slug, res.StatusCode, body)
 		}
@@ -211,8 +213,8 @@ func TestLeaveWorkspaceRefusals(t *testing.T) {
 			`{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	}
 	for _, tt := range tests {
-		h := newServer(t, fakes{leave: &fakeLeave{err: tt.err}})
-		res, body := do(t, h, request(http.MethodPost, "/api/v0/workspaces/acme/leave", "alice", ""))
+		h := newServer(t, httpadapter.UseCases{Leave: &fakeLeave{err: tt.err}})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/workspaces/acme/leave", "alice", ""))
 		if res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("leaving refused with %v = %d %s, want %d %s", tt.err, res.StatusCode, body, tt.status, tt.want)
 		}

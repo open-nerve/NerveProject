@@ -12,6 +12,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -67,7 +68,7 @@ var (
 func TestListSubIssues(t *testing.T) {
 	for _, answer := range listed {
 		list := &fakeList{answer: answer.items}
-		res, body := do(t, newServer(t, httpadapter.UseCases{ListSubIssues: list}), request(http.MethodGet, subIssuesPath, "alice", ""))
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListSubIssues: list}), apitest.Request(http.MethodGet, subIssuesPath, "alice", ""))
 		if res.StatusCode != http.StatusOK || body != answer.json+"\n" {
 			t.Errorf("GET = %d %s, want 200 %s", res.StatusCode, body, answer.json)
 		}
@@ -92,7 +93,7 @@ func TestAddSubIssues(t *testing.T) {
 	} {
 		for _, answer := range listed {
 			add := &fakeAdd{answer: answer.items}
-			res, body := do(t, newServer(t, httpadapter.UseCases{AddSubIssues: add}), request(http.MethodPost, subIssuesPath, "alice", tt.body))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{AddSubIssues: add}), apitest.Request(http.MethodPost, subIssuesPath, "alice", tt.body))
 			if res.StatusCode != http.StatusOK || body != answer.json+"\n" {
 				t.Errorf("POST %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, answer.json)
 			}
@@ -112,7 +113,7 @@ func TestAddSubIssuesHoldsTheBodyToItsStructure(t *testing.T) {
 	h := newServer(t, httpadapter.UseCases{AddSubIssues: add})
 	for _, body := range []string{`{}`, `{"sub_issue_ids":null}`, `{"sub_issue_ids":"WEB-6"}`, `{"sub_issue_ids":["WEB-6"]}`,
 		`{"sub_issue_ids":[],"parent_id":"0199a2b4-0000-7000-8000-0000000000e6"}`} {
-		res, got := do(t, h, request(http.MethodPost, subIssuesPath, "alice", body))
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, subIssuesPath, "alice", body))
 		var problem struct{ Code string }
 		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
 			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
@@ -158,7 +159,7 @@ func TestSubIssuesRefusals(t *testing.T) {
 			if method == http.MethodPost {
 				body = `{"sub_issue_ids":["0199a2b4-0000-7000-8000-0000000000e8"]}`
 			}
-			res, got := do(t, h, request(method, subIssuesPath, "alice", body))
+			res, got := apitest.Do(t, h, apitest.Request(method, subIssuesPath, "alice", body))
 			if res.StatusCode != tt.status || got != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
 				t.Errorf("%s: %s = %d %s, Retry-After %q; want %d %s", tt.name, method, res.StatusCode, got, res.Header.Get("Retry-After"),
 					tt.status, tt.want)

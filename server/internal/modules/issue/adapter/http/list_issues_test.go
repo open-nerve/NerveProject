@@ -12,6 +12,7 @@ import (
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -55,7 +56,7 @@ func TestIssueListEnvelope(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := &fakeProjectList{page: tt.page}
-			res, body := do(t, newServer(t, httpadapter.UseCases{ListIssues: f}), request(http.MethodGet, projectListPath+tt.query, "alice", ""))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListIssues: f}), apitest.Request(http.MethodGet, projectListPath+tt.query, "alice", ""))
 			var got, want any
 			if json.Unmarshal([]byte(body), &got) != nil || json.Unmarshal([]byte(tt.want), &want) != nil || !reflect.DeepEqual(got, want) || res.StatusCode != 200 || f.actor != aliceID || f.id != webID {
 				t.Fatal(res.StatusCode, body, tt.want)
@@ -71,9 +72,9 @@ func TestIssueListQueryBoundary(t *testing.T) {
 	check := func(t *testing.T, path, token string, status int, field, code string) {
 		t.Helper()
 		f := &fakeProjectList{}
-		req := request(http.MethodGet, path, token, "")
+		req := apitest.Request(http.MethodGet, path, token, "")
 		before := req.URL.RawQuery
-		res, body := do(t, newServer(t, httpadapter.UseCases{ListIssues: f}), req)
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListIssues: f}), req)
 		var p struct {
 			Code   string
 			Errors []shared.FieldError
@@ -97,7 +98,7 @@ func TestIssueListQueryBoundary(t *testing.T) {
 	check(t, projectListPath, "", 401, "", "")
 	raw := "state_id=" + stateID.String() + "," + webID.String() + "&start_date=2026-10-01..&start_date=..2026-10-20&target_date=2026-10-12&target_date=2026-10-12"
 	f := &fakeProjectList{}
-	res, body := do(t, newServer(t, httpadapter.UseCases{ListIssues: f}), request(http.MethodGet, projectListPath+"?"+raw, "alice", ""))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListIssues: f}), apitest.Request(http.MethodGet, projectListPath+"?"+raw, "alice", ""))
 	parsed, _ := url.ParseQuery(raw)
 	if res.StatusCode != 200 || !reflect.DeepEqual(f.raw, map[string][]string(parsed)) {
 		t.Fatal(res.StatusCode, body, f.raw)
@@ -109,7 +110,7 @@ func TestListIssuesHTTPRefusals(t *testing.T) {
 		status int
 	}{{domain.ErrProjectNotFound, 404}, {shared.Forbidden(), 403}, {shared.Invalid(shared.FieldError{Field: "priority", Code: "not_allowed", Message: "is not allowed for this list"}), 422}, {errGone, 500}} {
 		f := &fakeProjectList{err: tt.err}
-		res, body := do(t, newServer(t, httpadapter.UseCases{ListIssues: f}), request(http.MethodGet, projectListPath, "alice", ""))
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListIssues: f}), apitest.Request(http.MethodGet, projectListPath, "alice", ""))
 		if res.StatusCode != tt.status {
 			t.Fatal(res.StatusCode, body)
 		}

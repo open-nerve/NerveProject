@@ -12,6 +12,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -50,7 +51,7 @@ func TestUpdateCycle(t *testing.T) {
 		{`{"end_date":"2026-11-20"}`, domain.CyclePatch{SetEnd: true, End: day(t, "2026-11-20")}},
 	} {
 		update := &fakeUpdate{answer: sprint}
-		res, body := do(t, newServer(t, httpadapter.UseCases{UpdateCycle: update}), request(http.MethodPatch, "/api/v0/cycles/"+sprint.ID.String(), "alice", tt.body))
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateCycle: update}), apitest.Request(http.MethodPatch, "/api/v0/cycles/"+sprint.ID.String(), "alice", tt.body))
 		if res.StatusCode != http.StatusOK || body != sprintJSON+"\n" {
 			t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, sprintJSON)
 		}
@@ -68,7 +69,7 @@ func TestUpdateCycleHoldsTheBodyToItsStructure(t *testing.T) {
 	for _, body := range []string{`{"status":"draft"}`, `{"owned_by_id":null}`, `{"archived_at":null}`, `{"project_id":"0199a2b4-0000-7000-8000-0000000000a1"}`,
 		`{"name":null}`, `{"description":null}`, `{"sort_order":null}`, `{"sort_order":"1"}`, `{"name":1}`, `{"start_date":"2026-02-30"}`,
 		`{"end_date":"2026-11-20T00:00:00Z"}`} {
-		res, got := do(t, h, request(http.MethodPatch, "/api/v0/cycles/"+uuid.NewV7().String(), "alice", body))
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/cycles/"+uuid.NewV7().String(), "alice", body))
 		var problem struct{ Code string }
 		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
 			t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
@@ -107,7 +108,7 @@ func TestUpdateCycleRefusals(t *testing.T) {
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
 		h := newServer(t, httpadapter.UseCases{UpdateCycle: &fakeUpdate{err: tt.err}})
-		res, body := do(t, h, request(http.MethodPatch, "/api/v0/cycles/"+uuid.NewV7().String(), "alice", `{"name":"A"}`))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/cycles/"+uuid.NewV7().String(), "alice", `{"name":"A"}`))
 		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
 			t.Errorf("%s: PATCH = %d %s; want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
 		}

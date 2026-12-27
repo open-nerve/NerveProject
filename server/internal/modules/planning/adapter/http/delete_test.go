@@ -10,6 +10,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -33,7 +34,7 @@ func (f *fakeDelete) Execute(ctx context.Context, id uuid.UUID) error {
 func TestDeleteCycle(t *testing.T) {
 	id := uuid.NewV7()
 	del := &fakeDelete{}
-	res, body := do(t, newServer(t, httpadapter.UseCases{DeleteCycle: del}), request(http.MethodDelete, "/api/v0/cycles/"+id.String(), "alice", ""))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{DeleteCycle: del}), apitest.Request(http.MethodDelete, "/api/v0/cycles/"+id.String(), "alice", ""))
 	if res.StatusCode != http.StatusNoContent || body != "" || !slices.Equal(del.calls, []string{aliceID.String() + " " + id.String()}) {
 		t.Errorf("DELETE = %d %q, calls %q; want 204", res.StatusCode, body, del.calls)
 	}
@@ -53,7 +54,7 @@ func TestDeleteCycle(t *testing.T) {
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
 		h := newServer(t, httpadapter.UseCases{DeleteCycle: &fakeDelete{err: tt.err}})
-		res, body := do(t, h, request(http.MethodDelete, "/api/v0/cycles/"+uuid.NewV7().String(), "alice", ""))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, "/api/v0/cycles/"+uuid.NewV7().String(), "alice", ""))
 		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
 			t.Errorf("%s: DELETE = %d %s; want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
 		}

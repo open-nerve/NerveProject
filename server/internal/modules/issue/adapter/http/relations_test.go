@@ -13,6 +13,7 @@ import (
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -78,7 +79,7 @@ var (
 func TestListIssueRelations(t *testing.T) {
 	for _, answer := range relatedAnswers {
 		list := &fakeRelations{answer: answer.relations}
-		res, body := do(t, newServer(t, httpadapter.UseCases{ListIssueRelations: list}), request(http.MethodGet, relationsPath, "alice", ""))
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListIssueRelations: list}), apitest.Request(http.MethodGet, relationsPath, "alice", ""))
 		if res.StatusCode != http.StatusOK || body != answer.json+"\n" {
 			t.Errorf("GET = %d %s, want 200 %s", res.StatusCode, body, answer.json)
 		}
@@ -104,7 +105,7 @@ func TestCreateIssueRelations(t *testing.T) {
 	} {
 		for _, answer := range relatedAnswers {
 			relate := &fakeRelate{answer: answer.relations}
-			res, body := do(t, newServer(t, httpadapter.UseCases{CreateIssueRelations: relate}), request(http.MethodPost, relationsPath, "alice", tt.body))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateIssueRelations: relate}), apitest.Request(http.MethodPost, relationsPath, "alice", tt.body))
 			if res.StatusCode != http.StatusCreated || body != answer.json+"\n" {
 				t.Errorf("POST %s = %d %s, want 201 %s", tt.body, res.StatusCode, body, answer.json)
 			}
@@ -126,7 +127,7 @@ func TestCreateIssueRelationsHoldsTheBodyToItsStructure(t *testing.T) {
 		`{"relation_type":null,"issue_ids":[]}`, `{"relation_type":1,"issue_ids":[]}`, `{"relation_type":"blocking","issue_ids":null}`,
 		`{"relation_type":"blocking","issue_ids":"WEB-8"}`, `{"relation_type":"blocking","issue_ids":["WEB-8"]}`,
 		`{"relation_type":"blocking","issue_ids":[],"sub_issue_ids":[]}`} {
-		res, got := do(t, h, request(http.MethodPost, relationsPath, "alice", body))
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, relationsPath, "alice", body))
 		var problem struct{ Code string }
 		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
 			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
@@ -174,7 +175,7 @@ func TestIssueRelationsRefusals(t *testing.T) {
 			if method == http.MethodPost {
 				body = `{"relation_type":"blocking","issue_ids":["0199a2b4-0000-7000-8000-0000000000e8"]}`
 			}
-			res, got := do(t, h, request(method, relationsPath, "alice", body))
+			res, got := apitest.Do(t, h, apitest.Request(method, relationsPath, "alice", body))
 			if res.StatusCode != tt.status || got != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
 				t.Errorf("%s: %s = %d %s, Retry-After %q; want %d %s", tt.name, method, res.StatusCode, got, res.Header.Get("Retry-After"),
 					tt.status, tt.want)
@@ -190,7 +191,7 @@ var relationPath = "/api/v0/issue-relations/0199a2b4-0000-7000-8000-0000000000f1
 // answer is 204, without a body.
 func TestDeleteIssueRelation(t *testing.T) {
 	deletion := &fakeDelete{}
-	res, body := do(t, newServer(t, httpadapter.UseCases{DeleteIssueRelation: deletion}), request(http.MethodDelete, relationPath, "alice", ""))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{DeleteIssueRelation: deletion}), apitest.Request(http.MethodDelete, relationPath, "alice", ""))
 	if res.StatusCode != http.StatusNoContent || body != "" {
 		t.Errorf("DELETE = %d %q, want 204 without a body", res.StatusCode, body)
 	}
@@ -219,7 +220,7 @@ func TestDeleteIssueRelationRefusals(t *testing.T) {
 		{"a failure", errGone, http.StatusInternalServerError, `{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	} {
 		h := newServer(t, httpadapter.UseCases{DeleteIssueRelation: &fakeDelete{err: tt.err}})
-		res, body := do(t, h, request(http.MethodDelete, relationPath, "alice", ""))
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, relationPath, "alice", ""))
 		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
 			t.Errorf("%s: DELETE = %d %s, Retry-After %q; want %d %s", tt.name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status,
 				tt.want)

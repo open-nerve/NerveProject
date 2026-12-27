@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -90,7 +91,7 @@ func TestListingTheViews(t *testing.T) {
 			{nil, `{"data":[]}`},
 		} {
 			f := &fakes{list: tt.list}
-			res, body := do(t, newServer(t, f.useCases()), request(http.MethodGet, route.path, ""))
+			res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, route.path, "alice", ""))
 			if res.StatusCode != http.StatusOK || !sameJSON(t, body, tt.want) {
 				t.Errorf("GET %s of %d = %d %s, want 200 %s", route.path, len(tt.list), res.StatusCode, body, tt.want)
 			}
@@ -109,7 +110,7 @@ func TestGettingAView(t *testing.T) {
 		want string
 	}{{fullView(), fullJSON}, {bareView(), bareJSON}} {
 		f := &fakes{view: tt.view}
-		res, body := do(t, newServer(t, f.useCases()), request(http.MethodGet, viewPath, ""))
+		res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, viewPath, "alice", ""))
 		if res.StatusCode != http.StatusOK || !sameJSON(t, body, tt.want) {
 			t.Errorf("GET = %d %s, want 200 %s", res.StatusCode, body, tt.want)
 		}
@@ -146,7 +147,7 @@ func TestCreatingAView(t *testing.T) {
 			{workspacePath, call{Caller: aliceID, Op: "createWorkspaceView", Slug: "acme", New: tt.want}},
 		} {
 			f := &fakes{view: fullView()}
-			res, body := do(t, newServer(t, f.useCases()), request(http.MethodPost, route.path, tt.body))
+			res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPost, route.path, "alice", tt.body))
 			if res.StatusCode != http.StatusCreated || !sameJSON(t, body, fullJSON) {
 				t.Errorf("POST %s %s = %d %s, want 201 %s", route.path, tt.body, res.StatusCode, body, fullJSON)
 			}
@@ -180,7 +181,7 @@ func TestUpdatingAView(t *testing.T) {
 		{`{"display_properties":` + displayPropertiesJSON + `}`, domain.Patch{DisplayProperties: &bodyDisplayProperties}},
 	} {
 		f := &fakes{view: bareView()}
-		res, body := do(t, newServer(t, f.useCases()), request(http.MethodPatch, viewPath, tt.body))
+		res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPatch, viewPath, "alice", tt.body))
 		if res.StatusCode != http.StatusOK || !sameJSON(t, body, bareJSON) {
 			t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, bareJSON)
 		}
@@ -194,7 +195,7 @@ func TestUpdatingAView(t *testing.T) {
 // answer is 204 without a body.
 func TestDeletingAView(t *testing.T) {
 	f := &fakes{}
-	res, body := do(t, newServer(t, f.useCases()), request(http.MethodDelete, viewPath, ""))
+	res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodDelete, viewPath, "alice", ""))
 	if res.StatusCode != http.StatusNoContent || body != "" {
 		t.Errorf("DELETE = %d %q, want 204 and no body", res.StatusCode, body)
 	}
@@ -208,9 +209,9 @@ func TestDeletingAView(t *testing.T) {
 func TestAnIDThatIsNoUUIDAnswers400(t *testing.T) {
 	f := &fakes{}
 	h := newServer(t, f.useCases())
-	for _, req := range []*http.Request{request(http.MethodGet, "/api/v0/projects/web/views", ""), request(http.MethodGet, "/api/v0/views/board", ""),
-		request(http.MethodPatch, "/api/v0/views/board", `{}`), request(http.MethodDelete, viewPath+"x", "")} {
-		if res, body := do(t, h, req); res.StatusCode != http.StatusBadRequest || problemCode(t, body) != "bad_request" {
+	for _, req := range []*http.Request{apitest.Request(http.MethodGet, "/api/v0/projects/web/views", "alice", ""), apitest.Request(http.MethodGet, "/api/v0/views/board", "alice", ""),
+		apitest.Request(http.MethodPatch, "/api/v0/views/board", "alice", `{}`), apitest.Request(http.MethodDelete, viewPath+"x", "alice", "")} {
+		if res, body := apitest.Do(t, h, req); res.StatusCode != http.StatusBadRequest || problemCode(t, body) != "bad_request" {
 			t.Errorf("%s %s = %d %s, want 400 bad_request", req.Method, req.URL.Path, res.StatusCode, body)
 		}
 	}

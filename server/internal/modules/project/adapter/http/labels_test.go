@@ -9,7 +9,9 @@ import (
 	"testing"
 	"uuid"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -22,7 +24,7 @@ type fakeListLabels struct {
 }
 
 func (f *fakeListLabels) Execute(ctx context.Context, projectID uuid.UUID) ([]domain.Label, error) {
-	f.calls = append(f.calls, caller(ctx)+" "+projectID.String())
+	f.calls = append(f.calls, accounts.Caller(ctx)+" "+projectID.String())
 	return f.list, f.err
 }
 
@@ -36,7 +38,7 @@ type fakeCreateLabel struct {
 }
 
 func (f *fakeCreateLabel) Execute(ctx context.Context, projectID uuid.UUID, in domain.LabelCreate) (domain.Label, error) {
-	f.calls = append(f.calls, caller(ctx)+" "+projectID.String())
+	f.calls = append(f.calls, accounts.Caller(ctx)+" "+projectID.String())
 	f.got = append(f.got, in)
 	return f.answer, f.err
 }
@@ -51,7 +53,7 @@ type fakeUpdateLabel struct {
 }
 
 func (f *fakeUpdateLabel) Execute(ctx context.Context, id uuid.UUID, p domain.LabelPatch) (domain.Label, error) {
-	f.calls = append(f.calls, caller(ctx)+" "+id.String())
+	f.calls = append(f.calls, accounts.Caller(ctx)+" "+id.String())
 	f.got = append(f.got, p)
 	return f.answer, f.err
 }
@@ -97,8 +99,8 @@ func TestListLabels(t *testing.T) {
 		want string
 	}{{[]domain.Label{webUILabel, webBugLabel}, `{"data":[` + webUILabelJSON + `,` + webBugLabelJSON + `]}`}, {nil, `{"data":[]}`}} {
 		list := &fakeListLabels{list: tt.list}
-		h := newServer(t, fakes{listLabels: list})
-		if res, body := do(t, h, request(http.MethodGet, path, "bob", "")); res.StatusCode != http.StatusOK || body != tt.want+"\n" {
+		h := newServer(t, httpadapter.UseCases{ListLabels: list})
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "bob", "")); res.StatusCode != http.StatusOK || body != tt.want+"\n" {
 			t.Errorf("GET = %d %s, want 200 %s", res.StatusCode, body, tt.want)
 		}
 		if want := []string{"bob " + webID.String()}; !slices.Equal(list.calls, want) {
@@ -114,8 +116,8 @@ func TestListLabels(t *testing.T) {
 		{shared.Forbidden(), http.StatusForbidden, forbiddenJSON},
 		{errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, fakes{listLabels: &fakeListLabels{err: tt.err}})
-		if res, body := do(t, h, request(http.MethodGet, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+		h := newServer(t, httpadapter.UseCases{ListLabels: &fakeListLabels{err: tt.err}})
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("GET = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
 		}
 	}
@@ -138,8 +140,8 @@ func TestCreateLabel(t *testing.T) {
 		{`{"name":"Bug"}`, domain.LabelCreate{Name: "Bug"}, webBugLabel, webBugLabelJSON},
 	} {
 		create := &fakeCreateLabel{answer: tt.answer}
-		h := newServer(t, fakes{createLabel: create})
-		if res, body := do(t, h, request(http.MethodPost, path, "alice", tt.body)); res.StatusCode != http.StatusCreated || body != tt.json+"\n" {
+		h := newServer(t, httpadapter.UseCases{CreateLabel: create})
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, path, "alice", tt.body)); res.StatusCode != http.StatusCreated || body != tt.json+"\n" {
 			t.Errorf("POST %s = %d %s, want 201 %s", tt.body, res.StatusCode, body, tt.json)
 		}
 		if want := []string{"alice " + webID.String()}; !slices.Equal(create.calls, want) || !reflect.DeepEqual(create.got,
@@ -155,10 +157,10 @@ func TestCreateLabel(t *testing.T) {
 // bad_request before the use case.
 func TestCreateLabelHoldsTheBodyToItsStructure(t *testing.T) {
 	create := &fakeCreateLabel{}
-	h := newServer(t, fakes{createLabel: create})
+	h := newServer(t, httpadapter.UseCases{CreateLabel: create})
 	for _, body := range []string{`{}`, `{"color":"#000"}`, `{"name":"A","parent":"0199a2b4-0000-7000-8000-0000000000d1"}`, `{"name":1}`,
 		`{"name":"A","sort_order":1}`, `{"name":"A","parent_id":null}`, `{"name":"A","parent_id":"Bug"}`} {
-		res, got := do(t, h, request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/labels", "alice", body))
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/labels", "alice", body))
 		var problem struct{ Code string }
 		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
 			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
@@ -183,8 +185,8 @@ func TestCreateLabelRefusals(t *testing.T) {
 		{"a name taken", domain.ErrLabelNameTaken, http.StatusConflict, labelNameTakenJSON},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, fakes{createLabel: &fakeCreateLabel{err: tt.err}})
-		res, body := do(t, h, request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/labels", "alice", `{"name":"Bug"}`))
+		h := newServer(t, httpadapter.UseCases{CreateLabel: &fakeCreateLabel{err: tt.err}})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/labels", "alice", `{"name":"Bug"}`))
 		if res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("%s: POST = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
 		}
@@ -207,8 +209,8 @@ func TestUpdateLabel(t *testing.T) {
 		{`{"parent_id":null}`, domain.LabelPatch{SetParent: true}},
 	} {
 		update := &fakeUpdateLabel{answer: webUILabel}
-		h := newServer(t, fakes{updateLabel: update})
-		if res, body := do(t, h, request(http.MethodPatch, path, "alice", tt.body)); res.StatusCode != http.StatusOK || body != webUILabelJSON+"\n" {
+		h := newServer(t, httpadapter.UseCases{UpdateLabel: update})
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, path, "alice", tt.body)); res.StatusCode != http.StatusOK || body != webUILabelJSON+"\n" {
 			t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, webUILabelJSON)
 		}
 		if want := []string{"alice " + webUILabel.ID.String()}; !slices.Equal(update.calls, want) || !reflect.DeepEqual(update.got,
@@ -223,10 +225,10 @@ func TestUpdateLabel(t *testing.T) {
 // bad_request before the use case.
 func TestUpdateLabelHoldsTheBodyToItsStructure(t *testing.T) {
 	update := &fakeUpdateLabel{}
-	h := newServer(t, fakes{updateLabel: update})
+	h := newServer(t, httpadapter.UseCases{UpdateLabel: update})
 	for _, body := range []string{`{"project_id":"0199a2b4-0000-7000-8000-0000000000a1"}`, `{"name":1}`, `{"sort_order":"1"}`, `{"name":null}`,
 		`{"color":null}`, `{"sort_order":null}`, `{"parent_id":"Bug"}`} {
-		res, got := do(t, h, request(http.MethodPatch, "/api/v0/labels/"+webUILabel.ID.String(), "alice", body))
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/labels/"+webUILabel.ID.String(), "alice", body))
 		var problem struct{ Code string }
 		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
 			t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
@@ -251,8 +253,8 @@ func TestUpdateLabelRefusals(t *testing.T) {
 		{"a name taken", domain.ErrLabelNameTaken, http.StatusConflict, labelNameTakenJSON},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, fakes{updateLabel: &fakeUpdateLabel{err: tt.err}})
-		res, body := do(t, h, request(http.MethodPatch, "/api/v0/labels/"+webUILabel.ID.String(), "alice", `{"name":"UI"}`))
+		h := newServer(t, httpadapter.UseCases{UpdateLabel: &fakeUpdateLabel{err: tt.err}})
+		res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/labels/"+webUILabel.ID.String(), "alice", `{"name":"UI"}`))
 		if res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("%s: PATCH = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
 		}
@@ -264,9 +266,9 @@ func TestUpdateLabelRefusals(t *testing.T) {
 // declares them, and its failure.
 func TestDeleteLabel(t *testing.T) {
 	remove := &fakeDelete{}
-	h := newServer(t, fakes{deleteLabel: remove})
+	h := newServer(t, httpadapter.UseCases{DeleteLabel: remove})
 	path := "/api/v0/labels/" + webBugLabel.ID.String()
-	if res, body := do(t, h, request(http.MethodDelete, path, "alice", "")); res.StatusCode != http.StatusNoContent || body != "" {
+	if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, path, "alice", "")); res.StatusCode != http.StatusNoContent || body != "" {
 		t.Errorf("DELETE = %d %q, want 204 and no body", res.StatusCode, body)
 	}
 	if want := []string{"alice " + webBugLabel.ID.String()}; !slices.Equal(remove.calls, want) {
@@ -282,8 +284,8 @@ func TestDeleteLabel(t *testing.T) {
 		{"a project member", shared.Forbidden(), http.StatusForbidden, forbiddenJSON},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON},
 	} {
-		h := newServer(t, fakes{deleteLabel: &fakeDelete{err: tt.err}})
-		if res, body := do(t, h, request(http.MethodDelete, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+		h := newServer(t, httpadapter.UseCases{DeleteLabel: &fakeDelete{err: tt.err}})
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
 			t.Errorf("%s: DELETE = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
 		}
 	}

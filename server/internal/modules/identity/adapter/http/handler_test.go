@@ -2,7 +2,6 @@ package httpadapter_test
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -71,31 +70,14 @@ func (fakeAuth) Authenticate(ctx context.Context, token string) (context.Context
 	return nil, "", shared.Unauthenticated()
 }
 
-// fakes are the use cases behind a test server; newServer puts an idle fake
-// in place of each one left nil.
-type fakes struct {
-	register      *fakeRegister
-	login         *fakeLogin
-	refresh       *fakeRefresh
-	logout        *fakeLogout
-	updateMe      *fakeUpdateMe
-	change        *fakeChangePassword
-	deactivate    *fakeDeactivate
-	getProfile    *fakeGetProfile
-	updateProfile *fakeUpdateProfile
-	listTokens    *fakeListTokens
-	createToken   *fakeCreateToken
-	revokeToken   *fakeRevokeToken
-}
-
 // newServer serves the module with limits no test here reaches.
-func newServer(t *testing.T, f fakes) http.Handler {
+func newServer(t *testing.T, uc httpadapter.UseCases) http.Handler {
 	t.Helper()
 	limiter := ratelimit.New(time.Now)
 	roomy := func(name string) *ratelimit.Bucket {
 		return limiter.Bucket(name, ratelimit.Rate{PerMinute: 600, Burst: 100})
 	}
-	return serverWith(t, f, httpadapter.Settings{
+	return serverWith(t, uc, httpadapter.Settings{
 		Limits: httpadapter.Limits{
 			Limiter: limiter, LoginIP: roomy("login_ip"), LoginIPEmail: roomy("login_ip_email"),
 			RegisterIP: roomy("register_ip"), PasswordUser: roomy("password_user"),
@@ -108,7 +90,7 @@ func newServer(t *testing.T, f fakes) http.Handler {
 // refreshDeadline is shorter than the request timeout of serverWith.
 const refreshDeadline = 4 * time.Second
 
-func serverWith(t *testing.T, f fakes, s httpadapter.Settings) http.Handler {
+func serverWith(t *testing.T, uc httpadapter.UseCases, s httpadapter.Settings) http.Handler {
 	t.Helper()
 	logger := slog.New(slog.DiscardHandler)
 	router := httpserver.NewRouter(logger)
@@ -127,59 +109,8 @@ func serverWith(t *testing.T, f fakes, s httpadapter.Settings) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.register == nil {
-		f.register = &fakeRegister{}
-	}
-	if f.login == nil {
-		f.login = &fakeLogin{}
-	}
-	if f.refresh == nil {
-		f.refresh = &fakeRefresh{}
-	}
-	if f.logout == nil {
-		f.logout = &fakeLogout{}
-	}
-	if f.updateMe == nil {
-		f.updateMe = &fakeUpdateMe{}
-	}
-	if f.change == nil {
-		f.change = &fakeChangePassword{}
-	}
-	if f.deactivate == nil {
-		f.deactivate = &fakeDeactivate{}
-	}
-	if f.getProfile == nil {
-		f.getProfile = &fakeGetProfile{}
-	}
-	if f.updateProfile == nil {
-		f.updateProfile = &fakeUpdateProfile{}
-	}
-	if f.listTokens == nil {
-		f.listTokens = &fakeListTokens{}
-	}
-	if f.createToken == nil {
-		f.createToken = &fakeCreateToken{}
-	}
-	if f.revokeToken == nil {
-		f.revokeToken = &fakeRevokeToken{}
-	}
-	httpadapter.Register(router, api, httpadapter.UseCases{
-		Register: f.register, Login: f.login, Refresh: f.refresh, Logout: f.logout,
-		GetMe: fakeGetMe{}, UpdateMe: f.updateMe, ChangePassword: f.change, Deactivate: f.deactivate,
-		GetProfile: f.getProfile, UpdateProfile: f.updateProfile,
-		ListAPITokens: f.listTokens, CreateAPIToken: f.createToken, RevokeAPIToken: f.revokeToken,
-	}, s)
+	httpadapter.Register(router, api, uc, s)
 	return router
-}
-
-func do(t *testing.T, h http.Handler, req *http.Request) (*http.Response, string) {
-	t.Helper()
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	res := rec.Result()
-	apitest.Load(t).CheckResponse(t, req, res)
-	body, _ := io.ReadAll(res.Body)
-	return res, string(body)
 }
 
 // postJSON is a request from 203.0.113.7 with agent/1.
@@ -200,7 +131,7 @@ func TestRegisterAnswers201WithTheTokens(t *testing.T) {
 	req := registerRequest(`{"email":"Alice@Corp.com","password":"Tr0ub4dor&3"}`)
 	apitest.Load(t).CheckRequest(t, req)
 
-	res, body := do(t, newServer(t, fakes{register: register}), req)
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{Register: register}), req)
 
 	want := `{"access_token":"access","access_token_expires_in":900,"refresh_token":"nrv_rt_x",` +
 		`"refresh_token_expires_at":"2026-10-25T10:00:00.123456Z","token_type":"Bearer"}` + "\n"
@@ -220,7 +151,7 @@ func TestRegisterHandsOnTheInvitation(t *testing.T) {
 		`"invitation":{"id":"0199a2b4-0000-7000-8000-0000000000c1","token":"nrv_inv_kvqyKBh-bANMT6JAIYzolA"}}`)
 	apitest.Load(t).CheckRequest(t, req)
 
-	if res, body := do(t, newServer(t, fakes{register: register}), req); res.StatusCode != http.StatusCreated {
+	if res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{Register: register}), req); res.StatusCode != http.StatusCreated {
 		t.Fatalf("POST /auth/register = %d %s, want 201", res.StatusCode, body)
 	}
 	want := app.SignupInvitation{ID: uuid.MustParse("0199a2b4-0000-7000-8000-0000000000c1"), Token: "nrv_inv_kvqyKBh-bANMT6JAIYzolA"}
@@ -245,7 +176,7 @@ func TestRegisterProblems(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			res, body := do(t, newServer(t, fakes{register: &fakeRegister{err: tt.err}}), registerRequest(`{"email":"a@b.co","password":"x"}`))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{Register: &fakeRegister{err: tt.err}}), registerRequest(`{"email":"a@b.co","password":"x"}`))
 
 			if res.StatusCode != tt.status || !strings.Contains(body, `"code":"`+tt.code+`"`) || res.Header.Get("Retry-After") != tt.retryAfter {
 				t.Errorf("response = %d %s Retry-After %q, want %d %s", res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.code)
@@ -272,7 +203,7 @@ func TestRegisterBodyProblems(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			register := &fakeRegister{}
-			res, body := do(t, newServer(t, fakes{register: register}), registerRequest(tt.body))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{Register: register}), registerRequest(tt.body))
 
 			if res.StatusCode != tt.status || !strings.Contains(body, tt.want) || strings.Contains(body, "Go struct") {
 				t.Errorf("response = %d %s, want %d with %s", res.StatusCode, body, tt.status, tt.want)
@@ -289,7 +220,7 @@ func TestGetMe(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer valid")
 	apitest.Load(t).CheckRequest(t, req)
 
-	res, body := do(t, newServer(t, fakes{}), req)
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{GetMe: fakeGetMe{}}), req)
 
 	want := `{"avatar_asset_id":null,"avatar_url":null,"avatar_url_expires_at":null,"cover_image_asset_id":null,"cover_image_url":null,"cover_image_url_expires_at":null,"created_at":"2026-09-25T10:00:00.123456Z","display_name":"alice",` +
 		`"email":"alice@corp.com","first_name":"","id":"` + userID.String() + `","last_name":"","user_timezone":"UTC"}` + "\n"
@@ -305,7 +236,7 @@ func TestGetMeWithoutAValidToken(t *testing.T) {
 			req.Header.Set("Authorization", header)
 		}
 
-		res, body := do(t, newServer(t, fakes{}), req)
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{GetMe: fakeGetMe{}}), req)
 
 		if res.StatusCode != http.StatusUnauthorized || !strings.Contains(body, `"code":"unauthorized"`) {
 			t.Errorf("GET /me with %q = %d %s, want 401 unauthorized", header, res.StatusCode, body)
