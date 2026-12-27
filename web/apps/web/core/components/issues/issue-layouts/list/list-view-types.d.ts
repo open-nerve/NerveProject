@@ -23,7 +23,7 @@ export interface IQuickActionProps {
   placements?: TQuickActionPlacement;
 }
 
-/** What a layout of a list page takes of the page: LIST_PAGE_VIEWS' row, and the view of a person's page. */
+/** What a layout of a list page takes of the page: LIST_PAGE_PARTS' row, and the view of a person's page. */
 export type ListLayoutProps = {
   QuickActions: React.ComponentType<IQuickActionProps>;
   readOnly?: boolean;

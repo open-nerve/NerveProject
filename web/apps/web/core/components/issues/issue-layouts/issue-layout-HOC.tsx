@@ -20,7 +20,7 @@ import { useIssues } from "@/hooks/store/use-issues";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 // local imports
 import { IssueListCommandHost } from "./command-host";
-import { LIST_PAGE_VIEWS } from "./list-page-views";
+import { LIST_PAGE_PARTS } from "./list-page-parts";
 
 /** What each layout draws in its place while its list is first read, and whether an empty list has an empty state. */
 const WAITS: Record<EIssueLayoutTypes, { Skeleton: ComponentType; emptyState: boolean }> = {
@@ -46,7 +46,7 @@ export const IssueLayoutHOC = observer(function IssueLayoutHOC(props: Props) {
 
   const loading = issues.getIssueLoader() === "init-loader" || issueCount === undefined;
   const { Skeleton, emptyState } = WAITS[layout];
-  const { EmptyState } = LIST_PAGE_VIEWS[storeType];
+  const { EmptyState } = LIST_PAGE_PARTS[storeType];
   return (
     <IssueListCommandHost>
       {loading ? (

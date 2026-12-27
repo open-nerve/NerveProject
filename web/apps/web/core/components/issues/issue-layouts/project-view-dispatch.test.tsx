@@ -17,7 +17,7 @@ import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import type { RootStore } from "@/store/root.store";
 import { CalendarQuickAddIssueActions } from "./calendar/quick-add-issue-actions";
 import { IssueListCommandHost } from "./command-host";
-import { LIST_PAGE_VIEWS } from "./list-page-views";
+import { LIST_PAGE_PARTS } from "./list-page-parts";
 import { HeaderGroupByCard } from "./list/headers/group-by-card";
 import { ProjectIssueQuickActions } from "./quick-action-dropdowns/project-issue";
 
@@ -53,7 +53,7 @@ beforeEach(async () => {
 });
 afterEach(async () => tab.close());
 
-const { EmptyState } = LIST_PAGE_VIEWS[EIssuesStoreType.PROJECT_VIEW];
+const { EmptyState } = LIST_PAGE_PARTS[EIssuesStoreType.PROJECT_VIEW];
 /** Renders children in the layouts of a page of the store type, inside the layout's command host. */
 const onPage = (type: EIssuesStoreType | undefined, children: ReactNode) =>
   tab.render(

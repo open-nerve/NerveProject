@@ -16,7 +16,7 @@ import {
 } from "./quick-action-dropdowns";
 
 /** What a list page's layouts draw of the page's own. */
-type ListPageView = {
+type ListPageParts = {
   /** The menu of a row, or of a card. */
   QuickActions: ComponentType<IQuickActionProps>;
   /** What stands for the list while there is nothing in it. */
@@ -30,14 +30,14 @@ type ListPageView = {
 
 const ofItsProject = { QuickActions: ProjectIssueQuickActions, useReadOnly: () => false };
 /** A cycle's or a module's page's, which its domain says (PLANNING_PAGE_LAYOUTS). */
-const ofItsDomain = (type: PlanningPageStoreType): ListPageView => ({
+const ofItsDomain = (type: PlanningPageStoreType): ListPageParts => ({
   QuickActions: PlanningPageIssueQuickActions,
   EmptyState: () => <PlanningPageEmptyState storeType={type} />,
   useReadOnly: () => PLANNING_PAGE_LAYOUTS[type].useListState().readOnly,
 });
 
 /** Every kind of page that lists work items, by what is its own of what the layouts draw (LIST_PAGES has its facts). */
-export const LIST_PAGE_VIEWS: Record<TListPageType, ListPageView> = {
+export const LIST_PAGE_PARTS: Record<TListPageType, ListPageParts> = {
   [EIssuesStoreType.PROJECT]: { ...ofItsProject, EmptyState: ProjectEmptyState },
   [EIssuesStoreType.PROJECT_VIEW]: { ...ofItsProject, EmptyState: ProjectViewEmptyState },
   [EIssuesStoreType.PROFILE]: { ...ofItsProject, EmptyState: ProfileViewEmptyState },

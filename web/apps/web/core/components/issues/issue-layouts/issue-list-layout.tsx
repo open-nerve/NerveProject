@@ -7,7 +7,7 @@ import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { layoutOf } from "@/lib/issue-list/page-layouts";
 import { BaseCalendarRoot } from "./calendar/base-calendar-root";
 import { BaseKanBanRoot } from "./kanban/base-kanban-root";
-import { LIST_PAGE_VIEWS } from "./list-page-views";
+import { LIST_PAGE_PARTS } from "./list-page-parts";
 import { BaseListRoot } from "./list/base-list-root";
 import type { ListLayoutProps } from "./list/list-view-types";
 import { BaseSpreadsheetRoot } from "./spreadsheet/base-spreadsheet-root";
@@ -29,7 +29,7 @@ type Props = {
 /** The work items of a list page, in the layout its preferences hold, if the page offers that one (layoutOf). */
 export const IssueListLayout = observer(function IssueListLayout({ held, viewId }: Props) {
   const page = listPageOf(useIssueStoreType());
-  const { QuickActions, useReadOnly } = LIST_PAGE_VIEWS[page];
+  const { QuickActions, useReadOnly } = LIST_PAGE_PARTS[page];
   const readOnly = useReadOnly();
   const layout = layoutOf(page, held);
   if (!layout) return null;
