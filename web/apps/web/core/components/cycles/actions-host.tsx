@@ -3,9 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 // nerve imports
 import type { Cycle } from "@nerve/api-client";
+// hooks
+import { useMounted } from "@/hooks/use-followed-change";
 // local imports
 import { ArchiveCycleModal } from "./archived-cycles/modal";
 import { CycleDeleteModal } from "./delete-modal";
@@ -49,7 +51,7 @@ type Props = {
  * not the row's: a deletion, an archive or a restore takes the cycle's row away as nerve confirms it (a change of days
  * too, that makes a cycle current; a transfer, the row's way to it, as the store reads its counts again), before the
  * page follows nerve's answer; the host stays, so its dialog closes and says so, and the page goes where the change
- * takes it. Each follows the answer only in the session it was sent in (followInSession), and while the page is the one
+ * takes it. Each follows the answer only in the session it was sent in (useFollowedChange), and while the page is the one
  * shown: mounted by the page, the host goes with it (a Back, another project), and nerve's late answer then reaches the
  * store alone.
  */
@@ -57,18 +59,12 @@ export function CycleActionsHost(props: Props) {
   const { workspaceSlug, projectId, children } = props;
   // states
   const [shown, setShown] = useState<{ dialog: CycleDialog; cycle: Cycle; open: boolean }>();
-  const mounted = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const mounted = useMounted();
 
   // the page as its rows have it, the same for its lifetime
   const page = useMemo<CyclePage>(
     () => ({ openDialog: (dialog, cycle) => setShown({ dialog, cycle, open: true }), pageMounted: mounted }),
-    []
+    [mounted]
   );
   // a dialog closed keeps its cycle while it fades out
   const close = () => setShown((current) => current && { ...current, open: false });

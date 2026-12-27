@@ -3,9 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 // nerve imports
 import type { View } from "@nerve/api-client";
+// hooks
+import { useMounted } from "@/hooks/use-followed-change";
 // store
 import type { ViewContainer } from "@/store/views/view-container";
 // local imports
@@ -27,21 +29,15 @@ type Props = {
  * change it or delete it; and the page's lifetime. They are the page's, not the row's: a deletion takes the view's row
  * away as nerve confirms it (a change too, a rename the page's search no longer finds), before the page follows nerve's
  * answer; the host stays, so its dialog closes and says so. Each follows the answer only in the session it was sent in
- * (followInSession), and while the page is the one shown: mounted by the page, the host goes with it (a Back, another
+ * (useFollowedChange), and while the page is the one shown: mounted by the page, the host goes with it (a Back, another
  * project or workspace), and nerve's late answer then reaches the store alone.
  */
 export function ViewActionsHost(props: Props) {
   const { workspaceSlug, container, children } = props;
   // states
   const [shown, setShown] = useState<{ dialog: "create" | ViewDialog; view?: View; open: boolean }>();
-  const mounted = useRef(false);
+  const mounted = useMounted();
   const leaving = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
 
   // the page as its header, its list and its rows have it, the same for its lifetime
   const page = useMemo<ViewsPage>(
@@ -51,7 +47,7 @@ export function ViewActionsHost(props: Props) {
       pageMounted: mounted,
       pageLeaving: leaving,
     }),
-    []
+    [mounted]
   );
   // a dialog closed keeps its view while it fades out
   const close = () => setShown((current) => current && { ...current, open: false });

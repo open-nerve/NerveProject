@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 // nerve imports
 import type { Cycle } from "@nerve/api-client";
@@ -15,9 +14,7 @@ import { AlertModalCore } from "@nerve/ui";
 import { Translated } from "@/components/common/translated";
 // hooks
 import { useCycles } from "@/hooks/store/use-cycles";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
-// lib
-import { followInSession } from "@/lib/in-session";
+import { useFollowedChange } from "@/hooks/use-followed-change";
 
 type Props = {
   isOpen: boolean;
@@ -32,7 +29,7 @@ type Props = {
  * The dialog that deletes a cycle (P5a spec 2.5). It closes only once nerve has deleted the cycle, says so and, when
  * the page shows the cycle (its own page, its preview), goes back to the cycles' list; refused, it stays and says
  * nerve's reason. While the deletion is out nothing closes it (Escape, the backdrop, Cancel). Its follow-ups are those
- * of the session it was sent in (followInSession) and of its page: once the page has gone (a Back, another project),
+ * of the session it was sent in (useFollowedChange) and of its page: once the page has gone (a Back, another project),
  * nerve's late answer reaches the store alone.
  */
 export function CycleDeleteModal(props: Props) {
@@ -45,26 +42,13 @@ export function CycleDeleteModal(props: Props) {
   const { t } = useTranslation();
   // store hooks
   const { remove } = useCycles();
-  const toastRefusal = useRefusalToast();
-  // states
-  const [busy, setBusy] = useState(false);
-  const out = useRef(false);
-  const mounted = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const { busy, send } = useFollowedChange();
 
   const submit = async () => {
-    if (!cycle || out.current) return;
-    out.current = true;
-    setBusy(true);
+    if (!cycle) return;
     const shownByPage = pageCycleId === cycle.id || searchParams.get("peekCycle") === cycle.id;
-    await followInSession(() => remove(cycle.id), {
+    await send(() => remove(cycle.id), {
       done: () => {
-        if (!mounted.current) return;
         setToast({
           type: TOAST_TYPE.SUCCESS,
           title: t("project_cycles.action.delete.success.title"),
@@ -73,12 +57,7 @@ export function CycleDeleteModal(props: Props) {
         handleClose();
         if (shownByPage) return navigate(`/${workspaceSlug}/projects/${projectId}/cycles`);
       },
-      failed: (error) => {
-        if (mounted.current) toastRefusal(error);
-      },
     });
-    out.current = false;
-    if (mounted.current) setBusy(false);
   };
 
   return (

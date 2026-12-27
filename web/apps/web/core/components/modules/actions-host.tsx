@@ -3,9 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 // nerve imports
 import type { Module } from "@nerve/api-client";
+// hooks
+import { useMounted } from "@/hooks/use-followed-change";
 // local imports
 import { ArchiveModuleModal } from "./archived-modules/modal";
 import { DeleteModuleModal } from "./delete-module-modal";
@@ -44,25 +46,19 @@ type Props = {
  * deletion, an archive or a restore takes the module's row away as nerve confirms it (a change too, a rename the page's
  * search no longer finds, say), before the page follows nerve's answer; the host stays, so its dialog closes and says
  * so, and the page goes where the change takes it. Each follows the answer only in the session it was sent in
- * (followInSession), and while the page is the one shown: mounted by the page, the host goes with it (a Back, another
+ * (useFollowedChange), and while the page is the one shown: mounted by the page, the host goes with it (a Back, another
  * project), and nerve's late answer then reaches the store alone.
  */
 export function ModuleActionsHost(props: Props) {
   const { workspaceSlug, projectId, children } = props;
   // states
   const [shown, setShown] = useState<{ dialog: ModuleDialog; module: Module; open: boolean }>();
-  const mounted = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const mounted = useMounted();
 
   // the page as its rows have it, the same for its lifetime
   const page = useMemo<ModulePage>(
     () => ({ openDialog: (dialog, module) => setShown({ dialog, module, open: true }), pageMounted: mounted }),
-    []
+    [mounted]
   );
   // a dialog closed keeps its module while it fades out
   const close = () => setShown((current) => current && { ...current, open: false });

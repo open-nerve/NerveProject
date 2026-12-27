@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 // nerve imports
 import type { Cycle } from "@nerve/api-client";
@@ -14,9 +13,7 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
 // hooks
 import { useCycles } from "@/hooks/store/use-cycles";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
-// lib
-import { followInSession } from "@/lib/in-session";
+import { useFollowedChange } from "@/hooks/use-followed-change";
 
 type Props = {
   isOpen: boolean;
@@ -31,7 +28,7 @@ type Props = {
  * The dialog that archives an ended cycle (P5a spec 2.5), named by its title. It closes only once nerve has archived
  * the cycle, says so and goes to the cycles' list; refused, it stays and says nerve's reason. While the archive is out
  * nothing closes it (Escape, the backdrop, Cancel). Its follow-ups are those of the session it was sent in
- * (followInSession) and of its page: once the page has gone (a Back, another project), nerve's late answer reaches the
+ * (useFollowedChange) and of its page: once the page has gone (a Back, another project), nerve's late answer reaches the
  * store alone.
  */
 export function ArchiveCycleModal(props: Props) {
@@ -42,25 +39,12 @@ export function ArchiveCycleModal(props: Props) {
   const { t } = useTranslation();
   // store hooks
   const { archive } = useCycles();
-  const toastRefusal = useRefusalToast();
-  // states
-  const [busy, setBusy] = useState(false);
-  const out = useRef(false);
-  const mounted = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const { busy, send } = useFollowedChange();
 
   const submit = async () => {
-    if (!cycle || out.current) return;
-    out.current = true;
-    setBusy(true);
-    await followInSession(() => archive(cycle.id), {
+    if (!cycle) return;
+    await send(() => archive(cycle.id), {
       done: () => {
-        if (!mounted.current) return;
         setToast({
           type: TOAST_TYPE.SUCCESS,
           title: t("project_cycles.action.archive.success.title"),
@@ -69,12 +53,7 @@ export function ArchiveCycleModal(props: Props) {
         handleClose();
         return navigate(`/${workspaceSlug}/projects/${projectId}/cycles`);
       },
-      failed: (error) => {
-        if (mounted.current) toastRefusal(error);
-      },
     });
-    out.current = false;
-    if (mounted.current) setBusy(false);
   };
 
   return (

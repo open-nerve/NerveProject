@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { useRef, useState } from "react";
 import { observer } from "mobx-react";
 import { useNavigate } from "react-router";
 import { MoreHorizontalOutline } from "@makeplane/propel/icons";
@@ -20,9 +19,7 @@ import { useCycleMenuItems } from "@/components/common/quick-actions-helper";
 import { useCycles } from "@/hooks/store/use-cycles";
 import { useUser, useUserPermissions } from "@/hooks/store/user";
 import { useCopyLink } from "@/hooks/use-copy-link";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
-// lib
-import { followInSession } from "@/lib/in-session";
+import { useFollowedChange } from "@/hooks/use-followed-change";
 // local imports
 import { useCyclePage } from "./actions-host";
 
@@ -63,10 +60,7 @@ const CycleMenu = observer(function CycleMenu(props: Props & { cycle: Cycle }) {
   const { data: currentUser } = useUser();
   const { openDialog, pageMounted } = useCyclePage();
   const copyLink = useCopyLink();
-  const toastRefusal = useRefusalToast();
-  // states: the restore's guard is the ref, read in the turn it is asked; the state only shows it out
-  const restoring = useRef(false);
-  const [restoreOut, setRestoreOut] = useState(false);
+  const { busy: restoreOut, send } = useFollowedChange(pageMounted);
   // auth
   const canWrite = canWriteCycles(workspaceSlug, projectId);
   const canDelete = canDeleteCycle(workspaceSlug, projectId, cycle.created_by_id === currentUser?.id);
@@ -75,14 +69,10 @@ const CycleMenu = observer(function CycleMenu(props: Props & { cycle: Cycle }) {
   // Restored, the cycle goes back to its project's list, and its row from the archive; the page says so and goes to the
   // archive, which closes a preview. Refused, it says nerve's reason, never success. While its restore is out, its item
   // is disabled in its button's menu and its right-click menu, which share the items, until nerve answers; asked again
-  // before they show it (both menus, or a double Enter, in one turn), it sends nothing: the ref guards the send.
+  // before they show it (both menus, or a double Enter, in one turn), it sends nothing (useFollowedChange).
   const handleRestore = async () => {
-    if (restoring.current) return;
-    restoring.current = true;
-    setRestoreOut(true);
-    await followInSession(() => unarchive(cycle.id), {
+    await send(() => unarchive(cycle.id), {
       done: () => {
-        if (!pageMounted.current) return;
         setToast({
           type: TOAST_TYPE.SUCCESS,
           title: t("project_cycles.action.restore.success.title"),
@@ -90,12 +80,7 @@ const CycleMenu = observer(function CycleMenu(props: Props & { cycle: Cycle }) {
         });
         return navigate(`/${workspaceSlug}/projects/${projectId}/archives/cycles`);
       },
-      failed: (error) => {
-        if (pageMounted.current) toastRefusal(error);
-      },
     });
-    restoring.current = false;
-    setRestoreOut(false);
   };
   const MENU_ITEMS = useCycleMenuItems({
     cycle,
