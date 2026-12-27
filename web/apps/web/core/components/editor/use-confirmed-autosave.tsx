@@ -2,8 +2,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
-import { useRefusalMessage } from "@/hooks/use-refusal-toast";
+import { isUnanswered } from "@/lib/api-error";
 import { SessionChangedError } from "@/lib/auth/token-manager";
+import { changeMessageKey } from "@/lib/error-messages";
 import type { AutosaveOutcome, AutosaveRetention, AutosaveWait } from "./autosave-retention";
 
 /** Sends a value and answers what nerve stored it as. */
@@ -223,7 +224,7 @@ export function useConfirmedAutosave<T>({
         }
       } else if (owner.dirty && newest && "error" in outcome) {
         fail({ error: outcome.error });
-        report("failed");
+        report(isUnanswered(outcome.error) ? "unknown" : "failed");
       }
       judge();
       remember();
@@ -463,12 +464,11 @@ export function PreservedInput({
 }
 
 export function AutosaveError({ failure, retry }: { failure: { error: unknown } | undefined; retry?: () => void }) {
-  const message = useRefusalMessage();
   const { t } = useTranslation();
   if (!failure || failure.error instanceof SessionChangedError) return null;
   return (
     <div role="alert">
-      {message(failure.error)}{" "}
+      {t(changeMessageKey(failure.error))}{" "}
       {retry && (
         <button type="button" onClick={retry}>
           {t("common.retry")}

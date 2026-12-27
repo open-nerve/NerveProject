@@ -16,6 +16,7 @@ import { inIntake } from "./intake/status";
 import { changeBody, createBody, intakeUpdateBody, updateBody } from "./issue-write-fields";
 import { IssueWriteConfirmation, type WritesRoot } from "./issue-write-confirm";
 import { IssueWriteIntake } from "./issue-write-intake";
+import { answerOrRead } from "./issue-write-unanswered";
 import type { IssueWriteScope } from "./root.store";
 
 export type IssueDrop = NonNullable<ConfirmedIssueChange["drop"]> & { binding?: IssueListBinding };
@@ -129,15 +130,17 @@ export class IssueWrites {
         // Where it goes is decided by the work item held in its turn: one accepted while this waited goes to /issues.
         const detail = root.issues.getIssueDetailById(id);
         if (detail && inIntake(detail))
-          return this.intakeRoute.edit(id, operationScope, () =>
-            root.intakeApi.update(id, intakeUpdateBody(updateBody(makeBody(detail)))).finally(answered)
-          );
+          return this.intakeRoute.edit(id, operationScope, () => {
+            const body = intakeUpdateBody(updateBody(makeBody(detail)));
+            return answerOrRead(root, detail, body, () => root.intakeApi.update(id, body)).finally(answered);
+          });
         return (await this.confirmation.write(
           id,
           operationScope,
           (held) => {
             if (!held) throw new Error("Issue has not been read");
-            return root.api.update(id, updateBody(makeBody(held))).finally(answered);
+            const body = updateBody(makeBody(held));
+            return answerOrRead(root, held, body, () => root.api.update(id, body)).finally(answered);
           },
           drop
         ))!;

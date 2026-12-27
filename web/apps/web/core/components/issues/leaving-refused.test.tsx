@@ -6,8 +6,9 @@
 // is fake-leaving.tsx's; a text is its key, then the values it was given.
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { IssueDetail } from "@nerve/api-client";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
-import { problem, type Call } from "@/lib/auth/fake-nerve";
+import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { loadProjects } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
@@ -231,6 +232,36 @@ describe("the last save of a work item that the user has left", () => {
     expect(toasts).toEqual([said("title")]);
   });
 });
+
+describe.each(["title", "description"] as const)(
+  "the last save of a %s that brings no answer, once the user has left",
+  (text) => {
+    const name = () => `${tab.project.identifier}-${tab.issue.sequence_id}`;
+    /** What was sent, and what nerve then reads the work item as, once the request has failed. */
+    const lost = async (read: (call: Call, sent: Partial<IssueDetail>) => void) => {
+      await open("detail");
+      const { held } = heldTexts();
+      await write[text]();
+      await go(-1);
+      tab.control.core = (call) => read(call, held[0]!.body as Partial<IssueDetail>);
+      await act(async () => held[0]!.fail());
+      await settled();
+    };
+    it("is nothing to speak of if nerve has it", async () => {
+      await lost((call, sent) => call.answer(json(200, { ...tab.canonical(), ...sent })));
+      expect(toasts).toEqual([]);
+    });
+    it("was not saved if nerve has it not", async () => {
+      await lost((call) => call.answer(json(200, tab.canonical())));
+      expect(toasts).toEqual([said(text, "errors.not_made")]);
+    });
+    it("is not said to be unsaved while nobody knows", async () => {
+      await lost((call) => call.fail());
+      const title = `content_files.input.not_known.${text} ${name()}`;
+      expect(toasts).toEqual([{ type: "error", title, message: "errors.outcome_unknown" }]);
+    });
+  }
+);
 
 describe("a save refused while its work item is shown", () => {
   const save = async () => {

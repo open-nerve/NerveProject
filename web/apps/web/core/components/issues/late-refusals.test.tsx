@@ -370,6 +370,24 @@ describe.each(kinds)("%s that nerve refuses", (_what, Drawn, sequence, how) => {
   });
 });
 
+describe.each(kinds)("%s that brings no answer", (_what, Drawn, sequence, how) => {
+  it.each(["shown", "gone"])("is not said to be unsaved, what it was made in %s: nobody knows", async (still) => {
+    const call = await made(Drawn);
+    if (still === "gone") await render();
+    // the work item read again gives none either
+    tab.nerve.respond = undefined;
+    await act(async () => call.answer(problem(503, "outcome_unknown")));
+    await pass();
+    await act(async () => {
+      for (const read of tab.nerve.calls.filter(({ method }) => method === "GET")) read.fail();
+    });
+    await pass();
+    const named = `content_files.input.not_known.change ${tab.project.identifier}-${sequence}`;
+    const title = still === "shown" && how === THERE ? "toast.error" : named;
+    expect(toasts).toEqual([{ type: "error", title, message: "errors.outcome_unknown" }]);
+  });
+});
+
 it("a label picked in a row, whose picker is closed by the time nerve refuses it, is told of once by the row", async () => {
   const call = await made(RowLabels);
   await act(async () =>

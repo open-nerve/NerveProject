@@ -288,6 +288,25 @@ describe("what nerve does not add once the dialog is closed", () => {
     await answer(2, added("w"));
     expect(toasts).toEqual(notAdded(2, "planning_cycle_completed"));
   });
+  it("is said apart from what nobody knows of: those that brought no answer, nor could be read again", async () => {
+    /** Nerve answers a write that it cannot tell, and the work item's read not at all. */
+    const lost = async (index: number, id: string) => {
+      await answer(index, problem(503, "outcome_unknown"));
+      const read = () => page.nerve.calls.find((call) => call.method === "GET" && call.path === `/api/v0/issues/${id}`);
+      await until(() => read() !== undefined, `the read of ${id}`);
+      await act(async () => {
+        read()!.fail();
+        await vi.advanceTimersByTimeAsync(100);
+      });
+    };
+    await answer(0, completed());
+    await lost(1, "y");
+    await lost(2, "w");
+    expect(toasts).toEqual([
+      ...notAdded(1, "planning_cycle_completed"),
+      { type: "error", title: "issue.select.not_known_added 2", message: "errors.outcome_unknown" },
+    ]);
+  });
   it("is said wherever the user has gone since", async () => {
     await page.render(<p>Elsewhere</p>);
     await answer(0, added("x"));

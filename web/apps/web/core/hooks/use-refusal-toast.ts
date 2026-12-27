@@ -8,7 +8,8 @@ import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import type { GroupJoinRefusal } from "@nerve/types";
 // lib
-import { errorMessageKey, problemMessageKey } from "@/lib/error-messages";
+import { isUnanswered } from "@/lib/api-error";
+import { changeMessageKey, errorMessageKey, problemMessageKey } from "@/lib/error-messages";
 
 /**
  * Why a change failed (M2 design 7.3), as a toast says it: nerve's refusal by its problem's code, or why nerve could not
@@ -33,6 +34,19 @@ export function useRefusalToast(
   return (error, values) => {
     setToast({ type: TOAST_TYPE.ERROR, title: t(titleKey, values), message: t(messageKey(error)) });
   };
+}
+
+/**
+ * Says in a toast what came of a change that failed, by its title for each: nerve does not have it, and why, or, with
+ * no answer to it, that nobody knows (isUnanswered). Titles left out are the general one's.
+ */
+export function useFailedChangeToast(
+  refused = "toast.error",
+  unknown = "toast.error"
+): ReturnType<typeof useRefusalToast> {
+  const refuse = useRefusalToast(refused, changeMessageKey);
+  const wonder = useRefusalToast(unknown, changeMessageKey);
+  return (error, values) => (isUnanswered(error) ? wonder : refuse)(error, values);
 }
 
 /**

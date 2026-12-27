@@ -5,11 +5,12 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ApiError, UnansweredError } from "@/lib/api-error";
+import { ApiError, NotMadeError, UnansweredError } from "@/lib/api-error";
 import { SessionChangedError, SessionUnavailableError } from "@/lib/auth/token-manager";
 import {
   FIELD_ERROR_MESSAGES,
   PROBLEM_MESSAGES,
+  changeMessageKey,
   errorMessageKey,
   fieldErrorKeys,
   needsErrorBanner,
@@ -89,7 +90,7 @@ describe("the message tables", () => {
 
   it("point at messages in both supported locales", () => {
     const keys = [...Object.values(PROBLEM_MESSAGES), ...Object.values(FIELD_ERROR_MESSAGES)];
-    for (const key of [...keys, "errors.unknown", "errors.unreachable"]) {
+    for (const key of [...keys, "errors.unknown", "errors.unreachable", "errors.not_made"]) {
       for (const locale of [en, zh]) expect(typeof translated(locale, key), key).toBe("string");
     }
   });
@@ -118,6 +119,16 @@ describe("errorMessageKey", () => {
     expect(errorMessageKey(new UnansweredError(new TypeError("Failed to fetch")))).toBe("errors.unreachable");
     for (const status of [502, 503, 504])
       expect(errorMessageKey(new ApiError(status, undefined)), String(status)).toBe("errors.unreachable");
+  });
+
+  it("says of a change with no answer that nobody knows, and of one read again and not there that it is not made", () => {
+    const unknown = new ApiError(503, problem("outcome_unknown"));
+    for (const error of [unknown, new UnansweredError(undefined), new ApiError(504, undefined)])
+      expect(changeMessageKey(error)).toBe("errors.outcome_unknown");
+    expect(errorMessageKey(unknown)).toBe("errors.outcome_unknown");
+    expect(changeMessageKey(new NotMadeError(unknown))).toBe("errors.not_made");
+    expect(changeMessageKey(new ApiError(409, problem("issue.archived")))).toBe("errors.issue_archived");
+    expect(changeMessageKey(new SessionUnavailableError(0)), "it was never sent").toBe("errors.unreachable");
   });
 
   it("keeps nerve's own words for its own 503 and 504", () => {
