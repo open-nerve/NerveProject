@@ -56,10 +56,7 @@ export const IssueDetailQuickActions = observer(function IssueDetailQuickActions
     archiveIssue,
   } = useIssueDetail();
   const {
-    issues: { restoreIssue },
-  } = useIssues(EIssuesStoreType.ARCHIVED);
-  const {
-    issues: { removeIssue: removeArchivedIssue },
+    issues: { restoreIssue, removeIssue: removeArchivedIssue },
   } = useIssues(EIssuesStoreType.ARCHIVED);
 
   // derived values

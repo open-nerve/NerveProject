@@ -126,7 +126,7 @@ const deletion = async (menu: ReactElement) => (await offers(menu)).some((item) 
 
 const noop = async () => {};
 const actions = { parentRef: { current: null }, handleDelete: noop, handleArchive: noop, handleRestore: noop };
-const crud = { spacingLeft: 0, handleIssueCrudState: () => {}, subIssueOperations: {} as never };
+const crud = { spacingLeft: 0, openRowDialog: () => {}, subIssueOperations: {} as never };
 const header = (issue: ReturnType<typeof issueDetailOf>) => <WorkItemDetailQuickActions issue={issue} {...actions} />;
 /**
  * The menus of a work item, as their pages draw them, that go by the caller's role themselves: what each offers whoever
@@ -201,7 +201,7 @@ const menus = [
           relationKey="relates_to"
           relationIssueId={issue.id}
           disabled={false}
-          handleIssueCrudState={() => {}}
+          openRowDialog={() => {}}
         />
       </IssueDetailHost>
     ),

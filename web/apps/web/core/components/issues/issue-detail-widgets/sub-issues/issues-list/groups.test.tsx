@@ -86,7 +86,7 @@ it("shows a sub-work item in the group of each of its assignees, whatever has be
           rootIssueId="parent"
           spacingLeft={6}
           canEdit
-          handleIssueCrudState={() => {}}
+          openRowDialog={() => {}}
           subIssueOperations={{} as TSubIssueOperations}
           storeType={EIssuesStoreType.PROJECT}
         />

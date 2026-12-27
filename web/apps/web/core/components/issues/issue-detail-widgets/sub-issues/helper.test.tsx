@@ -103,7 +103,7 @@ function Row() {
       issueId="row"
       spacingLeft={0}
       canEdit
-      handleIssueCrudState={() => {}}
+      openRowDialog={() => {}}
       subIssueOperations={useSubIssueOperations("ws", "A", "parent")}
     />
   );

@@ -3,6 +3,8 @@
 import { IssueDetailHost } from "../detail-host";
 import React, { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
+import { LoadingOutline } from "@makeplane/propel/icons";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { configure } from "mobx";
 import type { Issue } from "@nerve/api-client";
@@ -67,14 +69,8 @@ vi.mock("../issue-detail-widgets/sub-issues/issues-list/properties", () => ({
 }));
 vi.mock("../delete-issue-modal", () => ({ DeleteIssueModal: () => null }));
 vi.mock("./issue-list", () => ({
-  RelationIssueList: ({
-    handleIssueCrudState,
-  }: {
-    handleIssueCrudState: (key: string, id: string, issue: Issue) => void;
-  }) => (
-    <button
-      onClick={() => handleIssueCrudState("update", "target", binding.tab!.app.issue.issues.getIssueById("target")!)}
-    >
+  RelationIssueList: ({ openRowDialog }: { openRowDialog: (kind: string, issue: Issue) => void }) => (
+    <button onClick={() => openRowDialog("update", binding.tab!.app.issue.issues.getIssueById("target")!)}>
       Edit target
     </button>
   ),
@@ -248,7 +244,7 @@ it("the actual cross-project row removes its relation in the source project's sc
         relationKey="blocking"
         relationIssueId="cross"
         disabled={false}
-        handleIssueCrudState={() => {}}
+        openRowDialog={() => {}}
       />
     )
   );
@@ -394,7 +390,7 @@ function ChildRow() {
       issueId="target"
       spacingLeft={0}
       canEdit
-      handleIssueCrudState={() => {}}
+      openRowDialog={() => {}}
       subIssueOperations={operations}
     />
   );
@@ -417,6 +413,8 @@ it("a reopened child row has its own loader and an older read cannot release the
   expect(chevron()).not.toBeNull();
   await act(async () => chevron()!.click());
   expect(nerve.to(path)).toHaveLength(2);
+  const turning = chevron()!.querySelector(".animate-spin");
+  expect(turning?.innerHTML).toBe(renderToStaticMarkup(<LoadingOutline />).replace(/^<svg[^>]*>|<\/svg>$/g, ""));
   await act(async () => nerve.to(path)[0]!.answer(json(200, { data: [] })));
   expect([chevron()!.getAttribute("aria-busy"), chevron()!.getAttribute("aria-expanded")]).toEqual(["true", "false"]);
   await act(async () => nerve.to(path)[1]!.answer(json(200, { data: [] })));

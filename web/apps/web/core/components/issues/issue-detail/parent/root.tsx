@@ -23,7 +23,7 @@ import { useProjectState } from "@/hooks/store/use-project-state";
 import useIssuePeekOverviewRedirection from "@/hooks/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // types
-import type { TIssueOperations } from "../root";
+import type { TIssueOperations } from "../use-issue-operations";
 import { IssueParentSiblings } from "./siblings";
 
 export type TIssueParentDetail = {

@@ -11,7 +11,7 @@ import { useSessionSWR } from "@/lib/use-session-swr";
 // store
 import type { TPeekIssue } from "@/store/issue/issue-details/root.store";
 // local imports
-import type { TIssueOperations } from "../issue-detail/root";
+import type { TIssueOperations } from "../issue-detail/use-issue-operations";
 
 /**
  * The peek's read of a work item into the stores (M4; P5b spec 2.5, R16, R27): the session's fetch of the work item

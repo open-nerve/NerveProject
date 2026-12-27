@@ -3,13 +3,22 @@ import { useCallback, useMemo } from "react";
 import type { IssueDetail } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
+import type { IssueChange } from "@nerve/types";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { sessionGuard } from "@/lib/in-session";
 import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
 import { useRefusedChange } from "../use-late-refusal";
-import type { TIssueOperations } from "./root";
+
+export type TIssueOperations<TUpdate = IssueChange> = {
+  fetch: (workspaceSlug: string, projectId: string, issueId: string) => Promise<void>;
+  /** Gives the work item as nerve stored it, whose text may be nerve's own writing of what was sent. */
+  update: (workspaceSlug: string, projectId: string, issueId: string, data: TUpdate) => Promise<IssueDetail>;
+  /** Capture persistence authorization while the input's host is alive, for its final unmount flush. */
+  prepareUpdate: () => TIssueOperations<TUpdate>["update"];
+  restore: (workspaceSlug: string, projectId: string, issueId: string) => Promise<void>;
+};
 
 /**
  * Runs the commands of what is shown as scope: one work item, by its ID, or a list, which names with each command the

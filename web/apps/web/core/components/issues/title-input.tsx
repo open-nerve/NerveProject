@@ -13,7 +13,7 @@ import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
 // types
 import { cn } from "@nerve/utils";
-import type { TIssueOperations } from "./issue-detail";
+import type { TIssueOperations } from "./issue-detail/use-issue-operations";
 import { fieldErrorKeys } from "@/lib/error-messages";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import { useIssueDetailText } from "@/hooks/use-issue-detail-input";
@@ -61,12 +61,10 @@ const IssueTitleInputContent = observer(function IssueTitleInputContent(props: I
     initial: value ?? "",
     same: sameTitle,
     save: (name) => issueOperations.update(workspaceSlug, projectId, issueId, { name }).then((stored) => stored.name),
-    prepareSave: issueOperations.prepareUpdate
-      ? () => {
-          const update = issueOperations.prepareUpdate!();
-          return (name) => update(workspaceSlug, projectId, issueId, { name }).then((stored) => stored.name);
-        }
-      : undefined,
+    prepareSave: () => {
+      const update = issueOperations.prepareUpdate();
+      return (name) => update(workspaceSlug, projectId, issueId, { name }).then((stored) => stored.name);
+    },
     unsendable: (name) => {
       const message = titleError(name);
       return message ? { error: new Error(message) } : undefined;

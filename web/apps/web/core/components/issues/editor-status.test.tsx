@@ -9,7 +9,7 @@ import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { ApiError } from "@/lib/api-error";
 import { detailInputs, Kept } from "./fake-detail-inputs";
 import { IssueMainContent } from "./issue-detail/main-content";
-import type { TIssueOperations } from "./issue-detail/root";
+import type { TIssueOperations } from "./issue-detail/use-issue-operations";
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "fields" } }, publicClient: {} }));
 vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
@@ -79,7 +79,7 @@ it("the actual detail content retains a failed description status when the title
           isEditable
           isArchived={false}
           showProperties={false}
-          issueOperations={{ fetch: async () => {}, update }}
+          issueOperations={{ fetch: async () => {}, update, prepareUpdate: () => update, restore: async () => {} }}
         />
       </Kept>
     )

@@ -13,8 +13,6 @@ import { ActivityFilter } from "@/components/issues/issue-detail/issue-activity"
 export type TActivityFilterRoot = {
   selectedFilters: TActivityFilters[];
   toggleFilter: (filter: TActivityFilters) => void;
-  projectId: string;
-  isIntakeIssue?: boolean;
 };
 
 export function ActivityFilterRoot(props: TActivityFilterRoot) {

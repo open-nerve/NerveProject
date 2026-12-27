@@ -14,7 +14,6 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useSends } from "@/hooks/use-sends";
 // types
 import { LabelList, IssueLabelSelectRoot } from "./";
-// TODO: Fix this import statement, as core should not import from ee
 
 export type TIssueLabel = {
   workspaceSlug: string;

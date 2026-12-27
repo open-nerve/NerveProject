@@ -9,7 +9,14 @@ import type { Issue } from "@nerve/api-client";
 
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
-import { ChevronRightOutline, CloseOutline, DeleteOutline, EditOutline, LinkOutline } from "@makeplane/propel/icons";
+import {
+  ChevronRightOutline,
+  CloseOutline,
+  DeleteOutline,
+  EditOutline,
+  LinkOutline,
+  LoadingOutline,
+} from "@makeplane/propel/icons";
 // nerve imports
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { TSubIssueOperations } from "@nerve/types";
@@ -17,10 +24,9 @@ import { EIssuesStoreType } from "@nerve/types";
 import { ControlLink, CustomMenu } from "@nerve/ui";
 import { cn, generateWorkItemLink } from "@nerve/utils";
 // helpers
-import { useSubIssueOperations } from "@/components/issues/issue-detail-widgets/sub-issues/helper";
 import { WithDisplayPropertiesHOC } from "@/components/issues/issue-layouts/properties/with-display-properties-HOC";
 // hooks
-import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 import useIssuePeekOverviewRedirection from "@/hooks/use-issue-peek-overview-redirection";
@@ -40,7 +46,7 @@ type Props = {
   rootIssueId: string;
   spacingLeft: number;
   canEdit: boolean;
-  handleIssueCrudState: (key: "update" | "delete", issueId: string, issue?: Issue | null) => void;
+  openRowDialog: (kind: "update" | "delete", parentIssueId: string, issue: Issue) => void;
   subIssueOperations: TSubIssueOperations;
   issueId: string;
   storeType?: EIssuesStoreType;
@@ -63,7 +69,7 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
     issueId,
     spacingLeft = 10,
     canEdit,
-    handleIssueCrudState,
+    openRowDialog,
     subIssueOperations,
     storeType = EIssuesStoreType.PROJECT,
   } = props;
@@ -71,18 +77,17 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
   const {
     issue: { getIssueById },
     subIssues: {
+      subIssueHelpersByIssueId,
+      setSubIssueHelpers,
+      subIssuesByIssueId,
+      getError,
+      retry,
       filters: { getSubIssueFilters },
     },
   } = useIssueDetail();
-  const {
-    subIssues: { subIssueHelpersByIssueId, setSubIssueHelpers, subIssuesByIssueId, getError, retry },
-  } = useIssueDetail();
-  const { fetchSubIssues } = useSubIssueOperations(workspaceSlug, projectId, issueId);
   const capture = useDetailScope(workspaceSlug, projectId, issueId);
   const pending = useRef(false);
   const [loading, setLoading] = useState(false);
-  const { toggleDeleteIssueModal } = useIssueDetailModals();
-  const { toggleCreateIssueModal } = useIssueDetailModals();
   const project = useProject();
   const { canDeleteIssue } = useUserPermissions();
   const { handleRedirection } = useIssuePeekOverviewRedirection();
@@ -118,7 +123,7 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
     pending.current = true;
     setLoading(!held);
     try {
-      await fetchSubIssues(workspaceSlug, projectId, issueId);
+      await subIssueOperations.fetchSubIssues(workspaceSlug, projectId, issueId);
       if (!held && current()) setSubIssueHelpers(parentIssueId, "issue_visibility", issueId);
     } catch {
       // The resource retains the refusal for the inline read-only retry.
@@ -165,7 +170,7 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
                   }}
                 >
                   {loading ? (
-                    <LinkOutline width={14} height={14} className="animate-spin" />
+                    <LoadingOutline width={14} height={14} className="animate-spin" />
                   ) : (
                     <ChevronRightOutline className={cn("size-3.5 transition-all", { "rotate-90": expanded })} />
                   )}
@@ -215,12 +220,7 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
             <div className="flex-shrink-0 text-13">
               <CustomMenu placement="bottom-end" ellipsis ariaLabel={t("common.item_options", { name: issue.name })}>
                 {canEdit && (
-                  <CustomMenu.MenuItem
-                    onClick={() => {
-                      handleIssueCrudState("update", parentIssueId, { ...issue });
-                      toggleCreateIssueModal(true);
-                    }}
-                  >
+                  <CustomMenu.MenuItem onClick={() => openRowDialog("update", parentIssueId, { ...issue })}>
                     <div className="flex items-center gap-2">
                       <EditOutline className="h-3.5 w-3.5" />
                       <span>{t("issue.edit")}</span>
@@ -256,12 +256,7 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
                 )}
 
                 {canEdit && canDeleteIssue(workspaceSlug, issue) && (
-                  <CustomMenu.MenuItem
-                    onClick={() => {
-                      handleIssueCrudState("delete", parentIssueId, issue);
-                      toggleDeleteIssueModal(issue.id);
-                    }}
-                  >
+                  <CustomMenu.MenuItem onClick={() => openRowDialog("delete", parentIssueId, issue)}>
                     <div className="flex items-center gap-2">
                       <DeleteOutline className="h-3.5 w-3.5" />
                       <span>{t("issue.delete.label")}</span>
@@ -300,7 +295,7 @@ const SubIssuesListItemContent = observer(function SubIssuesListItemContent(prop
           rootIssueId={rootIssueId}
           spacingLeft={spacingLeft + 22}
           canEdit={canEdit}
-          handleIssueCrudState={handleIssueCrudState}
+          openRowDialog={openRowDialog}
           subIssueOperations={subIssueOperations}
         />
       )}

@@ -19,7 +19,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useUser } from "@/hooks/store/user";
 // services
 // local components
-import type { TIssueOperations } from "../issue-detail";
+import type { TIssueOperations } from "../issue-detail/use-issue-operations";
 import { descriptionSaves } from "../issue-detail/description-saves";
 import { IssueParentDetail } from "../issue-detail/parent";
 import { IssueReaction } from "../issue-detail/reactions";

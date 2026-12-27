@@ -37,7 +37,7 @@ import { IssueParentSelectRoot } from "@/components/issues/parent-select-root";
 import { SidebarPropertyListItem } from "@/components/common/layout/sidebar/property-list-item";
 import { IssueLabel } from "./label";
 import { IssuePlanningProperties } from "./planning-properties";
-import type { TIssueOperations } from "./root";
+import type { TIssueOperations } from "./use-issue-operations";
 
 type Props = {
   workspaceSlug: string;
@@ -66,12 +66,6 @@ export const IssueDetailsSidebar = observer(function IssueDetailsSidebar(props: 
 
   // derived values
   const stateDetails = getStateById(issue.state_id);
-
-  const minDate = issue.start_date ? getDate(issue.start_date) : null;
-  minDate?.setDate(minDate.getDate());
-
-  const maxDate = issue.target_date ? getDate(issue.target_date) : null;
-  maxDate?.setDate(maxDate.getDate());
 
   return (
     <>
@@ -149,7 +143,7 @@ export const IssueDetailsSidebar = observer(function IssueDetailsSidebar(props: 
                     start_date: val ? renderFormattedPayloadDate(val) : null,
                   })
                 }
-                maxDate={maxDate ?? undefined}
+                maxDate={getDate(issue.target_date)}
                 disabled={!isEditable}
                 buttonVariant="transparent-with-text"
                 className="group w-full grow"
@@ -170,7 +164,7 @@ export const IssueDetailsSidebar = observer(function IssueDetailsSidebar(props: 
                       target_date: val ? renderFormattedPayloadDate(val) : null,
                     })
                   }
-                  minDate={minDate ?? undefined}
+                  minDate={getDate(issue.start_date)}
                   disabled={!isEditable}
                   buttonVariant="transparent-with-text"
                   className="group w-full grow"

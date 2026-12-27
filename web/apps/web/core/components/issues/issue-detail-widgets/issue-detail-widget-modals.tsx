@@ -4,8 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import type { IssueDetail } from "@nerve/api-client";
-
 import React from "react";
 import { observer } from "mobx-react";
 // components
@@ -35,18 +33,14 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
   const { createRelation } = useIssueDetail();
   const {
     relationKey,
-    issueCrudOperationState,
-    isCreateIssueModalOpen,
+    subIssueDialog,
+    closeSubIssueDialog,
     isIssueLinkModalOpen,
     isRelationModalOpen,
-    isSubIssuesModalOpen,
     setIssueLinkData,
-    toggleCreateIssueModal,
     toggleIssueLinkModal: toggleIssueLinkModalStore,
     toggleRelationModal,
-    toggleSubIssuesModal,
     setRelationKey,
-    setIssueCrudOperationState,
     openWidget,
   } = useIssueDetailModals();
 
@@ -55,32 +49,10 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
   const handleLinkOperations = useLinkOperations(workspaceSlug, projectId, issueId);
 
   // handlers
-  const handleIssueCrudState = (key: "create" | "existing", _parentIssueId: string | null) => {
-    setIssueCrudOperationState({
-      ...issueCrudOperationState,
-      [key]: {
-        toggle: !issueCrudOperationState[key].toggle,
-        parentIssueId: _parentIssueId,
-      },
-    });
-  };
-
-  const handleExistingIssuesModalClose = () => {
-    handleIssueCrudState("existing", null);
-    toggleSubIssuesModal(null);
-  };
-
-  const handleExistingIssuesModalOnSubmit = async (ids: readonly string[]): Promise<SelectionSubmitResult> => {
-    const parent = issueCrudOperationState.existing.parentIssueId;
-    if (!parent) throw new SessionChangedError();
-    await subIssueOperations.addSubIssue(workspaceSlug, projectId, parent, [...ids]);
+  const addSubIssues = async (parentIssueId: string, ids: readonly string[]): Promise<SelectionSubmitResult> => {
+    await subIssueOperations.addSubIssue(workspaceSlug, projectId, parentIssueId, [...ids]);
     openWidget("sub-work-items");
     return { confirmedIds: ids, failures: [] };
-  };
-
-  const handleCreateUpdateModalClose = () => {
-    handleIssueCrudState("create", null);
-    toggleCreateIssueModal(false);
   };
 
   const handleIssueLinkModalOnClose = () => {
@@ -100,26 +72,6 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
     return { confirmedIds: ids, failures: [] };
   };
 
-  // helpers
-  const createUpdateModalData: Partial<IssueDetail> = {
-    parent_id: issueCrudOperationState?.create?.parentIssueId,
-    project_id: projectId,
-  };
-
-  const existingIssuesModalSearchParams = {
-    for: "sub_issue" as const,
-    issue_id: issueCrudOperationState.existing.parentIssueId ?? undefined,
-  };
-
-  // render conditions
-  const shouldRenderExistingIssuesModal =
-    issueCrudOperationState?.existing?.toggle &&
-    issueCrudOperationState?.existing?.parentIssueId &&
-    isSubIssuesModalOpen;
-
-  const shouldRenderCreateUpdateModal =
-    issueCrudOperationState?.create?.toggle && issueCrudOperationState?.create?.parentIssueId && isCreateIssueModalOpen;
-
   return (
     <>
       <IssueLinkCreateUpdateModal
@@ -131,24 +83,24 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
         linkOperations={handleLinkOperations}
       />
 
-      {shouldRenderCreateUpdateModal && (
+      {subIssueDialog?.kind === "create" && (
         <CreateUpdateIssueModal
-          isOpen={issueCrudOperationState?.create?.toggle}
-          data={createUpdateModalData}
-          onClose={handleCreateUpdateModalClose}
+          isOpen
+          data={{ parent_id: subIssueDialog.parentIssueId, project_id: projectId }}
+          onClose={closeSubIssueDialog}
           onSubmit={async () => openWidget("sub-work-items")}
           isProjectSelectionDisabled
         />
       )}
 
-      {shouldRenderExistingIssuesModal && (
+      {subIssueDialog?.kind === "existing" && (
         <ExistingIssuesListModal
           workspaceSlug={workspaceSlug}
           projectId={projectId}
-          isOpen={issueCrudOperationState?.existing?.toggle}
-          handleClose={handleExistingIssuesModalClose}
-          searchParams={existingIssuesModalSearchParams}
-          handleOnSubmit={handleExistingIssuesModalOnSubmit}
+          isOpen
+          handleClose={closeSubIssueDialog}
+          searchParams={{ for: "sub_issue", issue_id: subIssueDialog.parentIssueId }}
+          handleOnSubmit={(ids) => addSubIssues(subIssueDialog.parentIssueId, ids)}
         />
       )}
 

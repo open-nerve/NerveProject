@@ -6,7 +6,7 @@
 
 import type { Issue } from "@nerve/api-client";
 
-import React, { useState, useCallback } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
 
 import { EIssuesStoreType } from "@nerve/types";
@@ -27,7 +27,7 @@ type Props = {
   disabled: boolean;
 };
 
-type TIssueCrudState = { toggle: boolean; parentIssueId: string | undefined; issue: Issue | undefined };
+type TRowDialog = { kind: "update" | "delete"; parentIssueId: string; issue: Issue };
 
 export function SubIssuesCollapsibleContent(props: Props) {
   return (
@@ -37,55 +37,29 @@ export function SubIssuesCollapsibleContent(props: Props) {
 const SubIssuesContent = observer(function SubIssuesContent(props: Props) {
   const { workspaceSlug, projectId, parentIssueId, disabled } = props;
   // state
-  const [issueCrudState, setIssueCrudState] = useState<{
-    update: TIssueCrudState;
-    delete: TIssueCrudState;
-  }>({
-    update: {
-      toggle: false,
-      parentIssueId: undefined,
-      issue: undefined,
-    },
-    delete: {
-      toggle: false,
-      parentIssueId: undefined,
-      issue: undefined,
-    },
-  });
+  const [rowDialog, setRowDialog] = useState<TRowDialog | null>(null);
   // store hooks
   const {
     subIssues: { getError, retry, subIssuesByIssueId },
   } = useIssueDetail();
-  const { toggleCreateIssueModal, toggleDeleteIssueModal } = useIssueDetailModals();
+  const { toggleEditIssueModal, toggleDeleteIssueModal } = useIssueDetailModals();
 
   // helpers
   const subIssueOperations = useSubIssueOperations(workspaceSlug, projectId, parentIssueId);
   // The detail loader owns the initial read. This getter also enforces the resource's current read proof.
   const visible = subIssuesByIssueId(parentIssueId) !== undefined;
 
-  // handler
-  const handleIssueCrudState = useCallback(
-    (key: "update" | "delete", _parentIssueId: string | null, issue: Issue | null = null) => {
-      setIssueCrudState({
-        ...issueCrudState,
-        [key]: {
-          toggle: !issueCrudState[key].toggle,
-          parentIssueId: _parentIssueId,
-          issue,
-        },
-      });
-    },
-    [issueCrudState]
-  );
-
-  // render conditions
-  const shouldRenderDeleteIssueModal =
-    issueCrudState?.delete?.toggle &&
-    issueCrudState?.delete?.issue &&
-    issueCrudState.delete.parentIssueId &&
-    issueCrudState.delete.issue.id;
-
-  const shouldRenderUpdateIssueModal = issueCrudState?.update?.toggle && issueCrudState?.update?.issue;
+  // handlers
+  const openRowDialog = (kind: TRowDialog["kind"], parentId: string, issue: Issue) => {
+    setRowDialog({ kind, parentIssueId: parentId, issue });
+    if (kind === "update") toggleEditIssueModal(true);
+    else toggleDeleteIssueModal(issue.id);
+  };
+  const closeRowDialog = () => {
+    setRowDialog(null);
+    toggleEditIssueModal(false);
+    toggleDeleteIssueModal(null);
+  };
 
   return (
     <>
@@ -105,40 +79,25 @@ const SubIssuesContent = observer(function SubIssuesContent(props: Props) {
           rootIssueId={parentIssueId}
           spacingLeft={6}
           canEdit={!disabled}
-          handleIssueCrudState={handleIssueCrudState}
+          openRowDialog={openRowDialog}
           subIssueOperations={subIssueOperations}
         />
       )}
 
-      {shouldRenderDeleteIssueModal && (
+      {rowDialog?.kind === "delete" && (
         <DeleteIssueModal
-          isOpen={issueCrudState?.delete?.toggle}
-          handleClose={() => {
-            handleIssueCrudState("delete", null, null);
-            toggleDeleteIssueModal(null);
-          }}
-          data={issueCrudState?.delete?.issue as Issue}
-          onSubmit={async () =>
-            await subIssueOperations.deleteSubIssue(
-              workspaceSlug,
-              projectId,
-              issueCrudState?.delete?.parentIssueId as string,
-              issueCrudState?.delete?.issue?.id as string
-            )
+          isOpen
+          handleClose={closeRowDialog}
+          data={rowDialog.issue}
+          onSubmit={() =>
+            subIssueOperations.deleteSubIssue(workspaceSlug, projectId, rowDialog.parentIssueId, rowDialog.issue.id)
           }
           isSubIssue
         />
       )}
 
-      {shouldRenderUpdateIssueModal && (
-        <CreateUpdateIssueModal
-          isOpen={issueCrudState?.update?.toggle}
-          onClose={() => {
-            handleIssueCrudState("update", null, null);
-            toggleCreateIssueModal(false);
-          }}
-          data={issueCrudState?.update?.issue ?? undefined}
-        />
+      {rowDialog?.kind === "update" && (
+        <CreateUpdateIssueModal isOpen onClose={closeRowDialog} data={rowDialog.issue} />
       )}
     </>
   );

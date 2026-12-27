@@ -21,15 +21,13 @@ import type { TIssueRelationTypes } from "@nerve/types";
 type Props = {
   issueId: string;
   customButton?: React.ReactNode;
-  disabled?: boolean;
 };
 
 export const RelationActionButton = observer(function RelationActionButton(props: Props) {
-  const { customButton, issueId, disabled = false } = props;
+  const { customButton, issueId } = props;
   const { t } = useTranslation();
   // store hooks
-  const { setRelationKey } = useIssueDetailModals();
-  const { toggleRelationModal } = useIssueDetailModals();
+  const { setRelationKey, toggleRelationModal } = useIssueDetailModals();
 
   // handlers
   const handleOnClick = (relationKey: TIssueRelationTypes) => {
@@ -41,13 +39,7 @@ export const RelationActionButton = observer(function RelationActionButton(props
   const customButtonElement = customButton ? <>{customButton}</> : <AddOutline className="h-4 w-4" />;
 
   return (
-    <CustomMenu
-      customButton={customButtonElement}
-      placement="bottom-start"
-      disabled={disabled}
-      maxHeight="lg"
-      closeOnSelect
-    >
+    <CustomMenu customButton={customButtonElement} placement="bottom-start" maxHeight="lg" closeOnSelect>
       {Object.values(ISSUE_RELATION_OPTIONS).map((item, index) => {
         if (!item) return <></>;
 

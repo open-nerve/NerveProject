@@ -19,7 +19,7 @@ import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-de
 import useKeypress from "@/hooks/use-keypress";
 import usePeekOverviewOutsideClickDetector from "@/hooks/use-peek-overview-outside-click";
 // local imports
-import type { TIssueOperations } from "../issue-detail";
+import type { TIssueOperations } from "../issue-detail/use-issue-operations";
 import { IssueActivity } from "../issue-detail/issue-activity";
 import { IssueDetailWidgets } from "../issue-detail-widgets";
 import { IssuePeekOverviewError } from "./error";
@@ -36,7 +36,7 @@ interface IIssueView {
   issueId: string;
   isLoading?: boolean;
   error?: unknown;
-  retry?: () => Promise<unknown>;
+  retry: () => Promise<unknown>;
   is_archived: boolean;
   disabled?: boolean;
   embedIssue?: boolean;
@@ -143,7 +143,6 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
   useKeypress("Escape", (event) => !event.defaultPrevented && !embedIssue && handleKeyDown(event));
 
   const handleRestore = async () => {
-    if (!issueOperations.restore) return;
     await issueOperations.restore(workspaceSlug, projectId, issueId);
     removeRoutePeekId();
   };
