@@ -86,8 +86,7 @@ export class RootStore {
     // workspaces; the planning, the views, the states and the labels the projects; the work items the views and the
     // planning. One made too early would keep an undefined.
     this.router = before?.router ?? new RouterStore();
-    this.powerK = new PowerKStore();
-    this.commandPalette = new CommandPaletteStore(this.powerK);
+    this.commandPalette = new CommandPaletteStore();
     this.instance = before?.instance ?? new InstanceStore();
     this.user = new UserStore(this, api);
     this.theme = before?.theme ?? new ThemeStore();
@@ -106,6 +105,7 @@ export class RootStore {
     this.favorites = new FavoriteStore(api);
     this.recentVisits = new RecentVisitStore(api);
     this.workItemFilters = new WorkItemFilterStore();
+    this.powerK = new PowerKStore();
   }
 
   /**

@@ -23,7 +23,7 @@ vi.mock("@/components/views/modal", () => ({
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
-  palette.store = new CommandPaletteStore({ isShortcutsListModalOpen: false });
+  palette.store = new CommandPaletteStore();
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

@@ -4,18 +4,14 @@
  * See the LICENSE file for details.
  */
 
-import { observable, action, computed, makeObservable, runInAction } from "mobx";
+import { observable, action, makeObservable, runInAction } from "mobx";
 import { computedFn } from "mobx-utils";
 // nerve imports
 import type { TCreateModalStoreTypes } from "@nerve/constants";
 import type { TProfileSettingsTabs } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
-// store
-import type { IPowerKStore } from "@/store/power-k.store";
 
 export interface ICommandPaletteStore {
-  // computed
-  isAnyModalOpen: boolean;
   // observables
   isCreateProjectModalOpen: boolean;
   isCreateCycleModalOpen: boolean;
@@ -58,7 +54,7 @@ export class CommandPaletteStore implements ICommandPaletteStore {
   };
   projectListOpenMap: Record<string, boolean> = {};
 
-  constructor(private readonly powerK: Pick<IPowerKStore, "isShortcutsListModalOpen">) {
+  constructor() {
     makeObservable(this, {
       // observable
       isCreateProjectModalOpen: observable.ref,
@@ -80,21 +76,9 @@ export class CommandPaletteStore implements ICommandPaletteStore {
       toggleDeleteIssueModal: action,
       toggleProjectListOpen: action,
       toggleProfileSettingsModal: action,
-      isAnyModalOpen: computed,
     });
   }
 
-  get isAnyModalOpen(): boolean {
-    return Boolean(
-      this.isCreateIssueModalOpen ||
-      this.isCreateCycleModalOpen ||
-      this.isCreateProjectModalOpen ||
-      this.isCreateModuleModalOpen ||
-      this.isCreateViewModalOpen ||
-      this.powerK.isShortcutsListModalOpen ||
-      this.isDeleteIssueModalOpen
-    );
-  }
   // computedFn
   getIsProjectListOpen = computedFn((projectId: string) => this.projectListOpenMap[projectId] ?? false);
 

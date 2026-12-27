@@ -115,9 +115,7 @@ async function load() {
 // afresh, in milliseconds.
 beforeAll(async () => {
   vi.doMock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {}, apiFor: () => ({}) }));
-  vi.doMock("@/hooks/store/store-context", () => ({ rootStore: {} }));
   await import("@/store/root.store");
-  vi.doUnmock("@/hooks/store/store-context");
   vi.doUnmock("@/lib/auth/api-client");
 }, 60_000);
 beforeEach(() => {
@@ -528,16 +526,5 @@ describe("store-context", () => {
     expect(x.planning.moduleFilters.getSearchQuery(web, "archived")).toBe("old");
     expect(y.planning.moduleFilters.getFilters(web, "default")).toEqual({});
     expect(y.planning.moduleFilters.getSearchQuery(web, "default")).toBe("y");
-  });
-
-  it("gives the code that reads the stores outside the components the RootStore of the session now", async () => {
-    const { context, signedIn, follow } = await load();
-    await signedIn();
-    await follow(Y);
-    // The RootStore the app renders with; command-palette.store reads the shortcuts modal of the one in
-    // store-context's rootStore.
-    const y = context.snapshot();
-    y.powerK.toggleShortcutsListModal(true);
-    expect(y.commandPalette.isAnyModalOpen).toBe(true);
   });
 });

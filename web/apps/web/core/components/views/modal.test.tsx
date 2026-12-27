@@ -281,7 +281,7 @@ it.each([
 });
 
 it("is the new view's dialog that create_view opens on the project's dialogs' host, which it closes", async () => {
-  const palette = new CommandPaletteStore({ isShortcutsListModalOpen: false });
+  const palette = new CommandPaletteStore();
   ui.palette = palette;
   await act(async () =>
     root.render(
