@@ -11,7 +11,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
-import { deepCompareFilterExpressions } from "@nerve/utils";
+import { areSameConditions } from "@nerve/utils";
 import { settle } from "@/components/common/fake-quick-actions";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -71,10 +71,7 @@ async function changed() {
 const bothAre = (filters: View["filters"]) => {
   const filter = page.filter();
   const given = filter.adapter.toInternal(toFilterExpression(filters));
-  return (
-    deepCompareFilterExpressions(filter.expression, given) &&
-    deepCompareFilterExpressions(filter.initialFilterExpression, given)
-  );
+  return areSameConditions(filter.allConditions, given) && areSameConditions(filter.savedConditions, given);
 };
 
 it("saves the page's change as the view once nerve answers: the view, the draft and the baseline are the answer", async () => {

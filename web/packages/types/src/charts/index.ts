@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { CSSProperties, ComponentType, ReactNode } from "react";
+import type { CSSProperties } from "react";
 
 // ============================================================
 // Chart Base
@@ -33,8 +33,6 @@ type TBaseChartProps<K extends string, T extends string> = {
   className?: string;
   legend?: TChartLegend;
   margin?: TChartMargin;
-  showTooltip?: boolean;
-  customTooltipContent?: (props: { active?: boolean; label: string; payload: any }) => ReactNode;
 };
 
 // Props specific to charts with X and Y axes
@@ -42,25 +40,10 @@ type TAxisChartProps<K extends string, T extends string> = TBaseChartProps<K, T>
   xAxis: {
     key: keyof TChartData<K, T>;
     label?: string;
-    strokeColor?: string;
-    dy?: number;
   };
   yAxis: {
-    allowDecimals?: boolean;
-    domain?: [number, number];
     key: keyof TChartData<K, T>;
     label?: string;
-    strokeColor?: string;
-    offset?: number;
-    dx?: number;
-  };
-  tickCount?: {
-    x?: number;
-    y?: number;
-  };
-  customTicks?: {
-    x?: ComponentType<unknown>;
-    y?: ComponentType<unknown>;
   };
 };
 

@@ -9,7 +9,7 @@ import React from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import type {
-  TFilterConditionNode,
+  TFilterCondition,
   TFilterValue,
   TFilterProperty,
   SingleOrArray,
@@ -33,7 +33,7 @@ export const FilterValueInput = observer(function FilterValueInput<P extends TFi
     return (
       <MultiSelectFilterValueInput<P>
         config={filterFieldConfig as TMultiSelectFilterFieldConfig<string>}
-        condition={condition as TFilterConditionNode<P, string>}
+        condition={condition as TFilterCondition<P, string>}
         isDisabled={isDisabled}
         onChange={(value) => onChange(value as SingleOrArray<V>)}
       />
@@ -45,7 +45,7 @@ export const FilterValueInput = observer(function FilterValueInput<P extends TFi
     return (
       <SingleDateFilterValueInput<P>
         config={filterFieldConfig as TDateFilterFieldConfig}
-        condition={condition as TFilterConditionNode<P, string>}
+        condition={condition as TFilterCondition<P, string>}
         isDisabled={isDisabled}
         onChange={(value) => onChange(value as SingleOrArray<V>)}
       />
@@ -57,7 +57,7 @@ export const FilterValueInput = observer(function FilterValueInput<P extends TFi
     <DateRangeFilterValueInput<P>
       key={condition.id}
       config={filterFieldConfig as TDateRangeFilterFieldConfig}
-      condition={condition as TFilterConditionNode<P, string>}
+      condition={condition as TFilterCondition<P, string>}
       isDisabled={isDisabled}
       onChange={(value) => onChange(value as SingleOrArray<V>)}
     />

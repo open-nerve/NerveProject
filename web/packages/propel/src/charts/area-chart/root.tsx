@@ -17,21 +17,7 @@ import { CustomTooltip } from "../components/tooltip";
 export const AreaChart = React.memo(function AreaChart<K extends string, T extends string>(
   props: TAreaChartProps<K, T>
 ) {
-  const {
-    data,
-    areas,
-    xAxis,
-    yAxis,
-    className,
-    legend,
-    margin,
-    tickCount = {
-      x: undefined,
-      y: 10,
-    },
-    customTicks,
-    showTooltip = true,
-  } = props;
+  const { data, areas, xAxis, yAxis, className, legend, margin } = props;
   // states
   const [activeArea, setActiveArea] = useState<string | null>(null);
   const [activeLegend, setActiveLegend] = useState<string | null>(null);
@@ -100,10 +86,7 @@ export const AreaChart = React.memo(function AreaChart<K extends string, T exten
           <CartesianGrid stroke="var(--border-color-subtle)" vertical={false} />
           <XAxis
             dataKey={xAxis.key}
-            tick={(tickProps) => {
-              const TickComponent = customTicks?.x || CustomXAxisTick;
-              return <TickComponent {...tickProps} />;
-            }}
+            tick={(tickProps) => <CustomXAxisTick {...tickProps} />}
             tickLine={false}
             axisLine={false}
             label={
@@ -113,10 +96,8 @@ export const AreaChart = React.memo(function AreaChart<K extends string, T exten
                 className: AXIS_LABEL_CLASSNAME,
               }
             }
-            tickCount={tickCount.x}
           />
           <YAxis
-            domain={yAxis.domain}
             tickLine={false}
             axisLine={false}
             label={
@@ -124,17 +105,14 @@ export const AreaChart = React.memo(function AreaChart<K extends string, T exten
                 value: yAxis.label,
                 angle: -90,
                 position: "bottom",
-                offset: yAxis.offset ?? -24,
-                dx: yAxis.dx ?? -16,
+                offset: -24,
+                dx: -16,
                 className: AXIS_LABEL_CLASSNAME,
               }
             }
-            tick={(tickProps) => {
-              const TickComponent = customTicks?.y || CustomYAxisTick;
-              return <TickComponent {...tickProps} />;
-            }}
-            tickCount={tickCount.y}
-            allowDecimals={!!yAxis.allowDecimals}
+            tick={(tickProps) => <CustomYAxisTick {...tickProps} />}
+            tickCount={10}
+            allowDecimals={false}
           />
           {legend && (
             // @ts-expect-error recharts types are not up to date
@@ -145,28 +123,26 @@ export const AreaChart = React.memo(function AreaChart<K extends string, T exten
               {...getLegendProps(legend)}
             />
           )}
-          {showTooltip && (
-            <Tooltip
-              cursor={{
-                stroke: "var(--text-color-tertiary)",
-                strokeDasharray: "4 4",
-              }}
-              wrapperStyle={{
-                pointerEvents: "auto",
-              }}
-              content={({ active, label, payload }) => (
-                <CustomTooltip
-                  active={active}
-                  activeKey={activeArea}
-                  label={label}
-                  payload={payload}
-                  itemKeys={itemKeys}
-                  itemLabels={itemLabels}
-                  itemDotColors={itemDotColors}
-                />
-              )}
-            />
-          )}
+          <Tooltip
+            cursor={{
+              stroke: "var(--text-color-tertiary)",
+              strokeDasharray: "4 4",
+            }}
+            wrapperStyle={{
+              pointerEvents: "auto",
+            }}
+            content={({ active, label, payload }) => (
+              <CustomTooltip
+                active={active}
+                activeKey={activeArea}
+                label={label}
+                payload={payload}
+                itemKeys={itemKeys}
+                itemLabels={itemLabels}
+                itemDotColors={itemDotColors}
+              />
+            )}
+          />
           {renderAreas}
         </ComposedChart>
       </ResponsiveContainer>

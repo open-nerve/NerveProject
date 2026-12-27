@@ -5,7 +5,7 @@
  */
 
 import type { FC, SVGAttributes } from "react";
-import type { TFilterProperty } from "../expression";
+import type { TFilterProperty } from "../condition";
 import type { TOperatorConfigMap } from "../operator-configs";
 
 /**

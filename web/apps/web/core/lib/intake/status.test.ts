@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IntakeStatus, IssueIntake } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
+import { ROLE } from "@nerve/constants";
 import { projectOf } from "@/store/project/fake-projects";
 import { acme, detailOf, intakeIssueOf } from "@/store/issue/intake/fake-intake";
 import { effectiveStatus, inIntake, intakeEditableBy, rowOf, snoozeDay, snoozeInstant } from "./status";
@@ -154,7 +154,7 @@ describe("intakeEditableBy", () => {
   const web = projectOf("WEB", acme.id, { intake_view: true });
   const item = (status: IntakeStatus, creator = "u-other", snoozedTill: string | null = null) =>
     detailOf("x", { intake: intake(status, snoozedTill), created_by_id: creator });
-  const { ADMIN, MEMBER, GUEST } = EUserPermissions;
+  const { ADMIN, MEMBER, GUEST } = ROLE;
 
   it.each([
     { who: "an admin", role: ADMIN, creator: "u-other" },

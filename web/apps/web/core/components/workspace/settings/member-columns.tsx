@@ -11,12 +11,12 @@ import { Link } from "react-router";
 import { ROLE_DETAILS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { DeactivatedUserOutline, DeleteOutline } from "@makeplane/propel/icons";
-import { Pill, EPillVariant, EPillSize } from "@nerve/propel/pill";
 import type { User, WorkspaceMember, WorkspaceRole } from "@nerve/api-client";
 // nerve ui
 import { CustomMenu, CustomSelect } from "@nerve/ui";
 // helpers
 import { ProfileImage } from "@/components/assets/profile-image";
+import { SuspendedTag } from "@/components/common/suspended-tag";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 // hooks
 import { useUser, useUserPermissions } from "@/hooks/store/user";
@@ -107,9 +107,7 @@ export const AccountTypeColumn = observer(function AccountTypeColumn(props: Acco
     <>
       {isSuspended ? (
         <div className="flex w-32">
-          <Pill variant={EPillVariant.DEFAULT} size={EPillSize.SM} className="border-none">
-            {t("workspace_settings.settings.members.suspended")}
-          </Pill>
+          <SuspendedTag />
         </div>
       ) : isRoleNonEditable ? (
         <div className="flex w-32">

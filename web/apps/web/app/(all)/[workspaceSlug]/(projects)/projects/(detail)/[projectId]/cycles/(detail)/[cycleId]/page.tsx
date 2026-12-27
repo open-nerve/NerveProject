@@ -14,7 +14,7 @@ import { cn } from "@nerve/utils";
 // assets
 import emptyCycle from "@/app/assets/empty-state/cycle.svg?url";
 // components
-import { EmptyState } from "@/components/common/empty-state";
+import { NotFoundState } from "@/components/empty-state/not-found-state";
 import { PageHead } from "@/components/core/page-title";
 import { PeekOnEntry } from "@/components/cycles/peek-on-entry";
 import { CycleDetailsSidebar } from "@/components/cycles/progress-sidebar/root";
@@ -88,7 +88,7 @@ function CycleDetailPage({ params }: Route.ComponentProps) {
     (cycle === undefined && read.data !== undefined)
   )
     return (
-      <EmptyState
+      <NotFoundState
         image={emptyCycle}
         title={t("project_cycles.not_found.title")}
         description={t("project_cycles.not_found.description")}

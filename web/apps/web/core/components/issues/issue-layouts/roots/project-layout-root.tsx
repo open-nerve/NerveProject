@@ -12,6 +12,7 @@ import { useTranslation } from "@nerve/i18n";
 import { errorMessageKey } from "@/lib/error-messages";
 // nerve constants
 import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
+import type { TIssueLayout } from "@nerve/types";
 import { EIssueLayoutTypes, EIssuesStoreType } from "@nerve/types";
 // components
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
@@ -30,7 +31,7 @@ import { ListLayout } from "../list/roots/project-root";
 import { ProjectSpreadsheetLayout } from "../spreadsheet/roots/project-root";
 import { PreferencesRereadFailure } from "../preferences-reread-failure";
 
-function ProjectIssueLayout(props: { activeLayout: EIssueLayoutTypes | undefined }) {
+function ProjectIssueLayout(props: { activeLayout: TIssueLayout | undefined }) {
   switch (props.activeLayout) {
     case EIssueLayoutTypes.LIST:
       return <ListLayout />;

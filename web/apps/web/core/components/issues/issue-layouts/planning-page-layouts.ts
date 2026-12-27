@@ -8,6 +8,7 @@ import type { PlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { useCycleListState } from "@/hooks/use-cycle-list-state";
 import { useModuleListState } from "@/hooks/use-module-list-state";
 import type { PlanningDomain } from "@/lib/planning-switch";
+import type { SessionFetchName } from "@/lib/use-session-swr";
 import { CurrentCycleCaption } from "./current-cycle-caption";
 
 /** An empty state's texts, by their keys. */
@@ -22,7 +23,7 @@ type PlanningPageLayout = {
   /** The domain whose switch puts the page's list on, and whose turned-off state the page is while it is off. */
   domain: PlanningDomain;
   /** The name that leads the key of the read of the page's preferences. */
-  preferences: string;
+  preferences: SessionFetchName;
   /** The filters the page offers: its own display options' (P5b R9). */
   filters: TWorkItemFilterProperty[];
   /**

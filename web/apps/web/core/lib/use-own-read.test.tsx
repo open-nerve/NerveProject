@@ -19,7 +19,7 @@ let shown: { data: string | undefined; answered: boolean; settled: boolean };
 let again: () => Promise<unknown>;
 function Page({ on }: { on: boolean }) {
   const read = useSessionSWR(
-    on ? ["READ"] : null,
+    on ? ["issue-by-identifier"] : null,
     () => {
       const change = heldChange<string>();
       reads.push(change);

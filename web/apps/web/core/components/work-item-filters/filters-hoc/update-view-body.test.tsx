@@ -10,11 +10,10 @@
 import { act, createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View, ViewFilters } from "@nerve/api-client";
-import type { TUpdateViewOptions } from "@nerve/constants";
-import type { IWorkItemFilterInstance } from "@nerve/shared-state";
+import type { IWorkItemFilterInstance, TUpdateViewOptions } from "@nerve/shared-state";
 import type { TWorkItemFilterExpression } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
-import { deepCompareFilterExpressions } from "@nerve/utils";
+import { areSameConditions } from "@nerve/utils";
 import { settle } from "@/components/common/fake-quick-actions";
 import { type Call, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -64,8 +63,8 @@ afterEach(async () => {
 function bothAre(filter: IWorkItemFilterInstance, filters: ViewFilters) {
   const given = filter.adapter.toInternal(toFilterExpression(filters));
   return (
-    deepCompareFilterExpressions(filter.expression, given) &&
-    deepCompareFilterExpressions(filter.initialFilterExpression, given) &&
+    areSameConditions(filter.allConditions, given) &&
+    areSameConditions(filter.savedConditions, given) &&
     !filter.hasChanges
   );
 }

@@ -7,7 +7,7 @@
 import { Outlet } from "react-router";
 // components
 import { AppHeader } from "@/components/core/app-header";
-import { ContentWrapper } from "@/components/core/content-wrapper";
+import { PageScrollArea } from "@/components/common/page-scroll-area";
 import { CycleActionsHost } from "@/components/cycles/actions-host";
 import { CyclesListHeader } from "./header";
 import type { Route } from "./+types/layout";
@@ -17,9 +17,9 @@ export default function ProjectCyclesListLayout({ params }: Route.ComponentProps
   return (
     <CycleActionsHost workspaceSlug={params.workspaceSlug} projectId={params.projectId}>
       <AppHeader header={<CyclesListHeader workspaceSlug={params.workspaceSlug} projectId={params.projectId} />} />
-      <ContentWrapper>
+      <PageScrollArea>
         <Outlet />
-      </ContentWrapper>
+      </PageScrollArea>
     </CycleActionsHost>
   );
 }

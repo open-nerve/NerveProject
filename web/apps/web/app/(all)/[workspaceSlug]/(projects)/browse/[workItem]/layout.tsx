@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 import type { IssueDetail } from "@nerve/api-client";
 import type { SWRResponse } from "swr";
 import { Outlet, useNavigate } from "react-router";
-import { ContentWrapper } from "@/components/core/content-wrapper";
+import { PageScrollArea } from "@/components/common/page-scroll-area";
 import { intakeAddress } from "@/components/intake/address";
 import { useRecordVisit } from "@/components/recent-visits/use-record-visit";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -91,9 +91,9 @@ const IssueRouteVisit = observer(function IssueRouteVisit({
         issueId={pending || error ? undefined : data?.id}
         projectId={pending || error ? undefined : (data?.project_id ?? undefined)}
       />
-      <ContentWrapper className="overflow-hidden">
+      <PageScrollArea className="overflow-hidden">
         <Outlet context={{ data, error, mutate, pending } satisfies IssueRouteRead} />
-      </ContentWrapper>
+      </PageScrollArea>
     </Fragment>
   );
 });

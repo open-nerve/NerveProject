@@ -10,8 +10,69 @@ import { useSession } from "@/lib/auth/use-session";
 import { sessionKey } from "@/lib/session-key";
 import type { SessionKey } from "@/lib/session-key";
 
+/**
+ * Every fetch of a session, by name. SWR takes two fetches of one name and the same arguments for one and gives both the
+ * one answer, so that a name stands for one thing to fetch, whoever asks for it.
+ */
+export type SessionFetchName =
+  | "API_CALLS"
+  | "API_TOKENS"
+  | "ARCHIVED_ISSUE_DETAIL"
+  | "ARCHIVED_ISSUE_FILTERS"
+  | "ARCHIVED_PROJECTS"
+  | "CURRENT_USER"
+  | "CYCLE"
+  | "CYCLE_ISSUE_FILTERS"
+  | "CYCLE_PRIORITY_ISSUES"
+  | "CYCLE_PROGRESS"
+  | "DESCRIPTION_VERSION_HTML"
+  | "FAVORITES"
+  | "INTAKE_COUNTS"
+  | "INTAKE_ISSUES"
+  | "ISSUE_DESCRIPTION_VERSIONS"
+  | "ISSUE_LIST"
+  | "ISSUE_PARENT_CHILD_ISSUES"
+  | "MODULE"
+  | "MODULE_ISSUE_FILTERS"
+  | "MODULE_LINKS"
+  | "MODULE_PROGRESS"
+  | "NOTIFICATIONS"
+  | "NOTIFICATION_UNREAD_COUNT"
+  | "PROFILE_ISSUE_FILTERS"
+  | "PROJECT"
+  | "PROJECTS"
+  | "PROJECT_ARCHIVED_CYCLES"
+  | "PROJECT_ARCHIVED_MODULES"
+  | "PROJECT_CYCLES"
+  | "PROJECT_ISSUE_FILTERS"
+  | "PROJECT_LABELS"
+  | "PROJECT_MEMBERS"
+  | "PROJECT_MODULES"
+  | "PROJECT_PREFERENCES"
+  | "PROJECT_STATES"
+  | "PROJECT_VIEWS"
+  | "PROJECT_VIEW_PAGE"
+  | "RECENT_VISITS"
+  | "WEBHOOK"
+  | "WEBHOOKS"
+  | "WEBHOOK_DELIVERIES"
+  | "WORKSPACES"
+  | "WORKSPACE_DRAFTS"
+  | "WORKSPACE_INVITATIONS"
+  | "WORKSPACE_LABELS"
+  | "WORKSPACE_MEMBERS"
+  | "WORKSPACE_PREFERENCES"
+  | "WORKSPACE_STATES"
+  | "WORKSPACE_VIEWS"
+  | "WORKSPACE_VIEW_PAGE"
+  | "intake-duplicate"
+  | "intake-issue"
+  | "issue-by-identifier"
+  | "issue-id-entry"
+  | "peek-issue";
+
 /** A fetch of the tab's session: its name and its arguments, of which an unknown one fetches nothing yet. */
-export type SessionFetch = readonly [name: string, ...args: (string | undefined)[]];
+export type SessionFetch = readonly [name: SessionFetchName, ...args: (string | undefined)[]];
 
 /**
  * The one SWR configuration of every session fetch, over the app's (WEB_SWR_CONFIG): a fetch is made as a page mounts

@@ -88,7 +88,7 @@ it("allows only the list's deduping window to be shortened while preserving the 
 });
 
 it("lets a route that makes its own read of each visit leave SWR's mount and reconnect reads out", () => {
-  useSessionSWR(["ROUTE", "ws", "A-1"], fetchList, {
+  useSessionSWR(["issue-by-identifier", "ws", "A-1"], fetchList, {
     dedupingInterval: 0,
     revalidateOnMount: false,
     revalidateOnReconnect: false,

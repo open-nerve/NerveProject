@@ -11,7 +11,7 @@ import { TableMap } from "@tiptap/pm/tables";
 import { CORE_EDITOR_META } from "@/constants/meta";
 // extensions
 import { findTable, getSelectedRect, isCellSelection } from "@/extensions/table/table/utilities/helpers";
-import type { TableNodeLocation } from "@/extensions/table/table/utilities/helpers";
+import type { Axis, TableNodeLocation } from "@/extensions/table/table/utilities/helpers";
 // local imports
 import { updateTransactionMeta } from "../drag-state";
 import { inWholeTable } from "../table-editing";
@@ -49,41 +49,74 @@ export const getDropLine = ({ start, end, lines }: ReturnType<typeof getMove>, e
   return nearest === end ? start : nearest;
 };
 
-/**
- * @description Construct a pseudo table element which will act as a parent for column and row drag previews.
- * @returns {HTMLTableElement} The pseudo table.
- */
-export const constructDragPreviewTable = (): {
-  tableElement: HTMLTableElement;
-  tableBodyElement: HTMLTableSectionElement;
-} => {
-  const tableElement = document.createElement("table");
-  tableElement.classList.add("table-drag-preview");
-  tableElement.classList.add("bg-surface-1");
-  tableElement.style.opacity = "0.9";
-  const tableBodyElement = document.createElement("tbody");
-  tableElement.appendChild(tableBodyElement);
-
-  return { tableElement, tableBodyElement };
+/** How wide a table is, or how high, in pixels. */
+export const getTableSize = (table: TableNodeLocation, editor: Editor, axis: Axis): number => {
+  const element = editor.view.domAtPos(table.start).node.parentElement;
+  return (axis === "column" ? element?.offsetWidth : element?.offsetHeight) ?? 0;
 };
 
 /**
- * @description Clone a table cell element.
- * @param {HTMLElement} cellElement - The cell element to clone.
- * @returns {HTMLElement} The cloned cell element.
+ * How far each line between the columns, or between the rows, is from the first one. Where a merged cell is across,
+ * nothing can be put.
  */
-export const cloneTableCell = (
-  cellElement: HTMLElement
-): {
-  clonedCellElement: HTMLElement;
-} => {
-  const clonedCellElement = cellElement.cloneNode(true) as HTMLElement;
-  clonedCellElement.style.setProperty("visibility", "visible", "important");
+export const getEdges = (table: TableNodeLocation, editor: Editor, axis: Axis): number[] => {
+  const { map, width } = TableMap.get(table.node);
+  const boxes =
+    axis === "column"
+      ? map
+          .slice(0, width)
+          .map((cell) => editor.view.nodeDOM(table.start + cell) as HTMLElement)
+          .map(({ offsetLeft, offsetWidth }) => ({ start: offsetLeft, size: offsetWidth }))
+      : Array.from(
+          (editor.view.domAtPos(table.start).node as HTMLTableSectionElement).rows,
+          ({ offsetTop, offsetHeight }) => ({ start: offsetTop, size: offsetHeight })
+        );
+  const last = boxes[boxes.length - 1];
+  return [...boxes.map(({ start }) => start), last.start + last.size].map((edge) => edge - boxes[0].start);
+};
 
-  const widgetElement = clonedCellElement.querySelectorAll(".ProseMirror-widget");
-  widgetElement.forEach((widget) => widget.remove());
+/** A copy of a cell to show while it is dragged, without what the editor draws in it. */
+const cloneTableCell = (cellElement: HTMLElement): HTMLElement => {
+  const clone = cellElement.cloneNode(true) as HTMLElement;
+  clone.style.setProperty("visibility", "visible", "important");
+  clone.querySelectorAll(".ProseMirror-widget").forEach((widget) => widget.remove());
+  return clone;
+};
 
-  return { clonedCellElement };
+/**
+ * A table of the selected columns or rows, to show while they are dragged: as high, or as wide, as the one they are in.
+ * Their own cells are hidden from then on (showCellContent).
+ */
+export const constructDragPreview = (
+  editor: Editor,
+  selection: Selection,
+  table: TableNodeLocation,
+  axis: Axis
+): HTMLElement | undefined => {
+  if (!isCellSelection(selection)) return undefined;
+
+  // each cell keeps its size along the side that the preview has in common with the table
+  const side = axis === "column" ? "height" : "width";
+  const body = document.createElement("tbody");
+  const cellPositions = getSelectedCellPositions(selection, table);
+  for (const position of cellPositions) {
+    const cellElement = editor.view.domAtPos(position + 1).node;
+    if (!(cellElement instanceof HTMLElement)) continue;
+    const clone = cloneTableCell(cellElement);
+    clone.style[side] = `${cellElement.getBoundingClientRect()[side]}px`;
+    // of a column each cell is in a row of its own, of rows all are in one
+    const line = (axis === "row" && body.lastElementChild) || body.appendChild(document.createElement("tr"));
+    line.appendChild(clone);
+  }
+
+  const preview = document.createElement("table");
+  preview.classList.add("table-drag-preview", "bg-surface-1");
+  preview.style.opacity = "0.9";
+  preview.style[side] = `${getTableSize(table, editor, axis === "column" ? "row" : "column")}px`;
+  preview.appendChild(body);
+
+  hideCellContent(editor, cellPositions);
+  return preview;
 };
 
 /**
@@ -92,7 +125,7 @@ export const cloneTableCell = (
  * @param {TableNodeLocation} table - The table node location.
  * @returns {number[]} Array of cell positions.
  */
-export const getSelectedCellPositions = (selection: Selection, table: TableNodeLocation): number[] => {
+const getSelectedCellPositions = (selection: Selection, table: TableNodeLocation): number[] => {
   if (!isCellSelection(selection)) return [];
 
   const tableMap = TableMap.get(table.node);
@@ -108,7 +141,7 @@ export const getSelectedCellPositions = (selection: Selection, table: TableNodeL
  * @param {Editor} editor - The editor instance.
  * @param {number[]} cellPositions - Array of cell positions to hide.
  */
-export const hideCellContent = (editor: Editor, cellPositions: number[]): void => {
+const hideCellContent = (editor: Editor, cellPositions: number[]): void => {
   const tr = editor.view.state.tr;
   updateTransactionMeta(tr, cellPositions);
   tr.setMeta(CORE_EDITOR_META.ADD_TO_HISTORY, false);

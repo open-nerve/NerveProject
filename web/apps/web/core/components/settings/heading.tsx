@@ -5,7 +5,7 @@
  */
 
 // nerve imports
-import { cn } from "@nerve/ui";
+import { cn } from "@nerve/utils";
 
 type Props = {
   className?: string;

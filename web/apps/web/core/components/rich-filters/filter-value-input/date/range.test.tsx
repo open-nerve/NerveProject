@@ -3,7 +3,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { FILTER_FIELD_TYPE, FILTER_NODE_TYPE, COMPARISON_OPERATOR } from "@nerve/types";
+import { FILTER_FIELD_TYPE, COMPARISON_OPERATOR } from "@nerve/types";
 import type { TDateRangeFilterFieldConfig } from "@nerve/types";
 import { FilterValueInput } from "../root";
 
@@ -43,7 +43,6 @@ const render = (value: string[] = [], id = "first", field = config) =>
       <FilterValueInput
         condition={{
           id,
-          type: FILTER_NODE_TYPE.CONDITION,
           property: "target_date",
           operator: COMPARISON_OPERATOR.RANGE,
           value,

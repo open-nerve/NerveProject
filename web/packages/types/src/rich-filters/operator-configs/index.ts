@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { TFilterValue } from "../expression";
+import type { TFilterValue } from "../condition";
 import type {
   TDateFilterFieldConfig,
   TDateRangeFilterFieldConfig,

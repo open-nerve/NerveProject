@@ -5,60 +5,47 @@
  */
 
 import { observer } from "mobx-react";
-import { useTranslation } from "@nerve/i18n";
-import { CloseOutline } from "@makeplane/propel/icons";
-// nerve ui
+// components
 import { ProfileAvatar } from "@/components/assets/profile-image";
-import { useRouteWorkspace } from "@/hooks/use-route-workspace";
-// helpers
-// types
+// hooks
 import { useMember } from "@/hooks/store/use-member";
+import { useRouteWorkspace } from "@/hooks/use-route-workspace";
+// local imports
+import { AppliedFilter } from "./applied-filter";
 
 type Props = {
-  handleRemove: (val: string) => void;
-  values: string[];
-  editable: boolean | undefined;
+  values: readonly string[];
+  handleRemove: (memberId: string) => void;
+  className?: string;
+  /** What names one the workspace has no more; unsaid, he is left out. */
+  formerMember?: string;
 };
 
+/** The members a list is filtered by. */
 export const AppliedMembersFilters = observer(function AppliedMembersFilters(props: Props) {
-  const { handleRemove, values, editable } = props;
-  const { t } = useTranslation();
+  const { values, handleRemove, className, formerMember } = props;
   const workspace = useRouteWorkspace();
-  // store hooks
-  const {
-    workspace: { getMemberships },
-  } = useMember();
-  const memberships = workspace ? getMemberships(workspace.slug) : undefined;
+  const { getUserDetails } = useMember();
 
-  return (
-    <>
-      {values.map((memberId) => {
-        const memberDetails = memberships?.[memberId]?.member;
+  return values.map((memberId) => {
+    const name = getUserDetails(memberId)?.display_name ?? formerMember;
+    if (!name) return null;
 
-        if (!memberDetails) return null;
-
-        return (
-          <div key={memberId} className="flex items-center gap-1 rounded-sm bg-layer-1 px-1.5 py-1 text-11">
-            <ProfileAvatar
-              alt={memberDetails.display_name}
-              fallback={memberDetails.display_name?.[0]?.toUpperCase()}
-              source={{ kind: "member", workspaceID: workspace?.id ?? "", memberID: memberId }}
-              size="2xs"
-            />
-            <span className="normal-case">{memberDetails.display_name}</span>
-            {editable && (
-              <button
-                type="button"
-                className="grid place-items-center text-tertiary hover:text-secondary"
-                aria-label={t("common.remove_item", { name: memberDetails.display_name })}
-                onClick={() => handleRemove(memberId)}
-              >
-                <CloseOutline height={10} width={10} aria-hidden="true" />
-              </button>
-            )}
-          </div>
-        );
-      })}
-    </>
-  );
+    return (
+      <AppliedFilter
+        key={memberId}
+        name={name}
+        icon={
+          <ProfileAvatar
+            alt={name}
+            fallback={name[0]?.toUpperCase()}
+            source={{ kind: "member", workspaceID: workspace?.id ?? "", memberID: memberId }}
+            size="2xs"
+          />
+        }
+        onRemove={() => handleRemove(memberId)}
+        className={className}
+      />
+    );
+  });
 });

@@ -7,11 +7,12 @@
 import { useState } from "react";
 import { observer } from "mobx-react";
 // nerve imports
+import { DATE_AFTER_FILTER_OPTIONS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { toggledOptions } from "@nerve/utils";
 // components
 import { FilterSearch } from "@/components/common/filter-menu";
-import { FilterDate } from "@/components/planning/filter-date";
+import { FilterDate } from "@/components/common/filters/date";
 // hooks
 import { useCycleFilters } from "@/hooks/store/use-cycle-filters";
 // store
@@ -61,6 +62,7 @@ export const CycleFiltersSelection = observer(function CycleFiltersSelection(pro
         )}
         <div className="py-2">
           <FilterDate
+            presets={DATE_AFTER_FILTER_OPTIONS}
             title={t("start_date")}
             appliedFilters={filters.start_date}
             handleUpdate={(days) =>
@@ -71,6 +73,7 @@ export const CycleFiltersSelection = observer(function CycleFiltersSelection(pro
         </div>
         <div className="py-2">
           <FilterDate
+            presets={DATE_AFTER_FILTER_OPTIONS}
             title={t("end_date")}
             appliedFilters={filters.end_date}
             handleUpdate={(days) =>

@@ -19,10 +19,10 @@ import type { TTabChanges } from "./use-tab-preferences";
 // ones the header has no room for; then, for a tab he moved there, showing it again, and for each, making it the tab
 // the project opens on, or no longer. Each is an item of the menu's, which the arrow keys reach and Enter does (M3
 // closeout, C11-2): the tab a link to its page, each action titled by its tab. The menu renders on the server with a
-// stand-in for propel's menu (fake-controls.ts), which renders its items as the open menu does and keeps each; the
+// stand-in for the menu (fake-controls.ts), which renders its items as the open menu does and keeps each; the
 // test reads each item and clicks it.
 
-vi.mock("@nerve/propel/menu", () => import("@/lib/fake-controls"));
+vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** A tab of Web's header, as the header lists it. */

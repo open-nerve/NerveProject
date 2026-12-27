@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, ProjectRole, WorkspaceRole } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
+import { ROLE } from "@nerve/constants";
 import { FakeNerve, noContent } from "@/lib/auth/fake-nerve";
 import { inTurn } from "@/store/fake-queue";
 import { fakeRoot, withoutImageObservation } from "@/store/fake-root";
@@ -21,7 +21,7 @@ import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 // them as nerve's do (9.2's columns). On the web the caller who was never a member, the one removed and the one whose
 // workspace was deleted are alike: nerve does not list the workspace.
 
-const { ADMIN } = EUserPermissions;
+const { ADMIN } = ROLE;
 
 /**
  * The checks the pages make, each by an action of nerve's: an admin's, a member's, and of a project anyone's who has a

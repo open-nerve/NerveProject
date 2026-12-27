@@ -4,8 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import * as React from "react";
-
 import type { IGroupIcon } from "./helper";
 import { DashedCircle } from "./dashed-circle";
 import { ProgressCircle } from "./progress-circle";

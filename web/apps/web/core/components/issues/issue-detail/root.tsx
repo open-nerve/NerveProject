@@ -12,7 +12,7 @@ import { useTranslation } from "@nerve/i18n";
 // assets
 import emptyIssue from "@/app/assets/empty-state/issue.svg?url";
 // components
-import { EmptyState } from "@/components/common/empty-state";
+import { NotFoundState } from "@/components/empty-state/not-found-state";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -86,7 +86,7 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
             <div role="status">{t("common.loading")}</div>
           )
         ) : !issue ? (
-          <EmptyState
+          <NotFoundState
             image={emptyIssue}
             title={t("issue.empty_state.issue_detail.title")}
             description={t("issue.empty_state.issue_detail.description")}

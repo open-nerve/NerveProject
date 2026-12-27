@@ -6,55 +6,26 @@
 
 import * as React from "react";
 import { Tooltip as BaseTooltip } from "@base-ui-components/react/tooltip";
-import { cn } from "../utils";
-import type { TPlacement, TSide, TAlign } from "../utils/placement";
+import type { TPlacement } from "../utils/placement";
 import { convertPlacementToSideAndAlign } from "../utils/placement";
 
 type ITooltipProps = {
-  tooltipHeading?: string;
-  tooltipContent?: string | React.ReactNode | null;
+  tooltipContent?: React.ReactNode;
   position?: TPlacement;
   // React 19 defaults ReactElement's props to `unknown`; Base UI's `render` prop
   // needs a named props shape to accept the element.
   children: React.ReactElement<Record<string, unknown>>;
   disabled?: boolean;
-  className?: string;
-  openDelay?: number;
-  closeDelay?: number;
-  isMobile?: boolean;
-  renderByDefault?: boolean;
-  side?: TSide;
-  align?: TAlign;
-  sideOffset?: number;
 };
 
 export function Tooltip(props: ITooltipProps) {
+  const { tooltipContent, position = "top", children, disabled = false } = props;
   const tooltipId = React.useId();
-  const {
-    tooltipHeading,
-    tooltipContent,
-    position = "top",
-    children,
-    disabled = false,
-    className = "",
-    openDelay = 200,
-    side = "bottom",
-    align = "center",
-    sideOffset = 10,
-    closeDelay,
-    isMobile = false,
-  } = props;
-  const { finalSide, finalAlign } = React.useMemo(() => {
-    if (position) {
-      const converted = convertPlacementToSideAndAlign(position);
-      return { finalSide: converted.side, finalAlign: converted.align };
-    }
-    return { finalSide: side, finalAlign: align };
-  }, [position, side, align]);
+  const { side, align } = convertPlacementToSideAndAlign(position);
 
   return (
     <BaseTooltip.Provider>
-      <BaseTooltip.Root delay={openDelay} closeDelay={closeDelay} disabled={disabled}>
+      <BaseTooltip.Root delay={200} disabled={disabled}>
         <BaseTooltip.Trigger
           render={React.cloneElement(children, {
             "aria-describedby": [children.props["aria-describedby"], tooltipId].filter(Boolean).join(" "),
@@ -62,28 +33,13 @@ export function Tooltip(props: ITooltipProps) {
         />
         <BaseTooltip.Portal>
           <BaseTooltip.Positioner
-            className={cn(
-              "z-50 max-w-xs gap-1 overflow-hidden rounded-lg border border-subtle-1 bg-layer-2 px-2 py-1.5 break-words shadow-overlay-200",
-              {
-                hidden: isMobile,
-              },
-              className
-            )}
-            side={finalSide}
-            sideOffset={sideOffset}
-            align={finalAlign}
+            className="z-50 max-w-xs gap-1 overflow-hidden rounded-lg border border-subtle-1 bg-layer-2 px-2 py-1.5 break-words shadow-overlay-200"
+            side={side}
+            sideOffset={10}
+            align={align}
           >
             <BaseTooltip.Popup id={tooltipId} role="tooltip">
-              {tooltipHeading && <p className="text-caption-md-medium text-primary">{tooltipHeading}</p>}
-              {tooltipContent && (
-                <div
-                  className={cn("text-caption-sm-regular text-secondary", {
-                    "mt-1": tooltipHeading && tooltipHeading !== "",
-                  })}
-                >
-                  {tooltipContent}
-                </div>
-              )}
+              {tooltipContent && <div className="text-caption-sm-regular text-secondary">{tooltipContent}</div>}
             </BaseTooltip.Popup>
           </BaseTooltip.Positioner>
         </BaseTooltip.Portal>

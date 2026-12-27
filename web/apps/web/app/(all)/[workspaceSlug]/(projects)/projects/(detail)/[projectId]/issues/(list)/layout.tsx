@@ -7,7 +7,7 @@
 // components
 import { Outlet } from "react-router";
 import { AppHeader } from "@/components/core/app-header";
-import { ContentWrapper } from "@/components/core/content-wrapper";
+import { PageScrollArea } from "@/components/common/page-scroll-area";
 import { ProjectIssuesHeader } from "./header";
 import { ProjectIssuesMobileHeader } from "./mobile-header";
 import type { Route } from "./+types/layout";
@@ -20,9 +20,9 @@ export default function ProjectIssuesLayout({ params }: Route.ComponentProps) {
         header={<ProjectIssuesHeader />}
         mobileHeader={<ProjectIssuesMobileHeader projectId={params.projectId} />}
       />
-      <ContentWrapper>
+      <PageScrollArea>
         <Outlet />
-      </ContentWrapper>
+      </PageScrollArea>
     </>
   );
 }

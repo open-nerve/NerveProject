@@ -7,7 +7,6 @@
 import type {
   IIssueFilterOptions,
   ILayoutDisplayFiltersOptions,
-  TIssueActivityComment,
   TIssueGroupByOptions,
   TWorkItemFilterProperty,
 } from "@nerve/types";
@@ -292,15 +291,6 @@ export const defaultActivityFilters: TActivityFilters[] = [
   EActivityFilterType.STATE,
   EActivityFilterType.ASSIGNEE,
 ];
-
-export const filterActivityOnSelectedFilters = (
-  activities: TIssueActivityComment[],
-  filters: TActivityFilters[]
-): TIssueActivityComment[] =>
-  activities.filter((activity) => {
-    if (activity.activity_type === EActivityFilterType.DEFAULT) return true;
-    return filters.includes(activity.activity_type as TActivityFilters);
-  });
 
 export const BASE_ACTIVITY_FILTER_TYPES = [
   EActivityFilterType.ACTIVITY,

@@ -17,7 +17,7 @@ import { useTranslation } from "@nerve/i18n";
 import emptyIssueDark from "@/app/assets/empty-state/search/issues-dark.webp?url";
 import emptyIssueLight from "@/app/assets/empty-state/search/issues-light.webp?url";
 // components
-import { EmptyState } from "@/components/common/empty-state";
+import { NotFoundState } from "@/components/empty-state/not-found-state";
 import { LogoSpinner } from "@/components/common/logo-spinner";
 import type { Route } from "./+types/page";
 
@@ -59,7 +59,7 @@ const IssueDetailsPage = observer(function IssueDetailsPage({ params }: Pick<Rou
             issueId={issueId}
           />
         )}
-        <EmptyState
+        <NotFoundState
           image={resolvedTheme === "dark" ? emptyIssueDark : emptyIssueLight}
           title={error ? t("common.error.label") : t("issue.empty_state.issue_detail.title")}
           description={error ? undefined : t("issue.empty_state.issue_detail.description")}

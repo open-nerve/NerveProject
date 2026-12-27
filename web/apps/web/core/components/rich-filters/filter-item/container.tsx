@@ -7,9 +7,8 @@
 import { useEffect, useRef } from "react";
 // nerve imports
 import { Tooltip } from "@makeplane/propel/components/tooltip";
-import { cn } from "@nerve/propel/utils";
+import { cn, hasValidValue } from "@nerve/utils";
 import type { SingleOrArray, TFilterValue } from "@nerve/types";
-import { hasValidValue } from "@nerve/utils";
 
 interface FilterItemContainerProps {
   children: React.ReactNode;

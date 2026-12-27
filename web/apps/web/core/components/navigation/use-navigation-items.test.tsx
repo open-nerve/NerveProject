@@ -1,8 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Project, ProjectTab } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
+import type { Project, ProjectRole, ProjectTab } from "@nerve/api-client";
+import { ROLE } from "@nerve/constants";
 import { projectOf } from "@/store/project/fake-projects";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
@@ -67,8 +67,8 @@ it("offers no views tab while the project's views are off, to its member", async
 
 // Where a project opens, from its row in the sidebar and from the switcher in another project's header: on the tab the
 // caller chose for it, of the tabs above.
-const { ADMIN, MEMBER, GUEST } = EUserPermissions;
-it.each<[string, ProjectTab | undefined, EUserPermissions | undefined, Partial<Project>, string]>([
+const { ADMIN, MEMBER, GUEST } = ROLE;
+it.each<[string, ProjectTab | undefined, ProjectRole | undefined, Partial<Project>, string]>([
   ["its work items, chosen", "work_items", MEMBER, {}, "issues"],
   ["its cycles, chosen", "cycles", MEMBER, {}, "cycles"],
   ["its modules, chosen", "modules", ADMIN, {}, "modules"],

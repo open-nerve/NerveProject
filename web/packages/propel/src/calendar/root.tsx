@@ -9,9 +9,7 @@ import { DayPicker, labelDayButton } from "react-day-picker";
 import { enUS, zhCN } from "react-day-picker/locale";
 import { ChevronLeftOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
-import { renderMonth } from "@nerve/utils";
-
-import { cn } from "../utils";
+import { cn, renderMonth } from "@nerve/utils";
 
 type CalendarProps = React.ComponentProps<typeof DayPicker> & {
   /**

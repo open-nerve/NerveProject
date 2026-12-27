@@ -11,7 +11,7 @@ import { Outlet } from "react-router";
 import { PROFILE_TABS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { AppHeader } from "@/components/core/app-header";
-import { ContentWrapper } from "@/components/core/content-wrapper";
+import { PageScrollArea } from "@/components/common/page-scroll-area";
 import { ProfileSidebar } from "@/components/profile/sidebar";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
@@ -48,7 +48,7 @@ function UseProfileLayout({ params }: Pick<Route.ComponentProps, "params">) {
             header={<UserProfileHeader currentTab={currentTab} showProfileIssuesFilter={showIssues} />}
             mobileHeader={showIssues && <ProfileIssuesMobileHeader />}
           />
-          <ContentWrapper>
+          <PageScrollArea>
             <div className="flex h-full w-full flex-row md:flex-col md:overflow-hidden">
               <div className="flex w-full flex-col md:h-full md:overflow-hidden">
                 <ProfileNavbar isAuthorized={!!isAuthorized} />
@@ -64,7 +64,7 @@ function UseProfileLayout({ params }: Pick<Route.ComponentProps, "params">) {
               </div>
               {!isWideScreen && <ProfileSidebar />}
             </div>
-          </ContentWrapper>
+          </PageScrollArea>
         </div>
         {isWideScreen && <ProfileSidebar />}
       </div>

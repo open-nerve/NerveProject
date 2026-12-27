@@ -10,13 +10,13 @@ import { useTranslation } from "@nerve/i18n";
 import { IconButton } from "@nerve/propel/icon-button";
 import { FilterOutline, SelectedFilterOutline } from "@makeplane/propel/icons";
 import { cn } from "@nerve/utils";
-import type { IFilterInstance } from "@nerve/shared-state";
+import type { FilterInstance } from "@nerve/shared-state";
 import type { TExternalFilter, TFilterProperty } from "@nerve/types";
 // components
 import { AddFilterButton } from "@/components/rich-filters/add-filters/button";
 
 type TFiltersToggleProps<P extends TFilterProperty, E extends TExternalFilter> = {
-  filter: IFilterInstance<P, E> | undefined;
+  filter: FilterInstance<P, E> | undefined;
   /** The page's draft is being saved (P6a spec 2.7, R29): no Add filter meanwhile, the row's toggle alone. */
   disabled?: boolean;
 };

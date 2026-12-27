@@ -6,7 +6,7 @@
 import { useCallback, useMemo, useState } from "react";
 // nerve imports
 import type { ViewFilters } from "@nerve/api-client";
-import type { TSaveViewOptions } from "@nerve/constants";
+import type { TSaveViewOptions } from "@nerve/shared-state";
 import type { IIssueFilters, TWorkItemFilterExpression } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
 // hooks

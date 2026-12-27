@@ -4,114 +4,53 @@
  * See the LICENSE file for details.
  */
 
+// extensions
+import type { Axis } from "@/extensions/table/table/utilities/helpers";
+
 export const MARKER_CONTAINER_CLASS = "table-drag-marker-container";
 export const DROP_MARKER_CLASS = "table-drop-marker";
-export const COL_DRAG_MARKER_CLASS = "table-col-drag-marker";
-export const ROW_DRAG_MARKER_CLASS = "table-row-drag-marker";
+export const DRAG_MARKER_CLASS: Record<Axis, string> = {
+  column: "table-col-drag-marker",
+  row: "table-row-drag-marker",
+};
 
-export const DROP_MARKER_THICKNESS = 2;
+const DROP_MARKER_THICKNESS = 2;
 
 /** A marker of the table in this frame. A table in one of its cells has markers of its own, which come first in the page. */
 const getMarker = (tableElement: HTMLElement, markerClass: string): HTMLElement | null =>
   tableElement.querySelector(`:scope > table > .${MARKER_CONTAINER_CLASS} > .${markerClass}`);
 
+/** The line where what is dragged would go to. */
 export const getDropMarker = (tableElement: HTMLElement): HTMLElement | null =>
   getMarker(tableElement, DROP_MARKER_CLASS);
 
-export const hideDropMarker = (element: HTMLElement): void => {
-  if (!element.classList.contains("hidden")) {
-    element.classList.add("hidden");
-  }
-};
+/** What holds the copy of the columns or the rows that are dragged. */
+export const getDragMarker = (tableElement: HTMLElement, axis: Axis): HTMLElement | null =>
+  getMarker(tableElement, DRAG_MARKER_CLASS[axis]);
 
-export const updateColDropMarker = ({
-  element,
-  left,
-  width,
-}: {
-  element: HTMLElement;
-  left: number;
-  width: number;
-}) => {
-  element.style.height = "100%";
-  element.style.width = `${width}px`;
-  element.style.top = "0";
-  element.style.left = `${left}px`;
+export const hideMarker = (element: HTMLElement): void => element.classList.add("hidden");
+
+/** Shows the line around an edge of the columns, over all of their height, or of the rows, over all of their width. */
+export const showDropMarker = (element: HTMLElement, axis: Axis, edge: number): void => {
+  Object.assign(
+    element.style,
+    axis === "column"
+      ? { top: "0", left: `${edge - DROP_MARKER_THICKNESS}px`, width: `${DROP_MARKER_THICKNESS}px`, height: "100%" }
+      : { top: `${edge - DROP_MARKER_THICKNESS / 2}px`, left: "0", width: "100%", height: `${DROP_MARKER_THICKNESS}px` }
+  );
   element.classList.remove("hidden");
 };
 
-export const updateRowDropMarker = ({
-  element,
-  top,
-  height,
-}: {
-  element: HTMLElement;
-  top: number;
-  height: number;
-}) => {
-  element.style.width = "100%";
-  element.style.height = `${height}px`;
-  element.style.left = "0";
-  element.style.top = `${top}px`;
+/** Shows the copy where it is dragged to: so far from the table's side, and as wide or as high as what it is of. */
+export const showDragMarker = (
+  element: HTMLElement,
+  axis: Axis,
+  { at, size, preview }: { at: number; size: number; preview: HTMLElement | undefined }
+): void => {
+  Object.assign(
+    element.style,
+    axis === "column" ? { left: `${at}px`, width: `${size}px` } : { top: `${at}px`, height: `${size}px` }
+  );
   element.classList.remove("hidden");
-};
-
-export const getColDragMarker = (tableElement: HTMLElement): HTMLElement | null =>
-  getMarker(tableElement, COL_DRAG_MARKER_CLASS);
-
-export const getRowDragMarker = (tableElement: HTMLElement): HTMLElement | null =>
-  getMarker(tableElement, ROW_DRAG_MARKER_CLASS);
-
-export const hideDragMarker = (element: HTMLElement): void => {
-  if (!element.classList.contains("hidden")) {
-    element.classList.add("hidden");
-  }
-};
-
-export const updateColDragMarker = ({
-  element,
-  left,
-  width,
-  pseudoColumn,
-}: {
-  element: HTMLElement;
-  left: number;
-  width: number;
-  pseudoColumn: HTMLElement | undefined;
-}) => {
-  element.style.left = `${left}px`;
-  element.style.width = `${width}px`;
-  element.classList.remove("hidden");
-  if (pseudoColumn) {
-    /// clear existing content
-    while (element.firstChild) {
-      element.removeChild(element.firstChild);
-    }
-    // clone and append the pseudo column
-    element.appendChild(pseudoColumn.cloneNode(true));
-  }
-};
-
-export const updateRowDragMarker = ({
-  element,
-  top,
-  height,
-  pseudoRow,
-}: {
-  element: HTMLElement;
-  top: number;
-  height: number;
-  pseudoRow: HTMLElement | undefined;
-}) => {
-  element.style.top = `${top}px`;
-  element.style.height = `${height}px`;
-  element.classList.remove("hidden");
-  if (pseudoRow) {
-    /// clear existing content
-    while (element.firstChild) {
-      element.removeChild(element.firstChild);
-    }
-    // clone and append the pseudo row
-    element.appendChild(pseudoRow.cloneNode(true));
-  }
+  if (preview) element.replaceChildren(preview.cloneNode(true));
 };

@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { WorkspaceRole } from "@nerve/api-client";
-import { EUserWorkspaceRoles } from "@nerve/types";
+import { ROLE } from "@nerve/constants";
 import { choose, menuButton, offered, openMenu, row, settle } from "@/components/common/fake-quick-actions";
 import { signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
@@ -74,7 +74,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-const { ADMIN, MEMBER, GUEST } = EUserWorkspaceRoles;
+const { ADMIN, MEMBER, GUEST } = ROLE;
 
 /**
  * The caller of role in acme, at acme's views list, which shows its own view Roadmap, owned by him or by Ann (as owned

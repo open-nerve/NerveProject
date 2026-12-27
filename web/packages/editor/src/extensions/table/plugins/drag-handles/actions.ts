@@ -33,36 +33,23 @@ export const getMove = (table: TableNodeLocation, selection: CellSelection, axis
   return { start, end, lines };
 };
 
-/** Puts the selected columns at one of the lines that they can go to. */
-export const moveSelectedColumns = (
+/** Puts the selected rows or columns at one of the lines that they can go to. */
+export const moveSelected = (
   editor: Editor,
   table: TableNodeLocation,
   selection: CellSelection,
+  axis: Axis,
   line: number,
   tr: Transaction
 ): Transaction => {
-  const { start, end } = getMove(table, selection, "column");
+  const { start, end } = getMove(table, selection, axis);
+  const move = <T>(items: T[]) => {
+    const moved = items.splice(start, end - start);
+    items.splice(line > start ? line - moved.length : line, 0, ...moved);
+  };
   const rows = tableToCells(table);
-  for (const row of rows) {
-    const moved = row.splice(start, end - start);
-    row.splice(line > start ? line - moved.length : line, 0, ...moved);
-  }
-  tableFromCells(editor, table, rows, tr);
-  return tr;
-};
-
-/** Puts the selected rows at one of the lines that they can go to. */
-export const moveSelectedRows = (
-  editor: Editor,
-  table: TableNodeLocation,
-  selection: CellSelection,
-  line: number,
-  tr: Transaction
-): Transaction => {
-  const { start, end } = getMove(table, selection, "row");
-  const rows = tableToCells(table);
-  const moved = rows.splice(start, end - start);
-  rows.splice(line > start ? line - moved.length : line, 0, ...moved);
+  if (axis === "column") rows.forEach(move);
+  else move(rows);
   tableFromCells(editor, table, rows, tr);
   return tr;
 };

@@ -697,6 +697,25 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - `app/assets` 里的图片与 `styles/` 的样式谁都可以导入。测试与替身（`*.test.*`、`fake-*`）导入它们要查的，不论哪一层。应用根目录的配置与构建插件、`scripts/` 不属于哪一层，也没有哪一层导入它们。
 - 分层、组件目录与 `index.ts` 由 `tools/web-layers.mjs` 看住；循环由 oxlint 的 `import/no-cycle` 看住，类型的写法由 `typescript/no-import-type-side-effects` 看住（全部包）。都在 `make lint-web` 里。都没有例外名单：下层要用上层的一段，就把那一段搬下来。
 
+### 7.9 界面组件用哪一份（长期有效）
+三套组件库并存，各管各的一类东西；同一种东西只有一份给新代码用：
+
+| 库 | 管什么 |
+|---|---|
+| `@nerve/ui`（源码在 `web/packages/ui`，底下是 Headless UI） | 会打开、会选择的：菜单 `CustomMenu`、右键菜单 `ContextMenu`、选择框 `CustomSelect` 与 `CustomSearchSelect`、弹窗 `ModalCore` 与 `AlertModalCore`、自己管开合的浮层 `Popover` 与 `PopoverMenu`；版面：`Header`、`Breadcrumbs`、`Row`、`ContentWrapper`、`Table`、`Loader`、`Spinner` |
+| `@nerve/propel/*`（源码在 `web/packages/propel`，底下是 Base UI） | 按钮 `button` 与 `icon-button`、消息 `toast`、空状态 `empty-state`、表情与图标的选择、日历、图表、卡片 `card`、滚动区、页签；开合由外面管的浮层 `popover`；状态、优先级、迭代、模块的图标 |
+| `@makeplane/propel`（npm，锁定 0.3.0） | 图标；表单的字段 `field`、`input`、`text-area`、`switch`、`checkbox`；提示 `tooltip`；`pill`（按钮）、`avatar`、`banner`、`collapsible`、两种进度 |
+
+- **菜单、右键菜单、选择框、弹窗只用 `@nerve/ui` 的**：输入法、弹窗里的 Escape、焦点的归还，修正与测试都在这一份上。npm 的 `@makeplane/propel` 里与上面两套同类的组件（它也有按钮、菜单、弹窗、选择框……）不用；应用不直接拿 Headless UI 的 `Menu`、`Listbox`、`Popover`、`Dialog`。`Combobox`、`Disclosure`、`Tab`、`Transition` 没有包装，直接用。
+- **提示用 npm 的 `Tooltip`**。`@nerve/propel/tooltip` 的样子不同，只剩组件包与编辑器已有的几处在用，要退场，不加新的。
+- **`cn` 只从 `@nerve/utils` 拿**，别处不再转出。
+- **空状态**按说的是什么事选：列表或一块区域里还没有东西，用 `@nerve/propel/empty-state`（整页 `EmptyStateDetailed`，一块 `EmptyStateCompact`）；地址要的那一个不在或读不到，用 `components/empty-state` 的 `NotFoundState`；项目的某个功能没有打开，用同目录的 `FeatureOff`；卡片或对话框里带自己图片的一句话，用同目录的 `SimpleEmptyState`。
+- **筛选的部件在 `components/common`**：菜单 `filter-menu/`，按日子、按成员的选项 `filters/`，已经用上的筛选 `applied-filters/`。各处只给自己的常量表与文字，不另写一份。
+- **工作项的属性下拉框**（状态、优先级、成员、迭代、模块、项目）都套 `components/dropdowns` 的 `PropertySelect`，两种日期都套 `DatePopover`：手机上不聚焦搜索、列表离窗口的边距、读屏的念法写在壳里，加一种属性只写它的选项与按钮上的内容。
+- 几个功能都用的组件放 `components/common`（一类东西一个目录）；`core/`、`ui/` 是搬来时的旧目录，不往里加（没有守卫，评审时看）。只有一个功能用的放在那个功能里，不算公共组件。
+- **表里没有的新种类**：先看 npm 的 `@makeplane/propel` 有没有，有就直接用它的，在守卫的放行名单与上面的表里各加上名字；没有，或要改它的键盘、焦点，才自己写：会打开、会选择的与版面放 `@nerve/ui`，其余的放 `@nerve/propel`；只有应用一处用的不进组件库。
+- 上面不许的，由 oxlint 的 `no-restricted-imports`（根目录的 `.oxlintrc.json`）拦。还在用的几处各自写明为什么，并登记在 `tools/import-rules.mjs`：没登记的例外、登记了却已经没有的，都不过，所以只减不增；oxlint 不看的 `import("…")` 也由它拦。
+
 ---
 
 ## 8. 测试策略

@@ -4,8 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import type { TPlacement, TSide, TAlign } from "../utils/placement";
-
 export const EmojiIconPickerTypes = {
   EMOJI: "emoji",
   ICON: "icon",
@@ -33,20 +31,14 @@ export type TCustomEmojiPicker = {
   isOpen: boolean;
   handleToggle: (value: boolean) => void;
   buttonClassName?: string;
-  className?: string;
   closeOnSelect?: boolean;
   defaultIconColor?: string;
   defaultOpen?: TEmojiIconPickerTypes;
   disabled?: boolean;
-  dropdownClassName?: string;
   label: React.ReactNode;
   onChange: (value: TChangeHandlerProps) => void;
-  placement?: TPlacement;
   searchDisabled?: boolean;
   iconType?: "material" | "lucide";
-  theme?: "light" | "dark";
-  side?: TSide;
-  align?: TAlign;
 };
 
 /** A colour channel's value, 0 to 255, as two hex digits. */

@@ -154,24 +154,6 @@ export const calculateTimeAgo = (time: string | number | Date | null, language: 
   return formatDistanceToNow(parsedTime, { addSuffix: true, locale: writingOf(language).locale });
 };
 
-// Week Related Helpers
-/**
- * @returns {number} week number of date
- * @description Returns week number of date
- * @param {Date} date
- * @example getWeekNumber(new Date("2023-09-01")) // 35
- */
-export const getWeekNumberOfDate = (date: Date): number => {
-  const currentDate = date;
-  // Adjust the starting day to Sunday (0) instead of Monday (1)
-  const startDate = new Date(currentDate.getFullYear(), 0, 1);
-  // Calculate the number of days between currentDate and startDate
-  const days = Math.floor((currentDate.getTime() - startDate.getTime()) / (24 * 60 * 60 * 1000));
-  // Adjust the calculation for weekNumber
-  const weekNumber = Math.ceil((days + 1) / 7);
-  return weekNumber;
-};
-
 /**
  * What a text of nerve's, or a day picked in a calendar, is in the browser's zone. A calendar day, "YYYY-MM-DD", belongs
  * to no zone: it is that day's local midnight (new Date would take UTC's, the evening before in a zone west of it). A

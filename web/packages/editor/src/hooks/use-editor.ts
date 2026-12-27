@@ -32,12 +32,9 @@ export const useEditor = (props: TEditorHookProps) => {
     getEditorMetaData,
     handleEditorReady,
     initialValue,
-    isTouchDevice,
     label,
     mentionHandler,
     onChange,
-    onEditorFocus,
-    onTransaction,
     placeholder,
     showPlaceholderOnEmpty,
     tabIndex,
@@ -64,7 +61,6 @@ export const useEditor = (props: TEditorHookProps) => {
         enableHistory,
         images,
         getEditorMetaData,
-        isTouchDevice,
         mentionHandler,
         placeholder: latestPlaceholder,
         showPlaceholderOnEmpty,
@@ -89,14 +85,10 @@ export const useEditor = (props: TEditorHookProps) => {
       extensions: editorExtensions,
       content: initialValue,
       onCreate: () => handleEditorReady?.(true),
-      onTransaction: () => {
-        onTransaction?.();
-      },
       onUpdate: ({ editor: updatedEditor }) => {
         onChange?.(updatedEditor.getJSON(), getDocumentHTML(updatedEditor));
       },
       onDestroy: () => handleEditorReady?.(false),
-      onFocus: onEditorFocus,
     },
     [editable, signal]
   );

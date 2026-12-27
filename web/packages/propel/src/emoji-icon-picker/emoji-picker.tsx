@@ -7,10 +7,8 @@
 import { useMemo, useCallback } from "react";
 import { Tabs } from "@base-ui-components/react";
 import { useTranslation } from "@nerve/i18n";
-import { isComposing } from "@nerve/utils";
+import { cn, isComposing } from "@nerve/utils";
 import { Popover } from "../popover";
-import { cn } from "../utils/classname";
-import { convertPlacementToSideAndAlign } from "../utils/placement";
 import { EmojiRoot } from "./emoji/emoji";
 import type { TCustomEmojiPicker } from "./helper";
 import { emojiToString, EmojiIconPickerTypes } from "./helper";
@@ -26,25 +24,12 @@ export function EmojiPicker(props: TCustomEmojiPicker) {
     defaultIconColor = "#6d7b8a",
     defaultOpen = EmojiIconPickerTypes.EMOJI,
     disabled = false,
-    dropdownClassName,
     label,
     onChange,
-    placement = "bottom-start",
     searchDisabled = false,
     iconType = "lucide",
-    side = "bottom",
-    align = "start",
   } = props;
   const { t } = useTranslation();
-
-  // side and align calculations
-  const { finalSide, finalAlign } = useMemo(() => {
-    if (placement) {
-      const converted = convertPlacementToSideAndAlign(placement);
-      return { finalSide: converted.side, finalAlign: converted.align };
-    }
-    return { finalSide: side, finalAlign: align };
-  }, [placement, side, align]);
 
   const handleEmojiChange = useCallback(
     (value: string) => {
@@ -98,9 +83,8 @@ export function EmojiPicker(props: TCustomEmojiPicker) {
       </Popover.Button>
       <Popover.Panel
         positionerClassName="z-50"
-        className={cn("w-80 overflow-hidden rounded-md border-[0.5px] border-strong bg-surface-1", dropdownClassName)}
-        side={finalSide}
-        align={finalAlign}
+        className="w-80 overflow-hidden rounded-md border-[0.5px] border-strong bg-surface-1"
+        placement="bottom-start"
         sideOffset={8}
         data-prevent-outside-click="true"
         onMouseDown={(e) => e.stopPropagation()}

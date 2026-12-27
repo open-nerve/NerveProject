@@ -7,6 +7,7 @@
 import { isEmpty } from "lodash-es";
 // nerve constants
 import type { EIssueFilterType } from "@nerve/constants";
+import { siteStorage } from "@nerve/hooks";
 import type {
   EIssuesStoreType,
   IIssueDisplayFilterOptions,
@@ -15,10 +16,9 @@ import type {
   IIssueFiltersResponse,
   TIssueKanbanFilters,
 } from "@nerve/types";
+import { EIssueLayoutTypes } from "@nerve/types";
 // helpers
 import { getComputedDisplayFilters, getComputedDisplayProperties } from "@nerve/utils";
-// lib
-import { storage } from "@/lib/local-storage";
 
 const strings = (value: unknown): string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string") ? value : [];
@@ -84,8 +84,8 @@ const displayPropertyNames = [
 function localDisplayFilters(value: unknown): IIssueDisplayFilterOptions {
   if (!isRecord(value)) return {};
   const result: IIssueDisplayFilterOptions = {};
-  if (typeof value.layout === "string" && ["list", "kanban", "calendar", "spreadsheet"].includes(value.layout))
-    result.layout = value.layout;
+  const layout = Object.values(EIssueLayoutTypes).find((one) => one === value.layout);
+  if (layout) result.layout = layout;
   if (typeof value.order_by === "string" && displayOrders.has(value.order_by))
     result.order_by = value.order_by as IIssueDisplayFilterOptions["order_by"];
   for (const field of ["group_by", "sub_group_by"] as const) {
@@ -164,7 +164,7 @@ export class IssueFilterHelperStore {
   handleIssuesLocalFilters = {
     fetchFiltersFromStorage: () => {
       try {
-        const raw = storage.get("issue_local_filters");
+        const raw = siteStorage.getItem("issue_local_filters");
         const parsed: unknown = raw ? JSON.parse(raw) : [];
         if (!Array.isArray(parsed)) return [];
         return parsed.filter(
@@ -201,7 +201,7 @@ export class IssueFilterHelperStore {
       if ("richFilters" in entry.filters) {
         const { richFilters, ...rest } = entry.filters;
         entry.filters = { ...rest, rich_filters: rest.rich_filters ?? richFilters };
-        storage.set("issue_local_filters", JSON.stringify(storageFilters));
+        siteStorage.setItem("issue_local_filters", JSON.stringify(storageFilters));
       }
       const kanban = entry.filters.kanban_filters;
       return {
@@ -254,7 +254,7 @@ export class IssueFilterHelperStore {
           },
         };
       // All group_by "filters" are stored in a single array, will cause inconsistency in case of duplicated values
-      storage.set("issue_local_filters", JSON.stringify(storageFilters));
+      siteStorage.setItem("issue_local_filters", JSON.stringify(storageFilters));
     },
   };
 

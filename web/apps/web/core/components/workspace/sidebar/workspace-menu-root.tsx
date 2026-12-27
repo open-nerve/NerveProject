@@ -10,6 +10,7 @@ import { Link } from "react-router";
 // icons
 import { ChevronDownOutline, LogOutOutline, PlusCircleOutline } from "@makeplane/propel/icons";
 // ui
+// oxlint-disable-next-line no-restricted-imports -- the workspaces' menu: entries with links inside them
 import { Menu, Transition } from "@headlessui/react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";

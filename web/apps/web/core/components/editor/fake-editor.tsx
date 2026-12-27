@@ -38,14 +38,7 @@ type Props = LiteProps | (RichProps & { onEnterKeyPress?: undefined });
 type Content = { html: string; past: string[]; future: string[] };
 type Api = Pick<
   EditorRefApi,
-  | "clearEditor"
-  | "focus"
-  | "getMarkDown"
-  | "isAnyDropbarOpen"
-  | "isEditorReadyToDiscard"
-  | "redo"
-  | "setEditorValue"
-  | "undo"
+  "clearEditor" | "focus" | "getMarkDown" | "isAnyDropbarOpen" | "isEditorReadyToDiscard" | "setEditorValue"
 >;
 
 function Field({ kind, ...props }: Props & { kind: "lite" | "rich" }) {
@@ -97,9 +90,7 @@ function Field({ kind, ...props }: Props & { kind: "lite" | "rich" }) {
               }),
             isAnyDropbarOpen: () => false,
             isEditorReadyToDiscard: () => !contentImageIDs(content.current.html).incomplete,
-            redo,
             setEditorValue: replace,
-            undo,
           },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the methods read what is current
     [built]

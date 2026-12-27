@@ -5,13 +5,6 @@
  */
 
 /**
- * Logical operators
- */
-export const LOGICAL_OPERATOR = {
-  AND: "and",
-} as const;
-
-/**
  * Equality operators
  */
 export const EQUALITY_OPERATOR = {
@@ -50,8 +43,6 @@ const OPERATORS = {
 } as const;
 
 // -------- TYPES --------
-
-export type TLogicalOperator = (typeof LOGICAL_OPERATOR)[keyof typeof LOGICAL_OPERATOR];
 
 /**
  * Union type representing all operators that can be used in a filter condition.

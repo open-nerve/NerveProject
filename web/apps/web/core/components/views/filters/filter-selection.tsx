@@ -8,11 +8,12 @@ import { useState } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
+import { DATE_BEFORE_FILTER_OPTIONS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // components
-import { FilterCreatedDate } from "@/components/common/filters/created-at";
-import { FilterCreatedBy } from "@/components/common/filters/created-by";
 import { FilterOption, FilterSearch } from "@/components/common/filter-menu";
+import { FilterDate } from "@/components/common/filters/date";
+import { FilterMembers } from "@/components/common/filters/members";
 // hooks
 import { useFavoritesOffered } from "@/hooks/use-favorites-offered";
 import { usePlatformOS } from "@/hooks/use-platform-os";
@@ -89,7 +90,9 @@ export const ViewFiltersSelection = observer(function ViewFiltersSelection(props
         <FavoritesOption filters={filters} onChange={onChange} />
         {/* created date */}
         <div className="py-2">
-          <FilterCreatedDate
+          <FilterDate
+            title={t("intake_issue.filters.created_at")}
+            presets={DATE_BEFORE_FILTER_OPTIONS}
             appliedFilters={filters.created_at}
             handleUpdate={(value) => toggle("created_at", value)}
             searchQuery={filtersSearchQuery}
@@ -98,7 +101,8 @@ export const ViewFiltersSelection = observer(function ViewFiltersSelection(props
 
         {/* created by */}
         <div className="py-2">
-          <FilterCreatedBy
+          <FilterMembers
+            title={t("common.created_by")}
             appliedFilters={filters.owned_by}
             handleUpdate={(value) => toggle("owned_by", value)}
             searchQuery={filtersSearchQuery}

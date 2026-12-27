@@ -34,7 +34,6 @@ export interface IIssuePropertyLabels {
   noLabelBorder?: boolean;
   placeholderText?: string;
   onClose?: () => void;
-  renderByDefault?: boolean;
   fullWidth?: boolean;
   fullHeight?: boolean;
 }
@@ -111,7 +110,6 @@ function LabelSummary({ isMobile, fullWidth, noLabelBorder, disabled, projectLab
 type LabelItemProps = {
   label: Label;
   isMobile: boolean;
-  renderByDefault: boolean;
   disabled?: boolean;
   fullWidth: boolean;
   fullHeight: boolean;
@@ -161,7 +159,6 @@ export const IssuePropertyLabels = observer(function IssuePropertyLabels(props: 
     maxRender = 2,
     noLabelBorder = false,
     placeholderText,
-    renderByDefault = true,
     fullWidth = false,
     fullHeight = false,
   } = props;
@@ -219,7 +216,6 @@ export const IssuePropertyLabels = observer(function IssuePropertyLabels(props: 
                 key={label.id}
                 label={label}
                 isMobile={isMobile}
-                renderByDefault={renderByDefault}
                 disabled={disabled}
                 fullWidth={fullWidth}
                 fullHeight={fullHeight}

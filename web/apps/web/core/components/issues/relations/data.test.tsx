@@ -38,7 +38,9 @@ vi.mock("react-router", () => ({ useNavigate: () => () => {} }));
 vi.mock("../issue-detail/main-content", () => ({ IssueMainContent: () => <div data-detail>Detail content</div> }));
 vi.mock("../issue-detail/sidebar", () => ({ IssueDetailsSidebar: () => null }));
 vi.mock("../peek-overview", () => ({ IssuePeekOverview: () => null }));
-vi.mock("@/components/common/empty-state", () => ({ EmptyState: () => <div data-empty>Missing issue</div> }));
+vi.mock("@/components/empty-state/not-found-state", () => ({
+  NotFoundState: () => <div data-empty>Missing issue</div>,
+}));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/components/issues/peek-overview/use-issue-peek-overview-redirection", () => ({
   default: () => ({ handleRedirection: () => {} }),

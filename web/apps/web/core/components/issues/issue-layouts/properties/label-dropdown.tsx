@@ -30,7 +30,6 @@ export interface ILabelDropdownProps {
   optionsClassName?: string;
   placement?: Placement;
   maxRender?: number;
-  renderByDefault?: boolean;
   fullWidth?: boolean;
   fullHeight?: boolean;
   label: React.ReactNode;

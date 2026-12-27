@@ -45,7 +45,6 @@ export function CalloutBlockLogoSelector(props: Props) {
         closeOnSelect={true}
         isOpen={isOpen}
         handleToggle={handleOpen}
-        className="grid flex-shrink-0 place-items-center"
         buttonClassName={cn("grid size-8 flex-shrink-0 place-items-center rounded-lg text-primary", {
           "hover:bg-layer-1-hover": !disabled,
         })}
