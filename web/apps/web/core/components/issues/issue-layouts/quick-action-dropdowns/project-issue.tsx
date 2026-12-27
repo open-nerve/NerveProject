@@ -62,24 +62,22 @@ export const ProjectIssueQuickActions = observer(function ProjectIssueQuickActio
   const isEditingAllowed = !readOnly && canWriteIssue(workspaceSlug, issue);
   const isInArchivableGroup = !!stateDetails && ARCHIVABLE_STATE_GROUPS.includes(stateDetails?.group);
   const isDeletingAllowed = !readOnly && canDeleteIssue(workspaceSlug, issue);
+  const movable = isEditingAllowed && moves;
 
   const { openInNewTab, copyLink } = useLinkCommands(issue, workspaceSlug, projectIdentifier);
   const openDialog = (kind: "edit" | "copy") => {
     if (!requestDialog) throw new Error("Project issue actions require an IssueListCommandHost");
     requestDialog(kind, issue);
   };
-  const items = useMenuItems({
+  const items = useMenuItems<"row">({
     edit: isEditingAllowed && (() => openDialog("edit")),
     "make-a-copy": isEditingAllowed && (() => openDialog("copy")),
     "open-in-new-tab": openInNewTab,
     "copy-link": copyLink,
-    ...(isEditingAllowed &&
-      moves && {
-        "move-to_top": { run: moves.to_top },
-        "move-up": { run: moves.up },
-        "move-down": { run: moves.down },
-        "move-to_bottom": { run: moves.to_bottom },
-      }),
+    "move-to_top": movable && { run: movable.to_top },
+    "move-up": movable && { run: movable.up },
+    "move-down": movable && { run: movable.down },
+    "move-to_bottom": movable && { run: movable.to_bottom },
     "remove-from-view": removeFromView,
     archive:
       isInArchivableGroup &&

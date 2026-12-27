@@ -22,8 +22,33 @@ import { useCopyLink } from "@/hooks/use-copy-link";
 /** What a command of a work item's menus is named (an i18n key) and drawn with. */
 type Look = Pick<TContextMenuItem, "icon" | "className" | "iconClassName"> & { title: string };
 
-/** Every command that a menu of a work item may offer; which one does, and in which order, is the menu's own. */
-const COMMANDS = {
+/**
+ * The commands of each menu of a work item, whichever of them it offers now. A new one is written here first, in the
+ * menus that have it: it compiles once COMMANDS draws it and each of those menus says when it offers it and what it does.
+ */
+type MenuCommands = {
+  /** A row's, or a card's, of a page of live work items. */
+  row:
+    | "edit"
+    | "make-a-copy"
+    | "open-in-new-tab"
+    | "copy-link"
+    | "move-to_top"
+    | "move-up"
+    | "move-down"
+    | "move-to_bottom"
+    | "remove-from-view"
+    | "archive"
+    | "delete";
+  /** A row's of the archive. */
+  archived: "restore" | "open-in-new-tab" | "copy-link" | "delete";
+  /** The work item's own page's, and its preview's. */
+  detail: "make-a-copy" | "open-in-new-tab" | "archive" | "restore" | "delete";
+};
+type Command = MenuCommands[keyof MenuCommands];
+
+/** How each command is named and drawn, in every menu that has it. */
+const COMMANDS: Record<Command, Look> = {
   edit: { title: "common.actions.edit", icon: EditOutline },
   "make-a-copy": { title: "common.actions.make_a_copy", icon: CopyOutline },
   "open-in-new-tab": { title: "common.actions.open_in_new_tab", icon: NewTabOutline },
@@ -36,22 +61,24 @@ const COMMANDS = {
   archive: { title: "common.actions.archive", icon: ArchiveOutline, className: "items-start", iconClassName: "mt-1" },
   restore: { title: "common.actions.restore", icon: RestoreOutline },
   delete: { title: "common.actions.delete", icon: DeleteOutline },
-} satisfies Record<string, Look>;
+};
 
 /** What a menu does for a command: disabled while there is nothing to run; and what the menu names it, if its own. */
 export type MenuOffer = { run: (() => void) | undefined; title?: string };
 
-/** What a menu offers, in its order; a command given nothing is not offered. */
-export type MenuOffers = { [C in keyof typeof COMMANDS]?: (() => void) | MenuOffer | false };
-
-/** The entries of a work item's menu: the commands it offers, as every menu names and draws them. */
-export function useMenuItems(offers: MenuOffers): TContextMenuItem[] {
+/**
+ * The entries of a work item's menu, in the order its offers are written: what it does for each of its commands, one
+ * given nothing not offered.
+ */
+export function useMenuItems<M extends keyof MenuCommands>(
+  offers: Record<MenuCommands[M], (() => void) | MenuOffer | false | undefined>
+): TContextMenuItem[] {
   const { t } = useTranslation();
-  return (Object.keys(offers) as (keyof typeof COMMANDS)[]).flatMap((key) => {
+  return (Object.keys(offers) as MenuCommands[M][]).flatMap((key) => {
     const offer = offers[key];
     if (!offer) return [];
     const { run, title }: MenuOffer = typeof offer === "function" ? { run: offer } : offer;
-    const look: Look = COMMANDS[key];
+    const look = COMMANDS[key];
     return [{ ...look, key, title: t(title ?? look.title), action: () => run?.(), disabled: !run }];
   });
 }

@@ -27,7 +27,12 @@ const issue = issueDetailOf("x");
 type ConsumerKind = "creation" | "comment" | "layout";
 function Consumer({ kind }: { kind: ConsumerKind }) {
   const comments = useWorkItemCommentOperations("ws", "A", "x");
-  const menu = useMenuItems({ "copy-link": useLinkCommands(issue, "ws", "A").copyLink });
+  const menu = useMenuItems<"archived">({
+    restore: false,
+    "open-in-new-tab": false,
+    "copy-link": useLinkCommands(issue, "ws", "A").copyLink,
+    delete: false,
+  });
   if (kind === "creation") return <CreateIssueToastActionItems workspaceSlug="ws" issueId="x" />;
   return (
     <button

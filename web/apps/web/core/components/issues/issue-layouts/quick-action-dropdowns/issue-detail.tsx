@@ -70,7 +70,7 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
   const isDeletingAllowed = (!!issue.archived_at || !readOnly) && canDeleteIssue(workspaceSlug, issue);
 
   const { openInNewTab } = useLinkCommands(issue, workspaceSlug, projectIdentifier);
-  const items = useMenuItems({
+  const items = useMenuItems<"detail">({
     "make-a-copy":
       isEditingAllowed &&
       (() => {

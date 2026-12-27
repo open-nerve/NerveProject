@@ -37,7 +37,7 @@ export const ArchivedIssueQuickActions = observer(function ArchivedIssueQuickAct
   const { getProjectIdentifierById } = useProject();
 
   const { openInNewTab, copyLink } = useLinkCommands(issue, workspaceSlug, getProjectIdentifierById(issue.project_id));
-  const items = useMenuItems({
+  const items = useMenuItems<"archived">({
     restore:
       !!handleRestore &&
       !!requestRestore &&
