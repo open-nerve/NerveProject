@@ -24,11 +24,11 @@ import { useIssueListRefresh, IssueListRetry } from "@/hooks/use-issue-list-refr
 import { useIssueListMount } from "@/hooks/use-issue-list-mount";
 // components
 import { IssueLayoutHOC } from "../issue-layout-HOC";
-import { List } from "./default";
+import { RowCapabilitiesProvider } from "../row-capabilities";
 import { RowExpansionProvider } from "../row-expansion";
-// types
-import type { ListLayoutProps, TRenderQuickActions } from "./list-view-types";
 import { useListEditing } from "../use-list-editing";
+import { List } from "./default";
+import type { ListLayoutProps } from "./list-view-types";
 
 export const BaseListRoot = observer(function BaseListRoot(props: ListLayoutProps) {
   const { QuickActions, viewId, readOnly = false } = props;
@@ -37,26 +37,15 @@ export const BaseListRoot = observer(function BaseListRoot(props: ListLayoutProp
   const storeType = listPageOf(useIssueStoreType());
   //stores
   const { issues } = useIssues(storeType);
-  const {
-    selectIssues,
-    fetchNextIssues,
-    createIssue,
-    updateIssue,
-    removeIssue,
-    removeIssueFromView,
-    archiveIssue,
-    restoreIssue,
-  } = useIssuesActions(storeType);
+  const { selectIssues, fetchNextIssues, createIssue, updateFilters } = useIssuesActions(storeType);
 
   const localFilters = usePageIssueFilters(storeType);
   const displayFilters = localFilters?.displayFilters;
-  const displayProperties = localFilters?.displayProperties;
   const orderBy = displayFilters?.order_by || undefined;
 
   const group_by = displayFilters?.group_by || null;
   const showEmptyGroup = displayFilters?.show_empty_groups ?? false;
 
-  const { updateFilters } = useIssuesActions(storeType);
   const collapsedGroups = localFilters?.kanbanFilters || ({ group_by: [], sub_group_by: [] } as TIssueKanbanFilters);
 
   useIssueListMount(
@@ -81,21 +70,6 @@ export const BaseListRoot = observer(function BaseListRoot(props: ListLayoutProp
 
   const handleOnDrop = useGroupIssuesDragNDrop(storeType, orderBy, group_by);
 
-  const renderQuickActions: TRenderQuickActions = useCallback(
-    ({ issue, parentRef }) => (
-      <QuickActions
-        parentRef={parentRef}
-        issue={issue}
-        handleDelete={async () => removeIssue(issue.project_id, issue.id)}
-        handleRemoveFromView={removeIssueFromView && (async () => removeIssueFromView(issue.project_id, issue.id))}
-        handleArchive={async () => archiveIssue && archiveIssue(issue.project_id, issue.id)}
-        handleRestore={async () => restoreIssue && restoreIssue(issue.project_id, issue.id)}
-        readOnly={!canEditProperties(issue.project_id ?? undefined)}
-      />
-    ),
-    [QuickActions, canEditProperties, removeIssue, removeIssueFromView, archiveIssue, restoreIssue]
-  );
-
   const loadMoreIssues = useCallback(
     (groupId?: string) => {
       void fetchNextIssues(groupId).catch(() => {});
@@ -116,30 +90,28 @@ export const BaseListRoot = observer(function BaseListRoot(props: ListLayoutProp
   );
 
   return (
-    <RowExpansionProvider viewId={viewId}>
-      <IssueListRetry {...staleRefresh} />
-      <IssueLayoutHOC layout={EIssueLayoutTypes.LIST}>
-        <div className="relative size-full bg-surface-2">
-          <List
-            viewId={viewId}
-            displayProperties={displayProperties}
-            group_by={group_by}
-            orderBy={orderBy}
-            updateIssue={updateIssue}
-            quickActions={renderQuickActions}
-            groups={groups ?? new Map()}
-            loadMoreIssues={loadMoreIssues}
-            showEmptyGroup={showEmptyGroup}
-            quickAddCallback={createIssue}
-            enableIssueQuickAdd={issues.viewFlags.enableQuickAdd}
-            canEditProperties={canEditProperties}
-            disableIssueCreation={!canCreate}
-            handleOnDrop={handleOnDrop}
-            handleCollapsedGroups={handleCollapsedGroups}
-            collapsedGroups={collapsedGroups}
-          />
-        </div>
-      </IssueLayoutHOC>
-    </RowExpansionProvider>
+    <RowCapabilitiesProvider QuickActions={QuickActions} canEditProperties={canEditProperties}>
+      <RowExpansionProvider viewId={viewId}>
+        <IssueListRetry {...staleRefresh} />
+        <IssueLayoutHOC layout={EIssueLayoutTypes.LIST}>
+          <div className="relative size-full bg-surface-2">
+            <List
+              viewId={viewId}
+              group_by={group_by}
+              orderBy={orderBy}
+              groups={groups ?? new Map()}
+              loadMoreIssues={loadMoreIssues}
+              showEmptyGroup={showEmptyGroup}
+              quickAddCallback={createIssue}
+              enableIssueQuickAdd={issues.viewFlags.enableQuickAdd}
+              disableIssueCreation={!canCreate}
+              handleOnDrop={handleOnDrop}
+              handleCollapsedGroups={handleCollapsedGroups}
+              collapsedGroups={collapsedGroups}
+            />
+          </div>
+        </IssueLayoutHOC>
+      </RowExpansionProvider>
+    </RowCapabilitiesProvider>
   );
 });

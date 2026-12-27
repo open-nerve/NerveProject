@@ -13,7 +13,6 @@ import { observer } from "mobx-react";
 // nerve helpers
 import { useOutsideClickDetector } from "@nerve/hooks";
 // types
-import type { IIssueDisplayProperties, IssueChange } from "@nerve/types";
 // components
 import { DropIndicator } from "@nerve/ui";
 import RenderIfVisible from "@/components/core/render-if-visible-HOC";
@@ -28,14 +27,9 @@ import { IssueBlock } from "./block";
 import { useRowExpansion } from "../row-expansion";
 import { OrderedRows } from "../row-move";
 import { useRegisterIdentifierWidth } from "./identifier-width";
-import type { TRenderQuickActions } from "./list-view-types";
 
 type Props = {
   issueId: string;
-  updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
-  quickActions: TRenderQuickActions;
-  canEditProperties: (projectId: string | undefined) => boolean;
-  displayProperties: IIssueDisplayProperties | undefined;
   nestingLevel: number;
   spacingLeft?: number;
   containerRef: MutableRefObject<HTMLDivElement | null>;
@@ -51,10 +45,6 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
   const {
     issueId,
     groupId,
-    updateIssue,
-    quickActions,
-    canEditProperties,
-    displayProperties,
     nestingLevel,
     spacingLeft = 14,
     containerRef,
@@ -135,10 +125,6 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
         <IssueBlock
           issueId={issueId}
           groupId={groupId}
-          updateIssue={updateIssue}
-          quickActions={quickActions}
-          canEditProperties={canEditProperties}
-          displayProperties={displayProperties}
           isExpanded={isExpanded}
           setExpanded={setExpanded}
           nestingLevel={nestingLevel}
@@ -156,10 +142,6 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
             <IssueBlockRoot
               key={`${subIssueId}`}
               issueId={subIssueId}
-              updateIssue={updateIssue}
-              quickActions={quickActions}
-              canEditProperties={canEditProperties}
-              displayProperties={displayProperties}
               nestingLevel={nestingLevel + 1}
               spacingLeft={spacingLeft + 12}
               containerRef={containerRef}

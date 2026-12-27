@@ -14,6 +14,7 @@ import { List } from "./default";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 import { IssueBlockRoot } from "./block-root";
 import type { ListGroup } from "./list-group";
+import { FakeRows } from "../fake-row-capabilities";
 
 const ui = vi.hoisted(() => ({
   login: "one",
@@ -67,10 +68,6 @@ vi.mock("./list-group", () => ({
           <IssueBlockRoot
             key={id}
             issueId={id}
-            updateIssue={undefined}
-            quickActions={() => <></>}
-            canEditProperties={() => false}
-            displayProperties={props.displayProperties}
             nestingLevel={0}
             containerRef={props.containerRef}
             groupId={props.group.id}
@@ -142,23 +139,21 @@ const Harness = observer(function Harness({
   view?: string;
 }) {
   return (
-    <List
-      groups={groups(first, second)}
-      group_by={null}
-      orderBy={undefined}
-      updateIssue={undefined}
-      quickActions={() => <></>}
-      displayProperties={{ key: showKey }}
-      enableIssueQuickAdd={false}
-      showEmptyGroup
-      canEditProperties={() => false}
-      quickAddCallback={undefined}
-      loadMoreIssues={() => {}}
-      handleOnDrop={async () => {}}
-      handleCollapsedGroups={() => {}}
-      collapsedGroups={{ group_by: [], sub_group_by: [] }}
-      viewId={view}
-    />
+    <FakeRows displayProperties={{ key: showKey }} canEditProperties={() => false}>
+      <List
+        groups={groups(first, second)}
+        group_by={null}
+        orderBy={undefined}
+        enableIssueQuickAdd={false}
+        showEmptyGroup
+        quickAddCallback={undefined}
+        loadMoreIssues={() => {}}
+        handleOnDrop={async () => {}}
+        handleCollapsedGroups={() => {}}
+        collapsedGroups={{ group_by: [], sub_group_by: [] }}
+        viewId={view}
+      />
+    </FakeRows>
   );
 });
 const render = async (first: string[], second: string[] = [], showKey = true, view = "assigned") =>

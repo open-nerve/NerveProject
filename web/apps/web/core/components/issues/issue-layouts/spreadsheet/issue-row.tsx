@@ -15,7 +15,6 @@ import { ChevronRightOutline, MoreHorizontalOutline } from "@makeplane/propel/ic
 // types
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { SpreadsheetProperty } from "@nerve/constants";
-import type { IIssueDisplayProperties, IssueChange } from "@nerve/types";
 // ui
 import { ControlLink, Row } from "@nerve/ui";
 import { cn, generateWorkItemLink } from "@nerve/utils";
@@ -28,18 +27,14 @@ import { useProject } from "@/hooks/store/use-project";
 import useIssuePeekOverviewRedirection from "@/components/issues/peek-overview/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // local components
-import type { TRenderQuickActions } from "../list/list-view-types";
 import { isIssueNew } from "../utils";
 import { IssueColumn } from "./issue-column";
 import { useRowExpansion } from "../row-expansion";
 import { useTranslation } from "@nerve/i18n";
 import { DetailResourceError } from "../../issue-detail-widgets/resource-error";
+import { useRowCapabilities } from "../use-row-capabilities";
 
 interface Props {
-  displayProperties: IIssueDisplayProperties;
-  quickActions: TRenderQuickActions;
-  canEditProperties: (projectId: string | undefined) => boolean;
-  updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
   portalElement: React.MutableRefObject<HTMLDivElement | null>;
   nestingLevel: number;
   issueId: string;
@@ -52,13 +47,9 @@ interface Props {
 
 export const SpreadsheetIssueRow = observer(function SpreadsheetIssueRow(props: Props) {
   const {
-    displayProperties,
     issueId,
     nestingLevel,
     portalElement,
-    updateIssue,
-    quickActions,
-    canEditProperties,
     isScrolled,
     containerRef,
     spreadsheetColumnsList,
@@ -99,12 +90,8 @@ export const SpreadsheetIssueRow = observer(function SpreadsheetIssueRow(props: 
       >
         <IssueRowDetails
           issueId={issueId}
-          displayProperties={displayProperties}
-          quickActions={quickActions}
-          canEditProperties={canEditProperties}
           nestingLevel={nestingLevel}
           spacingLeft={spacingLeft}
-          updateIssue={updateIssue}
           portalElement={portalElement}
           isScrolled={isScrolled}
           isExpanded={isExpanded}
@@ -118,12 +105,8 @@ export const SpreadsheetIssueRow = observer(function SpreadsheetIssueRow(props: 
           <SpreadsheetIssueRow
             key={subIssueId}
             issueId={subIssueId}
-            displayProperties={displayProperties}
-            quickActions={quickActions}
-            canEditProperties={canEditProperties}
             nestingLevel={nestingLevel + 1}
             spacingLeft={spacingLeft + 12}
-            updateIssue={updateIssue}
             portalElement={portalElement}
             isScrolled={isScrolled}
             containerRef={containerRef}
@@ -136,10 +119,6 @@ export const SpreadsheetIssueRow = observer(function SpreadsheetIssueRow(props: 
 });
 
 interface IssueRowDetailsProps {
-  displayProperties: IIssueDisplayProperties;
-  quickActions: TRenderQuickActions;
-  canEditProperties: (projectId: string | undefined) => boolean;
-  updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
   portalElement: React.MutableRefObject<HTMLDivElement | null>;
   nestingLevel: number;
   issueId: string;
@@ -152,20 +131,16 @@ interface IssueRowDetailsProps {
 
 const IssueRowDetails = observer(function IssueRowDetails(props: IssueRowDetailsProps) {
   const {
-    displayProperties,
     issueId,
     nestingLevel,
     portalElement,
-    updateIssue,
-    quickActions,
-    canEditProperties,
     isScrolled,
     isExpanded,
     setExpanded,
     spreadsheetColumnsList,
     spacingLeft = 6,
   } = props;
-  // states
+  const { displayProperties, updateIssue, quickActions, canEditProperties } = useRowCapabilities();
   // refs
   const cellRef = useRef(null);
   // router
@@ -242,7 +217,7 @@ const IssueRowDetails = observer(function IssueRowDetails(props: IssueRowDetails
             )}
           >
             {/* Identifier section - conditionally rendered */}
-            {displayProperties?.key && (
+            {displayProperties.key && (
               <div className="flex h-full min-w-24 flex-shrink-0 items-center">
                 <div className="relative flex cursor-pointer items-center text-11 hover:text-primary">
                   {issueDetail.project_id && (
@@ -261,8 +236,8 @@ const IssueRowDetails = observer(function IssueRowDetails(props: IssueRowDetails
             {/* Workitem section */}
             <div
               className={cn("flex flex-grow items-center gap-0.5 py-2", {
-                "min-w-[360px]": !displayProperties?.key,
-                "min-w-60": displayProperties?.key,
+                "min-w-[360px]": !displayProperties.key,
+                "min-w-60": displayProperties.key,
               })}
             >
               {/* sub issues indentation */}

@@ -6,35 +6,19 @@
 
 import type { MutableRefObject } from "react";
 // components
-import type { IIssueDisplayProperties, IssueChange } from "@nerve/types";
 // types
 import { IssueBlockRoot } from "./block-root";
-import type { TRenderQuickActions } from "./list-view-types";
 
 interface Props {
   issueIds: string[] | undefined;
   groupId: string;
-  canEditProperties: (projectId: string | undefined) => boolean;
-  updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
-  quickActions: TRenderQuickActions;
-  displayProperties: IIssueDisplayProperties | undefined;
   containerRef: MutableRefObject<HTMLDivElement | null>;
   isDragAllowed: boolean;
   canDropOverIssue: boolean;
 }
 
 export function IssueBlocksList(props: Props) {
-  const {
-    issueIds,
-    groupId,
-    updateIssue,
-    quickActions,
-    displayProperties,
-    canEditProperties,
-    containerRef,
-    isDragAllowed,
-    canDropOverIssue,
-  } = props;
+  const { issueIds, groupId, containerRef, isDragAllowed, canDropOverIssue } = props;
 
   return (
     <div className="relative h-full w-full">
@@ -44,10 +28,6 @@ export function IssueBlocksList(props: Props) {
           <IssueBlockRoot
             key={issueId}
             issueId={issueId}
-            updateIssue={updateIssue}
-            quickActions={quickActions}
-            canEditProperties={canEditProperties}
-            displayProperties={displayProperties}
             nestingLevel={0}
             spacingLeft={0}
             containerRef={containerRef}

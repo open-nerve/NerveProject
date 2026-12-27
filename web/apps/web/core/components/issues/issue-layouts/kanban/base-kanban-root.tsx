@@ -26,7 +26,8 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 // types
 import { DeleteIssueModal } from "../../delete-issue-modal";
 import { IssueLayoutHOC } from "../issue-layout-HOC";
-import type { ListLayoutProps, TRenderQuickActions } from "../list/list-view-types";
+import type { ListLayoutProps } from "../list/list-view-types";
+import { RowCapabilitiesProvider } from "../row-capabilities";
 import { useListEditing } from "../use-list-editing";
 //components
 import { KanBan } from "./default";
@@ -46,21 +47,10 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: ListLayout
   const {
     issue: { getIssueById },
   } = useIssueDetail();
-  const {
-    selectIssues,
-    fetchNextIssues,
-    createIssue,
-    updateIssue,
-    removeIssue,
-    removeIssueFromView,
-    archiveIssue,
-    restoreIssue,
-    updateFilters,
-  } = useIssuesActions(storeType);
+  const { selectIssues, fetchNextIssues, createIssue, removeIssue, updateFilters } = useIssuesActions(storeType);
 
   const localFilters = usePageIssueFilters(storeType);
   const displayFilters = localFilters?.displayFilters;
-  const displayProperties = localFilters?.displayProperties;
 
   const sub_group_by = displayFilters?.sub_group_by;
   const group_by = displayFilters?.group_by;
@@ -130,23 +120,6 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: ListLayout
     return autoScrollForElements({ element: scrollableContainer });
   }, [scrollableContainer]);
 
-  const renderQuickActions: TRenderQuickActions = useCallback(
-    ({ issue, parentRef, customActionButton }) => (
-      <QuickActions
-        parentRef={parentRef}
-        customActionButton={customActionButton}
-        issue={issue}
-        handleDelete={async () => removeIssue(issue.project_id, issue.id)}
-        handleRemoveFromView={removeIssueFromView && (async () => removeIssueFromView(issue.project_id, issue.id))}
-        handleArchive={async () => archiveIssue && archiveIssue(issue.project_id, issue.id)}
-        handleRestore={async () => restoreIssue && restoreIssue(issue.project_id, issue.id)}
-        readOnly={!canEditProperties(issue.project_id ?? undefined)}
-      />
-    ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [canEditProperties, removeIssue, removeIssueFromView, archiveIssue, restoreIssue]
-  );
-
   const handleDeleteIssue = async () => {
     if (!issueToDelete) throw new SessionChangedError();
     // The confirmation owns refusal, pending and current-host completion.
@@ -167,7 +140,7 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: ListLayout
   const collapsedGroups = localFilters?.kanbanFilters || EMPTY_KANBAN_FILTERS;
 
   return (
-    <>
+    <RowCapabilitiesProvider QuickActions={QuickActions} canEditProperties={canEditProperties}>
       <IssueListRetry {...staleRefresh} />
       <DeleteIssueModal
         data={issueToDelete}
@@ -186,19 +159,15 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: ListLayout
               <KanBanView
                 groups={groups ?? new Map()}
                 getGroupIssueCount={issues.getGroupIssueCount}
-                displayProperties={displayProperties}
                 sub_group_by={sub_group_by}
                 group_by={group_by}
                 orderBy={orderBy}
-                updateIssue={updateIssue}
-                quickActions={renderQuickActions}
                 handleCollapsedGroups={handleCollapsedGroups}
                 collapsedGroups={collapsedGroups}
                 enableQuickIssueCreate={issues.viewFlags.enableQuickAdd}
                 showEmptyGroup={userDisplayFilters?.show_empty_groups ?? true}
                 quickAddCallback={createIssue}
                 disableIssueCreation={!canCreate}
-                canEditProperties={canEditProperties}
                 scrollableContainerRef={scrollableContainerRef}
                 handleOnDrop={handleOnDrop}
                 loadMoreIssues={fetchMoreIssues}
@@ -207,6 +176,6 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: ListLayout
           </div>
         </div>
       </IssueLayoutHOC>
-    </>
+    </RowCapabilitiesProvider>
   );
 });

@@ -12,19 +12,18 @@ import { observer } from "mobx-react";
 import { useOutsideClickDetector } from "@nerve/hooks";
 // components
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import type { TRenderQuickActions } from "../list/list-view-types";
 import { HIGHLIGHT_CLASS } from "@/hooks/use-drop-highlight";
 import { CalendarIssueBlock } from "./issue-block";
+import { useRowCapabilities } from "../use-row-capabilities";
 
 type Props = {
   issueId: string;
-  quickActions: TRenderQuickActions;
   isDragDisabled: boolean;
-  canEditProperties: (projectId: string | undefined) => boolean;
 };
 
 export const CalendarIssueBlockRoot = observer(function CalendarIssueBlockRoot(props: Props) {
-  const { issueId, quickActions, isDragDisabled, canEditProperties } = props;
+  const { issueId, isDragDisabled } = props;
+  const { canEditProperties } = useRowCapabilities();
 
   const issueRef = useRef<HTMLAnchorElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -63,5 +62,5 @@ export const CalendarIssueBlockRoot = observer(function CalendarIssueBlockRoot(p
 
   if (!issue) return null;
 
-  return <CalendarIssueBlock isDragging={isDragging} issue={issue} quickActions={quickActions} ref={issueRef} />;
+  return <CalendarIssueBlock isDragging={isDragging} issue={issue} ref={issueRef} />;
 });

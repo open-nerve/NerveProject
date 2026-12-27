@@ -10,6 +10,7 @@ import { WorkItemDetailQuickActions } from "./quick-action-dropdowns/issue-detai
 import { ArchivedIssueQuickActions } from "./quick-action-dropdowns/archived-issue";
 import type { IQuickActionProps } from "./list/list-view-types";
 import { IssueBlock } from "./list/block";
+import { FakeRows } from "./fake-row-capabilities";
 
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ sidebarCollapsed: false }) }));
 
@@ -27,22 +28,22 @@ it("a real list row owns one menu across responsive layouts, so a context action
   const newTab = vi.spyOn(window, "open").mockReturnValue(null);
   await act(async () =>
     renderer.render(
-      <IssueBlock
-        issueId="x"
-        groupId="todo"
-        updateIssue={undefined}
-        displayProperties={{}}
-        canEditProperties={() => true}
-        nestingLevel={0}
-        isExpanded={false}
-        setExpanded={() => {}}
-        isCurrentBlockDragging={false}
-        setIsCurrentBlockDragging={() => {}}
-        canDrag={false}
+      <FakeRows
         quickActions={({ issue: row, parentRef }) => (
           <ProjectIssueQuickActions issue={row} parentRef={parentRef} handleDelete={async () => {}} />
         )}
-      />
+      >
+        <IssueBlock
+          issueId="x"
+          groupId="todo"
+          nestingLevel={0}
+          isExpanded={false}
+          setExpanded={() => {}}
+          isCurrentBlockDragging={false}
+          setIsCurrentBlockDragging={() => {}}
+          canDrag={false}
+        />
+      </FakeRows>
     )
   );
   expect(document.querySelectorAll('[data-context-menu="true"]')).toHaveLength(1);

@@ -16,7 +16,6 @@ import { ChevronRightOutline } from "@makeplane/propel/icons";
 // types
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
-import type { IIssueDisplayProperties, IssueChange } from "@nerve/types";
 // ui
 import { ControlLink, Row } from "@nerve/ui";
 import { cn, generateWorkItemLink } from "@nerve/utils";
@@ -32,15 +31,11 @@ import { useProject } from "@/hooks/store/use-project";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 import useIssuePeekOverviewRedirection from "@/components/issues/peek-overview/use-issue-peek-overview-redirection";
 import { useIdentifierWidth } from "./identifier-width";
-import type { TRenderQuickActions } from "./list-view-types";
+import { useRowCapabilities } from "../use-row-capabilities";
 
 interface IssueBlockProps {
   issueId: string;
   groupId: string;
-  updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
-  quickActions: TRenderQuickActions;
-  displayProperties: IIssueDisplayProperties | undefined;
-  canEditProperties: (projectId: string | undefined) => boolean;
   nestingLevel: number;
   spacingLeft?: number;
   isExpanded: boolean;
@@ -54,10 +49,6 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
   const {
     issueId,
     groupId,
-    updateIssue,
-    quickActions,
-    displayProperties,
-    canEditProperties,
     nestingLevel,
     spacingLeft = 14,
     isExpanded,
@@ -66,8 +57,9 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
     setIsCurrentBlockDragging,
     canDrag,
   } = props;
+  const { canEditProperties, displayProperties, quickActions, updateIssue } = useRowCapabilities();
   const { t } = useTranslation();
-  const keyMinWidth = useIdentifierWidth(displayProperties?.key);
+  const keyMinWidth = useIdentifierWidth(displayProperties.key);
   // ref
   const issueRef = useRef<HTMLDivElement | null>(null);
   // router
@@ -182,19 +174,17 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
           >
             <div className="flex flex-grow items-center gap-0.5 truncate">
               <div className="flex items-center gap-1" style={isSubIssue ? { marginLeft } : {}}>
-                {displayProperties && (
-                  <div className="flex-shrink-0" style={{ minWidth: `${keyMinWidth}px` }}>
-                    {issue.project_id && (
-                      <IssueIdentifier
-                        issueId={issueId}
-                        projectId={issue.project_id}
-                        size="xs"
-                        variant="tertiary"
-                        displayProperties={displayProperties}
-                      />
-                    )}
-                  </div>
-                )}
+                <div className="flex-shrink-0" style={{ minWidth: `${keyMinWidth}px` }}>
+                  {issue.project_id && (
+                    <IssueIdentifier
+                      issueId={issueId}
+                      projectId={issue.project_id}
+                      size="xs"
+                      variant="tertiary"
+                      displayProperties={displayProperties}
+                    />
+                  )}
+                </div>
 
                 {/* sub-issues chevron */}
                 <div className="grid size-4 flex-shrink-0 place-items-center">

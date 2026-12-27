@@ -18,6 +18,7 @@ import { List } from "./list/default";
 import { ListGroup } from "./list/list-group";
 import { getGroupByColumns } from "./group-columns";
 import { SubIssuesListGroup } from "../issue-detail-widgets/sub-issues/issues-list/list-group";
+import { FakeRows } from "./fake-row-capabilities";
 
 const bound = vi.hoisted(() => ({ app: undefined as unknown, session: { loginId: "A" } }));
 vi.mock("@/hooks/store/store-context", () => ({
@@ -100,13 +101,9 @@ afterEach(async () => {
 });
 const noop = () => {};
 const common = {
-  displayProperties: undefined,
   orderBy: "sort_order" as const,
-  updateIssue: undefined,
-  quickActions: () => null,
   collapsedGroups: { group_by: [], sub_group_by: [] },
   handleCollapsedGroups: noop,
-  canEditProperties: () => true,
   handleOnDrop: async () => {},
 };
 const more = (group?: string, subgroup?: string) => {
@@ -124,15 +121,17 @@ it("hidden kanban columns render without React key warnings", async () => {
   try {
     await act(async () =>
       view.render(
-        <KanBan
-          {...common}
-          groups={new Map()}
-          getGroupIssueCount={() => 0}
-          group_by="priority"
-          sub_group_by={undefined}
-          showEmptyGroup={false}
-          loadMoreIssues={more}
-        />
+        <FakeRows>
+          <KanBan
+            {...common}
+            groups={new Map()}
+            getGroupIssueCount={() => 0}
+            group_by="priority"
+            sub_group_by={undefined}
+            showEmptyGroup={false}
+            loadMoreIssues={more}
+          />
+        </FakeRows>
       )
     );
     expect(errors.mock.calls.filter((args) => String(args[0]).includes('unique "key"'))).toEqual([]);
@@ -161,16 +160,18 @@ it.each([false, true])("kanban continuation remains reachable with swimlane=%s",
   );
   await act(async () =>
     view.render(
-      <KanBan
-        {...common}
-        groups={tab.app.issue.projectIssues.groups!}
-        getGroupIssueCount={tab.app.issue.projectIssues.getGroupIssueCount}
-        group_by="priority"
-        sub_group_by={lane ? "labels" : undefined}
-        {...(lane && { sub_group_id: "none" })}
-        showEmptyGroup={false}
-        loadMoreIssues={more}
-      />
+      <FakeRows>
+        <KanBan
+          {...common}
+          groups={tab.app.issue.projectIssues.groups!}
+          getGroupIssueCount={tab.app.issue.projectIssues.getGroupIssueCount}
+          group_by="priority"
+          sub_group_by={lane ? "labels" : undefined}
+          {...(lane && { sub_group_id: "none" })}
+          showEmptyGroup={false}
+          loadMoreIssues={more}
+        />
+      </FakeRows>
     )
   );
   if (lane) {
@@ -272,36 +273,40 @@ it.each((["list", "kanban", "swimlane"] as const).flatMap((layout) => cases.map(
       if (layout === "list") {
         await act(async () =>
           view.render(
-            <ListGroup
-              {...common}
-              group={column}
-              group_by={item.field}
-              groupIssueIds={["existing"]}
-              getGroupIndex={() => 0}
-              enableIssueQuickAdd
-              containerRef={{ current: null }}
-              quickAddCallback={create}
-              showEmptyGroup
-              loadMoreIssues={more}
-            />
+            <FakeRows>
+              <ListGroup
+                {...common}
+                group={column}
+                group_by={item.field}
+                groupIssueIds={["existing"]}
+                getGroupIndex={() => 0}
+                enableIssueQuickAdd
+                containerRef={{ current: null }}
+                quickAddCallback={create}
+                showEmptyGroup
+                loadMoreIssues={more}
+              />
+            </FakeRows>
           )
         );
       } else {
         // The shared column producer supplies the swimlane's key; state columns are loaded below.
         await act(async () =>
           view.render(
-            <KanBan
-              {...common}
-              groups={groups!}
-              getGroupIssueCount={tab.app.issue.projectIssues.getGroupIssueCount}
-              group_by={lane ? "state" : item.field}
-              sub_group_by={lane ? item.field : undefined}
-              {...(lane && { sub_group_id: column.id })}
-              enableQuickIssueCreate
-              quickAddCallback={create}
-              showEmptyGroup={false}
-              loadMoreIssues={more}
-            />
+            <FakeRows>
+              <KanBan
+                {...common}
+                groups={groups!}
+                getGroupIssueCount={tab.app.issue.projectIssues.getGroupIssueCount}
+                group_by={lane ? "state" : item.field}
+                sub_group_by={lane ? item.field : undefined}
+                {...(lane && { sub_group_id: column.id })}
+                enableQuickIssueCreate
+                quickAddCallback={create}
+                showEmptyGroup={false}
+                loadMoreIssues={more}
+              />
+            </FakeRows>
           )
         );
       }
@@ -352,7 +357,7 @@ it.each(["list", "kanban", "swimlane"] as const)("%s draws no group of a groupin
     kanban: <KanBan {...kanban} sub_group_by={undefined} />,
     swimlane: <KanBanSwimLanes {...kanban} sub_group_by="priority" enableQuickIssueCreate />,
   }[layout];
-  await act(async () => view.render(shown));
+  await act(async () => view.render(<FakeRows>{shown}</FakeRows>));
   expect(container.textContent).toBe("");
 });
 

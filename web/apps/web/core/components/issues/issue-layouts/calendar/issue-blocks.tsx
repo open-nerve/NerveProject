@@ -14,7 +14,6 @@ import { useTranslation } from "@nerve/i18n";
 import { renderFormattedPayloadDate } from "@nerve/utils";
 // helpers
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
-import type { TRenderQuickActions } from "../list/list-view-types";
 import { CalendarIssueBlockRoot } from "./issue-block-root";
 import { CalendarQuickAddIssueActions } from "./quick-add-issue-actions";
 
@@ -24,21 +23,18 @@ type Props = {
   getPaginationData: (groupId: string | undefined) => Group | undefined;
   getGroupIssueCount: (groupId: string | undefined) => number | undefined;
   issueIdList: string[];
-  quickActions: TRenderQuickActions;
   isDragDisabled?: boolean;
   enableQuickIssueCreate?: boolean;
   disableIssueCreation?: boolean;
   quickAddCallback?: (projectId: string | null | undefined, data: IssueCreate) => Promise<Issue | undefined>;
   readOnly?: boolean;
   isMobileView?: boolean;
-  canEditProperties: (projectId: string | undefined) => boolean;
 };
 
 export const CalendarIssueBlocks = observer(function CalendarIssueBlocks(props: Props) {
   const {
     date,
     issueIdList,
-    quickActions,
     loadMoreIssues,
     isDragDisabled = false,
     enableQuickIssueCreate,
@@ -46,7 +42,6 @@ export const CalendarIssueBlocks = observer(function CalendarIssueBlocks(props: 
     quickAddCallback,
     readOnly,
     isMobileView = false,
-    canEditProperties,
   } = props;
   const formattedDatePayload = renderFormattedPayloadDate(date);
   const quickAddPrefill = useMemo(() => ({ target_date: formattedDatePayload }), [formattedDatePayload]);
@@ -69,12 +64,7 @@ export const CalendarIssueBlocks = observer(function CalendarIssueBlocks(props: 
     <>
       {issueIdList?.map((issueId) => (
         <div key={issueId} className="relative cursor-pointer p-1 px-2">
-          <CalendarIssueBlockRoot
-            issueId={issueId}
-            quickActions={quickActions}
-            isDragDisabled={isDragDisabled || isMobileView}
-            canEditProperties={canEditProperties}
-          />
+          <CalendarIssueBlockRoot issueId={issueId} isDragDisabled={isDragDisabled || isMobileView} />
         </div>
       ))}
 

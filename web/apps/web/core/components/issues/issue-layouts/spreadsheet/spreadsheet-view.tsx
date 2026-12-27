@@ -11,26 +11,21 @@ import { useParams } from "react-router";
 // nerve constants
 import { SPREADSHEET_PROPERTY_LIST } from "@nerve/constants";
 // types
-import type { IIssueDisplayFilterOptions, IIssueDisplayProperties, IssueChange } from "@nerve/types";
+import type { IIssueDisplayFilterOptions } from "@nerve/types";
 import { EIssueLayoutTypes } from "@nerve/types";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 // lib
 import { listWordOn } from "@/lib/planning-switch";
 // local imports
-import type { TRenderQuickActions } from "../list/list-view-types";
 import { QuickAddIssueRoot, SpreadsheetAddIssueButton } from "../quick-add";
 import { SpreadsheetTable } from "./spreadsheet-table";
 
 type Props = {
-  displayProperties: IIssueDisplayProperties;
   displayFilters: IIssueDisplayFilterOptions;
   handleDisplayFilterUpdate: (data: Partial<IIssueDisplayFilterOptions>) => void;
   issueIds: string[] | undefined;
-  quickActions: TRenderQuickActions;
-  updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
   quickAddCallback?: (projectId: string | null | undefined, data: IssueCreate) => Promise<Issue | undefined>;
-  canEditProperties: (projectId: string | undefined) => boolean;
   canLoadMoreIssues: boolean;
   loadMoreIssues: () => void;
   enableQuickCreateIssue?: boolean;
@@ -39,14 +34,10 @@ type Props = {
 
 export const SpreadsheetView = observer(function SpreadsheetView(props: Props) {
   const {
-    displayProperties,
     displayFilters,
     handleDisplayFilterUpdate,
     issueIds,
-    quickActions,
-    updateIssue,
     quickAddCallback,
-    canEditProperties,
     enableQuickCreateIssue,
     disableIssueCreation,
     canLoadMoreIssues,
@@ -72,14 +63,10 @@ export const SpreadsheetView = observer(function SpreadsheetView(props: Props) {
       <div ref={portalRef} className="spreadsheet-menu-portal" />
       <div ref={containerRef} className="vertical-scrollbar horizontal-scrollbar scrollbar-lg h-full w-full">
         <SpreadsheetTable
-          displayProperties={displayProperties}
           displayFilters={displayFilters}
           handleDisplayFilterUpdate={handleDisplayFilterUpdate}
           issueIds={issueIds}
           portalElement={portalRef}
-          quickActions={quickActions}
-          updateIssue={updateIssue}
-          canEditProperties={canEditProperties}
           containerRef={containerRef}
           canLoadMoreIssues={canLoadMoreIssues}
           loadMoreIssues={loadMoreIssues}

@@ -26,7 +26,8 @@ import { useIssuesActions } from "@/hooks/use-issues-actions";
 import { useIssueListRefresh, IssueListRetry } from "@/hooks/use-issue-list-refresh";
 import { useIssueListMount } from "@/hooks/use-issue-list-mount";
 // types
-import type { ListLayoutProps, TRenderQuickActions } from "../list/list-view-types";
+import type { ListLayoutProps } from "../list/list-view-types";
+import { RowCapabilitiesProvider } from "../row-capabilities";
 import { useListEditing } from "../use-list-editing";
 import { CalendarChart } from "./calendar";
 import type { TUpdateCalendarDisplay } from "./dropdowns";
@@ -44,17 +45,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: ListLa
   const {
     issue: { getIssueById },
   } = useIssueDetail();
-  const {
-    selectIssues,
-    fetchNextIssues,
-    createIssue,
-    dropIssue,
-    removeIssue,
-    removeIssueFromView,
-    archiveIssue,
-    restoreIssue,
-    updateFilters,
-  } = useIssuesActions(storeType);
+  const { selectIssues, fetchNextIssues, createIssue, dropIssue, updateFilters } = useIssuesActions(storeType);
 
   const issueCalendarView = useCalendarView();
 
@@ -158,25 +149,8 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: ListLa
     [calendar, projectId, updateFilters]
   );
 
-  const renderQuickActions: TRenderQuickActions = useCallback(
-    ({ issue, parentRef, customActionButton, placement }) => (
-      <QuickActions
-        parentRef={parentRef}
-        customActionButton={customActionButton}
-        issue={issue}
-        handleDelete={async () => removeIssue(issue.project_id, issue.id)}
-        handleRemoveFromView={removeIssueFromView && (async () => removeIssueFromView(issue.project_id, issue.id))}
-        handleArchive={async () => archiveIssue && archiveIssue(issue.project_id, issue.id)}
-        handleRestore={async () => restoreIssue && restoreIssue(issue.project_id, issue.id)}
-        readOnly={!canEditProperties(issue.project_id ?? undefined)}
-        placements={placement}
-      />
-    ),
-    [QuickActions, canEditProperties, removeIssue, removeIssueFromView, archiveIssue, restoreIssue]
-  );
-
   return (
-    <>
+    <RowCapabilitiesProvider QuickActions={QuickActions} canEditProperties={canEditProperties}>
       <IssueListRetry {...staleRefresh} />
       <div className="h-full w-full overflow-hidden bg-surface-1 pt-4">
         <CalendarChart
@@ -186,15 +160,13 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: ListLa
           showWeekends={showWeekends}
           updateCalendar={updateCalendar}
           issueCalendarView={issueCalendarView}
-          quickActions={renderQuickActions}
           loadMoreIssues={loadMoreIssues}
           getPaginationData={getPaginationData}
           getGroupIssueCount={getGroupIssueCount}
           quickAddCallback={createIssue}
           handleDragAndDrop={handleDragAndDrop}
-          canEditProperties={canEditProperties}
         />
       </div>
-    </>
+    </RowCapabilitiesProvider>
   );
 });

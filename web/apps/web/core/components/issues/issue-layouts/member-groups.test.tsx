@@ -28,6 +28,7 @@ import { labelOf, loadProjectMembers, projectMemberOf, stateOf } from "@/store/p
 import { KanBan } from "./kanban/default";
 import { KanBanSwimLanes } from "./kanban/swimlanes";
 import { List } from "./list/default";
+import { FakeRows } from "./fake-row-capabilities";
 
 type Drop = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").dropTargetForElements>[0];
 type Drag = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
@@ -151,11 +152,7 @@ const Host = observer(function Host({ layout, grouping, lanes, hidesEmpty = fals
   const common = {
     groups: issues.groups!,
     orderBy: "sort_order" as const,
-    updateIssue: undefined,
-    quickActions: () => null,
-    displayProperties: {},
     collapsedGroups: { group_by: [], sub_group_by: [] },
-    canEditProperties: () => true,
     handleOnDrop: onDrop,
     showEmptyGroup: !hidesEmpty,
     loadMoreIssues: () => {},
@@ -173,9 +170,11 @@ const show = (shown: Shown) =>
     view.render(
       <SWRConfig value={{ provider: () => new Map() }}>
         <StoreContext.Provider value={tab.app as never}>
-          <MemoryRouter>
-            <Host {...shown} />
-          </MemoryRouter>
+          <FakeRows>
+            <MemoryRouter>
+              <Host {...shown} />
+            </MemoryRouter>
+          </FakeRows>
         </StoreContext.Provider>
       </SWRConfig>
     )

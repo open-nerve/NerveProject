@@ -12,19 +12,11 @@ import type { MutableRefObject } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
-import type {
-  IGroupByColumn,
-  IIssueDisplayProperties,
-  TIssueKanbanFilters,
-  TIssueGroupByOptions,
-  TIssueOrderByOptions,
-  IssueChange,
-} from "@nerve/types";
+import type { IGroupByColumn, TIssueKanbanFilters, TIssueGroupByOptions, TIssueOrderByOptions } from "@nerve/types";
 import { Row } from "@nerve/ui";
 // hooks
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 // local imports
-import type { TRenderQuickActions } from "../list/list-view-types";
 import type { GroupDropLocation } from "../group-drop";
 import { isWorkspaceLevel, listPageOf } from "@/hooks/list-pages";
 import { KanBan } from "./default";
@@ -81,10 +73,8 @@ const SubGroupSwimlaneHeader = observer(function SubGroupSwimlaneHeader({
 });
 
 interface ISubGroupSwimlane extends ISubGroupSwimlaneHeader {
-  canEditProperties: (projectId: string | undefined) => boolean;
   collapsedGroups: TIssueKanbanFilters;
   disableIssueCreation?: boolean;
-  displayProperties: IIssueDisplayProperties | undefined;
   enableQuickIssueCreate: boolean;
   getGroupIssueCount: (
     groupId: string | undefined,
@@ -96,19 +86,15 @@ interface ISubGroupSwimlane extends ISubGroupSwimlaneHeader {
   handleOnDrop: (source: GroupDropLocation, destination: GroupDropLocation) => Promise<void>;
   loadMoreIssues: (groupId?: string, subGroupId?: string) => void;
   orderBy: TIssueOrderByOptions | undefined;
-  quickActions: TRenderQuickActions;
   quickAddCallback?: (projectId: string | null | undefined, data: IssueCreate) => Promise<Issue | undefined>;
   scrollableContainerRef?: MutableRefObject<HTMLDivElement | null>;
   showEmptyGroup: boolean;
-  updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
 }
 
 const SubGroupSwimlane = observer(function SubGroupSwimlane(props: ISubGroupSwimlane) {
   const {
-    canEditProperties,
     collapsedGroups,
     disableIssueCreation,
-    displayProperties,
     enableQuickIssueCreate,
     getGroupIssueCount,
     group_by,
@@ -118,12 +104,10 @@ const SubGroupSwimlane = observer(function SubGroupSwimlane(props: ISubGroupSwim
     list,
     loadMoreIssues,
     orderBy,
-    quickActions,
     quickAddCallback,
     scrollableContainerRef,
     showEmptyGroup,
     sub_group_by,
-    updateIssue,
   } = props;
 
   return (
@@ -152,19 +136,15 @@ const SubGroupSwimlane = observer(function SubGroupSwimlane(props: ISubGroupSwim
                 <KanBan
                   groups={groups}
                   getGroupIssueCount={getGroupIssueCount}
-                  displayProperties={displayProperties}
                   sub_group_by={sub_group_by}
                   group_by={group_by}
                   sub_group_id={_list.id}
                   subGroupIndex={subGroupIndex}
-                  updateIssue={updateIssue}
-                  quickActions={quickActions}
                   collapsedGroups={collapsedGroups}
                   handleCollapsedGroups={handleCollapsedGroups}
                   showEmptyGroup={showEmptyGroup}
                   enableQuickIssueCreate={enableQuickIssueCreate}
                   disableIssueCreation={disableIssueCreation}
-                  canEditProperties={canEditProperties}
                   quickAddCallback={quickAddCallback}
                   scrollableContainerRef={scrollableContainerRef}
                   loadMoreIssues={loadMoreIssues}
@@ -180,10 +160,8 @@ const SubGroupSwimlane = observer(function SubGroupSwimlane(props: ISubGroupSwim
 });
 
 export interface IKanBanSwimLanes {
-  canEditProperties: (projectId: string | undefined) => boolean;
   collapsedGroups: TIssueKanbanFilters;
   disableIssueCreation?: boolean;
-  displayProperties: IIssueDisplayProperties | undefined;
   enableQuickIssueCreate: boolean;
   getGroupIssueCount: (
     groupId: string | undefined,
@@ -196,24 +174,19 @@ export interface IKanBanSwimLanes {
   handleOnDrop: (source: GroupDropLocation, destination: GroupDropLocation) => Promise<void>;
   loadMoreIssues: (groupId?: string, subGroupId?: string) => void;
   orderBy: TIssueOrderByOptions | undefined;
-  quickActions: TRenderQuickActions;
   quickAddCallback?: (projectId: string | null | undefined, data: IssueCreate) => Promise<Issue | undefined>;
   scrollableContainerRef?: MutableRefObject<HTMLDivElement | null>;
   showEmptyGroup: boolean;
   sub_group_by: TIssueGroupByOptions | undefined;
-  updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
 }
 
 export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanSwimLanes) {
   const {
     groups,
     getGroupIssueCount,
-    displayProperties,
     sub_group_by,
     group_by,
     orderBy,
-    updateIssue,
-    quickActions,
     collapsedGroups,
     handleCollapsedGroups,
     loadMoreIssues,
@@ -221,7 +194,6 @@ export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanS
     handleOnDrop,
     disableIssueCreation,
     enableQuickIssueCreate,
-    canEditProperties,
     quickAddCallback,
     scrollableContainerRef,
   } = props;
@@ -277,12 +249,9 @@ export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanS
           list={drawn(subGroupByList, subgroupIds)}
           groups={groups}
           getGroupIssueCount={getGroupIssueCount}
-          displayProperties={displayProperties}
           group_by={group_by}
           sub_group_by={sub_group_by}
           orderBy={orderBy}
-          updateIssue={updateIssue}
-          quickActions={quickActions}
           collapsedGroups={collapsedGroups}
           handleCollapsedGroups={handleCollapsedGroups}
           loadMoreIssues={loadMoreIssues}
@@ -290,7 +259,6 @@ export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanS
           handleOnDrop={handleOnDrop}
           disableIssueCreation={disableIssueCreation}
           enableQuickIssueCreate={enableQuickIssueCreate}
-          canEditProperties={canEditProperties}
           quickAddCallback={quickAddCallback}
           scrollableContainerRef={scrollableContainerRef}
         />
