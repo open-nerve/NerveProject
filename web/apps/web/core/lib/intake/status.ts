@@ -5,8 +5,8 @@
 
 // nerve imports
 import type { IntakeIssue, IntakeStatus, IssueDetail, IssueIntake, Project } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/types";
 // lib
+import { isAdmin, type Role } from "@/lib/permissions";
 import { byTheClock } from "@/lib/today";
 
 /**
@@ -53,7 +53,7 @@ export function inIntake(detail: IssueDetail | undefined): boolean {
 export function intakeEditableBy(
   issue: IssueDetail,
   project: Project | undefined,
-  role: EUserPermissions | undefined,
+  role: Role | undefined,
   me: string | undefined
 ): boolean {
   const status = issue.intake?.status;
@@ -62,7 +62,7 @@ export function intakeEditableBy(
     !project.archived_at &&
     (status === "pending" || status === "snoozed") &&
     role !== undefined &&
-    (role === EUserPermissions.ADMIN || (me !== undefined && issue.created_by_id === me))
+    (isAdmin(role) || (me !== undefined && issue.created_by_id === me))
   );
 }
 

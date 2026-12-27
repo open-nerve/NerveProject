@@ -12,6 +12,8 @@ import (
 
 type crawlInsertCall func(context.Context, river.JobArgs, *river.InsertOpts) error
 
+func (crawlInsertCall) Enqueues(river.JobArgs) {}
+
 func (f crawlInsertCall) InsertTx(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) error {
 	return f(ctx, args, opts)
 }

@@ -12,7 +12,7 @@ import { ViewsOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import type { ICustomSearchSelectOption } from "@nerve/types";
-import { EIssuesStoreType, EUserPermissions } from "@nerve/types";
+import { EIssuesStoreType } from "@nerve/types";
 import { Breadcrumbs, Header, BreadcrumbNavigationSearchDropdown } from "@nerve/ui";
 // components
 import { CommonProjectBreadcrumbs } from "@/components/breadcrumbs/common";
@@ -54,13 +54,12 @@ export const ProjectViewIssuesHeader = observer(function ProjectViewIssuesHeader
   const { t } = useTranslation();
   // store hooks
   const { loader } = useProject();
-  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { getProjectViews, fetchProjectViews, isUpdating } = useViews();
   const { toggleCreateIssueModal } = useCommandPalette();
   // derived values
   const { entry, view } = useShownView(workspaceSlug, projectId, viewId);
-  const role = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
-  const canCreateWorkItem = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
+  const canCreateWorkItem = can("issue.create", workspaceSlug, projectId);
   // the project's views, read once the switcher has opened
   const [switcherOpened, setSwitcherOpened] = useState(false);
   useSessionSWR(entry && switcherOpened ? ["PROJECT_VIEWS", projectId] : null, (id) => fetchProjectViews(id));

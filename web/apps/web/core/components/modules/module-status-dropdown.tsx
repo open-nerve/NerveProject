@@ -11,10 +11,10 @@ import { MODULE_STATUS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { ModuleStatusIcon } from "@nerve/propel/icons";
 import { CustomSelect } from "@nerve/ui";
+// components
+import { usePlanningChange } from "@/components/planning/use-planning-change";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
-// local imports
-import { useModuleChange } from "./use-module-change";
 
 type Props = {
   moduleId: string;
@@ -24,14 +24,14 @@ type Props = {
 
 /**
  * A module's status as nerve gives it (P6a spec 2.6), a select of the six statuses while editable: a status picked is
- * nerve's to make (useModuleChange), the select busy until it has, and the status then nerve's. None while the store
+ * nerve's to make (usePlanningChange), the select busy until it has, and the status then nerve's. None while the store
  * does not give the module.
  */
 export const ModuleStatusDropdown = observer(function ModuleStatusDropdown({ moduleId, editable }: Props) {
   // hooks
   const { t } = useTranslation();
   const { getModuleById, update } = useModules();
-  const { busy, send } = useModuleChange();
+  const { busy, send } = usePlanningChange("modules");
   const module = getModuleById(moduleId);
   if (!module) return null;
   const status = MODULE_STATUS.find((one) => one.value === module.status);

@@ -13,7 +13,7 @@ import { useTranslation } from "@nerve/i18n";
 import { errorMessageKey } from "@/lib/error-messages";
 // nerve imports
 import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
-import { EIssuesStoreType, type TProfileViews, EUserPermissions } from "@nerve/types";
+import { EIssuesStoreType, type TProfileViews } from "@nerve/types";
 // components
 import { ProfileIssuesKanBanLayout } from "@/components/issues/issue-layouts/kanban/roots/profile-issues-root";
 import { IssueListFrame } from "@/components/issues/issue-layouts/list-frame";
@@ -43,9 +43,7 @@ export const ProfileIssuesPage = observer(function ProfileIssuesPage(props: Prop
   // derived values
   const activeLayout = issueFilters?.displayFilters?.layout || undefined;
 
-  const permission = useUserPermissions();
-  const role = workspaceSlug ? permission.getWorkspaceRoleByWorkspaceSlug(workspaceSlug) : undefined;
-  const allowed = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
+  const allowed = useUserPermissions().can("member_issue.list", workspaceSlug);
   const { t } = useTranslation();
   const { error } = useSessionSWR(allowed ? ["PROFILE_ISSUE_FILTERS", workspaceSlug, userId] : null, (slug, user) =>
     fetchFilters(slug, user)

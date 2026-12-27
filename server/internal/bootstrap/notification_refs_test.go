@@ -20,7 +20,7 @@ import (
 // issueRefsCall is what fakeIssueRefs was asked.
 type issueRefsCall struct {
 	reader uuid.UUID
-	grants []issue.ProjectGrant
+	grants []shared.ProjectGrant
 	ids    []uuid.UUID
 }
 
@@ -31,7 +31,7 @@ type fakeIssueRefs struct {
 	asked []issueRefsCall
 }
 
-func (f *fakeIssueRefs) IssueRefs(_ context.Context, reader uuid.UUID, grants []issue.ProjectGrant, ids []uuid.UUID) (map[uuid.UUID]issue.IssueRef, error) {
+func (f *fakeIssueRefs) IssueRefs(_ context.Context, reader uuid.UUID, grants []shared.ProjectGrant, ids []uuid.UUID) (map[uuid.UUID]issue.IssueRef, error) {
 	f.asked = append(f.asked, issueRefsCall{reader: reader, grants: grants, ids: ids})
 	if f.err != nil {
 		return nil, f.err
@@ -39,48 +39,32 @@ func (f *fakeIssueRefs) IssueRefs(_ context.Context, reader uuid.UUID, grants []
 	return f.refs, nil
 }
 
-// fakeNotificationIdentifiers answers the identifiers it holds of the
-// projects it is asked and records what it was asked.
-type fakeNotificationIdentifiers struct {
-	identifiers map[uuid.UUID]string
-	err         error
-	asked       [][]uuid.UUID
-}
-
-func (f *fakeNotificationIdentifiers) NotificationIdentifiers(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
-	f.asked = append(f.asked, ids)
-	if f.err != nil {
-		return nil, f.err
-	}
-	out := map[uuid.UUID]string{}
-	for _, id := range ids {
-		if identifier, ok := f.identifiers[id]; ok {
-			out[id] = identifier
-		}
-	}
-	return out, nil
-}
-
 // notificationIssueRefs names a page's other ends in one IssueRefs and one
 // read of their projects' identifiers (M7 P1c spec 2.6; pre-flight re-84
-// m6): IssueRefs is asked once, with the reader, the grants, converted,
-// and the ids as they came; the identifiers once, of the projects of the refs it answered,
-// each once, in id order; and each ref is answered with its project's
+// m6): IssueRefs is asked once, with the reader, the grants and the ids as
+// they came; the projects once, of the refs it answered, each once, in id
+// order; and each ref is answered with its project's
 // identifier, but one whose project has none, deleted since. No refs read
 // no identifiers; a failure of either read is its error, and no answer.
 func TestNotificationIssueRefsReadOnceEach(t *testing.T) {
 	t.Parallel()
 	gail, web, ops, gone := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	a, b, c, d := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	grants := []notification.Grant{{ProjectID: web, OwnOnly: true}, {ProjectID: ops}, {ProjectID: gone}}
-	projectGrants := []issue.ProjectGrant{{ProjectID: web, OwnOnly: true}, {ProjectID: ops}, {ProjectID: gone}}
+	grants := []shared.ProjectGrant{{ProjectID: web, OwnOnly: true}, {ProjectID: ops}, {ProjectID: gone}}
 	ids := []uuid.UUID{d, c, b, a, uuid.NewV7()}
 	issues := &fakeIssueRefs{refs: map[uuid.UUID]issue.IssueRef{
 		a: {ID: a, ProjectID: ops, SequenceID: 4, Name: "A"}, b: {ID: b, ProjectID: web, SequenceID: 7, Name: "B"},
 		c: {ID: c, ProjectID: ops, SequenceID: 9, Name: "C"}, d: {ID: d, ProjectID: gone, SequenceID: 1, Name: "D"},
 	}}
-	identifiers := &fakeNotificationIdentifiers{identifiers: map[uuid.UUID]string{web: "WEB", ops: "OPS"}}
-	refs := notificationIssueRefs{issues: issues, projects: identifiers}
+	var asked [][]uuid.UUID
+	var projectsErr error
+	refs := notificationIssueRefs{issues: issues, projects: askedProjects(func(_ context.Context, what string, ids []uuid.UUID) (map[uuid.UUID]project.ProjectFacts, error) {
+		if what != "find" {
+			t.Errorf("the projects were asked to %s; want no lock", what)
+		}
+		asked = append(asked, ids)
+		return map[uuid.UUID]project.ProjectFacts{web: {ID: web, Identifier: "WEB"}, ops: {ID: ops, Identifier: "OPS"}}, projectsErr
+	})}
 	ctx := context.Background()
 	got, err := refs.IssueRefs(ctx, gail, grants, ids)
 	want := map[uuid.UUID]notification.IssueRef{a: {ID: a, SequenceID: 4, Identifier: "OPS", Name: "A"}, b: {ID: b, SequenceID: 7, Identifier: "WEB", Name: "B"},
@@ -88,29 +72,29 @@ func TestNotificationIssueRefsReadOnceEach(t *testing.T) {
 	if err != nil || !maps.Equal(got, want) {
 		t.Errorf("IssueRefs() = %+v, %v; want %+v", got, err, want)
 	}
-	if len(issues.asked) != 1 || issues.asked[0].reader != gail || !slices.Equal(issues.asked[0].grants, projectGrants) || !slices.Equal(issues.asked[0].ids, ids) {
+	if len(issues.asked) != 1 || issues.asked[0].reader != gail || !slices.Equal(issues.asked[0].grants, grants) || !slices.Equal(issues.asked[0].ids, ids) {
 		t.Errorf("IssueRefs was asked %+v; want gail's grants and ids once", issues.asked)
 	}
-	if wantAsked := slices.SortedFunc(slices.Values([]uuid.UUID{web, ops, gone}), uuid.UUID.Compare); len(identifiers.asked) != 1 ||
-		!slices.Equal(identifiers.asked[0], wantAsked) {
-		t.Errorf("the identifiers were asked %v; want %v once", identifiers.asked, wantAsked)
+	if wantAsked := slices.SortedFunc(slices.Values([]uuid.UUID{web, ops, gone}), uuid.UUID.Compare); len(asked) != 1 ||
+		!slices.Equal(asked[0], wantAsked) {
+		t.Errorf("the identifiers were asked %v; want %v once", asked, wantAsked)
 	}
 
-	issues.refs, issues.asked, identifiers.asked = map[uuid.UUID]issue.IssueRef{}, nil, nil
+	issues.refs, issues.asked, asked = map[uuid.UUID]issue.IssueRef{}, nil, nil
 	if got, err := refs.IssueRefs(ctx, gail, grants, ids); err != nil || len(got) != 0 {
 		t.Errorf("IssueRefs() of no refs = %+v, %v; want none", got, err)
 	}
-	if len(issues.asked) != 1 || len(identifiers.asked) != 0 {
-		t.Errorf("of no refs, IssueRefs was asked %d times and the identifiers %v; want once and never", len(issues.asked), identifiers.asked)
+	if len(issues.asked) != 1 || len(asked) != 0 {
+		t.Errorf("of no refs, IssueRefs was asked %d times and the identifiers %v; want once and never", len(issues.asked), asked)
 	}
 
 	failure := errors.New("connection reset")
 	issues.err = failure
-	if got, err := refs.IssueRefs(ctx, gail, grants, ids); !errors.Is(err, failure) || got != nil || len(identifiers.asked) != 0 {
-		t.Errorf("IssueRefs() = %+v, %v, identifiers asked %v; want %v, none and no read", got, err, identifiers.asked, failure)
+	if got, err := refs.IssueRefs(ctx, gail, grants, ids); !errors.Is(err, failure) || got != nil || len(asked) != 0 {
+		t.Errorf("IssueRefs() = %+v, %v, identifiers asked %v; want %v, none and no read", got, err, asked, failure)
 	}
 	issues.err, issues.refs = nil, map[uuid.UUID]issue.IssueRef{a: {ID: a, ProjectID: ops, SequenceID: 4, Name: "A"}}
-	identifiers.err = failure
+	projectsErr = failure
 	if got, err := refs.IssueRefs(ctx, gail, grants, ids); !errors.Is(err, failure) || got != nil {
 		t.Errorf("IssueRefs() = %+v, %v; want %v and none", got, err, failure)
 	}
@@ -118,8 +102,7 @@ func TestNotificationIssueRefsReadOnceEach(t *testing.T) {
 
 // The other ends a page of gail's notifications in acme names, as the
 // notification module names them to her (M7 P1c spec 2.6, R4), through
-// issue.Provide's IssueRefs and project.Provide's NotificationIdentifiers
-// composed, with the grants access's Readable answers her: she is acme's
+// issue.Provide's IssueRefs and project.Provide's Projects composed, with the grants access's Readable answers her: she is acme's
 // and beta's member, a guest of acme's Web, which does not show its guests
 // every work item, a member of acme's archived Old and of beta's Site, and
 // of acme's Secret not at all. Named are Web's work items she created, an
@@ -187,16 +170,14 @@ func TestNotificationIssueRefsNameWhatTheReaderSees(t *testing.T) {
 		Projects: accessMemberProjects{projects: pp.MemberProjectAccess}})
 	answered, err := readable.Readable(ctx, shared.Actor{UserID: gail}, acme)
 	ownOnly := map[uuid.UUID]bool{}
-	grants := make([]notification.Grant, len(answered))
-	for i, g := range answered {
+	for _, g := range answered {
 		ownOnly[g.ProjectID] = g.OwnOnly
-		grants[i] = notification.Grant(g)
 	}
 	if want := map[uuid.UUID]bool{web: true, old: false}; err != nil || len(answered) != len(want) || !maps.Equal(ownOnly, want) {
 		t.Fatalf("Readable(gail, acme) = %+v, %v; want Web own-only and Old", answered, err)
 	}
-	refs := notificationIssueRefs{issues: issue.Provide(pool, nil).IssueRefs, projects: pp.NotificationIdentifiers}
-	got, err := refs.IssueRefs(ctx, gail, grants, []uuid.UUID{far, secrets, olds, deleted, unknown, alices, shelved, hers, uuid.NewV7()})
+	refs := notificationIssueRefs{issues: issue.Provide(pool, nil).IssueRefs, projects: pp.Projects}
+	got, err := refs.IssueRefs(ctx, gail, answered, []uuid.UUID{far, secrets, olds, deleted, unknown, alices, shelved, hers, uuid.NewV7()})
 	want := map[uuid.UUID]notification.IssueRef{hers: {ID: hers, SequenceID: 1, Identifier: "WEB", Name: "Hers"},
 		shelved: {ID: shelved, SequenceID: 2, Identifier: "WEB", Name: "Shelved"}, olds: {ID: olds, SequenceID: 1, Identifier: "OLD", Name: "Old's"}}
 	if err != nil || !maps.Equal(got, want) {

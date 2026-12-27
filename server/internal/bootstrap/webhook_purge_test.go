@@ -66,7 +66,7 @@ func TestAWebhookIsPurgedSixtyDaysAfterItsDeletion(t *testing.T) {
 		gone bool
 	}{{"59 days after its deletion", 59, false}, {"61 days after its deletion", 61, true}} {
 		t.Run(run.name, func(t *testing.T) {
-			purge := newPurgeDeleted([]purgeModule{{"webhook", webhook.Provide(pool).Purger}}, clockAt(deleted.Add(time.Duration(run.days)*24*time.Hour)),
+			purge := newPurgeDeleted([]purgeModule{{"webhook", webhook.Provide(pool, webhook.Scheduling{}).Purger}}, clockAt(deleted.Add(time.Duration(run.days)*24*time.Hour)),
 				time.Now, 60*24*time.Hour, 2, 10*time.Second)
 			if _, err := drainPurge(purge, pgtest.Soon(t)); err != nil {
 				t.Fatal(err)

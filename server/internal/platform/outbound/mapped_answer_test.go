@@ -33,7 +33,7 @@ func TestAResolvedMappedAddressIsJudgedAndDialedAsIPv4(t *testing.T) {
 		{"loopback_in_a_wider_prefix", "127.0.0.0/8", true, "::ffff:127.0.0.1", ""},
 		{"zoned", "10.1.0.0/16", false, "::ffff:10.1.2.4%eth0", ""},
 	} {
-		options := Options{Version: "test-version", ExactLocal: row.exact}
+		options := Options{UserAgent: "Nerve/test-version", ExactLocal: row.exact}
 		if row.allow != "" {
 			options.AllowCIDRs = []netip.Prefix{netip.MustParsePrefix(row.allow)}
 		}

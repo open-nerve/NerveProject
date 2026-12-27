@@ -11,9 +11,9 @@ import { xor } from "lodash-es";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve constants
-import { EIssueFilterType, EUserPermissionsLevel } from "@nerve/constants";
+import { EIssueFilterType } from "@nerve/constants";
 // types
-import { EIssueLayoutTypes, EUserPermissions } from "@nerve/types";
+import { EIssueLayoutTypes } from "@nerve/types";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { usePageIssueFilters } from "@/hooks/store/use-page-issue-filters";
@@ -66,7 +66,7 @@ export const BaseListRoot = observer(function BaseListRoot(props: IBaseListRoot)
     restoreIssue,
   } = useIssuesActions(storeType);
   // mobx store
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
 
   const localFilters = usePageIssueFilters(storeType);
   const displayFilters = localFilters?.displayFilters;
@@ -98,15 +98,7 @@ export const BaseListRoot = observer(function BaseListRoot(props: IBaseListRoot)
   );
 
   // auth
-  const isEditingAllowed =
-    !!workspaceSlug &&
-    !!projectId &&
-    allowPermissions(
-      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      projectId
-    );
+  const isEditingAllowed = !!workspaceSlug && !!projectId && can("issue.update", workspaceSlug, projectId);
   const { enableInlineEditing, enableQuickAdd, enableIssueCreation } = issues?.viewFlags || {};
 
   const canEditProperties = useCallback(

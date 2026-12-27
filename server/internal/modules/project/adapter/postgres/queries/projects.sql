@@ -53,22 +53,6 @@ WHERE p.workspace_id = sqlc.arg(workspace_id) AND p.deleted_at IS NULL
   AND (sqlc.arg(sees_all)::boolean OR m.id IS NOT NULL OR (sqlc.arg(sees_public)::boolean AND p.network = 2))
 ORDER BY u.sort_order NULLS LAST, p.name;
 
--- name: LockProject :one
--- The parent lock of a write that changes the project row or its memberships (M3 design 3.6 convention 2): FOR NO KEY
--- UPDATE waits for another FOR NO KEY UPDATE and for FOR SHARE, not for a foreign key's FOR KEY SHARE. After a wait,
--- Postgres evaluates deleted_at IS NULL again on the row's newest version, so a project deleted meanwhile reads no row.
-SELECT workspace_id, (archived_at IS NOT NULL)::boolean AS archived
-FROM projects
-WHERE id = sqlc.arg(id) AND deleted_at IS NULL
-FOR NO KEY UPDATE;
-
--- name: ProjectWorkspace :one
--- The workspace of the undeleted project, archived or not, without a lock: what a read decides on (M3 design 6.4), and
--- what a write on the project reads first, to lock the workspace before the project (3.6 convention 2).
-SELECT workspace_id
-FROM projects
-WHERE id = sqlc.arg(id) AND deleted_at IS NULL;
-
 -- name: UpdateProject :exec
 -- updateProject, under the project's FOR NO KEY UPDATE (M3 design 5.2): a field left out, null here, keeps its value;
 -- the lead and the default assignee change when their flags are set, to null too.
@@ -103,12 +87,3 @@ SET archived_at   = CASE WHEN sqlc.arg(archived)::boolean THEN sqlc.arg(now)::ti
     updated_by_id = sqlc.arg(updated_by)::uuid,
     updated_at    = sqlc.arg(now)
 WHERE id = sqlc.arg(id);
-
--- name: ShareProject :one
--- The parent lock of a write under the project that leaves the project row and its memberships as they are (M3 design
--- 3.6): FOR SHARE waits for FOR NO KEY UPDATE, not for another FOR SHARE. After a wait, Postgres evaluates deleted_at
--- IS NULL again on the row's newest version, so a project deleted meanwhile reads no row.
-SELECT workspace_id, (archived_at IS NOT NULL)::boolean AS archived
-FROM projects
-WHERE id = sqlc.arg(id) AND deleted_at IS NULL
-FOR SHARE;

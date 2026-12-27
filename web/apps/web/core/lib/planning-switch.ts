@@ -5,7 +5,7 @@
 
 import type { Project } from "@nerve/api-client";
 import type { IIssueDisplayProperties, TIssueGroupByOptions, TWorkItemFilterProperty } from "@nerve/types";
-import { EUserPermissions } from "@nerve/types";
+import { isMemberOrAdmin, type Role } from "@/lib/permissions";
 
 /** A domain of a project's planning: its cycles, its modules. */
 export type PlanningDomain = "cycles" | "modules";
@@ -44,7 +44,7 @@ type PlanningListRefusal = "project.not_found" | "project.archived" | (typeof DI
  */
 export function planningListRefusal(
   project: PlanningProject | undefined,
-  role: EUserPermissions | undefined,
+  role: Role | undefined,
   domain: PlanningDomain
 ): PlanningListRefusal | undefined {
   if (role === undefined || project === undefined) return "project.not_found";
@@ -61,13 +61,10 @@ export function planningListRefusal(
  */
 export function planningEntryOn(
   project: PlanningProject | undefined,
-  role: EUserPermissions | undefined,
+  role: Role | undefined,
   domain: PlanningDomain
 ): boolean {
-  return (
-    (role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER) &&
-    planningListRefusal(project, role, domain) === undefined
-  );
+  return isMemberOrAdmin(role) && planningListRefusal(project, role, domain) === undefined;
 }
 
 /** A word of a work item list's options: a display property, a grouping, a filter. */

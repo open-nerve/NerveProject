@@ -5,7 +5,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, ProjectRole, WorkspaceRole } from "@nerve/api-client";
-import { EUserPermissionsLevel } from "@nerve/constants";
 import { EUserPermissions } from "@nerve/types";
 import { FakeNerve, noContent } from "@/lib/auth/fake-nerve";
 import { inTurn } from "@/store/fake-queue";
@@ -22,27 +21,20 @@ import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 // them as nerve's do (9.2's columns). On the web the caller who was never a member, the one removed and the one whose
 // workspace was deleted are alike: nerve does not list the workspace.
 
-const { ADMIN, MEMBER, GUEST } = EUserPermissions;
-const WORKSPACE = EUserPermissionsLevel.WORKSPACE;
-const PROJECT = EUserPermissionsLevel.PROJECT;
+const { ADMIN } = EUserPermissions;
 
 /**
- * The checks the pages make: an admin's (settings, invitations), a member's (projects), anyone's (the workspace); and
- * a guest's alone, a set that skips the higher roles: a check names the roles it allows, not a lowest one.
+ * The checks the pages make, each by an action of nerve's: an admin's, a member's, and of a project anyone's who has a
+ * role in it.
  */
-type Check = "admin" | "member" | "anyone" | "guest alone";
-const CHECKS: Record<Check, EUserPermissions[]> = {
-  admin: [ADMIN],
-  member: [ADMIN, MEMBER],
-  anyone: [ADMIN, MEMBER, GUEST],
-  "guest alone": [GUEST],
-};
-const CHECKED: Check[] = ["admin", "member", "anyone", "guest alone"];
+type Check = "admin" | "member" | "anyone";
+const IN_WORKSPACE = { admin: "workspace.update", member: "project.create" } as const;
+const IN_PROJECT = { admin: "project.update", member: "issue.update", anyone: "view.read" } as const;
 
 const IDENTITIES: { who: string; role: WorkspaceRole | undefined; allowed: Check[] }[] = [
   { who: "an admin", role: 20, allowed: ["admin", "member", "anyone"] },
   { who: "a member", role: 15, allowed: ["member", "anyone"] },
-  { who: "a guest", role: 5, allowed: ["anyone", "guest alone"] },
+  { who: "a guest", role: 5, allowed: ["anyone"] },
   { who: "no member", role: undefined, allowed: [] },
 ];
 
@@ -62,7 +54,7 @@ const IN_PROJECTS: {
 }[] = [
   { who: "PA, its admin", role: 15, memberRole: 20, allowed: ["admin", "member", "anyone"] },
   { who: "PM, its member", role: 15, memberRole: 15, allowed: ["member", "anyone"] },
-  { who: "PG, its guest", role: 5, memberRole: 5, allowed: ["anyone", "guest alone"] },
+  { who: "PG, its guest", role: 5, memberRole: 5, allowed: ["anyone"] },
   {
     who: "PM+WA, its member and the workspace's admin",
     role: 20,
@@ -130,15 +122,13 @@ describe("UserPermissionStore, in a workspace", () => {
     expect(permissions.getWorkspaceRoleByWorkspaceSlug(slugOf(role))).toBe(role);
   });
 
-  it.each(IDENTITIES)("allows $who what nerve allows, in the workspace named or in the address's", async (identity) => {
+  it.each(IDENTITIES)("allows $who what nerve allows, in the workspace named alone", async (identity) => {
     const { router, permissions } = await setUp();
     const slug = slugOf(identity.role);
-    for (const check of CHECKED) {
-      const roles = CHECKS[check];
-      const allowed = identity.allowed.includes(check);
-      expect(permissions.allowPermissions(roles, WORKSPACE, slug), `${check}, named`).toBe(allowed);
+    for (const check of ["admin", "member"] as const) {
+      expect(permissions.can(IN_WORKSPACE[check], slug), check).toBe(identity.allowed.includes(check));
       router.setQuery({ workspaceSlug: slug });
-      expect(permissions.allowPermissions(roles, WORKSPACE), `${check}, the address's`).toBe(allowed);
+      expect(permissions.can(IN_WORKSPACE[check], undefined), `${check}, none named`).toBe(false);
       router.setQuery({});
     }
   });
@@ -169,27 +159,22 @@ describe("UserPermissionStore, in a workspace", () => {
       fakeRoot({ observeProfileRead: withoutImageObservation, router, workspaceRoot })
     );
     expect(permissions.getWorkspaceRoleByWorkspaceSlug("ws-20")).toBeUndefined();
-    expect(permissions.allowPermissions(CHECKS.anyone, WORKSPACE, "ws-20")).toBe(false);
+    expect(permissions.can("project.create", "ws-20")).toBe(false);
   });
 });
 
 describe("UserPermissionStore, in a project", () => {
-  it.each(IN_PROJECTS)(
-    "allows $who what nerve allows in it, in the project named or in the address's",
-    async (identity) => {
-      const { router, permissions } = await inProjects();
-      const i = IN_PROJECTS.indexOf(identity);
-      const [slug, projectId, allowed] = [`ws-${i}`, `p-p${i}`, identity.allowed];
-      for (const check of CHECKED) {
-        const roles = CHECKS[check];
-        const allows = allowed.includes(check);
-        expect(permissions.allowPermissions(roles, PROJECT, slug, projectId), `${check}, named`).toBe(allows);
-        router.setQuery({ workspaceSlug: slug, projectId });
-        expect(permissions.allowPermissions(roles, PROJECT), `${check}, the address's`).toBe(allows);
-        router.setQuery({});
-      }
+  it.each(IN_PROJECTS)("allows $who what nerve allows in it, in the project named alone", async (identity) => {
+    const { router, permissions } = await inProjects();
+    const i = IN_PROJECTS.indexOf(identity);
+    const [slug, projectId] = [`ws-${i}`, `p-p${i}`];
+    for (const check of ["admin", "member", "anyone"] as const) {
+      expect(permissions.can(IN_PROJECT[check], slug, projectId), check).toBe(identity.allowed.includes(check));
+      router.setQuery({ workspaceSlug: slug, projectId });
+      expect(permissions.can(IN_PROJECT[check], slug, undefined), `${check}, none named`).toBe(false);
+      router.setQuery({});
     }
-  );
+  });
 
   it("gives no role in a project through another workspace than its own", async () => {
     const { permissions } = await inProjects();

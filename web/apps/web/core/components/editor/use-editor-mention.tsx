@@ -2,9 +2,11 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { ProfileAvatar } from "@/components/assets/profile-image";
 import type { TMentionSection, TMentionScope } from "@nerve/editor";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { SessionChangedError } from "@/lib/auth/token-manager";
+import { isMemberOrAdmin } from "@/lib/permissions";
 import type { IMemberRootStore } from "@/store/member";
 
 type Args = { workspaceSlug: string; projectId?: string; editable: boolean; members: IMemberRootStore };
@@ -13,8 +15,7 @@ type Args = { workspaceSlug: string; projectId?: string; editable: boolean; memb
 export function useEditorMention({ workspaceSlug, projectId, editable, members }: Args) {
   const { rootIssueStore: root } = useIssueDetail();
   const scope = usePermissionScope(workspaceSlug, projectId, "editor-mentions", !projectId);
-  const workspaceID = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug)?.id;
-  const permissionIdentity = root.permissionReads.identity(workspaceID, projectId ? [projectId] : [], !projectId);
+  const permissionIdentity = usePermissionIdentity(workspaceSlug, projectId, { member: !projectId });
   const latestScope = useRef(scope);
   const listeners = useMemo(() => new Set<() => void>(), []);
   const mentionScope = useMemo<TMentionScope>(
@@ -49,8 +50,7 @@ export function useEditorMention({ workspaceSlug, projectId, editable, members }
       const inScope = owner.scope();
       const current = () => owner.active && request === owner.request && inScope();
       const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
-      if (!current() || !workspace || (!projectId && workspace.role !== 15 && workspace.role !== 20))
-        throw new SessionChangedError();
+      if (!current() || !workspace || (!projectId && !isMemberOrAdmin(workspace.role))) throw new SessionChangedError();
       const project = projectId ? root.rootStore.projectRoot.project.getProjectById(projectId) : undefined;
       if (projectId && project?.workspace_id !== workspace.id) throw new SessionChangedError();
       try {

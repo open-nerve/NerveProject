@@ -7,7 +7,6 @@ import (
 	"time"
 	"uuid"
 
-	assetapp "github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	assetdomain "github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
@@ -25,28 +24,22 @@ type assetParentFact struct {
 	by *uuid.UUID
 }
 
-func (r assetParentReader) Deletions(ctx context.Context, hosts []assetapp.Host) (map[assetapp.ParentKey]assetapp.DeletionStamp, error) {
-	if len(hosts) > 1000 {
-		return nil, errors.New("asset parent fact batch exceeds limit")
-	}
-	var w, p, i, c, d []uuid.UUID
-	for _, h := range hosts {
-		w = append(w, h.WorkspaceID)
-		p = append(p, h.ProjectID)
-		i = append(i, h.IssueID)
-		c = append(c, h.CommentID)
-		d = append(d, h.DraftID)
-	}
-	result := map[assetapp.ParentKey]assetapp.DeletionStamp{}
-	for _, batch := range []struct {
-		kind assetdomain.ScopeKind
-		ids  []uuid.UUID
-	}{{assetdomain.ScopeWorkspace, w}, {assetdomain.ScopeProject, p}, {assetdomain.ScopeIssue, i}, {assetdomain.ScopeComment, c}, {assetdomain.ScopeDraft, d}} {
-		ids := sortedAssetParents(batch.ids)
-		if len(ids) == 0 {
-			continue
+func (r assetParentReader) Deletions(ctx context.Context, parents []assetdomain.ParentKey) (map[assetdomain.ParentKey]assetdomain.DeletionStamp, error) {
+	var kinds []assetdomain.ScopeKind
+	byKind := map[assetdomain.ScopeKind][]uuid.UUID{}
+	for _, parent := range parents {
+		if byKind[parent.Kind] == nil {
+			kinds = append(kinds, parent.Kind)
 		}
-		rows, err := r.read(ctx, batch.kind, ids)
+		byKind[parent.Kind] = append(byKind[parent.Kind], parent.ID)
+	}
+	result := map[assetdomain.ParentKey]assetdomain.DeletionStamp{}
+	for _, kind := range kinds {
+		ids := sortedAssetParents(byKind[kind])
+		if len(ids) > 1000 {
+			return nil, errors.New("asset parent fact batch exceeds limit")
+		}
+		rows, err := r.read(ctx, kind, ids)
 		if err != nil {
 			return nil, err
 		}
@@ -56,18 +49,18 @@ func (r assetParentReader) Deletions(ctx context.Context, hosts []assetapp.Host)
 		}
 		for _, row := range rows {
 			if !pending[row.id] {
-				return nil, fmt.Errorf("unexpected or repeated asset %s parent fact", batch.kind)
+				return nil, fmt.Errorf("unexpected or repeated asset %s parent fact", kind)
 			}
 			delete(pending, row.id)
 			if row.at != nil {
 				if row.at.IsZero() {
 					return nil, errors.New("asset parent has invalid deletion time")
 				}
-				result[assetapp.ParentKey{Kind: batch.kind, ID: row.id}] = assetapp.DeletionStamp{At: *row.at, By: row.by}
+				result[assetdomain.ParentKey{Kind: kind, ID: row.id}] = assetdomain.DeletionStamp{At: *row.at, By: row.by}
 			}
 		}
 		if len(pending) > 0 {
-			return nil, fmt.Errorf("asset %s parent facts missing %d rows", batch.kind, len(pending))
+			return nil, fmt.Errorf("asset %s parent facts missing %d rows", kind, len(pending))
 		}
 	}
 	return result, nil

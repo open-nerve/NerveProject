@@ -154,19 +154,21 @@ func (q *Queries) EndMember(ctx context.Context, arg EndMemberParams) (int64, er
 
 const hasOtherAdmin = `-- name: HasOtherAdmin :one
 SELECT EXISTS (SELECT 1 FROM workspace_members
-               WHERE workspace_id = $1 AND member_id <> $2 AND role = 20 AND is_active
+               WHERE workspace_id = $1 AND member_id <> $2 AND role = $3::smallint
+                 AND is_active
                  AND deleted_at IS NULL)
 `
 
 type HasOtherAdminParams struct {
 	WorkspaceID uuid.UUID
 	MemberID    uuid.UUID
+	Admin       int16
 }
 
 // leaveWorkspace, under the workspace's FOR NO KEY UPDATE, which every change of an admin's membership takes too: whether
 // an active admin of the workspace other than the user is left (M3 design 3.7 rule 1).
 func (q *Queries) HasOtherAdmin(ctx context.Context, arg HasOtherAdminParams) (bool, error) {
-	row := q.db.QueryRow(ctx, hasOtherAdmin, arg.WorkspaceID, arg.MemberID)
+	row := q.db.QueryRow(ctx, hasOtherAdmin, arg.WorkspaceID, arg.MemberID, arg.Admin)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err

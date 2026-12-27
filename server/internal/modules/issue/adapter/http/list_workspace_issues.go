@@ -14,5 +14,5 @@ func (h handler) ListWorkspaceIssues(ctx context.Context, req gen.ListWorkspaceI
 	if err != nil {
 		return nil, err
 	}
-	return gen.ListWorkspaceIssues200JSONResponse(listPage(page, false, false)), nil
+	return gen.ListWorkspaceIssues200JSONResponse(listPage(page)), nil
 }

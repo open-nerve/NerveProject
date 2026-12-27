@@ -10,13 +10,13 @@ import { SettingsOutline, TickOutline, UserPlusOutline } from "@makeplane/propel
 // oxlint-disable-next-line no-restricted-imports -- an entry of the workspaces' menu, with links inside it
 import { Menu } from "@headlessui/react";
 // nerve imports
-import { ROLE_DETAILS } from "@nerve/constants";
-import { EUserPermissions } from "@nerve/types";
+import { ROLE_DETAILS, WORKSPACE_SETTINGS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import type { Workspace } from "@nerve/api-client";
 import { cn } from "@nerve/utils";
 
 import { WorkspaceLogo } from "../logo";
+import { allows, isOpenTo } from "@/lib/permissions";
 
 type TProps = {
   workspace: Workspace;
@@ -81,7 +81,7 @@ const SidebarDropdownItem = observer(function SidebarDropdownItem(props: TProps)
         {workspace.id === activeWorkspace?.id && (
           <>
             <div className="mt-2 mb-1 flex gap-2">
-              {[EUserPermissions.ADMIN, EUserPermissions.MEMBER].includes(workspace?.role) && (
+              {isOpenTo(WORKSPACE_SETTINGS.general, workspace.role) && (
                 <Link
                   to={`/${workspace.slug}/settings`}
                   onClick={(e) => {
@@ -94,7 +94,7 @@ const SidebarDropdownItem = observer(function SidebarDropdownItem(props: TProps)
                   <span className="my-auto text-13 font-medium whitespace-nowrap">{t("settings")}</span>
                 </Link>
               )}
-              {[EUserPermissions.ADMIN].includes(workspace?.role) && (
+              {allows("workspace_invitation.create", workspace.role) && (
                 <Link
                   to={`/${workspace.slug}/settings/members`}
                   onClick={(e) => {

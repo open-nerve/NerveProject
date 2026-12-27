@@ -65,7 +65,7 @@ type changingParentFacts struct {
 	a domain.Asset
 }
 
-func (f changingParentFacts) Deletions(ctx context.Context, _ []app.Host) (map[app.ParentKey]app.DeletionStamp, error) {
+func (f changingParentFacts) Deletions(ctx context.Context, _ []domain.ParentKey) (map[domain.ParentKey]domain.DeletionStamp, error) {
 	// A concurrent writer commits a new revision after the page was read.
 	if _, err := f.w.store.SaveAsset(ctx, f.a); err != nil {
 		return nil, err

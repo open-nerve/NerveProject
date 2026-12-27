@@ -8,7 +8,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	webhookdomain "github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
+	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -23,17 +23,17 @@ type webhookRenderer struct {
 	projects project.WebhookRenderer
 }
 
-func (r webhookRenderer) Render(ctx context.Context, reader uuid.UUID, res webhookdomain.Resource) (shared.Rendering, error) {
+func (r webhookRenderer) Render(ctx context.Context, reader uuid.UUID, res webhook.Resource) (shared.Rendering, error) {
 	switch res.Kind {
-	case webhookdomain.KindIssue:
+	case webhook.KindIssue:
 		return r.issues.RenderIssue(ctx, reader, res.ID)
-	case webhookdomain.KindIssueComment:
+	case webhook.KindIssueComment:
 		return r.issues.RenderComment(ctx, reader, res.ID)
-	case webhookdomain.KindCycle:
+	case webhook.KindCycle:
 		return r.plans.RenderCycle(ctx, reader, res.ID)
-	case webhookdomain.KindModule:
+	case webhook.KindModule:
 		return r.plans.RenderModule(ctx, reader, res.ID)
-	case webhookdomain.KindProject:
+	case webhook.KindProject:
 		return r.projects.RenderProject(ctx, reader, res.ID)
 	}
 	return shared.Rendering{}, fmt.Errorf("webhook: no render port for a resource of kind %q", res.Kind)

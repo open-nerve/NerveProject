@@ -3,19 +3,18 @@
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { contextOf, pageCommandOf } from "@/lib/power-k/fake-power-k";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import type { TPowerKCommandsListProps } from "./commands-list";
 import { ProjectsAppPowerKModalWrapper } from "./wrapper";
 import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
 import { PowerKCommandRegistry } from "@/lib/power-k/registry";
 const ui = vi.hoisted(() => ({
-  setPage: vi.fn(),
   command: vi.fn(),
   context: vi.fn(),
   close: vi.fn(),
   retainExit: false,
 }));
-vi.mock("@/hooks/store/use-power-k", () => ({ usePowerK: () => ({ activePage: null, setActivePage: ui.setPage }) }));
 vi.mock("@nerve/ui", () => ({
   EModalPosition: {},
   EModalWidth: {},
@@ -29,24 +28,18 @@ vi.mock("./header", () => ({
   ),
 }));
 let root: Root, host: HTMLDivElement;
-const context: TPowerKContext = {
+const context = contextOf({
   params: { workspaceSlug: "ws" },
-  activeCommand: null,
-  activeContext: null,
-  shouldShowContextBasedActions: true,
   setShouldShowContextBasedActions: ui.context,
-  navigate: () => {},
-  closePalette: () => {},
   setActiveCommand: ui.command,
-  setActivePage: ui.setPage,
-};
+});
 const Empty = () => null;
-const render = (isOpen: boolean) =>
+const render = (isOpen: boolean, given: Partial<TPowerKContext> = {}) =>
   act(async () =>
     root.render(
       <ProjectsAppPowerKModalWrapper
         commandsListComponent={Empty}
-        context={context}
+        context={{ ...context, ...given }}
         isOpen={isOpen}
         onClose={ui.close}
       />
@@ -91,7 +84,6 @@ it("closing retires the query and command before an immediate reopen", async () 
   await render(true);
   expect(host.textContent).toBe("empty");
   expect(ui.command).toHaveBeenCalledWith(null);
-  expect(ui.setPage).toHaveBeenCalledWith(null);
 });
 it("a retained closing command cannot execute an action, and reopening enables it again", async () => {
   const action = vi.fn();
@@ -183,3 +175,67 @@ it.each(["ctrlKey", "metaKey"] as const)(
     }
   }
 );
+
+const press = (key: string, init: KeyboardEventInit = {}) =>
+  act(async () =>
+    host
+      .querySelector("button")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }))
+  );
+it("Escape empties the search first, and closes the palette once it is empty", async () => {
+  await render(true);
+  await act(async () => host.querySelector("button")!.click());
+  await press("Escape", { isComposing: true });
+  expect(host.textContent).toBe("fresh query");
+  await press("Escape");
+  expect([host.textContent, ui.close.mock.calls.length]).toEqual(["empty", 0]);
+  await press("Escape");
+  expect(ui.close).toHaveBeenCalledOnce();
+});
+it("Backspace takes the page's own commands away once the search is empty, and nothing before", async () => {
+  await render(true);
+  await act(async () => host.querySelector("button")!.click());
+  ui.context.mockClear();
+  await press("Backspace");
+  expect(ui.context).not.toHaveBeenCalled();
+  await press("Escape");
+  await press("Backspace", { isComposing: true });
+  expect(ui.context).not.toHaveBeenCalled();
+  await press("Backspace");
+  expect(ui.context.mock.calls).toEqual([[false]]);
+});
+it("Backspace on a command's page goes back to the commands, the page's own among them", async () => {
+  await render(true, { activeCommand: pageCommandOf("open_project") });
+  vi.clearAllMocks();
+  await press("Backspace");
+  expect([ui.command.mock.calls, ui.context.mock.calls]).toEqual([[[null]], []]);
+});
+it.each([true, false])("a pick on a command's page runs, and closes the palette if it says so: %s", async (closes) => {
+  const picked = vi.fn();
+  const closePalette = vi.fn();
+  const activeCommand = { ...pageCommandOf("open_project"), closeOnSelect: closes };
+  const Page = ({ handlePick }: TPowerKCommandsListProps) => (
+    <button data-testid="pick" onClick={() => handlePick(picked)}>
+      Pick
+    </button>
+  );
+  const show = (isOpen: boolean) =>
+    act(async () =>
+      root.render(
+        <ProjectsAppPowerKModalWrapper
+          commandsListComponent={Page}
+          context={{ ...context, activeCommand, closePalette }}
+          isOpen={isOpen}
+          onClose={ui.close}
+        />
+      )
+    );
+  const pick = () => act(async () => host.querySelector<HTMLElement>('[data-testid="pick"]')!.click());
+  ui.retainExit = true;
+  await show(true);
+  await pick();
+  expect([picked.mock.calls.length, closePalette.mock.calls.length]).toEqual([1, closes ? 1 : 0]);
+  await show(false);
+  await pick();
+  expect(picked).toHaveBeenCalledOnce();
+});

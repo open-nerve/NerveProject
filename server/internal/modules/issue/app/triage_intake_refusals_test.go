@@ -126,6 +126,15 @@ func TestTriageIntakeIssueRefusesTheTransition(t *testing.T) {
 			})
 		}
 	}
+	// Accepted and archived since: the intake answers for it, not the archive
+	// (archivedItemAllows).
+	t.Run("accepted, then archived", func(t *testing.T) {
+		w := newTriage(t)
+		w.intake.facts[w.id] = domain.IntakeFacts{Status: domain.IntakeAccepted}
+		w.issues.archivedAt = &earlier
+		_, err := w.uc.Execute(as(alice), w.id, domain.Triage{Status: domain.IntakeAccepted})
+		unmoved(t, w, err, domain.ErrIntakeTransitionNotAllowed, triaged(w.id))
+	})
 }
 
 // A duplicate's target (M7 P2a spec 2.5), read under the lock after the

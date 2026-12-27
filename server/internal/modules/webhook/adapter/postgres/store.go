@@ -17,13 +17,16 @@ import (
 // apart: the use cases' Store and the workspace deletion's ForgetStore (M8
 // P2b spec §2.7–§2.9); the deliveries' ActiveHooks, DeliveryStore and
 // DeliveryLogs (deliveries.go, M8 P2c spec §2.7); and the chains of pending
-// deliveries' Chains (chains.go, M8 P2d spec §2.5).
+// deliveries, a port to each that keeps them (chains.go, M8 P2d spec §2.5).
 type Store struct{ pool *pgxpool.Pool }
 
 var (
-	_ app.Store       = (*Store)(nil)
-	_ app.ForgetStore = (*Store)(nil)
-	_ app.Chains      = (*Store)(nil)
+	_ app.Store          = (*Store)(nil)
+	_ app.ForgetStore    = (*Store)(nil)
+	_ app.DeliveryChains = (*Store)(nil)
+	_ app.PingChains     = (*Store)(nil)
+	_ app.RelinkChains   = (*Store)(nil)
+	_ app.DrainStore     = (*Store)(nil)
 )
 
 // New returns the store over pool.

@@ -228,7 +228,7 @@ func TestTheGuestRuleHidesAnothersWorkItem(t *testing.T) {
 		{"one whose creator is not known, to a caller who sees every work item", nil, false, false},
 	}
 	for _, tt := range tests {
-		if got := (Issue{CreatedByID: tt.by}).HiddenFrom(gus, tt.ownOnly); got != tt.want {
+		if got := (Issue{IssueSummary: IssueSummary{CreatedByID: tt.by}}).HiddenFrom(gus, tt.ownOnly); got != tt.want {
 			t.Errorf("%s: HiddenFrom() = %v, want %v", tt.name, got, tt.want)
 		}
 	}

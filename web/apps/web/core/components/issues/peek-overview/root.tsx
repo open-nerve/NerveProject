@@ -8,9 +8,7 @@ import { useLayoutEffect, useMemo, useState } from "react";
 import { observer } from "mobx-react";
 // Nerve imports
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { EUserPermissionsLevel } from "@nerve/constants";
 import type { IWorkItemPeekOverview } from "@nerve/types";
-import { EUserPermissions } from "@nerve/types";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -89,17 +87,12 @@ const PeekContent = observer(function PeekContent({
   embedIssue,
   embedRemoveCurrentNotification,
 }: IWorkItemPeekOverview & { selection: TPeekIssue }) {
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const issueOperations = useIssueOperations(peekIssue.workspaceSlug, peekIssue.projectId, peekIssue.issueId);
   const { isLoading, error, mutate } = usePeekIssueRead(peekIssue, issueOperations.fetch);
 
   // Check if issue is editable, based on user role
-  const isEditable = allowPermissions(
-    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-    EUserPermissionsLevel.PROJECT,
-    peekIssue?.workspaceSlug,
-    peekIssue?.projectId
-  );
+  const isEditable = can("issue.update", peekIssue?.workspaceSlug, peekIssue?.projectId);
 
   return (
     <IssueDetailHost

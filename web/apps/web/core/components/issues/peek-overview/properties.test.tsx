@@ -1,23 +1,21 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-// M6 P7a spec 2.3, 2.5, R3, R11, R14: the cycle and the modules a work item is in, in its preview's properties,
-// against the session's stores and a fake nerve, as in its detail's sidebar: each shown while its project's domain is
-// on, read-only while the preview is, one PATCH a pick (a module's as one addition to the set held), nerve's refusal
-// said. An archived cycle or module it is in is named once the project's lists are read, with the caption Archived,
-// the lists read once for the sidebar and a preview opened over it.
+// M6 P7a spec 2.3, 2.5, R3, R14: the cycle and the modules a work item is in, in its preview's properties, against the
+// session's stores and a fake nerve: read-only while the preview is; an archived one named once the project's lists are
+// read, with the caption Archived, the lists read once for the sidebar and a preview opened over it. What they do else
+// is sidebar.test.tsx's: the two are one component (../issue-detail/properties.tsx).
 import { act } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, IssueDetail, Module } from "@nerve/api-client";
-import { json, problem } from "@/lib/auth/fake-nerve";
+import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { toasts } from "@/lib/fake-toast";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { cycleRequests, loadCycles, rowOf } from "@/store/planning/fake-cycles";
 import { loadArchivedModules, loadModules, moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
-import { cycleOf, loadProjects, moduleOf } from "@/store/project/fake-projects";
+import { cycleOf, moduleOf } from "@/store/project/fake-projects";
 import { IssueDetailsSidebar } from "../issue-detail/sidebar";
 import { useIssueOperations } from "../issue-detail/use-issue-operations";
 import { PeekOverviewProperties } from "./properties";
@@ -70,7 +68,6 @@ beforeEach(async () => {
   alpha = moduleOf(tab.project, "Alpha", { status: "in-progress" });
   beta = moduleOf(tab.project, "Beta");
   gamma = moduleOf(tab.project, "Gamma", { status: "completed", archived_at: "2026-10-20T00:00:00Z" });
-  toasts.length = 0;
   host = document.createElement("div");
   document.body.append(host);
   renderer = createRoot(host);
@@ -109,61 +106,16 @@ async function show(disabled = false) {
   tab.nerve.calls.length = 0;
   await render(<Preview disabled={disabled} />);
 }
-const labels = () => [...host.querySelectorAll(".text-tertiary > span")].map((label) => label.textContent);
 const cycleButtons = () =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].filter((button) =>
     button.textContent?.startsWith("common.cycle: ")
   );
 const cycleButton = () => cycleButtons()[0];
-const patches = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
 /** The reads of the project's cycles so far, by their query: {} for its list, archived=true for its archive. */
 const reads = () =>
   tab.nerve.calls
     .filter((call) => call.method === "GET" && call.path === cycleRequests.list(tab.project))
     .map((call) => call.query);
-/** Opens the cycle's list, answers its read of the project's cycles, and picks the option. */
-async function pick(text: string) {
-  const at = tab.nerve.calls.length;
-  await act(async () => {
-    cycleButton()!.click();
-    await until(() => tab.nerve.calls.length === at + 1, "the cycles' read");
-  });
-  const read = tab.nerve.calls[at]!;
-  expect([read.method, read.path]).toEqual(["GET", cycleRequests.list(tab.project)]);
-  await act(async () => {
-    read.answer(json(200, { data: [rowOf(now), rowOf(next)] }));
-    await vi.advanceTimersByTimeAsync(20);
-  });
-  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
-    (item) => item.textContent === text
-  );
-  await act(async () => {
-    option!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
-    await vi.advanceTimersByTimeAsync(20);
-  });
-}
-
-it("shows the cycle after the due date while the project's cycles are on, and not while they are off", async () => {
-  await show();
-  expect(labels()).toEqual([
-    "common.state",
-    "common.assignees",
-    "common.priority",
-    "common.order_by.start_date",
-    "common.order_by.due_date",
-    "common.modules",
-    "common.cycle",
-    "common.parent",
-    "common.labels",
-  ]);
-  expect(cycleButton()?.textContent).toBe("common.cycle: Now");
-  await act(async () => {
-    await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, cycle_view: false }]);
-  });
-  expect(labels()).not.toContain("common.cycle");
-  expect(cycleButton()).toBeUndefined();
-});
-
 it("is read-only while the preview is", async () => {
   await show(true);
   expect(cycleButton()?.disabled).toBe(true);
@@ -173,32 +125,6 @@ it("is read-only while the preview is", async () => {
   });
   expect(document.querySelector('[role="listbox"]')).toBeNull();
   expect(tab.nerve.calls).toEqual([]);
-});
-
-it("sends a pick as one PATCH of the cycle alone, and shows the cycle once nerve has it", async () => {
-  await show();
-  await pick("Next");
-  expect(patches().map((call) => [call.path, call.body])).toEqual([["/api/v0/issues/x", { cycle_id: next.id }]]);
-  expect(cycleButton()?.textContent, "nerve's value until it answers").toBe("common.cycle: Now");
-  await act(async () => {
-    patches()[0]!.answer(json(200, workItem(next.id, "2026-10-30T00:00:00Z")));
-    await vi.advanceTimersByTimeAsync(20);
-  });
-  expect(cycleButton()?.textContent).toBe("common.cycle: Next");
-  expect(patches()).toHaveLength(1);
-  expect(toasts).toEqual([]);
-});
-
-it("says why nerve refused a pick and keeps showing nerve's cycle", async () => {
-  await show();
-  await pick("Next");
-  await act(async () => {
-    patches()[0]!.answer(problem(409, "planning.cycle_completed"));
-    await vi.advanceTimersByTimeAsync(20);
-  });
-  expect(toasts.map((toast) => toast.message)).toEqual(["errors.planning_cycle_completed"]);
-  expect(cycleButton()?.textContent).toBe("common.cycle: Now");
-  expect(patches()).toHaveLength(1);
 });
 
 it("names an archived cycle it is in, with its caption, once the project's lists are read, once for the sidebar and the preview", async () => {
@@ -260,17 +186,6 @@ async function showInModules(moduleIds: string[], disabled = false) {
   await render(<Preview disabled={disabled} />);
 }
 
-it("shows the modules before the cycle while the project's modules are on, and not while they are off", async () => {
-  await showInModules([alpha.id]);
-  expect(moduleButton()?.textContent).toBe("common.modules: Alpha");
-  await act(async () => {
-    await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, module_view: false }]);
-  });
-  expect(labels()).not.toContain("common.modules");
-  expect(labels()).toContain("common.cycle");
-  expect(moduleButton()).toBeUndefined();
-});
-
 it("keeps the modules read-only while the preview is", async () => {
   await showInModules([alpha.id, gamma.id], true);
   expect(moduleButton()?.disabled).toBe(true);
@@ -280,35 +195,6 @@ it("keeps the modules read-only while the preview is", async () => {
   });
   expect(document.querySelector('[role="listbox"]')).toBeNull();
   expect(tab.nerve.calls).toEqual([]);
-});
-
-it("sends a module picked as one PATCH that adds it", async () => {
-  await showInModules([alpha.id, gamma.id]);
-  await act(async () => {
-    moduleButton()!.click();
-    await until(() => moduleReads().length === 1, "the modules' read");
-  });
-  await act(async () => {
-    moduleReads()[0]!.answer(json(200, { data: [alpha, beta].map((item) => moduleRowOf(item)) }));
-    await vi.advanceTimersByTimeAsync(20);
-  });
-  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
-    (item) => item.textContent === "Beta"
-  );
-  await act(async () => {
-    option!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
-    await vi.advanceTimersByTimeAsync(20);
-  });
-  expect(patches().map((call) => [call.path, call.body])).toEqual([
-    ["/api/v0/issues/x", { add_module_ids: [beta.id] }],
-  ]);
-  await act(async () => {
-    patches()[0]!.answer(json(200, workItem(null, "2026-10-30T00:00:00Z", [alpha.id, gamma.id, beta.id])));
-    await vi.advanceTimersByTimeAsync(20);
-  });
-  expect(moduleButton()?.textContent).toBe("common.modules: module.count: Alpha; Gamma, common.archived; Beta");
-  expect(patches()).toHaveLength(1);
-  expect(toasts).toEqual([]);
 });
 
 it("names an archived module it is in, with its caption, once the project's lists are read, once for the sidebar and the preview", async () => {

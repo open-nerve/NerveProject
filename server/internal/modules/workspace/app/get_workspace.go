@@ -8,6 +8,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// GetWorkspaceDeps are GetWorkspace's collaborators.
 type GetWorkspaceDeps struct {
 	Workspaces WorkspaceFinder
 	Auth       shared.Authorizer
@@ -21,6 +22,7 @@ type GetWorkspaceDeps struct {
 // signed: GET /api/v0/workspaces/{slug}.
 type GetWorkspace struct{ d GetWorkspaceDeps }
 
+// NewGetWorkspace returns the use case.
 func NewGetWorkspace(d GetWorkspaceDeps) *GetWorkspace { return &GetWorkspace{d: d} }
 
 // Execute checks the caller's credential again, reads the workspace, decides

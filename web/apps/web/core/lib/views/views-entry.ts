@@ -4,7 +4,7 @@
  */
 
 import type { Project, WorkspaceRole } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/types";
+import { allows, type Role } from "@/lib/permissions";
 
 /**
  * Whether the caller is offered the ways into the project's views (M7 design 3.11; P6a spec 2.2, R14; M6-M7-07): the
@@ -15,12 +15,8 @@ import { EUserPermissions } from "@nerve/types";
  * project is not left out: nerve reads its views as ever, and the shell shows its pages as archived. A store-free
  * module of lib, as intake-entry.ts is.
  */
-export function viewEntryOn(project: Project | undefined, role: EUserPermissions | undefined): boolean {
-  return (
-    project !== undefined &&
-    project.issue_views_view &&
-    (role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER || role === EUserPermissions.GUEST)
-  );
+export function viewEntryOn(project: Project | undefined, role: Role | undefined): boolean {
+  return project !== undefined && project.issue_views_view && allows("view.read", role);
 }
 
 /**
@@ -32,7 +28,7 @@ export function viewEntryOn(project: Project | undefined, role: EUserPermissions
  * workspace's (Workspace.role): the same.
  */
 export function workspaceViewsOn(role: WorkspaceRole | undefined): boolean {
-  return role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
+  return allows("workspace_view.read", role);
 }
 
 /**
@@ -42,5 +38,5 @@ export function workspaceViewsOn(role: WorkspaceRole | undefined): boolean {
  * decide: as workspaceViewsOn today, kept apart so that a change of who writes is made here alone.
  */
 export function workspaceViewsCreatableBy(role: WorkspaceRole | undefined): boolean {
-  return role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
+  return allows("workspace_view.create", role);
 }

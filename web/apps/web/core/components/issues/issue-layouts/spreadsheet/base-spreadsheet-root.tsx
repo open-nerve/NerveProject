@@ -9,9 +9,9 @@ import { useCallback } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
-import { EIssueFilterType, EUserPermissionsLevel } from "@nerve/constants";
+import { EIssueFilterType } from "@nerve/constants";
 import type { EIssuesStoreType, IIssueDisplayFilterOptions } from "@nerve/types";
-import { EIssueLayoutTypes, EUserPermissions } from "@nerve/types";
+import { EIssueLayoutTypes } from "@nerve/types";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { usePageIssueFilters } from "@/hooks/store/use-page-issue-filters";
@@ -49,7 +49,7 @@ export const BaseSpreadsheetRoot = observer(function BaseSpreadsheetRoot(props: 
   const { workspaceSlug, projectId } = useParams();
   // store hooks
   const storeType = useIssueStoreType() as SpreadsheetStoreType;
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { issues } = useIssues(storeType);
   const filters = usePageIssueFilters(storeType);
   const {
@@ -66,15 +66,7 @@ export const BaseSpreadsheetRoot = observer(function BaseSpreadsheetRoot(props: 
   // derived values
   const { enableInlineEditing, enableQuickAdd, enableIssueCreation } = issues?.viewFlags || {};
   // user role validation
-  const isEditingAllowed =
-    !!workspaceSlug &&
-    !!projectId &&
-    allowPermissions(
-      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      projectId
-    );
+  const isEditingAllowed = !!workspaceSlug && !!projectId && can("issue.update", workspaceSlug, projectId);
 
   useIssueListMount(storeType, issues.rootIssueStore, selectIssues, { limit: 100 });
 

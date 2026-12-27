@@ -21,7 +21,7 @@ func TestIssueGroupArrayParameters(t *testing.T) {
 	p := newProject(t, pool, w, "GARRAY")
 	id := uuid.NewV7()
 	newIssue(t, pool, p, id, 1, a)
-	base := gen.GroupIssuesParams{ActorID: a, ProjectIds: []uuid.UUID{p.id}, ProjectOwn: []bool{false}, StateIds: []uuid.UUID{p.state}, StateGroups: []string{"backlog"}, StateKeys: []string{"backlog"}, GroupBy: "label_id", OrderKey: "sort_order", PageSize: 2, SubIssues: true}
+	base := gen.ListIssuesParams{ActorID: a, ProjectIds: []uuid.UUID{p.id}, ProjectOwn: []bool{false}, StateIds: []uuid.UUID{p.state}, StateGroups: []string{"backlog"}, StateKeys: []string{"backlog"}, GroupBy: "label_id", OrderKey: "sort_order", PageSize: 2, SubIssues: true}
 	v := reflect.ValueOf(&base).Elem()
 	for n := 0; n < v.NumField(); n++ {
 		if f := v.Field(n); f.Kind() == reflect.Slice && f.IsNil() {
@@ -37,11 +37,11 @@ func TestIssueGroupArrayParameters(t *testing.T) {
 			reflect.ValueOf(&null).Elem().Field(n).SetZero()
 			field := reflect.ValueOf(&empty).Elem().Field(n)
 			field.Set(reflect.MakeSlice(field.Type(), 0, 0))
-			left, err := gen.New(pool).GroupIssues(context.Background(), null)
+			left, err := gen.New(pool).ListIssues(context.Background(), null)
 			if err != nil {
 				t.Fatal(err)
 			}
-			right, err := gen.New(pool).GroupIssues(context.Background(), empty)
+			right, err := gen.New(pool).ListIssues(context.Background(), empty)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -58,7 +58,7 @@ func TestIssueGroupArrayParameters(t *testing.T) {
 				return err
 			}
 			in.Query.Filters.Priorities = []domain.Priority{"high"}
-			rows, err := s.Groups(ctx, in)
+			rows, err := s.List(ctx, in)
 			if err != nil {
 				return err
 			}
@@ -75,7 +75,7 @@ func TestIssueGroupArrayParameters(t *testing.T) {
 	t.Run("cancelled", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		if _, err := s.Groups(ctx, in); !errors.Is(err, context.Canceled) {
+		if _, err := s.List(ctx, in); !errors.Is(err, context.Canceled) {
 			t.Fatalf("cancelled error %v", err)
 		}
 	})

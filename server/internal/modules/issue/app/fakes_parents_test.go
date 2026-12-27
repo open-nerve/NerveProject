@@ -53,6 +53,21 @@ func (f *fakeIssues) GetIssues(ctx context.Context, ids []uuid.UUID) ([]domain.I
 	return out, nil
 }
 
+// UnfilteredIssueSummaries logs the read and answers the work items among
+// ids that the fake has (read), as a list shows them, in id order.
+func (f *fakeIssues) UnfilteredIssueSummaries(ctx context.Context, ids []uuid.UUID) ([]domain.IssueSummary, error) {
+	if err := f.log.add(ctx, "UnfilteredIssueSummaries", ids); err != nil {
+		return nil, err
+	}
+	var out []domain.IssueSummary
+	for _, id := range slices.SortedFunc(slices.Values(ids), uuid.UUID.Compare) {
+		if i, found := f.read(id); found {
+			out = append(out, i.IssueSummary)
+		}
+	}
+	return out, nil
+}
+
 // IssueRefRows logs the read and answers what names the work items among
 // ids that the fake has (read), in id order.
 func (f *fakeIssues) IssueRefRows(ctx context.Context, ids []uuid.UUID) ([]app.IssueRefRow, error) {
@@ -71,7 +86,7 @@ func (f *fakeIssues) IssueRefRows(ctx context.Context, ids []uuid.UUID) ([]app.I
 
 // SubIssues logs the read, the parent's and whose sub-items it asks for,
 // anyone's for none, and answers the fake's subItems, whatever is asked.
-func (f *fakeIssues) SubIssues(ctx context.Context, parent uuid.UUID, by *uuid.UUID) ([]domain.Issue, error) {
+func (f *fakeIssues) SubIssues(ctx context.Context, parent uuid.UUID, by *uuid.UUID) ([]domain.IssueSummary, error) {
 	whose := "anyone's"
 	if by != nil {
 		whose = by.String() + "'s"

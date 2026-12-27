@@ -11,8 +11,7 @@ import { useParams } from "react-router";
 // Nerve Imports
 import { Field, FieldError } from "@makeplane/propel/components/field";
 import { Input, InputGroup } from "@makeplane/propel/components/input";
-import { ORGANIZATION_SIZE, ORGANIZATION_SIZE_I18N_LABEL, EUserPermissionsLevel } from "@nerve/constants";
-import { EUserPermissions } from "@nerve/types";
+import { ORGANIZATION_SIZE, ORGANIZATION_SIZE_I18N_LABEL } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
@@ -64,7 +63,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
   // store hooks
   const { updateWorkspace } = useWorkspace();
   const workspace = useRouteWorkspace();
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { t } = useTranslation();
   const refuse = useFormRefusal(FIELDS);
   const nameRule = useWorkspaceNameRule();
@@ -127,7 +126,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
   }, [workspaceID, workspaceName, workspaceSize, workspaceZone, reset]);
   useEffect(() => setImageWorkspace(undefined), [workspaceID]);
 
-  const isAdmin = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.WORKSPACE, workspaceSlug);
+  const canUpdate = can("workspace.update", workspaceSlug);
 
   if (!workspace) return null;
   const logoLabel = t(
@@ -157,10 +156,10 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
         }}
         onClose={() => setImageWorkspace(undefined)}
       />
-      <div ref={formRef} className={cn("flex w-full flex-col gap-y-7", { "opacity-60": !isAdmin })}>
+      <div ref={formRef} className={cn("flex w-full flex-col gap-y-7", { "opacity-60": !canUpdate })}>
         <div className="flex items-center gap-5">
           <div className="flex shrink-0 flex-col gap-1">
-            {isAdmin ? (
+            {canUpdate ? (
               <button
                 type="button"
                 aria-label={logoLabel}
@@ -178,7 +177,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
             <button type="button" onClick={handleCopyUrl} className="text-left text-body-xs-regular tracking-tight">
               {`${window.location.host}/${workspace.slug}`}
             </button>
-            {isAdmin && (
+            {canUpdate && (
               <button
                 type="button"
                 className="text-left text-caption-sm-medium text-accent-primary"
@@ -210,7 +209,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
                         onChange={onChange}
                         ref={ref}
                         placeholder={t("workspace_settings.settings.general.name")}
-                        disabled={!isAdmin}
+                        disabled={!canUpdate}
                       />
                     </InputGroup>
                     {errors.name?.message && (
@@ -240,7 +239,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
                     }
                     buttonClassName="border border-subtle bg-layer-2 !shadow-none !rounded-md"
                     input
-                    disabled={!isAdmin}
+                    disabled={!canUpdate}
                   >
                     {ORGANIZATION_SIZE.map((item) => (
                       <CustomSelect.Option key={item} value={item}>
@@ -277,14 +276,14 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
                 control={control}
                 render={({ field: { value, onChange } }) => (
                   <>
-                    <TimezoneSelect value={value} onChange={onChange} disabled={!isAdmin} />
+                    <TimezoneSelect value={value} onChange={onChange} disabled={!canUpdate} />
                   </>
                 )}
               />
             </div>
           </div>
         </div>
-        {isAdmin && (
+        {canUpdate && (
           <div className="flex items-center justify-between py-2">
             <Button
               variant="primary"
@@ -299,7 +298,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
           </div>
         )}
       </div>
-      {isAdmin && (
+      {can("workspace.delete", workspaceSlug) && (
         <div className="mt-10">
           <DeleteWorkspaceSection workspace={workspace} />
         </div>

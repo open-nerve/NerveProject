@@ -4,19 +4,10 @@
  */
 
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { controlOf } from "@/lib/focus";
 
 /** Where the focus lands in the detail: the control that took the action, or the status's primary action. */
 type Landing = "opener" | "primary";
-
-/**
- * The control an element that took an action gives the focus back to (P4's lesson O4): the element itself; for an item
- * of a menu, which the menu takes away as it closes (and which the pointer's press focuses, never the menu's button),
- * the menu's button, which the menu names (aria-labelledby, Headless UI's).
- */
-function controlOf(element: HTMLElement): HTMLElement | null {
-  const menu = element.closest('[role="menu"]');
-  return menu === null ? element : document.getElementById(menu.getAttribute("aria-labelledby") ?? "");
-}
 
 /**
  * The primary actions the detail's headers draw (data-intake-primary): the wide header's button, the narrow header's

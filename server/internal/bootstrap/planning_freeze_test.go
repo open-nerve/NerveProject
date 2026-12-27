@@ -30,7 +30,7 @@ import (
 // on pool, with the cycles' store cycles, the transactions tx and the clock
 // c.
 func freezeCyclesWith(pool *pgxpool.Pool, cycles planningapp.FreezeStore, tx shared.TxManager, c planningapp.Clock) *planningapp.FreezeCycles {
-	projects := planningProjects{projects: project.Provide(pool, nil).PlanningProjects}
+	projects := newPlanningProjects(project.Provide(pool, nil))
 	return planningapp.NewFreezeCycles(planningapp.FreezeCyclesDeps{Projects: projects, Groups: projects, Cycles: cycles,
 		Stats: planningIssues{stats: issue.Provide(pool, nil).PlanningStats}, Tx: tx, Clock: c})
 }

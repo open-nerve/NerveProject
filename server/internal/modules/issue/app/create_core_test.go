@@ -47,7 +47,7 @@ func (r *coreRows) InsertDescriptionVersion(_ context.Context, v domain.Descript
 	return nil
 }
 func (r *coreRows) GetIssue(_ context.Context, id uuid.UUID) (domain.Issue, bool, error) {
-	return domain.Issue{ID: id, Name: "stored projection"}, true, nil
+	return domain.Issue{IssueSummary: domain.IssueSummary{ID: id, Name: "stored projection"}}, true, nil
 }
 func (r *coreRows) States(context.Context, uuid.UUID) ([]StateRef, error) {
 	return []StateRef{{ID: uuid.MustParse("0199a2b4-0000-7000-8000-0000000000c1"), Name: "Done", Default: true, Group: domain.GroupCompleted}}, nil

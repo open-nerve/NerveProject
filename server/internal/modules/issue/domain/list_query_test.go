@@ -75,7 +75,6 @@ func TestParseListQuery(t *testing.T) {
 		cases := []struct{ field, value string }{
 			{"state_id", "bad"}, {"state_id", "none"}, {"state_id", other.String() + ","}, {"priority", ",high"}, {"priority", "high,,low"}, {"priority", "HIGH"}, {"state_group", "triage"},
 			{"label_id", "me"}, {"cycle_id", "me"}, {"module_id", "me"}, {"cycle_id", other.String() + ",bad"}, {"created_by_id", "none"}, {"mention_id", "none"}, {"subscriber_id", "none"}, {"assignee_id", " me"},
-			{"start_date", "2026-02-30"}, {"start_date", "2026-03-01..2026-02-01"}, {"target_date", ".."}, {"target_date", "2026-01-01,2026-01-02"},
 			{"sub_issue", "1"}, {"archived", ""}, {"cycle_id", "x"}, {"module_id", "x"}, {"link_count", "1"}, {"group_by", "state_name"}, {"order_by", "-sort_order"}, {"order_by", "unknown_count"}, {"order_by", "+created_at"}, {"order_by", ""}, {"relation", "assigned"},
 		}
 		for _, tc := range cases {
@@ -83,12 +82,6 @@ func TestParseListQuery(t *testing.T) {
 				_, err := ParseListQuery(map[string][]string{tc.field: {tc.value}}, ProjectList, actor)
 				assertListProblem(t, err, shared.KindInvalid, tc.field, shared.FieldNotAllowed)
 			})
-		}
-		for _, field := range []string{"start_date", "target_date"} {
-			for _, values := range [][]string{{"none", "none"}, {"none", "2026-01-01"}, {"2026-01-01", "none"}, {""}} {
-				_, err := ParseListQuery(map[string][]string{field: values}, ProjectList, actor)
-				assertListProblem(t, err, shared.KindInvalid, field, shared.FieldNotAllowed)
-			}
 		}
 	})
 	t.Run("member excludes project capabilities", func(t *testing.T) {

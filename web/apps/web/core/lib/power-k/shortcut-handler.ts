@@ -243,10 +243,9 @@ export class ShortcutHandler {
       // Direct action
       command.action(ctx);
     } else if (command.type === "change-page") {
-      // Opens a selection page - open palette and set active page
+      // Opens a selection page - open palette on the command's page
       this.openPalette();
       ctx.setActiveCommand(command);
-      ctx.setActivePage(command.page);
     }
   }
 

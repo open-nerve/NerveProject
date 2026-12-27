@@ -29,8 +29,6 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 const tabOf = (key: ProjectTab): TNavigationItem => ({
   href: `/acme/projects/p-web/${key}`,
   icon: () => null,
-  access: [],
-  shouldRender: true,
   i18n_key: `sidebar.${key}`,
   key,
 });

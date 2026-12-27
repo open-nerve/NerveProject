@@ -28,22 +28,26 @@ type Reactivation struct {
 	AccountActive bool
 }
 
+// ReactivateMemberDeps are ReactivateMember's collaborators.
+type ReactivateMemberDeps struct {
+	Accounts Accounts
+	Members  MemberReactivator
+	Counts   ProjectMembershipCounts
+	Tx       shared.TxManager
+	Clock    Clock
+	Logger   *slog.Logger
+}
+
 // ReactivateMember restores an ended membership, for the server's
 // administrator: `nerve workspaces reactivate-member` (M3 design 3.11, as
 // Plane's reactivate_workspace_member).
 type ReactivateMember struct {
-	accounts Accounts
-	members  MemberReactivator
-	counts   ProjectMembershipCounts
-	tx       shared.TxManager
-	clock    Clock
-	logger   *slog.Logger
+	d ReactivateMemberDeps
 }
 
 // NewReactivateMember returns the use case.
-func NewReactivateMember(accounts Accounts, members MemberReactivator, counts ProjectMembershipCounts, tx shared.TxManager, clock Clock,
-	logger *slog.Logger) *ReactivateMember {
-	return &ReactivateMember{accounts: accounts, members: members, counts: counts, tx: tx, clock: clock, logger: logger}
+func NewReactivateMember(d ReactivateMemberDeps) *ReactivateMember {
+	return &ReactivateMember{d: d}
 }
 
 // Execute makes the membership of the account of email in the workspace
@@ -60,8 +64,8 @@ func NewReactivateMember(accounts Accounts, members MemberReactivator, counts Pr
 func (u *ReactivateMember) Execute(ctx context.Context, slug, email string) (Reactivation, error) {
 	r := Reactivation{Email: shared.NormalizeEmail(email)}
 	var workspaceID, userID uuid.UUID
-	err := u.tx.WithinTx(ctx, func(ctx context.Context) error {
-		state, found, err := shareAccountByEmail(ctx, u.accounts, r.Email)
+	err := u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		state, found, err := shareAccountByEmail(ctx, u.d.Accounts, r.Email)
 		switch {
 		case err != nil:
 			return err
@@ -77,14 +81,14 @@ func (u *ReactivateMember) Execute(ctx context.Context, slug, email string) (Rea
 		if domain.CheckSlug(slug) == domain.SlugInvalid {
 			return domain.ErrSlugNotFound
 		}
-		workspaceID, err = u.members.LockWorkspaceBySlug(ctx, slug)
+		workspaceID, err = u.d.Members.LockWorkspaceBySlug(ctx, slug)
 		switch {
 		case errors.Is(err, ErrNotFound):
 			return domain.ErrSlugNotFound
 		case err != nil:
 			return err
 		}
-		m, found, err := u.members.MemberOf(ctx, workspaceID, userID)
+		m, found, err := u.d.Members.MemberOf(ctx, workspaceID, userID)
 		switch {
 		case err != nil:
 			return err
@@ -95,17 +99,17 @@ func (u *ReactivateMember) Execute(ctx context.Context, slug, email string) (Rea
 		if m.IsActive {
 			return nil
 		}
-		if err := u.members.ReactivateMember(ctx, workspaceID, userID, u.clock.Now()); err != nil {
+		if err := u.d.Members.ReactivateMember(ctx, workspaceID, userID, u.d.Clock.Now()); err != nil {
 			return err
 		}
-		r.EndedProjectMemberships, err = u.counts.CountInactive(ctx, workspaceID, userID)
+		r.EndedProjectMemberships, err = u.d.Counts.CountInactive(ctx, workspaceID, userID)
 		return err
 	})
 	if err != nil {
 		return Reactivation{}, err
 	}
 	if !r.AlreadyActive {
-		u.logger.InfoContext(ctx, "workspace member reactivated", slog.String("workspace_id", workspaceID.String()),
+		u.d.Logger.InfoContext(ctx, "workspace member reactivated", slog.String("workspace_id", workspaceID.String()),
 			slog.String("user_id", userID.String()), slog.String("by", byCLI))
 	}
 	return r, nil

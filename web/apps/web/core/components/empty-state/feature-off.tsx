@@ -8,7 +8,6 @@ import { observer } from "mobx-react";
 import { useNavigate } from "react-router";
 import { useTheme } from "next-themes";
 // nerve imports
-import { EUserPermissions } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 // assets
@@ -66,8 +65,7 @@ export const FeatureOff = observer(function FeatureOff({ workspaceSlug, projectI
   const navigate = useNavigate();
   const { resolvedTheme } = useTheme();
   const { t } = useTranslation();
-  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
-  const role = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
+  const { can } = useUserPermissions();
   const off = TURNED_OFF[feature];
 
   return (
@@ -89,7 +87,7 @@ export const FeatureOff = observer(function FeatureOff({ workspaceSlug, projectI
               variant="primary"
               size="lg"
               onClick={() => navigate(`/${workspaceSlug}/settings/projects/${projectId}/features/${feature}`)}
-              disabled={role !== EUserPermissions.ADMIN}
+              disabled={!can("project.update", workspaceSlug, projectId)}
             >
               {t(off.action)}
             </Button>

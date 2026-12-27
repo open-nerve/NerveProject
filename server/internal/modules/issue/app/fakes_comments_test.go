@@ -17,7 +17,7 @@ type fakeComments struct {
 	reactions   []domain.CommentReaction
 	reactionIDs []uuid.UUID
 	limit       int
-	after       *domain.CommentCursor
+	after       *domain.RowCursor
 }
 
 func (f *fakeComments) InsertComment(ctx context.Context, w app.CommentWrite) error {
@@ -34,7 +34,7 @@ func (f *fakeComments) InsertSubscribers(ctx context.Context, r app.LinkRows) er
 	f.subscribed = &r
 	return nil
 }
-func (f *fakeComments) Comments(ctx context.Context, id uuid.UUID, after *domain.CommentCursor, limit int) ([]domain.Comment, error) {
+func (f *fakeComments) Comments(ctx context.Context, id uuid.UUID, after *domain.RowCursor, limit int) ([]domain.Comment, error) {
 	if err := f.log.add(ctx, "Comments", id); err != nil {
 		return nil, err
 	}

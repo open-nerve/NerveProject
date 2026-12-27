@@ -7,13 +7,14 @@
 import React from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
+import { allows } from "@/lib/permissions";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useTranslation } from "@nerve/i18n";
 import { errorMessageKey } from "@/lib/error-messages";
 // nerve imports
 import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
-import { EIssuesStoreType, EUserPermissions } from "@nerve/types";
+import { EIssuesStoreType } from "@nerve/types";
 // components
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
 // hooks
@@ -40,7 +41,7 @@ export const ArchivedIssueLayoutRoot = observer(function ArchivedIssueLayoutRoot
     workspaceSlug && projectId
       ? permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId)
       : undefined;
-  const allowed = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
+  const allowed = allows("issue.archive", role);
   const { t } = useTranslation();
   const { error } = useSessionSWR(
     allowed ? ["ARCHIVED_ISSUE_FILTERS", workspaceSlug, projectId] : null,

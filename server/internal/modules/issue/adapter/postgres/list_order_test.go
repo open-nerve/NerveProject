@@ -5,14 +5,37 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 )
+
+// Every field the contract orders a list by has its key in the statement: one
+// without would leave a list in the order of its ids, and say nothing.
+func TestEveryOrderHasItsKeyInTheStatement(t *testing.T) {
+	sql, err := os.ReadFile("queries/list_issues.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The two CASEs that make the key, its text and its number: a field's name
+	// is a group's too, elsewhere in the statement.
+	keys := regexp.MustCompile(`(?s)CASE sqlc\.arg\(order_key\)::text\n.*?END AS k_(?:text|num)\b`).FindAllString(string(sql), -1)
+	if len(keys) != 2 {
+		t.Fatalf("list_issues.sql makes its key in %d CASEs, want one for its text and one for its number", len(keys))
+	}
+	for _, order := range apitest.Load(t).Enum(t, "IssueListDisplayFilters", "order_by") {
+		if key := "WHEN '" + domain.ListOrder(order).Field() + "' THEN"; strings.Count(keys[0]+keys[1], key) != 1 {
+			t.Errorf("list_issues.sql has %d keys for the order %q, want one: %s", strings.Count(keys[0]+keys[1], key), order, key)
+		}
+	}
+}
 
 // Consume fixed expected IDs, never derive expected order with a comparator.
 // Astronomical child counts belong to expression probes, not row seeding.
@@ -159,7 +182,7 @@ func TestFlatIssueListOrders(t *testing.T) {
 					}
 					want = slices.DeleteFunc(slices.Clone(want), func(id uuid.UUID) bool { return id == absent })
 					in := app.ListRead{ActorID: actor, Directories: dirs, Query: domain.ListQuery{Order: domain.ListOrder(direction + sc.Order), Limit: 100, Filters: domain.ListFilters{SubIssues: true}}}
-					got, err := s.Flat(context.Background(), in)
+					got, err := s.List(context.Background(), in)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -188,7 +211,7 @@ func TestFlatIssueListCountOrder(t *testing.T) {
 	}
 	for _, order := range []domain.ListOrder{"sub_issues_count", "-sub_issues_count"} {
 		in := app.ListRead{ActorID: a, Directories: app.ListDirectories{Projects: []app.VisibleProject{{ID: p.id}}, States: []app.ListState{{ID: p.state, Group: "backlog", Key: "b"}}}, Query: domain.ListQuery{Order: order, Limit: 100}}
-		got, err := s.Flat(context.Background(), in)
+		got, err := s.List(context.Background(), in)
 		if err != nil {
 			t.Fatal(err)
 		}

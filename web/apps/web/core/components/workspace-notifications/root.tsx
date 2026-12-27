@@ -20,6 +20,7 @@ import { IssuePeekOverviewError } from "@/components/issues/peek-overview/error"
 import { usePeekIssueRead } from "@/components/issues/peek-overview/use-peek-issue-read";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useProjectLabelsRead } from "@/hooks/use-project-labels-read";
 import { useProjectRead } from "@/hooks/use-project-read";
@@ -30,6 +31,7 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useSession } from "@/lib/auth/use-session";
 import { problemMessageKey } from "@/lib/error-messages";
 import { inIntake } from "@/lib/intake/status";
+import { OWN_READ, useOwnRead } from "@/lib/use-own-read";
 // local imports
 import { useNotificationLanding } from "./landing";
 import type { NotificationSelection } from "./page-state";
@@ -97,30 +99,16 @@ const NotificationPreview = observer(function NotificationPreview(props: Preview
   const { workspace, selected } = props;
   const { t } = useTranslation();
   const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
-  const { rootIssueStore: root } = useIssueDetail();
   const { loginId } = useSession();
   const { clearSelection } = useNotificationPageState();
   const refusalToast = useRefusalToast();
   const { notificationId, projectId } = selected;
+  const identity = usePermissionIdentity(workspace.slug, projectId);
   const readable = getProjectRoleByWorkspaceSlugAndProjectId(workspace.slug, projectId) !== undefined;
-  const read = useProjectRead(readable ? undefined : projectId, { revalidateOnMount: false });
-  const { mutate } = read;
-  // whether this preview's own read of the project has answered: what SWR keeps of an earlier preview's is not its own
-  const [answered, setAnswered] = useState(false);
-  useEffect(() => {
-    if (readable) return;
-    let previewing = true;
-    // mutate reads the project anew, never joining an earlier read, and settles once SWR holds its answer
-    void mutate().finally(() => {
-      if (previewing) setAnswered(true);
-    });
-    return () => {
-      previewing = false;
-    };
-  }, [readable, mutate]);
+  const read = useProjectRead(readable ? undefined : projectId, OWN_READ);
+  const { settled } = useOwnRead(read, !readable);
   // this preview's read settled and the caller has no role still: refused, or answered without one
-  const unreadable =
-    !readable && answered && !read.isValidating && (read.error !== undefined || read.data !== undefined);
+  const unreadable = !readable && settled && (read.error !== undefined || read.data !== undefined);
   // whether the preview has said why it cannot show the work item, which it says once
   const said = useRef(false);
 
@@ -134,7 +122,6 @@ const NotificationPreview = observer(function NotificationPreview(props: Preview
   }, [unreadable, read.error, refusalToast, t, clearSelection, notificationId]);
 
   if (!readable) return <PreviewLoading leave={props.leave} />;
-  const identity = root.permissionReads.identity(workspace.id, [projectId]);
   return <NotificationWorkItem key={JSON.stringify([identity, loginId])} {...props} />;
 });
 
@@ -142,20 +129,20 @@ const NotificationPreview = observer(function NotificationPreview(props: Preview
 type Judgement = "peek" | "embed";
 
 /**
- * The selected notification's work item (P5b spec 2.5, R16, R17, R27): until its preview has judged how to show it,
- * the judging (NotificationJudgement); then, one in the intake embeds its intake's detail (IntakeContentRoot, the
- * embed's port: its leave and its close the page's landing's), never setting the peek; any other is peeked at
- * (embedded in the page, scoped to the notification; its close the landing's too). Either way it reads the project's
- * labels, which no project's pages around the preview read, for the work item's labels to show (useProjectLabelsRead,
- * P5b T9). The judgement is held here alone: the judging unmounts as it is made, its read leaving the work item's key,
- * so that nothing judges again (the work item accepted in the embed stays embedded, with its unsent input) and the
- * peek's hook, the key's only one, reads it as on every other page (as the browser reconnects, and by its retry). A
- * new generation, NotificationPreview's key for it, judges anew.
+ * The selected notification's work item (P5b spec 2.5, R16, R17, R27): until its preview has judged how to show it, the
+ * judging (NotificationJudgement); then, one in the intake embeds its intake's detail (IntakeContentRoot, the embed's
+ * port: its leave and its close the page's landing's), never setting the peek; any other is peeked at (embedded in the
+ * page, scoped to the notification; its close the landing's too, and so is the deletion of the work item it shows,
+ * which closes it). Either way it reads the project's labels, which no project's pages around the preview read, for the
+ * work item's labels to show (useProjectLabelsRead, P5b T9). The judgement is held here alone: the judging unmounts as
+ * it is made, its read leaving the work item's key, so that nothing judges again (the work item accepted in the embed
+ * stays embedded, with its unsent input) and the peek's hook, the key's only one, reads it as on every other page (as
+ * the browser reconnects, and by its retry). A new generation, NotificationPreview's key for it, judges anew.
  */
 const NotificationWorkItem = observer(function NotificationWorkItem(props: PreviewProps) {
   const { workspace, selected, leave } = props;
   const { notificationId, issueId, projectId } = selected;
-  const { setPeekIssue } = useIssueDetail();
+  const { peekIssue, setPeekIssue, rootIssueStore: root } = useIssueDetail();
   const region = useRef<HTMLElement>(null);
   const [judged, setJudged] = useState<Judgement>();
   const leavePreview = useLeave();
@@ -163,6 +150,13 @@ const NotificationWorkItem = observer(function NotificationWorkItem(props: Previ
   useEffect(() => {
     if (judged === "peek") setPeekIssue({ workspaceSlug: workspace.slug, projectId, issueId });
   }, [judged, workspace.slug, projectId, issueId, setPeekIssue]);
+  // the work item last peeked at here: the notification's, or one opened from it
+  const peeked = useRef<string>(undefined);
+  useEffect(() => {
+    if (judged !== "peek") return;
+    if (peekIssue) peeked.current = peekIssue.issueId;
+    else if (peeked.current !== undefined && root.issues.isGone(peeked.current)) leave();
+  }, [judged, peekIssue, root, leave]);
 
   if (judged === "embed")
     return (
@@ -202,24 +196,8 @@ const NotificationJudgement = observer(function NotificationJudgement(
   const { issueId, projectId } = selected;
   const { rootIssueStore: root } = useIssueDetail();
   const { fetch } = useIssueOperations(workspace.slug, projectId, issueId);
-  const read = usePeekIssueRead({ workspaceSlug: workspace.slug, projectId, issueId }, fetch, {
-    revalidateOnMount: false,
-    revalidateOnReconnect: false,
-  });
-  const { mutate } = read;
-  // whether this judging's own read has answered
-  const [answered, setAnswered] = useState(false);
-  useEffect(() => {
-    let judging = true;
-    void mutate().finally(() => {
-      if (judging) setAnswered(true);
-    });
-    return () => {
-      judging = false;
-    };
-  }, [mutate]);
-  // its read settled: answered, the key no longer validating
-  const settled = answered && !read.isValidating;
+  const read = usePeekIssueRead({ workspaceSlug: workspace.slug, projectId, issueId }, fetch, OWN_READ);
+  const { settled } = useOwnRead(read);
   const failure = settled && !(read.error instanceof SessionChangedError) ? read.error : undefined;
   const judgement =
     settled && failure === undefined
@@ -236,7 +214,7 @@ const NotificationJudgement = observer(function NotificationJudgement(
       <IssuePeekOverviewError
         removeRoutePeekId={leave}
         error={failure}
-        retry={() => mutate()}
+        retry={() => read.mutate()}
         workspaceSlug={workspace.slug}
         projectId={projectId}
         issueId={issueId}

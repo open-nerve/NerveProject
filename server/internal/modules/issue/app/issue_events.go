@@ -22,6 +22,13 @@ func (s stamp) event(kind string, changes []shared.Change) shared.Event {
 // joins, in id order (M6 P3a spec 2.4), then the members its description
 // mentions (mentionChanges).
 func createdChanges(row IssueRow, c checked, accounts []domain.Assignee) []shared.Change {
+	parent, completed := shared.Change{Field: "parent"}, shared.Change{Field: "completed_at"}
+	if c.parentName != nil {
+		parent.New, parent.NewID = &c.parentName.Identifier, &c.parentName.ID
+	}
+	if row.CompletedAt != nil {
+		completed.New = eventPtr(row.CompletedAt.UTC().Format(time.RFC3339Nano))
+	}
 	changes := []shared.Change{
 		{Field: "name", New: eventPtr(row.Name)},
 		{Field: "description", New: eventPtr(row.DescriptionHTML)},
@@ -29,16 +36,10 @@ func createdChanges(row IssueRow, c checked, accounts []domain.Assignee) []share
 		{Field: "priority", New: eventPtr(string(row.Priority))},
 		{Field: "start_date", New: eventDate(row.StartDate)},
 		{Field: "target_date", New: eventDate(row.TargetDate)},
-		{Field: "parent"},
+		parent,
 		{Field: "sort_order", New: eventPtr(eventFloat(row.SortOrder))},
 		{Field: "sequence_id", New: eventPtr(strconv.Itoa(row.SequenceID))},
-		{Field: "completed_at"},
-	}
-	if c.parentName != nil {
-		changes[6].New, changes[6].NewID = &c.parentName.Identifier, &c.parentName.ID
-	}
-	if row.CompletedAt != nil {
-		changes[9].New = eventPtr(row.CompletedAt.UTC().Format(time.RFC3339Nano))
+		completed,
 	}
 	for _, a := range accounts {
 		changes = append(changes, shared.Change{Field: "assignees", New: eventPtr(a.DisplayName), NewID: eventPtr(a.ID)})

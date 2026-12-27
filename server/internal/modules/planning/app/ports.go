@@ -1,3 +1,5 @@
+// Package app holds the planning module's use cases and the ports they need
+// (M6 design 6).
 package app
 
 import (
@@ -25,8 +27,8 @@ type ProjectFacts struct {
 // waits for a write's and a deletion's lock and they for it. found is false
 // for a project that is not there or is deleted, also one deleted while the
 // lock waited. And its members' roles (RoleReader), and its states' groups
-// (StateGroupReader). project.Provide's PlanningProjects is it, converted
-// (bootstrap).
+// (StateGroupReader). project.Provide's Projects, Members and Catalogs
+// are it, converted (bootstrap).
 type Projects interface {
 	FactsReader
 	Lock(ctx context.Context, id uuid.UUID) (f ProjectFacts, found bool, err error)

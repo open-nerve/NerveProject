@@ -3,29 +3,22 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { useRef } from "react";
 import { observer } from "mobx-react";
 // nerve imports
-import type { EditorRefApi } from "@nerve/editor";
 import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
-import { EUserPermissions } from "@nerve/types";
 // components
-import { DescriptionInput, type DescriptionInputHandle } from "@/components/editor/rich-text/description-input";
-import { descriptionSaves } from "@/components/issues/issue-detail/description-saves";
-import { IssueDescriptionVersions } from "@/components/issues/issue-detail/description-versions";
 import { IssueActivity } from "@/components/issues/issue-detail/issue-activity";
-import { IssueReaction } from "@/components/issues/issue-detail/reactions";
+import { IssueBody } from "@/components/issues/issue-detail/issue-body";
 import { useIssueOperations } from "@/components/issues/issue-detail/use-issue-operations";
 import { DetailResourceError } from "@/components/issues/issue-detail-widgets/resource-error";
-import { IssueTitleInput } from "@/components/issues/title-input";
 // hooks
-import { useIssueImages } from "@/hooks/editor/use-issue-images";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useUser, useUserPermissions } from "@/hooks/store/user";
 // lib
 import { intakeEditableBy } from "@/lib/intake/status";
+import { isGuest } from "@/lib/permissions";
 // local imports
 import { IntakeIssueContentProperties } from "./issue-properties";
 import { IntakeWidgets } from "./widgets";
@@ -52,14 +45,11 @@ type Props = {
 export const IntakeDetail = observer(function IntakeDetail(props: Props) {
   const { workspaceSlug, projectId, issueId, setTitleStatus, setDescriptionStatus } = props;
   const { t } = useTranslation();
-  const editorRef = useRef<EditorRefApi>(null);
-  const descriptionInputRef = useRef<DescriptionInputHandle>(null);
   const { rootIssueStore: root, issue: detail } = useIssueDetail();
   const { data: currentUser } = useUser();
   const { getProjectById } = useProject();
   const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   const issueOperations = useIssueOperations(workspaceSlug, projectId, issueId);
-  const { images } = useIssueImages(workspaceSlug, projectId, issueId);
 
   const issue = detail.getIssueDetailById(issueId);
   if (!issue) {
@@ -85,48 +75,17 @@ export const IntakeDetail = observer(function IntakeDetail(props: Props) {
   return (
     <>
       <div className="space-y-4 pb-4">
-        <IssueTitleInput
+        <IssueBody
           workspaceSlug={workspaceSlug}
           projectId={projectId}
-          issueId={issueId}
-          setIsSubmitting={setTitleStatus}
+          issue={issue}
           issueOperations={issueOperations}
-          disabled={!editable}
-          value={issue.name}
+          editable={editable}
+          reactable={!archived}
+          setTitleStatus={setTitleStatus}
+          setDescriptionStatus={setDescriptionStatus}
+          descriptionClassName="-ml-3 border-none"
         />
-        <DescriptionInput
-          autosaveRef={descriptionInputRef}
-          images={images}
-          {...descriptionSaves(issueOperations, workspaceSlug, projectId, issueId)}
-          issueSequenceId={issue.sequence_id}
-          containerClassName="-ml-3 border-none"
-          disabled={!editable}
-          editorRef={editorRef}
-          entityId={issueId}
-          initialValue={issue.description_html}
-          key={issueId}
-          projectId={projectId}
-          setIsSubmitting={setDescriptionStatus}
-          workspaceSlug={workspaceSlug}
-        />
-        <div className="flex items-center justify-between gap-2">
-          {currentUser && (
-            <IssueReaction
-              workspaceSlug={workspaceSlug}
-              projectId={projectId}
-              issueId={issueId}
-              currentUser={currentUser}
-              disabled={archived}
-            />
-          )}
-          <IssueDescriptionVersions
-            workspaceSlug={workspaceSlug}
-            projectId={projectId}
-            issueId={issueId}
-            restoreDescription={(confirm) => descriptionInputRef.current!.restore(confirm)}
-            isRestoreDisabled={!editable}
-          />
-        </div>
       </div>
       <div className="py-4">
         <IntakeIssueContentProperties
@@ -134,7 +93,7 @@ export const IntakeDetail = observer(function IntakeDetail(props: Props) {
           projectId={projectId}
           issueId={issueId}
           issueOperations={issueOperations}
-          isEditable={editable && role !== EUserPermissions.GUEST}
+          isEditable={editable && !isGuest(role)}
         />
       </div>
       <div className="py-4">

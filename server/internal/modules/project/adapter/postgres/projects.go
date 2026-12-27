@@ -58,20 +58,6 @@ func (s *Store) IdentifierTaken(ctx context.Context, workspaceID uuid.UUID, iden
 	return inUse, nil
 }
 
-// ProjectWorkspace is the workspace of the undeleted project id, archived
-// or not, read without a lock; found is false when there is none
-// (app.ProjectFinder).
-func (s *Store) ProjectWorkspace(ctx context.Context, id uuid.UUID) (workspaceID uuid.UUID, found bool, err error) {
-	workspaceID, err = s.queries(ctx).ProjectWorkspace(ctx, id)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		return uuid.UUID{}, false, nil
-	case err != nil:
-		return uuid.UUID{}, false, fmt.Errorf("find project %s: %w", id, err)
-	}
-	return workspaceID, true, nil
-}
-
 // GetProject returns the undeleted project id, archived or not, as userID
 // sees it: his role and his place in his sidebar while his membership is
 // active, and the active members' accounts. found is false when there is no

@@ -268,7 +268,7 @@ M8 是 v0 的最后一个 M（[总体设计 §9.2](../v0-design.md#92-各里程�
 ### 6.2 订阅者与任务
 
 - `webhook_enqueue_deliveries`（§3.3）与 `webhook_forget_deleted_workspace`（§4.3），注册在现有订阅者之后。
-- 任务：`webhook.drain`（`webhook` 队列，P2d 取代 P2c 的 `webhook.deliver`、`webhook.ping`）；`webhook.relink`、`cleanup.expire_logs`（`periodic`）。都登记 `EnqueuedKinds` 并各有 worker、显式 `Timeout`。
+- 任务：`webhook.drain`（`webhook` 队列，P2d 取代 P2c 的 `webhook.deliver`、`webhook.ping`）；`webhook.relink`、`cleanup.expire_logs`（`periodic`）。都各有 worker、显式 `Timeout`。
 
 ### 6.3 端口
 

@@ -11,14 +11,12 @@
 // of a project (ProjectAccess, ProjectAccessMany) and of the projects an
 // account is a member of (MemberProjectAccess), the workspace module its
 // count of an account's ended project memberships
-// (ProjectMembershipCounts), the issue module the project's lock, numbers
-// and catalogs (IssueProjects), and the notification module the names of a
-// work item's project and state (NotificationNames) and the identifiers of
-// the projects of the work items a page of notifications names
-// (NotificationIdentifiers), and the navigation module a project's facts
-// and its lock (NavigationProjects) and the projects favorites name
-// (NavigationTargets). Its WebhookRenderer renders a project for a
-// webhook's delivery, as the webhook's owner reads it.
+// (ProjectMembershipCounts), every module that names a project the reads and
+// the locks of it by its id (Projects) and its members, catalogs and
+// directory (module_projects.go), the notification module the names of a work
+// item's state (NotificationStates), and the navigation module the projects
+// favorites name (NavigationTargets). Its WebhookRenderer renders a project
+// for a webhook's delivery, as the webhook's owner reads it.
 package project
 
 import (
@@ -28,7 +26,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/http"
@@ -122,137 +119,19 @@ type ProjectMembershipCounts interface {
 	CountInactive(ctx context.Context, workspaceID, userID uuid.UUID) (int, error)
 }
 
-// IssueProjects is what the issue module asks of a project (M4 design
-// 6.5): its gate (ProjectGate's Find, Lock and LockMany), its work items'
-// numbers (Sequences), and its states', labels' and members' catalogs
-// (StateCatalog, LabelCatalog, ProjectMembers), for its writes; a
-// workspace's projects' identifiers (ProjectIdentifiers), for a read by
-// identifier; ordinary and historical memberships; and complete
-// state and label catalogs for lists. Each reads, or locks, in the transaction
-// ctx carries. Write catalogs are read under the project's lock, which every
-// write of a state, a label or a membership holds too, so they stay as
-// read until the write commits (M4 design 3.5).
-type IssueProjects interface {
-	// AssetProject reads the undeleted project id, archived or not, in one
-	// statement and without a lock of its own: whether it is archived and
-	// whether its intake is turned on (M7 P2c spec 2.4). The asset path
-	// reads it under the project's lock it already holds. found is false
-	// when there is none.
-	AssetProject(ctx context.Context, id uuid.UUID) (p AssetProject, found bool, err error)
-	// DeletedIssueProjects reads real deletion times without locking; absent IDs are omitted.
-	DeletedIssueProjects(context.Context, []uuid.UUID) (map[uuid.UUID]time.Time, error)
-	// AllUndeletedIssueProjectIDs is the complete retention directory, in id order.
-	AllUndeletedIssueProjectIDs(context.Context) ([]uuid.UUID, error)
-	// UndeletedIssueProjectIDs includes archived projects and ignores caller membership.
-	UndeletedIssueProjectIDs(context.Context, uuid.UUID) ([]uuid.UUID, error)
-	// ShareIssueProjects locks the undeleted rows once, ascending, FOR SHARE.
-	ShareIssueProjects(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
-	// VisibleIssueProjects reads active, undeleted memberships in undeleted,
-	// unarchived projects, using the project role for guest scope.
-	VisibleIssueProjects(ctx context.Context, workspaceID, actorID uuid.UUID) ([]VisibleIssueProject, error)
-	// IntakeIssueProjects reads which of the projects ids are undeleted,
-	// unarchived and have their intake turned on, in id order, without
-	// reading any membership (M7 P2b spec 2.6).
-	IntakeIssueProjects(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
-	// IssueListStates reads complete undeleted non-triage state catalogs.
-	IssueListStates(ctx context.Context, projectIDs []uuid.UUID) ([]IssueState, error)
-	// IssueListLabels reads complete undeleted label catalogs.
-	IssueListLabels(ctx context.Context, projectIDs []uuid.UUID) ([]IssueLabel, error)
-	// HistoricalIssueProjects reads active memberships, including deleted or archived projects.
-	HistoricalIssueProjects(ctx context.Context, workspaceID, actorID uuid.UUID) ([]HistoricalIssueProject, error)
-	// IssueMentionMembers reads active candidates and their effective guest scope.
-	IssueMentionMembers(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID) ([]IssueMemberVisibility, error)
-	// ProjectWorkspace is the workspace of the undeleted project id,
-	// archived or not, read without a lock; found is false when there is
-	// none.
-	ProjectWorkspace(ctx context.Context, id uuid.UUID) (workspaceID uuid.UUID, found bool, err error)
-	// LockIssueProject locks the undeleted project id FOR NO KEY UPDATE,
-	// its workspace not locked, and answers it; found is false when there
-	// is none, also when it was deleted while the lock waited.
-	LockIssueProject(ctx context.Context, id uuid.UUID) (p IssueProject, found bool, err error)
-	// LockIssueProjects locks the undeleted projects among ids so, in one
-	// statement, in id order, and answers them by id; one deleted while
-	// the lock waited is not among them.
-	LockIssueProjects(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]IssueProject, error)
-	// NextIssueSequence takes the project's next work-item number.
-	NextIssueSequence(ctx context.Context, id uuid.UUID) (int, error)
-	// IssueStates reads the project's undeleted states, its triage state
-	// too, in id order.
-	IssueStates(ctx context.Context, projectID uuid.UUID) ([]IssueState, error)
-	// IssueLabels reads those of ids that are the project's undeleted
-	// labels, in id order.
-	IssueLabels(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID) ([]IssueLabel, error)
-	// ActiveRoles reads the project roles of those of the accounts ids
-	// that are its active members, by account.
-	ActiveRoles(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]shared.Role, error)
-	// ProjectIdentifiers reads the workspace's undeleted projects, archived
-	// or not, each with its identifier, in id order, without a lock.
-	ProjectIdentifiers(ctx context.Context, workspaceID uuid.UUID) ([]IssueProjectIdentifier, error)
-}
-
-// PlanningProjects is what the planning module asks of a project (M6 P1
-// spec 2.1): its facts without a lock, for a read and a write's checks
-// before its lock; the same facts under the project's FOR NO KEY UPDATE,
-// the first lock of a planning write (M6 design 6); and under its FOR
-// SHARE, the lock of a change of one's own display settings on a cycle's or
-// a module's page (M6 P3b spec R6). found is false for a project that is
-// not there or is deleted, also one deleted while the lock waited. And the
-// active project roles of accounts, which a module's lead and members are
-// held to (M6 P2 spec R5), the read IssueProjects answers a work item's
-// assignees with; and the project's states, whose groups a cycle's or a
-// module's progress counts its work items by (M6 P4 spec R2), the read
-// IssueProjects answers a work item's states with.
-type PlanningProjects interface {
-	PlanningFacts(ctx context.Context, id uuid.UUID) (f PlanningFacts, found bool, err error)
-	LockPlanning(ctx context.Context, id uuid.UUID) (f PlanningFacts, found bool, err error)
-	SharePlanning(ctx context.Context, id uuid.UUID) (f PlanningFacts, found bool, err error)
-	// ActiveRoles reads the project roles of those of the accounts ids
-	// that are its active members, by account.
-	ActiveRoles(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]shared.Role, error)
-	// IssueStates reads the project's undeleted states, its triage state
-	// too, in id order.
-	IssueStates(ctx context.Context, projectID uuid.UUID) ([]IssueState, error)
-}
-
-// PlanningFacts is the value PlanningProjects hands over: bootstrap converts
-// it into planning's.
-type PlanningFacts = app.PlanningFacts
-
-// NavigationProjects is what the navigation module asks of a project (M7
-// P3b spec 2.1, 2.6): its facts without a lock, for a read and a view
-// write's checks before its locks; and the same facts under the project's
-// FOR SHARE, the project's lock of a view's write, which the write takes
-// after its workspace's FOR SHARE. found is false for a project that is not
-// there or is deleted, also one deleted while the lock waited; an archived
-// project is found.
-type NavigationProjects interface {
-	NavigationFacts(ctx context.Context, id uuid.UUID) (f NavigationFacts, found bool, err error)
-	ShareNavigation(ctx context.Context, id uuid.UUID) (f NavigationFacts, found bool, err error)
-}
-
-// NavigationFacts is the value NavigationProjects hands over: bootstrap
-// converts it into navigation's.
-type NavigationFacts = app.NavigationFacts
-
-// IssueProject, IssueState, IssueLabel, IssueProjectIdentifier and
-// AssetProject are the values IssueProjects hands over: bootstrap converts
-// them into issue's (M4 design 6.5).
-type (
-	AssetProject           = app.AssetProject
-	HistoricalIssueProject = app.HistoricalIssueProject
-	VisibleIssueProject    = app.VisibleIssueProject
-	IssueMemberVisibility  = app.IssueMemberVisibility
-	IssueProject           = app.IssueProject
-	IssueState             = app.IssueState
-	IssueLabel             = app.IssueLabel
-	IssueProjectIdentifier = app.IssueProjectIdentifier
-)
-
 // Provided are the adapters project offers the other modules. They depend
 // on the pool alone, so bootstrap builds them before any module (M3 design
 // 6.6, step 2).
 type Provided struct {
-	ImageReferences         ImageReferences
+	// Projects, Members, Catalogs, Directory and IssueNumbers are what the
+	// other modules' reads and writes under a project ask of it, by role
+	// (module_projects.go).
+	Projects                Projects
+	Members                 Members
+	Catalogs                Catalogs
+	Directory               Directory
+	IssueNumbers            IssueNumbers
+	ImageReferences         purge.Referrer
 	AssetParents            AssetParents
 	Purger                  *purge.Purger
 	ArchivePolicies         ArchivePolicies
@@ -260,29 +139,18 @@ type Provided struct {
 	ProjectAccessMany       ProjectAccessMany
 	MemberProjectAccess     MemberProjectAccess
 	ProjectMembershipCounts ProjectMembershipCounts
-	IssueProjects           IssueProjects
-	PlanningProjects        PlanningProjects
-	NavigationProjects      NavigationProjects
 	NavigationTargets       NavigationTargets
-	NotificationNames       NotificationNames
-	NotificationIdentifiers NotificationIdentifiers
+	NotificationStates      NotificationStates
 }
 
 // Provide builds project's adapters for the other modules.
-func Provide(pool *pgxpool.Pool, protected []postgres.ProtectedReference) Provided {
-	store := postgresadapter.NewPurgeStore(pool, protected)
+func Provide(pool *pgxpool.Pool, protected []purge.Reference) Provided {
+	store := postgresadapter.New(pool)
 	return Provided{
-		ImageReferences: ImageReferences{rows: store},
-		Purger: purge.New([]purge.Step{
-			{Table: "project_user_properties", Delete: store.PurgeProjectUserProperties},
-			{Table: "project_members", Delete: store.PurgeProjectMembers},
-			{Table: "labels", Delete: store.PurgeLabels},
-			{Table: "states", Protected: true, Delete: store.PurgeStates},
-			{Table: "projects", Protected: true, Delete: store.PurgeProjects},
-		}),
-		AssetParents: store, ArchivePolicies: store, ProjectAccess: store, ProjectAccessMany: store, MemberProjectAccess: store,
-		ProjectMembershipCounts: store, IssueProjects: store, PlanningProjects: store, NavigationProjects: store, NotificationNames: store,
-		NotificationIdentifiers: store, NavigationTargets: store,
+		Projects: store, Members: store, Catalogs: store, Directory: store, IssueNumbers: store,
+		ImageReferences: store.ImageReferences(), AssetParents: store, Purger: store.Purger(protected), ArchivePolicies: store,
+		ProjectAccess: store, ProjectAccessMany: store, MemberProjectAccess: store, ProjectMembershipCounts: store,
+		NavigationTargets: store, NotificationStates: store,
 	}
 }
 
@@ -306,7 +174,7 @@ type Deps struct {
 	Clock      app.Clock
 	Authorizer shared.Authorizer
 	// Workspaces is workspace's WorkspaceDirectory, converted
-	// (bootstrap/ports.go).
+	// (bootstrap/workspace_ports.go).
 	Workspaces app.WorkspaceDirectory
 	// Members is workspace's WorkspaceMembers (workspace.Provide).
 	Members app.WorkspaceMembers
@@ -341,9 +209,9 @@ func New(d Deps) *Module {
 		UpdateProject:       app.NewUpdateProject(app.UpdateProjectDeps{Projects: store, Locks: locks, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller, Gate: d.ImageGate, Bindings: d.ImageBindings, Images: d.Images, Events: d.Events}),
 		ArchiveProject:      app.NewArchiveProject(app.ArchiveProjectDeps{Projects: store, Locks: locks, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller, Images: d.Images, Events: d.Events}),
 		UnarchiveProject:    app.NewUnarchiveProject(app.ArchiveProjectDeps{Projects: store, Locks: locks, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller, Images: d.Images, Events: d.Events}),
-		DeleteProject:       app.NewDeleteProject(store, d.Events, locks, d.Tx, d.Clock),
+		DeleteProject:       app.NewDeleteProject(app.DeleteProjectDeps{Projects: store, Events: d.Events, Locks: locks, Tx: d.Tx, Clock: d.Clock}),
 		GetPreferences:      app.NewGetProjectPreferences(store, d.Authorizer),
-		UpdatePreferences:   app.NewUpdateProjectPreferences(store, locks, d.Tx, d.Clock, d.ListSettings),
+		UpdatePreferences:   app.NewUpdateProjectPreferences(app.UpdatePreferencesDeps{Preferences: store, Locks: locks, Tx: d.Tx, Clock: d.Clock, Settings: d.ListSettings}),
 		ListMembers:         app.NewListProjectMembers(store, d.Authorizer),
 		AddMembers:          app.NewAddProjectMembers(app.AddMembersDeps{Locks: locks, Projects: store, Tx: d.Tx, Clock: d.Clock}),
 		JoinProject:         app.NewJoinProject(app.JoinProjectDeps{Projects: store, Locks: locks, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller, Images: d.Images}),
@@ -353,14 +221,14 @@ func New(d Deps) *Module {
 		ListStates:          app.NewListStates(store, d.Authorizer),
 		CreateState:         app.NewCreateState(locks, store, d.Tx, d.Clock),
 		UpdateState:         app.NewUpdateState(locks, store, d.Tx, d.Clock),
-		DeleteState:         app.NewDeleteState(locks, store, d.Issues, d.Tx, d.Clock),
+		DeleteState:         app.NewDeleteState(app.DeleteStateDeps{Locks: locks, States: store, Issues: d.Issues, Tx: d.Tx, Clock: d.Clock}),
 		MarkDefaultState:    app.NewMarkDefaultState(locks, store, d.Tx, d.Clock),
 		ListWorkspaceStates: app.NewListWorkspaceStates(d.Workspaces, store, d.Authorizer),
 		ListWorkspaceLabels: app.NewListWorkspaceLabels(d.Workspaces, store, d.Authorizer),
 		ListLabels:          app.NewListLabels(store, d.Authorizer),
 		CreateLabel:         app.NewCreateLabel(locks, store, d.Tx, d.Clock),
 		UpdateLabel:         app.NewUpdateLabel(locks, store, d.Tx, d.Clock),
-		DeleteLabel:         app.NewDeleteLabel(locks, store, d.Issues, d.Tx, d.Clock),
+		DeleteLabel:         app.NewDeleteLabel(app.DeleteLabelDeps{Locks: locks, Labels: store, Issues: d.Issues, Tx: d.Tx, Clock: d.Clock}),
 	}}
 }
 

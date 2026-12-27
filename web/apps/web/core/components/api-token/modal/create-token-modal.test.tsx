@@ -3,30 +3,28 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { isValidElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiTokenCreate, ApiTokenCreated } from "@nerve/api-client";
 import { heldChange, lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
-import { emptyShown, shown } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
 import { CreateApiTokenModal } from "./create-token-modal";
 
 // What the dialog that creates an API token does once nerve has settled the creation (M2 design 7.7, M3 design 7.1):
-// the dialog renders on the server with stand-ins for its modal (fake-controls.ts, which keeps what it shows) and its
-// form; the test submits a token as the form would, with the form's way of saying nerve's refusal, and nerve answers
-// the creation when the test says. Its session is fake-tab.ts's.
+// the dialog renders on the server with stand-ins for its modal (fake-controls.ts) and its form; the test submits a
+// token as the form would, with the form's way of saying nerve's refusal, and nerve answers the creation when the test
+// says. Its session is fake-tab.ts's.
 
 /** The form's submit, as the dialog gives it. */
 type Submit = (data: ApiTokenCreate, refused: (error: unknown) => void) => Promise<void>;
 
-const tokens = vi.hoisted(() => ({ createToken: vi.fn(), csvDownload: vi.fn() }));
+const tokens = vi.hoisted(() => ({ createToken: vi.fn(), csvDownload: vi.fn(), form: vi.fn() }));
 vi.mock("@/hooks/store/user", () => ({ useApiTokens: () => ({ createToken: tokens.createToken }) }));
 vi.mock("@nerve/utils", async (original) => ({
   ...(await original<typeof import("@nerve/utils")>()),
   csvDownload: tokens.csvDownload,
 }));
-vi.mock("./form", () => ({ CreateApiTokenForm: () => null }));
+vi.mock("./form", () => ({ CreateApiTokenForm: tokens.form }));
 vi.mock("./generated-token-details", () => ({ GeneratedTokenDetails: () => null }));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
@@ -48,11 +46,14 @@ const refused = vi.fn();
 
 /** Renders the dialog, and submits data as its form would; settles once the dialog has followed the creation. */
 function submitted(): Promise<void> {
-  emptyShown();
+  let submit: Submit | undefined;
+  tokens.form.mockImplementation(({ onSubmit }: { onSubmit: Submit }) => {
+    submit = onSubmit;
+    return null;
+  });
   renderToStaticMarkup(<CreateApiTokenModal isOpen onClose={() => undefined} />);
-  const form = shown.modals.at(-1)?.children;
-  if (!isValidElement<{ onSubmit: Submit }>(form)) throw new Error("the dialog showed no form");
-  return form.props.onSubmit(data, refused);
+  if (!submit) throw new Error("the dialog showed no form");
+  return submit(data, refused);
 }
 
 beforeEach(() => {

@@ -6,7 +6,6 @@ import (
 	"testing"
 	"uuid"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -93,7 +92,7 @@ func TestARecordingFailsWithItsWritesError(t *testing.T) {
 // she does not read, the workspace's admin who is none of its members, and its work items; a target not there or
 // deleted; one of a workspace she is no member of, never workspace.not_found.
 func TestRecordingARecentVisitSheSees(t *testing.T) {
-	ownOnly := func(r *recents) { r.grants[acme] = []app.ProjectGrant{{ProjectID: web, OwnOnly: true}} }
+	ownOnly := func(r *recents) { r.grants[acme] = []shared.ProjectGrant{{ProjectID: web, OwnOnly: true}} }
 	for _, tt := range []struct {
 		name    string
 		kind    domain.RecentVisitKind
@@ -114,14 +113,14 @@ func TestRecordingARecentVisitSheSees(t *testing.T) {
 			r.decide = func(shared.Action, shared.Target, bool) (shared.Grant, error) { return workspaceAdmin, nil }
 		}, domain.ErrProjectNotFound},
 		{"a work item of a project she no longer reads", domain.RecentVisitIssue, toil, func(r *recents) {
-			r.grants[acme] = []app.ProjectGrant{{ProjectID: web}}
+			r.grants[acme] = []shared.ProjectGrant{{ProjectID: web}}
 		}, domain.ErrIssueNotFound},
 		{"a work item not there", domain.RecentVisitIssue, uuid.NewV7(), nil, domain.ErrIssueNotFound},
 		{"a project not there", domain.RecentVisitProject, uuid.NewV7(), nil, domain.ErrProjectNotFound},
 		{"a deleted work item", domain.RecentVisitIssue, task, func(r *recents) { delete(r.issues, task) }, domain.ErrIssueNotFound},
 		{"a deleted project", domain.RecentVisitProject, ops, func(r *recents) {
 			delete(r.projectTargets, ops)
-			r.grants[acme] = []app.ProjectGrant{{ProjectID: web}}
+			r.grants[acme] = []shared.ProjectGrant{{ProjectID: web}}
 		}, domain.ErrProjectNotFound},
 		{"a work item of a workspace she is no member of", domain.RecentVisitIssue, far, nil, domain.ErrIssueNotFound},
 		{"a project of a workspace she is no member of", domain.RecentVisitProject, site, nil, domain.ErrProjectNotFound},

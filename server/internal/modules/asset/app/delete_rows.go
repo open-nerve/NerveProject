@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 	"uuid"
 
@@ -21,7 +22,7 @@ type DeleteScopeDeps struct {
 type DeleteScope struct{ d DeleteScopeDeps }
 
 func NewDeleteScope(d DeleteScopeDeps) *DeleteScope { return &DeleteScope{d: d} }
-func (u *DeleteScope) Execute(ctx context.Context, kind domain.ScopeKind, id uuid.UUID, stamp DeletionStamp, cursor SweepCursor) (SweepResult, error) {
+func (u *DeleteScope) Execute(ctx context.Context, kind domain.ScopeKind, id uuid.UUID, stamp domain.DeletionStamp, cursor SweepCursor) (SweepResult, error) {
 	result := SweepResult{Cursor: cursor}
 	if (kind != domain.ScopeProject && kind != domain.ScopeWorkspace) || id == uuid.Nil() || stamp.At.IsZero() || (stamp.By != nil && *stamp.By == uuid.Nil()) || u.d.Batch < 1 || u.d.Batch > 1000 || u.d.Budget <= 0 {
 		return result, domain.ErrInvalidAsset
@@ -69,8 +70,8 @@ func (u *DeleteScope) Execute(ctx context.Context, kind domain.ScopeKind, id uui
 				return err
 			}
 			for _, a := range held {
-				inScope := (kind == domain.ScopeProject && a.Placement.ProjectID == id) || (kind == domain.ScopeWorkspace && a.Placement.WorkspaceID == id)
-				if !inScope || !markDeleted(&a, stamp) {
+				inScope := slices.Contains(a.Placement.Parents(), domain.ParentKey{Kind: kind, ID: id})
+				if !inScope || !a.MarkDeleted(stamp) {
 					continue
 				}
 				if _, err := u.d.Writer.SaveAsset(ctx, a); err != nil {

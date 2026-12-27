@@ -100,7 +100,10 @@ func (a FanoutArgs) event() shared.Event {
 // of all its jobs (app.Fanouts, M7 P1b spec R12).
 type Fanouts struct{ inserter Inserter }
 
-func NewFanouts(i Inserter) *Fanouts { return &Fanouts{inserter: i} }
+func NewFanouts(i Inserter) *Fanouts {
+	i.Enqueues(FanoutArgs{})
+	return &Fanouts{inserter: i}
+}
 
 // Enqueue inserts a job for each event, in their order, at once, each with
 // its args' InsertOpts; none for none, which River's batch insert would

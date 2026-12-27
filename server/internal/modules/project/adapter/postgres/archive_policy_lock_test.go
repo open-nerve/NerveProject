@@ -36,7 +36,7 @@ func TestArchivePoliciesLockedAfterWait(t *testing.T) {
 			go func() {
 				done <- postgres.NewTxManager(pool, 10*time.Second).WithinTx(context.Background(), func(ctx context.Context) error {
 					if many {
-						locked, err := s.LockIssueProjects(ctx, []uuid.UUID{web})
+						locked, err := s.LockProjects(ctx, []uuid.UUID{web})
 						if err != nil {
 							return err
 						}
@@ -44,7 +44,7 @@ func TestArchivePoliciesLockedAfterWait(t *testing.T) {
 							return fmt.Errorf("locked projects = %+v; want archive_in 12", locked)
 						}
 					} else {
-						p, found, err := s.LockIssueProject(ctx, web)
+						p, found, err := s.LockProject(ctx, web)
 						if err != nil {
 							return err
 						}

@@ -10,9 +10,9 @@ import type { View } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { Spinner } from "@nerve/ui";
 // components
-import type { TPowerKContext } from "@/lib/power-k/types";
 import { PowerKMenuEmptyState } from "@/components/power-k/menus/empty-state";
 import { PowerKViewsMenu } from "@/components/power-k/menus/views";
+import type { TPowerKMenuProps } from "@/components/power-k/utils/page";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useViews } from "@/hooks/store/use-views";
@@ -22,11 +22,6 @@ import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { viewEntryOn } from "@/lib/views/views-entry";
 
-type Props = {
-  context: TPowerKContext;
-  handleSelect: (view: View) => void;
-};
-
 /**
  * The views of the route's project, to open one of (P6a spec 2.8, R13): nerve's list of them, by the views list's read,
  * whose key it shares (["PROJECT_VIEWS", projectId]: open beside the list, the two make one read), for those the ways
@@ -35,7 +30,7 @@ type Props = {
  * is closed it reads nothing and says why at once, before any list the store may still hold: the project's views turned
  * off, in the views list's words (FeatureOff); else no role in it, as nerve answers the read of its views.
  */
-export const PowerKOpenProjectViewsMenu = observer(function PowerKOpenProjectViewsMenu(props: Props) {
+export const PowerKOpenProjectViewsMenu = observer(function PowerKOpenProjectViewsMenu(props: TPowerKMenuProps<View>) {
   const { context, handleSelect } = props;
   const { workspaceSlug, projectId } = context.params;
   // nerve hooks

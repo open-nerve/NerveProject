@@ -7,8 +7,6 @@
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
-import { EUserPermissionsLevel } from "@nerve/constants";
-import { EUserPermissions } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import { AddWorkItemOutline } from "@makeplane/propel/icons";
 
@@ -18,6 +16,7 @@ import { SidebarAddButton } from "@/components/sidebar/add-button";
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
+import { isMemberOrAdmin } from "@/lib/permissions";
 
 export const SidebarQuickActions = observer(function SidebarQuickActions() {
   const { t } = useTranslation();
@@ -26,13 +25,9 @@ export const SidebarQuickActions = observer(function SidebarQuickActions() {
   // store hooks
   const { toggleCreateIssueModal } = useCommandPalette();
   const { joinedProjectIds } = useProject();
-  const { allowPermissions } = useUserPermissions();
+  const { getWorkspaceRoleByWorkspaceSlug } = useUserPermissions();
   // derived values
-  const canCreateIssue = allowPermissions(
-    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-    EUserPermissionsLevel.WORKSPACE,
-    workspaceSlug
-  );
+  const canCreateIssue = !!workspaceSlug && isMemberOrAdmin(getWorkspaceRoleByWorkspaceSlug(workspaceSlug));
   const disabled = joinedProjectIds.length === 0 || !canCreateIssue;
 
   return (

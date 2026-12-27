@@ -5,6 +5,7 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { EIssuesStoreType } from "@nerve/types";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 
 type Expansion = { ids: ReadonlySet<string>; set: (id: string, update: SetStateAction<boolean>) => void };
@@ -26,12 +27,7 @@ export const RowExpansionProvider = observer(function RowExpansionProvider({
   const { rootIssueStore: root } = useIssueDetail();
   const type = useIssueStoreType();
   const { workspaceSlug, projectId, userId } = useParams();
-  const workspace = workspaceSlug ? root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug) : undefined;
-  const identity = root.permissionReads.identity(
-    workspace?.id,
-    projectId ? [projectId] : [],
-    type === EIssuesStoreType.PROFILE
-  );
+  const identity = usePermissionIdentity(workspaceSlug, projectId, { member: type === EIssuesStoreType.PROFILE });
   const scope = useMemo(
     () => ({ root, type, workspaceSlug, projectId, userId, viewId, identity }),
     [root, type, workspaceSlug, projectId, userId, viewId, identity]

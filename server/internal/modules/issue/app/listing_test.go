@@ -64,13 +64,16 @@ func (f *listingPorts) DisplayNames(ctx context.Context, ids []uuid.UUID) (map[u
 	}
 	return map[uuid.UUID]string{bob: "Zed", carol: "ÄB"}, f.called(ctx, "profiles")
 }
-func (f *listingPorts) Flat(ctx context.Context, in app.ListRead) ([]app.ListRecord, error) {
+func (f *listingPorts) List(ctx context.Context, in app.ListRead) ([]app.ListRecord, error) {
 	f.reads = append(f.reads, in)
-	name := "flat"
-	if len(f.reads) > 1 {
-		name = "total"
+	names := []string{"flat", "total"}
+	if in.Query.GroupBy != "" {
+		names = []string{"groups", "group total"}
 	}
-	if err := f.called(ctx, name); err != nil {
+	if in.Query.SubGroupBy != "" {
+		names = []string{"subgroups", "cell total"}
+	}
+	if err := f.called(ctx, names[min(len(f.reads)-1, 1)]); err != nil {
 		return nil, err
 	}
 	return f.pages[len(f.reads)-1], nil
@@ -84,11 +87,11 @@ func listingFixture(t *testing.T) (*app.Listing, *listingPorts, app.ListingInput
 	f := &listingPorts{t: t, ctx: context.WithValue(context.Background(), inTxKey{}, true), pids: []uuid.UUID{web},
 		states: []app.StateRef{{ID: backlog.ID, Name: "BACKlog", Group: "backlog"}, {ID: done.ID, Name: "Unused", Group: "completed"}},
 		labels: []app.LabelRef{{ID: uuid.NewV7(), Name: "ÄZ"}}, assignees: []uuid.UUID{carol, bob}, pages: [][]app.ListRecord{nil}}
-	l := app.NewListing(app.ListingDeps{Attachments: noIssueAttachments{}, Rows: f, States: f, Labels: f, Assignees: f, Profiles: f, Issues: f})
+	l := app.NewListing(app.ListingDeps{Answers: app.NewAnswers(f, noIssueAttachments{}, nil), Rows: f, States: f, Labels: f, Assignees: f, Profiles: f})
 	return l, f, app.ListingInput{ActorID: alice, Projects: []app.VisibleProject{{ID: web, OwnOnly: true}}, Query: domain.ListQuery{Order: "sort_order", Limit: 1, Filters: domain.ListFilters{SubIssues: true}}}
 }
 func listRecord(id uuid.UUID, parent *uuid.UUID) app.ListRecord {
-	return app.ListRecord{Issue: domain.Issue{ID: id, ProjectID: web, ParentID: parent, SubIssuesCount: 7, AssigneeIDs: []uuid.UUID{bob}, LabelIDs: []uuid.UUID{}}, Total: 3, Position: domain.ListCursor{Order: "sort_order", Key: []byte("1"), ID: id}}
+	return app.ListRecord{Issue: domain.IssueSummary{ID: id, ProjectID: web, ParentID: parent, SubIssuesCount: 7, AssigneeIDs: []uuid.UUID{bob}, LabelIDs: []uuid.UUID{}}, Total: 3, Position: domain.ListCursor{Order: "sort_order", Key: []byte("1"), ID: id}}
 }
 
 func TestListingDirectoriesAndPage(t *testing.T) {
@@ -253,15 +256,14 @@ func TestListingFailuresAndScope(t *testing.T) {
 			t.Fatal("unscoped issue accepted")
 		}
 	})
-	for _, relation := range []string{"", "assigned", "created", "subscribed", "other"} {
+	for _, relation := range []string{"", "assigned", "created", "subscribed"} {
 		for _, target := range []*uuid.UUID{nil, &bob} {
 			t.Run(relation+"/"+map[bool]string{true: "target", false: "project"}[target != nil], func(t *testing.T) {
 				l, f, in := listingFixture(t)
 				in.TargetMemberID = target
 				in.Query.Relation = relation
 				_, err := l.Read(f.ctx, in)
-				valid := target == nil && relation == "" || target != nil && (relation == "assigned" || relation == "created" || relation == "subscribed")
-				if !valid {
+				if (target == nil) != (relation == "") {
 					if err == nil || len(f.calls) != 0 {
 						t.Fatalf("bad pair read: %v, %v", err, f.calls)
 					}
@@ -316,13 +318,4 @@ func TestListingPageBoundaries(t *testing.T) {
 			t.Fatalf("nil catalogs %+v", dirs)
 		}
 	})
-	for _, limit := range []int{0, 101} {
-		t.Run("bad limit", func(t *testing.T) {
-			l, f, in := listingFixture(t)
-			in.Query.Limit = limit
-			if _, err := l.Read(f.ctx, in); err == nil || len(f.calls) != 0 {
-				t.Fatalf("invalid limit %d: %v, %v", limit, err, f.calls)
-			}
-		})
-	}
 }

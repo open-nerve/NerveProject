@@ -20,7 +20,7 @@ const (
 // both run in, the runtime clock (R13), the lease, how long a chain's job may go without its beat before the chain is
 // given a new token and job (R12), and whether deliveries are on (webhook.delivery_enabled, R11).
 type RelinkDeps struct {
-	Chains     Chains
+	Chains     RelinkChains
 	Drains     Drains
 	Tx         shared.TxManager
 	RuntimeNow func() time.Time

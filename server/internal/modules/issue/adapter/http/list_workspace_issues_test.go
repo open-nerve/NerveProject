@@ -42,7 +42,7 @@ const workspaceListPath = "/api/v0/workspaces/acme/issues"
 // The answer is always the flat page (M7 P3a spec 2.3): total, data and
 // next_cursor, data never null; a cursor past the end keeps the total.
 func TestWorkspaceIssueListEnvelope(t *testing.T) {
-	row := []domain.Issue{webSeven, webEight}
+	row := []domain.IssueSummary{webSeven.IssueSummary, webEight.IssueSummary}
 	for _, tt := range []struct {
 		name string
 		page app.IssueListPage
@@ -88,7 +88,7 @@ func TestWorkspaceIssueListQueryBoundary(t *testing.T) {
 		query, field, code string
 		status             int
 	}{
-		{"project_id=wrong", "project_id", "not_allowed", 422}, {"start_date=2026-02-30", "start_date", "not_allowed", 422},
+		{"project_id=wrong", "project_id", "not_allowed", 422}, {"start_date=2026-02-30", "start_date[0]", "invalid_format", 422},
 		{"order_by=sequence_id", "order_by", "not_allowed", 422},
 		{"limit=no", "limit", "invalid_format", 422}, {"limit=0", "limit", "out_of_range", 422}, {"limit=101", "limit", "out_of_range", 422},
 		{"cursor=bad", "cursor", "invalid_format", 400},

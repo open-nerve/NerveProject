@@ -56,12 +56,10 @@ type drainFailure struct {
 	final bool
 }
 
-// drainWorld is the fakes of a drain's ports, one value for all of them but its transactions: the DrainStore (the
-// chain's methods a drain does not call panic, app.Chains being nil), the Authorizer, the Sealer, the Renderer, the
-// Poster, the WorkspaceSlots and both clocks. calls logs each call in order, and where each transaction begins and
+// drainWorld is the fakes of a drain's ports, one value for all of them but its transactions: the DrainStore, the
+// Authorizer, the Sealer, the Renderer, the Poster, the WorkspaceSlots and both clocks. calls logs each call in order, and where each transaction begins and
 // ends, so a test holds the whole order of a drain's phases.
 type drainWorld struct {
-	app.Chains
 	calls []string
 	names map[uuid.UUID]string
 	// hook is the webhook HookForDelivery reads, found unless its row is gone; token, the chain's, none when zero; job,
@@ -84,7 +82,7 @@ type drainWorld struct {
 	rendering                shared.Rendering
 	renderErr                func(r domain.Resource) error
 	hookErr, logErr, stepErr error
-	// inPost and inRender run while the request or the render is in flight; onDisable before Disable judges; atFence
+	// inPost and inRender run while the request or the render is in flight; onDisable before DisableForOwner or DisableForSecret judges; atFence
 	// in EndIfIdle, after its lock.
 	inPost, inRender, onDisable, atFence func()
 	// beatHeld makes Beat answer held whatever the token, as when the chain is reclaimed right after it; refusal is
@@ -286,13 +284,21 @@ func (w *drainWorld) HookForDelivery(context.Context, uuid.UUID) (app.DeliveryHo
 	return w.hook, w.found, w.hookErr
 }
 
-// Disable writes while the webhook is on, undeleted and the facts it was judged on stand, as the store does.
-func (w *drainWorld) Disable(_ context.Context, _ uuid.UUID, reason domain.DisabledReason, owner uuid.UUID, keyID [16]byte) (bool, error) {
+func (w *drainWorld) DisableForOwner(_ context.Context, _, owner uuid.UUID) (bool, error) {
+	return w.disable(domain.DisabledOwnerNotAdmin, func() bool { return owner == w.hook.OwnerID })
+}
+
+func (w *drainWorld) DisableForSecret(_ context.Context, _ uuid.UUID, keyID [16]byte) (bool, error) {
+	return w.disable(domain.DisabledSecretUnavailable, func() bool { return keyID == w.hook.SecretKeyID })
+}
+
+// disable writes while the webhook is on, undeleted and the fact it was judged on stands, as the store does.
+func (w *drainWorld) disable(reason domain.DisabledReason, stands func() bool) (bool, error) {
 	w.log("disable %s", reason)
 	if w.onDisable != nil {
 		w.onDisable()
 	}
-	written := w.hook.Active && w.hook.DeletedAt == nil && owner == w.hook.OwnerID && keyID == w.hook.SecretKeyID
+	written := w.hook.Active && w.hook.DeletedAt == nil && stands()
 	if written {
 		w.hook.Active, w.hook.DisabledReason = false, reason
 		w.disabled = append(w.disabled, reason)

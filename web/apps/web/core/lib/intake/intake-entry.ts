@@ -4,7 +4,7 @@
  */
 
 import type { Project } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/types";
+import { allows, type Role } from "@/lib/permissions";
 
 /**
  * Whether the caller is offered the ways into the project's intake (M7 design 3.11; P5a spec R21; M6-M7-07): the
@@ -15,10 +15,6 @@ import { EUserPermissions } from "@nerve/types";
  * and an archived project is not left out: its intake is read as ever, its page read-only (R27). A store-free module
  * of lib, as planning-switch.ts is.
  */
-export function intakeEntryOn(project: Project | undefined, role: EUserPermissions | undefined): boolean {
-  return (
-    project !== undefined &&
-    project.intake_view &&
-    (role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER || role === EUserPermissions.GUEST)
-  );
+export function intakeEntryOn(project: Project | undefined, role: Role | undefined): boolean {
+  return project !== undefined && project.intake_view && allows("intake.read", role);
 }

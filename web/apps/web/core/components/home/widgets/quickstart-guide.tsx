@@ -10,8 +10,6 @@ import { observer } from "mobx-react";
 import { useParams, Link } from "react-router";
 import { CloseOutline, MembersOutline, ProjectsOutline, TickOutline } from "@makeplane/propel/icons";
 // nerve ui
-import { EUserPermissionsLevel } from "@nerve/constants";
-import { EUserPermissions } from "@nerve/types";
 import { useLocalStorage } from "@nerve/hooks";
 import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
@@ -26,7 +24,7 @@ export const QuickstartGuide = observer(function QuickstartGuide() {
   // navigation
   const { workspaceSlug } = useParams();
   // store hooks
-  const { allowPermissions, canCreateProject } = useUserPermissions();
+  const { can, canCreateProject } = useUserPermissions();
   const { toggleCreateProjectModal } = useCommandPalette();
   const { data: currentUser } = useUser();
   const { joinedProjectIds } = useProject();
@@ -41,7 +39,6 @@ export const QuickstartGuide = observer(function QuickstartGuide() {
   const { t } = useTranslation();
   // derived values
   const mayCreateProject = canCreateProject(workspaceSlug);
-  const isWorkspaceAdmin = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.WORKSPACE, workspaceSlug);
 
   const STEPS = [
     {
@@ -70,7 +67,7 @@ export const QuickstartGuide = observer(function QuickstartGuide() {
       cta: {
         text: "home.empty.invite_team.cta",
         link: `/${workspaceSlug}/settings/members`,
-        disabled: !isWorkspaceAdmin,
+        disabled: !can("workspace_invitation.create", workspaceSlug),
       },
     },
     {
@@ -82,7 +79,7 @@ export const QuickstartGuide = observer(function QuickstartGuide() {
       cta: {
         text: "home.empty.configure_workspace.cta",
         link: `/${workspaceSlug}/settings`,
-        disabled: !isWorkspaceAdmin,
+        disabled: !can("workspace.update", workspaceSlug),
       },
     },
     {

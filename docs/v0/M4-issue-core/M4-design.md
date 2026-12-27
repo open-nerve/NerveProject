@@ -186,7 +186,7 @@ M4 是 v0 中最大的一个领域：工作项和它下面的一切（父子、�
     - `VisibleProjects`：`Visible` 给调用者有效加入、成员和项目均未删除且项目未归档的普通目录，逐项目返回角色/`OwnOnly`；P5个人主页及P3关联列表消费它。`Historical` 单独给动态引用过滤：只要求成员 `is_active`，忽略项目/成员 `deleted_at` 和项目归档（3.13），不合并成布尔开关。
     - `ArchivePolicies`：设了 `archive_in`、未归档、未删除的项目（自动归档，3.8）。
   - **向 `workspace` 要**：`WorkspaceDirectory`：`workspace.Provide` 今天交给 `project` 的同一个目录（`workspace/module.go:33-49`），已有 `WorkspaceBySlug`（不加锁，个人主页、搜索、草稿、按编号取）和 `ShareWorkspaceByID`（`FOR SHARE`，草稿的写的第一把锁，3.5），`workspace` 不必加方法。P5另以窄 `WorkspaceMemberDirectory.MemberExists` 消费 `WorkspaceMemberExists`，基于未删除成员记录判断目标账户存在，允许inactive，不用FOR SHARE。
-  - **向 `identity` 要**：`PublicProfiles`：按 id 批量读显示名。按负责人名排序的目录要它：目录是这个项目（个人主页：可读的项目）里**出现在负责人行上的每个账户**的显示名，含已离开、已降为访客的（他们仍是已有工作项的负责人，3.6），不只是有效成员（第二稿用 `ProjectMembers` 的有效成员，对他们排序键为空，与页面从含已结束的成员关系的成员列表取名字的本地重排对不上，对抗性评审 M22）。该端口已在P1a交付，P5复用；负责人ID先从所选项目未删除指派行取得，再由 `bootstrap/ports.go` 接 `identity` 的批量显示名。
+  - **向 `identity` 要**：`PublicProfiles`：按 id 批量读显示名。按负责人名排序的目录要它：目录是这个项目（个人主页：可读的项目）里**出现在负责人行上的每个账户**的显示名，含已离开、已降为访客的（他们仍是已有工作项的负责人，3.6），不只是有效成员（第二稿用 `ProjectMembers` 的有效成员，对他们排序键为空，与页面从含已结束的成员关系的成员列表取名字的本地重排对不上，对抗性评审 M22）。该端口已在P1a交付，P5复用；负责人ID先从所选项目未删除指派行取得，再由 `bootstrap/issue_ports.go` 接 `identity` 的批量显示名。
   - **`issue` 给 `project`**：两个端口，声明在 `project/app`，由 `issue.Provide` 交出（都不要 `issue.New` 的东西）：
     - `IssueCascade`，由 `issue/app` 的 `cascade.go` 实现，`project` 的状态、标签的写调用它：
       - `StateInUse(ctx, stateID) (bool, error)`：删除状态时，在项目 N 之下数用它的未删除工作项（含已归档的），有则 `project.state_in_use`（3.7）；
@@ -219,6 +219,7 @@ M4 是 v0 中最大的一个领域：工作项和它下面的一切（父子、�
   - 动态：一行动态引用的工作项（父子的行、关联的行的 `old_identifier`、`new_identifier`）对调用者看不到时，这一行不在他的动态列表里（与关联列表不含看不到的对方同一个规则，3.13）。
   - 关注：自动关注只加能读这个工作项的人（3.12）：被提及的"只看自己"的访客不是创建者时不关注。关注之后读的权限还会变（降为访客、项目关掉"访客可见全部"、被移出），关注行不随之删除，所以"关注者都读得到"只在加入的那一刻成立；M7 发通知时按那一刻的 `issue.read` 加访客规则再判定一次（写进 M7 的交接，13.2；对抗性评审 M5）。
   - 一个集成测试对 9.2 的每种身份核对：列表、个人主页、搜索的结果等于"对每个工作项逐个判定 `issue.read` 并应用访客规则"的结果（M3 设计 3.4 的同一种测试）；计数和动态的过滤各有一组用例。
+  - 规则在两处：Go 的 `domain.HiddenFrom`，和自己挑工作项的 SQL 语句里的那一个条件，写法只有一种：`(NOT 只看自己 OR i.created_by_id = 调用者)`。`adapter/postgres/guest_rule_test.go` 看着两处说的是同一件事，也看着每一条读 `issues` 的语句：要么问了它，要么登记了为什么不问。改规则时先改这两处，还没跟上的语句会一条条报出来。登记为“由用例问”的读法，谁在用、用什么问，登记在旁边的 `guest_callers_test.go`：新加一处没有登记，或登记了却不再问，都会红。
 - **操作名和规则**（`issue/domain/actions.go`，每个操作名在规则表一行；9.2 的矩阵逐格）：
 
   | 操作名 | 级别 | 允许 | 说明 |
@@ -369,8 +370,8 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 - **删除项目、删除工作区**（决策点 7，负责人裁定 A；P9 起）：
   - **请求的事务**：M3 的连带照旧（项目或工作区的行、成员、显示设置、状态、标签；删除工作区的邀请一步照旧同步，M3 交接第 1 节），然后发布 `project.deleted`（删除项目）或 `workspace.deleted`（删除工作区；`Changes` 是这次锁住、删除的每个项目一项，正是在这个时刻删除的那些，3.19）。`issue` 的订阅者在同一个事务里经只投递的客户端投递任务 `issue.delete_rows{scope, id, at, by}`，`at`、`by` 是请求的时刻和删除者：删除项目投递一个（`scope = project`）；删除工作区为每个这次删除的项目投递一个（`scope = project`），另加一个 `scope = workspace_drafts`（`id` 是工作区，只写 `project_id IS NULL AND workspace_id = $w` 的草稿）。事务回滚，任务也不在。
     - **一个已删除的项目只属于它自己的任务**（聚焦复核 I1）：更早删除的项目（时刻 `t0`）不在 `workspace.deleted` 的项目里，它的行只由它自己的任务写下 `t0` 和它的删除者。第三稿的"删除工作区是一个按 `workspace_id` 的任务"会把这样的项目里任务还没写到的行写成工作区的时刻和删除者（两个任务在 `default` 队列的 10 个 worker 上通常同时运行），打破下面的"一个改变一个时刻"，M3 的 W3（先删项目 Old、再删工作区，断言 Old 的行留着 Old 的删除）在 P9 时过时不过。按项目的任务也让每个任务有界：一个目标规模的项目约 66 万行（下面）。
-  - **任务**（worker 在 `issue/adapter/river`，调 `issue/app/delete_project_rows.go` 的编排，编排经仓储的端口调 `issue/adapter/postgres/delete_rows.go` 的语句；`default` 队列）：按全局顺序逐张表，每张表一个按 `id` 的键集循环，每批一个短事务、一条语句：`UPDATE t SET deleted_at = $at, updated_at = $at, updated_by_id = $by WHERE id IN (SELECT id FROM t WHERE project_id = $p AND deleted_at IS NULL AND id > $after ORDER BY id LIMIT $batch FOR NO KEY UPDATE) RETURNING id`，下一批的 `$after` 是这一批最大的 `id`，直到 0 行；主键的索引直接服务它，不加索引。第三稿的语句没有 `id > $after`，每批都从最小的 `id` 走过前面各批已删除的行：SP4 量到一个项目的 40 万行动态 53.9 秒（每批 7 → 295 ms），键集 1.8 秒（每批约 3 ms，聚焦复核 I2）。关联行另按 `related_issue_id` 匹配另一端在这个项目里的行（R1 第 4 节的陷阱），按 `id` 先锁，另一端的项目更早删除的跳过（3.5"一条关联行属于先删除的那一端"）。带 `deleted_at IS NULL` 所以幂等；重试从每张表第一个未删除的 `id` 重新开始（每次运行一遍扫描）。每批 `issue.delete_batch` 行（默认 1000）。
-    - **时间的预算**：worker 覆盖 River 的 `Timeout()`，取 `issue.delete_budget` 加 5 秒（预算默认 45 秒；River 默认的期限是 1 分钟，`river@v0.47.0/client.go:53`，`platform/jobs` 没有改它）。它在每批之前看已用的时间，预算用完而还有行时返回 `river.JobSnooze(0)`：任务重新排队、立即可取，不算一次尝试（`river@v0.47.0/error.go:31-40`），所以一个大的删除不会耗尽尝试的次数，也不会被期限打断在半批上。真的出错（数据库不可用一类）照 River 默认的重试（25 次，`attempt^4` 秒的退避）。
+  - **任务**（循环、每批的事务与预算由 `platform/rowdeletion` 给各模块一份，`issue/adapter/postgres/delete_rows.go` 按顺序交出每张表的语句；`default` 队列）：按全局顺序逐张表，每张表一个按 `id` 的键集循环，每批一个短事务、一条语句：`UPDATE t SET deleted_at = $at, updated_at = $at, updated_by_id = $by WHERE id IN (SELECT id FROM t WHERE project_id = $p AND deleted_at IS NULL AND id > $after ORDER BY id LIMIT $batch FOR NO KEY UPDATE) RETURNING id`，下一批的 `$after` 是这一批最大的 `id`，直到 0 行；主键的索引直接服务它，不加索引。第三稿的语句没有 `id > $after`，每批都从最小的 `id` 走过前面各批已删除的行：SP4 量到一个项目的 40 万行动态 53.9 秒（每批 7 → 295 ms），键集 1.8 秒（每批约 3 ms，聚焦复核 I2）。关联行另按 `related_issue_id` 匹配另一端在这个项目里的行（R1 第 4 节的陷阱），按 `id` 先锁，另一端的项目更早删除的跳过（3.5"一条关联行属于先删除的那一端"）。带 `deleted_at IS NULL` 所以幂等；重试从每张表第一个未删除的 `id` 重新开始（每次运行一遍扫描）。每批 `cleanup.delete_batch` 行（默认 1000，各模块共用）。
+    - **时间的预算**：worker 覆盖 River 的 `Timeout()`，取 `cleanup.delete_budget` 加 5 秒（预算默认 45 秒；River 默认的期限是 1 分钟，`river@v0.47.0/client.go:53`，`platform/jobs` 没有改它）。它在每批之前看已用的时间，预算用完时返回 `river.JobSnooze(0)`：任务重新排队、立即可取，不算一次尝试（`river@v0.47.0/error.go:31-40`），所以一个大的删除不会耗尽尝试的次数，也不会被期限打断在半批上。真的出错（数据库不可用一类）照 River 默认的重试（25 次，`attempt^4` 秒的退避）。
     - **规模**：键集之下每 1000 行约 3 ms（SP4），一个目标规模的项目的任务在一次运行里做完。P9 的量测是一条通过线：五个目标规模的项目的工作区，每个任务都在一次运行里做完（没有 snooze、没有重试），每个任务的耗时记进 spec。
   - **一个改变一个时刻仍成立**：每一行写的是删除它的那次请求的时刻和删除者，与同步的连带写下的相同，只是晚一些写：每个项目的行只由它自己的任务写；跨项目的关联行属于先删除的那一端，活的删除工作项和别的任务都跳过它（3.5）；请求先锁项目、再读时刻（3.5 重新推过），所以没有一行的时刻倒退。交错 24、25 断言每一行写下的是谁的删除。
   - **窗口期间的读写**：请求提交之后、任务做完之前，工作项一侧的行还是"活的"，但它们的项目已删除。每个读写都经项目的门（`ProjectGate`、`access` 的 `ProjectFacts` 都带 `deleted_at IS NULL`，`server/internal/modules/project/adapter/postgres/queries/access.sql:1-8`）或可读的项目的目录（`VisibleProjects` 只列未删除的项目），所以这些行对每个读写都等于不存在，**答案与任务做完之后相同**：按 id 的读和写（预检 404）、按编号取（只认未删除的项目的标识）、搜索和个人主页（`VisibleProjects`）、项目的列表（项目 404）、别的项目里的关联列表（对方看不到）、从别的项目加关联（422）和删除指向它的关联（404），删除别的项目里的工作项不写它与这里的工作项之间的关联行（3.5，交错 24）、草稿（草稿的读按这个工作区未删除的项目过滤：`project_id` 为空或在 `DraftProjects.UndeletedIDs` 给出的未删除项目里，否则当作不存在）、游标（每次按请求重新施加可见性，8.6）。动态里引用这些工作项的行按 3.13 的规则判定，那条规则本来就不看 `deleted_at`，任务前后答案相同。9.3 的"窗口"测试逐条核对：在任务跑之前和之后各问一次，答案相同。
@@ -597,7 +598,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 
 - 逗号分隔的列表是"属于其中之一"，不同参数之间是 AND（v0 3.3）。`none` 可以与 id 并列（`label_id=none,<id>`：没有标签，或有这个标签）。
 - 日期是不带时区的日期（工作项的日期本来就是），不涉及时区。Plane 的富筛选对 `created_at`、`updated_at` 的单日按用户的时区算（`API/utils/filters/filterset.py:171-189`），页面没有启用这两个筛选（R4 第 B.1 节），Nerve 不提供。
-- 取值不合格（不是 id、不认识的词、日期写错、范围倒置）422，`errors[].field` 是参数名、`code` 是 `not_allowed`。同一个非日期参数出现两次 422。
+- 取值不合格（不是 id、不认识的词）422，`errors[].field` 是参数名、`code` 是 `not_allowed`；日期写错、范围倒置 422，`code` 是 `invalid_format`，`errors[].field` 指到第几个条件（`start_date[1]`），搜索与存下的筛选相同（M8 批十一起，之前列表答 `not_allowed`，指着参数名）。同一个非日期参数出现两次 422。
 - 公共API客户端为这两条列表GET默认将普通数组编码为单键CSV，日期保留重复键；显式serializer覆盖仍优先，故事不维护私有副本。绑定成功后的strict列表边界显式ParseQuery，损坏的百分号转义/裸分号返回400/bad_request，不丢字段后继续查询；成功解码后的非法词仍422。原绑定/认证顺序及其他接口保持，详见[P5追加整审](../../reviews/re-02-M4P5整体审核.md)。
 - 迭代、模块的筛选（`cycle_id`、`module_id`）在 M6 随它们的表加入；在 M4 是未知的参数。
 - Plane 的富筛选只生成"条件的 AND"，每个条件是等于、属于、范围（R4 第 B.1 节），上面的写法完整表达它；前端的 store 把筛选的表达式翻译成这些参数（3.22），接口不接收表达式。
@@ -628,13 +629,13 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
   - 以名字、计数排序时，两页之间改了名字、加了子工作项，行会在页之间移动（Plane 相同）；游标只保证同一个全序上不重复地接着读。
 
 **SQL 的写法**（S1 已在 sqlc v1.31.1、PG 18.6 上验证，0.3）
-- **静态的 sqlc 查询**，不拼接 SQL（`TestModulesRunSQLOnlyThroughSQLC`，`server/internal/archtest/rawsql_test.go:19-26`：`gen` 之外的语句一律不许，所以没有"手写的查询"这条退路）：三条查询，不分组、分组、子分组；排序码、分组码是参数，筛选是数组参数（空数组表示不筛选）。
+- **静态的 sqlc 查询**，不拼接 SQL（`TestModulesRunSQLOnlyThroughSQLC`，`server/internal/archtest/rawsql_test.go:19-26`：`gen` 之外的语句一律不许，所以没有"手写的查询"这条退路）：一条查询 `ListIssues`，不分组、分组、子分组是它的三种形状；排序码、分组码是参数，筛选是数组参数（空数组表示不筛选）。每次调用都按当时的参数做计划（下面“连接的参数”），`CASE` 与连接条件里对分组码、排序码的判断在做计划之前就算完，这一形状用不着的窗口、连接与排序键不进计划：不分组的列表不为分组付代价。M8 之前是三条查询，筛选与排序键各抄一份，优化只落在不分组的一条上。
 - **一个快照**（对抗性评审 M10）：列表的读在一个只读的 `REPEATABLE READ` 事务里（`platform/postgres` 的 `TxManager` 的选项 `ReadOnlySnapshot()`，6.1）：经端口读目录和跑列表的查询用同一个快照。不这样做时，两次读之间新建了一个状态、把一个工作项改到它，这个工作项在这一页上消失（状态目录是内连接），总数也对不上。
 - **目录作为参数**（架构问题 5）：用例经端口读出状态（id、组、名字的比较键）、标签（id、比较键）、负责人（出现在负责人行上的账户的 id、显示名的比较键）、可读的项目（id、是否 `OwnOnly`），作为并列的数组传入。sqlc 不接受多个数组的 `unnest(a, b)`，写成 `ROWS FROM (unnest(@state_ids::uuid[]), unnest(@state_keys::text[])) AS st(id, key)`；它的列被定为 `interface{}`，只用来连接，要取出时在 `SELECT` 里转型。`issue` 的查询不读别的模块的表，sqlc 的守卫不开例外（3.3）。分诊状态不在目录里，连接时自然排除。
 - **数组参数从不为 `nil`**：Go 的 `nil` 切片作为 `NULL` 传出，`cardinality(NULL) = 0` 为假，会滤掉全部行（S1 验证过）。仓储把每个数组参数规整成非 `nil` 的空切片，查询里另写 `coalesce(cardinality(@x), 0) = 0` 作为"不筛选"；两样都有测试。
 - **形状**：
-  1. `filtered AS MATERIALIZED`：满足筛选、可见性（`OwnOnly` 的项目只有调用者建的）的工作项，每个一行，只带排序、分组要的列；`MATERIALIZED` 让后面的几次引用不重算它。
-  2. 窄的 CTE 算出排序键：每行 `(k_null, k_num, k_text)`：数值的键（时间的微秒数、日期的天数、排序值、优先级的等级、计数）在 `k_num`，名字的键在 `k_text`，空值时 `k_null` 为真。`ORDER BY k_null, CASE WHEN 升序 THEN k_num END, CASE WHEN 降序 THEN k_num END DESC, …, id` 和游标的谓词各只写一次，不为每个排序码写一份。
+  1. `filtered AS MATERIALIZED`：满足筛选、可见性（`OwnOnly` 的项目只有调用者建的）的工作项，每个一行，只带排序、分组要的列；名字与计数的排序键也在这里算，`MATERIALIZED` 让后面的几次引用不重算它们。
+  2. 窄的 CTE 算出排序键：每行 `(k_null, k_num, k_text)`：数值的键（时间的微秒数、日期的天数、排序值、优先级的等级、计数）在 `k_num`，名字的键在 `k_text`，空值时 `k_null` 为真。`ORDER BY CASE WHEN 升序 THEN k_num END NULLS LAST, CASE WHEN 降序 THEN k_num END DESC NULLS LAST, …, id`（空值在两个方向上都在最后）和游标的谓词各只写一次，不为每个排序码写一份。
   3. 多值的分组：`LEFT JOIN LATERAL` 取工作项的标签（负责人），没有时一行空值，就是 `none` 组。日期的组键用 `to_char(target_date, 'YYYY-MM-DD')`，与其余的键同是文本。
   4. 第一页：`row_number() OVER (PARTITION BY 组键[, 子组键] ORDER BY 全序)`，每组取前 `limit + 1` 行（多出的一行只用来判断有没有下一页、给出 `next_cursor`，不返回）。
   5. 总数是每一行上的窗口列，每一级都只数一个工作项一次：全部的总数在 `filtered` 上（每个工作项一行）；分组的组总数在按组键展开之后，`count(*) OVER (PARTITION BY 组键)`；泳道只展开一次，每个工作项每个（组键，子组键）一行（两个 `LEFT JOIN LATERAL unnest(…) WITH ORDINALITY`），三个总数都是这一条流上的窗口：组的总数只数工作项在子组方向上的第一行（`count(*) FILTER (WHERE first_lane) OVER (PARTITION BY 组键)`），子组（泳道）的总数只数它在组方向上的第一行，格的总数按（组键，子组键）分区；随行带出。不把分别计数的两条展开流按 `id` 相连：两边都是查询里算出的结果，没有统计、没有索引，连接方法全凭估计，估计一低就成平方的嵌套循环（M7 插入段，见下）。仍是一条 SQL（v0 3.4）。`UNION ALL` 拼"行"和"总数"、`GROUPING SETS` 都能生成，但运行时 pgx 不能把 `NULL` 扫进非空类型的列（S1），不用。
@@ -667,7 +668,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 - **一个搜索接口**：`GET /workspaces/{slug}/issue-search` 只接受 `q/project_id/for/issue_id/start_date/target_date/limit`；响应完整 `Issue` 的 `{data:[]}`，无分页、total、page。q可省略，TrimSpace后至多100个Unicode字符，非法UTF-8/NUL为422 `q/invalid_format`；limit默认50、1–100（不是整数、越界都是422；前者2026-12-25之前是400）。未知键/重复标量422，畸形原始百分号400优先。`for`只接受parent/sub_issue/relation且需要source issue_id，仅给issue_id或空for422。完整契约与拒绝顺序见[P8 spec §2.6](specs/P8-drafts-search.md#26-搜索端口词汇与同快照-sql)。
   - **空词**：按 `updated_at DESC,id DESC` 给最近更新项，排除照旧；兼容选择器初开空词，页面接入仍留P14/P15。
   - **日期**：单日/含两端区间/none，复用列表词汇；重复非none条件AND，none不能与同字段另一条件并用，错误带首个none的下标路径。
-- **范围与快照**：工作区授权后，取调用者有效加入、未删除未归档项目目录，逐项目OwnOnly；workspace admin在project guest时也保留OwnOnly。排除已删/归档工作项。显式project不在目录404；source不在同工作区目录、OwnOnly隐藏/删除/归档均issue404，之后才判parent/sub项目冲突422。目录、标识、source、静态SQL、`Locks.seen`的隐藏父/可见子数在同一ReadOnlySnapshot，全部授权/日期/排除先于LIMIT。
+- **范围与快照**：工作区授权后，取调用者有效加入、未删除未归档项目目录，逐项目OwnOnly；workspace admin在project guest时也保留OwnOnly。排除已删/归档工作项。显式project不在目录404；source不在同工作区目录、OwnOnly隐藏/删除/归档均issue404，之后才判parent/sub项目冲突422。目录、标识、source、静态SQL、`Answers.seen`的隐藏父/可见子数在同一ReadOnlySnapshot，全部授权/日期/排除先于LIMIT。
 - **匹配与顺序**：非空候选为完整编号、纯数字编号和标题字面包含的OR，每行只一次；rank为精确0、数字1、标题2，再 `similarity DESC,created_at DESC,id DESC`。完整编号复用3.7的Unicode标识折叠与原编号规则；纯ASCII数字允许前导零，0/超过2147483647只无数字分支，仍可匹配标题。标题不分大小写，`%/_/反斜线`按字面转义，不搜索description_stripped。Plane全局/选择器两路的数字提取与简要响应分别核源码，差异见[清单](../plane-diff.md)，不把本项目rank归因Plane。
 - **选择器的排除**（`for` 与 `issue_id`；`issue_id` 看不到时 404 `issue.not_found`）：
   - `parent`（给 `issue_id` 选父工作项）：只在它的项目里；排除它自己、它现在的父工作项、它的全部后代（Plane 只排除直接的子工作项，从页面就能造出环，R2 第 2 节）。
@@ -705,17 +706,17 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
   - 不发布：抓取写回的元数据、草稿的保存（草稿不是工作项）、版本的保留和清理；删除项目、工作区之后由任务删除的工作项（`project.deleted`、`workspace.deleted` 说出它们），删除标签摘下的 `issue_labels`（3.6，这份清单写进 M8 的交接）。
 - **M4 的两个订阅者**，都是 `issue` 模块的：
   - `crawl_on_link_change`：订阅 `issue.link_created` 和 `Changes` 里有 `url` 的 `issue.link_updated`，经端口 `LinkCrawls` 在同一个事务里投递 `issue.crawl_link`（3.11）。设计简报中的 `issue.link_url_changed` 不另设类型：一次修改一个事件，订阅者按 `Changes` 判断（"每次改动一个事件"的规则不例外）。
-  - `delete_rows_on_deletion`（P9）：订阅 `project.deleted`、`workspace.deleted`，经端口在同一个事务里投递 `issue.delete_rows{scope, id, at, by}`（3.6）：`project.deleted` 投递一个 `{project, 项目}`；`workspace.deleted` 为 `Changes` 里的每个项目投递一个 `{project, 项目}`，另加一个 `{workspace_drafts, 工作区}`（没有项目的草稿）。`at`、`by` 取事件的 `OccurredAt`、`ActorID`，就是删除请求的时刻和删除者。第三稿按工作区投递一个任务，会写到更早删除的项目的行（聚焦复核 I1，3.6）。
+  - `issue_delete_rows_on_deletion`（P9）：订阅 `project.deleted`、`workspace.deleted`，经端口在同一个事务里投递 `issue.delete_rows{scope, id, at, by}`（3.6）：`project.deleted` 投递一个 `{project, 项目}`；`workspace.deleted` 为 `Changes` 里的每个项目投递一个 `{project, 项目}`，另加一个 `{workspace_drafts, 工作区}`（没有项目的草稿）。`at`、`by` 取事件的 `OccurredAt`、`ActorID`，就是删除请求的时刻和删除者。第三稿按工作区投递一个任务，会写到更早删除的项目的行（聚焦复核 I1，3.6）。
 - **P6 时分发器没有生产中的订阅者**：P6 建事件、分发器和全部发布点，订阅者在 P7 随链接到来（审查敏感的两件分开，第 12 节）。P6 的测试用测试组合里的订阅者证明发布点和回滚。这是写明的过渡，不是空的扩展点：P7 在同一个 M 里接上。
 - **哪些连带走事件，哪些走端口**（决策点 3、7；M3 交接第 1 节）：要能拒绝（`project.state_in_use`）、要在发起者的锁之下执行的连带仍是同步的端口（`IssueCascade` 的 `StateInUse`、`DetachLabel`）：事件的订阅者不拒绝、不依赖调用顺序之外的锁。删除项目、工作区之后工作项一侧的行两样都不要：它们只需要在提交之后、以请求的时刻和删除者被删除，正是"跨模块的副作用经领域事件，订阅者投递任务"（总体设计 6.3 第 3 条）的形状。所以 M3 设计 13.2 设想的"把删除工作区的连带改挂到 `WorkspaceDeleted` 事件上"对工作项一侧做了：`project`、`workspace` 不再知道 `issue` 有哪些表（`IssueCascade` 的两个删除的方法在 P9 删除），M5、M6 的表（附件、迭代的工作项）在同一个事件上加自己的订阅者，不必再扩一个端口；M8 的 Webhook 订阅同一个事件（13.2）。
 - **决策点 3 的另一个选项**（B：不建事件，M4 直接在用例里投递任务）的代价写在第 10 节：M7 的通知、M8 的 Webhook 要回头改 M4 的每个用例；选 B 时删除项目、工作区经 `IssueCascade` 的一个投递任务的方法（`ScheduleRowDeletion(projectIDs, workspaceDrafts, at, by)`）在请求的事务里投递同样的任务（每个删除的项目一个，删除工作区另加没有项目的草稿一个），3.6 的其余不变。
 
 ### 3.20 任务平台与测试的时钟（M2 设计 3.15；M2 交接第 1、6、13 节；M3 交接第 1 节；架构问题 4、7）
-- **事务内投递经只投递的客户端**（S4，0.3；独立评审 M25）：`platform/jobs` 交出 `NewInserter(pool) (*Inserter, error)`：一个不配 `Workers`、不调用 `Start` 的 River 客户端（M2 交接第 1 节说的那一个），和它的 `InsertTx(ctx, tx pgx.Tx, args river.JobArgs, opts *river.InsertOpts) error`。只投递的客户端不检查种类是否登记（S4），所以它在全部模块之前由连接池建出，模块的投递端口拿到它时不需要任何 worker 已经登记，组合里没有"先建客户端、后登记"的环（第一稿要把 `jobs.New` 拆成两步，6.6）。工作的客户端（`jobs.New`，配队列、worker、定时任务，`Start`）照 M2 的写法在最后建出，不交给模块。
+- **事务内投递经只投递的客户端**（S4，0.3；独立评审 M25）：`platform/jobs` 交出 `NewInserter(pool) (*Inserter, error)`：一个不配 `Workers`、不调用 `Start` 的 River 客户端（M2 交接第 1 节说的那一个），和它的 `InsertTx(ctx, tx pgx.Tx, args river.JobArgs, opts *river.InsertOpts) error`。只投递的客户端不检查种类是否登记（S4），所以它在全部模块之前由连接池建出，模块的投递端口拿到它时不需要任何 worker 已经登记，组合里没有"先建客户端、后登记"的环。工作的客户端（`jobs.New`，配队列、worker、定时任务，`Start`）照 M2 的写法在最后建出，不交给模块。
   - `platform/postgres` 交出 `Tx(ctx) (pgx.Tx, bool)`，读出 `TxManager` 放在上下文里的事务。`platform/jobs` 不导入 `platform/postgres`（`archtest/rules_test.go:43`：平台包之间不互相导入，`config` 除外；今天事务只能经 `postgres.DB(ctx, pool)` 取出，`platform/postgres/tx.go:26-31`）；`bootstrap` 把两者接成模块要的投递端口：不在事务里调用就是程序错误，返回错误。
-  - **投递的种类都有 worker，启动时检查**：只投递的客户端什么种类都收，漏登记的种类会安静地留在 `river_job` 里没人做。每个模块经 `EnqueuedKinds()` 声明它可能投递的种类（M4：`issue.crawl_link`；P9 起加 `issue.delete_rows`），`bootstrap` 在建工作的客户端时核对每一个都有登记的 worker，缺了就构造失败（与"定时任务没有 worker 时失败"同一处，下面），有一个变异测试。
+  - **投递的种类都有 worker，启动时检查**：漏登记的种类会安静地留在 `river_job` 里没人做。每个投递端口建出来的时候就说它投哪一种（`Inserter.Enqueues`，种类取自它的参数类型），模块不另写名单；最后的 `jobs.New` 收下这个客户端，说过的种类缺了 worker 就构造失败，程序起不来。从那时起客户端只收说过的种类，忘了说的在第一条投它的测试里就红。
 - **队列与并发**：两个队列：`default`（事件触发的任务：抓取，P9 起删除工作项一侧的行）、`periodic`（定时任务）。配置 `jobs.default_workers`（默认 10）、`jobs.periodic_workers`（默认 2；2026-12-25 起 4：逐个项目地走、一回最多 15 分钟的有三种，会在同一拍开跑，还要留一个给 Webhook 的补链）；今天默认队列写死 `maxWorkers = 2`（`platform/jobs/jobs.go:38`）。抓取一次最多等 5 秒（3.11），10 个 worker 是每秒约 2 个链接的下限，足够一个团队；删除工作项一侧的任务每个项目一个，按键集分批（SP4：每 1000 行约 3 ms，一个目标规模的项目几秒），每次运行至多 45 秒的预算、用完就 snooze（3.6），期间只占一个 worker；删除一个五个项目的工作区是五个任务，可以分在五个 worker 上。不另设队列。River 默认的 1 分钟期限只有这个 worker 覆盖（3.6），抓取有它自己的 5 秒。
-- **构造时的检查**：定时任务的种类、模块声明会投递的种类没有对应的 worker 时，`jobs.New` 拒绝启动（River 要到运行时才报错，只投递的客户端根本不报）。
+- **构造时的检查**：定时任务的种类、投递端口说过的种类没有对应的 worker 时，`jobs.New` 拒绝启动（River 要到运行时才报错，只投递的客户端根本不报）。
 - **测试的余量**（M3 交接第 1 节）：M3 收尾把 `platform/jobs` 的测试中时间的余量改成了期限，留下两处：`jobs_test.go:265`（`TestStartWithoutADatabase`）、`runner_test.go:136`（`TestStopEndsTheAttemptsToStart`）。P6 改 `platform/jobs` 时照样改成期限：分得开"立即返回"和"等过了重试的间隔"（`firstRetry`，1 秒）。
 - **命令行的只投递客户端**：只投递的客户端从 P6 起就有了（上面），但 M4 没有投递任务的命令，命令行的组合仍不需要它；M2 交接第 1 节原样转交 M5，附一句"客户端已在 `platform/jobs`，第一个投递任务的命令加入时交给命令行的组合"（13.2）。
 - **M4 的定时任务**（间隔都可配置，测试配置为 2 秒）：
@@ -1153,7 +1154,7 @@ issue_comments
 
 ### 4.18 授权与 sqlc
 - `deploy/runtime-grants.sql`：每张新表 `SELECT, INSERT, UPDATE, DELETE`（物理清理要 `DELETE`），与 M3 的表相同；P1a 起每个建表的 Phase 加。
-- sqlc v1.31.1：`issue` 条目的查询放在 `issue/adapter/postgres/queries/`，按表或按用例分文件，每个不超过约 400 行；列表引擎的三条查询（3.16）各一个文件。`date` 列映射到 P2 选定的 Go 类型（6.1，M2 交接第 4 节：不能是 `openapi_types.Date`）。
+- sqlc v1.31.1：`issue` 条目的查询放在 `issue/adapter/postgres/queries/`，按表或按用例分文件，每个不超过约 400 行；列表引擎只有一条查询（3.16），自成一个文件。`date` 列映射到 P2 选定的 Go 类型（6.1，M2 交接第 4 节：不能是 `openapi_types.Date`）。
 
 ---
 
@@ -1285,9 +1286,9 @@ M4 不加新的桶：需要登录的操作按凭证计数（`authenticated`，`s
 | `platform/clock` | `Offset{Base, Offset}`（3.20） | 只有标准库 |
 | `platform/outbound` | 新：防 SSRF 的 HTTP 客户端（6.8） | 标准库 |
 | `platform/gate` | 新：带 `context` 的按键的信号量（`Keyed[K comparable]`：每个键至多 K 个持有者、等待者至多若干个、等待有上限），工作项的写闸门用它（3.5，架构问题 11，P1b） | 标准库 |
-| `platform/config` | `jobs.default_workers`、`jobs.periodic_workers`；`clock.offset`（只在 `env = test`）；`outbound.allow_cidrs`（只在 `env = test`）；`issue.auto_archive_interval`、`issue.trim_versions_interval`、`issue.delete_batch`、`issue.delete_budget`；`issue.write_gate.per_project`、`issue.write_gate.max_wait`、`issue.write_gate.max_queue`、`database.lock_timeout`（3.5）；`cleanup.purge_after`、`cleanup.purge_interval`、`cleanup.purge_batch` | — |
+| `platform/config` | `jobs.default_workers`、`jobs.periodic_workers`；`clock.offset`（只在 `env = test`）；`outbound.allow_cidrs`（只在 `env = test`）；`issue.auto_archive_interval`、`issue.trim_versions_interval`；`issue.write_gate.per_project`、`issue.write_gate.max_wait`、`issue.write_gate.max_queue`、`database.lock_timeout`（3.5）；`cleanup.purge_after`、`cleanup.purge_interval`、`cleanup.purge_batch`、`cleanup.delete_batch`、`cleanup.delete_budget` | — |
 | `platform/httpserver/bodyshape` 与 `tools/bodyshapegen` | `FormatDate` 的检查器（`shared.Date` 的规格）；字段错误的路径按下标的数值排序；不限类型的节点检查数的范围；代价测试加上字符串的数组（M2 交接第 4 节，P2） | — |
-| `bootstrap` | 接线（6.6）；`events.go`（分发器，3.19）；`jobs.go`（投递端口的接合：`postgres.Tx` 加只投递的客户端的 `InsertTx`；建工作的客户端时核对各模块 `EnqueuedKinds()` 的种类都有 worker）；`gate.go`（`platform/gate` 接成 `issue` 的 `WriteGate`；给 `issue` 的写用例一个带 `LockTimeout` 的 `TxManager`，并把它的 `postgres.LockNotAvailable` 换成 `shared.ServerBusy`：闸门的 503 和锁的期限的 503 都在这一个文件里，3.5）；`purge.go`（一个清理任务，3.21）；`ports.go` 的转换；测试：操作名的完整性、权限矩阵、交错、取锁的形状、清理的目录 | 全部 |
+| `bootstrap` | 接线（6.6）；`events.go`（分发器，3.19）；`jobs.go`（投递端口的接合：`postgres.Tx` 加只投递的客户端的 `InsertTx`）；`gate.go`（`platform/gate` 接成 `issue` 的 `WriteGate`；给 `issue` 的写用例一个带 `LockTimeout` 的 `TxManager`，并把它的 `postgres.LockNotAvailable` 换成 `shared.ServerBusy`：闸门的 503 和锁的期限的 503 都在这一个文件里，3.5）；`purge.go`（一个清理任务，3.21）；`ports.go` 的转换；测试：操作名的完整性、权限矩阵、交错、取锁的形状、清理的目录 | 全部 |
 | `internal/archtest` | `issue` 在现有规则下检查；组合测试：命令行的组合不到达 `issue.New`、River 的 `InsertTx`（P1–P8 它为 `project.NewCascade` 拿 `issue.Provide` 交出的 `IssueCascade`，6.6） | — |
 | `deploy/runtime-grants.sql` | 13 张新表的读写（4.18） | — |
 | `server/configs/config.yaml`、`config.test.yaml` | 上面的配置项；测试配置的间隔都是 `2s` | — |
@@ -1315,8 +1316,10 @@ modules/issue/
     actions.go              本模块的操作名和 Actions()（3.4）
     errors.go               本模块的错误码（5.3）
   app/
-    ports.go                仓储（按用例拆成小接口）、Clock、EventPublisher、ProjectGate、Sequences、StateCatalog、LabelCatalog、ProjectMembers、VisibleProjects、ArchivePolicies、WorkspaceDirectory、PublicProfiles、WriteGate、LinkCrawls、RowDeletions、HTMLSanitizer（消费方的小接口，返回领域纯值）
+    ports.go                仓储（按用例拆成小接口）、Clock、EventPublisher、ProjectGate、Sequences、StateCatalog、LabelCatalog、ProjectMembers、VisibleProjects、ArchivePolicies、WorkspaceDirectory、PublicProfiles、WriteGate、LinkCrawls、HTMLSanitizer（消费方的小接口，返回领域纯值）
     lock.go                 工作项一侧的写共用的一步：读资源 → 预检 → 写闸门 → 项目 N → 重读 → 判定 → 访客规则（3.5）
+    lock_one_project.go  lock_across.go  lock_either.go  写的四种形态，各一个类型：在项目上、在工作项上、跨项目、两个工作项之一
+    answers.go              工作项作为回答：子工作项数、看不见的父项、附件数、收集箱当时的状态、是否关注
     create_issue.go         创建、快速添加、发布草稿共用的核心（createCore），和 createIssue 的入口
     get_issue.go  get_issue_by_identifier.go  update_issue.go  delete_issue.go  archive_issue.go
     issue_writes.go         修改共用的写：负责人、标签的差集，关注，提及，动态，版本，事件（update、create、addSubIssues 都用它）
@@ -1329,17 +1332,17 @@ modules/issue/
     comments.go  reactions.go  activities.go  description_versions.go
     drafts.go               list、create、get、update、delete；publish_draft.go
     cascade.go              project 的 IssueCascade 的实现：StateInUse、DetachLabel（P1–P8 另有 DeleteProjectIssues、DeleteWorkspaceIssues，3.3）
-    delete_project_rows.go 共享rowSteps/键集短批扫描；delete_rows.go负责项目/workspace_drafts任务与运行预算，每批JobTx；关系归属另由relation_deletions.go先锁后判，SQL在adapter/postgres
+    relation_deletions.go   一条关联行归先删除的那一端，先锁后判；其余表的分批删除不经app：语句与表的顺序在adapter/postgres，循环与预算在platform/rowdeletion
     auto_archive.go         自动归档（3.8）；trim_versions.go（3.14）
-    crawl_on_link_change.go 链接的订阅者；delete_rows_on_deletion.go 删除的订阅者（3.19）
+    crawl_on_link_change.go 链接的订阅者
     purge.go                本模块的 Purger（3.21）
   adapter/
     content/                HTMLSanitizer 的实现；bluemonday 的唯一放行表、非空元素的自闭合改成对、`</br>` 改成 `<br>`、没闭合的格式标签与表格、链接的上限、顺着标签取文字（块之间有分隔）、提及与图片；描述和评论共用（3.7、3.12）
-    postgres/               仓储；queries/*.sql（按表、按用例分文件，列表引擎三个文件）；gen/（sqlc）；delete_rows.go：删除的任务每张表的一批（`queries/delete_rows.sql`，键集），清理的批同一种写法
+    postgres/               仓储；queries/*.sql（按表、按用例分文件，列表引擎一条语句 list_issues.sql）；gen/（sqlc）；delete_rows.go：删除的任务每张表的一批（`queries/delete_rows.sql`，键集），清理的批同一种写法
     http/                   handler，按资源分文件；原query深拷贝后交domain/list_query.go解析，三形状typed映射；gen/
-    river/                  任务的参数和 worker：crawl_link、delete_rows（default 队列）、auto_archive、trim_versions（periodic 队列）；LinkCrawls、RowDeletions 的实现（经投递端口）
+    river/                  任务的参数和 worker：crawl_link、delete_rows（default 队列）、auto_archive、trim_versions（periodic 队列）；LinkCrawls 的实现与 EnqueueDeleteRows（`shared.OnParentDeletion` 的订阅者交给它，3.19；经投递端口）
     crawler/                抓取：经 platform/outbound 取页面和图标、解析 title 和 link（3.11）
-  module.go                 Provide(pool)（IssueCascade、IssueListSettings、Purger）；New(Deps)；Register；Actions()；EventTypes()；Subscribers()；Jobs()；EnqueuedKinds()
+  module.go                 Provide(pool)（IssueCascade、IssueListSettings、Purger）；New(Deps)；Register；Actions()；EventTypes()；Subscribers()；Jobs()
 ```
 - 一个用例一个文件或一组紧密的用例一个文件（总体设计 6.1），每个不超过约 400 行；`update_issue.go` 只编排，写的细节在 `issue_writes.go`。
 - `cascade.go` 只用本模块的仓储，删除者和时刻由调用方传入，事务取自调用方的 `ctx`（M3 的 `ProjectCascade` 的同一写法）。它在 `Provide` 里建（只依赖连接池），所以 `project.New` 能在 `issue.New` 之前或之后拿到它：组合的顺序由别的端口决定（6.6）。
@@ -1359,7 +1362,7 @@ modules/issue/
 ### 6.4 事件、任务和清理的接缝
 - **发布**：`issue/app` 的用例（P9 起还有 `project` 的删除项目、`workspace` 的删除工作区）在事务里调 `EventPublisher.Publish`，在全部写之后、事务提交之前。用例不知道谁订阅。
 - **分发**：`bootstrap/events.go` 的 `Dispatcher` 实现 `shared.EventPublisher`，由 `issue.Subscribers(Inserter)`（以后各模块的）建出，构造时检查类型（各模块的 `EventTypes()`：`issue`、P9 起 `project`、`workspace`）和名字（3.19），按登记的顺序同步调用；P6 起每个用例的发布点由用例测试经假的发布者核对（类型、`Entity`、`Changes`）。
-- **投递**：订阅者要投递任务时经一个端口（`issue/app` 的 `LinkCrawls`、P9 的 `RowDeletions`），实现在 `issue/adapter/river`，它要一个 `Inserter`（`InsertTx(ctx, args, opts) error`），由实际 `bootstrap/issue_inserter.go` 用 `postgres.Tx(ctx)` 加只投递的客户端（`jobs.NewInserter(pool)`，3.20）接成；不在事务里时返回错误。模块经 `EnqueuedKinds()` 声明它会投递的种类，建工作的客户端时逐个核对有 worker。
+- **投递**：订阅者要投递任务时经一个端口（`issue/app` 的 `LinkCrawls`、P9 的分批清理由 `platform/rowdeletion` 投递），实现在 `issue/adapter/river`，它要一个 `Inserter`（`InsertTx(ctx, args, opts) error`），由实际 `bootstrap/issue_inserter.go` 用 `postgres.Tx(ctx)` 加只投递的客户端（`jobs.NewInserter`，3.20）接成；不在事务里时返回错误。端口建出时说它投哪一种，建工作的客户端时逐个核对有 worker。
 - **任务**：模块经 `Jobs()` 交出 `jobs.Job`（M2 的写法，`identity/adapter/river/cleanup.go`），worker 只调用例；`bootstrap/app.go` 把各模块的 `Jobs()` 和 `purge.go` 的清理任务交给 `jobs.New`（P7已组合identity与issue的Jobs；purge任务仍归P9）。
 - **清理**：四个模块各交出一个 `Purger`（`Purge(ctx, cutoff, batch) (int, error)`，删完为止），`bootstrap/purge.go` 把它们按 3.21 的顺序组成一个任务。`Purger` 的接口声明在 `bootstrap`（消费方），模块只交出满足它的值，不互相导入。
 - **测试的时钟**：`bootstrap/app.go` 按配置建出 `clock.Offset` 或 `clock.System`，交给每个模块的 `Deps.Clock`（3.20）。
@@ -1376,8 +1379,8 @@ modules/issue/
 | `ProjectMembers`（一组账户在项目里的有效成员关系和角色） | `issue/app` | 同上 | 同上；交错 4、5、22 |
 | `VisibleProjects`（普通 `Visible`：有效成员、未删除/未归档项目、角色/OwnOnly；`Historical`：只要求active，忽略删除与归档，3.13） | `issue/app` | `project.Provide`，bootstrap转换各自app小值 | T4目录、T10个人、T11关联与T12八快照/T14回归；归档源同项目grant例外 |
 | `ListStateCatalog` / `ListLabelCatalog`（完整批量目录，列表状态排triage） | `issue/app` | project的IssueListStates/IssueListLabels，bootstrap转换本模块StateRef/LabelRef | T4完整/未使用目录，T5–7实际消费，T12快照/T14回归 |
-| `WorkspaceMemberDirectory.MemberExists`（目标账户未删除成员记录，允许inactive） | `issue/app` | workspace的WorkspaceMemberExists，复用MemberOf，无FOR SHARE | T10目标存在/不同caller与target、T14角色反例 |
-| `PublicProfiles`（按 id 批量读显示名） | `issue/app` | `identity` 的读（`bootstrap/ports.go` 接成） | 负责人名的目录含已离开、已降为访客的负责人（3.16） |
+| `WorkspaceMemberDirectory.MemberExists`（目标账户未删除成员记录，允许inactive） | `issue/app` | workspace的MemberExists，复用MemberOf，无FOR SHARE | T10目标存在/不同caller与target、T14角色反例 |
+| `PublicProfiles`（按 id 批量读显示名） | `issue/app` | `identity` 的读（`bootstrap/issue_ports.go` 接成） | 负责人名的目录含已离开、已降为访客的负责人（3.16） |
 | `WriteGate`（`Enter(ctx, projectIDs) (release, error)`；P1b 一次一个项目（`Enter(ctx, projectID) (leave, error)`），P3 加多个（P1b spec 第 3 节第 10 条）） | `issue/app` | `bootstrap/gate.go` 接 `platform/gate` | `platform/gate` 的单元测试；交错 20 经真实的连接池；满时 503 |
 | `ArchivePolicies`（设了 `archive_in`、未归档、未删除的项目） | `issue/app` | 同上 | 自动归档的集成测试 |
 | `WorkspaceDirectory`（已有的 `WorkspaceBySlug`；`ShareWorkspaceByID` 以 `FOR SHARE` 锁工作区行） | `issue/app`（照 `workspace/module.go:33-49` 的方法声明自己要的小接口） | `workspace.Provide` 交给 `project` 的同一个目录 | 已有的集成测试；交错 16、17 |
@@ -1386,10 +1389,10 @@ modules/issue/
 | `ProjectCascade.LockWorkspaceProjects` | `workspace/app` | `project/app`（委托 `ProjectGate` 的同一条查询） | 交错 3、20 |
 | `EventPublisher` | `internal/shared` | `bootstrap/events.go` | 分发器的单元测试；用例测试用假的发布者 |
 | `LinkCrawls`（`Enqueue(ctx, linkID, url)`） | `issue/app` | `issue/adapter/river`（经 `bootstrap` 用只投递的客户端接成的 `Inserter`） | 集成测试：提交的事务留下 `issue.crawl_link`，回滚的不留（S4 已在 River v0.47.0 上验证） |
-| `RowDeletions`（`Enqueue(ctx, scope, id, at, by)`，`scope` 是 `project` 或 `workspace_drafts`，P9） | `issue/app` | 同上 | 集成测试：删除项目、工作区提交时留下每个删除的项目一个 `issue.delete_rows`（工作区另加草稿的一个），回滚的不留；任务做完之后每一行是删除它的那次请求的时刻和删除者；交错 2、3、11、16、23、24、25；窗口期间的读与任务之后相同（3.6） |
+| `rowdeletion.Inserter`（删除上层对象之后分批清理的投递，P9） | `platform/rowdeletion`，四个模块共用 | `bootstrap` 用只投递的客户端接成 | 集成测试：删除项目、工作区提交时留下每个删除的项目一个 `issue.delete_rows`（工作区另加草稿的一个），回滚的不留；任务做完之后每一行是删除它的那次请求的时刻和删除者；交错 2、3、11、16、23、24、25；窗口期间的读与任务之后相同（3.6） |
 | `Purger` | `bootstrap` | 四个模块 | 清理的集成测试（3.21、9.3） |
 
-- **跨边界的值**：端口的参数和结果只用标准库、`shared` 的类型，或调用方 `app` 层声明的小值类型（`LockedProject`、`StateRef`、`LabelRef`、`MemberRole`、`VisibleProject`）；转换在 `bootstrap/ports.go`（M3 设计 6.5 的写法）。
+- **跨边界的值**：端口的参数和结果只用标准库、`shared` 的类型，或调用方 `app` 层声明的小值类型（`LockedProject`、`StateRef`、`LabelRef`、`MemberRole`、`VisibleProject`）；转换在 `bootstrap/issue_ports.go`（M3 设计 6.5 的写法）。
 - **每个端口只有一种真实的实现**；用例测试用手写的假实现。
 
 ### 6.6 组合：没有构造的环
@@ -1398,12 +1401,12 @@ modules/issue/
 2. **适配器**：`identity.Provide(pool)`、`workspace.Provide(pool)`、`project.Provide(pool)`（加6.5的相关窄端口）、`issue.Provide(pool)`（`IssueCascade`、`IssueListSettings`、`Purger`）。都只依赖连接池。
 3. **平台**：时钟（3.20）；只投递的 River 客户端 `jobs.NewInserter(pool)`，和由它加 `postgres.Tx` 接成的 `Inserter`（3.20）；`outbound` 的客户端；写闸门（`platform/gate`，按配置的 K、等待的上限，3.5）。
 4. `access.New`（`WorkspaceRoles`、`ProjectAccess`）→ `Authorizer`。
-5. **分发器**：`bootstrap/events.go` 消费 `issue.Subscribers(Inserter)` 建出；LinkCrawls/RowDeletions在issue的River适配器构造，不依赖issue.New，因此先于issue/project/workspace三个模块用例构造并传入。两个订阅者只在请求事务中投递，登记守卫区分请求kind与周期kind。
+5. **分发器**：`bootstrap/events.go` 消费 `issue.Subscribers(Inserter)` 建出；LinkCrawls与分批清理的投递在issue的River适配器构造，不依赖issue.New，因此先于issue/project/workspace三个模块用例构造并传入。两个订阅者只在请求事务中投递，登记守卫区分请求kind与周期kind。
 6. `issue.New`（`Authorizer`、分发器、时钟、`project` 的相关窄端口、`WorkspaceDirectory`、P5的`WorkspaceMemberDirectory`、`PublicProfiles`、写闸门、`Inserter`、`outbound` 的客户端；事务端口按消费者区分：请求写的 `Tx` 带锁的期限并在 `bootstrap/gate.go` 将 `55P03` 换成503；列表 `ReadTx` 用只读快照（`postgres.ReadOnlySnapshot()`，3.16）；P6自动归档的 `JobTx` 用相同锁超时配置的原始事务，不经HTTP错误转换，保留PG错误给River。底层构造由bootstrap共用）。
 7. `project.New`（`Authorizer`、`WorkspaceDirectory`、`WorkspaceMembers`、`IssueCascade`、`IssueListSettings`；P9 起分发器）→ `Cascade()`。
 8. `workspace.New`（M3 照旧，`ProjectCascade` 多一个方法；P9 起分发器）→ `Deactivator()`、`SignupInvitations()`。
 9. `identity.New`（M3 照旧）。
-10. **任务**：`jobs.New(pool, cfg, identity.Jobs() + issue.Jobs() + purge.Job(四个 Purger), 各模块的 EnqueuedKinds())` 建工作的客户端，照 M2 的写法一次登记全部 worker 和定时任务，核对定时的种类和声明会投递的种类都有 worker（缺了就构造失败），然后 `Start`。它不交给任何模块。
+10. **任务**：`jobs.New(pool, cfg, identity.Jobs() + issue.Jobs() + purge.Job(四个 Purger), inserter)` 建工作的客户端，照 M2 的写法一次登记全部 worker 和定时任务，核对定时的种类和 `inserter` 听说过的种类都有 worker（缺了就构造失败），然后 `Start`。它不交给任何模块。
 
 - **S4 在 River v0.47.0 上的事实**（0.3）：只投递的客户端（没有 `Workers`）不检查种类，事务里的 `InsertTx` 回滚不留、提交留下；工作的客户端拒绝没有登记的种类（`UnknownJobKindError`，`river@v0.47.0/client.go:2270-2277`），`NewClient` 之后 `AddWorker` 可用（共用 `*Workers` 指针，没有写进文档）、`Start` 之前 `PeriodicJobs().Add` 和 `InsertTx` 都可用；一个 worker 都没有时 `Start` 失败。第一稿的做法是先建工作的客户端交给投递端口、最后再登记 worker（`NewRunner`、`Register` 两步），它依赖那个没有写进文档的行为，而且投递必须在登记完成之后：请求可能在服务开始接收之前就到达。改用只投递的客户端，这两点都不存在，投递端口在第 3 步就完整，第 10 步与 M2 的写法相同。
 - **只投递的客户端的代价**是它不替我们检查种类：漏登记的种类会安静地留在 `river_job`。所以第 10 步的核对和它的变异测试是必需的（3.20）。

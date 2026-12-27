@@ -6,10 +6,9 @@
 
 import { observer } from "mobx-react";
 // nerve imports
-import { EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { EmptyStateDetailed } from "@nerve/propel/empty-state";
-import { EIssuesStoreType, EUserPermissions } from "@nerve/types";
+import { EIssuesStoreType } from "@nerve/types";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 import { useWorkItemFilterInstance } from "@/hooks/store/work-item-filters/use-work-item-filter-instance";
@@ -22,18 +21,10 @@ export const ProjectArchivedEmptyState = observer(function ProjectArchivedEmptyS
   // nerve hooks
   const { t } = useTranslation();
   // store hooks
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   // derived values
   const archivedWorkItemFilter = useWorkItemFilterInstance(EIssuesStoreType.ARCHIVED, projectId);
-  const canPerformEmptyStateActions =
-    !!workspaceSlug &&
-    !!projectId &&
-    allowPermissions(
-      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      projectId
-    );
+  const canPerformEmptyStateActions = !!workspaceSlug && !!projectId && can("issue.archive", workspaceSlug, projectId);
 
   return (
     <div className="relative h-full w-full overflow-y-auto">

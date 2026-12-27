@@ -49,7 +49,7 @@ func (s *Store) ListDrafts(ctx context.Context, r app.DraftListRead) ([]domain.D
 	q := s.queries(ctx)
 	p := gen.ListDraftRowsParams{WorkspaceID: r.WorkspaceID, ActorID: r.ActorID, ProjectIds: r.ProjectIDs, PageLimit: int32(r.Limit)}
 	if r.After != nil {
-		p.HasAfter, p.AfterAt, p.AfterID = true, r.After.CreatedAt, r.After.ID
+		p.HasAfter, p.AfterAt, p.AfterID = true, r.After.At, r.After.ID
 	}
 	rows, err := q.ListDraftRows(ctx, p)
 	if err != nil {

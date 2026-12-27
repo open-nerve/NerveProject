@@ -35,7 +35,7 @@ func (f cleanupInventoryFunc) List(ctx context.Context, token string, n int) (as
 
 type noCleanupParents struct{}
 
-func (noCleanupParents) Deletions(context.Context, []assetapp.Host) (map[assetapp.ParentKey]assetapp.DeletionStamp, error) {
+func (noCleanupParents) Deletions(context.Context, []assetdomain.ParentKey) (map[assetdomain.ParentKey]assetdomain.DeletionStamp, error) {
 	return nil, errors.New("orphan fixture unexpectedly read owner facts")
 }
 
@@ -115,7 +115,7 @@ func TestAssetSweepRestarts(t *testing.T) {
 	start := func(s *local.Store, listing assetapp.ObjectLister, business time.Time) *jobs.Runner {
 		t.Helper()
 		uc := assetapp.NewCleanup(assetapp.CleanupDeps{Rows: rows, References: rows, Locks: rows, Writer: rows, Parents: noCleanupParents{}, Objects: s, Inventory: listing, Temporary: s, Tx: postgres.NewTxManager(pool, time.Second), Clock: clockAt(business), RuntimeNow: runtimeNow, Batch: 2, Budget: time.Second, OperationTimeout: time.Second, PurgeAfter: 60 * 24 * time.Hour})
-		r, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, ShutdownTimeout: 100 * time.Millisecond, Logger: slog.New(slog.NewTextHandler(&logs, nil))}, []jobs.Job{{Worker: jobs.Register(assetriver.NewCleanupWorker(uc, time.Second))}}, []string{assetriver.CleanupKind})
+		r, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, ShutdownTimeout: 100 * time.Millisecond, Logger: slog.New(slog.NewTextHandler(&logs, nil))}, []jobs.Job{{Worker: jobs.Register(assetriver.NewCleanupWorker(uc, time.Second))}}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

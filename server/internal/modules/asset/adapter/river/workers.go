@@ -24,7 +24,7 @@ type CleanupUseCase interface {
 	Execute(context.Context, app.SweepCursor) (app.SweepResult, error)
 }
 type DeleteScopeUseCase interface {
-	Execute(context.Context, domain.ScopeKind, uuid.UUID, app.DeletionStamp, app.SweepCursor) (app.SweepResult, error)
+	Execute(context.Context, domain.ScopeKind, uuid.UUID, domain.DeletionStamp, app.SweepCursor) (app.SweepResult, error)
 }
 type CleanupWorker struct {
 	river.WorkerDefaults[CleanupArgs]
@@ -80,7 +80,7 @@ func (w *DeleteScopeWorker) Work(ctx context.Context, job *river.Job[DeleteScope
 		return nil
 	}
 	a := job.Args
-	result, err := w.uc.Execute(ctx, a.Scope, a.ID, app.DeletionStamp{At: a.At, By: a.By}, previous.Cursor)
+	result, err := w.uc.Execute(ctx, a.Scope, a.ID, domain.DeletionStamp{At: a.At, By: a.By}, previous.Cursor)
 	return finishSweep(ctx, result, err, "scope")
 }
 func (w *DeleteScopeWorker) Timeout(*river.Job[DeleteScopeArgs]) time.Duration {

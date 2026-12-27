@@ -9,16 +9,10 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// ProjectGrant is a project whose targets a caller sees (P3c spec 2.5): one
-// he reads the work items of, only those he created when OwnOnly, which
-// hides from him the views of others (View.HiddenFrom).
-type ProjectGrant struct {
-	ProjectID uuid.UUID
-	OwnOnly   bool
-}
-
-// Readable are the projects a caller reads in a workspace now (spec 2.5):
-// the access module's ReadableProjects, which bootstrap converts. It decides
+// Readable are the projects whose targets a caller sees in a workspace now
+// (spec 2.5), those he reads the work items of: the access module's
+// ReadableProjects. One he sees only his own of hides from him the views of
+// others too (View.HiddenFrom). It decides
 // each by Authorize's rule of issue.read, the rule of view.read too: the
 // workspace's undeleted projects, archived or not, he is an active member
 // of, a guest among them, while he is one of the workspace, each OwnOnly by
@@ -26,7 +20,7 @@ type ProjectGrant struct {
 // workspace's admin who is a member of none reads none. It reads without a
 // lock, in the transaction ctx carries or on the pool.
 type Readable interface {
-	Readable(ctx context.Context, actor shared.Actor, workspaceID uuid.UUID) ([]ProjectGrant, error)
+	Readable(ctx context.Context, actor shared.Actor, workspaceID uuid.UUID) ([]shared.ProjectGrant, error)
 }
 
 // ProjectTarget is a project as a favorite or a recent visit reads it (P3c

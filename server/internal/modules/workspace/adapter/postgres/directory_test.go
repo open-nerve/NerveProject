@@ -303,7 +303,7 @@ func TestWorkspaceMemberExists(t *testing.T) {
 	read := func(wid, uid uuid.UUID, want bool) {
 		t.Helper()
 		err := postgres.NewTxManager(pool, time.Second, postgres.ReadOnlySnapshot()).WithinTx(context.Background(), func(ctx context.Context) error {
-			got, err := d.WorkspaceMemberExists(ctx, wid, uid)
+			got, err := d.MemberExists(ctx, wid, uid)
 			if err == nil && got != want {
 				t.Fatalf("exists=%v want %v", got, want)
 			}
@@ -322,7 +322,7 @@ func TestWorkspaceMemberExists(t *testing.T) {
 	read(acme.ID, bob, false)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := d.WorkspaceMemberExists(ctx, acme.ID, alice); !errors.Is(err, context.Canceled) {
+	if _, err := d.MemberExists(ctx, acme.ID, alice); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 }

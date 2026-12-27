@@ -6,7 +6,6 @@
 
 import type { IssueDetail } from "@nerve/api-client";
 
-import { useState } from "react";
 // types
 import { useTranslation } from "@nerve/i18n";
 
@@ -14,6 +13,7 @@ import { useTranslation } from "@nerve/i18n";
 import { AlertModalCore } from "@nerve/ui";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
+import { useSending } from "@/hooks/use-sending";
 
 type Props = {
   issue: IssueDetail;
@@ -24,30 +24,21 @@ type Props = {
 export function DeclineIssueModal(props: Props) {
   const { issue, onClose, onSubmit } = props;
   // states
-  const [isDeclining, setIsDeclining] = useState(false);
+  const { sending, send } = useSending();
   // store hooks
   const { getProjectById } = useProject();
   const { t } = useTranslation();
   // derived values
   const identifier = `${getProjectById(issue.project_id)?.identifier ?? ""}-${issue.sequence_id}`;
 
-  const handleClose = () => {
-    setIsDeclining(false);
-    onClose();
-  };
-
-  const handleDecline = async () => {
-    setIsDeclining(true);
-    // nerve's refusal is said by onSubmit, the modal open to try again or cancel
-    await onSubmit().catch(() => undefined);
-    setIsDeclining(false);
-  };
+  // nerve's refusal is said by onSubmit, the modal open to try again or cancel
+  const handleDecline = () => void send(onSubmit).catch(() => undefined);
 
   return (
     <AlertModalCore
-      handleClose={handleClose}
+      handleClose={onClose}
       handleSubmit={handleDecline}
-      isSubmitting={isDeclining}
+      isSubmitting={sending}
       isOpen
       title={t("intake_issue.modals.decline.title")}
       content={t("intake_issue.modals.decline.content", { identifier })}

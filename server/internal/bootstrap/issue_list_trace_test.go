@@ -79,7 +79,7 @@ func copyListArgs(args []any) ([]any, error) {
 	out := make([]any, len(args))
 	for i, a := range args {
 		switch v := a.(type) {
-		case nil, uuid.UUID, int32, int64, bool, string:
+		case nil, uuid.UUID, int16, int32, int64, bool, string:
 			out[i] = a
 		case *uuid.UUID:
 			out[i] = copyListPointer(v)

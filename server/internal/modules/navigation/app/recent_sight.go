@@ -76,7 +76,7 @@ func (r RecentTargets) place(ctx context.Context, t recentTarget) (recentPlace, 
 // items among those asked that he sees, as issue answered them, and the
 // projects asked that are undeleted, as one read found them.
 type recentSight struct {
-	grants   map[uuid.UUID]ProjectGrant
+	grants   map[uuid.UUID]shared.ProjectGrant
 	issues   map[uuid.UUID]IssueSummary
 	projects map[uuid.UUID]ProjectTarget
 }
@@ -90,7 +90,7 @@ func (r RecentTargets) sight(ctx context.Context, actor shared.Actor, workspaceI
 	if err != nil {
 		return recentSight{}, err
 	}
-	s := recentSight{grants: make(map[uuid.UUID]ProjectGrant, len(grants))}
+	s := recentSight{grants: make(map[uuid.UUID]shared.ProjectGrant, len(grants))}
 	for _, g := range grants {
 		s.grants[g.ProjectID] = g
 	}

@@ -21,7 +21,7 @@ import (
 // edit and a deletion take their project's row FOR NO KEY UPDATE, as a
 // triage does (Locks.run), and read under it what decides them: the work
 // item and its intake row again. The second of two writes is proven to
-// wait, at its own LockIssueProject, for the first's row
+// wait, at its own LockProjects, for the first's row
 // (serializeAtStatement) before the first lets go of it. The counts take
 // no lock, and are not serialized with a submission.
 
@@ -49,7 +49,7 @@ func deletesIntake(name string, item uuid.UUID) racingWrite {
 // work item.
 //
 //   - alice's accept holds Web past its writes; bob's edit of his pending
-//     item, which passed its precheck, waits at LockIssueProject, then
+//     item, which passed its precheck, waits at LockProjects, then
 //     reads it accepted under its lock: 409 issue.intake_closed, by the
 //     status stored then. The item is as an accept alone leaves it: its
 //     name, its rows (workItemStamps) as Alone's, one issue.updated.
@@ -118,7 +118,7 @@ func TestIntakeEditsDeletionsAndCountsInterleave(t *testing.T) {
 	t.Run("an accept, then a content edit", func(t *testing.T) {
 		item := items["Accepted, then edited"]
 		var accept, edit exchange
-		w.serializeAtStatement(t, "LockIssueProject", accepts(item), editsIntake("bob", item, `{"name":"Mended"}`, events), &accept, &edit)
+		w.serializeAtStatement(t, "LockProjects", accepts(item), editsIntake("bob", item, `{"name":"Mended"}`, events), &accept, &edit)
 		intakeIs(t, "alice's accept", w.answered(t, accept, http.StatusOK), &answeredIntake{Status: "accepted"})
 		w.refused(t, edit, http.StatusConflict, "issue.intake_closed")
 		acceptedAlone(t, "Accepted, then edited")
@@ -126,7 +126,7 @@ func TestIntakeEditsDeletionsAndCountsInterleave(t *testing.T) {
 	t.Run("a content edit, then an accept", func(t *testing.T) {
 		item := items["Edited, then accepted"]
 		var edit, accept exchange
-		w.serializeAtStatement(t, "LockIssueProject", editsIntake("bob", item, `{"name":"Mended"}`, events), accepts(item), &edit, &accept)
+		w.serializeAtStatement(t, "LockProjects", editsIntake("bob", item, `{"name":"Mended"}`, events), accepts(item), &edit, &accept)
 		intakeIs(t, "bob's edit", w.answered(t, edit, http.StatusOK), &answeredIntake{Status: "pending"})
 		raw := w.answered(t, accept, http.StatusOK)
 		intakeIs(t, "alice's accept", raw, &answeredIntake{Status: "accepted"})
@@ -144,7 +144,7 @@ func TestIntakeEditsDeletionsAndCountsInterleave(t *testing.T) {
 	t.Run("an accept, then a deletion", func(t *testing.T) {
 		item := items["Accepted, then deleted"]
 		var accept, deletion exchange
-		w.serializeAtStatement(t, "LockIssueProject", accepts(item), deletesIntake("wanda", item), &accept, &deletion)
+		w.serializeAtStatement(t, "LockProjects", accepts(item), deletesIntake("wanda", item), &accept, &deletion)
 		intakeIs(t, "alice's accept", w.answered(t, accept, http.StatusOK), &answeredIntake{Status: "accepted"})
 		w.answered(t, deletion, http.StatusNoContent)
 		if at, by := w.intakeRowDeletion(t, item); at == nil || by != w.ids["wanda"] {
@@ -156,7 +156,7 @@ func TestIntakeEditsDeletionsAndCountsInterleave(t *testing.T) {
 	t.Run("a deletion, then an accept", func(t *testing.T) {
 		item := items["Deleted, then accepted"]
 		var deletion, accept exchange
-		w.serializeAtStatement(t, "LockIssueProject", deletesIntake("wanda", item), accepts(item), &deletion, &accept)
+		w.serializeAtStatement(t, "LockProjects", deletesIntake("wanda", item), accepts(item), &deletion, &accept)
 		w.answered(t, deletion, http.StatusNoContent)
 		got := w.answered(t, accept, http.StatusNotFound)
 		none := newIssueRoute(t, w.pool, postgres.NewTxManager(w.pool, 2*time.Second)).answerWithin(t, w.contract, http.MethodPost,

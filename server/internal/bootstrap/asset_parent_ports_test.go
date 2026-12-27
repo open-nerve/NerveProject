@@ -15,11 +15,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
-func (f *fakeIssueProjects) AssetProject(_ context.Context, id uuid.UUID) (project.AssetProject, bool, error) {
-	f.asked = append(f.asked, "archive state")
-	return project.AssetProject{Archived: f.locked.Archived}, id == f.web, f.err
-}
-
 func TestAssetParentLocksAndFacts(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)
@@ -42,7 +37,7 @@ func TestAssetParentLocksAndFacts(t *testing.T) {
 	}{
 		{"workspaces", "FOR NO KEY UPDATE", "FOR SHARE", []uuid.UUID{ws.ID, w.acme}, assetWorkspaceLocks{workspaces}.ShareMany},
 		{"draft_issues", "FOR KEY SHARE", "", []uuid.UUID{d1.ID, d2.ID}, assetDraftLocks{issues}.LockMany},
-		{"projects", "FOR SHARE", "FOR KEY SHARE", []uuid.UUID{w.web, secondProject}, assetProjectLocks{projects.IssueProjects}.LockMany},
+		{"projects", "FOR SHARE", "FOR KEY SHARE", []uuid.UUID{w.web, secondProject}, assetProjectLocks{projects.Projects}.LockMany},
 	} {
 		t.Run(tc.table, func(t *testing.T) {
 			ids := slices.Clone(tc.ids)
@@ -76,13 +71,13 @@ func TestAssetParentLocksAndFacts(t *testing.T) {
 	}
 	at := time.Date(2020, 3, 4, 5, 6, 7, 123456000, time.UTC)
 	by := w.ids["bob"]
-	if p, found, err := projects.IssueProjects.AssetProject(t.Context(), w.web); err != nil || !found || p.Archived {
+	if p, found, err := projects.Projects.FindProject(t.Context(), w.web); err != nil || !found || p.Archived {
 		t.Fatalf("live archive state: %v %v %v", p.Archived, found, err)
 	}
 	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE projects SET archived_at=$2 WHERE id=$1", w.web, at); err != nil {
 		t.Fatal(err)
 	}
-	if p, found, err := projects.IssueProjects.AssetProject(t.Context(), w.web); err != nil || !found || !p.Archived {
+	if p, found, err := projects.Projects.FindProject(t.Context(), w.web); err != nil || !found || !p.Archived {
 		t.Fatalf("archived state: %v %v %v", p.Archived, found, err)
 	}
 	for table, id := range map[string]uuid.UUID{"workspaces": ws.ID, "projects": w.web, "issues": i, "issue_comments": c.ID, "draft_issues": d1.ID} {
@@ -163,7 +158,7 @@ func TestAssetParentLocksAndFacts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, found, err := projects.IssueProjects.AssetProject(t.Context(), w.web); err != nil || found {
+	if _, found, err := projects.Projects.FindProject(t.Context(), w.web); err != nil || found {
 		t.Fatalf("deleted project archive state: %v %v", found, err)
 	}
 }

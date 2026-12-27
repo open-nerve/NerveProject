@@ -73,7 +73,7 @@ func TestIssueSubgroupsLaneOrder(t *testing.T) {
 		}
 		exec(t, pool, "UPDATE issues SET state_id=$2,priority=$3,target_date=$4,created_by_id=$5 WHERE id=$1", id, state, priorities[n], []any{"2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04", nil}[n], creator)
 	}
-	listing := app.NewListing(app.ListingDeps{Rows: s, States: catalog, Labels: catalog, Assignees: s, Profiles: catalog, Issues: s, Attachments: catalog})
+	listing := app.NewListing(app.ListingDeps{Answers: app.NewAnswers(s, catalog, nil), Rows: s, States: catalog, Labels: catalog, Assignees: s, Profiles: catalog})
 	stateKeys, personKeys := make([]string, 5), make([]string, 0, 5)
 	for n, state := range states {
 		stateKeys[n] = state.String()

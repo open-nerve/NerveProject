@@ -10,7 +10,7 @@ import { useParams } from "react-router";
 import { EIssueFilterType, ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import type { IIssueDisplayFilterOptions, IIssueDisplayProperties } from "@nerve/types";
-import { EIssuesStoreType, EUserPermissions } from "@nerve/types";
+import { EIssuesStoreType } from "@nerve/types";
 import { EHeaderVariant, Header } from "@nerve/ui";
 // components
 import { ArchiveTabsList } from "@/components/archives/archive-tabs-list";
@@ -21,6 +21,7 @@ import { WorkItemFiltersToggle } from "@/components/work-item-filters/filters-to
 import { useIssues } from "@/hooks/store/use-issues";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useLocalIssueFilterUpdate } from "@/hooks/use-local-issue-filter-update";
+import { allows } from "@/lib/permissions";
 
 export const ArchivedIssuesHeader = observer(function ArchivedIssuesHeader() {
   // router
@@ -52,8 +53,7 @@ export const ArchivedIssuesHeader = observer(function ArchivedIssuesHeader() {
     void update(() => updateFilters(workspaceSlug, projectId, EIssueFilterType.DISPLAY_PROPERTIES, property));
   };
 
-  if (!workspaceSlug || !projectId || (role !== EUserPermissions.ADMIN && role !== EUserPermissions.MEMBER))
-    return null;
+  if (!workspaceSlug || !projectId || !allows("issue.archive", role)) return null;
   return (
     <Header variant={EHeaderVariant.SECONDARY}>
       <Header.LeftItem>

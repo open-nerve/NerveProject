@@ -30,13 +30,6 @@ func NewReadableProjects(roles WorkspaceRoles, projects MemberProjectAccess) *Re
 	return &ReadableProjects{roles: roles, projects: projects}
 }
 
-// Grant is Readable's answer for a project: the caller may read its work
-// items, only those he created when OwnOnly, as Authorize's Grant says.
-type Grant struct {
-	ProjectID uuid.UUID
-	OwnOnly   bool
-}
-
 // Readable answers, in project id order, the projects of the workspace
 // workspaceID on which Authorize allows actor issue.read with the Target of
 // that workspace and project, which names no creator, each OwnOnly as its
@@ -46,7 +39,7 @@ type Grant struct {
 // workspace's admin who is a member of none reads none, and a project's
 // guest reads only his own work items unless the project shows its guests
 // every one, by his project role, also when he is the workspace's admin.
-func (r *ReadableProjects) Readable(ctx context.Context, actor shared.Actor, workspaceID uuid.UUID) ([]Grant, error) {
+func (r *ReadableProjects) Readable(ctx context.Context, actor shared.Actor, workspaceID uuid.UUID) ([]shared.ProjectGrant, error) {
 	rule, err := memberRule(readAction)
 	if err != nil {
 		return nil, err
@@ -59,13 +52,13 @@ func (r *ReadableProjects) Readable(ctx context.Context, actor shared.Actor, wor
 	if err != nil {
 		return nil, fmt.Errorf("access: read the projects the caller is a member of: %w", err)
 	}
-	grants := make([]Grant, 0, len(projects))
+	grants := make([]shared.ProjectGrant, 0, len(projects))
 	for _, p := range projects {
 		grant, err := domain.Decide(rule, domain.Facts{Workspace: domain.Membership{Active: active, Role: role},
 			Project: &domain.Project{Public: p.Public, Member: domain.Membership{Active: true, Role: p.Role}, GuestViewAll: p.GuestViewAll}})
 		switch {
 		case err == nil:
-			grants = append(grants, Grant{ProjectID: p.ProjectID, OwnOnly: grant.OwnOnly})
+			grants = append(grants, shared.ProjectGrant{ProjectID: p.ProjectID, OwnOnly: grant.OwnOnly})
 		case errors.Is(err, shared.ErrNotVisible) || errors.Is(err, shared.Forbidden()):
 		default:
 			return nil, err

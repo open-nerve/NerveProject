@@ -7,8 +7,6 @@
 import { useState } from "react";
 import { observer } from "mobx-react";
 // nerve imports
-import { EUserPermissionsLevel } from "@nerve/constants";
-import { EUserPermissions } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { EmptyStateCompact } from "@nerve/propel/empty-state";
@@ -41,18 +39,13 @@ export const ProjectSettingsLabelList = observer(function ProjectSettingsLabelLi
   // store hooks
   const { getProjectLabels, getProjectLabelsTree } = useLabel();
   const { move } = useLabelChanges();
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
 
   // derived values
   const projectLabels = getProjectLabels(projectId);
   const projectLabelsTree = getProjectLabelsTree(projectId);
   // who may change the labels (label.create and the others): its admins, and its members who are the workspace's
-  const isEditable = allowPermissions(
-    [EUserPermissions.ADMIN],
-    EUserPermissionsLevel.PROJECT,
-    workspaceSlug,
-    projectId
-  );
+  const isEditable = can("label.update", workspaceSlug, projectId);
 
   const newLabel = () => {
     setIsUpdating(false);

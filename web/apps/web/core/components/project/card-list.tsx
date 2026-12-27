@@ -4,9 +4,11 @@
  * See the LICENSE file for details.
  */
 
+import { Fragment } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
+import type { Project } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { EmptyStateDetailed } from "@nerve/propel/empty-state";
 import { ContentWrapper } from "@nerve/ui";
@@ -18,10 +20,56 @@ import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useProject } from "@/hooks/store/use-project";
 import { useProjectFilter } from "@/hooks/store/use-project-filter";
 import { useUserPermissions } from "@/hooks/store/user";
+import { useDialogs } from "@/hooks/use-dialogs";
 // local imports
+import { ArchiveRestoreProjectModal } from "./archive-restore-modal";
 import { ProjectCard } from "./card";
+import { DeleteProjectModal } from "./delete-project-modal";
+import { JoinProjectModal } from "./join-project-modal";
+import type { ProjectDialog } from "./use-project-card-actions";
 
+/**
+ * The workspace's projects, each on its card, and the dialogs a card opens of its project: they are the list's, not the
+ * card's, so that one stays to say what nerve answers though its change takes the card away.
+ */
 export const ProjectCardList = observer(function ProjectCardList() {
+  // router
+  const { workspaceSlug } = useParams();
+  // hooks
+  const { getProjectById } = useProject();
+  const { subject, open, close, isOpen } = useDialogs<ProjectDialog, Project>();
+  // as the store has it; deleted, as it was asked for, while its dialog fades out
+  const project = subject && (getProjectById(subject.id) ?? subject);
+
+  return (
+    <>
+      {project && workspaceSlug && (
+        <Fragment key={project.id}>
+          <JoinProjectModal
+            workspaceSlug={workspaceSlug}
+            project={project}
+            isOpen={isOpen("join")}
+            handleClose={close}
+          />
+          <ArchiveRestoreProjectModal
+            workspaceSlug={workspaceSlug}
+            projectId={project.id}
+            isOpen={isOpen("restore")}
+            onClose={close}
+            archive={false}
+          />
+          <DeleteProjectModal project={project} isOpen={isOpen("delete")} onClose={close} />
+        </Fragment>
+      )}
+      <ProjectCards openDialog={open} />
+    </>
+  );
+});
+
+type CardsProps = { openDialog: (dialog: ProjectDialog, project: Project) => void };
+
+/** The cards, or why there are none: the projects not read yet, none in the workspace, none that the filters find. */
+const ProjectCards = observer(function ProjectCards({ openDialog }: CardsProps) {
   // router
   const { workspaceSlug } = useParams();
   // nerve hooks
@@ -88,7 +136,7 @@ export const ProjectCardList = observer(function ProjectCardList() {
         {filteredProjectIds.map((projectId) => {
           const projectDetails = getProjectById(projectId);
           if (!projectDetails) return;
-          return <ProjectCard key={projectDetails.id} project={projectDetails} />;
+          return <ProjectCard key={projectDetails.id} project={projectDetails} openDialog={openDialog} />;
         })}
       </div>
     </ContentWrapper>

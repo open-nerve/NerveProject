@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { Combobox } from "@headlessui/react";
@@ -16,7 +16,9 @@ import { useIssueSearch } from "@/hooks/use-issue-search";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 import { IssueSearchModalEmptyState } from "@/components/core/modals/issue-search-modal-empty-state";
 import { IssueIdentifier } from "./issue-detail/issue-identifier";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { useSending } from "@/hooks/use-sending";
 
 type Props = {
   isOpen: boolean;
@@ -29,9 +31,7 @@ type Props = {
 
 export const ParentIssuesListModal = observer(function ParentIssuesListModal(props: Props) {
   const { workspaceSlug } = useParams();
-  const { rootIssueStore: root } = useIssueDetail();
-  const workspace = workspaceSlug ? root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug) : undefined;
-  const permission = root.permissionReads.identity(workspace?.id, props.projectId ? [props.projectId] : [], true);
+  const permission = usePermissionIdentity(workspaceSlug, props.projectId, { member: true });
   return props.isOpen ? (
     <ParentIssuesListContent
       key={JSON.stringify([workspaceSlug, props.projectId, props.issueId, permission])}
@@ -64,17 +64,16 @@ const ParentIssuesListContent = observer(function ParentIssuesListContent({
   );
   const capture = usePermissionScope(workspaceSlug ?? "", projectId, issueId ?? "new", true);
   const message = useRefusalMessage();
-  const busy = useRef(false);
-  const [pending, setPending] = useState(false);
+  const { sending, isOut, send } = useSending();
   const issues = search.ids.flatMap((id) => {
     const issue = root.issues.getIssueById(id);
     return issue ? [issue] : [];
   });
   const close = () => {
-    if (!busy.current) onClose();
+    if (!isOut()) onClose();
   };
-  const choose = async (selected: Issue | null) => {
-    if (!selected || busy.current || !projectId || !search.proof || !search.ids.includes(selected.id)) return;
+  const choose = (selected: Issue | null) => {
+    if (!selected || !projectId || !search.proof || !search.ids.includes(selected.id)) return;
     const current = capture();
     const workspace = workspaceSlug ? root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug) : undefined;
     const issue = root.issues.getIssueById(selected.id);
@@ -87,22 +86,19 @@ const ParentIssuesListContent = observer(function ParentIssuesListContent({
       !root.isPermitted(search.proof, [projectId], workspace.id)
     )
       return;
-    busy.current = true;
-    setPending(true);
-    try {
-      await onChange(issue);
-      if (current()) onClose();
-    } catch {
-      // The command owns its refusal. Keep the input and candidates for an explicit retry.
-    } finally {
-      busy.current = false;
-      if (current()) setPending(false);
-    }
+    void send(async () => {
+      try {
+        await onChange(issue);
+        if (current()) onClose();
+      } catch {
+        // The command owns its refusal. Keep the input and candidates for an explicit retry.
+      }
+    });
   };
   return (
     <ModalCore isOpen={isOpen} handleClose={close} position={EModalPosition.CENTER} width={EModalWidth.XXL}>
       <ModalTitle className="px-4 pt-4 text-16 font-medium">{t("issue.add.parent")}</ModalTitle>
-      <Combobox as="div" value={value ?? null} by="id" disabled={pending} onChange={choose}>
+      <Combobox as="div" value={value ?? null} by="id" disabled={sending} onChange={choose}>
         <div className="relative m-1">
           <SearchOutline
             className="pointer-events-none absolute top-3.5 left-4 h-5 w-5 text-secondary"

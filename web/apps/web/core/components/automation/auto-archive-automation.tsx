@@ -9,8 +9,7 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { RestoreOutline } from "@makeplane/propel/icons";
 // nerve imports
-import { PROJECT_AUTOMATION_MONTHS, EUserPermissionsLevel } from "@nerve/constants";
-import { EUserPermissions } from "@nerve/types";
+import { PROJECT_AUTOMATION_MONTHS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import type { ProjectUpdate } from "@nerve/api-client";
 import { Switch } from "@makeplane/propel/components/switch";
@@ -44,14 +43,14 @@ export const AutoArchiveAutomation = observer(function AutoArchiveAutomation() {
   // states
   const [monthModal, setmonthModal] = useState(false);
   // store hooks
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { t } = useTranslation();
   const toastRefusal = useRefusalToast();
 
   const { getProjectById, updateProject, toggleAutoArchive } = useProject();
   const project = projectId ? getProjectById(projectId) : undefined;
 
-  const isAdmin = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, project?.id);
+  const isAdmin = can("project.update", workspaceSlug, project?.id);
 
   /**
    * Sends a change of the current project's auto-archiving, and follows it: done, once nerve has made it; a refusal,

@@ -55,11 +55,11 @@ func TestIssueLinkCountsAcrossRepresentations(t *testing.T) {
 	for _, suffix := range []string{"/archive", "/archive", "/unarchive", "/unarchive"} {
 		detail(http.MethodPost, suffix, "")
 	}
-	// GetIssues is used by relation writes and nested relation reads.
+	// UnfilteredIssueSummaries is used by relation writes and nested relation reads.
 	related := w.send(t, "alice", http.MethodPost, relationsOf(b), relating("relates_to", a.ID, c), 201)
 	checkIssueLinkCounts(t, related, map[uuid.UUID]int64{a.ID: 2, c: 1})
 	checkIssueLinkCounts(t, w.send(t, "walt", http.MethodGet, relationsOf(b), "", 200), map[uuid.UUID]int64{a.ID: 2, c: 1})
-	// Parent writes read back via GetIssues; the later GET has its own SubIssues SQL.
+	// Parent writes read back via UnfilteredIssueSummaries; the later GET has its own SubIssues SQL.
 	checkIssueLinkCounts(t, w.send(t, "alice", http.MethodPost, subIssues(b), subIssueIDs(a.ID, c), 200), map[uuid.UUID]int64{a.ID: 2, c: 1})
 	checkIssueLinkCounts(t, w.send(t, "walt", http.MethodGet, subIssues(b), "", 200), map[uuid.UUID]int64{a.ID: 2, c: 1})
 	// OwnOnly constrains issues, never other people's live links on an admitted issue.

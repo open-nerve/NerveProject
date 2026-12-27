@@ -3,41 +3,43 @@ import type { IntakeIssueUpdate, Issue, IssueCreate, IssueDetail, IssueUpdate } 
 import type { IssueChange, SetChange } from "@nerve/types";
 import { ForeseenRefusal } from "@/lib/api-error";
 
-/** The fields of a creation the web sends; whatever else the caller passed stays out of the request. */
-export const createBody = (input: IssueCreate): IssueCreate => ({
-  name: input.name,
-  description_html: input.description_html,
-  state_id: input.state_id,
-  priority: input.priority,
-  assignee_ids: input.assignee_ids,
-  label_ids: input.label_ids,
-  start_date: input.start_date,
-  target_date: input.target_date,
-  parent_id: input.parent_id,
-  cycle_id: input.cycle_id,
-  module_ids: input.module_ids,
-});
+/** Every field a creation takes; whatever else the caller passed stays out of the request. */
+export const createBody = (input: IssueCreate) =>
+  ({
+    name: input.name,
+    description_html: input.description_html,
+    state_id: input.state_id,
+    priority: input.priority,
+    assignee_ids: input.assignee_ids,
+    label_ids: input.label_ids,
+    start_date: input.start_date,
+    target_date: input.target_date,
+    parent_id: input.parent_id,
+    cycle_id: input.cycle_id,
+    module_ids: input.module_ids,
+  }) satisfies Record<keyof IssueCreate, unknown>;
 
 const given = (ids: readonly string[] | undefined) => (ids?.length ? [...ids] : undefined);
 
-/** A change's request: each field it names, whatever else a caller slipped into it left out. */
-export const changeBody = (change: IssueChange): IssueUpdate => ({
-  name: change.name,
-  description_html: change.description_html,
-  state_id: change.state_id,
-  priority: change.priority,
-  add_assignee_ids: given(change.assignees?.add),
-  remove_assignee_ids: given(change.assignees?.remove),
-  add_label_ids: given(change.labels?.add),
-  remove_label_ids: given(change.labels?.remove),
-  sort_order: change.sort_order,
-  start_date: change.start_date,
-  target_date: change.target_date,
-  parent_id: change.parent_id,
-  cycle_id: change.cycle_id,
-  add_module_ids: given(change.modules?.add),
-  remove_module_ids: given(change.modules?.remove),
-});
+/** A change's request: every field an update takes but the whole sets, whatever else a caller slipped in left out. */
+export const changeBody = (change: IssueChange) =>
+  ({
+    name: change.name,
+    description_html: change.description_html,
+    state_id: change.state_id,
+    priority: change.priority,
+    add_assignee_ids: given(change.assignees?.add),
+    remove_assignee_ids: given(change.assignees?.remove),
+    add_label_ids: given(change.labels?.add),
+    remove_label_ids: given(change.labels?.remove),
+    sort_order: change.sort_order,
+    start_date: change.start_date,
+    target_date: change.target_date,
+    parent_id: change.parent_id,
+    cycle_id: change.cycle_id,
+    add_module_ids: given(change.modules?.add),
+    remove_module_ids: given(change.modules?.remove),
+  }) satisfies Record<Exclude<keyof IssueUpdate, "label_ids" | "assignee_ids" | "module_ids">, unknown>;
 
 /**
  * The content change of a work item in its project's intake, from a change's request (changeBody): the fields nerve

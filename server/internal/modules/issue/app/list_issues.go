@@ -33,7 +33,7 @@ func (u *ListIssues) Execute(ctx context.Context, projectID uuid.UUID, raw map[s
 		if q.Filters.Archived {
 			action = domain.ActionArchive
 		}
-		grant, err := u.d.Locks.seeProject(ctx, actor, action, projectID, domain.ErrProjectNotFound)
+		grant, err := u.d.Locks.seeProject(ctx, actor, action, projectID)
 		if err != nil {
 			return err
 		}

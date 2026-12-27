@@ -8,8 +8,7 @@ import { Fragment } from "react";
 import { observer } from "mobx-react";
 import { Outlet } from "react-router";
 // components
-import { PROFILE_TABS, EUserPermissionsLevel } from "@nerve/constants";
-import { EUserPermissions } from "@nerve/types";
+import { PROFILE_TABS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { AppHeader } from "@/components/core/app-header";
 import { PageScrollArea } from "@/components/common/page-scroll-area";
@@ -28,14 +27,10 @@ function UseProfileLayout({ params }: Pick<Route.ComponentProps, "params">) {
   // router
   const { workspaceSlug, userId, profileViewId } = params;
   // store hooks
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { t } = useTranslation();
   // derived values
-  const isAuthorized = allowPermissions(
-    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-    EUserPermissionsLevel.WORKSPACE,
-    workspaceSlug
-  );
+  const isAuthorized = can("member_issue.list", workspaceSlug);
 
   const [windowWidth] = useSize();
   const isWideScreen = windowWidth >= 768;

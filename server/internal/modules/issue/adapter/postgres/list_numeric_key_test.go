@@ -35,34 +35,28 @@ func TestListNumericCursor(t *testing.T) {
 	}
 	for _, order := range []domain.ListOrder{"sub_issues_count", "-sub_issues_count", "link_count", "-link_count"} {
 		for _, count := range []int64{9007199254740991, 9007199254740992, 9007199254740993, math.MaxInt64} {
-			p := gen.FlatIssuesParams{OrderKey: strings.TrimPrefix(string(order), "-")}
+			p := gen.ListIssuesParams{OrderKey: strings.TrimPrefix(string(order), "-")}
 			cursor := domain.ListCursor{Order: order, Key: json.RawMessage(strconv.FormatInt(count, 10)), ID: uuid.NewV7()}
-			if err := cursorParameters(&p, cursor, cursor.Order); err != nil || p.CursorNum == nil || *p.CursorNum != count {
+			if err := cursorParameters(&p, cursor); err != nil || p.CursorNum == nil || *p.CursorNum != count {
 				t.Fatalf("count %d cursor %+v, %v", count, p, err)
 			}
-			row := gen.FlatIssuesRow{ID: cursor.ID, SubIssuesCount: 47, LinkCount: 31}
-			if strings.TrimPrefix(string(order), "-") == "link_count" {
-				row.LinkCount = count
-			} else {
-				row.SubIssuesCount = count
-			}
-			position, err := listPosition(row, order)
+			position, err := listPosition(gen.ListIssuesRow{ID: cursor.ID, KeyNum: count, SubIssuesCount: 47, LinkCount: 31}, order)
 			if err != nil || string(position.Key) != strconv.FormatInt(count, 10) {
 				t.Fatalf("%s row count %d position %+v %v", order, count, position, err)
 			}
 			in := app.ListRead{ActorID: uuid.NewV7(), Query: domain.ListQuery{Order: cursor.Order, Cursor: &cursor, Limit: 1, GroupBy: "label_id", GroupKey: new("none")}}
 			flat := in
 			flat.Query.GroupBy, flat.Query.GroupKey = "", nil
-			f, err := flatParameters(flat)
+			f, err := listParameters(flat)
 			if err != nil || f.CursorNum == nil || *f.CursorNum != count || f.PageSize != 2 || f.Descending != strings.HasPrefix(string(order), "-") {
 				t.Fatalf("flat %s count %d: %+v %v", order, count, f, err)
 			}
-			g, err := groupParameters(in)
+			g, err := listParameters(in)
 			if err != nil || g.CursorNum == nil || *g.CursorNum != count || g.PageSize != 2 {
 				t.Fatalf("group typed count/lookahead %d: %+v %v", count, g, err)
 			}
 			in.Query.SubGroupBy, in.Query.SubGroupKey = "assignee_id", new("none")
-			s, err := subgroupParameters(in)
+			s, err := listParameters(in)
 			if err != nil || s.CursorNum == nil || *s.CursorNum != count || s.PageSize != 2 {
 				t.Fatalf("subgroup typed count/lookahead %d: %+v %v", count, s, err)
 			}

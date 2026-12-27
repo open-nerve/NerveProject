@@ -2,7 +2,8 @@
 import { useLayoutEffect, useMemo, type ReactNode } from "react";
 import { observer } from "mobx-react";
 import { IssueDetailModalContext, useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { ApiError } from "@/lib/api-error";
+import { usePermissionIdentity } from "@/hooks/use-permission-identity";
+import { isUnavailable } from "@/lib/api-error";
 import { useLeaveConfirmation, type Leaving } from "@/components/common/leave-guard";
 import { IssueDetailInputContext } from "@/hooks/issue-detail/use-issue-detail-input";
 import { IssueDetailInputState } from "@/hooks/issue-detail/detail-input-state";
@@ -34,13 +35,11 @@ export const IssueDetailHost = observer(function IssueDetailHost({
   // What was typed under one permission is saved under no other (useIssueOperations), so each change of it starts a new
   // owner. This alone tells of one that the work item does not: it stays as it was where the user's role in the
   // workspace alone has changed, and while it is being read again nobody knows yet whether it is gone.
-  const identity = root.permissionReads.identity(workspace?.id, [projectId], true);
+  const identity = usePermissionIdentity(workspaceSlug, projectId, { member: true });
   const error = root.verification.getError(issueId);
   const present = !!root.issues.getIssueById(issueId);
   // A terminal canonical conclusion starts a new empty owner; one that may still change preserves this owner.
-  const unavailable =
-    (error instanceof ApiError && [401, 403, 404].includes(error.status)) ||
-    (!present && !root.verification.isUnsettled(issueId));
+  const unavailable = isUnavailable(error) || (!present && !root.verification.isUnsettled(issueId));
   const workspaceID = workspace?.id ?? "";
   const scope = JSON.stringify([workspaceSlug, workspaceID, projectId, issueId, identity, unavailable]);
   const refusedLate = useLateRefusal(root, issueId);

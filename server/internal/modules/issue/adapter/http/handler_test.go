@@ -134,7 +134,11 @@ func (f *fakeDelete) Execute(ctx context.Context, id uuid.UUID) error {
 // mounts it.
 func newServer(t *testing.T, uc httpadapter.UseCases) http.Handler {
 	t.Helper()
-	logger := slog.New(slog.DiscardHandler)
+	return newLoggingServer(t, uc, slog.New(slog.DiscardHandler))
+}
+
+func newLoggingServer(t *testing.T, uc httpadapter.UseCases, logger *slog.Logger) http.Handler {
+	t.Helper()
 	router := httpserver.NewRouter(logger)
 	limit := ratelimit.New(time.Now).Bucket("test", ratelimit.Rate{PerMinute: 600, Burst: 100})
 	api, err := httpserver.NewAPI(httpserver.APIConfig{
@@ -144,7 +148,7 @@ func newServer(t *testing.T, uc httpadapter.UseCases) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	httpadapter.Register(router, api, uc)
+	httpadapter.Register(router, api, uc, logger)
 	return router
 }
 

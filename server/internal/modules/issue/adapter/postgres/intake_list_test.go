@@ -234,8 +234,8 @@ func TestTheIntakeListSelectsItsRows(t *testing.T) {
 // project list counts them: the caller's alone when he sees only his own.
 func TestTheIntakeListsRows(t *testing.T) {
 	f := newIntakeWeb(t)
-	byID := func(rows []app.IntakeRecord) map[uuid.UUID]domain.Issue {
-		m := map[uuid.UUID]domain.Issue{}
+	byID := func(rows []app.IntakeRecord) map[uuid.UUID]domain.IntakeIssue {
+		m := map[uuid.UUID]domain.IntakeIssue{}
 		for _, r := range rows {
 			m[r.Issue.ID] = r.Issue
 		}
@@ -245,15 +245,14 @@ func TestTheIntakeListsRows(t *testing.T) {
 	pend := all[f.pend.id]
 	if pend.Priority != "high" || !slices.Equal(pend.AssigneeIDs, []uuid.UUID{f.bob}) || !slices.Equal(pend.LabelIDs, []uuid.UUID{f.label}) ||
 		pend.CycleID == nil || len(pend.ModuleIDs) != 1 || pend.LinkCount != 1 || pend.SequenceID != 1 || pend.ProjectID != f.web.id ||
-		pend.CreatedByID == nil || *pend.CreatedByID != f.guest || pend.DescriptionHTML != "" || pend.Intake == nil ||
-		*pend.Intake != (domain.IntakeFacts{Status: domain.IntakePending}) {
+		pend.CreatedByID == nil || *pend.CreatedByID != f.guest || pend.Intake != (domain.IntakeFacts{Status: domain.IntakePending}) {
 		t.Errorf("the pending row = %+v", pend)
 	}
-	if out := all[f.snoozedOut.id]; out.Intake == nil || out.Intake.Status != domain.IntakeSnoozed || out.Intake.SnoozedTill == nil ||
+	if out := all[f.snoozedOut.id]; out.Intake.Status != domain.IntakeSnoozed || out.Intake.SnoozedTill == nil ||
 		!out.Intake.SnoozedTill.Equal(listNow) || out.AssigneeIDs == nil || out.LabelIDs == nil || out.ModuleIDs == nil {
 		t.Errorf("the expired snooze's row = %+v; want its row as stored, snoozed till now, and empty sets", out)
 	}
-	if dup := all[f.duplicate.id]; dup.Intake == nil || dup.Intake.Status != domain.IntakeDuplicate || dup.Intake.DuplicateToID == nil {
+	if dup := all[f.duplicate.id]; dup.Intake.Status != domain.IntakeDuplicate || dup.Intake.DuplicateToID == nil {
 		t.Errorf("the duplicate's row = %+v", dup)
 	}
 	if declined := all[f.declined.id]; declined.CreatedByID != nil {

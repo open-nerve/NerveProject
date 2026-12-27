@@ -65,7 +65,7 @@ func (e RecentVisitKind) Valid() bool {
 	}
 }
 
-// Favorite One of the caller's favorites in a workspace, which only he reads and writes: of a target, answered with the target's name now and, a project's or a view's, its icon now, logo_props {} for a cycle and a module, which have none; or a folder, answered with its own name and logo_props {}.
+// Favorite One of the caller's favorites in a workspace, which only they read and write: of a target, answered with the target's name now and, a project's or a view's, its icon now, logo_props {} for a cycle and a module, which have none; or a folder, answered with its own name and logo_props {}.
 type Favorite struct {
 	CreatedAt time.Time `json:"created_at"`
 
@@ -128,7 +128,7 @@ type FavoriteUpdate struct {
 	Sequence *float64 `json:"sequence,omitempty"`
 }
 
-// RecentVisit One of the caller's recent visits in a workspace, which only he records and lists: his latest visit of a target, answered with the target as it is now.
+// RecentVisit One of the caller's recent visits in a workspace, which only they record and list: their latest visit of a target, answered with the target as it is now.
 type RecentVisit struct {
 	// EntityID The target's id.
 	EntityID uuid.UUID `json:"entity_id"`
@@ -143,7 +143,7 @@ type RecentVisit struct {
 	// Project A recent visit's project as it is now: the project itself, a project's visit's; the work item's project, a work item's.
 	Project RecentVisitProject `json:"project"`
 
-	// VisitedAt When he last visited the target.
+	// VisitedAt When they last visited the target.
 	VisitedAt time.Time `json:"visited_at"`
 }
 
@@ -202,7 +202,7 @@ type View struct {
 	DisplayFilters    externalRef0.IssueListDisplayFilters    `json:"display_filters"`
 	DisplayProperties externalRef0.IssueListDisplayProperties `json:"display_properties"`
 
-	// Filters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
+	// Filters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]; days that cannot be read, invalid_format there. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
 	Filters ViewFilters `json:"filters"`
 	ID      uuid.UUID   `json:"id"`
 
@@ -230,7 +230,7 @@ type ViewCreate struct {
 	DisplayFilters    *externalRef0.IssueListDisplayFilters    `json:"display_filters,omitempty"`
 	DisplayProperties *externalRef0.IssueListDisplayProperties `json:"display_properties,omitempty"`
 
-	// Filters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
+	// Filters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]; days that cannot be read, invalid_format there. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
 	Filters *ViewFilters `json:"filters,omitempty"`
 
 	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
@@ -240,7 +240,7 @@ type ViewCreate struct {
 	Name string `json:"name"`
 }
 
-// ViewFilters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
+// ViewFilters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]; days that cannot be read, invalid_format there. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
 type ViewFilters struct {
 	AssigneeID  *[]string `json:"assignee_id,omitempty"`
 	CreatedByID *[]string `json:"created_by_id,omitempty"`
@@ -277,7 +277,7 @@ type ViewUpdate struct {
 	DisplayFilters    *externalRef0.IssueListDisplayFilters    `json:"display_filters,omitempty"`
 	DisplayProperties *externalRef0.IssueListDisplayProperties `json:"display_properties,omitempty"`
 
-	// Filters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
+	// Filters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]; days that cannot be read, invalid_format there. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
 	Filters *ViewFilters `json:"filters,omitempty"`
 
 	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.

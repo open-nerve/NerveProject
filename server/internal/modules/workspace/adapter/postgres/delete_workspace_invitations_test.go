@@ -250,7 +250,7 @@ func TestAWorkspaceDeletionAndTwoDeactivationsAllGoThrough(t *testing.T) {
 			pgtest.WaitForLockWaitBehind(t, pool, update, 5*time.Second)
 			carolsDone, carolsConn := deactivate(carol, "carol@corp.com")
 			pgtest.WaitForLockWaitBehind(t, pool, bobsConn, 5*time.Second)
-			deletion := app.NewDeleteWorkspace(s, noProjectRows{}, allowAll{}, tx, clocktest.At(now), &workspaceEvents{}, slog.New(slog.DiscardHandler))
+			deletion := app.NewDeleteWorkspace(app.DeleteWorkspaceDeps{Workspaces: s, Projects: noProjectRows{}, Auth: allowAll{}, Tx: tx, Clock: clocktest.At(now), Events: &workspaceEvents{}, Logger: slog.New(slog.DiscardHandler)})
 			deleted := make(chan error, 1)
 			go func() { deleted <- deletion.Execute(shared.WithActor(ctx, shared.Actor{UserID: erin}), "y") }()
 			pgtest.WaitForLockWaitBehind(t, pool, carolsConn, 5*time.Second)

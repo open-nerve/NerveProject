@@ -32,6 +32,17 @@ export function byId(a: { id: string }, b: { id: string }): number {
 /** A flat page has exactly its branch, its full count and ordered identities. */
 export function expectIssuePage(page: IssuePage, ids: string[], total = ids.length, more = false): void {
   expect(Object.keys(page).toSorted()).toEqual(["data", "next_cursor", "total"]);
+  expectRowsOf(page, ids, total, more);
+}
+
+/** A page of one group, or of one lane of it, is a flat page of its own total that also has the whole list's. */
+export function expectGroupPage(page: IssuePage, ids: string[], total: number, listTotal: number, more = false): void {
+  expect(Object.keys(page).toSorted()).toEqual(["data", "list_total", "next_cursor", "total"]);
+  expect(page.list_total).toBe(listTotal);
+  expectRowsOf(page, ids, total, more);
+}
+
+function expectRowsOf(page: IssuePage, ids: string[], total: number, more: boolean): void {
   expect(page.total).toBe(total);
   expect(page.data?.map((row) => row.id)).toEqual(ids);
   expect(page.next_cursor).toEqual(more ? expect.any(String) : null);

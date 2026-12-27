@@ -144,13 +144,13 @@ func notificationDeps(pool *pgxpool.Pool, cfg config.Config) notification.Deps {
 	readable := access.NewReadableProjects(access.ReadableDeps{WorkspaceRoles: workspaces.WorkspaceRoles,
 		Projects: accessMemberProjects{projects: projects.MemberProjectAccess}})
 	tx := newTransactions(pool, cfg.Database)
-	return notification.Deps{Pool: pool, Issues: notificationIssues{issues: issues.NotificationIssues},
-		Projects: notificationProjects{names: projects.NotificationNames}, Readers: notificationReaders{decider: decider},
+	return notification.Deps{Pool: pool, Issues: notificationIssues{issues.NotificationIssues},
+		Projects: notificationProjects{projects: projects.Projects, states: projects.NotificationStates}, Readers: notificationReaders{decider: decider},
 		JobTx: tx.jobs, RuntimeNow: time.Now, Logger: slog.New(slog.DiscardHandler),
-		DeleteBatch: cfg.Notification.DeleteBatch, DeleteBudget: cfg.Notification.DeleteBudget,
-		Workspaces: notificationWorkspaces{directory: workspaces.WorkspaceDirectory}, Authorizer: authorizer,
-		Readable:  notificationReadable{readable: readable},
-		IssueRefs: notificationIssueRefs{issues: issues.IssueRefs, projects: projects.NotificationIdentifiers},
+		Deletions:  newDeletions(tx, cfg.Cleanup),
+		Workspaces: workspaceIDs{directory: workspaces.WorkspaceDirectory}, Authorizer: authorizer,
+		Readable:  readable,
+		IssueRefs: notificationIssueRefs{issues: issues.IssueRefs, projects: projects.Projects},
 		Clock:     newClock(cfg), ReadTx: tx.snapshots, Tx: tx.requests}
 }
 

@@ -3,22 +3,13 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { PowerKCommandRegistry } from "./registry";
 import { ShortcutHandler } from "./shortcut-handler";
-import type { TPowerKCommandConfig, TPowerKContext } from "./types";
+import { contextOf } from "./fake-power-k";
+import type { TPowerKCommandConfig } from "./types";
 
 // The keys pressed anywhere on the page, as the document's listener hears them: which command each runs, and which are
 // left to the browser and to what has the focus.
 
-const context: TPowerKContext = {
-  params: { workspaceSlug: "ws" },
-  activeCommand: null,
-  activeContext: null,
-  shouldShowContextBasedActions: true,
-  setShouldShowContextBasedActions: () => {},
-  navigate: () => {},
-  closePalette: () => {},
-  setActiveCommand: () => {},
-  setActivePage: () => {},
-};
+const context = contextOf({ params: { workspaceSlug: "ws" } });
 
 const consume = (event: KeyboardEvent) => {
   event.preventDefault();

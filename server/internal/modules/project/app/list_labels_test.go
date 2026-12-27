@@ -15,7 +15,7 @@ import (
 // labelsListed are the calls of user's list of project's labels: the
 // project's workspace, the decision, the list; none in a transaction.
 func labelsListed(user, project uuid.UUID) []string {
-	return []string{"ProjectWorkspace " + project.String() + " outside tx",
+	return []string{"FindProject " + project.String() + " outside tx",
 		fmt.Sprintf("Authorize %s %s on %s/%s outside tx", user, domain.ActionLabelList, acme.ID, project),
 		fmt.Sprintf("ListLabels %s outside tx", project)}
 }

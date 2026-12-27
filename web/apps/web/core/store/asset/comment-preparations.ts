@@ -10,7 +10,6 @@ export type CommentSelection = { ids(): readonly string[]; select(ids: string[])
 export class CommentPreparations {
   private assets: readonly Asset[] = [];
   private ended = false;
-  private request = 0;
   private controller = new AbortController();
   private reading = false;
   private failure: unknown;
@@ -62,8 +61,8 @@ export class CommentPreparations {
     if (!this.current) throw new SessionChangedError();
     this.controller.abort();
     this.controller = new AbortController();
-    const request = ++this.request;
-    const current = () => this.current && this.request === request;
+    const { signal } = this.controller;
+    const current = () => this.current && !signal.aborted;
     runInAction(() => {
       this.reading = true;
       this.failure = undefined;
@@ -72,7 +71,7 @@ export class CommentPreparations {
     try {
       const assets = await Promise.all(
         this.ids.map(async (id) => {
-          const asset = await this.inspect(id, this.controller.signal);
+          const asset = await this.inspect(id, signal);
           this.check(asset);
           if (asset.id !== id) throw new Error("Mismatched preparation");
           return asset;
@@ -109,7 +108,6 @@ export class CommentPreparations {
   }
   remove(id: string): void {
     if (!this.current) throw new SessionChangedError();
-    ++this.request;
     this.controller.abort();
     runInAction(() => {
       this.reading = false;
@@ -127,7 +125,6 @@ export class CommentPreparations {
       this.ended = true;
       this.assets = [];
     });
-    ++this.request;
     this.controller.abort();
     this.view.signal.removeEventListener("abort", this.dispose);
   };

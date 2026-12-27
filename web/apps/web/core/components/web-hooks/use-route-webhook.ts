@@ -4,12 +4,12 @@
  */
 
 import type { Webhook } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/types";
 // hooks
 import { useWebhooks } from "@/hooks/store/use-webhooks";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // lib
 import { problemCode } from "@/lib/api-error";
+import { allows } from "@/lib/permissions";
 import { useSessionSWR } from "@/lib/use-session-swr";
 
 /**
@@ -40,7 +40,7 @@ const NOT_FOUND: RouteWebhook = { status: "not-found" };
 export function useRouteWebhook(webhookId: string): RouteWebhook {
   const workspace = useRouteWorkspace();
   const { webhookById, deletedHere, fetchWebhook } = useWebhooks();
-  const read = useSessionSWR(workspace?.role === EUserPermissions.ADMIN ? ["WEBHOOK", webhookId] : null, (id) =>
+  const read = useSessionSWR(allows("webhook.read", workspace?.role) ? ["WEBHOOK", webhookId] : null, (id) =>
     fetchWebhook(id)
   );
   const code = problemCode(read.error);

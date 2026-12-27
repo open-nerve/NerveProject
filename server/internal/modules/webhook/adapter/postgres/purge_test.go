@@ -94,18 +94,18 @@ func TestPurgeWebhooks(t *testing.T) {
 	}{{30, w.other, &older}, {10, w.workspace, &old}, {20, w.workspace, &cutoff}, {40, w.other, &recent}, {50, w.workspace, nil}, {60, w.workspace, &old}} {
 		hookRow(t, pool, w, numberedID(row.n), row.workspace, row.at)
 	}
-	first, err := s.PurgeWebhooks(ctx, purge.Batch{Cutoff: cutoff, Limit: 1})
-	if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.After != numberedID(10) {
+	first, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: "webhooks"})
+	if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.Cursor.After != numberedID(10) {
 		t.Fatalf("first batch=%+v,%v; want the lowest eligible id only", first, err)
 	}
-	skipped, err := s.PurgeWebhooks(ctx, purge.Batch{Cutoff: cutoff, After: numberedID(60), Limit: 1})
-	if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 || skipped.After != numberedID(60) {
+	skipped, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: "webhooks", After: numberedID(60)})
+	if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 {
 		t.Fatalf("after the greatest=%+v,%v; want empty", skipped, err)
 	}
 	rollback := errors.New("rollback the caller")
 	err = postgres.NewTxManager(pool, time.Second).WithinTx(ctx, func(txctx context.Context) error {
-		page, err := s.PurgeWebhooks(txctx, purge.Batch{Cutoff: cutoff, After: numberedID(10), Limit: 1})
-		if err != nil || page.Scanned != 1 || page.Deleted != 1 || page.After != numberedID(30) {
+		page, err := s.Purger().Page(txctx, cutoff, 1, purge.Cursor{Table: "webhooks", After: numberedID(10)})
+		if err != nil || page.Scanned != 1 || page.Deleted != 1 || page.Cursor.After != numberedID(30) {
 			t.Fatalf("page in a caller's transaction=%+v,%v; want 30", page, err)
 		}
 		return rollback
@@ -113,7 +113,7 @@ func TestPurgeWebhooks(t *testing.T) {
 	if !errors.Is(err, rollback) {
 		t.Fatal(err)
 	}
-	purger := webhook.Provide(pool).Purger
+	purger := webhook.Provide(pool, webhook.Scheduling{}).Purger
 	if !slices.Equal(purger.Tables(), []string{"webhooks"}) || len(purger.ProtectedTables()) != 0 {
 		t.Fatalf("directory=%v protected=%v; want webhooks, unprotected", purger.Tables(), purger.ProtectedTables())
 	}
@@ -139,10 +139,5 @@ func TestPurgeWebhooks(t *testing.T) {
 	}
 	if !slices.Equal(left, []uuid.UUID{numberedID(20), numberedID(40), numberedID(50)}) {
 		t.Fatalf("boundary/recent/live=%v; want 20,40,50", left)
-	}
-	for _, limit := range []int{0, 2147483648} {
-		if _, err := postgresadapter.New(nil).PurgeWebhooks(ctx, purge.Batch{Cutoff: cutoff, Limit: limit}); err == nil {
-			t.Fatalf("accepted invalid batch %d", limit)
-		}
 	}
 }

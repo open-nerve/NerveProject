@@ -11,26 +11,6 @@ import (
 	"uuid"
 )
 
-const navigationProjectFacts = `-- name: NavigationProjectFacts :one
-SELECT workspace_id, issue_views_view
-FROM projects
-WHERE id = $1 AND deleted_at IS NULL
-`
-
-type NavigationProjectFactsRow struct {
-	WorkspaceID    uuid.UUID
-	IssueViewsView bool
-}
-
-// What project.Provide offers the navigation module (M7 P3b spec 2.1), read without a lock: the undeleted project's
-// workspace and its views' toggle, an archived project's as ever (R2). A deleted project reads no row.
-func (q *Queries) NavigationProjectFacts(ctx context.Context, id uuid.UUID) (NavigationProjectFactsRow, error) {
-	row := q.db.QueryRow(ctx, navigationProjectFacts, id)
-	var i NavigationProjectFactsRow
-	err := row.Scan(&i.WorkspaceID, &i.IssueViewsView)
-	return i, err
-}
-
 const navigationTargets = `-- name: NavigationTargets :many
 SELECT id, workspace_id, name, identifier, logo_props, (archived_at IS NOT NULL)::boolean AS archived
 FROM projects
@@ -74,27 +54,4 @@ func (q *Queries) NavigationTargets(ctx context.Context, ids []uuid.UUID) ([]Nav
 		return nil, err
 	}
 	return items, nil
-}
-
-const shareNavigationProject = `-- name: ShareNavigationProject :one
-SELECT workspace_id, issue_views_view
-FROM projects
-WHERE id = $1 AND deleted_at IS NULL
-FOR SHARE
-`
-
-type ShareNavigationProjectRow struct {
-	WorkspaceID    uuid.UUID
-	IssueViewsView bool
-}
-
-// NavigationProjectFacts under the project's lock of a view's write (spec 2.6): the project's row FOR SHARE, after the
-// write's FOR SHARE of its workspace, which this does not lock. It waits for the FOR NO KEY UPDATE of a change of the
-// toggle, of the project's members, of an archiving and of a deletion, and they for it. After a wait Postgres evaluates
-// deleted_at IS NULL again on the row's newest version, so a project deleted meanwhile reads no row.
-func (q *Queries) ShareNavigationProject(ctx context.Context, id uuid.UUID) (ShareNavigationProjectRow, error) {
-	row := q.db.QueryRow(ctx, shareNavigationProject, id)
-	var i ShareNavigationProjectRow
-	err := row.Scan(&i.WorkspaceID, &i.IssueViewsView)
-	return i, err
 }

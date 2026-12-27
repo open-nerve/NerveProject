@@ -31,5 +31,5 @@ type DescriptionActivityStore interface {
 
 // ActivityLister filters historical references before selecting a keyset page.
 type ActivityLister interface {
-	Activities(context.Context, uuid.UUID, uuid.UUID, []VisibleProject, *domain.ActivityCursor, int) ([]ActivityRecord, error)
+	Activities(context.Context, uuid.UUID, uuid.UUID, []VisibleProject, *domain.RowCursor, int) ([]ActivityRecord, error)
 }

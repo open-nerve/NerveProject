@@ -46,6 +46,16 @@ it("a guest can comment on a loaded issue and edit their own comment but cannot 
   expect(tab.app.asset.openContent(tab.hosts.draft).current).toBe(false);
 });
 
+it("only an admin of the project takes a file off another author's comment", async () => {
+  const tab = await fixture();
+  await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: 15 }]);
+  await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: 15 }]);
+  await tab.readIssue();
+  await tab.readComments([{ ...tab.comment, actor_id: "someone-else" }]);
+  const view = tab.app.asset.openContent(tab.hosts.comment);
+  expect([view.current, view.canRemoveAttachment()]).toEqual([true, false]);
+});
+
 it("administration does not allow adding files to another author's comment", async () => {
   const tab = await fixture();
   await tab.readComments([{ ...tab.comment, actor_id: "someone-else" }]);

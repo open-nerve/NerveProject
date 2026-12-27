@@ -7,66 +7,114 @@ import (
 	"time"
 )
 
-// FilesConfig bounds raw transfers separately from ordinary JSON requests, and
-// uploads separately from reads. SizeLimit is also reported by the instance API.
+// MaxFileSize is the most files.size_limit may be: the asset module's
+// MaxObjectSize, which the platform cannot take from it.
+const MaxFileSize int64 = 100 << 20
+
+// TransferConfig bounds raw file transfers, apart from ordinary JSON requests:
+// how large a file may be, how fast it must come, and how many come at once,
+// uploads and reads each on their own. SizeLimit is also reported by the
+// instance API.
+type TransferConfig struct {
+	SizeLimit                 int64         `koanf:"size_limit"`
+	MinTransferBytesPerSecond int64         `koanf:"min_transfer_bytes_per_second"`
+	TransferGrace             time.Duration `koanf:"transfer_grace"`
+	TransferIdleTimeout       time.Duration `koanf:"transfer_idle_timeout"`
+	MaxTransferDuration       time.Duration `koanf:"max_transfer_duration"`
+	MaxConcurrentUploads      int           `koanf:"max_concurrent_uploads"`
+	MaxConcurrentReads        int           `koanf:"max_concurrent_reads"`
+}
+
+// FilesConfig is the files' settings: their transfers', the storage's and the
+// cleanup's.
 type FilesConfig struct {
-	UploadTTL                 time.Duration    `koanf:"upload_ttl"`
-	OperationTimeout          time.Duration    `koanf:"operation_timeout"`
-	CleanupInterval           time.Duration    `koanf:"cleanup_interval"`
-	CleanupBatch              int              `koanf:"cleanup_batch"`
-	CleanupBudget             time.Duration    `koanf:"cleanup_budget"`
-	SizeLimit                 int64            `koanf:"size_limit"`
-	Driver                    string           `koanf:"driver"`
-	Local                     LocalFilesConfig `koanf:"local"`
-	S3                        S3FilesConfig    `koanf:"s3"`
-	MinTransferBytesPerSecond int64            `koanf:"min_transfer_bytes_per_second"`
-	TransferGrace             time.Duration    `koanf:"transfer_grace"`
-	TransferIdleTimeout       time.Duration    `koanf:"transfer_idle_timeout"`
-	MaxTransferDuration       time.Duration    `koanf:"max_transfer_duration"`
-	MaxConcurrentUploads      int              `koanf:"max_concurrent_uploads"`
-	UploadRate                BucketConfig     `koanf:"upload_rate"`
-	MaxConcurrentReads        int              `koanf:"max_concurrent_reads"`
-	ReadRate                  BucketConfig     `koanf:"read_rate"`
+	TransferConfig   `koanf:",squash"`
+	UploadTTL        time.Duration    `koanf:"upload_ttl"`
+	OperationTimeout time.Duration    `koanf:"operation_timeout"`
+	CleanupInterval  time.Duration    `koanf:"cleanup_interval"`
+	CleanupBatch     int              `koanf:"cleanup_batch"`
+	CleanupBudget    time.Duration    `koanf:"cleanup_budget"`
+	Driver           string           `koanf:"driver"`
+	Local            LocalFilesConfig `koanf:"local"`
+	S3               S3FilesConfig    `koanf:"s3"`
+	UploadRate       BucketConfig     `koanf:"upload_rate"`
+	ReadRate         BucketConfig     `koanf:"read_rate"`
 }
 
 type LocalFilesConfig struct {
 	Root string `koanf:"root"`
 }
 
-const maxFileSize int64 = 100 << 20
+// ValidateTransfers checks the ranges Load checks: for whoever builds the
+// transfers from settings that were not loaded.
+func (c TransferConfig) ValidateTransfers() error {
+	return problems(c.validateSizeLimit, c.validateTransfers)
+}
 
-// TransferBudget uses bounded integer arithmetic. Checking bounds first keeps
-// the ceiling and duration conversion safe, even for directly constructed configs.
-func (c FilesConfig) TransferBudget(size int64) (time.Duration, error) {
-	if c.SizeLimit < 1 || c.SizeLimit > maxFileSize ||
-		c.MaxTransferDuration <= 0 || c.MaxTransferDuration > time.Hour {
-		return 0, errors.New("invalid file transfer budget")
-	}
-	uploadBudget, err := fileTransferBudget(c.SizeLimit, c.MinTransferBytesPerSecond, c.TransferGrace)
-	if err != nil || uploadBudget > c.MaxTransferDuration {
-		return 0, errors.New("invalid file transfer budget")
-	}
-	budget, err := fileTransferBudget(size, c.MinTransferBytesPerSecond, c.TransferGrace)
-	if err != nil {
+// TransferBudget is how long the transfer of a file of size bytes may take in
+// all. Checking the ranges first keeps its integer arithmetic safe, even for
+// directly constructed settings.
+func (c TransferConfig) TransferBudget(size int64) (time.Duration, error) {
+	if err := c.ValidateTransfers(); err != nil {
 		return 0, err
+	}
+	if size < 1 || size > MaxFileSize {
+		return 0, errors.New("invalid file transfer budget")
 	}
 	// SizeLimit only limits new uploads. Previously stored objects may be larger;
 	// they can still be read within the administrator's explicit duration cap.
-	return min(budget, c.MaxTransferDuration), nil
+	return min(c.budget(size), c.MaxTransferDuration), nil
 }
 
-func fileTransferBudget(size, rate int64, grace time.Duration) (time.Duration, error) {
-	if size < 1 || size > maxFileSize || rate < 1024 || rate > 1<<30 || grace <= 0 || grace > time.Minute {
-		return 0, errors.New("invalid file transfer budget")
-	}
-	seconds := size / rate
-	if size%rate != 0 {
+// budget is the grace and the time size bytes take at the lowest rate, in
+// whole seconds.
+func (c TransferConfig) budget(size int64) time.Duration {
+	seconds := size / c.MinTransferBytesPerSecond
+	if size%c.MinTransferBytesPerSecond != 0 {
 		seconds++
 	}
-	return grace + time.Duration(seconds)*time.Second, nil
+	return c.TransferGrace + time.Duration(seconds)*time.Second
 }
 
-func (c FilesConfig) validate(fail func(key, format string, args ...any)) {
+func (c TransferConfig) validateSizeLimit(fail failFunc) {
+	if !c.sized() {
+		fail("files.size_limit", "must be from 1 to %d, got %d", MaxFileSize, c.SizeLimit)
+	}
+}
+
+func (c TransferConfig) sized() bool { return c.SizeLimit >= 1 && c.SizeLimit <= MaxFileSize }
+
+func (c TransferConfig) validateTransfers(fail failFunc) {
+	paced := c.MinTransferBytesPerSecond >= 1024 && c.MinTransferBytesPerSecond <= 1<<30
+	if !paced {
+		fail("files.min_transfer_bytes_per_second", "must be from 1024 to 1073741824, got %d", c.MinTransferBytesPerSecond)
+	}
+	graced := c.TransferGrace > 0 && c.TransferGrace <= time.Minute
+	if !graced {
+		fail("files.transfer_grace", "must be positive and at most 1m, got %s", c.TransferGrace)
+	}
+	if c.TransferIdleTimeout <= 0 || c.TransferIdleTimeout > time.Minute {
+		fail("files.transfer_idle_timeout", "must be positive and at most 1m, got %s", c.TransferIdleTimeout)
+	}
+	if c.MaxTransferDuration <= 0 || c.MaxTransferDuration > time.Hour {
+		fail("files.max_transfer_duration", "must be positive and at most 1h, got %s", c.MaxTransferDuration)
+	}
+	if c.sized() && paced && graced && c.MaxTransferDuration > 0 {
+		if budget := c.budget(c.SizeLimit); budget > c.MaxTransferDuration {
+			fail("files.max_transfer_duration", "must cover the maximum file's transfer budget (%s), got %s", budget, c.MaxTransferDuration)
+		}
+	}
+	for _, slots := range []struct {
+		key   string
+		value int
+	}{{"max_concurrent_uploads", c.MaxConcurrentUploads}, {"max_concurrent_reads", c.MaxConcurrentReads}} {
+		if slots.value < 1 || slots.value > 256 {
+			fail("files."+slots.key, "must be from 1 to 256, got %d", slots.value)
+		}
+	}
+}
+
+func (c FilesConfig) validate(fail failFunc) {
 	for _, bound := range []struct {
 		key                 string
 		value, lower, upper time.Duration
@@ -83,9 +131,7 @@ func (c FilesConfig) validate(fail func(key, format string, args ...any)) {
 	if c.CleanupBatch < 1 || c.CleanupBatch > 1000 {
 		fail("files.cleanup_batch", "must be from 1 to 1000, got %d", c.CleanupBatch)
 	}
-	if c.SizeLimit < 1 || c.SizeLimit > maxFileSize {
-		fail("files.size_limit", "must be from 1 to 104857600, got %d", c.SizeLimit)
-	}
+	c.validateSizeLimit(fail)
 	switch c.Driver {
 	case "local":
 		if strings.TrimSpace(c.Local.Root) == "" || strings.ContainsRune(c.Local.Root, 0) {
@@ -97,29 +143,7 @@ func (c FilesConfig) validate(fail func(key, format string, args ...any)) {
 	default:
 		fail("files.driver", "must be local or s3")
 	}
-	if c.MinTransferBytesPerSecond < 1024 || c.MinTransferBytesPerSecond > 1<<30 {
-		fail("files.min_transfer_bytes_per_second", "must be from 1024 to 1073741824, got %d", c.MinTransferBytesPerSecond)
-	}
-	if c.TransferGrace <= 0 || c.TransferGrace > time.Minute {
-		fail("files.transfer_grace", "must be positive and at most 1m, got %s", c.TransferGrace)
-	}
-	if c.TransferIdleTimeout <= 0 || c.TransferIdleTimeout > time.Minute {
-		fail("files.transfer_idle_timeout", "must be positive and at most 1m, got %s", c.TransferIdleTimeout)
-	}
-	if c.MaxTransferDuration <= 0 || c.MaxTransferDuration > time.Hour {
-		fail("files.max_transfer_duration", "must be positive and at most 1h, got %s", c.MaxTransferDuration)
-	}
-	if budget, err := fileTransferBudget(c.SizeLimit, c.MinTransferBytesPerSecond, c.TransferGrace); err == nil && c.MaxTransferDuration > 0 && budget > c.MaxTransferDuration {
-		fail("files.max_transfer_duration", "must cover the maximum file's transfer budget (%s), got %s", budget, c.MaxTransferDuration)
-	}
-	for _, slots := range []struct {
-		key   string
-		value int
-	}{{"max_concurrent_uploads", c.MaxConcurrentUploads}, {"max_concurrent_reads", c.MaxConcurrentReads}} {
-		if slots.value < 1 || slots.value > 256 {
-			fail("files."+slots.key, "must be from 1 to 256, got %d", slots.value)
-		}
-	}
+	c.validateTransfers(fail)
 	c.UploadRate.validate("files.upload_rate", fail)
 	c.ReadRate.validate("files.read_rate", fail)
 }

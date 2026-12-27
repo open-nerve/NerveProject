@@ -6,12 +6,11 @@
 
 import { observer } from "mobx-react";
 // nerve imports
-import { EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { WorkItemsOutline } from "@makeplane/propel/icons";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
-import { EIssuesStoreType, EUserPermissions } from "@nerve/types";
+import { EIssuesStoreType } from "@nerve/types";
 import { Breadcrumbs, Header } from "@nerve/ui";
 // components
 import { BreadcrumbLink } from "@/components/common/breadcrumb-link";
@@ -40,7 +39,7 @@ export const IssuesHeader = observer(function IssuesHeader() {
   const { loader } = useProject();
 
   const { toggleCreateIssueModal } = useCommandPalette();
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { isMobile } = usePlatformOS();
 
   // the project's work items as nerve counts them, grouped or not, while the current list is the project's (P7c R10)
@@ -48,15 +47,7 @@ export const IssuesHeader = observer(function IssuesHeader() {
   // the page's layouts, filters and display once nerve has given its preferences, as its work items show them: not
   // before its first answer, nor while that first read failed (P6b spec 2.8, R3)
   const preferencesShown = !!projectId && issuesFilter.getIssueFilters(projectId) !== undefined;
-  const canUserCreateIssue =
-    !!workspaceSlug &&
-    !!projectId &&
-    allowPermissions(
-      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      projectId
-    );
+  const canUserCreateIssue = can("issue.create", workspaceSlug, projectId);
 
   if (!workspaceSlug || !projectId) return null;
 

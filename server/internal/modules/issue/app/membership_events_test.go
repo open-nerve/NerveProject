@@ -130,7 +130,7 @@ func TestMembershipRemovalsStopAtAFailure(t *testing.T) {
 	}
 }
 
-// The payload is read strictly, before any write (precedents deletedProjects, attachmentIssue): an event of another
+// The payload is read strictly, before any write (precedents shared.ReadParentDeletion, attachmentIssue): an event of another
 // type, an entity not of its kind, a zero id, workspace, project, actor or moment, and changes other than the one name
 // before the deletion are an error, which fails the deletion.
 func TestMembershipRemovalsRejectMalformed(t *testing.T) {

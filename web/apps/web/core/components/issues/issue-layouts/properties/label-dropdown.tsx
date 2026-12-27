@@ -4,8 +4,6 @@ import type { Placement } from "@popperjs/core";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { ChevronDownOutline } from "@makeplane/propel/icons";
-import { EUserPermissionsLevel } from "@nerve/constants";
-import { EUserPermissions } from "@nerve/types";
 import { cn } from "@nerve/utils";
 import { useLabel } from "@/hooks/store/use-label";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -63,7 +61,7 @@ const LabelDropdownContent = observer(function LabelDropdownContent(props: ILabe
   const { workspaceSlug } = useParams();
   const { fetchProjectLabels, getLabelById } = useLabel();
   const labels = useIssueLabels(workspaceSlug, projectId);
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const capture = usePermissionScope(workspaceSlug ?? "", projectId ?? undefined, "label-create", true);
   const { create } = useLabelChanges(capture);
   const read = useDirectoryRead(
@@ -71,8 +69,7 @@ const LabelDropdownContent = observer(function LabelDropdownContent(props: ILabe
     projectId ?? undefined,
     projectId ? () => fetchProjectLabels(projectId) : undefined
   );
-  const canCreate =
-    !!projectId && allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, projectId);
+  const canCreate = !!projectId && can("label.create", workspaceSlug, projectId);
   return (
     <WorkItemLabelSelectBase
       grouped={false}

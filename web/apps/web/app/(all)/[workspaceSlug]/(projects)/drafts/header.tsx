@@ -6,12 +6,11 @@
 
 import { useState } from "react";
 import { observer } from "mobx-react";
-import { EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // ui
 import { Button } from "@nerve/propel/button";
 import { DraftsOutline } from "@makeplane/propel/icons";
-import { EIssuesStoreType, EUserPermissions } from "@nerve/types";
+import { EIssuesStoreType } from "@nerve/types";
 import { Breadcrumbs, Header } from "@nerve/ui";
 // components
 import { BreadcrumbLink } from "@/components/common/breadcrumb-link";
@@ -27,16 +26,14 @@ export const WorkspaceDraftHeader = observer(function WorkspaceDraftHeader() {
   // state
   const [isDraftIssueModalOpen, setIsDraftIssueModalOpen] = useState(false);
   // store hooks
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { getTotal } = useWorkspaceDraftIssues();
   const { workspaceSlug } = useParams();
   const total = workspaceSlug ? getTotal(workspaceSlug) : undefined;
 
   const { t } = useTranslation();
   // check if user is authorized to create draft work item
-  const isAuthorizedUser =
-    !!workspaceSlug &&
-    allowPermissions([EUserPermissions.ADMIN, EUserPermissions.MEMBER], EUserPermissionsLevel.WORKSPACE, workspaceSlug);
+  const isAuthorizedUser = can("issue_draft.write", workspaceSlug);
 
   return (
     <>

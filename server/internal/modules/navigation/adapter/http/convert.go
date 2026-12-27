@@ -14,7 +14,7 @@ import (
 // display settings left out are nil, which the use case fills with the
 // defaults.
 func newView(b gen.ViewCreate) domain.NewView {
-	n := domain.NewView{Name: b.Name, DisplayFilters: displayFiltersIn(b.DisplayFilters), DisplayProperties: displayPropertiesIn(b.DisplayProperties)}
+	n := domain.NewView{Name: b.Name, DisplayFilters: displayFiltersIn(b.DisplayFilters), DisplayProperties: (*shared.ListDisplayProperties)(b.DisplayProperties)}
 	if b.Description != nil {
 		n.Description = *b.Description
 	}
@@ -32,7 +32,7 @@ func newView(b gen.ViewCreate) domain.NewView {
 // the filters, a key given empty stays apart from one left out.
 func patchOf(b gen.ViewUpdate) domain.Patch {
 	p := domain.Patch{Name: b.Name, Description: b.Description, DisplayFilters: displayFiltersIn(b.DisplayFilters),
-		DisplayProperties: displayPropertiesIn(b.DisplayProperties)}
+		DisplayProperties: (*shared.ListDisplayProperties)(b.DisplayProperties)}
 	if b.LogoProps != nil {
 		logo := logoIn(*b.LogoProps)
 		p.LogoProps = &logo
@@ -49,7 +49,7 @@ func patchOf(b gen.ViewUpdate) domain.Patch {
 func viewOf(v domain.View) gen.View {
 	return gen.View{ID: v.ID, WorkspaceID: v.WorkspaceID, ProjectID: orNull(v.ProjectID), Name: v.Name, Description: v.Description,
 		LogoProps: logoOut(v.LogoProps), Filters: filtersOut(v.Filters), DisplayFilters: displayFiltersOut(v.DisplayFilters),
-		DisplayProperties: displayPropertiesOut(v.DisplayProperties), OwnedByID: v.OwnedByID, CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt}
+		DisplayProperties: apigen.IssueListDisplayProperties(v.DisplayProperties), OwnedByID: v.OwnedByID, CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt}
 }
 
 // filtersIn is f's thirteen keys as the domain holds them.
@@ -127,30 +127,12 @@ func displayFiltersIn(d *apigen.IssueListDisplayFilters) *shared.ListDisplayFilt
 		SubIssue: d.SubIssue, ShowEmptyGroups: d.ShowEmptyGroups, Calendar: shared.ListCalendar{Layout: string(d.Calendar.Layout), ShowWeekends: d.Calendar.ShowWeekends}}
 }
 
-// displayPropertiesIn is v as the use case takes it, nil when it is left
-// out.
-func displayPropertiesIn(v *apigen.IssueListDisplayProperties) *shared.ListDisplayProperties {
-	if v == nil {
-		return nil
-	}
-	return &shared.ListDisplayProperties{Assignee: v.Assignee, StartDate: v.StartDate, DueDate: v.DueDate, Labels: v.Labels, Key: v.Key,
-		Priority: v.Priority, State: v.State, SubIssueCount: v.SubIssueCount, Link: v.Link, AttachmentCount: v.AttachmentCount, CreatedOn: v.CreatedOn,
-		UpdatedOn: v.UpdatedOn, Cycle: v.Cycle, Modules: v.Modules}
-}
-
 // displayFiltersOut is d as the API shows it: null for no grouping.
 func displayFiltersOut(d shared.ListDisplayFilters) apigen.IssueListDisplayFilters {
 	return apigen.IssueListDisplayFilters{Layout: apigen.IssueListDisplayFiltersLayout(d.Layout),
 		GroupBy: orNull((*apigen.IssueListGroupField)(d.GroupBy)), SubGroupBy: orNull((*apigen.IssueListGroupField)(d.SubGroupBy)), OrderBy: apigen.IssueListOrder(d.OrderBy),
 		SubIssue: d.SubIssue, ShowEmptyGroups: d.ShowEmptyGroups,
 		Calendar: apigen.IssueListCalendar{Layout: apigen.IssueListCalendarLayout(d.Calendar.Layout), ShowWeekends: d.Calendar.ShowWeekends}}
-}
-
-// displayPropertiesOut is v as the API shows it.
-func displayPropertiesOut(v shared.ListDisplayProperties) apigen.IssueListDisplayProperties {
-	return apigen.IssueListDisplayProperties{Assignee: v.Assignee, StartDate: v.StartDate, DueDate: v.DueDate, Labels: v.Labels, Key: v.Key,
-		Priority: v.Priority, State: v.State, SubIssueCount: v.SubIssueCount, Link: v.Link, AttachmentCount: v.AttachmentCount, CreatedOn: v.CreatedOn,
-		UpdatedOn: v.UpdatedOn, Cycle: v.Cycle, Modules: v.Modules}
 }
 
 // grouping is a grouping word, nil for null.

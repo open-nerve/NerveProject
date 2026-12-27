@@ -57,7 +57,7 @@ func (s *Store) EndMember(ctx context.Context, projectID, userID, by uuid.UUID, 
 // HasOtherAdmin reports whether projectID has an active admin other than
 // userID (app.MemberLeaver).
 func (s *Store) HasOtherAdmin(ctx context.Context, projectID, userID uuid.UUID) (bool, error) {
-	other, err := s.queries(ctx).HasOtherAdmin(ctx, gen.HasOtherAdminParams{ProjectID: projectID, MemberID: userID})
+	other, err := s.queries(ctx).HasOtherAdmin(ctx, gen.HasOtherAdminParams{ProjectID: projectID, MemberID: userID, Admin: int16(shared.RoleAdmin)})
 	if err != nil {
 		return false, fmt.Errorf("look for another admin of project %s: %w", projectID, err)
 	}

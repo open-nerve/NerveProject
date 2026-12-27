@@ -27,7 +27,18 @@ var (
 	properNames = []string{"KiB", "MiB", "NerveProject", "OpenAPI", "additionalProperties", "operationId", "taskItem", "taskList"}
 )
 
-// texts checks every description and summary by namesOutside.
+// kept are the words a text does without, and why: a caller may be a program,
+// and what nerve locks to decide a request is its own; a text says what the
+// caller is answered.
+var kept = []struct {
+	word *regexp.Regexp
+	why  string
+}{
+	{regexp.MustCompile(`(?i)\b(?:he|him|his|himself)\b`), "write they"},
+	{regexp.MustCompile(`(?i)\block(?:s|ed|ing)?\b`), "say what is answered, not how it is decided"},
+}
+
+// texts checks every description and summary by namesOutside and kept.
 func (r *ruleCheck) texts() {
 	texts, err := textsOf(r.doc)
 	if err != nil {
@@ -46,6 +57,11 @@ func (r *ruleCheck) texts() {
 	for _, where := range slices.Sorted(maps.Keys(texts)) {
 		for _, name := range namesOutside(texts[where], own) {
 			r.report(strings.TrimPrefix(where, "/"), "names %q, which its reader does not find in the contract", name)
+		}
+		for _, k := range kept {
+			if word := k.word.FindString(texts[where]); word != "" {
+				r.report(strings.TrimPrefix(where, "/"), "says %q: %s", word, k.why)
+			}
 		}
 	}
 }
@@ -77,6 +93,19 @@ func TestTextRulesReportViolations(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			doc := parse(t, strings.Replace(ruleCasesBase, text, "description: '"+tt.text+"'", 1))
 			want := []string{where + "names " + tt.want + ", which its reader does not find in the contract"}
+			if got := authoringViolations(doc, ruleCasesModules); !slices.Equal(got, want) {
+				t.Errorf("violations = %q, want %q", got, want)
+			}
+		})
+	}
+	for _, tt := range []struct{ name, text, want string }{
+		{"a caller who is a he", "The things he sees.", `"he": write they`},
+		{"a caller's own", "His things.", `"His": write they`},
+		{"a lock", "The things, read with the project locked.", `"locked": say what is answered, not how it is decided`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			doc := parse(t, strings.Replace(ruleCasesBase, text, "description: '"+tt.text+"'", 1))
+			want := []string{where + "says " + tt.want}
 			if got := authoringViolations(doc, ruleCasesModules); !slices.Equal(got, want) {
 				t.Errorf("violations = %q, want %q", got, want)
 			}

@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
 import { AddOutline, ChevronDownOutline, InfoOutline } from "@makeplane/propel/icons";
 import { Disclosure, Transition } from "@headlessui/react";
@@ -14,9 +14,7 @@ import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
-// lib
-import { followInSession } from "@/lib/in-session";
+import { useFollowedChanges } from "@/hooks/use-followed-change";
 // local imports
 import { ModuleLinkModal } from "../links/create-update-modal";
 import { ModuleLinksList } from "../links/list";
@@ -32,7 +30,7 @@ type Props = {
  * the module sees them, a guest too (none yet, it says so); the caller who writes the module (editable: canWriteModules,
  * the module not archived) adds and changes them in the link's dialog, which is this section's, and removes them at
  * once. A link goes once nerve has removed it, and the section says so; refused, it stays, and the section says why.
- * Its follow-ups are those of the session and the sidebar it was asked from (followInSession): once the sidebar has
+ * Its follow-ups are those of the session and the sidebar it was asked from (useFollowedChange): once the sidebar has
  * gone, nerve's late answer reaches the store alone.
  */
 export const ModuleSidebarLinks = observer(function ModuleSidebarLinks(props: Props) {
@@ -41,39 +39,21 @@ export const ModuleSidebarLinks = observer(function ModuleSidebarLinks(props: Pr
   const { t } = useTranslation();
   // store hooks
   const { getModuleLinks, removeLink } = useModules();
-  const toastRefusal = useRefusalToast();
+  const { out: removing, send } = useFollowedChanges();
   // states
   const [dialog, setDialog] = useState<{ isOpen: boolean; link?: ModuleLink }>({ isOpen: false });
-  const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
-  const out = useRef(new Set<string>());
-  const mounted = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
   const links = getModuleLinks(moduleId);
 
   const remove = async (link: ModuleLink) => {
-    if (out.current.has(link.id)) return;
-    out.current.add(link.id);
-    setRemoving(new Set(out.current));
-    await followInSession(() => removeLink(link.id), {
+    await send(link.id, () => removeLink(link.id), {
       done: () => {
-        if (!mounted.current) return;
         setToast({
           type: TOAST_TYPE.SUCCESS,
           title: t("links.toasts.removed.title"),
           message: t("links.toasts.removed.message"),
         });
       },
-      failed: (error) => {
-        if (mounted.current) toastRefusal(error);
-      },
     });
-    out.current.delete(link.id);
-    if (mounted.current) setRemoving(new Set(out.current));
   };
 
   // the store has yet to read them: the section opens on what nerve gives

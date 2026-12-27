@@ -30,8 +30,6 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 const cycles: TNavigationItem = {
   href: "/acme/projects/p-web/cycles",
   icon: () => null,
-  access: [],
-  shouldRender: true,
   i18n_key: "sidebar.cycles",
   key: "cycles",
 };

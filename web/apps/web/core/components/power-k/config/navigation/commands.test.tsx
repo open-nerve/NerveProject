@@ -2,6 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
+import { contextOf, pickOn } from "@/lib/power-k/fake-power-k";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import { loadProject, projectOf } from "@/store/project/fake-projects";
 import type { IProjectStore } from "@/store/project/project.store";
@@ -19,6 +20,9 @@ const held = vi.hoisted(() => ({
   permissions: undefined as IUserPermissionStore | undefined,
   projects: undefined as IProjectStore | undefined,
 }));
+vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
+// The commands bring their pages' menus with them, whose stores no test here opens.
+vi.mock("@/hooks/store/store-context", () => ({ rootStore: undefined }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "me" }, permission: held.permissions }) }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => held.projects }));
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ closeNarrowSidebar: () => {} }) }));
@@ -29,17 +33,7 @@ function Consumer() {
   return null;
 }
 const navigate = vi.fn();
-const ctx = (params: TPowerKContext["params"]): TPowerKContext => ({
-  params,
-  activeCommand: null,
-  activeContext: null,
-  shouldShowContextBasedActions: true,
-  setShouldShowContextBasedActions: () => {},
-  navigate,
-  closePalette: () => {},
-  setActiveCommand: () => {},
-  setActivePage: () => {},
-});
+const ctx = (params: TPowerKContext["params"]): TPowerKContext => contextOf({ params, navigate });
 beforeEach(() => {
   vi.useFakeTimers();
   navigate.mockReset();
@@ -82,26 +76,26 @@ async function on(page: Page) {
   return ctx(params);
 }
 
-/** What a page-changing command is handed when one picks on its page. */
+/** What a page-changing command is handed when one picks on its page, by the command. */
 const picked: Record<string, unknown> = {
-  "open-workspace": { slug: "beta" },
-  "open-project": { id: "p-api" },
-  "open-workspace-setting": "members",
-  "open-project-cycle": { id: "c-1" },
-  "open-project-module": { id: "m-1" },
-  "open-project-view": { id: "v-1" },
-  "open-project-setting": "labels",
+  open_workspace: { slug: "beta" },
+  open_project: { id: "p-api" },
+  open_workspace_setting: "members",
+  open_project_cycle: { id: "c-1" },
+  open_project_module: { id: "m-1" },
+  open_project_view: { id: "v-1" },
+  open_project_setting: "labels",
 };
 
 /** Where the command goes from web's page, at once: its action, or its pick of what picked says. */
 function routeOf(command: TPowerKCommandConfig, context: TPowerKContext) {
   navigate.mockReset();
   if (command.type === "action") void command.action(context);
-  else void command.onSelect(picked[command.page], context);
+  else void pickOn(command, picked[command.id], context);
   return navigate.mock.calls.map(([to]) => to);
 }
 
-// Each command in the palette's order: id, type, key sequence, page, title (power_k.navigation_actions.<id>), where it
+// Each command in the palette's order: id, type, key sequence, its page's placeholder (power_k.page_placeholders.<…>), title (power_k.navigation_actions.<id>), where it
 // goes from web's page as its admin, and whether it is offered (shown and enabled) on each page — workspace, admin,
 // guest, off, archived. The four ways into web's cycles and modules follow the planning entry rule (P7c spec 2.2, R2):
 // none on the archived web's page either.
@@ -109,27 +103,27 @@ const T = true,
   F = false;
 type Row = [string, "action" | "change-page", string | undefined, string | undefined, string, boolean[]];
 const table: Row[] = [
-  ["open_project_cycle", "change-page", "oc", "open-project-cycle", "/acme/projects/p-web/cycles/c-1", [F, T, F, F, F]],
+  ["open_project_cycle", "change-page", "oc", "open_project_cycle", "/acme/projects/p-web/cycles/c-1", [F, T, F, F, F]],
   [
     "open_project_module",
     "change-page",
     "om",
-    "open-project-module",
+    "open_project_module",
     "/acme/projects/p-web/modules/m-1",
     [F, T, F, F, F],
   ],
-  ["open_project_view", "change-page", "ov", "open-project-view", "/acme/projects/p-web/views/v-1", [F, T, T, F, T]],
+  ["open_project_view", "change-page", "ov", "open_project_view", "/acme/projects/p-web/views/v-1", [F, T, T, F, T]],
   [
     "open_project_setting",
     "change-page",
     "os",
-    "open-project-setting",
+    "open_project_setting",
     "/acme/settings/projects/p-web/labels",
     [F, T, T, T, T],
   ],
-  ["open_project", "change-page", "op", "open-project", "/acme/projects/p-api/issues", [T, T, T, T, T]],
-  ["open_workspace_setting", "change-page", "os", "open-workspace-setting", "/acme/members", [T, F, F, F, F]],
-  ["open_workspace", "change-page", "ow", "open-workspace", "/beta", [T, T, T, T, T]],
+  ["open_project", "change-page", "op", "open_project", "/acme/projects/p-api/issues", [T, T, T, T, T]],
+  ["open_workspace_setting", "change-page", "os", "open_workspace_setting", "/acme/members", [T, F, F, F, F]],
+  ["open_workspace", "change-page", "ow", "open_workspace", "/beta", [T, T, T, T, T]],
   ["nav_home", "action", "gh", undefined, "/acme", [T, T, T, T, T]],
   ["nav_inbox", "action", "gx", undefined, "/acme/notifications", [T, T, T, T, T]],
   ["nav_your_work", "action", "gy", undefined, "/acme/profile/me", [T, T, F, T, T]],
@@ -180,19 +174,19 @@ it("lists the navigation commands in the palette's order, each with its shape an
     type: command.type,
     group: command.group,
     keySequence: command.keySequence,
-    page: command.type === "change-page" ? command.page : undefined,
+    placeholder: command.type === "change-page" ? command.i18n_placeholder : undefined,
     title: command.i18n_title,
     closeOnSelect: command.closeOnSelect,
     shortcut: command.shortcut ?? command.modifierShortcut,
     route: routeOf(command, context),
   }));
   expect(described).toEqual(
-    table.map(([id, type, keySequence, page, route]) => ({
+    table.map(([id, type, keySequence, placeholder, route]) => ({
       id,
       type,
       group: "navigation",
       keySequence,
-      page,
+      placeholder: placeholder && `power_k.page_placeholders.${placeholder}`,
       title: `power_k.navigation_actions.${id}`,
       closeOnSelect: true,
       shortcut: undefined,

@@ -35,10 +35,13 @@ var (
 	completed = created.Add(-1)
 	archived  = created.Add(30 * time.Second)
 	updated   = created.Add(time.Minute)
-	webSeven  = domain.Issue{ID: uuid.MustParse("0199a2b4-0000-7000-8000-0000000000e7"), WorkspaceID: acmeID, ProjectID: webID, SequenceID: 7,
-		Name: "Fix the login", DescriptionHTML: "<p>Seven</p>", StateID: stateID, Priority: domain.PriorityHigh, StartDate: &startDay, TargetDate: &targetDay, ParentID: &webSixID,
-		SortOrder: 75535.5, CompletedAt: &completed, ArchivedAt: &archived, AssigneeIDs: []uuid.UUID{bobID}, LabelIDs: []uuid.UUID{bugID},
-		CycleID: &sprintID, ModuleIDs: moduleIDs, SubIssuesCount: 2, Subscribed: true, AttachmentCount: 9007199254740993, LinkCount: 9007199254740993, CreatedByID: &aliceID, UpdatedByID: &bobID, CreatedAt: created, UpdatedAt: updated}
+	webSeven  = domain.Issue{IssueSummary: domain.IssueSummary{
+		ID: uuid.MustParse("0199a2b4-0000-7000-8000-0000000000e7"), WorkspaceID: acmeID, ProjectID: webID, SequenceID: 7, Name: "Fix the login",
+		StateID: stateID, Priority: domain.PriorityHigh, StartDate: &startDay, TargetDate: &targetDay, ParentID: &webSixID,
+		SortOrder: 75535.5, CompletedAt: &completed, ArchivedAt: &archived, AssigneeIDs: []uuid.UUID{bobID},
+		LabelIDs: []uuid.UUID{bugID}, CycleID: &sprintID, ModuleIDs: moduleIDs, SubIssuesCount: 2, AttachmentCount: 9007199254740993,
+		LinkCount: 9007199254740993, CreatedByID: &aliceID, UpdatedByID: &bobID, CreatedAt: created, UpdatedAt: updated,
+	}, DescriptionHTML: "<p>Seven</p>", Subscribed: true}
 	webSevenJSON = `{"archived_at":"2026-10-17T10:00:30.123456Z","assignee_ids":["0199a2b4-0000-7000-8000-000000000002"],"attachment_count":9007199254740993,` +
 		`"completed_at":"2026-10-17T10:00:00.123455999Z","created_at":"2026-10-17T10:00:00.123456Z",` +
 		`"created_by_id":"0199a2b4-0000-7000-8000-000000000001","cycle_id":"0199a2b4-0000-7000-8000-0000000000b1","id":"0199a2b4-0000-7000-8000-0000000000e7",` +
@@ -48,8 +51,10 @@ var (
 		`"state_id":"0199a2b4-0000-7000-8000-0000000000c1","sub_issues_count":2,"target_date":"2026-10-19",` +
 		`"updated_at":"2026-10-17T10:01:00.123456Z",` +
 		`"updated_by_id":"0199a2b4-0000-7000-8000-000000000002","workspace_id":"0199a2b4-0000-7000-8000-00000000000a"}`
-	webEight = domain.Issue{ID: uuid.MustParse("0199a2b4-0000-7000-8000-0000000000e8"), WorkspaceID: acmeID, ProjectID: webID, SequenceID: 8,
-		Name: "Fix", DescriptionHTML: "<p></p>", StateID: stateID, Priority: domain.PriorityNone, SortOrder: 65535, CreatedAt: created, UpdatedAt: created}
+	webEight = domain.Issue{IssueSummary: domain.IssueSummary{
+		ID: uuid.MustParse("0199a2b4-0000-7000-8000-0000000000e8"), WorkspaceID: acmeID, ProjectID: webID, SequenceID: 8, Name: "Fix",
+		StateID: stateID, Priority: domain.PriorityNone, SortOrder: 65535, CreatedAt: created, UpdatedAt: created,
+	}, DescriptionHTML: "<p></p>"}
 	webEightJSON = `{"archived_at":null,"assignee_ids":[],"attachment_count":0,"completed_at":null,"created_at":"2026-10-17T10:00:00.123456Z",` +
 		`"created_by_id":null,"cycle_id":null,"id":"0199a2b4-0000-7000-8000-0000000000e8","label_ids":[],"link_count":0,"module_ids":[],"name":"Fix",` +
 		`"parent_id":null,"priority":"none",` +

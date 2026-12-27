@@ -58,12 +58,8 @@ export const useGroupIssuesDragNDrop = (
     const binding = issues.currentList;
     const sameHost = capture();
     const sameSession = sessionGuard();
-    const permission = root.permissionReads.identity(issue.workspace_id, [issue.project_id], true);
-    const current = () =>
-      sameHost() &&
-      sameSession() &&
-      issues.currentList === binding &&
-      root.permissionReads.identity(issue.workspace_id, [issue.project_id], true) === permission;
+    const permitted = root.permissionReads.since(issue.workspace_id, [issue.project_id], true);
+    const current = () => sameHost() && sameSession() && issues.currentList === binding && permitted();
     if (!binding || !current()) return;
     await followInSession(
       () =>

@@ -26,7 +26,10 @@ type ListFilters struct {
 	Archived                                                    bool
 }
 
-// ListQuery is a validated list request, independent of HTTP binding.
+// ListQuery is a list request, independent of HTTP binding, as ParseListQuery
+// lets it through: its words are its page's, its keys are of its groups, its
+// limit is a page's and its cursor is of its order. Whoever takes one relies
+// on that, and checks none of it again.
 type ListQuery struct {
 	Filters               ListFilters
 	Order                 ListOrder
@@ -84,7 +87,7 @@ func ParseListQuery(raw map[string][]string, scope ListScope, actorID uuid.UUID)
 		case "sub_group_key":
 			q.SubGroupKey = &value
 		case "relation":
-			if scope != MemberList || (value != "assigned" && value != "created" && value != "subscribed") {
+			if scope != MemberList || !slices.Contains(listRelations, value) {
 				return ListQuery{}, listNotAllowed(field)
 			}
 			q.Relation = value
@@ -122,6 +125,13 @@ func ParseListQuery(raw map[string][]string, scope ListScope, actorID uuid.UUID)
 	}
 	return q, nil
 }
+
+// InGroups reports whether q asks for the first page of each group, rather
+// than one page of the list, or of a group or cell it selects.
+func (q ListQuery) InGroups() bool { return q.GroupBy != "" && q.GroupKey == nil }
+
+// InLanes reports whether q's groups are each in lanes.
+func (q ListQuery) InLanes() bool { return q.InGroups() && q.SubGroupBy != "" }
 
 func (q ListQuery) validateGroups(hasCursor bool) error {
 	if q.SubGroupBy != "" && (q.GroupBy == "" || q.GroupBy == q.SubGroupBy) {

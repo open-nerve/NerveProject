@@ -27,7 +27,7 @@ func lockedInvitationCalls(user app.AccountState, inv domain.Invitation, action 
 }
 
 func (f *invitationsFixture) update() *app.UpdateWorkspaceInvitation {
-	return app.NewUpdateWorkspaceInvitation(f.invitations, f.auth, f.tx, clockAt{at: clockNow}, f.mac)
+	return app.NewUpdateWorkspaceInvitation(app.UpdateInvitationDeps{Invitations: f.invitations, Auth: f.auth, Tx: f.tx, Clock: clockAt{at: clockNow}, MAC: f.mac})
 }
 
 // UpdateWorkspaceInvitation reads the invitation, locks its workspace FOR

@@ -22,7 +22,8 @@ var part = uuid.NewV7()
 // spec R2).
 func intoIntake(w *world, id uuid.UUID, facts domain.IntakeFacts) *fakeIntake {
 	intake := &fakeIntake{fakeIssues: w.issues, facts: map[uuid.UUID]domain.IntakeFacts{id: facts}}
-	w.locks = app.NewLocks(w.project, intake, w.auth, fakeGate{}, fakeTx{log: w.log}, noIssueAttachments{}, fixedAt(clockNow))
+	w.locks = app.NewLocks(w.project, intake, w.auth, fakeGate{}, fakeTx{log: w.log})
+	w.answers = app.NewAnswers(intake, noIssueAttachments{}, fixedAt(clockNow))
 	return intake
 }
 
@@ -66,8 +67,8 @@ func sourceWrites() []sourceWrite {
 		{"deleteIssue", plain, func(w *world, id uuid.UUID) error { return deleteOver(w).Execute(as(alice), id) }, as7(domain.ActionDelete)},
 		{"addSubIssues", func() (*world, uuid.UUID) {
 			w, id := plain()
-			w.issues.others = map[uuid.UUID]domain.Issue{part: {ID: part, WorkspaceID: acme, ProjectID: web, SequenceID: 3, Name: "Part",
-				StateID: backlog.ID, CreatedByID: &bob}}
+			w.issues.others = map[uuid.UUID]domain.Issue{part: {IssueSummary: domain.IssueSummary{ID: part, WorkspaceID: acme, ProjectID: web, SequenceID: 3, Name: "Part",
+				StateID: backlog.ID, CreatedByID: &bob}}}
 			return w, id
 		}, func(w *world, id uuid.UUID) error {
 			_, err := addOver(w).Execute(as(alice), id, []uuid.UUID{part})
@@ -77,7 +78,7 @@ func sourceWrites() []sourceWrite {
 			_, err := relateOver(w, &fakeRelations{fakeIssues: w.issues}).Execute(as(alice), id, domain.RelatesTo, []uuid.UUID{farID, nearID})
 			return err
 		}, func(id uuid.UUID) []string {
-			return reaching(id, relating{near: domain.Issue{ID: nearID}, far: domain.Issue{ID: farID}})[:10]
+			return reaching(id, relating{near: domain.Issue{IssueSummary: domain.IssueSummary{ID: nearID}}, far: domain.Issue{IssueSummary: domain.IssueSummary{ID: farID}}})[:10]
 		}},
 	}
 }
@@ -85,7 +86,7 @@ func sourceWrites() []sourceWrite {
 // Each of the six writes refuses its own work item while it is in its
 // project's intake, its row pending or declined, any status but accepted
 // (M7 P2a spec 2.6, R4): 409 issue.in_triage, the guard each of them takes
-// (write.check), before any lock, and again under it. It comes after the
+// (issueWrite.check), before any lock, and again under it. It comes after the
 // 404 of a work item the guest rule hides and the 403 of a role not
 // allowed, and before every refusal under the lock: an archived project's,
 // an archived work item's, and an archiving's or unarchiving's of a work

@@ -103,7 +103,7 @@ func TestIssueListPlanningGroups(t *testing.T) {
 						want = append(want, planningGroupRow{id: id.String(), group: key, groupTotal: int64(len(in)), overallTotal: int64(len(viewer.visible))})
 					}
 				}
-				rows, err := s.Groups(ctx, read(viewer.own, "sort_order", field, ""))
+				rows, err := s.List(ctx, read(viewer.own, "sort_order", field, ""))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -131,7 +131,7 @@ func TestIssueListPlanningGroups(t *testing.T) {
 							}
 						}
 					}
-					rows, err := s.Subgroups(ctx, read(viewer.own, "sort_order", field, lane))
+					rows, err := s.List(ctx, read(viewer.own, "sort_order", field, lane))
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -160,7 +160,7 @@ func TestIssueListPlanningGroups(t *testing.T) {
 					in := read(false, order, field, "")
 					in.Query.GroupKey = &key
 					if len(want) == 0 {
-						rows, err := s.Groups(ctx, in)
+						rows, err := s.List(ctx, in)
 						if err != nil || len(rows) != 0 {
 							t.Fatalf("group %s without members: %+v %v", key, rows, err)
 						}

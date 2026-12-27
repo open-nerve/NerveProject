@@ -41,12 +41,5 @@ type accessMemberProjects struct {
 
 func (a accessMemberProjects) MemberProjectFacts(ctx context.Context, workspaceID, userID uuid.UUID) ([]access.MemberProjectFacts, error) {
 	facts, err := a.projects.MemberProjectFacts(ctx, workspaceID, userID)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]access.MemberProjectFacts, len(facts))
-	for i, f := range facts {
-		out[i] = access.MemberProjectFacts(f)
-	}
-	return out, nil
+	return converted(facts, err, func(f project.MemberAccessFacts) access.MemberProjectFacts { return access.MemberProjectFacts(f) })
 }

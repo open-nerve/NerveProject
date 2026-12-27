@@ -13,7 +13,9 @@ import (
 	"uuid"
 )
 
-// MaxObjectSize bounds a single non-multipart object, independently of configuration.
+// MaxObjectSize bounds a single non-multipart object, independently of
+// configuration. It is written down again wherever it cannot be taken from
+// here: TestTheSizeLimitIsTheSameEverywhere.
 const MaxObjectSize int64 = 100 << 20
 
 // Transfer grants use real time, not the application's shifted business clock.

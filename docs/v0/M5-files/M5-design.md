@@ -213,7 +213,7 @@ S3来源主机使用DNS或IPv4；浏览器CSP不能精确允许IPv6字面量，�
 
 `Issue.attachment_count` 只数该工作项活的 `ISSUE_ATTACHMENT`，不把描述图片、评论附件或草稿准备件算入。追加 ±attachment_count 排序和“附件”显示项时同时更新 SQL、游标比较器、生成 DTO、store 与界面；不先返回虚假 0。计数批量读取，不做每项一次查询；跨请求新增/删除仍可能影响游标位置，与 link_count 边界一致。
 
-所有返回 Issue 的读取将已授权结果与附件计数放在同一只读快照。详情、按编号读取、直接子项列表原先没有事务，P5 复用已有 ReadTx，在首个宿主读取前进入；列表、关系和搜索沿已有快照，写返回沿原写事务。计数只接收最终返回的去重 ID，不查 lookahead；group/subgroup 合并各 cell 后批量统计。创建核心与 Locks.seen、Listing 各自显式注入小接口，不用 nil 或端口错误回落为 0。代价是三处旧读取增加一个短只读事务；拒绝顺序、不取写闸门和行锁的约束保持有效。
+所有返回 Issue 的读取将已授权结果与附件计数放在同一只读快照。详情、按编号读取、直接子项列表原先没有事务，P5 复用已有 ReadTx，在首个宿主读取前进入；列表、关系和搜索沿已有快照，写返回沿原写事务。计数只接收最终返回的去重 ID，不查 lookahead；group/subgroup 合并各 cell 后批量统计。创建核心与 `Answers`（详情、列表、关系与搜索都经它）各自显式注入小接口，不用 nil 或端口错误回落为 0。代价是三处旧读取增加一个短只读事务；拒绝顺序、不取写闸门和行锁的约束保持有效。
 
 资产新增/删除工作项附件时产生具名事件 `asset.attachment_added` / `asset.attachment_deleted`，共享事件 envelope 的 Entity 指向 asset、Project/Workspace/Actor/OccurredAt 真实，Changes 带关联 issue ID；同一事务投递或拒绝。是否展示工作项动态由 P5 按 M4 的动作规则固定：每次真实增删各一条，重复 complete/delete 无额外行。项目批量清理不制造逐个用户动作动态。通知/Webhook 收到精确事件责任交接，不先实现通知。
 

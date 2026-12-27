@@ -8,10 +8,10 @@ import { omit, sortBy, union, without } from "lodash-es";
 import { action, makeObservable } from "mobx";
 import { computedFn } from "mobx-utils";
 // nerve imports
-import { EUserPermissions } from "@nerve/types";
 import type { ApiClient, MemberUser, Project, ProjectMember, ProjectMembersAdd, ProjectRole } from "@nerve/api-client";
 // lib
 import { oneAtATime } from "@/lib/one-at-a-time";
+import { isGuest } from "@/lib/permissions";
 import type { Change } from "@/lib/reconciled";
 import { ReconciledByKey } from "@/lib/reconciled";
 // services
@@ -103,9 +103,7 @@ export class ProjectMemberStore implements IProjectMemberStore {
   getProjectMemberIds = computedFn((projectId: string, includeGuestUsers: boolean): string[] | null => {
     const memberships = this.membershipsOf(projectId);
     if (!memberships) return null;
-    const members = Object.values(memberships).filter(
-      (membership) => includeGuestUsers || membership.role !== EUserPermissions.GUEST
-    );
+    const members = Object.values(memberships).filter((membership) => includeGuestUsers || !isGuest(membership.role));
     return sortBy(members, [
       (membership) => membership.member_id !== this.userStore.data?.id,
       (membership) => this.memberRoot.memberMap[membership.member_id]?.display_name.toLowerCase(),

@@ -15,38 +15,38 @@ import (
 
 func TestIssueSubgroupsArrayParameters(t *testing.T) {
 	s, pool, in, ids, _, _ := subgroupFixture(t)
-	base := gen.SubgroupIssuesParams{ActorID: in.ActorID, ProjectIds: []uuid.UUID{in.Directories.Projects[0].ID}, ProjectOwn: []bool{false}, StateIds: []uuid.UUID{in.Directories.States[0].ID}, StateGroups: []string{"backlog"}, StateKeys: []string{"backlog"}, GroupBy: "label_id", SubGroupBy: "assignee_id", OrderKey: "sort_order", PageSize: 100, SubIssues: true}
+	base := gen.ListIssuesParams{ActorID: in.ActorID, ProjectIds: []uuid.UUID{in.Directories.Projects[0].ID}, ProjectOwn: []bool{false}, StateIds: []uuid.UUID{in.Directories.States[0].ID}, StateGroups: []string{"backlog"}, StateKeys: []string{"backlog"}, GroupBy: "label_id", SubGroupBy: "assignee_id", OrderKey: "sort_order", PageSize: 100, SubIssues: true}
 	// Direct sqlc NULL filters are distinct from the adapter's nonnil arrays.
 	// Each setter takes both inputs from nil to an explicit empty array.
 	for _, tc := range []struct {
 		name  string
-		empty func(*gen.SubgroupIssuesParams)
+		empty func(*gen.ListIssuesParams)
 	}{
-		{"projects", func(p *gen.SubgroupIssuesParams) { p.FilterProjects = []uuid.UUID{} }},
-		{"states", func(p *gen.SubgroupIssuesParams) { p.FilterStates = []uuid.UUID{} }},
-		{"groups", func(p *gen.SubgroupIssuesParams) { p.FilterGroups = []string{} }},
-		{"priorities", func(p *gen.SubgroupIssuesParams) { p.FilterPriorities = []string{} }},
-		{"creators", func(p *gen.SubgroupIssuesParams) { p.FilterCreators = []uuid.UUID{} }},
-		{"mentions", func(p *gen.SubgroupIssuesParams) { p.FilterMentions = []uuid.UUID{} }},
-		{"subscribers", func(p *gen.SubgroupIssuesParams) { p.FilterSubscribers = []uuid.UUID{} }},
-		{"labels", func(p *gen.SubgroupIssuesParams) { p.FilterLabels = []uuid.UUID{} }},
-		{"assignees", func(p *gen.SubgroupIssuesParams) { p.FilterAssignees = []uuid.UUID{} }},
-		{"cycles", func(p *gen.SubgroupIssuesParams) { p.FilterCycles = []uuid.UUID{} }},
-		{"modules", func(p *gen.SubgroupIssuesParams) { p.FilterModules = []uuid.UUID{} }},
+		{"projects", func(p *gen.ListIssuesParams) { p.FilterProjects = []uuid.UUID{} }},
+		{"states", func(p *gen.ListIssuesParams) { p.FilterStates = []uuid.UUID{} }},
+		{"groups", func(p *gen.ListIssuesParams) { p.FilterGroups = []string{} }},
+		{"priorities", func(p *gen.ListIssuesParams) { p.FilterPriorities = []string{} }},
+		{"creators", func(p *gen.ListIssuesParams) { p.FilterCreators = []uuid.UUID{} }},
+		{"mentions", func(p *gen.ListIssuesParams) { p.FilterMentions = []uuid.UUID{} }},
+		{"subscribers", func(p *gen.ListIssuesParams) { p.FilterSubscribers = []uuid.UUID{} }},
+		{"labels", func(p *gen.ListIssuesParams) { p.FilterLabels = []uuid.UUID{} }},
+		{"assignees", func(p *gen.ListIssuesParams) { p.FilterAssignees = []uuid.UUID{} }},
+		{"cycles", func(p *gen.ListIssuesParams) { p.FilterCycles = []uuid.UUID{} }},
+		{"modules", func(p *gen.ListIssuesParams) { p.FilterModules = []uuid.UUID{} }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			empty := base
 			tc.empty(&empty)
-			left, err := gen.New(pool).SubgroupIssues(context.Background(), base)
+			left, err := gen.New(pool).ListIssues(context.Background(), base)
 			if err != nil {
 				t.Fatal(err)
 			}
-			right, err := gen.New(pool).SubgroupIssues(context.Background(), empty)
+			right, err := gen.New(pool).ListIssues(context.Background(), empty)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if len(left) != 11 || len(right) != 11 {
-				t.Fatalf("NULL/empty rows %d/%d want11", len(left), len(right))
+				t.Fatalf("%d rows for NULL, %d for an empty array; want 11 for each", len(left), len(right))
 			}
 			for n, r := range left {
 				v := right[n]
@@ -59,7 +59,7 @@ func TestIssueSubgroupsArrayParameters(t *testing.T) {
 	t.Run("empty scope", func(t *testing.T) {
 		in := in
 		in.Directories.Projects = nil
-		rows, err := s.Subgroups(context.Background(), in)
+		rows, err := s.List(context.Background(), in)
 		if err != nil || rows == nil || len(rows) != 0 {
 			t.Fatalf("empty scope %+v %v", rows, err)
 		}
@@ -71,7 +71,7 @@ func TestIssueSubgroupsArrayParameters(t *testing.T) {
 				return err
 			}
 			in.Query.Filters.Priorities = []domain.Priority{"high"}
-			rows, err := s.Subgroups(ctx, in)
+			rows, err := s.List(ctx, in)
 			if err != nil {
 				return err
 			}
@@ -90,7 +90,7 @@ func TestIssueSubgroupsArrayParameters(t *testing.T) {
 	t.Run("cancelled", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		if _, err := s.Subgroups(ctx, in); !errors.Is(err, context.Canceled) {
+		if _, err := s.List(ctx, in); !errors.Is(err, context.Canceled) {
 			t.Fatalf("cancelled error %v", err)
 		}
 	})

@@ -17,7 +17,7 @@ import (
 // newDeleteState is DeleteState over newStates' fakes, its clock logged.
 func newDeleteState() (*app.DeleteState, *writeFixture, *fakeStates) {
 	f, s := newStates()
-	return app.NewDeleteState(f.locks(), s, f.issues, f.tx, clockAt{clockNow, f.log}), f, s
+	return app.NewDeleteState(app.DeleteStateDeps{Locks: f.locks(), States: s, Issues: f.issues, Tx: f.tx, Clock: clockAt{clockNow, f.log}}), f, s
 }
 
 // stateDeleted are the calls of user's deletion of the state id of project
@@ -194,7 +194,7 @@ func TestDeleteStateChecksTheReadAfterIt(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f, s := newStates()
-			err := app.NewDeleteState(f.locks(), afterDeletion{s, tt.set}, f.issues, f.tx, clockAt{clockNow, f.log}).Execute(as(bob), webBacklog)
+			err := app.NewDeleteState(app.DeleteStateDeps{Locks: f.locks(), States: afterDeletion{s, tt.set}, Issues: f.issues, Tx: f.tx, Clock: clockAt{clockNow, f.log}}).Execute(as(bob), webBacklog)
 			outcome{tt.name, tt.want, append(stateDeleted(bob, webBacklog, webID), "StateByID "+webBacklog.String())}.check(t, err, f)
 		})
 	}

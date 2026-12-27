@@ -163,7 +163,7 @@ func newIntakeCases(t *testing.T, pool *pgxpool.Pool, web project, parent, alice
 	return cases
 }
 
-// The three reads of the GetIssue family carry a work item's undeleted
+// Both reads of a work item in full carry a work item's undeleted
 // intake row (M7 P2a spec 2.3): its stored status, time and target, a
 // snooze run out as stored; none for a work item without one, nor for
 // one whose only row is deleted, whatever their deleted rows. A work item
@@ -185,16 +185,12 @@ func TestTheGetIssueReadsCarryTheIntakeRow(t *testing.T) {
 	if err != nil || len(many) != len(cases) {
 		t.Fatalf("GetIssues() = %d work items, %v; want %d", len(many), err, len(cases))
 	}
-	under, err := s.SubIssues(ctx, parent, nil)
-	if err != nil || len(under) != len(cases) {
-		t.Fatalf("SubIssues() = %d work items, %v; want %d", len(under), err, len(cases))
-	}
 	for n, c := range cases {
 		one, found, err := s.GetIssue(ctx, c.id)
 		if err != nil || !found {
 			t.Fatalf("%s: GetIssue() = %v, %v", c.name, found, err)
 		}
-		for read, got := range map[string]domain.Issue{"GetIssue": one, "GetIssues": many[n], "SubIssues": under[n]} {
+		for read, got := range map[string]domain.Issue{"GetIssue": one, "GetIssues": many[n]} {
 			if got.ID != c.id || !reflect.DeepEqual(got.Intake, c.want) {
 				t.Errorf("%s: %s() = %s with %+v; want %s with %+v", c.name, read, got.ID, got.Intake, c.id, c.want)
 			}
@@ -208,8 +204,7 @@ func TestTheGetIssueReadsCarryTheIntakeRow(t *testing.T) {
 // A search leaves out the work items in triage (M7 P2a spec 2.6): those
 // with an undeleted intake row that is not accepted, pending, snoozed,
 // one run out too, declined or a duplicate. It finds a work item accepted,
-// one without a row and one whose only row is deleted; none of them
-// carries an intake row, a search's rows never do (spec 2.3).
+// one without a row and one whose only row is deleted.
 func TestSearchLeavesOutTheWorkItemsInTriage(t *testing.T) {
 	s, pool := newStore(t)
 	alice := newAccount(t, pool, "alice@corp.com")
@@ -229,9 +224,6 @@ func TestSearchLeavesOutTheWorkItemsInTriage(t *testing.T) {
 	found := map[uuid.UUID]bool{}
 	for _, r := range rows {
 		found[r.ID] = true
-		if r.Intake != nil {
-			t.Errorf("Search() reads %s with %+v; want no intake row on a search's rows", r.ID, r.Intake)
-		}
 	}
 	if !found[parent] {
 		t.Errorf("Search() = %d rows without the parent, which has no intake row", len(rows))

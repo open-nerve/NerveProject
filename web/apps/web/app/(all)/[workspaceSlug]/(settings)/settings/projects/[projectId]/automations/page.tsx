@@ -6,8 +6,6 @@
 
 import { observer } from "mobx-react";
 // nerve imports
-import { EUserPermissionsLevel } from "@nerve/constants";
-import { EUserPermissions } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { AutoArchiveAutomation } from "@/components/automation/auto-archive-automation";
@@ -25,19 +23,14 @@ function AutomationSettingsPage({ params }: Route.ComponentProps) {
   // router: the route's project, as the store gives it
   const { workspaceSlug, projectId } = params;
   // store hooks
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
   const { getProjectById } = useProject();
   const project = getProjectById(projectId);
 
   const { t } = useTranslation();
 
   // derived values
-  const canPerformProjectAdminActions = allowPermissions(
-    [EUserPermissions.ADMIN],
-    EUserPermissionsLevel.PROJECT,
-    workspaceSlug,
-    projectId
-  );
+  const canPerformProjectAdminActions = can("project.update", workspaceSlug, projectId);
   const pageTitle = project?.name ? `${project.name} - ${t("project_settings.automations.label")}` : undefined;
 
   if (!canPerformProjectAdminActions) {

@@ -21,10 +21,12 @@ func TestFilesConfigurationBudgets(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := FilesConfig{
-			UploadTTL: 15 * time.Minute, OperationTimeout: 10 * time.Second, CleanupInterval: time.Hour, CleanupBatch: 100, CleanupBudget: 10 * time.Second, SizeLimit: 5242880, Driver: "local", Local: LocalFilesConfig{Root: "./data/files"}, S3: S3FilesConfig{PathStyle: true},
-			MinTransferBytesPerSecond: 131072, TransferGrace: 15 * time.Second, TransferIdleTimeout: 30 * time.Second,
-			MaxTransferDuration: 15 * time.Minute, MaxConcurrentUploads: 16, UploadRate: BucketConfig{PerMinute: 60, Burst: 20},
-			MaxConcurrentReads: 64, ReadRate: BucketConfig{PerMinute: 1200, Burst: 200}}
+			TransferConfig: TransferConfig{SizeLimit: 5242880, MinTransferBytesPerSecond: 131072, TransferGrace: 15 * time.Second,
+				TransferIdleTimeout: 30 * time.Second, MaxTransferDuration: 15 * time.Minute, MaxConcurrentUploads: 16, MaxConcurrentReads: 64},
+			UploadTTL: 15 * time.Minute, OperationTimeout: 10 * time.Second, CleanupInterval: time.Hour, CleanupBatch: 100, CleanupBudget: 10 * time.Second, Driver: "local", Local: LocalFilesConfig{Root: "./data/files"}, S3: S3FilesConfig{PathStyle: true},
+			UploadRate: BucketConfig{PerMinute: 60, Burst: 20},
+			ReadRate:   BucketConfig{PerMinute: 1200, Burst: 200},
+		}
 		if cfg.Files != want {
 			t.Fatalf("default files configuration = %+v; want %+v", cfg.Files, want)
 		}

@@ -23,9 +23,9 @@ type cleanupClock time.Time
 
 func (c cleanupClock) Now() time.Time { return time.Time(c) }
 
-type parentFacts map[app.ParentKey]app.DeletionStamp
+type parentFacts map[domain.ParentKey]domain.DeletionStamp
 
-func (f parentFacts) Deletions(context.Context, []app.Host) (map[app.ParentKey]app.DeletionStamp, error) {
+func (f parentFacts) Deletions(context.Context, []domain.ParentKey) (map[domain.ParentKey]domain.DeletionStamp, error) {
 	return f, nil
 }
 

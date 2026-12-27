@@ -95,10 +95,8 @@ func TestLateDeleteRowsAfterPurge(t *testing.T) {
 				}
 				assertJobRuns(t, w.pool, j, []int{1}, "completed")
 			}
-			for _, r := range f.execution.snapshot() {
-				if r.Err != nil || r.Result.Deleted != 0 || !r.Result.Complete {
-					t.Fatal("late job did not finish at zero candidates", r)
-				}
+			if committed, failures := f.tx.committed(), f.tx.failures(); committed != 0 || len(failures) != 0 {
+				t.Fatal("late job did not finish at zero candidates", committed, failures)
 			}
 			assertLateCatalogEmpty(t, w, catalog)
 			for k, before := range kept {
@@ -136,8 +134,8 @@ func TestLateDeleteRowsAndPurgeRetry(t *testing.T) {
 			}
 			var purgeErrors = make(chan error, 8)
 			f := newDeletionLifecycle(t, func(c *config.Config) {
-				c.Issue.DeleteBatch = 2
-				c.Issue.DeleteBudget = time.Minute
+				c.Cleanup.DeleteBatch = 2
+				c.Cleanup.DeleteBudget = time.Minute
 				c.Database.LockTimeout = time.Minute
 				u, err := url.Parse(c.Database.URL)
 				if err != nil {

@@ -6,19 +6,24 @@
  */
 
 import { pick } from "lodash-es";
-import { ISSUE_FORM_FIELDS, PROJECT_FIELDS, fieldsLeft } from "./types";
-import type { IssueFormData, IssueFormValues, IssueDescriptionLoadState, IssueFormSubmitOptions } from "./types";
+import { BLANK, ISSUE_FORM_FIELDS, OWN_FIELDS, PROJECT_FIELDS, fieldsLeft } from "./types";
+import type {
+  IssueFormCommand,
+  IssueFormData,
+  IssueFormValues,
+  IssueDescriptionLoadState,
+  IssueFormSubmitOptions,
+  SubmitIssueForm,
+} from "./types";
 import React, { useState, useRef, useEffect, useImperativeHandle } from "react";
 import { observer } from "mobx-react";
 import { FormProvider, useForm } from "react-hook-form";
 // editor
-import { DEFAULT_WORK_ITEM_FORM_VALUES } from "@nerve/constants";
 import type { EditorRefApi } from "@nerve/editor";
 // i18n
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 // hooks
-import { getUpdateFormDataForReset } from "@nerve/utils";
 import { ModalTitle } from "@nerve/ui";
 import type { PlanningListRefusal } from "@/hooks/use-planning-names";
 import { useRefusedFocus } from "@/lib/refused-focus";
@@ -56,12 +61,9 @@ export interface IssueFormProps {
   isCreateMoreToggleEnabled: boolean;
   onCreateMoreToggleChange: (value: boolean) => void;
   onClose: () => void;
-  onSubmit: (
-    values: Partial<IssueFormValues>,
-    is_draft_issue?: boolean,
-    options?: IssueFormSubmitOptions
-  ) => Promise<void>;
-  isPending?: boolean;
+  onSubmit: SubmitIssueForm;
+  /** The command of the form that is out; it takes no other meanwhile. */
+  pending?: IssueFormCommand;
   workspaceSlug: string;
   projectId: string | null;
   isDraft: boolean;
@@ -98,7 +100,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     handleRef,
     onClose,
     onSubmit,
-    isPending = false,
+    pending,
     onPublish,
     workspaceSlug,
     projectId: defaultProjectId,
@@ -124,13 +126,13 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
 
   // form info
   const methods = useForm<IssueFormValues>({
-    defaultValues: { ...DEFAULT_WORK_ITEM_FORM_VALUES, project_id: defaultProjectId, ...pick(data, ISSUE_FORM_FIELDS) },
+    defaultValues: { ...BLANK, project_id: defaultProjectId, ...pick(data, ISSUE_FORM_FIELDS) },
     reValidateMode: "onChange",
     shouldFocusError: false,
   });
   const {
     formState,
-    formState: { isDirty, isSubmitting },
+    formState: { isDirty },
     handleSubmit,
     reset,
     watch,
@@ -143,7 +145,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     register,
   } = methods;
   const formRef = useRefusedFocus<HTMLFormElement>(formState.submitCount + draftSubmitCount);
-  const { isMoving, leftProject, submissionData, handleFormSubmit, handleMoveToProjects } = useFormSubmission({
+  const { leftProject, submissionData, handleFormSubmit, handleMoveToProjects } = useFormSubmission({
     methods,
     data,
     hasDraftSeed,
@@ -153,7 +155,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     isCreateMoreToggleEnabled,
     onSubmit,
     onPublish,
-    isPending,
+    pending,
   });
 
   const projectId = watch("project_id");
@@ -171,14 +173,14 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     const previous = previousProject.current;
     previousProject.current = projectId;
     if (isDraft && leftProject()) {
-      for (const field of fieldsLeft(previous))
-        setValue(field, DEFAULT_WORK_ITEM_FORM_VALUES[field], { shouldDirty: true });
+      for (const field of fieldsLeft(previous)) setValue(field, BLANK[field], { shouldDirty: true });
     } else if (isDraft) {
       for (const field of PROJECT_FIELDS) resetField(field, { defaultValue: data?.[field] });
     } else if (isDirty)
-      reset(getUpdateFormDataForReset(projectId ?? undefined, { ...getValues(), project_id: projectId ?? undefined }), {
-        keepDefaultValues: true,
-      });
+      reset(
+        { ...BLANK, ...pick(getValues(), OWN_FIELDS), project_id: projectId ?? undefined },
+        { keepDefaultValues: true }
+      );
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
@@ -316,9 +318,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                 listsLoading={planningPending || ownPending}
                 isCreateMoreToggleEnabled={isCreateMoreToggleEnabled}
                 onCreateMoreToggleChange={onCreateMoreToggleChange}
-                isSubmitting={isSubmitting}
-                isPending={isPending}
-                isMoving={isMoving}
+                pending={pending}
                 moveToIssue={moveToIssue}
                 primaryButtonText={primaryButtonText}
                 onClose={onClose}

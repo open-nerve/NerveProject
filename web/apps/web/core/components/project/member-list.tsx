@@ -7,8 +7,6 @@
 import { useState } from "react";
 import { observer } from "mobx-react";
 // nerve imports
-import { EUserPermissionsLevel } from "@nerve/constants";
-import { EUserPermissions } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { SearchOutline } from "@makeplane/propel/icons";
@@ -35,7 +33,7 @@ export const ProjectMemberList = observer(function ProjectMemberList(props: TPro
   const {
     project: { getFilteredProjectMemberIds, getFilteredProjectMemberDetails, filters },
   } = useMember();
-  const { allowPermissions } = useUserPermissions();
+  const { can } = useUserPermissions();
 
   const { t } = useTranslation();
 
@@ -56,7 +54,7 @@ export const ProjectMemberList = observer(function ProjectMemberList(props: TPro
     projectId ? getFilteredProjectMemberDetails(memberId, projectId) : null
   );
 
-  const isAdmin = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, projectId);
+  const isAdmin = can("project_member.add", workspaceSlug, projectId);
 
   // Handler for role filter updates
   const handleRoleFilterUpdate = (role: string) => {

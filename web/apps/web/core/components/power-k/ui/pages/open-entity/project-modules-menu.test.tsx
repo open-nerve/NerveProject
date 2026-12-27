@@ -6,7 +6,7 @@ import { Command } from "cmdk";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
-import type { TPowerKContext } from "@/lib/power-k/types";
+import { contextOf } from "@/lib/power-k/fake-power-k";
 import { listedModules } from "@/components/modules/fake-module-lists";
 import { refusal } from "@/lib/fake-refusal";
 import { useSessionSWR } from "@/lib/use-session-swr";
@@ -91,17 +91,7 @@ function WrapperRead({ projectId }: { projectId: string }) {
 async function opened(caller: Caller, project: Partial<Project> = {}, wrapped = false) {
   const { permissions, projects, acme, web } = await callerInWeb(caller.workspaceRole, caller.projectRole);
   Object.assign(held, { permissions, projects, project });
-  const context: TPowerKContext = {
-    params: { workspaceSlug: acme.slug, projectId: web.id },
-    activeCommand: null,
-    activeContext: null,
-    shouldShowContextBasedActions: true,
-    setShouldShowContextBasedActions: () => {},
-    navigate: () => {},
-    closePalette: () => {},
-    setActiveCommand: () => {},
-    setActivePage: () => {},
-  };
+  const context = contextOf({ params: { workspaceSlug: acme.slug, projectId: web.id } });
   await act(async () =>
     root.render(
       <SWRConfig value={{ provider: () => new Map() }}>
