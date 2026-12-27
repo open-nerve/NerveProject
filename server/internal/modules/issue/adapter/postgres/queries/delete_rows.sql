@@ -104,7 +104,7 @@ WHERE t.id IN (
 RETURNING t.id;
 
 -- name: DeleteProjectCommentReactionRows :many
--- DeleteProjectIssueRows' batch, of the work items' reactions.
+-- DeleteProjectIssueRows' batch, of the reactions to the work items' comments.
 UPDATE comment_reactions AS t
 SET deleted_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(deleted_by)::uuid
 WHERE t.id IN (
@@ -124,7 +124,7 @@ WHERE t.id IN (
 RETURNING t.id;
 
 -- name: DeleteProjectMentionRows :many
--- DeleteProjectIssueRows' batch, of the work items' subscribers.
+-- DeleteProjectIssueRows' batch, of the work items' mentions.
 UPDATE issue_mentions AS t
 SET deleted_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(deleted_by)::uuid
 WHERE t.id IN (
@@ -133,9 +133,8 @@ WHERE t.id IN (
     ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE)
 RETURNING t.id;
 
-
 -- name: DeleteProjectDescriptionVersionRows :many
--- DeleteProjectIssueRows' batch, of the work items' subscribers.
+-- DeleteProjectIssueRows' batch, of the work items' description versions.
 UPDATE issue_description_versions AS t
 SET deleted_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(deleted_by)::uuid
 WHERE t.id IN (

@@ -120,7 +120,7 @@ type DeleteProjectCommentReactionRowsParams struct {
 	Batch     int32
 }
 
-// DeleteProjectIssueRows' batch, of the work items' reactions.
+// DeleteProjectIssueRows' batch, of the reactions to the work items' comments.
 func (q *Queries) DeleteProjectCommentReactionRows(ctx context.Context, arg DeleteProjectCommentReactionRowsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, deleteProjectCommentReactionRows,
 		arg.At,
@@ -255,7 +255,7 @@ type DeleteProjectDescriptionVersionRowsParams struct {
 	Batch     int32
 }
 
-// DeleteProjectIssueRows' batch, of the work items' subscribers.
+// DeleteProjectIssueRows' batch, of the work items' description versions.
 func (q *Queries) DeleteProjectDescriptionVersionRows(ctx context.Context, arg DeleteProjectDescriptionVersionRowsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, deleteProjectDescriptionVersionRows,
 		arg.At,
@@ -530,7 +530,7 @@ type DeleteProjectMentionRowsParams struct {
 	Batch     int32
 }
 
-// DeleteProjectIssueRows' batch, of the work items' subscribers.
+// DeleteProjectIssueRows' batch, of the work items' mentions.
 func (q *Queries) DeleteProjectMentionRows(ctx context.Context, arg DeleteProjectMentionRowsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, deleteProjectMentionRows,
 		arg.At,
