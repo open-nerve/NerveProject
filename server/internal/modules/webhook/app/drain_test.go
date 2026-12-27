@@ -122,6 +122,20 @@ func TestDeliveriesOffEndTheChainsRowsUnread(t *testing.T) {
 	wantDrainCalls(t, full, "beat", "end rows ping=true batch=1000")
 }
 
+// A row a write inserted while the end's fence waited, deliveries still off, keeps the chain: the step answers
+// DrainMore, for its next to end that row, and the token stays the job's.
+func TestDeliveriesOffGoOnToARowInsertedAtTheFence(t *testing.T) {
+	w := newDrainWorld(1)
+	w.enabled, w.atFence = false, func() { w.atFence = nil; w.add(1) }
+	if outcome, err := w.work(t); outcome != app.DrainMore || err != nil || len(w.rows) != 1 || w.token != w.job {
+		t.Errorf("Work = %v, %v, rows %d, token %v; want DrainMore, the row left, the chain %v kept", outcome, err, len(w.rows), w.token, w.job)
+	}
+	if outcome, err := w.work(t); outcome != app.DrainDone || err != nil || len(w.rows) != 0 || w.token != uuid.Nil() || len(w.sent) != 0 {
+		t.Errorf("the next step: Work = %v, %v, rows %d, token %v, sent %d; want DrainDone, none left, none sent, the chain ended",
+			outcome, err, len(w.rows), w.token, len(w.sent))
+	}
+}
+
 // Every row a step ends without a request sends nothing, logs nothing and counts nothing (M8 design 3.3, 3.6, M8 P2d
 // spec §2.7 step 4 a and b, R8, R9, R12): its webhook's row purged, or its token another's by the head (reclaimed since
 // the beat), ends the step; deleted ends all its rows, its test delivery too; off, the rows but its test delivery; a
