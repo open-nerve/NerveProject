@@ -107,7 +107,7 @@ UPDATE comment_reactions AS t
 SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
 WHERE t.id IN (
     SELECT r.id FROM comment_reactions r
-    WHERE r.comment_id IN (SELECT c.id FROM issue_comments c WHERE c.project_id = $3) AND r.deleted_at IS NULL AND r.id > $4::uuid
+    WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
     ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
 RETURNING t.id
 `
