@@ -112,7 +112,7 @@ func inspectedPurgeKeys(t *testing.T, pool *pgxpool.Pool, tables []string) map[f
 func purgeCatalogGaps(t *testing.T, pool *pgxpool.Pool, tables, provided []string, inspected map[foreignKey]string) []string {
 	t.Helper()
 	protected, gaps := assetProtectionGaps(t, pool, tables, asset.ProtectedParentReferences(), protectedPurgeSteps(pool))
-	images, imageGaps := imageReferenceCatalog(t, pool, providedImageReferences(pool).steps())
+	images, imageGaps := imageReferenceCatalog(t, pool, providedImageReferences(pool))
 	gaps = append(gaps, imageGaps...)
 	seen := map[string]int{}
 	for _, table := range provided {

@@ -251,7 +251,7 @@ type (
 // on the pool alone, so bootstrap builds them before any module (M3 design
 // 6.6, step 2).
 type Provided struct {
-	ImageReferences         ImageReferences
+	ImageReferences         purge.Referrer
 	AssetParents            AssetParents
 	Purger                  *purge.Purger
 	ArchivePolicies         ArchivePolicies
@@ -271,7 +271,7 @@ type Provided struct {
 func Provide(pool *pgxpool.Pool, protected []purge.Reference) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
-		ImageReferences: ImageReferences{rows: store},
+		ImageReferences: store.ImageReferences(),
 		Purger:          store.Purger(protected),
 		AssetParents:    store, ArchivePolicies: store, ProjectAccess: store, ProjectAccessMany: store, MemberProjectAccess: store,
 		ProjectMembershipCounts: store, IssueProjects: store, PlanningProjects: store, NavigationProjects: store, NotificationNames: store,

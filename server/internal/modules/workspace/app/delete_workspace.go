@@ -10,31 +10,35 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// DeleteWorkspaceDeps are DeleteWorkspace's collaborators.
+type DeleteWorkspaceDeps struct {
+	Workspaces WorkspaceDeleter
+	Projects   ProjectCascade
+	Auth       shared.Authorizer
+	Tx         shared.TxManager
+	Clock      Clock
+	Events     shared.EventPublisher
+	Logger     *slog.Logger
+}
+
 // DeleteWorkspace deletes a workspace: DELETE /api/v0/workspaces/{slug}.
 type DeleteWorkspace struct {
-	workspaces WorkspaceDeleter
-	projects   ProjectCascade
-	auth       shared.Authorizer
-	tx         shared.TxManager
-	clock      Clock
-	events     shared.EventPublisher
-	logger     *slog.Logger
+	d DeleteWorkspaceDeps
 }
 
 // NewDeleteWorkspace returns the use case.
-func NewDeleteWorkspace(workspaces WorkspaceDeleter, projects ProjectCascade, auth shared.Authorizer, tx shared.TxManager, clock Clock, events shared.EventPublisher,
-	logger *slog.Logger) *DeleteWorkspace {
-	return &DeleteWorkspace{workspaces: workspaces, projects: projects, auth: auth, tx: tx, clock: clock, events: events, logger: logger}
+func NewDeleteWorkspace(d DeleteWorkspaceDeps) *DeleteWorkspace {
+	return &DeleteWorkspace{d: d}
 }
 
 // cascade writes the synchronous M3 rows at the request moment.
 func (u *DeleteWorkspace) cascade(ctx context.Context, id uuid.UUID, invitations []uuid.UUID, by uuid.UUID, now time.Time) error {
 	for _, step := range []func() error{
-		func() error { return u.workspaces.DeleteWorkspace(ctx, id, by, now) },
-		func() error { return u.workspaces.DeleteInvitations(ctx, invitations, by, now) },
-		func() error { return u.workspaces.DeleteWorkspaceMembers(ctx, id, by, now) },
-		func() error { return u.workspaces.DeleteWorkspacePreferences(ctx, id, by, now) },
-		func() error { return u.projects.DeleteWorkspaceProjects(ctx, id, by, now) },
+		func() error { return u.d.Workspaces.DeleteWorkspace(ctx, id, by, now) },
+		func() error { return u.d.Workspaces.DeleteInvitations(ctx, invitations, by, now) },
+		func() error { return u.d.Workspaces.DeleteWorkspaceMembers(ctx, id, by, now) },
+		func() error { return u.d.Workspaces.DeleteWorkspacePreferences(ctx, id, by, now) },
+		func() error { return u.d.Projects.DeleteWorkspaceProjects(ctx, id, by, now) },
 	} {
 		if err := step(); err != nil {
 			return err
@@ -56,24 +60,24 @@ func (u *DeleteWorkspace) Execute(ctx context.Context, slug string) error {
 		return err
 	}
 	var deleted uuid.UUID
-	err = u.tx.WithinTx(ctx, func(ctx context.Context) error {
-		id, _, err := lockAndDecide(ctx, u.workspaces.LockWorkspaceBySlug, u.auth, actor, slug, domain.ActionDelete)
+	err = u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		id, _, err := lockAndDecide(ctx, u.d.Workspaces.LockWorkspaceBySlug, u.d.Auth, actor, slug, domain.ActionDelete)
 		if err != nil {
 			return err
 		}
-		invitations, err := u.workspaces.LockWorkspaceInvitations(ctx, id)
+		invitations, err := u.d.Workspaces.LockWorkspaceInvitations(ctx, id)
 		if err != nil {
 			return err
 		}
-		projects, err := u.projects.LockWorkspaceProjects(ctx, id)
+		projects, err := u.d.Projects.LockWorkspaceProjects(ctx, id)
 		if err != nil {
 			return err
 		}
-		now := u.clock.Now()
+		now := u.d.Clock.Now()
 		if err := u.cascade(ctx, id, invitations, actor.UserID, now); err != nil {
 			return err
 		}
-		if err := u.events.Publish(ctx, shared.WorkspaceDeletion{WorkspaceID: id, Projects: projects, By: actor.UserID, At: now}.Event()); err != nil {
+		if err := u.d.Events.Publish(ctx, shared.WorkspaceDeletion{WorkspaceID: id, Projects: projects, By: actor.UserID, At: now}.Event()); err != nil {
 			return err
 		}
 		deleted = id
@@ -82,6 +86,6 @@ func (u *DeleteWorkspace) Execute(ctx context.Context, slug string) error {
 	if err != nil {
 		return err
 	}
-	u.logger.InfoContext(ctx, "workspace deleted", slog.String("workspace_id", deleted.String()), slog.String("user_id", actor.UserID.String()))
+	u.d.Logger.InfoContext(ctx, "workspace deleted", slog.String("workspace_id", deleted.String()), slog.String("user_id", actor.UserID.String()))
 	return nil
 }

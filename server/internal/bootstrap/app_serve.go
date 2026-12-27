@@ -17,7 +17,7 @@ import (
 // purgeModules are the modules the purge of the deleted rows goes through,
 // in its order, children before the parents they hang from.
 func (c composition) purgeModules() []purgeModule {
-	files := asset.NewPurger(c.asset, assetImageReferences{c.identity.ImageReferences, c.workspace.ImageReferences, c.project.ImageReferences}, c.tx.patient)
+	files := asset.NewPurger(c.asset, c.imageReferrers(), c.tx.patient)
 	return []purgeModule{
 		{"asset", forAssetPurge(files)},
 		{"notification", c.notification.Purger},

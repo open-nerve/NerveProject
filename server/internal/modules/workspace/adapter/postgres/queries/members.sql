@@ -77,7 +77,8 @@ WHERE workspace_id = sqlc.arg(workspace_id) AND member_id = sqlc.arg(member_id) 
 -- leaveWorkspace, under the workspace's FOR NO KEY UPDATE, which every change of an admin's membership takes too: whether
 -- an active admin of the workspace other than the user is left (M3 design 3.7 rule 1).
 SELECT EXISTS (SELECT 1 FROM workspace_members
-               WHERE workspace_id = sqlc.arg(workspace_id) AND member_id <> sqlc.arg(member_id) AND role = 20 AND is_active
+               WHERE workspace_id = sqlc.arg(workspace_id) AND member_id <> sqlc.arg(member_id) AND role = sqlc.arg(admin)::smallint
+                 AND is_active
                  AND deleted_at IS NULL);
 
 -- name: ReactivateMember :execrows

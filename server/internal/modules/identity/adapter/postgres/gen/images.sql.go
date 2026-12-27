@@ -12,12 +12,15 @@ import (
 )
 
 const detachImageReferences = `-- name: DetachImageReferences :exec
-UPDATE users SET
-avatar_asset_id = CASE WHEN avatar_asset_id = ANY($1::uuid[]) THEN NULL ELSE avatar_asset_id END,
-cover_image_asset_id = CASE WHEN cover_image_asset_id = ANY($1::uuid[]) THEN NULL ELSE cover_image_asset_id END
-WHERE avatar_asset_id = ANY($1::uuid[]) OR cover_image_asset_id = ANY($1::uuid[])
+UPDATE users
+SET avatar_asset_id      = CASE WHEN avatar_asset_id = ANY ($1::uuid[]) THEN NULL ELSE avatar_asset_id END,
+    cover_image_asset_id = CASE WHEN cover_image_asset_id = ANY ($1::uuid[]) THEN NULL
+                                ELSE cover_image_asset_id END
+WHERE avatar_asset_id = ANY ($1::uuid[]) OR cover_image_asset_id = ANY ($1::uuid[])
 `
 
+// The second step, under those locks: of an account's two images, the ones that are among them. It is no change of the
+// account by anyone, so its audit columns stay.
 func (q *Queries) DetachImageReferences(ctx context.Context, assetIds []uuid.UUID) error {
 	_, err := q.db.Exec(ctx, detachImageReferences, assetIds)
 	return err
@@ -25,10 +28,13 @@ func (q *Queries) DetachImageReferences(ctx context.Context, assetIds []uuid.UUI
 
 const lockImageReferenceOwners = `-- name: LockImageReferenceOwners :many
 SELECT id FROM users
-WHERE avatar_asset_id = ANY($1::uuid[]) OR cover_image_asset_id = ANY($1::uuid[])
-ORDER BY id FOR NO KEY UPDATE
+WHERE avatar_asset_id = ANY ($1::uuid[]) OR cover_image_asset_id = ANY ($1::uuid[])
+ORDER BY id
+FOR NO KEY UPDATE
 `
 
+// The first step of letting go of assets about to be purged (postgres.DetachReferences): the accounts whose avatar or
+// cover is one of them, FOR NO KEY UPDATE in id order.
 func (q *Queries) LockImageReferenceOwners(ctx context.Context, assetIds []uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, lockImageReferenceOwners, assetIds)
 	if err != nil {

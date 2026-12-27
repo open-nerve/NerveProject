@@ -42,7 +42,7 @@ type Admin struct {
 // command line builds no HTTP server and no jobs client, so it is the
 // module's own minimal composition, not New's.
 func NewAdmin(d AdminDeps) *Admin {
-	hasher := argon2adapter.New(argon2adapter.Params(d.Password), d.Logger)
+	hasher := argon2adapter.New(d.Password, d.Logger)
 	rules := domain.NewPasswordRules()
 	store := postgresadapter.New(d.Pool)
 	return &Admin{

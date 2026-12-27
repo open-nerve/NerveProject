@@ -15,9 +15,6 @@ import (
 	assetpg "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/postgres"
 	assetapp "github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	assetdomain "github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
-	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
-	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
@@ -204,6 +201,6 @@ func TestImageReferencePurgeRollback(t *testing.T) {
 	}
 }
 
-func providedImageReferences(pool *pgxpool.Pool) assetImageReferences {
-	return assetImageReferences{identity.Provide(pool).ImageReferences, workspace.Provide(pool, protectedAssetReferences()).ImageReferences, project.Provide(pool, protectedAssetReferences()).ImageReferences}
+func providedImageReferences(pool *pgxpool.Pool) imageReferrers {
+	return provide(pool).imageReferrers()
 }

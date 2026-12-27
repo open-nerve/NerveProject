@@ -12,11 +12,12 @@ import (
 )
 
 const detachImageReferences = `-- name: DetachImageReferences :exec
-UPDATE workspaces SET
-logo_asset_id = CASE WHEN logo_asset_id = ANY($1::uuid[]) THEN NULL ELSE logo_asset_id END
-WHERE logo_asset_id = ANY($1::uuid[])
+UPDATE workspaces
+SET logo_asset_id = NULL
+WHERE logo_asset_id = ANY ($1::uuid[])
 `
 
+// The second step, under those locks. It is no change of the workspace by anyone, so its audit columns stay.
 func (q *Queries) DetachImageReferences(ctx context.Context, assetIds []uuid.UUID) error {
 	_, err := q.db.Exec(ctx, detachImageReferences, assetIds)
 	return err
@@ -24,10 +25,13 @@ func (q *Queries) DetachImageReferences(ctx context.Context, assetIds []uuid.UUI
 
 const lockImageReferenceOwners = `-- name: LockImageReferenceOwners :many
 SELECT id FROM workspaces
-WHERE logo_asset_id = ANY($1::uuid[])
-ORDER BY id FOR NO KEY UPDATE
+WHERE logo_asset_id = ANY ($1::uuid[])
+ORDER BY id
+FOR NO KEY UPDATE
 `
 
+// The first step of letting go of assets about to be purged (postgres.DetachReferences): the workspaces whose logo is one of
+// them, deleted ones too, FOR NO KEY UPDATE in id order.
 func (q *Queries) LockImageReferenceOwners(ctx context.Context, assetIds []uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, lockImageReferenceOwners, assetIds)
 	if err != nil {

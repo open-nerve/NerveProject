@@ -18,7 +18,7 @@ import (
 func newLeave() (*app.LeaveWorkspace, *membersFixture, *fakeTx) {
 	f := newMembers()
 	tx := &fakeTx{}
-	return app.NewLeaveWorkspace(f.workspaces, f.profiles, f.projects, f.auth, tx, clockAt{at: clockNow}), f, tx
+	return app.NewLeaveWorkspace(app.LeaveWorkspaceDeps{Workspaces: f.workspaces, Profiles: f.profiles, Projects: f.projects, Auth: f.auth, Tx: tx, Clock: clockAt{at: clockNow}}), f, tx
 }
 
 // leavingCalls are the calls up to the decision on user's leaving of w: the
@@ -102,7 +102,7 @@ func TestLeaveWorkspaceRefusals(t *testing.T) {
 	for _, tt := range tests {
 		f := newMembers()
 		tx := &fakeTx{}
-		uc := app.NewLeaveWorkspace(f.workspaces, f.profiles, f.projects, f.auth, tx, clockAt{clockNow, f.log})
+		uc := app.NewLeaveWorkspace(app.LeaveWorkspaceDeps{Workspaces: f.workspaces, Profiles: f.profiles, Projects: f.projects, Auth: f.auth, Tx: tx, Clock: clockAt{clockNow, f.log}})
 		if tt.set != nil {
 			tt.set(f)
 		}

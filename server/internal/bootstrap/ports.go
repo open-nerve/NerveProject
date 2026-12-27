@@ -266,7 +266,7 @@ type issueMembers struct {
 }
 
 func (d issueMembers) MemberExists(ctx context.Context, wid, uid uuid.UUID) (bool, error) {
-	return d.members.WorkspaceMemberExists(ctx, wid, uid)
+	return d.members.MemberExists(ctx, wid, uid)
 }
 
 // issueProfiles is identity's PublicProfiles as issue's: each account's

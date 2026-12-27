@@ -24,7 +24,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
-	"github.com/open-nerve/NerveProject/server/internal/platform/ratelimit"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -61,24 +60,12 @@ type Deps struct {
 }
 
 // PasswordHashing is auth.password: argon2id's parameters and the limits on
-// concurrent hashes (M2 design 3.8).
-type PasswordHashing struct {
-	MemoryKiB     uint32
-	Iterations    uint32
-	Parallelism   uint8
-	MaxConcurrent int
-	MaxWait       time.Duration
-}
-
-// RateLimits are the module's own buckets, on the limiter they belong to
-// (M2 design 3.10).
-type RateLimits struct {
-	Limiter      httpadapter.RateLimiter
-	LoginIP      *ratelimit.Bucket
-	LoginIPEmail *ratelimit.Bucket
-	RegisterIP   *ratelimit.Bucket
-	PasswordUser *ratelimit.Bucket
-}
+// concurrent hashes (M2 design 3.8). RateLimits are the module's own buckets,
+// on the limiter they belong to (M2 design 3.10).
+type (
+	PasswordHashing = argon2adapter.Params
+	RateLimits      = httpadapter.Limits
+)
 
 // Module is the wired identity module.
 type Module struct {
@@ -94,7 +81,7 @@ func New(d Deps) (*Module, error) {
 	if err != nil {
 		return nil, err
 	}
-	hasher := argon2adapter.New(argon2adapter.Params(d.Password), d.Logger)
+	hasher := argon2adapter.New(d.Password, d.Logger)
 	// Login verifies an unknown address against this, so that it takes as
 	// long as a known one (M2 design 3.9).
 	dummy, err := hasher.Hash(context.Background(), rand.Text())
@@ -143,7 +130,7 @@ func New(d Deps) (*Module, error) {
 			RevokeAPIToken: app.NewRevokeAPIToken(store, d.Clock, d.Logger),
 		},
 		settings: httpadapter.Settings{
-			Limits:          httpadapter.Limits(d.RateLimits),
+			Limits:          d.RateLimits,
 			RefreshDeadline: d.RefreshDeadline,
 			Logger:          d.Logger,
 		},

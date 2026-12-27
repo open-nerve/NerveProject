@@ -7,11 +7,13 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// UpdateWorkspaceRows is updateWorkspace's repository.
 type UpdateWorkspaceRows interface {
 	WorkspaceUpdater
 	WorkspaceFinder
 }
 
+// UpdateWorkspaceDeps are UpdateWorkspace's collaborators.
 type UpdateWorkspaceDeps struct {
 	Workspaces UpdateWorkspaceRows
 	Auth       shared.Authorizer
@@ -22,12 +24,19 @@ type UpdateWorkspaceDeps struct {
 	Clock      Clock
 }
 
-// UpdateWorkspace changes metadata and the logo in one transaction, with
-// account first, then workspace, then all current and next asset rows.
+// UpdateWorkspace changes a workspace, its logo with it: PATCH
+// /api/v0/workspaces/{slug}.
 type UpdateWorkspace struct{ d UpdateWorkspaceDeps }
 
+// NewUpdateWorkspace returns the use case.
 func NewUpdateWorkspace(d UpdateWorkspaceDeps) *UpdateWorkspace { return &UpdateWorkspace{d: d} }
 
+// Execute checks p, then, in one transaction (M3 design 3.6): the caller's
+// credential lock; the workspace row FOR NO KEY UPDATE and the decision on
+// workspace.update; the current and the next logo's rows; then the workspace
+// and the logo's binding written at the one moment those locks gave. The
+// answer is the workspace as stored, its logo signed before the commit, so a
+// failure there changes nothing.
 func (u *UpdateWorkspace) Execute(ctx context.Context, slug string, p domain.WorkspacePatch) (domain.Workspace, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {

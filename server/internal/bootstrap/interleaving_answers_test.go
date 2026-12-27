@@ -116,14 +116,13 @@ func (r answerRace) accept(ctx context.Context, invitations workspaceapp.Invitat
 
 // decline is bob's answer no, over invitations.
 func (r answerRace) decline(ctx context.Context, invitations workspaceapp.InvitationDecliner) error {
-	return workspaceapp.NewDeclineWorkspaceInvitation(r.accounts(), invitations, r.tx(), clocktest.At(time.Now()), r.mac).
+	return workspaceapp.NewDeclineWorkspaceInvitation(workspaceapp.DeclineInvitationDeps{Accounts: r.accounts(), Invitations: invitations, Tx: r.tx(), Clock: clocktest.At(time.Now()), MAC: r.mac}).
 		Execute(shared.WithActor(ctx, shared.Actor{UserID: r.bob}), r.invitation.id, r.invitation.token)
 }
 
 // deleteAcme is alice's deletion of acme, over workspaces.
 func (r answerRace) deleteAcme(ctx context.Context, workspaces workspaceapp.WorkspaceDeleter) error {
-	return workspaceapp.NewDeleteWorkspace(workspaces, r.projects(), authorizerOn(r.pool), r.tx(), clocktest.At(time.Now()), r.events,
-		slog.New(slog.DiscardHandler)).Execute(shared.WithActor(ctx, shared.Actor{UserID: r.alice}), "acme")
+	return workspaceapp.NewDeleteWorkspace(workspaceapp.DeleteWorkspaceDeps{Workspaces: workspaces, Projects: r.projects(), Auth: authorizerOn(r.pool), Tx: r.tx(), Clock: clocktest.At(time.Now()), Events: r.events, Logger: slog.New(slog.DiscardHandler)}).Execute(shared.WithActor(ctx, shared.Actor{UserID: r.alice}), "acme")
 }
 
 // bobIn is bob's membership of acme as it stands: whether there is an
