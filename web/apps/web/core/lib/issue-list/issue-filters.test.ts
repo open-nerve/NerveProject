@@ -205,8 +205,7 @@ it("F01-15 reads every saved field through the real UI adapter without comparing
     target_date: ["2026-10-10", "2026-10-01..2026-10-31"],
   };
   const internal = workItemFiltersAdapter.toInternal(toFilterExpression(saved));
-  expect(internal).not.toBeNull();
-  if (!internal) throw new Error("Missing filter tree");
+  expect(internal).not.toEqual([]);
   expect(toProjectFilters(workItemFiltersAdapter.toExternal(internal))).toEqual(saved);
 });
 
@@ -270,7 +269,7 @@ it.each(["project", "project_id", "unknown", "constructor", "toString", "__proto
 it("F01-19 preserves both open range slots through the real UI adapter", () => {
   const expression = { and: [{ start_date__range: "2026-10-01," }, { start_date__range: ",2026-10-31" }] };
   const internal = workItemFiltersAdapter.toInternal(expression);
-  if (!internal) throw new Error("Missing filter tree");
+  expect(internal).toHaveLength(2);
   expect(workItemFiltersAdapter.toExternal(internal)).toEqual(expression);
 });
 
@@ -316,12 +315,10 @@ it("F01-20 retains a stored subscriber while a real instance edits another condi
   });
   expect(
     toProjectFilters(
-      buildWorkItemFilterExpressionFromConditions({
-        conditions: [
-          { property: "subscriber_id", operator: "in", value: ["me"] },
-          { property: "target_date", operator: "range", value: ["", "2026-10-31"] },
-        ],
-      })!
+      buildWorkItemFilterExpressionFromConditions([
+        { property: "subscriber_id", operator: "in", value: ["me"] },
+        { property: "target_date", operator: "range", value: ["", "2026-10-31"] },
+      ])!
     )
   ).toEqual({ subscriber_id: ["me"], target_date: ["..2026-10-31"] });
 });
@@ -470,7 +467,7 @@ it("reads, writes back and cleans the cycle and module words, none among them", 
   ).toEqual(saved);
   expect(toFilterExpression(saved)).toEqual({ and: [{ cycle_id__in: `none,${A}` }, { module_id__in: `none,${B}` }] });
   const internal = workItemFiltersAdapter.toInternal(toFilterExpression(saved));
-  if (!internal) throw new Error("Missing filter tree");
+  expect(internal).toHaveLength(2);
   expect(toProjectFilters(workItemFiltersAdapter.toExternal(internal))).toEqual(saved);
   expect(projectListQuery({ cycle_id: ["none", A], module_id: [B, "me"] })).toEqual({
     cycle_id: ["none", A],

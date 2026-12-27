@@ -835,9 +835,6 @@ importers:
 
   web/packages/shared-state:
     dependencies:
-      '@nerve/constants':
-        specifier: workspace:*
-        version: link:../constants
       '@nerve/types':
         specifier: workspace:*
         version: link:../types

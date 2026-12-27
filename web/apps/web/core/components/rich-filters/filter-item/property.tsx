@@ -8,7 +8,7 @@ import { observer } from "mobx-react";
 // nerve imports
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { cn } from "@nerve/utils";
-import type { IFilterInstance } from "@nerve/shared-state";
+import type { FilterInstance } from "@nerve/shared-state";
 import type { TExternalFilter, TFilterProperty, TSupportedOperators } from "@nerve/types";
 // local imports
 import { AddFilterDropdown } from "../add-filters/dropdown";
@@ -18,7 +18,7 @@ interface IFilterItemPropertyProps<P extends TFilterProperty, E extends TExterna
   conditionId: string;
   icon: React.FC<React.SVGAttributes<SVGElement>> | undefined;
   isDisabled?: boolean;
-  filter: IFilterInstance<P, E>;
+  filter: FilterInstance<P, E>;
   label: string;
   tooltipContent?: string;
 }

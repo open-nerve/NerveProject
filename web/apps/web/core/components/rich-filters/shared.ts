@@ -6,7 +6,7 @@
 
 import type {
   SingleOrArray,
-  TFilterConditionNode,
+  TFilterCondition,
   TFilterProperty,
   TFilterValue,
   TSupportedFilterFieldConfigs,
@@ -17,7 +17,7 @@ export const COMMON_FILTER_ITEM_BORDER_CLASSNAME = "border-r border-subtle-1";
 export const EMPTY_FILTER_PLACEHOLDER_TEXT = "--";
 
 export type TFilterValueInputProps<P extends TFilterProperty, V extends TFilterValue> = {
-  condition: TFilterConditionNode<P, V>;
+  condition: TFilterCondition<P, V>;
   filterFieldConfig: TSupportedFilterFieldConfigs<V>;
   isDisabled?: boolean;
   onChange: (values: SingleOrArray<V>) => void;

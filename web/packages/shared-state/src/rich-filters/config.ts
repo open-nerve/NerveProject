@@ -4,8 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { set } from "lodash-es";
-import { action, computed, makeObservable, observable, runInAction } from "mobx";
+import { action, computed, makeObservable, observable } from "mobx";
 import { computedFn } from "mobx-utils";
 // nerve imports
 import type {
@@ -18,27 +17,14 @@ import type {
 } from "@nerve/types";
 import { FILTER_FIELD_TYPE } from "@nerve/types";
 
-export interface IFilterConfig<P extends TFilterProperty> extends TFilterConfig<P> {
-  // computed
-  allEnabledSupportedOperators: TSupportedOperators[];
-  firstOperator: TSupportedOperators | undefined;
-  // computed functions
-  getOperatorConfig: (
-    operator: TSupportedOperators
-  ) => TOperatorSpecificConfigs[keyof TOperatorSpecificConfigs] | undefined;
-  getDisplayOperatorByValue: <T extends TSupportedOperators>(operator: T, value: SingleOrArray<TFilterValue>) => T;
-  // actions
-  mutate: (updates: Partial<TFilterConfig<P>>) => void;
-}
-
-export class FilterConfig<P extends TFilterProperty> implements IFilterConfig<P> {
+export class FilterConfig<P extends TFilterProperty> implements TFilterConfig<P> {
   // observables
-  id: IFilterConfig<P>["id"];
-  label: IFilterConfig<P>["label"];
-  icon?: IFilterConfig<P>["icon"];
-  isEnabled: IFilterConfig<P>["isEnabled"];
-  supportedOperatorConfigsMap: IFilterConfig<P>["supportedOperatorConfigsMap"];
-  allowMultipleFilters: IFilterConfig<P>["allowMultipleFilters"];
+  id: TFilterConfig<P>["id"];
+  label: TFilterConfig<P>["label"];
+  icon?: TFilterConfig<P>["icon"];
+  isEnabled: TFilterConfig<P>["isEnabled"];
+  supportedOperatorConfigsMap: TFilterConfig<P>["supportedOperatorConfigsMap"];
+  allowMultipleFilters: TFilterConfig<P>["allowMultipleFilters"];
 
   /**
    * Creates a new FilterConfig instance.
@@ -73,7 +59,7 @@ export class FilterConfig<P extends TFilterProperty> implements IFilterConfig<P>
    * Returns all supported operators.
    * @returns All supported operators.
    */
-  get allEnabledSupportedOperators(): IFilterConfig<P>["allEnabledSupportedOperators"] {
+  get allEnabledSupportedOperators(): TSupportedOperators[] {
     return Array.from(this.supportedOperatorConfigsMap.entries())
       .filter(([, operatorConfig]) => operatorConfig.isOperatorEnabled)
       .map(([operator]) => operator);
@@ -83,7 +69,7 @@ export class FilterConfig<P extends TFilterProperty> implements IFilterConfig<P>
    * Returns the first operator.
    * @returns The first operator.
    */
-  get firstOperator(): IFilterConfig<P>["firstOperator"] {
+  get firstOperator(): TSupportedOperators | undefined {
     return this.allEnabledSupportedOperators[0];
   }
 
@@ -94,8 +80,9 @@ export class FilterConfig<P extends TFilterProperty> implements IFilterConfig<P>
    * @param operator - The operator.
    * @returns The operator config.
    */
-  getOperatorConfig: IFilterConfig<P>["getOperatorConfig"] = computedFn((operator) =>
-    this.supportedOperatorConfigsMap.get(operator)
+  getOperatorConfig = computedFn(
+    (operator: TSupportedOperators): TOperatorSpecificConfigs[keyof TOperatorSpecificConfigs] | undefined =>
+      this.supportedOperatorConfigsMap.get(operator)
   );
 
   /**
@@ -103,13 +90,15 @@ export class FilterConfig<P extends TFilterProperty> implements IFilterConfig<P>
    * @param value - The value.
    * @returns The operator for the value.
    */
-  getDisplayOperatorByValue: IFilterConfig<P>["getDisplayOperatorByValue"] = computedFn((operator, value) => {
-    const operatorConfig = this.getOperatorConfig(operator);
-    if (operatorConfig?.type === FILTER_FIELD_TYPE.MULTI_SELECT && (Array.isArray(value) ? value.length : 0) <= 1) {
-      return operatorConfig.singleValueOperator as typeof operator;
+  getDisplayOperatorByValue = computedFn(
+    (operator: TSupportedOperators, value: SingleOrArray<TFilterValue>): TSupportedOperators => {
+      const operatorConfig = this.getOperatorConfig(operator);
+      if (operatorConfig?.type === FILTER_FIELD_TYPE.MULTI_SELECT && (Array.isArray(value) ? value.length : 0) <= 1) {
+        return operatorConfig.singleValueOperator;
+      }
+      return operator;
     }
-    return operator;
-  });
+  );
 
   // ------------ actions ------------
 
@@ -117,14 +106,7 @@ export class FilterConfig<P extends TFilterProperty> implements IFilterConfig<P>
    * Mutates the config.
    * @param updates - The updates to apply to the config.
    */
-  mutate: IFilterConfig<P>["mutate"] = action((updates) => {
-    runInAction(() => {
-      for (const key in updates) {
-        if (updates.hasOwnProperty(key)) {
-          const configKey = key as keyof TFilterConfig<P>;
-          set(this, configKey, updates[configKey]);
-        }
-      }
-    });
-  });
+  mutate = (updates: Partial<TFilterConfig<P>>): void => {
+    Object.assign(this, updates);
+  };
 }

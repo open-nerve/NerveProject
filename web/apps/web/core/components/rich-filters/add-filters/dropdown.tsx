@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 // nerve imports
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
-import type { IFilterInstance } from "@nerve/shared-state";
+import type { FilterInstance } from "@nerve/shared-state";
 import type { ICustomSearchSelectOption, TExternalFilter, TFilterProperty, TSupportedOperators } from "@nerve/types";
 import { CustomSearchSelect } from "@nerve/ui";
 
@@ -22,7 +22,7 @@ export type TAddFilterDropdownProps<P extends TFilterProperty, E extends TExtern
     defaultOpen?: boolean;
     isDisabled?: boolean;
   };
-  filter: IFilterInstance<P, E>;
+  filter: FilterInstance<P, E>;
   handleFilterSelect: (property: P, operator: TSupportedOperators) => void;
 };
 

@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { CyclesOutline, ModuleOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { CycleGroupIcon } from "@nerve/propel/icons";
-import type { TFilterConditionNode, TFilterConfig, TFilterValue, TWorkItemFilterProperty } from "@nerve/types";
+import type { TFilterCondition, TFilterConfig, TFilterValue, TWorkItemFilterProperty } from "@nerve/types";
 import { getCycleFilterConfig, getModuleFilterConfig, toFilterArray } from "@nerve/utils";
 import { useCycles } from "@/hooks/store/use-cycles";
 import { useModules } from "@/hooks/store/use-modules";
@@ -12,7 +12,7 @@ import { usePlanningNames } from "@/hooks/use-planning-names";
 import { listWordOn } from "@/lib/planning-switch";
 
 /** A condition of a list's filter: the values it holds of a cycle or a module stay options, by their names. */
-export type TPlanningFilterCondition = TFilterConditionNode<TWorkItemFilterProperty, TFilterValue>;
+export type TPlanningFilterCondition = TFilterCondition<TWorkItemFilterProperty, TFilterValue>;
 
 type Props = {
   workspaceSlug: string;

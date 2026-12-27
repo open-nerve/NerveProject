@@ -28,3 +28,9 @@ export const getFilterValueLength = <V extends TFilterValue>(value: SingleOrArra
 
   return Array.isArray(value) ? value.length : 1;
 };
+
+/**
+ * Whether a filter value filters anything: null, undefined and an empty list do not
+ */
+export const hasValidValue = (value: SingleOrArray<TFilterValue>): boolean =>
+  toFilterArray(value).some((one) => one !== null && one !== undefined);

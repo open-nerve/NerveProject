@@ -8,7 +8,7 @@ import type { Issue, IssueListOrder } from "@nerve/api-client";
 
 import type { FC } from "react";
 
-import type { LOGICAL_OPERATOR, TSupportedOperators } from "./rich-filters";
+import type { TSupportedOperators } from "./rich-filters";
 import type { IssueChange } from "./issues/issue-change";
 import type { CompleteOrEmpty } from "./utils";
 
@@ -67,11 +67,9 @@ export type TWorkItemFilterConditionData = Partial<{
   [K in TWorkItemFilterConditionKey]: string | boolean | number;
 }>;
 
-type TWorkItemFilterAndGroup = {
-  [LOGICAL_OPERATOR.AND]: TWorkItemFilterConditionData[];
+type TWorkItemFilterGroup = {
+  and: TWorkItemFilterConditionData[];
 };
-
-type TWorkItemFilterGroup = TWorkItemFilterAndGroup;
 
 export type TWorkItemFilterExpressionData = TWorkItemFilterConditionData | TWorkItemFilterGroup;
 

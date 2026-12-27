@@ -1,9 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback, useRef } from "react";
-import { cloneDeep } from "lodash-es";
-import { runInAction } from "mobx";
 import type { EIssuesStoreType, TWorkItemFilterExpression } from "@nerve/types";
-import { deepCompareFilterExpressions } from "@nerve/utils";
 import { useWorkItemFilters } from "@/hooks/store/work-item-filters/use-work-item-filters";
 import type { IPagePreferencesFilter } from "@/store/issue/helpers/page-preferences-filter.store";
 
@@ -24,14 +21,13 @@ export function usePageFilterExpression(
   follow: Follow
 ) {
   const { getFilter } = useWorkItemFilters();
-  const applyingConfirmation = useRef(false);
   const editSequence = useRef(0);
   return useCallback(
     (expression: TWorkItemFilterExpression) => {
-      if (applyingConfirmation.current || !workspaceSlug || !id) return;
+      if (!workspaceSlug || !id) return;
       const sequence = ++editSequence.current;
       const filter = getFilter(storeType, id);
-      const submitted = JSON.stringify(filter?.expression);
+      const submitted = JSON.stringify(filter?.allConditions);
       void follow(workspaceSlug, id, async () => {
         await issuesFilter.updateFilterExpression(workspaceSlug, id, expression);
         // Capture the entire draft, including unfinished inputs that have not notified a save yet.
@@ -39,24 +35,9 @@ export function usePageFilterExpression(
           sequence === editSequence.current &&
           filter &&
           getFilter(storeType, id) === filter &&
-          JSON.stringify(filter.expression) === submitted
-        ) {
-          applyingConfirmation.current = true;
-          try {
-            const confirmed = issuesFilter.getIssueFilters(id)?.richFilters ?? {};
-            if (deepCompareFilterExpressions(filter.expression, filter.adapter.toInternal(confirmed))) {
-              // The server accepted these conditions unchanged. Keep their DOM identity/focus while advancing
-              // the saved baseline; rebuilding equivalent conditions would discard the active keyboard control.
-              runInAction(() => {
-                filter.initialFilterExpression = cloneDeep(filter.expression);
-              });
-            } else {
-              filter.resetExpression(confirmed);
-            }
-          } finally {
-            applyingConfirmation.current = false;
-          }
-        }
+          JSON.stringify(filter.allConditions) === submitted
+        )
+          filter.markSaved(issuesFilter.getIssueFilters(id)?.richFilters ?? {});
       });
     },
     [storeType, workspaceSlug, id, follow, issuesFilter, getFilter]

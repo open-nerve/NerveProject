@@ -18,7 +18,6 @@ import {
   COLLECTION_OPERATOR,
   EIssuesStoreType,
   FILTER_FIELD_TYPE,
-  LOGICAL_OPERATOR,
   type TWorkItemFilterExpression,
   type TWorkItemFilterProperty,
 } from "@nerve/types";
@@ -204,7 +203,7 @@ it("saves No cycle as the page's filter none, which the list's query sends", asy
   await directory();
   const filter = await render("issues", {}, { update: (value) => void store.updateFilterExpression("ws", "A", value) });
   await act(async () =>
-    filter.addCondition(LOGICAL_OPERATOR.AND, {
+    filter.addCondition({
       property: "cycle_id",
       operator: COLLECTION_OPERATOR.IN,
       value: undefined,

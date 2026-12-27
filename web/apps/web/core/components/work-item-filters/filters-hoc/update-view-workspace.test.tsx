@@ -12,7 +12,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { View } from "@nerve/api-client";
-import { deepCompareFilterExpressions } from "@nerve/utils";
+import { areSameConditions } from "@nerve/utils";
 import { WorkspaceViewLayoutRoot } from "@/components/issues/issue-layouts/roots/workspace-view-layout-root";
 import { settle } from "@/components/common/fake-quick-actions";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -70,10 +70,7 @@ async function changed(opening: Parameters<typeof workspaceSavingTab>[0] = {}) {
 const bothAre = (filters: View["filters"]) => {
   const filter = page.filter();
   const given = filter.adapter.toInternal(toFilterExpression(filters));
-  return (
-    deepCompareFilterExpressions(filter.expression, given) &&
-    deepCompareFilterExpressions(filter.initialFilterExpression, given)
-  );
+  return areSameConditions(filter.allConditions, given) && areSameConditions(filter.savedConditions, given);
 };
 
 it.each([
