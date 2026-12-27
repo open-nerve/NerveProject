@@ -6,8 +6,11 @@ import type { IssueListScope } from "../helpers/issue-list-read";
 import { ListPageIssues } from "../helpers/list-page-issues.store";
 import type { ProfileIssuesFilter } from "./filter.store";
 
-/** One of a person's pages: the work items assigned to him, those he created, or those he follows. */
-export type ProfilePage = Readonly<{ userID: string; view: TProfileViews }>;
+/**
+ * One of a person's pages: the work items assigned to him, those he created, or those he follows; the one shown, where
+ * it is not said which.
+ */
+export type ProfilePage = Readonly<{ userID: string; view?: TProfileViews }>;
 
 /** The lists of the persons' pages: a person's three go by one set of preferences. */
 export class ProfileIssues extends ListPageIssues<ProfilePage, ProfileIssuesFilter, MemberIssueQuery> {
@@ -19,7 +22,7 @@ export class ProfileIssues extends ListPageIssues<ProfilePage, ProfileIssuesFilt
   get viewFlags() {
     return { enableQuickAdd: false, enableIssueCreation: this.currentView !== "subscribed", enableInlineEditing: true };
   }
-  protected override preferenceQuery(slug: string, { userID, view }: ProfilePage): MemberIssueQuery {
+  protected override preferenceQuery(slug: string, { userID, view = this.currentView }: ProfilePage): MemberIssueQuery {
     const filters = this.issueFilterStore.getIssueFilters(userID, slug);
     return memberListQuery(toMemberFilters(filters?.richFilters ?? {}), filters?.displayFilters, view);
   }

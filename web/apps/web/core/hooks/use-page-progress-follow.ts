@@ -1,10 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback } from "react";
-import { useParams } from "react-router";
+import type { TListPageType } from "@nerve/types";
 import { usePermissionScope } from "./use-permission-scope";
 import { useIssues } from "@/hooks/store/use-issues";
 import { followInSession } from "@/lib/in-session";
-import { PLANNING_PAGE_DOMAINS, type PlanningPageStoreType } from "./planning-page-domains";
+import { isPlanningPageStoreType, PLANNING_PAGE_DOMAINS } from "./planning-page-domains";
+import { usePageAddress } from "./use-page-address";
 
 /**
  * Sends a write of a cycle's or a module's page's list, and reads the route cycle's or module's progress again once
@@ -14,22 +15,19 @@ import { PLANNING_PAGE_DOMAINS, type PlanningPageStoreType } from "./planning-pa
  * creation in another cycle is not, P7a spec 2.6). It follows the write only in the session and page it was sent from: the route's cycle
  * or module of its project, held from the sending to the answer (another one and back is not the same page), so a late
  * answer reads nothing for the page then shown. The write's own answer or refusal goes to its caller untouched; a
- * failed read leaves the progress as the page shows it, until the page reads it again.
+ * failed read leaves the progress as the page shows it, until the page reads it again. The other list pages have no
+ * progress: their writes are sent as they are.
  */
-export function usePlanningPageProgressFollow(storeType: PlanningPageStoreType) {
-  const domain = PLANNING_PAGE_DOMAINS[storeType];
-  const params = useParams();
-  const { workspaceSlug, projectId } = params;
-  const entityId = params[domain.param];
-  const scope = usePermissionScope(
-    workspaceSlug ?? "",
-    projectId,
-    JSON.stringify([`${domain.name}-progress`, entityId])
-  );
-  const { issues } = useIssues(storeType);
+export function usePageProgressFollow(type: TListPageType) {
+  const domain = isPlanningPageStoreType(type) ? PLANNING_PAGE_DOMAINS[type] : undefined;
+  const address = usePageAddress();
+  const { workspaceSlug, projectId } = address;
+  const entityId = domain && address[domain.param];
+  const scope = usePermissionScope(workspaceSlug ?? "", projectId, JSON.stringify([type, "progress", entityId]));
+  const { issues } = useIssues(type);
   return useCallback(
     <T>(write: () => Promise<T>, concerns: (answer: T) => boolean = () => true): Promise<T> => {
-      if (!entityId) return write();
+      if (!domain || !entityId) return write();
       const owned = scope();
       const progress = domain.progress(issues.rootIssueStore.rootStore);
       const sent = write();

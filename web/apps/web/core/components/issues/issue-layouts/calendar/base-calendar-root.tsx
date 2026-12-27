@@ -181,8 +181,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
   // A change of the page's calendar display keeps the rest of it; the page's own preferences take it.
   const updateCalendar: TUpdateCalendarDisplay = useCallback(
     (change) => {
-      if (projectId)
-        void updateFilters(projectId, EIssueFilterType.DISPLAY_FILTERS, { calendar: { ...calendar, ...change } });
+      if (projectId) void updateFilters(EIssueFilterType.DISPLAY_FILTERS, { calendar: { ...calendar, ...change } });
     },
     [calendar, projectId, updateFilters]
   );

@@ -1,9 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useCallback } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
-import type { TWorkItemFilterExpression } from "@nerve/types";
 import { EIssueLayoutTypes, EIssuesStoreType } from "@nerve/types";
 // components
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
@@ -12,7 +10,7 @@ import { FiltersRow } from "@/components/rich-filters/filters-row";
 import { useIssues } from "@/hooks/store/use-issues";
 import { useViews } from "@/hooks/store/use-views";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
-import { useProjectViewPreferencesFollow } from "@/hooks/use-project-view-preferences-follow";
+import { useListPreferences } from "@/hooks/use-list-preferences";
 // local imports
 import { IssuePeekOverview } from "../../peek-overview";
 import { CalendarLayout } from "../calendar/roots/project-root";
@@ -61,12 +59,7 @@ export const ProjectViewLayoutRoot = observer(function ProjectViewLayoutRoot(pro
   const { issuesFilter } = useIssues(EIssuesStoreType.PROJECT_VIEW);
   const { isUpdating } = useViews();
   // hooks
-  const follow = useProjectViewPreferencesFollow();
-  const updateFilters = useCallback(
-    (expression: TWorkItemFilterExpression) =>
-      void follow(workspaceSlug, viewId, () => issuesFilter.updateFilterExpression(workspaceSlug, viewId, expression)),
-    [follow, issuesFilter, workspaceSlug, viewId]
-  );
+  const { updateFilterExpression } = useListPreferences(EIssuesStoreType.PROJECT_VIEW);
   // derived values
   const workItemFilters = issuesFilter.getIssueFilters(viewId);
   const busy = isUpdating(viewId);
@@ -80,7 +73,7 @@ export const ProjectViewLayoutRoot = observer(function ProjectViewLayoutRoot(pro
         entityId={viewId}
         filtersToShowByLayout={ISSUE_DISPLAY_FILTERS_BY_PAGE.issues.filters}
         initialWorkItemFilters={workItemFilters}
-        updateFilters={updateFilters}
+        updateFilters={updateFilterExpression}
         projectId={projectId}
         workspaceSlug={workspaceSlug}
         enableSaveView

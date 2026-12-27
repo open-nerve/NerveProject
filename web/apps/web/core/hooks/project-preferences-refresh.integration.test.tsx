@@ -3,17 +3,22 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
-import { runInAction } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { EIssuesStoreType } from "@nerve/types";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { StoreContext } from "@/hooks/store/store-context";
 import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import { preferencesOf } from "@/store/project/fake-projects";
-import { useProjectPreferencesFollow } from "./use-project-preferences-follow";
+import { useListPreferencesFollow } from "./use-list-preferences-follow";
 import { IssueListRetry, useIssueListRefresh } from "./use-issue-list-refresh";
 
-const fixture = vi.hoisted(() => ({ app: undefined as unknown, session: { loginId: "A" }, toast: vi.fn() }));
+const fixture = vi.hoisted(() => ({
+  app: undefined as unknown,
+  session: { loginId: "A" },
+  projectId: "A",
+  toast: vi.fn(),
+}));
 vi.mock("@/hooks/store/store-context", async () => {
   const { createContext } = await import("react");
   return {
@@ -28,14 +33,14 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => ({ setToast: fixture.toast, TOAST_TYPE: { ERROR: "error" } }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
-  useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
+  useParams: () => ({ workspaceSlug: "ws", projectId: fixture.projectId }),
 }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let container: HTMLDivElement;
 let view: ReturnType<typeof createRoot>;
-const Mounted = observer(function Mounted() {
-  const follow = useProjectPreferencesFollow();
+const Mounted = observer(function Mounted(_props: { projectId: string }) {
+  const follow = useListPreferencesFollow(EIssuesStoreType.PROJECT);
   const list = tab.app.issue.projectIssues.currentList;
   const retry = useIssueListRefresh(list, []);
   return (
@@ -62,11 +67,20 @@ const Mounted = observer(function Mounted() {
     </>
   );
 });
+const render = () =>
+  act(async () =>
+    view.render(
+      <StoreContext.Provider value={tab.app}>
+        <Mounted projectId={fixture.projectId} />
+      </StoreContext.Provider>
+    )
+  );
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
   fixture.app = tab.app;
   fixture.session.loginId = "A";
+  fixture.projectId = "A";
   fixture.toast.mockClear();
   const pref = await requestedIssue(tab.nerve, () => tab.app.issue.projectIssuesFilter.fetchFilters("ws", "A"), [
     "GET",
@@ -88,13 +102,7 @@ beforeEach(async () => {
   container = document.createElement("div");
   document.body.append(container);
   view = createRoot(container);
-  await act(async () =>
-    view.render(
-      <StoreContext.Provider value={tab.app}>
-        <Mounted />
-      </StoreContext.Provider>
-    )
-  );
+  await render();
 });
 afterEach(async () => {
   await act(async () => view.unmount());
@@ -197,8 +205,13 @@ it.each(["session", "project"])("does not refresh the old list when %s changes w
   await act(async () => {
     container.querySelectorAll("button")[0]!.click();
     await until(() => tab.nerve.calls.length === 3, "held patch");
-    if (change === "session") fixture.session.loginId = "B";
-    else runInAction(() => tab.app.router.setQuery({ workspaceSlug: "ws", projectId: "B" }));
+  });
+  if (change === "session") fixture.session.loginId = "B";
+  else {
+    fixture.projectId = "B";
+    await render();
+  }
+  await act(async () => {
     tab.nerve.calls[2]!.answer(json(200, preferencesOf({ filters: { priority: ["low"] } })));
     await until(
       () =>

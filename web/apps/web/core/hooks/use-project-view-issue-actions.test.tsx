@@ -185,7 +185,7 @@ it.each(displays)(
     await commands(async (actions) => {
       await listed(actions);
       const sent = tab.nerve.calls.length;
-      const updated = actions.updateFilters("A", EIssueFilterType.DISPLAY_FILTERS, change);
+      const updated = actions.updateFilters(EIssueFilterType.DISPLAY_FILTERS, change);
       if (relisted) {
         // its list's query changed: the list is read again, under the draft
         const again = await requestedIssue(tab.nerve, () => updated, LIST);

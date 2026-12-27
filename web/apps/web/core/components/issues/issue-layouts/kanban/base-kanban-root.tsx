@@ -199,12 +199,12 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
   const handleCollapsedGroups = useCallback(
     (toggle: "group_by" | "sub_group_by", value: string) => {
       if (workspaceSlug) {
-        updateFilters(projectId ?? "", EIssueFilterType.KANBAN_FILTERS, {
+        updateFilters(EIssueFilterType.KANBAN_FILTERS, {
           [toggle]: xor(localFilters?.kanbanFilters?.[toggle], [value]),
         });
       }
     },
-    [workspaceSlug, localFilters?.kanbanFilters, projectId, updateFilters]
+    [workspaceSlug, localFilters?.kanbanFilters, updateFilters]
   );
 
   const collapsedGroups = localFilters?.kanbanFilters || EMPTY_KANBAN_FILTERS;

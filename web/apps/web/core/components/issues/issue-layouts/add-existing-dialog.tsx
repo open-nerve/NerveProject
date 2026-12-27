@@ -3,24 +3,18 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import type { Issue } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
-import type { EIssuesStoreType, IssueChange } from "@nerve/types";
+import type { IssueChange, TListPageType } from "@nerve/types";
 import { ExistingIssuesListModal } from "@/components/core/modals/existing-issues-list-modal";
 import type { Outcomes } from "@/lib/settle-each";
-import {
-  isPlanningPageStoreType,
-  PLANNING_PAGE_DOMAINS,
-  type PlanningPageStoreType,
-} from "@/hooks/planning-page-domains";
+import { isPlanningPageStoreType, PLANNING_PAGE_DOMAINS } from "@/hooks/planning-page-domains";
 import type { IssueSearchQuery } from "@/services/issue/issue-search.service";
 import { PLANNING_PAGE_LAYOUTS } from "./planning-page-layouts";
 
 /**
- * What an entry of "add existing" asks of the layout's command host (P7b spec 2.9, R11): the page whose actions add the
- * work items (the project's, a project's view's as the project's, P6a spec 2.5; a cycle's or a module's), what each
- * change carries beside the page's own (a calendar's day), and the entry's own search and hiding.
+ * What an entry of "add existing" asks of the layout's command host (P7b spec 2.9, R11), whose page adds the work items:
+ * what each change carries beside the page's own (a calendar's day), and the entry's own search and hiding.
  */
 export type AddExistingRequest = {
-  storeType: EIssuesStoreType.PROJECT | EIssuesStoreType.PROJECT_VIEW | PlanningPageStoreType;
   extra?: IssueChange;
   searchParams?: Omit<IssueSearchQuery, "project_id" | "q">;
   hide?: (issue: Issue) => boolean;
@@ -37,16 +31,17 @@ const PLANNING_SEARCH_LIMIT = 100;
  * listed with that cycle beside it (its domain's OptionCaption), and adding it moves it.
  */
 export const AddExistingDialog = observer(function AddExistingDialog(props: {
+  storeType: TListPageType;
   request: AddExistingRequest;
   /** Sends the batch of the chosen ones by the host's actions, which outlive the dialog. */
   submit: (ids: readonly string[]) => Promise<Outcomes>;
   onClose: () => void;
 }) {
-  const { request, submit, onClose } = props;
+  const { storeType, request, submit, onClose } = props;
   const { t } = useTranslation();
   const params = useParams();
   const { workspaceSlug, projectId } = params;
-  const planning = isPlanningPageStoreType(request.storeType) ? request.storeType : undefined;
+  const planning = isPlanningPageStoreType(storeType) ? storeType : undefined;
   const domain = planning ? PLANNING_PAGE_DOMAINS[planning] : undefined;
   const { allFound, OptionCaption } = planning ? PLANNING_PAGE_LAYOUTS[planning].addExisting : {};
   const entityId = domain && params[domain.param];

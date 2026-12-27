@@ -19,7 +19,8 @@ import { FiltersRow } from "@/components/rich-filters/filters-row";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { usePageFilterExpression } from "@/hooks/use-page-filter-expression";
-import { useProjectPreferencesFollow } from "@/hooks/use-project-preferences-follow";
+import { mayReadList } from "@/hooks/list-pages";
+import { useListPreferencesFollow } from "@/hooks/use-list-preferences-follow";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 // local imports
 import { IssuePeekOverview } from "../../peek-overview";
@@ -50,7 +51,7 @@ export const ProjectLayoutRoot = observer(function ProjectLayoutRoot() {
   const { workspaceSlug, projectId } = useParams();
   // hooks
   const { issuesFilter } = useIssues(EIssuesStoreType.PROJECT);
-  const follow = useProjectPreferencesFollow();
+  const follow = useListPreferencesFollow(EIssuesStoreType.PROJECT);
   const updateExpression = usePageFilterExpression(
     EIssuesStoreType.PROJECT,
     workspaceSlug,
@@ -62,12 +63,7 @@ export const ProjectLayoutRoot = observer(function ProjectLayoutRoot() {
   const workItemFilters = projectId ? issuesFilter?.getIssueFilters(projectId) : undefined;
   const activeLayout = workItemFilters?.displayFilters?.layout;
 
-  const permission = useUserPermissions();
-  const role =
-    workspaceSlug && projectId
-      ? permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId)
-      : undefined;
-  const allowed = role !== undefined;
+  const allowed = mayReadList(EIssuesStoreType.PROJECT, useUserPermissions(), { workspaceSlug, projectId });
   const { t } = useTranslation();
   const { error, mutate } = useSessionSWR(
     allowed ? ["PROJECT_ISSUE_FILTERS", workspaceSlug, projectId] : null,

@@ -13,8 +13,8 @@ import { FiltersRow } from "@/components/rich-filters/filters-row";
 import { PLANNING_PAGE_DOMAINS, type PlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { useIssues } from "@/hooks/store/use-issues";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
+import { useListPreferencesFollow } from "@/hooks/use-list-preferences-follow";
 import { usePageFilterExpression } from "@/hooks/use-page-filter-expression";
-import { usePlanningPagePreferencesFollow } from "@/hooks/use-planning-page-preferences-follow";
 import { usePlanningReads } from "@/hooks/use-planning-reads";
 // lib
 import { useSessionSWR } from "@/lib/use-session-swr";
@@ -78,7 +78,7 @@ export const PlanningPageLayoutRoot = observer(function PlanningPageLayoutRoot({
   // store hooks
   const { issuesFilter } = useIssues(storeType);
   // hooks
-  const follow = usePlanningPagePreferencesFollow(storeType);
+  const follow = useListPreferencesFollow(storeType);
   const updateExpression = usePageFilterExpression(storeType, workspaceSlug, entityId, issuesFilter, follow);
   // derived values: a member's read, of a project not archived (none under the project's wrapper is), while the
   // domain is on; with it off, the domain's turned-off state

@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { EIssuesStoreType } from "@nerve/types";
+import { EIssuesStoreType, type TListPageType } from "@nerve/types";
 import { sessionKey } from "@/lib/session-key";
 import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -47,7 +47,7 @@ it("gates actual list fetches for unknown, nonmember, and guest scopes", async (
   const profile: Select = (options) =>
     tab.app.issue.profileIssues.selectIssues("ws", { userID: "actor", view: "assigned" }, options);
   const selects = [project, archived, profile];
-  const types = [EIssuesStoreType.PROJECT, EIssuesStoreType.ARCHIVED, EIssuesStoreType.PROFILE];
+  const types: TListPageType[] = [EIssuesStoreType.PROJECT, EIssuesStoreType.ARCHIVED, EIssuesStoreType.PROFILE];
   for (const role of [undefined, 5, 15, 20]) {
     f.role = role;
     f.calls = [];
@@ -127,7 +127,7 @@ it("keys a cycle page's list by its cycle and gates it as its project's list", a
 // key, apart from a cycle's of the same id, and none until the route names a module.
 it("keys a module page's list by its module and gates it as its project's list", async () => {
   const tab = await issueStoreTab();
-  const keyOf = (type: EIssuesStoreType, params: Record<string, string>, role: number | undefined) => {
+  const keyOf = (type: TListPageType, params: Record<string, string>, role: number | undefined) => {
     f.params = params;
     f.role = role;
     f.calls = [];

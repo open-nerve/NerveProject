@@ -31,8 +31,7 @@ export class ProfileIssuesFilter extends LocalPreferencesFilter {
       type: EIssuesStoreType.PROFILE,
       filters: (expression) => toFilterExpression(toMemberFilters(expression)),
       display: profileDisplay,
-      reread: (slug, userID) =>
-        root.profileIssues.fetchIssuesWithExistingPagination(slug, { userID, view: root.profileIssues.currentView }),
+      reread: (slug, userID) => root.profileIssues.fetchIssuesWithExistingPagination(slug, { userID }),
     });
   }
 }

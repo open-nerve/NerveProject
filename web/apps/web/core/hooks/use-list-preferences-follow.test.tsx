@@ -3,15 +3,16 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { EIssuesStoreType } from "@nerve/types";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { loadProjects } from "@/store/project/fake-projects";
 import { heldChange } from "@/lib/auth/fake-tab";
-import { useProjectPreferencesFollow } from "./use-project-preferences-follow";
+import { useListPreferencesFollow } from "./use-list-preferences-follow";
 
 const state = vi.hoisted(() => ({
   session: { loginId: "login" },
   route: { workspaceSlug: "ws", projectId: "A" },
-  root: { active: true, workspaceSlug: "ws", projectId: "A" },
+  root: { active: true },
   priority: "high",
   selectedPriority: "high",
   reads: 0,
@@ -45,7 +46,7 @@ beforeEach(async () => {
   tab = await issueStoreTab();
   state.session.loginId = "login";
   state.route = { workspaceSlug: "ws", projectId: "A" };
-  Object.assign(state.root, { active: true, workspaceSlug: "ws", projectId: "A" });
+  state.root.active = true;
   state.priority = "high";
   state.selectedPriority = "high";
   state.reads = 0;
@@ -59,9 +60,9 @@ afterEach(() => {
 });
 async function mounted() {
   const root = createRoot(document.createElement("div"));
-  let follow!: ReturnType<typeof useProjectPreferencesFollow>;
+  let follow!: ReturnType<typeof useListPreferencesFollow>;
   function Probe() {
-    follow = useProjectPreferencesFollow();
+    follow = useListPreferencesFollow(EIssuesStoreType.PROJECT);
     return null;
   }
   await act(async () => root.render(<Probe />));
@@ -98,11 +99,12 @@ it("leaves a failed read with its list owner without redoing the confirmed save"
   await close();
 });
 it("does not follow a previous project after navigation", async () => {
-  const { follow, close } = await mounted();
+  const { follow, render, close } = await mounted();
   await follow("ws", "A", async () => {
     state.saves++;
     state.priority = "low";
-    state.root.projectId = "B";
+    state.route = { workspaceSlug: "ws", projectId: "B" };
+    await render();
   });
   expect([state.saves, state.reads, state.failures]).toEqual([1, 0, []]);
   await close();

@@ -9,9 +9,10 @@ import type {
   ILayoutDisplayFiltersOptions,
   TIssueActivityComment,
   TIssueGroupByOptions,
+  TListPageType,
   TWorkItemFilterProperty,
 } from "@nerve/types";
-import { EIssuesStoreType } from "@nerve/types";
+import { EIssueLayoutTypes, EIssuesStoreType } from "@nerve/types";
 import { ISSUE_DISPLAY_PROPERTIES_KEYS, SUB_ISSUES_DISPLAY_PROPERTIES_KEYS } from "./common";
 
 export enum EIssueFilterType {
@@ -26,9 +27,8 @@ export type TSupportedFilterTypeForUpdate =
   | EIssueFilterType.DISPLAY_PROPERTIES
   | EIssueFilterType.KANBAN_FILTERS;
 
-type TFiltersLayoutOptions = {
-  [layoutType: string]: ILayoutDisplayFiltersOptions;
-};
+/** The layouts a page draws, by the options its display offers in each. */
+type TFiltersLayoutOptions = Partial<Record<EIssueLayoutTypes, ILayoutDisplayFiltersOptions>>;
 
 type TFilterPropertiesByPageType = {
   filters: TWorkItemFilterProperty[];
@@ -112,7 +112,10 @@ function withoutOwn(
 ): TFilterPropertiesByPageType {
   const groupings = (keys: TIssueGroupByOptions[]) => keys.filter((key) => key !== grouping);
   const layoutOptions: TFiltersLayoutOptions = {};
-  for (const [layout, { display_filters, ...rest }] of Object.entries(options.layoutOptions)) {
+  for (const layout of Object.values(EIssueLayoutTypes)) {
+    const own = options.layoutOptions[layout];
+    if (!own) continue;
+    const { display_filters, ...rest } = own;
     // a layout with no grouping keeps none: the display panel shows a section for each key its options have
     const { group_by, sub_group_by, ...ordering } = display_filters;
     layoutOptions[layout] = {
@@ -234,7 +237,8 @@ export const ISSUE_DISPLAY_FILTERS_BY_PAGE: TIssueFiltersToDisplayByPageType = {
   },
 };
 
-export const ISSUE_STORE_TO_FILTERS_MAP: Partial<Record<EIssuesStoreType, TFilterPropertiesByPageType>> = {
+/** What each list page offers: the words it is filtered by, and the layouts it draws with the display of each. */
+export const ISSUE_STORE_TO_FILTERS_MAP: Record<TListPageType, TFilterPropertiesByPageType> = {
   [EIssuesStoreType.PROJECT]: ISSUE_DISPLAY_FILTERS_BY_PAGE.issues,
   [EIssuesStoreType.CYCLE]: ISSUE_DISPLAY_FILTERS_BY_PAGE.cycle_issues,
   [EIssuesStoreType.MODULE]: ISSUE_DISPLAY_FILTERS_BY_PAGE.module_issues,
@@ -242,6 +246,8 @@ export const ISSUE_STORE_TO_FILTERS_MAP: Partial<Record<EIssuesStoreType, TFilte
   [EIssuesStoreType.PROJECT_VIEW]: ISSUE_DISPLAY_FILTERS_BY_PAGE.issues,
   // a workspace's view's page (M7/P6b spec 2.3, 2.4)
   [EIssuesStoreType.GLOBAL]: ISSUE_DISPLAY_FILTERS_BY_PAGE.workspace_issues,
+  [EIssuesStoreType.PROFILE]: ISSUE_DISPLAY_FILTERS_BY_PAGE.profile_issues,
+  [EIssuesStoreType.ARCHIVED]: ISSUE_DISPLAY_FILTERS_BY_PAGE.archived_issues,
 };
 
 export const SUB_WORK_ITEM_AVAILABLE_FILTERS_FOR_WORK_ITEM_PAGE: (keyof IIssueFilterOptions)[] = [

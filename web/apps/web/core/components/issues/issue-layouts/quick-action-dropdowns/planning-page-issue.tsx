@@ -8,12 +8,12 @@ import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useRemovalFromViewRequest } from "../command-host";
 import type { IQuickActionProps } from "../list/list-view-types";
 import { PLANNING_PAGE_LAYOUTS } from "../planning-page-layouts";
-import { WorkItemQuickActions } from "./project-issue";
+import { ProjectIssueQuickActions } from "./project-issue";
 
-/** The page's store type and its domain's row: a cycle's or a module's page lists the rows whose actions these are. */
+/** The page's domain's row: a cycle's or a module's page lists the rows whose actions these are. */
 function planningPageOf(storeType: EIssuesStoreType) {
   if (!isPlanningPageStoreType(storeType)) throw new Error(`No cycle's or module's page lists ${storeType} rows`);
-  return { storeType, ...PLANNING_PAGE_LAYOUTS[storeType] };
+  return PLANNING_PAGE_LAYOUTS[storeType];
 }
 
 /**
@@ -31,7 +31,7 @@ export const PlanningPageIssueQuickActions = observer(function PlanningPageIssue
   // router
   const { workspaceSlug } = useParams();
   // hooks
-  const { storeType, useListState, remove } = planningPageOf(useIssueStoreType());
+  const { useListState, remove } = planningPageOf(useIssueStoreType());
   const { canWriteIssue } = useUserPermissions();
   const { joinable } = useListState();
   const requestRemoval = useRemovalFromViewRequest();
@@ -45,5 +45,5 @@ export const PlanningPageIssueQuickActions = observer(function PlanningPageIssue
         }
       : undefined;
 
-  return <WorkItemQuickActions {...props} storeType={storeType} removeFromView={removeFromView} />;
+  return <ProjectIssueQuickActions {...props} removeFromView={removeFromView} />;
 });

@@ -9,7 +9,6 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { useUserPermissions } from "@/hooks/store/user";
-import { EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { errorMessageKey } from "@/lib/error-messages";
 // nerve imports
@@ -23,9 +22,10 @@ import { IssuePeekOverview } from "@/components/issues/peek-overview";
 import { WorkspaceLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/workspace-level";
 import { FiltersRow } from "@/components/rich-filters/filters-row";
 // hooks
+import { mayReadList } from "@/hooks/list-pages";
 import { useIssues } from "@/hooks/store/use-issues";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
-import { useLocalIssueFilterUpdate } from "@/hooks/use-local-issue-filter-update";
+import { useListPreferences } from "@/hooks/use-list-preferences";
 import { useWorkspaceLabelCatalog } from "@/hooks/use-workspace-label-catalog";
 
 type Props = {
@@ -37,16 +37,14 @@ export const ProfileIssuesPage = observer(function ProfileIssuesPage(props: Prop
   const { workspaceSlug, userId } = useParams();
   // store hooks
   const {
-    issuesFilter: { getIssueFilters, fetchFilters, updateFilterExpression },
+    issuesFilter: { getIssueFilters, fetchFilters },
   } = useIssues(EIssuesStoreType.PROFILE);
   const issueFilters = workspaceSlug && userId ? getIssueFilters(userId, workspaceSlug) : undefined;
-  const follow = useLocalIssueFilterUpdate(workspaceSlug ?? "", undefined, userId ?? "", true);
+  const { updateFilterExpression } = useListPreferences(EIssuesStoreType.PROFILE);
   // derived values
   const activeLayout = issueFilters?.displayFilters?.layout || undefined;
 
-  const permission = useUserPermissions();
-  const role = workspaceSlug ? permission.getWorkspaceRoleByWorkspaceSlug(workspaceSlug) : undefined;
-  const allowed = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
+  const allowed = mayReadList(EIssuesStoreType.PROFILE, useUserPermissions(), { workspaceSlug, userId });
   const { t } = useTranslation();
   const { error } = useSessionSWR(allowed ? ["PROFILE_ISSUE_FILTERS", workspaceSlug, userId] : null, (slug, user) =>
     fetchFilters(slug, user)
@@ -65,9 +63,7 @@ export const ProfileIssuesPage = observer(function ProfileIssuesPage(props: Prop
         entityType={EIssuesStoreType.PROFILE}
         filtersToShowByLayout={ISSUE_DISPLAY_FILTERS_BY_PAGE.profile_issues.filters}
         initialWorkItemFilters={issueFilters}
-        updateFilters={(expression) => {
-          void follow(() => updateFilterExpression(workspaceSlug, userId, expression));
-        }}
+        updateFilters={updateFilterExpression}
         workspaceSlug={workspaceSlug}
       >
         {({ filter: profileWorkItemsFilter }) => (

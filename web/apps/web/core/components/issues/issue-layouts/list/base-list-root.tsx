@@ -150,12 +150,12 @@ export const BaseListRoot = observer(function BaseListRoot(props: IBaseListRoot)
   const handleCollapsedGroups = useCallback(
     (value: string) => {
       if (workspaceSlug) {
-        updateFilters(projectId ?? "", EIssueFilterType.KANBAN_FILTERS, {
+        updateFilters(EIssueFilterType.KANBAN_FILTERS, {
           group_by: xor(localFilters?.kanbanFilters?.group_by, [value]),
         } as TIssueKanbanFilters);
       }
     },
-    [workspaceSlug, localFilters?.kanbanFilters, projectId, updateFilters]
+    [workspaceSlug, localFilters?.kanbanFilters, updateFilters]
   );
 
   return (

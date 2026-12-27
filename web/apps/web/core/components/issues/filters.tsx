@@ -8,17 +8,16 @@ import { observer } from "mobx-react";
 import { PreferencesOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
-import { EIssueLayoutTypes } from "@nerve/types";
+import { EIssueLayoutTypes, type TListPageType } from "@nerve/types";
 // local imports
 import { WorkItemFiltersToggle } from "../work-item-filters/filters-toggle";
 import { FiltersDropdown } from "@/components/common/filter-menu";
 import { DisplayFiltersSelection, LayoutSelection, MobileLayoutSelection } from "./issue-layouts/filters";
-import type { PageDisplayStoreType } from "./use-page-display";
 import { usePageDisplay } from "./use-page-display";
 
 type Props = {
   /** The list page whose own preferences these controls show and change: the project's, a cycle's or a module's. */
-  storeType: PageDisplayStoreType;
+  storeType: TListPageType;
   /** The page's id, as the route gives it: the project's, the cycle's or the module's. */
   entityId: string;
   /**

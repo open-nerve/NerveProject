@@ -176,7 +176,7 @@ it("cycle actions list, create and keep preferences for the route's cycle, never
       progress()[0]!.answer(json(200, progressOf(next)));
       // The change is followed as the project page's (T8): the store's list being the cycle left's, not the page's,
       // the route cycle's list is read again with the pages it has.
-      const kept = actions.updateFilters("A", EIssueFilterType.KANBAN_FILTERS, {
+      const kept = actions.updateFilters(EIssueFilterType.KANBAN_FILTERS, {
         group_by: ["done"],
         sub_group_by: [],
       });
@@ -279,7 +279,7 @@ it.each(["restore", "delete", "collapse"] as const)(
         fixture.params = { workspaceSlug: "other", projectId: "B" };
         await render();
         if (operation === "collapse") {
-          await actions.updateFilters("B", EIssueFilterType.KANBAN_FILTERS, { group_by: ["done"], sub_group_by: [] });
+          await actions.updateFilters(EIssueFilterType.KANBAN_FILTERS, { group_by: ["done"], sub_group_by: [] });
           expect(filters.getIssueFilters("B", "other")?.kanbanFilters?.group_by).toEqual(["done"]);
           expect(JSON.stringify(filters.getIssueFilters("A", "ws"))).toBe(oldFilters);
           expect(tab.nerve.calls).toEqual([]);

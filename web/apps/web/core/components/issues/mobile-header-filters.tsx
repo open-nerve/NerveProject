@@ -8,16 +8,15 @@ import { observer } from "mobx-react";
 import { ChevronDownOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
-import { EIssueLayoutTypes } from "@nerve/types";
+import { EIssueLayoutTypes, type TListPageType } from "@nerve/types";
 // local imports
 import { FiltersDropdown } from "@/components/common/filter-menu";
 import { DisplayFiltersSelection, MobileLayoutSelection } from "./issue-layouts/filters";
-import type { PageDisplayStoreType } from "./use-page-display";
 import { usePageDisplay } from "./use-page-display";
 
 type Props = {
   /** The list page whose own preferences the row shows and changes: the project's, a cycle's or a module's. */
-  storeType: PageDisplayStoreType;
+  storeType: TListPageType;
   /** The page's id, as the route gives it: the project's, the cycle's or the module's. */
   entityId: string;
   /** Stops the layouts and the display (a view's page's Update view out, P6a spec 2.7, R29); off unless given. */

@@ -123,7 +123,7 @@ it("changes the route page's display whatever id its caller names, and reads the
   // the spreadsheet names the route's project, none on a workspace's route
   const again = await requestedIssue(
     tab.nerve,
-    () => actions!.updateFilters("", EIssueFilterType.DISPLAY_FILTERS, { order_by: "priority" }),
+    () => actions!.updateFilters(EIssueFilterType.DISPLAY_FILTERS, { order_by: "priority" }),
     LIST
   );
   expect(again.call.query).toMatchObject({ order_by: "priority", assignee_id: "me" });

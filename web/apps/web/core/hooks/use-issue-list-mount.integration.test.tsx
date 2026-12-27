@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { EIssuesStoreType } from "@nerve/types";
+import { EIssuesStoreType, type TListPageType } from "@nerve/types";
 import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -35,7 +35,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 type Tab = Awaited<ReturnType<typeof issueStoreTab>>;
-function Layout({ tab, type }: { tab: Tab; type: EIssuesStoreType }) {
+function Layout({ tab, type }: { tab: Tab; type: TListPageType }) {
   const selectIssues: IssueActions["selectIssues"] = (options) =>
     type === EIssuesStoreType.PROFILE
       ? tab.app.issue.profileIssues.selectIssues("ws", { userID: "actor", view: "assigned" }, options)

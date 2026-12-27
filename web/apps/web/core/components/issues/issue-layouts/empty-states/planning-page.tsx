@@ -91,7 +91,7 @@ export const PlanningPageEmptyState = observer(function PlanningPageEmptyState(p
                     onClick: () => {
                       if (!requestAddExisting)
                         throw new Error("Adding existing work items requires an IssueListCommandHost");
-                      requestAddExisting({ storeType });
+                      requestAddExisting({});
                     },
                     variant: "secondary",
                   },

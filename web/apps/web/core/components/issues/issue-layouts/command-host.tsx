@@ -6,9 +6,11 @@ import { useLocation, useParams } from "react-router";
 import type { Issue } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
-import { EIssuesStoreType } from "@nerve/types";
+import { EIssuesStoreType, type TListPageType } from "@nerve/types";
+import { LIST_PAGES, listPageOf } from "@/hooks/list-pages";
 import { isPlanningPageStoreType } from "@/hooks/planning-page-domains";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { copyName } from "@/lib/copy-name";
@@ -23,25 +25,9 @@ type RequestConfirmation = (issue: Issue, submit: () => Promise<void>) => void;
 type RequestCommand = (issue: Issue, submit: () => Promise<void>) => Promise<void>;
 /** A removal from the page's cycle or module, with what the page says once nerve confirms it (an i18n key). */
 type RequestRemoval = (issue: Issue, submit: () => Promise<void>, success: string) => Promise<void>;
-/**
- * The pages whose list a dialog the host holds writes through: a row's edit and copy, the project's, a cycle's (re-66
- * L4), a module's (P6b spec 2.7) or a project's view's (P6a spec 2.5); a group's new work item, each page whose groups
- * offer one (its store's viewFlags.enableIssueCreation): those and a person's page (P7a spec 2.7, re-72 F4).
- */
-const DIALOG_STORES = [
-  EIssuesStoreType.PROJECT,
-  EIssuesStoreType.CYCLE,
-  EIssuesStoreType.MODULE,
-  EIssuesStoreType.PROJECT_VIEW,
-  EIssuesStoreType.PROFILE,
-] as const;
-type DialogStore = (typeof DIALOG_STORES)[number];
-/** Whether the page of the store type is one whose list's dialogs the host holds. */
-export const isDialogStore = (type: EIssuesStoreType): type is DialogStore =>
-  (DIALOG_STORES as readonly EIssuesStoreType[]).includes(type);
-type RequestDialog = (kind: "edit" | "copy", issue: Issue, storeType: DialogStore) => void;
+type RequestDialog = (kind: "edit" | "copy", issue: Issue) => void;
 /** A group's new work item, with what the group gives it (its payload). */
-type RequestCreate = (data: IssueFormData, storeType: DialogStore) => void;
+type RequestCreate = (data: IssueFormData) => void;
 /** Existing work items of the route's project, added to the page as the entry asks. */
 type RequestAddExisting = (request: AddExistingRequest) => void;
 const CommandsContext = createContext<
@@ -110,6 +96,8 @@ export const copyOf = (issue: Issue, t: ReturnType<typeof useTranslation>["t"]):
 export const IssueListCommandHost = observer(function IssueListCommandHost({ children }: { children: ReactNode }) {
   const { rootIssueStore: root } = useIssueDetail();
   const { workspaceSlug, projectId } = useParams();
+  // the page whose list the dialogs of its groups write through
+  const storeType = listPageOf(useIssueStoreType());
   const location = useLocation();
   const runCommand = useDetailCommand(workspaceSlug ?? "", projectId, location.key);
   const { t } = useTranslation();
@@ -125,7 +113,8 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
     owner: typeof owner;
     data: IssueFormData;
     sourceIssueId: string | undefined;
-    storeType: DialogStore;
+    /** The page it writes through. */
+    storeType: TListPageType;
     /** The projects of the permission that holds it: its work item's; or a new one's (requestCreate). */
     projects: string[];
     permission: string;
@@ -138,7 +127,7 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
   }>();
   // the actions that add existing work items, the host's: a batch goes on, and the page follows it (its progress read
   // again once), after its dialog is closed (P6b T10: a follow-up hangs on what lives as long as the page)
-  const addIssuesToView = useIssuesActions(adding?.request.storeType)?.addIssuesToView;
+  const { addIssuesToView } = useIssuesActions(storeType);
   const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug ?? "");
   const permission = workspace && root.permissionReads.identity(workspace.id, projectId ? [projectId] : [], true);
   const requestConfirmation = useCallback(
@@ -155,21 +144,22 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
     [root, workspace, owner]
   );
   const requestDialog = useCallback<RequestDialog>(
-    (kind, issue, storeType) => {
+    (kind, issue) => {
       if (!root.active || !workspace || issue.workspace_id !== workspace.id) return;
       setDialog({
         owner,
         data: kind === "edit" ? issue : copyOf(issue, t),
         sourceIssueId: kind === "copy" ? issue.id : undefined,
-        storeType,
+        // a row of a page of many projects is written as its own project's page writes it
+        storeType: LIST_PAGES[storeType].opens.by === "project" ? storeType : EIssuesStoreType.PROJECT,
         projects: [issue.project_id],
         permission: root.permissionReads.identity(workspace.id, [issue.project_id], true),
       });
     },
-    [root, workspace, owner, t]
+    [root, workspace, owner, storeType, t]
   );
   const requestCreate = useCallback<RequestCreate>(
-    (data, storeType) => {
+    (data) => {
       if (!root.active || !workspace) return;
       // the group's project when grouped by project, else the route's; on a page of no project (a person's), none:
       // the caller's workspace and its projects hold it
@@ -184,7 +174,7 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
         permission: root.permissionReads.identity(workspace.id, projects, true),
       });
     },
-    [root, workspace, owner, projectId]
+    [root, workspace, owner, projectId, storeType]
   );
   const requestAddExisting = useCallback<RequestAddExisting>(
     (addition) => {
@@ -292,6 +282,7 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
       )}
       {adding && holds(adding, adding.projects) && addIssuesToView && (
         <AddExistingDialog
+          storeType={storeType}
           request={adding.request}
           submit={(ids) => addIssuesToView(ids, adding.request.extra)}
           onClose={() => setAdding(undefined)}

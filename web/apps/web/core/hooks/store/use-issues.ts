@@ -79,6 +79,10 @@ const stores: { [T in EIssuesStoreType]: (issue: IIssueRootStore) => TStoreIssue
   [EIssuesStoreType.DEFAULT]: (issue) => ({ issues: issue.projectIssues, issuesFilter: issue.projectIssuesFilter }),
 };
 
+/** The stores of a list of that kind, of the tab's issue stores. */
+export const issueStoresOf = <T extends EIssuesStoreType>(issue: IIssueRootStore, storeType: T): TStoreIssues[T] =>
+  stores[storeType](issue);
+
 /**
  * The stores of a list of that kind. They say which work items it has, not what these are: whoever shows a work item
  * reads that one by its id (useIssueDetail), and is drawn again as it changes, not as any other does.
@@ -86,5 +90,5 @@ const stores: { [T in EIssuesStoreType]: (issue: IIssueRootStore) => TStoreIssue
 export const useIssues = <T extends EIssuesStoreType>(storeType: T): TStoreIssues[T] => {
   const context = useContext(StoreContext);
   if (context === undefined) throw new Error("useIssues must be used within StoreProvider");
-  return stores[storeType](context.issue);
+  return issueStoresOf(context.issue, storeType);
 };

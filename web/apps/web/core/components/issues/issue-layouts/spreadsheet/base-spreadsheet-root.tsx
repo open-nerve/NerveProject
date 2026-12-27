@@ -97,11 +97,11 @@ export const BaseSpreadsheetRoot = observer(function BaseSpreadsheetRoot(props: 
 
   const handleDisplayFiltersUpdate = useCallback(
     (updatedDisplayFilter: Partial<IIssueDisplayFilterOptions>) => {
-      void updateFilters(projectId ?? "", EIssueFilterType.DISPLAY_FILTERS, {
+      void updateFilters(EIssueFilterType.DISPLAY_FILTERS, {
         ...updatedDisplayFilter,
       }).catch(() => {});
     },
-    [projectId, updateFilters]
+    [updateFilters]
   );
 
   const renderQuickActions: TRenderQuickActions = useCallback(

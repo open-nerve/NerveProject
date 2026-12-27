@@ -11,7 +11,6 @@ import type {
   TIssueOrderByOptions,
   IIssueDisplayProperties,
   IIssueFilterOptions,
-  EIssuesStoreType,
 } from "@nerve/types";
 
 export type TIssuePriorities = "urgent" | "high" | "medium" | "low" | "none";
@@ -34,14 +33,6 @@ export const DRAG_ALLOWED_GROUPS: TIssueGroupByOptions[] = [
   "cycle",
   "module",
 ];
-
-export type TCreateModalStoreTypes =
-  | EIssuesStoreType.PROJECT
-  | EIssuesStoreType.PROFILE
-  | EIssuesStoreType.CYCLE
-  | EIssuesStoreType.MODULE
-  | EIssuesStoreType.PROJECT_VIEW
-  | EIssuesStoreType.GLOBAL;
 
 export const ISSUE_GROUP_BY_OPTIONS: {
   key: TIssueGroupByOptions;

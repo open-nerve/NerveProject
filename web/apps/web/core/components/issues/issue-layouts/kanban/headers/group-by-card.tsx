@@ -14,11 +14,10 @@ import { AddOutline, ArrowCollapseOutline, FullScreenOutline } from "@makeplane/
 import { useTranslation } from "@nerve/i18n";
 import type { GroupJoinRefusal, TIssueKanbanFilters, TIssueGroupByOptions } from "@nerve/types";
 // components
-import { isDialogStore, useCreateDialogRequest } from "@/components/issues/issue-layouts/command-host";
+import { useCreateDialogRequest } from "@/components/issues/issue-layouts/command-host";
 import { GroupAddExisting } from "@/components/issues/issue-layouts/group-add-existing";
 import { useGroupName } from "@/components/issues/issue-layouts/group-columns";
 // hooks
-import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 
 interface IHeaderGroupByCard {
   sub_group_by: TIssueGroupByOptions | undefined;
@@ -53,7 +52,6 @@ export const HeaderGroupByCard = observer(function HeaderGroupByCard(props: IHea
   } = props;
   const verticalAlignPosition = sub_group_by ? false : collapsedGroups?.group_by.includes(column_id);
   // hooks
-  const storeType = useIssueStoreType();
   const requestCreate = useCreateDialogRequest();
   const { t } = useTranslation();
   const { label, caption } = useGroupName(title, archived);
@@ -107,9 +105,8 @@ export const HeaderGroupByCard = observer(function HeaderGroupByCard(props: IHea
           onClick={() => {
             // the layout's command host holds the dialog: the column goes with its last work item, whoever takes
             // that off the list (P7a spec 2.7, R16)
-            if (!requestCreate || !isDialogStore(storeType))
-              throw new Error("A group's new work item requires an IssueListCommandHost");
-            requestCreate(issuePayload, storeType);
+            if (!requestCreate) throw new Error("A group's new work item requires an IssueListCommandHost");
+            requestCreate(issuePayload);
           }}
         >
           <AddOutline width={14} />

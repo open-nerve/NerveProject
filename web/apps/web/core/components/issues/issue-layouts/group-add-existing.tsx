@@ -41,7 +41,7 @@ const PlanningGroupAddExisting = observer(function PlanningGroupAddExisting(
       className={className}
       onClick={() => {
         if (!requestAddExisting) throw new Error("Adding existing work items requires an IssueListCommandHost");
-        requestAddExisting({ storeType });
+        requestAddExisting({});
       }}
     >
       <ListPlus width={14} height={14} aria-hidden="true" />

@@ -1,8 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useCallback } from "react";
 import { observer } from "mobx-react";
 // nerve imports
-import type { TWorkItemFilterExpression } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
 // components
 import { WorkspaceLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/workspace-level";
@@ -11,7 +9,7 @@ import { FiltersRow } from "@/components/rich-filters/filters-row";
 import { useIssues } from "@/hooks/store/use-issues";
 import { useViews } from "@/hooks/store/use-views";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
-import { useGlobalPreferencesFollow } from "@/hooks/use-global-preferences-follow";
+import { useListPreferences } from "@/hooks/use-list-preferences";
 import { useWorkspaceLabelCatalog } from "@/hooks/use-workspace-label-catalog";
 // lib
 import { defaultViewOfPage, workspacePageId, workspacePageWords } from "@/lib/views/page-id";
@@ -44,15 +42,10 @@ export const WorkspaceViewLayoutRoot = observer(function WorkspaceViewLayoutRoot
   const { issuesFilter } = useIssues(EIssuesStoreType.GLOBAL);
   const { isUpdating } = useViews();
   // hooks
-  const follow = useGlobalPreferencesFollow();
+  const { updateFilterExpression } = useListPreferences(EIssuesStoreType.GLOBAL);
   useWorkspaceLabelCatalog(workspaceSlug, true);
   // derived values
   const page = workspacePageId(workspaceSlug, globalViewId);
-  const updateFilters = useCallback(
-    (expression: TWorkItemFilterExpression) =>
-      void follow(workspaceSlug, page, () => issuesFilter.updateFilterExpression(workspaceSlug, page, expression)),
-    [follow, issuesFilter, workspaceSlug, page]
-  );
   const workItemFilters = issuesFilter.getIssueFilters(page);
   const busy = isUpdating(page);
 
@@ -65,7 +58,7 @@ export const WorkspaceViewLayoutRoot = observer(function WorkspaceViewLayoutRoot
         entityId={page}
         filtersToShowByLayout={workspacePageWords(globalViewId)}
         initialWorkItemFilters={workItemFilters}
-        updateFilters={updateFilters}
+        updateFilters={updateFilterExpression}
         workspaceSlug={workspaceSlug}
         enableSaveView
         enableUpdateView={defaultViewOfPage(page) === undefined}
