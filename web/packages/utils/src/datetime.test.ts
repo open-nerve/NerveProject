@@ -14,6 +14,7 @@ import {
   renderLongDate,
   renderMonth,
   renderMonthName,
+  renderMonthStart,
   renderWeekdayName,
 } from "./datetime";
 
@@ -132,6 +133,13 @@ describe("a date in the page's language", () => {
     expect(formatMonthRange(day("2026-12-06"), day("2026-12-12"), language)).toBe(month);
     expect(formatMonthRange(day("2026-11-29"), day("2026-12-05"), language)).toBe(year);
     expect(formatMonthRange(day("2026-12-27"), day("2027-01-02"), language)).toBe(apart);
+  });
+
+  it.each([
+    ["en", "Dec 1"],
+    ["zh-CN", "12月1日"],
+  ])("marks the first day of a month in %s", (language, said) => {
+    expect(renderMonthStart(day("2026-12-01"), language)).toBe(said);
   });
 
   it.each([

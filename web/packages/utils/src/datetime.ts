@@ -15,8 +15,8 @@ import { zhCN } from "date-fns/locale/zh-CN";
 type RangeFormat = readonly [first: string, last: string];
 
 /**
- * How a language writes dates, in date-fns's tokens: a day, with its year, as a heading and without its year, and a
- * month; and the ranges of two days and of two months, by what the two share, which is said once.
+ * How a language writes dates, in date-fns's tokens: a day, with its year, as a heading and without its year; a month,
+ * and its first day; and the ranges of two days and of two months, by what the two share, which is said once.
  */
 interface Writing {
   readonly locale: typeof enUS;
@@ -24,6 +24,7 @@ interface Writing {
   readonly longDay: string;
   readonly dayOfYear: string;
   readonly month: string;
+  readonly monthStart: string;
   readonly days: { readonly sameMonth: RangeFormat; readonly sameYear: RangeFormat };
   readonly months: { readonly sameYear: RangeFormat; readonly apart: RangeFormat };
 }
@@ -34,6 +35,7 @@ const ENGLISH: Writing = {
   longDay: "d MMMM, yyyy",
   dayOfYear: "MMM dd",
   month: "MMMM yyyy",
+  monthStart: "MMM d",
   days: { sameMonth: ["MMM dd", "dd, yyyy"], sameYear: ["MMM dd", "MMM dd, yyyy"] },
   months: { sameYear: ["MMM", "MMM yyyy"], apart: ["MMM yyyy", "MMM yyyy"] },
 };
@@ -43,6 +45,7 @@ const CHINESE: Writing = {
   longDay: "yyyy年M月d日",
   dayOfYear: "M月d日",
   month: "yyyy年M月",
+  monthStart: "M月d日",
   days: { sameMonth: ["yyyy年M月d日", "d日"], sameYear: ["yyyy年M月d日", "M月d日"] },
   months: { sameYear: ["yyyy年M月", "M月"], apart: ["yyyy年M月", "yyyy年M月"] },
 };
@@ -78,6 +81,12 @@ export const renderLongDate = (date: Date, language: string): string => {
 export const renderMonth = (date: Date, language: string): string => {
   const writing = writingOf(language);
   return write(date, writing.month, writing);
+};
+
+/** The first day of a month as a calendar marks it, "Dec 1" or "12月1日". */
+export const renderMonthStart = (date: Date, language: string): string => {
+  const writing = writingOf(language);
+  return write(date, writing.monthStart, writing);
 };
 
 /** The short name of a month, 0 for January: "Jan" or "1月". */
