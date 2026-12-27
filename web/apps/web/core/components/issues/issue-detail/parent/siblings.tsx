@@ -28,10 +28,9 @@ export const IssueParentSiblings = observer(function IssueParentSiblings(props: 
   const { t } = useTranslation();
   // hooks
   const {
-    fetchSubIssues,
     rootIssueStore: root,
     issue: { getIssueById },
-    subIssues: { subIssuesByIssueId },
+    subIssues: { subIssuesByIssueId, fetchSubIssues },
   } = useIssueDetail();
 
   const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);

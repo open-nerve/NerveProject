@@ -55,7 +55,9 @@ export const WorkItemLevelModals = observer(function WorkItemLevelModals(props: 
     createWorkItemAllowedProjectIds,
   } = commands;
   // derived values
-  const { fetchSubIssues: fetchSubWorkItems } = useIssueDetail();
+  const {
+    subIssues: { fetchSubIssues: fetchSubWorkItems },
+  } = useIssueDetail();
 
   const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug ?? "");
   const identity = root.permissionReads.identity(workspace?.id, routerProjectId ? [routerProjectId] : [], true);

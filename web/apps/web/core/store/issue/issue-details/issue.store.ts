@@ -12,15 +12,13 @@ import type { IssueReadToken } from "../root.store";
 import { DetailResource, type DetailRead } from "./resource";
 import type { IIssueDetail } from "./root.store";
 
-export interface IIssueStoreActions {
+export interface IIssueStore {
   fetchIssue: (workspaceSlug: string, projectId: string, issueId: string) => Promise<IssueDetail | undefined>;
   /** Gives nerve's answer: the work item as it is stored now. */
   updateIssue: (workspaceSlug: string, projectId: string, issueId: string, change: IssueChange) => Promise<IssueDetail>;
   removeIssue: (workspaceSlug: string, projectId: string, issueId: string) => Promise<void>;
   archiveIssue: (workspaceSlug: string, projectId: string, issueId: string) => Promise<void>;
   fetchIssueWithIdentifier: (workspaceSlug: string, identifier: string) => Promise<IssueDetail | undefined>;
-}
-export interface IIssueStore extends IIssueStoreActions {
   getIssueById: (issueId: string) => Issue | IssueDetail | undefined;
   getIssueDetailById: (issueId: string) => IssueDetail | undefined;
   getIssueIdByIdentifier: (issueIdentifier: string) => string | undefined;
@@ -99,8 +97,8 @@ export class IssueStore implements IIssueStore {
     };
     try {
       await Promise.all([
-        run(() => detail.fetchReactions(workspaceSlug, projectId, id)),
-        run(() => detail.fetchLinks(workspaceSlug, projectId, id)),
+        run(() => detail.reaction.fetchReactions(workspaceSlug, projectId, id)),
+        run(() => detail.link.fetchLinks(workspaceSlug, projectId, id)),
         ...(issue.parent_id ? [run(() => this.fetchIssueCore(workspaceSlug, projectId, issue.parent_id!))] : []),
       ]);
       current();
@@ -161,8 +159,9 @@ export class IssueStore implements IIssueStore {
     this.root.assertPermitted(token, scope);
     return answer;
   };
-  removeIssue = (workspaceSlug: string, projectId: string, issueId: string) =>
-    this.root.projectIssues.removeIssue(workspaceSlug, projectId, issueId);
-  archiveIssue = (workspaceSlug: string, projectId: string, issueId: string) =>
-    this.root.projectIssues.archiveIssue(workspaceSlug, projectId, issueId);
+  removeIssue = async (workspaceSlug: string, projectId: string, issueId: string) =>
+    this.root.writes.deleteIssue(issueId, this.root.scope(workspaceSlug, projectId));
+  archiveIssue = async (workspaceSlug: string, projectId: string, issueId: string) => {
+    await this.root.writes.archiveIssue(issueId, this.root.scope(workspaceSlug, projectId));
+  };
 }

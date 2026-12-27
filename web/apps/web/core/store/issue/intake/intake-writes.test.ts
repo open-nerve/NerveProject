@@ -110,7 +110,7 @@ it("sends a content change of a work item held in an intake to its intake, confi
   const renamed = detailOf("x", { name: "renamed", priority: "high", updated_at: at(1) });
   const change = await sent(
     tab.nerve,
-    () => tab.root.issueDetail.updateIssue(acme.slug, "p-web", "i-x", { name: "renamed", priority: "high" }),
+    () => tab.root.issueDetail.issue.updateIssue(acme.slug, "p-web", "i-x", { name: "renamed", priority: "high" }),
     ["PATCH", INTAKE],
     json(200, renamed)
   );

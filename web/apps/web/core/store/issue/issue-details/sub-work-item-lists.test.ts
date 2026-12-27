@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getFilteredWorkItems } from "./base-issues-utils";
+import { getFilteredWorkItems } from "./sub-work-item-lists";
 import { issueOf } from "../fake-issues";
 afterEach(() => {
   vi.useRealTimers();

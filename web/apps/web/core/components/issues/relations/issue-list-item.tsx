@@ -48,8 +48,7 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
   // store hooks
   const {
     issue: { getIssueById },
-    removeRelation,
-    relation: { getProjectId },
+    relation: { getProjectId, removeRelation },
   } = useIssueDetail();
   const project = useProject();
   const { canDeleteIssue } = useUserPermissions();

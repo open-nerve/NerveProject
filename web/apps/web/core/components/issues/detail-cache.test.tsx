@@ -118,7 +118,7 @@ it("siblings already held are shown at once, while they are read again", async (
   };
   await act(async () => {
     await tab.app.issue.issues.refreshAuthoritative("parent");
-    await tab.app.issue.issueDetail.fetchSubIssues("ws", "A", "parent");
+    await tab.app.issue.issueDetail.subIssues.fetchSubIssues("ws", "A", "parent");
   });
   tab.nerve.respond = undefined;
   tab.nerve.calls.length = 0;

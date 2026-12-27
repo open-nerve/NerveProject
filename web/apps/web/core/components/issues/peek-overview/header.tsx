@@ -92,9 +92,7 @@ export const IssuePeekOverviewHeader = observer(function IssuePeekOverviewHeader
   const copyLink = useCopyLink();
   // store hooks
   const {
-    issue: { getIssueById },
-    removeIssue,
-    archiveIssue,
+    issue: { getIssueById, removeIssue, archiveIssue },
   } = useIssueDetail();
   const { isMobile } = usePlatformOS();
   const { getProjectIdentifierById } = useProject();

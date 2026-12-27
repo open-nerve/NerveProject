@@ -54,8 +54,8 @@ beforeEach(async () => {
   pending = heldChange<void>();
   notificationClose.mockReset();
   for (const id of ["old", "new"]) tab.app.issue.issues.acceptRead(issueDetailOf(id), tab.app.issue.captureRead());
-  vi.spyOn(tab.app.issue.issueDetail, "removeIssue").mockImplementation(() => pending.sent);
-  vi.spyOn(tab.app.issue.issueDetail, "archiveIssue").mockImplementation(() => pending.sent);
+  vi.spyOn(tab.app.issue.issueDetail.issue, "removeIssue").mockImplementation(() => pending.sent);
+  vi.spyOn(tab.app.issue.issueDetail.issue, "archiveIssue").mockImplementation(() => pending.sent);
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);

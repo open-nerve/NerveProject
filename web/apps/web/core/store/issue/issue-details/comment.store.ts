@@ -17,11 +17,6 @@ function merged(held: IssueComment[], answer: IssueComment[]): IssueComment[] {
   }
   return sorted([...rows.values()]);
 }
-export type IIssueCommentStore = IssueCommentStore;
-export type IIssueCommentStoreActions = Pick<
-  IssueCommentStore,
-  "fetchComments" | "createComment" | "updateComment" | "removeComment"
->;
 
 /** The comment is the sole owner of its embedded reactions; all commands share its issue's queue. */
 export class IssueCommentStore {
@@ -114,7 +109,7 @@ export class IssueCommentStore {
       { workspaceSlug: ws, projectID: project }
     );
   }
-  createComment = (
+  createComment = async (
     ws: string,
     project: string,
     id: string,
@@ -138,7 +133,7 @@ export class IssueCommentStore {
       true,
       onConfirmed
     );
-  updateComment = (
+  updateComment = async (
     ws: string,
     project: string,
     id: string,
@@ -160,7 +155,7 @@ export class IssueCommentStore {
       true,
       onConfirmed
     );
-  removeComment = (
+  removeComment = async (
     ws: string,
     project: string,
     id: string,

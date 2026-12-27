@@ -5,8 +5,6 @@ import { dropped, upserted } from "@/lib/reconciled";
 import type { IIssueDetail } from "./root.store";
 import { IssueResources } from "./resources";
 
-export type IIssueLinkStore = IssueLinkStore;
-export type IIssueLinkStoreActions = Pick<IssueLinkStore, "fetchLinks" | "createLink" | "updateLink" | "removeLink">;
 export class IssueLinkStore {
   private readonly resources: IssueResources<IssueLink[]>;
   constructor(readonly rootIssueDetailStore: IIssueDetail) {

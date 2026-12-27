@@ -7,7 +7,7 @@
 import type { Issue } from "@nerve/api-client";
 
 import type { State } from "@nerve/api-client";
-import { orderBy, isEmpty, indexOf, mapValues, set } from "lodash-es";
+import { orderBy, indexOf, mapValues, set } from "lodash-es";
 import { EIssueFilterType, FILTER_TO_ISSUE_MAP, ISSUE_PRIORITIES } from "@nerve/constants";
 import type {
   IIssueDisplayFilterOptions,
@@ -20,16 +20,10 @@ import type {
 import { checkDateCriteria, convertToISODateString, getDate, parseDateFilter } from "@nerve/utils";
 import { issueFieldForGroup } from "@/lib/issue-list/issue-filters";
 
-const getSortOrderToFilterEmptyValues = (key: string, object: any) => {
-  const value = object?.[key];
+/** The rows without a value of the field below those that have one, whichever way these go. */
+const withValueFirst = (field: "start_date") => (item: Issue) => (item[field] ? 0 : 1);
 
-  if (typeof value !== "number" && isEmpty(value)) return 1;
-
-  return 0;
-};
-
-// get IssueIds from Issue data List
-const getIssueIds = (issues: Issue[]) => issues.map((issue) => issue?.id);
+const getIssueIds = (issues: Issue[]) => issues.map((issue) => issue.id);
 
 /**
  * Checks if an issue meets the date filter criteria
@@ -51,11 +45,8 @@ const checkIssueDateFilter = (
   // Issue should match all the date filters (AND operation)
   return dateFilters.every((filterValue) => {
     const parsed = parseDateFilter(filterValue);
-    if (!parsed?.date || !parsed?.type) {
-      // ignore invalid filter instead of failing the whole evaluation
-      console.warn(`[filters] Ignoring unparsable date filter "${filterValue}"`);
-      return true;
-    }
+    // a filter that says no day leaves nothing out
+    if (!parsed?.date || !parsed?.type) return true;
     return checkDateCriteria(getDate(issueDate) ?? null, parsed.date, parsed.type);
   });
 };
@@ -97,7 +88,7 @@ export const getFilteredWorkItems = (
       const issueValue = workItem[issueKey];
       // Handle array-based properties vs single value properties
       if (Array.isArray(issueValue)) {
-        return filterValues!.some((filterValue: any) => issueValue.includes(filterValue));
+        return issueValue.some((value) => (filterValues as string[]).includes(value));
       } else {
         return filterValues!.includes(issueValue as string);
       }
@@ -120,13 +111,7 @@ const getOrderedWorkItems = (workItems: Issue[], orderByKey: TIssueOrderByOption
       return getIssueIds(orderBy(workItems, (item) => convertToISODateString(item["created_at"]), ["desc"]));
 
     case "-start_date":
-      return getIssueIds(
-        orderBy(
-          workItems,
-          [getSortOrderToFilterEmptyValues.bind(null, "start_date"), "start_date"], //preferring sorting based on empty values to always keep the empty values below
-          ["asc", "desc"]
-        )
-      );
+      return getIssueIds(orderBy(workItems, [withValueFirst("start_date"), "start_date"], ["asc", "desc"]));
 
     case "-priority": {
       const sortArray = ISSUE_PRIORITIES.map((i) => i.key);
@@ -182,29 +167,16 @@ export const updateSubWorkItemFilters = (
   filters: IIssueDisplayFilterOptions | IIssueDisplayProperties | IIssueFilterOptions,
   workItemId: string
 ) => {
-  const existingFilters = filtersMap[workItemId] ?? {};
-  const _filters = {
-    filters: existingFilters.filters,
-    displayFilters: existingFilters.displayFilters,
-    displayProperties: existingFilters.displayProperties,
-  };
-
+  const held = filtersMap[workItemId] ?? {};
   switch (filterType) {
-    case EIssueFilterType.FILTERS: {
-      const updatedFilters = filters as IIssueFilterOptions;
-      _filters.filters = { ..._filters.filters, ...updatedFilters };
-      set(filtersMap, [workItemId, "filters"], { ..._filters.filters, ...updatedFilters });
+    case EIssueFilterType.FILTERS:
+      set(filtersMap, [workItemId, "filters"], { ...held.filters, ...filters });
       break;
-    }
-    case EIssueFilterType.DISPLAY_FILTERS: {
-      set(filtersMap, [workItemId, "displayFilters"], { ..._filters.displayFilters, ...filters });
+    case EIssueFilterType.DISPLAY_FILTERS:
+      set(filtersMap, [workItemId, "displayFilters"], { ...held.displayFilters, ...filters });
       break;
-    }
     case EIssueFilterType.DISPLAY_PROPERTIES:
-      set(filtersMap, [workItemId, "displayProperties"], {
-        ..._filters.displayProperties,
-        ...filters,
-      });
+      set(filtersMap, [workItemId, "displayProperties"], { ...held.displayProperties, ...filters });
       break;
   }
 };

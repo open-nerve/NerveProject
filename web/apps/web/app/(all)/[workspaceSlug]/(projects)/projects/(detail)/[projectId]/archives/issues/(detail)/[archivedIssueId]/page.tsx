@@ -30,9 +30,8 @@ function ArchivedIssueDetailsPage({ params }: Pick<Route.ComponentProps, "params
   // hooks
   const { t } = useTranslation();
   const {
-    fetchIssue,
     rootIssueStore: root,
-    issue: { getIssueById },
+    issue: { getIssueById, fetchIssue },
   } = useIssueDetail();
 
   const { getProjectById } = useProject();

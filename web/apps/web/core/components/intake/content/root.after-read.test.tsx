@@ -111,7 +111,9 @@ describe("the detail region once its read has answered", () => {
   it("clears the selection (replace) and says why once a change refused as gone from the intake reads it out of it", async () => {
     await opened([x, y], detailOf("x"));
     const app = page.tab.app.issue;
-    const renamed = app.issueDetail.updateIssue("acme", "p-web", "i-x", { name: "renamed" }).catch((error) => error);
+    const renamed = app.issueDetail.issue
+      .updateIssue("acme", "p-web", "i-x", { name: "renamed" })
+      .catch((error) => error);
     await answer(callTo("PATCH", INTAKE), problem(404, "issue.intake_not_found"));
     await answer(callTo("GET", ISSUE), json(200, detailOf("x", { intake: null })));
     expect(await renamed).toMatchObject({ problem: { code: "issue.intake_not_found" } });

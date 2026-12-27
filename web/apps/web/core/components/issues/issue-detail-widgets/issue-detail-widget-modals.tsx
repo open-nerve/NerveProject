@@ -28,7 +28,9 @@ type Props = {
 export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals(props: Props) {
   const { workspaceSlug, projectId, issueId } = props;
   // store hooks
-  const { createRelation } = useIssueDetail();
+  const {
+    relation: { createRelation },
+  } = useIssueDetail();
   const {
     relationKey,
     subIssueDialog,

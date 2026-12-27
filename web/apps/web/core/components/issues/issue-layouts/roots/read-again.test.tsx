@@ -332,7 +332,7 @@ it.each(["list", "grouped list", "table"])(
     const withChild = page();
     expect([withChild.includes("Its child"), withChild.includes("common.loading")]).toEqual([true, false]);
     // as a preview of the row has them read
-    void tab.app.issue.issueDetail.fetchSubIssues("ws", "A", parent.id);
+    void tab.app.issue.issueDetail.subIssues.fetchSubIssues("ws", "A", parent.id);
     const again = await request(2);
     expect(page()).toBe(withChild);
     await act(async () => again.answer(json(200, { data: [child] })));

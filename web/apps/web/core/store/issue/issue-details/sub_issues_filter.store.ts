@@ -15,7 +15,7 @@ import type {
   IIssueFilterOptions,
   ISubWorkItemFilters,
 } from "@nerve/types";
-import { getFilteredWorkItems, getGroupedWorkItemIds, updateSubWorkItemFilters } from "../helpers/base-issues-utils";
+import { getFilteredWorkItems, getGroupedWorkItemIds, updateSubWorkItemFilters } from "./sub-work-item-lists";
 import type { IssueSubIssuesStore } from "./sub_issues.store";
 
 export class WorkItemSubIssueFiltersStore {

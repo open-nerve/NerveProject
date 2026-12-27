@@ -5,11 +5,6 @@ import { upserted } from "@/lib/reconciled";
 import type { IIssueDetail } from "./root.store";
 import { IssueResources } from "./resources";
 
-export type IIssueReactionStore = IssueReactionStore;
-export type IIssueReactionStoreActions = Pick<
-  IssueReactionStore,
-  "fetchReactions" | "createReaction" | "removeReaction"
->;
 export class IssueReactionStore {
   private readonly resources: IssueResources<IssueReaction[]>;
   constructor(readonly rootIssueDetailStore: IIssueDetail) {
@@ -73,7 +68,7 @@ export class IssueReactionStore {
       { workspaceSlug: ws, projectID: project }
     );
   }
-  createReaction = (ws: string, project: string, id: string, reaction: string): Promise<IssueReaction> =>
+  createReaction = async (ws: string, project: string, id: string, reaction: string): Promise<IssueReaction> =>
     this.write(
       ws,
       project,
@@ -86,7 +81,7 @@ export class IssueReactionStore {
         return upserted(answer)(held);
       }
     );
-  removeReaction = (ws: string, project: string, id: string, reaction: string): Promise<void> => {
+  removeReaction = async (ws: string, project: string, id: string, reaction: string): Promise<void> => {
     const actorId = this.root.currentUserId;
     if (!actorId) return Promise.reject(new SessionChangedError());
     return this.write(

@@ -51,9 +51,7 @@ export const IssueDetailQuickActions = observer(function IssueDetailQuickActions
   const { isMobile } = usePlatformOS();
   const { getProjectIdentifierById } = useProject();
   const {
-    issue: { getIssueById },
-    removeIssue,
-    archiveIssue,
+    issue: { getIssueById, removeIssue, archiveIssue },
   } = useIssueDetail();
   const {
     issues: { restoreIssue, removeIssue: removeArchivedIssue },

@@ -8,11 +8,6 @@ import type { IIssueDetail } from "./root.store";
 import { IssueResources } from "./resources";
 
 export type RelationRow = { relationId: string; type: IssueRelationType; targetId: string };
-export type IIssueRelationStore = IssueRelationStore;
-export type IIssueRelationStoreActions = Pick<
-  IssueRelationStore,
-  "fetchRelations" | "createRelation" | "removeRelation"
->;
 const rowsOf = (items: IssueRelation[]): RelationRow[] => [
   ...new Map(
     items.map((item) => [item.id, { relationId: item.id, type: item.relation_type, targetId: item.issue.id }])
@@ -119,7 +114,13 @@ export class IssueRelationStore {
       })
     );
   }
-  createRelation = (ws: string, project: string, id: string, type: IssueRelationType, ids: string[]): Promise<void> =>
+  createRelation = async (
+    ws: string,
+    project: string,
+    id: string,
+    type: IssueRelationType,
+    ids: string[]
+  ): Promise<void> =>
     this.root.writes.enqueueIssueChanges(
       [id, ...ids],
       async (answered) => {
@@ -166,7 +167,13 @@ export class IssueRelationStore {
       },
       { workspaceSlug: ws, projectID: project }
     );
-  removeRelation = (ws: string, project: string, id: string, type: IssueRelationType, target: string): Promise<void> =>
+  removeRelation = async (
+    ws: string,
+    project: string,
+    id: string,
+    type: IssueRelationType,
+    target: string
+  ): Promise<void> =>
     this.root.writes.enqueueIssueChanges(
       [id, target],
       async (answered) => {

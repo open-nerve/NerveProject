@@ -178,7 +178,7 @@ it("a confirmed deletion on the numbered route navigates even after its canonica
   await render(view());
   await act(async () => commands.toggleDeleteIssueModal(true));
   ui.remove.mockImplementation((project: string, id: string) =>
-    tab.app.issue.issueDetail.removeIssue("ws", project, id)
+    tab.app.issue.issueDetail.issue.removeIssue("ws", project, id)
   );
   tab.nerve.respond = (call) => call.answer(noContent());
   await act(async () => {
