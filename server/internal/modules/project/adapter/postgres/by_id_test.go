@@ -3,6 +3,9 @@ package postgresadapter_test
 import (
 	"context"
 	"errors"
+	"maps"
+	"reflect"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -58,6 +61,12 @@ func newFactsWorld(t *testing.T) factsWorld {
 			CycleView: true, IssueViewsView: true},
 		w.ops:   {ID: w.ops, WorkspaceID: w.beta, Identifier: "OPS", Archived: true, Timezone: "UTC", ModuleView: true, IntakeView: true},
 		w.plain: {ID: w.plain, WorkspaceID: w.acme, Identifier: "PLAIN", Timezone: "UTC"},
+	}
+	typ := reflect.TypeFor[app.ProjectFacts]()
+	for i := range typ.NumField() {
+		if !slices.ContainsFunc(slices.Collect(maps.Values(w.facts)), func(f app.ProjectFacts) bool { return !reflect.ValueOf(f).Field(i).IsZero() }) {
+			t.Fatalf("no project here has %s set: a statement that does not read it would not show", typ.Field(i).Name)
+		}
 	}
 	return w
 }

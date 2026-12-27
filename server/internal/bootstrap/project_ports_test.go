@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"uuid"
@@ -76,5 +77,28 @@ func TestNavigationProjectsConvertProjectsAnswers(t *testing.T) {
 	}
 	if want := []string{"find", "share", "find", "share"}; !slices.Equal(asked, want) {
 		t.Errorf("project was asked %q, want %q", asked, want)
+	}
+}
+
+// Every fact a module asks of a project is given to it: from a project whose
+// every fact is set, none of the module's own value is left unset. The values
+// are fewer facts than project's, so the compiler, which holds a conversion of
+// a whole type to both types' fields, does not see one that is left out here.
+func TestEachModuleIsGivenEveryFactItAsksFor(t *testing.T) {
+	t.Parallel()
+	facts := nonZero(t, reflect.TypeFor[project.ProjectFacts]()).Interface().(project.ProjectFacts)
+	asset, _, err := newIssueProjects(project.Provided{Projects: askedProjects(func(_ context.Context, _ string, ids []uuid.UUID) (map[uuid.UUID]project.ProjectFacts, error) {
+		return map[uuid.UUID]project.ProjectFacts{ids[0]: facts}, nil
+	})}).AssetProject(t.Context(), facts.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, given := range []any{issueProjectFacts(facts), planningProjectFacts(facts), navigationProjectFacts(facts), asset} {
+		v := reflect.ValueOf(given)
+		for i := range v.NumField() {
+			if v.Field(i).IsZero() {
+				t.Errorf("%s.%s is not set from the project's facts", v.Type(), v.Type().Field(i).Name)
+			}
+		}
 	}
 }
