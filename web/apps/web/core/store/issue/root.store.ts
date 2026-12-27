@@ -76,12 +76,6 @@ export class IssueRootStore {
   get workspaceSlug(): string | undefined {
     return this.rootStore.router.workspaceSlug;
   }
-  get projectId(): string | undefined {
-    return this.rootStore.router.projectId;
-  }
-  get userId(): string | undefined {
-    return this.rootStore.router.userId;
-  }
   get stateMap(): Record<string, State> | undefined {
     return this.rootStore.state?.stateMap;
   }
@@ -194,8 +188,6 @@ export class IssueRootStore {
       active: observable,
       currentUserId: computed,
       workspaceSlug: computed,
-      projectId: computed,
-      userId: computed,
       stateMap: computed,
       labelMap: computed,
       memberMap: computed,

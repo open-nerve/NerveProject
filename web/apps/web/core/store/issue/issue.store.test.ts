@@ -621,14 +621,26 @@ it("does not start an authoritative read while the known issue's project is unav
   if (tab.nerve.calls.length > before) tab.nerve.calls.at(-1)!.answer(problem(403, "forbidden"));
 });
 
-it("does not start an unknown authoritative read without a known visible project scope", async () => {
-  tab.app.router.setQuery({ workspaceSlug: "ws", projectId: "unknown" });
-  const before = tab.nerve.calls.length;
-  const read = track(tab.app.issue.issues.refreshAuthoritative("unknown"));
-  await vi.advanceTimersByTimeAsync(20);
-  expect.soft(tab.nerve.calls).toHaveLength(before);
-  expect.soft(read.settled).toBe(true);
-  if (tab.nerve.calls.length > before) tab.nerve.calls.at(-1)!.answer(problem(403, "forbidden"));
+it.each([
+  { page: "of no project", projectId: undefined },
+  { page: "of another project", projectId: "unknown" },
+])("reads a work item not held on a page $page, and has it only if its own project is the user's", async (one) => {
+  tab.app.router.setQuery({ workspaceSlug: "ws", projectId: one.projectId });
+  const { issues } = tab.app.issue;
+  for (const [id, project, isHis] of [
+    ["mine", "A", true],
+    ["theirs", "elsewhere", false],
+  ] as const) {
+    // oxlint-disable-next-line no-await-in-loop -- One after the other.
+    const read = await requestedIssue(tab.nerve, () => issues.refreshAuthoritative(id), [
+      "GET",
+      `/api/v0/issues/${id}`,
+    ]);
+    read.call.answer(json(200, issueDetailOf(id, project)));
+    // oxlint-disable-next-line no-await-in-loop
+    expect((await read.promise)?.id).toBe(isHis ? id : undefined);
+    expect(issues.getIssueById(id)?.id).toBe(isHis ? id : undefined);
+  }
 });
 
 it("a verification queued before observed permission ABA does not issue a duplicate after recovery", async () => {

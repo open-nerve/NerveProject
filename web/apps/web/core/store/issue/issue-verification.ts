@@ -207,16 +207,6 @@ export class IssueVerification {
     if (this.identity(id) !== identity) return undefined;
     const held = this.root.issues.held(id);
     if (held && !this.root.canSeeIssue(held)) return undefined;
-    if (!held) {
-      const { workspaceSlug, projectId } = this.root;
-      if (
-        !workspaceSlug ||
-        !projectId ||
-        this.root.rootStore.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId) ===
-          undefined
-      )
-        return undefined;
-    }
     const projects = held ? [held.project_id] : [];
     const token = this.root.captureRead();
     request.token = token;
