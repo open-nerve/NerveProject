@@ -349,6 +349,9 @@ func TestATriagePublishesAfterItsWrites(t *testing.T) {
 				}
 				_, err := w.uc.Execute(as(alice), w.id, tt.asked)
 				sharedtest.WantWrites(t, at, written...)
+				if last := at[max(0, len(at)-1):]; !slices.Equal(last, written[len(written)-1:]) {
+					t.Errorf("published after %q, want it straight after the last write", last)
+				}
 				if !errors.Is(err, w.events.fail) {
 					t.Errorf("Execute() = %v, want %v", err, w.events.fail)
 				}
