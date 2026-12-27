@@ -1,6 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { getSchema } from "@tiptap/core";
-import { DOMSerializer } from "@tiptap/pm/model";
 import type { DOMOutputSpec, Node as ProseMirrorNode } from "@tiptap/pm/model";
 // constants
 import { COLORS_LIST } from "@/constants/common";
@@ -19,6 +18,7 @@ import { taskName } from "@/extensions/task-list";
 import type { TCallbackMentionComponentProps } from "@/types";
 // local imports
 import { readStoredHTML } from "./stored-html";
+import { writeElement } from "./write-html";
 
 /** What an editor shows of a document, without an editor. */
 export type StillDrawing = {
@@ -90,12 +90,11 @@ let schema: ReturnType<typeof getSchema> | undefined;
 export const drawStill = (html: string, unavailable: string): StillDrawing => {
   schema ??= getSchema(CoreEditorExtensions(EMPTY_EDITOR));
   const drawing: Omit<StillDrawing, "content"> = { mentions: [], isPartial: false };
-  const serializer = new DOMSerializer(
-    { ...DOMSerializer.nodesFromSchema(schema), ...views(drawing, unavailable) },
-    DOMSerializer.marksFromSchema(schema)
+  const content = document.createDocumentFragment();
+  // The elements become the page's, which would ask for the image of an <img>: those are drawn as words above.
+  content.append(
+    ...writeElement(schema.nodeFromJSON(readStoredHTML(html, schema)), views(drawing, unavailable)).childNodes
   );
-  const doc = schema.nodeFromJSON(readStoredHTML(html, schema));
-  const content = serializer.serializeFragment(doc.content) as DocumentFragment;
   for (const task of content.querySelectorAll('li[data-type="taskItem"]'))
     task.querySelector("input")!.ariaLabel = taskName(task.textContent ?? "");
   // ProseMirror ends a line that nothing is seen in the end of with one, too: it would have no height.

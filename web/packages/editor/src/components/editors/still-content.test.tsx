@@ -95,6 +95,19 @@ it("names its tasks as an editor does", async () => {
   expect(names()).toEqual(still);
 });
 
+it("asks for no image, whose address may be anybody's", async () => {
+  const address = "https://elsewhere.example/seen.png";
+  const image = `<img src="${address}"><image-component src="${address}"></image-component>`;
+  await show(
+    `<p>first ${image}</p>${image}<table><tbody><tr><td>${image}</td></tr></tbody></table>` +
+      `<div data-block-type="callout-component" data-logo-in-use="emoji" data-emoji-url="${address}">${image}</div>` +
+      `<ul data-type="taskList"><li data-type="taskItem">${image}</li></ul><p><span data-type="emoji" data-name="x">${image}</span></p>`
+  );
+  expect(text()).toContain("first");
+  expect(host.innerHTML).not.toContain("elsewhere.example");
+  expect(host.querySelector("img,picture,video,source")).toBeNull();
+});
+
 it("has the text as it is now, where that changes before it is seen", async () => {
   await show("<p>first</p>");
   await show("<p>second</p>");
