@@ -255,18 +255,23 @@ it("renders the native comment with nullable edited time and the member-director
   );
 });
 
+const writes = () => binding.tab!.nerve.calls.filter((call) => call.method !== "GET");
+/** Reads the comments, for an edit of one of them; a new one needs none. */
+async function readForEdit(edit: boolean) {
+  if (!edit) return;
+  const read = await requestedIssue(
+    binding.tab!.nerve,
+    () => binding.tab!.app.issue.issueDetail.comment.fetchComments("ws", "A", "x"),
+    ["GET", "/api/v0/issues/x/comments"]
+  );
+  read.call.answer(json(200, { data: [comment], next_cursor: null }));
+  await read.promise;
+}
+
 for (const edit of [false, true]) {
   it(`imeAndEmptyDoNotSend for ${edit ? "edit" : "create"}, including the editor callback and form submit`, async () => {
-    if (edit) {
-      const read = await requestedIssue(
-        binding.tab!.nerve,
-        () => binding.tab!.app.issue.issueDetail.comment.fetchComments("ws", "A", "x"),
-        ["GET", "/api/v0/issues/x/comments"]
-      );
-      read.call.answer(json(200, { data: [comment], next_cursor: null }));
-      await read.promise;
-      binding.tab!.nerve.calls.length = 0;
-    }
+    await readForEdit(edit);
+    binding.tab!.nerve.calls.length = 0;
     await render("x", edit);
     await fill("<p>中文</p>");
     const input = container.querySelector("textarea")!;
@@ -293,15 +298,7 @@ for (const edit of [false, true]) {
     expect(binding.tab!.nerve.calls).toHaveLength(0);
   });
   it(`a ${edit ? "edit" : "create"} field refusal is visible and described before focus, retaining the input`, async () => {
-    if (edit) {
-      const read = await requestedIssue(
-        binding.tab!.nerve,
-        () => binding.tab!.app.issue.issueDetail.comment.fetchComments("ws", "A", "x"),
-        ["GET", "/api/v0/issues/x/comments"]
-      );
-      read.call.answer(json(200, { data: [comment], next_cursor: null }));
-      await read.promise;
-    }
+    await readForEdit(edit);
     await render("x", edit);
     await fill("<p>kept</p>");
     await enter();
@@ -326,6 +323,35 @@ for (const edit of [false, true]) {
     );
     expect(document.activeElement).toBe(invalid);
     expect(toasts).toHaveLength(0);
+  });
+  it(`a ${edit ? "edit" : "create"} is sent once, though asked for twice before the form is drawn busy`, async () => {
+    await readForEdit(edit);
+    await render("x", edit);
+    await fill("<p>once</p>");
+    await act(async () => {
+      for (const key of ["Enter", "Enter"])
+        container.querySelector("textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+    await act(async () => until(() => writes().length > 0, "the comment"));
+    // a second would wait for its turn, the first's answer
+    await act(async () => writes()[0]!.answer(json(edit ? 200 : 201, comment)));
+    await act(async () => vi.advanceTimersByTimeAsync(50));
+    expect(writes()).toHaveLength(1);
+  });
+  it(`a ${edit ? "edit" : "create"} whose image cannot be read is not sent, and says so`, async () => {
+    await readForEdit(edit);
+    await render("x", edit);
+    const image = "33333333-3333-4333-8333-333333333333";
+    const text = `<p>kept</p><image-component src="${image}"></image-component>`;
+    await fill(text);
+    await enter();
+    const reads = () => binding.tab!.nerve.calls.filter((call) => call.path.includes(image));
+    await act(async () => until(() => reads().length > 0, "the image's read"));
+    await act(async () => reads()[0]!.answer(problem(404, "asset.not_found")));
+    await act(async () => vi.advanceTimersByTimeAsync(50));
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe("content_files.image.unavailable");
+    expect(container.querySelector("textarea")?.value).toBe(text);
+    expect(writes()).toEqual([]);
   });
 }
 

@@ -12,14 +12,14 @@ import { useForm, Controller } from "react-hook-form";
 // nerve imports
 import type { EditorRefApi } from "@nerve/editor";
 import type { TCommentsOperations } from "@nerve/types";
-import { cn, isCommentEmpty, isComposing } from "@nerve/utils";
+import { cn, isComposing } from "@nerve/utils";
 // components
 import { LiteTextEditor } from "@/components/editor/lite-text";
 import { setValueAfterCommit } from "@/hooks/editor/set-value-after-commit";
 // hooks
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
-import { contentImageIDs, verifyEditorImages } from "@/hooks/editor/verify-images";
+import { contentImageIDs } from "@/hooks/editor/verify-images";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssueDetailInput } from "@/hooks/issue-detail/use-issue-detail-input";
 import { COMPOSER } from "@/hooks/issue-detail/detail-input-state";
@@ -28,14 +28,12 @@ import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useCommentView, useCommentPreparations } from "./use-comment-content";
 import { useCommentFieldError } from "./use-comment-field-error";
 import { useAwaitedFiles, useCommentInput } from "./use-comment-input";
+import { useCommentSubmit } from "./use-comment-submit";
 import { PreparedCommentFiles } from "./prepared-files";
 import { CommentInputFeedback } from "./input-feedback";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 // lib
-import { followInSession } from "@/lib/in-session";
-import { SessionChangedError } from "@/lib/auth/token-manager";
-import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
 
 type TCommentCreate = {
@@ -70,15 +68,10 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
   const detail = useIssueDetail();
   // refs
   const editorRef = useRef<EditorRefApi>(null);
-  /** The comment on its way to nerve. */
-  const sending = useRef<object>(undefined);
-  const [isSubmitting, setSubmitting] = useState(false);
   const wasSubmitting = useRef(false);
-  const [imageFailure, setImageFailure] = useState(false);
   /** The comments sent from here: the next one chooses its files anew. */
   const [sent, setSent] = useState(0);
   const capture = usePermissionScope(workspaceSlug, projectId, entityId);
-  const formRefusal = useFormRefusal(["comment_html"]);
   const errorId = useId();
   const { t } = useTranslation();
   // store hooks
@@ -102,6 +95,14 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
   });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
   useCommentFieldError(input.value.error, setError);
+  const { isSubmitting, imageFailure, submit } = useCommentSubmit({
+    capture,
+    input,
+    view,
+    images,
+    editorRef,
+    clear: () => clearErrors("comment_html"),
+  });
   const { html } = input.value;
   useLayoutEffect(() => {
     // nerve has the comment, which this body sent, or one drawn before it.
@@ -124,63 +125,23 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
     wasSubmitting.current = isSubmitting;
   }, [isSubmitting, formRef]);
 
-  const onSubmit = async (formData: IssueCommentCreate) => {
-    const current = capture();
-    if (
-      !current() ||
-      sending.current ||
-      !view?.canWrite("attachment") ||
-      !preparations.ready ||
-      input.value.unknown ||
-      isCommentEmpty(formData.comment_html) ||
-      !editorRef.current?.isEditorReadyToDiscard()
-    )
-      return;
-    const attachment_ids = preparations.files!.payload();
-    const turn = {};
-    sending.current = turn;
-    setSubmitting(true);
-    // As soon as nerve has the comment: the next one is not kept waiting for the details to be read again after it.
-    const free = () => {
-      if (sending.current !== turn) return;
-      sending.current = undefined;
-      if (current()) setSubmitting(false);
-    };
-    setImageFailure(false);
-    clearErrors("comment_html");
-    let verified = false;
-    try {
-      await verifyEditorImages(images, formData.comment_html);
-      verified = current() && view.current && view.canWrite("description");
-    } catch (error) {
-      if (current() && !(error instanceof SessionChangedError)) setImageFailure(true);
-    }
-    if (!verified) return free();
-    await followInSession(
-      () =>
-        input.send((confirm) =>
-          activityOperations.createComment({ ...formData, attachment_ids }, (comment) => {
-            confirm("<p></p>");
-            free();
-            if (!current() || !view.current) return;
-            preparations.upload?.reset();
-            setSent((count) => count + 1);
-            setToast({
-              type: TOAST_TYPE.SUCCESS,
-              title: t("common.success"),
-              message: t("issue.comments.create.success"),
-            });
-            onSubmitCallback?.(comment.id);
-          })
-        ),
-      {
-        failed: (error) => {
-          if (current() && !(error instanceof SessionChangedError))
-            formRefusal(error, (field, message) => setError(field, { type: "server", message }));
-        },
-      }
+  const onSubmit = async ({ comment_html }: IssueCommentCreate) => {
+    if (!view?.canWrite("attachment") || !preparations.ready || !preparations.files) return;
+    const attachment_ids = preparations.files.payload();
+    await submit(comment_html, (made) =>
+      activityOperations.createComment({ comment_html, attachment_ids }, (comment) =>
+        made("<p></p>", () => {
+          preparations.upload?.reset();
+          setSent((count) => count + 1);
+          setToast({
+            type: TOAST_TYPE.SUCCESS,
+            title: t("common.success"),
+            message: t("issue.comments.create.success"),
+          });
+          onSubmitCallback?.(comment.id);
+        })
+      )
     );
-    free();
   };
 
   if (!workspaceId) return null;
