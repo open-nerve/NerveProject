@@ -24,7 +24,7 @@ func TestTheDirectorysLockBySlugIsForNoKeyUpdate(t *testing.T) {
 	gone := newWorkspace(t, s, "Gone", "gone", alice)
 	exec(t, pool, "UPDATE workspaces SET deleted_at = $2 WHERE id = $1", gone.ID, now)
 	tx := postgres.NewTxManager(pool, 2*time.Second)
-	end := hold(t, tx, func(ctx context.Context) error {
+	end := pgtest.Hold(t, tx, func(ctx context.Context) error {
 		if id, found, err := d.LockWorkspaceBySlug(ctx, "acme"); err != nil || !found || id != acme.ID {
 			t.Errorf("LockWorkspaceBySlug(acme) = %s, %v, %v; want acme %s", id, found, err, acme.ID)
 		}
@@ -45,7 +45,7 @@ func TestTheDirectorysLockBySlugIsForNoKeyUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	end = hold(t, tx, func(ctx context.Context) error {
+	end = pgtest.Hold(t, tx, func(ctx context.Context) error {
 		if _, err := noKeyUpdate.take(ctx, s, named{"acme", acme.ID}); err != nil {
 			return err
 		}

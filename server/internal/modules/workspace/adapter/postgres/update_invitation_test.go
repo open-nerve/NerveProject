@@ -87,7 +87,7 @@ func TestLockInvitationLocksTheRowForUpdate(t *testing.T) {
 	carol := invite(t, s, acme.ID, "carol@corp.com", shared.RoleMember, alice)
 	dave := invite(t, s, acme.ID, "dave@corp.com", shared.RoleMember, alice)
 	tx := postgres.NewTxManager(pool, 2*time.Second)
-	hold(t, tx, func(ctx context.Context) error {
+	pgtest.Hold(t, tx, func(ctx context.Context) error {
 		_, err := s.LockInvitation(ctx, carol.ID)
 		return err
 	})
@@ -102,12 +102,12 @@ func TestLockInvitationLocksTheRowForUpdate(t *testing.T) {
 			return err
 		},
 	} {
-		if err := withLockTimeout(t, tx, pool, take); !postgres.LockNotAvailable(err) {
+		if err := pgtest.WithLockTimeout(t, pool, 300*time.Millisecond, take); !postgres.LockNotAvailable(err) {
 			t.Errorf("%s of carol's while it is locked: %v; want lock_not_available after waiting", name, err)
 		}
 	}
 	var got domain.Invitation
-	err := withLockTimeout(t, tx, pool, func(ctx context.Context) error {
+	err := pgtest.WithLockTimeout(t, pool, 300*time.Millisecond, func(ctx context.Context) error {
 		var err error
 		got, err = s.LockInvitation(ctx, dave.ID)
 		return err
@@ -126,7 +126,7 @@ func TestLockInvitationSkipsAnInvitationDeletedWhileItWaits(t *testing.T) {
 	acme := newWorkspace(t, s, "Acme", "acme", alice)
 	carol := invite(t, s, acme.ID, "carol@corp.com", shared.RoleMember, alice)
 	tx := postgres.NewTxManager(pool, 2*time.Second)
-	commit := hold(t, tx, func(ctx context.Context) error {
+	commit := pgtest.Hold(t, tx, func(ctx context.Context) error {
 		if _, err := s.LockInvitation(ctx, carol.ID); err != nil {
 			return err
 		}

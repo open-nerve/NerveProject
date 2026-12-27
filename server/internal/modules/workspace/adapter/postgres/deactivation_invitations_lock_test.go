@@ -70,7 +70,7 @@ func TestLockInvitationsToDeleteLocksWhatItReturns(t *testing.T) {
 	slices.SortFunc(want, uuid.UUID.Compare)
 	names := invitationNames(t, pool)
 	var got []uuid.UUID
-	end := hold(t, postgres.NewTxManager(pool, 2*time.Second), func(ctx context.Context) (err error) {
+	end := pgtest.Hold(t, postgres.NewTxManager(pool, 2*time.Second), func(ctx context.Context) (err error) {
 		got, err = s.LockInvitationsToDelete(ctx, w.asked, w.bob, "bob@corp.com")
 		return err
 	})
@@ -118,7 +118,7 @@ func TestLockInvitationsToDeleteLocksInIDOrder(t *testing.T) {
 			updated_at) VALUES ($1, $2, $3, 15, $4, $4, $5, $5)`, inv.id, inv.workspace, inv.email, alice, now)
 	}
 	tx := postgres.NewTxManager(pool, 10*time.Second)
-	release := hold(t, tx, func(ctx context.Context) error {
+	release := pgtest.Hold(t, tx, func(ctx context.Context) error {
 		_, err := postgres.DB(ctx, pool).Exec(ctx, "SELECT 1 FROM workspace_member_invites WHERE id = $1 FOR NO KEY UPDATE", toBob)
 		return err
 	})
@@ -163,7 +163,7 @@ func TestLockInvitationsToDeleteLeavesOutAnInvitationDeletedWhileItWaited(t *tes
 	omega, sigma := newWorkspace(t, s, "omega", "omega", alice).ID, newWorkspace(t, s, "sigma", "sigma", alice).ID
 	toOmega, toSigma := invite(t, s, omega, "bob@corp.com", shared.RoleMember, alice).ID, invite(t, s, sigma, "bob@corp.com", shared.RoleMember, alice).ID
 	tx := postgres.NewTxManager(pool, 10*time.Second)
-	commit := hold(t, tx, func(ctx context.Context) error {
+	commit := pgtest.Hold(t, tx, func(ctx context.Context) error {
 		if _, err := s.LockInvitation(ctx, toOmega); err != nil {
 			return err
 		}

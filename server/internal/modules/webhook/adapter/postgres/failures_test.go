@@ -122,27 +122,13 @@ func TestTwoFailuresAtOnceJudgeOnTheFirstsMoment(t *testing.T) {
 	s, pool := newStore(t)
 	ctx := context.Background()
 	h := failingHooks(t, s, pool, newWorld(t, pool), "")[0]
-	held, release, first := make(chan struct{}), make(chan struct{}), make(chan error, 1)
-	go func() {
-		first <- postgres.NewTxManager(pool, time.Second).WithinTx(ctx, func(ctx context.Context) error {
-			if err := s.RecordFailure(ctx, h.ID, now, window, false); err != nil {
-				return err
-			}
-			close(held)
-			<-release
-			return nil
-		})
-	}()
-	select {
-	case <-held:
-	case err := <-first:
-		t.Fatalf("the first of two failures: %v", err)
-	}
+	first := pgtest.Hold(t, postgres.NewTxManager(pool, time.Second), func(ctx context.Context) error {
+		return s.RecordFailure(ctx, h.ID, now, window, false)
+	})
 	second := make(chan error, 1)
 	go func() { second <- s.RecordFailure(ctx, h.ID, now.Add(window), window, true) }()
 	pgtest.WaitForLockWaitOn(t, pool, "webhooks", 5*time.Second)
-	close(release)
-	if err := <-first; err != nil {
+	if err := first(); err != nil {
 		t.Fatalf("the first of two failures: %v", err)
 	}
 	if err := <-second; err != nil {

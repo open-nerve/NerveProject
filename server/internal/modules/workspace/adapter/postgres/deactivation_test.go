@@ -35,7 +35,7 @@ func TestLockMemberWorkspaces(t *testing.T) {
 	exec(t, pool, "UPDATE workspace_members SET deleted_at = $3 WHERE workspace_id = $1 AND member_id = $2", ws["delta"], bob, now)
 	exec(t, pool, "UPDATE workspaces SET deleted_at = $2 WHERE id = $1", ws["gone"], now)
 	var locked []uuid.UUID
-	end := hold(t, postgres.NewTxManager(pool, 2*time.Second), func(ctx context.Context) error {
+	end := pgtest.Hold(t, postgres.NewTxManager(pool, 2*time.Second), func(ctx context.Context) error {
 		var err error
 		locked, err = s.LockMemberWorkspaces(ctx, bob)
 		return err
@@ -74,7 +74,7 @@ func TestLockMemberWorkspacesLocksInIDOrder(t *testing.T) {
 		join(t, s, w.id, bob, shared.RoleMember)
 	}
 	tx := postgres.NewTxManager(pool, 10*time.Second)
-	release := hold(t, tx, func(ctx context.Context) error {
+	release := pgtest.Hold(t, tx, func(ctx context.Context) error {
 		_, err := postgres.DB(ctx, pool).Exec(ctx, "SELECT 1 FROM workspaces WHERE id = $1 FOR NO KEY UPDATE", alpha)
 		return err
 	})
@@ -119,7 +119,7 @@ func TestLockMemberWorkspacesLeavesOutAWorkspaceDeletedWhileItWaited(t *testing.
 		join(t, s, w, bob, shared.RoleMember)
 	}
 	tx := postgres.NewTxManager(pool, 10*time.Second)
-	commit := hold(t, tx, func(ctx context.Context) error {
+	commit := pgtest.Hold(t, tx, func(ctx context.Context) error {
 		for _, sql := range []string{"SELECT 1 FROM workspaces WHERE id = $1 FOR NO KEY UPDATE", "UPDATE workspaces SET deleted_at = now() WHERE id = $1",
 			"UPDATE workspace_members SET deleted_at = now() WHERE workspace_id = $1"} {
 			if _, err := postgres.DB(ctx, pool).Exec(ctx, sql, acme); err != nil {

@@ -227,7 +227,7 @@ func TestMarkDefaultStateRefuses(t *testing.T) {
 // project.state_not_found: its first statement makes Web's Backlog the
 // default no longer, and its second waits for Todo, which another
 // transaction holds FOR UPDATE, until the caller's lock_timeout ends it. A
-// cancelled context (TestAFailedWriteIsAnError) fails the first.
+// cancelled context (TestAFailureOfTheStoreIsAnError) fails the first.
 func TestMarkDefaultStateAnswersTheFailureOfItsSecondStatement(t *testing.T) {
 	w := newStateWorld(t)
 	todo := w.states[w.web]["Todo"]
@@ -240,11 +240,7 @@ func TestMarkDefaultStateAnswersTheFailureOfItsSecondStatement(t *testing.T) {
 		t.Fatal(err)
 	}
 	var marked bool
-	err = postgres.NewTxManager(w.pool, 2*time.Second).WithinTx(pgtest.Soon(t), func(ctx context.Context) error {
-		if _, err := postgres.DB(ctx, w.pool).Exec(ctx, "SET LOCAL lock_timeout = '200ms'"); err != nil {
-			return err
-		}
-		var err error
+	err = pgtest.WithLockTimeout(t, w.pool, 200*time.Millisecond, func(ctx context.Context) (err error) {
 		marked, err = w.s.MarkDefaultState(ctx, w.web, todo, w.alice, now)
 		return err
 	})

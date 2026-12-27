@@ -10,6 +10,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
 // PublicProfiles answers the accounts of ids that exist, by id: a
@@ -60,7 +61,7 @@ func TestPublicProfilesDoesNotWaitForTheRowsLock(t *testing.T) {
 	s, pool := newStore(t)
 	alice := newUser("alice@corp.com")
 	mustCreate(t, s, alice)
-	end := hold(t, postgres.NewTxManager(pool, 5*time.Second), func(ctx context.Context) error {
+	end := pgtest.Hold(t, postgres.NewTxManager(pool, 5*time.Second), func(ctx context.Context) error {
 		_, err := postgres.DB(ctx, pool).Exec(ctx, "SELECT 1 FROM users WHERE id = $1 FOR UPDATE", alice.ID)
 		if err != nil {
 			return err

@@ -3,12 +3,9 @@ package postgresadapter_test
 import (
 	"context"
 	"errors"
-	"sync"
 	"testing"
 	"time"
 	"uuid"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/workspace/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
@@ -53,68 +50,6 @@ var (
 	locks = []lock{noKeyUpdate, forShare, noKeyUpdateByID, forShareByID}
 )
 
-// hold runs fn in a transaction of its own and keeps it open until end is
-// called, which commits it and returns its error. fn not done within 10s
-// fails the test. The test's cleanup calls end too, so a failure still ends
-// the transaction: the pool's Close waits for its connection.
-func hold(t *testing.T, tx *postgres.TxManager, fn func(ctx context.Context) error) (end func() error) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	done, release := make(chan struct{}), make(chan struct{})
-	held := make(chan error, 1)
-	go func() {
-		held <- tx.WithinTx(ctx, func(ctx context.Context) error {
-			if err := fn(ctx); err != nil {
-				return err
-			}
-			close(done)
-			select {
-			case <-release:
-				return nil
-			case <-ctx.Done():
-				return ctx.Err()
-			}
-		})
-	}()
-	var once sync.Once
-	var ended error
-	end = func() error {
-		once.Do(func() {
-			close(release)
-			select {
-			case ended = <-held:
-			case <-ctx.Done():
-				ended = errors.New("the transaction holding the row did not end within 10s")
-			}
-			cancel()
-		})
-		return ended
-	}
-	t.Cleanup(func() { _ = end() })
-	select {
-	case <-done:
-	case err := <-held:
-		once.Do(cancel) // the transaction has ended: nothing to wait for
-		t.Fatalf("taking the lock: %v", err)
-	case <-ctx.Done():
-		t.Fatal("the lock was not taken within 10s")
-	}
-	return end
-}
-
-// withLockTimeout runs fn in a transaction whose lock waits end after
-// 300ms with lock_not_available (55P03). Its wait for a connection of the
-// pool and its BEGIN end soon (pgtest.Soon), as do its statements.
-func withLockTimeout(t *testing.T, tx *postgres.TxManager, pool *pgxpool.Pool, fn func(ctx context.Context) error) error {
-	t.Helper()
-	return tx.WithinTx(pgtest.Soon(t), func(ctx context.Context) error {
-		if _, err := postgres.DB(ctx, pool).Exec(ctx, "SET LOCAL lock_timeout = '300ms'"); err != nil {
-			return err
-		}
-		return fn(ctx)
-	})
-}
-
 // The locks conflict as convention 2 wants: FOR NO KEY UPDATE, by slug or
 // by id, waits for any of them, FOR SHARE waits for FOR NO KEY UPDATE and
 // not for another FOR SHARE, and none waits for a lock of another
@@ -151,13 +86,13 @@ func TestTheWorkspaceLocksConflictAsConvention2Says(t *testing.T) {
 			alice := newAccount(t, pool, "alice@corp.com")
 			ids := map[string]uuid.UUID{"acme": newWorkspace(t, s, "Acme", "acme", alice).ID, "beta": newWorkspace(t, s, "Beta", "beta", alice).ID}
 			tx := postgres.NewTxManager(pool, 2*time.Second)
-			hold(t, tx, func(ctx context.Context) error {
+			pgtest.Hold(t, tx, func(ctx context.Context) error {
 				_, err := tt.held.take(ctx, s, named{"acme", ids["acme"]})
 				return err
 			})
 
 			var got uuid.UUID
-			err := withLockTimeout(t, tx, pool, func(ctx context.Context) error {
+			err := pgtest.WithLockTimeout(t, pool, 300*time.Millisecond, func(ctx context.Context) error {
 				var err error
 				got, err = tt.then.take(ctx, s, named{tt.slug, ids[tt.slug]})
 				return err
@@ -184,12 +119,12 @@ func TestAForeignKeyCheckDoesNotWaitForTheWorkspaceLocks(t *testing.T) {
 			alice := newAccount(t, pool, "alice@corp.com")
 			acme := newWorkspace(t, s, "Acme", "acme", alice)
 			tx := postgres.NewTxManager(pool, 2*time.Second)
-			hold(t, tx, func(ctx context.Context) error {
+			pgtest.Hold(t, tx, func(ctx context.Context) error {
 				_, err := l.take(ctx, s, named{"acme", acme.ID})
 				return err
 			})
 			var locked int64
-			err := withLockTimeout(t, tx, pool, func(ctx context.Context) error {
+			err := pgtest.WithLockTimeout(t, pool, 300*time.Millisecond, func(ctx context.Context) error {
 				tag, err := postgres.DB(ctx, pool).Exec(ctx, "SELECT id FROM workspaces WHERE id = $1 FOR KEY SHARE", acme.ID)
 				locked = tag.RowsAffected()
 				return err
@@ -246,7 +181,7 @@ func TestTheWorkspaceLocksSkipAWorkspaceDeletedWhileTheyWait(t *testing.T) {
 			alice := newAccount(t, pool, "alice@corp.com")
 			acme := newWorkspace(t, s, "Acme", "acme", alice)
 			tx := postgres.NewTxManager(pool, 2*time.Second)
-			commit := hold(t, tx, func(ctx context.Context) error {
+			commit := pgtest.Hold(t, tx, func(ctx context.Context) error {
 				if _, err := s.LockWorkspaceBySlug(ctx, "acme"); err != nil {
 					return err
 				}

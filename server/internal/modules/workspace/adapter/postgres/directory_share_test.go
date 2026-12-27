@@ -112,13 +112,13 @@ func TestTheDirectorysLockIsForShare(t *testing.T) {
 					alice := newAccount(t, pool, "alice@corp.com")
 					ids := map[string]uuid.UUID{"acme": newWorkspace(t, s, "Acme", "acme", alice).ID, "beta": newWorkspace(t, s, "Beta", "beta", alice).ID}
 					tx := postgres.NewTxManager(pool, 2*time.Second)
-					hold(t, tx, func(ctx context.Context) error {
+					pgtest.Hold(t, tx, func(ctx context.Context) error {
 						_, err := locks[tt.held].take(ctx, s, named{"acme", ids["acme"]})
 						return err
 					})
 
 					var got uuid.UUID
-					err := withLockTimeout(t, tx, pool, func(ctx context.Context) error {
+					err := pgtest.WithLockTimeout(t, pool, 300*time.Millisecond, func(ctx context.Context) error {
 						var err error
 						got, err = locks[tt.then].take(ctx, s, named{tt.slug, ids[tt.slug]})
 						return err
@@ -148,7 +148,7 @@ func TestTheDirectorysLockSeesADeletionItWaitedFor(t *testing.T) {
 			acme := newWorkspace(t, s, "Acme", "acme", alice)
 			w := named{"acme", acme.ID}
 			tx := postgres.NewTxManager(pool, 2*time.Second)
-			end := hold(t, tx, func(ctx context.Context) error {
+			end := pgtest.Hold(t, tx, func(ctx context.Context) error {
 				if _, err := dl.noKeyUpdate.take(ctx, s, w); err != nil {
 					return err
 				}

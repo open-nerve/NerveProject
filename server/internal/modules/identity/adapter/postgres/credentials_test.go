@@ -11,6 +11,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
 func TestFindLoginAccount(t *testing.T) {
@@ -136,56 +137,16 @@ func TestTheCredentialLockBlocksLocksNotInserts(t *testing.T) {
 	u := newUser("alice@corp.com")
 	mustCreate(t, s, u)
 	tx := postgres.NewTxManager(pool, 2*time.Second)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	locked, release := make(chan struct{}), make(chan struct{})
-	held := make(chan error, 1)
-	go func() {
-		held <- tx.WithinTx(ctx, func(ctx context.Context) error {
-			if _, err := s.LockForCredentials(ctx, u.ID); err != nil {
-				return err
-			}
-			close(locked)
-			select {
-			case <-release:
-				return nil
-			case <-ctx.Done():
-				return ctx.Err()
-			}
-		})
-	}()
-	select {
-	case <-locked:
-	case err := <-held:
-		t.Fatalf("taking the lock: %v", err)
-	case <-ctx.Done():
-		t.Fatal("the lock was not taken within 10s")
-	}
-	defer func() {
-		close(release)
-		select {
-		case err := <-held:
-			if err != nil {
-				t.Errorf("the transaction holding the lock: %v", err)
-			}
-		case <-ctx.Done():
-			t.Error("the transaction holding the lock did not end within 10s")
-		}
-	}()
-	withTimeout := func(fn func(ctx context.Context) error) error {
-		return tx.WithinTx(context.Background(), func(ctx context.Context) error {
-			if _, err := postgres.DB(ctx, pool).Exec(ctx, "SET LOCAL lock_timeout = '500ms'"); err != nil {
-				return err
-			}
-			return fn(ctx)
-		})
-	}
+	pgtest.Hold(t, tx, func(ctx context.Context) error {
+		_, err := s.LockForCredentials(ctx, u.ID)
+		return err
+	})
 	hash := sha256.Sum256([]byte("secret"))
 
-	insert := withTimeout(func(ctx context.Context) error {
+	insert := pgtest.WithLockTimeout(t, pool, 500*time.Millisecond, func(ctx context.Context) error {
 		return s.CreateSession(ctx, app.NewSession{ID: uuid.NewV7(), UserID: u.ID, TokenHash: hash[:], ExpiresAt: now.Add(time.Hour), Now: now})
 	})
-	secondLock := withTimeout(func(ctx context.Context) error {
+	secondLock := pgtest.WithLockTimeout(t, pool, 500*time.Millisecond, func(ctx context.Context) error {
 		_, err := s.LockForCredentials(ctx, u.ID)
 		return err
 	})
