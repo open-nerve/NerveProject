@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // fakeMemberships is the workspace module's Deactivator
@@ -122,18 +123,18 @@ var membershipsErrors = []error{
 func TestDeactivateWhenAWriteFails(t *testing.T) {
 	boom := errors.New("connection reset")
 	type failing struct {
-		name  string
-		fail  func(*fakeCredentials, *fakeMemberships)
-		want  error
-		calls int
+		name string
+		fail func(*fakeCredentials, *fakeMemberships)
+		want error
+		last string // the last call logged
 	}
 	tests := []failing{
-		{"the account", func(c *fakeCredentials, _ *fakeMemberships) { c.deactivateErr = boom }, boom, 2},
-		{"the onboarding", func(c *fakeCredentials, _ *fakeMemberships) { c.resetErr = boom }, boom, 3},
-		{"the sessions", func(c *fakeCredentials, _ *fakeMemberships) { c.revokeErr = boom }, boom, 4},
+		{"the account", func(c *fakeCredentials, _ *fakeMemberships) { c.deactivateErr = boom }, boom, "session"},
+		{"the onboarding", func(c *fakeCredentials, _ *fakeMemberships) { c.resetErr = boom }, boom, "deactivate " + userID.String()},
+		{"the sessions", func(c *fakeCredentials, _ *fakeMemberships) { c.revokeErr = boom }, boom, "reset onboarding"},
 	}
 	for _, err := range membershipsErrors {
-		tests = append(tests, failing{"the memberships: " + err.Error(), func(_ *fakeCredentials, m *fakeMemberships) { m.err = err }, err, 6})
+		tests = append(tests, failing{"the memberships: " + err.Error(), func(_ *fakeCredentials, m *fakeMemberships) { m.err = err }, err, "deactivate the memberships"})
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -153,7 +154,7 @@ func TestDeactivateWhenAWriteFails(t *testing.T) {
 			if f.tx.returned != err {
 				t.Errorf("Execute() = %v, its transaction's function returned %v; want the same: the error it rolled back on", err, f.tx.returned)
 			}
-			if want := deactivateCalls("session " + sessionID.String())[:tt.calls]; !slices.Equal(f.log.calls, want) {
+			if want := sharedtest.Through(deactivateCalls("session "+sessionID.String()), tt.last); !slices.Equal(f.log.calls, want) {
 				t.Errorf("calls %q, want %q: nothing after the failing step, none tried again", f.log.calls, want)
 			}
 		})

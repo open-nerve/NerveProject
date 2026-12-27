@@ -11,6 +11,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func listNotifications(f *inboxPorts) *app.ListNotifications {
@@ -223,7 +224,7 @@ func TestTheInboxOfAWorkspaceNotSeenIsNotFound(t *testing.T) {
 			if err := execute(f, "acme"); err != domain.ErrWorkspaceNotFound {
 				t.Fatalf("a workspace not seen: %v, want workspace.not_found", err)
 			}
-			sameCalls(t, f.calls, append(inboxOpened(domain.ActionNotificationRead)[:3], "end read failed"))
+			sameCalls(t, f.calls, append(sharedtest.Through(inboxOpened(domain.ActionNotificationRead), "Authorize"), "end read failed"))
 			f = newInboxPorts()
 			f.authErr = shared.Forbidden()
 			if err := execute(f, "acme"); !errors.Is(err, shared.Forbidden()) {

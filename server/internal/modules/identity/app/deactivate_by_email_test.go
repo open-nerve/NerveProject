@@ -12,6 +12,8 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The administrator's deactivation takes no credential lock: it has no
@@ -71,12 +73,13 @@ func TestDeactivateByEmailOfAnUnknownAccount(t *testing.T) {
 func TestDeactivateByEmailWhenAWriteFails(t *testing.T) {
 	boom := errors.New("connection reset")
 	f := newAdminFixture()
-	f.store.revokeErr = boom
+	f.store.revokeErr = boom // the revocation of the sessions, which then does not log its call
+	before := sharedtest.Through(deactivateByEmailCalls, "reset onboarding")
 
 	if _, err := f.deactivate(&fakeMemberships{log: f.log}).Execute(context.Background(), "alice@corp.com"); !errors.Is(err, boom) ||
-		f.tx.returned != err || f.logs.Len() != 0 || !slices.Equal(f.log.calls, deactivateByEmailCalls[:3]) {
+		f.tx.returned != err || f.logs.Len() != 0 || !slices.Equal(f.log.calls, before) {
 		t.Errorf("Execute() = %v, its transaction's function returned %v, calls %q, logs %s; want %v, the same, after %q and "+
-			"nothing logged", err, f.tx.returned, f.log.calls, f.logs.String(), boom, deactivateByEmailCalls[:3])
+			"nothing logged", err, f.tx.returned, f.log.calls, f.logs.String(), boom, before)
 	}
 	for _, want := range membershipsErrors {
 		f := newAdminFixture()
