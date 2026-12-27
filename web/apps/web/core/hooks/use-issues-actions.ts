@@ -50,13 +50,10 @@ function useListReads(type: TListPageType): ListReads {
 }
 
 /** The commands of the list page in the route: its reads, the writes it gives and the changes of its preferences. */
-export function useIssuesActions(storeType: EIssuesStoreType): IssueActions;
-export function useIssuesActions(storeType: EIssuesStoreType | undefined): IssueActions | undefined;
-export function useIssuesActions(storeType: EIssuesStoreType | undefined): IssueActions | undefined {
-  const type = listPageOf(storeType ?? EIssuesStoreType.DEFAULT);
+export function useIssuesActions(storeType: EIssuesStoreType): IssueActions {
+  const type = listPageOf(storeType);
   const reads = useListReads(type);
   const writes = useListWrites(type);
   const { updateFilters } = useListPreferences(type);
-  const actions = useMemo(() => ({ ...reads, ...writes, updateFilters }), [reads, writes, updateFilters]);
-  return storeType === undefined ? undefined : actions;
+  return useMemo(() => ({ ...reads, ...writes, updateFilters }), [reads, writes, updateFilters]);
 }
