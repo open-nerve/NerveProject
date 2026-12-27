@@ -35,14 +35,13 @@ export const ModuleStatusDropdown = observer(function ModuleStatusDropdown({ mod
   const module = getModuleById(moduleId);
   if (!module) return null;
   const status = MODULE_STATUS.find((one) => one.value === module.status);
-  const disabled = !editable || busy;
 
   return (
     <CustomSelect
       customButton={
         <span
           className={`flex h-6 w-20 items-center justify-center rounded-sm text-center text-11 ${
-            disabled ? "cursor-not-allowed" : "cursor-pointer"
+            !editable ? "cursor-not-allowed" : busy ? "cursor-progress" : "cursor-pointer"
           }`}
           style={{
             color: status?.color,
@@ -56,7 +55,8 @@ export const ModuleStatusDropdown = observer(function ModuleStatusDropdown({ mod
       onChange={(picked: ModuleStatus) => {
         if (picked !== module.status) void send(() => update(module.id, { status: picked }));
       }}
-      disabled={disabled}
+      busy={busy}
+      disabled={!editable}
     >
       {MODULE_STATUS.map((one) => (
         <CustomSelect.Option key={one.value} value={one.value}>

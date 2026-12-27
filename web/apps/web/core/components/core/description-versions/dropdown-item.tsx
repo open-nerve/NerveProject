@@ -27,7 +27,7 @@ export const DescriptionVersionsDropdownItem = observer(function DescriptionVers
   // derived values
   const versionCreator = version.ownerId ? getUserDetails(version.ownerId) : null;
   // translation
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   return (
     <CustomMenu.MenuItem key={version.id} className="flex items-center gap-1" onClick={() => onClick(version.id)}>
@@ -41,7 +41,7 @@ export const DescriptionVersionsDropdownItem = observer(function DescriptionVers
       </span>
       <p className="flex items-center gap-1.5 text-11 text-secondary">
         <span className="font-medium">{versionCreator?.display_name ?? t("common.deactivated_user")}</span>
-        <span>{calculateTimeAgo(version.lastSavedAt)}</span>
+        <span>{calculateTimeAgo(version.lastSavedAt, language)}</span>
       </p>
     </CustomMenu.MenuItem>
   );

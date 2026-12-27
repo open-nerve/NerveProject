@@ -17,12 +17,11 @@ func TestTrimVersionsWorkerPreservesContextAndFailure(t *testing.T) {
 	boom := errors.New("lock failed")
 	uc := &archiveCall{err: boom}
 	worker := riveradapter.NewTrimVersionsWorker(uc)
-	if err := worker.Work(ctx, &river.Job[riveradapter.TrimVersionsArgs]{}); err != boom || uc.ctx != ctx {
-		t.Fatalf("worker err=%v context=%v", err, uc.ctx)
+	before := time.Now()
+	if err := worker.Work(ctx, &river.Job[riveradapter.TrimVersionsArgs]{}); err != boom {
+		t.Fatalf("worker err=%v", err)
 	}
-	if got := worker.Timeout(&river.Job[riveradapter.TrimVersionsArgs]{}); got != 15*time.Minute {
-		t.Fatalf("timeout %s; want 15m", got)
-	}
+	checkRunEndsByItself(t, uc.ctx, before, worker.Timeout(&river.Job[riveradapter.TrimVersionsArgs]{}))
 	job := riveradapter.TrimVersionsJob(uc, 2*time.Second)
 	if job.Worker == nil || job.Periodic.Args.Kind() != "issue.trim_description_versions" || job.Periodic.Interval != 2*time.Second || job.Periodic.ID != "issue.trim_description_versions" || !job.Periodic.RunOnStart || job.Periodic.MaxAttempts != 5 {
 		t.Fatalf("job = %+v", job)

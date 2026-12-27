@@ -9,7 +9,7 @@ import { useTranslation } from "@nerve/i18n";
 import { substringMatch } from "@nerve/utils";
 // components
 import { Translated } from "@/components/common/translated";
-import type { TPowerKCommandConfig, TPowerKCommandGroup } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig, TPowerKCommandGroup } from "@/lib/power-k/types";
 import { KeySequenceBadge, ShortcutBadge } from "@/components/power-k/ui/modal/command-item-shortcut-badge";
 // types
 import { CONTEXT_ENTITY_MAP } from "@/components/power-k/ui/pages/context-based";

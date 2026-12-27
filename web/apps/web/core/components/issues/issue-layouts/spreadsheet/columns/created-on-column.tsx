@@ -4,13 +4,10 @@
  * See the LICENSE file for details.
  */
 
-import type { Issue } from "@nerve/api-client";
-
-import React from "react";
 import { observer } from "mobx-react";
-// types
-
-// helpers
+// nerve imports
+import type { Issue } from "@nerve/api-client";
+import { useTranslation } from "@nerve/i18n";
 import { Row } from "@nerve/ui";
 import { renderFormattedDate } from "@nerve/utils";
 
@@ -20,10 +17,11 @@ type Props = {
 
 export const SpreadsheetCreatedOnColumn = observer(function SpreadsheetCreatedOnColumn(props: Props) {
   const { issue } = props;
+  const { language } = useTranslation();
 
   return (
     <Row className="flex h-11 w-full items-center border-b-[0.5px] border-subtle text-11 hover:bg-layer-1">
-      {renderFormattedDate(issue.created_at)}
+      {renderFormattedDate(issue.created_at, language)}
     </Row>
   );
 });

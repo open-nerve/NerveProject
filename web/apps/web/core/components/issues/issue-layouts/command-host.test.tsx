@@ -31,19 +31,16 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
 }));
-// A text is its key and the language it is in; t is another each time it is asked for, as the app's is.
+// A text is its key and the language the page is in by then; t is another in another language alone, as the app's is.
 vi.mock("@nerve/i18n", async () => {
   const { useSyncExternalStore } = await import("react");
   const read = (reader: () => void) => {
     page.readers.add(reader);
     return () => void page.readers.delete(reader);
   };
-  return {
-    useTranslation: () => {
-      const language = useSyncExternalStore(read, () => page.language);
-      return { t: (key: string) => `${language}:${key}` };
-    },
-  };
+  const of = () => (key: string) => `${page.language}:${key}`;
+  const texts: Record<string, ReturnType<typeof of>> = { en: of(), "zh-CN": of() };
+  return { useTranslation: () => ({ t: texts[useSyncExternalStore(read, () => page.language)] }) };
 });
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("../archive-issue-modal", () => ({ ArchiveIssueModal: () => <div role="dialog" /> }));

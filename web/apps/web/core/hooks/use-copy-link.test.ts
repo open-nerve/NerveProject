@@ -4,12 +4,13 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { drawnOnce } from "@/lib/fake-component";
 import { toasts } from "@/lib/fake-toast";
 import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
 import { useCopyLink, useCopyProjectLink, useCopyText } from "./use-copy-link";
 
-// Copying a link (M3 design 7.7): the hooks run as plain functions, with stand-ins for the clipboard's write, which
-// the browser allows or refuses as the test says, and for the address's workspace.
+// Copying a link (M3 design 7.7): the hooks run in a component drawn once, with stand-ins for the clipboard's write,
+// which the browser allows or refuses as the test says, and for the address's workspace.
 
 const browser = vi.hoisted(() => ({ copyTextToClipboard: vi.fn(), copyUrlToClipboard: vi.fn() }));
 vi.mock("@nerve/utils", () => ({
@@ -32,21 +33,21 @@ beforeEach(() => {
 
 describe("useCopyLink", () => {
   it("writes the link to the clipboard and says what was copied", async () => {
-    await useCopyLink()("/acme/projects/p-web/issues", "the copied");
+    await drawnOnce(useCopyLink)("/acme/projects/p-web/issues", "the copied");
     expect(browser.copyUrlToClipboard.mock.calls).toEqual([["/acme/projects/p-web/issues"]]);
     expect(toasts).toEqual([{ type: "success", title: "common.link_copied", message: "the copied" }]);
   });
 
   it("says it could not when the browser does not let the page write the clipboard, and does not reject", async () => {
     browser.copyUrlToClipboard.mockRejectedValueOnce(new DOMException("Write permission denied.", "NotAllowedError"));
-    await expect(useCopyLink()("/acme/projects/p-web/issues", "the copied")).resolves.toBeUndefined();
+    await expect(drawnOnce(useCopyLink)("/acme/projects/p-web/issues", "the copied")).resolves.toBeUndefined();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "something_went_wrong_please_try_again" }]);
   });
 });
 
 describe("useCopyText", () => {
   it("writes the text to the clipboard as it is, not as a link, and says what was copied", async () => {
-    await useCopyText()("nerve_pat_1", "the copied");
+    await drawnOnce(useCopyText)("nerve_pat_1", "the copied");
     expect([browser.copyTextToClipboard.mock.calls, browser.copyUrlToClipboard.mock.calls]).toEqual([
       [["nerve_pat_1"]],
       [],
@@ -56,14 +57,14 @@ describe("useCopyText", () => {
 
   it("says it could not when the browser does not let the page write the clipboard, and does not reject", async () => {
     browser.copyTextToClipboard.mockRejectedValueOnce(new DOMException("Write permission denied.", "NotAllowedError"));
-    await expect(useCopyText()("nerve_pat_1", "the copied")).resolves.toBeUndefined();
+    await expect(drawnOnce(useCopyText)("nerve_pat_1", "the copied")).resolves.toBeUndefined();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "something_went_wrong_please_try_again" }]);
   });
 });
 
 describe("useCopyProjectLink", () => {
   it("copies the link of the project's work items in the address's workspace", async () => {
-    await useCopyProjectLink()("p-web");
+    await drawnOnce(useCopyProjectLink)("p-web");
     expect(browser.copyUrlToClipboard.mock.calls).toEqual([["/acme/projects/p-web/issues"]]);
     expect(toasts).toEqual([
       { type: "success", title: "common.link_copied", message: "project_link_copied_to_clipboard" },
@@ -81,10 +82,10 @@ for (const kind of ["link", "text", "project"] as const) {
         write.mockReturnValueOnce(pending.sent);
         const finished =
           kind === "project"
-            ? useCopyProjectLink()("p-web")
+            ? drawnOnce(useCopyProjectLink)("p-web")
             : kind === "text"
-              ? useCopyText()("old account text", "old account copied")
-              : useCopyLink()("/acme/projects/p-web/issues", "old account copied");
+              ? drawnOnce(useCopyText)("old account text", "old account copied")
+              : drawnOnce(useCopyLink)("/acme/projects/p-web/issues", "old account copied");
         expect(write).toHaveBeenCalledTimes(1);
         expect(toasts).toEqual([]);
         for (let count = 0; count < switches; count++) switchAccount();

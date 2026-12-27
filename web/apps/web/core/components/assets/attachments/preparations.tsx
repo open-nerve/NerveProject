@@ -8,32 +8,34 @@ import { formatFileSize } from "@nerve/utils";
 import { errorMessageKey } from "@/lib/error-messages";
 import type { DraftPreparationsResource } from "@/store/asset/draft-preparations-resource";
 import { DeleteAttachmentDialog } from "./delete-dialog";
+import { useAskedReads } from "./use-asked-reads";
 export const DraftPreparations = observer(function DraftPreparations({
   resource,
 }: {
   resource: DraftPreparationsResource;
 }) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [opened, setOpened] = useState<DraftPreparationsResource>();
   const [selection, setSelection] = useState<{ resource: DraftPreparationsResource; asset: Asset }>();
   const refresh = useRef<HTMLButtonElement>(null);
+  const { asking, ask } = useAskedReads(resource);
   if (!resource.current) return null;
   const open = opened === resource;
   const selected = selection?.resource === resource ? selection.asset : undefined;
   const read = () => {
     setOpened(resource);
-    void resource.retryRead().catch(() => undefined);
+    ask("again", () => resource.retryRead());
   };
   return (
     <section className="space-y-3">
-      <Button ref={refresh} type="button" variant="secondary" disabled={resource.loading} onClick={read}>
+      <Button ref={refresh} type="button" variant="secondary" onClick={read}>
         {t(open ? "content_files.refresh" : "content_files.preparations.open")}
       </Button>
       {open && (
         <>
           <p className="text-13 text-secondary">{t("content_files.preparations.warning")}</p>
           <p aria-live="polite" className="text-13 text-secondary">
-            {resource.loading
+            {asking || resource.loading
               ? t("content_files.reading")
               : resource.rows.length === 0
                 ? t("content_files.preparations.empty")
@@ -56,7 +58,7 @@ export const DraftPreparations = observer(function DraftPreparations({
                   {formatFileSize(asset.size)}
                 </p>
                 <time className="text-12 text-secondary" dateTime={asset.created_at}>
-                  {new Date(asset.created_at).toLocaleString()}
+                  {new Date(asset.created_at).toLocaleString(language)}
                 </time>
                 <div>
                   <Button
@@ -75,14 +77,7 @@ export const DraftPreparations = observer(function DraftPreparations({
             ))}
           </ul>
           {resource.nextCursor && (
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={resource.loading}
-              onClick={() => {
-                void resource.more().catch(() => undefined);
-              }}
-            >
+            <Button type="button" variant="secondary" onClick={() => ask("more", () => resource.more())}>
               {t("content_files.more")}
             </Button>
           )}

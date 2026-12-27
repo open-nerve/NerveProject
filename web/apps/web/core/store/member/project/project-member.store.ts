@@ -22,9 +22,8 @@ import type { RootStore } from "@/store/root.store";
 import type { IUserStore } from "@/store/user";
 // local imports
 import type { IMemberRootStore } from "../index";
-import { sortProjectMembers } from "../utils";
-import type { IProjectMemberFiltersStore } from "./project-member-filters.store";
-import { ProjectMemberFiltersStore } from "./project-member-filters.store";
+import { MemberFiltersStore } from "../member-filters.store";
+import { filteredProjectMembers } from "../utils";
 
 /** A project's active memberships by the member's account id. */
 type Memberships = Record<string, ProjectMember>;
@@ -33,8 +32,8 @@ type Memberships = Record<string, ProjectMember>;
 export type IProjectMemberDetails = ProjectMember & { member: MemberUser };
 
 export interface IProjectMemberStore {
-  // filters store
-  filters: IProjectMemberFiltersStore;
+  /** The members page's filters, each project's under its id. */
+  readonly filters: MemberFiltersStore;
   // computed actions
   getProjectMemberDetails: (userId: string, projectId: string) => IProjectMemberDetails | null;
   getProjectMemberIds: (projectId: string, includeGuestUsers: boolean) => string[] | null;
@@ -62,8 +61,7 @@ const byMember = (memberships: ProjectMember[]): Memberships =>
 export class ProjectMemberStore implements IProjectMemberStore {
   /** Each project's memberships, reconciled between their fetches and the changes nerve confirmed (reconciled.ts). */
   private readonly members = new ReconciledByKey<Memberships>();
-  // filters store
-  filters: IProjectMemberFiltersStore;
+  readonly filters = new MemberFiltersStore();
   // stores
   private readonly userStore: IUserStore;
   /** The users the stores read, which the workspace's members' profiles fill. */
@@ -86,7 +84,6 @@ export class ProjectMemberStore implements IProjectMemberStore {
     this.userStore = _rootStore.user;
     this.memberRoot = _memberRoot;
     this.projects = _rootStore.projectRoot.project;
-    this.filters = new ProjectMemberFiltersStore();
     this.service = new ProjectMembersService(api);
   }
 
@@ -116,16 +113,11 @@ export class ProjectMemberStore implements IProjectMemberStore {
   });
 
   /** @description as getProjectMemberDetails, for a member the members page's filters let through */
-  getFilteredProjectMemberDetails = computedFn((userId: string, projectId: string): IProjectMemberDetails | null => {
-    const memberships = Object.values(this.membershipsOf(projectId) ?? {});
-    const shown = this.filters.getFilteredMemberIds(
-      memberships,
-      this.memberRoot.memberMap,
-      (membership) => membership.member_id,
-      projectId
-    );
-    return shown.includes(userId) ? this.getProjectMemberDetails(userId, projectId) : null;
-  });
+  getFilteredProjectMemberDetails = computedFn((userId: string, projectId: string): IProjectMemberDetails | null =>
+    this.getFilteredProjectMemberIds(projectId)?.includes(userId)
+      ? this.getProjectMemberDetails(userId, projectId)
+      : null
+  );
 
   /**
    * @description the project's members, by the members page's filters and order; null until fetched or while it has
@@ -134,13 +126,9 @@ export class ProjectMemberStore implements IProjectMemberStore {
   getFilteredProjectMemberIds = computedFn((projectId: string): string[] | null => {
     const members = Object.values(this.membershipsOf(projectId) ?? {});
     if (members.length === 0) return null;
-    const sortedMembers = sortProjectMembers(
-      members,
-      this.memberRoot.memberMap,
-      (member) => member.member_id,
-      this.filters.filtersMap[projectId]
+    return filteredProjectMembers(members, this.memberRoot.memberMap, this.filters.getFilters(projectId)).map(
+      (member) => member.member_id
     );
-    return sortedMembers.map((member) => member.member_id);
   });
 
   /**

@@ -165,7 +165,7 @@ GET   /api/v0/workspaces/{slug}/issues               跨项目列表（供工作
 GET   /api/v0/issues/{issue_id}/comments
 ```
 - **为什么不需要层级 ID**：项目、工作项等资源的 UUID 全局唯一，服务端能自己查出归属并校验权限，调用方不需要凑齐多层 ID。
-- **关联字段放在工作项本身**：负责人、标签、迭代、模块都是工作项自己的字段（`assignee_ids`、`label_ids`、`cycle_id`、`module_ids`），一次 PATCH 就能改完。
+- **关联字段放在工作项本身**：负责人、标签、迭代、模块都是工作项自己的字段（`assignee_ids`、`label_ids`、`cycle_id`、`module_ids`），一次 PATCH 就能改完。负责人、标签、模块有两种改法：给整份新名单，或给“加哪些、减哪些”（`add_label_ids`、`remove_label_ids`，另两样同式；2026-12-27 起）。后一种在锁住工作项所在的项目之后对着当时的名单做，两个人同时各加一个，两个都在；整份的后写盖掉先写的。
 - **少数业务动作**：用 `POST /资源/{id}/动作名`，例如：
   - `POST /issues/{id}/archive`、`POST /issues/{id}/unarchive`（迭代、模块、项目同理）
   - `POST /cycles/{id}/transfer-issues`
@@ -193,7 +193,7 @@ GET   /api/v0/issues/{issue_id}/comments
   - 没有的分支省略，空数组为 `[]`，末页游标为 `null`；整体、组、泳道、格的 `total` 分别是该层去重的工作项数，不能相加格计数充当泳道总数。只返回非空组，`limit` 是每组/格条数，多标签/负责人行的数组仍完整。
   - `group_by=state_id&sub_group_by=priority` 返回组内 `subgroups`。组续页保留原筛选、`group_by`、`order_by`，另加 `group_key` 和该组游标；泳道还保留 `sub_group_by` 并加 `sub_group_key`。返回平面封套，`total` 为该组/格总数；`label_id=A&group_by=label_id&group_key=C` 仍是 A AND C。
   - 未知 `order_by`、`group_by`、`sub_group_by`、不合格组键及缺少续页所需组/格键均 422；有子分组时只支持格续页。键组合和错误优先级见 [P5 spec §2.4](M4-issue-core/specs/P5-issue-list.md#24-分组与响应)。
-  - 列表鉴权、目录、三条静态 SQL、隐藏父项及空游标页补 `total` 都在同一独立 READ ONLY / REPEATABLE READ 快照内。每次请求重新鉴权，不承诺两次请求共用快照。
+  - 列表鉴权、目录、三条静态 SQL、隐藏父项及空游标页补 `total` 都在同一独立 READ ONLY / REPEATABLE READ 快照内。目录里只有状态每次都读（按状态组筛选），标签、负责人与显示名、附件数、迭代名、模块名只在按它排序时读，分组不需要它们（2026-12-27 起）。每次请求重新鉴权，不承诺两次请求共用快照。
   - 工作项默认 `order_by=-created_at`，当前支持27码（P5原19码，P8新增正反向 `link_count`，M5 新增正反向 `attachment_count`，M6/P3b 新增正反向 `cycle_name`、`module_name`）；载荷为 `[order,key,id]`，键按排序定型、同键以同方向 `id` 稳序。时间保留微秒、名字按仅折 ASCII 大写后的 Unicode 码点序、两方向 null 均末尾。canonical 封套仍复用 shared；姓名或子项数跨请求变化可使行移动。精确键/游标和后续前端共用样例见 [P5 spec §2.5](M4-issue-core/specs/P5-issue-list.md#25-排序与游标)。
 
 ### 3.5 错误
@@ -205,7 +205,7 @@ GET   /api/v0/issues/{issue_id}/comments
   ```
 - 看不到的资源返回 **404**，不泄露它是否存在；能看到但没权限执行操作，返回 **403**。
 - `title` 固定为 HTTP 状态短语，即 Go 的 `http.StatusText(status)`（不带 `type` 时符合 RFC 9457 的语义），具体说明放在 `detail`，程序按 `code` 分支。
-- 平台自己的错误码不带模块前缀：`bad_request`（400）、`unauthorized`（401）、`forbidden`（403，`access` 的拒绝：看得到而角色不允许，M3 设计 3.4）、`not_found`（404）、`payload_too_large`（413）、`validation_failed`（422）、`rate_limited`（429，带 `Retry-After`）、`internal_error`（500）、`not_ready`（503，只用于 `/readyz`）、`server_busy`（503，带 `Retry-After`）；模块的错误码带模块前缀，例如 `identity.email_taken`（M2 设计 3.11）。
+- 平台自己的错误码不带模块前缀：`bad_request`（400）、`unauthorized`（401）、`forbidden`（403，`access` 的拒绝：看得到而角色不允许，M3 设计 3.4）、`not_found`（404）、`payload_too_large`（413）、`validation_failed`（422）、`rate_limited`（429，带 `Retry-After`）、`internal_error`（500）、`not_ready`（503，只用于 `/readyz`）、`server_busy`（503，带 `Retry-After`）、`outcome_unknown`（503，不带 `Retry-After`，2026-12-27 起：提交发出后没有得到回答，改动可能已经存下，先重新读，不要直接重发）；模块的错误码带模块前缀，例如 `identity.email_taken`（M2 设计 3.11）。
 - **结构在接口边界，取值在领域**（M2 设计 3.11）：请求体不是合法 JSON、能有两种读法（同一个对象里同名的成员出现两次，名字按解码之后比较；字符串不是合法的 Unicode）、有未声明的字段、不可为空的字段传了 `null`、缺少必填字段、生成为 Go 类型的格式（`date-time`、`uuid`）写错，一律 400 `bad_request`，`errors` 一次列出全部问题（能有两种读法的请求体只列出这两种问题；每个问题只报一次，最多 16 个，路径最长 256 字节）；长度、其余格式、枚举、取值范围和跨字段的规则由领域层校验，一次返回 422 `validation_failed`。
 - `errors` 的每一项是 `{field, code, message}`：`field` 是 JSON 路径（超过 256 字节的截短，以 `…` 结尾），`code` 取自一个封闭的集合（`required`、`invalid_format`、`too_short`、`too_long`、`out_of_range`、`not_allowed`、`duplicate`、`weak_password`、`common_password`、`must_be_future`、`contains_url`），前端按 `code` 显示文案。
 - **错误码写进接口描述**：每个操作用扩展字段 `x-problem-codes` 列出它可能返回的码；所有操作都可能返回的平台码只写在 `api/openapi.yaml` 的顶层，声明了 `bearer` 的操作另外隐含 `unauthorized`。`apitest` 核对码的写法、测试中返回的码都已声明、每个声明的码都有测试返回过（M2 设计 3.11）。码的状态与一句话说明由 `make gen-go` 从 Go 的错误定义导出到 `api/problem-codes.json`；对外的那一份由 `tools/public-api.mjs` 把每个操作的码与状态写进它的说明，总说明末尾另有全部码的目录（2026-12-25 起）。
@@ -219,7 +219,7 @@ GET   /api/v0/issues/{issue_id}/comments
   - **认证之前的失败闸门**：非公开操作带了令牌时，先预留本 IP 的一个单位（`auth_failure`，60、60），闸门已空就直接 429，不再验证令牌；认证失败时单位留下，成功、只是过期的访问令牌、内部错误时退回（M2 设计 3.6）；
   - 客户端 IP 取连接的对端，前面有反向代理时配置 `server.trusted_proxies`；IPv6 按前缀计数（`ratelimit.ipv6_prefix_len`，默认 64）。
 - **关联对象只返回 ID**：以后按需增加 `?expand=`。关联字段的名字带 `_id`（例如 `WorkspaceMember.workspace_id`）。
-  - **例外：工作区成员内嵌成员的公开资料**。`WorkspaceMember.member` 是 `MemberUser`（`id`、显示名、名字、头像、邮箱）：v0 没有读别的用户的接口，成员列表是看到同事名字和头像的唯一来源（Plane 同样内嵌）。邮箱按调用者的角色给出，访客看到 `null`（M3 设计 5.2、11.3）。第一个是 M3/P2 的 `listWorkspaceMembers`。
+  - **例外：工作区成员内嵌成员的公开资料**。`WorkspaceMember.member` 是 `MemberUser`（`id`、显示名、名字、头像的文件 id 与地址、邮箱；地址每次读都重新签，调用方靠文件 id 认出还是同一张图，2026-12-27 起）：v0 没有读别的用户的接口，成员列表是看到同事名字和头像的唯一来源（Plane 同样内嵌）。邮箱按调用者的角色给出，访客看到 `null`（M3 设计 5.2、11.3）。第一个是 M3/P2 的 `listWorkspaceMembers`。
   - **例外：关联内嵌对方的工作项**。`IssueRelation.issue` 是对方工作项的列表行（`Issue`）：对方可以在另一个项目里，页面没有它的数据，只给 id 就要为每个对方再取一次，理由与成员内嵌资料相同；只给调用者看得到的对方（M4 设计 3.10）。第一个是 M4/P3 的 `createIssueRelations`、`listIssueRelations`。
 - **v0 不做乐观锁**：PATCH 只改传入的字段，同一字段并发修改时以后写入的为准。
 
@@ -251,9 +251,7 @@ GET   /api/v0/issues/{issue_id}/comments
   8. **项目行的 N 之下，这个项目的子行之间不拘次序**：别的写要先等到这个 N，所以在这里与上面的链次序不同也不成环。今天有这几处：删除迭代、模块，转移迭代的工作项，加删附件与关联时，先写归属行、资产行、关联行或动态，然后才写工作项行的 `updated_at`；正文带文件的写先锁资产行、再写工作项；删除一棵工作项子树按 `id` 升序逐个工作项发布事件，每个事件依次写它的资产、通知、最近访问，所以这三张表的行是交替锁住的。例外是 `issue_subscribers`：关注自己不等这个 N（约定九），所以写它的每条路径都先锁工作项行。
   9. **不与项目 N 互斥、又能写到项目里的行的路径，不能拿着一行去等另一张表的行**，约定八靠它成立。只有关注自己与通知的扇出锁两张表：先以 `FOR SHARE` 锁工作项行，再写自己的关注行或插入通知；其余的，单条通知的修改、链接抓取的回写、文件的清理一次只锁一行；全部已读、最近访问的裁剪、会话清理、Webhook 的补链与日志的到期用 `SKIP LOCKED`，从不等待；删除项目、工作区之后分批软删的任务一个事务只写一张表，由一条语句按 `id` 升序锁住这一批。
      视图、收藏、最近访问、草稿的写先锁工作区 S，属于某个项目的再锁这个项目 S（迭代页、模块页的显示设置只锁项目 S），这个 S 与项目的 N 互斥，再照链往下锁：视图在收藏之前，收藏里文件夹在它的内容之前，草稿在资产之前。
-  10. **不是行锁的两把，与排在最后的 Webhook**：写闸门在一切行锁之前、事务之外进入（见下）；最近访问的事务级咨询锁（每人每个工作区一把）在它的全部父行锁之后取，持着它的不再等别的表的行。Webhook 的行最后锁：发布事件的事务插入投递行时，外键在 `webhooks` 行上取 `FOR KEY SHARE`，提交之前才由一条语句按 `id` 升序以 `FOR NO KEY UPDATE` 锁住这个事务涉及的全部 Webhook、开它们的投递链。投递一次之后记结果的事务也是这个次序：插 `webhook_logs`（外键同样取 `FOR KEY SHARE`）→ 删或改 `webhook_deliveries` 里它那一行 → 改 `webhooks` 的失败计数。先锁 Webhook 行的有两种：
-     - 管理 Webhook 的写与链的收尾：以 `FOR UPDATE` 锁它（管理的写在那之前先锁工作区行，创建用 N、其余用 S）。它与上面的 `FOR KEY SHARE` 互斥，所以要么等记结果的事务做完，要么让它在插记录时就等着，不会各拿一半。
-     - 排干时把 Webhook 停用（所有者不再是管理员、密钥解不开、积压太久）：先改 `webhooks`、再删它的投递行，与记结果的次序相反，而普通的改与 `FOR KEY SHARE` 不互斥。平时碰不上，因为一个 Webhook 同时只有一条链在排干，这两个事务一前一后；只有进程停顿过了租约、链被收回另起一条，旧链恰好在记结果、新链恰好要停用时，两边各拿着对方要的行互等。PostgreSQL 约一秒后（`deadlock_timeout`）回滚其中一个，任务稍后重试；回滚的若是记结果的那个，这次请求没有投递记录。
+  10. **不是行锁的两把，与排在最后的 Webhook**：写闸门在一切行锁之前、事务之外进入（见下）；最近访问的事务级咨询锁（每人每个工作区一把）在它的全部父行锁之后取，持着它的不再等别的表的行。Webhook 的行最后锁：发布事件的事务插入投递行时，外键在 `webhooks` 行上取 `FOR KEY SHARE`，提交之前才由一条语句按 `id` 升序以 `FOR NO KEY UPDATE` 锁住这个事务涉及的全部 Webhook、开它们的投递链。投递一次之后记结果的事务也是这个次序：插 `webhook_logs`（外键同样取 `FOR KEY SHARE`）→ 删或改 `webhook_deliveries` 里它那一行 → 改 `webhooks` 的失败计数。先锁 Webhook 行的是管理 Webhook 的写、链的收尾，与排干时把 Webhook 停用（所有者不再是管理员、密钥解不开、积压太久），它们都以 `FOR UPDATE` 锁它（管理的写在那之前先锁工作区行，创建用 N、其余用 S），再碰它的投递行。`FOR UPDATE` 与上面的 `FOR KEY SHARE` 互斥，所以要么等记结果的事务做完，要么让它在插记录时就等着，不会各拿一半。平时一个 Webhook 只有一条链在排干，记结果与停用一前一后；进程停顿过了租约、链被收回另起一条时，旧链的记结果与新链的停用会同时来，靠的就是这一条（停用原来只以改动本身的锁先改 `webhooks`，与 `FOR KEY SHARE` 不互斥，两边会互等，由 PostgreSQL 回滚其中一个；2026-12-27 改）。
 
      新写的路径要同时碰投递行与 Webhook 行时，先碰投递行；非先锁 Webhook 行不可的，用 `FOR UPDATE`。资产的物理清理先摘掉图片的引用、再删资产：`users` → `workspaces` → `projects` → `file_assets`，每张表按 `id` 升序，与带图片的写同一个次序。
 
@@ -261,7 +259,7 @@ GET   /api/v0/issues/{issue_id}/comments
 
   工作项一侧的写从 M4/P1a 起落地（M4 设计 3.5，决策点 1 负责人裁定 B）。约定二对它们的延伸是**最先锁项目行，不锁工作区行**：不加锁地读出资源（按项目 id 的写读项目，按资源 id 的写读资源、得到工作项和项目，没有时答资源的 404），再做一次不加锁的预检，**凡是判定拒绝的都在这里答**（看不到答资源的 404，看得到而不能做答 403），不取行锁；放行的写开始事务，以 `FOR NO KEY UPDATE` 锁住项目行（带 `deleted_at IS NULL`），重读资源、在锁下再判定一次（等锁期间被移出、降级的人照样得到 404 或 403，锁下的判定是最终的），然后检查依赖的行、读时刻、写入。项目的 N 让同一个项目里的写一个接一个（取号、同一状态最大的 `sort_order`、动态按提交的顺序得到不减的时刻都靠它）；不锁工作区行，最频繁的写就不会像 M3 设计 17.4 的探针 B 那样让工作区一级的写一直等下去。删除工作区在锁住它的邀请之后、读时刻之前，按 `id` 升序以 `FOR NO KEY UPDATE` 锁住它的全部未删除项目（`ProjectCascade.LockWorkspaceProjects`），所以它的时刻不早于这些项目上已提交的每个写。B 的两个代价：一、授权与时刻的先后可以不一致：只改工作区角色（不降为访客）的写不锁项目，降为访客、结束成员关系的连带在锁项目之前读时刻，一个工作项的写可以在成员关系的变更读了时刻之后才写下更晚的时刻、按旧的角色生效；二、草稿的写、发布草稿（M4 的 P8）和 M3 的项目管理类的写仍先取工作区 S，M3 设计 17.4 的饥饿在这些较少的路径上仍在。
 
-  从 M4/P1b 起，工作项一侧的写在预检之后、开始事务（取连接）之前进入它的项目的**写闸门**（M4 设计 3.5，架构问题 11）：每个进程里一个项目至多 K 个写同时在数据库里（`issue.write_gate.per_project`，默认 2），多出的在进程里排队，不持连接、不持锁，排队至多 `issue.write_gate.max_queue` 个（默认 64），每个至多等 `issue.write_gate.max_wait`（默认 2 秒）；每个接口请求的事务，每一次等锁至多 `database.lock_timeout`（默认 5 秒，事务开始时 `SET LOCAL lock_timeout`；2026-12-25 起管所有模块，原来只管工作项一侧的写）。排满、等不到、在闸门上请求到期和等锁到期都答 503 `server_busy`，带 `Retry-After: 1`，只在组合根换成这个码：闸门的在 `bootstrap/gate.go`，等锁的在 `bootstrap/transactions.go`。连接池的代价：等项目行的写持着池里的一个连接，没有闸门时一个热的项目能占满整个池（`database.max_conns`，默认 24），别的项目上无关的读写排在池的等待者后面（M4 设计的 SP1：200 个写排在一个项目上时，别的项目的读等约 875 ms）；有了闸门，一个项目上的工作项的写至多占 K 个连接（M4/P1b 的交错 20：同样的突发之下别的项目的读不到 50 毫秒，没有闸门时一秒以上）；闸门限的是每个项目的份额，同时热的项目达到池的大小除以 K（默认 12 个）时，等锁的写仍能占满池。代价是热的项目上超出的写得到 503、要由客户端按 `Retry-After` 重试。v0 只支持一个进程连一个库。M4/P3 起，跨项目的写（约定七）在预检之后按项目 `id` 升序进入涉及的每个项目的闸门，一次取齐、共用一个 `max_wait`，其中一个等不到就退回已进入的全部；等后一个闸门时只占着前面闸门的位置，不持连接、不持锁。闸门不是数据库的锁，不走闸门的写不等它，所以闸门与数据库的锁之间不会成环（M4 设计 3.5、11.11）。
+  从 M4/P1b 起，工作项一侧的写在预检之后、开始事务（取连接）之前进入它的项目的**写闸门**（M4 设计 3.5，架构问题 11）：每个进程里一个项目至多 K 个写同时在数据库里（`issue.write_gate.per_project`，默认 2），多出的在进程里排队，不持连接、不持锁，排队至多 `issue.write_gate.max_queue` 个（默认 64），每个至多等 `issue.write_gate.max_wait`（默认 2 秒）；每个接口请求的事务，每一次等锁至多 `database.lock_timeout`（默认 5 秒，事务开始时 `SET LOCAL lock_timeout`；2026-12-25 起管所有模块，原来只管工作项一侧的写）。排满、等不到、在闸门上请求到期和等锁到期都答 503 `server_busy`，带 `Retry-After: 1`，只在组合根换成这个码：闸门的在 `bootstrap/gate.go`，等锁的在 `bootstrap/transactions.go`（提交没有回答的 `outcome_unknown` 也在那里）。连接池的代价：等项目行的写持着池里的一个连接，没有闸门时一个热的项目能占满整个池（`database.max_conns`，默认 24），别的项目上无关的读写排在池的等待者后面（M4 设计的 SP1：200 个写排在一个项目上时，别的项目的读等约 875 ms）；有了闸门，一个项目上的工作项的写至多占 K 个连接（M4/P1b 的交错 20：同样的突发之下别的项目的读不到 50 毫秒，没有闸门时一秒以上）；闸门限的是每个项目的份额，同时热的项目达到池的大小除以 K（默认 12 个）时，等锁的写仍能占满池。代价是热的项目上超出的写得到 503、要由客户端按 `Retry-After` 重试。v0 只支持一个进程连一个库。M4/P3 起，跨项目的写（约定七）在预检之后按项目 `id` 升序进入涉及的每个项目的闸门，一次取齐、共用一个 `max_wait`，其中一个等不到就退回已进入的全部；等后一个闸门时只占着前面闸门的位置，不持连接、不持锁。闸门不是数据库的锁，不走闸门的写不等它，所以闸门与数据库的锁之间不会成环（M4 设计 3.5、11.11）。
 - **重复使用检测**：一旦发现某个已经换过新的刷新令牌又被使用，就作废这次登录派生出的所有令牌。只有交出的旧令牌确是这个会话签发过的（它的 MAC 标签成立）才作废；会话 id 和代数对、密文和标签是伪造的旧令牌得到 401，会话不受影响（M2 设计 3.5）。
 - **密码哈希**：用 argon2id。
 - **登录方式**：v0 只有邮箱加密码。是否开放注册由配置 `auth.signup_enabled` 控制：prod 默认关闭，dev、test 默认开放；关闭时，不带有效的邀请链接的注册先答"注册已关闭"，不查邮箱。prod 的第一个账户由服务器管理员用 `nerve users create` 创建（M2 设计决策点 2）。注册关闭时，带着有效的邀请链接、注册邮箱（规范化后）与邀请的邮箱相同的人仍可注册，按注册平常的规则回答（密码不合规 422、邮箱已注册 409，这两种不建账户）；邀请无效的各种情况（令牌不对、邀请不存在、已删除、已回应、邮箱不同）与不带邀请得到同一个"注册已关闭"。公开的邀请查看不显示被邀请的邮箱（M3 设计 3.8、决策点 1）。
@@ -484,7 +482,7 @@ modules/issue/
 - **参数先于这些中间件核对与绑定**：先按契约核对参数，再由生成的代码绑定路径参数和查询参数，参数不对的请求在认证之前就得到 400 或 422；请求体在它们之后才解码，没有通过认证的请求不会被解析请求体。
 - **每个写操作对应一个事务。** 业务数据、操作动态、历史版本、投递给 River 的任务，要么一起成功，要么一起回滚。
 - **事务的传递**：`TxManager` 端口声明在 `internal/shared`（由使用方定义接口），`platform/postgres` 提供实现，`bootstrap` 负责接线；仓储从 `ctx` 中取出当前事务。用例代码不接触任何数据库类型。
-- **提交不受请求期限的取消**：事务里的语句带请求的 `context`，请求期限（`server.request_timeout`）到了就取消；`COMMIT` 和 `ROLLBACK` 在 `context.WithoutCancel` 下执行，有自己的期限 `database.commit_timeout`。语句都已做完的事务不会因为请求期限在提交时被取消，失败的事务也总能回滚（M2 设计 3.6）。
+- **提交不受请求期限的取消**：事务里的语句带请求的 `context`，请求期限（`server.request_timeout`）到了就取消；`COMMIT` 和 `ROLLBACK` 在 `context.WithoutCancel` 下执行，有自己的期限 `database.commit_timeout`。语句都已做完的事务不会因为请求期限在提交时被取消，失败的事务也总能回滚（M2 设计 3.6）。`COMMIT` 发出后没有得到回答（到期、连接断了）时结果未知，请求答 503 `outcome_unknown`；数据库答了拒绝的、`COMMIT` 没有发出的，都没有存下，照旧是 500。
 
 ### 6.5 权限
 - **规则照搬 Plane**：

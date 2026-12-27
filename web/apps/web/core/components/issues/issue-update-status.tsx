@@ -14,6 +14,14 @@ type Props = {
   isSubmitting: TNameDescriptionLoader;
 };
 
+const SAYS: Record<TNameDescriptionLoader, string> = {
+  submitting: "saving",
+  submitted: "saved",
+  saved: "saved",
+  failed: "save_failed",
+  unknown: "save_unknown",
+};
+
 export const NameDescriptionUpdateStatus = observer(function NameDescriptionUpdateStatus(props: Props) {
   const { isSubmitting } = props;
   const { t } = useTranslation();
@@ -26,9 +34,7 @@ export const NameDescriptionUpdateStatus = observer(function NameDescriptionUpda
         }`}
       >
         {isSubmitting === "submitting" && <RefreshOutline className="size-3.5 animate-spin text-tertiary" />}
-        <span className="text-13 text-tertiary">
-          {t(isSubmitting === "submitting" ? "saving" : isSubmitting === "failed" ? "save_failed" : "saved")}
-        </span>
+        <span className="text-13 text-tertiary">{t(SAYS[isSubmitting])}</span>
       </div>
     </>
   );

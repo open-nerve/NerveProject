@@ -5,7 +5,7 @@
 
 // nerve imports
 import { IS_FAVORITE_MENU_OPEN } from "@nerve/constants";
-import { useLocalStorage } from "@nerve/hooks";
+import { setLocalStorage } from "@nerve/hooks";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 // hooks
@@ -47,8 +47,6 @@ export function useFavoriteToggle(target: FavoriteTarget | undefined): FavoriteT
   // translation
   const { t } = useTranslation();
   const refusalToast = useRefusalToast();
-  // the sidebar's favorites section, kept open in the browser
-  const { setValue: setSectionOpen } = useLocalStorage<boolean>(IS_FAVORITE_MENU_OPEN, false);
 
   const saySuccess = (message: string) => setToast({ type: TOAST_TYPE.SUCCESS, title: t("success"), message });
   const toggle = () => {
@@ -63,7 +61,7 @@ export function useFavoriteToggle(target: FavoriteTarget | undefined): FavoriteT
       void followInSession(() => add(workspace, kind, entityId), {
         done: () => {
           saySuccess(t("favorite_created_successfully"));
-          setSectionOpen(true);
+          setLocalStorage(IS_FAVORITE_MENU_OPEN, true);
         },
         failed: refusalToast,
       });

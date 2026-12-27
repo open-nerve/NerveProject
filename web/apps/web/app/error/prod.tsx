@@ -6,6 +6,7 @@
 
 import { useTheme } from "next-themes";
 // nerve imports
+import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 // assets
 import maintenanceModeDarkModeImage from "@/app/assets/instance/maintenance-mode-dark.svg?url";
@@ -20,6 +21,7 @@ interface ProdErrorComponentProps {
 
 export function ProdErrorComponent({ onGoHome }: ProdErrorComponentProps) {
   // hooks
+  const { t } = useTranslation();
   const { resolvedTheme } = useTheme();
 
   // derived values
@@ -39,15 +41,13 @@ export function ProdErrorComponent({ onGoHome }: ProdErrorComponentProps) {
         </div>
         <div className="relative mt-4 flex w-full flex-col gap-4">
           <div className="flex flex-col gap-2.5">
-            <h1 className="text-left text-18 font-semibold text-primary">&#x1F6A7; Looks like something went wrong!</h1>
-            <span className="text-left text-14 font-medium text-secondary">
-              Try refreshing the page. If the problem persists, contact your administrator.
-            </span>
+            <h1 className="text-left text-18 font-semibold text-primary">&#x1F6A7; {t("page_error.title")}</h1>
+            <span className="text-left text-14 font-medium text-secondary">{t("page_error.description")}</span>
           </div>
 
           <div className="flex items-center justify-start gap-6">
             <Button variant="primary" size="lg" onClick={onGoHome}>
-              Go to home
+              {t("page_error.go_home")}
             </Button>
           </div>
         </div>

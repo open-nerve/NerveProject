@@ -30,11 +30,11 @@ const idealOn = (scope: number, index: number, days: number): number =>
  * finite. nerve gives no burndown without a day (a draft's is null), so the page shows the chart only with one.
  */
 export function BurndownChart({ burndown }: Props) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const days = burndown.points.length;
   const data: TChartData<"date", "remaining" | "ideal">[] = burndown.points.map(
     (point, index): Day => ({
-      date: renderFormattedDateWithoutYear(point.date),
+      date: renderFormattedDateWithoutYear(point.date, language),
       remaining: point.remaining,
       ideal: idealOn(burndown.scope, index, days),
     })

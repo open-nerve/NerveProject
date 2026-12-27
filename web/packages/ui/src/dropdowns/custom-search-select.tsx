@@ -10,9 +10,11 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePopper } from "react-popper";
 // local imports
+import { useTranslation } from "@nerve/i18n";
 import { Tooltip } from "@nerve/propel/tooltip";
 import { isComposing } from "@nerve/utils";
 import { cn } from "../utils";
+import { busyButtonProps } from "./busy-button";
 import { fieldButtonProps } from "./field-button";
 import type { ICustomSearchSelectProps } from "./helper";
 
@@ -39,6 +41,7 @@ function WhileOpen(props: { onOpen?: () => void; onClose?: () => void }) {
 }
 
 export function CustomSearchSelect<T extends string | number>(props: ICustomSearchSelectProps<T>) {
+  const { t } = useTranslation();
   const {
     customButtonClassName = "",
     buttonClassName = "",
@@ -46,6 +49,7 @@ export function CustomSearchSelect<T extends string | number>(props: ICustomSear
     chevronClassName = "",
     customButton,
     placement,
+    busy = false,
     disabled = false,
     footerOption,
     input = false,
@@ -57,9 +61,9 @@ export function CustomSearchSelect<T extends string | number>(props: ICustomSear
     onClose,
     optionsClassName = "",
     tabIndex,
-    searchPlaceholder = "Search",
-    noResultsMessage = "No matches found",
-    loadingMessage = "Loading...",
+    searchPlaceholder = t("search"),
+    noResultsMessage = t("common.search.no_matches_found"),
+    loadingMessage = t("common.loading_now"),
     defaultOpen = false,
     focusSearchOnOpen = true,
     popperModifiers,
@@ -109,12 +113,14 @@ export function CustomSearchSelect<T extends string | number>(props: ICustomSear
               disabled={disabled}
               tabIndex={tabIndex}
               {...described}
+              {...busyButtonProps(busy)}
               className={cn(
                 "flex w-full items-center justify-between gap-1 text-11",
                 KEYBOARD_FOCUS,
                 {
                   "cursor-not-allowed text-secondary": disabled,
-                  "cursor-pointer hover:bg-layer-transparent-hover": !disabled,
+                  "cursor-progress": busy && !disabled,
+                  "cursor-pointer hover:bg-layer-transparent-hover": !busy && !disabled,
                 },
                 customButtonClassName
               )}
@@ -128,6 +134,7 @@ export function CustomSearchSelect<T extends string | number>(props: ICustomSear
               disabled={disabled}
               tabIndex={tabIndex}
               {...described}
+              {...busyButtonProps(busy)}
               className={cn(
                 "flex w-full items-center justify-between gap-1 rounded-sm border-[0.5px] border-strong",
                 KEYBOARD_FOCUS,
@@ -135,7 +142,8 @@ export function CustomSearchSelect<T extends string | number>(props: ICustomSear
                   "px-3 py-2 text-13": input,
                   "px-2 py-1 text-11": !input,
                   "cursor-not-allowed text-secondary": disabled,
-                  "cursor-pointer hover:bg-layer-transparent-hover": !disabled,
+                  "cursor-progress": busy && !disabled,
+                  "cursor-pointer hover:bg-layer-transparent-hover": !busy && !disabled,
                 },
                 buttonClassName
               )}
@@ -220,10 +228,11 @@ export function CustomSearchSelect<T extends string | number>(props: ICustomSear
                                 {
                                   "bg-layer-transparent-hover": active,
                                   "cursor-not-allowed text-placeholder opacity-60": option.disabled,
+                                  "cursor-progress": busy && !option.disabled,
                                 }
                               )
                             }
-                            disabled={option.disabled}
+                            disabled={busy || option.disabled}
                           >
                             {({ selected }) => (
                               <>
@@ -276,7 +285,7 @@ function SelectionCombobox<T extends string | number>({
   // Headless UI keeps the keyboard off a disabled option, but not off one disabled since it came there: Enter would
   // pick that one.
   const isDisabled = (value: T | undefined) =>
-    !!selection.options?.some((option) => option.value === value && option.disabled);
+    selection.busy || !!selection.options?.some((option) => option.value === value && option.disabled);
   if (selection.multiple) {
     const before = selection.value ?? [];
     return (

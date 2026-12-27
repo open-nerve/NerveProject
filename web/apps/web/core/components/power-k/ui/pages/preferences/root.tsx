@@ -7,7 +7,7 @@
 import React from "react";
 import { observer } from "mobx-react";
 // components
-import type { TPowerKPageType } from "@/components/power-k/core/types";
+import type { TPowerKPageType } from "@/lib/power-k/types";
 // local imports
 import { PowerKPreferencesLanguagesMenu } from "./languages-menu";
 import { PowerKPreferencesStartOfWeekMenu } from "./start-of-week-menu";

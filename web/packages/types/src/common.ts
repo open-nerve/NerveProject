@@ -19,7 +19,7 @@ export type TLogoProps = {
   };
 };
 
-export type TNameDescriptionLoader = "submitting" | "submitted" | "saved" | "failed";
+export type TNameDescriptionLoader = "submitting" | "submitted" | "saved" | "failed" | "unknown";
 
 export type ICustomSearchSelectOption<T extends string | number = string> = {
   value: T;

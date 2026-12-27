@@ -36,11 +36,12 @@ type SweepResult struct {
 // keep every cycle, each of which starts over, from all that is behind it.
 func (r *SweepResult) passOver(err error) {
 	r.Failed++
-	r.Failure = cmp.Or(r.Failure, err.Error())
+	r.Failure = cmp.Or(r.Failure, StorageCause(err).Error())
 }
 
 type CleanupDeps struct {
 	Rows                     RecoveryReader
+	References               AssetSetReader
 	Locks                    AssetLocker
 	Writer                   MetadataWriter
 	Parents                  ParentDeletionReader

@@ -5,7 +5,7 @@
  */
 
 // components
-import type { TPowerKCommandConfig } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 // local imports
 import { usePowerKProjectNavigationCommandsRecord } from "./project-commands";
 import { usePowerKWorkspaceNavigationCommandsRecord } from "./workspace-commands";

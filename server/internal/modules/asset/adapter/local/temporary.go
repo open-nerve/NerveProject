@@ -3,12 +3,13 @@ package local
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"time"
 	"uuid"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 )
 
 func temporaryName(name string) bool {
@@ -22,7 +23,7 @@ func (s *Store) SweepTemporary(ctx context.Context, before time.Time, limit int,
 		return token, 0, err
 	}
 	if before.IsZero() {
-		return token, 0, errors.New("invalid temporary cleanup cutoff")
+		return token, 0, domain.StorageErrorf("invalid temporary cleanup cutoff")
 	}
 	root, ctx, finish, err := s.operation(ctx)
 	if err != nil {
@@ -36,7 +37,7 @@ func (s *Store) SweepTemporary(ctx context.Context, before time.Time, limit int,
 	defer func() { _ = dir.Close() }()
 	names, err := directoryPage(ctx, dir, after, limit, temporaryName)
 	if err != nil {
-		return token, 0, fmt.Errorf("tmp: %w", err)
+		return token, 0, domain.StorageErrorf("tmp: %w", err)
 	}
 	next = token
 	for _, name := range names[:min(limit, len(names))] {
@@ -45,7 +46,7 @@ func (s *Store) SweepTemporary(ctx context.Context, before time.Time, limit int,
 		}
 		deleted, err := removeTemporary(ctx, root, "tmp/"+name, before)
 		if err != nil {
-			return next, removed, fmt.Errorf("tmp/%s: %w", name, err)
+			return next, removed, domain.StorageErrorf("tmp/%s: %w", name, err)
 		}
 		if deleted {
 			removed++
@@ -85,14 +86,14 @@ func removeTemporary(ctx context.Context, root *os.Root, path string, before tim
 			return false, err
 		}
 		if entry.Name() != "data" && entry.Name() != "meta.json" {
-			return false, fmt.Errorf("invalid local temporary file %.100q", entry.Name())
+			return false, domain.StorageErrorf("invalid local temporary file %.100q", entry.Name())
 		}
 		fi, err := entry.Info()
 		if err != nil {
 			return false, storageError("inspect temporary file", err)
 		}
 		if !fi.Mode().IsRegular() {
-			return false, errors.New("invalid local temporary file")
+			return false, domain.StorageErrorf("invalid local temporary file")
 		}
 	}
 	if !info.ModTime().Before(before) {
@@ -111,7 +112,7 @@ func removeTemporary(ctx context.Context, root *os.Root, path string, before tim
 		return false, storageError("recheck temporary directory", err)
 	}
 	if !current.IsDir() || !os.SameFile(info, current) {
-		return false, errors.New("local temporary directory changed")
+		return false, domain.StorageErrorf("local temporary directory changed")
 	}
 	if !current.ModTime().Before(before) {
 		return false, nil

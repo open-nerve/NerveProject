@@ -89,7 +89,6 @@ async function takeOff(kind: "detail" | "peek" = "detail") {
   }
   await waitForPickerDOM(() => held.length === 1, "the first change");
   await settled();
-  const [, ui, docs] = ids;
   const done = new Set<Call>();
   /** nerve settles those that are left, or so many of them, each in its turn. */
   const settle = async (by: (call: Call) => Promise<void>, count = Infinity) => {
@@ -106,8 +105,8 @@ async function takeOff(kind: "detail" | "peek" = "detail") {
   return {
     made: (count?: number) => settle(answer, count),
     refused: () => settle((call) => act(async () => call.answer(problem(503, "server_busy")))),
-    sent: () => held.map(({ body }) => (body as { label_ids: string[] }).label_ids),
-    bodies: [[ui, docs], [docs], []],
+    sent: () => held.map(({ body }) => body),
+    bodies: ids.map((id) => ({ remove_label_ids: [id] })),
   };
 }
 const entry = () =>

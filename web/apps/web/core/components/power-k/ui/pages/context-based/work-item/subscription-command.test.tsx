@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail, Project, ProjectRole, WorkspaceRole } from "@nerve/api-client";
-import type { TPowerKCommandConfig, TPowerKContext } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";

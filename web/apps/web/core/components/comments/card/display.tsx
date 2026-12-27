@@ -17,6 +17,7 @@ import { useTranslation } from "@nerve/i18n";
 import type { TCommentsOperations } from "@nerve/types";
 import { calculateTimeAgo, cn, renderFormattedDate, renderFormattedTime } from "@nerve/utils";
 // components
+import { Translated } from "@/components/common/translated";
 import { LiteTextEditor } from "@/components/editor/lite-text";
 import { useCommentView } from "../use-comment-content";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
@@ -28,14 +29,14 @@ import { CommentCardEditForm } from "./edit-form";
 import { EmojiReactionPicker } from "@nerve/propel/emoji-reaction";
 import { ReactionOutline } from "@makeplane/propel/icons";
 import { useMember } from "@/hooks/store/use-member";
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useHashTarget } from "@/hooks/use-hash-target";
-import { useSends } from "@/hooks/use-sends";
 
 export type TCommentCardDisplayProps = {
   activityOperations: TCommentsOperations;
   comment: IssueComment;
   disabled: boolean;
-  projectId?: string;
+  projectId: string;
   workspaceId: string;
   workspaceSlug: string;
   isEditing?: boolean;
@@ -55,7 +56,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
     setIsEditing,
     renderQuickActions,
   } = props;
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const view = useCommentView(workspaceSlug, projectId, comment.issue_id, comment.id);
   const images = useEditorAssets(view, true);
   const editorRef = useRef<EditorRefApi>(null);
@@ -64,8 +65,9 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
   const [highlightClassName, setHighlightClassName] = useState("");
   // state
   const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const { sends } = useIssueDetail().rootIssueStore;
   // of the header's picker and the footer's reactions alike
-  const { sending, send } = useSends();
+  const sending = sends.of(comment.id);
   // store hooks
   const { getUserDetails } = useMember();
   // derived values
@@ -92,8 +94,25 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
   const handleEmojiSelect = async (emoji: string) => {
     if (disabled || !userReactions) return;
     // Operations own scope and refusal feedback.
-    await send(emoji, () => activityOperations.react(comment.id, emoji, userReactions));
+    await sends.press(comment.id, emoji, () => activityOperations.react(comment.id, emoji, userReactions));
   };
+
+  const timeAgo = calculateTimeAgo(comment.created_at, language);
+  const ago = (
+    <Tooltip
+      label={t("issue.comments.moment", {
+        date: renderFormattedDate(comment.created_at, language),
+        time: renderFormattedTime(comment.created_at),
+      })}
+      side="bottom"
+      layout="single"
+      delay={200}
+    >
+      <span className="text-tertiary">
+        {comment.edited_at ? t("issue.comments.edited", { ago: timeAgo }) : timeAgo}
+      </span>
+    </Tooltip>
+  );
 
   return (
     <div className="relative flex flex-col gap-2">
@@ -107,18 +126,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
         <div className="flex flex-1 flex-wrap items-center gap-1">
           <div className="text-caption-sm-medium">{displayName}</div>
           <div className="text-caption-sm-regular text-tertiary">
-            commented{" "}
-            <Tooltip
-              label={`${renderFormattedDate(comment.created_at)} at ${renderFormattedTime(comment.created_at)}`}
-              side="bottom"
-              layout="single"
-              delay={200}
-            >
-              <span className="text-tertiary">
-                {calculateTimeAgo(comment.created_at)}
-                {comment.edited_at && " (edited)"}
-              </span>
-            </Tooltip>
+            <Translated i18nKey="issue.comments.commented" values={{ ago }} />
           </div>
         </div>
         {!disabled && (

@@ -29,7 +29,7 @@ func (u *AddCommentReaction) Execute(ctx context.Context, id uuid.UUID, reaction
 	if err != nil {
 		return domain.CommentReaction{}, err
 	}
-	if err = domain.CheckReaction(reaction); err != nil {
+	if reaction, err = domain.ParseReaction(reaction); err != nil {
 		return domain.CommentReaction{}, err
 	}
 	current, found, err := u.d.Comments.GetComment(ctx, id)
@@ -82,7 +82,7 @@ func (u *RemoveCommentReaction) Execute(ctx context.Context, id uuid.UUID, react
 	if err != nil {
 		return err
 	}
-	if err = domain.CheckReaction(reaction); err != nil {
+	if reaction, err = domain.ParseReaction(reaction); err != nil {
 		return err
 	}
 	current, found, err := u.d.Comments.GetComment(ctx, id)

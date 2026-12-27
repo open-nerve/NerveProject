@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"net"
 	"net/http"
+	"net/netip"
 	"sync"
 	"time"
 )
@@ -24,6 +25,30 @@ func dialDeadline(now, deadline time.Time, remaining int) time.Time {
 	return now.Add(min(left, max(left/time.Duration(remaining), minDialTime)))
 }
 
+// inTurn is addresses with the IPv6 and the IPv4 ones in turn, each kind in the
+// resolver's order and its first address still the first (RFC 8305, section 4).
+// Where one kind goes nowhere all of its addresses are silent, and one after
+// another they would take the time to connect before the other kind has a turn.
+func inTurn(addresses []netip.Addr) []netip.Addr {
+	var kinds [2][]netip.Addr // the first address's, and the other
+	for _, address := range addresses {
+		kind := 0
+		if address.Is4() != addresses[0].Is4() {
+			kind = 1
+		}
+		kinds[kind] = append(kinds[kind], address)
+	}
+	turns := make([]netip.Addr, 0, len(addresses))
+	for i := range addresses {
+		for _, kind := range kinds {
+			if i < len(kind) {
+				turns = append(turns, kind[i])
+			}
+		}
+	}
+	return turns
+}
+
 func (c *Client) transport(requestContext context.Context, timeout time.Duration) (*http.Transport, func()) {
 	var mutex sync.Mutex
 	var connections []net.Conn
@@ -38,6 +63,7 @@ func (c *Client) transport(requestContext context.Context, timeout time.Duration
 		if err != nil {
 			return nil, err
 		}
+		addresses = inTurn(addresses)
 		// The same connect budget bounds all candidate dials and the TLS
 		// handshake. A dial has its share of it; the handshake, with an address
 		// that has answered, all that is left.

@@ -86,7 +86,7 @@ function keptEnd({ from, to }: DateRange, minDate?: Date, maxDate?: Date): Date 
  * the first day being both its ends, and empty it as that day is picked again.
  */
 export const DateRangeDropdown = observer(function DateRangeDropdown(props: Props) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const {
     busy = false,
     buttonClassName,
@@ -182,9 +182,9 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
         tooltipHeading={customTooltipHeading ?? t("project_cycles.date_range")}
         tooltipContent={
           customTooltipContent ??
-          `${dateRange.from ? renderFormattedDate(dateRange.from) : ""}${
+          `${dateRange.from ? renderFormattedDate(dateRange.from, language) : ""}${
             dateRange.from && dateRange.to ? " - " : ""
-          }${dateRange.to ? renderFormattedDate(dateRange.to) : ""}`
+          }${dateRange.to ? renderFormattedDate(dateRange.to, language) : ""}`
         }
         showTooltip={showTooltip}
         variant={buttonVariant}
@@ -217,12 +217,16 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
           <>
             <span className="flex h-full flex-grow items-center justify-center gap-1 rounded-xs">
               {!hideIcon.from && <CalendarOutline className="h-3 w-3 flex-shrink-0" />}
-              {dateRange.from ? renderFormattedDate(dateRange.from) : renderPlaceholder ? placeholder.from : ""}
+              {dateRange.from
+                ? renderFormattedDate(dateRange.from, language)
+                : renderPlaceholder
+                  ? placeholder.from
+                  : ""}
             </span>
             <ArrowNarrowRightOutline className="h-3 w-3 flex-shrink-0" />
             <span className="flex h-full flex-grow items-center justify-center gap-1 rounded-xs">
               {!hideIcon.to && <DueDateOutline className="h-3 w-3 flex-shrink-0" />}
-              {dateRange.to ? renderFormattedDate(dateRange.to) : renderPlaceholder ? placeholder.to : ""}
+              {dateRange.to ? renderFormattedDate(dateRange.to, language) : renderPlaceholder ? placeholder.to : ""}
             </span>
           </>
         )}

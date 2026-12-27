@@ -5,6 +5,7 @@ import type { Issue } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
 import { ModuleDropdown } from "@/components/dropdowns/module/dropdown";
 import { usePlanningNames } from "@/hooks/use-planning-names";
+import { useSetChangesOut } from "@/components/issues/use-set-changes-out";
 
 type Props = {
   issue: Issue;
@@ -22,6 +23,7 @@ type Props = {
 export const SpreadsheetModuleColumn = observer(function SpreadsheetModuleColumn(props: Props) {
   const { issue, onChange, disabled, onClose } = props;
   const { workspaceSlug } = useParams();
+  const changing = useSetChangesOut(issue.id);
   usePlanningNames(workspaceSlug, issue.project_id, "modules", issue.module_ids);
   return (
     <div className="h-11 border-b-[0.5px] border-subtle">
@@ -29,6 +31,7 @@ export const SpreadsheetModuleColumn = observer(function SpreadsheetModuleColumn
         issueName={issue.name}
         projectId={issue.project_id}
         value={issue.module_ids}
+        changing={changing}
         onChange={(modules) => onChange(issue, { modules })}
         disabled={disabled}
         onClose={onClose}

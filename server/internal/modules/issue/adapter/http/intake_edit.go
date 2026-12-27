@@ -14,7 +14,8 @@ import (
 func (h handler) UpdateIntakeIssue(ctx context.Context, req gen.UpdateIntakeIssueRequestObject) (gen.UpdateIntakeIssueResponseObject, error) {
 	b := req.Body
 	edit := domain.IntakeIssueUpdate{DescriptionHTML: b.DescriptionHTML, Name: b.Name, Priority: (*domain.Priority)(b.Priority),
-		AssigneeIDs: b.AssigneeIds, LabelIDs: b.LabelIds}
+		AssigneeIDs: b.AssigneeIds, AddAssigneeIDs: b.AddAssigneeIds, RemoveAssigneeIDs: b.RemoveAssigneeIds,
+		LabelIDs: b.LabelIds, AddLabelIDs: b.AddLabelIds, RemoveLabelIDs: b.RemoveLabelIds}
 	edit.SetTargetDate, edit.TargetDate = given(b.TargetDate)
 	i, err := h.uc.UpdateIntakeIssue.Execute(ctx, req.IssueID, edit)
 	if err != nil {

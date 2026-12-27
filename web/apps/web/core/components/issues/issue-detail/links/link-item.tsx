@@ -29,7 +29,7 @@ export const IssueLinkItem = observer(function IssueLinkItem(props: TIssueLinkIt
   // props
   const { issueId, linkId, linkOperations, isNotAllowed } = props;
   // hooks
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const copyLink = useCopyLink();
   const {
     link: { getLinkById },
@@ -55,7 +55,7 @@ export const IssueLinkItem = observer(function IssueLinkItem(props: TIssueLinkIt
       >
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           {faviconUrl ? (
-            <img src={faviconUrl} alt="favicon" className="size-4 flex-shrink-0" />
+            <img src={faviconUrl} alt="" className="size-4 flex-shrink-0" />
           ) : (
             <LinkOutline className="size-4 flex-shrink-0 text-tertiary group-hover:text-primary" />
           )}
@@ -77,7 +77,7 @@ export const IssueLinkItem = observer(function IssueLinkItem(props: TIssueLinkIt
         </div>
         <div className="flex flex-shrink-0 items-center gap-1">
           <p className="group-hover-text-secondary p-1 align-bottom text-caption-sm-regular leading-5 text-placeholder">
-            {calculateTimeAgo(linkDetail.created_at)}
+            {calculateTimeAgo(linkDetail.created_at, language)}
           </p>
           <button
             type="button"

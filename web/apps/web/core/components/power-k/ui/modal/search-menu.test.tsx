@@ -6,7 +6,7 @@ import { Command } from "cmdk";
 import { SWRConfig, type SWRConfiguration } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Module, Project } from "@nerve/api-client";
-import type { TPowerKContext } from "@/components/power-k/core/types";
+import type { TPowerKContext } from "@/lib/power-k/types";
 import { issueOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { cycleOf, loadProject, moduleOf, projectOf, stateOf } from "@/store/project/fake-projects";
 import { loadArchivedCycles, loadCycles, rowOf } from "@/store/planning/fake-cycles";

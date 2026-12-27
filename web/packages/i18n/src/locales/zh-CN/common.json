@@ -101,7 +101,14 @@
         "title": "{name} 的标题没有保存",
         "description": "{name} 的描述没有保存",
         "comment": "{name} 的评论没有保存",
-        "change": "{name} 的修改没有保存"
+        "change": "{name} 的修改没有保存",
+        "upload": "{name} 没有上传完",
+        "removal": "{name} 没有删除"
+      },
+      "not_known": {
+        "title": "不知道 {name} 的标题有没有保存",
+        "description": "不知道 {name} 的描述有没有保存",
+        "change": "不知道 {name} 的修改有没有保存"
       }
     },
     "comment": {
@@ -187,6 +194,7 @@
   "saving": "保存中",
   "saved": "已保存",
   "save_failed": "尚未保存",
+  "save_unknown": "不知道有没有保存",
   "save_changes": "保存更改",
   "deactivate_account": "停用账号",
   "deactivate_account_description": "在所有地方退出登录；在这台服务器的管理员重新启用账户之前，密码和个人访问令牌都无法使用。数据不会被删除。",
@@ -213,6 +221,7 @@
   "workspace_logo": "工作区标志",
   "your_work": "我的工作",
   "drafts": "草稿",
+  "workspace_draft": "工作区草稿",
   "projects": "项目",
   "views": "视图",
   "archives": "归档",
@@ -477,6 +486,9 @@
     "done": "完成",
     "sub_work_items": "子工作项",
     "sub_work_item_count": "{count} 个子工作项",
+    "link_count": "{count} 个链接",
+    "names_and_more": "{names} 和另外 {count} 人",
+    "hex_color": "十六进制颜色",
     "sub_work_item_progress": "子工作项进度",
     "no_sibling_work_items": "没有同级工作项",
     "project_count": "{count} 个项目",
@@ -496,7 +508,15 @@
       "asc": "升序",
       "desc": "降序",
       "created_on": "创建时间",
-      "updated_on": "更新时间"
+      "updated_on": "更新时间",
+      "ends": {
+        "a": "A",
+        "z": "Z",
+        "new": "新",
+        "old": "旧",
+        "most": "最多",
+        "least": "最少"
+      }
     },
     "comments": "评论",
     "updates": "更新",
@@ -631,7 +651,8 @@
       "out_of_bounds": "请选择允许范围内的日期",
       "choose": "选择日期"
     },
-    "suspended_user": "@已停用的用户"
+    "suspended_user": "@已停用的用户",
+    "loading_now": "加载中..."
   },
   "date_filter": {
     "before": "{title}早于",
@@ -649,6 +670,14 @@
     "one_month_ago": "1 个月前",
     "after_day": "晚于 {day}",
     "before_day": "早于 {day}"
+  },
+  "date_picker": {
+    "next_month": "下个月",
+    "previous_month": "上个月",
+    "choose_month": "选择月份",
+    "choose_year": "选择年份",
+    "today": "今天，{day}",
+    "selected": "{day}，已选择"
   },
   "form": {
     "title": {
@@ -817,6 +846,11 @@
     "title": "找不到页面",
     "description": "找不到您要的页面：它可能已被删除、改名，或暂时无法访问。",
     "go_home": "回到首页"
+  },
+  "page_error": {
+    "title": "页面出错了",
+    "description": "请刷新页面重试。如果问题仍然存在，请联系管理员。",
+    "go_home": "返回首页"
   },
   "emoji_icon_picker": {
     "emoji": "表情",

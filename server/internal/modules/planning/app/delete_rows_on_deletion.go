@@ -11,10 +11,10 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// RowDeletions inserts a project's planning row deletion in the publishing
-// transaction.
+// RowDeletions inserts the deletion of the planning rows of each of the
+// projects in the publishing transaction, all at once; none for none.
 type RowDeletions interface {
-	Enqueue(ctx context.Context, project uuid.UUID, at time.Time, by uuid.UUID) error
+	Enqueue(ctx context.Context, projects []uuid.UUID, at time.Time, by uuid.UUID) error
 }
 
 // NewDeleteRowsOnDeletion enqueues, within the deletion's transaction, the
@@ -26,12 +26,7 @@ func NewDeleteRowsOnDeletion(rows RowDeletions) shared.EventSubscriber {
 		if err != nil {
 			return err
 		}
-		for _, id := range projects {
-			if err := rows.Enqueue(ctx, id, e.OccurredAt, *e.ActorID); err != nil {
-				return err
-			}
-		}
-		return nil
+		return rows.Enqueue(ctx, projects, e.OccurredAt, *e.ActorID)
 	}}
 }
 

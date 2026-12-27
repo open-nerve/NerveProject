@@ -6,7 +6,7 @@
 
 import type { IssueDetail } from "@nerve/api-client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 // types
 import { useTranslation } from "@nerve/i18n";
 
@@ -16,22 +16,20 @@ import { AlertModalCore } from "@nerve/ui";
 import { useProject } from "@/hooks/store/use-project";
 
 type Props = {
-  data: Partial<IssueDetail>;
-  isOpen: boolean;
+  issue: IssueDetail;
   onClose: () => void;
   onSubmit: () => Promise<void>;
 };
 
 export function DeclineIssueModal(props: Props) {
-  const { isOpen, onClose, data, onSubmit } = props;
+  const { issue, onClose, onSubmit } = props;
   // states
   const [isDeclining, setIsDeclining] = useState(false);
   // store hooks
   const { getProjectById } = useProject();
   const { t } = useTranslation();
   // derived values
-  const projectDetails = data.project_id ? getProjectById(data?.project_id) : undefined;
-  const identifier = `${projectDetails?.identifier ?? ""}-${data.sequence_id ?? ""}`;
+  const identifier = `${getProjectById(issue.project_id)?.identifier ?? ""}-${issue.sequence_id}`;
 
   const handleClose = () => {
     setIsDeclining(false);
@@ -50,7 +48,7 @@ export function DeclineIssueModal(props: Props) {
       handleClose={handleClose}
       handleSubmit={handleDecline}
       isSubmitting={isDeclining}
-      isOpen={isOpen}
+      isOpen
       title={t("inbox_issue.modals.decline.title")}
       content={t("inbox_issue.modals.decline.content", { identifier })}
       primaryButtonText={{

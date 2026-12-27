@@ -241,7 +241,7 @@ it("sends a cycle picked in a cell as the cycle alone, out of an archived one", 
   expect(toasts).toEqual([]);
 });
 
-it("sends two module picks in a cell as an addition and a removal, each applied in its turn to the set the row then holds", async () => {
+it("sends two module picks in a cell as an addition and a removal, each in its turn", async () => {
   const { alpha, beta, gamma } = planning(tab.project);
   await table([row("one", null, [alpha.id, gamma.id])]);
   await act(async () => until(() => readsOf("modules").length === 2, "the modules' lists"));
@@ -251,7 +251,7 @@ it("sends two module picks in a cell as an addition and a removal, each applied 
   await settle();
   await pick("Beta");
   await pick("Alpha");
-  expect(patches().map((call) => call.body)).toEqual([{ module_ids: [alpha.id, gamma.id, beta.id] }]);
+  expect(patches().map((call) => call.body)).toEqual([{ add_module_ids: [beta.id] }]);
   await act(async () =>
     patches()[0]!.answer(
       json(200, {
@@ -262,7 +262,7 @@ it("sends two module picks in a cell as an addition and a removal, each applied 
     )
   );
   await act(async () => until(() => patches().length === 2, "the second pick, in its turn"));
-  expect(patches()[1]!.body).toEqual({ module_ids: [gamma.id, beta.id] });
+  expect(patches()[1]!.body).toEqual({ remove_module_ids: [alpha.id] });
   await act(async () =>
     patches()[1]!.answer(
       json(200, { ...issueDetailOf("one"), module_ids: [gamma.id, beta.id], updated_at: "2026-10-30T00:01:00Z" })
@@ -323,12 +323,13 @@ const preferenceWrites = () =>
   tab.nerve.to("/api/v0/me/projects/A/preferences").filter((call) => call.method === "PATCH");
 /** Picks a column's sort from its header's menu, "AZ" (A → Z) or "ZA" (Z → A) by the item's text. */
 async function sortBy(title: string, item: "AZ" | "ZA") {
+  const said = Array.from(item, (end) => `common.sort.ends.${end.toLowerCase()}`).join("");
   const trigger = header(title)?.querySelector("button");
   if (!trigger) throw new Error(`The header ${title} offers no sort`);
   vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(new DOMRect(1, 1, 180, 40));
   await act(async () => trigger.click());
   const option = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-    (node) => node.textContent === item
+    (node) => node.textContent === said
   );
   await act(async () => option!.click());
 }

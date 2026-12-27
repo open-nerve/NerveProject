@@ -48,6 +48,8 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
     buttonClassName,
     buttonContainerClassName,
     buttonVariant,
+    busy,
+    changing,
     className = "",
     disabled = false,
     dropdownArrow = false,
@@ -161,7 +163,7 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
           </div>
         ),
         // no one suspended is picked, but one who is on it already is taken off it
-        disabled: takenOff.includes(userId) || (suspended && !several.includes(userId)),
+        disabled: takenOff.includes(userId) || (suspended && !several.includes(userId)) || changing?.has(userId),
       };
     }),
     former.concat(value ?? []),
@@ -181,6 +183,7 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
         setIsOpen(false);
         onClose?.();
       }}
+      busy={busy}
       disabled={disabled}
       // as one of a form's fields, its button is refused and described by the field's message
       invalid={invalid}

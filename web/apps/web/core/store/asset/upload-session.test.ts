@@ -112,10 +112,13 @@ it("prepare refusal retains the selection and explicit start obtains a new grant
   expect(upload.phase).toBe("failed");
   expect(upload.previewURL).toBe(preview);
   tab.nerve.respond = tab.answer;
-  const retry = track(upload.start());
+  expect(upload.next).toBe("prepare");
+  const retry = track(upload.resume());
+  expect(upload.next).toBeUndefined();
   (await tab.sent(retry)).answer(new Response(null, { status: 204 }));
   await until(() => retry.settled, "retry preparation");
   expect(retry.value?.state).toBe("uploaded");
+  expect([upload.next, await upload.resume()]).toEqual(["use", retry.value]);
   expect(tab.nerve.to("/api/v0/assets")).toHaveLength(2);
 });
 
@@ -136,7 +139,7 @@ it.each(["put", "complete"])(
     expect(upload.phase).toBe("failed");
     await vi.advanceTimersByTimeAsync(120_000);
     tab.nerve.respond = tab.answer;
-    const retry = track(upload.retryComplete());
+    const retry = track(upload.resume());
     await until(() => retry.settled, "old ID complete");
     expect(retry.value).toMatchObject({ id: "asset-1", state: "uploaded" });
     expect(tab.nerve.to("/api/v0/assets")).toHaveLength(1);
@@ -153,11 +156,12 @@ it("object_missing requires explicit restart with a new asset/key, never a secon
   const first = track(upload.start());
   (await tab.sent(first)).fail();
   await until(() => first.settled, "PUT uncertainty");
-  await expect(upload.retryComplete()).rejects.toMatchObject({ problem: { code: "asset.object_missing" } });
+  expect(upload.next).toBe("confirm");
+  await expect(upload.resume()).rejects.toMatchObject({ problem: { code: "asset.object_missing" } });
+  expect(upload.next).toBe("restart");
   await expect(upload.start()).rejects.toBeDefined();
-  await expect(upload.retryComplete()).rejects.toBeDefined();
   tab.nerve.respond = tab.answer;
-  const restart = track(upload.restart());
+  const restart = track(upload.resume());
   (await tab.sent(restart, 2)).answer(new Response(null, { status: 204 }));
   await until(() => restart.settled, "fresh upload");
   expect(restart.value?.id).toBe("asset-2");

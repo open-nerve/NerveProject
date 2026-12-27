@@ -10,7 +10,7 @@ import type { View } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { Spinner } from "@nerve/ui";
 // components
-import type { TPowerKContext } from "@/components/power-k/core/types";
+import type { TPowerKContext } from "@/lib/power-k/types";
 import { PowerKMenuEmptyState } from "@/components/power-k/menus/empty-state";
 import { PowerKViewsMenu } from "@/components/power-k/menus/views";
 // hooks

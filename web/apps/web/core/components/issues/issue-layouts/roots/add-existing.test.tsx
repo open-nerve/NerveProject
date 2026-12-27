@@ -288,6 +288,25 @@ describe("what nerve does not add once the dialog is closed", () => {
     await answer(2, added("w"));
     expect(toasts).toEqual(notAdded(2, "planning_cycle_completed"));
   });
+  it("is said apart from what nobody knows of: those that brought no answer, nor could be read again", async () => {
+    /** Nerve answers a write that it cannot tell, and the work item's read not at all. */
+    const lost = async (index: number, id: string) => {
+      await answer(index, problem(503, "outcome_unknown"));
+      const read = () => page.nerve.calls.find((call) => call.method === "GET" && call.path === `/api/v0/issues/${id}`);
+      await until(() => read() !== undefined, `the read of ${id}`);
+      await act(async () => {
+        read()!.fail();
+        await vi.advanceTimersByTimeAsync(100);
+      });
+    };
+    await answer(0, completed());
+    await lost(1, "y");
+    await lost(2, "w");
+    expect(toasts).toEqual([
+      ...notAdded(1, "planning_cycle_completed"),
+      { type: "error", title: "issue.select.not_known_added 2", message: "errors.outcome_unknown" },
+    ]);
+  });
   it("is said wherever the user has gone since", async () => {
     await page.render(<p>Elsewhere</p>);
     await answer(0, added("x"));
@@ -319,7 +338,7 @@ describe("what nerve does not add once the dialog is closed", () => {
   );
 });
 
-it("lists the project's work items but the module's, and joins one to the module, keeping its other modules", async () => {
+it("lists the project's work items but the module's, and joins one to the module", async () => {
   await emptyPage("module");
   await searched("module", [item("x", 1, { module_ids: [BETA, GAMMA] }), item("z", 2, { module_ids: [M1] })]);
   expect(page.searches()[0]!.query).toEqual({ project_id: "A", limit: "100" });
@@ -327,7 +346,7 @@ it("lists the project's work items but the module's, and joins one to the module
   await act(async () => selectionButton("issue.select.select_all").click());
   await act(async () => selectionButton("issue.select.add_selected").click());
   await until(() => writes().length === 1, "the write");
-  expect(writes()[0]!.body).toEqual({ module_ids: [BETA, GAMMA, M1] });
+  expect(writes()[0]!.body).toEqual({ add_module_ids: [M1] });
   await act(async () => {
     writes()[0]!.answer(json(200, { ...issueDetailOf("x"), module_ids: [BETA, GAMMA, M1], updated_at: LATER }));
     await vi.advanceTimersByTimeAsync(400);

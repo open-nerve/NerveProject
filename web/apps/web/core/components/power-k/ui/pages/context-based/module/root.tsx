@@ -7,7 +7,7 @@
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // components
-import type { TPowerKPageType } from "@/components/power-k/core/types";
+import type { TPowerKPageType } from "@/lib/power-k/types";
 import { PowerKMembersMenu } from "@/components/power-k/menus/members";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
@@ -44,7 +44,12 @@ export const PowerKModuleContextBasedPages = observer(function PowerKModuleConte
     <>
       {/* members menu */}
       {activePage === "update-module-member" && (
-        <PowerKMembersMenu handleSelect={handleSelection} userIds={memberIds} value={module.member_ids} />
+        <PowerKMembersMenu
+          projectId={module.project_id}
+          handleSelect={handleSelection}
+          userIds={memberIds}
+          value={module.member_ids}
+        />
       )}
       {/* status menu */}
       {activePage === "update-module-status" && (

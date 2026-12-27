@@ -64,6 +64,66 @@ func TestASilentCandidateLeavesTimeForTheNext(t *testing.T) {
 	}
 }
 
+// Where IPv6 goes nowhere, all of a host's IPv6 addresses are silent, and there
+// may be more of them than the time to connect has room for: the second dial is
+// of an IPv4 one already. The same holds the other way round.
+func TestSilentCandidatesOfOneKindLeaveTheOtherItsTurn(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "reached") }))
+	defer server.Close()
+	six := []string{"2606:4700::1111", "2606:4700::1001", "2606:4700::1112", "2606:4700::1002", "2606:4700::1113"}
+	four := []string{"8.8.8.8", "8.8.4.4", "9.9.9.9", "1.0.0.1", "149.112.112.112"}
+	for _, tt := range []struct {
+		name          string
+		silent        []string
+		answers, then string
+	}{
+		{"IPv6", six, "1.1.1.1", "1.1.1.1:80"},
+		{"IPv4", four, "2606:4700::1111", "[2606:4700::1111]:80"},
+	} {
+		deps := fixtureDeps(t, server.Listener.Addr().String())
+		candidates(&deps, append(slices.Clone(tt.silent), tt.answers)...)
+		var silent []string
+		for _, address := range tt.silent {
+			silent = append(silent, net.JoinHostPort(address, "80"))
+		}
+		dialled := make(chan string, 8)
+		silentDial(&deps, dialled, silent...)
+
+		response, err := fixtureClient(t, deps).Get(t.Context(), "http://preview.test/", testLimits())
+
+		if err != nil || string(response.Body) != "reached" {
+			t.Errorf("silent %s: Get() = %q, %v; want the answer of the one other address", tt.name, response.Body, err)
+			continue
+		}
+		if len(dialled) != 2 || <-dialled != silent[0] || <-dialled != tt.then {
+			t.Errorf("silent %s: want its first address dialled, and then the other kind's", tt.name)
+		}
+	}
+}
+
+// The resolver's first address stays the first, and each kind keeps its order.
+func TestInTurn(t *testing.T) {
+	for _, tt := range []struct{ addresses, want []string }{
+		{nil, nil},
+		{[]string{"1.1.1.1"}, []string{"1.1.1.1"}},
+		{[]string{"8.8.8.8", "1.1.1.1"}, []string{"8.8.8.8", "1.1.1.1"}},
+		{[]string{"::1", "::2", "::3", "8.8.8.8", "1.1.1.1"}, []string{"::1", "8.8.8.8", "::2", "1.1.1.1", "::3"}},
+		{[]string{"8.8.8.8", "::1", "::2", "::3"}, []string{"8.8.8.8", "::1", "::2", "::3"}},
+		{[]string{"8.8.8.8", "::2", "1.1.1.1", "::1"}, []string{"8.8.8.8", "::2", "1.1.1.1", "::1"}},
+	} {
+		var addresses, want []netip.Addr
+		for _, address := range tt.addresses {
+			addresses = append(addresses, netip.MustParseAddr(address))
+		}
+		for _, address := range tt.want {
+			want = append(want, netip.MustParseAddr(address))
+		}
+		if got := inTurn(addresses); !slices.Equal(got, want) {
+			t.Errorf("inTurn(%v) = %v, want %v", addresses, got, want)
+		}
+	}
+}
+
 // The time to connect stays one for all the candidates: silent ones together
 // take that time and not a multiple of it, and a caller who goes away ends the
 // request while one is dialled.

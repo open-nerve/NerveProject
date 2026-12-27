@@ -2,7 +2,6 @@ package s3
 
 import (
 	"context"
-	"errors"
 	"time"
 	"unicode/utf8"
 
@@ -37,7 +36,7 @@ func (s *Store) inspect(ctx context.Context, key domain.ObjectKey) (domain.Objec
 
 func objectInfo(key domain.ObjectKey, size *int64, media, tag *string, modified *time.Time, metadata map[string]string) (domain.ObjectInfo, error) {
 	if !validObjectMetadata(size, tag, modified) || media == nil || !domain.ValidMediaType(*media) {
-		return domain.ObjectInfo{}, errors.New("invalid S3 object metadata")
+		return domain.ObjectInfo{}, domain.StorageErrorf("invalid S3 object metadata")
 	}
 	// The fixed scalar fields fit in 64 bytes; bound all variable fields,
 	// including custom provider metadata even though Nerve does not persist it.
@@ -46,7 +45,7 @@ func objectInfo(key domain.ObjectKey, size *int64, media, tag *string, modified 
 		bytes += len(k) + len(v)
 	}
 	if bytes > domain.MaxMetadataBytes {
-		return domain.ObjectInfo{}, errors.New("S3 object metadata exceeds limit")
+		return domain.ObjectInfo{}, domain.StorageErrorf("S3 object metadata exceeds limit")
 	}
 	return domain.ObjectInfo{Key: key, Size: *size, ContentType: *media, ETag: *tag, ModifiedAt: *modified}, nil
 }

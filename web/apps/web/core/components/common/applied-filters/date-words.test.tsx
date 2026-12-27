@@ -31,7 +31,7 @@ it.each<{ of: string; Dates: Dates; preset: string; en: string; zh: string }>([
   const values = [preset, "2026-11-30;after", "2026-12-31;before"];
   const node = <Dates editable handleRemove={() => {}} values={values} />;
   const english = [en, "After Nov 30, 2026", "Before Dec 31, 2026"];
-  const chinese = [zh, "晚于 Nov 30, 2026", "早于 Dec 31, 2026"];
+  const chinese = [zh, "晚于 2026年11月30日", "早于 2026年12月31日"];
   expect(await saidIn("en", node, read)).toEqual([english, english.map((name) => `Remove ${name}`)]);
   expect(await saidIn("zh-CN", node, read)).toEqual([chinese, chinese.map((name) => `移除 ${name}`)]);
 });

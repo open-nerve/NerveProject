@@ -8,7 +8,7 @@ import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { usePowerKAccountCommands } from "@/components/power-k/config/account-commands";
-import type { TPowerKContext } from "@/components/power-k/core/types";
+import type { TPowerKContext } from "@/lib/power-k/types";
 import { ProjectsAppPowerKModalWrapper } from "@/components/power-k/ui/modal/wrapper";
 import { UserMenuRoot } from "@/components/workspace/sidebar/user-menu-root";
 import { WorkspaceMenuRoot } from "@/components/workspace/sidebar/workspace-menu-root";

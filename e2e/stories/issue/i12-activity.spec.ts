@@ -221,7 +221,7 @@ test("I12 (page): hidden historical relation references stay absent while the ne
   await createIssueRelations(api, seed.member.token, issue.id, { relation_type: "relates_to", issue_ids: [secret.id] });
   await updateIssue(api, seed.member.token, issue.id, { name: "Visible neighbor" });
   const watch = await openIssueDetail(page, { ...seed, member: reader }, issue);
-  await expect(page.getByText("set the name to Visible neighbor.", { exact: true })).toBeVisible();
+  await expect(page.getByText("set the name to Visible neighbor.")).toBeVisible();
   await expect(page.locator("body")).not.toContainText("HID-");
   await expect(page.locator("body")).not.toContainText("Secret historical item");
   await c12Evidence(page, "B16", "hidden-relation-absent");

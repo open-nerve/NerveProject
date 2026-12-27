@@ -5,14 +5,15 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { heldChange, lateSettlings, settledYet, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { drawnOnce } from "@/lib/fake-component";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 import { useMembershipChanges } from "./use-membership-changes";
 
 // What the members page sends for each change of a membership, and what it does with nerve's answer (M3 design 7.1,
-// 7.5): the hook runs as a plain function, with stand-ins for the stores' changes, which nerve answers when the test
-// says. Its session is fake-tab.ts's.
+// 7.5): the hook runs in a component drawn once, with stand-ins for the stores' changes, which nerve answers when the
+// test says. Its session is fake-tab.ts's.
 
 const page = vi.hoisted(() => ({
   updateMember: vi.fn(),
@@ -40,16 +41,20 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** Each change the page makes, by its store change: the role's, the removal's and the leaving's. */
 const changes = [
-  { change: "a role", store: page.updateMember, make: () => useMembershipChanges("acme").changeRole("u-bob", 5) },
+  {
+    change: "a role",
+    store: page.updateMember,
+    make: () => drawnOnce(() => useMembershipChanges("acme")).changeRole("u-bob", 5),
+  },
   {
     change: "a removal",
     store: page.removeMemberFromWorkspace,
-    make: () => useMembershipChanges("acme").remove("u-bob", page.closeDialog),
+    make: () => drawnOnce(() => useMembershipChanges("acme")).remove("u-bob", page.closeDialog),
   },
   {
     change: "the leaving",
     store: page.leaveWorkspace,
-    make: () => useMembershipChanges("acme").leave(page.closeDialog),
+    make: () => drawnOnce(() => useMembershipChanges("acme")).leave(page.closeDialog),
   },
 ];
 
@@ -66,7 +71,7 @@ beforeEach(() => {
 
 describe("useMembershipChanges", () => {
   it("sends a member's new role as its number, to the membership's workspace", async () => {
-    await useMembershipChanges("acme").changeRole("u-bob", 5);
+    await drawnOnce(() => useMembershipChanges("acme")).changeRole("u-bob", 5);
     expect(page.updateMember.mock.calls).toEqual([["acme", "u-bob", { role: 5 }]]);
     expect([page.navigate.mock.calls, toasts]).toEqual([[], []]);
   });
@@ -74,7 +79,7 @@ describe("useMembershipChanges", () => {
   it("removes a member of the workspace, and stays, its dialog closed once nerve has", async () => {
     const removal = heldChange<undefined>();
     page.removeMemberFromWorkspace.mockReturnValueOnce(removal.sent);
-    const removed = useMembershipChanges("acme").remove("u-bob", page.closeDialog);
+    const removed = drawnOnce(() => useMembershipChanges("acme")).remove("u-bob", page.closeDialog);
     expect(page.removeMemberFromWorkspace.mock.calls).toEqual([["acme", "u-bob"]]);
     expect(page.closeDialog).not.toHaveBeenCalled();
     removal.answer(undefined);
@@ -87,7 +92,7 @@ describe("useMembershipChanges", () => {
     page.leaveWorkspace.mockReturnValueOnce(leaving.sent);
     const landed = heldChange<undefined>();
     page.navigate.mockReturnValueOnce(landed.sent);
-    const left = useMembershipChanges("acme").leave(page.closeDialog);
+    const left = drawnOnce(() => useMembershipChanges("acme")).leave(page.closeDialog);
     const settled = settledYet(left);
     expect(page.leaveWorkspace.mock.calls).toEqual([[acme]]);
     expect([page.closeDialog.mock.calls, page.navigate.mock.calls]).toEqual([[], []]);

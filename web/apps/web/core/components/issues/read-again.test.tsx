@@ -11,7 +11,7 @@ import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { withheld } from "@/lib/fake-screen-reader";
 import { toasts } from "@/lib/fake-toast";
 import { attachmentOf } from "@/store/asset/fake-assets";
-import { issueActivityOf, issueDetailOf, issueLinkOf, issueReactionOf } from "@/store/issue/fake-issues";
+import { issueActivityOf, issueDetailOf, issueLinkOf, issueReactionOf, updatedBy } from "@/store/issue/fake-issues";
 import { labelOf } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
 import { bodyImagesTab } from "./fake-body-images";
@@ -133,19 +133,20 @@ const FREE = ["false", null, false];
 const chip = (name: string) => [...document.querySelectorAll("button")].find((button) => button.textContent === name);
 it.each(KINDS)("%s: labels taken off in a row all go, each in its turn, and stay in use until then", async (kind) => {
   const labels = ["Bug", "UI", "Docs"].map((name, at) => labelOf(tab.project, name, at + 1));
-  const [, ui, docs] = labels.map(({ id }) => id);
+  let label_ids = labels.map(({ id }) => id);
   const { respond } = tab.nerve;
   tab.nerve.respond = (call) =>
     call.path.endsWith("/labels") ? call.answer(json(200, { data: labels })) : respond!(call);
   await act(async () => void (await tab.app.label.fetchProjectLabels("A")));
-  tab.control.core = (call) => call.answer(json(200, { ...tab.canonical(), label_ids: labels.map(({ id }) => id) }));
+  tab.control.core = (call) => call.answer(json(200, { ...tab.canonical(), label_ids }));
   await act(async () => void (await tab.app.issue.issues.refreshAuthoritative(tab.issue.id)));
   await open(kind);
   const patches: Call[] = [];
   tab.control.patch = (call) => void patches.push(call);
   const made = async (at: number) => {
-    const now = { ...(patches[at]!.body as object), updated_at: `2027-01-0${at + 1}T00:00:00Z` };
-    await act(async () => patches[at]!.answer(json(200, { ...tab.canonical(), ...now })));
+    ({ label_ids } = updatedBy({ ...tab.canonical(), label_ids }, patches[at]!.body));
+    const updated_at = `2027-01-0${at + 1}T00:00:00Z`;
+    await act(async () => patches[at]!.answer(json(200, { ...tab.canonical(), label_ids, updated_at })));
     await settled();
   };
   const shown = () => {
@@ -165,7 +166,7 @@ it.each(KINDS)("%s: labels taken off in a row all go, each in its turn, and stay
   expect(shown()).toEqual([undefined, WAITS, FREE]);
   await made(1);
   expect(shown()).toEqual([undefined, undefined, FREE]);
-  expect(patches.map(({ body }) => body)).toEqual([{ label_ids: [ui, docs] }, { label_ids: [docs] }]);
+  expect(patches.map(({ body }) => body)).toEqual(labels.slice(0, 2).map(({ id }) => ({ remove_label_ids: [id] })));
 });
 
 const words = () => document.body.textContent!;
@@ -225,7 +226,7 @@ it.each(["detail", "peek"] as const)(
     const things = [
       "Its link",
       "its-file.txt",
-      "Its former name",
+      "issue.activity.renamed",
       "Its child",
       "Its grandchild",
       "Blocked",
@@ -279,7 +280,7 @@ it.each(KINDS.flatMap((kind) => (["link", "file"] as const).map((first) => [kind
       else respond(call);
     };
     await tab.click("content_files.title0");
-    const files = document.querySelector<HTMLElement>('input[type="file"]')!.parentElement!;
+    const files = document.querySelector<HTMLElement>('input[type="file"]')!.parentElement!.parentElement!;
     await tab.select([new File(["body"], "note.txt", { type: "text/plain" })], files);
     await tab.click("content_files.upload", files);
     await waitForPickerDOM(() => tab.puts.length === 1, "the file, on its way");

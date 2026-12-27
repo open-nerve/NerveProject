@@ -676,6 +676,24 @@ describe("someone else's change that a read of a list brings", () => {
   });
 });
 
+it("a work item the user moves past where its group was read again to is on the group's next page, not at its end", async () => {
+  nerve = states({ A: 5, B: 1 });
+  const list = bound({ group_by: "state_id" });
+  await list.fetchFirst();
+  await list.fetchNext("A");
+  expect(shown(list, "A")).toBe("a1a2a3a4");
+  // two came before those he sees: as many rows as before reach less far
+  for (const [n, id] of ["n1", "n2"].entries()) changed(id, n + 2, { state_id: "A" });
+  nudged("a1", 0, { state_id: "A" });
+  await wholeView(list).refreshStale();
+  expect(shown(list, "A")).toBe("a1n1n2a2");
+  // between a3, which he saw before, and a4: neither is read
+  await movedByUser("b1", 25, "A");
+  expect([shown(list, "A"), list.group("A")?.total, wholeView(list).due()]).toEqual(["a1n1n2a2", 8, []]);
+  await list.fetchNext("A");
+  expect(shown(list, "A")).toBe("a1n1n2a2a3b1");
+});
+
 describe("a work item that a group had, and its read again does not bring", () => {
   /** The list by state, its group A to be read again for a1, which has moved a little in it. */
   const opened = async (counts: Record<string, number>, query: ProjectIssueQuery = {}) => {

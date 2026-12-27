@@ -94,7 +94,7 @@ it("a non-uploaded confirmation cannot fabricate a ready asset", async () => {
   expect(result.error).toBeDefined();
   expect(upload.readyAsset).toBeUndefined();
   expect(upload.phase).toBe("failed");
-  expect(upload.recovery).toBe("confirm");
+  expect(upload.next).toBe("confirm");
 });
 
 it.each(["prepare", "complete"])(

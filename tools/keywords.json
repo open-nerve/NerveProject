@@ -4001,16 +4001,16 @@
       }
     },
     {
-      "id": "editor-untranslated-text",
+      "id": "untranslated-text",
       "phase": "M8/P7",
-      "why": "编辑器与表情图标面板里看得到、读屏读得到的字都经翻译：数据里放键（i18n_…），画的时候才翻——组件用 useTranslation，不归 React 画的用 translate 与 onLanguageChange。这条挡又写死的英文：会显示或念出来的属性，与写到元素上的同一类属性；名为 name、label、title、description、placeholder、heading、tooltip… 的数据；元素里的文字；任何位置上大写开头、不止一个词的一句（属性值、数据、数组、参数、默认值、变量、return）；数据、return、=>、条件表达式、&& 与 ||、{} 里大写开头的单个词，名字带 label、title、text、message 一类的变量也算。仍认不出：一，小写开头的，除非是带引号的属性值（label=\"…\"）、写到元素上的属性、元素里的文字，或上面那几类数据里不止一个词的；二，全大写的词（HEX、OK），除非在上面那几类属性与数据里；三，以 ${…} 开头的模板；四，单个词作参数、数组的一项、接在 + 后面，或放进名字不像文字的变量；五，会显示给人的 Error 的 message——console 与 Error 的英文算给开发的人看的，编辑器显示的 message 要给键；六，写死的中文。不算文字的：键盘的键名（Enter、Delete、Mod-e…）、字体名、加引号的属性名，和两个图标名录 lucide-icons.tsx、material-icons.tsx。别的大写单词不是给人看的（状态名一类），放进常量；注释里要照抄一句的，换个说法。键有没有定义由 tools/i18n-keys.mjs 查",
+      "why": "web 应用、编辑器与几个共用包里看得到、读屏读得到的字都经翻译：数据里放键（i18n_…），画的时候才翻——组件用 useTranslation，不归 React 画的用 translate 与 onLanguageChange；日期与相对时间用 @nerve/utils 的 datetime.ts，把界面的语言给它。这条挡又写死的英文：会显示或念出来的属性，与写到元素上的同一类属性；名为 name、label、title、description、placeholder、heading、tooltip… 的数据；元素里的文字；任何位置上大写开头、不止一个词的一句（属性值、数据、数组、参数、默认值、变量、return）；数据、return、=>、条件表达式、&& 与 ||、{} 里大写开头的单个词，名字带 label、title、text、message 一类的变量也算。仍认不出：一，小写开头的，除非是带引号的属性值（label=\"…\"）、写到元素上的属性、元素里的文字（{n === 1 ? \"link\" : \"links\"} 这样由 ?、&& 写出来的也算，括号之后的不算），或上面那几类数据里不止一个词的；二，全大写的词（HEX、OK），除非在上面那几类属性与数据里；三，以 ${…} 开头的模板；四，单个词作参数、数组的一项、接在 + 后面，或放进名字不像文字的变量；五，会显示给人的 Error 的 message——console 与 Error 的英文算给开发的人看的，显示出来的 message 要给键；六，写死的中文。不算文字的：注释，键盘的键名（Enter、Delete、Mod-e…）、字体名、网址、日期的格式（MMM dd）、拿来比较的值（=== \"…\"）、加引号的属性名，两个图标名录 lucide-icons.tsx、material-icons.tsx，和只在开发时才有的出错页 error/dev.tsx。别的大写单词不是给人看的（状态名一类），放进常量。键有没有定义由 tools/i18n-keys.mjs 查",
       "files": {
-        "source": "^web/packages/(?:editor/src|propel/src/emoji-icon-picker)/(?!.*(?:\\.test\\.tsx?|/fake-[^/]*\\.ts)$)(?!(?:editor-test-fixture|fake-[^/]*|lucide-icons|material-icons)\\.tsx?$).*\\.tsx?$",
+        "source": "^web/(?:apps/web/(?:app|core)|packages/(?:constants|editor|hooks|i18n|propel|shared-state|types|ui|utils)/src)/(?!(?:.*/)?(?:[^/]*\\.(?:test|typecheck)\\.tsx?|fake-[^/]*|editor-test-fixture\\.tsx?|(?:lucide|material)-icons\\.tsx|error/dev\\.tsx)$).*\\.tsx?$",
         "flags": ""
       },
       "content": {
-        "source": "\\b(?:aria-(?:label|description|roledescription|valuetext)|ariaLabel|title|alt|placeholder|label|tooltip\\w*)=(?:\"[^\"]*[A-Za-z]|\\{[^{}]*[\"'`][A-Z])[^\"\\n]*|(?:\\.(?:title|ariaLabel|alt|placeholder|textContent|innerText)\\s*=|\\bsetAttribute\\(\\s*\"(?:aria-(?:label|description|roledescription|valuetext)|title|alt|(?:data-)?placeholder)\",)\\s*[\"'`][^\"'`\\n]*[A-Za-z][^\\n]*|\\b(?:name|label|title|description|placeholder|heading|tooltip\\w*)\\??:\\s*[\"'`](?:[A-Z]|[^\"'`\\n]* )[^\\n]*|(?:\\breturn|=>|[=:?{(\\[,+]|&&|\\|\\|)\\s*(?<!(?:\\bconsole\\.\\w+|\\b(?:new|throw) \\w*Error)\\(\\s*|\\b(?:fontF|f)amily:\\s*)[\"'`](?:[A-Z][a-z]+(?:[-/'’][a-z]+)?|[A-Z]{2,}|A(?= [a-z]))[,.:!?…]*(?: \\S|(?<=[.!?…])[\"'`])(?![^\"'`\\n]*[\"'`]:)[^\\n]*|(?:\\breturn|=>|[:?{]|&&|\\|\\||\\b\\w*(?:[Ll]abel|[Tt]itle|[Pp]laceholder|[Tt]ext|[Mm]essage|[Tt]ooltip|[Hh]eading|[Dd]escription)\\w*\\s*=)\\s*(?<!(?:\\bconsole\\.\\w+|\\b(?:new|throw) \\w*Error)\\(\\s*|\\b(?:fontF|f)amily:\\s*)[\"'`](?!(?:Enter|Escape|Esc|Tab|Space|Backspace|Delete|Insert|Shift|Control|Ctrl|Alt|Option|Meta|Cmd|Command|Mod|Home|End|Page(?:Up|Down)|Arrow(?:Up|Down|Left|Right))(?:-|[\"'`]))[A-Z][a-z]+(?:[-/][a-z]+)?[\"'`](?!:)[^\\n]*|[>}](?=[^<>{}]*[a-z])(?!\\s*&\\w+;\\s*<)[^<>{}]*</|[>}]\\s*[A-Z][a-z]*\\s[^<>{}=();]*[<{]|<(?:(?:p|span|div|button|label|li|a|h[1-6])(?:\\s[^<>]*)?)?>\\s*[a-z][^<>{}=();]*[<{]",
-        "flags": ""
+        "source": "(?<!(?:^[ \\t]*/?\\*|(?<![:\"'`])//).*)(?:\\b(?:aria-(?:label|description|roledescription|valuetext)|ariaLabel|title|alt|placeholder|label|tooltip\\w*)=(?:\"(?!https?://)[^\"]*[A-Za-z]|\\{[^{}]*[\"'`][A-Z])[^\"\\n]*|(?:\\.(?:title|ariaLabel|alt|placeholder|textContent|innerText)\\s*=|\\bsetAttribute\\(\\s*\"(?:aria-(?:label|description|roledescription|valuetext)|title|alt|(?:data-)?placeholder)\",)\\s*[\"'`][^\"'`\\n]*[A-Za-z][^\\n]*|\\b(?:name|label|title|description|placeholder|heading|tooltip\\w*)\\??:\\s*[\"'`](?:[A-Z]|[^\"'`\\n]* )[^\\n]*|(?:\\breturn|=>|(?<![=!]=)=|[:?{(\\[,+]|&&|\\|\\|)\\s*(?<!(?:\\bconsole\\.\\w+|\\b(?:(?:new|throw) \\w*(?:Error|Exception)|super))\\(\\s*|\\b(?:fontF|f)amily:\\s*)[\"'`](?:[A-Z][a-z]+(?:[-/'’][a-z]+)?|(?!MMM)[A-Z]{2,}|A(?= [a-z]))[,.:!?…]*(?: \\S|(?<=[.!?…])[\"'`])(?![^\"'`\\n]*[\"'`]:)[^\\n]*|(?:\\breturn|=>|[:?{]|&&|\\|\\||\\b\\w*(?:[Ll]abel|[Tt]itle|[Pp]laceholder|[Tt]ext|[Mm]essage|[Tt]ooltip|[Hh]eading|[Dd]escription)\\w*\\s*=)\\s*(?<!(?:\\bconsole\\.\\w+|\\b(?:(?:new|throw) \\w*(?:Error|Exception)|super))\\(\\s*|\\b(?:fontF|f)amily:\\s*)[\"'`](?!(?:Enter|Escape|Esc|Tab|Space|Backspace|Delete|Insert|Shift|Control|Ctrl|Alt|Option|Meta|Cmd|Command|Mod|Home|End|Page(?:Up|Down)|Arrow(?:Up|Down|Left|Right))(?:-|[\"'`]))[A-Z][a-z]+(?:[-/][a-z]+)?[\"'`](?!:)[^\\n]*|[>}](?=[^<>{}]*[a-z])(?!\\s*&\\w+;\\s*<)[^<>{}]*</|[>}]\\s*[A-Z][a-z]*\\s[^<>{}=();]*[<{]|<(?:(?:p|span|div|button|label|li|a|h[1-6])(?:\\s[^<>]*)?)?>\\s*[a-z][^<>{}=();]*[<{]|(?:^[ \\t]*|[>}][ \\t]*)\\{[^{}(\\n]*(?:\\?|&&)\\s*[\"'`][^\"'`$\\n]*[a-z]{2}[^\\n]*)",
+        "flags": "m"
       },
       "samples": {
         "hit": [
@@ -4045,7 +4045,14 @@
           "        <span>{count} files</span>",
           "        <button type=\"button\" onClick={removeLink}>\n          Remove Link\n        </button>",
           "          {icon}\n          Link\n          <LinkOutline className=\"size-3 shrink-0\" />",
-          "        <p>page {page}</p>"
+          "        <p>page {page}</p>",
+          "  const pageTitle = \"Workspace Draft\";",
+          "    ascendingOrderTitle: \"New\",",
+          "      loading: \"Deleting\",",
+          "        <h1>Looks like something went wrong!</h1>",
+          "      <a href=\"https://example.com\" title=\"Open link\">",
+          "      {issue.link_count ?? 0} {issue.link_count === 1 ? \"link\" : \"links\"}",
+          "          {remainingCount > 0 && ` and ${remainingCount} more`}"
         ],
         "miss": [
           "          aria-label={t(\"editor.copy_code\")}",
@@ -4071,21 +4078,35 @@
           "const HeadingItem = <T extends SupportedHeadingLevels>(",
           "            throw new Error(\"The insertion position is invalid or outside the document.\");",
           "    throw Error(\"You should provide an instance of lowlight\");",
-          "        console.error(\"Error handling link hover:\", error);"
+          "        console.error(\"Error handling link hover:\", error);",
+          "  // which says \"Add view\" of an empty list",
+          " * (\"Recents All\"): its words alone would not say what it filters",
+          "    super(\"The request brought no answer\", { cause });",
+          "    controller.abort(new DOMException(\"Invitation view ended\", \"AbortError\"));",
+          "  onCreated(workspace, values.organization_size === \"Just myself\");",
+          "            placeholder=\"https://example.com/hooks/nerve\"",
+          "  day: \"MMM dd, yyyy\",",
+          "            {t(own ? \"leave\" : \"remove\")}",
+          "            {identifier ? `${identifier}-${issue.sequence_id}` : issue.name}"
         ],
         "files": {
           "hit": [
             "web/packages/editor/src/extensions/placeholder.ts",
             "web/packages/editor/src/components/menus/bubble-menu/root.tsx",
-            "web/packages/propel/src/emoji-icon-picker/emoji/emoji.tsx"
+            "web/packages/propel/src/emoji-icon-picker/emoji/emoji.tsx",
+            "web/apps/web/core/components/editor/lite-text/toolbar.tsx",
+            "web/packages/ui/src/modals/alert-modal.tsx",
+            "web/packages/constants/src/state.ts"
           ],
           "miss": [
             "web/packages/editor/src/editor-language.test.tsx",
             "web/packages/editor/src/editor-test-fixture.ts",
             "web/packages/editor/src/fake-editor-images.ts",
             "web/packages/propel/src/emoji-icon-picker/material-icons.tsx",
-            "web/packages/propel/src/charts/components/legend.tsx",
-            "web/apps/web/core/components/editor/lite-text/toolbar.tsx"
+            "web/packages/ui/src/dropdowns/select-contract.typecheck.tsx",
+            "web/apps/web/app/error/dev.tsx",
+            "web/apps/web/core/lib/fake-i18n.ts",
+            "web/apps/web/build/client/assets/page.js"
           ]
         }
       }
@@ -4231,6 +4252,86 @@
       "match": "sessionStorage",
       "count": 2,
       "reason": "发版后旧页面取不到新资源时只重载一次：记号要活过这次重载、只属于这个标签页，页面的内存与 localStorage 都不合；两处各自接住异常，存不了就不重载，免得重载个不停",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/core/components/issues/peek-overview/view.tsx",
+      "match": "title: \"Not found\" }) : undefined);",
+      "count": 1,
+      "reason": "页面自己造的一个 problem 的 title，契约要它有；页面按 code 说话，不显示它。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/core/hooks/use-timezone.tsx",
+      "match": "label: `${existing.label}, ${timezone.label}` } : timezone);",
+      "count": 1,
+      "reason": "同一时区的几个地名以逗号接起来，字都是 nerve 给的。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/core/lib/api-error.ts",
+      "match": "? `HTTP ${status}`);",
+      "count": 1,
+      "reason": "Error 的 message，给开发的人看；页面按 code 与状态说话。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/core/lib/auth/auth-middleware.ts",
+      "match": ", `Bearer ${token}`);",
+      "count": 2,
+      "reason": "请求头 Authorization 的写法，不是文字。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/core/lib/stale-asset-error.ts",
+      "match": "[\n  \"Failed to fetch dynamically imported module\", // Chromium",
+      "count": 1,
+      "reason": "浏览器报错的原话，拿来认出是哪种错，不显示。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/packages/constants/src/metadata.ts",
+      "match": "=\n  \"Open-source project management tool to manage work items, cycles, and product roadmaps easily\";",
+      "count": 1,
+      "reason": "写进 index.html 的网站说明，给搜索引擎与链接预览，构建时就定了，没有界面语言。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/packages/constants/src/workspace.ts",
+      "match": "[\"Just myself\", \"2-10\", \"11-50\", \"51-200\", \"201-500\", \"500+\"];",
+      "count": 1,
+      "reason": "契约里工作区规模的值，存的就是它；页面显示的是 ORGANIZATION_SIZE_I18N_LABEL 的译文。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/packages/i18n/src/constants/language.ts",
+      "match": "label: \"English\", value: \"en\" },",
+      "count": 1,
+      "reason": "语言名一律用它自己的文字写，在哪种界面里都一样。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/packages/utils/src/editor/markdown-parser/custom-components-handler.ts",
+      "match": "|| \"Image\", url: src };",
+      "count": 1,
+      "reason": "写进复制出去的 Markdown，内容不随界面语言变。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/packages/utils/src/editor/markdown-parser/custom-components-handler.ts",
+      "match": "|| \"Unknown user\"}` };",
+      "count": 1,
+      "reason": "写进复制出去的 Markdown，内容不随界面语言变。M9 收尾复核",
       "until": "M9"
     }
   ]

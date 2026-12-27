@@ -46,6 +46,12 @@ info:
     too long for its turn: send the same request again after the seconds
     `Retry-After` gives.
 
+    A request that changes something can answer `outcome_unknown`, 503, which
+    is no refusal: nerve asked its database to save the change and got no
+    answer. The change may be there or not. Read again what it would have
+    changed before sending it again. The same goes for a request that brings no
+    answer at all.
+
     Every answer carries `X-Request-Id`: the one the request came with, if it
     is 1 to 128 letters, digits, `.`, `_`, `:` or `-`, or else a new one. The
     instance's log has it: quote it when you report a problem.
@@ -129,7 +135,7 @@ security:
   - bearer: []
 # 所有操作都可能返回的平台错误码（M2 设计 3.11）。validation_failed 在这里是因为每个操作都拒绝它没有声明的、
 # 重复的查询参数；自己还检查取值的操作照样在自己的一份里列它，由它的 handler 测试返回一次
-x-problem-codes: [bad_request, validation_failed, payload_too_large, rate_limited, internal_error]
+x-problem-codes: [bad_request, validation_failed, payload_too_large, rate_limited, internal_error, outcome_unknown]
 # 错误码目录里的一句话取自 Go 的错误定义（api/problem-codes.json），那里没有现成一句的才写在这里：平台的码每次说的不同，
 # 签名地址的码不带 detail，计划模块的几个码有几种说法。tools/public-api.mjs 核它不多不少
 x-problem-code-notes:
@@ -146,6 +152,10 @@ x-problem-code-notes:
     `errors` names each.
   rate_limited: Too many requests; try again after the seconds `Retry-After` gives.
   internal_error: Something failed inside nerve; the instance's log has the cause.
+  outcome_unknown: >-
+    Of a request that changes something: the change may have been saved, or not,
+    for nerve got no answer from its database. Read again what it would have
+    changed before sending it again.
   server_busy: >-
     The request would wait too long for its turn; send it again after the
     seconds `Retry-After` gives.

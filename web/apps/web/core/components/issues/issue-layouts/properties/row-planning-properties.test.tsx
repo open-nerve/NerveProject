@@ -222,7 +222,7 @@ it("is read-only for a caller who cannot edit the row", async () => {
   expect(tab.nerve.calls).toHaveLength(before);
 });
 
-it("sends a module picked on a row as one addition to the set it holds, its archived module kept", async () => {
+it("sends a module picked on a row as one addition", async () => {
   const { alpha, gamma } = planning(tab.project);
   await projectPage("list", [row("one", null, [gamma.id])]);
   await act(async () => control("common.modules", "one")!.click());
@@ -238,7 +238,7 @@ it("sends a module picked on a row as one addition to the set it holds, its arch
     await vi.advanceTimersByTimeAsync(20);
   });
   expect(patches().map((call) => [call.path, call.body])).toEqual([
-    ["/api/v0/issues/one", { module_ids: [gamma.id, alpha.id] }],
+    ["/api/v0/issues/one", { add_module_ids: [alpha.id] }],
   ]);
   await act(async () =>
     patches()[0]!.answer(

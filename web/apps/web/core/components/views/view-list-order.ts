@@ -56,25 +56,31 @@ const ORDER_OF: Record<TViewFiltersSortKey, (a: View, b: View) => number> = {
  * Whether the view passes the filters: owned by one of their owners, created as each of their dates says; its creation
  * is a moment, whose day is the browser's.
  */
-function passes(view: View, filters: ViewListFilters): boolean {
+function passes(view: View, filters: ViewListFilters, today: Date): boolean {
   const created = new Date(view.created_at);
   return (
     (filters.owned_by.length === 0 || filters.owned_by.includes(view.owned_by_id)) &&
-    filters.created_at.every((date) => satisfiesDateFilter(created, date))
+    filters.created_at.every((date) => satisfiesDateFilter(created, date, today))
   );
 }
 
 /**
  * The project's views the list shows (P6a spec 2.3): those whose names hold the search, whatever its case, its spaces
  * around aside, and that pass the filters, the views the caller favors alone (favored) while its favorites filter is on
- * (M7/P7 spec 2.6), in the order chosen; views the order does not tell apart keep nerve's order (the newest first).
+ * (M7/P7 spec 2.6), on the day of the moment today, in the order chosen; views the order does not tell apart keep nerve's
+ * order (the newest first).
  */
-export function viewsShown(views: View[], choices: ViewListChoices, favored: (viewId: string) => boolean): View[] {
+export function viewsShown(
+  views: View[],
+  choices: ViewListChoices,
+  favored: (viewId: string) => boolean,
+  today: Date
+): View[] {
   const searched = choices.search.trim().toLowerCase();
   const shown = views.filter(
     (view) =>
       view.name.toLowerCase().includes(searched) &&
-      passes(view, choices.filters) &&
+      passes(view, choices.filters, today) &&
       (!choices.filters.favorites || favored(view.id))
   );
   const compare = ORDER_OF[choices.sortKey];

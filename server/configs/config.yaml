@@ -193,7 +193,8 @@ navigation:
 files:
   # 运行时期限，不使用业务时间偏移。测试覆盖可显式缩短，默认不变
   upload_ttl: 15m           # 10s–15m，新上传授权；实际 expires_at 持久化，API 提交成功后返回
-  operation_timeout: 10s    # 1s–10s，整个确认/复制外部 I/O 段
+  # 1s–10s，整个确认/复制外部 I/O 段：文件在这段时间里要从存储读两遍，size_limit 调大时，到存储的带宽要跟得上
+  operation_timeout: 10s
   cleanup_interval: 1h      # 1m–24h
   cleanup_batch: 100        # 1–1000
   cleanup_budget: 10s       # 1s–30s，每个操作仍受剩余预算约束

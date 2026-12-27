@@ -4,7 +4,8 @@
  * See the LICENSE file for details.
  */
 
-import { useId, useState } from "react";
+import { useId } from "react";
+import { observer } from "mobx-react";
 import { Controller, useForm } from "react-hook-form";
 import { Field, FieldError } from "@makeplane/propel/components/field";
 // nerve imports
@@ -16,14 +17,15 @@ import { DateDropdown } from "@/components/dropdowns/date";
 // lib
 import { formRefusal } from "@/lib/form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
+import { startOfToday } from "@/lib/today";
 // store
 import { snoozeDay, snoozeInstant } from "@/store/issue/intake/status";
 
 /** nerve's field whose refusal the modal shows under its own: the moment, under the day. */
 const FIELDS = ["snoozed_till"] as const;
 
-/** The modal's form: the day chosen, which the modal sends the first moment of. */
-type SnoozeForm = { day: Date };
+/** The modal's form: the day chosen, null until one is; the modal sends its first moment. */
+type SnoozeForm = { day: Date | null };
 
 type Props = {
   /** The snooze the work item holds, if it is snoozed: the modal starts at its day (snoozeDay). */
@@ -45,17 +47,18 @@ type Props = {
  * refused (aria-invalid) and takes the focus (useRefusedFocus); any other refusal is the action model's to say, the
  * modal open. It cannot be closed while nerve snoozes (no Escape, no click outside, Cancel out of use).
  */
-export function InboxIssueSnoozeModal({ value, onClose, onSubmit }: Props) {
+export const InboxIssueSnoozeModal = observer(function InboxIssueSnoozeModal({ value, onClose, onSubmit }: Props) {
   const { t } = useTranslation();
   const dayMessageId = useId();
-  // the earliest day, as the modal opened: tomorrow
-  const [earliest] = useState(() => snoozeDay(new Date()));
+  const earliest = snoozeDay(startOfToday());
+  // the day until one is chosen
+  const first = snoozeDay(startOfToday(), value);
   const {
     control,
     handleSubmit,
     setError,
     formState: { isSubmitting, submitCount },
-  } = useForm<SnoozeForm>({ defaultValues: { day: snoozeDay(new Date(), value) }, shouldFocusError: false });
+  } = useForm<SnoozeForm>({ defaultValues: { day: null }, shouldFocusError: false });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
 
   /** Shows nerve's refusal of the moment under the day; whether it did. */
@@ -68,7 +71,7 @@ export function InboxIssueSnoozeModal({ value, onClose, onSubmit }: Props) {
   };
   const snooze = async ({ day }: SnoozeForm) => {
     // a refusal is said by the action model, or under the day
-    await onSubmit(snoozeInstant(day), underDay).catch(() => undefined);
+    await onSubmit(snoozeInstant(day ?? first), underDay).catch(() => undefined);
   };
 
   return (
@@ -87,7 +90,7 @@ export function InboxIssueSnoozeModal({ value, onClose, onSubmit }: Props) {
             <div className="mt-5">
               <Field name="day" invalid={error !== undefined}>
                 <DateDropdown
-                  value={day}
+                  value={day ?? first}
                   placeholder={t("inbox_issue.modals.snooze.day")}
                   onChange={(chosen) => {
                     if (chosen) onChange(chosen);
@@ -120,4 +123,4 @@ export function InboxIssueSnoozeModal({ value, onClose, onSubmit }: Props) {
       </form>
     </ModalCore>
   );
-}
+});

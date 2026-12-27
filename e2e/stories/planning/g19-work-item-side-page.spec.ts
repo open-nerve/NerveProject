@@ -86,8 +86,7 @@ test("G19 (page): on Web's list the palette's search for spr names one cycle, Sp
 
   // Change modules: Alpha picked adds Fix the login to it, and the list stays open. A pick adds or takes out by the
   // modules the work item holds as nerve confirmed them, so Alpha is picked again once the page behind the palette
-  // (hidden from assistive technology while it is open) shows Fix the login in Alpha: that pick takes it out, the
-  // modules sent worked out in its turn.
+  // (hidden from assistive technology while it is open) shows Fix the login in Alpha: that pick takes it out.
   const modules = (name: string) =>
     page.getByRole("button", { name: `Modules: ${name}`, exact: true, includeHidden: true });
   await openCommands(page);
@@ -97,7 +96,7 @@ test("G19 (page): on Web's list the palette's search for spr names one cycle, Sp
   await expect(page.getByRole("option", { name: "Alpha", exact: true })).toBeVisible();
   expect((await answerTo(page, "PATCH", path, () => selectCommand(page, /^Alpha$/))).status()).toBe(200);
   await expect(modules("No module")).toBeVisible();
-  expect(changes).toEqual([{ cycle_id: sprint.id }, { module_ids: [alpha.id] }, { module_ids: [] }]);
+  expect(changes).toEqual([{ cycle_id: sprint.id }, { add_module_ids: [alpha.id] }, { remove_module_ids: [alpha.id] }]);
   await expectListPageQuiet(page, watch);
 });
 

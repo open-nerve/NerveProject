@@ -15,7 +15,7 @@ import { followInSession } from "@/lib/in-session";
 /**
  * A change of a module that one of its controls sends as the caller picks a value (the progress sidebar's status, days,
  * lead and members; P6a spec 2.6, R11): the control is busy while the change is out, so that no other is picked over
- * it. It shows nerve's value all along: only once nerve has made the change does it say so, the store then giving the
+ * it, and keeps the focus. It shows nerve's value all along: only once nerve has made the change does it say so, the store then giving the
  * new value; refused, it says why, and nerve's value stays. It follows nerve's answer in the session it was sent in,
  * while the control is still there (followInSession): late, the answer reaches the store alone.
  */

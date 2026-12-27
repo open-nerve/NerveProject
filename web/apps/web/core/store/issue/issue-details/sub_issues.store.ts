@@ -23,7 +23,8 @@ export class IssueSubIssuesStore {
   readonly filters: WorkItemSubIssueFiltersStore;
   subIssueHelpers: Record<string, Helpers> = {};
   constructor(readonly rootIssueDetailStore: IIssueDetail) {
-    this.resources = new IssueResources(this.root, { bringsIssues: true });
+    // What it was opened to show goes with what it showed.
+    this.resources = new IssueResources(this.root, { bringsIssues: true }, (id) => delete this.subIssueHelpers[id]);
     this.filters = new WorkItemSubIssueFiltersStore(this);
     makeObservable(this, { subIssueHelpers: observable, setSubIssueHelpers: action });
   }

@@ -5,6 +5,7 @@
  */
 
 import * as React from "react";
+import { useTranslation } from "@nerve/i18n";
 import { AnimatedCounter } from "../animated-counter";
 import { ReactionOutline } from "@makeplane/propel/icons";
 import { Tooltip } from "../tooltip";
@@ -68,6 +69,7 @@ const EmojiReaction = React.forwardRef(function EmojiReaction(
   }: EmojiReactionProps,
   ref: React.ForwardedRef<HTMLButtonElement>
 ) {
+  const { t } = useTranslation();
   const handleClick = () => {
     onReactionClick?.(emoji);
   };
@@ -82,12 +84,13 @@ const EmojiReaction = React.forwardRef(function EmojiReaction(
       <div className="text-11">
         <div className="mb-1 font-medium">{emoji}</div>
         <div>
-          {displayUsers.join(", ")}
-          {remainingCount > 0 && ` and ${remainingCount} more`}
+          {remainingCount > 0
+            ? t("common.names_and_more", { names: displayUsers.join(", "), count: remainingCount })
+            : displayUsers.join(", ")}
         </div>
       </div>
     );
-  }, [emoji, users, maxDisplayUsers]);
+  }, [emoji, users, maxDisplayUsers, t]);
 
   const button = (
     <button

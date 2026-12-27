@@ -30,9 +30,6 @@ const defaultValues: FormData = {
   confirmLeave: "",
 };
 
-/** The words that confirm the leaving. */
-const CONFIRMATION = "Leave Project";
-
 export interface ILeaveProjectModal {
   project: Project;
   isOpen: boolean;
@@ -46,6 +43,8 @@ export const LeaveProjectModal = observer(function LeaveProjectModal(props: ILea
   // store hooks
   const { leave } = useProjectMembershipChanges(workspaceSlug ?? "", project.id);
   const { t } = useTranslation();
+  // the words that confirm the leaving, in the page's language
+  const confirmation = t("project_dialogs.leave.confirmation");
 
   const {
     control,
@@ -70,11 +69,11 @@ export const LeaveProjectModal = observer(function LeaveProjectModal(props: ILea
       });
       return;
     }
-    if (data.confirmLeave !== CONFIRMATION) {
+    if (data.confirmLeave !== confirmation) {
       setToast({
         type: TOAST_TYPE.ERROR,
         title: t("toast.error"),
-        message: t("project_dialogs.leave.confirmation_mismatch", { confirmation: CONFIRMATION }),
+        message: t("project_dialogs.leave.confirmation_mismatch", { confirmation }),
       });
       return;
     }
@@ -143,7 +142,7 @@ export const LeaveProjectModal = observer(function LeaveProjectModal(props: ILea
           <p className="text-13">
             <Translated
               i18nKey="project_dialogs.type_confirmation"
-              values={{ confirmation: <span className="font-medium text-primary">{CONFIRMATION}</span> }}
+              values={{ confirmation: <span className="font-medium text-primary">{confirmation}</span> }}
             />
           </p>
           <Controller
@@ -160,7 +159,7 @@ export const LeaveProjectModal = observer(function LeaveProjectModal(props: ILea
                     value={value}
                     onChange={onChange}
                     ref={ref}
-                    placeholder={t("project_dialogs.confirmation_placeholder", { confirmation: CONFIRMATION })}
+                    placeholder={t("project_dialogs.confirmation_placeholder", { confirmation })}
                   />
                 </InputGroup>
               </Field>

@@ -5,12 +5,7 @@ import { useContentUpload, useContentView } from "@/hooks/use-content-assets";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import type { ContentView } from "@/store/asset/content-view";
 import type { CommentPreparations, CommentSelection } from "@/store/asset/comment-preparations";
-export function useCommentView(
-  workspaceSlug: string,
-  projectID: string | undefined,
-  issueID: string,
-  commentID?: string
-) {
+export function useCommentView(workspaceSlug: string, projectID: string, issueID: string, commentID?: string) {
   const detail = useIssueDetail();
   const issue = detail.issue.getIssueDetailById(issueID);
   const workspace = detail.rootIssueStore.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);

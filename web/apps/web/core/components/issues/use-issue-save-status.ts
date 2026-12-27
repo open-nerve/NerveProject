@@ -7,7 +7,7 @@ export function useIssueSaveStatus() {
   const [title, setTitleStatus] = useState<TNameDescriptionLoader>("saved");
   const [description, setDescriptionStatus] = useState<TNameDescriptionLoader>("saved");
   const status =
-    (["failed", "submitting", "submitted", "saved"] as const).find(
+    (["failed", "unknown", "submitting", "submitted", "saved"] as const).find(
       (candidate) => title === candidate || description === candidate
     ) ?? "saved";
   useEffect(() => {

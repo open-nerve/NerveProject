@@ -8,7 +8,7 @@ import type { Draft, IssueDraftPayload, Project } from "@nerve/api-client";
 import type { DraftEdits } from "@/services/issue/draft-input";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { usePlanningNames } from "@/hooks/use-planning-names";
-import { modulesAfter } from "@/lib/planning-directory";
+import { setAfter } from "@/lib/set-change";
 import { planningOn } from "@/lib/planning-switch";
 import { isDue } from "@/lib/today";
 import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
@@ -61,7 +61,7 @@ const DraftModules = observer(function DraftModules({ workspaceSlug, project, pa
       <ModuleDropdown
         issueName={name}
         value={value}
-        onChange={(modules) => change((held) => ({ module_ids: modulesAfter(held.module_ids ?? [], modules) }))}
+        onChange={(modules) => change((held) => ({ module_ids: setAfter(held.module_ids ?? [], modules) }))}
         projectId={project.id}
         buttonVariant="border-with-text"
         buttonContainerClassName="truncate max-w-40"

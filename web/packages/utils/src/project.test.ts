@@ -86,7 +86,7 @@ describe.each(["Asia/Shanghai", "UTC", "America/Los_Angeles"])(
         const times = TIMES.filter((time) => {
           const [hour, minute] = time.split(":").map(Number);
           const created_at = new Date(2026, 11, day, hour, minute).toISOString();
-          return shouldFilterProject(projectOf("web", { created_at }), {}, { created_at: [filter] });
+          return shouldFilterProject(projectOf("web", { created_at }), {}, { created_at: [filter] }, new Date());
         });
         return times.length > 0 ? [[day, times.length === TIMES.length ? "all day" : times]] : [];
       });

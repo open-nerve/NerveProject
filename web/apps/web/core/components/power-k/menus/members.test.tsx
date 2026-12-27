@@ -20,6 +20,7 @@ import { PowerKWorkItemContextBasedPages } from "../ui/pages/context-based/work-
 
 const M = "019a0000-0000-7000-8000-0000000000d1";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "people" } }, publicClient: {} }));
+vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "people" }) }));
 vi.mock("@/lib/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));

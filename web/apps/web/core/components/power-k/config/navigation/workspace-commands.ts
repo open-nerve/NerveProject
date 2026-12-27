@@ -19,7 +19,7 @@ import { EUserPermissionsLevel } from "@nerve/constants";
 import type { Workspace, Project } from "@nerve/api-client";
 import { EUserWorkspaceRoles } from "@nerve/types";
 // components
-import type { TPowerKCommandConfig, TPowerKContext } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import { handlePowerKNavigate } from "@/components/power-k/utils/navigation";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";

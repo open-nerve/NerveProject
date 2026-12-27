@@ -246,15 +246,14 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
   );
 
   const subscriberFilterConfig = useMemo(
-    () => ({
-      ...getSubscriberFilterConfig<TWorkItemFilterProperty>("subscriber_id")({
+    () =>
+      getSubscriberFilterConfig<TWorkItemFilterProperty>("subscriber_id")({
+        label: subscriberLabel,
         isEnabled: isFilterEnabled("subscriber_id") && members !== undefined,
         filterIcon: MembersOutline,
         members: members ?? [],
         additionalOptions: [{ id: "me", value: "me", label: meLabel }],
       }),
-      label: subscriberLabel,
-    }),
     [isFilterEnabled, members, meLabel, subscriberLabel]
   );
 

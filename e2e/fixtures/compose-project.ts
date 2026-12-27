@@ -146,10 +146,10 @@ export function loggedConfiguration(logs: string): Record<string, unknown> {
   throw new Error(`no configuration record in docker compose logs nerve:\n${logs.slice(0, 2000)}`);
 }
 
-/** Where Docker writes the logs of each of the project's containers and how much it keeps, by compose service. */
-export async function logConfigs(project: Pick<ComposeProject, "compose">): Promise<Record<string, unknown>> {
+/** What Docker holds each of the project's containers to, its logs and its rights among it, by compose service. */
+export async function hostConfigs(project: Pick<ComposeProject, "compose">): Promise<Record<string, unknown>> {
   const ids = (await project.compose(["ps", "-aq"])).split(/\s+/).filter(Boolean);
-  const format = '["{{index .Config.Labels "com.docker.compose.service"}}", {{json .HostConfig.LogConfig}}]';
+  const format = '["{{index .Config.Labels "com.docker.compose.service"}}", {{json .HostConfig}}]';
   const lines = (await run("docker", ["inspect", "-f", format, ...ids])).trim().split("\n");
   return Object.fromEntries(lines.map((line) => JSON.parse(line) as [string, unknown]));
 }

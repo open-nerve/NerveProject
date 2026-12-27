@@ -19,9 +19,9 @@ export function ProjectNetworkIcon(props: Props) {
   // Get the icon key
   const getProjectNetworkIcon = () => {
     switch (iconKey) {
-      case "Lock":
+      case "lock":
         return LockOutline;
-      case "Globe2":
+      case "globe":
         return GlobeOutline;
       default:
         return null;

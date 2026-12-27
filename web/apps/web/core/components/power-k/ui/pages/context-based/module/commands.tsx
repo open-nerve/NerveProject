@@ -11,7 +11,7 @@ import { MODULE_STATUS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { ModuleStatusIcon } from "@nerve/propel/icons";
 // components
-import type { TPowerKCommandConfig } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
 import { useUserPermissions } from "@/hooks/store/user";

@@ -97,7 +97,7 @@ const pages: Record<
     type: EIssuesStoreType.MODULE,
     params: { moduleId: M1 },
     layout: "list",
-    joins: { module_ids: [M1] },
+    joins: { add_module_ids: [M1] },
   },
 };
 /** Shows the page in its layout grouped by state, its one work item in the group Todo, the caller's fields as given. */

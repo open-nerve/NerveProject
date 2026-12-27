@@ -130,3 +130,30 @@ func (w issueWorld) newReactionPath(t *testing.T) string {
 	w.send(t, "alice", http.MethodPost, reactionsOf(id), `{"reaction":"128077"}`, http.StatusCreated)
 	return reactionsOf(id) + "/128077"
 }
+
+// An emoji is one reaction however its code is written: with the variation
+// selector the web's picker gives it or without, as a program may. It is
+// stored and answered as the picker writes it, so that a thumbs up of
+// each's counts as two of one; the one who gave it cannot give it again
+// written otherwise, and takes it back either way. A comment's too.
+func TestAnEmojiIsOneReactionHoweverItIsWritten(t *testing.T) {
+	t.Parallel()
+	w := newIssueWorld(t)
+	item := w.newWorkItem(t)
+	const bare, picked = "128077", "128077-65039"
+	for _, path := range []string{reactionsOf(item), commentReactionsOf(w.newComment(t, "alice", item).ID)} {
+		for name, given := range map[string]string{"alice": bare, "bob": picked} {
+			var added struct{ Reaction string }
+			decodeAnswer(t, w.send(t, name, http.MethodPost, path, `{"reaction":"`+given+`"}`, http.StatusCreated), &added)
+			if added.Reaction != picked {
+				t.Errorf("%s: %s given as %s is answered as %s, want %s", path, name, given, added.Reaction, picked)
+			}
+		}
+		for _, again := range []string{bare, picked} {
+			w.send(t, "alice", http.MethodPost, path, `{"reaction":"`+again+`"}`, http.StatusConflict)
+		}
+		w.send(t, "alice", http.MethodDelete, path+"/"+bare, "", http.StatusNoContent)
+		w.send(t, "bob", http.MethodDelete, path+"/"+bare, "", http.StatusNoContent)
+		w.send(t, "bob", http.MethodDelete, path+"/"+picked, "", http.StatusNotFound)
+	}
+}

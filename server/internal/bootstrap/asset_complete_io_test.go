@@ -63,7 +63,7 @@ func TestAssetCompleteStorageFailures(t *testing.T) {
 					return assetObservedReader{ReadCloser: source, read: func(b []byte) (int, error) {
 						if key.Kind() == tc.target {
 							if tc.mode == "read" {
-								return 0, errors.New(readFailure)
+								return 0, domain.StorageErrorf(readFailure)
 							}
 							if tc.mode == "timeout" {
 								<-ctx.Done()
@@ -75,7 +75,7 @@ func TestAssetCompleteStorageFailures(t *testing.T) {
 						closed.Add(1)
 						err := source.Close()
 						if key.Kind() == tc.target && tc.mode == "close" {
-							return errors.New(closeFailure)
+							return domain.StorageErrorf(closeFailure)
 						}
 						return err
 					}}, nil

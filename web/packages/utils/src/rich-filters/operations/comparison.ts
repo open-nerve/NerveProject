@@ -32,7 +32,8 @@ const createConditionComparable = <P extends TFilterProperty>(condition: TFilter
   type: condition.type,
   property: condition.property,
   operator: condition.operator,
-  value: Array.isArray(condition.value) ? condition.value : [condition.value],
+  // The options chosen, in whatever order.
+  value: [condition.value].flat().toSorted(),
 });
 
 /**

@@ -5,9 +5,9 @@ import { bearer, emailFor, type AuthTokens } from "./auth";
 import { modalDialog } from "./dialogs";
 import { registerOnboarded } from "./settings-pages";
 
-// The accounts and the workspace of S7, the pages in Chinese (M3 closeout), which its three files share: the workspace's
-// pages, the onboarding and the invitation (s7-chinese.spec.ts), the project's pages and the filters
-// (s7-chinese-project.spec.ts), and the editor (s7-chinese-editor.spec.ts).
+// The accounts and the workspace of S7, the pages in Chinese (M3 closeout), which its files share: the workspace's pages, the
+// onboarding and the invitation (s7-chinese.spec.ts), the project's pages and the filters (s7-chinese-project.spec.ts),
+// the editor (s7-chinese-editor.spec.ts), and every page as it is loaded (s7-chinese-pages.spec.ts).
 
 /** Makes the language of the account of tokens Chinese, the home's tour taken already. */
 export async function speakChinese(api: Api, tokens: AuthTokens): Promise<void> {

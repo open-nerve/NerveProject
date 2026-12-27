@@ -13,27 +13,36 @@ import (
 // 5.2, IssueUpdate without the fields of later phases): each field nil
 // when it is not given, and keeps its value. AssigneeIDs, LabelIDs and
 // ModuleIDs, given, are the work item's new sets of accounts, labels and
-// modules (M6 P3a spec 2.3); given empty, none. A date, the parent and the cycle may be cleared: SetStartDate,
-// SetTargetDate, SetParentID and SetCycleID tell whether the field is
-// given, StartDate, TargetDate, ParentID and CycleID its value, nil for
-// none (M6 P3a spec 2.3: the cycle cleared, the work item leaves it).
+// modules (M6 P3a spec 2.3); given empty, none. AddLabelIDs, RemoveLabelIDs
+// and their like, given in place of a new set, are what to add to the set
+// and to remove from it as the write's lock finds it. A date, the parent
+// and the cycle may be cleared: SetStartDate, SetTargetDate, SetParentID and
+// SetCycleID tell whether the field is given, StartDate, TargetDate,
+// ParentID and CycleID its value, nil for none (M6 P3a spec 2.3: the cycle
+// cleared, the work item leaves it).
 type IssuePatch struct {
-	DescriptionHTML *string
-	Name            *string
-	StateID         *uuid.UUID
-	SortOrder       *float64
-	Priority        *Priority
-	AssigneeIDs     *[]uuid.UUID
-	LabelIDs        *[]uuid.UUID
-	SetStartDate    bool
-	StartDate       *shared.Date
-	SetTargetDate   bool
-	TargetDate      *shared.Date
-	SetParentID     bool
-	ParentID        *uuid.UUID
-	SetCycleID      bool
-	CycleID         *uuid.UUID
-	ModuleIDs       *[]uuid.UUID
+	DescriptionHTML   *string
+	Name              *string
+	StateID           *uuid.UUID
+	SortOrder         *float64
+	Priority          *Priority
+	AssigneeIDs       *[]uuid.UUID
+	AddAssigneeIDs    *[]uuid.UUID
+	RemoveAssigneeIDs *[]uuid.UUID
+	LabelIDs          *[]uuid.UUID
+	AddLabelIDs       *[]uuid.UUID
+	RemoveLabelIDs    *[]uuid.UUID
+	SetStartDate      bool
+	StartDate         *shared.Date
+	SetTargetDate     bool
+	TargetDate        *shared.Date
+	SetParentID       bool
+	ParentID          *uuid.UUID
+	SetCycleID        bool
+	CycleID           *uuid.UUID
+	ModuleIDs         *[]uuid.UUID
+	AddModuleIDs      *[]uuid.UUID
+	RemoveModuleIDs   *[]uuid.UUID
 }
 
 // CheckIssuePatch checks the fields p gives by createIssue's rules (M4
@@ -41,11 +50,13 @@ type IssuePatch struct {
 // without its surrounding white space, of 1–255 characters and without
 // NUL; the priority one of the five (given empty, it is refused, not left
 // as it is); at most MaxAssignees accounts, MaxLabels labels and
-// MaxModules modules, each named once; sort_order finite. Every problem is reported at once, in one 422
-// validation_failed; whether the state, each account and each label the
-// change adds, and the parent it sets, may be is the use case's, under the
-// project's lock, and so is the order of the dates the change leaves
-// (DatesOutOfOrder): they are the work item's, merged with those given.
+// MaxModules modules, each named once, in a new set or in what is added to
+// one and removed from it (setPatch.check); sort_order finite. Every problem
+// is reported at once, in one 422 validation_failed; whether the state, each
+// account and each label the change adds, and the parent it sets, may be is
+// the use case's, under the project's lock, and so are the order of the
+// dates the change leaves (DatesOutOfOrder), the work item's merged with
+// those given, and how full it leaves a set it adds to (OverfullSets).
 func CheckIssuePatch(p IssuePatch) (IssuePatch, error) {
 	found := []*shared.FieldError{checkDescription(p.DescriptionHTML)}
 	if p.Name != nil {
@@ -59,14 +70,8 @@ func CheckIssuePatch(p IssuePatch) (IssuePatch, error) {
 	if p.Priority != nil {
 		found = append(found, checkPriority(*p.Priority))
 	}
-	if p.AssigneeIDs != nil {
-		found = append(found, checkIDs("assignee_ids", *p.AssigneeIDs, MaxAssignees)...)
-	}
-	if p.LabelIDs != nil {
-		found = append(found, checkIDs("label_ids", *p.LabelIDs, MaxLabels)...)
-	}
-	if p.ModuleIDs != nil {
-		found = append(found, checkIDs("module_ids", *p.ModuleIDs, MaxModules)...)
+	for _, s := range []setPatch{p.assignees(), p.labels(), p.modules()} {
+		found = append(found, s.check()...)
 	}
 	if err := invalid(found...); err != nil {
 		return IssuePatch{}, err
@@ -74,38 +79,13 @@ func CheckIssuePatch(p IssuePatch) (IssuePatch, error) {
 	return p, nil
 }
 
-// Diff is how a set of ids becomes another: the ids it adds and those it
-// removes, each in id order, nil for none.
-type Diff struct {
-	Added   []uuid.UUID
-	Removed []uuid.UUID
-}
-
-// diffOf is the change of the set from, a work item's, in id order, into
-// the set to, given in any order: the ids of to that from has not, and
-// those of from that to has not.
-func diffOf(from, to []uuid.UUID) Diff {
-	var d Diff
-	for _, id := range slices.SortedFunc(slices.Values(to), uuid.UUID.Compare) {
-		if !slices.Contains(from, id) {
-			d.Added = append(d.Added, id)
-		}
-	}
-	for _, id := range from {
-		if !slices.Contains(to, id) {
-			d.Removed = append(d.Removed, id)
-		}
-	}
-	return d
-}
-
 // Changes is what a checked patch changes in a work item (M4 design 3.7,
 // 3.9): the new name, priority, state, sort order, dates, parent and cycle
 // (M6 P3a spec 2.3) where each differs from the work item's, nil where it
 // is not given or is the same; and the accounts, the labels and the
-// modules it adds and removes (Diff), where the patch gives the new set.
-// An account, a label or a module the work item has and the new set keeps
-// is left as it is: its row is not written again. The new description, nil
+// modules it adds and removes (Diff), where the patch changes the set. An
+// account, a label or a module the work item has and keeps is left as it
+// is: its row is not written again. The new description, nil
 // likewise, is the update core's to set: it cleans the old and the new to
 // compare them.
 type Changes struct {
@@ -158,29 +138,23 @@ func ChangesOf(i Issue, p IssuePatch) Changes {
 	if p.SetCycleID && !same(p.CycleID, i.CycleID) {
 		c.Cycle = &CycleChange{From: i.CycleID, To: p.CycleID}
 	}
-	if p.AssigneeIDs != nil {
-		c.Assignees = diffOf(i.AssigneeIDs, *p.AssigneeIDs)
-	}
-	if p.LabelIDs != nil {
-		c.Labels = diffOf(i.LabelIDs, *p.LabelIDs)
-	}
-	if p.ModuleIDs != nil {
-		c.Modules = diffOf(i.ModuleIDs, *p.ModuleIDs)
-	}
+	c.Assignees = p.assignees().diff(i.AssigneeIDs)
+	c.Labels = p.labels().diff(i.LabelIDs)
+	c.Modules = p.modules().diff(i.ModuleIDs)
 	return c
 }
 
 // Unassignable are the problems of the accounts of asked, a patch's
-// assignee_ids, that it adds to the work item (added, Changes.Assignees'
-// Added) and that may not be assigned (CanAssign), from roles, their
-// active project roles, each at its index in asked (M4 design 3.6): an
-// account who has left the project, or is its guest, is not assigned anew;
-// one the work item has stays.
-func Unassignable(asked, added []uuid.UUID, roles map[uuid.UUID]shared.Role) []shared.FieldError {
+// (IssuePatch.AskedAssignees), that it adds to the work item (added,
+// Changes.Assignees' Added) and that may not be assigned (CanAssign), from
+// roles, their active project roles, each at its place in asked (M4 design
+// 3.6): an account who has left the project, or is its guest, is not
+// assigned anew; one the work item has stays.
+func Unassignable(asked Asked, added []uuid.UUID, roles map[uuid.UUID]shared.Role) []shared.FieldError {
 	var refused []shared.FieldError
-	for i, id := range asked {
+	for i, id := range asked.IDs {
 		if slices.Contains(added, id) && !CanAssign(roles[id]) {
-			refused = append(refused, unassignable(i))
+			refused = append(refused, unassignable(asked.Field, i))
 		}
 	}
 	return refused

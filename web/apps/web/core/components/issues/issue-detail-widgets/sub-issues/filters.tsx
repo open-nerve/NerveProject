@@ -70,7 +70,12 @@ export const SubIssueFilters = observer(function SubIssueFilters(props: TSubIssu
                 onChange={(e) => setFiltersSearchQuery(e.target.value)}
               />
               {filtersSearchQuery !== "" && (
-                <button type="button" className="grid place-items-center" onClick={() => setFiltersSearchQuery("")}>
+                <button
+                  type="button"
+                  aria-label={t("common.search.clear")}
+                  className="grid place-items-center"
+                  onClick={() => setFiltersSearchQuery("")}
+                >
                   <CloseOutline className="text-tertiary" height={12} width={12} />
                 </button>
               )}

@@ -18,10 +18,11 @@ import type {
 } from "@nerve/api-client";
 import type { ModuleOrderBy } from "@nerve/constants";
 import { MODULE_ORDER_BY_OPTIONS } from "@nerve/constants";
+import type { CycleFilters, ModuleFilters } from "./planning";
 import {
   cycleCounts,
-  matchesCycleFilters,
-  matchesModuleFilters,
+  matchesCycleFilters as matchesCycleFiltersOn,
+  matchesModuleFilters as matchesModuleFiltersOn,
   orderCycleRows,
   orderModuleRows,
   progressPercent,
@@ -31,6 +32,11 @@ import {
 // The planning of a project as its pages show it (P5a spec 2.3, R5, R7): the order of its cycles list, its filters,
 // and the one reading of a cycle's progress. A cycle's status is nerve's, never worked out here from its dates; its
 // dates are days of the project's calendar ("YYYY-MM-DD"), compared with the browser's today as days.
+
+/** The filters by today, which each group of tests sets. */
+const matchesCycleFilters = (cycle: Cycle, filters: CycleFilters) => matchesCycleFiltersOn(cycle, filters, new Date());
+const matchesModuleFilters = (module: Module, filters: ModuleFilters) =>
+  matchesModuleFiltersOn(module, filters, new Date());
 
 /** A cycle of web, of nerve's status, and of the days it starts and ends on, if any. */
 const cycleOf = (

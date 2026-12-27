@@ -58,8 +58,6 @@ export const ShortcutsModal = observer(function ShortcutsModal(props: Props) {
           <SearchOutline className="h-3.5 w-3.5 text-secondary" />
           <Input
             size="2xl"
-            id="search"
-            name="search"
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}

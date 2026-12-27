@@ -23,7 +23,7 @@ type TCommentCard = {
   ends: "top" | "bottom" | undefined;
   showCopyLinkOption: boolean;
   disabled?: boolean;
-  projectId?: string;
+  projectId: string;
 };
 
 export const CommentCard = observer(function CommentCard(props: TCommentCard) {

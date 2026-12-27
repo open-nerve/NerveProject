@@ -66,11 +66,12 @@ const views = (
   [CORE_EXTENSIONS.CALLOUT]: ({ attrs }) => {
     drawing.isPartial = true;
     const color = COLORS_LIST.find(({ key }) => key === attrs["data-background"])?.backgroundColor;
+    const style = color ? `background-color: ${color}` : null;
     return [
       "div",
       [
         "div",
-        { class: CALLOUT_CLASS, style: color ? `background-color: ${color}` : null },
+        { class: CALLOUT_CLASS, style },
         ["div", { class: "size-8 flex-shrink-0" }],
         ["div", { class: CALLOUT_CONTENT_CLASS }, 0],
       ],

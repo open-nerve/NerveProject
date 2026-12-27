@@ -33,13 +33,27 @@ export const answerOf = (response: Promise<Response>): Promise<Response> =>
     throw cause instanceof DOMException && cause.name === "AbortError" ? cause : new UnansweredError(cause);
   });
 
+/** nerve's problem code of a change it cannot tell of: its database gave it no answer. */
+const OUTCOME_UNKNOWN = "outcome_unknown";
+
 /**
- * Whether nerve itself said nothing to a request: it brought no answer, or a proxy answered in nerve's place that nerve
- * is not there. A change so sent may have been made all the same.
+ * Whether nobody can say what came of a request: it brought no answer, a proxy answered in nerve's place that nerve is
+ * not there, or nerve had none from its database. A change so sent may have been made all the same.
  */
 export function isUnanswered(error: unknown): boolean {
-  if (error instanceof ApiError) return error.problem === undefined && [502, 503, 504].includes(error.status);
-  return error instanceof UnansweredError;
+  if (!(error instanceof ApiError)) return error instanceof UnansweredError;
+  return error.problem ? error.problem.code === OUTCOME_UNKNOWN : [502, 503, 504].includes(error.status);
+}
+
+/**
+ * A change whose request brought no answer, and which is not in what has been read again since. A change still on its way
+ * through nerve then may yet be made: sent again it changes nothing.
+ */
+export class NotMadeError extends Error {
+  constructor(cause: unknown) {
+    super("The change brought no answer, and is not there", { cause });
+    this.name = "NotMadeError";
+  }
 }
 
 /**
@@ -64,7 +78,7 @@ export function problemCode(error: unknown): string | undefined {
 
 /** Whether nerve refuses a change (problemCode): after any other failure it may have made the change all the same. */
 export function isRefusal(error: unknown): boolean {
-  return problemCode(error) !== undefined;
+  return problemCode(error) !== undefined && !isUnanswered(error);
 }
 
 /**

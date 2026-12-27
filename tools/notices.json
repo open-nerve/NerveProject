@@ -282,7 +282,6 @@
       "mdast": "Copyright (c) Titus Wormer",
       "prosemirror-codemark": "Copyright (c) 2022 Curvenote Inc.",
       "react-remove-scroll-bar": "Copyright (c) 2025 Anton Korzunov <thekashey@gmail.com>",
-      "use-font-face-observer": "Copyright (c) Vladimir Skok",
       "victory-vendor": "Copyright (c) 2015-2020 Formidable Labs."
     },
     "bundled": [

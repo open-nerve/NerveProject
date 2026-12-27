@@ -13,6 +13,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 )
 
 type Deps struct{ RuntimeNow func() time.Time }
@@ -115,7 +117,7 @@ func (s *Store) operation(ctx context.Context) (context.Context, func(), error) 
 		return nil, nil, err
 	}
 	if s.closed.Load() {
-		return nil, nil, fs.ErrClosed
+		return nil, nil, domain.StorageErrorf("S3 begin operation: %w", fs.ErrClosed)
 	}
 	op, cancel := context.WithTimeout(ctx, s.cfg.OperationTimeout)
 	stop := context.AfterFunc(s.life, cancel)

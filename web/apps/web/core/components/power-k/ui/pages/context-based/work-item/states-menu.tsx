@@ -4,13 +4,12 @@
  * See the LICENSE file for details.
  */
 
-import type { Issue } from "@nerve/api-client";
-
 import { Command } from "cmdk";
 import { observer } from "mobx-react";
 // nerve types
-
-import { Spinner } from "@nerve/ui";
+import type { Issue } from "@nerve/api-client";
+// components
+import { PowerKDirectoryRead } from "@/components/power-k/menus/directory-read";
 // hooks
 import { useProjectState } from "@/hooks/store/use-project-state";
 // local imports
@@ -24,13 +23,20 @@ type Props = {
 export const PowerKProjectStatesMenu = observer(function PowerKProjectStatesMenu(props: Props) {
   const { workItemDetails } = props;
   // store hooks
-  const { getProjectStateIds, getStateById } = useProjectState();
+  const { fetchProjectStates, getProjectStateIds, getStateById } = useProjectState();
   // derived values
-  const projectStateIds = workItemDetails.project_id ? getProjectStateIds(workItemDetails.project_id) : undefined;
+  const projectStateIds = getProjectStateIds(workItemDetails.project_id);
   const projectStates = projectStateIds ? projectStateIds.map((stateId) => getStateById(stateId)) : undefined;
   const filteredProjectStates = projectStates ? projectStates.filter((state) => !!state) : undefined;
 
-  if (!filteredProjectStates) return <Spinner />;
+  if (!filteredProjectStates)
+    return (
+      <PowerKDirectoryRead
+        directory="PROJECT_STATES"
+        projectId={workItemDetails.project_id}
+        fetch={fetchProjectStates}
+      />
+    );
 
   return (
     <Command.Group>

@@ -30,7 +30,7 @@ import { SidebarPropertyListItem } from "@/components/common/layout/sidebar/prop
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
 import { useProjectState } from "@/hooks/store/use-project-state";
-import { assigneeSetChange } from "@/lib/assignee-set";
+import { setChange } from "@/lib/set-change";
 import { isDue } from "@/lib/today";
 import { inIntake } from "@/store/issue/intake/status";
 // components
@@ -38,6 +38,7 @@ import { IssueParentSelectRoot } from "@/components/issues/parent-select-root";
 import type { TIssueOperations } from "../issue-detail/use-issue-operations";
 import { IssueLabel } from "../issue-detail/label";
 import { IssuePlanningProperties } from "../issue-detail/planning-properties";
+import { useSetChangesOut } from "@/components/issues/use-set-changes-out";
 
 interface IPeekOverviewProperties {
   workspaceSlug: string;
@@ -57,6 +58,7 @@ export const PeekOverviewProperties = observer(function PeekOverviewProperties(p
   const {
     issue: { getIssueById, getIssueDetailById },
   } = useIssueDetail();
+  const changing = useSetChangesOut(issueId);
   const { getStateById } = useProjectState();
   const { getUserDetails } = useMember();
   // derived values
@@ -90,9 +92,10 @@ export const PeekOverviewProperties = observer(function PeekOverviewProperties(p
         <SidebarPropertyListItem icon={MembersOutline} label={t("common.assignees")}>
           <MemberDropdown
             value={issue?.assignee_ids ?? undefined}
+            changing={changing}
             onChange={(val) =>
               updateProperty(workspaceSlug, projectId, issueId, {
-                assignees: assigneeSetChange(issue.assignee_ids, val),
+                assignees: setChange(issue.assignee_ids, val),
               })
             }
             disabled={disabled}

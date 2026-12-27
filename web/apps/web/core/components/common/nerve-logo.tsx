@@ -5,6 +5,7 @@
 
 import { cn } from "@nerve/utils";
 // assets
+import { SITE_NAME } from "@nerve/constants";
 import lockupOnDark from "@/app/assets/brand/lockup-on-dark.svg?url";
 import lockup from "@/app/assets/brand/lockup.svg?url";
 import mark from "@/app/assets/brand/mark.svg?url";
@@ -18,7 +19,7 @@ type TProps = {
 
 /** The Nerve mark. It reads on light and dark backgrounds alike. */
 export function NerveLogo({ className }: TProps) {
-  return <img src={mark} alt="Nerve" className={className} />;
+  return <img src={mark} alt={SITE_NAME} className={className} />;
 }
 
 /**
@@ -26,11 +27,11 @@ export function NerveLogo({ className }: TProps) {
  * only in the browser; `onColor` keeps the light wordmark for a coloured background in either theme.
  */
 export function NerveLockup({ className, onColor = false }: TProps & { onColor?: boolean }) {
-  if (onColor) return <img src={lockupOnDark} alt="Nerve" className={className} />;
+  if (onColor) return <img src={lockupOnDark} alt={SITE_NAME} className={className} />;
   return (
     <>
-      <img src={lockup} alt="Nerve" className={cn(className, "dark:hidden")} />
-      <img src={lockupOnDark} alt="Nerve" className={cn(className, "hidden dark:block")} />
+      <img src={lockup} alt={SITE_NAME} className={cn(className, "dark:hidden")} />
+      <img src={lockupOnDark} alt={SITE_NAME} className={cn(className, "hidden dark:block")} />
     </>
   );
 }

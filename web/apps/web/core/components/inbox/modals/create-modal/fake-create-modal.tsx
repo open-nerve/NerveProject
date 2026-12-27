@@ -76,12 +76,12 @@ vi.mock("./issue-properties", async (importOriginal) => {
 });
 
 /** The properties: a button for each, which chooses a value. */
-function Properties({ handleData }: ComponentProps<typeof InboxIssueProperties>) {
+function Properties({ change }: ComponentProps<typeof InboxIssueProperties>) {
   const choices = [
-    ["priority", () => handleData("priority", "high")],
-    ["assignees", () => handleData("assignee_ids", ["u-1"])],
-    ["labels", () => handleData("label_ids", ["l-1"])],
-    ["due date", () => handleData("target_date", "2026-12-01")],
+    ["priority", () => change({ priority: "high" })],
+    ["assignees", () => change({ assignee_ids: ["u-1"] })],
+    ["labels", () => change({ label_ids: ["l-1"] })],
+    ["due date", () => change({ target_date: "2026-12-01" })],
   ] as const;
   return (
     <>

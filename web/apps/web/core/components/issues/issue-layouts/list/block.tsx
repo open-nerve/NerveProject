@@ -30,7 +30,7 @@ import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { usePlatformOS } from "@/hooks/use-platform-os";
-import { useOpenIssuePeek } from "../../peek-overview/selection";
+import useIssuePeekOverviewRedirection from "@/hooks/use-issue-peek-overview-redirection";
 import { useIdentifierWidth } from "./identifier-width";
 import type { TRenderQuickActions } from "./list-view-types";
 
@@ -81,24 +81,11 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
     peekIssue,
     subIssues: subIssuesStore,
   } = useIssueDetail();
-  const openIssuePeek = useOpenIssuePeek();
+  const { handleRedirection } = useIssuePeekOverviewRedirection();
 
+  // on a phone too, where the other layouts go to the work item's own page
   const handleIssuePeekOverview = (issue: Issue, trigger: HTMLElement) =>
-    workspaceSlug &&
-    issue &&
-    issue.project_id &&
-    issue.id &&
-    !getIsIssuePeeked(issue.id) &&
-    openIssuePeek(
-      {
-        workspaceSlug,
-        projectId: issue.project_id,
-        issueId: issue.id,
-        nestingLevel: nestingLevel,
-        isArchived: !!issue.archived_at,
-      },
-      trigger
-    );
+    handleRedirection(workspaceSlug, issue, false, nestingLevel, trigger);
 
   // derived values
   const issue = getIssueById(issueId);
@@ -132,6 +119,8 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
 
   const projectIdentifier = getProjectIdentifierById(issue.project_id);
   const isSubIssue = nestingLevel !== 0;
+  // Why the row does not move, while it does not.
+  const refusal = !canEditIssueProperties ? "not_allowed" : isSubIssue ? "sub_work_item" : "grouping";
 
   const marginLeft = `${spacingLeft}px`;
 
@@ -180,9 +169,7 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
               setToast({
                 type: TOAST_TYPE.WARNING,
                 title: t("issue.drag.refused.title"),
-                message: !canEditIssueProperties
-                  ? t("issue.drag.refused.not_allowed")
-                  : t("issue.drag.refused.grouping"),
+                message: t(`issue.drag.refused.${refusal}`),
               });
             }
           }}
@@ -241,7 +228,6 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
               isReadOnly={!canEditIssueProperties}
               updateIssue={updateIssue}
               displayProperties={displayProperties}
-              activeLayout="List"
             />
           </div>
           <div

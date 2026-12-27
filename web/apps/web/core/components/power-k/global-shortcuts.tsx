@@ -10,10 +10,11 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // hooks
 import { usePowerK } from "@/hooks/store/use-power-k";
+// lib
+import { detectContextFromURL } from "@/lib/power-k/context-detector";
+import { ShortcutHandler } from "@/lib/power-k/shortcut-handler";
+import type { TPowerKContext } from "@/lib/power-k/types";
 // local imports
-import { detectContextFromURL } from "./core/context-detector";
-import { ShortcutHandler } from "./core/shortcut-handler";
-import type { TPowerKContext } from "./core/types";
 import { ShortcutsModal } from "./ui/modal/shortcuts-root";
 
 type GlobalShortcutsProps = {

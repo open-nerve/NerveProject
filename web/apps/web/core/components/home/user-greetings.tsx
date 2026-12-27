@@ -19,15 +19,14 @@ export function UserGreetingsView(props: IUserGreetingsView) {
   // current time hook
   const { currentTime } = useCurrentTime();
   // store hooks
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   // the greeting, the date, the weekday and the clock in one zone, the account's; the browser's when it has none
-  const inZone = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat("en-US", { ...options, timeZone: user.user_timezone || undefined }).format(currentTime);
+  const inZone = (options: Intl.DateTimeFormatOptions, locale = "en-US") =>
+    new Intl.DateTimeFormat(locale, { ...options, timeZone: user.user_timezone || undefined }).format(currentTime);
 
   const hour = inZone({ hour12: false, hour: "numeric" });
-  const date = inZone({ month: "short", day: "numeric" });
-  const weekDay = inZone({ weekday: "long" });
+  const day = inZone({ weekday: "long", month: "short", day: "numeric" }, language);
   const timeString = inZone({ hour12: false, hour: "2-digit", minute: "2-digit" });
 
   const greeting = parseInt(hour, 10) < 12 ? "morning" : parseInt(hour, 10) < 18 ? "afternoon" : "evening";
@@ -38,7 +37,7 @@ export function UserGreetingsView(props: IUserGreetingsView) {
       <h5 className="flex items-center gap-2 font-medium text-placeholder">
         <div>{greeting === "morning" ? "🌤️" : greeting === "afternoon" ? "🌥️" : "🌙️"}</div>
         <div>
-          {weekDay}, {date} {timeString}
+          {day} {timeString}
         </div>
       </h5>
     </div>

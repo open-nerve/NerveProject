@@ -69,8 +69,15 @@ export class UploadSession {
   get readyAsset(): Asset | undefined {
     return this.current ? this.ready : undefined;
   }
-  get recovery(): "prepare" | "confirm" | "restart" | undefined {
-    if (this.phase !== "failed" || !this.file) return undefined;
+  /**
+   * What resume does: sends the file chosen; after a failure, prepares it again, asks nerve whether it has come, or, as
+   * it has not, sends it anew; or gives the file that is there, to be used. None without a file, or while it is sent.
+   */
+  get next(): "send" | "prepare" | "confirm" | "restart" | "use" | undefined {
+    if (this.readyAsset) return "use";
+    if (!this.file) return undefined;
+    if (this.phase === "selected") return "send";
+    if (this.phase !== "failed") return undefined;
     return !this.prepared ? "prepare" : problemCode(this.error) === "asset.object_missing" ? "restart" : "confirm";
   }
 
@@ -101,27 +108,29 @@ export class UploadSession {
     });
   }
 
+  /** Sends the file just chosen, or one that could not be prepared. */
   start(): Promise<Asset | undefined> {
     if (!this.current) return Promise.resolve(undefined);
     if (this.pending) return this.pending;
-    if (!this.file || (this.phase !== "selected" && this.recovery !== "prepare")) return this.wrongState();
+    if (this.next !== "send" && this.next !== "prepare")
+      return Promise.reject(new Error("Upload is not ready for this action"));
     return this.begin("prepare");
   }
-  retryComplete(): Promise<Asset | undefined> {
-    if (!this.current) return Promise.resolve(undefined);
-    if (this.pending) return this.pending;
-    if (this.recovery !== "confirm") return this.wrongState();
-    return this.begin("confirm");
-  }
-  restart(): Promise<Asset | undefined> {
-    if (!this.current) return Promise.resolve(undefined);
-    if (this.pending) return this.pending;
-    if (!this.file || this.phase !== "failed") return this.wrongState();
-    this.prepared = undefined;
-    return this.begin("prepare");
-  }
-  private wrongState(): Promise<never> {
-    return Promise.reject(new Error("Upload is not ready for this action"));
+  /** Goes on with the file from where it is (next), whatever has failed before: the one way every caller does. */
+  resume(): Promise<Asset | undefined> {
+    switch (this.current ? this.next : undefined) {
+      case "use":
+        return Promise.resolve(this.readyAsset);
+      case "confirm":
+        return this.begin("confirm");
+      case "restart":
+        this.prepared = undefined;
+        return this.begin("prepare");
+      case "send":
+      case "prepare":
+      case undefined:
+        return this.start();
+    }
   }
 
   private begin(mode: "prepare" | "confirm"): Promise<Asset | undefined> {

@@ -246,7 +246,7 @@ func TestReactionEventsRefused(t *testing.T) {
 					if comment {
 						_, _, world, f := newCommentReaction()
 						configure(world)
-						key := app.ReactionKey{ResourceID: f.current.ID, ActorID: alice, Reaction: "128077"}
+						key := app.ReactionKey{ResourceID: f.current.ID, ActorID: alice, Reaction: "128077-65039"}
 						if seed {
 							f.rows[key] = domain.CommentReaction{ID: uuid.NewV7(), CommentID: f.current.ID, Reaction: key.Reaction}
 						}
@@ -265,7 +265,7 @@ func TestReactionEventsRefused(t *testing.T) {
 					} else {
 						_, _, world, f, id := newReaction()
 						configure(world)
-						key := app.ReactionKey{ResourceID: id, ActorID: alice, Reaction: "128077"}
+						key := app.ReactionKey{ResourceID: id, ActorID: alice, Reaction: "128077-65039"}
 						if seed {
 							f.rows[key] = domain.IssueReaction{ID: uuid.NewV7(), IssueID: id, Reaction: key.Reaction}
 						}

@@ -6,7 +6,7 @@ import { Command } from "cmdk";
 import { SWRConfig, type SWRConfiguration } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, Project, View } from "@nerve/api-client";
-import type { TPowerKContext } from "@/components/power-k/core/types";
+import type { TPowerKContext } from "@/lib/power-k/types";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { issueOf, issueStoreTab } from "@/store/issue/fake-issues";

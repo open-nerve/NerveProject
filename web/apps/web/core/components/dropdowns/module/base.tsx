@@ -4,7 +4,7 @@ import { observer } from "mobx-react";
 import type { Module } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { ChevronDownOutline, ModuleOutline } from "@makeplane/propel/icons";
-import type { ModuleSetChange } from "@nerve/types";
+import type { SetChange } from "@nerve/types";
 import { CustomSearchSelect, Spinner } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 import { DropdownButton } from "@/components/dropdowns/buttons";
@@ -13,6 +13,8 @@ import type { TDropdownProps } from "@/components/dropdowns/types";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 
 export type TModuleDropdownBaseProps = TDropdownProps & {
+  /** The modules whose pick is on its way: each waits, and no other does. */
+  changing?: ReadonlySet<string>;
   dropdownArrow?: boolean;
   dropdownArrowClassName?: string;
   /** A module as the store has it, an archived one too: a value's, which may be no option. */
@@ -21,7 +23,7 @@ export type TModuleDropdownBaseProps = TDropdownProps & {
   issueName?: string;
   isInitializing?: boolean;
   /** A pick: the one module it adds the work item to, or takes it out of; never the set it is in (R3). */
-  onChange: (change: ModuleSetChange) => void;
+  onChange: (change: SetChange) => void;
   /** Called as the list closes (a pick, Escape, a click outside): a table's cell takes the focus back. */
   onClose?: () => void;
   onDropdownOpen?: () => void;
@@ -63,6 +65,7 @@ export const ModuleDropdownBase = observer(function ModuleDropdownBase(props: TM
     buttonClassName,
     buttonContainerClassName,
     buttonVariant,
+    changing,
     className,
     describedBy,
     disabled = false,
@@ -127,6 +130,7 @@ export const ModuleDropdownBase = observer(function ModuleDropdownBase(props: TM
   const option = (item: Module) => ({
     value: item.id,
     query: item.name,
+    disabled: changing?.has(item.id),
     content: (
       <div className="flex items-center gap-2">
         <ModuleOutline className="size-3.5 flex-shrink-0" />

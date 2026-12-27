@@ -21,15 +21,14 @@ func NewDeleteRowsOnDeletion(rows RowDeletions) shared.EventSubscriber {
 		if err != nil {
 			return err
 		}
-		for _, id := range projects {
-			if err := rows.Enqueue(ctx, ProjectScope, id, e.OccurredAt, *e.ActorID); err != nil {
-				return err
-			}
+		parents := make([]DeletedParent, len(projects), len(projects)+1)
+		for n, id := range projects {
+			parents[n] = DeletedParent{ProjectScope, id}
 		}
 		if e.Type == "workspace.deleted" {
-			return rows.Enqueue(ctx, WorkspaceScope, e.WorkspaceID, e.OccurredAt, *e.ActorID)
+			parents = append(parents, DeletedParent{WorkspaceScope, e.WorkspaceID})
 		}
-		return nil
+		return rows.Enqueue(ctx, parents, e.OccurredAt, *e.ActorID)
 	}}
 }
 

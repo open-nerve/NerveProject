@@ -72,8 +72,8 @@ function propsOf<P>(cell: ReactNode): P {
 function offered(rowData: IProjectMemberDetails) {
   renderToStaticMarkup(<Columns />);
   const cell = (key: string) => rendered.columns.find((column) => column.key === key)?.tdRender(rowData);
-  const name = propsOf<ComponentProps<typeof NameColumn>>(cell("Full Name"));
-  const role = propsOf<ComponentProps<typeof AccountTypeColumn>>(cell("Account Type"));
+  const name = propsOf<ComponentProps<typeof NameColumn>>(cell("full_name"));
+  const role = propsOf<ComponentProps<typeof AccountTypeColumn>>(cell("role"));
   return { own: name.own, removable: name.removable, choices: role.choices };
 }
 

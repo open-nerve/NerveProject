@@ -7,7 +7,7 @@
 export * from "./root";
 
 // components
-import type { TPowerKContextType } from "@/components/power-k/core/types";
+import type { TPowerKContextType } from "@/lib/power-k/types";
 
 export type TContextEntityMap = {
   i18n_title: string;

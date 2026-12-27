@@ -28,7 +28,6 @@ export const WorkspaceHomeView = observer(function WorkspaceHomeView() {
   // in the session the end was sent in (M3 design 7.1)
   const completeTour = () => void followInSession(() => updateTourCompleted(), { failed: toastRefusal });
 
-  // TODO: refactor loader implementation
   return (
     <>
       {currentUserProfile && !currentUserProfile.is_tour_completed && (

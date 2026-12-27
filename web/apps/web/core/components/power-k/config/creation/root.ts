@@ -5,7 +5,7 @@
  */
 
 // types
-import type { TPowerKCommandConfig } from "@/components/power-k/core/types";
+import type { TPowerKCommandConfig } from "@/lib/power-k/types";
 // local imports
 import { usePowerKCreationCommandsRecord } from "./command";
 import type { TPowerKCreationCommandKeys } from "./command";

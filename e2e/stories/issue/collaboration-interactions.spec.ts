@@ -36,7 +36,7 @@ test("C6: activity filters keep one choice, support Enter and Space, persist sor
   const sort = page.getByRole("button", { name: "Toggle sort order", exact: true });
   const firstRow = page.locator(`[id="comment-${first.id}"]`);
   const timeline = firstRow.locator("..");
-  const updated = page.getByText("set the name to Updated title.", { exact: true });
+  const updated = page.getByText("set the name to Updated title.");
   const commentOrder = () => timeline.locator("xpath=./div[@id]").evaluateAll((rows) => rows.map((row) => row.id));
   await expect(firstRow).toBeVisible();
   await expect(updated).toBeVisible();
@@ -636,7 +636,7 @@ test("C7: top navigation keeps a multi-select command open for confirmed label c
   expect(watch.apiRequests.filter((item) => item === `PATCH ${path}`)).toHaveLength(0);
   const first = await sentHeld(page, "PATCH", path, () => selectCommand(page, /^Alpha label$/, input));
   try {
-    expect(first.body).toEqual({ label_ids: [alpha.id] });
+    expect(first.body).toEqual({ add_label_ids: [alpha.id] });
     await expect(page.getByRole("option", { name: "Alpha label", exact: true })).toBeVisible();
   } finally {
     expect((await first.release()).status()).toBe(200);
@@ -654,7 +654,7 @@ test("C7: top navigation keeps a multi-select command open for confirmed label c
   await input.fill("Beta");
   const second = await sentHeld(page, "PATCH", path, () => selectCommand(page, /^Beta label$/, input));
   try {
-    expect(second.body).toEqual({ label_ids: [alpha.id, beta.id] });
+    expect(second.body).toEqual({ add_label_ids: [beta.id] });
     await expect(page.getByRole("option", { name: "Beta label", exact: true })).toBeVisible();
   } finally {
     expect((await second.release()).status()).toBe(200);

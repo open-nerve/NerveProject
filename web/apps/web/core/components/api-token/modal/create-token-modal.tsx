@@ -40,7 +40,7 @@ export function CreateApiTokenModal(props: Props) {
   // list shows the token, which can be revoked there; the cleanup after a close leaves a modal opened again
   // meanwhile as it is. A count, not an open flag, so that a close and a reopening are two moves.
   const phase = useRef(0);
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   // Each opening starts with the form: set while rendering, so that no frame of an opening shows the token of
   // the last, not even one opened before the reset after closing has run.
@@ -78,7 +78,7 @@ export function CreateApiTokenModal(props: Props) {
       Title: data.label,
       Description: data.description,
       Expiry: data.expires_at
-        ? (renderFormattedDate(data.expires_at) ?? "")
+        ? (renderFormattedDate(data.expires_at, language) ?? "")
         : t("workspace_settings.settings.api_tokens.never_expires"),
       "Secret key": data.token,
     };

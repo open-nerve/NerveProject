@@ -4,6 +4,7 @@ package domain
 import (
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"mime"
 	"strings"
 	"time"
@@ -26,10 +27,22 @@ var (
 	ErrInvalidUpload    = errors.New("invalid asset upload grant")
 	ErrInvalidRead      = errors.New("invalid asset read grant")
 	ErrInvalidSignature = errors.New("invalid asset transfer signature")
-	ErrObjectNotFound   = errors.New("asset object not found")
-	ErrObjectChanged    = errors.New("asset object changed")
-	ErrObjectExists     = errors.New("asset object already exists")
+	ErrObjectNotFound   = StorageErrorf("asset object not found")
+	ErrObjectChanged    = StorageErrorf("asset object changed")
+	ErrObjectExists     = StorageErrorf("asset object already exists")
 )
+
+// StorageError is how a storage adapter says what it was doing and what kind
+// of failure it met: in words of its own, never the backend's, which may hold
+// a path, a signed URL or a credential. What the storage fails at is logged,
+// and kept with the job that met it, only so.
+type StorageError struct{ error }
+
+// StorageErrorf is fmt.Errorf's error as a StorageError.
+func StorageErrorf(format string, args ...any) error {
+	return StorageError{fmt.Errorf(format, args...)}
+}
+func (e StorageError) Unwrap() error { return e.error }
 
 // ObjectKey identifies one staging (u) or immutable sealed (o) object.
 // Its two UUIDs are explicit inputs; constructing a key performs no I/O.

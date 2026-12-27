@@ -19,7 +19,8 @@ interface ResizableSidebarProps {
   minWidth?: number;
   maxWidth?: number;
   toggleCollapsed: () => void;
-  onWidthChange?: (width: number) => void;
+  /** Takes the width the user has dragged it to, once they let go of it. */
+  onResized?: (width: number) => void;
   className?: string;
   children?: ReactElement;
 }
@@ -30,7 +31,7 @@ export function ResizableSidebar({
   toggleCollapsed,
   width,
   setWidth,
-  onWidthChange,
+  onResized,
   minWidth = 236,
   maxWidth = 350,
   className = "",
@@ -44,16 +45,12 @@ export function ResizableSidebar({
   // hooks
   const { t } = useTranslation();
   // handlers
-  const handleResize = useCallback(
-    (e: MouseEvent) => {
-      if (!isResizing) return;
-
-      const deltaX = e.clientX - initialMouseXRef.current;
-      const newWidth = Math.min(Math.max(initialWidthRef.current + deltaX, minWidth), maxWidth);
-      setWidth(newWidth);
-    },
-    [isResizing, minWidth, maxWidth, setWidth]
+  const widthAt = useCallback(
+    (e: MouseEvent) =>
+      Math.min(Math.max(initialWidthRef.current + e.clientX - initialMouseXRef.current, minWidth), maxWidth),
+    [minWidth, maxWidth]
   );
+  const handleResize = useCallback((e: MouseEvent) => setWidth(widthAt(e)), [setWidth, widthAt]);
 
   const startResizing = useCallback(
     (e: React.MouseEvent) => {
@@ -64,9 +61,13 @@ export function ResizableSidebar({
     [width]
   );
 
-  const stopResizing = useCallback(() => {
-    setIsResizing(false);
-  }, []);
+  const stopResizing = useCallback(
+    (e: MouseEvent) => {
+      setIsResizing(false);
+      onResized?.(widthAt(e));
+    },
+    [onResized, widthAt]
+  );
 
   // Set up event listeners for resizing
   useEffect(() => {
@@ -84,11 +85,6 @@ export function ResizableSidebar({
       document.body.style.userSelect = "";
     };
   }, [isResizing, handleResize, stopResizing]);
-
-  // Call external handlers when state changes
-  useEffect(() => {
-    onWidthChange?.(width);
-  }, [width, onWidthChange]);
 
   return (
     <div

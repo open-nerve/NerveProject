@@ -83,8 +83,7 @@ describe("the changes of a project's work items", () => {
     // its comments, read again after each
     tab.nerve.respond = (call) => call.method === "GET" && call.answer(json(200, { data: [], next_cursor: null }));
     const seen = watched(tab);
-    const label = (id: string) =>
-      writes().updateIssue("x", (held) => ({ label_ids: [...held.label_ids, id] }), undefined, scope());
+    const label = (id: string) => writes().changeIssue("x", { labels: { add: [id] } }, scope());
     const changes = ["bug", "docs", "ui"].map((id) => track(label(id)));
     const with3 = [["bug"], ["bug", "docs"], ["bug", "docs", "ui"]];
     await answered(
@@ -92,7 +91,7 @@ describe("the changes of a project's work items", () => {
         json(200, { ...issueDetailOf("x"), label_ids, updated_at: `2026-11-0${at + 1}T00:00:00Z` })
       )
     );
-    expect(patches().map(({ body }) => body)).toEqual(with3.map((label_ids) => ({ label_ids })));
+    expect(patches().map(({ body }) => body)).toEqual(["bug", "docs", "ui"].map((id) => ({ add_label_ids: [id] })));
     expect([changes.map(({ settled, error }) => settled && error), seen]).toEqual([
       [undefined, undefined, undefined],
       [true, false],

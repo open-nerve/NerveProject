@@ -13,9 +13,10 @@ import { PriorityDropdown } from "@/components/dropdowns/priority";
 import { StateDropdown } from "@/components/dropdowns/state/dropdown";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { assigneeSetChange } from "@/lib/assignee-set";
+import { setChange } from "@/lib/set-change";
 // types
 import type { TRelationIssueOperations } from "../issue-detail-widgets/relations/helper";
+import { useSetChangesOut } from "@/components/issues/use-set-changes-out";
 
 type Props = {
   workspaceSlug: string;
@@ -30,6 +31,7 @@ export const RelationIssueProperty = observer(function RelationIssueProperty(pro
   const {
     issue: { getIssueById },
   } = useIssueDetail();
+  const changing = useSetChangesOut(issueId);
 
   // derived value
   const issue = getIssueById(issueId);
@@ -53,7 +55,7 @@ export const RelationIssueProperty = observer(function RelationIssueProperty(pro
   const handleAssigneeChange = (val: string[]) =>
     issue.project_id &&
     issueOperations.update(workspaceSlug, issue.project_id, issueId, {
-      assignees: assigneeSetChange(issue.assignee_ids, val),
+      assignees: setChange(issue.assignee_ids, val),
     });
 
   return (
@@ -82,6 +84,7 @@ export const RelationIssueProperty = observer(function RelationIssueProperty(pro
         <MemberDropdown
           value={issue.assignee_ids}
           projectId={issue.project_id ?? undefined}
+          changing={changing}
           onChange={handleAssigneeChange}
           disabled={disabled}
           multiple

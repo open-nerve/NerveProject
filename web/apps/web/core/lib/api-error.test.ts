@@ -35,7 +35,8 @@ describe("isRefusal", () => {
       isRefusal(new ApiError(502, undefined)),
       isRefusal(new SessionChangedError()),
       isRefusal(new TypeError("Failed to fetch")),
-    ]).toEqual([true, true, false, false, false]);
+      isRefusal(new ApiError(503, { status: 503, code: "outcome_unknown", title: "Service Unavailable" })),
+    ]).toEqual([true, true, false, false, false, false]);
   });
 });
 
