@@ -16,7 +16,7 @@ import lightIntakeAsset from "@/app/assets/empty-state/disabled-feature/intake-l
 // components
 import { PageHead } from "@/components/core/page-title";
 import { DetailedEmptyState } from "@/components/empty-state/detailed-empty-state-root";
-import { InboxIssueRoot } from "@/components/inbox";
+import { IntakeIssueRoot } from "@/components/intake";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -28,7 +28,7 @@ import type { Route } from "./+types/page";
  * intake, so no read of its list; else the intake, titled by the project's name. The tab and the selection are the
  * address's (the intake reads them), the filters the layout's.
  */
-function ProjectInboxPage({ params }: Route.ComponentProps) {
+function ProjectIntakePage({ params }: Route.ComponentProps) {
   /// router
   const navigate = useNavigate();
   const { workspaceSlug, projectId } = params;
@@ -45,16 +45,16 @@ function ProjectInboxPage({ params }: Route.ComponentProps) {
     getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId) === EUserPermissions.ADMIN;
   const resolvedPath = resolvedTheme === "light" ? lightIntakeAsset : darkIntakeAsset;
 
-  // No access to inbox
+  // No access to intake
   if (project?.intake_view === false)
     return (
       <div className="flex h-full w-full items-center justify-center">
         <DetailedEmptyState
-          title={t("disabled_project.empty_state.inbox.title")}
-          description={t("disabled_project.empty_state.inbox.description")}
+          title={t("disabled_project.empty_state.intake.title")}
+          description={t("disabled_project.empty_state.intake.description")}
           assetPath={resolvedPath}
           primaryButton={{
-            text: t("disabled_project.empty_state.inbox.primary_button.text"),
+            text: t("disabled_project.empty_state.intake.primary_button.text"),
             onClick: () => {
               navigate(`/${workspaceSlug}/settings/projects/${projectId}/features/intake`);
             },
@@ -65,16 +65,16 @@ function ProjectInboxPage({ params }: Route.ComponentProps) {
     );
 
   // derived values
-  const pageTitle = t("inbox_issue.page_label", { workspace: project?.name || SITE_NAME });
+  const pageTitle = t("intake_issue.page_label", { workspace: project?.name || SITE_NAME });
 
   return (
     <div className="flex h-full flex-col">
       <PageHead title={pageTitle} />
       <div className="h-full w-full overflow-hidden">
-        <InboxIssueRoot workspaceSlug={workspaceSlug} projectId={projectId} />
+        <IntakeIssueRoot workspaceSlug={workspaceSlug} projectId={projectId} />
       </div>
     </div>
   );
 }
 
-export default observer(ProjectInboxPage);
+export default observer(ProjectIntakePage);

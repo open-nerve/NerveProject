@@ -132,6 +132,10 @@
           {
             "group": ["vitest/*"],
             "message": "The app has no test runner: what imports vitest is a test's file, or vitest.config.ts."
+          },
+          {
+            "group": ["@makeplane/propel/*/split-button", "@makeplane/propel/*/table"],
+            "message": "The style sheet has not all of its classes: web/packages/tailwind-config/index.css says why."
           }
         ]
       }

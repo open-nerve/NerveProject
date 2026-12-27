@@ -10,7 +10,7 @@ import type { IssueDetail } from "@nerve/api-client";
 import type { SWRResponse } from "swr";
 import { Outlet, useNavigate } from "react-router";
 import { ContentWrapper } from "@/components/core/content-wrapper";
-import { intakeAddress } from "@/components/inbox/address";
+import { intakeAddress } from "@/components/intake/address";
 import { useRecordVisit } from "@/components/recent-visits/use-record-visit";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useSession } from "@/lib/auth/use-session";

@@ -22,7 +22,7 @@ vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-vi.mock("@/components/inbox", () => ({ InboxIssueRoot: () => <p data-intake /> }));
+vi.mock("@/components/intake", () => ({ IntakeIssueRoot: () => <p data-intake /> }));
 vi.mock("@/components/empty-state/detailed-empty-state-root", () => ({
   DetailedEmptyState: (props: ComponentProps<typeof DetailedEmptyState>) => (
     <div data-disabled-page>
@@ -79,7 +79,7 @@ describe("the intake page", () => {
     await draw();
     expect(host.querySelector("[data-intake]")).not.toBeNull();
     expect(disabledPage()).toBeNull();
-    expect(document.title).toBe("inbox_issue.page_label WEB");
+    expect(document.title).toBe("intake_issue.page_label WEB");
   });
 
   it.each([
@@ -88,7 +88,7 @@ describe("the intake page", () => {
   ] as const)("is disabled, its intake off, and shows no intake: %s", async (_, role, disabled) => {
     await webIs({ intake_view: false, member_role: role });
     await draw();
-    expect(disabledPage()?.textContent).toContain("disabled_project.empty_state.inbox.title");
+    expect(disabledPage()?.textContent).toContain("disabled_project.empty_state.intake.title");
     expect(enable()?.disabled).toBe(disabled);
     expect(host.querySelector("[data-intake]")).toBeNull();
   });

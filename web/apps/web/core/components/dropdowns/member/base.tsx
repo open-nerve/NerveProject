@@ -191,7 +191,7 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
       // Tab stops at the select's native trigger once; DropdownButton is its presentation content.
       tabIndex={tabIndex}
       placement={placement}
-      // As before the select was under it: the dropdown shrinks in its row (an inbox row's assignees), and its
+      // As before the select was under it: the dropdown shrinks in its row (an intake row's assignees), and its
       // button has no hover tint of its own behind the DropdownButton's (several callers turn that one off).
       className={cn("h-full shrink", className)}
       customButtonClassName={cn(

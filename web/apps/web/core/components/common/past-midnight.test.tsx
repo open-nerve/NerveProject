@@ -15,12 +15,12 @@ import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection
 import { filterCycleRows } from "@/components/cycles/cycles-view";
 import { CycleForm } from "@/components/cycles/form";
 import { CycleSidebarHeader } from "@/components/cycles/progress-sidebar/sidebar-header";
-import { offeredOn } from "@/components/inbox/content/header/intake-actions";
-import { IntakeStatusChip } from "@/components/inbox/content/header/status-chip";
-import { IntakeAppliedFilters } from "@/components/inbox/filters/applied";
-import { InboxIssueProperties } from "@/components/inbox/modals/create-modal/issue-properties";
-import { InboxIssueSnoozeModal } from "@/components/inbox/modals/snooze-issue-modal";
-import { IntakePageStateProvider, useIntakePageState } from "@/components/inbox/page-state";
+import { offeredOn } from "@/components/intake/content/header/intake-actions";
+import { IntakeStatusChip } from "@/components/intake/content/header/status-chip";
+import { IntakeAppliedFilters } from "@/components/intake/filters/applied";
+import { IntakeIssueProperties } from "@/components/intake/modals/create-modal/issue-properties";
+import { IntakeIssueSnoozeModal } from "@/components/intake/modals/snooze-issue-modal";
+import { IntakePageStateProvider, useIntakePageState } from "@/components/intake/page-state";
 import { filterModuleRows } from "@/components/modules/modules-list-view";
 import { useViewsPageState, ViewsPageStateProvider } from "@/components/views/page-state";
 import { ProjectViewsList } from "@/components/views/views-list";
@@ -106,7 +106,7 @@ it.each([
   ],
   [
     "a submission's due date",
-    () => <InboxIssueProperties projectId="A" data={{ ...submission, priority: "none" }} change={nothing} />,
+    () => <IntakeIssueProperties projectId="A" data={{ ...submission, priority: "none" }} change={nothing} />,
     "2026-10-12",
     "2026-10-13",
   ],
@@ -122,13 +122,13 @@ it.each([
   ],
   [
     "a snooze in the intake",
-    () => <InboxIssueSnoozeModal value={null} onClose={nothing} onSubmit={nothing} />,
+    () => <IntakeIssueSnoozeModal value={null} onClose={nothing} onSubmit={nothing} />,
     "2026-10-13, 2026-10-13",
     "2026-10-14, 2026-10-14",
   ],
   [
     "another day for a snooze",
-    () => <InboxIssueSnoozeModal value={moment(20)} onClose={nothing} onSubmit={nothing} />,
+    () => <IntakeIssueSnoozeModal value={moment(20)} onClose={nothing} onSubmit={nothing} />,
     "2026-10-13, 2026-10-20",
     "2026-10-14, 2026-10-20",
   ],
@@ -137,6 +137,22 @@ it.each([
   expect(offered()).toEqual([`from ${before}`]);
   await midnight();
   expect(offered()).toEqual([`from ${after}`]);
+});
+
+it("a snooze opened just after the computer woke on another day offers that day's, and the page goes on to it too", async () => {
+  const chip = <IntakeStatusChip intake={{ status: "snoozed", snoozed_till: moment(20), duplicate_to_id: null }} />;
+  await show(chip);
+  expect(text()).toContain("description 8");
+  // no timer has run on in the meantime
+  vi.setSystemTime(new Date(2026, 9, 14, 9));
+  await show(
+    <>
+      {chip}
+      <IntakeIssueSnoozeModal value={null} onClose={nothing} onSubmit={nothing} />
+    </>
+  );
+  expect(offered()).toEqual(["from 2026-10-15, 2026-10-15"]);
+  expect(text()).toContain("description 6");
 });
 
 it("a token's last day is the day after the new day at the earliest", async () => {

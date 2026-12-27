@@ -10,7 +10,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
-import { InboxIssueContentProperties } from "@/components/inbox/content/issue-properties";
+import { IntakeIssueContentProperties } from "@/components/intake/content/issue-properties";
 import { gate } from "@/lib/auth/fake-browser";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { IssueDetailsSidebar } from "./issue-detail/sidebar";
@@ -54,7 +54,7 @@ vi.mock("./issue-detail/label", () => ({ IssueLabel: () => null }));
 vi.mock("./issue-detail/planning-properties", () => ({ IssuePlanningProperties: () => null }));
 vi.mock("./issue-layouts/properties/labels", () => ({ IssuePropertyLabels: () => null }));
 vi.mock("./issue-layouts/properties/row-planning-properties", () => ({ IssueRowPlanningProperties: () => null }));
-vi.mock("@/components/inbox/content/duplicate-of", () => ({ IntakeDuplicateOf: () => null }));
+vi.mock("@/components/intake/content/duplicate-of", () => ({ IntakeDuplicateOf: () => null }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let drawn: { value: string[]; changing: ReadonlySet<string>; onChange: (ids: string[]) => void } | undefined;
@@ -98,7 +98,7 @@ const callers: { name: string; draw: (handed: Mock) => ReactNode }[] = [
   {
     name: "the intake detail's properties",
     draw: (handed) => (
-      <InboxIssueContentProperties
+      <IntakeIssueContentProperties
         workspaceSlug="ws"
         projectId="A"
         issueId="x"

@@ -6,7 +6,8 @@
 import { format, subDays } from "date-fns";
 // nerve imports
 import type { IntakeIssue, IntakeStatus, IssuePriority } from "@nerve/api-client";
-import type { INTAKE_DATE_PRESETS } from "@nerve/constants";
+import type { TDatePreset } from "@nerve/constants";
+import { DATE_PRESET_DAYS } from "@nerve/constants";
 import { toggledOptions } from "@nerve/utils";
 // services
 import type { IntakeListQuery } from "@/services/issue/intake.service";
@@ -208,30 +209,16 @@ export function customized(filters: IntakeFilters): boolean {
   return filterKey({ ...filters, order: first.order }) !== filterKey(first);
 }
 
-/** A preset of the days a list is filtered by (INTAKE_DATE_PRESETS). */
-type DatePreset = (typeof INTAKE_DATE_PRESETS)[number]["value"];
-
-/**
- * Each preset's first and last day, as days before today: today, yesterday, and the last 7 or 30 days from that many
- * days before today to today, as the intake's presets were before (getCustomDates).
- */
-const PRESET_DAYS: Readonly<Record<DatePreset, readonly [number, number]>> = {
-  today: [0, 0],
-  yesterday: [1, 1],
-  last_7_days: [7, 0],
-  last_30_days: [30, 0],
-};
-
 /** The day of the caller's calendar so many days before now's, as a day string (YYYY-MM-DD). */
 const localDay = (now: Date, daysBefore: number): string => format(subDays(now, daysBefore), "yyyy-MM-dd");
 
 /**
- * @description the days a preset names at now, each a day of the caller's calendar, the first and the last in (R10):
- * nerve reads each as a UTC day (P2b R8, registered). Today and yesterday are one day each (a), the last 7 and 30 days
- * a range of them (a..b, C3)
+ * @description the days a preset names at now, as every list that has presets counts them (DATE_PRESET_DAYS), each a
+ * day of the caller's calendar, the first and the last in (R10): nerve reads each as a UTC day (P2b R8, registered).
+ * Today and yesterday are one day each (a), the last 7 and 30 days a range of them (a..b, C3)
  */
-export function presetRange(preset: DatePreset, now: Date): DayRange {
-  const [first, last] = PRESET_DAYS[preset];
+export function presetRange(preset: TDatePreset, now: Date): DayRange {
+  const [first, last] = DATE_PRESET_DAYS[preset];
   return { from: localDay(now, first), to: localDay(now, last) };
 }
 
@@ -239,9 +226,9 @@ export function presetRange(preset: DatePreset, now: Date): DayRange {
  * @description the preset whose days the range is at now, if any: the menu marks it chosen, and the filters applied
  * name the range by it. A preset chosen on another day keeps the days it named then: now another preset's, or none
  */
-export function presetOf(range: DayRange | undefined, now: Date): DatePreset | undefined {
+export function presetOf(range: DayRange | undefined, now: Date): TDatePreset | undefined {
   if (range === undefined) return undefined;
-  return (Object.keys(PRESET_DAYS) as DatePreset[]).find((preset) => {
+  return (Object.keys(DATE_PRESET_DAYS) as TDatePreset[]).find((preset) => {
     const days = presetRange(preset, now);
     return days.from === range.from && days.to === range.to;
   });

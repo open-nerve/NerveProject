@@ -5,5 +5,8 @@ if (typeof HTMLCanvasElement !== "undefined") {
   // oxlint-disable-next-line no-extend-native -- declares what the test environment lacks; tests only
   HTMLCanvasElement.prototype.getContext = () => null;
 }
-// jsdom has no font loading API. Here the page has every font.
-if (typeof document !== "undefined") Object.defineProperty(document, "fonts", { value: { check: () => true } });
+// jsdom has no font loading API. Here the page has every font, the icons' among them.
+if (typeof document !== "undefined") {
+  const fonts = Object.assign([{ family: "Material Symbols Rounded" }], { check: () => true });
+  Object.defineProperty(document, "fonts", { value: fonts });
+}

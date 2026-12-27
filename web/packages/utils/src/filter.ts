@@ -5,6 +5,9 @@
  */
 
 import { differenceInCalendarDays } from "date-fns/differenceInCalendarDays";
+// nerve imports
+import type { TDatePreset } from "@nerve/constants";
+import { DATE_PRESET_DAYS } from "@nerve/constants";
 // local imports
 import { getDate } from "./datetime";
 
@@ -39,10 +42,8 @@ export const satisfiesDateFilter = (date: Date, filter: string, today: Date): bo
   const differenceInDays = differenceInCalendarDays(date, today);
 
   if (operator === "custom" && from === "custom") {
-    if (value === "today") return differenceInDays === 0;
-    if (value === "yesterday") return differenceInDays === -1;
-    if (value === "last_7_days") return differenceInDays > -7;
-    if (value === "last_30_days") return differenceInDays > -30;
+    const days: readonly [number, number] | undefined = DATE_PRESET_DAYS[value as TDatePreset];
+    return !!days && -differenceInDays <= days[0] && -differenceInDays >= days[1];
   }
 
   const customDay = from ? undefined : getDate(value);

@@ -17,7 +17,7 @@ import { NotificationsRoot } from "./root";
 // The page's state, its landing, the preview, the read hooks and SWR are real; the caller's roles, the project's and
 // the work item's fetches (held until a test answers them), the stores, the peek, the embed and the list (its region
 // and cards) are stand-ins. The embed's own read in flight or failed draws its Close too
-// (inbox/content/root.embed.test.tsx); a write's read again of the embedded work item draws none (left to M8).
+// (intake/content/root.embed.test.tsx); a write's read again of the embedded work item draws none (left to M8).
 
 const fixture = vi.hoisted(() => ({
   /** The projects read, by their ids: each read held, never answered here. */
@@ -60,7 +60,7 @@ vi.mock("@/components/issues/issue-detail/use-issue-operations", () => ({
   }),
 }));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => <section data-peek /> }));
-vi.mock("@/components/inbox/content", () => ({ InboxContentRoot: () => <section data-triage /> }));
+vi.mock("@/components/intake/content", () => ({ IntakeContentRoot: () => <section data-triage /> }));
 
 /** The list's stand-in: its region and a card for each notification, whose first button selects it. */
 const CARDS: NotificationSelection[] = [
