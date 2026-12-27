@@ -16,7 +16,7 @@ import (
 // newDeleteLabel is DeleteLabel over newLabels' fakes, its clock logged.
 func newDeleteLabel() (*app.DeleteLabel, *writeFixture, *fakeLabels) {
 	f, l := newLabels()
-	return app.NewDeleteLabel(f.locks(), l, f.issues, f.tx, clockAt{clockNow, f.log}), f, l
+	return app.NewDeleteLabel(app.DeleteLabelDeps{Locks: f.locks(), Labels: l, Issues: f.issues, Tx: f.tx, Clock: clockAt{clockNow, f.log}}), f, l
 }
 
 // labelDeleted are the calls of user's deletion of the label id of

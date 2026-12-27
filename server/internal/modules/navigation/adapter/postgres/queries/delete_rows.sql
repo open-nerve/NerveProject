@@ -7,7 +7,7 @@ UPDATE issue_views AS t
 SET deleted_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(deleted_by)::uuid
 WHERE t.id IN (
     SELECT r.id FROM issue_views r
-    WHERE r.project_id = sqlc.arg(project_id)::uuid AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
+    WHERE r.project_id = sqlc.arg(parent_id)::uuid AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
     ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE)
 RETURNING t.id;
 
@@ -18,7 +18,7 @@ UPDATE issue_views AS t
 SET deleted_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(deleted_by)::uuid
 WHERE t.id IN (
     SELECT r.id FROM issue_views r
-    WHERE r.workspace_id = sqlc.arg(workspace_id) AND r.project_id IS NULL AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
+    WHERE r.workspace_id = sqlc.arg(parent_id) AND r.project_id IS NULL AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
     ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE)
 RETURNING t.id;
 
@@ -30,7 +30,7 @@ UPDATE user_favorites AS t
 SET deleted_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(deleted_by)::uuid
 WHERE t.id IN (
     SELECT r.id FROM user_favorites r
-    WHERE r.project_id = sqlc.arg(project_id)::uuid AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
+    WHERE r.project_id = sqlc.arg(parent_id)::uuid AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
     ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE)
 RETURNING t.id;
 
@@ -43,7 +43,7 @@ UPDATE user_recent_visits AS t
 SET deleted_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(deleted_by)::uuid
 WHERE t.id IN (
     SELECT r.id FROM user_recent_visits r
-    WHERE r.project_id = sqlc.arg(project_id)::uuid AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
+    WHERE r.project_id = sqlc.arg(parent_id)::uuid AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
     ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE)
 RETURNING t.id;
 
@@ -54,7 +54,7 @@ UPDATE user_favorites AS t
 SET deleted_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(deleted_by)::uuid
 WHERE t.id IN (
     SELECT r.id FROM user_favorites r
-    WHERE r.workspace_id = sqlc.arg(workspace_id) AND r.project_id IS NULL AND r.entity_type = 'folder' AND r.deleted_at IS NULL
+    WHERE r.workspace_id = sqlc.arg(parent_id) AND r.project_id IS NULL AND r.entity_type = 'folder' AND r.deleted_at IS NULL
         AND r.id > sqlc.arg(after)::uuid
     ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE)
 RETURNING t.id;
@@ -66,7 +66,7 @@ UPDATE user_favorites AS t
 SET deleted_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(deleted_by)::uuid
 WHERE t.id IN (
     SELECT r.id FROM user_favorites r
-    WHERE r.workspace_id = sqlc.arg(workspace_id) AND r.project_id IS NULL AND r.entity_type <> 'folder' AND r.deleted_at IS NULL
+    WHERE r.workspace_id = sqlc.arg(parent_id) AND r.project_id IS NULL AND r.entity_type <> 'folder' AND r.deleted_at IS NULL
         AND r.id > sqlc.arg(after)::uuid
     ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE)
 RETURNING t.id;

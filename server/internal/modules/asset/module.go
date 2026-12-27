@@ -18,7 +18,7 @@ import (
 // are available. Storage remains owned by bootstrap until HTTP and jobs stop.
 type Deps struct {
 	Events       shared.EventPublisher
-	Files        config.FilesConfig
+	Files        Files
 	RuntimeNow   func() time.Time
 	Transfer     *httpadapter.Deps
 	Ports        Provided
@@ -35,6 +35,16 @@ type Deps struct {
 	Sealing      app.SealingDeps
 	PurgeAfter   time.Duration
 }
+
+// Files are the files' settings the module goes by; the storage's are the
+// storage's own.
+type Files struct {
+	config.TransferConfig
+	UploadTTL, OperationTimeout    time.Duration
+	CleanupInterval, CleanupBudget time.Duration
+	CleanupBatch                   int
+}
+
 type Module struct {
 	transfer                       *httpadapter.Transfer
 	useCases                       httpadapter.UseCases
@@ -55,7 +65,7 @@ func New(d Deps) (*Module, error) {
 	if d.RuntimeNow == nil {
 		return nil, errors.New("asset module lacks runtime clock")
 	}
-	if _, err := d.Files.TransferBudget(d.Files.SizeLimit); err != nil {
+	if err := d.Files.ValidateTransfers(); err != nil {
 		return nil, err
 	}
 	var transfer *httpadapter.Transfer

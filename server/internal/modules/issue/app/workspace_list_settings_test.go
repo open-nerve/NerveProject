@@ -23,12 +23,24 @@ func refusedPaths(t *testing.T, v settingsValidator, filters map[string][]string
 	t.Helper()
 	var paths []string
 	for _, e := range v.Validate(filters, d) {
+		// not_allowed but where it says
+		said := e.Field
 		if e.Code != shared.FieldNotAllowed {
-			t.Errorf("error code = %+v", e)
+			said += " " + e.Code
 		}
-		paths = append(paths, e.Field)
+		paths = append(paths, said)
 	}
 	return paths
+}
+
+// dateCode is what refusedPaths says of a wrong value of the filter key beside
+// its place: the code of a condition on a date that cannot be read, nothing of
+// another filter's value, not_allowed.
+func dateCode(key string) string {
+	if key == "start_date" || key == "target_date" {
+		return " invalid_format"
+	}
+	return ""
 }
 
 // The saved filter keys of the two kinds of views (M7/P3b spec 2.3, re-90
@@ -92,7 +104,7 @@ func TestWorkspaceListSettings(t *testing.T) {
 			t.Run(key+"/"+value, func(t *testing.T) {
 				var want []string
 				if !domain.ListFilterValueAllowed(key, value) {
-					want = []string{"filters." + key + "[0]"}
+					want = []string{"filters." + key + "[0]" + dateCode(key)}
 				}
 				check(t, map[string][]string{key: {value}}, nil, want...)
 			})
@@ -100,6 +112,7 @@ func TestWorkspaceListSettings(t *testing.T) {
 	}
 	check(t, map[string][]string{"project_id": {"none", id, "me"}, "target_date": {"none", "2026-10-25"}}, nil,
 		"filters.project_id[0]", "filters.project_id[2]", "filters.target_date[0]")
+	check(t, map[string][]string{"start_date": {"2026-10-25", "2026-02-30"}}, nil, "filters.start_date[1] invalid_format")
 	check(t, map[string][]string{"sub_issue": {"true"}, "cycle_id": {id}, "module_id": {"none"}, "archived": {"false"}, "relation": {}, "project_id": {id}}, nil,
 		"filters.archived", "filters.cycle_id", "filters.module_id", "filters.relation", "filters.sub_issue")
 

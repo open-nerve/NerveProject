@@ -14,6 +14,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 )
 
 // itemNotification inserts the live notification id of the work item issue of project for the world's receiver.
@@ -120,7 +121,8 @@ func TestDeleteIssueNotifications(t *testing.T) {
 }
 
 // A deleted project's notifications are soft-deleted a batch at a time after the cursor, in id order, at the
-// deletion's moment by its deleter, and the batch answers their ids; another project's and one deleted before stay.
+// deletion's moment by its deleter, and the batch answers how far it came; another project's and one deleted before
+// stay.
 func TestDeleteProjectNotifications(t *testing.T) {
 	s, pool := newStore(t)
 	w := newWorld(t, pool)
@@ -136,10 +138,9 @@ func TestDeleteProjectNotifications(t *testing.T) {
 	at := now.Add(2 * time.Hour)
 	batch := func(after uuid.UUID, want ...uuid.UUID) {
 		t.Helper()
-		got, err := s.DeleteProjectNotifications(context.Background(), app.RowBatch{ProjectID: w.project, After: after, By: dave, At: at, Limit: 2})
-		slices.SortFunc(got, uuid.UUID.Compare)
-		if err != nil || !slices.Equal(got, want) {
-			t.Fatalf("batch after %s=%v,%v; want %v", after, got, err, want)
+		got, err := s.ProjectDeletion()[0].Delete(context.Background(), rowdeletion.Batch{Parent: w.project, After: after, By: dave, At: at, Limit: 2})
+		if err != nil || got != rowdeletion.Took(want...) {
+			t.Fatalf("batch after %s=%+v,%v; want %v", after, got, err, want)
 		}
 	}
 	batch(uuid.UUID{}, purgeID(1), purgeID(3))
@@ -151,11 +152,6 @@ func TestDeleteProjectNotifications(t *testing.T) {
 	}
 	if got := stamps(t, pool, purgeID(2), purgeID(6)); !slices.Equal(got, before) {
 		t.Fatalf("deleted before and another project's=%v; want %v", got, before)
-	}
-	for _, limit := range []int{0, 2147483648} {
-		if _, err := s.DeleteProjectNotifications(context.Background(), app.RowBatch{ProjectID: w.project, By: dave, At: at, Limit: limit}); err == nil {
-			t.Fatalf("accepted the batch %d", limit)
-		}
 	}
 }
 
@@ -171,7 +167,7 @@ func TestNotificationDeletionsLockInIDOrder(t *testing.T) {
 			return s.DeleteIssueNotifications(ctx, w.workspace, item, app.DeletionStamp{At: now})
 		}},
 		{"project", func(s *postgresadapter.Store, ctx context.Context, w world, _ uuid.UUID) error {
-			_, err := s.DeleteProjectNotifications(ctx, app.RowBatch{ProjectID: w.project, By: w.receiver, At: now, Limit: 10})
+			_, err := s.ProjectDeletion()[0].Delete(ctx, rowdeletion.Batch{Parent: w.project, By: w.receiver, At: now, Limit: 10})
 			return err
 		}},
 	} {

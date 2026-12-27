@@ -38,7 +38,7 @@ func TestS3Capacity1B5MiB100MiB(t *testing.T) {
 	transport := newTransport()
 	t.Cleanup(transport.CloseIdleConnections)
 	client := &http.Client{Transport: transport}
-	budgets := config.FilesConfig{SizeLimit: 100 << 20, MinTransferBytesPerSecond: 64 << 10, TransferGrace: 10 * time.Second, MaxTransferDuration: 30 * time.Minute}
+	budgets := config.TransferConfig{SizeLimit: 100 << 20, MinTransferBytesPerSecond: 64 << 10, TransferGrace: 10 * time.Second, TransferIdleTimeout: 30 * time.Second, MaxTransferDuration: 30 * time.Minute, MaxConcurrentUploads: 1, MaxConcurrentReads: 1}
 	t.Logf("environment GOOS=%s GOARCH=%s Go=%s logicalCPUs=%d provider=SeaweedFS4.52 loopback tmpfs2GiB; memory is this Go process, not provider RSS", runtime.GOOS, runtime.GOARCH, runtime.Version(), runtime.NumCPU())
 	for _, tc := range []struct {
 		size  int64

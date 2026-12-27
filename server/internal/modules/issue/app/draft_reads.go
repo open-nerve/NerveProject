@@ -32,13 +32,9 @@ func (u *ListDrafts) Execute(ctx context.Context, slug string, limit *int, curso
 	if err != nil {
 		return DraftPage{}, err
 	}
-	var after *domain.DraftCursor
-	if cursor != nil {
-		c, err := domain.DecodeDraftCursor(*cursor)
-		if err != nil {
-			return DraftPage{}, err
-		}
-		after = &c
+	after, err := domain.ParseRowCursor(cursor)
+	if err != nil {
+		return DraftPage{}, err
 	}
 	page := DraftPage{Data: []domain.Draft{}}
 	err = u.d.ReadTx.WithinTx(ctx, func(ctx context.Context) error {
@@ -64,7 +60,7 @@ func (u *ListDrafts) Execute(ctx context.Context, slug string, limit *int, curso
 		if len(rows) > size {
 			rows = rows[:size]
 			last := rows[len(rows)-1]
-			c, err := domain.EncodeDraftCursor(domain.DraftCursor{CreatedAt: last.CreatedAt, ID: last.ID})
+			c, err := shared.EncodeCursor(domain.RowCursor{At: last.CreatedAt, ID: last.ID})
 			if err != nil {
 				return err
 			}

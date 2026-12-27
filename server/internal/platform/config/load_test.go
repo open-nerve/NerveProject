@@ -84,20 +84,20 @@ func TestLoadAppliesLayersInOrder(t *testing.T) {
 		Outbound: OutboundConfig{AllowCIDRs: []string{}}, Webhook: WebhookConfig{DeliveryEnabled: true, RetryDelays: []time.Duration{time.Minute, 5 * time.Minute, 30 * time.Minute, 2 * time.Hour, 6 * time.Hour}, DisableAfter: 24 * time.Hour, RelinkInterval: 10 * time.Second, LogRetention: 720 * time.Hour, MaxPerWorkspace: 20}, Audit: AuditConfig{Retention: 720 * time.Hour}, Instance: InstanceConfig{SourceURL: "https://github.com/open-nerve/NerveProject/tree/{commit}"},
 		Jobs:      JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 2, WebhookWorkers: 5, ShutdownTimeout: 7 * time.Second}, // environment
 		Workspace: WorkspaceConfig{CreationEnabled: false},                                                                 // environment
-		Cleanup:   CleanupConfig{PurgeAfter: 1440 * time.Hour, PurgeInterval: 24 * time.Hour, PurgeBatch: 1000, ExpireLogsInterval: time.Hour, ExpireLogsBatch: 1000, ExpireLogsBudget: 30 * time.Second},
+		Cleanup:   CleanupConfig{PurgeAfter: 1440 * time.Hour, PurgeInterval: 24 * time.Hour, PurgeBatch: 1000, DeleteBatch: 1000, DeleteBudget: 45 * time.Second, ExpireLogsInterval: time.Hour, ExpireLogsBatch: 1000, ExpireLogsBudget: 30 * time.Second},
 		Issue: IssueConfig{
-			TrimVersionsInterval: 24 * time.Hour, DeleteBatch: 1000, DeleteBudget: 45 * time.Second,
-			WriteGate:           WriteGateConfig{PerProject: 2, MaxWait: 2 * time.Second, MaxQueue: 8}, // max_queue: environment
-			AutoArchiveInterval: 24 * time.Hour,
+			TrimVersionsInterval: 24 * time.Hour,
+			WriteGate:            WriteGateConfig{PerProject: 2, MaxWait: 2 * time.Second, MaxQueue: 8}, // max_queue: environment
+			AutoArchiveInterval:  24 * time.Hour,
 		},
-		Planning:     PlanningConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second, FreezeInterval: time.Hour},
-		Notification: NotificationConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second},
-		Navigation:   NavigationConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second},
+		Planning: PlanningConfig{FreezeInterval: time.Hour},
 		Files: FilesConfig{
-			UploadTTL: 15 * time.Minute, OperationTimeout: 10 * time.Second, CleanupInterval: time.Hour, CleanupBatch: 100, CleanupBudget: 10 * time.Second, SizeLimit: 1024, Driver: "local", Local: LocalFilesConfig{Root: "./data/files"}, // size: environment
-			MinTransferBytesPerSecond: 131072, TransferGrace: 15 * time.Second, TransferIdleTimeout: 30 * time.Second,
-			MaxTransferDuration: 15 * time.Minute, MaxConcurrentUploads: 16, UploadRate: BucketConfig{PerMinute: 60, Burst: 20},
-			MaxConcurrentReads: 64, ReadRate: BucketConfig{PerMinute: 1200, Burst: 200}},
+			TransferConfig: TransferConfig{SizeLimit: 1024, MinTransferBytesPerSecond: 131072, TransferGrace: 15 * time.Second, // size: environment
+				TransferIdleTimeout: 30 * time.Second, MaxTransferDuration: 15 * time.Minute, MaxConcurrentUploads: 16, MaxConcurrentReads: 64},
+			UploadTTL: 15 * time.Minute, OperationTimeout: 10 * time.Second, CleanupInterval: time.Hour, CleanupBatch: 100, CleanupBudget: 10 * time.Second, Driver: "local", Local: LocalFilesConfig{Root: "./data/files"},
+			UploadRate: BucketConfig{PerMinute: 60, Burst: 20},
+			ReadRate:   BucketConfig{PerMinute: 1200, Burst: 200},
+		},
 		Log: LogConfig{Level: "debug", Format: "text"},
 	}
 	if !reflect.DeepEqual(cfg, want) {
@@ -219,6 +219,20 @@ func TestLoadErrors(t *testing.T) {
 			name:    "the work items' own lock timeout, which is gone",
 			environ: []string{"NERVE_ENV=test", "NERVE_DATABASE__URL=postgres://x", "NERVE_ISSUE__WRITE_LOCK_TIMEOUT=5s"},
 			want:    "'issue' has invalid keys: write_lock_timeout",
+		},
+		{
+			// The four modules' deletions share one batch and one budget:
+			// cleanup.delete_batch and cleanup.delete_budget.
+			name: "two modules' own deletion batch and budget, which are gone",
+			environ: []string{"NERVE_ENV=test", "NERVE_DATABASE__URL=postgres://x", "NERVE_ISSUE__DELETE_BATCH=500",
+				"NERVE_ISSUE__DELETE_BUDGET=30s", "NERVE_PLANNING__DELETE_BATCH=500", "NERVE_PLANNING__DELETE_BUDGET=30s"},
+			want: "'issue' has invalid keys: delete_batch, delete_budget\n'planning' has invalid keys: delete_batch, delete_budget",
+		},
+		{
+			name:    "the sections that held nothing but them, which are gone",
+			environ: []string{"NERVE_ENV=test", "NERVE_DATABASE__URL=postgres://x"},
+			dirFile: "navigation:\n  delete_batch: 500\n  delete_budget: 30s\nnotification:\n  delete_batch: 500\n  delete_budget: 30s\n",
+			want:    "has invalid keys: navigation, notification",
 		},
 		{
 			name:    "malformed duration",

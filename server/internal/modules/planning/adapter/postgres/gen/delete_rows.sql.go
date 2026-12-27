@@ -25,7 +25,7 @@ RETURNING t.id
 type DeleteProjectCycleUserPropertiesParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -35,7 +35,7 @@ func (q *Queries) DeleteProjectCycleUserProperties(ctx context.Context, arg Dele
 	rows, err := q.db.Query(ctx, deleteProjectCycleUserProperties,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -70,7 +70,7 @@ RETURNING t.id
 type DeleteProjectCyclesParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -84,7 +84,7 @@ func (q *Queries) DeleteProjectCycles(ctx context.Context, arg DeleteProjectCycl
 	rows, err := q.db.Query(ctx, deleteProjectCycles,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -119,7 +119,7 @@ RETURNING t.id
 type DeleteProjectModuleLinksParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -129,7 +129,7 @@ func (q *Queries) DeleteProjectModuleLinks(ctx context.Context, arg DeleteProjec
 	rows, err := q.db.Query(ctx, deleteProjectModuleLinks,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -164,7 +164,7 @@ RETURNING t.id
 type DeleteProjectModuleMembersParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -174,7 +174,7 @@ func (q *Queries) DeleteProjectModuleMembers(ctx context.Context, arg DeleteProj
 	rows, err := q.db.Query(ctx, deleteProjectModuleMembers,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -209,7 +209,7 @@ RETURNING t.id
 type DeleteProjectModuleUserPropertiesParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -219,7 +219,7 @@ func (q *Queries) DeleteProjectModuleUserProperties(ctx context.Context, arg Del
 	rows, err := q.db.Query(ctx, deleteProjectModuleUserProperties,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -254,7 +254,7 @@ RETURNING t.id
 type DeleteProjectModulesParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -264,7 +264,7 @@ func (q *Queries) DeleteProjectModules(ctx context.Context, arg DeleteProjectMod
 	rows, err := q.db.Query(ctx, deleteProjectModules,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)
@@ -284,36 +284,4 @@ func (q *Queries) DeleteProjectModules(ctx context.Context, arg DeleteProjectMod
 		return nil, err
 	}
 	return items, nil
-}
-
-const projectDeletionStepRemaining = `-- name: ProjectDeletionStepRemaining :one
-SELECT (CASE $1::text
-WHEN 'cycles' THEN EXISTS (SELECT 1 FROM cycles r WHERE r.project_id = $2::uuid
-    AND r.deleted_at IS NULL AND r.id > $3::uuid)
-WHEN 'modules' THEN EXISTS (SELECT 1 FROM modules r WHERE r.project_id = $2::uuid
-    AND r.deleted_at IS NULL AND r.id > $3::uuid)
-WHEN 'module_members' THEN EXISTS (SELECT 1 FROM module_members r WHERE r.project_id = $2::uuid
-    AND r.deleted_at IS NULL AND r.id > $3::uuid)
-WHEN 'module_links' THEN EXISTS (SELECT 1 FROM module_links r WHERE r.project_id = $2::uuid
-    AND r.deleted_at IS NULL AND r.id > $3::uuid)
-WHEN 'cycle_user_properties' THEN EXISTS (SELECT 1 FROM cycle_user_properties r WHERE r.project_id = $2::uuid
-    AND r.deleted_at IS NULL AND r.id > $3::uuid)
-WHEN 'module_user_properties' THEN EXISTS (SELECT 1 FROM module_user_properties r WHERE r.project_id = $2::uuid
-    AND r.deleted_at IS NULL AND r.id > $3::uuid)
-END)::boolean AS remaining
-`
-
-type ProjectDeletionStepRemainingParams struct {
-	Step      string
-	ProjectID uuid.UUID
-	After     uuid.UUID
-}
-
-// Candidate-only read of one step at a budget boundary: no lock, no write. A step without its
-// branch here answers NULL, which the store reads as an error, never as nothing left.
-func (q *Queries) ProjectDeletionStepRemaining(ctx context.Context, arg ProjectDeletionStepRemainingParams) (bool, error) {
-	row := q.db.QueryRow(ctx, projectDeletionStepRemaining, arg.Step, arg.ProjectID, arg.After)
-	var remaining bool
-	err := row.Scan(&remaining)
-	return remaining, err
 }

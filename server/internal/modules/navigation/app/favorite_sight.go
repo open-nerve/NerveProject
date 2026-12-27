@@ -53,7 +53,7 @@ type Targets struct {
 // not there.
 type sight struct {
 	workspaceID, actor uuid.UUID
-	grants             map[uuid.UUID]ProjectGrant
+	grants             map[uuid.UUID]shared.ProjectGrant
 	projects           map[uuid.UUID]ProjectTarget
 	cycles, modules    map[uuid.UUID]PlanningTarget
 	views              map[uuid.UUID]domain.View
@@ -112,7 +112,7 @@ func (t Targets) sight(ctx context.Context, actor shared.Actor, workspaceID uuid
 	if err != nil {
 		return sight{}, err
 	}
-	s.grants = make(map[uuid.UUID]ProjectGrant, len(grants))
+	s.grants = make(map[uuid.UUID]shared.ProjectGrant, len(grants))
 	for _, g := range grants {
 		s.grants[g.ProjectID] = g
 	}

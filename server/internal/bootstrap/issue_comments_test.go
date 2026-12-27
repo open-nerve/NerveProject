@@ -128,7 +128,7 @@ func TestCommentsListUsesIssuePermissionAndPositionOnly(t *testing.T) {
 	}
 	w.makeMember(t, "walt", w.web, shared.RoleGuest)
 	// A valid cursor obtained by another reader never authorizes its target.
-	cursor, err := shared.EncodeCursor(domain.CommentCursor{CreatedAt: cs[0].CreatedAt, ID: cs[0].ID})
+	cursor, err := shared.EncodeCursor(domain.RowCursor{At: cs[0].CreatedAt, ID: cs[0].ID})
 	if err != nil {
 		t.Fatal(err)
 	}

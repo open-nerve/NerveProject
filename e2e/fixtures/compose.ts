@@ -11,6 +11,7 @@ import {
   composeProject,
   type ComposeProject,
   deviate,
+  expectListedStopped,
   expectNothingLeft,
   initdbLocale,
   keyFile,
@@ -273,6 +274,7 @@ export const composeTest = base.extend<{ installed: Installed; restore: (backup:
             },
             restart: async () => {
               await project.shell(installLines.stop, 120_000);
+              await expectListedStopped(project);
               await project.shell(installLines.up, 200_000);
             },
           };

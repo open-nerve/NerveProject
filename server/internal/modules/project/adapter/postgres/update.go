@@ -3,47 +3,13 @@ package postgresadapter
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/postgres/gen"
-	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 )
-
-// LockProject locks the undeleted project id FOR NO KEY UPDATE until the
-// transaction ctx carries ends, and reads its workspace and whether it is
-// archived; found is false when there is none, a project deleted while the
-// lock waited too (app.ProjectLocker).
-func (s *Store) LockProject(ctx context.Context, id uuid.UUID) (p app.LockedProject, found bool, err error) {
-	r, err := s.queries(ctx).LockProject(ctx, id)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		return app.LockedProject{}, false, nil
-	case err != nil:
-		return app.LockedProject{}, false, fmt.Errorf("lock project %s: %w", id, err)
-	}
-	return app.LockedProject{WorkspaceID: r.WorkspaceID, Archived: r.Archived}, true, nil
-}
-
-// ShareProject locks the undeleted project id FOR SHARE until the
-// transaction ctx carries ends, and reads its workspace and whether it is
-// archived; found is false when there is none, a project deleted while the
-// lock waited too (app.ProjectSharer).
-func (s *Store) ShareProject(ctx context.Context, id uuid.UUID) (p app.LockedProject, found bool, err error) {
-	r, err := s.queries(ctx).ShareProject(ctx, id)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		return app.LockedProject{}, false, nil
-	case err != nil:
-		return app.LockedProject{}, false, fmt.Errorf("share project %s: %w", id, err)
-	}
-	return app.LockedProject{WorkspaceID: r.WorkspaceID, Archived: r.Archived}, true, nil
-}
 
 // UpdateProject changes the fields p gives of the project id, by the
 // account by at now; the others keep their values. An identifier or a name

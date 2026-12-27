@@ -130,7 +130,7 @@ func TestFixedDenyOverlapFailsConstruction(t *testing.T) {
 			for _, value := range overlapping {
 				t.Run("refused/"+value, func(t *testing.T) {
 					allow := []netip.Prefix{netip.MustParsePrefix("10.1.0.0/16"), netip.MustParsePrefix(value)}
-					client, err := New(Options{AllowCIDRs: allow, Version: "test-version", ExactLocal: exact})
+					client, err := New(Options{AllowCIDRs: allow, UserAgent: "Nerve/test-version", ExactLocal: exact})
 					if err == nil || client != nil {
 						t.Fatalf("New(allow %s) = %v, %v; want a construction error", value, client, err)
 					}
@@ -142,7 +142,7 @@ func TestFixedDenyOverlapFailsConstruction(t *testing.T) {
 			for _, value := range separate {
 				t.Run("accepted/"+value, func(t *testing.T) {
 					allow := []netip.Prefix{netip.MustParsePrefix(value)}
-					if _, err := New(Options{AllowCIDRs: allow, Version: "test-version", ExactLocal: exact}); err != nil {
+					if _, err := New(Options{AllowCIDRs: allow, UserAgent: "Nerve/test-version", ExactLocal: exact}); err != nil {
 						t.Fatalf("New(allow %s) = %v; want a client", value, err)
 					}
 				})

@@ -16,6 +16,8 @@ import (
 // drainInserts is an Inserter that answers InsertManyTx with itself.
 type drainInserts func(context.Context, []river.InsertManyParams) error
 
+func (drainInserts) Enqueues(river.JobArgs) {}
+
 func (f drainInserts) InsertManyTx(ctx context.Context, params []river.InsertManyParams) error {
 	return f(ctx, params)
 }

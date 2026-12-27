@@ -61,5 +61,6 @@ WHERE project_id = sqlc.arg(project_id) AND member_id = sqlc.arg(member_id) AND 
 -- leaveProject, under the project's FOR NO KEY UPDATE (M3 design 3.7 rule 1): whether the project has an active admin
 -- other than the account.
 SELECT EXISTS (SELECT 1 FROM project_members
-               WHERE project_id = sqlc.arg(project_id) AND member_id <> sqlc.arg(member_id) AND role = 20 AND is_active
+               WHERE project_id = sqlc.arg(project_id) AND member_id <> sqlc.arg(member_id) AND role = sqlc.arg(admin)::smallint
+                 AND is_active
                  AND deleted_at IS NULL);

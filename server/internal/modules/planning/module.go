@@ -39,11 +39,12 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // ProjectFacts are a project's facts as the module reads them: bootstrap
-// converts project's PlanningFacts into them.
+// converts project's ProjectFacts into them.
 type ProjectFacts = app.ProjectFacts
 
 // IssueTargets is what the module tells the issue module about the cycles
@@ -117,23 +118,14 @@ type Provided struct {
 	NavigationTargets NavigationTargets
 }
 
-// Provide builds, over pool, planning's purge: its tables, children before
-// parents, so no parent's CASCADE takes a child's rows first (M6 P2 spec
-// 2.4, P3b spec 2.5); its issue targets, which read a project's facts through projects,
-// project's PlanningProjects converted; its issue directory; and its
-// navigation targets (M7 P3c spec 2.5). None but the issue targets uses
-// projects.
+// Provide builds, over pool, planning's purge; its issue targets, which read a
+// project's facts through projects, project's Projects converted; its
+// issue directory; and its navigation targets (M7 P3c spec 2.5). None but the
+// issue targets uses projects.
 func Provide(pool *pgxpool.Pool, projects app.FactsReader) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
-		Purger: purge.New([]purge.Step{
-			{Table: "module_user_properties", Delete: store.PurgeModuleUserProperties},
-			{Table: "module_links", Delete: store.PurgeModuleLinks},
-			{Table: "module_members", Delete: store.PurgeModuleMembers},
-			{Table: "modules", Delete: store.PurgeModules},
-			{Table: "cycle_user_properties", Delete: store.PurgeCycleUserProperties},
-			{Table: "cycles", Delete: store.PurgeCycles},
-		}),
+		Purger:            store.Purger(),
 		IssueTargets:      app.NewIssueTargets(projects, store),
 		IssueDirectory:    app.NewIssueDirectory(store),
 		NavigationTargets: store,
@@ -161,14 +153,15 @@ type Deps struct {
 	// archive in the archiving one (M7 P3c spec 2.6); and their creation,
 	// change and unarchive in each of theirs (M8 P2a spec 2.5).
 	Events shared.EventPublisher
-	// Projects are project's PlanningProjects, converted (bootstrap/ports.go).
+	// Projects are project's Projects, Members and Catalogs, converted
+	// (bootstrap/planning_ports.go).
 	Projects app.Projects
 	// IssueStats are the issue module's PlanningStats, converted
-	// (bootstrap/planning_issues.go): the facts of the work items of the
+	// (bootstrap/planning_ports.go): the facts of the work items of the
 	// project's cycles and modules (M6 P4 spec R2).
 	IssueStats app.IssueStats
 	// IssueTransfer is the issue module's PlanningTransfer, converted
-	// (bootstrap/planning_issues.go): a transfer's move of the work items,
+	// (bootstrap/planning_ports.go): a transfer's move of the work items,
 	// in its write (M6 P4 spec 2.6, R8).
 	IssueTransfer app.IssueTransfer
 	// ListSettings checks the words of the pages' display settings: the
@@ -182,15 +175,13 @@ type Deps struct {
 	// LinkCrawler is the link-preview crawler every module that has links
 	// shares, adapted by bootstrap (R12).
 	LinkCrawler app.LinkCrawler
-	// JobTx runs the deletion job's and the freeze job's short
-	// transactions: each lock wait at most database.lock_timeout, no write
-	// gate, and a lock failure kept as PostgreSQL's, which fails the job's
-	// attempt (bootstrap/transactions.go).
+	// JobTx runs the freeze job's short transactions: each lock wait at
+	// most database.lock_timeout, no write gate, and a lock failure kept as
+	// PostgreSQL's, which fails the job's attempt
+	// (bootstrap/transactions.go).
 	JobTx shared.TxManager
-	// RuntimeNow is the monotonic clock of the deletion job's budget.
-	RuntimeNow   func() time.Time
-	DeleteBatch  int
-	DeleteBudget time.Duration
+	// Deletions run the module's deletion job, as every module's.
+	Deletions *rowdeletion.Runner
 	// FreezeInterval is the freeze job's: it runs when the server starts,
 	// then every FreezeInterval (planning.freeze_interval).
 	FreezeInterval time.Duration
@@ -200,8 +191,7 @@ type Deps struct {
 type Module struct {
 	uc              httpadapter.UseCases
 	crawlLink       *app.CrawlLink
-	deleteRows      *app.DeleteRows
-	deleteBudget    time.Duration
+	deleteRows      *rowdeletion.Worker[riveradapter.DeleteRowsArgs]
 	freezeCycles    *app.FreezeCycles
 	freezeInterval  time.Duration
 	webhookRenderer httpadapter.WebhookRenderer
@@ -250,9 +240,9 @@ func New(d Deps) *Module {
 			GetModulePreferences:    app.NewGetModulePreferences(pageReads),
 			UpdateModulePreferences: app.NewUpdateModulePreferences(pageWrites),
 		},
-		crawlLink:    app.NewCrawlLink(app.CrawlLinkDeps{Crawler: d.LinkCrawler, Links: store}),
-		deleteRows:   app.NewDeleteRows(app.DeleteRowsDeps{Rows: store, Tx: d.JobTx, RuntimeNow: d.RuntimeNow, Batch: d.DeleteBatch, Budget: d.DeleteBudget}),
-		deleteBudget: d.DeleteBudget,
+		crawlLink: app.NewCrawlLink(app.CrawlLinkDeps{Crawler: d.LinkCrawler, Links: store}),
+		deleteRows: &rowdeletion.Worker[riveradapter.DeleteRowsArgs]{Runner: d.Deletions,
+			Steps: rowdeletion.Steps{rowdeletion.ProjectScope: store.ProjectDeletion()}},
 		freezeCycles: app.NewFreezeCycles(app.FreezeCyclesDeps{Projects: d.Projects, Groups: d.Projects, Cycles: store, Stats: d.IssueStats,
 			Tx: d.JobTx, Clock: d.Clock}),
 		freezeInterval: d.FreezeInterval,

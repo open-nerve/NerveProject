@@ -74,7 +74,7 @@ func TestListAttachmentCountFullDirectory(t *testing.T) {
 		}
 		catalog.counts = append(catalog.counts, app.AttachmentCount{IssueID: id, Count: count})
 	}
-	listing := app.NewListing(app.ListingDeps{Attachments: catalog, AttachmentCatalog: catalog, Rows: s, States: catalog, Labels: catalog, Assignees: s, Profiles: catalog, Issues: s})
+	listing := app.NewListing(app.ListingDeps{Answers: app.NewAnswers(s, catalog, nil), AttachmentCatalog: catalog, Rows: s, States: catalog, Labels: catalog, Assignees: s, Profiles: catalog})
 	for _, shape := range []int{0, 1, 2} {
 		for _, order := range []domain.ListOrder{"attachment_count", "-attachment_count"} {
 			t.Run(fmt.Sprint(shape)+string(order), func(t *testing.T) {

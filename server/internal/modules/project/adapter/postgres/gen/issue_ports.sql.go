@@ -12,92 +12,26 @@ import (
 	"uuid"
 )
 
-const activeRoles = `-- name: ActiveRoles :many
-SELECT member_id, role
-FROM project_members
-WHERE project_id = $1 AND member_id = ANY ($2::uuid[]) AND is_active AND deleted_at IS NULL
-ORDER BY member_id
-`
-
-type ActiveRolesParams struct {
-	ProjectID uuid.UUID
-	Ids       []uuid.UUID
-}
-
-type ActiveRolesRow struct {
-	MemberID uuid.UUID
-	Role     int16
-}
-
-// ProjectMembers (M4 design 6.5): the active memberships of the project of those of the accounts ids that have one,
-// and their roles; stable under the project's FOR NO KEY UPDATE, as IssueStates.
-func (q *Queries) ActiveRoles(ctx context.Context, arg ActiveRolesParams) ([]ActiveRolesRow, error) {
-	rows, err := q.db.Query(ctx, activeRoles, arg.ProjectID, arg.Ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ActiveRolesRow
-	for rows.Next() {
-		var i ActiveRolesRow
-		if err := rows.Scan(&i.MemberID, &i.Role); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const allUndeletedIssueProjectIDs = `-- name: AllUndeletedIssueProjectIDs :many
-SELECT id FROM projects
-WHERE deleted_at IS NULL
-ORDER BY id
-`
-
-// Retention includes archived projects, without policy or membership filters.
-func (q *Queries) AllUndeletedIssueProjectIDs(ctx context.Context) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, allUndeletedIssueProjectIDs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []uuid.UUID
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const deletedIssueProjects = `-- name: DeletedIssueProjects :many
+const deletedAt = `-- name: DeletedAt :many
 SELECT id, deleted_at FROM projects
 WHERE id = ANY($1::uuid[]) AND deleted_at IS NOT NULL
 `
 
-type DeletedIssueProjectsRow struct {
+type DeletedAtRow struct {
 	ID        uuid.UUID
 	DeletedAt *time.Time
 }
 
 // Facts only: no project locks, synthetic deletion times, or issue-table joins.
-func (q *Queries) DeletedIssueProjects(ctx context.Context, ids []uuid.UUID) ([]DeletedIssueProjectsRow, error) {
-	rows, err := q.db.Query(ctx, deletedIssueProjects, ids)
+func (q *Queries) DeletedAt(ctx context.Context, ids []uuid.UUID) ([]DeletedAtRow, error) {
+	rows, err := q.db.Query(ctx, deletedAt, ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []DeletedIssueProjectsRow
+	var items []DeletedAtRow
 	for rows.Next() {
-		var i DeletedIssueProjectsRow
+		var i DeletedAtRow
 		if err := rows.Scan(&i.ID, &i.DeletedAt); err != nil {
 			return nil, err
 		}
@@ -109,7 +43,7 @@ func (q *Queries) DeletedIssueProjects(ctx context.Context, ids []uuid.UUID) ([]
 	return items, nil
 }
 
-const intakeIssueProjects = `-- name: IntakeIssueProjects :many
+const intakeOn = `-- name: IntakeOn :many
 SELECT id FROM projects
 WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL AND archived_at IS NULL AND intake_view
 ORDER BY id
@@ -118,8 +52,8 @@ ORDER BY id
 // The issue module's pending counts (M7 P2b spec 2.6, DP-20): which of the projects it sees, VisibleIssueProjects' in
 // the same read transaction, are undeleted, unarchived and have their intake turned on, in id order. It reads no
 // membership; which projects the caller sees is the one rule of VisibleIssueProjects.
-func (q *Queries) IntakeIssueProjects(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, intakeIssueProjects, ids)
+func (q *Queries) IntakeOn(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, intakeOn, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -178,14 +112,15 @@ func (q *Queries) IssueLabels(ctx context.Context, arg IssueLabelsParams) ([]Iss
 }
 
 const issueMentionMembers = `-- name: IssueMentionMembers :many
-SELECT m.member_id, m.role, (m.role = 5 AND NOT p.guest_view_all_features)::boolean AS own_only
+SELECT m.member_id, m.role, (m.role = $1::smallint AND NOT p.guest_view_all_features)::boolean AS own_only
 FROM project_members m JOIN projects p ON p.id = m.project_id
-WHERE m.project_id = $1 AND m.member_id = ANY ($2::uuid[])
+WHERE m.project_id = $2 AND m.member_id = ANY ($3::uuid[])
   AND m.is_active AND m.deleted_at IS NULL AND p.deleted_at IS NULL
 ORDER BY m.member_id
 `
 
 type IssueMentionMembersParams struct {
+	Guest     int16
 	ProjectID uuid.UUID
 	Ids       []uuid.UUID
 }
@@ -198,7 +133,7 @@ type IssueMentionMembersRow struct {
 
 // Read active mention candidates and the guest flag in the same statement.
 func (q *Queries) IssueMentionMembers(ctx context.Context, arg IssueMentionMembersParams) ([]IssueMentionMembersRow, error) {
-	rows, err := q.db.Query(ctx, issueMentionMembers, arg.ProjectID, arg.Ids)
+	rows, err := q.db.Query(ctx, issueMentionMembers, arg.Guest, arg.ProjectID, arg.Ids)
 	if err != nil {
 		return nil, err
 	}
@@ -248,92 +183,6 @@ func (q *Queries) IssueStates(ctx context.Context, projectID uuid.UUID) ([]Issue
 			&i.Name,
 			&i.Group,
 			&i.Default,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const lockIssueProject = `-- name: LockIssueProject :one
-SELECT workspace_id, (archived_at IS NOT NULL)::boolean AS archived, default_assignee_id, identifier, archive_in, intake_view
-FROM projects
-WHERE id = $1 AND deleted_at IS NULL
-FOR NO KEY UPDATE
-`
-
-type LockIssueProjectRow struct {
-	WorkspaceID       uuid.UUID
-	Archived          bool
-	DefaultAssigneeID *uuid.UUID
-	Identifier        string
-	ArchiveIn         int32
-	IntakeView        bool
-}
-
-// ProjectGate.Lock, what project.Provide offers the issue module (M4 design 6.5): the first lock of a write on the
-// work-item side (3.5, decision point 1: B), the project's row FOR NO KEY UPDATE, its workspace's row not locked.
-// After a wait Postgres evaluates deleted_at IS NULL again on the row's newest version, so a project deleted meanwhile
-// reads no row. The identifier names the project's work items in their activity (3.13), as it is under the lock. Whether
-// its intake is turned on is read under the lock alone: a submission's and a triage's toggle (M7 P2a spec 2.4), which
-// updateProject writes under the same row lock.
-func (q *Queries) LockIssueProject(ctx context.Context, id uuid.UUID) (LockIssueProjectRow, error) {
-	row := q.db.QueryRow(ctx, lockIssueProject, id)
-	var i LockIssueProjectRow
-	err := row.Scan(
-		&i.WorkspaceID,
-		&i.Archived,
-		&i.DefaultAssigneeID,
-		&i.Identifier,
-		&i.ArchiveIn,
-		&i.IntakeView,
-	)
-	return i, err
-}
-
-const lockIssueProjects = `-- name: LockIssueProjects :many
-SELECT id, workspace_id, (archived_at IS NOT NULL)::boolean AS archived, default_assignee_id, identifier, archive_in, intake_view
-FROM projects
-WHERE id = ANY ($1::uuid[]) AND deleted_at IS NULL
-ORDER BY id
-FOR NO KEY UPDATE
-`
-
-type LockIssueProjectsRow struct {
-	ID                uuid.UUID
-	WorkspaceID       uuid.UUID
-	Archived          bool
-	DefaultAssigneeID *uuid.UUID
-	Identifier        string
-	ArchiveIn         int32
-	IntakeView        bool
-}
-
-// ProjectGate.LockMany (M4 design 6.5): the first locks of a write across projects (convention 7, 3.5), the undeleted
-// projects among ids FOR NO KEY UPDATE, as LockIssueProject, in one statement, in id order. The lock is taken as the
-// sorted rows come, so the order is the ids' (S5 E4). After a wait, Postgres evaluates deleted_at IS NULL again on the
-// row's newest version: a project deleted meanwhile is left out.
-func (q *Queries) LockIssueProjects(ctx context.Context, ids []uuid.UUID) ([]LockIssueProjectsRow, error) {
-	rows, err := q.db.Query(ctx, lockIssueProjects, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []LockIssueProjectsRow
-	for rows.Next() {
-		var i LockIssueProjectsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.WorkspaceID,
-			&i.Archived,
-			&i.DefaultAssigneeID,
-			&i.Identifier,
-			&i.ArchiveIn,
-			&i.IntakeView,
 		); err != nil {
 			return nil, err
 		}
@@ -396,30 +245,35 @@ func (q *Queries) ProjectIdentifiers(ctx context.Context, workspaceID uuid.UUID)
 	return items, nil
 }
 
-const shareIssueProjects = `-- name: ShareIssueProjects :many
-SELECT id, workspace_id FROM projects
-WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL
-ORDER BY id
-FOR SHARE
+const roles = `-- name: Roles :many
+SELECT member_id, role
+FROM project_members
+WHERE project_id = $1 AND member_id = ANY ($2::uuid[]) AND is_active AND deleted_at IS NULL
+ORDER BY member_id
 `
 
-type ShareIssueProjectsRow struct {
-	ID          uuid.UUID
-	WorkspaceID uuid.UUID
+type RolesParams struct {
+	ProjectID uuid.UUID
+	Ids       []uuid.UUID
 }
 
-// Draft saves use SHARE, compatible with other saves but excluding project
-// lifecycle and membership writes. ANY deduplicates before ascending row locks.
-func (q *Queries) ShareIssueProjects(ctx context.Context, ids []uuid.UUID) ([]ShareIssueProjectsRow, error) {
-	rows, err := q.db.Query(ctx, shareIssueProjects, ids)
+type RolesRow struct {
+	MemberID uuid.UUID
+	Role     int16
+}
+
+// ProjectMembers (M4 design 6.5): the active memberships of the project of those of the accounts ids that have one,
+// and their roles; stable under the project's FOR NO KEY UPDATE, as IssueStates.
+func (q *Queries) Roles(ctx context.Context, arg RolesParams) ([]RolesRow, error) {
+	rows, err := q.db.Query(ctx, roles, arg.ProjectID, arg.Ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ShareIssueProjectsRow
+	var items []RolesRow
 	for rows.Next() {
-		var i ShareIssueProjectsRow
-		if err := rows.Scan(&i.ID, &i.WorkspaceID); err != nil {
+		var i RolesRow
+		if err := rows.Scan(&i.MemberID, &i.Role); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -430,15 +284,42 @@ func (q *Queries) ShareIssueProjects(ctx context.Context, ids []uuid.UUID) ([]Sh
 	return items, nil
 }
 
-const undeletedIssueProjectIDs = `-- name: UndeletedIssueProjectIDs :many
+const undeletedIDs = `-- name: UndeletedIDs :many
 SELECT id FROM projects
 WHERE workspace_id = $1 AND deleted_at IS NULL
 ORDER BY id
 `
 
 // Personal drafts remain reachable after project exit and archival.
-func (q *Queries) UndeletedIssueProjectIDs(ctx context.Context, workspaceID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, undeletedIssueProjectIDs, workspaceID)
+func (q *Queries) UndeletedIDs(ctx context.Context, workspaceID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, undeletedIDs, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const undeletedProjectIDs = `-- name: UndeletedProjectIDs :many
+SELECT id FROM projects
+WHERE deleted_at IS NULL
+ORDER BY id
+`
+
+// Retention includes archived projects, without policy or membership filters.
+func (q *Queries) UndeletedProjectIDs(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, undeletedProjectIDs)
 	if err != nil {
 		return nil, err
 	}

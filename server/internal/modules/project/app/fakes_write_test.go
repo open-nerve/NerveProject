@@ -105,7 +105,7 @@ func (f *fakeWorkspaces) ShareWorkspaceByID(ctx context.Context, id uuid.UUID) (
 // lockedTo are the calls of Locks on project before its own lock: the
 // transaction, the project's workspace, acme's row FOR SHARE.
 func lockedTo(project uuid.UUID) []string {
-	return []string{"Begin", "ProjectWorkspace " + project.String(), "ShareWorkspaceByID " + acme.ID.String()}
+	return []string{"Begin", "FindProject " + project.String(), "ShareWorkspaceByID " + acme.ID.String()}
 }
 
 // lockedDecision are the calls of a write on project by user before its
@@ -117,7 +117,7 @@ func lockedDecision(user, project uuid.UUID, action shared.Action) []string {
 
 // noProject are the calls of a write on a project that is not there: the
 // transaction, the project's workspace, which finds none.
-var noProject = []string{"Begin", "ProjectWorkspace " + uuid.Nil().String()}
+var noProject = []string{"Begin", "FindProject " + uuid.Nil().String()}
 
 // fakeStore is the project store of the writes on a project: it logs each
 // call with its arguments, holds the projects by id, writes what it is
@@ -126,7 +126,7 @@ var noProject = []string{"Begin", "ProjectWorkspace " + uuid.Nil().String()}
 // call; missing makes GetProject and ListMembers find nothing, as if the
 // writes were lost; lowest is each account's least place in his sidebar;
 // moved, when set, is the workspace each project's lock reads, as if the
-// project had moved there since ProjectWorkspace read it.
+// project had moved there since FindProject read it.
 type fakeStore struct {
 	log      *callLog
 	projects map[uuid.UUID]*fakeProject
@@ -208,39 +208,39 @@ func (f *fakeStore) fail(name string) error {
 }
 
 // lock is LockProject and ShareProject, named by method.
-func (f *fakeStore) lock(ctx context.Context, method string, id uuid.UUID) (app.LockedProject, bool, error) {
+func (f *fakeStore) lock(ctx context.Context, method string, id uuid.UUID) (app.ProjectFacts, bool, error) {
 	f.log.add(ctx, "%s %s", method, id)
 	if err := f.fail(method); err != nil {
-		return app.LockedProject{}, false, err
+		return app.ProjectFacts{}, false, err
 	}
 	p, ok := f.projects[id]
 	if !ok || f.deleted {
-		return app.LockedProject{}, false, nil
+		return app.ProjectFacts{}, false, nil
 	}
 	if f.moved != (uuid.UUID{}) {
-		return app.LockedProject{WorkspaceID: f.moved, Archived: p.archived}, true, nil
+		return app.ProjectFacts{WorkspaceID: f.moved, Archived: p.archived}, true, nil
 	}
-	return app.LockedProject{WorkspaceID: p.workspace, Archived: p.archived}, true, nil
+	return app.ProjectFacts{WorkspaceID: p.workspace, Archived: p.archived}, true, nil
 }
 
-func (f *fakeStore) LockProject(ctx context.Context, id uuid.UUID) (app.LockedProject, bool, error) {
+func (f *fakeStore) LockProject(ctx context.Context, id uuid.UUID) (app.ProjectFacts, bool, error) {
 	return f.lock(ctx, "LockProject", id)
 }
 
-func (f *fakeStore) ShareProject(ctx context.Context, id uuid.UUID) (app.LockedProject, bool, error) {
+func (f *fakeStore) ShareProject(ctx context.Context, id uuid.UUID) (app.ProjectFacts, bool, error) {
 	return f.lock(ctx, "ShareProject", id)
 }
 
-func (f *fakeStore) ProjectWorkspace(ctx context.Context, id uuid.UUID) (uuid.UUID, bool, error) {
-	f.log.add(ctx, "ProjectWorkspace %s", id)
-	if err := f.fail("ProjectWorkspace"); err != nil {
-		return uuid.UUID{}, false, err
+func (f *fakeStore) FindProject(ctx context.Context, id uuid.UUID) (app.ProjectFacts, bool, error) {
+	f.log.add(ctx, "FindProject %s", id)
+	if err := f.fail("FindProject"); err != nil {
+		return app.ProjectFacts{}, false, err
 	}
 	p, ok := f.projects[id]
 	if !ok {
-		return uuid.UUID{}, false, nil
+		return app.ProjectFacts{}, false, nil
 	}
-	return p.workspace, true, nil
+	return app.ProjectFacts{WorkspaceID: p.workspace, Archived: p.archived}, true, nil
 }
 
 func (f *fakeStore) Memberships(ctx context.Context, projectID uuid.UUID, userIDs []uuid.UUID) (map[uuid.UUID]app.Membership, error) {

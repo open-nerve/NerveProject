@@ -44,13 +44,15 @@ func (s *Store) ListIntake(ctx context.Context, in app.IntakeListRead) ([]app.In
 	}
 	out := make([]app.IntakeRecord, len(rows))
 	for n, r := range rows {
-		out[n] = app.IntakeRecord{Total: r.Total, Position: intakePosition(r, q.Order), Issue: domain.Issue{
-			ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, SequenceID: int(r.SequenceID), Name: r.Name, StateID: r.StateID,
-			Priority: domain.Priority(r.Priority), StartDate: dayOf(r.StartDate), TargetDate: dayOf(r.TargetDate), ParentID: r.ParentID,
-			SortOrder: r.SortOrder, CompletedAt: r.CompletedAt, ArchivedAt: r.ArchivedAt, CreatedByID: r.CreatedByID, UpdatedByID: r.UpdatedByID,
-			CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, AssigneeIDs: r.AssigneeIds, LabelIDs: r.LabelIds, CycleID: r.CycleID, ModuleIDs: r.ModuleIds,
-			SubIssuesCount: int(r.SubIssuesCount), LinkCount: r.LinkCount,
-			Intake: intakeOf(&r.IntakeStatus, r.IntakeSnoozedTill, r.IntakeDuplicateToID),
+		out[n] = app.IntakeRecord{Total: r.Total, Position: intakePosition(r, q.Order), Issue: domain.IntakeIssue{
+			IssueSummary: domain.IssueSummary{
+				ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, SequenceID: int(r.SequenceID), Name: r.Name, StateID: r.StateID,
+				Priority: domain.Priority(r.Priority), StartDate: dayOf(r.StartDate), TargetDate: dayOf(r.TargetDate), ParentID: r.ParentID,
+				SortOrder: r.SortOrder, CompletedAt: r.CompletedAt, ArchivedAt: r.ArchivedAt, CreatedByID: r.CreatedByID, UpdatedByID: r.UpdatedByID,
+				CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, AssigneeIDs: r.AssigneeIds, LabelIDs: r.LabelIds, CycleID: r.CycleID, ModuleIDs: r.ModuleIds,
+				SubIssuesCount: int(r.SubIssuesCount), LinkCount: r.LinkCount,
+			},
+			Intake: domain.IntakeFacts{Status: domain.IntakeStatus(r.IntakeStatus), SnoozedTill: r.IntakeSnoozedTill, DuplicateToID: r.IntakeDuplicateToID},
 		}}
 	}
 	return out, nil

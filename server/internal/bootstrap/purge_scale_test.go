@@ -65,7 +65,7 @@ func TestPurgeScale(t *testing.T) {
 	var logs lockedBuffer
 	cfg := testConfig(t, roles.serverURL, false)
 	constructing := time.Now()
-	a, err := newAppWithPoolFactory(t.Context(), cfg, slog.New(slog.NewTextHandler(&logs, nil)), migrations.FS(), testWebUI, trace.pool)
+	a, err := newAppWith(t.Context(), cfg, slog.New(slog.NewTextHandler(&logs, nil)), migrations.FS(), testWebUI, appFactories{pool: trace.pool, assets: newAssets})
 	if err != nil {
 		t.Fatal(err)
 	}

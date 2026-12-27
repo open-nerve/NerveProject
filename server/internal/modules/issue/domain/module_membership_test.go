@@ -18,7 +18,7 @@ import (
 func TestChangesOfTheModules(t *testing.T) {
 	ids := slices.SortedFunc(slices.Values([]uuid.UUID{uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()}), uuid.UUID.Compare)
 	a, b, c, d := ids[0], ids[1], ids[2], ids[3]
-	i := Issue{ModuleIDs: []uuid.UUID{a, c}}
+	i := Issue{IssueSummary: IssueSummary{ModuleIDs: []uuid.UUID{a, c}}}
 	for _, tt := range []struct {
 		name string
 		p    IssuePatch

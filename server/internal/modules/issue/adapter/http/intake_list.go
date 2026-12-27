@@ -39,11 +39,10 @@ func (h handler) GetIntakeCounts(ctx context.Context, req gen.GetIntakeCountsReq
 }
 
 // intakeIssueRow is i as the intake list shows it (spec 2.3, DP-11): the
-// row a project list shows (issueRow), with its intake row, which the use
-// case gives every row it lists (app.ListIntakeIssues).
-func intakeIssueRow(i domain.Issue) gen.IntakeIssue {
-	r := issueRow(i)
-	return gen.IntakeIssue{Intake: issueIntake(*i.Intake), ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, SequenceID: r.SequenceID,
+// row a project list shows (issueRow), with its intake row.
+func intakeIssueRow(i domain.IntakeIssue) gen.IntakeIssue {
+	r := issueRow(i.IssueSummary)
+	return gen.IntakeIssue{Intake: issueIntake(i.Intake), ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, SequenceID: r.SequenceID,
 		Name: r.Name, StateID: r.StateID, Priority: r.Priority, StartDate: r.StartDate, TargetDate: r.TargetDate, ParentID: r.ParentID,
 		SortOrder: r.SortOrder, CompletedAt: r.CompletedAt, ArchivedAt: r.ArchivedAt, AssigneeIds: r.AssigneeIds, LabelIds: r.LabelIds,
 		CycleID: r.CycleID, ModuleIds: r.ModuleIds, SubIssuesCount: r.SubIssuesCount, LinkCount: r.LinkCount, AttachmentCount: r.AttachmentCount,

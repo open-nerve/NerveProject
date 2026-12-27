@@ -112,7 +112,9 @@ func TestInsertRelations(t *testing.T) {
 	newIssue(t, pool, web, b, 2, alice)
 	newIssue(t, pool, web, c, 3, alice)
 	newIssue(t, pool, ops, o, 1, alice)
-	workItem := func(id, p uuid.UUID) domain.Issue { return domain.Issue{ID: id, WorkspaceID: acme, ProjectID: p} }
+	workItem := func(id, p uuid.UUID) domain.Issue {
+		return domain.Issue{IssueSummary: domain.IssueSummary{ID: id, WorkspaceID: acme, ProjectID: p}}
+	}
 	at := now.Add(time.Hour)
 	rs := []domain.Relation{domain.NewRelation(uuid.NewV7(), workItem(o, ops.id), workItem(item, web.id), domain.BlockedBy, alice, at),
 		domain.NewRelation(uuid.NewV7(), workItem(item, web.id), workItem(b, web.id), domain.RelatesTo, alice, at)}

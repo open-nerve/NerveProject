@@ -15,6 +15,7 @@ import (
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/notification/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // readWorld is the world and what the reads tell bob's notifications from (M7 P1c spec 2.3, 2.5): alice, who
@@ -42,7 +43,7 @@ func newReadWorld(t *testing.T, pool *pgxpool.Pool) readWorld {
 // Elsewhere.
 func (w readWorld) inbox() app.Inbox {
 	return app.Inbox{ReceiverID: w.receiver, WorkspaceID: w.workspace, Now: now,
-		Grants: []app.Grant{{ProjectID: w.project}, {ProjectID: w.ops, OwnOnly: true}, {ProjectID: w.elsewhere}}}
+		Grants: []shared.ProjectGrant{{ProjectID: w.project}, {ProjectID: w.ops, OwnOnly: true}, {ProjectID: w.elsewhere}}}
 }
 
 // note is a notification a read test writes: purgeID(n), of the work item purgeID(1000+n), created at created (n

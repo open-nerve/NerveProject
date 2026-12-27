@@ -78,22 +78,22 @@ func favoriteCompetitors(w issueWorld) []favoriteCompetitor {
 	now := time.Now()
 	return []favoriteCompetitor{
 		{name: "a project's archive", verb: "the archive", writer: "alice", kind: "project", table: "projects", lock: "FOR NO KEY UPDATE",
-			waits: "ShareNavigationProject", answers: http.StatusOK, fate: deletedWithIt, stamp: stamped("projects", "archived_at"),
+			waits: "ShareProjects", answers: http.StatusOK, fate: deletedWithIt, stamp: stamped("projects", "archived_at"),
 			make: func(t *testing.T, n int) (uuid.UUID, uuid.UUID, racedWrite) {
 				p := project(t, fmt.Sprintf("Archived %d", n), fmt.Sprintf("ARC%d", n))
-				return p, p, alices(http.MethodPost, "/api/v0/projects/"+p.String()+"/archive", "LockProject")
+				return p, p, alices(http.MethodPost, "/api/v0/projects/"+p.String()+"/archive", "LockProjects")
 			}},
 		{name: "a cycle's archive", verb: "the archive", writer: "alice", kind: "cycle", table: "projects", lock: "FOR NO KEY UPDATE",
-			waits: "ShareNavigationProject", answers: http.StatusOK, fate: deletedWithIt, stamp: stamped("cycles", "archived_at"),
+			waits: "ShareProjects", answers: http.StatusOK, fate: deletedWithIt, stamp: stamped("cycles", "archived_at"),
 			make: func(t *testing.T, n int) (uuid.UUID, uuid.UUID, racedWrite) {
 				c := w.newCycle(t, "alice", datesBody(fmt.Sprintf("Ended %d", n), shanghaiDay(t, now, 10*n-400), shanghaiDay(t, now, 10*n-397)))
-				return c, w.web, alices(http.MethodPost, "/api/v0/cycles/"+c.String()+"/archive", "LockPlanningProject")
+				return c, w.web, alices(http.MethodPost, "/api/v0/cycles/"+c.String()+"/archive", "LockProjects")
 			}},
 		{name: "a cycle's deletion", verb: "the deletion", writer: "alice", kind: "cycle", table: "projects", lock: "FOR NO KEY UPDATE",
-			waits: "ShareNavigationProject", answers: http.StatusNoContent, fate: deletedWithIt, stamp: stamped("cycles", "deleted_at"),
+			waits: "ShareProjects", answers: http.StatusNoContent, fate: deletedWithIt, stamp: stamped("cycles", "deleted_at"),
 			make: func(t *testing.T, n int) (uuid.UUID, uuid.UUID, racedWrite) {
 				c := w.newCycle(t, "alice", fmt.Sprintf(`{"name":"Deleted %d"}`, n))
-				return c, w.web, alices(http.MethodDelete, "/api/v0/cycles/"+c.String(), "LockPlanningProject")
+				return c, w.web, alices(http.MethodDelete, "/api/v0/cycles/"+c.String(), "LockProjects")
 			}},
 		{name: "a view's deletion", verb: "the deletion", writer: "alice", kind: "view", table: "issue_views", lock: "FOR UPDATE",
 			waits: "ShareView", answers: http.StatusNoContent, fate: deletedWithIt, stamp: stamped("issue_views", "deleted_at"),
@@ -102,21 +102,21 @@ func favoriteCompetitors(w issueWorld) []favoriteCompetitor {
 				return v.ID, v.ID, alices(http.MethodDelete, viewPath(v.ID), "LockView")
 			}},
 		{name: "a project's deletion", verb: "the deletion", writer: "alice", kind: "project", table: "projects", lock: "FOR NO KEY UPDATE",
-			waits: "ShareNavigationProject", answers: http.StatusNoContent, fate: deletedByItsJob,
+			waits: "ShareProjects", answers: http.StatusNoContent, fate: deletedByItsJob,
 			stamp: func(t *testing.T, target uuid.UUID) (time.Time, uuid.UUID) {
 				waitProjectDeletion(t, w.pool, target)
 				return stampOf(t, w.pool, "projects", "deleted_at", target)
 			},
 			make: func(t *testing.T, n int) (uuid.UUID, uuid.UUID, racedWrite) {
 				p := project(t, fmt.Sprintf("Deleted %d", n), fmt.Sprintf("DEL%d", n))
-				return p, p, alices(http.MethodDelete, "/api/v0/projects/"+p.String(), "LockProject")
+				return p, p, alices(http.MethodDelete, "/api/v0/projects/"+p.String(), "LockProjects")
 			}},
 		{name: "a member's removal", verb: "the removal", writer: "bob", kind: "project", table: "projects", lock: "FOR NO KEY UPDATE",
-			waits: "ShareNavigationProject", answers: http.StatusNoContent, fate: keptHidden,
+			waits: "ShareProjects", answers: http.StatusNoContent, fate: keptHidden,
 			make: func(t *testing.T, n int) (uuid.UUID, uuid.UUID, racedWrite) {
 				p := project(t, fmt.Sprintf("Left %d", n), fmt.Sprintf("LFT%d", n))
 				w.makeMember(t, "bob", p, shared.RoleMember)
-				return p, p, alices(http.MethodDelete, "/api/v0/project-members/"+projectMemberships(t, w.pool, w.ids["bob"], p)[0].String(), "LockProject")
+				return p, p, alices(http.MethodDelete, "/api/v0/project-members/"+projectMemberships(t, w.pool, w.ids["bob"], p)[0].String(), "LockProjects")
 			}},
 	}
 }

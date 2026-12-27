@@ -19,9 +19,8 @@ export class DescriptionVersionsStore {
   }
   canRead = (ws: string, project: string): boolean => {
     const root = this.detail.rootIssueStore;
-    const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(ws);
     const role = root.rootStore.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(ws, project);
-    return root.active && !!workspace && workspace.role !== 5 && (role === 15 || role === 20);
+    return root.active && (role === 15 || role === 20);
   };
   getVersions = (id: string) => this.lists.get(id)?.value?.data;
   hasMore = (id: string) => this.lists.get(id)?.value?.next_cursor != null;

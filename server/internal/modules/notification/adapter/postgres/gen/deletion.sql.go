@@ -57,7 +57,7 @@ RETURNING t.id
 type DeleteProjectNotificationsParams struct {
 	At        time.Time
 	DeletedBy uuid.UUID
-	ProjectID uuid.UUID
+	ParentID  uuid.UUID
 	After     uuid.UUID
 	Batch     int32
 }
@@ -70,7 +70,7 @@ func (q *Queries) DeleteProjectNotifications(ctx context.Context, arg DeleteProj
 	rows, err := q.db.Query(ctx, deleteProjectNotifications,
 		arg.At,
 		arg.DeletedBy,
-		arg.ProjectID,
+		arg.ParentID,
 		arg.After,
 		arg.Batch,
 	)

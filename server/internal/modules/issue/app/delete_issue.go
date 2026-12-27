@@ -90,7 +90,7 @@ func (u *DeleteIssue) Execute(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	w := write{issue: &id, action: domain.ActionDelete, notFound: domain.ErrIssueNotFound, check: refuseTriage}
+	w := issueWrite{issue: id, action: domain.ActionDelete, notFound: domain.ErrIssueNotFound, check: refuseTriage, archived: archivedItemAllows}
 	return u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
 		return u.d.Delete.deleteLocked(ctx, actor.UserID, h, u.d.Clock)
 	})

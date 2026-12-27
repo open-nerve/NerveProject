@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/adapter/postgres/gen"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // ListNotifications reads a page of the list in the transaction ctx
@@ -60,7 +61,7 @@ func checkLimit(what string, limit int) error {
 
 // grantArrays are grants as the statements take them (spec R2): the paired
 // arrays of project ids and own-only flags, empty, not NULL, for none.
-func grantArrays(grants []app.Grant) ([]uuid.UUID, []bool) {
+func grantArrays(grants []shared.ProjectGrant) ([]uuid.UUID, []bool) {
 	ids, own := make([]uuid.UUID, len(grants)), make([]bool, len(grants))
 	for n, g := range grants {
 		ids[n], own[n] = g.ProjectID, g.OwnOnly

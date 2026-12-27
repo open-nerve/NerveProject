@@ -11,13 +11,14 @@ import (
 // GetIssue reads a work item: GET /api/v0/issues/{issue_id} (M4 design
 // 5.1).
 type GetIssue struct {
-	locks  Locks
-	readTx shared.TxManager
+	locks   Locks
+	answers Answers
+	readTx  shared.TxManager
 }
 
 // NewGetIssue returns the use case.
-func NewGetIssue(locks Locks, readTx shared.TxManager) *GetIssue {
-	return &GetIssue{locks: locks, readTx: readTx}
+func NewGetIssue(locks Locks, answers Answers, readTx shared.TxManager) *GetIssue {
+	return &GetIssue{locks: locks, answers: answers, readTx: readTx}
 }
 
 // Execute reads the undeleted work item id, archived or not, with its
@@ -25,7 +26,7 @@ func NewGetIssue(locks Locks, readTx shared.TxManager) *GetIssue {
 // in one read-only snapshot without a row lock (Locks.see): a work item that is not
 // there, whose project the caller does not see, or that the guest rule
 // hides from him, is issue.not_found; a role that may not read it,
-// forbidden. The answer is the work item as he sees it (Locks.seen).
+// forbidden. The answer is the work item as he sees it (Answers.seen).
 func (u *GetIssue) Execute(ctx context.Context, id uuid.UUID) (domain.Issue, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
@@ -37,7 +38,7 @@ func (u *GetIssue) Execute(ctx context.Context, id uuid.UUID) (domain.Issue, err
 		if err != nil {
 			return err
 		}
-		out, err = u.locks.seenOne(ctx, actor.UserID, grant, i)
+		out, err = u.answers.seenOne(ctx, actor.UserID, grant, i)
 		return err
 	})
 	if err != nil {

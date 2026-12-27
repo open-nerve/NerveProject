@@ -45,15 +45,9 @@ func (u *UpdateIssueComment) Execute(ctx context.Context, id uuid.UUID, html str
 	if !found {
 		return domain.Comment{}, domain.ErrCommentNotFound
 	}
-	w := write{issue: &current.IssueID, action: domain.ActionWriteComment, notFound: domain.ErrCommentNotFound}
+	w := issueWrite{issue: current.IssueID, action: domain.ActionWriteComment, notFound: domain.ErrCommentNotFound}
 	w.check = commentCheck(u.d.Comments, id, actor.UserID, false, &current)
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
-		if h.project.Archived {
-			return domain.ErrProjectArchived
-		}
-		if h.issue.ArchivedAt != nil {
-			return domain.ErrIssueArchived
-		}
 		q := ContentBindRequest{ActorID: actor.UserID,
 			Host:     ContentHost{WorkspaceID: h.issue.WorkspaceID, ProjectID: h.issue.ProjectID, IssueID: h.issue.ID, CommentID: current.ID},
 			ImageIDs: clean.ImageIDs}
@@ -144,15 +138,9 @@ func (u *DeleteIssueComment) Execute(ctx context.Context, id uuid.UUID) error {
 	if !found {
 		return domain.ErrCommentNotFound
 	}
-	w := write{issue: &current.IssueID, action: domain.ActionWriteComment, notFound: domain.ErrCommentNotFound}
+	w := issueWrite{issue: current.IssueID, action: domain.ActionWriteComment, notFound: domain.ErrCommentNotFound}
 	w.check = commentCheck(u.d.Comments, id, actor.UserID, true, &current)
 	return u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
-		if h.project.Archived {
-			return domain.ErrProjectArchived
-		}
-		if h.issue.ArchivedAt != nil {
-			return domain.ErrIssueArchived
-		}
 		at := u.d.Clock.Now()
 		if err := u.d.Comments.MarkChanged(ctx, ChangedRows{IDs: []uuid.UUID{h.issue.ID}, By: actor.UserID, At: at}); err != nil {
 			return err

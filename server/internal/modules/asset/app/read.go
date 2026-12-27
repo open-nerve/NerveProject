@@ -70,7 +70,7 @@ func (u *ResolveContent) Execute(ctx context.Context, id uuid.UUID) (domain.Sign
 		if err != nil {
 			return err
 		}
-		if !row.Uploaded || row.Metadata.Final == nil || row.Metadata.Final.Phase != domain.ObjectActive {
+		if !row.Published() {
 			return domain.ErrAssetNotUploaded
 		}
 		signed, err = u.d.Signer.SignRead(ctx, domain.ReadGrant{Key: row.Metadata.Final.Key, Method: "GET", Name: row.Name, ContentType: row.ContentType, Inline: row.Purpose.ImageRequired(), ExpiresAt: contentExpiry(u.d.RuntimeNow(), actor.UserID)})

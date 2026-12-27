@@ -5,61 +5,11 @@ import (
 	"maps"
 	"slices"
 	"testing"
-	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
-
-// The issue module's lock of a project (M4 design 3.5, 6.5). It answers the
-// undeleted project's workspace, whether it is archived, its default
-// assignee and its identifier, an archived one too, none for a deleted one.
-// Until the transaction ends the project is held FOR NO KEY UPDATE, which a
-// FOR SHARE waits for and a foreign key's FOR KEY SHARE does not, and its
-// workspace's row is not locked at all: a FOR UPDATE of it does not wait.
-func TestLockIssueProject(t *testing.T) {
-	s, pool := newStore(t)
-	alice := newAccount(t, pool, "alice@corp.com")
-	acme := newWorkspace(t, pool, "acme")
-	web, arch, gone := newProject(t, s, acme, "Web", "WEB", alice), newProject(t, s, acme, "Arch", "ARCH", alice), newProject(t, s, acme,
-		"Gone", "GONE", alice)
-	exec(t, pool, "UPDATE projects SET default_assignee_id = $2, archive_in = 7 WHERE id = $1", web, alice)
-	exec(t, pool, "UPDATE projects SET archived_at = $2 WHERE id = $1", arch, now)
-	exec(t, pool, "UPDATE projects SET deleted_at = $2 WHERE id = $1", gone, now)
-
-	for name, tt := range map[string]struct {
-		id    uuid.UUID
-		want  app.IssueProject
-		found bool
-	}{
-		"Web":  {web, app.IssueProject{WorkspaceID: acme, DefaultAssigneeID: &alice, Identifier: "WEB", ArchiveIn: 7}, true},
-		"Arch": {arch, app.IssueProject{WorkspaceID: acme, Archived: true, Identifier: "ARCH"}, true},
-		"Gone": {gone, app.IssueProject{}, false},
-	} {
-		err := postgres.NewTxManager(pool, 2*time.Second).WithinTx(context.Background(), func(ctx context.Context) error {
-			p, found, err := s.LockIssueProject(ctx, tt.id)
-			if err != nil {
-				return err
-			}
-			if found != tt.found || jsonOf(t, p) != jsonOf(t, tt.want) {
-				t.Errorf("LockIssueProject(%s) = %+v, %v; want %+v, %v", name, p, found, tt.want, tt.found)
-			}
-			if share, keyShare := waits(t, pool, tt.id, "FOR SHARE"), waits(t, pool, tt.id, "FOR KEY SHARE"); share != tt.found || keyShare {
-				t.Errorf("%s while locked: a FOR SHARE waits %v, a FOR KEY SHARE waits %v; want %v, false", name, share, keyShare, tt.found)
-			}
-			if pgtest.RowWaits(t, pool, "workspaces", acme, "FOR UPDATE") {
-				t.Errorf("%s while locked: a FOR UPDATE of acme waits; want the workspace's row not locked", name)
-			}
-			return nil
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-}
 
 // A project's work items are numbered 1, 2, 3, another project's from 1
 // again (M4 design 3.7); a deleted project's number is an error, never a
@@ -164,10 +114,10 @@ func TestIssueCatalogs(t *testing.T) {
 	if want := []app.IssueLabel{{ID: bug, Name: "Bug"}, {ID: ui, Name: "UI"}}; err != nil || !slices.Equal(gotLabels, want) {
 		t.Errorf("IssueLabels(Web, …) = %+v, %v; want only Web's Bug and UI", gotLabels, err)
 	}
-	roles, err := s.ActiveRoles(ctx, web, []uuid.UUID{alice, bob, carol, dave, erin, uuid.NewV7()})
+	roles, err := s.Roles(ctx, web, []uuid.UUID{alice, bob, carol, dave, erin, uuid.NewV7()})
 	if want := map[uuid.UUID]shared.Role{alice: shared.RoleAdmin, bob: shared.RoleMember, carol: shared.RoleGuest}; err != nil ||
 		!maps.Equal(roles, want) {
-		t.Errorf("ActiveRoles(Web, …) = %v, %v; want alice, bob and carol's roles", roles, err)
+		t.Errorf("Roles(Web, …) = %v, %v; want alice, bob and carol's roles", roles, err)
 	}
 }
 
@@ -214,7 +164,7 @@ func TestTrimVersionsProjectDirectory(t *testing.T) {
 	exec(t, pool, "UPDATE project_members SET is_active=false WHERE project_id IN ($1,$2)", live, archived)
 	want := []uuid.UUID{live, archived}
 	slices.SortFunc(want, uuid.UUID.Compare)
-	got, err := s.AllUndeletedIssueProjectIDs(context.Background())
+	got, err := s.UndeletedProjectIDs(context.Background())
 	if err != nil || !slices.Equal(got, want) {
 		t.Fatalf("directory=%v,%v want %v", got, err, want)
 	}

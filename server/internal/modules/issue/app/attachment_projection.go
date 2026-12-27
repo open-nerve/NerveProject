@@ -10,7 +10,7 @@ import (
 
 // projectAttachments fills an already authorized output, in the caller's
 // transaction. Repeated group cells share one count; lookahead rows never enter.
-func projectAttachments(ctx context.Context, counter AttachmentCounter, items []domain.Issue) error {
+func projectAttachments(ctx context.Context, counter AttachmentCounter, items []domain.IssueSummary) error {
 	if len(items) == 0 {
 		return nil
 	}

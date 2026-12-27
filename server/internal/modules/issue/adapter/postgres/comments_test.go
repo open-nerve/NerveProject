@@ -33,10 +33,10 @@ func TestComments(t *testing.T) {
 	}
 	exec(t, pool, "UPDATE issue_comments SET deleted_at=$2 WHERE id=$1", ids[3], now)
 	for _, tt := range []struct {
-		after *domain.CommentCursor
+		after *domain.RowCursor
 		limit int
 		want  []uuid.UUID
-	}{{nil, 1, ids[:1]}, {nil, 50, ids[:2]}, {&domain.CommentCursor{CreatedAt: now, ID: ids[0]}, 100, ids[1:2]}} {
+	}{{nil, 1, ids[:1]}, {nil, 50, ids[:2]}, {&domain.RowCursor{At: now, ID: ids[0]}, 100, ids[1:2]}} {
 		got, err := s.Comments(context.Background(), one, tt.after, tt.limit)
 		if err != nil {
 			t.Fatal(err)

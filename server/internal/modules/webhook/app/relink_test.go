@@ -22,11 +22,10 @@ const relinkLease = 3 * time.Minute
 // inRelinkTx marks the context of the relink's fake transaction.
 type inRelinkTx struct{}
 
-// relinkWorld is the relink's ports: the chains (the three statements it uses; another one panics), the drains, the
+// relinkWorld is the relink's ports: its chains, the drains, the
 // transaction manager and the runtime clock. It logs each call, where it ran (in the transaction or on the pool), the
 // moments as offsets from relinkStart. Each drop answers the next of dropped, the last again, and moves the clock tick.
 type relinkWorld struct {
-	app.Chains
 	now               time.Time
 	calls             []string
 	reclaimed, woken  []app.Chain

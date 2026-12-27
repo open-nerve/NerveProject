@@ -13,8 +13,10 @@ import (
 // Authorizer (6.4). The link's token is checked before anything is read, so
 // the answer to a wrong one cannot depend on the invitation's existence.
 // Then, in the transaction, in the order of 3.6: the caller's account row
-// FOR SHARE, the first lock (conventions 1 and 6), its state and address
-// read under that lock; the invitation read for its workspace; the
+// FOR SHARE, before every other row (conventions 1 and 6), its state and
+// address read under that lock (accepting, which hands out signed images,
+// holds the row already, FOR NO KEY UPDATE, by its credential lock); the
+// invitation read for its workspace; the
 // workspace, by the lock the response passes; the invitation FOR UPDATE,
 // read again. Only then are the addresses compared, the one read under the
 // account's lock with the invitation's, then whether the invitation was

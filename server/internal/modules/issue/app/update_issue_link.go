@@ -36,14 +36,8 @@ func (u *UpdateIssueLink) Execute(ctx context.Context, id uuid.UUID, patch domai
 	if !found {
 		return domain.Link{}, domain.ErrLinkNotFound
 	}
-	w := write{issue: &current.IssueID, action: domain.ActionUpdate, notFound: domain.ErrLinkNotFound, check: linkTargetCheck(u.d.Links, id, &current)}
+	w := issueWrite{issue: current.IssueID, action: domain.ActionUpdate, notFound: domain.ErrLinkNotFound, check: linkTargetCheck(u.d.Links, id, &current)}
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
-		if h.project.Archived {
-			return domain.ErrProjectArchived
-		}
-		if h.issue.ArchivedAt != nil {
-			return domain.ErrIssueArchived
-		}
 		next := current
 		if patch.URL != nil {
 			next.URL = *patch.URL

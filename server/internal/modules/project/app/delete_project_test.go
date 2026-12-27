@@ -16,7 +16,7 @@ import (
 // newDelete is DeleteProject over newWrites' fakes, its clock logged.
 func newDelete() (*app.DeleteProject, *writeFixture) {
 	f := newWrites()
-	return app.NewDeleteProject(f.store, f.events, f.locks(), f.tx, clockAt{clockNow, f.log}), f
+	return app.NewDeleteProject(app.DeleteProjectDeps{Projects: f.store, Events: f.events, Locks: f.locks(), Tx: f.tx, Clock: clockAt{clockNow, f.log}}), f
 }
 
 // deleted are the calls of bob's deletion of project: the locks, the

@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// ListMembersDeps are ListWorkspaceMembers's collaborators.
 type ListMembersDeps struct {
 	Members  MemberLister
 	Profiles MemberProfiles
@@ -24,6 +25,7 @@ type ListMembersDeps struct {
 // GET /api/v0/workspaces/{slug}/members.
 type ListWorkspaceMembers struct{ d ListMembersDeps }
 
+// NewListWorkspaceMembers returns the use case.
 func NewListWorkspaceMembers(d ListMembersDeps) *ListWorkspaceMembers {
 	return &ListWorkspaceMembers{d: d}
 }

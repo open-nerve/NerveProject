@@ -13,6 +13,7 @@ import (
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 )
 
 // Missing workspace batches, selecting project drafts in that batch, and
@@ -53,7 +54,6 @@ func TestDraftDeletionRows(t *testing.T) {
 				}
 			}
 			rows, stamps := rowsAsText(t, pool, "draft_issues"), audits(t, pool, "draft_issues")
-			deletionRows := adapterDeletionRows(s, pool, 1)
 			if route == "rollback project" || route == "rollback workspace" {
 				rejected, earlier := b, a
 				if route == "rollback workspace" {
@@ -74,7 +74,7 @@ func TestDraftDeletionRows(t *testing.T) {
 				if route == "rollback workspace" {
 					scope, parent = "workspace_drafts", workspace
 				}
-				result, err := deletionRows.Execute(context.Background(), scope, parent, at, actor)
+				result, err := deleteRows(s, pool, scope, parent, at, actor)
 				if err == nil || !strings.Contains(err.Error(), "later draft batch rejected") {
 					t.Fatalf("later batch error %v; want trigger failure", err)
 				}
@@ -84,7 +84,7 @@ func TestDraftDeletionRows(t *testing.T) {
 					t.Fatalf("failed batch changed committed accounting/audits: %+v %v want %v", result, got, want)
 				}
 				exec(t, pool, "DROP TRIGGER reject_later_draft ON draft_issues")
-				result, err = deletionRows.Execute(context.Background(), scope, parent, at, actor)
+				result, err = deleteRows(s, pool, scope, parent, at, actor)
 				want[rejected] = deletion(at, actor)
 				if got := audits(t, pool, "draft_issues"); err != nil || !result.Complete || result.Deleted != 1 || !maps.Equal(got, want) {
 					t.Fatalf("redo: %+v %v %v", result, err, got)
@@ -93,7 +93,7 @@ func TestDraftDeletionRows(t *testing.T) {
 			} else {
 				want := maps.Clone(stamps)
 				if projectID != nil && route != "workspace batch" {
-					if _, err := deletionRows.Execute(context.Background(), "project", *projectID, at, actor); err != nil {
+					if _, err := deleteRows(s, pool, "project", *projectID, at, actor); err != nil {
 						t.Fatal(err)
 					}
 					want[a], want[b] = deletion(at, actor), deletion(at, actor)
@@ -103,7 +103,7 @@ func TestDraftDeletionRows(t *testing.T) {
 				}
 				// The workspace id must suffice for both projectless batches.
 				// Project drafts belong to their project cascade.
-				if _, err := deletionRows.Execute(context.Background(), "workspace_drafts", workspace, at, actor); err != nil {
+				if _, err := deleteRows(s, pool, "workspace_drafts", workspace, at, actor); err != nil {
 					t.Fatal(err)
 				}
 				want[looseA], want[looseB] = deletion(at, actor), deletion(at, actor)
@@ -118,6 +118,13 @@ func TestDraftDeletionRows(t *testing.T) {
 	}
 }
 
-func adapterDeletionRows(s *postgresadapter.Store, pool *pgxpool.Pool, batch int) *app.DeleteRows {
-	return app.NewDeleteRows(app.DeleteRowsDeps{Rows: s, Relations: app.NewRelationDeletions(s, relationDeletionProjects{}), Remaining: s, Tx: postgres.NewTxManager(pool, 5*time.Second), RuntimeNow: time.Now, Batch: batch, Budget: time.Minute})
+// deleteRows runs the deletion of the rows of scope under parent over s, a
+// row a batch, no project deleted earlier.
+func deleteRows(s *postgresadapter.Store, pool *pgxpool.Pool, scope string, parent uuid.UUID, at time.Time, by uuid.UUID) (rowdeletion.Result, error) {
+	steps := s.WorkspaceDraftDeletion()
+	if scope == rowdeletion.ProjectScope {
+		steps = s.ProjectDeletion(app.NewRelationDeletions(s, relationDeletionProjects{}))
+	}
+	return rowdeletion.NewRunner(postgres.NewTxManager(pool, 5*time.Second), time.Now, 1, time.Minute).
+		Run(context.Background(), steps, rowdeletion.Deletion{Scope: scope, Parent: parent, At: at, By: by})
 }

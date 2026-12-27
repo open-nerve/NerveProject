@@ -16,7 +16,7 @@ import (
 // admin of the workspace. These mentions do not create issue_mentions or
 // activities.
 func commentMentions(ctx context.Context, members ProjectMembers, i domain.Issue, actor uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, []uuid.UUID, error) {
-	mentions, visible, err := descriptionTargets(ctx, members, i, ids)
+	mentions, visible, err := descriptionTargets(ctx, members, i.ProjectID, i.CreatedByID, ids)
 	if err != nil {
 		return nil, nil, err
 	}

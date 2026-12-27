@@ -34,6 +34,15 @@ type Host struct {
 	WorkspaceID, ProjectID, IssueID, CommentID, DraftID uuid.UUID
 }
 
+// placement is that of a new asset which applicant adds to h.
+func (h Host) placement(applicant uuid.UUID) domain.Placement {
+	return domain.Placement{Scope: h.Scope, UserID: applicant, WorkspaceID: h.WorkspaceID, ProjectID: h.ProjectID, IssueID: h.IssueID, CommentID: h.CommentID, DraftID: h.DraftID}
+}
+
+func hostOf(p domain.Placement) Host {
+	return Host{Scope: p.Scope, WorkspaceID: p.WorkspaceID, ProjectID: p.ProjectID, IssueID: p.IssueID, CommentID: p.CommentID, DraftID: p.DraftID}
+}
+
 type HostAccess interface {
 	Inspect(context.Context, shared.Actor, HostRequest) (Host, error)
 	Check(context.Context, shared.Actor, HostRequest, Host) error
@@ -65,17 +74,8 @@ type AssetLocker interface {
 }
 type Clock interface{ Now() time.Time }
 
-type ParentKey struct {
-	Kind domain.ScopeKind
-	ID   uuid.UUID
-}
-type DeletionStamp struct {
-	At time.Time
-	By *uuid.UUID
-}
-
 // Only explicitly returned deletion facts are deletions; a missing parent is
 // an error in the owner adapter, never an invented timestamp.
 type ParentDeletionReader interface {
-	Deletions(context.Context, []Host) (map[ParentKey]DeletionStamp, error)
+	Deletions(context.Context, []domain.ParentKey) (map[domain.ParentKey]domain.DeletionStamp, error)
 }

@@ -129,7 +129,7 @@ func TestLeaveProjectReturnsEachFailure(t *testing.T) {
 		fail  func(f *writeFixture)
 		calls int // how many of the leaving's calls ran
 	}{
-		{"the project's workspace", fail("ProjectWorkspace"), 2},
+		{"the project's workspace", fail("FindProject"), 2},
 		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, 3},
 		{"the project's lock", fail("LockProject"), 4},
 		{"the decision", func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, 5},

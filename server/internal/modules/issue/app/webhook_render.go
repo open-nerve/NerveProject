@@ -101,11 +101,11 @@ func (u *WebhookRender) Issue(ctx context.Context, reader, id uuid.UUID) (Render
 	case !found:
 		return RenderedIssue{}, fmt.Errorf("work item %s read undeleted, then not there: not in one snapshot", id)
 	}
-	items := []domain.Issue{i}
+	items := []domain.IssueSummary{i.IssueSummary}
 	if err := projectAttachments(ctx, u.d.Attachments, items); err != nil {
 		return RenderedIssue{}, err
 	}
-	if i = items[0]; i.Intake != nil {
+	if i.IssueSummary = items[0]; i.Intake != nil {
 		shown := i.Intake.AsOf(u.d.Clock.Now)
 		i.Intake = &shown
 	}
@@ -139,7 +139,7 @@ func (u *WebhookRender) Comment(ctx context.Context, reader, id uuid.UUID) (Rend
 // the Authorizer refuses him issue.read on the work item's project — one he
 // does not see, deleted too, or a role the rule does not allow (Forbidden)
 // — and when the guest rule hides the work item from him
-// (domain.Issue.HiddenFrom), deleted or not; else gone when the row is
+// (domain.HiddenFrom), deleted or not; else gone when the row is
 // deleted, and visible. It answers the row for gone and visible alone.
 func (u *WebhookRender) judge(ctx context.Context, reader uuid.UUID, read func(context.Context, uuid.UUID) (WebhookRow, bool, error),
 	id uuid.UUID) (WebhookRow, shared.RenderSeen, error) {
@@ -157,7 +157,7 @@ func (u *WebhookRender) judge(ctx context.Context, reader uuid.UUID, read func(c
 		return WebhookRow{}, shared.RenderHidden, nil
 	case err != nil:
 		return WebhookRow{}, shared.RenderHidden, err
-	case domain.Issue{CreatedByID: row.CreatedByID}.HiddenFrom(reader, grant.OwnOnly):
+	case domain.HiddenFrom(row.CreatedByID, reader, grant.OwnOnly):
 		return WebhookRow{}, shared.RenderHidden, nil
 	case row.Deleted:
 		return row, shared.RenderGone, nil

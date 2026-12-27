@@ -51,6 +51,15 @@ type Grant struct {
 	OwnOnly       bool
 }
 
+// ProjectGrant is a project a reader reads the work items of, only those he
+// created when OwnOnly, as Grant's says: what the access module answers for
+// each project of a workspace (ReadableProjects) and the modules that show
+// work items, or name them, are asked with.
+type ProjectGrant struct {
+	ProjectID uuid.UUID
+	OwnOnly   bool
+}
+
 // Authorizer decides whether actor may do action on t (M3 design 3.4). It
 // reads the facts on every call, in the transaction ctx carries: a write
 // calls it after it has locked the parent row (M3 design 3.6 convention 2).

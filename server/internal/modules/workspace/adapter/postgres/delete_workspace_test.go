@@ -277,8 +277,7 @@ func TestAFailedDeletionLeavesTheWorkspace(t *testing.T) {
 	acme := newWorkspace(t, s, "Acme", "acme", alice)
 	join(t, s, acme.ID, bob, shared.RoleMember)
 	invite(t, s, acme.ID, "carol@corp.com", shared.RoleGuest, alice)
-	uc := app.NewDeleteWorkspace(failingSettings{s}, noProjects{}, allowAll{}, postgres.NewTxManager(pool, 2*time.Second), clocktest.At(now), &workspaceEvents{},
-		slog.New(slog.DiscardHandler))
+	uc := app.NewDeleteWorkspace(app.DeleteWorkspaceDeps{Workspaces: failingSettings{s}, Projects: noProjects{}, Auth: allowAll{}, Tx: postgres.NewTxManager(pool, 2*time.Second), Clock: clocktest.At(now), Events: &workspaceEvents{}, Logger: slog.New(slog.DiscardHandler)})
 
 	err := uc.Execute(shared.WithActor(pgtest.Soon(t), shared.Actor{UserID: alice}), "acme")
 

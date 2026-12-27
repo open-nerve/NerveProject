@@ -182,7 +182,7 @@ func TestFavoriteWritesTakeTheirTargetsLocks(t *testing.T) {
 			update("a cycle's into her folder", uA, into(fA)).holding(nil, rows(web, favoriteRow(fA), favoriteRow(uA))),
 			remove("a cycle's", dA).holding(nil, rows(web, favoriteRow(dA))),
 		}},
-		{"its project after its workspace", "projects", "ShareNavigationProject", func(t *testing.T, _ favoriteLockWrite) pgx.Tx {
+		{"its project after its workspace", "projects", "ShareProjects", func(t *testing.T, _ favoriteLockWrite) pgx.Tx {
 			return holding(t, w.pool, "SELECT 1 FROM projects WHERE id = $1 FOR NO KEY UPDATE", w.web)
 		}, []favoriteLockWrite{
 			create("Web in her folder", in("project", w.web, fB)).holding(rows(acme), rows(favoriteRow(fB))),

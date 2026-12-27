@@ -12,8 +12,9 @@ import (
 )
 
 type issueListHTTP struct {
-	Total int64 `json:"total"`
-	Data  []struct {
+	Total     int64  `json:"total"`
+	ListTotal *int64 `json:"list_total"`
+	Data      []struct {
 		ID              uuid.UUID
 		ParentID        *uuid.UUID  `json:"parent_id"`
 		SubIssuesCount  int         `json:"sub_issues_count"`
@@ -78,7 +79,12 @@ func checkListEnvelope(t *testing.T, answer string, grouped, lanes bool) issueLi
 	var page issueListHTTP
 	decodeAnswer(t, answer, &page)
 	if !grouped {
-		obj := listKeys(t, []byte(answer), "total", "data", "next_cursor")
+		keys := []string{"total", "data", "next_cursor"}
+		if page.ListTotal != nil {
+			// a group's or a cell's page (checkListPages)
+			keys = append(keys, "list_total")
+		}
+		obj := listKeys(t, []byte(answer), keys...)
 		checkListRows(t, obj)
 		return page
 	}
@@ -183,7 +189,7 @@ func TestIssueListQueryBoundary(t *testing.T) {
 	for _, tt := range []struct {
 		query, field, code string
 		status             int
-	}{{"state_id=bad", "state_id", "not_allowed", 422}, {"start_date=2026-02-30", "start_date", "not_allowed", 422}, {"cycle_id=x", "cycle_id", "not_allowed", 422}, {"group_by=project_id", "group_by", "not_allowed", 422}, {"order_by=unknown_count", "order_by", "not_allowed", 422}, {"limit=x", "limit", "invalid_format", 422}, {"limit=101", "limit", "out_of_range", 422}, {"cursor=bad", "cursor", "invalid_format", 400}} {
+	}{{"state_id=bad", "state_id", "not_allowed", 422}, {"start_date=2026-02-30", "start_date[0]", "invalid_format", 422}, {"cycle_id=x", "cycle_id", "not_allowed", 422}, {"group_by=project_id", "group_by", "not_allowed", 422}, {"order_by=unknown_count", "order_by", "not_allowed", 422}, {"limit=x", "limit", "invalid_format", 422}, {"limit=101", "limit", "out_of_range", 422}, {"cursor=bad", "cursor", "invalid_format", 400}} {
 		check(path+"?"+tt.query, w.tokens["alice"], tt.status, tt.field, tt.code)
 	}
 	check(path, "", 401, "", "")

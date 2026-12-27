@@ -13,7 +13,6 @@ import (
 	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -25,7 +24,7 @@ type collaborationSnapshotRows struct {
 	inspect func(context.Context)
 }
 
-func (s collaborationSnapshotRows) Comments(ctx context.Context, id uuid.UUID, c *domain.CommentCursor, n int) ([]domain.Comment, error) {
+func (s collaborationSnapshotRows) Comments(ctx context.Context, id uuid.UUID, c *domain.RowCursor, n int) ([]domain.Comment, error) {
 	s.inspect(ctx)
 	return s.Store.Comments(ctx, id, c, n)
 }
@@ -33,7 +32,7 @@ func (s collaborationSnapshotRows) CommentReactions(ctx context.Context, ids []u
 	s.inspect(ctx)
 	return s.Store.CommentReactions(ctx, ids)
 }
-func (s collaborationSnapshotRows) DescriptionVersions(ctx context.Context, id uuid.UUID, c *domain.DescriptionVersionCursor, n int) ([]domain.DescriptionVersion, error) {
+func (s collaborationSnapshotRows) DescriptionVersions(ctx context.Context, id uuid.UUID, c *domain.RowCursor, n int) ([]domain.DescriptionVersion, error) {
 	s.inspect(ctx)
 	return s.Store.DescriptionVersions(ctx, id, c, n)
 }
@@ -66,8 +65,8 @@ func TestCollaborationSnapshot(t *testing.T) {
 					invalidSnapshots = append(invalidSnapshots, fmt.Sprintf("read %d: %s/%s: %v", checks, ro, isolation, err))
 				}
 			}
-			projects := activitySnapshotProjects{issueProjects: issueProjects{projects: project.Provide(w.pool, nil).IssueProjects}, inspect: inspect}
-			plainLocks := issueapp.NewLocks(projects, store, authorizerOn(w.pool), versionReadOnly{}, versionReadOnly{}, attachmentCounterOn(w.pool), clock.System{})
+			projects := activitySnapshotProjects{issueProjects: newIssueProjects(project.Provide(w.pool, nil)), inspect: inspect}
+			plainLocks := issueapp.NewLocks(projects, store, authorizerOn(w.pool), versionReadOnly{}, versionReadOnly{})
 			readTx := postgres.NewTxManager(w.pool, 2*time.Second, postgres.ReadOnlySnapshot())
 			rows := collaborationSnapshotRows{Store: store, inspect: inspect}
 			execute := func(locks issueapp.Locks) (any, error) {
@@ -123,7 +122,7 @@ func TestCollaborationSnapshot(t *testing.T) {
 					t.Fatal(err)
 				}
 			}}
-			locks := issueapp.NewLocks(projects, wrapped, authorizerOn(w.pool), versionReadOnly{}, versionReadOnly{}, attachmentCounterOn(w.pool), clock.System{})
+			locks := issueapp.NewLocks(projects, wrapped, authorizerOn(w.pool), versionReadOnly{}, versionReadOnly{})
 			during, err := execute(locks)
 			expectedChecks := 2
 			if kind == "comments" || kind == "activities" {

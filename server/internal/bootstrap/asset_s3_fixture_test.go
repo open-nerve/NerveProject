@@ -49,7 +49,7 @@ func buildAssetS3App(t *testing.T, cfg config.Config, requests *requestQueries, 
 		}
 		return components, err
 	}
-	a, err := newAppWithFactories(t.Context(), cfg, slog.New(slog.DiscardHandler), migrations.FS(), testWebUI, appFactories{pool: requests.pool, assets: factory})
+	a, err := newAppWith(t.Context(), cfg, slog.New(slog.DiscardHandler), migrations.FS(), testWebUI, appFactories{pool: requests.pool, assets: factory})
 	if err != nil {
 		t.Fatal(err)
 	}

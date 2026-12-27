@@ -11,14 +11,23 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
-type Purger interface {
+// purger purges a module's rows a page at a time: purge.Purger, and asset's
+// by its own protocol (assetPurge).
+type purger interface {
 	Page(context.Context, time.Time, int, purge.Cursor) (purge.Progress, error)
 }
+
+// purgeModule is a module of the purge, by the name its cursor keeps.
 type purgeModule struct {
 	name string
-	rows Purger
+	rows purger
 }
+
 type purgeClock interface{ Now() time.Time }
+
+// purgeCursor is where a cycle of the purge stands: the module, the table and
+// the last id it looked at there, and the cycle's one cutoff. It is kept in
+// the job's row between its runs, and Version tells its form.
 type purgeCursor struct {
 	Version int       `json:"version"`
 	Module  string    `json:"module"`
@@ -26,6 +35,8 @@ type purgeCursor struct {
 	After   uuid.UUID `json:"after"`
 	Cutoff  time.Time `json:"cutoff"`
 }
+
+// purgeResult is what a run did, and where the next goes on.
 type purgeResult struct {
 	Cursor   purgeCursor `json:"cursor"`
 	Scanned  int         `json:"scanned"`
@@ -33,6 +44,9 @@ type purgeResult struct {
 	Blocked  int         `json:"blocked"`
 	Complete bool        `json:"complete"`
 }
+
+// purgeDeleted is the 60-day purge: the rows deleted longer than after ago,
+// module by module in their order, batch rows a page and budget a run.
 type purgeDeleted struct {
 	modules    []purgeModule
 	clock      purgeClock

@@ -28,7 +28,7 @@ func TestIssueDeleteSubscriberRegistration(t *testing.T) {
 		t.Fatal(err)
 	}
 	subs := issue.Subscribers(issue.Provide(pool, nil), jobInserter{client: client})
-	index := slices.IndexFunc(subs, func(s shared.EventSubscriber) bool { return s.Name == "delete_rows_on_deletion" })
+	index := slices.IndexFunc(subs, func(s shared.EventSubscriber) bool { return s.Name == "issue_delete_rows_on_deletion" })
 	if index < 0 || !reflect.DeepEqual(subs[index].Types, []string{"project.deleted", "workspace.deleted"}) {
 		t.Fatalf("missing deletion subscriber: %+v", subs)
 	}
@@ -161,7 +161,7 @@ func TestNewAppDeleteRowsJobRuns(t *testing.T) {
 	t.Parallel()
 	var retention time.Duration
 	w := newIssueWorldWith(t, func(cfg *config.Config) {
-		cfg.Issue.DeleteBatch = 1
+		cfg.Cleanup.DeleteBatch = 1
 		retention = cfg.Cleanup.PurgeAfter
 	})
 	item := w.newWorkItem(t)

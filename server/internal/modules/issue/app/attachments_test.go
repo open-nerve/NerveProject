@@ -24,6 +24,11 @@ func (f attachmentRowsFunc) ListAttachments(ctx context.Context, q app.Attachmen
 	return f(ctx, q)
 }
 
+// listAttachments are the lists, by the word their cursors name the host by.
+var listAttachments = map[string]func(app.ListAttachmentsDeps) *app.ListAttachments{
+	"issue": app.NewListIssueAttachments, "comment": app.NewListCommentAttachments, "draft": app.NewListDraftAttachments,
+}
+
 func TestAttachmentListsOrderingAndErrors(t *testing.T) {
 	for _, kind := range []string{"issue", "comment", "draft"} {
 		t.Run(kind, func(t *testing.T) {
@@ -55,7 +60,7 @@ func TestAttachmentListsOrderingAndErrors(t *testing.T) {
 				log.calls = append(log.calls, "assets")
 				return []app.Attachment{{ID: ids[0]}, {ID: ids[1]}}, nil
 			})
-			u := app.NewListAttachments(kind, app.ListAttachmentsDeps{Access: access, Rows: reader, ReadTx: fakeTx{log}})
+			u := listAttachments[kind](app.ListAttachmentsDeps{Access: access, Rows: reader, ReadTx: fakeTx{log}})
 			p, err := u.Execute(as(alice), webSix, &size, nil)
 			if err != nil || len(p.Data) != 1 || p.Data[0].ID != ids[0] || calls != 1 || !slices.Equal(log.calls, []string{"Begin", "owner", "assets"}) {
 				t.Fatal(p, err, log.calls)
@@ -65,7 +70,7 @@ func TestAttachmentListsOrderingAndErrors(t *testing.T) {
 				t.Fatal(after, err)
 			}
 			missing := errors.New("hidden owner")
-			refused := app.NewListAttachments(kind, app.ListAttachmentsDeps{Access: attachmentAccessFunc(func(context.Context, shared.Actor, app.AssetRequest) (app.AssetHost, error) {
+			refused := listAttachments[kind](app.ListAttachmentsDeps{Access: attachmentAccessFunc(func(context.Context, shared.Actor, app.AssetRequest) (app.AssetHost, error) {
 				return app.AssetHost{}, missing
 			}), Rows: reader, ReadTx: fakeTx{log}})
 			if _, err := refused.Execute(as(alice), webSix, nil, nil); !errors.Is(err, missing) || calls != 1 {
@@ -87,7 +92,7 @@ func TestAttachmentListsOrderingAndErrors(t *testing.T) {
 						return []app.Attachment{{}}, nil
 					}
 				})
-				u := app.NewListAttachments(kind, app.ListAttachmentsDeps{Access: access, Rows: failing, ReadTx: fakeTx{log}})
+				u := listAttachments[kind](app.ListAttachmentsDeps{Access: access, Rows: failing, ReadTx: fakeTx{log}})
 				if p, err := u.Execute(as(alice), webSix, &size, nil); err == nil || len(p.Data) != 0 || (mode == "database" && !errors.Is(err, fault)) {
 					t.Fatal(mode, p, err)
 				}

@@ -46,7 +46,7 @@ func (u *ImageBinder) ApplyImageBindings(ctx context.Context, request ImageBindi
 		if change.CurrentID != nil {
 			old := rows[*change.CurrentID]
 			if old.DeletedAt == nil {
-				markDeleted(&old, DeletionStamp{At: at, By: &request.Host.ApplicantID})
+				old.MarkDeleted(domain.DeletionStamp{At: at, By: &request.Host.ApplicantID})
 				if _, err := u.d.Writer.SaveAsset(ctx, old); err != nil {
 					return err
 				}

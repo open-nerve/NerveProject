@@ -17,7 +17,7 @@ var adminLookups = map[string]func(f *adminFixture, email string) error{
 		return err
 	},
 	"deactivate": func(f *adminFixture, email string) error {
-		_, err := f.deactivate(&fakeMemberships{log: f.log}).ExecuteByEmail(context.Background(), email)
+		_, err := f.deactivate(&fakeMemberships{log: f.log}).Execute(context.Background(), email)
 		return err
 	},
 	"reset-password": func(f *adminFixture, email string) error {

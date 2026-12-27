@@ -21,11 +21,13 @@ type ImageBindings interface {
 	ApplyImageBindings(context.Context, LogoImageChange, time.Time) error
 }
 
+// WorkspaceImageReference is a workspace and the logo it names, nil for none.
 type WorkspaceImageReference struct {
 	WorkspaceID uuid.UUID
 	LogoAssetID *uuid.UUID
 }
 
+// ImageURL is a signed image, and when its URL ends.
 type ImageURL = domain.ImageURL
 
 // ImageReader signs the logos of the workspaces referred to, those that may

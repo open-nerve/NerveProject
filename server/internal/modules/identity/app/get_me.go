@@ -8,6 +8,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// GetMeDeps are GetMe's collaborators.
 type GetMeDeps struct {
 	Users      UserReader
 	Images     ImageReader
@@ -19,6 +20,7 @@ type GetMeDeps struct {
 // GetMe reads the caller's account, its images signed: GET /api/v0/me.
 type GetMe struct{ d GetMeDeps }
 
+// NewGetMe returns the use case.
 func NewGetMe(d GetMeDeps) *GetMe { return &GetMe{d: d} }
 
 // Execute checks the caller's credential again and reads the account and its

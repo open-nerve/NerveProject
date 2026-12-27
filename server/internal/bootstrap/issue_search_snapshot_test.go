@@ -14,7 +14,7 @@ import (
 
 // Reuse the existing second-connection/channel helper; only its result shape
 // is adapted. Every actual port observes PID, RR and RO on its caller's ctx.
-func interleaveSearch(t *testing.T, w issueWorld, p *listSnapshotProbe, raw map[string][]string, writes []listSnapshotWrite) []domain.Issue {
+func interleaveSearch(t *testing.T, w issueWorld, p *listSnapshotProbe, raw map[string][]string, writes []listSnapshotWrite) []domain.IssueSummary {
 	t.Helper()
 	u := snapshotSearchUseCase(w, p)
 	page := interleaveList(t, w, p, "walt", func(ctx context.Context) (issueapp.IssueListPage, error) {

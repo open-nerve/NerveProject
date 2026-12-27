@@ -132,7 +132,7 @@ type visitCompetitor struct {
 //   - The deletion of a work item of Web, and of the parent of one, which
 //     takes its child with it: bob's recording of the work item, waiting
 //     for Web's row, which the deletion locks FOR NO KEY UPDATE
-//     (LockIssueProject) for its whole transaction; its cascade deletes
+//     (LockProjects) for its whole transaction; its cascade deletes
 //     the visit, the child's in its own issue.deleted.
 //   - The deletion of a project of acme, bob's member: his recording of
 //     the project, waiting for its row (LockProject); the deletion's job
@@ -170,26 +170,26 @@ func visitCompetitors(w visitRaceWorld) []visitCompetitor {
 	target, project, held := func(r visitRace) uuid.UUID { return r.target }, func(r visitRace) uuid.UUID { return r.project },
 		func(r visitRace) uuid.UUID { return r.held }
 	return []visitCompetitor{
-		{name: "a work item's deletion", recorder: "bob", kind: "issue", table: "projects", waits: "ShareNavigationProject",
+		{name: "a work item's deletion", recorder: "bob", kind: "issue", table: "projects", waits: "ShareProjects",
 			answers: http.StatusNoContent, fate: forgottenWithIt, stamp: itemDeleted, left: left("entity_identifier", target),
 			make: func(t *testing.T, n int) visitRace {
 				item := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Deleted %d"}`, n))
 				return visitRace{target: item, project: w.web, held: w.web, free: []lockedRow{row("issues", item)},
-					competitor: alices(http.MethodDelete, "/api/v0/issues/"+item.String(), "LockIssueProject")}
+					competitor: alices(http.MethodDelete, "/api/v0/issues/"+item.String(), "LockProjects")}
 			}},
-		{name: "its parent's deletion", recorder: "bob", kind: "issue", table: "projects", waits: "ShareNavigationProject",
+		{name: "its parent's deletion", recorder: "bob", kind: "issue", table: "projects", waits: "ShareProjects",
 			answers: http.StatusNoContent, fate: forgottenWithIt, stamp: itemDeleted, left: left("entity_identifier", target),
 			make: func(t *testing.T, n int) visitRace {
 				parent := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Parent %d"}`, n))
 				child := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Child %d","parent_id":%q}`, n, parent))
 				return visitRace{target: child, project: w.web, held: w.web, free: []lockedRow{row("issues", parent), row("issues", child)},
-					competitor: alices(http.MethodDelete, "/api/v0/issues/"+parent.String(), "LockIssueProject")}
+					competitor: alices(http.MethodDelete, "/api/v0/issues/"+parent.String(), "LockProjects")}
 			}},
-		{name: "a project's deletion", recorder: "bob", kind: "project", table: "projects", waits: "ShareNavigationProject",
+		{name: "a project's deletion", recorder: "bob", kind: "project", table: "projects", waits: "ShareProjects",
 			answers: http.StatusNoContent, fate: forgottenByItsJob, stamp: projectDeleted, left: left("project_id", project),
 			make: func(t *testing.T, n int) visitRace {
 				p := bobs(t, fmt.Sprintf("Deleted %d", n), fmt.Sprintf("DEL%d", n))
-				return visitRace{target: p, project: p, held: p, competitor: alices(http.MethodDelete, "/api/v0/projects/"+p.String(), "LockProject")}
+				return visitRace{target: p, project: p, held: p, competitor: alices(http.MethodDelete, "/api/v0/projects/"+p.String(), "LockProjects")}
 			}},
 		{name: "a workspace's deletion", recorder: "alice", kind: "issue", table: "workspaces", waits: "ShareDirectoryWorkspaceByID",
 			answers: http.StatusNoContent, fate: forgottenByItsJob, left: left("workspace_id", held),
@@ -209,19 +209,19 @@ func visitCompetitors(w visitRaceWorld) []visitCompetitor {
 				return visitRace{target: item, project: gone, held: doomed.ID, free: []lockedRow{row("projects", gone), row("issues", item)},
 					competitor: alices(http.MethodDelete, "/api/v0/workspaces/"+slug, "LockWorkspaceBySlug")}
 			}},
-		{name: "a member's removal", recorder: "bob", kind: "project", table: "projects", waits: "ShareNavigationProject",
+		{name: "a member's removal", recorder: "bob", kind: "project", table: "projects", waits: "ShareProjects",
 			answers: http.StatusNoContent, fate: keptUnlisted,
 			make: func(t *testing.T, n int) visitRace {
 				p := bobs(t, fmt.Sprintf("Left %d", n), fmt.Sprintf("LFT%d", n))
 				membership := projectMemberships(t, w.pool, w.ids["bob"], p)[0]
 				return visitRace{target: p, project: p, held: p,
-					competitor: alices(http.MethodDelete, "/api/v0/project-members/"+membership.String(), "LockProject")}
+					competitor: alices(http.MethodDelete, "/api/v0/project-members/"+membership.String(), "LockProjects")}
 			}},
-		{name: "a project's archive", recorder: "bob", kind: "project", table: "projects", waits: "ShareNavigationProject",
+		{name: "a project's archive", recorder: "bob", kind: "project", table: "projects", waits: "ShareProjects",
 			answers: http.StatusOK, fate: keptListed,
 			make: func(t *testing.T, n int) visitRace {
 				p := bobs(t, fmt.Sprintf("Archived %d", n), fmt.Sprintf("ARC%d", n))
-				return visitRace{target: p, project: p, held: p, competitor: alices(http.MethodPost, "/api/v0/projects/"+p.String()+"/archive", "LockProject")}
+				return visitRace{target: p, project: p, held: p, competitor: alices(http.MethodPost, "/api/v0/projects/"+p.String()+"/archive", "LockProjects")}
 			}},
 	}
 }

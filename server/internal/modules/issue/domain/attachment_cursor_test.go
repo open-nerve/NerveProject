@@ -36,16 +36,16 @@ func TestAttachmentCursor(t *testing.T) {
 				strings.Replace(raw, id.String(), after.String(), 1), raw + "{}",
 			} {
 				_, err := DecodeAttachmentCursor(encode(bad), kind, id)
-				assertCollaborationCursorError(t, err)
+				assertRowCursorError(t, err)
 			}
 			for _, bad := range []string{"", "!", got + "=", got + "\n"} {
 				_, err := DecodeAttachmentCursor(bad, kind, id)
-				assertCollaborationCursorError(t, err)
+				assertRowCursorError(t, err)
 			}
 			_, err = DecodeAttachmentCursor(got, "other", id)
-			assertCollaborationCursorError(t, err)
+			assertRowCursorError(t, err)
 			_, err = DecodeAttachmentCursor(got, kind, after)
-			assertCollaborationCursorError(t, err)
+			assertRowCursorError(t, err)
 		})
 	}
 	for _, q := range []struct {

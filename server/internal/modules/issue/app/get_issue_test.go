@@ -18,26 +18,26 @@ import (
 // alice, who reads it, is neither.
 func newGet() (*app.GetIssue, *world, uuid.UUID) {
 	_, w := newCreate()
-	w.locks = app.NewLocks(w.project, w.issues, w.auth, fakeGate{log: w.log}, fakeTx{log: w.log}, noIssueAttachments{}, fixedAt(clockNow))
+	w.locks = app.NewLocks(w.project, w.issues, w.auth, fakeGate{log: w.log}, fakeTx{log: w.log})
 	id := uuid.NewV7()
 	w.issues.issue = &app.IssueRow{ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Fix", StateID: backlog.ID,
 		Priority: domain.PriorityHigh, SortOrder: 65535, By: carol, At: clockNow}
 	w.issues.assignees, w.issues.labels = []uuid.UUID{bob}, []uuid.UUID{bug}
-	return app.NewGetIssue(w.locks, fakeTx{log: w.log}), w, id
+	return app.NewGetIssue(w.locks, w.answers, fakeTx{log: w.log}), w, id
 }
 
 // readIssue is newGet's work item id as a read answers it.
 func readIssue(id uuid.UUID) domain.Issue {
-	return domain.Issue{ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Fix", StateID: backlog.ID, Priority: domain.PriorityHigh,
+	return domain.Issue{IssueSummary: domain.IssueSummary{ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Fix", StateID: backlog.ID, Priority: domain.PriorityHigh,
 		SortOrder: 65535, AssigneeIDs: []uuid.UUID{bob}, LabelIDs: []uuid.UUID{bug}, CreatedByID: &carol, UpdatedByID: &carol, CreatedAt: clockNow,
-		UpdatedAt: clockNow}
+		UpdatedAt: clockNow}}
 }
 
 // A read, in one read-only snapshot, without a lock and outside the write
 // gate (M4 design 3.5, 11.11): the work item, then the decision on
 // issue.read in its project, of its workspace, then the count of its
 // sub-items; the answer is the work item as read, with the number of its
-// sub-items alice sees, every one (Locks.seen).
+// sub-items alice sees, every one (Answers.seen).
 func TestGetIssueReadsTheWorkItem(t *testing.T) {
 	uc, w, id := newGet()
 	w.issues.counts = map[uuid.UUID]app.SubIssueCount{id: {All: 2, Own: 1}}

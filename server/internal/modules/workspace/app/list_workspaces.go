@@ -7,6 +7,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// ListWorkspacesDeps are ListWorkspaces's collaborators.
 type ListWorkspacesDeps struct {
 	Workspaces WorkspaceLister
 	Caller     CallerCheck
@@ -19,6 +20,7 @@ type ListWorkspacesDeps struct {
 // name, then id, their logos signed: GET /api/v0/workspaces.
 type ListWorkspaces struct{ d ListWorkspacesDeps }
 
+// NewListWorkspaces returns the use case.
 func NewListWorkspaces(d ListWorkspacesDeps) *ListWorkspaces { return &ListWorkspaces{d: d} }
 
 // Execute checks the caller's credential again and reads the workspaces and

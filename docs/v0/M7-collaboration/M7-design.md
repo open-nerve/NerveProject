@@ -250,7 +250,7 @@ M7 让五件协作功能经真实接口工作：站内通知（关注工作项�
 
 ## 8. 运行与观察
 
-- 新任务：`notification.fanout`（请求触发，`default` 队列）、`notification.delete_rows`、`navigation.delete_rows`；登记 `EnqueuedKinds` 并各有 worker、各自显式 `Timeout`（River 默认 1 分钟不作依据）。不加周期任务（暂缓按读时算）。
+- 新任务：`notification.fanout`（请求触发，`default` 队列）、`notification.delete_rows`、`navigation.delete_rows`；各有 worker、各自显式 `Timeout`（River 默认 1 分钟不作依据）。不加周期任务（暂缓按读时算）。
 - 分发任务与链接抓取、分批删除共用 `default` 的 10 个 worker；不加新队列（加队列是平台改动）。每次写多一个 `InsertTx`，在项目锁与写闸门之内：P1b 测量 M4 的写入基准与自动归档一轮在前后的差异，写进阶段记录。
 - 保留期：通知不设（§3.4），最近访问有 20 条上限，收藏与视图随人的操作；M8 观察通知表的增长与分发耗时。
 

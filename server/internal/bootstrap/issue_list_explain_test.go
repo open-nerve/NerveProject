@@ -36,7 +36,7 @@ func listStatementName(sql string) string {
 }
 func listStatementClass(name string) string {
 	switch name {
-	case "FlatIssues", "GroupIssues", "SubgroupIssues":
+	case "ListIssues":
 		return "list"
 	case "IssueListStates", "IssueListLabels", "ListAssigneeIDs", "PublicProfiles", "CycleNames", "ModuleNames":
 		return "directories"

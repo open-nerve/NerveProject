@@ -16,10 +16,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
-	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
-	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
@@ -29,11 +25,11 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// testEnqueueing is the app's enqueueing of the deliveries under testConfig, as app_ports.go gives it: on, on the
+// testScheduling is the app's scheduling of the deliveries under testConfig, as app_ports.go gives it: on, on the
 // runtime clock.
-func testEnqueueing(t *testing.T) webhook.Enqueueing {
+func testScheduling(t *testing.T) webhook.Scheduling {
 	t.Helper()
-	return webhook.Enqueueing{Enabled: testConfig(t, "", false).Webhook.DeliveryEnabled, RuntimeNow: time.Now}
+	return webhook.Scheduling{Enabled: testConfig(t, "", false).Webhook.DeliveryEnabled, RuntimeNow: time.Now}
 }
 
 // pendingRows are the webhook hook's pending rows as webhook_deliveries holds them, every column, by id: each decoded
@@ -94,15 +90,14 @@ func chainOf(ctx context.Context, w issueWorld, hook uuid.UUID) (string, error) 
 }
 
 // appPublisher is the app's dispatcher over the world's pool, its subscribers as newApp registers them
-// (eventSubscribers, testEnqueueing), followed by after.
+// (eventSubscribers, testScheduling), followed by after.
 func appPublisher(t *testing.T, w issueWorld, after ...shared.EventSubscriber) shared.EventBatchPublisher {
 	t.Helper()
 	client, err := jobs.NewInserter(w.pool)
 	if err != nil {
 		t.Fatal(err)
 	}
-	subscribers := eventSubscribers(issue.Provide(w.pool, protectedAssetReferences()), asset.Provide(w.pool), notification.Provide(w.pool),
-		navigation.Provide(w.pool), webhook.Provide(w.pool), jobInserter{client: client}, testEnqueueing(t))
+	subscribers := eventSubscribers(provide(w.pool, testScheduling(t)), jobInserter{client: client})
 	d, err := newDispatcher(eventTypes(), append(subscribers, after...))
 	if err != nil {
 		t.Fatal(err)

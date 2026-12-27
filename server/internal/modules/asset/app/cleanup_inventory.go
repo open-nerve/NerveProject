@@ -106,13 +106,8 @@ func (u *Cleanup) inventoryReferences(ctx context.Context, ids []uuid.UUID) (map
 		return nil, err
 	}
 	for _, a := range rows {
-		for _, record := range []*domain.ObjectRecord{a.Metadata.Staging, a.Metadata.Final} {
-			if record != nil {
-				references[record.Key] = true
-			}
-		}
-		for _, candidate := range a.Metadata.Candidates {
-			references[candidate.Key] = true
+		for _, key := range a.Metadata.Keys() {
+			references[key] = true
 		}
 	}
 	return references, nil

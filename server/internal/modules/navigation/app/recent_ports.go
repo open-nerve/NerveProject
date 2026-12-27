@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // RecentVisitReader reads one's recent visits without a lock, in the
@@ -89,5 +90,5 @@ type IssueSummary struct {
 // neither.
 type Issues interface {
 	IssuePlaces(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]IssuePlace, error)
-	IssueSummaries(ctx context.Context, reader uuid.UUID, grants []ProjectGrant, ids []uuid.UUID) (map[uuid.UUID]IssueSummary, error)
+	IssueSummaries(ctx context.Context, reader uuid.UUID, grants []shared.ProjectGrant, ids []uuid.UUID) (map[uuid.UUID]IssueSummary, error)
 }

@@ -39,7 +39,7 @@ func (f *fakeMemberList) Execute(ctx context.Context, slug string, id uuid.UUID,
 var memberListPath = "/api/v0/workspaces/acme/members/" + webID.String() + "/issues"
 
 func TestMemberIssueListEnvelope(t *testing.T) {
-	row := []domain.Issue{webSeven, webEight}
+	row := []domain.IssueSummary{webSeven.IssueSummary, webEight.IssueSummary}
 	for _, tt := range []struct {
 		name, query string
 		page        app.IssueListPage
@@ -47,7 +47,7 @@ func TestMemberIssueListEnvelope(t *testing.T) {
 	}{
 		{"flat empty", "", app.IssueListPage{}, `{"total":0,"data":[],"next_cursor":null}`},
 		{"flat rows", "", app.IssueListPage{Total: 2, Data: row, NextCursor: "next"}, `{"total":2,"data":[` + webSevenJSON + `,` + webEightJSON + `],"next_cursor":"next"}`},
-		{"groups empty", "?group_by=priority", app.IssueListPage{}, `{"total":0,"groups":[]}`},
+		{"groups empty", "?group_by=priority", app.IssueListPage{Groups: []app.IssueListGroup{}}, `{"total":0,"groups":[]}`},
 		{"groups", "?group_by=priority", app.IssueListPage{Total: 2, Groups: []app.IssueListGroup{{Key: "high", Total: 2, Data: row}}}, `{"total":2,"groups":[{"key":"high","total":2,"data":[` + webSevenJSON + `,` + webEightJSON + `],"next_cursor":null}]}`},
 		{"group continuation", "?group_by=priority&group_key=high", app.IssueListPage{}, `{"total":0,"data":[],"next_cursor":null}`},
 	} {
@@ -88,7 +88,7 @@ func TestMemberIssueListQueryBoundary(t *testing.T) {
 		query, field, code string
 		status             int
 	}{
-		{"project_id=wrong", "project_id", "not_allowed", 422}, {"start_date=2026-02-30", "start_date", "not_allowed", 422}, {"group_by=assignee_id", "group_by", "not_allowed", 422}, {"order_by=unknown_count", "order_by", "not_allowed", 422}, {"limit=no", "limit", "invalid_format", 422}, {"limit=0", "limit", "out_of_range", 422}, {"limit=101", "limit", "out_of_range", 422}, {"cursor=bad", "cursor", "invalid_format", 400},
+		{"project_id=wrong", "project_id", "not_allowed", 422}, {"start_date=2026-02-30", "start_date[0]", "invalid_format", 422}, {"group_by=assignee_id", "group_by", "not_allowed", 422}, {"order_by=unknown_count", "order_by", "not_allowed", 422}, {"limit=no", "limit", "invalid_format", 422}, {"limit=0", "limit", "out_of_range", 422}, {"limit=101", "limit", "out_of_range", 422}, {"cursor=bad", "cursor", "invalid_format", 400},
 		{"group_key=high", "group_key", "not_allowed", 422},
 	} {
 		t.Run(tt.query, func(t *testing.T) {

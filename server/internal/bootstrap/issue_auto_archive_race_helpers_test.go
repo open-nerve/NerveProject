@@ -61,14 +61,14 @@ func archiveJobTx(w issueWorld) shared.TxManager {
 func archiveRaceJobOn(w issueWorld, tx shared.TxManager, c issueapp.Clock, e shared.EventBatchPublisher, scanned, locked *gate) *issueapp.AutoArchive {
 	p := project.Provide(w.pool, nil)
 	var policies issueapp.ArchivePolicies = p.ArchivePolicies
-	var states issueapp.StateCatalog = issueProjects{projects: p.IssueProjects}
+	var states issueapp.StateCatalog = newIssueProjects(p)
 	if scanned != nil {
 		policies = archiveHeldPolicies{policies, scanned}
 	}
 	if locked != nil {
 		states = archiveHeldStates{states, locked}
 	}
-	return issueapp.NewAutoArchive(issueapp.AutoArchiveDeps{Policies: policies, Projects: issueProjects{projects: p.IssueProjects}, States: states, Planning: archivePlanning(w), Issues: issuepostgres.New(w.pool), Tx: tx, Clock: c, Events: e})
+	return issueapp.NewAutoArchive(issueapp.AutoArchiveDeps{Policies: policies, Projects: newIssueProjects(p), States: states, Planning: archivePlanning(w), Issues: issuepostgres.New(w.pool), Tx: tx, Clock: c, Events: e})
 }
 
 // Even broken lock mutants may publish from overlapping goroutines. Serialize

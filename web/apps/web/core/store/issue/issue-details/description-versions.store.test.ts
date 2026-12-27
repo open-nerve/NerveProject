@@ -71,6 +71,13 @@ it.each([5, 15, 20] as const)("only effective project members/admins may read ve
     expect(await sent.promise).toMatchObject({ description_html: "" });
   }
 });
+it("goes by the role in the project alone, whatever the one in the workspace", async () => {
+  await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: 5 }]);
+  await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: 15 }]);
+  expect(store().canRead("ws", "A")).toBe(true);
+  await loaded();
+  expect(store().getVersions("x")).toEqual([row]);
+});
 it("workspace admin has effective project admin access", async () => {
   await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: 20 }]);
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: 5 }]);

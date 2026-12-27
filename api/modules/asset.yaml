@@ -16,7 +16,7 @@ paths:
       tags: [asset]
       summary: List the files prepared for a draft
       description: >-
-        The files the caller prepared for one of his own drafts that the draft
+        The files the caller prepared for one of their own drafts that the draft
         does not use yet: attachments not confirmed, and description images,
         confirmed or not. By id, ascending, a page at a time; read from the
         first page again to see one prepared meanwhile. A draft that does not
@@ -44,11 +44,11 @@ paths:
       description: >-
         The first of three steps: prepare the file here, send its bytes with the
         request the answer gives (Upload), and confirm them with completeAsset.
-        A caller prepares a file for what he may change: a work item, as
-        updateIssue decides; a comment of his own; a new comment, where he may
-        write one (createIssueComment); a draft of his own; his account; a
-        workspace's logo, as updateWorkspace decides; a project's cover, as
-        updateProject or createProject does. What he does not see answers
+        A caller prepares a file for what they may change: a work item, as
+        updateIssue decides; a comment of their own; a new comment, where they
+        may write one (createIssueComment); a draft of their own; their account;
+        a workspace's logo, as updateWorkspace decides; a project's cover, as
+        updateProject or createProject does. What they do not see answers
         asset.not_found. An archived project refuses it (project.archived), and
         so does an archived work item (issue.archived). For a work item still in
         its project's intake, only the project's admins and the one who
@@ -176,12 +176,12 @@ paths:
       summary: Copy a file
       description: >-
         Makes a new file of the bytes of one the caller may read (getAsset), for
-        a purpose and a scope he may prepare a file for (createAsset). It needs
-        no upload: the new file is uploaded, and attached or waiting to be used
-        as after completeAsset. The source is looked at first; one not confirmed
-        answers asset.not_uploaded. Every request makes a new file: one sent
-        again because its answer was lost makes a second. An archived project
-        refuses it (project.archived), and so does an archived work item
+        a purpose and a scope they may prepare a file for (createAsset). It
+        needs no upload: the new file is uploaded, and attached or waiting to be
+        used as after completeAsset. The source is looked at first; one not
+        confirmed answers asset.not_uploaded. Every request makes a new file:
+        one sent again because its answer was lost makes a second. An archived
+        project refuses it (project.archived), and so does an archived work item
         (issue.archived). For a work item still in its project's intake, only
         the project's admins and the one who submitted it may copy one to it
         (forbidden), while the project's intake is turned on

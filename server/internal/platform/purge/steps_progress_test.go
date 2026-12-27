@@ -1,0 +1,106 @@
+package purge
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+type protectedProbe struct {
+	candidates []uuid.UUID
+	remove     func(context.Context, []uuid.UUID) ([]uuid.UUID, error)
+	calls      int
+}
+
+func (q *protectedProbe) Candidates(context.Context, candidateParams) ([]uuid.UUID, error) {
+	return q.candidates, nil
+}
+func (q *protectedProbe) Delete(ctx context.Context, p deleteParams) ([]uuid.UUID, error) {
+	q.calls++
+	return q.remove(ctx, p.Ids)
+}
+
+// page is one page of the probe's step after after.
+func (q *protectedProbe) page(ctx context.Context, after uuid.UUID, limit int) (Page, error) {
+	return Protected("probe", q.Candidates, q.Delete, protectedRefs()).Delete(ctx, Batch{Cutoff: time.Now(), After: after, Limit: limit})
+}
+
+func TestProtectedPurgeKeepsCommittedProgressOnError(t *testing.T) {
+	for _, failure := range []error{&pgconn.PgError{Code: "23503", SchemaName: "public", TableName: "unrelated", ConstraintName: "unknown"}, &pgconn.PgError{Code: "23001"}, &pgconn.PgError{Code: "40P01"}, context.Canceled} {
+		q := &protectedProbe{candidates: []uuid.UUID{protectedID(1), protectedID(2), protectedID(3)}}
+		q.remove = func(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+			if len(ids) > 1 {
+				return nil, protectedError()
+			}
+			if ids[0] == protectedID(1) {
+				return ids, nil
+			}
+			if ids[0] != protectedID(2) {
+				t.Fatal("continued after unknown error")
+			}
+			return nil, failure
+		}
+		got, err := q.page(t.Context(), uuid.Nil(), 3)
+		want := Page{Scanned: 1, Deleted: 1, After: protectedID(1)}
+		if got != want || !errors.Is(err, failure) || q.calls != 3 {
+			t.Fatalf("partial=%+v %v calls=%d", got, err, q.calls)
+		}
+	}
+}
+
+func TestProtectedPurgeDoesNotFallbackForUnknownFailure(t *testing.T) {
+	lost := &pgconn.PgError{Code: "23503", SchemaName: "public", TableName: "probe_asset", ConstraintName: "unknown"}
+	q := &protectedProbe{candidates: []uuid.UUID{protectedID(3)}, remove: func(context.Context, []uuid.UUID) ([]uuid.UUID, error) { return nil, lost }}
+	got, err := q.page(t.Context(), protectedID(2), 3)
+	if got != (Page{After: protectedID(2)}) || err != lost || q.calls != 1 {
+		t.Fatalf("unknown=%+v %v calls=%d", got, err, q.calls)
+	}
+}
+
+func TestProtectedPurgeCountsMissingCandidateAsScanned(t *testing.T) {
+	q := &protectedProbe{candidates: []uuid.UUID{protectedID(1), protectedID(2)}, remove: func(context.Context, []uuid.UUID) ([]uuid.UUID, error) { return nil, nil }}
+	got, err := q.page(t.Context(), uuid.Nil(), 2)
+	if err != nil || got != (Page{Scanned: 2, After: protectedID(2)}) || q.calls != 1 {
+		t.Fatalf("concurrent absence=%+v %v calls=%d", got, err, q.calls)
+	}
+}
+
+// A table's one statement gets the page's bounds, and its answer is the page;
+// when it fails nothing was committed, and the cursor stays.
+func TestRowsIsOneStatementAPage(t *testing.T) {
+	t.Parallel()
+	type params struct {
+		AfterID    uuid.UUID
+		Cutoff     *time.Time
+		BatchLimit int32
+	}
+	type answer struct {
+		Scanned int32
+		Deleted int32
+		AfterID uuid.UUID
+	}
+	lost, cutoff := errors.New("connection lost"), time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	step := Rows("probe", func(_ context.Context, p params) (answer, error) {
+		if !p.Cutoff.Equal(cutoff) || p.BatchLimit != 5 {
+			t.Errorf("a page of %+v", p)
+		}
+		if p.AfterID == protectedID(9) {
+			return answer{}, lost
+		}
+		return answer{4, 3, protectedID(8)}, nil
+	})
+	if got, err := step.Delete(t.Context(), Batch{Cutoff: cutoff, After: protectedID(1), Limit: 5}); err != nil || got != (Page{Scanned: 4, Deleted: 3, After: protectedID(8)}) {
+		t.Errorf("a page = %+v, %v", got, err)
+	}
+	if got, err := step.Delete(t.Context(), Batch{Cutoff: cutoff, After: protectedID(9), Limit: 5}); err != lost || got != (Page{After: protectedID(9)}) {
+		t.Errorf("a failed page = %+v, %v", got, err)
+	}
+	if p := New([]Step{step, Protected("other", (&protectedProbe{}).Candidates, (&protectedProbe{}).Delete, nil)}); !slices.Equal(p.ProtectedTables(), []string{"other"}) {
+		t.Errorf("protected %v, want only the step of Protected", p.ProtectedTables())
+	}
+}
