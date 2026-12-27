@@ -26,7 +26,7 @@ func (h handler) GetCyclePreferences(ctx context.Context, req gen.GetCyclePrefer
 // them); a filter key left out stays apart from an empty one.
 func (h handler) UpdateCyclePreferences(ctx context.Context, req gen.UpdateCyclePreferencesRequestObject) (gen.UpdateCyclePreferencesResponseObject, error) {
 	b := req.Body
-	in := domain.CyclePreferencesPatch{DisplayFilters: displayFiltersIn(b.DisplayFilters), DisplayProperties: displayPropertiesIn(b.DisplayProperties)}
+	in := domain.CyclePreferencesPatch{DisplayFilters: displayFiltersIn(b.DisplayFilters), DisplayProperties: (*shared.ListDisplayProperties)(b.DisplayProperties)}
 	if f := b.Filters; f != nil {
 		in.Filters = &domain.CycleFilters{ListFilters: shared.ListFilters{StateID: atoms(f.StateID), StateGroup: atoms(f.StateGroup), Priority: atoms(f.Priority),
 			LabelID: atoms(f.LabelID), AssigneeID: atoms(f.AssigneeID), CreatedByID: atoms(f.CreatedByID), MentionID: atoms(f.MentionID),
@@ -52,7 +52,7 @@ func (h handler) GetModulePreferences(ctx context.Context, req gen.GetModulePref
 // /api/v0/me/modules/{module_id}/preferences, as UpdateCyclePreferences.
 func (h handler) UpdateModulePreferences(ctx context.Context, req gen.UpdateModulePreferencesRequestObject) (gen.UpdateModulePreferencesResponseObject, error) {
 	b := req.Body
-	in := domain.ModulePreferencesPatch{DisplayFilters: displayFiltersIn(b.DisplayFilters), DisplayProperties: displayPropertiesIn(b.DisplayProperties)}
+	in := domain.ModulePreferencesPatch{DisplayFilters: displayFiltersIn(b.DisplayFilters), DisplayProperties: (*shared.ListDisplayProperties)(b.DisplayProperties)}
 	if f := b.Filters; f != nil {
 		in.Filters = &domain.ModuleFilters{ListFilters: shared.ListFilters{StateID: atoms(f.StateID), StateGroup: atoms(f.StateGroup), Priority: atoms(f.Priority),
 			LabelID: atoms(f.LabelID), AssigneeID: atoms(f.AssigneeID), CreatedByID: atoms(f.CreatedByID), MentionID: atoms(f.MentionID),
@@ -72,7 +72,7 @@ func cyclePreferences(p domain.CyclePreferences) gen.CyclePreferences {
 	return gen.CyclePreferences{Filters: gen.CycleIssueFilters{StateID: array(f.StateID), StateGroup: array(f.StateGroup), Priority: array(f.Priority),
 		LabelID: array(f.LabelID), AssigneeID: array(f.AssigneeID), CreatedByID: array(f.CreatedByID), MentionID: array(f.MentionID),
 		SubscriberID: array(f.SubscriberID), StartDate: array(f.StartDate), TargetDate: array(f.TargetDate), ModuleID: array(f.ModuleID)},
-		DisplayFilters: displayFilters(p.DisplayFilters), DisplayProperties: displayProperties(p.DisplayProperties)}
+		DisplayFilters: displayFilters(p.DisplayFilters), DisplayProperties: apigen.IssueListDisplayProperties(p.DisplayProperties)}
 }
 
 // modulePreferences is p as the API shows it, as cyclePreferences.
@@ -81,7 +81,7 @@ func modulePreferences(p domain.ModulePreferences) gen.ModulePreferences {
 	return gen.ModulePreferences{Filters: gen.ModuleIssueFilters{StateID: array(f.StateID), StateGroup: array(f.StateGroup), Priority: array(f.Priority),
 		LabelID: array(f.LabelID), AssigneeID: array(f.AssigneeID), CreatedByID: array(f.CreatedByID), MentionID: array(f.MentionID),
 		SubscriberID: array(f.SubscriberID), StartDate: array(f.StartDate), TargetDate: array(f.TargetDate), CycleID: array(f.CycleID)},
-		DisplayFilters: displayFilters(p.DisplayFilters), DisplayProperties: displayProperties(p.DisplayProperties)}
+		DisplayFilters: displayFilters(p.DisplayFilters), DisplayProperties: apigen.IssueListDisplayProperties(p.DisplayProperties)}
 }
 
 // atoms is a filter key's atoms: nil when it is left out, an empty slice
@@ -119,28 +119,10 @@ func displayFiltersIn(d *apigen.IssueListDisplayFilters) *shared.ListDisplayFilt
 		SubIssue: d.SubIssue, ShowEmptyGroups: d.ShowEmptyGroups, Calendar: shared.ListCalendar{Layout: string(d.Calendar.Layout), ShowWeekends: d.Calendar.ShowWeekends}}
 }
 
-// displayPropertiesIn is v as the use case takes it, nil when it is left
-// out.
-func displayPropertiesIn(v *apigen.IssueListDisplayProperties) *shared.ListDisplayProperties {
-	if v == nil {
-		return nil
-	}
-	return &shared.ListDisplayProperties{Assignee: v.Assignee, StartDate: v.StartDate, DueDate: v.DueDate, Labels: v.Labels, Key: v.Key,
-		Priority: v.Priority, State: v.State, SubIssueCount: v.SubIssueCount, Link: v.Link, AttachmentCount: v.AttachmentCount, CreatedOn: v.CreatedOn,
-		UpdatedOn: v.UpdatedOn, Cycle: v.Cycle, Modules: v.Modules}
-}
-
 // displayFilters is d as the API shows it: null for no grouping.
 func displayFilters(d shared.ListDisplayFilters) apigen.IssueListDisplayFilters {
 	return apigen.IssueListDisplayFilters{Layout: apigen.IssueListDisplayFiltersLayout(d.Layout),
 		GroupBy: orNull((*apigen.IssueListGroupField)(d.GroupBy)), SubGroupBy: orNull((*apigen.IssueListGroupField)(d.SubGroupBy)), OrderBy: apigen.IssueListOrder(d.OrderBy),
 		SubIssue: d.SubIssue, ShowEmptyGroups: d.ShowEmptyGroups,
 		Calendar: apigen.IssueListCalendar{Layout: apigen.IssueListCalendarLayout(d.Calendar.Layout), ShowWeekends: d.Calendar.ShowWeekends}}
-}
-
-// displayProperties is v as the API shows it.
-func displayProperties(v shared.ListDisplayProperties) apigen.IssueListDisplayProperties {
-	return apigen.IssueListDisplayProperties{Assignee: v.Assignee, StartDate: v.StartDate, DueDate: v.DueDate, Labels: v.Labels, Key: v.Key,
-		Priority: v.Priority, State: v.State, SubIssueCount: v.SubIssueCount, Link: v.Link, AttachmentCount: v.AttachmentCount, CreatedOn: v.CreatedOn,
-		UpdatedOn: v.UpdatedOn, Cycle: v.Cycle, Modules: v.Modules}
 }
