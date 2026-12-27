@@ -168,3 +168,30 @@ it.each(menus)(
     expect(document.activeElement).toBe(host);
   }
 );
+it.each(menus)(
+  "%s menu's links are the address of the work item's page, by its project's identifier",
+  async (_name, Menu) => {
+    const newTab = vi.spyOn(window, "open").mockReturnValue(null);
+    const writeText = vi.fn(async (_text: string) => {});
+    vi.stubGlobal("navigator", { ...navigator, userAgent: navigator.userAgent, clipboard: { writeText } });
+    await render(Menu);
+    const choose = async (command: string) => {
+      await act(async () => trigger().focus());
+      await press(trigger(), "Enter");
+      const items = [...opened()!.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      await act(async () => {
+        items.find((item) => item.textContent?.endsWith(command))?.click();
+        await vi.advanceTimersByTimeAsync(50);
+      });
+      if (opened()) await press(opened()!, "Escape");
+    };
+    await choose("open_in_new_tab");
+    await choose("copy_link");
+    const link = `/ws/browse/${tab.project.identifier}-${issueDetailOf("x").sequence_id}`;
+    expect(newTab.mock.calls.map(([address]) => address)).toEqual([link]);
+    // the work item's own page has the copy beside its menu
+    expect(writeText.mock.calls.flat()).toEqual(
+      Menu === WorkItemDetailQuickActions ? [] : [`${window.location.origin}${link}`]
+    );
+  }
+);
