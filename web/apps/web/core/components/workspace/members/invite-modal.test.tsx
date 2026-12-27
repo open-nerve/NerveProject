@@ -48,6 +48,40 @@ beforeEach(() => {
 });
 
 describe("SendWorkspaceInvitationModal", () => {
+  it("empties once it has gone, and never what is typed into it once it is open again", async () => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    vi.useFakeTimers();
+    const root = createRoot(document.createElement("div"));
+    const show = (isOpen: boolean) =>
+      act(async () =>
+        root.render(<SendWorkspaceInvitationModal isOpen={isOpen} onClose={page.onClose} invite={page.invite} />)
+      );
+    // the one row's address as it was rendered last
+    const address = () => shown.inputs.at(-1) as { value?: string; onChange: (event: object) => void };
+    const type = (text: string) => act(async () => address().onChange({ target: { value: text } }));
+    const cancel = () =>
+      act(async () =>
+        shown.buttons.findLast((button) => button.children === "cancel")!.onClick!({ preventDefault: () => {} })
+      );
+    await show(true);
+    await type("d");
+    await cancel();
+    expect(page.onClose).toHaveBeenCalledTimes(1);
+    await show(false);
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    await show(true);
+    await type("dave@example.com");
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(address().value).toBe("dave@example.com");
+    await cancel();
+    await show(false);
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    await show(true);
+    expect(address().value).toBe("");
+    await act(async () => root.unmount());
+    vi.useRealTimers();
+  });
+
   it("sends its rows as nerve's WorkspaceInvitationsCreate, each role a number; then closes, and says so", async () => {
     await invite("dave@example.com", "role_details.guest.title");
     expect(page.invite.mock.calls).toEqual([[{ invitations: [{ email: "dave@example.com", role: 5 }] }]]);

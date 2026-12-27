@@ -111,7 +111,7 @@ export const useWorkspaceInvitationActions = (props: TUseWorkspaceInvitationProp
     formRef,
     remove,
     onFormSubmit: handleSubmit(onSubmitForm),
-    clear: () => reset(opened()),
+    clear: reset,
     appendField,
   };
 };
