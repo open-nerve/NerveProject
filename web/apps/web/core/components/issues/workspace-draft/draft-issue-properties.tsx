@@ -28,7 +28,6 @@ import { StateDropdown } from "@/components/dropdowns/state/dropdown";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
-import { usePlatformOS } from "@/hooks/use-platform-os";
 import { IssuePropertyLabels } from "../issue-layouts/properties";
 
 /** A change of the draft, made in its turn of its queue of the payload it then holds. */
@@ -107,7 +106,6 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
   const { t } = useTranslation();
   const { getStateById } = useProjectState();
   const { getProjectById } = useProject();
-  const { isMobile } = usePlatformOS();
   const scope = usePermissionScope(workspaceSlug, undefined, draft.id, true);
   const refuse = useRefusalToast();
   const stateDetails = issue.state_id ? getStateById(issue.state_id) : undefined;
@@ -143,7 +141,6 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
             onChange={handleState}
             projectId={draft.project_id ?? undefined}
             buttonVariant="border-with-text"
-            renderByDefault={isMobile}
             showTooltip
           />
         </div>
@@ -156,7 +153,6 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
           onChange={handlePriority}
           buttonVariant="border-without-text"
           buttonClassName="border"
-          renderByDefault={isMobile}
           showTooltip
         />
       </div>
@@ -169,7 +165,6 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
           projectId={draft.project_id}
           value={issue.label_ids ?? []}
           onChange={handleLabel}
-          renderByDefault={isMobile}
           hideDropdownArrow
         />
       )}
@@ -184,7 +179,6 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
           icon={<StartDateOutline className="h-3 w-3 flex-shrink-0" />}
           buttonVariant={issue.start_date ? "border-with-text" : "border-without-text"}
           optionsClassName="z-10"
-          renderByDefault={isMobile}
           showTooltip
         />
       </div>
@@ -201,7 +195,6 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
           buttonClassName={isDue(issue.target_date ?? null, stateDetails?.group) ? "text-danger-primary" : ""}
           clearIconClassName="!text-primary"
           optionsClassName="z-10"
-          renderByDefault={isMobile}
           showTooltip
         />
       </div>
@@ -220,7 +213,6 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
             placeholder={t("assignees")}
             optionsClassName="z-10"
             tooltipContent=""
-            renderByDefault={isMobile}
           />
         </div>
       )}

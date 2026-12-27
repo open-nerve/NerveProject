@@ -9,22 +9,19 @@ import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { Logo } from "@nerve/propel/emoji-icon-picker";
 import { ProjectsOutline } from "@makeplane/propel/icons";
-import { CustomSearchSelect } from "@nerve/ui";
 import { cn, sortBySelectedFirst } from "@nerve/utils";
 // nerve imports
 import type { Project } from "@nerve/api-client";
-// hooks
-import { usePlatformOS } from "@/hooks/use-platform-os";
 // local imports
 import { DropdownButton } from "../buttons";
 import { BUTTON_VARIANTS_WITH_TEXT } from "../constants";
+import { PropertySelect, type TPropertySelectProps } from "../property-select";
 import type { TDropdownProps } from "../types";
 
-export type ProjectDropdownProps = TDropdownProps & {
-  renderCondition?: (projectId: string) => boolean;
-  invalid?: boolean;
-  describedBy?: string;
-} & (
+export type ProjectDropdownProps = TDropdownProps &
+  Pick<TPropertySelectProps, "describedBy" | "invalid"> & {
+    renderCondition?: (projectId: string) => boolean;
+  } & (
     | {
         multiple: false;
         onChange: (val: string) => void;
@@ -50,24 +47,19 @@ const renderProjectLogo = (logoProps: Project["logo_props"]) => (
 
 export const ProjectDropdownBase = observer(function ProjectDropdownBase(props: Props) {
   const { t } = useTranslation();
-  const { isMobile } = usePlatformOS();
   const {
     buttonClassName,
-    buttonContainerClassName,
     buttonVariant,
-    className = "",
-    disabled = false,
     getProjectById,
     hideIcon = false,
     multiple,
     onChange,
     placeholder = t("common.project"),
-    placement,
     projectIds,
     renderCondition,
     showTooltip = false,
-    tabIndex,
     value,
+    ...select
   } = props;
   // store hooks
   const options = projectIds?.map((projectId) => {
@@ -132,40 +124,22 @@ export const ProjectDropdownBase = observer(function ProjectDropdownBase(props: 
 
   const content = (
     <DropdownButton
-      presentation
       className={cn("group-data-open:bg-layer-transparent-active", buttonClassName)}
-      isActive={false}
       tooltipHeading={placeholder}
       tooltipContent={getDisplayName() ?? placeholder}
       showTooltip={showTooltip}
       variant={buttonVariant}
     >
-      <span className="sr-only">{placeholder}: </span>
       {!hideIcon && getProjectIcon()}
       <span className={BUTTON_VARIANTS_WITH_TEXT.includes(buttonVariant) ? "max-w-40 truncate" : "sr-only"}>
         {getDisplayName()}
       </span>
     </DropdownButton>
   );
-  const shared = {
-    invalid: props.invalid,
-    describedBy: props.describedBy,
-    options: sortedOptions,
-    disabled,
-    tabIndex,
-    customButton: content,
-    className: cn("h-full shrink", className),
-    optionsClassName: "w-48",
-    customButtonClassName: cn("group h-full max-w-full hover:bg-transparent", buttonContainerClassName),
-    placement,
-    searchPlaceholder: t("common.search.label"),
-    noResultsMessage: t("no_matching_results"),
-    loadingMessage: t("common.loading"),
-    focusSearchOnOpen: !isMobile,
-  };
+  const list = { ...select, label: placeholder, content, options: sortedOptions };
   return multiple ? (
-    <CustomSearchSelect {...shared} multiple value={value} onChange={(ids: string[]) => onChange(ids)} />
+    <PropertySelect {...list} multiple value={value} onChange={onChange} />
   ) : (
-    <CustomSearchSelect {...shared} value={value} onChange={(id: string) => onChange(id)} />
+    <PropertySelect {...list} value={value} onChange={onChange} />
   );
 });

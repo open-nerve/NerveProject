@@ -8,349 +8,171 @@ import type { ReactNode } from "react";
 import { SignalHigh } from "lucide-react";
 import { ISSUE_PRIORITIES } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
-// types
 import { PriorityIcon } from "@nerve/propel/icons";
-import { ChevronDownOutline } from "@makeplane/propel/icons";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { TIssuePriorities } from "@nerve/types";
-// ui
-import { CustomSearchSelect } from "@nerve/ui";
-// helpers
 import { cn } from "@nerve/utils";
 // hooks
 import { usePlatformOS } from "@/hooks/use-platform-os";
-// constants
+// local imports
+import { DropdownArrow, type TDropdownArrowProps } from "./buttons";
 import { BACKGROUND_BUTTON_VARIANTS, BORDER_BUTTON_VARIANTS, BUTTON_VARIANTS_WITHOUT_TEXT } from "./constants";
-// types
-import type { TDropdownProps } from "./types";
+import { PropertySelect, type TPropertySelectProps } from "./property-select";
+import type { TButtonVariants, TDropdownProps } from "./types";
 
-type Props = TDropdownProps & {
-  button?: ReactNode;
-  dropdownArrow?: boolean;
-  dropdownArrowClassName?: string;
-  highlightUrgent?: boolean;
-  onChange: (val: TIssuePriorities) => void;
-  onClose?: () => void;
-  value: TIssuePriorities | undefined | null;
-  renderByDefault?: boolean;
-};
-
-type ButtonProps = {
+type ButtonProps = TDropdownArrowProps & {
   className?: string;
-  dropdownArrow: boolean;
-  dropdownArrowClassName: string;
-  hideIcon?: boolean;
-  hideText?: boolean;
-  isActive?: boolean;
+  hideIcon: boolean;
   highlightUrgent: boolean;
   placeholder: string;
   priority: TIssuePriorities | undefined;
   showTooltip: boolean;
-  renderToolTipByDefault?: boolean;
+  variant: TButtonVariants;
 };
 
-function BorderButton(props: ButtonProps) {
+const BORDERS: Record<TIssuePriorities, string> = {
+  urgent: "border-priority-urgent px-1",
+  high: "border-priority-high",
+  medium: "border-priority-medium",
+  low: "border-priority-low",
+  none: "border-strong",
+};
+
+/** The look of the button of a variant: a border of the priority's color, a ground, or neither. */
+function lookOf(variant: TButtonVariants, priority: TIssuePriorities = "none") {
+  if (BORDER_BUTTON_VARIANTS.includes(variant)) return cn("border-[0.5px] bg-layer-2 px-2 py-0.5", BORDERS[priority]);
+  if (BACKGROUND_BUTTON_VARIANTS.includes(variant)) return "bg-layer-2 px-2 py-0.5";
+  return "w-full px-2 hover:bg-layer-transparent-hover";
+}
+
+/** What a priority's native button shows. */
+function PriorityButton(props: ButtonProps) {
   const {
     className,
     dropdownArrow,
     dropdownArrowClassName,
-    hideIcon = false,
-    hideText = false,
+    hideIcon,
     highlightUrgent,
     placeholder,
     priority,
     showTooltip,
+    variant,
   } = props;
+  const { isMobile } = usePlatformOS();
+  const { t } = useTranslation();
+  const hideText = BUTTON_VARIANTS_WITHOUT_TEXT.includes(variant);
 
-  const priorityClasses = {
-    urgent: "bg-layer-2 border-priority-urgent px-1",
-    high: "bg-layer-2 border-priority-high",
-    medium: "bg-layer-2 border-priority-medium",
-    low: "bg-layer-2 border-priority-low",
-    none: "bg-layer-2 border-strong",
+  return (
+    <Tooltip label={`${t("priority")}: ${t(priority ?? "none")}`} disabled={!showTooltip || isMobile}>
+      <div
+        className={cn(
+          "flex h-full items-center gap-1.5 rounded-sm",
+          lookOf(variant, priority),
+          // compact the icons if text is hidden
+          hideText && "px-0.5",
+          className
+        )}
+      >
+        {!hideIcon &&
+          (priority ? (
+            <div
+              className={cn({
+                // highlight just the icon if text is visible and priority is urgent
+                "rounded-sm border border-priority-urgent p-0.5": priority === "urgent" && !hideText && highlightUrgent,
+              })}
+            >
+              <PriorityIcon
+                priority={priority}
+                size={12}
+                className={cn("flex-shrink-0", {
+                  // increase the icon size if text is hidden
+                  "h-3.5 w-3.5": hideText,
+                  // centre align the icons if text is hidden
+                  "translate-x-[0.0625rem]": hideText && priority === "high",
+                  "translate-x-0.5": hideText && priority === "medium",
+                  "translate-x-1": hideText && priority === "low",
+                })}
+              />
+            </div>
+          ) : (
+            <SignalHigh className="size-3" />
+          ))}
+        {!hideText && (
+          <span
+            className={cn(
+              "flex-grow truncate text-body-xs-medium",
+              priority && priority !== "none" ? "text-secondary" : "text-placeholder"
+            )}
+          >
+            {priority ? t(priority) : placeholder}
+          </span>
+        )}
+        <DropdownArrow dropdownArrow={dropdownArrow} dropdownArrowClassName={dropdownArrowClassName} />
+      </div>
+    </Tooltip>
+  );
+}
+
+type Props = TDropdownProps &
+  TDropdownArrowProps &
+  TPropertySelectProps & {
+    button?: ReactNode;
+    highlightUrgent?: boolean;
+    onChange: (val: TIssuePriorities) => void;
+    value: TIssuePriorities | undefined | null;
   };
 
-  const { isMobile } = usePlatformOS();
-  const { t } = useTranslation();
-
-  return (
-    <Tooltip label={`${t("priority")}: ${t(priority ?? "none")}`} disabled={!showTooltip || isMobile}>
-      <div
-        className={cn(
-          "flex h-full items-center gap-1.5 rounded-sm border-[0.5px] px-2 py-0.5",
-          priorityClasses[priority ?? "none"],
-          {
-            // compact the icons if text is hidden
-            "px-0.5": hideText,
-            // highlight the whole button if text is hidden and priority is urgent
-            "border-priority-urgent": priority === "urgent" && hideText && highlightUrgent,
-          },
-          className
-        )}
-      >
-        {!hideIcon &&
-          (priority ? (
-            <div
-              className={cn({
-                // highlight just the icon if text is visible and priority is urgent
-                "rounded-sm border border-priority-urgent p-0.5": priority === "urgent" && !hideText && highlightUrgent,
-              })}
-            >
-              <PriorityIcon
-                priority={priority}
-                size={12}
-                className={cn("flex-shrink-0", {
-                  // increase the icon size if text is hidden
-                  "h-3.5 w-3.5": hideText,
-                  // centre align the icons if text is hidden
-                  "translate-x-[0.0625rem]": hideText && priority === "high",
-                  "translate-x-0.5": hideText && priority === "medium",
-                  "translate-x-1": hideText && priority === "low",
-                  // highlight the icon if priority is urgent
-                })}
-              />
-            </div>
-          ) : (
-            <SignalHigh className="size-3" />
-          ))}
-        {!hideText && (
-          <span
-            className={cn("flex-grow truncate text-body-xs-medium", {
-              "text-secondary": priority && priority !== "none",
-              "text-placeholder": !priority || priority === "none",
-            })}
-          >
-            {priority ? t(priority) : placeholder}
-          </span>
-        )}
-        {dropdownArrow && (
-          <ChevronDownOutline className={cn("h-2.5 w-2.5 flex-shrink-0", dropdownArrowClassName)} aria-hidden="true" />
-        )}
-      </div>
-    </Tooltip>
-  );
-}
-
-function BackgroundButton(props: ButtonProps) {
-  const {
-    className,
-    dropdownArrow,
-    dropdownArrowClassName,
-    hideIcon = false,
-    hideText = false,
-    highlightUrgent,
-    placeholder,
-    priority,
-    showTooltip,
-  } = props;
-
-  const { isMobile } = usePlatformOS();
-  const { t } = useTranslation();
-
-  return (
-    <Tooltip label={`${t("priority")}: ${t(priority ?? "none")}`} disabled={!showTooltip || isMobile}>
-      <div
-        className={cn(
-          "flex h-full items-center gap-1.5 rounded-sm bg-layer-2 px-2 py-0.5",
-          // compact the icons if text is hidden
-          { "px-0.5": hideText },
-          className
-        )}
-      >
-        {!hideIcon &&
-          (priority ? (
-            <div
-              className={cn({
-                // highlight just the icon if text is visible and priority is urgent
-                "rounded-sm border border-priority-urgent p-0.5": priority === "urgent" && !hideText && highlightUrgent,
-              })}
-            >
-              <PriorityIcon
-                priority={priority}
-                size={12}
-                className={cn("flex-shrink-0", {
-                  // increase the icon size if text is hidden
-                  "h-3.5 w-3.5": hideText,
-                  // centre align the icons if text is hidden
-                  "translate-x-[0.0625rem]": hideText && priority === "high",
-                  "translate-x-0.5": hideText && priority === "medium",
-                  "translate-x-1": hideText && priority === "low",
-                  // highlight the icon if priority is urgent
-                })}
-              />
-            </div>
-          ) : (
-            <SignalHigh className="size-3" />
-          ))}
-        {!hideText && (
-          <span
-            className={cn("flex-grow truncate text-body-xs-medium", {
-              "text-secondary": priority && priority !== "none",
-              "text-placeholder": !priority || priority === "none",
-            })}
-          >
-            {priority ? t(priority) : placeholder}
-          </span>
-        )}
-        {dropdownArrow && (
-          <ChevronDownOutline className={cn("h-2.5 w-2.5 flex-shrink-0", dropdownArrowClassName)} aria-hidden="true" />
-        )}
-      </div>
-    </Tooltip>
-  );
-}
-
-function TransparentButton(props: ButtonProps) {
-  const {
-    className,
-    dropdownArrow,
-    dropdownArrowClassName,
-    hideIcon = false,
-    hideText = false,
-    isActive = false,
-    highlightUrgent,
-    placeholder,
-    priority,
-    showTooltip,
-  } = props;
-
-  const { isMobile } = usePlatformOS();
-  const { t } = useTranslation();
-
-  return (
-    <Tooltip label={`${t("priority")}: ${t(priority ?? "none")}`} disabled={!showTooltip || isMobile}>
-      <div
-        className={cn(
-          "flex h-full w-full items-center gap-1.5 rounded-sm px-2 hover:bg-layer-transparent-hover",
-          {
-            // compact the icons if text is hidden
-            "px-0.5": hideText,
-            "bg-layer-1": isActive,
-          },
-          className
-        )}
-      >
-        {!hideIcon &&
-          (priority ? (
-            <div
-              className={cn({
-                // highlight just the icon if text is visible and priority is urgent
-                "rounded-sm border border-priority-urgent p-0.5": priority === "urgent" && !hideText && highlightUrgent,
-              })}
-            >
-              <PriorityIcon
-                priority={priority}
-                size={12}
-                className={cn("flex-shrink-0", {
-                  // increase the icon size if text is hidden
-                  "h-3.5 w-3.5": hideText,
-                  // centre align the icons if text is hidden
-                  "translate-x-[0.0625rem]": hideText && priority === "high",
-                  "translate-x-0.5": hideText && priority === "medium",
-                  "translate-x-1": hideText && priority === "low",
-                  // highlight the icon if priority is urgent
-                })}
-              />
-            </div>
-          ) : (
-            <SignalHigh className="size-3" />
-          ))}
-        {!hideText && (
-          <span
-            className={cn("flex-grow truncate text-body-xs-medium", {
-              "text-secondary": priority && priority !== "none",
-              "text-placeholder": !priority || priority === "none",
-            })}
-          >
-            {priority ? t(priority) : placeholder}
-          </span>
-        )}
-        {dropdownArrow && (
-          <ChevronDownOutline className={cn("h-2.5 w-2.5 flex-shrink-0", dropdownArrowClassName)} aria-hidden="true" />
-        )}
-      </div>
-    </Tooltip>
-  );
-}
-
 export function PriorityDropdown(props: Props) {
-  //hooks
   const { t } = useTranslation();
-  const { isMobile } = usePlatformOS();
   const {
     button,
     buttonClassName,
-    buttonContainerClassName,
     buttonVariant,
-    className = "",
     disabled = false,
     dropdownArrow = false,
-    dropdownArrowClassName = "",
+    dropdownArrowClassName,
     hideIcon = false,
     highlightUrgent = true,
     onChange,
-    onClose,
     placeholder = t("common.priority"),
-    placement,
     showTooltip = false,
-    tabIndex,
     value = "none",
-    renderByDefault = true,
+    ...select
   } = props;
-  const options = ISSUE_PRIORITIES.map((priority) => ({
-    value: priority.key,
-    query: t(priority.key),
-    content: (
-      <div className="flex items-center gap-2">
-        <PriorityIcon priority={priority.key} size={14} withContainer />
-        <span className="flex-grow truncate">{t(priority.key)}</span>
-      </div>
-    ),
-  }));
-
-  const ButtonToRender = BORDER_BUTTON_VARIANTS.includes(buttonVariant)
-    ? BorderButton
-    : BACKGROUND_BUTTON_VARIANTS.includes(buttonVariant)
-      ? BackgroundButton
-      : TransparentButton;
 
   return (
-    <CustomSearchSelect
-      value={value}
-      onChange={(priority: TIssuePriorities) => onChange(priority)}
-      options={options}
-      onClose={onClose}
+    <PropertySelect
+      {...select}
       disabled={disabled}
-      tabIndex={tabIndex}
-      className={cn("h-full shrink", className)}
-      optionsClassName="w-48"
-      customButtonClassName={cn("group h-full max-w-full hover:bg-transparent", buttonContainerClassName)}
-      customButton={
-        <>
-          <span className="sr-only">{placeholder}: </span>
-          {button ?? (
-            <ButtonToRender
-              priority={value ?? undefined}
-              className={buttonClassName}
-              highlightUrgent={highlightUrgent}
-              dropdownArrow={dropdownArrow && !disabled}
-              dropdownArrowClassName={dropdownArrowClassName}
-              hideIcon={hideIcon}
-              placeholder={placeholder}
-              showTooltip={showTooltip}
-              hideText={BUTTON_VARIANTS_WITHOUT_TEXT.includes(buttonVariant)}
-              renderToolTipByDefault={renderByDefault}
-            />
-          )}
-          {BUTTON_VARIANTS_WITHOUT_TEXT.includes(buttonVariant) && <span className="sr-only">{value && t(value)}</span>}
-        </>
+      label={placeholder}
+      content={
+        button ?? (
+          <PriorityButton
+            priority={value ?? undefined}
+            variant={buttonVariant}
+            className={buttonClassName}
+            highlightUrgent={highlightUrgent}
+            dropdownArrow={dropdownArrow && !disabled}
+            dropdownArrowClassName={dropdownArrowClassName}
+            hideIcon={hideIcon}
+            placeholder={placeholder}
+            showTooltip={showTooltip}
+          />
+        )
       }
-      placement={placement}
-      searchPlaceholder={t("common.search.label")}
-      noResultsMessage={t("no_matching_results")}
-      loadingMessage={t("common.loading")}
-      focusSearchOnOpen={!isMobile}
-      popperModifiers={[{ name: "preventOverflow", options: { padding: 12 } }]}
+      spokenValue={BUTTON_VARIANTS_WITHOUT_TEXT.includes(buttonVariant) && value && t(value)}
+      value={value}
+      onChange={(priority) => onChange(priority as TIssuePriorities)}
+      options={ISSUE_PRIORITIES.map(({ key }) => ({
+        value: key,
+        query: t(key),
+        content: (
+          <div className="flex items-center gap-2">
+            <PriorityIcon priority={key} size={14} withContainer />
+            <span className="flex-grow truncate">{t(key)}</span>
+          </div>
+        ),
+      }))}
     />
   );
 }

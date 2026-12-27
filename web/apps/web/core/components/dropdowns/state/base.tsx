@@ -7,33 +7,28 @@ import type { ReactNode } from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { StateGroupIcon } from "@nerve/propel/icons";
-import { ChevronDownOutline } from "@makeplane/propel/icons";
 import type { State } from "@nerve/api-client";
-import { CustomSearchSelect, Spinner } from "@nerve/ui";
+import { Spinner } from "@nerve/ui";
 import { cn } from "@nerve/utils";
-import { DropdownButton } from "@/components/dropdowns/buttons";
-import { BUTTON_VARIANTS_WITH_TEXT } from "@/components/dropdowns/constants";
-import type { TDropdownProps } from "@/components/dropdowns/types";
-import { usePlatformOS } from "@/hooks/use-platform-os";
+// local imports
+import { DropdownButton, type TDropdownArrowProps } from "../buttons";
+import { BUTTON_VARIANTS_WITH_TEXT } from "../constants";
+import { PropertySelect, type TPropertySelectProps } from "../property-select";
+import type { TDropdownProps } from "../types";
 
-export type TWorkItemStateDropdownBaseProps = TDropdownProps & {
-  button?: ReactNode;
-  dropdownArrow?: boolean;
-  dropdownArrowClassName?: string;
-  getStateById: (stateId: string | null | undefined) => State | undefined;
-  getStatePercentageInGroup: (stateId: string | null | undefined) => number | undefined;
-  iconSize?: string;
-  isInitializing?: boolean;
-  readStatus?: ReactNode;
-  onChange: (val: string) => void;
-  onClose?: () => void;
-  onDropdownOpen?: () => void;
-  projectId: string | undefined;
-  renderByDefault?: boolean;
-  showDefaultState?: boolean;
-  stateIds: string[];
-  value: string | undefined | null;
-};
+export type TWorkItemStateDropdownBaseProps = TDropdownProps &
+  TDropdownArrowProps &
+  TPropertySelectProps & {
+    button?: ReactNode;
+    getStateById: (stateId: string | null | undefined) => State | undefined;
+    getStatePercentageInGroup: (stateId: string | null | undefined) => number | undefined;
+    iconSize?: string;
+    onChange: (val: string) => void;
+    projectId: string | undefined;
+    showDefaultState?: boolean;
+    stateIds: string[];
+    value: string | undefined | null;
+  };
 
 /** A work item's state, picked from a searchable list: its one button is the select's (CustomSearchSelect). */
 export const WorkItemStateDropdownBase = observer(function WorkItemStateDropdownBase(
@@ -42,10 +37,7 @@ export const WorkItemStateDropdownBase = observer(function WorkItemStateDropdown
   const {
     button,
     buttonClassName,
-    buttonContainerClassName,
     buttonVariant,
-    className,
-    disabled = false,
     dropdownArrow,
     dropdownArrowClassName,
     getStateById,
@@ -53,33 +45,25 @@ export const WorkItemStateDropdownBase = observer(function WorkItemStateDropdown
     hideIcon,
     iconSize = "size-4",
     isInitializing,
-    readStatus,
-    onChange,
-    onClose,
-    onDropdownOpen,
-    placement,
-    renderByDefault = true,
     showDefaultState = true,
     showTooltip = false,
     stateIds,
-    tabIndex,
     value,
+    ...select
   } = props;
   const { t } = useTranslation();
-  const { isMobile } = usePlatformOS();
   const states = stateIds.map((id) => getStateById(id)).filter((state) => !!state);
   const stateValue = value || (showDefaultState ? states.find((state) => state.default)?.id : undefined);
   const selected = stateValue ? getStateById(stateValue) : undefined;
   const content = button ?? (
     <DropdownButton
-      presentation
       className={cn("group-data-open:bg-layer-transparent-active", buttonClassName)}
-      isActive={false}
       tooltipHeading={t("state")}
       tooltipContent={selected?.name ?? t("state")}
       showTooltip={showTooltip}
       variant={buttonVariant}
-      renderToolTipByDefault={renderByDefault}
+      dropdownArrow={dropdownArrow}
+      dropdownArrowClassName={dropdownArrowClassName}
     >
       <>
         {!hideIcon &&
@@ -95,9 +79,6 @@ export const WorkItemStateDropdownBase = observer(function WorkItemStateDropdown
           ))}
         {BUTTON_VARIANTS_WITH_TEXT.includes(buttonVariant) && (
           <span className="flex-grow truncate text-left">{selected?.name ?? t("state")}</span>
-        )}
-        {dropdownArrow && (
-          <ChevronDownOutline className={cn("h-2.5 w-2.5 flex-shrink-0", dropdownArrowClassName)} aria-hidden="true" />
         )}
       </>
     </DropdownButton>
@@ -118,31 +99,14 @@ export const WorkItemStateDropdownBase = observer(function WorkItemStateDropdown
     ),
   }));
   return (
-    <CustomSearchSelect
+    <PropertySelect
+      {...select}
+      label={t("state")}
+      content={content}
+      spokenValue={!BUTTON_VARIANTS_WITH_TEXT.includes(buttonVariant) && selected?.name}
       value={stateValue ?? null}
-      onChange={(id: string) => onChange(id)}
-      options={isInitializing ? undefined : readStatus ? [] : options}
-      footerOption={readStatus}
-      onOpen={onDropdownOpen}
-      onClose={onClose}
-      disabled={disabled}
-      tabIndex={tabIndex}
-      customButton={
-        <>
-          <span className="sr-only">{t("state")}: </span>
-          {content}
-          {!BUTTON_VARIANTS_WITH_TEXT.includes(buttonVariant) && <span className="sr-only">{selected?.name}</span>}
-        </>
-      }
-      customButtonClassName={cn("group h-full max-w-full hover:bg-transparent", buttonContainerClassName)}
-      className={cn("h-full shrink", className)}
-      optionsClassName="w-48"
-      placement={placement}
-      searchPlaceholder={t("common.search.label")}
-      noResultsMessage={readStatus ? "" : t("no_matching_results")}
-      loadingMessage={t("common.loading")}
-      focusSearchOnOpen={!isMobile}
-      popperModifiers={[{ name: "preventOverflow", options: { padding: 12 } }]}
+      isInitializing={isInitializing}
+      options={options}
     />
   );
 });

@@ -128,7 +128,6 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
             projectId={issue.project_id}
             disabled={isReadOnly}
             buttonVariant="border-with-text"
-            renderByDefault={isMobile}
             showTooltip
           />
         </div>
@@ -143,7 +142,6 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
             onChange={handlePriority}
             disabled={isReadOnly}
             buttonVariant="border-without-text"
-            renderByDefault={isMobile}
             showTooltip
           />
         </div>
@@ -179,7 +177,6 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
             buttonClassName={dueDateColor}
             clearIconClassName="text-primary!"
             disabled={isReadOnly}
-            renderByDefault={isMobile}
             showTooltip
             renderPlaceholder={false}
             customTooltipHeading={t("issue.date_range")}
@@ -204,7 +201,6 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
             buttonVariant={issue.start_date ? "border-with-text" : "border-without-text"}
             optionsClassName="z-10"
             disabled={isReadOnly}
-            renderByDefault={isMobile}
             showTooltip
             labelClassName="text-caption-sm-regular"
           />
@@ -230,7 +226,6 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
             clearIconClassName="text-primary!"
             optionsClassName="z-10"
             disabled={isReadOnly}
-            renderByDefault={isMobile}
             showTooltip
             labelClassName="text-caption-sm-regular"
           />
@@ -254,7 +249,6 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
             placeholder={t("common.assignees")}
             optionsClassName="z-10"
             tooltipContent=""
-            renderByDefault={isMobile}
           />
         </div>
       </WithDisplayPropertiesHOC>
@@ -340,7 +334,6 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
             changing={changing}
             onChange={handleLabel}
             disabled={isReadOnly}
-            renderByDefault={isMobile}
             hideDropdownArrow
             maxRender={3}
           />
