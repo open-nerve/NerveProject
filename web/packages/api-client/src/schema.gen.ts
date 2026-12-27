@@ -1426,7 +1426,7 @@ export interface paths {
         head?: never;
         /**
          * Change a work item of a project's intake
-         * @description For the project's admins, and for the member or guest who submitted the work item, which he created (created_by_id): one of no known creator has no submitter. A guest changes its name and its description alone. The fields given change and the others stay; a list given is the work item's new list, empty for none. The values follow updateIssue's rules (validation_failed), checked before the work item is looked at. A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.intake_not_found, whatever his role may do; one whose project he sees but whose intake he may not change, forbidden; then one without an intake row, never submitted, issue.intake_not_found again, the same answer; then, but for the project's admins, one the caller did not submit, forbidden, and a guest's field but the name and the description, forbidden, given even as it is; each before the project is locked, and with the project locked the role, the intake row and the submitter are decided again. Then an archived project refuses it (project.archived), then a project whose intake is turned off (issue.intake_disabled), as the project locked reads it; then a work item whose intake row is stored accepted, declined or duplicate (issue.intake_closed): pending and snoozed ones are changed, a snooze whose time has come too. Then each account the work item is newly assigned to, each label added and the description's images, as updateIssue checks them (validation_failed, asset.not_found, asset.not_uploaded). A change that changes nothing writes nothing, and the work item is answered as it is. Otherwise it is changed last by the caller, with the activity, the subscriptions, the notifications and the description versions updateIssue writes; it stays in the intake, its intake row as it was. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
+         * @description For the project's admins, and for the member or guest who submitted the work item, which he created (created_by_id): one of no known creator has no submitter. A guest changes its name and its description alone. The fields given change and the others stay; a list given is the work item's new list, empty for none, and add_label_ids, remove_label_ids and their like for the assignees change the list as it is when the change is made. The values follow updateIssue's rules (validation_failed), checked before the work item is looked at. A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.intake_not_found, whatever his role may do; one whose project he sees but whose intake he may not change, forbidden; then one without an intake row, never submitted, issue.intake_not_found again, the same answer; then, but for the project's admins, one the caller did not submit, forbidden, and a guest's field but the name and the description, forbidden, given even as it is; each before the project is locked, and with the project locked the role, the intake row and the submitter are decided again. Then an archived project refuses it (project.archived), then a project whose intake is turned off (issue.intake_disabled), as the project locked reads it; then a work item whose intake row is stored accepted, declined or duplicate (issue.intake_closed): pending and snoozed ones are changed, a snooze whose time has come too. Then each account the work item is newly assigned to, each label added and the description's images, as updateIssue checks them (validation_failed, asset.not_found, asset.not_uploaded). A change that changes nothing writes nothing, and the work item is answered as it is. Otherwise it is changed last by the caller, with the activity, the subscriptions, the notifications and the description versions updateIssue writes; it stays in the intake, its intake row as it was. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
          */
         patch: operations["updateIntakeIssue"];
         trace?: never;
@@ -1480,7 +1480,7 @@ export interface paths {
         head?: never;
         /**
          * Change a work item
-         * @description For the admins and members of its project. The fields given change and the others stay; a list given is the work item's new list, empty for none. The values follow createIssue's rules, but for the order of the dates (validation_failed), checked before the work item is looked at. A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.not_found, whatever his role may do; one whose project he sees but whose work items he may not change, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. A work item in its project's intake (IssueDetail.intake, not accepted) cannot be changed (issue.in_triage), answered after them, before the project is locked and again with it locked. A work item of an archived project cannot be changed (project.archived), nor then an archived work item (issue.archived), even by a change that changes nothing. Then the state, when it changes, is one of the project's, not its triage state; each account the work item is newly assigned to is an active member of the project who is not its guest, while one it keeps stays assigned whatever has become of him; each label added is one of the project's; the start date the work item then has is not after its target date, each as given or, not given, as it is: at start_date when the start date alone is given, else at target_date; the parent, when it changes to a work item, is one of the project's that is not archived, that the caller sees and that is not in the project's intake, and neither the work item nor one under it (validation_failed, every problem at once). An uploaded image that the description never had is one the caller prepared for it and confirmed (createAsset, completeAsset): any other answers asset.not_found, one not confirmed asset.not_uploaded. A change that changes nothing writes nothing, and the work item is answered as it is; giving the cycle it is in changes nothing. A change of its cycle, its leaving one too, needs the project's cycles turned on (planning.cycles_disabled), checked before the values; a cycle it joins, the one it moves to, is not archived (planning.archived), is an undeleted cycle of the project (validation_failed, cycle_id, with the other problems), and has not ended on the day of the write in the project's time zone, refused last, after the description's images (planning.cycle_completed); the cycle it leaves is not checked, archived or ended too. A change of its modules, a new set replacing the whole, at most 100, each named once, its leaving one too, needs the project's modules turned on (planning.modules_disabled), after its cycles; each module it joins is not archived (planning.archived) and is an undeleted module of the project (validation_failed, module_ids[i], at its place in module_ids, with the other problems); the modules it keeps and leaves are not checked, archived too, and giving the modules it is in, in any order, changes nothing. Otherwise the work item is changed last by the caller; moved into a state of the completed group, it is completed at the change, and moved into another, not completed; the accounts newly assigned subscribe to it; its activity says what changed: the name, the parent, the priority, the state, the start and the target dates, each label and each assignee added and removed, the cycle it joins, moves to or leaves, and each module it joins and leaves. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
+         * @description For the admins and members of its project. The fields given change and the others stay; a list given is the work item's new list, empty for none, whatever someone else has changed in it meanwhile. To add to a list or take from it, and leave the rest of it alone, give add_label_ids and remove_label_ids, or their like for the assignees and the modules, instead of the list: they change it as it is when the change is made. The values follow createIssue's rules, but for the order of the dates (validation_failed), checked before the work item is looked at. A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.not_found, whatever his role may do; one whose project he sees but whose work items he may not change, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. A work item in its project's intake (IssueDetail.intake, not accepted) cannot be changed (issue.in_triage), answered after them, before the project is locked and again with it locked. A work item of an archived project cannot be changed (project.archived), nor then an archived work item (issue.archived), even by a change that changes nothing. Then the state, when it changes, is one of the project's, not its triage state; each account the work item is newly assigned to is an active member of the project who is not its guest, while one it keeps stays assigned whatever has become of him; each label added is one of the project's; the start date the work item then has is not after its target date, each as given or, not given, as it is: at start_date when the start date alone is given, else at target_date; the parent, when it changes to a work item, is one of the project's that is not archived, that the caller sees and that is not in the project's intake, and neither the work item nor one under it (validation_failed, every problem at once). An uploaded image that the description never had is one the caller prepared for it and confirmed (createAsset, completeAsset): any other answers asset.not_found, one not confirmed asset.not_uploaded. A change that changes nothing writes nothing, and the work item is answered as it is; giving the cycle it is in changes nothing. A change of its cycle, its leaving one too, needs the project's cycles turned on (planning.cycles_disabled), checked before the values; a cycle it joins, the one it moves to, is not archived (planning.archived), is an undeleted cycle of the project (validation_failed, cycle_id, with the other problems), and has not ended on the day of the write in the project's time zone, refused last, after the description's images (planning.cycle_completed); the cycle it leaves is not checked, archived or ended too. A change of its modules, a new set replacing the whole, at most 100, each named once, its leaving one too, needs the project's modules turned on (planning.modules_disabled), after its cycles; each module it joins is not archived (planning.archived) and is an undeleted module of the project (validation_failed, module_ids[i], at its place in module_ids, with the other problems); the modules it keeps and leaves are not checked, archived too, and giving the modules it is in, in any order, changes nothing. Otherwise the work item is changed last by the caller; moved into a state of the completed group, it is completed at the change, and moved into another, not completed; the accounts newly assigned subscribe to it; its activity says what changed: the name, the parent, the priority, the state, the start and the target dates, each label and each assignee added and removed, the cycle it joins, moves to or leaves, and each module it joins and leaves. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
          */
         patch: operations["updateIssue"];
         trace?: never;
@@ -1661,7 +1661,7 @@ export interface paths {
             path: {
                 /** @description A comment's id (IssueComment.id). */
                 comment_id: string;
-                /** @description The caller's reaction as it was added (ReactionCreate.reaction): one to sixteen decimal codes joined by hyphens. */
+                /** @description The caller's reaction (ReactionCreate.reaction), with its variation selectors or without: one to sixteen decimal codes joined by hyphens. */
                 reaction: string;
             };
             cookie?: never;
@@ -1713,7 +1713,7 @@ export interface paths {
             path: {
                 /** @description A work item's id (IssueDetail.id). */
                 issue_id: components["parameters"]["IssueID"];
-                /** @description The caller's reaction as it was added (ReactionCreate.reaction): one to sixteen decimal codes joined by hyphens. */
+                /** @description The caller's reaction (ReactionCreate.reaction), with its variation selectors or without: one to sixteen decimal codes joined by hyphens. */
                 reaction: string;
             };
             cookie?: never;
@@ -4788,6 +4788,11 @@ export interface components {
             display_name: string;
             first_name: string;
             last_name: string;
+            /**
+             * Format: uuid
+             * @description The avatar's file, null when there is none. While it is the same, so is the image, though avatar_url is another in every answer.
+             */
+            avatar_asset_id: string | null;
             /** @description Where to read the member's avatar until avatar_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no avatar. */
             avatar_url: string | null;
             /** Format: date-time */
@@ -5661,8 +5666,16 @@ export interface components {
             priority?: components["schemas"]["IssuePriority"];
             /** @description The work item's new assignees, empty for none: at most 100 accounts, each named once; each it is not assigned to yet an active member of the project who is not its guest. */
             assignee_ids?: string[];
+            /** @description Accounts to assign besides those it is assigned to when the change is made; not with assignee_ids. At most 100, each named once; each it is not assigned to yet an active member of the project who is not its guest. The work item then has at most 100 assignees. One it is assigned to already changes nothing. */
+            add_assignee_ids?: string[];
+            /** @description Accounts to unassign; not with assignee_ids. At most 100, each named once and none in add_assignee_ids. They are not checked, and one it is not assigned to changes nothing. */
+            remove_assignee_ids?: string[];
             /** @description The work item's new labels, empty for none: at most 100 of the project's labels, each named once. */
             label_ids?: string[];
+            /** @description Labels to add to those it has when the change is made; not with label_ids. At most 100 of the project's labels, each named once. The work item then has at most 100. One it has already changes nothing. */
+            add_label_ids?: string[];
+            /** @description Labels to take off it; not with label_ids. At most 100, each named once and none in add_label_ids. They are not checked, and one it does not have changes nothing. */
+            remove_label_ids?: string[];
             /**
              * Format: date
              * @description The day it is due, as YYYY-MM-DD; null for none.
@@ -5699,8 +5712,16 @@ export interface components {
             priority?: components["schemas"]["IssuePriority"];
             /** @description The work item's new assignees, empty for none: at most 100 accounts, each named once; each it is not assigned to yet an active member of the project who is not its guest. */
             assignee_ids?: string[];
+            /** @description Accounts to assign besides those it is assigned to when the change is made; not with assignee_ids. At most 100, each named once; each it is not assigned to yet an active member of the project who is not its guest. The work item then has at most 100 assignees. One it is assigned to already changes nothing. */
+            add_assignee_ids?: string[];
+            /** @description Accounts to unassign; not with assignee_ids. At most 100, each named once and none in add_assignee_ids. They are not checked, and one it is not assigned to changes nothing. */
+            remove_assignee_ids?: string[];
             /** @description The work item's new labels, empty for none: at most 100 of the project's labels, each named once. */
             label_ids?: string[];
+            /** @description Labels to add to those it has when the change is made; not with label_ids. At most 100 of the project's labels, each named once. The work item then has at most 100. One it has already changes nothing. */
+            add_label_ids?: string[];
+            /** @description Labels to take off it; not with label_ids. At most 100, each named once and none in add_label_ids. They are not checked, and one it does not have changes nothing. */
+            remove_label_ids?: string[];
             /**
              * Format: date
              * @description The day it starts, as YYYY-MM-DD; null for none. Not after the target date the work item then has.
@@ -5723,6 +5744,10 @@ export interface components {
             cycle_id?: string | null;
             /** @description The work item's new modules, empty for none, while the project's modules are turned on: at most 100, each named once; each it is not in yet one of the project's, not archived. Those it keeps and leaves are not checked. */
             module_ids?: string[];
+            /** @description Modules to put it in besides those it is in when the change is made, while the project's modules are turned on; not with module_ids. At most 100, each named once; each it is not in yet one of the project's, not archived. The work item is then in at most 100. One it is in already changes nothing. */
+            add_module_ids?: string[];
+            /** @description Modules to take it out of, while the project's modules are turned on; not with module_ids. At most 100, each named once and none in add_module_ids. They are not checked, archived ones too, and one it is not in changes nothing. */
+            remove_module_ids?: string[];
         };
         SubIssuesAdd: {
             /** @description 1–100 work items of the project, each named once, to put under the work item. */
@@ -5760,7 +5785,7 @@ export interface components {
             reactions: components["schemas"]["CommentReaction"][];
         };
         ReactionCreate: {
-            /** @description The emoji: its Unicode code points in decimal, joined by hyphens. 128077 is a thumbs up, 128077-127997 the same with a skin tone. */
+            /** @description The emoji: its Unicode code points in decimal, joined by hyphens. 128077 is a thumbs up, 128077-127997 the same with a skin tone. The variation selector, 65039, can be left out: it is put where the web app's picker writes it, and the answer has it, as 128077-65039. */
             reaction: string;
         };
         IssueReaction: {
@@ -6994,7 +7019,7 @@ export interface components {
         RecentVisitList: {
             data: components["schemas"]["RecentVisit"][];
         };
-        /** @description A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone. Each label of a host name holds only letters, digits and hyphens, does not start or end with a hyphen and has no hyphens as both its third and fourth bytes, counted in UTF-8 (a punycode label, xn--, is checked once decoded); in ASCII a label is at most 63 bytes and the name at most 253, a trailing dot aside, and as given, before it is converted, at most 1024 bytes; any other host name answers webhook.url_not_allowed. So does a host name with an underscore (a Compose service's name, say) or with -- as its third and fourth characters (r3---sn-abcd, say), even where an HTTP client could dial it: register a receiver on the local network by a name that keeps these rules or by its IP address. A port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL. */
+        /** @description A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone. Each label of a host name holds only letters, digits and hyphens, does not start or end with a hyphen and has no hyphens as both its third and fourth bytes, counted in UTF-8 (a punycode label, xn--, is checked once decoded); in ASCII a label is at most 63 bytes and the name at most 253, a trailing dot aside, and as given, before it is converted, at most 1024 bytes; any other host name answers webhook.url_not_allowed. So does a host name with an underscore (a Compose service's name, say) or with -- as its third and fourth characters (r3---sn-abcd, say), even where an HTTP client could dial it: register a receiver on the local network by a name that keeps these rules or by its IP address. So does one whose last label is a number, which systems read as different addresses: an IPv4 address is four decimal numbers without leading zeros. A port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL. */
         WebhookURL: string;
         /**
          * @description Why a webhook is off: failures, a delivery of it used up its attempts with no success since its first failure, which was webhook.disable_after or more before; owner_not_admin, its owner was no longer an active admin of the workspace when it delivered; secret_unavailable, its secret no longer opened under the instance's signing key; backlog, the first delivery in its queue, never attempted, fell behind its event by webhook.disable_after. It tells why it was turned off, and only turning it on clears it: a takeover keeps it.
@@ -10518,7 +10543,7 @@ export interface operations {
             path: {
                 /** @description A comment's id (IssueComment.id). */
                 comment_id: string;
-                /** @description The caller's reaction as it was added (ReactionCreate.reaction): one to sixteen decimal codes joined by hyphens. */
+                /** @description The caller's reaction (ReactionCreate.reaction), with its variation selectors or without: one to sixteen decimal codes joined by hyphens. */
                 reaction: string;
             };
             cookie?: never;
@@ -10594,7 +10619,7 @@ export interface operations {
             path: {
                 /** @description A work item's id (IssueDetail.id). */
                 issue_id: components["parameters"]["IssueID"];
-                /** @description The caller's reaction as it was added (ReactionCreate.reaction): one to sixteen decimal codes joined by hyphens. */
+                /** @description The caller's reaction (ReactionCreate.reaction), with its variation selectors or without: one to sixteen decimal codes joined by hyphens. */
                 reaction: string;
             };
             cookie?: never;

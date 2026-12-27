@@ -4,19 +4,25 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"uuid"
 
 	assetpg "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/config"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
 func prepareAssetHTTP(t *testing.T, w issueWorld, actor, purpose, scope, name, contentType string, size int) preparedAssetAnswer {
@@ -156,7 +162,8 @@ func TestAssetCompleteRefusalsPreserveRecovery(t *testing.T) {
 			req := newRequest(t, "POST", w.base+completeAssetPath(row.ID), w.tokens["alice"], []byte(`{}`))
 			res, body := send(t, req)
 			w.contract.CheckResponse(t, req, res)
-			if res.StatusCode != 503 || res.Header.Get("Retry-After") != "1" || problemCode(t, body) != "asset.busy" {
+			wait, _ := strconv.Atoi(res.Header.Get("Retry-After"))
+			if res.StatusCode != 503 || wait < 50 || wait > 60 || problemCode(t, body) != "asset.busy" {
 				t.Fatalf("full candidate set: %d %s %v", res.StatusCode, body, res.Header)
 			}
 			if refusal := assetAPICall(t, w, "bob", "POST", completeAssetPath(row.ID), `{}`, 404); problemCode(t, []byte(refusal)) != "asset.not_found" {
@@ -166,5 +173,62 @@ func TestAssetCompleteRefusalsPreserveRecovery(t *testing.T) {
 				assetAPICall(t, w, "alice", "POST", completeAssetPath(row.ID), body, 400)
 			}
 		})
+	}
+}
+
+// A file whose confirmations failed, as many as it keeps candidates of, is
+// confirmed once those are past their moment: the confirmation reclaims them
+// itself, with what they left in the storage, and does not wait for the
+// hourly cleanup. While the storage fails at that, it says so and keeps them.
+func TestAFileIsConfirmedOnceItsFailedAttemptsAreOver(t *testing.T) {
+	t.Parallel()
+	var root string
+	url := pgtest.NewDatabase(t)
+	w := newIssueWorldOn(t, url, openPool(t, url), func(c *config.Config) { root = c.Files.Local.Root })
+	data := []byte("the storage is well again")
+	prepared := prepareAssetHTTP(t, w, "alice", "ISSUE_ATTACHMENT", fmt.Sprintf(`{"kind":"issue","id":%q}`, w.newWorkItem(t)), "report.txt", "text/plain", len(data))
+	path := completeAssetPath(prepared.Asset.ID)
+	for range domain.MaxCandidates {
+		assetAPICall(t, w, "alice", "POST", path, `{}`, 409)
+	}
+	putAssetHTTP(t, w, prepared, data, 204)
+	assetAPICall(t, w, "alice", "POST", path, `{}`, 503)
+
+	if tag, err := w.pool.Exec(t.Context(), `UPDATE file_assets SET storage_metadata = jsonb_set(storage_metadata, '{candidates}', (
+		SELECT jsonb_agg(c || jsonb_build_object('lease_until', (c->>'lease_until')::timestamptz - interval '1 minute', 'safe_after', (c->>'safe_after')::timestamptz - interval '1 minute'))
+		FROM jsonb_array_elements(storage_metadata->'candidates') AS c)) WHERE id = $1`, prepared.Asset.ID); err != nil || tag.RowsAffected() != 1 {
+		t.Fatal(tag, err)
+	}
+	row, err := assetpg.New(w.pool).FindAsset(t.Context(), prepared.Asset.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	object := func(key domain.ObjectKey) string { return filepath.Join(root, "objects", string(key)) }
+	left := object(row.Metadata.Candidates[1].Key)
+	if err := os.CopyFS(left, os.DirFS(object(row.Metadata.Staging.Key))); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(left, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(left, 0o700) })
+	if body := assetAPICall(t, w, "alice", "POST", path, `{}`, 503); problemCode(t, []byte(body)) != "asset.storage_unavailable" {
+		t.Fatal(body)
+	}
+	if row, err = assetpg.New(w.pool).FindAsset(t.Context(), prepared.Asset.ID); err != nil || len(row.Metadata.Candidates) != domain.MaxCandidates {
+		t.Fatalf("a reclaim the storage failed at lost its candidates: %+v, %v", row.Metadata, err)
+	}
+	if err := os.Chmod(left, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	assetAPICall(t, w, "alice", "POST", path, `{}`, 200)
+	if row, err = assetpg.New(w.pool).FindAsset(t.Context(), prepared.Asset.ID); err != nil || !row.Uploaded || len(row.Metadata.Candidates) != 0 {
+		t.Fatalf("confirmed as %+v, %v; want it uploaded without a candidate", row, err)
+	}
+	if _, err := os.Stat(left); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the object of the failed attempt is still there: %v", err)
+	}
+	if _, got := readAssetHTTP(t, w, "alice", prepared.Asset.ID); !bytes.Equal(got, data) {
+		t.Errorf("read %q, want %q", got, data)
 	}
 }

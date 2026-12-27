@@ -181,7 +181,7 @@ M4 是 v0 中最大的一个领域：工作项和它下面的一切（父子、�
     - `Sequences`：在项目行的锁之下 `UPDATE projects SET last_issue_sequence = last_issue_sequence + 1 … RETURNING`（总体设计 5.3，M3 交接第 4 节）。
     - `StateCatalog`：项目的未删除状态（id、名称、组、`default`、是否分诊）；按 id 取一个；列表引擎按目录排序、分组用（3.16）。
     - `LabelCatalog`：项目的未删除标签（id、名称）；按 id 集合核对。
-    - P5另用 `ListStateCatalog.ListStates` / `ListLabelCatalog.ListLabels` 取得所选项目完整批量状态/标签目录，含未被当前页使用的值；仅列表状态排triage，既有写States不变。负责人ID从issue自身未删除指派行取得，再读PublicProfiles显示名。
+    - P5另用 `ListStateCatalog.ListStates` / `ListLabelCatalog.ListLabels` 取得所选项目完整批量状态/标签目录，含未被当前页使用的值；仅列表状态排triage，既有写States不变。负责人ID从issue自身未删除指派行取得，再读PublicProfiles显示名。标签与负责人的目录只在按标签名、按负责人名排序时读（2026-12-27 起，原来每次都读）。
     - `ProjectMembers`：一组账户在这个项目里是否是有效成员、角色（负责人的检查、提及的过滤、默认负责人）。
     - `VisibleProjects`：`Visible` 给调用者有效加入、成员和项目均未删除且项目未归档的普通目录，逐项目返回角色/`OwnOnly`；P5个人主页及P3关联列表消费它。`Historical` 单独给动态引用过滤：只要求成员 `is_active`，忽略项目/成员 `deleted_at` 和项目归档（3.13），不合并成布尔开关。
     - `ArchivePolicies`：设了 `archive_in`、未归档、未删除的项目（自动归档，3.8）。
@@ -483,7 +483,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
   - 评论列表：`GET /issues/{issue_id}/comments`，按 `(created_at, id)` 升序、游标分页（`limit` 1–100，默认 50），每条内嵌它的表情 `reactions`（5.2，评论自己的子行，与 M3 的成员内嵌资料同一类例外）。Plane 的页面从 `/history/?activity_type=issue-comment` 读评论（R2 第 5 节），Nerve 用这个列表；它与动态列表的增量读取用同一种做法（3.13）。
   - 评论不写动态（3.13）；发评论、改、删都改工作项的 `updated_at`（3.7）。
 - **表情回应**（`issue_reactions`、`comment_reactions`）：
-  - 值是表情的码位，十进制，用 `-` 连接（`128077`、`10084-65039`；页面的编码，`web/packages/propel/src/emoji-icon-picker/helper.tsx:139-160`）。接口和数据库都检查格式：`^[0-9]{1,7}(-[0-9]{1,7}){0,15}$`，至多 128 个字符。Plane 接受任意文本，登记差异。
+  - 值是表情的码位，十进制，用 `-` 连接（`128077`、`10084-65039`；页面的编码，`web/packages/propel/src/emoji-icon-picker/helper.tsx:139-160`）。接口和数据库都检查格式：`^[0-9]{1,7}(-[0-9]{1,7}){0,15}$`，至多 128 个字符。Plane 接受任意文本，登记差异。同一个表情带不带变体选择符（`65039`）算一个：存的与答的一律照页面的选择器的写法（`128077` 存成 `128077-65039`），删除时两种写法都认（`reactionCode`，2026-12-27 起；已存的由迁移 00066 改写）。
   - 一个人对同一个工作项（评论）的同一个表情只有一行：重复 409 `issue.reaction_exists`（Plane 400）。去掉：`DELETE /issues/{issue_id}/reactions/{reaction}`、`DELETE /issue-comments/{comment_id}/reactions/{reaction}`，只去掉调用者自己的，没有 404 `issue.reaction_not_found`。
   - 项目的任何有效成员（含访客）可以对看得到的工作项和评论加表情（Plane 相同）；已归档的工作项 409。
   - 工作项的表情列表：`GET /issues/{issue_id}/reactions`，集合型；评论的表情内嵌在评论里，没有单独的列表。
@@ -1221,7 +1221,7 @@ issue_comments
 - **关联字段只给 id，名字带 `_id`**（总体设计 3.2、3.6）：Plane 的 `state`、`parent`、`created_by`、`actor`、`owned_by` 改为 `state_id`、`parent_id`、`created_by_id`、`actor_id`、`owned_by_id`。
 - **`Issue`**（列表行）：`{id, workspace_id, project_id, sequence_id, name, state_id, priority, start_date, target_date, parent_id, sort_order, completed_at, archived_at, assignee_ids, label_ids, sub_issues_count, link_count, created_by_id, updated_by_id, created_at, updated_at}`。日期是 `format: date`，时间是 `date-time`。没有 Plane 的 `estimate_point`、`cycle_id`、`module_ids`、`attachment_count`、`is_draft`、`is_intake`、`is_subscribed`、`state__group`（3.2；状态组由页面从状态目录读）。字段随它的数据进入接口（第 12 节约束 5）：`start_date`、`target_date` 在 P2，`sub_issues_count` 在 P3，`link_count` 在 P8，其余在 P1a（随 `createIssue`）。
 - **`IssueDetail`** = `Issue` 加 `description_html`（取单个、创建、修改、归档、恢复、发布）。不用 `allOf`（生成器不支持，M2 设计 3.11），字段写两遍，`apitest` 的一个检查核对 `IssueDetail` 的字段是 `Issue` 的加一个。描述在 P4 才进入接口（3.7，第 12 节约束 5）：P1–P3 的 `IssueDetail` 与 `Issue` 同形，`IssueCreate`、`IssueUpdate` 没有 `description_html`；P4 加上它和这个检查。
-- **`IssueCreate`**：`name`（必填，1–255）、`description_html`（≤ 500000）、`state_id`、`priority`、`assignee_ids`、`label_ids`（各 ≤ 100，`uniqueItems` 不用：重复由用例答 422 `duplicate`，路径带下标）、`start_date`、`target_date`、`parent_id`。**`IssueUpdate`**：同样的字段都可选，加 `sort_order`；`start_date`、`target_date`、`parent_id` 可清空。**`IssueDraftPayload`**：`IssueCreate` 的字段全部可选，`name` 可以为空串（3.15）。
+- **`IssueCreate`**：`name`（必填，1–255）、`description_html`（≤ 500000）、`state_id`、`priority`、`assignee_ids`、`label_ids`（各 ≤ 100，`uniqueItems` 不用：重复由用例答 422 `duplicate`，路径带下标）、`start_date`、`target_date`、`parent_id`。**`IssueUpdate`**：同样的字段都可选，加 `sort_order`；`start_date`、`target_date`、`parent_id` 可清空。2026-12-27 起名单另可按增减改：`add_assignee_ids`、`remove_assignee_ids`、`add_label_ids`、`remove_label_ids`、`add_module_ids`、`remove_module_ids`（各 ≤ 100；收集箱的内容编辑收前四个）。同一样东西同时给整份与增减，或同一个 `id` 又加又减，都答 422；加已有的、减没有的不算改动；加的照整份的规则核，问题报在新字段的下标上，加完超过 100 个答 422（`too_long`）；减的不核。写下的行、动态与事件和整份改法相同。**`IssueDraftPayload`**：`IssueCreate` 的字段全部可选，`name` 可以为空串（3.15）。
 - **`IssueListPage`**：`{total, data?, next_cursor?, groups?, subgroup_totals?}`：不带 `group_by`、或带 `group_key`（一组的"加载更多"）时有 `data`、`next_cursor`，否则有 `groups`；子分组时另有 `subgroup_totals`（3.16）。不用 `oneOf`（同上），接口描述写明哪一种出现；前端按 `groups` 是否存在分支（7.2）。`IssueListGroup {key, total, data?, next_cursor?, subgroups?}`、`IssueListSubgroup {key, total, data, next_cursor}`、`IssueListTotal {key, total}`。
 - **`IssueList`**、`IssueRelationList`、`IssueLinkList`、`IssueReactionList`：`{data: [...]}`（集合型，3.16）。
 - **`IssueRelation`**：`{id, relation_type, issue: Issue, created_at}`：`relation_type` 是 `relates_to`、`duplicate`、`blocked_by`、`blocking`，从路径里的工作项看；`issue` 是对方（3.10）。**`IssueRelationsCreate`**：`{relation_type, issue_ids}`。

@@ -2,8 +2,6 @@ package s3
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -15,7 +13,7 @@ import (
 )
 
 func (s *Store) List(ctx context.Context, token string, limit int) (app.ObjectPage, error) {
-	invalid := errors.New("invalid S3 inventory page or cursor")
+	invalid := domain.StorageErrorf("invalid S3 inventory page or cursor")
 	if limit < 1 || limit > 1000 || len(token) > 8192 {
 		return app.ObjectPage{}, invalid
 	}
@@ -55,7 +53,7 @@ func (s *Store) List(ctx context.Context, token string, limit int) (app.ObjectPa
 			// empty here when it is the prefix's own. Whoever put it there has to
 			// take it away. The prefix is left out: it is configuration, whose
 			// values are not logged.
-			return app.ObjectPage{}, fmt.Errorf("invalid S3 inventory entry %.100q under the prefix", raw)
+			return app.ObjectPage{}, domain.StorageErrorf("invalid S3 inventory entry %.100q under the prefix", raw)
 		}
 		if !ok || key <= last || !validObjectMetadata(object.Size, object.ETag, object.LastModified) {
 			return app.ObjectPage{}, invalid
@@ -73,7 +71,7 @@ func (s *Store) SweepTemporary(ctx context.Context, cutoff time.Time, limit int,
 	}
 	defer done()
 	if cutoff.IsZero() || limit < 1 || limit > 1000 || token != "" {
-		return "", 0, errors.New("invalid S3 temporary inventory parameters")
+		return "", 0, domain.StorageErrorf("invalid S3 temporary inventory parameters")
 	}
 	return "", 0, op.Err()
 }

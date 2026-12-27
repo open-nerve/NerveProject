@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -20,7 +21,7 @@ import (
 type transactions struct {
 	// requests are what a request of the API writes: each of their waits
 	// for a lock ends at database.lock_timeout, and the request is answered
-	// 503 server_busy (busyTx) while it still can be, rather than fail at
+	// 503 server_busy (answeredTx) while it still can be, rather than fail at
 	// its deadline, holding a connection until then.
 	requests shared.TxManager
 	// jobs are the background jobs' that want the rows requests do: their
@@ -42,7 +43,7 @@ type transactions struct {
 func newTransactions(pool *pgxpool.Pool, c config.DatabaseConfig) transactions {
 	bounded := postgres.NewTxManager(pool, c.CommitTimeout, postgres.LockTimeout(c.LockTimeout))
 	return transactions{
-		requests:  busyTx{tx: bounded},
+		requests:  answeredTx{tx: bounded},
 		jobs:      bounded,
 		patient:   postgres.NewTxManager(pool, c.CommitTimeout),
 		snapshots: postgres.NewTxManager(pool, c.CommitTimeout, postgres.ReadOnlySnapshot()),
@@ -56,19 +57,26 @@ func newCommandTx(pool *pgxpool.Pool, c config.DatabaseConfig) shared.TxManager 
 	return postgres.NewTxManager(pool, c.CommitTimeout)
 }
 
-// busyTx answers a transaction of tx that a wait for a lock ended (55P03) as
+// answeredTx gives a transaction of tx that failed for the database's sake
+// the answer of its request. One that a wait for a lock ended (55P03) is
 // server_busy: too much is written there now, and the client tries again
-// after Retry-After. PostgreSQL's error goes with the answer, for the log
-// (httpserver.APIErrors.Write). One begun inside another leaves the answer to
-// the outermost, whose kind counts.
-type busyTx struct {
+// after Retry-After. One whose COMMIT got no answer is outcome_unknown: the
+// client reads again before it does anything else. The database's error goes
+// with the answer, for the log (httpserver.APIErrors.Write). One begun inside
+// another leaves the answer to the outermost, whose kind counts.
+type answeredTx struct {
 	tx shared.TxManager
 }
 
-func (b busyTx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
+func (a answeredTx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
 	_, inside := postgres.Tx(ctx)
-	err := b.tx.WithinTx(ctx, fn)
-	if !inside && postgres.LockNotAvailable(err) {
+	err := a.tx.WithinTx(ctx, fn)
+	switch {
+	case inside:
+		return err
+	case errors.Is(err, postgres.ErrOutcomeUnknown):
+		return fmt.Errorf("%w (%w)", shared.OutcomeUnknown(), err)
+	case postgres.LockNotAvailable(err):
 		return fmt.Errorf("%w (%w)", shared.ServerBusy(busyRetry), err)
 	}
 	return err

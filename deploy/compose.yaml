@@ -20,6 +20,11 @@ x-logging: &logging
 # 服务里另写 environment 会整个替换这一段（YAML 的 << 只合并一层）。
 x-nerve: &nerve
   image: ${NERVE_IMAGE:-ghcr.io/open-nerve/nerve:0.1.0}
+  # nerve 只写挂进来的文件卷，也用不着任何特权：根文件系统只读，capability 全去掉，也取不得新的。
+  # 要让它写别的地方（例如另挂一个目录给 files.local.root），那里得是挂进来的卷
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
   logging: *logging
   environment:
     # 镜像里已设 NERVE_ENV=prod 与 NERVE_FILES__LOCAL__ROOT=/var/lib/nerve/files；库只在 compose 的内部网络上

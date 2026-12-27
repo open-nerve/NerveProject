@@ -113,6 +113,7 @@ sql:
       - migrations/sql/00050_issue_intake_issues.sql
       - migrations/sql/00051_issue_issue_activities_intake_verbs.sql
       - migrations/sql/00060_issue_issue_activities_description_values.sql
+      - migrations/sql/00066_issue_reactions_one_spelling.sql
     queries: internal/modules/issue/adapter/postgres/queries
     gen:
       go:
@@ -139,6 +140,7 @@ sql:
   - engine: postgresql
     schema:
       - migrations/sql/00034_asset_file_assets.sql
+      - migrations/sql/00068_asset_unused_index.sql
     queries: internal/modules/asset/adapter/postgres/queries
     gen:
       go:
@@ -192,6 +194,7 @@ sql:
   - engine: postgresql
     schema:
       - migrations/sql/00049_notification_notifications.sql
+      - migrations/sql/00067_notification_inbox_read_indexes.sql
     queries: internal/modules/notification/adapter/postgres/queries
     gen:
       go:

@@ -3,7 +3,6 @@ package local
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 
@@ -28,7 +27,7 @@ func (s *Store) List(ctx context.Context, token string, limit int) (app.ObjectPa
 	defer func() { _ = dir.Close() }()
 	names, err := directoryPage(ctx, dir, after, limit, objectName)
 	if err != nil {
-		return app.ObjectPage{}, fmt.Errorf("objects: %w", err)
+		return app.ObjectPage{}, domain.StorageErrorf("objects: %w", err)
 	}
 	page := app.ObjectPage{Objects: make([]domain.ObjectInfo, 0, min(limit, len(names)))}
 	for _, name := range names[:min(limit, len(names))] {
@@ -40,7 +39,7 @@ func (s *Store) List(ctx context.Context, token string, limit int) (app.ObjectPa
 		if err != nil {
 			// The directory is told by the asset it is of, which its name begins
 			// with: whole object keys stay out of the log.
-			return app.ObjectPage{}, fmt.Errorf("objects/%c-%x-*: %w", key.Kind(), [16]byte(key.AssetID()), err)
+			return app.ObjectPage{}, domain.StorageErrorf("objects/%c-%x-*: %w", key.Kind(), [16]byte(key.AssetID()), err)
 		}
 		page.Objects = append(page.Objects, info)
 	}
@@ -69,10 +68,10 @@ func (s *Store) listed(ctx context.Context, root *os.Root, key domain.ObjectKey)
 	}
 	for _, entry := range entries { // of three, one at least is not nerve's
 		if entry.Name() != "data" && entry.Name() != "meta.json" {
-			return domain.ObjectInfo{}, fmt.Errorf("invalid local object file %.100q", entry.Name())
+			return domain.ObjectInfo{}, domain.StorageErrorf("invalid local object file %.100q", entry.Name())
 		}
 		if !entry.Type().IsRegular() {
-			return domain.ObjectInfo{}, errors.New("local object data must be a regular file")
+			return domain.ObjectInfo{}, domain.StorageErrorf("local object data must be a regular file")
 		}
 	}
 	if len(entries) == 2 {

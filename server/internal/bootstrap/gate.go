@@ -18,7 +18,7 @@ import (
 // with the answer, for the log (httpserver.APIErrors.Write).
 
 // busyRetry is the Retry-After of a request refused as server_busy, by the
-// gate or for a lock it waited too long for (busyTx).
+// gate or for a lock it waited too long for (answeredTx).
 const busyRetry = time.Second
 
 // writeGate is platform/gate's gate per project as issue's WriteGate.

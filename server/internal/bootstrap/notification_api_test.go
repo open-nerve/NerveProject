@@ -53,7 +53,7 @@ type unreadCounts struct {
 // one of the all tab unread; mark-all-read marks that one, and then none.
 // A change of his notification whose row another transaction holds waits
 // at most database.lock_timeout, a second here, and is answered 503
-// server_busy, Retry-After 1, changing nothing (busyTx); once the row is
+// server_busy, Retry-After 1, changing nothing (answeredTx); once the row is
 // let go, the same change archives it.
 func TestTheNotificationAPIThroughTheApp(t *testing.T) {
 	alone(t, limitsAreShort)

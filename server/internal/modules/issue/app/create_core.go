@@ -205,7 +205,7 @@ func (u *IssueCreation) check(ctx context.Context, h held, actor, projectID uuid
 	if in.CycleID != nil {
 		joining = &domain.CycleChange{To: in.CycleID}
 	}
-	joins, late, err := readMembership(ctx, u.d.Planning, projectID, joining, domain.Diff{Added: ascending(in.ModuleIDs)}, in.ModuleIDs)
+	joins, late, err := readMembership(ctx, u.d.Planning, projectID, joining, domain.Diff{Added: ascending(in.ModuleIDs)}, in.AskedModules())
 	if err != nil {
 		return checked{}, err
 	}
@@ -245,11 +245,7 @@ func (u *IssueCreation) check(ctx context.Context, h held, actor, projectID uuid
 		if err != nil {
 			return checked{}, err
 		}
-		for i, id := range in.LabelIDs {
-			if !slices.ContainsFunc(known, func(l LabelRef) bool { return l.ID == id }) {
-				problems = append(problems, domain.UnknownLabel(i))
-			}
-		}
+		problems = append(problems, unknownLabels(in.AskedLabels(), in.LabelIDs, known)...)
 		c.labels = slices.SortedFunc(slices.Values(in.LabelIDs), uuid.UUID.Compare)
 		c.labelNames, err = labelNames(known, c.labels)
 		if err != nil && len(problems) == 0 {

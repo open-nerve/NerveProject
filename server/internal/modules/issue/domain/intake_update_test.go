@@ -28,6 +28,8 @@ func TestCheckIntakeIssueUpdate(t *testing.T) {
 		{IntakeIssueUpdate{Name: &name, Priority: &high, AssigneeIDs: &ids, LabelIDs: &ids, SetTargetDate: true, TargetDate: &day},
 			IssuePatch{Name: &trimmed, Priority: &high, AssigneeIDs: &ids, LabelIDs: &ids, SetTargetDate: true, TargetDate: &day}},
 		{IntakeIssueUpdate{DescriptionHTML: &html}, IssuePatch{DescriptionHTML: &html}},
+		{IntakeIssueUpdate{AddAssigneeIDs: &ids, RemoveLabelIDs: &ids}, IssuePatch{AddAssigneeIDs: &ids, RemoveLabelIDs: &ids}},
+		{IntakeIssueUpdate{RemoveAssigneeIDs: &ids, AddLabelIDs: &ids}, IssuePatch{RemoveAssigneeIDs: &ids, AddLabelIDs: &ids}},
 		{IntakeIssueUpdate{SetTargetDate: true}, IssuePatch{SetTargetDate: true}},
 	} {
 		got, err := CheckIntakeIssueUpdate(tc.u)

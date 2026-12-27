@@ -16,6 +16,10 @@ func (f crawlInsertCall) InsertTx(ctx context.Context, args river.JobArgs, opts 
 	return f(ctx, args, opts)
 }
 
+func (f crawlInsertCall) InsertManyTx(context.Context, []river.InsertManyParams) error {
+	return errors.New("one job inserted as many")
+}
+
 func TestLinkCrawlsEnqueue(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()

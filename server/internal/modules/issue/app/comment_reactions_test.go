@@ -15,7 +15,7 @@ import (
 func TestCommentPageIncludesReactions(t *testing.T) {
 	_, w, f, id := newComment()
 	f.listed = []domain.Comment{{ID: bob}, {ID: alice}}
-	f.reactions = []domain.CommentReaction{{ID: carol, CommentID: bob, ActorID: alice, Reaction: "128077"}, {ID: dave, CommentID: bob, ActorID: bob, Reaction: "128078"}}
+	f.reactions = []domain.CommentReaction{{ID: carol, CommentID: bob, ActorID: alice, Reaction: "128077-65039"}, {ID: dave, CommentID: bob, ActorID: bob, Reaction: "128078"}}
 	limit := 1
 	u := app.NewListIssueComments(app.ListIssueCommentsDeps{Locks: w.locks, Comments: f, ReadTx: fakeTx{log: w.log}})
 	page, err := u.Execute(as(alice), id, &limit, nil)
@@ -33,7 +33,7 @@ func TestCommentPatchIncludesReactions(t *testing.T) {
 	for _, html := range []string{"<p>Before</p>", "<p>After</p>"} {
 		t.Run(html, func(t *testing.T) {
 			u, _, _, f := newCommentWrites()
-			f.reactions = []domain.CommentReaction{{ID: bob, CommentID: f.current.ID, ActorID: alice, Reaction: "128077"}, {ID: carol, CommentID: f.current.ID, ActorID: bob, Reaction: "128078"}}
+			f.reactions = []domain.CommentReaction{{ID: bob, CommentID: f.current.ID, ActorID: alice, Reaction: "128077-65039"}, {ID: carol, CommentID: f.current.ID, ActorID: bob, Reaction: "128078"}}
 			got, err := u.Execute(as(alice), f.current.ID, html)
 			if err != nil {
 				t.Fatal(err)
@@ -115,7 +115,7 @@ func TestCommentReactions(t *testing.T) {
 		for _, kind := range []string{"hidden", "missing", "moved under lock", "deleted under lock", "invalid", "project archived", "issue archived"} {
 			t.Run(line(kind, remove), func(t *testing.T) {
 				a, r, w, f := newCommentReaction()
-				value := "128077"
+				value := "128077-65039"
 				want := error(domain.ErrCommentNotFound)
 				switch kind {
 				case "hidden":

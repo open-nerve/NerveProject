@@ -64,11 +64,12 @@ func member(m domain.Member) gen.WorkspaceMember {
 		IsActive:    m.IsActive,
 		CreatedAt:   m.CreatedAt,
 		Member: gen.MemberUser{
-			ID:          m.User.ID,
-			DisplayName: m.User.DisplayName,
-			FirstName:   m.User.FirstName,
-			LastName:    m.User.LastName,
-			AvatarURL:   avatar, AvatarURLExpiresAt: expires,
+			ID:            m.User.ID,
+			DisplayName:   m.User.DisplayName,
+			FirstName:     m.User.FirstName,
+			LastName:      m.User.LastName,
+			AvatarAssetID: nullableImageID(m.User.AvatarAssetID),
+			AvatarURL:     avatar, AvatarURLExpiresAt: expires,
 			Email: email,
 		},
 	}

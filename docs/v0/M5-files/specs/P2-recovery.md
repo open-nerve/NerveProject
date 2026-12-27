@@ -28,7 +28,7 @@ type StorageMetadata struct {
 }
 ```
 
-尚未 Inspect 的 staging/candidate 的 ETag/SHA256 为空；已发布 final 两者必有。候选目的 key 每次新建，绝不共享固定 seal key；最多三个候选（包括 reclaiming），满额返回 503 asset.busy，不在 API 内做无界清理。metadata 修改持资产 U 锁，`storage_revision bigint` 每次递增；外部结果提交核对预期候选 key、phase、lease、scope，不靠旧整份 JSON 覆盖别人的候选。
+尚未 Inspect 的 staging/candidate 的 ETag/SHA256 为空；已发布 final 两者必有。候选目的 key 每次新建，绝不共享固定 seal key；最多三个候选（包括 reclaiming），满额时，过了 `safe_after` 的候选由这次确认就地回收（至多三个对象，与封存共用一个 `operation_timeout`），腾出位置再确认，不等每小时的清理；一个都没过才返回 503 asset.busy，`Retry-After` 是最早一个候选的 `safe_after`（2026-12-27 起；原来是固定 1 秒、要等清理）。不在 API 内做无界清理。metadata 修改持资产 U 锁，`storage_revision bigint` 每次递增；外部结果提交核对预期候选 key、phase、lease、scope，不靠旧整份 JSON 覆盖别人的候选。
 
 上传申请在同一事务记录 staging、真实 `upload_expires_at` 与 `SafeAfter`，再 CPU-only 签名；commit 成功才给调用者 URL。复制申请没有 staging/上传授权，仍先提交目标 pending 行和候选，才做外部复制。失败复制不开放一个假的 upload URL；调用者可重新发起 duplicate，旧目标按准备件和候选规则回收。
 

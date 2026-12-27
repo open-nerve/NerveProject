@@ -26,7 +26,7 @@ const problemCodesKey = "x-problem-codes"
 // forbidden, the access module's refusal (M3 design 11.7).
 var platformCodes = []string{
 	"bad_request", "unauthorized", "forbidden", "not_found", "payload_too_large", "validation_failed",
-	"rate_limited", "internal_error", "not_ready", "server_busy",
+	"rate_limited", "internal_error", "not_ready", "server_busy", "outcome_unknown",
 }
 
 // codePattern is the spelling of a code: a platform code, or a module's

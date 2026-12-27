@@ -174,7 +174,7 @@ func TestUnassignable(t *testing.T) {
 		{"a guest kept, one who left added", []uuid.UUID{gus, out}, []uuid.UUID{out}, []shared.FieldError{refused(1)}},
 	}
 	for _, tt := range tests {
-		if got := Unassignable(tt.asked, tt.added, roles); !reflect.DeepEqual(got, tt.want) {
+		if got := Unassignable(Asked{Field: "assignee_ids", IDs: tt.asked}, tt.added, roles); !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%s: Unassignable() = %+v, want %+v", tt.name, got, tt.want)
 		}
 	}

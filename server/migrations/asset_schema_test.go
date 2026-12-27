@@ -96,5 +96,5 @@ var assetNames = []string{
 	"file_assets_attributes_check c", "file_assets_scope_check c", "file_assets_storage_metadata_check c",
 	"file_assets_user_id_idx i", "file_assets_workspace_id_idx i", "file_assets_project_id_idx i",
 	"file_assets_issue_id_idx i", "file_assets_comment_id_idx i", "file_assets_draft_issue_id_idx i",
-	"file_assets_deleted_at_idx iw", "file_assets_created_at_id_idx iw",
+	"file_assets_deleted_at_idx iw",
 }

@@ -3,15 +3,29 @@ package app
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 )
 
-// The errors of the storage ports are logged, and kept with the job that met
-// them. An adapter says in them what it was doing and what kind of failure it
-// met, and nothing in the backend's own words, which may hold a path, a signed
-// URL or a credential (s3's and local's storageError).
+// storageCause is err, of a storage port, as it is logged and kept with the
+// job that met it: the domain.StorageError that the adapter told it in, or an
+// ended context. Any other error may be in the backend's words, which an
+// adapter let through, so only its type is told.
+func storageCause(err error) error {
+	var told domain.StorageError
+	if errors.As(err, &told) {
+		return told
+	}
+	for _, ended := range []error{context.Canceled, context.DeadlineExceeded} {
+		if errors.Is(err, ended) {
+			return ended
+		}
+	}
+	return fmt.Errorf("a storage failure of type %T, not in its adapter's words", err)
+}
 
 type UploadSigner interface {
 	SignUpload(context.Context, domain.UploadGrant) (domain.SignedRequest, error)

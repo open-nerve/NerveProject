@@ -27,13 +27,8 @@ func fanoutEvent() shared.Event {
 			{Field: "issue", NewID: &item}}}
 }
 
-// insertManyCalls is an Inserter that answers InsertManyTx with itself; a
-// fan-out never inserts a job alone.
+// insertManyCalls is an Inserter that answers InsertManyTx with itself.
 type insertManyCalls func(context.Context, []river.InsertManyParams) error
-
-func (f insertManyCalls) InsertTx(context.Context, river.JobArgs, *river.InsertOpts) error {
-	return errors.New("a fan-out inserted a job alone")
-}
 
 func (f insertManyCalls) InsertManyTx(ctx context.Context, params []river.InsertManyParams) error {
 	return f(ctx, params)

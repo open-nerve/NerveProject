@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"reflect"
 	"slices"
@@ -233,5 +234,42 @@ func TestWorkspaceDeletionSubscriberRollsBackFullCatalog(t *testing.T) {
 				t.Error("rollback changed", k, id)
 			}
 		}
+	}
+}
+
+// A workspace's deletion holds all of its projects while it enqueues the jobs
+// that delete their rows: each module enqueues its own at once, so the
+// deletion takes as many statements with seven projects as with one.
+func TestAWorkspaceDeletionTakesAsManyStatementsHoweverManyProjects(t *testing.T) {
+	t.Parallel()
+	w := newObservedIssueWorld(t)
+	statements := map[int]uint64{}
+	for _, projects := range []int{1, 7} {
+		slug := fmt.Sprintf("with-%d", projects)
+		var made struct {
+			ID uuid.UUID `json:"id"`
+		}
+		decodeAnswer(t, w.send(t, "alice", http.MethodPost, "/api/v0/workspaces", `{"name":"Many","slug":"`+slug+`"}`, http.StatusCreated), &made)
+		for n := range projects {
+			createdProject(t, w.contract, w.base, w.tokens["alice"], slug, fmt.Sprint("P ", n), fmt.Sprint("P", n))
+		}
+		req := newRequest(t, http.MethodDelete, w.base+"/api/v0/workspaces/"+slug, w.tokens["alice"], nil)
+		probe := w.observe(req)
+		if res, body := send(t, req); res.StatusCode != http.StatusNoContent {
+			t.Fatalf("delete %s = %d %s", slug, res.StatusCode, body)
+		}
+		probe.mu.Lock()
+		statements[projects] = probe.sequence
+		probe.mu.Unlock()
+		for kind, want := range map[string]int{"issue.delete_rows": projects + 1, "planning.delete_rows": projects, "notification.delete_rows": projects, "navigation.delete_rows": projects + 1} {
+			var jobs int
+			if err := w.pool.QueryRow(pgtest.Soon(t), `SELECT count(*) FROM river_job WHERE kind = $1 AND (args->>'id' = $2 OR coalesce(args->>'id', args->>'project_id') IN
+				(SELECT id::text FROM projects WHERE workspace_id = $3))`, kind, made.ID.String(), made.ID).Scan(&jobs); err != nil || jobs != want {
+				t.Errorf("%s has %d jobs of %s, %v; want %d", kind, jobs, slug, err, want)
+			}
+		}
+	}
+	if statements[1] == 0 || statements[7] != statements[1] {
+		t.Errorf("the deletion took %d statements with one project and %d with seven; want as many", statements[1], statements[7])
 	}
 }

@@ -14,10 +14,11 @@ import (
 
 var (
 	aliceEmail  = "alice@corp.com"
+	aliceAvatar = uuid.MustParse("0199a2b4-0000-7000-8000-0000000000f1")
 	aliceMember = domain.Member{
 		Membership: domain.Membership{ID: uuid.MustParse("0199a2b4-0000-7000-8000-0000000000a1"), WorkspaceID: acmeID, MemberID: aliceID,
 			Role: shared.RoleAdmin, IsActive: true, CreatedAt: created},
-		User: domain.MemberUser{ID: aliceID, DisplayName: "al", FirstName: "Alice", LastName: "Liddell", Email: &aliceEmail},
+		User: domain.MemberUser{AvatarAssetID: &aliceAvatar, ID: aliceID, DisplayName: "al", FirstName: "Alice", LastName: "Liddell", Email: &aliceEmail},
 	}
 	bobMember = domain.Member{
 		Membership: domain.Membership{ID: uuid.MustParse("0199a2b4-0000-7000-8000-0000000000b1"), WorkspaceID: acmeID, MemberID: bobID,
@@ -28,10 +29,10 @@ var (
 
 const (
 	aliceMemberJSON = `{"created_at":"2026-09-29T10:00:00.123456Z","id":"0199a2b4-0000-7000-8000-0000000000a1","is_active":true,` +
-		`"member":{"avatar_url":null,"avatar_url_expires_at":null,"display_name":"al","email":"alice@corp.com","first_name":"Alice",` +
+		`"member":{"avatar_asset_id":"0199a2b4-0000-7000-8000-0000000000f1","avatar_url":null,"avatar_url_expires_at":null,"display_name":"al","email":"alice@corp.com","first_name":"Alice",` +
 		`"id":"0199a2b4-0000-7000-8000-000000000001","last_name":"Liddell"},"role":20,"workspace_id":"0199a2b4-0000-7000-8000-00000000000a"}`
 	bobMemberJSON = `{"created_at":"2026-09-29T10:00:00.123456Z","id":"0199a2b4-0000-7000-8000-0000000000b1","is_active":false,` +
-		`"member":{"avatar_url":null,"avatar_url_expires_at":null,"display_name":"bob","email":null,"first_name":"","id":"0199a2b4-0000-7000-8000-000000000002",` +
+		`"member":{"avatar_asset_id":null,"avatar_url":null,"avatar_url_expires_at":null,"display_name":"bob","email":null,"first_name":"","id":"0199a2b4-0000-7000-8000-000000000002",` +
 		`"last_name":""},"role":5,"workspace_id":"0199a2b4-0000-7000-8000-00000000000a"}`
 )
 
@@ -84,7 +85,8 @@ func TestUpdateWorkspaceMemberRefusals(t *testing.T) {
 }
 
 // The list is the use case's for the caller and the slug of the path: an
-// address shown, one null, the avatar null, an ended membership as it is.
+// address shown, one null, an avatar's file named although no address could
+// be signed for it, one null, an ended membership as it is.
 func TestListWorkspaceMembers(t *testing.T) {
 	members := &fakeMembers{lists: map[string][]domain.Member{"acme": {aliceMember, bobMember}}}
 	h := newServer(t, fakes{member: members})

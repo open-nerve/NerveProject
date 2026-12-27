@@ -70,7 +70,7 @@ func TestListPlanningNamesSnapshot(t *testing.T) {
 				queries, traceErr, multiple := strings.Join(trace.queries, "\n"), trace.err, trace.multiple
 				trace.mu.Unlock()
 				begin := strings.Index(strings.ToLower(queries), "begin isolation level repeatable read read only")
-				directories := strings.Index(queries, "-- name: PublicProfiles :many")
+				directories := strings.Index(queries, "-- name: IssueListStates :many")
 				names := strings.Index(queries, "-- name: "+kind.statement+" :many")
 				rows := strings.Index(queries, "-- name: "+shape+" :many")
 				if traceErr != nil || multiple || begin < 0 || directories < begin || names < directories || rows < names || strings.Contains(strings.ToLower(queries), "for update") {
@@ -81,11 +81,12 @@ func TestListPlanningNamesSnapshot(t *testing.T) {
 	}
 }
 
-// Every order but the cycles' and the modules' names reads no planning
-// directory, and each of those reads only its own (M6 P3b spec R2, A3): the
-// statements of one list read, in each of the project's three forms and the
-// member's list, as the database is sent them.
-func TestListOtherOrdersReadNoPlanningNames(t *testing.T) {
+// A list reads the names it is ordered by and no others, whatever it is
+// grouped by: the labels', the assignees' accounts and their names, the
+// cycles' or the modules' (M6 P3b spec R2, A3), each a directory of whole
+// projects. The statements of one list read, in each of the project's three
+// forms and the member's list, as the database is sent them.
+func TestAListReadsOnlyTheNamesItIsOrderedBy(t *testing.T) {
 	t.Parallel()
 	trace := &attachmentSnapshotTrace{gate: newGate(), pauseSQL: "NoSuchStatement"}
 	w := attachmentSnapshotWorld(t, trace)
@@ -118,10 +119,11 @@ func TestListOtherOrdersReadNoPlanningNames(t *testing.T) {
 			if !strings.Contains(queries, "-- name: "+rows+" :many") {
 				t.Fatalf("%s: the probe saw no rows read: %s", path, queries)
 			}
-			for _, kind := range planningNameOrders {
-				read := strings.Contains(queries, "-- name: "+kind.statement+" :many")
-				if want := strings.TrimPrefix(order, "-") == kind.order; read != want {
-					t.Errorf("%s: read %s = %v, want %v", path, kind.statement, read, want)
+			for statement, needs := range map[string]string{"IssueListLabels": "label_name", "ListAssigneeIDs": "assignee_name", "PublicProfiles": "assignee_name",
+				"CycleNames": "cycle_name", "ModuleNames": "module_name"} {
+				read := strings.Contains(queries, "-- name: "+statement+" :many")
+				if want := strings.TrimPrefix(order, "-") == needs; read != want {
+					t.Errorf("%s: read %s = %v, want %v", path, statement, read, want)
 				}
 			}
 		}

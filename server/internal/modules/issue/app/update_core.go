@@ -164,7 +164,8 @@ func (u *IssueUpdate) updateLocked(ctx context.Context, actorID uuid.UUID, h hel
 // (domain.Unassignable), while one the work item keeps stays whatever his
 // role; each label added is the project's. The labels the work item keeps
 // are on it, so they are the project's undeleted labels: deleting a label
-// takes it off every work item (DetachLabel). Then the dates p leaves the
+// takes it off every work item (DetachLabel). What p adds leaves none of
+// the work item's sets too full (domain.OverfullSets). Then the dates p leaves the
 // work item with are in order, merged with those it keeps
 // (domain.DatesOutOfOrder); then the parent c sets may be the work item's
 // (parentChange), from its parent before, old when the comparison read it
@@ -174,11 +175,7 @@ func (u *IssueUpdate) check(ctx context.Context, h held, actor uuid.UUID, p doma
 	i := h.issue
 	var n named
 	var problems []shared.FieldError
-	var listed []uuid.UUID
-	if p.ModuleIDs != nil {
-		listed = *p.ModuleIDs
-	}
-	m, late, err := readMembership(ctx, u.d.Planning, i.ProjectID, c.Cycle, c.Modules, listed)
+	m, late, err := readMembership(ctx, u.d.Planning, i.ProjectID, c.Cycle, c.Modules, p.AskedModules())
 	if err != nil {
 		return named{}, err
 	}
@@ -204,7 +201,7 @@ func (u *IssueUpdate) check(ctx context.Context, h held, actor uuid.UUID, p doma
 		if err != nil {
 			return named{}, err
 		}
-		problems = append(problems, domain.Unassignable(*p.AssigneeIDs, c.Assignees.Added, roles)...)
+		problems = append(problems, domain.Unassignable(p.AskedAssignees(), c.Assignees.Added, roles)...)
 	}
 	var labels []LabelRef
 	if len(c.Labels.Added) > 0 || len(c.Labels.Removed) > 0 {
@@ -213,12 +210,9 @@ func (u *IssueUpdate) check(ctx context.Context, h held, actor uuid.UUID, p doma
 		if labels, err = u.d.Labels.Labels(ctx, i.ProjectID, asked); err != nil {
 			return named{}, err
 		}
-		for at, id := range *p.LabelIDs {
-			if slices.Contains(c.Labels.Added, id) && !slices.ContainsFunc(labels, func(l LabelRef) bool { return l.ID == id }) {
-				problems = append(problems, domain.UnknownLabel(at))
-			}
-		}
+		problems = append(problems, unknownLabels(p.AskedLabels(), c.Labels.Added, labels)...)
 	}
+	problems = append(problems, domain.OverfullSets(i, p, c)...)
 	if f := domain.DatesOutOfOrder(i, p); f != nil {
 		problems = append(problems, *f)
 	}
@@ -244,6 +238,19 @@ func (u *IssueUpdate) check(ctx context.Context, h held, actor uuid.UUID, p doma
 		return named{}, err
 	}
 	return n, nil
+}
+
+// unknownLabels are the problems of the labels of asked that a write adds
+// (added) and that known, the project's labels among them, has not, each at
+// its place in asked.
+func unknownLabels(asked domain.Asked, added []uuid.UUID, known []LabelRef) []shared.FieldError {
+	var unknown []shared.FieldError
+	for i, id := range asked.IDs {
+		if slices.Contains(added, id) && !slices.ContainsFunc(known, func(l LabelRef) bool { return l.ID == id }) {
+			unknown = append(unknown, domain.UnknownLabel(asked.Field, i))
+		}
+	}
+	return unknown
 }
 
 // labelNames are the labels ids, in their order, by their names in

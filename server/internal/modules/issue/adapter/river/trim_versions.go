@@ -13,10 +13,10 @@ import (
 // the id of its schedule.
 const TrimVersionsKind = "issue.trim_description_versions"
 
-// trimVersionsTimeout bounds a run: a transaction for each project of the
+// trimVersionsBudget bounds a run: a transaction for each project of the
 // instance, one after another. A project done stays done, so the next
 // attempt passes over it quickly.
-const trimVersionsTimeout = 15 * time.Minute
+const trimVersionsBudget = 15 * time.Minute
 
 // TrimVersionsUseCase is the use case the job runs: app.TrimVersions.
 type TrimVersionsUseCase interface {
@@ -42,13 +42,17 @@ func NewTrimVersionsWorker(uc TrimVersionsUseCase) *TrimVersionsWorker {
 
 // Work trims older live description versions. A failure makes River retry the job.
 func (w *TrimVersionsWorker) Work(ctx context.Context, _ *river.Job[TrimVersionsArgs]) error {
+	ctx, cancel := context.WithTimeout(ctx, trimVersionsBudget)
+	defer cancel()
 	_, err := w.uc.Execute(ctx)
 	return err
 }
 
-// Timeout is trimVersionsTimeout.
+// Timeout leaves the run, which stops at trimVersionsBudget, time to end: from the
+// timeout on, River takes a job that has not for stuck and gives it to
+// another.
 func (w *TrimVersionsWorker) Timeout(*river.Job[TrimVersionsArgs]) time.Duration {
-	return trimVersionsTimeout
+	return trimVersionsBudget + 5*time.Second
 }
 
 // TrimVersionsJob schedules description retention when the server starts, then every
