@@ -30,19 +30,27 @@ type ContextMenuProps = {
   panelClassName?: string;
   /** Whether a finger held on the parent opens it too: a list's rows, which a finger scrolls and drags, say not. */
   longPress?: boolean;
+  /** Whether one that a pointer opens has the keyboard on none of its items, until an arrow comes to one. */
+  pointerMarksNone?: boolean;
 };
 
-/** How long a finger is held for a long press, and how far it may stray meanwhile, in pixels. */
-const LONG_PRESS = { ms: 500, stray: 10 };
+/**
+ * How long a finger is held for a long press, how far it may stray meanwhile, in pixels, and for how long a press beside
+ * the menu it opened closes nothing: the finger is on what lies over the page by then, and browsers make a press there
+ * of its being lifted.
+ */
+const LONG_PRESS = { ms: 500, stray: 10, grace: 500 };
 
 function enabledItems(panel: HTMLElement) {
   return Array.from(panel.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)'));
 }
-function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress = false }: ContextMenuProps) {
+function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress, pointerMarksNone }: ContextMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const contextMenuRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const openedByKeyboard = useRef(false);
+  const graceUntil = useRef(0);
   const { isMobile } = usePlatformOS();
   const handleClose = useCallback(() => {
     setIsOpen(false);
@@ -53,7 +61,8 @@ function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress 
     const parent = parentRef.current,
       panel = contextMenuRef.current;
     if (!parent || !panel) return;
-    const open = (x: number, y: number, target: EventTarget | null) => {
+    const open = (x: number, y: number, target: EventTarget | null, byKeyboard = false) => {
+      openedByKeyboard.current = byKeyboard;
       // Safari can leave focus elsewhere on right click; the invoked control owns the return, not that old focus.
       const trigger =
         target instanceof Element ? target.closest<HTMLElement>("a[href], button:not(:disabled), [tabindex]") : null;
@@ -84,7 +93,10 @@ function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress 
       const [touch] = event.touches;
       if (!touch || event.touches.length > 1) return;
       from = { x: touch.clientX, y: touch.clientY };
-      held = setTimeout(() => open(from.x, from.y, event.target), LONG_PRESS.ms);
+      held = setTimeout(() => {
+        graceUntil.current = Date.now() + LONG_PRESS.grace;
+        open(from.x, from.y, event.target);
+      }, LONG_PRESS.ms);
     };
     const touchmove = ({ touches: [touch] }: TouchEvent) => {
       if (!touch || Math.hypot(touch.clientX - from.x, touch.clientY - from.y) > LONG_PRESS.stray) release();
@@ -94,7 +106,7 @@ function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress 
       event.preventDefault();
       event.stopPropagation();
       const box = parent.getBoundingClientRect();
-      open(box.left, box.bottom, event.target);
+      open(box.left, box.bottom, event.target, true);
     };
     parent.addEventListener("contextmenu", contextmenu);
     parent.addEventListener("keydown", keyboard);
@@ -115,11 +127,15 @@ function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress 
     };
   }, [isMobile, longPress, parentRef]);
   useLayoutEffect(() => {
-    if (isOpen && contextMenuRef.current) (enabledItems(contextMenuRef.current)[0] ?? contextMenuRef.current).focus();
-  }, [isOpen]);
+    const panel = contextMenuRef.current;
+    if (!isOpen || !panel) return;
+    const first = pointerMarksNone && !openedByKeyboard.current ? undefined : enabledItems(panel)[0];
+    (first ?? panel).focus();
+  }, [isOpen, pointerMarksNone]);
   useEffect(() => {
     if (!isOpen) return;
     const outside = (event: MouseEvent) => {
+      if (Date.now() < graceUntil.current) return;
       if (event.target instanceof Node && !contextMenuRef.current?.contains(event.target)) setIsOpen(false);
     };
     document.addEventListener("mousedown", outside, true);
@@ -167,7 +183,7 @@ function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress 
             event.key === "ArrowDown"
               ? (current + 1) % buttons.length
               : event.key === "ArrowUp"
-                ? (current - 1 + buttons.length) % buttons.length
+                ? (current <= 0 ? buttons.length : current) - 1
                 : event.key === "Home"
                   ? 0
                   : event.key === "End"

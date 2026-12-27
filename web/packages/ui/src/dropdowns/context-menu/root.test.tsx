@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, useRef } from "react";
+import { act, useRef, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ContextMenu } from ".";
 
 // A finger's way to a context menu: held on the parent, for a menu that takes a long press (a project's tabs); the
-// lists' rows, which a finger scrolls and drags, take none.
+// lists' rows, which a finger scrolls and drags, take none. And where the keyboard begins in one that a pointer opened.
 
 const chosen = vi.fn();
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
@@ -24,7 +24,8 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-function Tab({ longPress }: { longPress?: boolean }) {
+type Options = Pick<ComponentProps<typeof ContextMenu>, "longPress" | "pointerMarksNone">;
+function Tab(options: Options) {
   const parent = useRef<HTMLDivElement>(null);
   return (
     <>
@@ -33,8 +34,8 @@ function Tab({ longPress }: { longPress?: boolean }) {
       </div>
       <ContextMenu
         parentRef={parent}
-        items={[{ key: "hide", title: "Hide", action: chosen }]}
-        longPress={longPress}
+        items={["Default", "Hide"].map((title) => ({ key: title, title, action: () => chosen(title) }))}
+        {...options}
         panelClassName="min-w-32"
       />
     </>
@@ -48,6 +49,20 @@ const touch = (type: string, x: number, fingers = 1) =>
     const touches = Array.from({ length: fingers }, () => ({ clientX: x, clientY: 0 }));
     link().dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches }));
   });
+const rightClick = () =>
+  act(async () => void link().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
+/** A key where the focus is, and what the browser makes of Enter on a button. */
+const key = (name: string, init: KeyboardEventInit = {}) =>
+  act(async () => {
+    const target = document.activeElement!;
+    const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init });
+    if (target.dispatchEvent(event) && name === "Enter" && target instanceof HTMLButtonElement) target.click();
+  });
+/** The item the keyboard is on, if any; the menu has the focus in any case. */
+const marked = () => {
+  expect(document.querySelector('[role="menu"]')!.contains(document.activeElement)).toBe(true);
+  return document.activeElement!.getAttribute("role") === "menuitem" ? document.activeElement!.textContent : undefined;
+};
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
 it("opens after a finger is held on the parent, and an item then acts", async () => {
@@ -73,6 +88,64 @@ it.each([
   await next();
   await pass(1000);
   expect(shown()).toBe(false);
+});
+
+it("stays open as the finger that opened it is lifted, whose press lands beside it, and closes at a later one", async () => {
+  await act(async () => root.render(<Tab longPress />));
+  await touch("touchstart", 100);
+  await pass(500);
+  const beside = document.querySelector('[role="menu"]')!.parentElement!;
+  const press = () => act(async () => void beside.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+  await pass(300);
+  await touch("touchend", 100, 0);
+  await press();
+  expect(shown()).toBe(true);
+  await pass(199);
+  await press();
+  expect(shown()).toBe(true);
+  await pass(1);
+  await press();
+  expect(shown()).toBe(false);
+});
+
+it("closes at once at a press beside one that no finger opened", async () => {
+  await act(async () => root.render(<Tab longPress />));
+  await rightClick();
+  expect(shown()).toBe(true);
+  await act(async () => void document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+  expect(shown()).toBe(false);
+});
+
+describe("the keyboard in one that a right click opened", () => {
+  it("is on the first item from the start, by default", async () => {
+    await act(async () => root.render(<Tab />));
+    await rightClick();
+    expect(marked()).toBe("Default");
+    await key("ArrowDown");
+    expect(marked()).toBe("Hide");
+  });
+
+  it.each([
+    { to: "ArrowDown", from: "the first", item: "Default" },
+    { to: "ArrowUp", from: "the last", item: "Hide" },
+  ])("is on none that says so, and $to begins with $from", async ({ to, item }) => {
+    await act(async () => root.render(<Tab pointerMarksNone />));
+    await rightClick();
+    expect(marked()).toBeUndefined();
+    await key("Enter");
+    expect([shown(), chosen.mock.calls]).toEqual([true, []]);
+    await key(to);
+    expect(marked()).toBe(item);
+  });
+
+  it("is on the first item all the same where the keyboard opened it", async () => {
+    await act(async () => root.render(<Tab pointerMarksNone />));
+    await rightClick();
+    await key("Escape");
+    expect([shown(), document.activeElement]).toEqual([false, link()]);
+    await key("F10", { shiftKey: true });
+    expect([shown(), marked()]).toEqual([true, "Default"]);
+  });
 });
 
 it("takes no long press unless asked to", async () => {

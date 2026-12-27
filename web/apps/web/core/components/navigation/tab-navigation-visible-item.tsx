@@ -26,10 +26,9 @@ export type TTabNavigationVisibleItemProps = {
   itemRef?: (el: HTMLDivElement | null) => void;
 };
 
-// the item the pointer is over or the keyboard is on: the first has the focus from the start, but a pointer's menu
-// marks none until the pointer comes to one
+// the item the pointer is over or the keyboard is on
 const ITEM_CLASS =
-  "cursor-pointer rounded-xs px-2 outline-none transition-colors hover:bg-surface-2 hover:text-primary focus:bg-transparent focus-visible:bg-surface-2 focus-visible:text-primary";
+  "cursor-pointer rounded-xs px-2 outline-none transition-colors hover:bg-surface-2 hover:text-primary focus:bg-surface-2 focus:text-primary";
 
 /** A tab of a project's header, whose menu (a right click, a long press) sets the project to open on it, or hides it. */
 export function TabNavigationVisibleItem({
@@ -83,7 +82,8 @@ export function TabNavigationVisibleItem({
             parentRef={tabRef}
             items={menuItems(changes)}
             longPress
-            panelClassName="mt-1 min-w-32 overflow-hidden border border-subtle p-1 shadow-md"
+            pointerMarksNone
+            panelClassName="mt-1 min-w-32 overflow-hidden border border-subtle p-1 shadow-md outline-none"
           />
         )}
       </div>
