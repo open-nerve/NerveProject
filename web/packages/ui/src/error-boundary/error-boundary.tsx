@@ -17,6 +17,8 @@ type Props = {
   resetKey?: string;
   /** Told true once what stands in for crashed children shows, false once it no longer does. */
   onCrash?: (crashed: boolean) => void;
+  /** Closes the region, a dialog, which what stands in for crashed children then offers. */
+  onClose?: () => void;
   /** Of what stands in for crashed children. */
   className?: string;
 };
@@ -33,8 +35,9 @@ type State = {
 function ErrorFallback({
   onRetry,
   onCrash,
+  onClose,
   className,
-}: Pick<Props, "onCrash" | "className"> & { onRetry: () => void }) {
+}: Pick<Props, "onCrash" | "onClose" | "className"> & { onRetry: () => void }) {
   const { t } = useTranslation();
   useEffect(() => {
     onCrash?.(true);
@@ -54,6 +57,11 @@ function ErrorFallback({
       <Button variant="secondary" size="sm" onClick={onRetry}>
         {t("common.retry")}
       </Button>
+      {onClose && (
+        <Button variant="secondary" size="sm" onClick={onClose}>
+          {t("close")}
+        </Button>
+      )}
     </div>
   );
 }
@@ -84,8 +92,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
   override render() {
     if (this.state.hasError) {
-      const { onCrash, className } = this.props;
-      return <ErrorFallback onRetry={this.retry} onCrash={onCrash} className={className} />;
+      const { onCrash, onClose, className } = this.props;
+      return <ErrorFallback onRetry={this.retry} onCrash={onCrash} onClose={onClose} className={className} />;
     }
     return <Fragment key={this.state.retryKey}>{this.props.children}</Fragment>;
   }

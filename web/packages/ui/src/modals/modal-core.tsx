@@ -35,18 +35,23 @@ export function useInsideModal(): boolean {
  */
 const claimedEscapes = new WeakSet<Event>();
 
-type Props = {
+/** How a dialog closes. Each says how it does once its content has crashed too: it would hold the page behind it. */
+type Closing =
+  | {
+      /** Closes the dialog on Escape and a click on the backdrop; undefined while it may not close (a request is out). */
+      handleClose: (() => void) | undefined;
+      /** Closes it once its content has crashed, where handleClose asks that content. */
+      dismiss?: () => void;
+    }
+  | {
+      /** ModalCore closes the dialog on neither: its content does, on Escape by a listener of its own. */
+      handleClose?: undefined;
+      /** Closes it once its content has crashed, and can no longer do it. */
+      dismiss: () => void;
+    };
+
+type Props = Closing & {
   children: React.ReactNode;
-  /**
-   * Closes the dialog on Escape and a click on the backdrop; without it, ModalCore closes it on neither (a caller's
-   * own listener may still close it on Escape).
-   */
-  handleClose?: () => void;
-  /**
-   * Closes it on them once its content has crashed: for a dialog that its content closes, by a listener of its own or as
-   * handleClose asks it, which would otherwise hold the page behind it.
-   */
-  dismiss?: () => void;
   isOpen: boolean;
   position?: EModalPosition;
   width?: EModalWidth;
@@ -128,7 +133,11 @@ export function ModalCore(props: Props) {
           >
             <InsideModal.Provider value={true}>
               {/* with a ground of its own: some dialogs' panels have none */}
-              <ErrorBoundary onCrash={setCrashed} className="rounded-lg bg-surface-1 py-10">
+              <ErrorBoundary
+                onCrash={setCrashed}
+                onClose={dismiss ?? handleClose}
+                className="rounded-lg bg-surface-1 py-10"
+              >
                 {children}
               </ErrorBoundary>
             </InsideModal.Provider>

@@ -133,7 +133,7 @@ describe("ModalCore, an Escape", () => {
     // work item dialog: React bubbles the confirmation's keydown through the outer dialog too
     await act(async () => {
       root.render(
-        <ModalCore isOpen>
+        <ModalCore isOpen handleClose={undefined}>
           <ModalTitle>Work item</ModalTitle>
           <ModalCore isOpen handleClose={handleClose}>
             <ModalTitle>Save this draft?</ModalTitle>
@@ -156,7 +156,7 @@ describe("ModalCore, an Escape", () => {
     // yet React bubbles its keydown through the dialog that renders it (a composing Escape, which the popup lets by)
     await act(async () => {
       root.render(
-        <ModalCore isOpen>
+        <ModalCore isOpen handleClose={undefined}>
           <ModalTitle>Create project</ModalTitle>
           {createPortal(
             <div role="dialog" aria-label="Emoji">

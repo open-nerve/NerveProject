@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { act, useState } from "react";
+import { act, useState, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ModalCore, ModalTitle } from "../modals";
@@ -150,4 +150,36 @@ it("closes a dialog its content alone closes once that content has crashed, and 
   await show(true);
   await escape();
   expect(dismiss).toHaveBeenCalledTimes(1);
+});
+
+it("offers to close a dialog whose content crashed, where there is a way to", async () => {
+  broken.sidebar = true;
+  const handleClose = vi.fn();
+  const dismiss = vi.fn();
+  const show = (closing: ComponentProps<typeof ModalCore>["handleClose"], instead?: () => void) =>
+    act(async () =>
+      root.render(
+        <ModalCore isOpen handleClose={closing} dismiss={instead}>
+          <Region name="sidebar" />
+        </ModalCore>
+      )
+    );
+  const button = () =>
+    [...dialog()!.querySelectorAll<HTMLButtonElement>('[role="alert"] button')].find((b) => b.textContent === "close");
+  await show(handleClose);
+  await press(button()!);
+  expect(handleClose).toHaveBeenCalledTimes(1);
+  // handleClose asks the content, which is gone
+  await show(handleClose, dismiss);
+  await press(button()!);
+  expect([handleClose.mock.calls.length, dismiss.mock.calls.length]).toEqual([1, 1]);
+  // its request is out
+  await show(undefined);
+  expect(button()).toBeUndefined();
+});
+
+it("offers no close where the region is no dialog", async () => {
+  broken.page = true;
+  await render("one");
+  expect([...alerts()[0]!.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["common.retry"]);
 });
