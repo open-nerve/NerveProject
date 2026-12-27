@@ -194,11 +194,7 @@ func TestRunStopsTheJobsAfterHTTP(t *testing.T) {
 	if _, err := holder.Exec(context.Background(), "SELECT 1 FROM users WHERE email = 'drain@example.com' FOR UPDATE"); err != nil {
 		t.Fatal(err)
 	}
-	answered := make(chan int, 1)
-	go func() {
-		status, _ := login(t, base, "drain@example.com", "Tr0ub4dor&3")
-		answered <- status
-	}()
+	answered := sendInBackground(newRequest(t, http.MethodPost, base+"/api/v0/auth/login", "", []byte(`{"email":"drain@example.com","password":"Tr0ub4dor&3"}`)))
 	// The login is in flight: it waits on drain's row. River runs its jobs
 	// on the same database, and they wait for rows too (M7 P1b spec R10), so
 	// only the login's lock of the account's row counts.
@@ -214,7 +210,11 @@ func TestRunStopsTheJobsAfterHTTP(t *testing.T) {
 	if err := holder.Rollback(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	status := receiveWithin(t, answered, 10*time.Second, "login answer")
+	login := receiveWithin(t, answered, 10*time.Second, "login answer")
+	if login.err != nil {
+		t.Fatal(login.err)
+	}
+	status := login.res.StatusCode
 	if err := receiveWithin(t, done, 10*time.Second, "return from run"); err != nil {
 		t.Fatalf("run() = %v", err)
 	}

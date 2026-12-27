@@ -48,7 +48,7 @@ func TestDeleteRelationDeletedEndpointPrecheck(t *testing.T) {
 			resources := &collaborationWriteResources{}
 			gate := &relationPrecheckGate{WriteGate: realGate}
 			route := newIssueRouteWithGate(t, one, resources, clock.System{}, discardIssueEvents{}, gate)
-			before := collaborationState(t, w)
+			before := allItemRows(t, w)
 			held := lockedTables(t, w.pool, "projects", "EXCLUSIVE")
 			replies := map[string]wholeAnswer{}
 			for _, actor := range []string{"alice", "bob"} {
@@ -67,7 +67,7 @@ func TestDeleteRelationDeletedEndpointPrecheck(t *testing.T) {
 			if gate.calls != 0 || resources.transactions != 0 || one.Stat().AcquiredConns() != 0 {
 				t.Fatal("refusal acquired resources", resources, one.Stat().AcquiredConns())
 			}
-			if !reflect.DeepEqual(before, collaborationState(t, w)) {
+			if !reflect.DeepEqual(before, allItemRows(t, w)) {
 				t.Fatal("refusal wrote rows")
 			}
 			// Task completion removes the relation. Compare the complete normalized reply.

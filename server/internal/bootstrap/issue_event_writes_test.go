@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -247,17 +248,11 @@ func TestIssueUpdatedEventComposition(t *testing.T) {
 		}
 		seen[e.ID] = true
 	}
-	tables := []string{"issues", "issue_assignees", "issue_labels", "issue_subscribers", "issue_mentions", "issue_activities", "issue_description_versions"}
-	snapshot := map[string]string{}
-	for _, table := range tables {
-		snapshot[table] = descriptionRows(t, w, table, id)
-	}
+	before := itemRows(t, w, id)
 	failure = errors.New("subscriber failed")
 	send(fmt.Sprintf(`{"name":"Rejected","description_html":"<p>Rejected</p>","assignee_ids":[%q],"label_ids":[%q]}`, w.ids["bob"], w.bug), 500)
-	for _, table := range tables {
-		if snapshot[table] != descriptionRows(t, w, table, id) {
-			t.Error("subscriber failure did not rollback", table)
-		}
+	if after := itemRows(t, w, id); !maps.Equal(before, after) {
+		t.Errorf("the subscriber's failure left %v, want the rows as before it: %v", after, before)
 	}
 	if issueEventCount(t, w) != 7 {
 		t.Fatal("subscriber failure committed job")

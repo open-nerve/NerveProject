@@ -43,8 +43,8 @@ import (
 //     waits for a lock then reads as not waiting for a moment: a single
 //     reading of a wait asks pg_locks (readRequestLock).
 //   - A commit that notifies, as an insert of a job does, may wait for one in
-//     another database: a wait for "any lock" may be that one
-//     (awaitLockWait).
+//     another database: a wait for "any lock" may be that one. A probe names
+//     the statement that waits (pgtest.WaitForStatementLockWaitBehind).
 
 // parallelTests is how many of the package's tests, and of the cells of
 // TestPermissionMatrix, run at once, unless go test is given -parallel: the

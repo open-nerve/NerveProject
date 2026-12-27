@@ -87,8 +87,8 @@ func named(name string) func(*testing.T, issueWorld) string {
 }
 
 // aWorkItem is alice's work item Fix in Web, in Backlog, without assignees
-// or labels, through the API: three rows, the work item, alice's
-// subscription and its creation's activity.
+// or labels, through the API: four rows, the work item, alice's
+// subscription, its creation's activity and its description's version.
 func aWorkItem(t *testing.T, w issueWorld) {
 	w.newWorkItemIn(t, w.web, `{"name":"Fix"}`)
 }
@@ -107,7 +107,7 @@ func (w issueWorld) workItem(t *testing.T) uuid.UUID {
 // creation, a change and a deletion alike (M4 design 3.5: P1a's creation
 // branch, P1b's change branch, P2's deletion by its creator): prepare
 // writes what it needs first, nil for nothing, leaving rows rows on Web's
-// work-item side (workItemRows); write is name's write, with the body body
+// work-item side (itemRowCount); write is name's write, with the body body
 // gives when it sends one; done is its answer, and gone the code that
 // refuses it once its project is gone to its caller.
 type itemWrite struct {
@@ -123,7 +123,7 @@ type itemWrite struct {
 // alice's Fix (aWorkItem).
 var itemWrites = []itemWrite{
 	{"created", nil, 0, createsIssue, http.StatusCreated, "project.not_found"},
-	{"changed", aWorkItem, 3, changesIssue, http.StatusOK, "issue.not_found"},
+	{"changed", aWorkItem, 4, changesIssue, http.StatusOK, "issue.not_found"},
 }
 
 // after is prepare, when given, then iw's own preparation.
@@ -142,7 +142,7 @@ func (iw itemWrite) after(prepare func(t *testing.T, w issueWorld)) func(t *test
 func (w issueWorld) wroteNothing(t *testing.T, iw itemWrite) {
 	t.Helper()
 	web := []uuid.UUID{w.web}
-	if n, undeleted := w.workItemRows(t, web, false), w.workItemRows(t, web, true); n != iw.rows || undeleted != iw.rows {
+	if n, undeleted := w.itemRowCount(t, web, false), w.itemRowCount(t, web, true); n != iw.rows || undeleted != iw.rows {
 		t.Errorf("Web's work-item side has %d rows, %d undeleted, after the refused write; want %d, each undeleted, as before it", n,
 			undeleted, iw.rows)
 	}
@@ -282,23 +282,6 @@ func (w issueWorld) workItems(t *testing.T) int {
 	return n
 }
 
-// workItemRows counts the rows of the work-item side of projects: their
-// work items and the work items' assignees, labels, relations,
-// subscribers and activities; the deleted ones too, unless undeleted.
-func (w issueWorld) workItemRows(t *testing.T, projects []uuid.UUID, undeleted bool) int {
-	t.Helper()
-	n := 0
-	for _, table := range []string{"issues", "issue_assignees", "issue_labels", "issue_relations", "issue_subscribers", "issue_activities"} {
-		var rows int
-		if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT count(*) FROM "+table+" WHERE project_id = ANY ($1) AND (deleted_at IS NULL OR NOT $2)",
-			projects, undeleted).Scan(&rows); err != nil {
-			t.Fatal(err)
-		}
-		n += rows
-	}
-	return n
-}
-
 // createdIssue is what the interleavings read of a work item created.
 type createdIssue struct {
 	SequenceID  int         `json:"sequence_id"`
@@ -405,9 +388,9 @@ func TestACallerRemovedOrDemotedWhileHisWriteWaitsIsRefused(t *testing.T) {
 	guest := map[string]cell{"created": cellForbidden, "changed": cellIssueNotFound, "changed his own": cellForbidden,
 		"changed walt's": cellIssueNotFound, "deleted his own": cellForbidden}
 	for _, iw := range append(slices.Clone(itemWrites),
-		itemWrite{"changed his own", bobsWorkItem, 3, changesIssue, http.StatusOK, "issue.not_found"},
-		itemWrite{"changed walt's", waltsWorkItem, 3, changesIssue, http.StatusOK, "issue.not_found"},
-		itemWrite{"deleted his own", bobsWorkItem, 3, deletesIssue, http.StatusNoContent, "issue.not_found"}) {
+		itemWrite{"changed his own", bobsWorkItem, 4, changesIssue, http.StatusOK, "issue.not_found"},
+		itemWrite{"changed walt's", waltsWorkItem, 4, changesIssue, http.StatusOK, "issue.not_found"},
+		itemWrite{"deleted his own", bobsWorkItem, 4, deletesIssue, http.StatusNoContent, "issue.not_found"}) {
 		for _, tt := range []struct {
 			name    string
 			change  racingWrite

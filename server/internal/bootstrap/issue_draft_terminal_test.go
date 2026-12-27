@@ -55,7 +55,7 @@ func testDraftWorkspaceTerminal(t *testing.T) {
 					draftExec(t, holder, "UPDATE draft_issues SET project_id=$2 WHERE id=$1", d.ID, next)
 				}
 				expected := draftTerminalRows(t, holder)
-				issues := collaborationState(t, w)
+				issues := allItemRows(t, w)
 				path, body := draftPath(d.ID), ""
 				if method == "PATCH" {
 					body = `{"payload":{"name":"Forbidden"}}`
@@ -79,7 +79,7 @@ func testDraftWorkspaceTerminal(t *testing.T) {
 				draftCommit(t, holder)
 				collect()
 				w.refused(t, e, want, code)
-				if !reflect.DeepEqual(expected, draftTerminalRows(t, w.pool)) || !reflect.DeepEqual(issues, collaborationState(t, w)) {
+				if !reflect.DeepEqual(expected, draftTerminalRows(t, w.pool)) || !reflect.DeepEqual(issues, allItemRows(t, w)) {
 					t.Fatal("request changed terminal resource/role/counter/issue state")
 				}
 				records := trace.take("terminal")
@@ -187,12 +187,12 @@ func testDraftPDTerminal(t *testing.T) {
 						draftExec(t, holder, "UPDATE draft_issues SET deleted_at=now() WHERE id=$1", d.ID)
 					}
 					expected := draftTerminalRows(t, holder)
-					effects := collaborationState(t, w)
+					effects := allItemRows(t, w)
 					draftCommit(t, holder)
 					collect()
 					w.refused(t, e, want, code)
 					requestRelease(t, newP)
-					if !reflect.DeepEqual(expected, draftTerminalRows(t, w.pool)) || !reflect.DeepEqual(effects, collaborationState(t, w)) {
+					if !reflect.DeepEqual(expected, draftTerminalRows(t, w.pool)) || !reflect.DeepEqual(effects, allItemRows(t, w)) {
 						t.Fatal("P/D terminal refusal wrote state")
 					}
 					if change == "moved" {

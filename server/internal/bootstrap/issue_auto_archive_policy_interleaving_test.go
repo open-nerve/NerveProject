@@ -45,7 +45,7 @@ func TestAutoArchiveUsesLockedPolicy(t *testing.T) {
 				id := archiveRaceSeed(t, w, at, 40*24*time.Hour)
 				before := issueSnapshot(t, w, id)
 				stable := archiveStableRow(t, w, id)
-				rows := w.workItemRows(t, []uuid.UUID{w.web}, false)
+				rows := w.itemRowCount(t, []uuid.UUID{w.web}, false)
 				events := newArchiveRaceEvents(t, w)
 				g := newGate()
 				var scanned, locked *gate

@@ -48,7 +48,7 @@ func TestIssueSerializationIgnoresTrimWaiter(t *testing.T) {
 	w := newIssueWorld(t)
 	w.send(t, "alice", http.MethodPatch, "/api/v0/projects/"+w.web.String(), `{"network":0}`, http.StatusOK)
 	aWorkItem(t, w)
-	before := collaborationRows(t, w, w.workItem(t))
+	before := itemRows(t, w, w.workItem(t))
 	stamps := w.workItemStamps(t, w.workItem(t))
 	users := holding(t, w.pool, "SELECT 1 FROM users WHERE id=$1 FOR UPDATE", w.ids["walt"])
 	usersPID := users.Conn().PgConn().PID()

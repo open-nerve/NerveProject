@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/netip"
 	"slices"
-	"sync"
 	"testing"
 	"time"
 
@@ -113,13 +112,23 @@ func TestConcurrentRefreshesOfOneToken(t *testing.T) {
 	for i := range 5 {
 		email := fmt.Sprintf("race%d@example.com", i)
 		token := registerAccount(t, contract, base, email).RefreshToken
-		statuses := make([]int, 2)
-		var wg sync.WaitGroup
-		for j := range statuses {
-			wg.Go(func() { statuses[j], _ = postTokens(t, contract, base, "/api/v0/auth/refresh", token) })
+		refresh := func() *http.Request {
+			return newRequest(t, http.MethodPost, base+"/api/v0/auth/refresh", "", []byte(`{"refresh_token":"`+token+`"}`))
 		}
-		wg.Wait()
-
+		first, second := refresh(), refresh()
+		one, other := sendInBackground(first), sendInBackground(second)
+		var statuses []int
+		for _, sent := range []struct {
+			req      *http.Request
+			answered <-chan answer
+		}{{first, one}, {second, other}} {
+			a := receiveWithin(t, sent.answered, 10*time.Second, "answer to a refresh")
+			if a.err != nil {
+				t.Fatal(a.err)
+			}
+			contract.CheckResponse(t, sent.req, a.res)
+			statuses = append(statuses, a.res.StatusCode)
+		}
 		slices.Sort(statuses)
 		if !slices.Equal(statuses, []int{http.StatusOK, http.StatusUnauthorized}) || revocation(t, pool, email) != "reuse_detected" {
 			t.Errorf("round %d: statuses %v, session revoked for %q; want 200 and 401, reuse_detected", i, statuses, revocation(t, pool, email))

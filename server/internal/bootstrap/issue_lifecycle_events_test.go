@@ -57,7 +57,7 @@ func lifecycleTree(t *testing.T, w issueWorld, guest bool) (uuid.UUID, []uuid.UU
 
 func lifecycleRows(t *testing.T, w issueWorld, id uuid.UUID) map[string]string {
 	t.Helper()
-	rows := collaborationRows(t, w, id)
+	rows := itemRows(t, w, id)
 	for _, table := range []string{"issue_assignees", "issue_labels", "issue_relations"} {
 		rows[table] = descriptionRows(t, w, table, id)
 	}

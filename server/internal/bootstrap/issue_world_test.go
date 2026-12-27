@@ -143,13 +143,13 @@ func (w issueWorld) newWorkItemBy(t *testing.T, name string, project uuid.UUID, 
 	return created.ID
 }
 
-// bobsWorkItem is aWorkItem made by bob, Web's member: three rows, his.
+// bobsWorkItem is aWorkItem made by bob, Web's member: four rows, his.
 func bobsWorkItem(t *testing.T, w issueWorld) {
 	w.newWorkItemBy(t, "bob", w.web, `{"name":"Fix"}`)
 }
 
 // waltsWorkItem is aWorkItem made by walt, registered after bob and so of
-// an id after his, once alice has made him a member of Web: three rows,
+// an id after his, once alice has made him a member of Web: four rows,
 // his.
 func waltsWorkItem(t *testing.T, w issueWorld) {
 	w.makeMember(t, "walt", w.web, shared.RoleMember)

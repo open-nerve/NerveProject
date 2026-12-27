@@ -311,28 +311,6 @@ func TestWebhookDeliveryRendersInOneSnapshotAfterTheRecheck(t *testing.T) {
 	}
 }
 
-// awaitLockWait returns once a backend of the database waits for a table's lock, failing the test when none does within
-// 15 s. A wait of another kind is not it: a commit that notifies, as an insert of a job does, waits for the commits of
-// the other databases' that notify, one lock of the whole PostgreSQL's.
-func awaitLockWait(t *testing.T, pool *pgxpool.Pool) {
-	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
-	for {
-		var waiting int
-		if err := pool.QueryRow(pgtest.Soon(t), `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()
-			AND wait_event_type = 'Lock' AND wait_event = 'relation'`).Scan(&waiting); err != nil {
-			t.Fatal(err)
-		}
-		if waiting > 0 {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("no backend waited for a table's lock within 15s")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-}
-
 // The app's deliveries render in the webhook module's read-only snapshot, REPEATABLE READ, as app_modules.go wires its
 // ReadTx (M8 P2c spec §2.10 step 4, R6; the wiring's guard, the controller's ruling after T10, P2b re-105 I5). A
 // delivery of an issue.updated of Ship, of Bug, is worked by the app while a transaction beside it holds issue_labels:
@@ -355,7 +333,7 @@ func TestWebhookDeliveryRendersInTheAppsReadOnlySnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	seedPending(t, w.pool, hook.ID, item, w.ids["alice"], 1)
-	awaitLockWait(t, w.pool)
+	pgtest.WaitForStatementLockWaitBehind(t, w.pool, beside.Conn().PgConn(), 15*time.Second, "GetIssue")
 	if _, err := beside.Exec(pgtest.Soon(t), "UPDATE issue_labels SET deleted_at = now() WHERE issue_id = $1", item); err != nil {
 		t.Fatal(err)
 	}

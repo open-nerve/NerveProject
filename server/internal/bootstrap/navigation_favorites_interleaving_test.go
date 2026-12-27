@@ -37,7 +37,7 @@ import (
 // it and a change of one in it that names it its parent again
 // (favoritesRaceAFolder); and the deletion of a favorite, and of a folder
 // that holds it, with a creation of a favorite of its target again by the
-// same account (favoritesRaceAgain). One world, issueWorld's on an observed
+// same account (favoritesRaceARecreation). One world, issueWorld's on an observed
 // app, with Web's cycles and views turned on: each cell makes its own
 // target, so that no cell sees another's; each group is a
 // subtest, and each cell one of it. No work item is made, so no fan-out
@@ -53,7 +53,7 @@ func TestFavoriteWritesInterleaveWithArchives(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) { favoritesRaceATarget(t, w, c) })
 	}
 	t.Run("a folder's deletion", func(t *testing.T) { favoritesRaceAFolder(t, w) })
-	t.Run("one's favorite deleted and created again", func(t *testing.T) { favoritesRaceAgain(t, w) })
+	t.Run("one's favorite deleted and created again", func(t *testing.T) { favoritesRaceARecreation(t, w) })
 }
 
 // racedWrite is one write of a race through the app: the account that

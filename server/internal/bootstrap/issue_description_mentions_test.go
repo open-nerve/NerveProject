@@ -23,14 +23,10 @@ func TestAnUnchangedDescriptionSaveWritesNothing(t *testing.T) {
 	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE project_members SET is_active=false WHERE project_id=$1 AND member_id=$2", w.web, w.ids["bob"]); err != nil {
 		t.Fatal(err)
 	}
-	tables := []string{"issues", "issue_mentions", "issue_subscribers", "issue_activities", "issue_description_versions"}
-	before := map[string]string{}
-	for _, table := range tables {
-		before[table] = descriptionRows(t, w, table, id)
-	}
+	before := itemRows(t, w, id)
 	patchDescription(t, w, "alice", id, html)
-	for _, table := range tables {
-		if got := descriptionRows(t, w, table, id); got != before[table] {
+	for table, got := range itemRows(t, w, id) {
+		if got != before[table] {
 			t.Errorf("%s = %s, want it as it was: %s", table, got, before[table])
 		}
 	}

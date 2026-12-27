@@ -48,7 +48,7 @@ func createDraftHTTP(t *testing.T, w issueWorld, who, body string) draftHTTP {
 }
 func draftState(t *testing.T, w issueWorld) map[string]string {
 	t.Helper()
-	out := collaborationState(t, w)
+	out := allItemRows(t, w)
 	var rows string
 	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY id),'[]'::jsonb)::text FROM draft_issues r").Scan(&rows); err != nil {
 		t.Fatal(err)
@@ -62,7 +62,7 @@ func draftState(t *testing.T, w issueWorld) map[string]string {
 func TestDraftHTTPShapes(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)
-	initialIssues := collaborationState(t, w)
+	initialIssues := allItemRows(t, w)
 	for _, body := range []string{`{"payload":{}}`, `{"payload":{"name":""}}`} {
 		createDraftHTTP(t, w, "alice", body)
 	}
@@ -157,7 +157,7 @@ func TestDraftHTTPShapes(t *testing.T) {
 	for _, row := range listArray(t, listKeys(t, []byte(raw), "data", "next_cursor", "total")["data"]) {
 		listKeys(t, row, "id", "workspace_id", "project_id", "payload", "created_at", "updated_at")
 	}
-	if !reflect.DeepEqual(initialIssues, collaborationState(t, w)) {
+	if !reflect.DeepEqual(initialIssues, allItemRows(t, w)) {
 		t.Fatal("saving drafts changed issue resources")
 	}
 	draftRequest(t, w, "alice", "DELETE", draftPath(d.ID), "", 204)

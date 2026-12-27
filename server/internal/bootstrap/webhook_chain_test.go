@@ -114,26 +114,23 @@ func TestWebhookChainIsOneDrainPerWebhook(t *testing.T) {
 	})
 	t.Cleanup(release)
 	hook := w.hookTo(t, "acme", `"issue":true`, r)
-	rename := func(n int) (int, string) {
-		return call(t, w.contract, http.MethodPatch, w.base+"/api/v0/issues/"+item.String(), w.tokens["alice"], fmt.Sprintf(`{"name":"Write %d"}`, n))
-	}
-	if status, answer := rename(0); status != http.StatusOK {
-		t.Fatalf("the first write = %d %s; want 200", status, answer)
-	}
+	w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+item.String(), `{"name":"Write 0"}`, http.StatusOK)
 	r.await(t, 1)
 	token, err := chainOf(t.Context(), w, hook.ID)
 	if err != nil || token == "" {
 		t.Fatalf("the chain while its first request is held: %q, %v; want one", token, err)
 	}
-	var writes sync.WaitGroup
-	statuses := make([]int, 20)
+	writes := make([]reply, 20)
+	var burst sync.WaitGroup
 	for n := 1; n < 20; n++ {
-		writes.Go(func() { statuses[n], _ = rename(n) })
+		burst.Go(func() {
+			writes[n] = w.replyTo(http.MethodPatch, "/api/v0/issues/"+item.String(), fmt.Sprintf(`{"name":"Write %d"}`, n))
+		})
 	}
-	writes.Wait()
+	burst.Wait()
 	for n := 1; n < 20; n++ {
-		if statuses[n] != http.StatusOK {
-			t.Fatalf("write %d = %d; want 200", n, statuses[n])
+		if writes[n].status != http.StatusOK {
+			t.Fatalf("write %d = %v; want 200", n, writes[n])
 		}
 	}
 	jobs, err := drainJobs(t.Context(), w, hook.ID)

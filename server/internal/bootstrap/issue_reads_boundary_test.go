@@ -9,16 +9,11 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 )
 
-func TestP5ReadBoundary(t *testing.T) {
+// The lists of work items enter no write gate. The production app's, not a
+// replacement, admits one blocked sort write; a second legal write proves it is
+// full while the reads still finish.
+func TestTheIssueListsEnterNoWriteGate(t *testing.T) {
 	t.Parallel()
-	t.Run("full-gate", p5ReadsThroughFullGate)
-	t.Run("no-for-locks", p5ReadsWithoutRowLocks)
-	t.Run("snapshot-connection", p5ReadsOnSnapshotConnection)
-}
-
-// The production app, not a replacement gate, admits one blocked sort write.
-// A second legal write proves the gate is full while reads still finish.
-func p5ReadsThroughFullGate(t *testing.T) {
 	w := newObservedIssueWorldWith(t, func(cfg *config.Config) {
 		cfg.Server.RequestTimeout = 30 * time.Second
 		cfg.Issue.WriteGate = config.WriteGateConfig{PerProject: 1, MaxWait: time.Minute}
@@ -88,7 +83,9 @@ func p5ReadsThroughFullGate(t *testing.T) {
 	}
 }
 
-func p5ReadsWithoutRowLocks(t *testing.T) {
+// Nor do they, or one's display settings, lock a row.
+func TestTheIssueListsLockNoRow(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItem(t)
 	project := "/api/v0/projects/" + w.web.String() + "/issues"

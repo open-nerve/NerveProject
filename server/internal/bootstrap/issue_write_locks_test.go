@@ -184,11 +184,12 @@ var issueWrites = []issueWrite{
 // issueTables are the tables a write on the work-item side reads or
 // writes but users, which it reads without a lock and key-shares only
 // through its foreign keys, after its project's lock: its project's, the
-// memberships its decision reads, the states and labels it checks, and
-// the work-item side's own.
-const issueTables = "workspaces, workspace_members, projects, project_members, states, labels, issues, issue_assignees, issue_labels, " +
-	"draft_issues, issue_links, issue_relations, issue_subscribers, issue_mentions, issue_comments, issue_reactions, comment_reactions, issue_activities, issue_description_versions, " +
-	"intake_issues"
+// memberships its decision reads, the states, labels, cycles and modules it
+// checks, the drafts, and the work-item side's own
+// (TestIssueTablesNamesEachOfTheCatalogs).
+const issueTables = "workspaces, workspace_members, projects, project_members, states, labels, cycles, modules, issues, issue_assignees, issue_labels, " +
+	"cycle_issues, module_issues, draft_issues, issue_links, issue_relations, issue_subscribers, issue_mentions, issue_comments, issue_reactions, " +
+	"comment_reactions, issue_activities, issue_description_versions, intake_issues, file_assets"
 
 // Each write on the work-item side, as bootstrap wires it, takes its
 // project's row FOR NO KEY UPDATE as its first lock, and its workspace's

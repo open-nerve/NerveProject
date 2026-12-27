@@ -306,8 +306,8 @@ func TestKeysRequireExactWebhookLogEndpoints(t *testing.T) {
 	}
 }
 
-// seedIssueLinks fills the deletion catalog until link creation is available
-// through the API. Both live and earlier deleted rows keep the guard strict.
+// seedIssueLinks gives issue a live link and one deleted earlier: the guard
+// asks for both of each table. Written directly, they start no crawl.
 func seedIssueLinks(t testing.TB, pool *pgxpool.Pool, issue, by uuid.UUID) {
 	t.Helper()
 	for _, gone := range []bool{false, true} {
@@ -319,9 +319,9 @@ func seedIssueLinks(t testing.TB, pool *pgxpool.Pool, issue, by uuid.UUID) {
 	}
 }
 
-// seedIssueDrafts keeps both live and previously deleted drafts in the deletion
-// catalog until draft creation is available through the API. Include drafts with
-// no project so the workspace guard cannot pass through project deletion alone.
+// seedIssueDrafts gives project's workspace a live draft and one deleted
+// earlier, as the guard asks of each table, in project and in none: with those of
+// a project alone, the workspace's deletion would pass by way of its projects'.
 func seedIssueDrafts(t testing.TB, pool *pgxpool.Pool, project, by uuid.UUID) {
 	t.Helper()
 	for _, loose := range []bool{false, true} {

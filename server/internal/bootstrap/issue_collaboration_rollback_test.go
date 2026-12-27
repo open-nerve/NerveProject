@@ -119,7 +119,7 @@ func TestCollaborationRollsBackPortFailures(t *testing.T) {
 				t.Run(port, func(t *testing.T) {
 					sentinel := errors.New("failed after real SQL: " + port)
 					wrapped := collaborationFaultStore{Store: store, port: port, failure: sentinel}
-					before := collaborationState(t, w)
+					before := allItemRows(t, w)
 					var err error
 					switch operation.name {
 					case "createIssueComment":
@@ -142,7 +142,7 @@ func TestCollaborationRollsBackPortFailures(t *testing.T) {
 					if err != sentinel {
 						t.Fatal("port error identity changed", err, sentinel)
 					}
-					if !reflect.DeepEqual(before, collaborationState(t, w)) {
+					if !reflect.DeepEqual(before, allItemRows(t, w)) {
 						t.Fatal("failed port committed collaboration state", operation.name, port)
 					}
 				})

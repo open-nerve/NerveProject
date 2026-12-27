@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"testing"
@@ -106,20 +107,14 @@ func TestDescriptionWriteIsAtomic(t *testing.T) {
 		t.Fatal("description editor automatically subscribed")
 	}
 	// Failure at the final version statement rolls back every prior table.
-	tables := []string{"issues", "issue_assignees", "issue_labels", "issue_subscribers", "issue_mentions", "issue_activities", "issue_description_versions"}
-	snapshot := map[string]string{}
-	for _, table := range tables {
-		snapshot[table] = descriptionRows(t, w, table, other)
-	}
+	unwritten := itemRows(t, w, other)
 	if _, err := w.pool.Exec(pgtest.Soon(t), `ALTER TABLE issue_description_versions ADD CONSTRAINT reject_description CHECK (description_html NOT LIKE '%Rejected%')`); err != nil {
 		t.Fatal(err)
 	}
 	failure := fmt.Sprintf(`{"name":"Changed","description_html":%q,"assignee_ids":[%q],"label_ids":[%q]}`, "<p>Rejected</p>"+mentionHTML(w.ids["walt"]), w.ids["bob"], w.bug)
 	w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+other.String(), failure, 500)
-	for _, table := range tables {
-		if snapshot[table] != descriptionRows(t, w, table, other) {
-			t.Fatal("version failure did not roll back", table)
-		}
+	if after := itemRows(t, w, other); !maps.Equal(unwritten, after) {
+		t.Fatalf("the version's failure left %v, want the rows as before it: %v", after, unwritten)
 	}
 	count := len(queryIDs(t, w.pool, "SELECT id FROM issues WHERE project_id=$1", w.web))
 	w.send(t, "alice", http.MethodPost, "/api/v0/projects/"+w.web.String()+"/issues", `{"name":"Fail create","description_html":"<p>Rejected</p>"}`, 500)

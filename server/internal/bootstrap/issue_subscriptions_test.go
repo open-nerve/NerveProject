@@ -234,9 +234,9 @@ func subscribes(name, verb string) racingWrite {
 // (aWorkItem), and she deletes it. Subscribed first, holding Fix's row FOR
 // SHARE, his row written: the deletion, which takes Web's lock meanwhile,
 // waits for Fix's row, then deletes Fix and its rows, bob's subscription
-// among them, four, by alice, at its one moment. Deleted first: the
+// among them, five, by alice, at its one moment. Deleted first: the
 // subscription, which passed its precheck on Fix as it was, finds no Fix
-// under its lock: 404 issue.not_found, and bob has no row; the three rows
+// under its lock: 404 issue.not_found, and bob has no row; the four rows
 // are deleted. The deletion reads its moment before it waits for the row,
 // so it is not bound by the subscription's commit.
 func TestSubscribingAndDeletingTheWorkItemSerialize(t *testing.T) {
@@ -244,10 +244,10 @@ func TestSubscribingAndDeletingTheWorkItemSerialize(t *testing.T) {
 	inBothOrdersAt(t, "issues", aWorkItem, "subscribed", subscribes("bob", "subscribe"), "deleted", deletesIssue("alice", nil),
 		func(t *testing.T, w issueWorld, subscribedFirst bool, subscribed, deleted exchange) {
 			w.answered(t, deleted, http.StatusNoContent)
-			rows, his := 3, 0
+			rows, his := 4, 0
 			if subscribedFirst {
 				w.answered(t, subscribed, http.StatusNoContent)
-				rows, his = 4, 1
+				rows, his = 5, 1
 			} else {
 				w.refused(t, subscribed, http.StatusNotFound, "issue.not_found")
 			}

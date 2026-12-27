@@ -13,17 +13,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
-// sortRows includes row contents, not just counts: a refused patch must not
-// rewrite the issue, its audit or any of the update's dependent rows.
-func sortRows(t *testing.T, w issueWorld, id uuid.UUID) map[string]string {
-	t.Helper()
-	rows := map[string]string{}
-	for _, table := range []string{"issues", "issue_assignees", "issue_labels", "issue_subscribers", "issue_mentions", "issue_activities", "issue_description_versions"} {
-		rows[table] = descriptionRows(t, w, table, id)
-	}
-	return rows
-}
-
 func sortStored(t *testing.T, w issueWorld, id uuid.UUID) storedIssue {
 	t.Helper()
 	var rows []storedIssue
@@ -49,7 +38,7 @@ func TestIssueSortOrderPatch(t *testing.T) {
 		w := newIssueWorld(t)
 		id := w.newWorkItem(t)
 		for _, value := range []float64{0, -12.5, math.MaxFloat64, 1, math.Nextafter(1, 2)} {
-			before, old := sortRows(t, w, id), sortStored(t, w, id)
+			before, old := itemRows(t, w, id), sortStored(t, w, id)
 			start := time.Now().Truncate(time.Microsecond)
 			got := sortAnswer(t, w.send(t, "bob", http.MethodPatch, "/api/v0/issues/"+id.String(), fmt.Sprintf(`{"sort_order":%g}`, value), 200))
 			stored := sortStored(t, w, id)
@@ -61,16 +50,16 @@ func TestIssueSortOrderPatch(t *testing.T) {
 			if !reflect.DeepEqual(stored, old) {
 				t.Fatal("sort changed another issue field", old, stored)
 			}
-			after := sortRows(t, w, id)
+			after := itemRows(t, w, id)
 			sortUnchangedColumns(t, before["issues"], after["issues"], "sort_order", "updated_at", "updated_by_id")
 			delete(before, "issues")
 			delete(after, "issues")
 			if !maps.Equal(before, after) {
 				t.Fatal("sort changed dependent rows", before, after)
 			}
-			unchanged := sortRows(t, w, id)
+			unchanged := itemRows(t, w, id)
 			w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+id.String(), fmt.Sprintf(`{"sort_order":%g}`, value), 200)
-			if !maps.Equal(unchanged, sortRows(t, w, id)) {
+			if !maps.Equal(unchanged, itemRows(t, w, id)) {
 				t.Fatal("same value rewrote rows")
 			}
 		}
@@ -83,7 +72,7 @@ func TestIssueSortOrderPatch(t *testing.T) {
 	t.Run("state and sort", func(t *testing.T) {
 		w := newIssueWorld(t)
 		id := w.newWorkItem(t)
-		before := sortRows(t, w, id)
+		before := itemRows(t, w, id)
 		got := sortAnswer(t, w.send(t, "bob", http.MethodPatch, "/api/v0/issues/"+id.String(), fmt.Sprintf(`{"sort_order":0,"state_id":%q}`, w.done), 200))
 		stored := sortStored(t, w, id)
 		if got.SortOrder != 0 || stored.SortOrder != 0 || stored.StateID != w.done || stored.CompletedAt == nil ||
@@ -93,11 +82,11 @@ func TestIssueSortOrderPatch(t *testing.T) {
 		if got := w.activityBy(t, id, w.ids["bob"]); !reflect.DeepEqual(got, []string{"state: Todo → Done"}) {
 			t.Fatal("want only state activity", got)
 		}
-		after := sortRows(t, w, id)
+		after := itemRows(t, w, id)
 		sortUnchangedColumns(t, before["issues"], after["issues"], "sort_order", "state_id", "completed_at", "updated_at", "updated_by_id")
 		sortAddedActivity(t, before["issue_activities"], after["issue_activities"], "state", w.ids["bob"], stored.UpdatedAt)
 		for table, rows := range before {
-			if table != "issues" && table != "issue_activities" && rows != descriptionRows(t, w, table, id) {
+			if table != "issues" && table != "issue_activities" && rows != after[table] {
 				t.Fatal("state + sort changed unrelated rows", table)
 			}
 		}

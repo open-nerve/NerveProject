@@ -44,7 +44,7 @@ func TestTrimAndPurgeUseDisjointVersionSets(t *testing.T) {
 					w.send(t, "alice", "POST", "/api/v0/issues/"+item.String()+"/archive", "", 200)
 					w.send(t, "alice", "POST", "/api/v0/projects/"+w.web.String()+"/archive", "", 200)
 				}
-				stable := collaborationRows(t, w, item)
+				stable := itemRows(t, w, item)
 				delete(stable, "issue_description_versions")
 				tx, err := w.pool.Begin(pgtest.Soon(t))
 				if err != nil {
@@ -107,7 +107,7 @@ func TestTrimAndPurgeUseDisjointVersionSets(t *testing.T) {
 				if got := retentionSnapshot(t, w.pool, old); len(got) != 0 {
 					t.Fatal("61-day tombstones survived", got)
 				}
-				after := collaborationRows(t, w, item)
+				after := itemRows(t, w, item)
 				delete(after, "issue_description_versions")
 				if !reflect.DeepEqual(stable, after) {
 					t.Fatal("trim/purge changed issue, activities or other child audit")

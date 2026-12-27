@@ -69,9 +69,9 @@ func TestCommentEventsComposition(t *testing.T) {
 	decodeAnswer(t, route.answerWithin(t, w.contract, http.MethodPost, commentsOf(id), w.ids["bob"], `{"comment_html":"<p>Clean</p><script>bad()</script>"}`, 201), &comment)
 	c.advance(time.Minute)
 	route.answerWithin(t, w.contract, http.MethodPatch, commentPath(comment.ID), w.ids["bob"], `{"comment_html":"<p>Edited</p><script>bad()</script>"}`, 200)
-	before := collaborationRows(t, w, id)
+	before := itemRows(t, w, id)
 	route.answerWithin(t, w.contract, http.MethodPatch, commentPath(comment.ID), w.ids["bob"], `{"comment_html":"<p>Edited</p><script>different()</script>"}`, 200)
-	if !maps.Equal(before, collaborationRows(t, w, id)) || len(events) != 2 || clock.calls.Load() != 2 {
+	if !maps.Equal(before, itemRows(t, w, id)) || len(events) != 2 || clock.calls.Load() != 2 {
 		t.Fatal("same sanitized HTML wrote/published/read clock")
 	}
 	addCommentReaction(t, w, "bob", comment.ID, "128077")
@@ -162,7 +162,7 @@ func TestCommentEventsPublicationRollback(t *testing.T) {
 			comment := w.newComment(t, "bob", id)
 			addCommentReaction(t, w, "bob", comment.ID, "128077")
 			w.send(t, "bob", http.MethodPost, reactionsOf(id), `{"reaction":"128077"}`, 201)
-			before := collaborationRows(t, w, id)
+			before := itemRows(t, w, id)
 			at := time.Date(2044, 5, 6, 7, 8, 9, 123456000, time.UTC)
 			var events []shared.Event
 			failure := errors.New("subscriber rejected after real River insert")
@@ -204,7 +204,7 @@ func TestCommentEventsPublicationRollback(t *testing.T) {
 			if len(events) != 1 {
 				t.Fatalf("failed publication invoked %d events", len(events))
 			}
-			if !maps.Equal(before, collaborationRows(t, w, id)) || issueEventCount(t, w) != 0 {
+			if !maps.Equal(before, itemRows(t, w, id)) || issueEventCount(t, w) != 0 {
 				t.Fatal("publication failure committed business/activity/subscriber/reaction rows or earlier River insert")
 			}
 		})
