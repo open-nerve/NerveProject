@@ -584,6 +584,8 @@
       "copy_markdown": "Copy markdown"
     },
     "retry": "Retry",
+    "reading_again": "Reading again…",
+    "tried_again": "{count, plural, one {Tried again once.} other {Tried again # times.}}",
     "reread_failed": "Part of this could not be read, so it may be incomplete or out of date.",
     "projects": "Projects",
     "workspace": "Workspace",

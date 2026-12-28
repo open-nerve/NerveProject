@@ -99,6 +99,20 @@ it("says why the members could not be read, and reads them again", async () => {
   expect(named()).toEqual(["bob"]);
 });
 
+it("says above the members why the invitations could not be read, and reads them again", async () => {
+  await loadWorkspaceMembers(nerve, app.memberRoot, beta, [membershipOf("bob", {}, "beta")]);
+  await show();
+  const reads = () => nerve.to("/api/v0/workspaces/beta/invitations");
+  await act(async () => reads()[0]?.answer(problem(503, "server_busy")));
+  expect([named(), host.querySelector('[role="alert"]')?.textContent]).toEqual([
+    ["bob"],
+    "common.reread_failederrors.server_busycommon.retry",
+  ]);
+  await click(saying("common.retry"));
+  await act(async () => reads()[1]?.answer(json(200, { data: [invitationOf("eve", {}, "beta")] })));
+  expect([named(), host.querySelector('[role="alert"]')]).toEqual([["bob", "eve"], null]);
+});
+
 it("asks before it removes an invitation, by words of its own, and removes it once confirmed", async () => {
   await loadWorkspaceMembers(nerve, app.memberRoot, beta, [membershipOf("bob", {}, "beta")]);
   await invited(beta.slug, "eve");

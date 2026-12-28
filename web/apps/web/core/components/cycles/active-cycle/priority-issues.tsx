@@ -15,13 +15,13 @@ import lightPriorityAsset from "@/app/assets/empty-state/active-cycle/priority-l
 // components
 import { SimpleEmptyState } from "@/components/empty-state/simple-empty-state";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
-import { ReadFailure } from "@/components/common/read-failure";
+import { ReadGate } from "@/components/common/read-gate";
 // hooks
 import { useCyclePriorityIssues } from "@/hooks/store/use-cycle-priority-issues";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
-import { useStaleParts } from "@/hooks/use-issue-list-refresh";
+import { listReads, useIssueListRefresh } from "@/hooks/use-issue-list-refresh";
 import { useListRead } from "@/hooks/use-list-read";
 import { usePlanningReads } from "@/hooks/use-planning-reads";
 
@@ -41,8 +41,8 @@ const ROWS = [{ group: "" }];
  * The tab of the card of the cycle in progress that lists its urgent and high work items (P5b spec 2.7, R7), the
  * newest first, as nerve gives them: by their own list (useCyclePriorityIssues), never the cycle page's, read by the
  * card's own gates (a member's read, of a project not archived whose cycles are on) once the tab is open. It waits for
- * nerve's answer, or says why nerve could not give it, with a retry; says how to see one when there is none; scrolled
- * to its end, it reads the next page by its cursor, and says why one failed, with a retry. Once the list is stale, as a
+ * nerve's answer; says how to see one when there is none; scrolled to its end, it reads the next page by its cursor,
+ * and no more by itself once one failed (ReadGate says why, of any of its reads). Once the list is stale, as a
  * transfer to the cycle from a row beside the card leaves it, it is read again under its rows. A row is a button that
  * opens its work item (openIssue).
  */
@@ -68,55 +68,53 @@ export const ActiveCyclePriorityIssues = observer(function ActiveCyclePriorityIs
       : null,
     () => store.select(workspaceSlug, page)
   );
-  const { retry } = useStaleParts(store.list(workspaceSlug, page), ROWS);
+  const { list, retry } = useIssueListRefresh(store.list(workspaceSlug, page), ROWS);
   const shown = store.view(workspaceSlug, page);
   const loadMore = useCallback(() => {
     void store.fetchNextIssues(workspaceSlug, { projectID: projectId, cycleID: cycleId }).catch(() => {});
   }, [store, workspaceSlug, projectId, cycleId]);
   useIntersectionObserver(containerRef, loaderElement, loadMore, "0% 0% 100% 0%");
 
-  if (shown === undefined)
-    return read.error !== undefined ? (
-      <ReadFailure error={read.error} onRetry={() => void read.mutate()} />
-    ) : (
-      <Loader className="space-y-3">
-        <Loader.Item height="30px" />
-        <Loader.Item height="30px" />
-        <Loader.Item height="30px" />
-      </Loader>
-    );
-
-  if (shown.total === 0)
-    return (
-      <div className="flex h-full w-full items-center justify-center">
-        <SimpleEmptyState
-          title={t("active_cycle.empty_state.priority_issue.title")}
-          assetPath={resolvedTheme === "light" ? lightPriorityAsset : darkPriorityAsset}
-        />
-      </div>
-    );
-
   return (
-    <div
-      ref={containerRef}
-      className="vertical-scrollbar scrollbar-sm flex h-full w-full flex-col gap-1 overflow-y-auto"
+    <ReadGate
+      reads={shown === undefined ? [read] : listReads(list, retry)}
+      held={shown}
+      loader={
+        <Loader className="space-y-3">
+          <Loader.Item height="30px" />
+          <Loader.Item height="30px" />
+          <Loader.Item height="30px" />
+        </Loader>
+      }
     >
-      <ul className="flex flex-col gap-1">
-        {shown.issueIds.map((issueId) => (
-          <PriorityIssueRow key={issueId} issueId={issueId} projectId={projectId} openIssue={openIssue} />
-        ))}
-      </ul>
-      {shown.error !== undefined ? (
-        <ReadFailure error={shown.error} onRetry={() => void retry()} />
-      ) : (
-        shown.more && (
+      {({ total, issueIds, more, error }) =>
+        total === 0 ? (
+          <div className="flex h-full w-full items-center justify-center">
+            <SimpleEmptyState
+              title={t("active_cycle.empty_state.priority_issue.title")}
+              assetPath={resolvedTheme === "light" ? lightPriorityAsset : darkPriorityAsset}
+            />
+          </div>
+        ) : (
           <div
-            ref={setLoaderElement}
-            className="relative flex h-11 animate-pulse items-center gap-3 bg-layer-1 p-3 text-13"
-          />
+            ref={containerRef}
+            className="vertical-scrollbar scrollbar-sm flex h-full w-full flex-col gap-1 overflow-y-auto"
+          >
+            <ul className="flex flex-col gap-1">
+              {issueIds.map((issueId) => (
+                <PriorityIssueRow key={issueId} issueId={issueId} projectId={projectId} openIssue={openIssue} />
+              ))}
+            </ul>
+            {error === undefined && more && (
+              <div
+                ref={setLoaderElement}
+                className="relative flex h-11 animate-pulse items-center gap-3 bg-layer-1 p-3 text-13"
+              />
+            )}
+          </div>
         )
-      )}
-    </div>
+      }
+    </ReadGate>
   );
 });
 

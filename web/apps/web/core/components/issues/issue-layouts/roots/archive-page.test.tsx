@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { button, click, find } from "@/lib/fake-dom";
+import { all, button, click, find } from "@/lib/fake-dom";
 import { seedAccount } from "@/store/user/fake-account";
 import { act } from "react";
 import { MemoryRouter } from "react-router";
@@ -209,16 +209,19 @@ it.each([false, true])(
     expect(deletes()).toHaveLength(refuseFirst ? 2 : 1);
   }
 );
-it("keeps a locally selected order after its read fails, reports once and retries only GET", async () => {
+it("keeps a locally selected order after its read fails, says why in the list's place and retries only GET", async () => {
   await loaded();
   await click(find("button", "common.display"));
   await click(find("button", "common.order_by.last_created"));
   await act(async () => until(() => lists().length === 2, "changed archive query"));
   await act(async () => lists()[1]!.answer(problem(503, "unavailable")));
   expect(button("common.order_by.last_created").getAttribute("aria-pressed")).toBe("true");
-  expect(toasts.filter((t) => t.type === "error")).toHaveLength(1);
+  expect(all("alert").map((said) => said.textContent)).toEqual(["errors.unknowncommon.retry"]);
+  expect(toasts).toEqual([]);
   await click(find("button", "common.retry"));
   await act(async () => until(() => lists().length === 3, "archive GET retry"));
+  // said in the same place until nerve has answered, not taken back by a skeleton
+  expect(all("alert").map((said) => said.textContent)).toEqual(["errors.unknowncommon.reading_againcommon.retry"]);
   await act(async () => lists()[2]!.answer(json(200, issuePageOf([archived]))));
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
   expect(lists()[2]!.query).toMatchObject({ archived: "true", order_by: "-created_at" });
@@ -247,6 +250,7 @@ it("retains an archive continuation and retries only its refused next page", asy
   expect(document.querySelector('[data-issue-id="old"]')).not.toBeNull();
   await click(find("button", "common.retry"));
   await act(async () => until(() => lists().length === 3, "archive next retry"));
+  expect(all("alert").map((said) => said.textContent)).toEqual([expect.stringContaining("common.reading_again")]);
   await act(async () =>
     lists()[2]!.answer(json(200, { ...issuePageOf([{ ...archived, id: "next", sort_order: 2000 }]), total: 2 }))
   );

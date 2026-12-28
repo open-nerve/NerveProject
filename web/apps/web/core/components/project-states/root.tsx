@@ -6,7 +6,6 @@
 
 import { observer } from "mobx-react";
 // components
-// components
 import { ReadGate } from "@/components/common/read-gate";
 // hooks
 import { useProjectState } from "@/hooks/store/use-project-state";

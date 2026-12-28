@@ -10,14 +10,9 @@ import { issueDetailOf, listIssue, requestedIssue } from "@/store/issue/fake-iss
 import { changedElsewhere, deletedIssue, issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
-import { useIssueListRefresh } from "./use-issue-list-refresh";
+import { listReads, useIssueListRefresh } from "./use-issue-list-refresh";
 import { signedIn } from "@/lib/auth/fake-tab";
-const binding = vi.hoisted(() => ({
-  toast: vi.fn(),
-
-  retry: undefined as undefined | (() => Promise<void>),
-}));
-vi.mock("@nerve/propel/toast", () => ({ setToast: binding.toast, TOAST_TYPE: { ERROR: "error" } }));
+const binding: { retry?: () => Promise<void> } = {};
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const page = {
   total: 2,
@@ -60,7 +55,6 @@ beforeEach(async () => {
   vi.useFakeTimers();
   nerve = new FakeIssueLists(page.groups.flatMap(({ data }) => data));
   tab = await issueStoreTab();
-  binding.toast.mockClear();
   signedIn("A");
   await answered(
     tab.nerve,
@@ -196,6 +190,7 @@ it("a retry that finds the work item gone has the group it was in read again, an
   await requestCount(2);
   await answer(1, 503);
   expect(list.error).toMatchObject({ status: 503 });
+  expect(listReads(list), "of the one work item").toEqual([expect.objectContaining({ ofOne: true })]);
   await act(async () => host.querySelector("button")!.click());
   await requestCount(3);
   nerve.remove("a");
@@ -269,7 +264,9 @@ it("refusal stays stale without render loops and explicit retry starts one new r
   await requestCount(2);
   await answer(1, 403);
   expect(list.group("A")?.stale).toBe(true);
-  expect(binding.toast).toHaveBeenCalledTimes(1);
+  // for the page to say, which says as much as one of the list's own pages (listReads)
+  expect(listReads(list)).toEqual([expect.objectContaining({ error: list.error, ofOne: false })]);
+  expect(list.error).toMatchObject({ status: 403 });
   await mount(list);
   await act(async () => {
     await vi.advanceTimersByTimeAsync(100);
@@ -324,7 +321,6 @@ it("switching binding or retiring its root suppresses old followers and new requ
   await answer(1, 403);
   await oldRetry();
   expect(tab.nerve.calls).toHaveLength(3);
-  expect(binding.toast).not.toHaveBeenCalled();
   await mount(tab.app.issue.projectIssues.currentList!, ["B"]);
   await act(async () => changedElsewhere(tab, moved("b", "A")));
   await requestCount(4);
@@ -332,7 +328,6 @@ it("switching binding or retiring its root suppresses old followers and new requ
   await answer(3);
   await act(async () => host.querySelector("button")!.click());
   expect(tab.nerve.calls).toHaveLength(4);
-  expect(binding.toast).not.toHaveBeenCalled();
 });
 
 it.each(["first", "next"])(
@@ -354,7 +349,7 @@ it.each(["first", "next"])(
     await mount(list);
     await answer(1, 403);
     await request.promise;
-    expect(binding.toast).toHaveBeenCalledTimes(1);
+    expect(list.error).toMatchObject({ status: 403 });
     expect(kind === "first" ? list.reconciled.value : list.group("A")?.rows.map((row) => row.id)).toEqual(
       kind === "first" ? undefined : ["a"]
     );

@@ -11,7 +11,9 @@ import { issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues"
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { preferencesOf } from "@/store/project/fake-projects";
 import { useListPreferencesFollow } from "./use-list-preferences-follow";
-import { IssueListRetry, useIssueListRefresh } from "./use-issue-list-refresh";
+import { listReads, useIssueListRefresh } from "./use-issue-list-refresh";
+import { FirstRead } from "@/components/common/read-gate";
+import { IssueListRetry } from "@/components/issues/issue-layouts/issue-list-retry";
 import { signedIn } from "@/lib/auth/fake-tab";
 
 const fixture = vi.hoisted(() => ({
@@ -49,6 +51,7 @@ const Mounted = observer(function Mounted(_props: { projectId: string }) {
         restore
       </button>
       <IssueListRetry {...retry} />
+      {retry.list?.total === undefined && <FirstRead reads={listReads(retry.list)} />}
     </>
   );
 });

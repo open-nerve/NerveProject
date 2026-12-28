@@ -10,13 +10,12 @@ import { ChevronRightOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 // components
-import { ReadFailure } from "@/components/common/read-failure";
-import { RereadFailure } from "@/components/common/reread-failure";
+import { ReadGate } from "@/components/common/read-gate";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
 import { usePlanningReads } from "@/hooks/use-planning-reads";
 // lib
-import { failureOf, unanswered } from "@/lib/page-read";
+import { problemCode } from "@/lib/api-error";
 import { useSessionSWR } from "@/lib/use-session-swr";
 // local imports
 import { ModuleDetailsSidebar } from "./progress-sidebar/root";
@@ -66,12 +65,35 @@ export const ModulePeekOverview = observer(function ModulePeekOverview({ project
   if (!previewed) return null;
 
   const reads = [read, progress, links];
-  const unread = failureOf(unanswered(reads));
-  const reread = failureOf(reads);
   // the route's project's modules alone, as a module's own page: one of another project is not found here
   const held = getModuleById(previewed);
-  const isElsewhere = held !== undefined && held.project_id !== projectId;
+  const isNotFound =
+    (held !== undefined && held.project_id !== projectId) ||
+    reads.some(({ error }) => problemCode(error) === "planning.module_not_found");
   const handleClose = () => peek(null);
+  // the sidebar's close, which the panel has without the sidebar
+  const close = (
+    <button
+      type="button"
+      aria-label={t("close")}
+      className="mt-5 flex size-5 flex-shrink-0 items-center justify-center rounded-full bg-layer-3 hover:bg-layer-3-hover"
+      onClick={handleClose}
+    >
+      <ChevronRightOutline className="size-3 text-secondary" aria-hidden="true" />
+    </button>
+  );
+  // Keyed by the module previewed (v0 design 7.7), as a module's own page is: the preview of another mounts its
+  // sidebar afresh, so nothing of the module before (days picked, a change still out, its progress' tab) carries into
+  // it.
+  const sidebar = (
+    <ModuleDetailsSidebar
+      key={previewed}
+      moduleId={previewed}
+      projectId={projectId}
+      workspaceSlug={workspaceSlug}
+      handleClose={handleClose}
+    />
+  );
   return (
     <div
       className="absolute right-0 z-[9] flex h-full w-full max-w-[24rem] flex-shrink-0 flex-col gap-3.5 overflow-y-auto border-l border-subtle bg-surface-1 px-6 duration-300 md:relative"
@@ -80,39 +102,17 @@ export const ModulePeekOverview = observer(function ModulePeekOverview({ project
           "0px 1px 4px 0px rgba(0, 0, 0, 0.06), 0px 2px 4px 0px rgba(16, 24, 40, 0.06), 0px 1px 8px -1px rgba(16, 24, 40, 0.06)",
       }}
     >
-      {isElsewhere || unread ? (
+      {isNotFound ? (
         <>
-          {/* the sidebar's close, which the panel has without the sidebar */}
-          <button
-            type="button"
-            aria-label={t("close")}
-            className="mt-5 flex size-5 flex-shrink-0 items-center justify-center rounded-full bg-layer-3 hover:bg-layer-3-hover"
-            onClick={handleClose}
-          >
-            <ChevronRightOutline className="size-3 text-secondary" aria-hidden="true" />
-          </button>
-          {isElsewhere ? (
-            <div role="alert" className="flex size-full items-center justify-center text-13 text-secondary">
-              {t("project_module.not_found.title")}
-            </div>
-          ) : (
-            unread && <ReadFailure error={unread.error} onRetry={unread.retry} />
-          )}
+          {close}
+          <div role="alert" className="flex size-full items-center justify-center text-13 text-secondary">
+            {t("project_module.not_found.title")}
+          </div>
         </>
       ) : (
-        <>
-          {reread && <RereadFailure error={reread.error} onRetry={reread.retry} />}
-          {/* Keyed by the module previewed (v0 design 7.7), as a module's own page is: the preview of another mounts its
-          sidebar afresh, so nothing of the module before (days picked, a change still out, its progress' tab)
-          carries into it. */}
-          <ModuleDetailsSidebar
-            key={previewed}
-            moduleId={previewed}
-            projectId={projectId}
-            workspaceSlug={workspaceSlug}
-            handleClose={handleClose}
-          />
-        </>
+        <ReadGate whole reads={reads} held={held} loader={sidebar} above={close}>
+          {() => sidebar}
+        </ReadGate>
       )}
     </div>
   );

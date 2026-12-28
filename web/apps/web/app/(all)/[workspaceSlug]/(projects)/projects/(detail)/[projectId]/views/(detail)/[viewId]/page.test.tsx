@@ -246,6 +246,12 @@ it("says why nerve could not read the view, under the crumbs, and reads it again
   expect(header()).toContain("common.display");
 });
 
+it("says that nerve refuses the view, with no retry, which changes nothing of that", async () => {
+  await opened();
+  await page.answerRead(first, problem(403, "forbidden"));
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe("errors.forbidden");
+});
+
 it("is the views' turned-off state while the project's views are off, under the crumbs, and reads nothing", async () => {
   await opened({ project: { issue_views_view: false } });
   await settle();

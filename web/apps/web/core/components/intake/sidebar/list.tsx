@@ -75,17 +75,16 @@ export const IntakeList = observer(function IntakeList(props: Props) {
   const [end, setEnd] = useState<HTMLDivElement | null>(null);
   // the list as it was when the read of its next page that is out was sent: one at a time
   const reading = useRef<typeof list.page>(undefined);
-  // why the read of the page after it failed
+  // why the read of the page after it failed, said until a page comes
   const [failure, setFailure] = useState<{ page: typeof list.page; error: unknown }>();
   const { page, read } = list;
   const cursor = page?.next_cursor;
   // Another for each list, one that ends where it did too: the end of a list read again may have been in view all along,
   // and the browser says so only once it is asked anew (useIntersectionObserver).
-  const readMore = useCallback(() => {
+  const readMore = useCallback(async () => {
     if (!page?.next_cursor || reading.current === page) return;
     reading.current = page;
-    setFailure(undefined);
-    void followInSession(() => fetchMore(projectId, filters), {
+    return followInSession(() => fetchMore(projectId, filters), {
       failed: (error) => setFailure({ page, error }),
     }).finally(() => {
       if (reading.current === page) reading.current = undefined;

@@ -23,13 +23,14 @@ import { useIssues } from "@/hooks/store/use-issues";
 import { usePageIssueFilters } from "@/hooks/store/use-page-issue-filters";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
-import { useIssueListRefresh, IssueListRetry } from "@/hooks/use-issue-list-refresh";
+import { useIssueListRefresh } from "@/hooks/use-issue-list-refresh";
 import { useIssueListMount } from "@/hooks/use-issue-list-mount";
 // types
 import type { ListLayoutProps } from "../list/list-view-types";
 import { RowCapabilitiesProvider } from "../row-capabilities";
 import { useListEditing } from "../use-list-editing";
 import { getIssueBlockId } from "../utils";
+import { IssueListRetry } from "../issue-list-retry";
 import { CalendarChart } from "./calendar";
 import type { TUpdateCalendarDisplay } from "./dropdowns";
 import { handleDragDrop } from "./utils";

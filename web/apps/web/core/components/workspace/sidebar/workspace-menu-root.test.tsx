@@ -63,4 +63,10 @@ it("keeps the workspaces held when nerve does not give them again, and says so",
   expect(inMenu('[role="alert"]').map((line) => line.textContent)).toEqual([
     expect.stringContaining("errors.server_busy"),
   ]);
+  // no retry, which the menu's keys do not reach: opened again, it reads them again
+  expect(inMenu('[role="alert"] button')).toEqual([]);
+  await click(SWITCHER);
+  await settle(5_000);
+  await click(SWITCHER);
+  await asked(2);
 });

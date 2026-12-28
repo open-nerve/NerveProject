@@ -17,7 +17,7 @@ import emptyView from "@/app/assets/empty-state/view.svg?url";
 import { NotFoundState } from "@/components/empty-state/not-found-state";
 import { PageHead } from "@/components/core/page-title";
 import { WorkspaceViewLayoutRoot } from "@/components/issues/issue-layouts/roots/workspace-view-layout-root";
-import { ReadFailure } from "@/components/common/read-failure";
+import { FirstRead } from "@/components/common/read-gate";
 import { useViewsPage } from "@/components/views/views-page";
 import { useShownWorkspaceView, useViewPageRead } from "@/components/views/use-view-page-read";
 import { useDefaultViewRead } from "@/components/workspace/views/use-default-view-read";
@@ -102,7 +102,7 @@ const SavedViewVisit = observer(function SavedViewVisit(props: { workspaceSlug: 
         <Loader.Item height="30px" width="100%" />
       </Loader>
     );
-  if (read.state === "failed") return <ReadFailure error={read.error} onRetry={read.retry} />;
+  if (read.state === "failed") return <FirstRead reads={[read.read]} />;
   // the page's own deletion took the view: it is leaving for the workspace's views (P6a re-review n1)
   if (read.state === "read" && !view && pageLeaving.current) return null;
   if (read.state === "not-found" || !view) return <ViewNotFound workspaceSlug={workspaceSlug} />;

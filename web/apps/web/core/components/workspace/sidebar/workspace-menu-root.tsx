@@ -34,7 +34,7 @@ import SidebarDropdownItem from "./dropdown-item";
 /**
  * The caller's workspaces in the open menu, the one shown first. They are read again each time it opens: one made or
  * joined in another tab since is then there. Those held stay while that is out, and under a line that says so once it
- * failed.
+ * failed, with no retry: the menu's keys reach its entries alone, and to open it again reads them again.
  */
 const WorkspaceEntries = observer(function WorkspaceEntries({ close }: { close: () => void }) {
   // store hooks
@@ -52,6 +52,7 @@ const WorkspaceEntries = observer(function WorkspaceEntries({ close }: { close: 
   return (
     <ReadGate
       reads={[read]}
+      retry={false}
       held={workspaces && orderWorkspacesList(workspaces)}
       loader={
         <Loader className="w-full space-y-2">

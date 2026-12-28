@@ -237,7 +237,7 @@ it.each(["desktop", "mobile"])(
     expect(tab.app.issue.profileIssuesFilter.getIssueFilters("u-bob", "ws")?.displayFilters?.order_by).toBe(
       "-updated_at"
     );
-    expect(toasts.filter((toast) => toast.type === "error")).toHaveLength(1);
+    expect(toasts.filter((toast) => toast.type === "error")).toEqual([]);
     expect(find("button", "common.retry")).toBeDefined();
     respondList = (call) => call.answer(json(200, issuePageOf([issueOf("retried")])));
     await click("common.retry", document);

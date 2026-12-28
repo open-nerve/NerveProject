@@ -11,7 +11,7 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 // components
 import { LogoSpinner } from "@/components/common/logo-spinner";
-import { ReadFailure } from "@/components/common/read-failure";
+import { FirstRead } from "@/components/common/read-gate";
 import { SettingsHeading } from "@/components/settings/heading";
 // hooks
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
@@ -33,7 +33,7 @@ import { WebhookStatus } from "./webhook-status";
 export function RouteWebhookFallback(props: { route: RouteWebhook; workspaceSlug: string | undefined }) {
   const { route, workspaceSlug } = props;
   const { t } = useTranslation();
-  if (route.status === "failed") return <ReadFailure error={route.error} onRetry={route.retry} />;
+  if (route.status === "failed") return <FirstRead reads={[route.read]} />;
   if (route.status === "not-found" && workspaceSlug !== undefined)
     return (
       <div className="flex flex-col items-start gap-2 py-8">

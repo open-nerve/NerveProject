@@ -188,6 +188,19 @@ it("says why nerve could not read the log, with a retry that reads it again", as
   expect([host.querySelector('[role="alert"]'), credentials()]).toEqual([null, [deploy.label]]);
 });
 
+it("says above the log why the tokens that name its calls could not be read, and reads them again", async () => {
+  await render();
+  await answer(tokenReads, problem(503, "server_busy"));
+  await answer(logReads, json(200, { data: [callOf(1, deploy.id)], next_cursor: null }));
+  expect([rows().length, host.querySelector('[role="alert"]')?.textContent]).toEqual([
+    1,
+    expect.stringContaining("errors.server_busy"),
+  ]);
+  await press("common.retry");
+  await answer(tokenReads, json(200, { data: [deploy], next_cursor: null }), 1);
+  expect([host.querySelector('[role="alert"]'), credentials()]).toEqual([null, [deploy.label]]);
+});
+
 it("lists each write under its column's name; a 499 is a client that went away; the request id copies", async () => {
   const agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0";
   await shown({

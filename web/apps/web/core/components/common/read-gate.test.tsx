@@ -1,18 +1,28 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { act } from "react";
 import { expect, it, vi } from "vitest";
-import { all, click, draw, host } from "@/lib/fake-dom";
+import { heldChange } from "@/lib/auth/fake-tab";
+import { all, button, click, draw, host, press } from "@/lib/fake-dom";
 import { refusal } from "@/lib/fake-refusal";
 import { ReadGate } from "./read-gate";
 
+vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
+
 // The one rule of a read that fails (v0 design 7.7): nothing held, why and a retry in its place, never a loader that does
-// not end; something held, that stays, under a line that says so.
+// not end; something held, that stays, under a line that says so; refused what is held, why alone, in its place. Either
+// retry says that it is out, and how many came to nothing.
 
 const done = () => ({ error: undefined, mutate: vi.fn(async () => {}) });
-const refused = (code = "server_busy") => ({ error: refusal(503, code), mutate: vi.fn(async () => {}) });
-const show = (held: string[] | undefined, ...reads: Parameters<typeof ReadGate>[0]["reads"]) =>
+const refused = (code = "server_busy", status = 503) => ({
+  error: refusal(status, code),
+  mutate: vi.fn(async () => {}),
+});
+type Gate = Parameters<typeof ReadGate>[0];
+const show = (held: string[] | undefined, ...reads: Gate["reads"]) => gate({ held, reads });
+const gate = ({ held, reads, ...rest }: Pick<Gate, "reads" | "whole" | "retry" | "above"> & { held?: string[] }) =>
   draw(
-    <ReadGate reads={reads} held={held} loader={<p>loading</p>}>
+    <ReadGate reads={reads} held={held} loader={<p>loading</p>} {...rest}>
       {(rows) => rows.map((row) => <li key={row}>{row}</li>)}
     </ReadGate>
   );
@@ -24,7 +34,7 @@ it("waits while nothing is held and no read has failed, the ones there are", asy
 });
 
 it("says why in place of the loader once a read failed, and its retry reads again what failed alone", async () => {
-  const [read, first, second] = [done(), refused(), refused("forbidden")];
+  const [read, first, second] = [done(), refused(), refused("internal")];
   await show(undefined, read, first, second);
   expect(host.textContent).toBe("errors.server_busycommon.retry");
   await click("common.retry");
@@ -45,3 +55,67 @@ it("keeps what is held, under a line that says why a read failed, with its retry
   await show([], read);
   expect(host.textContent).toContain("common.reread_failed");
 });
+
+it.each([
+  ["may not read", 403, "forbidden"],
+  ["that is not there for him", 404, "planning.cycle_not_found"],
+])("takes what is held away once nerve says it is one the caller %s, saying why, no retry", async (_, status, code) => {
+  await show(["one"], refused(code, status));
+  expect([rows(), all("button")]).toEqual([[], []]);
+  expect(all("alert").map((line) => line.textContent)).toEqual([`errors.${code.replace(".", "_")}`]);
+});
+
+it("takes it all away as one of its reads is refused, and says that, whatever else failed", async () => {
+  await show(["one"], refused(), refused("forbidden", 403), done());
+  expect([rows(), host.textContent]).toEqual([[], "errors.forbidden"]);
+});
+
+it("keeps the whole of what it shows from standing without a part no read has given, only where it says so", async () => {
+  const [part, again] = [
+    { ...refused(), data: undefined },
+    { ...refused(), data: {} },
+  ];
+  await gate({ held: ["one"], reads: [part] });
+  expect(rows()).toEqual(["one"]);
+  await gate({ held: ["one"], reads: [part], whole: true });
+  expect([rows(), host.textContent]).toEqual([[], "errors.server_busycommon.retry"]);
+  await gate({ held: ["one"], reads: [again], whole: true });
+  expect(rows()).toEqual(["one"]);
+});
+
+it("offers no retry where none can be pressed, and stands what its place has above why nothing is there", async () => {
+  await gate({ held: ["one"], reads: [refused()], retry: false });
+  expect([rows(), all("button")]).toEqual([["one"], []]);
+  await gate({ reads: [refused()], retry: false, above: <a href="/">close</a> });
+  expect([all("button"), host.textContent]).toEqual([[], "closeerrors.server_busy"]);
+  await gate({ held: ["one"], reads: [refused()], above: <a href="/">close</a> });
+  expect(host.textContent).not.toContain("close");
+});
+
+it.each([
+  ["in the place of what was not read", undefined],
+  ["over what is held", ["one"]],
+])(
+  "says %s that the retry is out, once, its button keeping the focus, and how many came to nothing",
+  async (_, held) => {
+    vi.useFakeTimers();
+    const sent = [heldChange<void>(), heldChange<void>()];
+    const read = refused();
+    read.mutate.mockImplementationOnce(() => sent[0]!.sent).mockImplementationOnce(() => sent[1]!.sent);
+    await show(held, read);
+    const retried = async (times: number) => {
+      await press("common.retry");
+      await click("common.retry");
+      expect(read.mutate).toHaveBeenCalledTimes(times);
+      expect(all("alert")[0]!.textContent).toContain("common.reading_again");
+      expect(document.activeElement).toBe(button("common.retry"));
+      await act(async () => sent[times - 1]!.answer());
+      expect(all("alert")[0]!.textContent).not.toContain("common.reading_again");
+      // two that fail alike are told apart
+      expect(all("alert")[0]!.textContent).toContain(`common.tried_again ${times}`);
+      expect(document.activeElement).toBe(button("common.retry"));
+    };
+    await retried(1);
+    await retried(2);
+  }
+);

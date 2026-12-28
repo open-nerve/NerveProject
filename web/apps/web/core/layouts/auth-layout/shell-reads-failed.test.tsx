@@ -5,9 +5,11 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProjectSettingsLabelList } from "@/components/labels/project-setting-label-list";
+import { ProjectCardList } from "@/components/project/card-list";
 import { ProjectMemberList } from "@/components/project/member-list";
 import { ProjectStateRoot } from "@/components/project-states";
 import { ProjectLayoutRoot } from "@/components/issues/issue-layouts/roots/project-layout-root";
+import { SidebarProjectsList } from "@/components/workspace/sidebar/projects-list";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { issueOf, issuePageOf } from "@/store/issue/fake-issues";
 import { membershipOf } from "@/store/member/workspace/fake-members";
@@ -88,7 +90,6 @@ const alerts = () => [...document.querySelectorAll<HTMLElement>('[role="alert"]'
 const SILENT: Record<string, string> = {
   "/api/v0/workspaces":
     "they decide alone whether the workspace is the caller's, and those held stand; their menu says so as it opens",
-  "/api/v0/projects/A/issues": "the list's own: a toast says why, and its layout draws the retry (useIssueListRefresh)",
 };
 
 it("says that a read of the page or of the shells around it failed, whichever it is, with a retry of it", async () => {
@@ -108,27 +109,29 @@ it("says that a read of the page or of the shells around it failed, whichever it
 
 it.each([
   {
-    place: "its states",
+    place: "a project's states",
     // the workspace's states have them too
     paths: ["/api/v0/projects/A/states", "/api/v0/workspaces/ws/states"],
     page: <ProjectStateRoot workspaceSlug="ws" projectId="A" />,
   },
   {
-    place: "its labels",
+    place: "a project's labels",
     paths: ["/api/v0/projects/A/labels"],
     page: <ProjectSettingsLabelList workspaceSlug="ws" projectId="A" />,
   },
   {
-    place: "its members",
+    place: "a project's members",
     paths: ["/api/v0/projects/A/members"],
     page: <ProjectMemberList workspaceSlug="ws" projectId="A" />,
   },
+  { place: "the sidebar's projects", paths: ["/api/v0/workspaces/ws/projects"], page: <SidebarProjectsList /> },
+  { place: "the page of projects", paths: ["/api/v0/workspaces/ws/projects"], page: <ProjectCardList /> },
 ])(
-  "a project's settings say why $place could not be read, no loader without an end, and read them again",
+  "what shows a directory of the shells says why it could not be read, no loader without an end, and reads it again: $place",
   async ({ paths, page }) => {
     const { recovers } = await opened(paths, page);
     expect([alerts().length, loader()]).toEqual([1, null]);
-    expect(alerts()[0]!.textContent).toBe("errors.server_busycommon.retry");
+    expect(alerts()[0]!.textContent).toContain("errors.server_busycommon.retry");
     recovers();
     await act(async () => alerts()[0]!.querySelector("button")!.click());
     await settle(1_000);

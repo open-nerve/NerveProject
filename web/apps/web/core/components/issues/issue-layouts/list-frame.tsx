@@ -5,12 +5,12 @@ import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 // components
-import { RereadFailure } from "@/components/common/reread-failure";
+import { ReadGate } from "@/components/common/read-gate";
 // hooks
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
 import { useShellReads } from "@/hooks/use-shell-reads";
 // lib
-import { failureOf, type PageRead } from "@/lib/page-read";
+import type { PageRead } from "@/lib/page-read";
 
 type Props = {
   /** The page's own reads besides the list's: its preferences', the labels' its filters offer. */
@@ -19,10 +19,10 @@ type Props = {
 };
 
 /**
- * What a page of work items scrolls its layout in, by the store type around it. Above it, one line says that a read of
- * the page's failed, one of its own (reads) or of the shell's directories around it (useShellReads), whose members,
- * states, labels, cycles and modules its rows name and its filters offer: the list stays as it was, or lacks what the
- * read was to give. A line along its top says that the list
+ * What a page of work items scrolls its layout in, by the store type around it. It is shown by the page's reads
+ * (ReadGate), its own (reads) and those of the shell's directories around it (useShellReads), whose members, states,
+ * labels, cycles and modules its rows name and its filters offer: as one fails, the list stays as it was, or lacks what
+ * the read was to give; as nerve refuses one, it goes. The list's own reads are its layout's to say. A line along its top says that the list
  * it shows is read again, however far it is scrolled, its rows staying in use: it is never marked as busy (aria-busy),
  * which has a screen reader such as JAWS leave out all that it holds. What there is to see of a first read, or of a next
  * page, the layout draws itself (IssueLayoutHOC).
@@ -30,15 +30,15 @@ type Props = {
 export const IssueListFrame = observer(function IssueListFrame({ reads = [], children }: Props) {
   const { issues } = useIssuesStore();
   const reading = issues.getIssueLoader() === "mutation";
-  const failure = failureOf([...reads, ...Object.values(useShellReads())]);
   return (
-    <>
-      {failure && <RereadFailure error={failure.error} onRetry={failure.retry} />}
-      <div className="relative h-full w-full overflow-auto bg-surface-1">
-        {reading && <ReadingLine />}
-        {children}
-      </div>
-    </>
+    <ReadGate reads={[...reads, ...Object.values(useShellReads())]} held={children}>
+      {(layout) => (
+        <div className="relative h-full w-full overflow-auto bg-surface-1">
+          {reading && <ReadingLine />}
+          {layout}
+        </div>
+      )}
+    </ReadGate>
   );
 });
 

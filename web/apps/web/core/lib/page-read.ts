@@ -3,10 +3,17 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import type { SWRResponse } from "swr";
+import { isDenied } from "./api-error";
 
-/** What a page says of one of its reads: why it failed, while it did, and the read again. */
-export type PageRead = Pick<SWRResponse, "error" | "mutate">;
+/** What a page says of one of its reads: why it failed, while it did, and the read again; SWR's response is one. */
+export type PageRead = {
+  error?: unknown;
+  mutate: () => Promise<unknown>;
+  /** What it has given so far, where that matters (ReadGate's whole). */
+  data?: unknown;
+  /** It is of one thing among what is held, a work item of a list: refused, the rest stays. */
+  ofOne?: boolean;
+};
 
 /**
  * What a page says of read, for one who hands it on: taken from it as the hook that makes the read runs, as SWR draws a
@@ -14,13 +21,23 @@ export type PageRead = Pick<SWRResponse, "error" | "mutate">;
  */
 export const pageRead = ({ error, mutate }: PageRead): PageRead => ({ error, mutate });
 
-/** The reads that have given nothing yet: one that failed as it read again has, and what it gave stays. */
-export const unanswered = <T extends PageRead & { data?: unknown }>(reads: readonly T[]) =>
-  reads.filter((read) => read.data === undefined);
+export type PageReadFailure = {
+  /** Why it failed. */
+  error: unknown;
+  /** Whether nerve refused what is held: it is not the caller's to see any more, or is not there. */
+  denied: boolean;
+  /** Reads again each that failed; settles as they do. */
+  retry: () => Promise<unknown>;
+};
 
-/** Why the first of reads that failed did, and the read again of each that did; none while none did. */
-export function failureOf(reads: readonly (PageRead | undefined)[]): { error: unknown; retry: () => void } | undefined {
-  const failed = reads.filter((read) => read?.error !== undefined);
+/** Why the reads that failed did, a refusal of what is held before any other; none while none did. */
+export function failureOf(reads: readonly (PageRead | undefined)[]): PageReadFailure | undefined {
+  const failed = reads.filter((read) => read !== undefined && read.error !== undefined) as PageRead[];
   if (failed.length === 0) return undefined;
-  return { error: failed[0]?.error, retry: () => failed.forEach((read) => void read?.mutate()) };
+  const denied = failed.find((read) => !read.ofOne && isDenied(read.error));
+  return {
+    error: (denied ?? failed[0])?.error,
+    denied: denied !== undefined,
+    retry: () => Promise.allSettled(failed.map((read) => read.mutate())),
+  };
 }

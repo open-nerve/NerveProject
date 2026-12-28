@@ -306,9 +306,9 @@ describe("IntakeSidebar's list", () => {
     await act(async () => button("common.retry").click());
     const again = await listRead(2);
     expect(again.query).toMatchObject({ cursor: "c-1" });
-    expect(failure()).toBeNull();
-    expect(placeholder()).not.toBeNull();
+    expect(failure()?.textContent).toContain("common.reading_again");
     await answer(again, pageOf([two], null, 2));
+    expect(failure()).toBeNull();
     expect(rowNames()).toEqual(["WEB-1 One", "WEB-2 Two"]);
   });
 

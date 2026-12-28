@@ -186,7 +186,7 @@ const IntakeSelection = observer(function IntakeSelection(props: TIntakeContentR
           </ContentWrapper>
         </IssueDetailHost>
       ) : error !== undefined && !refused ? (
-        <ReadFailure error={error} onRetry={() => void read.mutate()} />
+        <ReadFailure error={error} onRetry={() => read.mutate()} />
       ) : (
         <div role="status" className="p-4 text-13 text-secondary">
           {t("common.loading")}

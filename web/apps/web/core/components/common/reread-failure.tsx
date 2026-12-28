@@ -1,14 +1,15 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useTranslation } from "@nerve/i18n";
-import { Button } from "@nerve/propel/button";
 // hooks
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
+// local imports
+import { RetryRead } from "./retry-read";
 
 type Props = {
   /** nerve's refusal of the read, or why nerve could not be reached. */
   error: unknown;
-  /** Reads again what failed. */
-  onRetry: () => void;
+  /** Reads again what failed; left out where no button can be pressed. */
+  onRetry?: () => Promise<unknown>;
 };
 
 /**
@@ -25,9 +26,7 @@ export function RereadFailure({ error, onRetry }: Props) {
     >
       <span>{t("common.reread_failed")}</span>
       <span>{refusalMessage(error)}</span>
-      <Button variant="secondary" size="sm" onClick={onRetry}>
-        {t("common.retry")}
-      </Button>
+      {onRetry && <RetryRead onRetry={onRetry} />}
     </div>
   );
 }

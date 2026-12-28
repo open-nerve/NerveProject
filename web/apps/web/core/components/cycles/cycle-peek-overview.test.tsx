@@ -82,8 +82,10 @@ it.each(["cycle", "progress"])(
   }
 );
 
-it("keeps the sidebar as nerve fails to give the cycle again, and says so above it", async () => {
+/** The preview of a cycle the store has, read, then asked for again as the browser is back online. */
+async function askedAgain() {
   vi.useFakeTimers();
+  held.cycles.show("cycles", "p-web", [{ id: "cold", project_id: "p-web" } as CycleListItem]);
   await previewing("?peekCycle=cold");
   await held.cycles.answer("cycle", {});
   await held.cycles.answer("progress", {});
@@ -91,15 +93,34 @@ it("keeps the sidebar as nerve fails to give the cycle again, and says so above 
   await act(async () => void window.dispatchEvent(new Event("online")));
   await settle();
   expect(held.cycles.asked()).toHaveLength(4);
+}
+
+it("keeps the sidebar as nerve fails to give the cycle again, and says so above it", async () => {
+  await askedAgain();
   await held.cycles.refuse("cycle", refusal(503, "server_busy"));
   expect(sidebar()).toBe("cold of p-web");
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("common.reread_failed");
 });
 
+it.each([
+  {
+    gone: "deleted meanwhile",
+    error: refusal(404, "planning.cycle_not_found"),
+    says: "project_cycles.not_found.title",
+  },
+  { gone: "the caller's no more", error: refusal(403, "forbidden"), says: "errors.forbidden" },
+])("takes the sidebar away once nerve says that the cycle is $gone, with no retry, and closes", async (row) => {
+  await askedAgain();
+  await held.cycles.refuse("cycle", row.error);
+  expect([sidebar(), host.querySelector('[role="alert"]')?.textContent]).toEqual([undefined, row.says]);
+  await act(async () => button("close").click());
+  expect([location?.search, host.querySelector('[role="alert"]')]).toEqual(["", null]);
+});
+
 it("closes while it says nerve does not find the cycle", async () => {
   await previewing("?peekCycle=gone");
   await held.cycles.refuse("cycle", refusal(404, "planning.cycle_not_found"));
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.planning_cycle_not_found");
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("project_cycles.not_found.title");
   await act(async () => button("close").click());
   expect(location?.search).toBe("");
   expect(host.innerHTML).toBe("");

@@ -9,18 +9,19 @@ import { useWebhooks } from "@/hooks/store/use-webhooks";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // lib
 import { problemCode } from "@/lib/api-error";
+import type { PageRead } from "@/lib/page-read";
 import { allows } from "@/lib/permissions";
 import { useSessionSWR } from "@/lib/use-session-swr";
 
 /**
  * The route's webhook as a page has it (M8 P4 spec 2.5, R10): a wait while nerve has not answered; the webhook, of the
- * route's workspace; not found; or why nerve could not read it, and its retry.
+ * route's workspace; not found; or the read that failed, for the page to say (FirstRead).
  */
 export type RouteWebhook =
   | { status: "loading" }
   | { status: "found"; webhook: Webhook }
   | { status: "not-found" }
-  | { status: "failed"; error: unknown; retry: () => void };
+  | { status: "failed"; read: PageRead };
 
 const LOADING: RouteWebhook = { status: "loading" };
 const NOT_FOUND: RouteWebhook = { status: "not-found" };
@@ -48,6 +49,6 @@ export function useRouteWebhook(webhookId: string): RouteWebhook {
   const held = webhookById(webhookId);
   // one of another workspace than the route's is not this page's to show (R10)
   if (held && held.workspace_id !== workspace?.id) return NOT_FOUND;
-  if (read.error !== undefined) return { status: "failed", error: read.error, retry: () => void read.mutate() };
+  if (read.error !== undefined) return { status: "failed", read };
   return held ? { status: "found", webhook: held } : LOADING;
 }

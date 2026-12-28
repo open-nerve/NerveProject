@@ -222,11 +222,28 @@ it.each(pages)(
     expect(notice(), "the line that says the read again failed").toBeDefined();
     await act(async () => button("common.retry").click());
     await act(async () => until(() => opened.preferences().length === 3, "the page's preferences on retry"));
-    await act(async () => opened.preferences()[2]!.answer(problem(403, "forbidden")));
+    await act(async () => opened.preferences()[2]!.answer(problem(500, "internal_error")));
     expect(notice(), "the line, its retry failed").toBeDefined();
-    expect(notice()!.textContent).toContain("errors.forbidden");
+    expect(notice()!.textContent).toContain("errors.internal_error");
+    expect(notice()!.textContent, "that it was tried").toContain("common.tried_again");
     expect(row()).not.toBeNull();
     expect(offered()).toEqual({ layouts: all, filters: true, display: true });
+  }
+);
+
+it.each(pages)(
+  "$page shows its list no more once nerve refuses what it reads, saying why, with no retry",
+  async (page) => {
+    const opened = await open(page.make);
+    await shown(opened);
+    opened.respond((call) => {
+      if (call.path !== opened.lists()[0]!.path) return false;
+      call.answer(json(200, opened.list));
+      return true;
+    });
+    await reconnected(opened);
+    await act(async () => opened.preferences()[1]!.answer(problem(403, "forbidden")));
+    expect([row(), alerts().map((said) => said.textContent)]).toEqual([null, ["errors.forbidden"]]);
   }
 );
 
