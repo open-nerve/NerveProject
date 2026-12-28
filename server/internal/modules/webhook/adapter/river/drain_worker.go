@@ -84,5 +84,5 @@ func DrainJob(uc DrainUseCase) jobs.Job {
 
 // jittered is d plus up to snoozeJitter of it, so that refused chains do not come back all at once.
 func jittered(d time.Duration) time.Duration {
-	return time.Duration(float64(d) * (1 + snoozeJitter*rand.Float64()))
+	return time.Duration(float64(d) * (1 + snoozeJitter*rand.Float64())) //nolint:gosec // spreads retries out, keeps no secret
 }

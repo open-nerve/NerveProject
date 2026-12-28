@@ -95,5 +95,5 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, name string)
 	}
 	// ServeFileFS sets Content-Type from the extension (sniffing the content
 	// otherwise), answers HEAD and Range, and redirects /index.html to ./.
-	http.ServeFileFS(w, r, h.files, name)
+	http.ServeFileFS(w, r, h.files, name) //nolint:gosec // an fs.FS takes no path out of itself
 }

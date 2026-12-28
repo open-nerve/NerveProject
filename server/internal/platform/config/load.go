@@ -120,7 +120,7 @@ func lookupEnv(environ []string, name string) string {
 // file. It reads the file itself rather than through koanf's file provider,
 // which would link fsnotify into the binary for a watch nerve never uses.
 func loadFileIfExists(k *koanf.Koanf, path string) error {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) //nolint:gosec // the directory is the operator's, from the environment
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}

@@ -48,7 +48,7 @@ func readS3Secret(path string, limit int) (string, error) {
 	if err != nil || !info.Mode().IsRegular() {
 		return "", fmt.Errorf("must name a readable regular file")
 	}
-	f, err := os.Open(path)
+	f, err := os.Open(path) //nolint:gosec // the path is the operator's, from the configuration
 	if err != nil {
 		return "", fmt.Errorf("cannot open secret file")
 	}

@@ -280,4 +280,4 @@ func (u *Drain) settle(ctx context.Context, c Chain, head HeadRow, a Answer, at 
 }
 
 // drawJitter draws a retry's jitter in [-1, 1] (domain.RetryDelay).
-func drawJitter() float64 { return 2*rand.Float64() - 1 }
+func drawJitter() float64 { return 2*rand.Float64() - 1 } //nolint:gosec // spreads retries out, keeps no secret

@@ -45,7 +45,7 @@ var given = struct {
 // this process has not handed out and that binds now on 127.0.0.1 and
 // 0.0.0.0.
 func pickHostPort() (int, error) {
-	return pick(func() int { return hostPortFirst + rand.IntN(hostPortLast-hostPortFirst+1) }, bindable)
+	return pick(func() int { return hostPortFirst + rand.IntN(hostPortLast-hostPortFirst+1) }, bindable) //nolint:gosec // a free port, not a secret
 }
 
 // pick returns the first of at most pickAttempts candidates that lies in the
