@@ -10,6 +10,7 @@ import type { ApiClient, Project, View, Workspace } from "@nerve/api-client";
 // lib
 import { ReconciledByKey } from "@/lib/reconciled";
 import { workspaceViewsOn } from "@/lib/views/views-entry";
+import type { WorkspaceRef } from "@/lib/workspace-ref";
 // services
 import { ViewsService } from "@/services/views/views.service";
 // store
@@ -19,8 +20,6 @@ import { ViewChanges } from "./view-changes";
 
 /** A copy of a view the store holds, and when nerve answered it (Reconciled.answeredAt). */
 type Copy = { view: View; answeredAt: number };
-/** A workspace as the caller's list gives it: its id holds its views, its slug names it to nerve. */
-type WorkspaceRef = Pick<Workspace, "id" | "slug">;
 
 export interface IViewStore extends IViewChanges {
   // computed actions
