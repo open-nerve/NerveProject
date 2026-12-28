@@ -68,7 +68,7 @@ export type IntakeActions = {
    */
   close: () => void;
   /**
-   * Accepts the work item, the accept modal's beforeFormSubmit, and nothing else: one this modal accepted, or one held
+   * Accepts the work item, the accept modal's onAccept, and nothing else: one this modal accepted, or one held
    * out of the intake (another accepted it, R29), is not triaged again, one not held (its read again failed) is; a refusal
    * is said and rejects, so that no update follows, a conflict closing the modal.
    */

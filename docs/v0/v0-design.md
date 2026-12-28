@@ -725,7 +725,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 | `@makeplane/propel`（npm，锁定 0.3.0） | 图标；表单的字段 `field`、`input`、`text-area`、`switch`、`checkbox`；提示 `tooltip`；`pill`（按钮）、`avatar`、`banner`、`collapsible`、两种进度 |
 
 - **菜单、右键菜单、选择框、弹窗只用 `@nerve/ui` 的**：输入法、弹窗里的 Escape、焦点的归还，修正与测试都在这一份上。npm 的 `@makeplane/propel` 里与上面两套同类的组件（它也有按钮、菜单、弹窗、选择框……）不用；应用不直接拿 Headless UI 的 `Menu`、`Listbox`、`Popover`、`Dialog`。`Combobox`、`Disclosure`、`Tab`、`Transition` 没有包装，直接用。
-- **一样东西的命令菜单**（行或卡片上的按钮，连同右键）用 `components/common/quick-actions-menu.tsx`；按钮是图标、按名字念的（迭代、模块、视图）用同一文件的 `ItemOptionsMenu`。命令的字与图标从 `components/common/menu-commands.ts` 取，不在菜单里另写。
+- **一样东西的命令菜单**（工作项、草稿、迭代、模块、视图的行，按钮连同右键）用 `components/common/quick-actions-menu.tsx`；按钮是图标、按名字念的（迭代、模块、视图）用同一文件的 `ItemOptionsMenu`。命令的字与图标从 `components/common/menu-commands.ts` 取，不在菜单里另写。
 - **提示用 npm 的 `Tooltip`**。`@nerve/propel/tooltip` 的样子不同，只剩组件包与编辑器已有的几处在用，要退场，不加新的。
 - **`cn` 只从 `@nerve/utils` 拿**，别处不再转出。
 - **空状态**按说的是什么事选：列表或一块区域里还没有东西，用 `@nerve/propel/empty-state`（整页 `EmptyStateDetailed`，一块 `EmptyStateCompact`）；地址要的那一个不在或读不到，用 `components/empty-state` 的 `NotFoundState`；项目的某个功能没有打开，用同目录的 `FeatureOff`；卡片或对话框里带自己图片的一句话，用同目录的 `SimpleEmptyState`。

@@ -31,7 +31,7 @@ import {
 
 // The accept modal of a work item of a project's intake (P5a spec 2.8, R12, R14, R29; re-94 I2, m10): M4's issue
 // modal, real, through its props alone. Its form starts at the work item as held when it opened, its state at the
-// project's default state; its submit first accepts the work item by a triage (beforeFormSubmit) and nothing else, a
+// project's default state; its submit first accepts the work item by a triage (onAccept) and nothing else, a
 // refusal of it stopping the update; once accepted the modal says so, and the update of what the form changed follows
 // as M4's (PATCH /issues), none when it changed nothing. The selection moves (a replace, to the row after) only once
 // that update, if any, is confirmed and the modal closed, or as the modal is cancelled once the work item is accepted;

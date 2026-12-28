@@ -742,7 +742,7 @@ React Router 8.5.3、i18next 26.3.4、`@tiptap/core` 2.27.3、`prosemirror-view`
 | `hooks/use-global-preferences-follow.ts` 与另外四份同形的 | `core/hooks/use-list-preferences-follow.ts` |
 | `helpers/issue-filter-helper.store.ts` | 同目录的 `local-preferences-filter.store.ts` |
 | `hooks/use-issues-actions.tsx`、`use-global-issue-actions.ts`、`use-project-view-issue-actions.ts` | `core/hooks/use-issues-actions.ts`、`use-list-writes.ts` |
-| `quick-action-dropdowns/helper.tsx`、`common/quick-actions-helper.tsx` | `quick-action-dropdowns/menu-commands.ts` 与 `core/components/common/quick-actions-menu.tsx` |
+| `quick-action-dropdowns/helper.tsx`、`common/quick-actions-helper.tsx`、`common/quick-actions-factory.tsx` | `quick-action-dropdowns/menu-commands.ts` 与 `core/components/common/quick-actions-menu.tsx` |
 | `issue-layouts/spreadsheet/roots/workspace-root.tsx` 等十二个布局根 | `issue-layouts/` 的 `issue-list-layout.tsx`、`list-page-parts.tsx` |
 | `hooks/work-item-filters/use-planning-filter-configs.tsx` | `core/components/work-item-filters/filter-configs.tsx` |
 | `common/filters/created-by.tsx`、`created-at.tsx`、`filter-date.tsx`、`applied-date-filters.tsx` | `core/components/common/` 的 `filters/`、`applied-filters/` |
