@@ -34,6 +34,7 @@ export const ControlLink = React.forwardRef(function ControlLink(
   // if disabled but still has a ref or a className then it has to be rendered without a href
   if (disabled && (ref || className))
     return (
+      // oxlint-disable-next-line jsx_a11y/anchor-is-valid -- a link that goes nowhere is one without an address
       <a ref={ref} className={className}>
         {children}
       </a>

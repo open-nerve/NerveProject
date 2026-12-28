@@ -43,7 +43,7 @@ export function PowerKModalHeader(props: Props) {
           onValueChange={onSearchChange}
           placeholder={placeholder}
           className="flex-1 bg-transparent text-13 text-primary placeholder-(--text-color-placeholder) outline-none"
-          autoFocus
+          data-autofocus
         />
         {searchTerm && (
           <button

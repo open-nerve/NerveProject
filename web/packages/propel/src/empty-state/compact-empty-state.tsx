@@ -48,14 +48,11 @@ export function EmptyStateCompact({
             : actions &&
               actions.length > 0 && (
                 <div className="flex flex-col gap-4 sm:flex-row">
-                  {actions.map((action, index) => {
-                    const { label, variant, ...rest } = action;
-                    return (
-                      <Button key={index} variant={variant} size="base" {...rest}>
-                        {label}
-                      </Button>
-                    );
-                  })}
+                  {actions.map(({ label, variant, ...rest }) => (
+                    <Button key={label} variant={variant} size="base" {...rest}>
+                      {label}
+                    </Button>
+                  ))}
                 </div>
               )}
         </div>
