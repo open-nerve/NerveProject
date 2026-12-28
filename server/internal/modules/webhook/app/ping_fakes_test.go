@@ -15,8 +15,8 @@ import (
 const limit = 5
 
 // CountWebhooks counts the workspace's undeleted webhooks, on or off, as the store does (M8 P2c spec R23).
-func (w *world) CountWebhooks(_ context.Context, workspace uuid.UUID) (int, error) {
-	w.log("count %s", w.name(workspace))
+func (w *world) CountWebhooks(ctx context.Context, workspace uuid.UUID) (int, error) {
+	w.note(ctx, "CountWebhooks %s", w.name(workspace))
 	n := 0
 	for _, r := range w.rows {
 		if !r.deleted && r.webhook.WorkspaceID == workspace {
@@ -41,8 +41,8 @@ type pings struct {
 	err      error
 }
 
-func (p *pings) EnqueuePing(_ context.Context, d app.PendingDelivery) (uuid.UUID, error) {
-	p.w.log("enqueue ping %s", p.w.name(d.WebhookID))
+func (p *pings) EnqueuePing(ctx context.Context, d app.PendingDelivery) (uuid.UUID, error) {
+	p.w.note(ctx, "EnqueuePing %s", p.w.name(d.WebhookID))
 	p.enqueued = append(p.enqueued, d)
 	switch {
 	case p.fail == "ping":
@@ -53,8 +53,8 @@ func (p *pings) EnqueuePing(_ context.Context, d app.PendingDelivery) (uuid.UUID
 	return d.ID, nil
 }
 
-func (p *pings) StartChains(_ context.Context, webhookIDs []uuid.UUID, now time.Time) ([]app.Chain, error) {
-	p.w.log("start chains [%s]", p.names(webhookIDs))
+func (p *pings) StartChains(ctx context.Context, webhookIDs []uuid.UUID, now time.Time) ([]app.Chain, error) {
+	p.w.note(ctx, "StartChains [%s]", p.names(webhookIDs))
 	p.at = now
 	switch {
 	case p.fail == "start":
@@ -65,12 +65,12 @@ func (p *pings) StartChains(_ context.Context, webhookIDs []uuid.UUID, now time.
 	return []app.Chain{{WebhookID: webhookIDs[0], WorkspaceID: acme, ChainID: tokenOf(webhookIDs[0])}}, nil
 }
 
-func (p *pings) Enqueue(_ context.Context, chains []app.Chain) error {
+func (p *pings) Enqueue(ctx context.Context, chains []app.Chain) error {
 	ids := make([]uuid.UUID, len(chains))
 	for i, c := range chains {
 		ids[i] = c.WebhookID
 	}
-	p.w.log("enqueue drains [%s]", p.names(ids))
+	p.w.note(ctx, "Enqueue [%s]", p.names(ids))
 	p.started = append(p.started, chains...)
 	if p.fail == "drains" {
 		return p.err
@@ -95,8 +95,8 @@ type logs struct {
 	rows []app.DeliveryLog
 }
 
-func (l *logs) ListLogs(_ context.Context, webhookID, ownerID uuid.UUID, after *app.LogCursor, n int) ([]app.DeliveryLog, error) {
-	l.w.log("logs %s for %s", l.w.name(webhookID), l.w.name(ownerID))
+func (l *logs) ListLogs(ctx context.Context, webhookID, ownerID uuid.UUID, after *app.LogCursor, n int) ([]app.DeliveryLog, error) {
+	l.w.note(ctx, "ListLogs %s for %s", l.w.name(webhookID), l.w.name(ownerID))
 	rows := slices.Clone(l.rows)
 	slices.SortFunc(rows, func(a, b app.DeliveryLog) int { return compareLogs(b.CreatedAt, b.ID, a.CreatedAt, a.ID) })
 	var out []app.DeliveryLog

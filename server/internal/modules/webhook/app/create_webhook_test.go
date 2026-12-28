@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // create runs alice's creation n in the workspace slug names, in w.
@@ -33,8 +34,8 @@ func TestCreatingAWebhook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantCalls(t, w, "slug acme", "authorize alice webhook.write acme", "ascii Example.COM", "count acme", "admit https://example.com/h?x=1",
-		"begin write", "lock slug acme", "authorize alice webhook.write acme", "count acme", "now", "seal new", "insert new", "end write")
+	wantCalls(t, w, "WorkspaceBySlug acme outside tx", "Authorize alice webhook.write acme outside tx", "ASCII Example.COM", "CountWebhooks acme outside tx", "Admit https://example.com/h?x=1 outside tx",
+		"Begin write", "LockWorkspaceBySlug acme", "Authorize alice webhook.write acme", "CountWebhooks acme", "Now", "Seal new", "InsertWebhook new", "Commit write")
 	by := alice
 	want := domain.Webhook{ID: got.ID, WorkspaceID: acme, URL: "https://example.com/h?x=1", OwnerID: alice, Cycle: true, IssueComment: true,
 		Active: true, SecretKeyID: keyNow, CreatedAt: moment, UpdatedAt: moment, CreatedByID: &by, UpdatedByID: &by}
@@ -132,10 +133,8 @@ func TestTheRefusalOrderOfACreation(t *testing.T) {
 				t.Errorf("answered %+v", got)
 			}
 			wroteNothing(t, w)
-			if called(w, "begin ") {
-				t.Errorf("a transaction began: %q", w.calls)
-			}
-			if called(w, "ascii ") != tt.hosts || called(w, "admit ") != tt.admitted {
+			sharedtest.WantNone(t, w.calls, "Begin")
+			if called(w, "ASCII ") != tt.hosts || called(w, "Admit ") != tt.admitted {
 				t.Errorf("calls %q; want HostNames asked %v, Addresses %v", w.calls, tt.hosts, tt.admitted)
 			}
 		})
@@ -161,7 +160,7 @@ func TestACreationDecidesAgainUnderItsLock(t *testing.T) {
 			_, err := create(t, w, "acme", app.NewWebhook{URL: "https://example.com/new", Active: true})
 			tt.want(t, err)
 			wroteNothing(t, w)
-			if !called(w, "admit https://example.com/new") || !called(w, "lock slug acme") {
+			if !called(w, "Admit https://example.com/new") || !called(w, "LockWorkspaceBySlug acme") {
 				t.Errorf("calls %q; want the URL admitted and the lock taken", w.calls)
 			}
 		})
@@ -246,9 +245,10 @@ func TestACreationAtTheLimit(t *testing.T) {
 			_, err := create(t, w, "acme", app.NewWebhook{URL: tt.url, Active: true})
 			tt.want(t, err)
 			wroteNothing(t, w)
-			if called(w, "count ") != tt.counted || called(w, "admit ") || called(w, "begin ") {
-				t.Errorf("calls %q; want counted %v, nothing admitted, no transaction", w.calls, tt.counted)
+			if called(w, "CountWebhooks ") != tt.counted {
+				t.Errorf("calls %q; want counted %v", w.calls, tt.counted)
 			}
+			sharedtest.WantNone(t, w.calls, "Admit", "Begin")
 		})
 	}
 }
@@ -275,7 +275,7 @@ func TestACreationCountsAgainUnderItsLock(t *testing.T) {
 	w.admit = func(string) error { addHooks(w, acme, 1, false); return nil }
 	_, err := create(t, w, "acme", app.NewWebhook{URL: "https://example.com/new", Active: true})
 	same(domain.ErrLimitReached)(t, err)
-	wantCalls(t, w, "slug acme", "authorize alice webhook.write acme", "ascii example.com", "count acme", "admit https://example.com/new",
-		"begin write", "lock slug acme", "authorize alice webhook.write acme", "count acme", "end write")
+	wantCalls(t, w, "WorkspaceBySlug acme outside tx", "Authorize alice webhook.write acme outside tx", "ASCII example.com", "CountWebhooks acme outside tx", "Admit https://example.com/new outside tx",
+		"Begin write", "LockWorkspaceBySlug acme", "Authorize alice webhook.write acme", "CountWebhooks acme", "Rollback write")
 	wroteNothing(t, w)
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // readLog runs alice's read of a page of hook's delivery log over l in w.
@@ -40,7 +41,7 @@ func TestTheDeliveryLogIsTheCallersRowsAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantCalls(t, w, "begin read", "find hook", "authorize alice webhook.read acme", "logs hook for alice", "end read")
+	wantCalls(t, w, "Begin read", "FindWebhook hook", "Authorize alice webhook.read acme", "ListLogs hook for alice", "Commit read")
 	if want := (app.DeliveryPage{Logs: []app.DeliveryLog{l.rows[2], l.rows[0]}}); !reflect.DeepEqual(page, want) {
 		t.Errorf("page %+v\nwant alice's two, newest first: %+v", page, want)
 	}
@@ -139,9 +140,10 @@ func TestTheDeliveryLogsRefusals(t *testing.T) {
 			}
 			page, err := readLog(t, w, &logs{w: w, rows: []app.DeliveryLog{logRow(1, alice)}}, tt.limit, cursor)
 			tt.want(t, err)
-			if !reflect.DeepEqual(page, app.DeliveryPage{}) || called(w, "logs ") || called(w, "begin ") != tt.read {
-				t.Errorf("page %+v, calls %q; want nothing, the log unread, the webhook read %v", page, w.calls, tt.read)
+			if !reflect.DeepEqual(page, app.DeliveryPage{}) || called(w, "Begin ") != tt.read {
+				t.Errorf("page %+v, calls %q; want nothing, the webhook read %v", page, w.calls, tt.read)
 			}
+			sharedtest.WantNone(t, w.calls, "ListLogs")
 		})
 	}
 }
