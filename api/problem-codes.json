@@ -172,7 +172,7 @@
     "issue.draft_changed": {
       "status": 409,
       "details": [
-        "The draft's project changed. Please try again."
+        "The draft has changed since. Read it again, then try again."
       ]
     },
     "issue.draft_not_found": {

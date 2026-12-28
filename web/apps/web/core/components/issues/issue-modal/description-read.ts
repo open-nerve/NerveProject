@@ -36,19 +36,15 @@ export function useDescriptionRead({ isOpen, workspaceSlug, projectId, given, is
     const isCurrentRequest = () => active && descriptionRequest.current === request;
     setDescription(undefined);
     setDescriptionLoadState("loading");
-    if (!isOpen || !workspaceSlug) return;
+    if (!isOpen || !workspaceSlug || issueId === undefined) return;
 
     const loadDescription = async () => {
       try {
-        let html = given ?? "<p></p>";
-        if (issueId !== undefined) {
-          if (!projectId) throw new Error("Missing source project");
-          const response = await fetchIssueCore(workspaceSlug, projectId, issueId);
-          if (typeof response?.description_html !== "string") throw new Error("Missing source description");
-          html = response.description_html;
-        }
+        if (!projectId) throw new Error("Missing source project");
+        const response = await fetchIssueCore(workspaceSlug, projectId, issueId);
+        if (typeof response?.description_html !== "string") throw new Error("Missing source description");
         if (isCurrentRequest()) {
-          setDescription(html);
+          setDescription(response.description_html);
           setDescriptionLoadState("ready");
         }
       } catch {
@@ -60,11 +56,12 @@ export function useDescriptionRead({ isOpen, workspaceSlug, projectId, given, is
     return () => {
       active = false;
     };
-  }, [isOpen, workspaceSlug, projectId, given, issueId, fetchIssueCore, descriptionAttempt]);
+  }, [isOpen, workspaceSlug, projectId, issueId, fetchIssueCore, descriptionAttempt]);
 
+  const read = issueId !== undefined;
   return {
-    description,
-    descriptionLoadState,
+    description: read ? description : (given ?? "<p></p>"),
+    descriptionLoadState: read ? descriptionLoadState : "ready",
     retryDescription: () => setDescriptionAttempt((attempt) => attempt + 1),
     /** Retires the request on the wire, so that its answer never reaches a later opening. */
     retireDescription: () => {

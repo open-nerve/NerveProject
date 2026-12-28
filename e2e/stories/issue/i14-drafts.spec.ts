@@ -1,6 +1,6 @@
 import { acmeWorld } from "../../fixtures/acme-world";
 import { expectArrival, moveToWorkspace, moveWithinApp } from "../../fixtures/addresses";
-import type { Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
 import {
@@ -196,6 +196,8 @@ async function openDrafts(page: Page, slug: string, email: string) {
   await expect(page.getByRole("button", { name: "Draft a work item", exact: true })).toBeVisible();
   return watch;
 }
+
+const update = (modal: Locator) => modal.getByRole("button", { name: "Update", exact: true }).click();
 
 // A payload no project would accept as it is: references to nothing.
 const unresolved = (name: string, description_html: string) => ({
@@ -396,6 +398,54 @@ test("I14 (page): publish saves latest form first, retains it on refusal, and co
           ]
         : [],
   });
+});
+
+test("I14 (page): a draft saved in another tab keeps what was written there, and the user says which stays of a text written in both", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const payload = { name: "Opened in two tabs", description_html: "<p>As opened</p>" };
+  const draft = await createDraft(api, seed.member.token, seed.slug, { project_id: seed.project.id, payload });
+  await openDrafts(page, seed.slug, seed.member.email);
+  const other = await page.context().newPage();
+  await other.goto(`/${seed.slug}/drafts`);
+  /** Opens the draft in the tab, whose list may be older than it. */
+  const open = async (tab: Page, description: string) => {
+    await issueRow(tab, draft.id).locator('button[aria-haspopup="menu"]:visible').last().click();
+    await tab.getByRole("menuitem", { name: "Edit", exact: true }).click();
+    const modal = modalDialog(tab);
+    await expect(editable(modal)).toContainText(description);
+    return modal;
+  };
+  const stored = async () => {
+    const read = await draftRead(api, seed.member.token, draft.id);
+    if (!("draft" in read)) throw new Error("the draft is gone");
+    return read.draft.payload;
+  };
+  const [here, there] = [await open(page, "As opened"), await open(other, "As opened")];
+  await editable(there).fill("Written in the other tab");
+  await update(there);
+  await expect(there).toHaveCount(0);
+  await titleField(here).fill("Named in this one");
+  await update(here);
+  await expect(here).toHaveCount(0);
+  const written = expect.stringContaining("Written in the other tab");
+  expect(await stored()).toEqual({ name: "Named in this one", description_html: written });
+
+  const [mine, theirs] = [await open(page, "Written in the other tab"), await open(other, "Written in the other tab")];
+  await editable(theirs).fill("Theirs");
+  await update(theirs);
+  await expect(theirs).toHaveCount(0);
+  await editable(mine).fill("Mine");
+  await update(mine);
+  await expect(mine.getByText("Choose what to keep.")).toBeVisible();
+  expect(await stored()).toMatchObject({ description_html: expect.stringContaining("Theirs") });
+  await expect(editable(mine)).toHaveText("Mine");
+  await mine.getByRole("button", { name: "Keep editing my text", exact: true }).click();
+  await update(mine);
+  await expect(mine).toHaveCount(0);
+  expect(await stored()).toEqual({ name: "Named in this one", description_html: expect.stringContaining("Mine") });
 });
 
 test("I14 (page): a workspace guest opens the draft route without personal reads or creation controls", async ({

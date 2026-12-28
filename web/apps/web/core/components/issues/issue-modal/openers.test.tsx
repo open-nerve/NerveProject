@@ -351,7 +351,8 @@ it("a draft's row opens it for the draft, which its submit saves", async () => {
   await name("Again");
   const save = await sent();
   const payload = { ...draft.payload, name: "Again" };
-  expect([save.method, save.path, save.body]).toEqual(["PATCH", "/api/v0/drafts/d", { project_id: "A", payload }]);
+  const body = { project_id: "A", payload, base_updated_at: draft.updated_at };
+  expect([save.method, save.path, save.body]).toEqual(["PATCH", "/api/v0/drafts/d", body]);
   expect(submits()).toBe("updating");
   await answer(save, json(200, { ...draft, payload }));
   expect(form()).toBeNull();

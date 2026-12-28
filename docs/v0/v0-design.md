@@ -221,7 +221,7 @@ GET   /api/v0/issues/{issue_id}/comments
 - **关联对象只返回 ID**：以后按需增加 `?expand=`。关联字段的名字带 `_id`（例如 `WorkspaceMember.workspace_id`）。
   - **例外：工作区成员内嵌成员的公开资料**。`WorkspaceMember.member` 是 `MemberUser`（`id`、显示名、名字、头像的文件 id 与地址、邮箱；地址每次读都重新签，调用方靠文件 id 认出还是同一张图，2026-12-27 起）：v0 没有读别的用户的接口，成员列表是看到同事名字和头像的唯一来源（Plane 同样内嵌）。邮箱按调用者的角色给出，访客看到 `null`（M3 设计 5.2、11.3）。第一个是 M3/P2 的 `listWorkspaceMembers`。
   - **例外：关联内嵌对方的工作项**。`IssueRelation.issue` 是对方工作项的列表行（`Issue`）：对方可以在另一个项目里，页面没有它的数据，只给 id 就要为每个对方再取一次，理由与成员内嵌资料相同；只给调用者看得到的对方（M4 设计 3.10）。第一个是 M4/P3 的 `createIssueRelations`、`listIssueRelations`。
-- **v0 不做乐观锁**：PATCH 只改传入的字段，同一字段并发修改时以后写入的为准。
+- **v0 不做乐观锁**：PATCH 只改传入的字段，同一字段并发修改时以后写入的为准。只有草稿例外：它的 `payload` 整份替换，后存的会连没有改的字段一起盖掉，所以改草稿时可以带 `base_updated_at`，说是在哪一版上改的（5.4）。
 
 ---
 
@@ -331,9 +331,10 @@ GET   /api/v0/issues/{issue_id}/comments
 draft_issues(id, workspace_id, project_id NULL, payload jsonb,
              created_by_id, updated_by_id NULL, created_at, updated_at, deleted_at NULL)
 ```
-- **payload**：`IssueDraftPayload` 使用创建工作项的全部字段（十一个）及类型，但全部可省略，出现时不可 null；不含 `project_id`、`sort_order`。`project_id` 单独存列且可空。创建要求 payload 是对象；PATCH 省略 payload 保留原值，提供则整体替换，`{}` 清空；省略 project 保留，null 清空。JSONB 等值修改不推进审计。
+- **payload**：`IssueDraftPayload` 使用创建工作项的全部字段（十一个）及类型，但全部可省略，出现时不可 null；不含 `project_id`、`sort_order`。`project_id` 单独存列且可空。创建要求 payload 是对象；PATCH 省略 payload 保留原值，提供则整体替换，`{}` 清空；省略 project 保留，null 清空。JSONB 等值修改不推进审计。PATCH 可以带 `base_updated_at`（读到的那一版的 `updated_at`）：草稿在这之后又存过，答 409 `issue.draft_changed`，什么都不改；不带就照样盖上去。
+- **网页怎样改草稿**（`core/lib/draft-input.ts` 的 `DraftBase`、草稿 store 的 `saving`）：每次保存都带上它依据的那一版，被拒就重新读、在新的一版上再做一次。表单只送改过的字段，别处改的别的字段留着；同一个字段两边都改过，什么也不发，由用户选留哪一份。列表行上的改动同样在新的一版上再做，标签、负责人、模块按加减算。
 - **改 `IssueCreate` 要想到存着的草稿**：payload 照发来的样子落库，所以创建工作项的请求体也是已经落库的格式。加一个可省略的字段不影响旧草稿；改名、改类型、收窄取值这类不兼容的改动，同一次改动里要带 `draft_issues.payload` 的数据迁移。测试里存着一份第一版的草稿，漏了迁移当场红。真漏到线上时，草稿页照常打开，但三种改法不一样：改了类型的字段与改了名的旧键都不返回，作者下一次保存，它们的原值就没了，没有重新保存就发布答 400；收窄了取值的，旧值照样返回，发布答 422。不返回的字段，每次回答这份草稿时记一条 WARN，写明草稿的 id 与字段名，不写内容。别的字段与同一页别的草稿不受影响。
-- **保存草稿**：检查封闭结构、UUID/date 类型及 `name`、`description_html`、`priority` 三个自由字符串的 NUL 可存性（422 `payload.<字段>/invalid_format`），不执行标题长度、优先级取值、引用有效性等创建语义，不清洗 HTML、不产生工作项事件或其他创建副作用。显式非空项目须为同工作区未删除、经 `project.read` 可见的项目，可归档；无效新参数422，旧关联项目已删除则草稿404。
+- **保存草稿**：检查封闭结构、UUID/date 类型及 `name`、`description_html`、`priority` 三个自由字符串的 NUL 可存性（422 `payload.<字段>/invalid_format`），描述与工作项的走同一道清洗，存下的就是清洗过的；不执行标题长度、优先级取值、引用有效性等创建语义，不产生工作项事件或其他创建副作用。显式非空项目须为同工作区未删除、经 `project.read` 可见的项目，可归档；无效新参数422，旧关联项目已删除则草稿404。
 - **发布**：先 PATCH 保存，再 `POST /api/v0/drafts/{draft_id}/publish`；只能零字节请求体，任意非空正文含空白均400。发布读取锁下存储 payload，要求 `issue_draft.write` 和目标项目 `issue.create`，无项目422、等待后项目改变409 `issue.draft_changed`、归档项目409。经直接创建的同一结构检查与唯一创建核心；结构400按规范存储字节比较，业务422保持同路径。创建工作项及其全部副作用、软删草稿使用同一事务/actor/At，任一步失败全部回滚；成功201 `IssueDetail`，重复发布404。附件在同事务移交的实现仍归 M5。
 - **可见范围**：六操作统一工作区 `issue_draft.write`，管理员/成员只操作自己的草稿，别人404；工作区访客403。列表为 `(created_at DESC,id DESC)` 游标及独立 total，仅保留无项目或旧项目未删除的个人草稿，退出/归档项目不抹掉草稿。已交付与证据见 [P8 review](M4-issue-core/reviews/P8-drafts-search-review.md)。
 

@@ -178,14 +178,15 @@ function Deletion() {
   const remove = () => tab.app.issue.projectIssues.removeIssue("ws", "A", "x");
   return <DeleteIssueModal isOpen data={X} handleClose={noop} onSubmit={remove} />;
 }
-const draft = {} as Parameters<typeof useUpdateCommand>[0]["content"];
+const content = {} as Parameters<typeof useUpdateCommand>[0]["content"];
 function EditDialog() {
   const update = useUpdateCommand({
     workspaceSlug: "ws",
-    use: { isDraft: false, subject: "x", linksOnceChanged: false },
+    use: { subject: "x", linksOnceChanged: false },
+    draft: undefined,
     formScope: usePermissionScope("ws", "A", "x"),
     movesProject: () => false,
-    content: draft,
+    content,
     updateIssue: (project, id, body) => tab.app.issue.projectIssues.updateIssue("ws", project!, id, body),
   });
   change = () => update({ project_id: "A", ...HIGH });

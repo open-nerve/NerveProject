@@ -213,7 +213,13 @@ const writes: Record<string, Write & { shows: () => unknown; expected: unknown }
     expected: "<p>earlier</p>",
   },
   "a draft saved to be published": {
-    send: () => drafts().moveIssue("ws", "draft", { payload: { name: "Published" } }),
+    send: () =>
+      drafts().moveIssue(
+        "ws",
+        "draft",
+        () => ({ payload: { name: "Published" } }),
+        () => {}
+      ),
     endpoint: ["PATCH", "/api/v0/drafts/draft"],
     status: 200,
     answer: () => {
@@ -230,7 +236,12 @@ const writes: Record<string, Write & { shows: () => unknown; expected: unknown }
       const respond = tab.nerve.respond!;
       tab.nerve.respond = (call) =>
         call.method === "PATCH" ? call.answer(json(200, draftOf("draft"))) : respond(call);
-      return drafts().moveIssue("ws", "draft", { payload: { name: "Published" } });
+      return drafts().moveIssue(
+        "ws",
+        "draft",
+        () => ({ payload: { name: "Published" } }),
+        () => {}
+      );
     },
     endpoint: ["POST", "/api/v0/drafts/draft/publish"],
     status: 201,

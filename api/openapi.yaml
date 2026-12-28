@@ -112,8 +112,8 @@ info:
     `entity_identifier` is the account of a member of the project
     (`ProjectMember.member_id`); anyone else is not told of the mention.
 
-    The HTML is cleaned before it is stored, a draft's only when it is
-    published. No error says what was taken out; the answer has what is stored:
+    The HTML is cleaned before it is stored, a draft's too. No error says what
+    was taken out; the answer has what is stored:
 
     - The elements of a text stay: paragraphs, headings, lists, quotes, code,
       tables, links, images, `div`, `details` and those that format words, such

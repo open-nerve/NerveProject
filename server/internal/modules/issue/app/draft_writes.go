@@ -38,7 +38,7 @@ func (u *CreateDraft) Execute(ctx context.Context, slug string, in domain.NewDra
 	}
 	var out domain.Draft
 	err = u.d.Locks.run(ctx, actor, draftWrite{WorkspaceID: wid, SetProject: true, ProjectID: in.ProjectID}, func(ctx context.Context, h draftHeld) error {
-		images, err := draftImageIDs(in.Payload, u.d.Sanitizer)
+		payload, images, err := cleanDraft(in.Payload, u.d.Sanitizer)
 		if err != nil {
 			return err
 		}
@@ -53,7 +53,7 @@ func (u *CreateDraft) Execute(ctx context.Context, slug string, in domain.NewDra
 		} else {
 			at = u.d.Clock.Now()
 		}
-		out, err = u.d.Drafts.InsertDraft(ctx, DraftWrite{ID: id, WorkspaceID: wid, By: actor.UserID, ProjectID: h.ProjectID, Payload: in.Payload, At: at})
+		out, err = u.d.Drafts.InsertDraft(ctx, DraftWrite{ID: id, WorkspaceID: wid, By: actor.UserID, ProjectID: h.ProjectID, Payload: payload, At: at})
 		if err != nil || len(images) == 0 {
 			return err
 		}
@@ -86,11 +86,14 @@ func (u *UpdateDraft) Execute(ctx context.Context, id uuid.UUID, in domain.Draft
 	}
 	var out domain.Draft
 	err = u.d.Locks.run(ctx, actor, draftWrite{DraftID: &id, SetProject: in.SetProject, ProjectID: in.ProjectID}, func(ctx context.Context, h draftHeld) error {
+		if in.Base != nil && !in.Base.Equal(h.Draft.UpdatedAt) {
+			return domain.ErrDraftChanged
+		}
 		payload := h.Draft.Payload
 		if in.SetPayload {
 			payload = in.Payload
 		}
-		images, err := draftImageIDs(payload, u.d.Sanitizer)
+		payload, images, err := cleanDraft(payload, u.d.Sanitizer)
 		if err != nil {
 			return err
 		}
@@ -111,16 +114,30 @@ func (u *UpdateDraft) Execute(ctx context.Context, id uuid.UUID, in domain.Draft
 	return out, nil
 }
 
-// Use the existing sanitizer only as a reference projection. A draft preserves
-// its unfinished JSON, including business values rejected only on publication.
-func draftImageIDs(raw json.RawMessage, sanitizer HTMLSanitizer) ([]uuid.UUID, error) {
-	var payload struct {
-		HTML string `json:"description_html"`
+// cleanDraft is the payload raw with its description cleaned as a work item's
+// is, and the assets that description's images show. The rest of it stays as
+// it came: what is unfinished is refused only on publication.
+func cleanDraft(raw json.RawMessage, sanitizer HTMLSanitizer) (json.RawMessage, []uuid.UUID, error) {
+	const description = "description_html"
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return nil, nil, err
 	}
-	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, err
+	given, ok := fields[description]
+	if !ok {
+		return raw, nil, nil
 	}
-	return sanitizer.Clean(payload.HTML).ImageIDs, nil
+	var html string
+	if err := json.Unmarshal(given, &html); err != nil {
+		return nil, nil, err
+	}
+	clean := sanitizer.Clean(html)
+	var err error
+	if fields[description], err = json.Marshal(clean.HTML); err != nil {
+		return nil, nil, err
+	}
+	cleaned, err := json.Marshal(fields)
+	return cleaned, clean.ImageIDs, err
 }
 
 type DeleteDraftDeps struct {

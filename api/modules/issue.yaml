@@ -258,9 +258,11 @@ paths:
         keeps its value, a project_id of null takes the draft out of its
         project, and payload replaces the whole payload, checked as
         createDraft's. An uploaded image in the description is one prepared for
-        this draft (asset.not_found) and confirmed (asset.not_uploaded). A draft
-        put in another project while the request waited answers
-        issue.draft_changed: try again.
+        this draft (asset.not_found) and confirmed (asset.not_uploaded).
+        base_updated_at keeps what another request saved meanwhile: a draft that
+        has changed since it was read answers issue.draft_changed and stays as
+        it is, to be read again. So does one put in another project while the
+        request waited.
       security: [{bearer: []}]
       x-problem-codes: [issue.draft_not_found, forbidden, validation_failed, issue.draft_changed, server_busy, asset.not_found, asset.not_uploaded]
       requestBody:
@@ -2285,8 +2287,8 @@ components:
         name: {type: string}
         description_html:
           description: >-
-            Rich text HTML, kept as it was sent; no NUL. Publishing the draft
-            cleans it, and takes at most 500000 characters.
+            Rich text HTML, sanitized before it is stored; no NUL. Publishing
+            the draft takes at most 500000 characters.
           type: string
         state_id: {type: string, format: uuid}
         priority: {$ref: '../common.yaml#/components/schemas/IssuePriority'}
@@ -2319,6 +2321,12 @@ components:
       properties:
         project_id: {type: [string, 'null'], format: uuid}
         payload: {$ref: '#/components/schemas/IssueDraftPayload'}
+        base_updated_at:
+          description: >-
+            The updated_at of the draft as it was read for this change. Without
+            it, the change is made whatever has been saved since.
+          type: string
+          format: date-time
     Draft:
       type: object
       additionalProperties: false

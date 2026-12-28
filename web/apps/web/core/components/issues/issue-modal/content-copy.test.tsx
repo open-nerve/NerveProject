@@ -340,6 +340,43 @@ it.each(["unchecked", "already published"] as const)(
   }
 );
 
+// Refused, the copy says where its draft is kept: the user may go on there, and then come back to the form.
+it.each(["keep_editing", "latest"] as const)(
+  "a copy whose draft was changed among the drafts since is not saved over that until the user says so (%s)",
+  async (answer) => {
+    let refused = false;
+    const publish = tab.control.publish;
+    tab.control.publish = (call, draft) => {
+      if (refused) return publish(call, draft);
+      refused = true;
+      call.answer(problem(409, "project.archived"));
+    };
+    await copyIssue();
+    await tab.submit();
+    await tab.waitFor(() => text().includes("content_files.copy.kept"), "refused publish");
+    const { target } = created();
+    const kept = () => tab.drafts().find((row) => row.id === target)!;
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    const elsewhere = { payload: { ...kept().payload, name: "Renamed elsewhere", priority: "high" } };
+    tab.control.update({ body: elsewhere, answer: () => {} } as unknown as Call, kept());
+    await tab.submit();
+    await tab.waitFor(() => text().includes("content_files.input.conflict"), "the conflict");
+    expect(kept().payload).toEqual(elsewhere.payload);
+    expect(publishes()).toHaveLength(1);
+    await click(`content_files.input.${answer}`);
+    if (answer === "latest") {
+      expect(tab.close).toHaveBeenCalledTimes(1);
+      expect(toasts.map((toast) => toast.message)).toContain("content_files.copy.kept_closed");
+      expect(kept().payload).toEqual(elsewhere.payload);
+      return;
+    }
+    await tab.submit();
+    await tab.waitFor(() => tab.issues.length === 1, "published once kept");
+    expect(tab.issues[0]!.name).toBe("Copy");
+    expect(creates()).toHaveLength(1);
+  }
+);
+
 it("a copy without images keeps the direct work item creation and makes no draft", async () => {
   await copyIssue("<p>Only text</p>");
   await tab.submit();

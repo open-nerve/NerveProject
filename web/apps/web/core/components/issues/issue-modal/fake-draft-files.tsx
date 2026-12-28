@@ -60,6 +60,8 @@ export async function draftFilesTab() {
     },
     update: (call: Call, draft: Draft) => {
       const body = call.body as DraftUpdate;
+      if (body.base_updated_at !== undefined && body.base_updated_at !== draft.updated_at)
+        return call.answer(problem(409, "issue.draft_changed"));
       const row: Draft = {
         ...draft,
         ...(Object.hasOwn(body, "project_id") ? { project_id: body.project_id ?? null } : {}),
@@ -107,6 +109,7 @@ export async function draftFilesTab() {
       const draft = drafts.find((row) => row.id === key);
       if (!draft) return call.answer(problem(404, "draft.not_found"));
       if (call.method === "PATCH") return control.update(call, draft);
+      if (rest === undefined) return call.answer(json(200, draft));
       if (rest === "publish") return control.publish(call, draft);
       if (rest === "attachments")
         return call.answer(json(200, { data: attachments.get(draft.id) ?? [], next_cursor: null }));

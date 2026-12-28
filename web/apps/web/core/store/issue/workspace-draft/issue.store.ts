@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Draft, DraftCreate, DraftUpdate, IssueDetail } from "@nerve/api-client";
 import { observable, runInAction } from "mobx";
+import { problemCode } from "@/lib/api-error";
 import { oneAtATime } from "@/lib/one-at-a-time";
 import { compareCodePoints, compareIssueTime } from "@/lib/issue-list/issue-order";
 import { SessionChangedError } from "@/lib/auth/token-manager";
@@ -12,7 +13,8 @@ import type { IssueReadToken, IssueRootStore, IssueWriteScope } from "../root.st
 type Drafts = { data: Draft[]; total?: number; next_cursor?: string | null; listed: boolean };
 type DraftScope = Pick<IssueWriteScope, "workspaceSlug" | "workspaceID">;
 type DraftTurn = Turn<Drafts, DraftScope>;
-type DraftInput = DraftUpdate | ((held: Draft) => DraftUpdate);
+/** What a change saves, made of the draft as it is in the change's turn. */
+type DraftInput = (held: Draft) => DraftUpdate;
 const empty = (): Drafts => ({ data: [], listed: false });
 function merged(before: Draft[], incoming: Draft[]): Draft[] {
   const rows = new Map(before.map((row) => [row.id, row]));
@@ -157,10 +159,26 @@ export class WorkspaceDraftIssues {
       },
       follow: this.refreshTotal,
     });
+  /**
+   * A save takes the place of the whole payload, so it names the draft it was made of: nerve refuses one that another
+   * tab has saved since, and it is made once more, of the draft read again.
+   */
   private saving = (id: string, input: DraftInput): Change<Drafts, Draft, DraftScope> => ({
-    send: ({ scope }) => {
-      const held = this.requireDraft(scope.workspaceSlug, id);
-      return this.issueStore.draftApi.update(id, typeof input === "function" ? input(held) : input);
+    send: async (turn) => {
+      const { draftApi } = this.issueStore;
+      const made = (held: Draft): DraftUpdate => ({ ...input(held), base_updated_at: held.updated_at });
+      const first = made(this.requireDraft(turn.scope.workspaceSlug, id));
+      try {
+        return await draftApi.update(id, first);
+      } catch (error) {
+        if (problemCode(error) !== "issue.draft_changed") throw error;
+      }
+      this.issueStore.assertPermitted(turn.token, turn.scope);
+      const now = await draftApi.get(id);
+      this.issueStore.assertPermitted(turn.token, turn.scope);
+      this.validate([now], turn.resource, id);
+      this.remember(turn, now);
+      return draftApi.update(id, made(now));
     },
     land: (row, turn) => {
       this.validate([row], turn.resource, id);
@@ -178,11 +196,14 @@ export class WorkspaceDraftIssues {
       land: (_, turn) => this.remove(turn, id),
       follow: this.refreshTotal,
     });
-  /** Saves the draft and publishes it, in one turn: nerve is asked twice, and has answered once the second is. */
-  moveIssue = (ws: string, id: string, input: DraftInput): Promise<IssueDetail> =>
+  /**
+   * Saves the draft, which saved then hears, and publishes it, in one turn: nerve is asked twice, and has answered once
+   * the second is.
+   */
+  moveIssue = (ws: string, id: string, input: DraftInput, saved: (row: Draft) => void): Promise<IssueDetail> =>
     this.inTurn(ws, id, async (turn, answered) => {
       const root = this.issueStore;
-      await sendInTurn(root, turn, this.saving(id, input), () => {});
+      saved(await sendInTurn(root, turn, this.saving(id, input), () => {}));
       const publishing: Change<Drafts, IssueDetail, DraftScope> = {
         send: () => {
           root.assertPermitted(turn.token, turn.scope);

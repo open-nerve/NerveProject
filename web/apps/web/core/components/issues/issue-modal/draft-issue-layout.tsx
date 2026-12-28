@@ -24,10 +24,12 @@ import type { IssueFormHandle, IssueFormProps } from "./form";
 interface DraftIssueProps extends Omit<IssueFormProps, "handleRef"> {
   isOpen: boolean;
   isBusy: () => boolean;
+  /** What the form is made of: another, and it is made anew. */
+  formKey: string | undefined;
 }
 
 export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftIssueProps) {
-  const { use, onClose, descriptionLoadState = "ready", isOpen, canSaveDraft, isBusy, editorRef } = props;
+  const { use, onClose, descriptionLoadState = "ready", isOpen, canSaveDraft, isBusy, editorRef, formKey } = props;
   const { t } = useTranslation();
   // states
   const [issueDiscardModal, setIssueDiscardModal] = useState(false);
@@ -98,7 +100,7 @@ export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftI
           onClose();
         }}
       />
-      <IssueFormRoot {...props} handleRef={form} onClose={requestClose} />
+      <IssueFormRoot {...props} key={formKey} handleRef={form} onClose={requestClose} />
     </ModalCore>
   );
 });

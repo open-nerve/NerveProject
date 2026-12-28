@@ -179,7 +179,9 @@ const saves = (draft: Draft) => tab.calls("PATCH", `/api/v0/drafts/${draft.id}`)
 async function saved(draft: Draft) {
   await tab.submit();
   await tab.waitFor(() => saves(draft).length === 1, "the draft's save");
-  return saves(draft)[0]!.body as DraftUpdate;
+  const { base_updated_at, ...body } = saves(draft)[0]!.body as DraftUpdate;
+  expect(base_updated_at).toBeDefined();
+  return body;
 }
 const held = (draft: Draft) => tab.drafts().find((row) => row.id === draft.id);
 /** Picks the option of name in the list a pick left open (the modules' list stays open), as a pointer does. */

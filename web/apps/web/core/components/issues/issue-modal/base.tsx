@@ -12,6 +12,7 @@ import { useParams } from "react-router";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { SessionChangedError } from "@/lib/auth/token-manager";
+import { DraftBase } from "@/lib/draft-input";
 import { sessionGuard } from "@/lib/in-session";
 import { TransferPendingError, useDraftContent } from "./draft-files";
 import { ContentCopy, CopyNotice } from "./content-copy";
@@ -20,6 +21,7 @@ import { joinUrlPath } from "@nerve/utils";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { useSending } from "@/hooks/use-sending";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
+import type { Draft } from "@nerve/api-client";
 import type { EditorRefApi } from "@nerve/editor";
 // hooks
 import { useIssueModal } from "./use-issue-modal";
@@ -41,10 +43,19 @@ import { issueModalUse } from "./mode";
 export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueModalBase(props: IssuesModalProps) {
   const { isOpen, onClose } = props;
   const { t } = useTranslation();
-  const { use, data } = issueModalUse(props, t);
+  // The draft as another tab saved it since, once the user has taken that for what the form held.
+  const [latest, setLatest] = useState<Draft>();
+  const { use, data } = issueModalUse(latest && props.kind === "draft-edit" ? { ...props, draft: latest } : props, t);
   const { isDraft, isStored, subject } = use;
   /** The draft the form changes; none of a new one, nor of a work item. */
   const storedDraftId = isDraft && isStored ? subject : undefined;
+  const [draftBase] = useState(() => (props.kind === "draft-edit" ? new DraftBase(props.draft) : undefined));
+  const takeLatest = (draft: Draft) => {
+    // A copy's form is not of the draft it is kept in, which is among the drafts to go on with.
+    if (!draftBase) return finishClose();
+    draftBase.standOn(draft);
+    setLatest(draft);
+  };
   const routeStoreType = useIssueStoreType();
   const storeType = use.storeType ?? routeStoreType;
   // ref
@@ -176,6 +187,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const handleUpdateIssue = useUpdateCommand({
     workspaceSlug,
     use,
+    draft: draftBase,
     formScope,
     movesProject,
     content,
@@ -184,6 +196,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const { executePublish, publishBlocked } = usePublishCommand({
     workspaceSlug,
     draftId: storedDraftId,
+    draft: draftBase,
     descriptionLoadState,
     formScope,
     assertSettled,
@@ -266,10 +279,11 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     onCreateMoreToggleChange: handleCreateMoreToggleChange,
     content,
     publishBlocked,
+    onTakeLatest: takeLatest,
     notice: copy && workspaceSlug ? <CopyNotice copy={copy} slug={workspaceSlug} /> : undefined,
     planningLoading: start.planningLoading,
     planningRefusals: start.planningRefusals,
   };
 
-  return <DraftIssueLayout {...commonIssueModalProps} isOpen={isOpen} isBusy={isOut} />;
+  return <DraftIssueLayout {...commonIssueModalProps} isOpen={isOpen} isBusy={isOut} formKey={latest?.updated_at} />;
 });

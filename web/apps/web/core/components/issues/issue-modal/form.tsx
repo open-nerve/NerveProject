@@ -6,7 +6,7 @@
  */
 
 import { pick } from "lodash-es";
-import { BLANK, ISSUE_FORM_FIELDS, OWN_FIELDS, PROJECT_FIELDS, fieldsLeft } from "./types";
+import { BLANK, ISSUE_FORM_FIELDS, OWN_FIELDS, fieldsLeft } from "./types";
 import type {
   IssueFormCommand,
   IssueFormData,
@@ -18,6 +18,7 @@ import type {
 import React, { useState, useRef, useEffect, useImperativeHandle } from "react";
 import { observer } from "mobx-react";
 import { FormProvider, useForm } from "react-hook-form";
+import type { Draft } from "@nerve/api-client";
 // editor
 import type { EditorRefApi } from "@nerve/editor";
 // i18n
@@ -28,6 +29,7 @@ import { ModalTitle } from "@nerve/ui";
 import type { PlanningListRefusal } from "@/hooks/use-planning-names";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import type { PlanningDomain } from "@/lib/planning-switch";
+import { PROJECT_FIELDS } from "@/lib/project-fields";
 // components
 import {
   IssueDefaultProperties,
@@ -36,6 +38,7 @@ import {
   IssueProjectSelect,
   IssueFormTitleInput,
 } from "@/components/issues/issue-modal/components";
+import { PreservedInput } from "@/components/editor/use-confirmed-autosave";
 import { DraftFiles, type DraftContent } from "./draft-files";
 import { useFormSubmission } from "./form-submission";
 import { IssueFormFooter } from "./form-footer";
@@ -70,6 +73,8 @@ export interface IssueFormProps {
   /** A stored draft's files and images; a form without it creates no file request. */
   content?: DraftContent;
   publishBlocked?: boolean;
+  /** Gives the form up for the draft as it is, which another tab changed since the form was opened. */
+  onTakeLatest: (draft: Draft) => void;
   /** The state of a command that outlives one submission, such as a kept copy. */
   notice?: React.ReactNode;
   /** Whether the modal waits for the lists of the project the form opened with (P7a spec 2.6, re-72 F7). */
@@ -99,6 +104,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     onCreateMoreToggleChange,
     content,
     publishBlocked = false,
+    onTakeLatest,
     notice,
     planningLoading = false,
     planningRefusals,
@@ -129,7 +135,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     register,
   } = methods;
   const formRef = useRefusedFocus<HTMLFormElement>(formState.submitCount + draftSubmitCount);
-  const { leftProject, submissionData, handleFormSubmit, handleMoveToProjects } = useFormSubmission({
+  const submission = useFormSubmission({
     methods,
     use,
     data,
@@ -140,6 +146,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     onPublish,
     pending,
   });
+  const { leftProject, submissionData, handleFormSubmit, handleMoveToProjects, conflict, keepEdits } = submission;
 
   const projectId = watch("project_id");
   // The lists of the project the form opened with, while it holds that project (the fields' and the save's).
@@ -272,6 +279,16 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                       : t("content_files.draft.files_after_create")}
                   </p>
                 )
+              )}
+              {conflict && (
+                <div className="px-5">
+                  <PreservedInput
+                    reason="conflict"
+                    keepEditing
+                    resume={keepEdits}
+                    discard={() => onTakeLatest(conflict.draft)}
+                  />
+                </div>
               )}
               {notice && <div className="px-5 text-13">{notice}</div>}
             </div>

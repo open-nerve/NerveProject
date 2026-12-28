@@ -14,6 +14,7 @@ const path = "/api/v0/workspaces/ws/drafts";
 const row = draftOf("d");
 const changed = { ...row, project_id: null, payload: { name: "saved" }, updated_at: "2026-10-30T00:01:00Z" };
 const read = () => store().fetchIssues("ws");
+const saveAndPublish = (input: DraftUpdate, saved = () => {}) => store().moveIssue("ws", "d", () => input, saved);
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
@@ -99,10 +100,11 @@ it.each([403, 422])("save refusal %s leaves payload and project unchanged", asyn
   await loaded();
   const sent = await requestedIssue(
     tab.nerve,
-    () => store().updateIssue("ws", "d", { project_id: null, payload: { name: "" } }),
+    () => store().updateIssue("ws", "d", () => ({ project_id: null, payload: { name: "" } })),
     ["PATCH", "/api/v0/drafts/d"]
   );
-  expect(sent.call.body).toEqual({ project_id: null, payload: { name: "" } });
+  const payload = { name: "" };
+  expect(sent.call.body).toEqual({ project_id: null, payload, base_updated_at: row.updated_at });
   expect(store().getIssueById("d")).toEqual(row);
   sent.call.answer(problem(status, "original.code"));
   await expect(sent.promise).rejects.toMatchObject({ status });
@@ -114,7 +116,7 @@ it("confirmed save is replayed over an older list without flattening or merging 
   const old = await requestedIssue(tab.nerve, read, ["GET", path]);
   const sent = await requestedIssue(
     tab.nerve,
-    () => store().updateIssue("ws", "d", { project_id: null, payload: changed.payload }),
+    () => store().updateIssue("ws", "d", () => ({ project_id: null, payload: changed.payload })),
     ["PATCH", "/api/v0/drafts/d"]
   );
   sent.call.answer(json(200, changed));
@@ -183,10 +185,7 @@ it("delete refusal leaves the draft and an acknowledged delete is never retried 
 it.each([403, 409, 422])("patchesBeforePublishingWithoutABody; publish %s retains the saved draft", async (status) => {
   await loaded();
   const input: DraftUpdate = { project_id: null, payload: { name: "saved" } };
-  const sent = await requestedIssue(tab.nerve, () => store().moveIssue("ws", "d", input), [
-    "PATCH",
-    "/api/v0/drafts/d",
-  ]);
+  const sent = await requestedIssue(tab.nerve, () => saveAndPublish(input), ["PATCH", "/api/v0/drafts/d"]);
   expect(tab.nerve.to("/api/v0/drafts/d/publish")).toHaveLength(0);
   sent.call.answer(json(200, changed));
   await until(() => tab.nerve.to("/api/v0/drafts/d/publish").length === 1 || sent.result.settled, "publish after save");
@@ -199,17 +198,14 @@ it.each([403, 409, 422])("patchesBeforePublishingWithoutABody; publish %s retain
 });
 it("PATCH refusal prevents publish", async () => {
   await loaded();
-  const sent = await requestedIssue(tab.nerve, () => store().moveIssue("ws", "d", { payload: {} }), [
-    "PATCH",
-    "/api/v0/drafts/d",
-  ]);
+  const sent = await requestedIssue(tab.nerve, () => saveAndPublish({ payload: {} }), ["PATCH", "/api/v0/drafts/d"]);
   sent.call.answer(problem(422, "validation_failed"));
   await expect(sent.promise).rejects.toMatchObject({ status: 422 });
   expect(tab.nerve.to("/api/v0/drafts/d/publish")).toHaveLength(0);
 });
 it("a save waits for the whole PATCH/publish operation and uses the last confirmed payload", async () => {
   await loaded();
-  const sent = await requestedIssue(tab.nerve, () => store().moveIssue("ws", "d", { payload: changed.payload }), [
+  const sent = await requestedIssue(tab.nerve, () => saveAndPublish({ payload: changed.payload }), [
     "PATCH",
     "/api/v0/drafts/d",
   ]);
@@ -221,10 +217,9 @@ it("a save waits for the whole PATCH/publish operation and uses the last confirm
   tab.nerve.to("/api/v0/drafts/d/publish")[0]!.answer(problem(409, "draft_changed"));
   await expect(sent.promise).rejects.toMatchObject({ status: 409 });
   await until(() => tab.nerve.to("/api/v0/drafts/d").length === 2 || result.settled, "queued save");
-  expect(tab.nerve.to("/api/v0/drafts/d")[1]!.body).toEqual({ payload: { name: "saved", description_html: "second" } });
-  tab.nerve
-    .to("/api/v0/drafts/d")[1]!
-    .answer(json(200, { ...changed, payload: { name: "saved", description_html: "second" } }));
+  const payload = { name: "saved", description_html: "second" };
+  expect(tab.nerve.to("/api/v0/drafts/d")[1]!.body).toEqual({ payload, base_updated_at: changed.updated_at });
+  tab.nerve.to("/api/v0/drafts/d")[1]!.answer(json(200, { ...changed, payload }));
   await save;
 });
 it.each([false, true])(
@@ -274,7 +269,7 @@ it.each([false, true])(
       tab.nerve.respond = (call) => {
         if (call.path === path) call.answer(problem(500, "unavailable"));
       };
-    const sent = await requestedIssue(tab.nerve, () => store().moveIssue("ws", "d", { payload: row.payload }), [
+    const sent = await requestedIssue(tab.nerve, () => saveAndPublish({ payload: row.payload }), [
       "PATCH",
       "/api/v0/drafts/d",
     ]);
@@ -313,7 +308,7 @@ it.each([false, true])(
 it("the first publish request is a PATCH and no POST is sent before its confirmation", async () => {
   await loaded();
   tab.nerve.calls.length = 0;
-  const sent = track(store().moveIssue("ws", "d", { payload: { name: "latest" } }));
+  const sent = track(saveAndPublish({ payload: { name: "latest" } }));
   await until(() => tab.nerve.calls.length > 0 || sent.settled, "first publish step");
   expect(tab.nerve.calls[0]).toMatchObject({ method: "PATCH", path: "/api/v0/drafts/d" });
   expect(tab.nerve.to("/api/v0/drafts/d/publish")).toHaveLength(0);
@@ -321,4 +316,46 @@ it("the first publish request is a PATCH and no POST is sent before its confirma
   await until(() => sent.settled, "PATCH refusal");
   expect(sent.error).toMatchObject({ status: 422 });
   expect(tab.nerve.to("/api/v0/drafts/d/publish")).toHaveLength(0);
+});
+
+const DRAFT = "/api/v0/drafts/d";
+const theirs = { ...row, payload: { name: "theirs", priority: "low" as const }, updated_at: "2026-10-30T00:02:00Z" };
+const raised = (held: Draft): DraftUpdate => ({ payload: { ...held.payload, priority: "high" } });
+/** A change of the draft's priority, refused for the draft it was made of, and the draft read again. */
+async function overtaken() {
+  await loaded();
+  const sent = await requestedIssue(tab.nerve, () => store().updateIssue("ws", "d", raised), ["PATCH", DRAFT]);
+  sent.call.answer(problem(409, "issue.draft_changed"));
+  await until(() => tab.nerve.to(DRAFT).length === 2, "the draft read again");
+  return { ...sent, read: tab.nerve.to(DRAFT)[1]! };
+}
+it("a change refused for a draft saved elsewhere since is made once more, of the draft as it is", async () => {
+  const { promise, read: again } = await overtaken();
+  again.answer(json(200, theirs));
+  await until(() => tab.nerve.to(DRAFT).length === 3, "the change made again");
+  expect(store().getIssueById("d")).toEqual(theirs);
+  const second = tab.nerve.to(DRAFT)[2]!;
+  const payload = { name: "theirs", priority: "high" };
+  expect([second.method, second.body]).toEqual(["PATCH", { payload, base_updated_at: theirs.updated_at }]);
+  // Overtaken again it is not made for ever: the user hears of it.
+  second.answer(problem(409, "issue.draft_changed"));
+  await expect(promise).rejects.toMatchObject({ status: 409 });
+  expect(tab.nerve.to(DRAFT)).toHaveLength(3);
+});
+it("a change refused for a draft saved elsewhere is not made again once the permission it was made under is lost", async () => {
+  const { promise, read: again } = await overtaken();
+  await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: 5 }]);
+  again.answer(json(200, theirs));
+  await expect(promise).rejects.toBeInstanceOf(SessionChangedError);
+  expect(tab.nerve.to(DRAFT)).toHaveLength(2);
+});
+it("tells the draft as saved before it is published", async () => {
+  await loaded();
+  const saved = vi.fn();
+  const sent = await requestedIssue(tab.nerve, () => saveAndPublish({ payload: {} }, saved), ["PATCH", DRAFT]);
+  sent.call.answer(json(200, changed));
+  await until(() => tab.nerve.to(`${DRAFT}/publish`).length === 1, "the publication");
+  expect(saved.mock.calls).toEqual([[changed]]);
+  tab.nerve.to(`${DRAFT}/publish`)[0]!.answer(problem(403, "forbidden"));
+  await expect(sent.promise).rejects.toMatchObject({ status: 403 });
 });

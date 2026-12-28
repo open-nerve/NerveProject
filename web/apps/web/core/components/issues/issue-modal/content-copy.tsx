@@ -7,6 +7,7 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { joinUrlPath } from "@nerve/utils";
 import { isRefusal } from "@/lib/api-error";
+import { DraftBase, wholeDraft } from "@/lib/draft-input";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { contentImageIDs, withContentImages, withoutContentImages } from "@/hooks/editor/verify-images";
@@ -32,6 +33,8 @@ export class ContentCopy {
   /** An unconfirmed publish whose target is no longer a draft: it most likely became a work item. */
   published = false;
   private readonly copies = new Map<string, string>();
+  /** What the saves of the target stand on: kept after a refusal, it may be changed among the drafts before the retry. */
+  private base: DraftBase | undefined = undefined;
   constructor(
     private readonly root: RootStore,
     private readonly slug: string
@@ -68,11 +71,14 @@ export class ContentCopy {
     runInAction(() => {
       this.target = target;
     });
+    const base = (this.base ??= new DraftBase(target));
     await this.copyImages(target, html);
     const saved = { ...input, payload: { ...input.payload, description_html: withContentImages(html, this.copies) } };
     const result = publish
-      ? await this.attempt("publish", () => drafts.moveIssue(this.slug, target.id, saved))
-      : await drafts.updateIssue(this.slug, target.id, saved);
+      ? await this.attempt("publish", () =>
+          drafts.moveIssue(this.slug, target.id, base.input(wholeDraft(saved)), base.standOn)
+        )
+      : await drafts.updateIssue(this.slug, target.id, base.input(wholeDraft(saved)));
     this.reset();
     return result;
   }
@@ -126,6 +132,7 @@ export class ContentCopy {
   }
   private reset(): void {
     this.copies.clear();
+    this.base = undefined;
     runInAction(() => {
       this.target = undefined;
       this.unknown = undefined;

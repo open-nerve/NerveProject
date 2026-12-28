@@ -12,7 +12,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Draft, DraftUpdate, IssueDraftPayload, Project } from "@nerve/api-client";
 import { settle } from "@/lib/fake-dom";
-import { json, type Call } from "@/lib/auth/fake-nerve";
+import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { offered } from "@/components/common/fake-quick-actions";
@@ -21,7 +21,8 @@ import type { IssuesModalProps } from "@/components/issues/issue-modal/modal";
 import { draftOf } from "@/store/issue/fake-issues";
 import { rowOf } from "@/store/planning/fake-cycles";
 import { moduleRowOf } from "@/store/planning/fake-modules";
-import { cycleOf, loadProjects, moduleOf, projectOf } from "@/store/project/fake-projects";
+import { loadLabels } from "@/store/fake-project-lists";
+import { cycleOf, labelOf, loadProjects, moduleOf, projectOf } from "@/store/project/fake-projects";
 import { WorkspaceDraftIssuesRoot } from "./root";
 
 vi.mock("react-router", async (original) => ({
@@ -115,6 +116,12 @@ const readsOf = (project: string, domain: "cycles" | "modules") =>
   tab.nerve.calls
     .filter((call) => call.method === "GET" && call.path === `/api/v0/projects/${project}/${domain}`)
     .map((call) => (call.query.archived === "true" ? "archived" : "listed"));
+/** What a save sends beside the draft it was made of. */
+const sentIn = ({ body }: Call) => {
+  const { base_updated_at, ...rest } = body as DraftUpdate;
+  expect(base_updated_at).toBeDefined();
+  return rest;
+};
 const saves = (draft: string) =>
   tab.nerve.calls.filter((call) => call.method === "PATCH" && call.path === `/api/v0/drafts/${draft}`);
 /** Opens the row's control of the field; its list shows once the project's list is read again. */
@@ -233,13 +240,13 @@ it("sends a cycle picked on a draft's row as its payload with it, from its own p
   await openList("common.cycle", "b1", "B");
   await choose("Now");
   await until(() => saves("b1").length === 1, "the draft's save");
-  expect(saves("b1")[0]!.body).toEqual({ payload: { ...row.payload, cycle_id: b.now.id } });
+  expect(sentIn(saves("b1")[0]!)).toEqual({ payload: { ...row.payload, cycle_id: b.now.id } });
   await settle();
   expect(control("common.cycle", "b1")?.textContent).toBe("common.cycle: Now, b1");
   await openList("common.cycle", "b1", "B");
   await choose("cycle.no_cycle");
   await until(() => saves("b1").length === 2, "the draft's second save");
-  expect(saves("b1")[1]!.body).toEqual({ payload: row.payload });
+  expect(sentIn(saves("b1")[1]!)).toEqual({ payload: row.payload });
   expect(saves("a1")).toEqual([]);
   expect(toasts).toEqual([]);
 });
@@ -254,18 +261,47 @@ it("applies each module picked on a draft's row in the draft's turn to the paylo
   await until(() => saves("a1").length === 1, "the first save");
   await choose("Beta");
   await settle();
-  expect(saves("a1").map(({ body }) => body)).toEqual([
-    { payload: { ...row.payload, module_ids: [a.gamma.id, a.alpha.id] } },
-  ]);
+  expect(saves("a1").map(sentIn)).toEqual([{ payload: { ...row.payload, module_ids: [a.gamma.id, a.alpha.id] } }]);
   // nerve's answer holds the payload as it now is, a label of its own beside the first module
   const answer = { ...row.payload, label_ids: ["label", "other"], module_ids: [a.gamma.id, a.alpha.id] };
   drafts = [{ ...row, payload: answer }];
   await act(async () => saves("a1")[0]!.answer(json(200, { ...row, payload: answer })));
   await until(() => saves("a1").length === 2, "the second save");
-  expect(saves("a1")[1]!.body).toEqual({ payload: { ...answer, module_ids: [a.gamma.id, a.alpha.id, a.beta.id] } });
+  expect(sentIn(saves("a1")[1]!)).toEqual({ payload: { ...answer, module_ids: [a.gamma.id, a.alpha.id, a.beta.id] } });
   await settle();
   expect(control("common.modules", "a1")?.textContent).toBe(
     "common.modules: module.count 3: Gamma, common.archived; Alpha; Beta, a1"
   );
+  expect(toasts).toEqual([]);
+});
+
+it("a label picked on a draft's row is added to those another tab gave the draft since", async () => {
+  const [bug, docs, ops] = ["Bug", "Docs", "Ops"].map((name, place) => labelOf(tab.project, name, place));
+  await loadLabels(tab.nerve, tab.app.label, [bug!, docs!, ops!], tab.project);
+  tab.nerve.calls.length = 0;
+  const rest = tab.nerve.respond;
+  tab.nerve.respond = (call) =>
+    call.path === "/api/v0/projects/A/labels" ? call.answer(json(200, { data: [bug, docs, ops] })) : rest?.(call);
+  const row = draftIn("a1", "A", { label_ids: [bug!.id] });
+  await draftsPage([row]);
+  holding = () => true;
+  await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label^="common.labels"]')!.click());
+  await settle();
+  await choose("Docs");
+  await act(async () => until(() => saves("a1").length === 1, "the first save"));
+  const now = {
+    ...row,
+    payload: { ...row.payload, label_ids: [bug!.id, ops!.id] },
+    updated_at: "2026-12-02T00:00:00Z",
+  };
+  const respond = tab.nerve.respond;
+  tab.nerve.respond = (call) =>
+    call.method === "GET" && call.path === "/api/v0/drafts/a1" ? call.answer(json(200, now)) : respond?.(call);
+  await act(async () => saves("a1")[0]!.answer(problem(409, "issue.draft_changed")));
+  await act(async () => until(() => saves("a1").length === 2, "the save of the draft as it is"));
+  expect(saves("a1")[1]!.body).toEqual({
+    payload: { ...now.payload, label_ids: [bug!.id, ops!.id, docs!.id] },
+    base_updated_at: now.updated_at,
+  });
   expect(toasts).toEqual([]);
 });

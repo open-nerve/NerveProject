@@ -107,14 +107,18 @@ beforeEach(async () => {
       target_date: "2026-10-30",
     },
   };
+  await listed(row);
+});
+/** nerve lists the draft as it is, and the store holds that. */
+async function listed(draft: Draft) {
   const read = await requestedIssue(tab.nerve, () => tab.app.issue.workspaceDraftIssues.fetchIssues("ws"), [
     "GET",
     "/api/v0/workspaces/ws/drafts",
   ]);
-  read.call.answer(json(200, { data: [row], total: 1, next_cursor: null }));
+  read.call.answer(json(200, { data: [draft], total: 1, next_cursor: null }));
   await read.promise;
   tab.nerve.calls.length = 0;
-});
+}
 afterEach(async () => {
   await takeDown();
   tab.app.dispose();
@@ -138,7 +142,11 @@ it("savesUnassignedDraftWithoutLosingUntouchedFields: empty name preserves the p
   await submit();
   await act(async () => until(() => tab.nerve.calls.length === 1, "save unassigned draft"));
   expect(tab.nerve.calls[0]!.path).toBe("/api/v0/drafts/d");
-  expect(tab.nerve.calls[0]!.body).toEqual({ project_id: null, payload: { ...row.payload, name: "" } });
+  expect(tab.nerve.calls[0]!.body).toEqual({
+    project_id: null,
+    payload: { ...row.payload, name: "" },
+    base_updated_at: row.updated_at,
+  });
   await act(async () => tab.nerve.calls[0]!.answer(json(200, { ...row, payload: { ...row.payload, name: "" } })));
   expect(ui.close).toHaveBeenCalledOnce();
   expect(tab.app.issue.workspaceDraftIssues.getIssueById("d")?.payload.name).toBe("");
@@ -179,6 +187,7 @@ it.each([403, 422])("keepsDraftInputAndDialogAfterRefusal (%s)", async (status) 
 it("clearing the selected project is saved as null and is not replaced by the first allowed project", async () => {
   ui.projects = ["A"];
   row = { ...row, project_id: "A", payload: { ...row.payload, parent_id: undefined } };
+  await listed(row);
   await render(row);
   const select = host.querySelector<HTMLSelectElement>('[aria-label="project"]')!;
   expect(select.disabled).toBe(false);
@@ -367,4 +376,102 @@ it("saving a new unassigned draft on close holds the discard dialog and preserve
   expect(host.textContent).toContain("issue.draft.save_prompt.title");
   expect(host.querySelector<HTMLInputElement>('input[name="name"]')!.value).toBe("keep this draft");
   expect(ui.close).not.toHaveBeenCalled();
+});
+
+/** The draft as another tab saved it, some time after this one read it. */
+const elsewhere = (payload: Draft["payload"], minute = 1): Draft => ({
+  ...row,
+  payload: { ...row.payload, ...payload },
+  updated_at: `2026-10-30T01:0${minute}:00Z`,
+});
+const saves = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
+const reads = () => tab.nerve.calls.filter((call) => call.method === "GET" && call.path === "/api/v0/drafts/d");
+/** nerve refuses the save out for the draft it was made of, and tells the draft as it is by then. */
+async function refusedFor(now: Draft) {
+  const [sent, read] = [saves().length, reads().length + 1];
+  await act(async () => saves()[sent - 1]!.answer(problem(409, "issue.draft_changed")));
+  await act(async () => until(() => reads().length === read, "the draft read again"));
+  await act(async () => reads()[read - 1]!.answer(json(200, now)));
+}
+const nameField = () => host.querySelector<HTMLInputElement>('input[name="name"]')!;
+const descriptionField = () => host.querySelector<HTMLTextAreaElement>('[aria-label="description"]')!;
+const CONFLICT = "content_files.input.conflict";
+
+it("saving a name leaves the description that was written elsewhere since the form was opened", async () => {
+  await render();
+  await input('input[name="name"]', "renamed");
+  await listed(elsewhere({ description_html: "<p>Written elsewhere</p>" }));
+  await submit();
+  expect(saves()[0]!.body).toMatchObject({
+    payload: { name: "renamed", description_html: "<p>Written elsewhere</p>" },
+  });
+});
+it("a draft saved elsewhere, in other fields, is read again and keeps them beside what the form changed", async () => {
+  await render();
+  await input('input[name="name"]', "renamed");
+  await submit();
+  const now = elsewhere({ description_html: "<p>Written elsewhere</p>", priority: "low" });
+  await refusedFor(now);
+  expect(saves()[1]!.body).toEqual({
+    project_id: null,
+    payload: { ...now.payload, name: "renamed" },
+    base_updated_at: now.updated_at,
+  });
+  await act(async () => saves()[1]!.answer(json(200, { ...now, payload: { ...now.payload, name: "renamed" } })));
+  expect(host.textContent).not.toContain(CONFLICT);
+  expect(ui.close).toHaveBeenCalledOnce();
+});
+it.each(["update", "add_to_project"])(
+  "%s sends nothing over a text written elsewhere until the user keeps his own",
+  async (command) => {
+    await render(row, true);
+    await input('[aria-label="description"]', "Mine");
+    await click(command, host);
+    await refusedFor(elsewhere({ name: "renamed elsewhere", description_html: "<p>Theirs</p>" }));
+    expect(host.textContent).toContain(CONFLICT);
+    expect(toasts).toEqual([]);
+    expect([nameField().value, descriptionField().value]).toEqual(["before", "Mine"]);
+    // Asked again without an answer to that, it says the same.
+    await click(command, host);
+    expect(tab.nerve.calls.map(({ method }) => method)).toEqual(["PATCH", "GET"]);
+    await click("content_files.input.keep_editing", host);
+    expect(host.textContent).not.toContain(CONFLICT);
+    await click(command, host);
+    expect(saves()[1]!.body).toMatchObject({
+      payload: { name: "renamed elsewhere", description_html: "Mine" },
+      base_updated_at: elsewhere({}).updated_at,
+    });
+    expect(ui.close).not.toHaveBeenCalled();
+  }
+);
+it("the form takes the draft written elsewhere in place of the user's, who goes on from it", async () => {
+  await render();
+  await input('input[name="name"]', "mine");
+  await input('[aria-label="description"]', "Mine");
+  await submit();
+  const now = elsewhere({ name: "theirs", description_html: "<p>Theirs</p>" });
+  await refusedFor(now);
+  await click("content_files.input.latest", host);
+  expect(host.textContent).not.toContain(CONFLICT);
+  expect([nameField().value, descriptionField().value]).toEqual(["theirs", "<p>Theirs</p>"]);
+  await input('input[name="name"]', "theirs, and mine");
+  await submit();
+  expect(saves()[1]!.body).toEqual({
+    project_id: null,
+    payload: { ...now.payload, name: "theirs, and mine" },
+    base_updated_at: now.updated_at,
+  });
+});
+it("kept over a draft moved elsewhere, the form's project goes with what the form holds of it", async () => {
+  ui.projects = ["A"];
+  row = { ...row, project_id: "A" };
+  await listed(row);
+  await render(row);
+  await input('input[name="name"]', "mine");
+  await submit();
+  await refusedFor({ ...elsewhere({ state_id: "state-of-B", label_ids: [] }), project_id: "B" });
+  expect(host.textContent).toContain(CONFLICT);
+  await click("content_files.input.keep_editing", host);
+  await submit();
+  expect(saves()[1]!.body).toMatchObject({ project_id: "A", payload: { ...row.payload, name: "mine" } });
 });

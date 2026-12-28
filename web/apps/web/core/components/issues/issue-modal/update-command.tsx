@@ -14,7 +14,7 @@ import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { sessionGuard } from "@/lib/in-session";
-import { draftInput } from "@/lib/draft-input";
+import type { DraftBase } from "@/lib/draft-input";
 import type { DraftContent } from "./draft-files";
 // hooks
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
@@ -27,7 +27,9 @@ import { useRefusedChange } from "@/hooks/use-late-refusal";
 
 type UpdateCommandInput = {
   workspaceSlug: string | undefined;
-  use: Pick<IssueModalUse, "isDraft" | "subject" | "linksOnceChanged">;
+  use: Pick<IssueModalUse, "subject" | "linksOnceChanged">;
+  /** What the form's edits of a stored draft stand on; none, and it edits a work item. */
+  draft: DraftBase | undefined;
   formScope: () => () => boolean;
   /** Whether saving the stored draft changes its project. */
   movesProject: (payload: IssueFormData) => boolean;
@@ -38,7 +40,8 @@ type UpdateCommandInput = {
 /** The modal's update of the work item or the stored draft it edits. */
 export function useUpdateCommand({
   workspaceSlug,
-  use: { isDraft, subject, linksOnceChanged },
+  use: { subject, linksOnceChanged },
+  draft,
   formScope,
   movesProject,
   content,
@@ -49,17 +52,17 @@ export function useUpdateCommand({
   const draftIssues = useWorkspaceDraftIssues();
 
   return async (payload: IssueFormData, options?: IssueFormSubmitOptions): Promise<Outcome<undefined>> => {
-    if (!workspaceSlug || (!isDraft && !payload.project_id) || !subject) return { sent: false };
+    if (!workspaceSlug || (!draft && !payload.project_id) || !subject) return { sent: false };
     const session = sessionGuard();
     const current = formScope();
     const inSession = () => session() && current();
     const refused = refusedChange(subject, current, options?.onRefused);
     try {
-      if (isDraft) {
+      if (draft) {
         const moving = movesProject(payload);
         if (moving) content.retire();
         try {
-          await draftIssues.updateIssue(workspaceSlug, subject, (held) => draftInput(payload, held.payload));
+          await draftIssues.updateIssue(workspaceSlug, subject, draft.input(payload));
         } catch (error) {
           if (moving) content.restore();
           throw error;

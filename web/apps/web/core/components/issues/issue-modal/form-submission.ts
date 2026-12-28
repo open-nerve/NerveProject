@@ -5,7 +5,7 @@
  */
 
 import { pick } from "lodash-es";
-import { BLANK, ISSUE_FORM_FIELDS, PROJECT_FIELDS, SETS, fieldsLeft } from "./types";
+import { BLANK, ISSUE_FORM_FIELDS, SETS, fieldsLeft } from "./types";
 import type {
   IssueFormCommand,
   IssueFormData,
@@ -27,6 +27,8 @@ import type { IssueSetChanges } from "@nerve/types";
 // hooks
 import { getChangedIssuefields } from "@nerve/utils";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
+import { DraftConflict } from "@/lib/draft-input";
+import { PROJECT_FIELDS } from "@/lib/project-fields";
 import { setChange } from "@/lib/set-change";
 import type { IssueModalUse } from "./mode";
 
@@ -91,9 +93,20 @@ export function useFormSubmission({
   // the form still open: what it was opened with is then no longer what is stored, and a field given that value back,
   // which is no edit to the form, is one to the draft. So each goes from then on, as the form holds it.
   const [sent] = useState(() => new Set<IssueFormField>());
-  /** nerve's refusal of what the form sent, under the fields it names, else said (R17). */
-  const underFields = (error: unknown) =>
-    refuse(error, (field, message) => setError(field, { type: "server", message }));
+  // Another tab changed what the form would save over: nothing is saved until the user says which of the two stays.
+  const [conflict, setConflict] = useState<DraftConflict>();
+  const keepEdits = () => {
+    conflict?.keepEdits();
+    // The draft's cycle, say, is of the project it was moved to elsewhere: with this form's project goes what it holds.
+    if (conflict && conflict.draft.project_id !== getValues("project_id"))
+      for (const field of PROJECT_FIELDS) sent.add(field);
+    setConflict(undefined);
+  };
+  /** nerve's refusal of what the form sent, under the fields it names, else said (R17); a conflict, for the user. */
+  const underFields = (error: unknown) => {
+    if (error instanceof DraftConflict) setConflict(error);
+    else refuse(error, (field, message) => setError(field, { type: "server", message }));
+  };
 
   /**
    * What the form changed, of a work item or of a stored or seeded draft, and what it has sent of a stored one. A draft
@@ -114,9 +127,6 @@ export function useFormSubmission({
       ...changed(formData),
       project_id: getValues("project_id"),
       ...(isStored ? { id: subject } : {}),
-      // A draft is saved whole, its description as the form holds it; a work item's goes only once the user edited it,
-      // as any field, so that one written elsewhere since the form opened stays.
-      ...(isStored && isDraft ? { description_html: formData.description_html ?? "<p></p>" } : {}),
     };
   };
   /** submissionData, sent now: of a stored draft, its fields are among those sent from then on. */
@@ -170,5 +180,5 @@ export function useFormSubmission({
     }
   };
 
-  return { leftProject, submissionData, handleFormSubmit, handleMoveToProjects };
+  return { leftProject, submissionData, handleFormSubmit, handleMoveToProjects, conflict, keepEdits };
 }
