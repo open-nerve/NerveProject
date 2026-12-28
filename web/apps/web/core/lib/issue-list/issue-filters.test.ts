@@ -26,7 +26,7 @@ import {
   toProjectFilters,
   toWorkspaceFilters,
 } from "./issue-filters";
-it("translatesOneLevelAndWithoutCollapsingRepeatedDateConditions", () => {
+it("an expression becomes nerve's words and back, two conditions on one date staying two", () => {
   expect(
     toProjectFilters({
       and: [
@@ -40,7 +40,7 @@ it("translatesOneLevelAndWithoutCollapsingRepeatedDateConditions", () => {
     toProjectFilters(toFilterExpression({ label_id: ["none", A], target_date: ["2026-10-01..", "..2026-10-31"] }))
   ).toEqual({ label_id: ["none", A], target_date: ["2026-10-01..", "..2026-10-31"] });
 });
-it("narrowsDisplayVocabularyAndMemberScope", () => {
+it("a list asks in nerve's words for what its display says, a member's leaving out what nerve does not take there", () => {
   expect(
     projectListQuery(
       {},
@@ -82,15 +82,15 @@ it.each(["cycle_name", "-cycle_name", "module_name", "-module_name"])(
   }
 );
 
-it("F01 preserves subscriber filters on readback", () => {
+it("a condition on subscribers comes back as it was saved", () => {
   expect(toProjectFilters(toFilterExpression({ subscriber_id: ["me"] }))).toEqual({ subscriber_id: ["me"] });
 });
 
-it("F01 clears incompatible date none", () => {
+it("a date asked to be none and a day at once is left out", () => {
   expect(toProjectFilters({ and: [{ target_date__exact: "none" }, { target_date__exact: "2026-10-01" }] })).toEqual({});
 });
 
-it("F01 avoids an orphan subgroup", () => {
+it("lanes without groups are not asked for", () => {
   expect(projectListQuery({}, { layout: "kanban", sub_group_by: "labels" })).toEqual({
     order_by: "-created_at",
     sub_issue: true,
@@ -109,7 +109,7 @@ it.each([
   expect(asked).toEqual(fields);
 });
 
-// F01-01..08: each scalar/collection property accepts its own wire vocabulary.
+// Each property takes its own words.
 it.each([
   ["state_id", A, `${A},${B}`, [A, B]],
   [
@@ -124,7 +124,7 @@ it.each([
   ["created_by_id", "me", `me,${A}`, ["me", A]],
   ["mention_id", "me", `me,${A}`, ["me", A]],
   ["subscriber_id", "me", `me,${A}`, ["me", A]],
-])("F01 property %s supports exact/in and rejects range", (field, single, input, values) => {
+])("%s takes one value or several, and no range", (field, single, input, values) => {
   expect(toProjectFilters({ [`${field}__exact`]: single })).toEqual({ [field]: [single === "None" ? "none" : single] });
   expect(toProjectFilters({ [`${field}__in`]: input })).toEqual({ [field]: values });
   expect(toProjectFilters({ [`${field}__range`]: input })).toEqual({});
@@ -138,11 +138,11 @@ it.each([
   ["created_by", "created_by_id", "me"],
   ["mentions", "mention_id", "me"],
   ["subscriber", "subscriber_id", "me"],
-])("F01-09 maps the UI property %s", (property, field, value) => {
+])("the controls' %s is nerve's %s", (property, field, value) => {
   expect(toProjectFilters({ [`${property}__in`]: value })).toEqual({ [field]: [value] });
 });
 
-it.each(["start_date", "target_date"])("F01-10 preserves each date condition and range bound for %s", (field) => {
+it.each(["start_date", "target_date"])("%s keeps every day and range asked for, each as its own condition", (field) => {
   expect(
     toProjectFilters({
       and: [
@@ -167,7 +167,7 @@ it.each([
   ["priority", "highest"],
   ["state_group", "done"],
   ["assignee_id", "not-a-uuid"],
-])("F01-11 clears invalid values for %s", (field, value) => {
+])("%s leaves out a value it does not take: %s", (field, value) => {
   expect(toProjectFilters({ [`${field}__in`]: value })).toEqual({});
   expect(toProjectFilters({ [`${field}__in`]: `,${value}` })).toEqual({});
 });
@@ -182,19 +182,19 @@ it.each([
   "2026-10-01..2026-02-30",
   "2026-10-01;after",
   "1_weeks;after;fromnow",
-])("F01-12 clears bad stored date %s", (value) => {
+])("a saved date that is none is left out, the other conditions staying: %s", (value) => {
   expect(toFilterExpression({ target_date: [value], priority: ["high"] })).toEqual({ and: [{ priority__in: "high" }] });
   expect(projectListQuery({ target_date: [value] })).toEqual({ order_by: "-created_at", sub_issue: true });
 });
 
-it("F01-13 clears an unrepresentable repeated non-date AND as a whole field", () => {
+it("a property other than a date that is asked for twice is left out whole: nerve cannot be asked for both", () => {
   expect(toProjectFilters({ and: [{ label_id__in: A }, { label_id__in: B }, { priority__in: "high" }] })).toEqual({
     priority: ["high"],
   });
   expect(toProjectFilters({ and: [{ priority__exact: "high" }, { priority__in: "high,low" }] })).toEqual({});
 });
 
-it("F01-14 clears malformed fields and unsupported structures without leaking HTTP parameters", () => {
+it("damaged filters ask nerve for nothing, whatever else they name", () => {
   const damaged = JSON.parse(
     '{"priority":["high","broken"],"assignee_id":"me","state_group":null,"start_date":[7],"label_id":[],"cycle_id":["x"],"archived":["true"],"order_by":"broken"}'
   );
@@ -208,7 +208,7 @@ it("F01-14 clears malformed fields and unsupported structures without leaking HT
   expect(toFilterExpression({ target_date: ["none", "2026-10-10"] })).toEqual({});
 });
 
-it("F01-15 reads every saved field through the real UI adapter without comparing temporary node IDs", () => {
+it("every saved property comes back the same from the filter controls", () => {
   const saved: ProjectIssueFilters = {
     state_id: [A, B],
     state_group: ["started"],
@@ -226,7 +226,7 @@ it("F01-15 reads every saved field through the real UI adapter without comparing
   expect(toProjectFilters(workItemFiltersAdapter.toExternal(internal))).toEqual(saved);
 });
 
-it("F01-16 clears the last condition through the real filter instance", () => {
+it("the last condition taken away in the controls leaves no filter", () => {
   const emitted: TWorkItemFilterExpression[] = [];
   const instance = new FilterInstance<TWorkItemFilterProperty, TWorkItemFilterExpression>({
     adapter: workItemFiltersAdapter,
@@ -238,7 +238,7 @@ it("F01-16 clears the last condition through the real filter instance", () => {
   expect(toProjectFilters(emitted[0]!)).toEqual({});
 });
 
-it("F01-17 narrows member fields and retains its required relation", () => {
+it("a member's list leaves out the properties nerve does not take there, and always says how the work items are his", () => {
   expect(
     memberListQuery(
       {
@@ -274,7 +274,7 @@ it("F01-17 narrows member fields and retains its required relation", () => {
 });
 
 it.each(["project", "project_id", "unknown", "constructor", "toString", "__proto__"])(
-  "F01-18 rejects project grouping %s and its orphan subgroup",
+  "a project's list is not grouped by %s, and then has no lanes either",
   (group_by) => {
     expect(projectListQuery({}, { layout: "kanban", group_by, sub_group_by: "label_id" })).toEqual({
       order_by: "-created_at",
@@ -283,14 +283,14 @@ it.each(["project", "project_id", "unknown", "constructor", "toString", "__proto
   }
 );
 
-it("F01-19 preserves both open range slots through the real UI adapter", () => {
+it("a range open at its end and one open at its start stay two in the controls", () => {
   const expression = { and: [{ start_date__range: "2026-10-01," }, { start_date__range: ",2026-10-31" }] };
   const internal = workItemFiltersAdapter.toInternal(expression);
   expect(internal).toHaveLength(2);
   expect(workItemFiltersAdapter.toExternal(internal)).toEqual(expression);
 });
 
-it("F01-20 retains a stored subscriber while a real instance edits another condition and saves again", () => {
+it("a saved condition on subscribers stays while the controls change the others and add new ones", () => {
   const emitted: TWorkItemFilterExpression[] = [];
   const store = new WorkItemFilterStore();
   const instance = store.getOrCreateFilter({
@@ -341,7 +341,7 @@ it("F01-20 retains a stored subscriber while a real instance edits another condi
 });
 
 it.each([null, { order_by: null }, { order_by: 4 }, { order_by: [] }])(
-  "F01-21 defaults damaged display settings %j",
+  "display settings damaged as %j go by the defaults",
   (display) => {
     const damaged = JSON.parse(JSON.stringify(display));
     expect(projectListQuery({}, damaged)).toEqual({ order_by: "-created_at", sub_issue: true });
@@ -359,14 +359,14 @@ it.each([
   ["2026-10-31", true],
   ["2026-11-01", false],
   [null, false],
-])("F01-22 repeated date AND includes both endpoints and rejects either outside bound: %s", (start_date, want) => {
+])("a start date of %s is within two open ranges, whose own days are in them: %s", (start_date, want) => {
   const query = projectListQuery(
     toProjectFilters({ and: [{ start_date__range: "2026-10-01," }, { start_date__range: ",2026-10-31" }] })
   );
   expect(issueMembership(listIssue("row", 1, { start_date }), listContext(query))).toBe(want);
 });
 
-it.each(["start_date", "target_date"] as const)("fix1 I1 rejects year zero throughout %s boundaries", (field) => {
+it.each(["start_date", "target_date"] as const)("a year zero leaves %s out, the others staying", (field) => {
   for (const value of ["0000-01-01", "0000-01-01..", "..0000-12-31", "0000-01-01..0001-01-01"]) {
     const filters = { [field]: [value, "2026-10-01"], priority: ["high"] };
     const expression = {
@@ -384,7 +384,7 @@ it.each(["start_date", "target_date"] as const)("fix1 I1 rejects year zero throu
   }
 });
 
-it.each(["start_date", "target_date"] as const)("fix1 I1 accepts both supported year endpoints in %s", (field) => {
+it.each(["start_date", "target_date"] as const)("%s takes the first year and the last there are", (field) => {
   for (const value of ["0001-01-01", "9999-12-31", "0001-01-01..", "..9999-12-31", "0001-01-01..9999-12-31"]) {
     const filters = { [field]: [value], priority: ["high"] };
     expect(toProjectFilters(toFilterExpression(filters))).toEqual(filters);
@@ -399,7 +399,7 @@ it.each(["start_date", "target_date"] as const)("fix1 I1 accepts both supported 
 });
 
 it.each(["state_id", "label_id", "assignee_id", "created_by_id", "mention_id", "subscriber_id"] as const)(
-  "fix1 I3 canonicalizes accepted UUIDs at each %s vocabulary boundary",
+  "an id of %s written in capitals is asked for as nerve writes it",
   (field) => {
     const input = { [field]: [A.toUpperCase()] };
     expect.soft(toProjectFilters({ [`${field}__in`]: A.toUpperCase() })).toEqual({ [field]: [A] });
@@ -408,7 +408,7 @@ it.each(["state_id", "label_id", "assignee_id", "created_by_id", "mention_id", "
   }
 );
 
-it("fix1 I3 converted project and member UUID filters match canonical issue rows", () => {
+it("conditions with ids in capitals hold the work items of those ids, in a project's list and in a member's", () => {
   const row = listIssue("row", 1, { state_id: A, assignee_ids: [A], label_ids: [A], created_by_id: A });
   const query = projectListQuery(
     toProjectFilters(

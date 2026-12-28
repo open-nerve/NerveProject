@@ -8,7 +8,7 @@ import type { Favorite, Workspace } from "@nerve/api-client";
 import { button, draw, host, settle, type } from "@/lib/fake-dom";
 import { favoriteOfTarget, favoritesTab, loadFavorites } from "@/store/favorites/fake-favorites";
 import { moduleRowOf } from "@/store/planning/fake-modules";
-import { ModuleFilterStore, type ModuleListKind } from "@/store/planning/module_filter.store";
+import { ModuleFilterStore, type ModuleListKind } from "@/store/planning/module-filter.store";
 import { moduleOf, projectOf } from "@/store/project/fake-projects";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
@@ -26,7 +26,7 @@ import { ModulesListView } from "./modules-list-view";
 // modules a stand-in store's, each row a stand-in that says which it is.
 
 const held = vi.hoisted(() => ({
-  filters: undefined as unknown as import("@/store/planning/module_filter.store").ModuleFilterStore,
+  filters: undefined as unknown as import("@/store/planning/module-filter.store").ModuleFilterStore,
   modules: undefined as unknown as ReturnType<typeof import("./fake-module-lists").listedModules>,
   permissions: undefined as IUserPermissionStore | undefined,
   workspace: undefined as Workspace | undefined,

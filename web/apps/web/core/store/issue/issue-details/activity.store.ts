@@ -42,10 +42,7 @@ export class IssueActivityStore {
       let rows: IssueActivity[] = [];
       const seen = new Set<string>();
       const pageFrom = async (cursor: string | undefined): Promise<Activities> => {
-        const page = await this.detail.rootIssueStore.activityApi.getIssueActivities(
-          id,
-          cursor === undefined ? {} : { cursor }
-        );
+        const page = await this.detail.rootIssueStore.activityApi.list(id, cursor === undefined ? {} : { cursor });
         if (!read.isCurrent()) throw new SessionChangedError();
         if (page.data.some((row) => row.issue_id !== id || row.project_id !== project)) throw new SessionChangedError();
         rows = merged(rows, page.data);

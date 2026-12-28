@@ -12,7 +12,7 @@ import { membersAtAnotherRouter } from "@/components/modules/fake-module-members
 import { useModuleDisplay } from "@/components/modules/use-module-display";
 import { toasts } from "@/lib/fake-toast";
 import { moduleRowOf } from "@/store/planning/fake-modules";
-import { ModuleFilterStore } from "@/store/planning/module_filter.store";
+import { ModuleFilterStore } from "@/store/planning/module-filter.store";
 import { moduleOf } from "@/store/project/fake-projects";
 import type { ProjectStore } from "@/store/project/project.store";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
@@ -31,7 +31,7 @@ import Page from "./page";
 
 const held = vi.hoisted(() => ({
   modules: undefined as unknown as ReturnType<typeof import("@/components/modules/fake-module-lists").listedModules>,
-  filters: undefined as unknown as import("@/store/planning/module_filter.store").ModuleFilterStore,
+  filters: undefined as unknown as import("@/store/planning/module-filter.store").ModuleFilterStore,
   members: undefined as unknown as () => unknown,
   permissions: undefined as IUserPermissionStore | undefined,
   projects: undefined as ProjectStore | undefined,

@@ -6,7 +6,7 @@
 import { useContext } from "react";
 // mobx store
 import { StoreContext } from "@/hooks/store/store-context";
-import type { ICycleFilterStore } from "@/store/planning/cycle_filter.store";
+import type { ICycleFilterStore } from "@/store/planning/cycle-filter.store";
 
 /** What each project's cycles list and archive are filtered and searched by (RootStore.planning.cycleFilters). */
 export const useCycleFilters = (): ICycleFilterStore => useContext(StoreContext).planning.cycleFilters;

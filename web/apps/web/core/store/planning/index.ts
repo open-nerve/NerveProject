@@ -7,12 +7,12 @@ import type { ApiClient } from "@nerve/api-client";
 import type { RootStore } from "@/store/root.store";
 import type { ICycleStore } from "./cycle.store";
 import { CycleStore } from "./cycle.store";
-import type { ICycleFilterStore } from "./cycle_filter.store";
-import { CycleFilterStore } from "./cycle_filter.store";
+import type { ICycleFilterStore } from "./cycle-filter.store";
+import { CycleFilterStore } from "./cycle-filter.store";
 import type { IModuleStore } from "./module.store";
 import { ModuleStore } from "./module.store";
-import type { IModuleFilterStore } from "./module_filter.store";
-import { ModuleFilterStore } from "./module_filter.store";
+import type { IModuleFilterStore } from "./module-filter.store";
+import { ModuleFilterStore } from "./module-filter.store";
 
 export interface IPlanningStore {
   cycles: ICycleStore;

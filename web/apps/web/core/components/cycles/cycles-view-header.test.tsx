@@ -3,7 +3,7 @@
 import { act, type ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { button, draw, find, host, key, settle, type } from "@/lib/fake-dom";
-import { CycleFilterStore } from "@/store/planning/cycle_filter.store";
+import { CycleFilterStore } from "@/store/planning/cycle-filter.store";
 import { CycleAppliedFiltersList } from "./applied-filters/root";
 import { CyclesViewHeader } from "./cycles-view-header";
 

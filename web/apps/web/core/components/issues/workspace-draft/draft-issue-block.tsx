@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import React, { useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { Draft } from "@nerve/api-client";
 import { draftInput } from "@/lib/draft-input";
 import { useTranslation } from "@nerve/i18n";

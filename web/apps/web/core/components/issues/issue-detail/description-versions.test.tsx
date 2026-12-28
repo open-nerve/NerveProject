@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import React, { act, type ComponentProps } from "react";
+import { act, type ComponentProps } from "react";
 import { SWRConfig, type Cache } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { draw, host, takeDown } from "@/lib/fake-dom";

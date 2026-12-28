@@ -60,6 +60,7 @@ const OTHER_MATCHERS: IconMatcher[] = [
   { pattern: /^http/, icon: Chrome },
 ];
 
+/** The icon of the site, the kind of file or the address that a link leads to. */
 export const getIconForLink = (url: string) => {
   const lowerUrl = url.toLowerCase();
 

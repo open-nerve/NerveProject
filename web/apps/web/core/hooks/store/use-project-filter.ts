@@ -8,6 +8,6 @@ import { useContext } from "react";
 // mobx store
 import { StoreContext } from "@/hooks/store/store-context";
 // types
-import type { IProjectFilterStore } from "@/store/project/project_filter.store";
+import type { IProjectFilterStore } from "@/store/project/project-filter.store";
 
 export const useProjectFilter = (): IProjectFilterStore => useContext(StoreContext).projectRoot.projectFilter;

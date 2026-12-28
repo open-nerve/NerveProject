@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
 // types
 import type { CycleStatus } from "@nerve/api-client";
 import { CycleGroupIcon } from "@nerve/propel/icons";

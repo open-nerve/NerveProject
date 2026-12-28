@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Command } from "cmdk";
 import { observer } from "mobx-react";
 // nerve imports

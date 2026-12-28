@@ -17,7 +17,7 @@ import { AppliedMembersFilters } from "@/components/common/applied-filters/membe
 // hooks
 import { useModuleFilters } from "@/hooks/store/use-module-filters";
 // store
-import type { ModuleListKind } from "@/store/planning/module_filter.store";
+import type { ModuleListKind } from "@/store/planning/module-filter.store";
 // local imports
 import { AppliedStatusFilters } from "./status";
 

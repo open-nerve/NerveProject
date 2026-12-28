@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import React, { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { observer } from "mobx-react";
 import { Field, FieldError } from "@makeplane/propel/components/field";
 import { useTranslation } from "@nerve/i18n";

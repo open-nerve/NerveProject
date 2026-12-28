@@ -48,30 +48,29 @@ function RenderIfVisible(props: Props) {
   // Set visibility with intersection observer
   useEffect(() => {
     const target = intersectionRef.current;
-    if (target) {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          if (useIdleTime) {
-            visibilityIdleTaskRef.current?.cancel();
-            visibilityIdleTaskRef.current = runIdleTask(() =>
-              setShouldVisible(entries[entries.length - 1].isIntersecting)
-            );
-          } else {
-            setShouldVisible(entries[entries.length - 1].isIntersecting);
-          }
-        },
-        {
-          root: root?.current,
-          rootMargin: `${verticalOffset}% ${horizontalOffset}% ${verticalOffset}% ${horizontalOffset}%`,
+    if (!target) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (useIdleTime) {
+          visibilityIdleTaskRef.current?.cancel();
+          visibilityIdleTaskRef.current = runIdleTask(() =>
+            setShouldVisible(entries[entries.length - 1].isIntersecting)
+          );
+        } else {
+          setShouldVisible(entries[entries.length - 1].isIntersecting);
         }
-      );
-      observer.observe(target);
-      return () => {
-        visibilityIdleTaskRef.current?.cancel();
-        visibilityIdleTaskRef.current = null;
-        observer.unobserve(target);
-      };
-    }
+      },
+      {
+        root: root?.current,
+        rootMargin: `${verticalOffset}% ${horizontalOffset}% ${verticalOffset}% ${horizontalOffset}%`,
+      }
+    );
+    observer.observe(target);
+    return () => {
+      visibilityIdleTaskRef.current?.cancel();
+      visibilityIdleTaskRef.current = null;
+      observer.unobserve(target);
+    };
   }, [intersectionRef, root, verticalOffset, horizontalOffset, useIdleTime]);
 
   //Set height after render

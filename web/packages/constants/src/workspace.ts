@@ -66,7 +66,7 @@ export const DEFAULT_GLOBAL_VIEWS_LIST: {
 ];
 
 export interface IWorkspaceSidebarNavigationItem {
-  key: string;
+  key: "home" | "your_work" | "drafts" | "projects" | "views" | "archives";
   labelTranslationKey: string;
   href: string;
   access: WorkspaceRole[];

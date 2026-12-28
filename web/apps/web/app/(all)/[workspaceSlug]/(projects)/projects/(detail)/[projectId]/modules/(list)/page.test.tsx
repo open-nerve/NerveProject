@@ -10,7 +10,7 @@ import { listedModules } from "@/components/modules/fake-module-lists";
 import { useModuleDisplay } from "@/components/modules/use-module-display";
 import { refusal } from "@/lib/fake-refusal";
 import { moduleRowOf } from "@/store/planning/fake-modules";
-import { ModuleFilterStore } from "@/store/planning/module_filter.store";
+import { ModuleFilterStore } from "@/store/planning/module-filter.store";
 import { moduleOf } from "@/store/project/fake-projects";
 import type { ProjectStore } from "@/store/project/project.store";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
@@ -29,7 +29,7 @@ import Page from "./page";
 
 const held = vi.hoisted(() => ({
   modules: undefined as unknown as ReturnType<typeof import("@/components/modules/fake-module-lists").listedModules>,
-  filters: undefined as unknown as import("@/store/planning/module_filter.store").ModuleFilterStore,
+  filters: undefined as unknown as import("@/store/planning/module-filter.store").ModuleFilterStore,
   permissions: undefined as IUserPermissionStore | undefined,
   projects: undefined as ProjectStore | undefined,
   toggle: vi.fn(),

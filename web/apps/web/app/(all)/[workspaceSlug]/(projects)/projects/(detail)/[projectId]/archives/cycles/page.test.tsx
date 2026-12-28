@@ -9,7 +9,7 @@ import { button, draw, host, settle } from "@/lib/fake-dom";
 import { EmptyStores } from "@/hooks/store/fake-stores";
 import { listedCycles } from "@/components/cycles/fake-cycle-lists";
 import { rowOf } from "@/store/planning/fake-cycles";
-import { CycleFilterStore } from "@/store/planning/cycle_filter.store";
+import { CycleFilterStore } from "@/store/planning/cycle-filter.store";
 import { cycleOf } from "@/store/project/fake-projects";
 import type { ProjectStore } from "@/store/project/project.store";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";

@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
 import { CodeOutline, GitCommitOutline, HelpOutline, PagesOutline } from "@makeplane/propel/icons";
 import { REPOSITORY_URL } from "@nerve/constants";

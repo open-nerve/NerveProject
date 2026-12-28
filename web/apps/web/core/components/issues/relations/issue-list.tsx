@@ -6,7 +6,6 @@
 
 import type { Issue } from "@nerve/api-client";
 
-import React from "react";
 import { observer } from "mobx-react";
 // nerve imports
 

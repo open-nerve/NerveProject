@@ -108,7 +108,7 @@ export function useWorkItemMutationCommands(context: WorkItemCommandContext): TP
       isVisible: editable,
       action: () => {
         const callerId = root.rootStore.user.data?.id;
-        if (callerId) return toggle("assignees", callerId);
+        return callerId ? toggle("assignees", callerId) : undefined;
       },
     },
     {
@@ -120,9 +120,9 @@ export function useWorkItemMutationCommands(context: WorkItemCommandContext): TP
       contextType: "work-item",
       type: "change-page",
       i18n_placeholder: "power_k.page_placeholders.update_work_item_cycle",
-      page: pageOf(PowerKWorkItemCyclePage, (cycleId) => {
-        if (cycleId !== read()?.issue.cycle_id) return change({ cycle_id: cycleId });
-      }),
+      page: pageOf(PowerKWorkItemCyclePage, (cycleId) =>
+        cycleId === read()?.issue.cycle_id ? undefined : change({ cycle_id: cycleId })
+      ),
       modifierShortcut: "shift+c",
       closeOnSelect: true,
       isEnabled: cyclesEditable,

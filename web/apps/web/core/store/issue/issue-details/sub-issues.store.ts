@@ -9,7 +9,7 @@ import type { IssueReadToken, IssueWriteScope } from "../root.store";
 import { IssueResources } from "./resources";
 import { readIssuesAgain, type Turn } from "./change";
 import type { IIssueDetail } from "./root.store";
-import { WorkItemSubIssueFiltersStore } from "./sub_issues_filter.store";
+import { WorkItemSubIssueFiltersStore } from "./sub-issues-filter.store";
 
 type HelperKey = "issue_visibility";
 type Helpers = Record<HelperKey, string[]>;

@@ -15,7 +15,7 @@ import { PlanningListSearch } from "@/components/planning/list-search";
 // hooks
 import { useCycleFilters } from "@/hooks/store/use-cycle-filters";
 // store
-import type { CycleList } from "@/store/planning/cycle_filter.store";
+import type { CycleList } from "@/store/planning/cycle-filter.store";
 // local imports
 import { CycleFiltersSelection } from "./dropdowns/filters/root";
 

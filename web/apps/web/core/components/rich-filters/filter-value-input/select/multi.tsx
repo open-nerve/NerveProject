@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import React, { useMemo } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "@nerve/i18n";
 import { observer } from "mobx-react";
 // nerve imports

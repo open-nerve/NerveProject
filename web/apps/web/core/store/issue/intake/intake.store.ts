@@ -100,7 +100,7 @@ export class IntakeStore implements IIntakeStore {
    * change of session cut (Reconciled.fetch); a refusal fails it, the counts as they were
    */
   fetchCounts = (workspace: WorkspaceRef): Promise<IntakeCountList | undefined> =>
-    this.counts.fetch(workspace.id, () => this.root.intakeApi.counts(workspace.slug));
+    this.counts.fetch(workspace.id, () => this.root.intakeApi.getCounts(workspace.slug));
 
   /**
    * @description the work items of the project's intake the filters select, the pages read so far as one, with the

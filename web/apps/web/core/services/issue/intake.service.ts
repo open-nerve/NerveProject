@@ -28,7 +28,7 @@ export class IntakeService {
    * of that is not archived and has its intake turned on, once, in id order, a snooze whose time has come counted as
    * pending (getIntakeCounts).
    */
-  async counts(slug: string): Promise<IntakeCountList> {
+  async getCounts(slug: string): Promise<IntakeCountList> {
     return unwrap(await this.api.GET("/api/v0/workspaces/{slug}/intake-counts", { params: { path: { slug } } }));
   }
 
