@@ -391,6 +391,13 @@ async function click(text: string, within: ParentNode = container) {
   await act(async () => button!.click());
 }
 
+it("a new draft's form goes once the caller may keep no drafts", async () => {
+  await render(null);
+  expect(container.querySelector('[role="dialog"]')).not.toBeNull();
+  await act(async () => loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: 5 }]));
+  expect(container.querySelector('[role="dialog"]')).toBeNull();
+});
+
 it("a late save after workspace permission loss cannot close, navigate, notify or expose the former draft", async () => {
   await render();
   await input('input[name="name"]', "retired edit");
