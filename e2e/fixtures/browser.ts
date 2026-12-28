@@ -304,21 +304,37 @@ export function failedLoads(browserName: string, ...statuses: number[]): string[
 }
 
 /**
- * Waits for the transitions of what locator finds, and of what it holds, to end (a modal's enter transition): those
- * that end, not an endless animation (a spinner's), which would never.
+ * What an element that a library brings in or takes away has on it meanwhile, from the moment it is in the page: Headless
+ * UI's until its own transitions have ended, Base UI's until they start.
+ */
+const comingOrGoing = "[data-transition], [data-starting-style], [data-ending-style]";
+
+/**
+ * Waits for the transitions of what locator finds, and of what it holds, to end (a modal's enter transition). One that
+ * is about to start counts too: a dialog is in the page some frames before it moves, its marks (comingOrGoing) from the
+ * first. Only those that end do, not an endless animation (a spinner's), which would never; without any, it waits for
+ * nothing.
  */
 export async function transitionsEnded(locator: Locator): Promise<void> {
-  await locator.evaluate((element) =>
-    Promise.all(
+  await expect(locator).toBeAttached();
+  const marked = locator.and(locator.page().locator(comingOrGoing)).or(locator.locator(comingOrGoing));
+  await expect.poll(() => marked.count(), { message: "what still comes in or goes", intervals: [50] }).toBe(0);
+  await locator.evaluate(async (element) => {
+    const moving = () =>
       element
         .getAnimations({ subtree: true })
-        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
-        .map((animation) =>
+        .filter(
+          ({ effect, playState }) => playState !== "finished" && effect?.getComputedTiming().endTime !== Infinity
+        );
+    // another may start as one ends
+    for (let all = moving(); all.length > 0; all = moving())
+      await Promise.all(
+        all.map((animation) =>
           animation.finished.catch((error: unknown) => {
             // A replaced or removed transition has also ended; retain real evaluation failures.
             if (!(error instanceof DOMException && error.name === "AbortError")) throw error;
           })
         )
-    )
-  );
+      );
+  });
 }
