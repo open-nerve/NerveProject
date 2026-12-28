@@ -56,7 +56,7 @@ export function usePublishCommand({
     const current = formScope();
     const inSession = sessionGuard();
     const name = payload.name ?? draftIssues.getIssueById(draftId, workspaceSlug)?.payload.name;
-    const refused = refusedPublish(name, { workspaceSlug, projectIDs: [] }, current, options?.onRefused);
+    const refused = refusedPublish(name, { workspaceSlug }, current, options?.onRefused);
     setPublishBlocked(false);
     // Publishing moves every draft file on the server; this lifetime ends before the save that precedes it.
     content.retire();

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { click, draw, host, allNamed, takeDown, type } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
+import { loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { draftOf, issueDetailOf, requestedIssue } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
@@ -354,6 +355,24 @@ it("a late save after workspace permission loss cannot close, navigate, notify o
   expect(host.querySelector('[role="dialog"]')).toBeNull();
   expect(ui.close).not.toHaveBeenCalled();
   expect(toasts).toHaveLength(0);
+});
+
+it("a role that changed in a project has no say in a draft: the open form, what was typed and its save stay", async () => {
+  await render();
+  await input('input[name="name"]', "typed");
+  const field = host.querySelector('input[name="name"]');
+  await submit();
+  await act(async () => until(() => tab.nerve.calls.length === 1, "the save"));
+  const [save] = tab.nerve.calls;
+  await act(async () =>
+    loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: 20 }])
+  );
+  expect(tab.app.issue.workspaceDraftIssues.getDrafts("ws")).toEqual([row]);
+  expect(nameField()).toBe(field);
+  expect(nameField().value).toBe("typed");
+  await act(async () => save!.answer(json(200, elsewhere({ name: "typed" }))));
+  expect(toasts.map(({ message }) => message)).toEqual(["issue_updated_successfully"]);
+  expect(ui.close).toHaveBeenCalledOnce();
 });
 
 it("saving a new unassigned draft on close holds the discard dialog and preserves input after refusal", async () => {

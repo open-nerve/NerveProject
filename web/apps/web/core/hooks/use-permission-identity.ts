@@ -1,5 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useSession } from "@/hooks/store/use-session";
+import type { OwnRole } from "@/store/permission-reads";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 
 /**
@@ -11,7 +12,7 @@ import { useWorkspace } from "@/hooks/store/use-workspace";
 export function usePermissionIdentity(
   workspaceSlug: string | undefined,
   projectId: string | undefined,
-  { member = false }: { member?: boolean } = {}
+  { member = false }: { member?: OwnRole } = {}
 ): string {
   const { permissionReads } = useSession();
   const { getWorkspaceBySlug } = useWorkspace();

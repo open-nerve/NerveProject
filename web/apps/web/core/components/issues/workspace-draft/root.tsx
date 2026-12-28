@@ -21,7 +21,7 @@ export const WorkspaceDraftIssuesRoot = observer(function WorkspaceDraftIssuesRo
   const drafts = useWorkspaceDraftIssues();
   const { rootIssueStore: root } = useIssueDetail();
   const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(ws);
-  const identity = usePermissionIdentity(ws, undefined, { member: true });
+  const identity = usePermissionIdentity(ws, undefined, { member: "alone" });
   const { error, isLoading, mutate } = useSessionSWR(
     drafts.canRead(ws) ? ["WORKSPACE_DRAFTS", identity, ws] : null,
     (_identity, slug) => drafts.fetchIssues(slug),

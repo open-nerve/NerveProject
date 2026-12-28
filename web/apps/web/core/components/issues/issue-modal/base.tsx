@@ -90,7 +90,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     workspaceSlug ?? "",
     isDraft ? undefined : (activeProjectId ?? projectId ?? undefined),
     JSON.stringify([isOpen, props.kind, subject]),
-    true
+    isDraft ? "alone" : true
   );
 
   const { description, descriptionLoadState, retryDescription, retireDescription } = useDescriptionRead({

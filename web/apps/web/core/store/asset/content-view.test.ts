@@ -158,7 +158,7 @@ it("retires draft A-to-B-to-A views without requiring a project role", async () 
   expect(tab.app.asset.openContent(tab.hosts.draft).current).toBe(true);
 });
 
-it("respects the draft owner's conservative collection lifetime while an unrelated issue project remains independent", async () => {
+it("leaves the content of a draft, as of another project's work item, when a project goes; a draft's ends with the role in the workspace", async () => {
   const tab = await fixture();
   const peer = projectOf("peer", tab.workspace.id);
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project, peer]);
@@ -167,10 +167,11 @@ it("respects the draft owner's conservative collection lifetime while an unrelat
   const issueView = tab.app.asset.openContent(tab.hosts.issue);
   const draftView = tab.app.asset.openContent(tab.hosts.draft);
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);
-  expect(issueView.current).toBe(true);
-  expect(draftView.current).toBe(false);
+  expect([issueView.current, draftView.current]).toEqual([true, true]);
+  await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: 5 }]);
+  await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [tab.workspace]);
   await tab.readDrafts();
-  expect(draftView.current).toBe(false);
+  expect([draftView.current, draftView.signal.aborted]).toEqual([false, true]);
   expect(tab.app.asset.openContent(tab.hosts.draft).current).toBe(true);
 });
 

@@ -3,6 +3,7 @@ import { useCallback, useLayoutEffect, useMemo } from "react";
 import { useSession } from "@/hooks/store/use-session";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUserPermissions } from "@/hooks/store/user";
+import type { OwnRole } from "@/store/permission-reads";
 
 /**
  * Asked before a read or a change, gives what tells afterwards whether what the caller draws is still there, for the
@@ -13,7 +14,7 @@ export function usePermissionScope(
   workspaceSlug: string,
   project: string | undefined,
   key: string,
-  member = false
+  member: OwnRole = false
 ): () => () => boolean {
   const session = useSession();
   const { getWorkspaceBySlug } = useWorkspace();

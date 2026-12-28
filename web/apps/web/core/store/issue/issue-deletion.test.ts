@@ -11,6 +11,7 @@ import { settle, track, until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { accountOf } from "@/store/member/fake-users";
 import { stateOf } from "@/store/project/fake-projects";
+import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { seedAccount } from "@/store/user/fake-account";
 import {
   descriptionVersionOf,
@@ -148,7 +149,8 @@ it("deleting a sub-work item from its parent's detail takes only its row", async
 
 type Write = { send: () => Promise<unknown>; endpoint: Endpoint; status: number; answer: () => unknown };
 const confirmed = vi.fn();
-const writes: Record<string, Write & { shows: () => unknown; expected: unknown }> = {
+/** restsOnWorkspace: nerve takes it by the caller's role in the workspace, none in a project (a draft's). */
+const writes: Record<string, Write & { shows: () => unknown; expected: unknown; restsOnWorkspace?: true }> = {
   "a comment": {
     send: () => detail().comment.createComment("ws", "A", "x", { comment_html: "<p>new</p>" }, confirmed),
     endpoint: ["POST", `${X}/comments`],
@@ -213,6 +215,7 @@ const writes: Record<string, Write & { shows: () => unknown; expected: unknown }
     expected: "<p>earlier</p>",
   },
   "a draft saved to be published": {
+    restsOnWorkspace: true,
     send: () =>
       drafts().moveIssue(
         "ws",
@@ -232,6 +235,7 @@ const writes: Record<string, Write & { shows: () => unknown; expected: unknown }
     expected: [[], "published"],
   },
   "a published draft": {
+    restsOnWorkspace: true,
     send: () => {
       const respond = tab.nerve.respond!;
       tab.nerve.respond = (call) =>
@@ -299,10 +303,15 @@ it.each(Object.keys(writes))("%s is not confirmed once the caller lost his role 
   const write = writes[name]!;
   await open();
   const { result, call } = await sent(write);
-  const role = (member_role: typeof tab.project.member_role) =>
-    tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({ ...project, member_role }));
-  role(null);
-  role(tab.project.member_role);
+  if (write.restsOnWorkspace) {
+    await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: 5 }]);
+    await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [tab.workspace]);
+  } else {
+    const role = (member_role: typeof tab.project.member_role) =>
+      tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({ ...project, member_role }));
+    role(null);
+    role(tab.project.member_role);
+  }
   // The page has read the detail anew under the role given back; the answer to the write from before adds nothing to
   // it, tells its form nothing, and is not followed by any read.
   await open();

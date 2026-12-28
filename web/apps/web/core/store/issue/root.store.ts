@@ -11,6 +11,7 @@ import { EIssuesStoreType } from "@nerve/types";
 // store
 import type { IIssueDetail } from "@/store/issue/issue-details/root.store";
 import { IssueDetail } from "@/store/issue/issue-details/root.store";
+import type { OwnRole } from "@/store/permission-reads";
 import type { RootStore } from "@/store/root.store";
 import type { SessionStore } from "@/store/session.store";
 // issues data store
@@ -65,7 +66,7 @@ import { IntakeService } from "@/services/issue/intake.service";
 
 export type IIssueRootStore = IssueRootStore;
 export type IssueWriteScope = Readonly<{ workspaceSlug: string; projectID: string; workspaceID: string }>;
-export type IssueReadToken = Readonly<{ owner: symbol; serial: number; permission: number; member: boolean }>;
+export type IssueReadToken = Readonly<{ owner: symbol; serial: number; permission: number; member: OwnRole }>;
 /** What a page of a list was read of: a part of the list, or the whole of it (null). */
 export type ListPageRead = Readonly<{ list: IssueListBinding; part: PagePart | null }>;
 
@@ -284,7 +285,7 @@ export class IssueRootStore {
       this.resources.delete(resource);
     };
   }
-  captureRead(member = false): IssueReadToken {
+  captureRead(member: OwnRole = false): IssueReadToken {
     this.assertActive();
     return Object.freeze({
       owner: this.owner,

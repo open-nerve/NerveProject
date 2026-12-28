@@ -155,7 +155,7 @@ export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(pro
     };
     const scope = { workspaceSlug, projectID: projectId, workspaceID: workspaceId };
     const shown = () => mounted.current;
-    const refused = refusedCreation(body.name, { workspaceSlug, projectIDs: [projectId] }, shown, (error) =>
+    const refused = refusedCreation(body.name, { workspaceSlug, projectID: projectId }, shown, (error) =>
       underName(error, (_name, message) => refuseName(message))
     );
     setSubmitting(true);

@@ -141,8 +141,8 @@ export function useCreateCommand({
     const current = formScope();
     const inSession = () => session() && current();
     const refusedCreation = is_draft_issue ? refusedDraft : refusedIssue;
-    const projectIDs = !is_draft_issue && payload.project_id ? [payload.project_id] : [];
-    const refused = refusedCreation(input.payload.name, { workspaceSlug, projectIDs }, current, options?.onRefused);
+    const projectID = is_draft_issue ? undefined : (payload.project_id ?? undefined);
+    const refused = refusedCreation(input.payload.name, { workspaceSlug, projectID }, current, options?.onRefused);
     try {
       let response: Issue | Draft | undefined;
       if (copying) {

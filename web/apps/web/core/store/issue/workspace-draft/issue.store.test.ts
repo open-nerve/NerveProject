@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
+import { loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { draftOf, issueDetailOf, issuePageOf, requestedIssue } from "../fake-issues";
 import { issueStoreTab } from "../fake-issue-tab";
@@ -95,6 +96,23 @@ it.each(["permission", "retire"])("old drafts remain hidden after %s", async (bo
   sent.call.answer(json(200, { data: [row], next_cursor: null, total: 1 }));
   await expect(sent.promise).rejects.toBeInstanceOf(SessionChangedError);
   expect(store().getDrafts("ws")).toBeUndefined();
+});
+it("drafts rest on the workspace alone: a role that changed in a project of it leaves them, and their change on its way", async () => {
+  await loaded();
+  const saving = await requestedIssue(tab.nerve, () => store().updateIssue("ws", "d", () => ({ payload: {} })), [
+    "PATCH",
+    "/api/v0/drafts/d",
+  ]);
+  const listing = await requestedIssue(tab.nerve, read, ["GET", path]);
+  const { app, nerve, workspace, project } = tab;
+  await loadProjects(nerve, app.projectRoot.project, workspace, [{ ...project, member_role: 20 }]);
+  await loadProjects(nerve, app.projectRoot.project, workspace, []);
+  expect(store().getDrafts("ws")).toEqual([row]);
+  listing.call.answer(json(200, { data: [row], next_cursor: null, total: 1 }));
+  await listing.promise;
+  saving.call.answer(json(200, changed));
+  await saving.promise;
+  expect(store().getDrafts("ws")).toEqual([changed]);
 });
 it.each([403, 422])("save refusal %s leaves payload and project unchanged", async (status) => {
   await loaded();

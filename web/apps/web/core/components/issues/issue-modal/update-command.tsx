@@ -59,7 +59,7 @@ export function useUpdateCommand({
     const inSession = () => session() && current();
     const name = payload.name ?? draftIssues.getIssueById(subject, workspaceSlug)?.payload.name;
     const refused = draft
-      ? refusedDraft(name, { workspaceSlug, projectIDs: [] }, current, options?.onRefused)
+      ? refusedDraft(name, { workspaceSlug }, current, options?.onRefused)
       : refusedChange(subject, current, options?.onRefused);
     try {
       if (draft) {

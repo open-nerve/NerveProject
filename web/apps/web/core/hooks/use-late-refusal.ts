@@ -7,6 +7,7 @@ import { isRefusal, isUnanswered } from "@/lib/api-error";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { sessionGuard } from "@/lib/in-session";
 import type { IssueRootStore } from "@/store/issue/root.store";
+import type { OwnRole } from "@/store/permission-reads";
 
 /**
  * What a toast names a work item by, once nothing is left that shows it. None once it is deleted, with its parent too,
@@ -28,12 +29,13 @@ function sinceNow(
   root: IssueRootStore,
   workspaceID: string | undefined,
   projectIDs: readonly string[],
-  shown: () => boolean
+  shown: () => boolean,
+  member: OwnRole = true
 ) {
   const inSession = sessionGuard();
   return {
     inSession: () => root.active && inSession(),
-    permitted: root.permissionReads.since(workspaceID, projectIDs, true),
+    permitted: root.permissionReads.since(workspaceID, projectIDs, member),
     shown: () => shown() && !root.rootStore.user.signingOut,
   };
 }
@@ -97,13 +99,17 @@ export function useRefusedByTitle(what: keyof typeof BY_TITLE) {
   const refuseLate = useFailedChangeToast(...BY_TITLE[what]);
   return (
     title: string | undefined,
-    of: { workspaceSlug: string; projectIDs: readonly string[] },
+    /** The workspace, and the project it is made in; none for a draft, whose project has no say in it. */
+    of: { workspaceSlug: string; projectID?: string },
     shown: () => boolean,
     tell: (error: unknown) => void = refuse
   ) => {
     const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(of.workspaceSlug);
     const name = title?.trim() || t("workspace_draft_issues.untitled");
-    return hears(sinceNow(root, workspace?.id, of.projectIDs, shown), tell, (error) => refuseLate(error, { name }));
+    const still = of.projectID
+      ? sinceNow(root, workspace?.id, [of.projectID], shown)
+      : sinceNow(root, workspace?.id, [], shown, "alone");
+    return hears(still, tell, (error) => refuseLate(error, { name }));
   };
 }
 

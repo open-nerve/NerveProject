@@ -49,7 +49,7 @@ export class WorkspaceDraftIssues {
     const workspace = this.issueStore.rootStore.workspaceRoot.getWorkspaceBySlug(ws)!;
     let resource = this.resources.get(workspace.id);
     if (!resource) {
-      resource = new DetailResource(this.issueStore, { workspaceID: workspace.id, projectIDs: [], member: true });
+      resource = new DetailResource(this.issueStore, { workspaceID: workspace.id, projectIDs: [], member: "alone" });
       runInAction(() => this.resources.set(workspace.id, resource!));
     }
     return resource;
@@ -107,7 +107,7 @@ export class WorkspaceDraftIssues {
     const root = this.issueStore;
     const resource = this.entry(ws);
     const { workspaceID } = resource.scope;
-    const turn = { resource, scope: { workspaceSlug: ws, workspaceID }, token: root.captureRead(true) };
+    const turn = { resource, scope: { workspaceSlug: ws, workspaceID }, token: root.captureRead("alone") };
     const key = id ?? `new:${workspaceID}`;
     let queue = this.queues.get(key);
     if (!queue) {

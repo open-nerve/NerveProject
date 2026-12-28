@@ -185,7 +185,7 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
     const sameSession = sessionGuard();
     const current = () => sameScope() && sameSession();
     if (!quickAddCallback || !current()) return;
-    const refused = refusedCreation(formData.name, { workspaceSlug, projectIDs: [projectId] }, sameScope, (error) =>
+    const refused = refusedCreation(formData.name, { workspaceSlug, projectID: projectId }, sameScope, (error) =>
       underName(error, (field, message) => setError(field, { type: "server", message }, { shouldFocus: false }))
     );
     // Only caller-owned editable values enter the existing create input contract.
