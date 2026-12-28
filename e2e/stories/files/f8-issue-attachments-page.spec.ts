@@ -253,3 +253,46 @@ pageFileStory(
     );
   }
 );
+
+pageFileStory(
+  "F8 (page): the attachments slide open all the way to the height of the picker and of the files read meanwhile",
+  async (world, info) => {
+    const { api, page, baseURL, uploadStatus } = world;
+    const files = await contentFilesPage(world, info);
+    const { owner, workspace, issue } = files;
+    for (const name of ["one.txt", "two.txt", "three.txt"])
+      // eslint-disable-next-line no-await-in-loop -- The page lists them in the order they are stored in.
+      await storedFile(
+        api,
+        owner.token,
+        "ISSUE_ATTACHMENT",
+        { kind: "issue", id: issue.id },
+        Buffer.from(name),
+        "text/plain",
+        name,
+        uploadStatus
+      );
+    await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
+    await descriptionEditorMounted(page, issue);
+    // The panel slides to the height its style names, which is "auto" once it is there: what it takes then at one go is
+    // what it did not slide.
+    const opened = await page.getByRole("button", { name: "Attachments 3", exact: true }).evaluate(
+      (trigger: HTMLElement) =>
+        new Promise<{ slidTo: string; height: number }>((resolve) => {
+          let slidTo = "";
+          const look = () => {
+            const panel = document.getElementById(trigger.getAttribute("aria-controls") ?? "");
+            const height = panel?.style.getPropertyValue("--collapsible-panel-height") ?? slidTo;
+            if (panel && height === "auto") return resolve({ slidTo, height: panel.offsetHeight });
+            slidTo = height;
+            requestAnimationFrame(look);
+          };
+          trigger.click();
+          requestAnimationFrame(look);
+        })
+    );
+    expect(opened.slidTo).toBe(`${opened.height}px`);
+    await expect(page.getByRole("button", { name: /^Download / })).toHaveCount(3);
+    await files.finish();
+  }
+);

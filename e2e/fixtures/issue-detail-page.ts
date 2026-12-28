@@ -36,8 +36,8 @@ export async function descriptionEditorMounted(page: Page, issue: Pick<Issue, "i
  * Expands a section below the work item's description, such as its attachments or a comment's files (M5-06i). It waits
  * for description, the editor's .ProseMirror root (editable or read-only alike), clicks trigger only if it is
  * collapsed, and confirms it expanded: a click the editor's late mount drops fails here, and is not made again. A
- * section that opens a panel (a comment's files do not) then slides open, and takes its full height at once as that
- * ends: waited for, as a click that comes in the middle of it is let go of beside what it was pressed on, and is none.
+ * section that opens a panel (a comment's files do not) then slides open: waited for, as a click that comes in the
+ * middle of it is let go of beside what it was pressed on, and is none.
  */
 export async function expandBelowDescription(description: Locator, trigger: Locator) {
   await expect(description).toBeVisible();
